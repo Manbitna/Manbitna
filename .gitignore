@@ -5,3 +5,17 @@
 
 # Agent worktrees (Claude Code)
 .claude/worktrees/
+
+# Local Worker secrets (copy of .dev.vars.example) and wrangler output
+.dev.vars
+.wrangler/
+
+# Rendered at deploy time from OpenTofu outputs (tools/deploy/render-wrangler.sh); never committed
+/wrangler.jsonc
+
+# OpenTofu: provider plugins and plan files. The encrypted state of infra/bootstrap and every
+# .terraform.lock.hcl ARE committed.
+.terraform/
+*.tfplan
+tfplan
+crash.log

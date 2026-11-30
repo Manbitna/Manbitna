@@ -35,12 +35,12 @@ Repository root as in [plan.md](plan.md) → Project Structure: `crates/`, `migr
 **Infrastructure first** (constitution v1.5.0, research R15): T001–T008 define every resource as
 code and create staging; T009 is the runtime spike on it.
 
-- [ ] T001 Write `infra/README.md`: the things no provider can manage, each with a runbook (research R15). These are: creating the Cloudflare, Neon, GitHub, Resend and Google Play accounts; the bootstrap GitHub secrets (`CLOUDFLARE_API_TOKEN`, `NEON_API_KEY`, the fine-grained GitHub token, `TOFU_STATE_PASSPHRASE`, the R2 state credentials); Resend domain verification and API key; the Google Play Console listing
+- [x] T001 Write `infra/README.md`: the things no provider can manage, each with a runbook (research R15). These are: creating the Cloudflare, Neon, GitHub, Resend and Google Play accounts; the bootstrap GitHub secrets (`CLOUDFLARE_API_TOKEN`, `NEON_API_KEY`, the fine-grained GitHub token, `TOFU_STATE_PASSPHRASE`, the R2 state credentials); Resend domain verification and API key; the Google Play Console listing
 - [ ] T002 Create `infra/bootstrap/` (OpenTofu; local state encrypted with the `pbkdf2` key provider and committed): the R2 bucket `manbitna-tofu-state` and a scoped CI API token. Test whether R2 accepts the S3 conditional writes `use_lockfile` needs, and record the outcome in `specs/001-school-workspace-access/research.md` R15
-- [ ] T003 [P] Create the Neon module `infra/modules/neon/` (provider `neondatabase/neon`, pinned exactly). It holds: the project in the EU region; one branch per environment; database `manbitna`; login roles `manbitna_owner` and `manbitna_app`; sensitive outputs for the owner connection URL and the app role credentials. Grants and RLS stay in migrations
-- [ ] T004 [P] Create the Cloudflare module `infra/modules/cloudflare/` (provider `cloudflare/cloudflare` v5). It holds: the existing `manbitna.com` zone (imported) and its registrar settings via `cloudflare_registrar_domain` (auto-renew, transfer lock and privacy on); zone DNS records, including the email provider's SPF, DKIM and DMARC; R2 buckets for logos and exports; queue `EMAIL_QUEUE`; the Hyperdrive config built from the Neon app role, with query caching disabled (research R2); the Worker custom domain. It exposes deploy outputs (Hyperdrive id, bucket and queue names, route, cron schedules, rate-limit namespace id, compatibility date) and an `OTP_PEPPER` from `random_password`
+- [ ] T003 [P] Create the Neon module `infra/modules/neon/` (provider `kislerdm/neon`, pinned exactly; research R15). It holds: one project per environment in the EU region; database `manbitna`; login roles `manbitna_owner` and `manbitna_app`; sensitive outputs for the owner connection URL and the app role credentials. Grants and RLS stay in migrations
+- [ ] T004 [P] Create the Cloudflare module `infra/modules/cloudflare/` (provider `cloudflare/cloudflare` held at `~> 5.27.0`, the last version with `cloudflare_registrar_domain`; research R15). It holds, for production only: the existing `manbitna.com` zone (imported) and its registrar settings via `cloudflare_registrar_domain` (auto-renew, transfer lock and privacy on). For both environments: zone DNS records, including the email provider's SPF, DKIM and DMARC; R2 buckets for logos and exports; queue `EMAIL_QUEUE`; the Hyperdrive config built from the Neon app role, with query caching disabled (research R2). It exposes deploy outputs (the Worker hostname, Hyperdrive id, bucket and queue names, route, cron schedules, rate-limit namespace id, compatibility date) and an `OTP_PEPPER` from `random_password`
 - [ ] T005 [P] Create the GitHub module `infra/modules/github/` (provider `integrations/github`): repository settings, Actions variables (account id, environment names), and the Actions secrets the deploy step needs, passed through from variables
-- [ ] T006 Create `infra/envs/staging/` and `infra/envs/production/`, each with: an S3 backend on `manbitna-tofu-state` (one key per environment, R2 endpoint settings, `use_lockfile` per T002's outcome); an `encryption` block with the `pbkdf2` key provider and `enforced = true` for state and plans; provider version pins; the module instances; a committed `.terraform.lock.hcl`. Add `infra/.opentofu-version`
+- [ ] T006 Create `infra/envs/staging/` and `infra/envs/production/`, each with: an S3 backend on `manbitna-tofu-state` (one key per environment, R2 endpoint settings, `use_lockfile` per T002's outcome); an `encryption` block (`aes_gcm`, `enforced = true` for state and plans) whose `pbkdf2` key provider comes from the `TF_ENCRYPTION` environment variable built from `TOFU_STATE_PASSPHRASE`; the R2 endpoint from `AWS_ENDPOINT_URL_S3`; provider version pins; the module instances; a committed `.terraform.lock.hcl`. Add `infra/.opentofu-version`
 - [ ] T007 Create the infrastructure workflows. `.github/workflows/infra.yml` runs on pushes touching `infra/`: `tofu fmt -check`, `validate` and `plan` for both environments; it applies staging automatically, production only through `workflow_dispatch`, with one `concurrency` group per environment. `.github/workflows/infra-drift.yml` runs `tofu plan -detailed-exitcode` weekly on both environments and fails on drift
 - [ ] T008 Create the deploy step. `tools/deploy/render-wrangler.sh` renders `wrangler.jsonc` from `tofu output -json` (never committed). `.github/workflows/deploy.yml` runs after a successful infra apply: `worker-build`, render the config, `wrangler deploy` for code and static assets, `wrangler secret bulk` from the sensitive outputs, `tools/migrate up` with the owner connection. Add `wrangler.dev.jsonc` for local development, with no account ids. The rendered config holds:
   - the Worker name and compatibility date;
@@ -49,12 +49,13 @@ code and create staging; T009 is the runtime spike on it.
   - the queue `EMAIL_QUEUE`;
   - cron triggers (email quota release, code cleanup, usage);
   - the static assets directory `static/`;
-  - the rate-limit binding `CODE_LIMITER`.
+  - the rate-limit binding `CODE_LIMITER`;
+  - the route on the Worker hostname with `custom_domain: true` (wrangler creates the custom domain; research R15).
 - [ ] T009 Runtime spike (research R1, quickstart V1) on the staging environment created by T002–T008. In `spikes/worker-hyperdrive/`, deploy through the T008 pipeline a Worker that runs a transaction through Hyperdrive with `SET LOCAL app.school_id` and one RLS-protected query, and measure CPU per request in Workers observability. Record the result, or the switch to the Cloud Run fallback, in `specs/001-school-workspace-access/research.md` R1
 - [ ] T010 Add `crates/domain`, `crates/arabic`, `crates/i18n`, `crates/db`, `crates/worker`, `tools/migrate`, `tools/seed`, `tools/i18n-export` and `tests/access` to the workspace in `Cargo.toml` (created by 009 T001)
-- [ ] T011 [P] Create `.dev.vars.example` (`OTP_PEPPER`, `EMAIL_API_KEY=dev`, `APP_ORIGIN`) and add `.dev.vars` to `.gitignore`
+- [x] T011 [P] Create `.dev.vars.example` (`OTP_PEPPER`, `EMAIL_API_KEY=dev`, `APP_ORIGIN`) and add `.dev.vars` to `.gitignore`
 - [ ] T012 [P] Create `locales/ar.ftl` (source), `locales/fr.ftl`, `locales/en.ftl` with the 001 strings (sign-in, invitations, role homes and empty states, errors, problem titles)
-- [ ] T013 [P] Implement `tools/migrate` (refinery over a direct Neon/Postgres connection as `manbitna_owner`; forward-only) in `tools/migrate/src/main.rs` (research R13)
+- [ ] T013 [P] Implement `tools/migrate` (refinery over a direct Neon/Postgres connection as `manbitna_owner`, read from `DATABASE_URL_OWNER`; forward-only) in `tools/migrate/src/main.rs` (research R13)
 - [ ] T014 [P] Implement `tools/seed` in `tools/seed/src/main.rs` (research R14). It creates the fictional fixture schools:
   - **مدرسة السدر**: palette `sidr`, Readex Pro, Africa/Algiers, DZD, Fri–Sat weekend, Western digits, Maghreb months.
   - **مدرسة النور**: palette `nour`, Rubik, Europe/Paris, EUR, Arabic-Indic digits, Mashreq months.
@@ -70,7 +71,7 @@ code and create staging; T009 is the runtime spike on it.
 
 ### Database
 
-- [ ] T017 Create the roles, schema and helpers in `migrations/0001_roles_and_helpers.sql`: roles `manbitna_owner` and `manbitna_app` (no `BYPASSRLS`), schema `app`, `app.current_school_id()`, and every enumeration of data-model.md Enumerations
+- [ ] T017 Create the roles, schema and helpers in `migrations/0001_roles_and_helpers.sql`: roles `manbitna_owner` and `manbitna_app` (no `BYPASSRLS`, and removed from `neon_superuser` on Neon; research R15), schema `app`, `app.current_school_id()`, and every enumeration of data-model.md Enumerations
 - [ ] T018 Create `schools` and `campuses` in `migrations/0002_schools_campuses.sql`:
   - `schools` fields per data-model.md `School.slug`, `School.name_ar`, `School.status`, `School.timezone`, `School.currency`, `School.weekend_days`, `School.digit_system`, `School.month_names`, `School.calendar_display`, `School.default_language`, `School.enabled_languages`, `School.attendance_mode`, `School.palette_id`, `School.typeface`, `School.logo_object_key`;
   - `campuses` per data-model.md `Campus.name`;
@@ -100,7 +101,7 @@ code and create staging; T009 is the runtime spike on it.
 ### Access test harness
 
 - [ ] T032 Build the test harness in `tests/access/src/lib.rs`: migrate and seed a fresh database, plus helpers acting as any fixture membership through `app.begin_request`
-- [ ] T033 [P] Tenant isolation suite `tests/access/tests/tenant_isolation.rs`: every tenant table returns nothing of the other school and `schools` returns only the caller's row (constitution II, V15)
+- [ ] T033 [P] Tenant isolation suite `tests/access/tests/tenant_isolation.rs`: every tenant table returns nothing of the other school and `schools` returns only the caller's row; `manbitna_app` has no `BYPASSRLS` and cannot `SET ROLE` to any role that has it (constitution II, V15)
 - [ ] T034 [P] Unset-context suite `tests/access/tests/no_context.rs`: with no `app.school_id`, every tenant table returns zero rows
 - [ ] T035 [P] Audit immutability test `tests/access/tests/audit_append_only.rs`: `UPDATE` and `DELETE` on `audit_events` fail
 

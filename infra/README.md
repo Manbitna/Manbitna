@@ -1,0 +1,231 @@
+# Infrastructure
+
+Everything Manbitna runs on is defined here as code with [OpenTofu](https://opentofu.org) and applied
+from CI (constitution, "Infrastructure as code"; research R15). Nothing is created or changed by hand
+in a provider's console. A manual fix is followed at once by the matching code change, or reverted.
+
+This file lists what no provider can manage, each with a runbook, and explains the choices that are not
+obvious from the code.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `bootstrap/` | Applied once from a laptop: the R2 bucket `manbitna-tofu-state` and the scoped CI API token. Local state, encrypted, committed. |
+| `modules/neon/` | Neon project (EU), root branch named after the environment, database `manbitna`, roles `manbitna_owner` and `manbitna_app`. |
+| `modules/cloudflare/` | Zone and registrar settings and DNS (production only), R2 buckets, queue, Hyperdrive (query caching off), `OTP_PEPPER`, and the deploy outputs. |
+| `modules/github/` | Repository settings (production only), the GitHub Actions environment, its variables and secrets. |
+| `envs/staging/`, `envs/production/` | One root per environment, each with its own state key, encryption and the same modules. |
+| `.opentofu-version` | The OpenTofu version CI installs. |
+
+Related files outside `infra/`: `tools/deploy/render-wrangler.sh`, `.github/workflows/infra.yml`,
+`infra-drift.yml`, `deploy.yml`, `wrangler.dev.jsonc`.
+
+## How a change flows
+
+1. Push to `main` touching `infra/`: `fmt -check` and `validate` (no secrets), then `plan` for both
+   environments, then `apply` for **staging** only, then the deploy job for staging.
+2. Production: Actions, "infra", "Run workflow", environment `production`, `apply` off. Read the plan in
+   the job summary. Run it again with `apply` on. It applies exactly the plan you read (saved, encrypted
+   plan file) and then deploys.
+3. Weekly (`infra-drift.yml`): `plan -detailed-exitcode` on both environments. Exit code 2 fails the job:
+   someone changed something in a console, or code was never applied. Fix the code or revert the change.
+4. Each environment has one `concurrency` group (`infra-staging`, `infra-production`) shared by plan,
+   apply and drift jobs, so runs never overlap.
+
+Local inspection (read-only plan) needs the same variables as CI:
+
+```bash
+export CLOUDFLARE_API_TOKEN=... NEON_API_KEY=... GITHUB_TOKEN=...
+export AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=... AWS_REGION=auto
+export AWS_ENDPOINT_URL_S3="https://<account id>.r2.cloudflarestorage.com"
+export TF_ENCRYPTION='key_provider "pbkdf2" "main" { passphrase = "<TOFU_STATE_PASSPHRASE>" }'
+export TF_VAR_cloudflare_account_id=... TF_VAR_github_owner=... TF_VAR_github_repository=... TF_VAR_email_api_key=...
+tofu -chdir=infra/envs/staging init && tofu -chdir=infra/envs/staging plan
+```
+
+## Choices worth knowing
+
+### Neon: one project per environment, and the provider
+
+- **One project per environment**, not one project with two branches. Each OpenTofu state must own what it
+  manages, and a project can belong to only one state. The project's root branch is named after the
+  environment (`staging`, `main`), which keeps "one branch per environment".
+- **Provider `kislerdm/neon` 0.18.0, exact pin.** The official `neondatabase/neon` (0.19.0-beta.4) is the
+  continuation of this provider, but it removed the role password and connection URI from state: they are
+  only available through ephemeral resources, and OpenTofu lets an ephemeral value flow only into
+  write-only arguments. `cloudflare_hyperdrive_config` has no write-only password argument, so the app
+  role's password could not reach Hyperdrive. With 0.18.0 the password sits in the state, which is why the
+  state is encrypted client-side. Move to the official provider (its migration guide upgrades the state in
+  place) once Hyperdrive accepts a write-only password.
+- **Roles created through the Neon API are members of `neon_superuser`, which has `BYPASSRLS`.** The first
+  migration must make `manbitna_app` an ordinary role: `ALTER ROLE manbitna_app NOBYPASSRLS; REVOKE
+  neon_superuser FROM manbitna_app;`, then grant it only what the app needs. Without this, row-level
+  security does nothing for the Worker. This belongs in the 001 migrations and the tenant isolation tests.
+
+### Cloudflare: the zone, the registrar, and what staging shares
+
+- The zone `manbitna.com` and the registrar settings exist once, so **production owns them** (`manage_zone`).
+  The zone is imported on the first production apply, using `CLOUDFLARE_ZONE_ID`. Staging only uses a
+  hostname (`staging.manbitna.com`) inside that zone.
+- **Provider `cloudflare/cloudflare` `~> 5.27.0`.** `cloudflare_registrar_domain` was removed in 5.28.0,
+  with no replacement, so the pin stays on 5.27.x until the registrar settings have another home.
+- **Registrar settings.** The resource does not support import. Its first apply updates the existing
+  registration to auto-renew on, transfer lock on, privacy on. Read the production plan first: it must show
+  one `cloudflare_registrar_domain` being created with those three values and nothing else about the
+  domain. If it looks wrong, set `manage_registrar = false` in `envs/production`, apply the rest, and set the
+  three options once in the dashboard (then say so in the commit: this is the one allowed manual setting).
+
+### Worker domain ordering
+
+A Workers custom domain can only be attached to a script that exists, and the script is deployed by
+`wrangler`, not by OpenTofu. So that the first `apply` does not fail, **OpenTofu does not own the custom
+domain**. It exposes the hostname as the `worker_hostname` deploy output, and
+`tools/deploy/render-wrangler.sh` renders it into `wrangler.jsonc` as a route with `custom_domain: true`.
+`wrangler deploy` then creates the domain and its DNS record after uploading the script, on every deploy,
+so it is still declared by code and never set by hand. Because the record is made by the custom domain,
+`dns_records` must not contain the Worker hostname. The drift job does not see this domain; the deploy job
+re-applies it.
+
+### Secrets and state
+
+- State is on the R2 bucket `manbitna-tofu-state` (key per environment), encrypted client-side. State and
+  plan encryption use the `aes_gcm` method with a `pbkdf2` key from the passphrase `TOFU_STATE_PASSPHRASE`,
+  and both are `enforced = true`. OpenTofu cannot read variables in `backend` or `encryption` blocks, so the
+  key provider comes from the `TF_ENCRYPTION` environment variable and the R2 endpoint from
+  `AWS_ENDPOINT_URL_S3`. CI sets both. `validate` uses a dummy passphrase.
+- **Use a generated passphrase without quotes** (`openssl rand -hex 32`). Losing it loses the state: keep a
+  copy in the founder's password manager.
+- **Locking.** `use_lockfile` stays commented out in `envs/*/versions.tf`: whether R2 enforces the S3
+  conditional writes it needs is unverified. Run `bootstrap/check-conditional-writes.sh` after the
+  bootstrap (T002), record the result in `specs/001-school-workspace-access/research.md` R15, and enable
+  it only if it prints PASS. Until then the `concurrency` groups serialise runs, which is enough for one
+  operator. Never run `apply` from a laptop against staging or production while a CI run is in progress.
+- Sensitive outputs (`worker_secrets`, `owner_database_url`, the Neon URLs) are marked `sensitive = true`.
+  The deploy job masks them in logs.
+- **Lock files.** `.terraform.lock.hcl` is committed per directory. It is generated with
+  `tofu init` followed by `tofu providers lock -platform=linux_amd64 -platform=darwin_arm64
+  -platform=darwin_amd64` in `bootstrap` and both `envs`. `plan` and `apply` jobs fail without it.
+
+## Things no provider can manage (runbooks)
+
+Do these once, in order. Anything the first four steps create is then recorded in the GitHub secrets below.
+
+### 1. Create the accounts
+
+1. **Cloudflare**: sign up at cloudflare.com with the founder's email and 2FA. The domain `manbitna.com` is
+   registered with Cloudflare Registrar from the dashboard (Domain Registration, Register Domains); this
+   creates the zone. Note the **account id** (dashboard, right column of the account home) and the **zone
+   id** (Overview page of the domain). Enable R2 (it needs a payment method on file even on the free tier;
+   it stays inside the free allowance) and Queues, Workers and Hyperdrive on the free plan.
+2. **Neon**: sign up at neon.com (free plan). Region choice happens in code (`aws-eu-central-1`). Create an
+   API key under Account settings, API keys (an organisation key if you use an organisation).
+3. **GitHub**: the repository exists. Create a **fine-grained personal access token** (Settings, Developer
+   settings) for this repository only, permissions: Administration (read and write), Environments (read and
+   write), Secrets (read and write), Variables (read and write), Metadata (read). That is the token OpenTofu's
+   GitHub provider uses.
+4. **Resend**: sign up at resend.com (free plan: 100 emails a day, research R5). Do not add the domain yet
+   (step 4).
+5. **Google Play Console**: see "Google Play Console listing" below. It is not needed before the Android app.
+
+### 2. Bootstrap tokens and the bootstrap apply (from a laptop, once)
+
+1. In Cloudflare, create a **temporary account API token** (Manage Account, Account API Tokens) with
+   `Account API Tokens Write`, `Workers R2 Storage Write` and `Account Settings Read` on the account. It
+   exists only to run the bootstrap; delete it afterwards.
+2. Pick the state passphrase: `openssl rand -hex 32`. Save it in the password manager.
+3. Apply:
+
+   ```bash
+   cd infra/bootstrap
+   export CLOUDFLARE_API_TOKEN=<temporary token>
+   export TF_ENCRYPTION='key_provider "pbkdf2" "main" { passphrase = "<passphrase>" }'
+   export TF_VAR_cloudflare_account_id=<account id>
+   tofu init && tofu apply
+   ```
+
+4. Read the outputs: `tofu output -raw ci_api_token`, `tofu output -raw r2_access_key_id`,
+   `tofu output -raw r2_secret_access_key`.
+5. Commit the encrypted `terraform.tfstate` and `.terraform.lock.hcl` of `infra/bootstrap`. The state holds
+   no database secret and is encrypted. The CI token value is in it, encrypted.
+6. Run `bootstrap/check-conditional-writes.sh` (needs the AWS CLI) and record the outcome in research R15.
+7. Delete the temporary Cloudflare token.
+8. Generate the lock files for `envs/staging` and `envs/production` (see "Lock files") and commit them.
+
+The CI token's permission names (account: Workers Scripts Write, Workers R2 Storage Write, Queues Write,
+Hyperdrive Write, Account Settings Read, Registrar Domains Write; zone: Zone Read, Zone Write, Zone Settings
+Write, DNS Write, Workers Routes Write) are looked up by name at plan time. If Cloudflare renamed one, the
+bootstrap plan fails naming it: adjust `account_permissions` or `zone_permissions` in `bootstrap/main.tf`.
+
+### 3. GitHub secrets and variables for CI
+
+Repository secrets (Settings, Secrets and variables, Actions). GitHub does not allow names starting with
+`GITHUB_`, hence `TOFU_GITHUB_TOKEN`.
+
+| Secret | Value |
+|---|---|
+| `CLOUDFLARE_API_TOKEN` | `ci_api_token` bootstrap output |
+| `R2_ACCESS_KEY_ID` | `r2_access_key_id` bootstrap output |
+| `R2_SECRET_ACCESS_KEY` | `r2_secret_access_key` bootstrap output |
+| `NEON_API_KEY` | the Neon API key |
+| `TOFU_GITHUB_TOKEN` | the fine-grained token from step 1.3 |
+| `TOFU_STATE_PASSPHRASE` | the state passphrase |
+| `EMAIL_API_KEY` | the Resend API key (step 4). Until then use a placeholder such as `unset`. |
+
+Repository variables (not secret): `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_ZONE_ID` (used by production), and
+`INFRA_READY=true` last. Until `INFRA_READY` is set, the `plan`, `apply` and weekly drift jobs are skipped, so
+CI stays green while the accounts do not exist; `fmt` and `validate` always run.
+The `github` module later creates the `staging` and `production` environments with their own copies of
+the account id and the Worker settings.
+
+After this, push to `main`: staging is created. Then run the `infra` workflow for production (plan, read,
+apply).
+
+### 4. Resend: domain verification and API key
+
+No provider exists for Resend; its DNS records go into OpenTofu.
+
+1. In Resend, Domains, Add Domain: `manbitna.com`. Choose the EU region if offered (data stays in the EU).
+2. Resend shows the records (SPF TXT, DKIM TXT or CNAME, a return-path MX, and optionally DMARC). Copy them
+   into `infra/envs/production/email.auto.tfvars` (create the file, commit it; the values are public DNS data):
+
+   ```hcl
+   email_dns_records = {
+     dkim = { type = "TXT", name = "resend._domainkey", content = "<value from Resend>" }
+     spf  = { type = "TXT", name = "send", content = "<value from Resend>" }
+     mx   = { type = "MX", name = "send", content = "<value from Resend>", priority = 10 }
+     dmarc = { type = "TXT", name = "_dmarc", content = "v=DMARC1; p=none;" }
+   }
+   ```
+
+   Use the names and values exactly as Resend shows them (relative to `manbitna.com`).
+3. Apply production (plan, read, apply). Back in Resend, press Verify. DNS can take minutes.
+4. Create an API key in Resend (sending access, restricted to `manbitna.com`) and store it as the secret
+   `EMAIL_API_KEY`. Re-run the `infra` workflow for staging and production so the Worker gets it.
+5. Tighten DMARC (`p=quarantine`) once sending works, as a code change.
+
+### 5. Google Play Console listing
+
+Not manageable by a provider (store metadata can later move to code with fastlane `supply`).
+
+1. Create a Google Play developer account (play.google.com/console, one-time fee) with the founder's
+   Google account. Complete identity verification.
+2. Create the app: name, default language Arabic, free, app or game. Package name `com.manbitna.app`.
+3. Complete the App content forms (privacy policy URL, data safety, target audience, content rating).
+4. Create an internal testing track and add testers by email. Upload the first signed bundle (feature
+   work, not infrastructure). Enrol in Play App Signing.
+5. Record the listing state in `specs/001-school-workspace-access/` notes when the Android task begins.
+
+## Drift: fixing a console change
+
+If the weekly job fails, open its log: the plan shows what differs. Either change the code to match what
+is wanted and apply, or apply the existing code to undo the console change. Do not leave the console
+change in place without a code change.
+
+## Rotating things
+
+- **CI token**: change `ci_token_expires_on` or taint `cloudflare_account_token.ci` in `bootstrap`, apply,
+  update the three Cloudflare secrets.
+- **State passphrase**: OpenTofu supports a `fallback` method during a key change; follow the OpenTofu
+  state encryption migration guide, then update `TOFU_STATE_PASSPHRASE`.
+- **A leaked secret**: rotate it at the provider first, then update the GitHub secret.

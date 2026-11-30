@@ -1,0 +1,113 @@
+name: deploy
+
+# Application deploy: build the Worker, render wrangler.jsonc from the OpenTofu outputs, deploy code and
+# static assets, push Worker secrets, run migrations. It never creates infrastructure (constitution
+# v1.5.0): it reads the outputs of infra/envs/<environment> and fails if they are missing.
+#
+# Called by infra.yml after a successful apply, and runnable by hand for a code-only release.
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to deploy
+        type: choice
+        options: [staging, production]
+        default: staging
+
+permissions:
+  contents: read
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+  WRANGLER_VERSION: "4.169.1"
+
+jobs:
+  deploy:
+    name: deploy (${{ inputs.environment }})
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    environment: ${{ inputs.environment }}
+    env:
+      # Reading outputs needs only the state: the R2 credentials and the passphrase.
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_ENDPOINT_URL_S3: https://${{ vars.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      AWS_REGION: auto
+      TF_ENCRYPTION: |
+        key_provider "pbkdf2" "main" {
+          passphrase = "${{ secrets.TOFU_STATE_PASSPHRASE }}"
+        }
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version_file: infra/.opentofu-version
+          tofu_wrapper: false
+
+      - name: Read the OpenTofu outputs
+        working-directory: infra/envs/${{ inputs.environment }}
+        run: |
+          tofu init
+          tofu output -json > "$RUNNER_TEMP/outputs.json"
+          # Mask every sensitive value before anything can print it.
+          jq -r '.worker_secrets.value[], .owner_database_url.value' "$RUNNER_TEMP/outputs.json" |
+            while IFS= read -r v; do [ -n "$v" ] && echo "::add-mask::$v"; done
+
+      # The Rust workspace arrives with feature 009 (T001) and 001 (T010). Until then the infrastructure
+      # pipeline stays green and this job only proves the outputs can be read and rendered.
+      - name: Check what there is to deploy
+        id: code
+        run: |
+          [ -f crates/worker/Cargo.toml ] && echo "worker=true" >> "$GITHUB_OUTPUT" || echo "worker=false" >> "$GITHUB_OUTPUT"
+          [ -f tools/migrate/Cargo.toml ] && echo "migrate=true" >> "$GITHUB_OUTPUT" || echo "migrate=false" >> "$GITHUB_OUTPUT"
+
+      - name: Render wrangler.jsonc
+        run: tools/deploy/render-wrangler.sh "$RUNNER_TEMP/outputs.json" > wrangler.jsonc
+
+      - name: Build the Worker (worker-build)
+        if: steps.code.outputs.worker == 'true'
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo install worker-build --locked
+          cd crates/worker
+          worker-build --release
+
+      - uses: actions/setup-node@v4
+        if: steps.code.outputs.worker == 'true'
+        with:
+          node-version: "22"
+
+      - name: wrangler deploy (code, static assets, custom domain)
+        if: steps.code.outputs.worker == 'true'
+        run: npx --yes wrangler@"$WRANGLER_VERSION" deploy --config wrangler.jsonc
+
+      - name: wrangler secret bulk (from the sensitive outputs)
+        if: steps.code.outputs.worker == 'true'
+        run: |
+          umask 077
+          jq '.worker_secrets.value' "$RUNNER_TEMP/outputs.json" > "$RUNNER_TEMP/worker-secrets.json"
+          npx --yes wrangler@"$WRANGLER_VERSION" secret bulk "$RUNNER_TEMP/worker-secrets.json" --config wrangler.jsonc
+          rm -f "$RUNNER_TEMP/worker-secrets.json"
+
+      - name: Migrations (tools/migrate up, owner role, direct connection)
+        if: steps.code.outputs.migrate == 'true'
+        run: |
+          DATABASE_URL_OWNER="$(jq -r '.owner_database_url.value' "$RUNNER_TEMP/outputs.json")"
+          export DATABASE_URL_OWNER
+          cargo run --release --locked -p migrate -- up
+
+      - name: Clean up
+        if: always()
+        run: rm -f "$RUNNER_TEMP/outputs.json" "$RUNNER_TEMP/worker-secrets.json" wrangler.jsonc

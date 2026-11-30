@@ -1,0 +1,106 @@
+locals {
+  name_prefix     = "manbitna-${var.environment}"
+  worker_name     = local.name_prefix
+  worker_hostname = var.worker_subdomain == null ? var.zone_name : "${var.worker_subdomain}.${var.zone_name}"
+  zone_id         = var.manage_zone ? cloudflare_zone.this[0].id : var.zone_id
+}
+
+# ---------------------------------------------------------------------------------------------
+# Zone, registrar settings and DNS: owned by one environment only (production)
+# ---------------------------------------------------------------------------------------------
+
+# The zone already exists (created when the domain was registered). It is imported by the
+# environment root (envs/production/main.tf), never created here.
+resource "cloudflare_zone" "this" {
+  count = var.manage_zone ? 1 : 0
+
+  account = {
+    id = var.account_id
+  }
+  name = var.zone_name
+  type = "full"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+# Registrar settings of the existing registration. The resource has no import: its first apply
+# updates the existing registration. Read the plan first (infra/README.md, "Registrar settings").
+resource "cloudflare_registrar_domain" "this" {
+  count = var.manage_zone && var.manage_registrar ? 1 : 0
+
+  account_id  = var.account_id
+  domain_name = var.zone_name
+  auto_renew  = true
+  locked      = true
+  privacy     = true
+}
+
+resource "cloudflare_dns_record" "extra" {
+  for_each = var.manage_zone ? var.dns_records : {}
+
+  zone_id  = local.zone_id
+  type     = each.value.type
+  name     = each.value.name
+  content  = each.value.content
+  ttl      = each.value.ttl
+  priority = each.value.priority
+  comment  = each.value.comment
+  proxied  = false
+}
+
+# ---------------------------------------------------------------------------------------------
+# Storage and messaging
+# ---------------------------------------------------------------------------------------------
+
+resource "cloudflare_r2_bucket" "logos" {
+  account_id = var.account_id
+  name       = "${local.name_prefix}-logos"
+  location   = var.r2_location
+}
+
+resource "cloudflare_r2_bucket" "exports" {
+  account_id = var.account_id
+  name       = "${local.name_prefix}-exports"
+  location   = var.r2_location
+}
+
+# Binding name in the Worker: EMAIL_QUEUE. Producer and consumer are the same Worker, wired in the
+# rendered wrangler.jsonc.
+resource "cloudflare_queue" "email" {
+  account_id = var.account_id
+  queue_name = "${local.name_prefix}-email"
+}
+
+# ---------------------------------------------------------------------------------------------
+# Hyperdrive: the Worker's only way to the database
+# ---------------------------------------------------------------------------------------------
+
+resource "cloudflare_hyperdrive_config" "db" {
+  account_id = var.account_id
+  name       = "${local.name_prefix}-db"
+
+  origin = {
+    scheme   = "postgres"
+    host     = var.hyperdrive_origin.host
+    port     = 5432
+    database = var.hyperdrive_origin.database
+    user     = var.hyperdrive_origin.user
+    password = var.hyperdrive_origin.password
+  }
+
+  # Cached reads could show revoked access, which breaks constitution III (research R2).
+  caching = {
+    disabled = true
+  }
+}
+
+# ---------------------------------------------------------------------------------------------
+# Worker secret generated here
+# ---------------------------------------------------------------------------------------------
+
+resource "random_password" "otp_pepper" {
+  length  = 48
+  special = false
+}

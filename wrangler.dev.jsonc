@@ -1,0 +1,35 @@
+// Local development only: `npx wrangler dev --config wrangler.dev.jsonc`.
+//
+// No account id, no real resource id, no secret. Everything runs locally: Hyperdrive points at the
+// local Postgres, R2 and Queues are simulated by Miniflare. The production and staging config is
+// rendered from OpenTofu outputs by tools/deploy/render-wrangler.sh and is never committed.
+// Keep the binding names in step with that script. Secrets and APP_ORIGIN come from .dev.vars.
+{
+  "name": "manbitna-dev",
+  "main": "crates/worker/build/worker/shim.mjs",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "build": {
+    "cwd": "crates/worker",
+    "command": "worker-build --dev"
+  },
+
+  // Local Postgres from quickstart (dev credentials of a throwaway local database, fictional data only).
+  "hyperdrive": [
+    {
+      "binding": "DB",
+      "id": "local-dev-hyperdrive",
+      "localConnectionString": "postgres://manbitna_app:dev@localhost:5432/manbitna_dev"
+    }
+  ],
+  "r2_buckets": [{ "binding": "LOGOS", "bucket_name": "manbitna-dev-logos" }],
+  "queues": {
+    "producers": [{ "binding": "EMAIL_QUEUE", "queue": "manbitna-dev-email" }],
+    "consumers": [{ "queue": "manbitna-dev-email" }]
+  },
+  "triggers": { "crons": ["5 0 * * *", "20 3 * * *", "40 23 * * *"] },
+  "assets": { "directory": "./static" },
+  "ratelimits": [
+    { "name": "CODE_LIMITER", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }
+  ]
+}

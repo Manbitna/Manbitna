@@ -1,0 +1,14 @@
+# Local Worker secrets and variables for `wrangler dev`. Copy to .dev.vars (git-ignored):
+#   cp .dev.vars.example .dev.vars
+# Never put a real secret in this example file. Production values are generated or injected by the
+# deploy step from OpenTofu outputs (infra/README.md), never typed by hand.
+
+# Pepper for hashing sign-in codes locally. Any long random string; generate one with:
+#   openssl rand -hex 32
+OTP_PEPPER=replace-me-with-a-local-random-string
+
+# "dev" selects the dev mailer: codes are printed to the console, nothing is sent.
+EMAIL_API_KEY=dev
+
+# Origin the app believes it is served from (links in emails, cookies).
+APP_ORIGIN=http://localhost:8787

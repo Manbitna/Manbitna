@@ -1,0 +1,236 @@
+name: infra
+
+# Plans every push that touches infra/; applies staging automatically on main; applies production only
+# from a manual run (workflow_dispatch) after the plan has been read. Research R15, constitution v1.5.0.
+#
+# fmt and validate need no secret. plan and apply do (README: infra/README.md, "Bootstrap secrets").
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "infra/**"
+      - ".github/workflows/infra.yml"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to plan (and apply)
+        type: choice
+        options: [staging, production]
+        default: production
+      apply:
+        description: Apply the plan after reading it (false = plan only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  # Declared once; OpenTofu cannot read variables in its backend or encryption blocks.
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+
+jobs:
+  validate:
+    name: fmt and validate (${{ matrix.dir }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: [bootstrap, envs/staging, envs/production]
+    env:
+      # validate only needs the key provider to exist; this value protects nothing.
+      TF_ENCRYPTION: |
+        key_provider "pbkdf2" "main" {
+          passphrase = "validate-only-not-a-secret"
+        }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version_file: infra/.opentofu-version
+      - name: tofu fmt -check
+        run: tofu fmt -check -recursive -diff infra
+      - name: tofu init -backend=false
+        working-directory: infra/${{ matrix.dir }}
+        run: tofu init -backend=false
+      - name: tofu validate
+        working-directory: infra/${{ matrix.dir }}
+        run: tofu validate
+      - name: Lock file present
+        working-directory: infra/${{ matrix.dir }}
+        run: |
+          if [ ! -f .terraform.lock.hcl ]; then
+            echo "::warning::infra/${{ matrix.dir }}/.terraform.lock.hcl is missing: run 'tofu providers lock' and commit it (infra/README.md)"
+          fi
+
+  select:
+    name: select environments
+    runs-on: ubuntu-latest
+    outputs:
+      plan: ${{ steps.pick.outputs.plan }}
+    steps:
+      - id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          CHOSEN: ${{ inputs.environment }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "plan=[\"$CHOSEN\"]" >> "$GITHUB_OUTPUT"
+          else
+            echo 'plan=["staging","production"]' >> "$GITHUB_OUTPUT"
+          fi
+
+  plan:
+    name: plan (${{ matrix.environment }})
+    needs: [validate, select]
+    # Skipped until the bootstrap runbook (infra/README.md) sets the repository variable
+    # INFRA_READY=true, so CI stays green before the accounts and secrets exist.
+    if: vars.INFRA_READY == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: ${{ fromJSON(needs.select.outputs.plan) }}
+    concurrency:
+      group: infra-${{ matrix.environment }}
+      cancel-in-progress: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+      GITHUB_TOKEN: ${{ secrets.TOFU_GITHUB_TOKEN }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_ENDPOINT_URL_S3: https://${{ vars.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      AWS_REGION: auto
+      TF_ENCRYPTION: |
+        key_provider "pbkdf2" "main" {
+          passphrase = "${{ secrets.TOFU_STATE_PASSPHRASE }}"
+        }
+      TF_VAR_cloudflare_account_id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      TF_VAR_cloudflare_zone_id: ${{ vars.CLOUDFLARE_ZONE_ID }}
+      TF_VAR_github_owner: ${{ github.repository_owner }}
+      TF_VAR_github_repository: ${{ github.event.repository.name }}
+      TF_VAR_email_api_key: ${{ secrets.EMAIL_API_KEY }}
+    defaults:
+      run:
+        working-directory: infra/envs/${{ matrix.environment }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version_file: infra/.opentofu-version
+      - name: Lock file present
+        run: test -f .terraform.lock.hcl || { echo "::error::commit .terraform.lock.hcl first (infra/README.md)"; exit 1; }
+      - name: tofu init
+        run: tofu init
+      - name: tofu plan
+        run: tofu plan -lock-timeout=10m -out=tfplan
+      - name: Plan in the job summary
+        run: |
+          {
+            echo "### Plan: ${{ matrix.environment }}"
+            echo '```'
+            tofu show -no-color tfplan
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      # The plan file is encrypted (plan encryption is enforced), so it can travel as an artifact.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tfplan-${{ matrix.environment }}
+          path: infra/envs/${{ matrix.environment }}/tfplan
+          retention-days: 1
+
+  apply-staging:
+    name: apply (staging)
+    needs: plan
+    if: >-
+      github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && inputs.apply && inputs.environment == 'staging')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: infra-staging
+      cancel-in-progress: false
+    environment: staging
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+      GITHUB_TOKEN: ${{ secrets.TOFU_GITHUB_TOKEN }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_ENDPOINT_URL_S3: https://${{ vars.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      AWS_REGION: auto
+      TF_ENCRYPTION: |
+        key_provider "pbkdf2" "main" {
+          passphrase = "${{ secrets.TOFU_STATE_PASSPHRASE }}"
+        }
+    defaults:
+      run:
+        working-directory: infra/envs/staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version_file: infra/.opentofu-version
+      - uses: actions/download-artifact@v4
+        with:
+          name: tfplan-staging
+          path: infra/envs/staging
+      - run: tofu init
+      - name: tofu apply (the reviewed plan)
+        run: tofu apply -lock-timeout=10m tfplan
+
+  deploy-staging:
+    name: deploy (staging)
+    needs: apply-staging
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: staging
+    secrets: inherit
+
+  apply-production:
+    name: apply (production)
+    needs: plan
+    # Production is applied only from a manual run that asked for it.
+    if: github.event_name == 'workflow_dispatch' && inputs.apply && inputs.environment == 'production'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: infra-production
+      cancel-in-progress: false
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+      GITHUB_TOKEN: ${{ secrets.TOFU_GITHUB_TOKEN }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_ENDPOINT_URL_S3: https://${{ vars.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      AWS_REGION: auto
+      TF_ENCRYPTION: |
+        key_provider "pbkdf2" "main" {
+          passphrase = "${{ secrets.TOFU_STATE_PASSPHRASE }}"
+        }
+    defaults:
+      run:
+        working-directory: infra/envs/production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version_file: infra/.opentofu-version
+      - uses: actions/download-artifact@v4
+        with:
+          name: tfplan-production
+          path: infra/envs/production
+      - run: tofu init
+      - name: tofu apply (the reviewed plan)
+        run: tofu apply -lock-timeout=10m tfplan
+
+  deploy-production:
+    name: deploy (production)
+    needs: apply-production
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: production
+    secrets: inherit

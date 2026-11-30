@@ -473,25 +473,35 @@ part of the design.
 - **Tool.** OpenTofu ≥ 1.10 (MPL 2.0), using the same configuration language and providers as
   Terraform. The version is pinned in `infra/.opentofu-version` and in CI;
   `.terraform.lock.hcl` is committed.
-- **Providers.**
-  - `cloudflare/cloudflare` v5, pinned to a minor version.
-  - `neondatabase/neon`, Neon's official provider, still in beta, so pinned to an exact
-    version.
-  - `integrations/github`.
+- **Providers** (checked against each provider's own docs on 2026-11-30, while writing the code):
+  - `cloudflare/cloudflare`, held at `~> 5.27.0`. Version 5.28.0 removed
+    `cloudflare_registrar_domain` with no replacement. When a later fix is needed, the registrar
+    settings move to their own root pinned at 5.27 (or to a runbook) and the rest upgrades.
+  - `kislerdm/neon` 0.18.0, pinned exactly. This is the community provider Neon's official one
+    grew from. The official `neondatabase/neon` beta returns role passwords and connection URIs
+    only as ephemeral values, which OpenTofu passes only to write-only arguments. Hyperdrive's
+    `origin.password` is not one, so the app role's password could not reach Hyperdrive. Revisit
+    when either provider closes that gap; the official provider documents an in-place state
+    migration.
+  - `integrations/github` `~> 6.13.0` and `hashicorp/random` `~> 3.8.1`.
 - **Layout.** Reusable modules (`cloudflare`, `neon`, `github`) are instantiated by
   `envs/staging` and `envs/production`, each with its own state.
 - **What each layer owns.**
 
   | Layer | Owns |
   |---|---|
-  | `infra/` (OpenTofu) | The domain's registrar settings (`cloudflare_registrar_domain`: auto-renew, transfer lock, privacy; `manbitna.com` is registered with Cloudflare), the existing zone (imported), zone DNS (including the email provider's SPF, DKIM and DMARC records), R2 buckets (logos, exports), queues, the Hyperdrive config, the Worker custom domain, the Neon project with one branch per environment, the database, the `manbitna_owner` and `manbitna_app` login roles, GitHub repository settings, Actions variables and secrets |
+  | `infra/` (OpenTofu) | The domain's registrar settings (`cloudflare_registrar_domain`: auto-renew, transfer lock, privacy; `manbitna.com` is registered with Cloudflare), the existing zone (imported), zone DNS (including the email provider's SPF, DKIM and DMARC records), R2 buckets (logos, exports), queues, the Hyperdrive config, one Neon project per environment (a project can belong to only one state; Neon Free allows 100 projects with 100 CU-hours each), the database, the `manbitna_owner` and `manbitna_app` login roles, GitHub repository settings, Actions variables and secrets. The zone, registrar, DNS and repository settings belong to the production state only |
   | Migrations | Everything inside the database: grants, RLS, functions, tables |
-  | Rendered deploy config | Per-script settings that `wrangler` applies at deploy time (bindings, cron triggers, compatibility date). They are declared as OpenTofu outputs and rendered into `wrangler.jsonc`, so `infra/` stays the only source |
+  | Rendered deploy config | Per-script settings that `wrangler` applies at deploy time (bindings, cron triggers, compatibility date, and the route on the Worker hostname with `custom_domain: true`). They are declared as OpenTofu outputs and rendered into `wrangler.jsonc`, so `infra/` stays the only source. The custom domain is created by `wrangler deploy` because it needs the script to exist; the drift check does not see it, and each deploy re-applies it |
 
 - **State.** An S3-compatible backend on the R2 bucket `manbitna-tofu-state`, one key per
   environment, encrypted on the client with OpenTofu state and plan encryption.
-  - The `pbkdf2` key provider uses a passphrase from the CI secret `TOFU_STATE_PASSPHRASE`, with
-    `enforced = true`.
+  - The committed `encryption` block declares the `aes_gcm` method with `enforced = true` for
+    state and plans. Its `pbkdf2` key provider comes from the `TF_ENCRYPTION` environment
+    variable, built from the CI secret `TOFU_STATE_PASSPHRASE`, because encryption and backend
+    blocks cannot read variables. The R2 endpoint likewise comes from `AWS_ENDPOINT_URL_S3`.
+  - `.terraform.lock.hcl` files are generated and committed on the first run with access to the
+    provider registry.
   - Locking uses `use_lockfile = true` if R2 supports the S3 conditional writes it needs; that
     is checked in the first infrastructure task. Otherwise GitHub Actions `concurrency` groups
     serialise applies, which is enough for one operator.
@@ -500,12 +510,17 @@ part of the design.
   repository.
 - **Environments.**
 
-  | Environment | Neon branch | Worker | Applied |
+  | Environment | Neon | Worker | Applied |
   |---|---|---|---|
-  | `staging` | `staging` | `manbitna-staging`, on a staging subdomain | Automatically on every push to `main` that touches `infra/` |
-  | `production` | `main` | On `manbitna.com` | By a manual `workflow_dispatch` run after reviewing the plan |
+  | `staging` | Its own project, root branch `staging` | `manbitna-staging`, on a staging subdomain | Automatically on every push to `main` that touches `infra/` |
+  | `production` | Its own project, root branch `main` | On `manbitna.com` | By a manual `workflow_dispatch` run after reviewing the plan |
 
   Both fit the free tiers.
+- **Database roles.** Roles created through the Neon API are members of `neon_superuser`, which
+  has `BYPASSRLS`. Role attributes are not inherited, but a member can `SET ROLE` to it. The first
+  migration therefore removes `manbitna_app` from `neon_superuser` (if Neon refuses, the role is
+  created in SQL instead), and the isolation suite checks that the app role can neither bypass
+  row-level security nor switch to a role that can.
 - **Deploy step** (separate CI job, after `infra apply`):
   - build with `worker-build`;
   - render `wrangler.jsonc` from `tofu output -json`;

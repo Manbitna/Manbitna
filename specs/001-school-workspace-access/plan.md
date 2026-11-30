@@ -44,7 +44,8 @@ Technical approach (constitution v1.3.0):
 - Android: Jetpack Compose, Ktor client + kotlinx.serialization (client generated from
   OpenAPI), DataStore + Android Keystore.
 - Infrastructure (constitution v1.5.0): OpenTofu ≥ 1.10 with providers `cloudflare/cloudflare`
-  v5, `neondatabase/neon` (pinned exactly while in beta) and `integrations/github` (research R15).
+  `~> 5.27.0` (kept for the registrar resource), `kislerdm/neon` 0.18.0 (exact pin) and
+  `integrations/github` (research R15).
 
 **Storage**:
 - PostgreSQL 17 on Neon Free (EU region), via Cloudflare Hyperdrive, with query caching
@@ -103,7 +104,7 @@ Technical approach (constitution v1.3.0):
 | VIII. Pilot-first simplicity | No SSO, no SMS, no iOS app. All rules and validation live on the server once; Android admin screens are thin forms over the API. See Complexity Tracking. | ✅ |
 | Data protection | Minimal identity data (name, email, role). Contact numbers are not in 001. Fictional data only. Tokens and codes are stored hashed. Secrets live in Worker secrets, set from OpenTofu outputs or CI secrets, never in the repository. | ✅ |
 | Technology constraints | Exact stack of v1.5.1. Android parity: every web function has an API endpoint and an Android screen; the operator console is the only web-only part. CPU, subrequest and query budgets checked in the spike and in CI. Free tiers only. | ✅ (spike pending, see research R1) |
-| Infrastructure as code (v1.5.1) | Every resource (the `manbitna.com` registrar settings and imported zone, Cloudflare DNS, R2, Queues, Hyperdrive, Worker domains; Neon project, branches, databases, roles; GitHub settings and secrets) is declared in `infra/` and applied from CI with encrypted state. `wrangler.jsonc` is rendered from OpenTofu outputs. Exceptions are listed with runbooks (research R15). | ✅ |
+| Infrastructure as code (v1.5.1) | Every resource (the `manbitna.com` registrar settings and imported zone, Cloudflare DNS, R2, Queues, Hyperdrive, Worker domains (rendered into the deploy config); one Neon project per environment, databases, roles; GitHub settings and secrets) is declared in `infra/` and applied from CI with encrypted state. `wrangler.jsonc` is rendered from OpenTofu outputs. Exceptions are listed with runbooks (research R15). | ✅ |
 | Spec-driven workflow | Plan → tasks → analyze → implement. Tests required for isolation, access, audit and RTL. | ✅ |
 
 **Gate result**: PASS. No unjustified violations.
@@ -173,8 +174,8 @@ infra/                        # OpenTofu (research R15): the only place infrastr
 ├── bootstrap/                # One-time: R2 state bucket and CI token (local, encrypted state)
 ├── modules/
 │   ├── cloudflare/           # Imported zone and registrar settings, DNS (incl. email records), R2
-│   │                         #   buckets, queues, Hyperdrive, Worker domain
-│   ├── neon/                 # Project, environment branch, database, owner and app roles
+│   │                         #   buckets, queues, Hyperdrive; Worker hostname as an output
+│   ├── neon/                 # One project per environment, database, owner and app roles
 │   └── github/               # Repository settings, Actions variables and secrets
 ├── envs/
 │   ├── staging/              # Backend key + variables; applied automatically from main

@@ -1,0 +1,33 @@
+# Deploy outputs: tools/deploy/render-wrangler.sh turns these into wrangler.jsonc.
+
+output "deploy" {
+  description = "Everything the rendered wrangler.jsonc needs. Contains no secret."
+  value = {
+    account_id         = var.account_id
+    worker_name        = local.worker_name
+    compatibility_date = var.compatibility_date
+    hyperdrive_id      = cloudflare_hyperdrive_config.db.id
+    logos_bucket       = cloudflare_r2_bucket.logos.name
+    exports_bucket     = cloudflare_r2_bucket.exports.name
+    email_queue        = cloudflare_queue.email.queue_name
+    # The custom domain is created by `wrangler deploy` from this hostname: the Worker script must
+    # exist before a custom domain can point at it (infra/README.md, "Worker domain ordering").
+    worker_hostname = local.worker_hostname
+    cron_schedules  = values(var.cron_schedules)
+    code_limiter    = var.code_limiter
+  }
+}
+
+output "zone_id" {
+  value = local.zone_id
+}
+
+output "worker_hostname" {
+  value = local.worker_hostname
+}
+
+output "otp_pepper" {
+  description = "OTP_PEPPER, pushed as a Worker secret by the deploy step."
+  value       = random_password.otp_pepper.result
+  sensitive   = true
+}
