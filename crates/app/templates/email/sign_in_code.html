@@ -1,0 +1,28 @@
+<!doctype html>
+{# Sign-in code email (feature 001 T029). Manbitna's own message, outside any school, so it is in
+   ink (the neutral brand palette) and carries no school identity. Inline styles only; the code is
+   isolated left to right and shown in Western digits so it can be copied as typed. #}
+<html lang="{{ lang }}" dir="{{ dir }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>{{ subject }}</title>
+</head>
+<body style="margin:0;padding:0;background:{{ bg }};">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{{ bg }};">
+<tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:{{ raised }};border:1px solid {{ line }};border-radius:12px;">
+<tr><td style="padding:20px 24px;background:{{ ink }};color:{{ on_ink }};font:700 20px/1.4 sans-serif;border-radius:12px 12px 0 0;">{{ app_name }}</td></tr>
+<tr><td style="padding:24px;color:{{ fg }};font:400 16px/1.8 sans-serif;">
+<p style="margin:0 0 12px;">{{ greeting }}</p>
+<p style="margin:0 0 12px;">{{ body_before }}</p>
+<p style="margin:0 0 20px;text-align:center;"><bdi dir="ltr" style="display:inline-block;padding:12px 20px;border-radius:8px;background:{{ tint }};color:{{ ink }};font:700 32px/1.2 monospace;letter-spacing:6px;">{{ code }}</bdi></p>
+<p style="margin:0 0 8px;">{{ expiry }}</p>
+<p style="margin:0;color:{{ fg2 }};font:400 14px/1.6 sans-serif;">{{ ignore }}</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>

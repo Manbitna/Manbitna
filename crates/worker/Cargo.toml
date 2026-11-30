@@ -1,0 +1,27 @@
+[package]
+name = "worker"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+description = "Cloudflare Workers entry of Manbitna (feature 001 T030): fetch handler, EMAIL_QUEUE consumer, the scheduled job table and the R2 adapter. Builds for wasm32-unknown-unknown; `worker-build` bundles it."
+
+[lib]
+# cdylib is what worker-build bundles. The library is named apart from the `worker` SDK it uses,
+# whose macros expand to `::worker::...`.
+name = "manbitna_worker"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+app = { path = "../app" }
+db = { path = "../db" }
+# R1: `http` and `axum` for the fetch handler, `queue` for the consumer, `tokio-postgres` for the
+# Hyperdrive socket. The SDK is named `worker`, as its macros require.
+worker = { version = "0.9", features = ["http", "axum", "queue", "tokio-postgres"] }
+axum = { version = "0.8", default-features = false }
+tower-service = "0.3"
+console_error_panic_hook = "0.1"
+serde-wasm-bindgen = "0.6"
+
+[dev-dependencies]
+access-tests = { path = "../../tests/access" }
+tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread"] }

@@ -141,6 +141,16 @@ pub async fn begin_request<'a>(
     request_id: Uuid,
 ) -> Result<Option<Request<'a>>> {
     let tx = client.transaction().await?;
+    enter(tx, token_hash, membership_id, request_id).await
+}
+
+/// `app.begin_request` inside an open transaction; rolls it back when the function returns no row.
+async fn enter<'a>(
+    tx: Transaction<'a>,
+    token_hash: &[u8],
+    membership_id: Uuid,
+    request_id: Uuid,
+) -> Result<Option<Request<'a>>> {
     let rows = tx
         .query_typed(
             "SELECT * FROM app.begin_request($1, $2)",
@@ -161,6 +171,143 @@ pub async fn begin_request<'a>(
             }))
         }
     }
+}
+
+/// One usable membership of the caller, as `app.my_memberships` lists it (the context switcher, and
+/// the lookup of a membership from a school slug and a role).
+#[derive(Clone, Debug)]
+pub struct MembershipChoice {
+    pub session_id: Uuid,
+    pub account_id: Uuid,
+    pub membership_id: Option<Uuid>,
+    pub school_id: Option<Uuid>,
+    pub school_slug: Option<String>,
+    pub school_name_ar: Option<String>,
+    pub school_name_latin: Option<String>,
+    pub school_status: Option<String>,
+    pub role: Option<String>,
+    pub person_id: Option<Uuid>,
+    pub person_name_ar: Option<String>,
+    pub person_name_latin: Option<String>,
+    pub palette_id: Option<String>,
+    pub typeface: Option<String>,
+}
+
+impl MembershipChoice {
+    fn from_row(row: &Row) -> Result<MembershipChoice> {
+        Ok(MembershipChoice {
+            session_id: row.try_get("session_id")?,
+            account_id: row.try_get("account_id")?,
+            membership_id: row.try_get("membership_id")?,
+            school_id: row.try_get("school_id")?,
+            school_slug: row.try_get("school_slug")?,
+            school_name_ar: row.try_get("school_name_ar")?,
+            school_name_latin: row.try_get("school_name_latin")?,
+            school_status: row.try_get("school_status")?,
+            role: row.try_get("role")?,
+            person_id: row.try_get("person_id")?,
+            person_name_ar: row.try_get("person_name_ar")?,
+            person_name_latin: row.try_get("person_name_latin")?,
+            palette_id: row.try_get("palette_id")?,
+            typeface: row.try_get("typeface")?,
+        })
+    }
+}
+
+/// `app.my_memberships`: the caller's usable memberships across schools. No rows when the session
+/// is unknown, revoked or expired; one row with no `membership_id` when the session is valid but
+/// the account has no usable membership. Needs no request context.
+pub async fn my_memberships(
+    client: &impl tokio_postgres::GenericClient,
+    token_hash: &[u8],
+) -> Result<Vec<MembershipChoice>> {
+    let rows = client
+        .query_typed(
+            "SELECT * FROM app.my_memberships($1)",
+            &[(&token_hash, Type::BYTEA)],
+        )
+        .await?;
+    rows.iter().map(MembershipChoice::from_row).collect()
+}
+
+/// How [`begin_request_diagnosed`] and [`begin_request_for_role`] ended.
+// One value per request, returned once and matched at once: boxing the open request would only add
+// an allocation.
+#[allow(clippy::large_enum_variant)]
+pub enum Entry<'a> {
+    /// The context is set; the transaction is open.
+    Ready(Request<'a>),
+    /// The session is unknown, revoked, expired or idle past its timeout (answer 401).
+    NoSession,
+    /// The session is valid but the account has no usable membership as asked: another school or
+    /// role, an ended membership, or one outside its window (answer 403).
+    NoMembership,
+}
+
+/// [`begin_request`] that also says why it was refused, from the same transaction, so the caller
+/// can answer 401 or 403 without leaving the connection in an unknown state.
+pub async fn begin_request_diagnosed<'a>(
+    client: &'a mut Client,
+    token_hash: &[u8],
+    membership_id: Uuid,
+    request_id: Uuid,
+) -> Result<Entry<'a>> {
+    let tx = client.transaction().await?;
+    let rows = tx
+        .query_typed(
+            "SELECT * FROM app.begin_request($1, $2)",
+            &[(&token_hash, Type::BYTEA), (&membership_id, Type::UUID)],
+        )
+        .await?;
+    if let Some(row) = rows.first() {
+        let actor = Actor::from_row(row)?;
+        return Ok(Entry::Ready(Request {
+            tx,
+            actor,
+            request_id,
+        }));
+    }
+    let known = my_memberships(&tx, token_hash).await?;
+    tx.rollback().await?;
+    Ok(if known.is_empty() {
+        Entry::NoSession
+    } else {
+        Entry::NoMembership
+    })
+}
+
+/// Like [`begin_request_diagnosed`], for the web's `/s/{slug}/{role}` URLs: the membership is the
+/// one the session's account holds in the school with this slug under this role. The lookup
+/// (`app.my_memberships`) and `app.begin_request` run in the same transaction, so a request keeps
+/// its budget: `BEGIN`, two statements and `COMMIT` before its own queries.
+pub async fn begin_request_for_role<'a>(
+    client: &'a mut Client,
+    token_hash: &[u8],
+    school_slug: &str,
+    role: Role,
+    request_id: Uuid,
+) -> Result<Entry<'a>> {
+    let tx = client.transaction().await?;
+    let known = my_memberships(&tx, token_hash).await?;
+    if known.is_empty() {
+        tx.rollback().await?;
+        return Ok(Entry::NoSession);
+    }
+    let membership_id = known
+        .iter()
+        .filter(|m| {
+            m.school_slug.as_deref() == Some(school_slug) && m.role.as_deref() == Some(role.as_str())
+        })
+        .filter_map(|m| m.membership_id)
+        .min();
+    let Some(membership_id) = membership_id else {
+        tx.rollback().await?;
+        return Ok(Entry::NoMembership);
+    };
+    Ok(match enter(tx, token_hash, membership_id, request_id).await? {
+        Some(request) => Entry::Ready(request),
+        None => Entry::NoMembership,
+    })
 }
 
 /// System work for one school (cron ticks, queue consumers): the transaction with the school

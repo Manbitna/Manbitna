@@ -92,8 +92,8 @@ jobs:
       - name: brand check (exports, manifest and favicons match a fresh build)
         run: cargo run -q -p brand -- check
 
-      - name: wasm build (app, design and the pure and database crates must compile for Workers)
-        run: cargo build -p app -p design -p db -p domain -p arabic -p i18n --target wasm32-unknown-unknown
+      - name: wasm build (the Worker, app, design and the pure and database crates must compile for Workers)
+        run: cargo build -p app -p design -p db -p domain -p arabic -p i18n -p worker@0.1.0 --target wasm32-unknown-unknown
 
       - name: Budget report
         run: |

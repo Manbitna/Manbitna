@@ -3,16 +3,33 @@ name = "app"
 version = "0.1.0"
 edition.workspace = true
 publish.workspace = true
-description = "Manbitna web application: axum Router and Askama templates (no Workers or tokio dependency)."
+description = "Manbitna web application: axum Router, Askama templates, request context and mail layer (no Workers or tokio dependency)."
 
 [dependencies]
 design = { path = "../design" }
+arabic = { path = "../arabic" }
+domain = { path = "../domain" }
+db = { path = "../db" }
+i18n = { path = "../i18n" }
 askama = { version = "0.16", default-features = false, features = ["derive", "std"] }
 # No default features: the Router is pure and must build for wasm32-unknown-unknown.
 # `devserver` (native) adds tokio and http1 for serving; the Worker adapter drives the Router itself.
-axum = { version = "0.8", default-features = false, features = ["query"] }
+axum = { version = "0.8", default-features = false, features = ["query", "json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+base64 = "0.22"
+uuid = { version = "1", features = ["serde"] }
+getrandom = "0.3"
+chrono = { version = "0.4", default-features = false }
+
+# Workers: the browser-style entropy source (`crypto.getRandomValues`). Selecting this backend also
+# needs `--cfg getrandom_backend="wasm_js"`, set for the target in the workspace `.cargo/config.toml`.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom = { version = "0.3", features = ["wasm_js"] }
 
 [dev-dependencies]
+access-tests = { path = "../../tests/access" }
 tower = { version = "0.5", features = ["util"] }
 http-body-util = "0.1"
-tokio = { version = "1", features = ["macros", "rt"] }
+tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread"] }

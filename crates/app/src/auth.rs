@@ -1,0 +1,293 @@
+//! Sessions and request context (feature 001 T028).
+//!
+//! - [`Token`]: the 32-byte opaque token of a session or an invitation, base64url on the wire,
+//!   SHA-256 in the database (research R4). The database never sees the token itself.
+//! - The web carries the session in the `__Host-mb_session` cookie; the Android app sends it as
+//!   `Authorization: Bearer`. [`Auth`] reads whichever the surface uses and says where the
+//!   request is going: `/s/{slug}/{role}/…` on the web, `/api/v1/m/{membershipId}/…` on the API.
+//! - [`Auth::begin`] opens the transaction of the request through `db::context`
+//!   (`app.begin_request`, research R2) and answers 401 or 403 when the database refuses.
+//!
+//! A handler:
+//!
+//! ```ignore
+//! async fn home(auth: Auth, Extension(db): Extension<Db>) -> Result<Html<String>, Problem> {
+//!     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+//!     let request = auth.begin(&mut conn).await?;
+//!     // request.actor, request.tx
+//!     request.commit().await.map_err(|e| auth.internal(e))?;
+//!     /* … */
+//! }
+//! ```
+
+use std::collections::HashMap;
+
+use axum::extract::{FromRequestParts, Path};
+use axum::http::header;
+use axum::http::request::Parts;
+use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use db::context::{Entry, Request};
+use db::tokio_postgres::Client;
+use domain::Role;
+use i18n::Translator;
+use sha2::{Digest, Sha256};
+use uuid::Uuid;
+
+use crate::http::{Problem, ProblemCode, RequestId, Surface, random_bytes, translator_for};
+
+/// Name of the web session cookie. The `__Host-` prefix makes browsers accept it only with
+/// `Secure`, `Path=/` and no `Domain`.
+pub const SESSION_COOKIE: &str = "__Host-mb_session";
+
+/// An opaque 32-byte token (session or invitation).
+#[derive(Clone, PartialEq, Eq)]
+pub struct Token([u8; 32]);
+
+impl std::fmt::Debug for Token {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Token(..)")
+    }
+}
+
+impl Token {
+    /// A new token from the platform's secure random generator.
+    pub fn generate() -> Token {
+        Token(random_bytes::<32>())
+    }
+
+    /// Parses the wire form: exactly 32 bytes, base64url without padding. Anything else is not a
+    /// token and is refused without touching the database.
+    pub fn parse(text: &str) -> Option<Token> {
+        let bytes = URL_SAFE_NO_PAD.decode(text.trim()).ok()?;
+        <[u8; 32]>::try_from(bytes).ok().map(Token)
+    }
+
+    /// The wire form (cookie value, bearer value, invitation link segment).
+    pub fn encode(&self) -> String {
+        URL_SAFE_NO_PAD.encode(self.0)
+    }
+
+    /// SHA-256 of the 32 token bytes: the value stored in `auth_sessions.token_hash` and
+    /// `invitations.token_hash`.
+    pub fn hash(&self) -> [u8; 32] {
+        Sha256::digest(self.0).into()
+    }
+}
+
+/// `Set-Cookie` value that starts or renews the web session. `max_age_seconds` follows the
+/// session's lifetime (30 days, research R4).
+pub fn session_cookie(token: &Token, max_age_seconds: u64) -> String {
+    format!(
+        "{SESSION_COOKIE}={}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age={max_age_seconds}",
+        token.encode()
+    )
+}
+
+/// `Set-Cookie` value that removes the session cookie (sign-out).
+pub fn clear_session_cookie() -> String {
+    format!("{SESSION_COOKIE}=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0")
+}
+
+/// The value of cookie `name` in a `Cookie` header.
+fn cookie_value<'a>(header: &'a str, name: &str) -> Option<&'a str> {
+    header.split(';').find_map(|pair| {
+        let (k, v) = pair.split_once('=')?;
+        (k.trim() == name).then_some(v.trim())
+    })
+}
+
+/// The session token of a request: the cookie on the web, the bearer on the API. `None` when it
+/// is missing or is not a well-formed token.
+pub fn session_token(parts: &Parts, surface: Surface) -> Option<Token> {
+    match surface {
+        Surface::Web => {
+            let cookies = parts.headers.get(header::COOKIE)?.to_str().ok()?;
+            Token::parse(cookie_value(cookies, SESSION_COOKIE)?)
+        }
+        Surface::Api => {
+            let value = parts.headers.get(header::AUTHORIZATION)?.to_str().ok()?;
+            let (scheme, token) = value.split_once(' ')?;
+            scheme.eq_ignore_ascii_case("bearer").then(|| Token::parse(token))?
+        }
+    }
+}
+
+/// Where in the world of schools a request is going.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Target {
+    /// Web: `/s/{slug}/{role}/…`.
+    Role { slug: String, role: Role },
+    /// API: `/api/v1/m/{membershipId}/…`.
+    Membership(Uuid),
+}
+
+/// An authenticated request that has not touched the database yet: the token, the target and
+/// what is needed to answer an error in the right language and form. Extract it in a handler;
+/// call [`Auth::begin`] to start the transaction.
+///
+/// Rejects with 401 when there is no valid-looking token (web: a redirect to `/sign-in`), 404 when
+/// the web role segment is not a role, and 400 when the API membership id is not a UUID.
+#[derive(Clone, Debug)]
+pub struct Auth {
+    pub token: Token,
+    pub target: Target,
+    pub request_id: Uuid,
+    pub surface: Surface,
+    /// From `Accept-Language`, for errors raised before the actor (and so the person's language)
+    /// is known.
+    pub translator: Translator,
+}
+
+impl<S: Send + Sync> FromRequestParts<S> for Auth {
+    type Rejection = Problem;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Auth, Problem> {
+        let surface = Surface::of_path(parts.uri.path());
+        let translator = translator_for(&parts.headers);
+        let problem = |code| Problem::new(code, surface, translator);
+
+        let Some(token) = session_token(parts, surface) else {
+            return Err(problem(ProblemCode::Unauthenticated));
+        };
+        let Path(params) = Path::<HashMap<String, String>>::from_request_parts(parts, state)
+            .await
+            .map_err(|_| problem(ProblemCode::NotFound))?;
+        let target = match surface {
+            Surface::Web => {
+                let slug = params.get("slug").ok_or_else(|| problem(ProblemCode::NotFound))?;
+                let role = params
+                    .get("role")
+                    .and_then(|r| Role::parse(r))
+                    .ok_or_else(|| problem(ProblemCode::NotFound))?;
+                Target::Role {
+                    slug: slug.clone(),
+                    role,
+                }
+            }
+            Surface::Api => {
+                let id = params
+                    .get("membershipId")
+                    .and_then(|m| Uuid::parse_str(m).ok())
+                    .ok_or_else(|| problem(ProblemCode::ValidationFailed))?;
+                Target::Membership(id)
+            }
+        };
+        let request_id = parts
+            .extensions
+            .get::<RequestId>()
+            .map_or_else(Uuid::nil, |r| r.0);
+        Ok(Auth {
+            token,
+            target,
+            request_id,
+            surface,
+            translator,
+        })
+    }
+}
+
+impl Auth {
+    pub fn problem(&self, code: ProblemCode) -> Problem {
+        Problem::new(code, self.surface, self.translator)
+    }
+
+    /// A database or infrastructure failure: answered 500 with nothing of the cause.
+    pub fn internal(&self, _cause: impl std::fmt::Display) -> Problem {
+        self.problem(ProblemCode::Internal)
+    }
+
+    /// Starts the transaction of the request: `app.begin_request` for the target, with the
+    /// school context set. 401 when the session is not valid, 403 when the account holds no active
+    /// membership as asked (another school or role, ended, outside its window): nothing of the
+    /// requested page is read. Dropping the returned request without committing rolls it back.
+    pub async fn begin<'a>(&self, client: &'a mut Client) -> Result<Request<'a>, Problem> {
+        let hash = self.token.hash();
+        let entry = match &self.target {
+            Target::Role { slug, role } => {
+                db::context::begin_request_for_role(client, &hash, slug, *role, self.request_id).await
+            }
+            Target::Membership(id) => {
+                db::context::begin_request_diagnosed(client, &hash, *id, self.request_id).await
+            }
+        }
+        .map_err(|e| self.internal(e))?;
+        match entry {
+            Entry::Ready(request) => Ok(request),
+            Entry::NoSession => Err(self.problem(ProblemCode::Unauthenticated)),
+            Entry::NoMembership => Err(self.problem(ProblemCode::Forbidden)),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::http::Request as HttpRequest;
+
+    fn parts(path: &str, headers: &[(&str, &str)]) -> Parts {
+        let mut b = HttpRequest::builder().uri(path);
+        for (k, v) in headers {
+            b = b.header(*k, *v);
+        }
+        b.body(()).unwrap().into_parts().0
+    }
+
+    #[test]
+    fn token_round_trips_and_hashes_the_bytes() {
+        let t = Token::generate();
+        assert_ne!(t, Token::generate());
+        let wire = t.encode();
+        assert_eq!(wire.len(), 43);
+        assert_eq!(Token::parse(&wire), Some(t.clone()));
+        assert_eq!(t.hash().len(), 32);
+        assert_eq!(t.hash(), Sha256::digest(t.0).as_slice());
+        assert_eq!(format!("{t:?}"), "Token(..)", "never printed");
+    }
+
+    #[test]
+    fn malformed_tokens_are_refused() {
+        assert!(Token::parse("").is_none());
+        assert!(Token::parse("short").is_none());
+        assert!(Token::parse(&"A".repeat(44)).is_none());
+        assert!(Token::parse(&format!("{}=", "A".repeat(43))).is_none(), "padding");
+        assert!(Token::parse(&"+".repeat(43)).is_none(), "standard alphabet");
+    }
+
+    #[test]
+    fn cookie_has_the_required_attributes() {
+        let t = Token::generate();
+        let c = session_cookie(&t, 2_592_000);
+        assert!(c.starts_with(&format!("__Host-mb_session={}", t.encode())));
+        for attr in ["HttpOnly", "Secure", "SameSite=Lax", "Path=/", "Max-Age=2592000"] {
+            assert!(c.contains(attr), "{attr}");
+        }
+        assert!(!c.contains("Domain"));
+        assert!(clear_session_cookie().contains("Max-Age=0"));
+    }
+
+    #[test]
+    fn web_reads_the_cookie_and_ignores_a_bearer() {
+        let t = Token::generate();
+        let cookie = format!("theme=dark; __Host-mb_session={}; other=1", t.encode());
+        let p = parts("/s/sidr/teacher/", &[("cookie", &cookie)]);
+        assert_eq!(session_token(&p, Surface::Web), Some(t.clone()));
+        let p = parts("/s/sidr/teacher/", &[("authorization", &format!("Bearer {}", t.encode()))]);
+        assert_eq!(session_token(&p, Surface::Web), None);
+        let p = parts("/s/sidr/teacher/", &[("cookie", "mb_session=abc")]);
+        assert_eq!(session_token(&p, Surface::Web), None, "only the __Host- cookie counts");
+    }
+
+    #[test]
+    fn api_reads_the_bearer_and_ignores_cookies() {
+        let t = Token::generate();
+        let p = parts("/api/v1/me", &[("authorization", &format!("Bearer {}", t.encode()))]);
+        assert_eq!(session_token(&p, Surface::Api), Some(t.clone()));
+        let p = parts("/api/v1/me", &[("authorization", &format!("bearer {}", t.encode()))]);
+        assert_eq!(session_token(&p, Surface::Api), Some(t.clone()));
+        let p = parts("/api/v1/me", &[("authorization", &format!("Basic {}", t.encode()))]);
+        assert_eq!(session_token(&p, Surface::Api), None);
+        let p = parts("/api/v1/me", &[("cookie", &format!("__Host-mb_session={}", t.encode()))]);
+        assert_eq!(session_token(&p, Surface::Api), None, "a cookie never authenticates the API");
+    }
+}

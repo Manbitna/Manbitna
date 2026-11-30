@@ -1,8 +1,8 @@
 // End-to-end and visual tests (009 research R8, 001 tests/e2e). Runs against the native devserver.
 import { defineConfig, devices } from '@playwright/test';
 
-// MB_PORT lets parallel runs (several worktrees, CI shards) use different ports; default 8787.
-const port = process.env.MB_PORT ?? '8787';
+// MANBITNA_PORT moves the devserver and the tests together (default 8787), for parallel checkouts.
+const port = process.env.MANBITNA_PORT ?? '8787';
 
 export default defineConfig({
   testDir: 'tests/e2e',

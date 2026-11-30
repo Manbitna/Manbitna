@@ -7,6 +7,7 @@ description = "Native binary: the app Router plus static/ on localhost:8787, and
 
 [dependencies]
 app = { path = "../app" }
+db = { path = "../db" }
 axum = { version = "0.8", default-features = false, features = ["tokio", "http1"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
 tower-http = { version = "0.7", default-features = false, features = ["fs"] }

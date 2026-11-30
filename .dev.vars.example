@@ -12,3 +12,6 @@ EMAIL_API_KEY=dev
 
 # Origin the app believes it is served from (links in emails, cookies).
 APP_ORIGIN=http://localhost:8787
+
+# "dev" or "staging" serves the /design developer reference; production (and unset) never does.
+ENVIRONMENT=dev

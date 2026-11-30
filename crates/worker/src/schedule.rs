@@ -1,0 +1,211 @@
+//! The scheduled handler's job dispatch table (research R16).
+//!
+//! The Worker has exactly one cron trigger, `*/10 * * * *`. Every tick runs the jobs of
+//! [`Cadence::EveryTick`]; the tick at 02:00 UTC also runs those of [`Cadence::Daily`]. Features
+//! register a job by adding a row to [`JOBS`]; they never add a cron trigger. A job enqueues work
+//! or does a small, chunked step, so a tick stays within the Worker's CPU limit. A failing job is
+//! reported and the others still run.
+//!
+//! The job bodies are in `app::jobs` (testable natively against PostgreSQL); this module decides
+//! which run when. It is free of Workers calls, so the table is tested natively too.
+
+use app::http::{BoxFuture, Db};
+use app::jobs::{self, JobError, UsageSource};
+
+/// When a job runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cadence {
+    /// On every tick (every 10 minutes).
+    EveryTick,
+    /// In the tick that starts at 02:00 UTC, once a day.
+    Daily,
+}
+
+/// What a job receives.
+pub struct JobContext {
+    pub db: Db,
+    /// The tick's scheduled time, Unix milliseconds.
+    pub now_ms: u64,
+}
+
+/// A job's result: a short line for the log (counts, never personal data), or the failure.
+pub type JobResult = Result<String, JobError>;
+
+/// A job: a function from the context to its result.
+pub type JobFn = for<'a> fn(&'a JobContext) -> BoxFuture<'a, JobResult>;
+
+/// One row of the dispatch table.
+pub struct Job {
+    pub name: &'static str,
+    pub cadence: Cadence,
+    pub run: JobFn,
+}
+
+/// The table. 001 registers the three daily jobs; 004's outbox sweep will add an every-tick row.
+pub static JOBS: [Job; 3] = [
+    Job {
+        name: "email_quota_release",
+        cadence: Cadence::Daily,
+        run: email_quota_release,
+    },
+    Job {
+        name: "sign_in_code_purge",
+        cadence: Cadence::Daily,
+        run: sign_in_code_purge,
+    },
+    Job {
+        name: "usage_daily",
+        cadence: Cadence::Daily,
+        run: usage_daily,
+    },
+];
+
+const MINUTE_MS: u64 = 60_000;
+const DAY_MINUTES: u64 = 24 * 60;
+/// The daily tick is the one in [02:00, 02:10) UTC: with ticks 10 minutes apart that is exactly one.
+const DAILY_FROM_MINUTE: u64 = 2 * 60;
+const TICK_MINUTES: u64 = 10;
+
+/// Whether the tick scheduled at `scheduled_ms` (Unix milliseconds) is the daily one.
+pub fn is_daily_tick(scheduled_ms: u64) -> bool {
+    let minute_of_day = (scheduled_ms / MINUTE_MS) % DAY_MINUTES;
+    (DAILY_FROM_MINUTE..DAILY_FROM_MINUTE + TICK_MINUTES).contains(&minute_of_day)
+}
+
+/// The rows of `jobs` due at this tick, in table order.
+pub fn due(jobs: &[Job], scheduled_ms: u64) -> impl Iterator<Item = &Job> {
+    let daily = is_daily_tick(scheduled_ms);
+    jobs.iter().filter(move |job| match job.cadence {
+        Cadence::EveryTick => true,
+        Cadence::Daily => daily,
+    })
+}
+
+/// Runs the due jobs one after another and returns each one's result. One failing job does not
+/// stop the rest.
+pub async fn run_jobs(
+    jobs: &[Job],
+    ctx: &JobContext,
+    scheduled_ms: u64,
+) -> Vec<(&'static str, JobResult)> {
+    let mut results = Vec::new();
+    for job in due(jobs, scheduled_ms) {
+        results.push((job.name, (job.run)(ctx).await));
+    }
+    results
+}
+
+// ---------------------------------------------------------------------------------------------
+// The 001 jobs
+
+fn email_quota_release(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
+    Box::pin(async move {
+        let cleared = jobs::release_quota_holds(&ctx.db, ctx.now_ms).await?;
+        Ok(format!("cleared {cleared} stale invitation holds"))
+    })
+}
+
+fn sign_in_code_purge(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
+    Box::pin(async move {
+        let removed = jobs::purge_sign_in_codes(&ctx.db).await?;
+        Ok(format!("removed {removed} sign-in codes"))
+    })
+}
+
+fn usage_daily(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
+    Box::pin(async move {
+        let stored = jobs::record_daily_usage(&ctx.db, &Figures, ctx.now_ms).await?;
+        Ok(format!("stored {stored} usage figures"))
+    })
+}
+
+/// The day's free-tier figures the Worker can supply (research R14). The request, query and queue
+/// counts come from the Cloudflare analytics API and the email count from the provider; both need
+/// credentials that the deploy does not provision yet (no such secret in `.dev.vars.example`).
+/// Until they do, nothing is stored, and `emails_sent` is kept by the queue consumer itself as it
+/// sends (`app::jobs::deliver_invitation`).
+struct Figures;
+
+impl UsageSource for Figures {
+    fn figures<'a>(
+        &'a self,
+        _day: jobs::NaiveDate,
+    ) -> BoxFuture<'a, Result<Vec<(&'static str, i64)>, JobError>> {
+        Box::pin(async { Ok(Vec::new()) })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const DAY: u64 = 24 * 60 * MINUTE_MS;
+    const BASE: u64 = 20_000 * DAY;
+
+    fn at(hour: u64, minute: u64) -> u64 {
+        BASE + (hour * 60 + minute) * MINUTE_MS
+    }
+
+    #[test]
+    fn exactly_one_tick_a_day_is_the_daily_tick() {
+        let daily: Vec<(u64, u64)> = (0..24)
+            .flat_map(|h| (0..60).step_by(10).map(move |m| (h, m)))
+            .filter(|&(h, m)| is_daily_tick(at(h, m)))
+            .collect();
+        assert_eq!(daily, vec![(2, 0)]);
+        assert!(is_daily_tick(at(2, 9)), "a tick that runs a few minutes late is still the 02:00 one");
+        assert!(!is_daily_tick(at(1, 59)));
+        assert!(!is_daily_tick(at(2, 10)));
+        // The same on another day.
+        assert!(is_daily_tick(at(2, 0) + 400 * DAY));
+    }
+
+    fn noop(_: &JobContext) -> BoxFuture<'_, JobResult> {
+        Box::pin(async { Ok("ok".into()) })
+    }
+
+    fn boom(_: &JobContext) -> BoxFuture<'_, JobResult> {
+        Box::pin(async { Err(JobError("boom".into())) })
+    }
+
+    #[test]
+    fn the_table_registers_the_three_daily_jobs() {
+        let names: Vec<_> = JOBS.iter().map(|j| (j.name, j.cadence)).collect();
+        assert_eq!(
+            names,
+            vec![
+                ("email_quota_release", Cadence::Daily),
+                ("sign_in_code_purge", Cadence::Daily),
+                ("usage_daily", Cadence::Daily),
+            ]
+        );
+        assert_eq!(due(&JOBS, at(3, 0)).count(), 0, "no daily job on an ordinary tick");
+        assert_eq!(due(&JOBS, at(2, 0)).count(), 3);
+    }
+
+    #[test]
+    fn every_tick_jobs_run_on_each_tick_and_daily_ones_once() {
+        let table = [
+            Job { name: "sweep", cadence: Cadence::EveryTick, run: noop },
+            Job { name: "daily", cadence: Cadence::Daily, run: noop },
+        ];
+        let names = |t| due(&table, t).map(|j| j.name).collect::<Vec<_>>();
+        assert_eq!(names(at(5, 30)), vec!["sweep"]);
+        assert_eq!(names(at(2, 0)), vec!["sweep", "daily"]);
+    }
+
+    #[tokio::test]
+    async fn a_failing_job_does_not_stop_the_others() {
+        let table = [
+            Job { name: "first", cadence: Cadence::EveryTick, run: boom },
+            Job { name: "second", cadence: Cadence::EveryTick, run: noop },
+        ];
+        // No job here touches the database, so a handle that cannot connect is enough.
+        let db = Db::single(|| Box::pin(async { Err(db::Error::Data("unused".into())) }));
+        let ctx = JobContext { db, now_ms: at(5, 30) };
+        let results = run_jobs(&table, &ctx, at(5, 30)).await;
+        assert_eq!(results.len(), 2);
+        assert!(results[0].1.is_err());
+        assert_eq!(results[1].1.as_deref().unwrap(), "ok");
+    }
+}

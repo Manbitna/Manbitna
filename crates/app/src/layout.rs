@@ -1,6 +1,6 @@
 //! Variables of the base layout `templates/layouts/base.html` (feature 009 T025).
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::OnceLock;
 
 use crate::assets::SPRITE;
 
@@ -42,8 +42,17 @@ impl Layout {
     }
 
     /// The icon sprite, inlined once per page.
+    ///
+    /// The generated sprite hides itself with a `style` attribute, which the page's CSP
+    /// (`style-src 'self' 'nonce-…'`, no inline attributes) blocks. The same hiding is done with
+    /// the SVG presentation attribute `display="none"`, which CSP does not govern. The proper fix
+    /// is in `tools/tokens` (a class and a rule in base.css); until then this keeps the sprite
+    /// hidden under the CSP.
     pub fn sprite(&self) -> &'static str {
-        SPRITE
+        static SPRITE_FOR_CSP: OnceLock<String> = OnceLock::new();
+        SPRITE_FOR_CSP
+            .get_or_init(|| SPRITE.replacen(r#" style="position:absolute""#, r#" display="none""#, 1))
+            .as_str()
     }
 
     /// URL of the current typeface's web font (preloaded; the other one is never fetched).
@@ -53,17 +62,4 @@ impl Layout {
             _ => "/fonts/readex-pro.woff2",
         }
     }
-}
-
-static NONCE_COUNTER: AtomicU64 = AtomicU64::new(1);
-
-/// Default nonce source: unique per call within the process, not unpredictable. Fine for the
-/// developer reference, which sets no CSP; production replaces it through `Config::nonce`.
-pub fn process_unique_nonce() -> String {
-    let n = NONCE_COUNTER.fetch_add(1, Ordering::Relaxed);
-    // Scramble the counter (splitmix64) so consecutive values do not look sequential.
-    let mut z = n.wrapping_mul(0x9E37_79B9_7F4A_7C15);
-    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-    format!("{:016x}", z ^ (z >> 31))
 }

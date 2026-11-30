@@ -1,0 +1,10 @@
+{% extends "layouts/base.html" %}
+{# Error page of the web surface (feature 001 T028): 403, 404, 410, 429 and 500. Shows no data of
+   the page that was asked for. Uses the empty-state look (components/feedback.html). #}
+{% block content %}
+<div class="empty page page-reading">
+  <h1 class="t-title">{{ title }}</h1>
+  <p class="empty-text t-body">{{ body }}</p>
+  <a class="btn" data-variant="primary" href="/">{{ home_label }}</a>
+</div>
+{% endblock %}

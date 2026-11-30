@@ -1,0 +1,5 @@
+# Cloudflare Workers build (feature 001 research R1). getrandom 0.3 picks its WebAssembly backend
+# from this cfg, which a Cargo feature alone cannot select. Note: setting the RUSTFLAGS environment
+# variable replaces this value, so a build that sets RUSTFLAGS must repeat the flag.
+[target.wasm32-unknown-unknown]
+rustflags = ["--cfg", "getrandom_backend=\"wasm_js\""]

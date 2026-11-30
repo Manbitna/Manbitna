@@ -1,0 +1,79 @@
+//! The real dispatch table against PostgreSQL (feature 001 T030, research R16): the daily jobs
+//! run in the 02:00 UTC tick and only there. Skips without `DATABASE_URL_OWNER` unless
+//! `MANBITNA_REQUIRE_DB=1`.
+
+use std::sync::Arc;
+
+use access_tests::{TestDb, seed::ids};
+use app::http::{BoxFuture, Db, Holder, Lease, Source};
+use db::tokio_postgres::Client;
+use manbitna_worker::schedule::{JOBS, JobContext, run_jobs};
+
+struct TestSource(Arc<TestDb>);
+struct TestHolder(Client);
+
+impl Holder for TestHolder {
+    fn get(&self) -> &Client {
+        &self.0
+    }
+    fn get_mut(&mut self) -> &mut Client {
+        &mut self.0
+    }
+}
+
+impl Source for TestSource {
+    fn lease(&self) -> BoxFuture<'_, db::Result<Lease>> {
+        Box::pin(async move { Ok(Lease::new(TestHolder(self.0.app().await))) })
+    }
+}
+
+const DAY: u64 = 24 * 60 * 60 * 1000;
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn daily_jobs_run_in_the_0200_tick_and_only_there() {
+    let Some(test_db) = TestDb::start().await else { return };
+    let test_db = Arc::new(test_db);
+    let db = Db::new(TestSource(test_db.clone()));
+
+    // Something for each job to do: an old sign-in code, and a revoked invitation still labelled queued.
+    test_db
+        .owner
+        .execute(
+            "INSERT INTO sign_in_codes (id, email, code_hmac, created_at, expires_at) \
+             VALUES (app.uuid_v7(), 'old@example.test', sha256('x'::bytea), now() - interval '2 days', now() - interval '2 days' + interval '10 minutes')",
+            &[],
+        )
+        .await
+        .unwrap();
+    test_db
+        .owner
+        .execute(
+            "UPDATE invitations SET status = 'revoked', revoked_at = now(), queued_until = now() + interval '1 hour' WHERE id = $1",
+            &[&ids::INVITATION_SIDR],
+        )
+        .await
+        .unwrap();
+    let count = |sql: &'static str| {
+        let test_db = test_db.clone();
+        async move { test_db.owner.query_one(sql, &[]).await.unwrap().get::<_, i64>(0) }
+    };
+
+    // An ordinary tick (03:00): nothing is due.
+    let base = 20_000 * DAY;
+    let ordinary = base + 3 * 3_600_000;
+    let ctx = JobContext { db: db.clone(), now_ms: ordinary };
+    assert!(run_jobs(&JOBS, &ctx, ordinary).await.is_empty());
+    assert_eq!(count("SELECT count(*) FROM sign_in_codes").await, 1);
+
+    // The 02:00 tick runs all three, and each succeeds.
+    let daily = base + 2 * 3_600_000;
+    let ctx = JobContext { db, now_ms: daily };
+    let results = run_jobs(&JOBS, &ctx, daily).await;
+    let names: Vec<_> = results.iter().map(|(n, _)| *n).collect();
+    assert_eq!(names, vec!["email_quota_release", "sign_in_code_purge", "usage_daily"]);
+    for (name, result) in &results {
+        assert!(result.is_ok(), "{name}: {result:?}");
+    }
+    assert_eq!(count("SELECT count(*) FROM sign_in_codes").await, 0);
+    assert_eq!(count("SELECT count(*) FROM invitations WHERE queued_until IS NOT NULL").await, 0);
+}

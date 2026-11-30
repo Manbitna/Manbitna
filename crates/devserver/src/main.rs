@@ -2,15 +2,19 @@
 //!
 //! ```text
 //! devserver                      serve the app Router and static/ on http://localhost:8787
-//!                                (set MB_PORT to use another port, e.g. for parallel test runs)
 //! devserver snapshot <path>      write the self-contained /design snapshot to <path>
 //! ```
 //!
 //! With `DATABASE_URL_APP` set (a `postgres://` URL of the `manbitna_app` role, for example
 //! `postgres://manbitna_app@localhost/manbitna`), the server connects a local pool
-//! (deadpool-postgres) and adds it to the router as `Extension<deadpool_postgres::Pool>`: the
-//! devserver's counterpart of the Worker's per-request Hyperdrive connection (feature 001 T031).
-//! Without it, nothing needs a database and `/design` is served as before.
+//! (deadpool-postgres) and adds it to the router as `Extension<app::http::Db>`: the devserver's
+//! counterpart of the Worker's per-request Hyperdrive connection (feature 001 T031, T028). Without
+//! it, nothing needs a database and `/design` is served as before.
+//!
+//! `Extension<app::services::Services>` is always present, with local stand-ins: emails print to
+//! this console (the dev mailer; invitations skip the queue and the daily quota), logos stay in
+//! memory, and sign-in codes are not rate limited. `OTP_PEPPER` comes from the environment; without
+//! it a random one lives for this run.
 //!
 //! Static files are served at the site root (`/css/tokens.css`, `/fonts/…`, `/icons.svg`), the
 //! same URLs Workers Static Assets serves from `static/` in production. Run it from the
@@ -19,11 +23,20 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use std::sync::Arc;
+
 use app::Config;
 use app::design::SnapshotAssets;
+use app::http::{BoxFuture, Db, Holder, Lease, Source};
+use app::mail::{
+    DevMailer, EmailQueue, InvitationSender, Mailer, QueueError, QueuedInvitation, Quota,
+    render_invitation,
+};
+use app::services::{MemoryLogoStore, Services, Settings, Unlimited};
 use base64::Engine as _;
 use tower_http::services::ServeDir;
 
+/// Default listen address; `MANBITNA_PORT` overrides the port (parallel checkouts, tests).
 const DEFAULT_PORT: &str = "8787";
 
 fn repo_root() -> PathBuf {
@@ -63,6 +76,77 @@ fn snapshot(root: &Path, out: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// The devserver's `Db`: one pooled connection per lease.
+struct PoolSource(deadpool_postgres::Pool);
+
+struct PoolHolder(deadpool_postgres::Object);
+
+impl Holder for PoolHolder {
+    fn get(&self) -> &tokio_postgres::Client {
+        &self.0
+    }
+    fn get_mut(&mut self) -> &mut tokio_postgres::Client {
+        &mut self.0
+    }
+}
+
+impl Source for PoolSource {
+    fn lease(&self) -> BoxFuture<'_, db::Result<Lease>> {
+        Box::pin(async move {
+            let object = self
+                .0
+                .get()
+                .await
+                .map_err(|e| db::Error::Data(format!("pool: {e}")))?;
+            Ok(Lease::new(PoolHolder(object)))
+        })
+    }
+}
+
+/// Sends invitations at once through the dev mailer: no queue, no quota.
+struct InlineQueue(DevMailer);
+
+impl EmailQueue for InlineQueue {
+    fn enqueue<'a>(
+        &'a self,
+        message: &'a QueuedInvitation,
+        _delay_secs: u32,
+    ) -> BoxFuture<'a, Result<(), QueueError>> {
+        Box::pin(async move {
+            let email = render_invitation(
+                &message.to,
+                &message.content,
+                Some(message.invitation_id.to_string()),
+            )
+            .map_err(|e| QueueError(e.to_string()))?;
+            self.0
+                .send(&email)
+                .await
+                .map_err(|e| QueueError(e.to_string()))
+        })
+    }
+}
+
+fn services(port: &str) -> Services {
+    let mailer = DevMailer::stdout();
+    let pepper = std::env::var("OTP_PEPPER").unwrap_or_else(|_| {
+        app::http::random_bytes::<16>()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect()
+    });
+    Services {
+        settings: Settings {
+            app_origin: format!("http://localhost:{port}"),
+            otp_pepper: pepper,
+        },
+        mailer: Arc::new(mailer.clone()),
+        invitations: InvitationSender::new(Arc::new(InlineQueue(mailer)), Quota::default()),
+        logos: Arc::new(MemoryLogoStore::default()),
+        code_limiter: Arc::new(Unlimited),
+    }
+}
+
 /// The local pool, when `DATABASE_URL_APP` is set. A set but unusable URL is an error: someone asked
 /// for a database.
 async fn connect_pool() -> Result<Option<deadpool_postgres::Pool>, String> {
@@ -93,12 +177,14 @@ async fn serve(root: &Path) -> Result<(), String> {
         design_reference: true,
         ..Config::default()
     };
-    let mut router = app::router(config).fallback_service(ServeDir::new(root.join("static")));
+    let port = std::env::var("MANBITNA_PORT").unwrap_or_else(|_| DEFAULT_PORT.to_string());
+    let mut router = app::router(config)
+        .fallback_service(ServeDir::new(root.join("static")))
+        .layer(axum::Extension(services(&port)));
     match connect_pool().await? {
-        Some(pool) => router = router.layer(axum::Extension(pool)),
+        Some(pool) => router = router.layer(axum::Extension(Db::new(PoolSource(pool)))),
         None => println!("devserver: DATABASE_URL_APP is not set; running without a database"),
     }
-    let port = std::env::var("MB_PORT").unwrap_or_else(|_| DEFAULT_PORT.to_string());
     let addr = format!("127.0.0.1:{port}");
     let listener = tokio::net::TcpListener::bind(&addr)
         .await

@@ -1,0 +1,93 @@
+//! Manbitna on Cloudflare Workers (feature 001 T030).
+//!
+//! Three entry points share the `app` crate and the `db` crate, which know nothing of Workers:
+//!
+//! - **fetch**: serves the `app` router. A Hyperdrive connection opens per request, on first use,
+//!   and reaches handlers as `Extension<Db>`; the platform services (mail, queue, R2, rate limit,
+//!   secrets) as `Extension<Services>` (research R1, R2).
+//! - **queue**: the `EMAIL_QUEUE` consumer ([`consumer`]), invitations within the daily email
+//!   quota (research R5).
+//! - **scheduled**: the one `*/10 * * * *` cron, dispatching jobs from the table in [`schedule`]
+//!   (research R16).
+//!
+//! Build with `cargo build -p worker@0.1.0 --target wasm32-unknown-unknown --release`, or bundle
+//! with `worker-build --release` from this directory (`wrangler.dev.jsonc` runs `worker-build
+//! --dev`). The package is `worker`, like the SDK it depends on, so `-p worker` alone is ambiguous
+//! to Cargo: name the version.
+//!
+//! Secrets and variables come from the Worker's `env` (`.dev.vars` locally): `OTP_PEPPER`,
+//! `EMAIL_API_KEY` (`dev` prints emails to the console), `APP_ORIGIN`, and `ENVIRONMENT`.
+
+use app::mail::QueuedInvitation;
+use tower_service::Service;
+use worker::{Context, Env, HttpRequest, MessageBatch, ScheduleContext, ScheduledEvent, event};
+
+mod adapters;
+mod consumer;
+mod runtime;
+pub mod schedule;
+
+#[event(start)]
+fn start() {
+    console_error_panic_hook::set_once();
+}
+
+#[event(fetch)]
+async fn fetch(
+    req: HttpRequest,
+    env: Env,
+    _ctx: Context,
+) -> worker::Result<axum::http::Response<axum::body::Body>> {
+    let (parts, body) = req.into_parts();
+    let mut req = axum::http::Request::from_parts(parts, axum::body::Body::new(body));
+    // Pages that need neither the database nor a service still work without them; the others
+    // fail with a 500 (a missing extension) and the log says which binding is missing.
+    match runtime::db(&env) {
+        Ok(db) => {
+            req.extensions_mut().insert(db);
+        }
+        Err(e) => worker::console_error!("database unavailable: {e}"),
+    }
+    match runtime::services(&env) {
+        Ok(services) => {
+            req.extensions_mut().insert(services);
+        }
+        Err(e) => worker::console_error!("services unavailable: {e}"),
+    }
+    let mut router = runtime::router(&env);
+    match router.call(req).await {
+        Ok(response) => Ok(response),
+        Err(never) => match never {},
+    }
+}
+
+#[event(queue)]
+async fn queue(
+    batch: MessageBatch<QueuedInvitation>,
+    env: Env,
+    _ctx: Context,
+) -> worker::Result<()> {
+    consumer::handle(batch, env).await
+}
+
+#[event(scheduled)]
+async fn scheduled(event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
+    let scheduled_ms = event.schedule() as u64;
+    let db = match runtime::db(&env) {
+        Ok(db) => db,
+        Err(e) => {
+            worker::console_error!("scheduled: no database binding: {e}");
+            return;
+        }
+    };
+    let ctx = schedule::JobContext {
+        db,
+        now_ms: scheduled_ms,
+    };
+    for (name, result) in schedule::run_jobs(&schedule::JOBS, &ctx, scheduled_ms).await {
+        match result {
+            Ok(summary) => worker::console_log!("job {name}: {summary}"),
+            Err(e) => worker::console_error!("job {name} failed: {e}"),
+        }
+    }
+}

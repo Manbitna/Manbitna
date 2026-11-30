@@ -7,6 +7,7 @@
 //! - [`audit`]: `audit()` and `audit_many()` write the audit trail in the same transaction.
 //! - [`persons`]: persons with their normalised search column.
 //! - [`auth`]: single sign-out and the daily sign-in code purge.
+//! - [`invitations`]: delivery bookkeeping (queued hold, `sent_at`) of invitation emails.
 //! - [`usage`]: daily free-tier usage (operator or system transactions only).
 //!
 //! All statements use `query_typed` (unnamed, parameter types declared): no Prepare round trip.
@@ -16,6 +17,7 @@
 pub mod audit;
 pub mod auth;
 pub mod context;
+pub mod invitations;
 pub mod persons;
 pub mod usage;
 

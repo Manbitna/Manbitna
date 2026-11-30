@@ -8,6 +8,7 @@ members = [
     "crates/i18n",
     "tools/i18n-export",
     "crates/app",
+    "crates/worker",
     "crates/devserver",
     "tools/tokens",
     "tools/brand",
