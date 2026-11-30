@@ -21,8 +21,9 @@ Technical approach (constitution v1.3.0):
   server-rendered Askama + htmx pages to browsers and a JSON API (OpenAPI) to a native Android
   app.
 - **Data**: Neon PostgreSQL reached through Hyperdrive. Every request runs in a transaction
-  that sets the school context, and row-level security enforces tenant isolation in the
-  database.
+  that begins with an entry function writing the school context into an owner-only table keyed
+  by the transaction (so SQL running as the app role cannot forge it), and row-level security
+  enforces tenant isolation in the database (research R2).
 - **Portability**: business rules and SQL live in plain Rust crates. The same axum router
   runs natively for tests and as a fallback host.
 
@@ -37,7 +38,8 @@ Technical approach (constitution v1.3.0):
 **Primary Dependencies**:
 - Rust:
   - `worker` 0.9 (features `http`, `axum`, `tokio-postgres`, `queue`), `axum` 0.8,
-    `tokio-postgres` 0.7 (`js`);
+    `tokio-postgres` 0.7 (`js` on Workers), `deadpool-postgres` (devserver pool; handlers get
+    an `Extension<Db>` on both hosts, research R1);
   - `askama`, `fluent-bundle`, `uuid` (v7);
   - `sha2`/`hmac`, `serde`.
 - Web: htmx 2 (vendored static file).
@@ -95,7 +97,7 @@ Technical approach (constitution v1.3.0):
 | Principle / section | How this plan complies | Status |
 |---|---|---|
 | I. Arabic first, RTL | Arabic Fluent catalog is the source. `dir="rtl"` layouts with CSS logical properties. `<bdi>` for emails/IDs. Compose layouts default to RTL. Digit, date and Hijri settings honoured. Arabic copy review is part of done. | ✅ |
-| II. One school, one tenant | `school_id` on every tenant table. RLS with `FORCE ROW LEVEL SECURITY`. The app role has no `BYPASSRLS`. The school context is set per transaction. Composite foreign keys. Isolation tests with two fixture schools. | ✅ |
+| II. One school, one tenant | `school_id` on every tenant table. RLS with `FORCE ROW LEVEL SECURITY`. The app role has no `BYPASSRLS`. The school context is written per transaction by the entry functions into a table the app role cannot write, so it cannot be forged with `set_config` (migration 0008; research R2). Composite foreign keys. Isolation tests with two fixture schools. | ✅ |
 | III. Access follows relationships | A policy crate evaluates memberships, grants and assignments on every request. Sensitive permissions are separate grants. Access matrix with negative cases. Explicit context switching. | ✅ |
 | IV. History preserved | Memberships and grants end with a date and reason instead of being deleted. An append-only audit table is written in the same transaction. | ✅ |
 | V. Money ledger | No money in 001. Salary and tuition permissions are defined here as separate grants. | ✅ n/a |
@@ -142,7 +144,8 @@ crates/
 │                             #   bidi helpers. No I/O.
 ├── i18n/                     # Fluent bundles (embeds locales/*.ftl), message lookup, formatting.
 ├── db/                       # tokio-postgres repositories, request context (`app.begin_request`),
-│                             #   audit writer. Depends only on tokio-postgres.
+│                             #   audit writer, sign-out and code purge, usage functions, persons
+│                             #   (writes `name_search`). Depends on tokio-postgres, `domain` and `arabic`.
 ├── app/                      # axum Router: web pages (Askama templates in crates/app/templates/),
 │   └── templates/            #   JSON API `/api/v1`, auth extractors, CSRF/Origin checks. Generic over
 │                             #   ports: Mailer, Clock, FileStore, Queue.
@@ -155,7 +158,8 @@ static/                       # htmx.min.js (vendored); tokens.css, base.css, co
                               #   fonts, icons sprite and manifest.webmanifest from 009; sw.js arrives
                               #   with 004/005 (offline register, web push)
 tools/
-├── migrate/                  # Rust CLI applying migrations over a direct (non-Hyperdrive) connection
+├── migrate/                  # Rust forward-only runner (replaces refinery, research R13) applying
+│                             #   migrations over a direct (non-Hyperdrive) connection
 ├── seed/                     # Fictional fixture schools (مدرسة السدر + a second school)
 └── i18n-export/              # Fluent → Android strings.xml / plurals
 tests/

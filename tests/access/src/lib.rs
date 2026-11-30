@@ -48,6 +48,37 @@ pub const GLOBAL_TABLES: [&str; 6] = [
     "schema_migrations",
 ];
 
+/// The only functions of schema `app` that `manbitna_app` may execute: the entry functions of the
+/// data model, the request-context readers and the helpers that policies, defaults and constraints
+/// call as the invoker. Anything else (the private helpers, `app.start_session` above all) is
+/// owner-only. A feature that adds a function for the app role adds it here, in the same change as
+/// its `GRANT EXECUTE`; a new function that is not granted must `REVOKE EXECUTE ... FROM PUBLIC`.
+pub const APP_CALLABLE_FUNCTIONS: [&str; 23] = [
+    "accept_invitation",
+    "active_school_ids",
+    "begin_job",
+    "begin_operator_request",
+    "begin_request",
+    "can_manage_school",
+    "current_account_id",
+    "current_actor_kind",
+    "current_actor_role",
+    "current_membership_id",
+    "current_permissions",
+    "current_person_id",
+    "current_school_id",
+    "my_memberships",
+    "purge_sign_in_codes",
+    "record_usage",
+    "request_sign_in_code",
+    "revoke_sessions",
+    "sign_out",
+    "usage_summary",
+    "uuid_v7",
+    "valid_weekend_days",
+    "verify_sign_in_code",
+];
+
 /// Fixture memberships that can sign in, with their school.
 pub const ACTIVE_MEMBERSHIPS: [(&str, Uuid, Uuid); 6] = [
     ("Sidr director", ids::MEMBERSHIP_SIDR_DIRECTOR, ids::SIDR),

@@ -15,8 +15,13 @@ Rationale / Alternatives considered**.
   socket. It opens a `tokio_postgres` client on it with `Config::connect_raw(socket, NoTls)`.
   TLS to Neon is terminated by Hyperdrive.
 - The connection future runs with `wasm_bindgen_futures::spawn_local`.
-- The client is handed to the axum router through a request extension
-  (`Extension<Arc<tokio_postgres::Client>>`).
+- The client is handed to the axum router through a request extension, `Extension<Db>`. `Db` is
+  a small type of `crates/app` that hands out a `&mut tokio_postgres::Client` for the length of
+  one transaction (`db::context::begin_request` and `begin_job` take `&mut Client`, because
+  `Client::transaction()` needs exclusive access). On the Worker it owns the per-request client
+  opened above. On `devserver` it wraps a `deadpool_postgres` pool and checks one connection out
+  per request. An `Extension<Arc<Client>>` cannot do this: `Arc` gives only `&Client`, which
+  cannot open a transaction, and every request needs one (R2).
 
 **Evidence (compile-level spike, 2026-11-30, in a scratch crate outside the repo)**:
 - **Source check.** Downloaded `worker` 0.9.0 (published 2026-11-11) from crates.io and read
@@ -26,17 +31,20 @@ Rationale / Alternatives considered**.
   - `tokio-postgres` 0.7 is an optional dependency with its `js` feature (WebAssembly);
   - `axum` 0.8 and `queue` features exist, plus a rate-limit binding.
 - **Build check.** A crate with worker + axum + tokio-postgres (transaction,
-  `query_typed`, `set_config(..., true)`) + Askama + Fluent (Arabic plural rules) + UUIDv7 +
+  `query_typed`, a transaction-local setting) + Askama + Fluent (Arabic plural rules) + UUIDv7 +
   HMAC built for `wasm32-unknown-unknown` with no errors.
 - **Size check.** The optimised binary is 1.50 MB raw and **469 KB gzip**, against the
   Workers Free limit of 3 MB compressed: about 85% headroom.
 - **Portability check.** `tokio_postgres::Client` is `Send + Sync` on wasm32. An axum handler
-  that only knows `Extension<Arc<Client>>` compiles without `#[worker::send]`. So the `app`
-  crate stays free of any Workers dependency (constitution v1.2.0).
+  that only knows a shared `Arc<Client>` compiles without `#[worker::send]`. The spike did not
+  open a transaction through it; the design therefore uses `Extension<Db>` (above), which can.
+  Either way the `app` crate stays free of any Workers dependency (constitution v1.2.0).
 
 **Still to prove at runtime**: the first implementation task, T001, needs a Cloudflare and a
 Neon account. It must show:
-- a transaction with `SET LOCAL` and RLS works through Hyperdrive's transaction pooling;
+- a transaction that calls `app.begin_request` and then an RLS-protected query works through
+  Hyperdrive's transaction pooling, with the context table of R2 and the connection swapped
+  between transactions;
 - CPU time per request stays ≤ 5 ms in Workers observability;
 - the query count per request matches R2.
 
@@ -59,10 +67,65 @@ free tier, with a native connection pool to Neon. Nothing in `domain`, `db` or `
   `SECURITY DEFINER` function:
   - checks the session (exists, not revoked, not expired, idle timeout per R4) and that the
     membership is active and belongs to the session's account;
-  - sets `app.school_id`, `app.account_id`, `app.person_id` and `app.role` with
-    `set_config(..., true)`, which is transaction-local and so safe under pooling;
+  - writes the request context (school, account, person, membership, role, permissions, actor
+    kind) into `app.request_context`, an owner-only table keyed by the transaction id (see
+    "Where the context lives" below), which is transaction-scoped and so safe under pooling;
   - touches `last_seen_at` at most once per 5 minutes;
   - returns the actor: account, membership, role, permissions and school settings.
+- **Where the context lives (migration 0008).** The first version kept the context in
+  transaction-local settings (`set_config('app.school_id', ..., true)`). That isolates schools
+  against application bugs but not against SQL injection: any SQL running as `manbitna_app` can
+  call `set_config` itself. No security decision may read a setting. Instead:
+  - `app.request_context` is an `UNLOGGED` table owned by the owner role, keyed by
+    `pg_current_xact_id()` (`xid8`). `manbitna_app` has no privilege on it; RLS is on with no
+    policy. Only `begin_request`, `begin_job` and `begin_operator_request` write it, after their
+    checks, and a second write in the same transaction raises, so injected SQL cannot switch the
+    school of a running request.
+  - `app.current_school_id()`, `current_account_id()`, `current_person_id()`,
+    `current_membership_id()`, `current_actor_role()`, `current_permissions()`,
+    `current_actor_kind()` and `can_manage_school()` are `SECURITY DEFINER`, `STABLE`, with
+    `search_path = pg_catalog, pg_temp`. They read the row whose key is
+    `pg_current_xact_id_if_assigned()` and return NULL when there is none (a transaction that
+    never wrote a context has no id yet, so this does not even assign one). Policies call them as
+    `(SELECT app.current_school_id())`, so PostgreSQL evaluates the call once per query. They are
+    `PARALLEL UNSAFE` because that id function is.
+  - `TEMPORARY` is revoked from `PUBLIC` and `manbitna_app` on the database, and `manbitna_app` has
+    no `CREATE` on `app` or `public`, so it can neither create the table nor plant a same-named
+    object where a name might resolve. The readers also schema-qualify the table and put
+    `pg_catalog` first.
+  - The sweep: every write deletes rows of transactions that are no longer in progress
+    (`pg_xact_status`, with `FOR UPDATE SKIP LOCKED` so concurrent requests never wait on each
+    other), so the table holds about one row per transaction in flight. A row that outlives its
+    transaction is harmless: its key is never reused (`xid8` is 64-bit and epoch-extended).
+  - **Why a table keyed by the transaction rather than a temporary table.** A temporary table with
+    `ON COMMIT DELETE ROWS`, created by the definer function, was the alternative. It is bound to
+    the *connection*: it exists only on connections that happened to create it, vanishes when a
+    pooler resets the session (`DISCARD ALL`), and then has to be created again in each
+    transaction, which writes to the catalog (`pg_class`, `pg_attribute`, `pg_type`) and bloats it
+    under load. The readers would also need dynamic SQL to survive its absence. Keying by the
+    transaction id needs no per-connection state at all. Its costs are one small insert per
+    request (not WAL-logged, being `UNLOGGED`; the transaction gets an id, so its commit writes a
+    commit record) and the sweep.
+  - **Why it holds under Hyperdrive.** Hyperdrive pools in transaction mode: the server connection
+    is lent for one transaction, and the next transaction of the same request, or of another
+    request, may run on a different connection. The context row is written inside the transaction
+    that uses it and is found by that transaction's own id, which is the same on whatever
+    connection it runs and different from every other transaction's. Nothing is read from the
+    connection (no session setting, no temporary object, no prepared statement), and a transaction
+    that did not call an entry function has no row and sees nothing, even on a connection a
+    privileged request used a moment ago. The access suite runs concurrent transactions on
+    separate connections and swaps connections between transactions to check this.
+  - **Residual risk (stated).** `begin_job` and the other entry functions stay executable by
+    `manbitna_app`, because the Worker calls them. Injected SQL that can start its own transaction
+    (`COMMIT; BEGIN; SELECT app.begin_job(...)`) could still enter a school as a system job. The
+    one-write rule stops it from switching inside a request, not from beginning a new
+    transaction. Closing that needs a separate login role for jobs or a shared secret checked by
+    the function; parameterised queries (`query_typed` everywhere) remain the first line.
+  - **`EXECUTE` is closed by default.** `ALTER DEFAULT PRIVILEGES IN SCHEMA app REVOKE EXECUTE ... FROM
+    PUBLIC` in migration 0001 never worked, because a schema-level default cannot remove the
+    built-in one. Until 0008 the private helpers (`app.start_session` among them) were
+    executable by `manbitna_app`. Migration 0008 revokes them, and the access suite checks that
+    `manbitna_app` executes exactly the functions in `APP_CALLABLE_FUNCTIONS`.
 - **Query budget.** Typical request: `BEGIN`, `begin_request`, 1–2 queries, `COMMIT` = 4–5
   queries. Unauthenticated pages skip the transaction.
 - **Driver usage.** Use `query_typed` everywhere: unnamed statements with declared parameter
@@ -75,9 +138,13 @@ free tier, with a native connection pool to Neon. Nothing in `domain`, `db` or `
 - Bundling the session check and the context setting into one function keeps us within
   ≤ 5 round trips. At ~5 queries per request, the 100k queries/day cap allows ~20k requests a
   day, far above one pilot school.
-- Transaction-local settings can't leak to another tenant on a pooled connection.
+- A context keyed by the transaction can't leak to another tenant on a pooled connection, and
+  `manbitna_app` can't write it.
 
 **Alternatives considered**:
+- **Transaction-local settings (`set_config(..., true)`)**: correct under pooling, but forgeable
+  by any SQL running as `manbitna_app`. Used in the first version of 0007; replaced by 0008.
+- **A per-connection temporary table**: see "Why a table keyed by the transaction" above.
 - **Session-level `SET`**: leaks between tenants under transaction pooling. Rejected.
 - **A CTE that sets the context and queries in one statement**: evaluation order isn't
   guaranteed for RLS. Rejected.
@@ -95,9 +162,9 @@ free tier, with a native connection pool to Neon. Nothing in `domain`, `db` or `
     only the grants it needs.
 - **Tenant tables.** Every table carrying `school_id`:
   - has `ENABLE` + `FORCE ROW LEVEL SECURITY`;
-  - uses the policy `USING (school_id = app.current_school_id())`, where the helper reads
-    `current_setting('app.school_id', true)` and returns NULL when unset, so nothing is
-    visible;
+  - uses the policy `USING (school_id = (SELECT app.current_school_id()))`, where the helper
+    reads the transaction's row of `app.request_context` (R2) and returns NULL when there is
+    none, so nothing is visible;
   - uses composite foreign keys `(school_id, id)`, so a row can't reference another school's
     row.
 - **Global tables** (`accounts`, `auth_sessions`, `sign_in_codes`, `platform_operators`):
@@ -420,8 +487,17 @@ parity costs screens, not logic.
 ## R13. Migrations, IDs and time
 
 **Decision**:
-- **Migrations.** Numbered plain-SQL files in `migrations/`, applied by `tools/migrate` (a Rust
-  CLI using `refinery` over a direct Neon connection, not Hyperdrive) as `manbitna_owner`.
+- **Migrations.** Numbered plain-SQL files in `migrations/`, applied by `tools/migrate` (a small
+  custom forward-only Rust runner over a direct Neon connection, not Hyperdrive) as
+  `manbitna_owner`.
+  - The runner replaces `refinery`, which this decision first named. `refinery` accepts only
+    file names of the form `V1__name.sql` (and `U`/`R` variants), while the tasks fix the names
+    as `0001_roles_and_helpers.sql` and so on. Renaming files to suit the tool would break the
+    numbering every task and document refers to, and the runner is small: each file in its own
+    transaction together with its row in `schema_migrations`, a checksum per applied file, an
+    advisory lock against concurrent runs, and a refusal when an applied file changed or went
+    missing, or a new file is older than one already applied. It also serves `seed` and the
+    access-test harness (`tools/migrate/src/lib.rs`).
   - Migrations are forward-only.
   - Neon branches are used for preview and testing.
 - **IDs.** UUIDv7, generated in Rust (time-ordered, index-friendly). Schools also get a
@@ -432,6 +508,8 @@ parity costs screens, not logic.
 **Rationale**: plain SQL keeps RLS, exclusion constraints and functions first-class.
 
 **Alternatives considered**:
+- **`refinery`** (the first choice): file-name convention incompatible with the numbering, see
+  above.
 - **sqlx migrations**: sqlx doesn't run on WebAssembly, and two drivers would be confusing.
 - **dbmate**: an extra Go binary.
 
@@ -455,7 +533,9 @@ parity costs screens, not logic.
   context-switch screens in RTL.
 - **Budget monitoring.**
   - Requests, queries and email counts per day go to a small `usage_daily` table, updated by
-    a Cron Trigger from Cloudflare analytics and the email provider.
+    a Cron Trigger from Cloudflare analytics and the email provider. The table has no grant to
+    `manbitna_app`: the job writes with `app.record_usage` and the operator console reads with
+    `app.usage_summary`, both refused outside an operator or system transaction (migration 0008).
   - An alert fires in the operator console at 70% of any free limit, which is the trigger
     for the recorded upgrade decision.
 
@@ -478,7 +558,9 @@ part of the design.
   chunked steps, so each tick stays within the Worker CPU limit.
 
 Features register jobs in the table; they never add cron triggers. System jobs enter the database
-through `app.begin_job(school_id)` and iterate over `app.active_school_ids()`.
+through `app.begin_job(school_id)` and iterate over `app.active_school_ids()`. The daily sign-in
+code cleanup is `app.purge_sign_in_codes()` (no school needed). `usage_daily` is written with
+`app.record_usage` inside a `begin_job` transaction.
 
 **Rationale**: Cloudflare Workers Free allows 5 cron triggers per account, and staging and
 production share the account. One trigger per Worker leaves room for both environments and

@@ -241,10 +241,7 @@ async fn school(
     invitation: (Uuid, Uuid, &str, &str),
     support_grant: Uuid,
 ) -> Result<()> {
-    // The school's own context, as the application sets it (FORCE RLS applies to the owner).
-    tx.execute("SELECT set_config('app.school_id', $1, true)", &[&s.id.to_string()])
-        .await?;
-
+    // The owner role has its own policy on every tenant table, so no request context is needed.
     let languages: Vec<String> = s.enabled_languages.iter().map(|l| l.to_string()).collect();
     tx.execute(
         "INSERT INTO public.schools (id, slug, name_ar, name_latin, status, timezone, currency, \

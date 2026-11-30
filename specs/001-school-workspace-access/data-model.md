@@ -9,11 +9,17 @@
 - **Tenant tables**:
   - carry `school_id uuid NOT NULL`;
   - have `ENABLE` + `FORCE ROW LEVEL SECURITY` with the policy
-    `school_id = app.current_school_id()`;
+    `school_id = (SELECT app.current_school_id())` (the sub-select makes PostgreSQL evaluate the
+    function once per query), created by `app.enable_tenant_rls`;
   - expose `UNIQUE (school_id, id)` so other tenant tables reference them with composite
     foreign keys `(school_id, x_id)`.
 - **Global tables** are never granted to `manbitna_app`. They are reached only through the
   `SECURITY DEFINER` functions listed at the end.
+- **Request context**: which school, role and permissions a transaction acts for is stored in an
+  owner-only table that `manbitna_app` cannot write, not in settings (see "Request context"
+  below). No security decision reads a setting.
+- **Extensions**, all created in migration 0001: `citext` (email addresses), `pg_trgm` (Arabic
+  person-name search) and `btree_gist` (range exclusion constraints of features 002–004).
 - **Date ranges** are half-open everywhere, `[starts_on, ends_on)`: `ends_on` is the first day not
   covered, and `NULL` means open-ended. Range exclusion constraints use the `btree_gist` extension,
   created in the first migration for every feature.
@@ -95,7 +101,7 @@ extend persons with student, guardian and staff details.
 | id, school_id | uuid | |
 | name_ar | text | Required unless `name_latin` is given; stored exactly as entered |
 | name_latin | text? | |
-| name_search | text | Generated: `arabic.normalise(name_ar) ‖ ' ' ‖ lower(name_latin)`; GIN `pg_trgm` index |
+| name_search | text | Stored column, not a generated one: `arabic::normalise(name_ar) ‖ ' ' ‖ lower(name_latin)` is computed in Rust (`crates/arabic`), which PostgreSQL cannot call, and written by `db::persons` on every insert and name change. GIN `pg_trgm` index. Search only; names are stored as entered |
 | email | citext? | Invitation and sign-in address; one person per email per school |
 | archived_at | timestamptz? | |
 
@@ -126,7 +132,7 @@ Links an account (once accepted) and a person to one school with one role.
 | starts_on | date | |
 | ends_on | date? | Set when ended; the first day without the role (half-open) |
 | ended_reason | text? | Required when ended |
-| created_by | uuid | Membership that created it |
+| created_by | uuid? | Membership that created it. NULL for the first director of a school, whom the platform provisions (feature 008); the audit trail names that actor |
 
 - **Uniqueness**: at most one non-ended membership per `(school_id, person_id, role)`. A person
   can hold several roles (teacher + guardian = two memberships, FR-014).
@@ -146,14 +152,15 @@ Links an account (once accepted) and a person to one school with one role.
 | Field | Type | Rules |
 |---|---|---|
 | id, school_id | uuid | |
-| membership_id | uuid | The pending membership being offered |
+| membership_id | uuid | The pending membership being offered. Its `starts_on` and `ends_on` are the membership window the inviter chose (default: starts on acceptance, open-ended); feature 004 uses a window for external substitutes |
 | email | citext | Copied from the person at send time |
 | token_hash | bytea | SHA-256 of the 32-byte token; unique |
 | status | invitation_status | |
-| expires_at | timestamptz | `created_at + 7 days` |
+| created_at | timestamptz | When the invitation was made |
+| expires_at | timestamptz | `created_at + 7 days`, set by the caller from the domain rule |
 | queued_until | timestamptz? | Set when the daily email quota is used (research R5) |
 | sent_at, accepted_at, revoked_at | timestamptz? | |
-| created_by, revoked_by | uuid? | Memberships |
+| created_by, revoked_by | uuid? | Memberships. `created_by` is NULL when the platform sends a school's first director's invitation |
 
 - **State**:
 
@@ -174,10 +181,12 @@ Links an account (once accepted) and a person to one school with one role.
 | membership_id | uuid | The holder |
 | permission | permission | |
 | scope | jsonb? | Reserved (e.g. `cover_announcements` for one group, feature 004) |
-| granted_by | uuid | Must hold `manage_roles`. Exception: a `cover_announcements` grant scoped to one group with a required `ends_at` may be created by the cover desk (director, administrator or the current cover coordinator) through feature 004's cover decision, and is audited |
+| granted_by | uuid? | Must hold `manage_roles`. NULL only for the role defaults given when the platform provisions a school's first director, who has no granter yet. Exception: a `cover_announcements` grant scoped to one group with a required `ends_at` may be created by the cover desk (director, administrator or the current cover coordinator) through feature 004's cover decision, and is audited |
 | granted_at | timestamptz | |
 | ends_at | timestamptz? | Optional end |
-| revoked_at, revoked_by, reason | | Reason is required on grant and on revocation |
+| reason | text | Why the grant was made. Required |
+| revoked_at, revoked_by | timestamptz?, uuid? | |
+| revoked_reason | text? | Why it was revoked. Required once revoked. A separate column, so revoking never overwrites the reason the grant was made |
 
 **Defaults on invitation**: the director role receives `manage_roles`, `tuition` and
 `contact_visibility`. Salary visibility is never a default (spec, director row).
@@ -195,7 +204,7 @@ The table is named `auth_sessions` because `sessions` is feature 003's dated cla
 | device_label | text? | e.g. "Android — Samsung A15" |
 | created_at, last_seen_at | timestamptz | `last_seen_at` refreshed at most every 5 minutes |
 | expires_at | timestamptz | Absolute limit: 30 days, extended by use |
-| idle_timeout | interval | 30 days by default; 12 hours if any membership used holds `tuition` or `salary_visibility` |
+| idle_timeout | interval | 30 days by default; 12 hours if any membership used holds `tuition` or `salary_visibility`. Once lowered it stays lowered for the life of the session: `app.begin_request` stores the shorter value (`least(idle_timeout, 12 hours)`), and nothing raises it again |
 | revoked_at, revoked_reason | | "sign out", "sign out all", "role removed", "admin ended sessions" |
 
 ### One-time sign-in code (`sign_in_codes`, global)
@@ -211,8 +220,9 @@ The table is named `auth_sessions` because `sessions` is feature 003's dated cla
 
 - **Rate limit**: at most 3 codes per email per 15 minutes, enforced inside
   `app.request_sign_in_code`.
-- **Cleanup**: rows older than 24 h are removed by a daily job of the scheduled dispatcher (research R5). They are not personal
-  history, only transient credentials.
+- **Cleanup**: rows older than 24 h are removed by the daily job of the scheduled dispatcher
+  (research R16), which calls `app.purge_sign_in_codes()`. They are not personal history, only
+  transient credentials.
 
 ### Platform operator (`platform_operators`, global)
 
@@ -259,7 +269,7 @@ The table is named `auth_sessions` because `sessions` is feature 003's dated cla
 | metric | text | `worker_requests`, `hyperdrive_queries`, `emails_sent`, `queue_ops` |
 | value | bigint | |
 
-Read only through operator functions; drives the 70% free-tier alert (research R14).
+No grant to `manbitna_app`. Written and read only through `app.record_usage` and `app.usage_summary`, which work only in an operator or system transaction; drives the 70% free-tier alert (research R14).
 
 ## Role defaults (input to `domain::policy`)
 
@@ -272,20 +282,62 @@ Read only through operator functions; drives the 70% free-tier alert (research R
 | Guardian | Child chooser → attendance, notices, (payer) statement | Each linked child; each billing relationship | Siblings not linked; other payers |
 | Finance officer | Due instalments, receipts, open pay records | Finance area shell | Tuition data (`tuition`), pay data (`salary_visibility`) |
 
+## Request context (unforgeable)
+
+The context of a transaction (school, account, person, membership, role, permissions, actor kind)
+lives in `app.request_context`, an `UNLOGGED` table owned by the owner role, with no grant to
+`manbitna_app`, RLS enabled and no policy. It is keyed by the transaction's own id
+(`xid8`, `pg_current_xact_id()`).
+
+- **Writers**: only `app.begin_request`, `app.begin_job` and `app.begin_operator_request`, through
+  the private `app.set_request_context`. They write after every check has passed, so a refused call
+  leaves no context. A second call in the same transaction raises (SQLSTATE 55000): injected SQL
+  cannot switch a request to another school. The same call sweeps rows of finished transactions, so
+  the table holds about one row per transaction in flight.
+- **Readers**: `app.current_school_id()`, `current_account_id()`, `current_person_id()`,
+  `current_membership_id()`, `current_actor_role()` (a role, or `operator` or `system`),
+  `current_permissions()`, `current_actor_kind()` (`user`, `operator`, `system`) and
+  `app.can_manage_school()`. All are `SECURITY DEFINER`, `STABLE`, with
+  `search_path = pg_catalog, pg_temp`, and return NULL (false for `can_manage_school`) when the
+  current transaction has no row. Policies call them as `(SELECT app.current_school_id())`.
+  Later features read the context only through these functions (for example 002's
+  `app.reveal_contact_number` uses `current_person_id()` and `current_actor_role()`).
+- **Settings**: no `app.*` setting is set or read. Anything `manbitna_app` sets with `set_config`
+  is inert.
+- **`manbitna_app` cannot** create the table or a shadow of it (no `CREATE` on `app` or `public`, and
+  no `TEMPORARY` on the database, revoked in migration 0008), write or read it, or execute the
+  private helpers. Execution of functions of schema `app` is limited to the list in
+  `access_tests::APP_CALLABLE_FUNCTIONS`, which the access suite checks.
+- **Pooling**: the key is the transaction, not the connection, so it is correct whichever server
+  connection Hyperdrive's transaction pooling gives the next transaction (research R2).
+
 ## Database functions (the only doors to global tables)
+
+Every function is `SECURITY DEFINER` with an explicit `search_path` (`pg_temp` last, or absent),
+and `manbitna_app` alone holds `EXECUTE`. Tokens and HMACs are `bytea`; the caller hashes (the pepper
+never reaches the database).
 
 | Function | Purpose |
 |---|---|
-| `app.current_school_id()` | Reads the transaction-local school setting; NULL when unset |
-| `app.request_sign_in_code(email, ip_hash)` | Rate-limits and stores a code. Returns whether to send (always responds identically to the caller) |
-| `app.verify_sign_in_code(email, code_hmac, client, device)` | Checks attempts and expiry, consumes the code, creates a session. Returns the token hash id and memberships |
-| `app.accept_invitation(token_hash, client, device)` | Accepts the invitation, links or creates the account, activates the membership, creates a session |
-| `app.begin_request(token_hash, membership_id)` | Validates session and membership, sets the transaction-local context, returns the actor (research R2) |
-| `app.my_memberships(token_hash)` | Lists the caller's active memberships across schools (for the context switcher) |
-| `app.begin_operator_request(token_hash, school_id)` | Operator session; sets the school context only under an active support grant; writes a `support.access` audit event |
-| `app.revoke_sessions(account_id, reason)` | Sign out everywhere. Callable by the account itself, or by an administrator for persons in their school |
-| `app.begin_job(school_id)` | For system work only (cron ticks and queue consumers): sets the transaction-local school context with `actor_kind = system`. Refuses a school that is not `active` or `suspended` |
-| `app.active_school_ids()` | Lists the schools system jobs iterate over (`active` and `suspended`), without any school data |
+| `app.current_school_id()` and the other readers | See "Request context". NULL when the transaction has no context |
+| `app.request_sign_in_code(email citext, code_hmac bytea, ip_hash bytea DEFAULT NULL)` → boolean | Rate-limits (3 per email per 15 minutes) and stores a code. Returns whether to send an email; false for unknown or disabled addresses and rate-limited requests, so the caller answers identically. `ip_hash` is accepted and not stored (the per-IP limit is the Workers binding, research R4) |
+| `app.verify_sign_in_code(email citext, code_hmac bytea, session_token_hash bytea, client client_kind, device_label text DEFAULT NULL)` → rows of `app.membership_choice` | Checks attempts and expiry, consumes the code, starts a session whose token hash the caller supplies. No rows when the code is wrong, expired, locked or used; a wrong code counts an attempt against every outstanding code of the address |
+| `app.accept_invitation(token_hash bytea, session_token_hash bytea, client client_kind, device_label text DEFAULT NULL)` → rows of `app.membership_choice` | Accepts the invitation, links or creates the account, activates the membership, starts a session, writes the `invitation.accepted` audit event. No rows when the link is unknown, used, expired or revoked |
+| `app.begin_request(token_hash bytea, membership_id uuid)` → `app.actor` | Validates session and membership (research R2), writes the request context, returns the actor. No row, and no context, when anything fails |
+| `app.my_memberships(token_hash bytea)` → rows of `app.membership_choice` | Lists the caller's active memberships across schools (for the context switcher) |
+| `app.begin_operator_request(token_hash bytea, school_id uuid)` → `app.operator_access` | Operator session; writes the school context (`actor_kind = operator`) only under an active support grant; writes a `support.access` audit event |
+| `app.revoke_sessions(account_id uuid, reason text)` → integer | Sign out everywhere. Callable by the account itself, or by a director or administrator for an account with a membership in their school (read from the request context); audited in the school |
+| `app.sign_out(session_token_hash bytea)` → boolean | Ends the one session with that token hash, `revoked_reason` "sign out" (FR-010 single sign-out; `/auth/sign-out`). Needs no context: the token is the proof. False if no live session matched |
+| `app.begin_job(school_id uuid)` → void | For system work only (cron ticks and queue consumers): writes the school context with `actor_kind = system`. Refuses a school that is not `active` or `suspended` |
+| `app.active_school_ids()` → setof uuid | Lists the schools system jobs iterate over (`active` and `suspended`), without any school data |
+| `app.purge_sign_in_codes()` → bigint | The daily job: deletes sign-in codes older than 24 hours; returns how many |
+| `app.record_usage(day date, metric text, value bigint)` → void | Stores the day's absolute figure for a metric (a repeat replaces it). Only when the context's `actor_kind` is `operator` or `system`; otherwise SQLSTATE 42501 (research R14) |
+| `app.usage_summary(from date, to date)` → rows `(day, metric, value)` | The figures of the half-open range `[from, to)`, oldest first. Same restriction |
+
+`app.actor` (the row `begin_request` returns) carries the session, account, membership, person and
+school ids, the role, the active permissions, the person's names, the account's email, language and
+appearance, and the school's identity and settings. `app.membership_choice` has one row per usable
+membership (a single row with only the session and account ids when there is none).
 
 ## Relationships
 

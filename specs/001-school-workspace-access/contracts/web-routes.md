@@ -53,7 +53,7 @@ conventions every page follows.
 | `GET /choose` | Context switcher: every active membership as "school · role · person" (FR-014) |
 | `GET /account` | Email, language and appearance preferences, active sessions (device, last seen) |
 | `POST /account/preferences` | Save the language preference and appearance (`system`, `light`, `dark`; 009 FR-019); same rules as `PATCH /me` |
-| `POST /account/sign-out` | End this session |
+| `POST /account/sign-out` | End this session only (`app.sign_out`) |
 | `POST /account/sign-out-all` | End all sessions (FR-010) |
 
 ## Role homes (FR-012)
@@ -64,11 +64,11 @@ empty state; features 002–007 fill them.
 | Path | Role | Sections (in order) |
 |---|---|---|
 | `GET /s/{slug}/director/` | Director | Today's groups · uncovered sessions · missing registers · notices · authorised balances |
-| `GET /s/{slug}/administrator/` | Administrator | Enrolment queue · timetable · cover desk · office inbox |
-| `GET /s/{slug}/teacher/` | Teacher | Next session (group, time, room) · registers due · notices |
+| `GET /s/{slug}/administrator/` | Administrator | Enrolment queue · timetable · cover desk · registers due · office inbox |
+| `GET /s/{slug}/teacher/` | Teacher | Next session (group, time, room) · registers due · notices · cover desk (only for the designated cover coordinator, feature 004) |
 | `GET /s/{slug}/student/` | Student | Today's classes · class notices · my published attendance |
 | `GET /s/{slug}/guardian/` | Guardian | Child chooser (linked children only, FR-015) |
-| `GET /s/{slug}/guardian/child/{studentId}` | Guardian | The child's attendance, notices and (payer) statement; 403 if not linked |
+| `GET /s/{slug}/guardian/child/{studentId}` | Guardian | The child's profile (feature 002's profile partial), attendance, notices and (payer) statement; 403 if not linked |
 | `GET /s/{slug}/finance_officer/` | Finance officer | Due instalments · receipts · open pay records (each hidden without its grant) |
 
 ## School administration (director, or administrator with `manage_roles`)
@@ -84,7 +84,7 @@ Every function below also exists in the Android app via `openapi.yaml` `/m/{memb
 | `GET /s/{slug}/{role}/admin/campuses` · `POST …` | List, add and archive campuses | FR-002 |
 | `GET /s/{slug}/{role}/admin/people` | People with roles, status and grants; Arabic search | FR-011, FR-017 |
 | `POST /s/{slug}/{role}/admin/people` | Create a person (name, optional Latin name, email) | FR-006 |
-| `POST /s/{slug}/{role}/admin/invitations` | Invite a person with a role and initial grants; queued when the email quota is used | FR-006, FR-007 |
+| `POST /s/{slug}/{role}/admin/invitations` | Invite a person with a role, initial grants and, optionally, a membership window (`starts_on`, `ends_on` exclusive; feature 004's external substitutes); queued when the email quota is used | FR-006, FR-007 |
 | `POST /s/{slug}/{role}/admin/invitations/{id}/revoke` · `/resend` | Revoke, or send a new link (the old one stops working) | FR-007 |
 | `POST /s/{slug}/{role}/admin/memberships/{id}/end` | End a role with a date and reason; refused if it would leave no `manage_roles` holder | FR-018, FR-019 |
 | `POST /s/{slug}/{role}/admin/memberships/{id}/end-sessions` | End all sessions of that person in this school | FR-010 |

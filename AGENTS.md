@@ -33,6 +33,10 @@ instructions in `.claude/skills/speckit-*/SKILL.md`.
 - One school = one tenant. Never read or combine data across schools.
 - Access comes from verified relationships and explicit grants, re-checked at read time.
 - Never rewrite history: corrections are new records with actor, time and reason.
+- Database: the school context comes only from 001's unforgeable request context
+  (`app.current_school_id()` and friends), never from settings. New SQL functions are revoked from
+  `PUBLIC`; grant `EXECUTE` to `manbitna_app` only when the app must call it, and add it to the
+  `APP_CALLABLE_FUNCTIONS` allowlist test in the same change.
 - Money is integer amounts in a ledger; teacher pay is independent of tuition.
 - Fictional data only in the repo, tests, demos and screenshots. No secrets in the repo.
 - Stack: Rust on Cloudflare Workers (web pages rendered server-side: Askama + htmx), Postgres

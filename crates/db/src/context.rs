@@ -1,6 +1,8 @@
 //! The transaction of a request or a job (research R2, R16).
 //!
 //! A request is `BEGIN`, `SELECT * FROM app.begin_request($1, $2)`, one or two queries, `COMMIT`.
+//! The function writes the context into an owner-only table keyed by the transaction (migration
+//! 0008), so `manbitna_app` cannot forge it with `set_config`.
 //! When the function returns no row (unknown, revoked or expired session, ended membership, idle
 //! past the timeout) no school context is set, the transaction is rolled back and the caller
 //! answers 401 or 403.

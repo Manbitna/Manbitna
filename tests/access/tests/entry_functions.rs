@@ -245,7 +245,7 @@ async fn system_jobs_enter_through_begin_job() {
     let job = begin_job(&mut app, ids::NOUR, new_id()).await.unwrap();
     let n: i64 = job.tx.query_one("SELECT count(*) FROM persons WHERE school_id <> $1", &[&ids::NOUR]).await.unwrap().get(0);
     assert_eq!(n, 0);
-    let kind: String = job.tx.query_one("SELECT current_setting('app.actor_kind')", &[]).await.unwrap().get(0);
+    let kind: String = job.tx.query_one("SELECT app.current_actor_kind()", &[]).await.unwrap().get(0);
     assert_eq!(kind, "system");
     drop(job);
 

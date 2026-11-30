@@ -83,7 +83,7 @@ Repository root, as in [plan.md](plan.md) → Source Code: `crates/`, `migration
   - `app.next_teaching_day(after date)`;
   - `app.end_staff(staff_id, ends_on, reason)` ending the stint and its open assignments together, in one transaction;
   - `CREATE OR REPLACE FUNCTION app.student_ids_in_reach(membership_id uuid, p_on date)` **replacing 002's stub** (same signature and `SETOF uuid` result) with teaching-assignment reach: students on the roster on `on`, with `students.status = 'enrolled'`, of groups the membership's staff stint is assigned to on `on` (004 extends it with cover reach).
-- [ ] T016 Extend the tenant-isolation and unset-context harness for the 003 tables in `tests/access/tests/timetable_isolation.rs` (quickstart V22; constitution II): every 003 table returns nothing of the other school and zero rows with no `app.school_id`; a composite foreign key from a Nour slot to a Sidr group is rejected by the database; `manbitna_app` cannot update a taught session through any path. Runs against the 001 harness `tests/access/src/lib.rs`
+- [ ] T016 Extend the tenant-isolation and unset-context harness for the 003 tables in `tests/access/tests/timetable_isolation.rs` (quickstart V22; constitution II): every 003 table returns nothing of the other school and zero rows with no request context; a composite foreign key from a Nour slot to a Sidr group is rejected by the database; `manbitna_app` cannot update a taught session through any path. Runs against the 001 harness `tests/access/src/lib.rs`
 
 ### Rules shared by every story (domain, ports, problems, strings)
 

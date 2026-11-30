@@ -1,18 +1,23 @@
 //! Database access for Manbitna (feature 001 T027).
 //!
 //! - [`context`]: the transaction of a request (`app.begin_request`) and of a system job
-//!   (`app.begin_job`). Everything runs inside that transaction, so the school context is
-//!   transaction-local and safe under Hyperdrive's transaction pooling (research R2).
+//!   (`app.begin_job`). Everything runs inside that transaction. The context is a row of an
+//!   owner-only table keyed by the transaction id (migration 0008), so `manbitna_app` cannot forge
+//!   it and it is safe under Hyperdrive's transaction pooling (research R2).
 //! - [`audit`]: `audit()` and `audit_many()` write the audit trail in the same transaction.
 //! - [`persons`]: persons with their normalised search column.
+//! - [`auth`]: single sign-out and the daily sign-in code purge.
+//! - [`usage`]: daily free-tier usage (operator or system transactions only).
 //!
 //! All statements use `query_typed` (unnamed, parameter types declared): no Prepare round trip.
 //! The crate builds natively and for `wasm32-unknown-unknown`; it generates no randomness, so ids
 //! (UUIDv7) come from the caller.
 
 pub mod audit;
+pub mod auth;
 pub mod context;
 pub mod persons;
+pub mod usage;
 
 pub use tokio_postgres;
 

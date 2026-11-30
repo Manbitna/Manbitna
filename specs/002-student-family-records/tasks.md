@@ -74,7 +74,7 @@ Repository root as in [plan.md](plan.md) → Project Structure: `crates/`, `migr
 - [ ] T012 Create `student_status_changes` and `duplicate_candidates` in `migrations/NNNN_students_guardians.sql` (part 4):
   - `student_status_changes` per data-model.md `Student status change.student_id`, `Student status change.from_status`, `Student status change.to_status`, `Student status change.effective_on`, `Student status change.reason`, `Student status change.changed_by`, with the append-only trigger of 001 T022 and the view `student_enrolment_periods` (research R9);
   - `duplicate_candidates` per data-model.md `Duplicate candidate.student_a_id`, `Duplicate candidate.student_b_id`, `Duplicate candidate.basis`, `Duplicate candidate.detected_via`, `Duplicate candidate.status`, `Duplicate candidate.reason`, `Duplicate candidate.resolved_by`, `Duplicate candidate.resolved_at`, with `CHECK (student_a_id < student_b_id)` and the unique pair.
-- [ ] T013 Create the access functions in `migrations/NNNN_students_guardians.sql` (part 5): `app.guardian_student_ids(person_id, on_date)` (stable, security invoker), the **stub** `app.student_ids_in_reach(membership_id, on_date)` returning no rows for teachers (003 replaces it), and `app.reveal_contact_number(person_id, on_date)` returning a row only for a holder of an active `contact_visibility` grant (found from `app.person_id` and `app.role` set by `app.begin_request`) or the person themselves (data-model.md "Database functions")
+- [ ] T013 Create the access functions in `migrations/NNNN_students_guardians.sql` (part 5): `app.guardian_student_ids(person_id, on_date)` (stable, security invoker), the **stub** `app.student_ids_in_reach(membership_id, on_date)` returning no rows for teachers (003 replaces it), and `app.reveal_contact_number(person_id, on_date)` returning a row only for a holder of an active `contact_visibility` grant (found from `app.current_person_id()` and `app.current_permissions()`, the unforgeable request context of 001 T090; no setting is read) or the person themselves (data-model.md "Database functions")
 
 ### Crates and ports
 
@@ -90,7 +90,7 @@ Repository root as in [plan.md](plan.md) → Project Structure: `crates/`, `migr
 ### Access test harness
 
 - [ ] T022 [P] Tenant isolation for the new tables in `tests/access/tests/students_isolation.rs` (extends 001 T033): every 002 tenant table returns nothing of the other school, including the same phone number registered in both fixture schools (constitution II; the import tables are added by T077)
-- [ ] T023 [P] Unset-context suite `tests/access/tests/students_no_context.rs` (extends 001 T034): with no `app.school_id`, every 002 tenant table returns zero rows and `app.reveal_contact_number` returns none
+- [ ] T023 [P] Unset-context suite `tests/access/tests/students_no_context.rs` (extends 001 T034): with no request context (no entry function called), every 002 tenant table returns zero rows and `app.reveal_contact_number` returns none
 - [ ] T024 [P] Schema constraint tests `tests/access/tests/students_constraints.rs`:
   - overlapping link periods and overlapping number rows are rejected (data-model.md `Guardian link.starts_on`, `Guardian link.ends_on`, `Contact number.starts_on`, `Contact number.ends_on`);
   - an `ends_on` before `starts_on` is rejected, while `ends_on = starts_on` is accepted as an empty period that is never current and overlaps nothing (data-model.md Conventions);

@@ -103,6 +103,7 @@ paths:
     post:
       tags: [auth]
       summary: End this session
+      description: Ends only the session of the presented token (`app.sign_out`, revoke reason "sign out"); the account's other devices stay signed in (FR-010). Idempotent.
       responses:
         '204':
           description: Signed out.
@@ -953,7 +954,7 @@ components:
           type: string
         is_payer:
           type: boolean
-          description: Whether this guardian is the payer for at least one of the child's charges (feature 006).
+          description: the current guardian link's payer flag (feature 002).
         status:
           type: string
           description: The student's status from feature 002 (e.g. `enrolled`, `withdrawn`).
@@ -1152,6 +1153,14 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Permission'
+        starts_on:
+          type: string
+          format: date
+          description: First day of the offered membership. Defaults to the day the invitation is accepted. Feature 004 sets it for external substitutes.
+        ends_on:
+          type: string
+          format: date
+          description: Exclusive end of the membership window, the first day without the role (half-open, like `Membership.ends_on`). Omitted means open-ended. Must be after `starts_on`.
     EndMembership:
       type: object
       required: [ends_on, reason]
