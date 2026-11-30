@@ -71,7 +71,7 @@ code and create staging; T009 is the runtime spike on it.
 
 ### Database
 
-- [ ] T017 Create the roles, schema and helpers in `migrations/0001_roles_and_helpers.sql`: roles `manbitna_owner` and `manbitna_app` (no `BYPASSRLS`, and removed from `neon_superuser` on Neon; research R15), the `btree_gist` extension (used by 002–004 range constraints), schema `app`, `app.current_school_id()`, and every enumeration of data-model.md Enumerations
+- [ ] T017 Create the roles, schema and helpers in `migrations/0001_roles_and_helpers.sql`: roles `manbitna_owner` and `manbitna_app` (no `BYPASSRLS`, and removed from `neon_superuser` on Neon; research R15), the `btree_gist` and `pg_trgm` extensions (range constraints in 002–004; Arabic name search), schema `app`, `app.current_school_id()`, and every enumeration of data-model.md Enumerations
 - [ ] T018 Create `schools` and `campuses` in `migrations/0002_schools_campuses.sql`:
   - `schools` fields per data-model.md `School.slug`, `School.name_ar`, `School.status`, `School.timezone`, `School.currency`, `School.weekend_days`, `School.digit_system`, `School.month_names`, `School.calendar_display`, `School.default_language`, `School.enabled_languages`, `School.attendance_mode`, `School.palette_id`, `School.typeface`, `School.logo_object_key`, `School.phone_region`;
   - `campuses` per data-model.md `Campus.name`;
