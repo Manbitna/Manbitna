@@ -1,0 +1,117 @@
+//! `tokens` command line (feature 009 T020).
+//!
+//! ```text
+//! tokens check [--previous <catalog.json>] [--root <dir>]
+//! tokens derive [--root <dir>]
+//! tokens build  [--root <dir>]
+//! tokens verify [--root <dir>]
+//! ```
+//!
+//! Exit status 0 on success, 1 when a check or verification fails, 2 on usage or I/O errors.
+
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+const USAGE: &str = "usage: tokens <check [--previous FILE] | derive | build | verify> [--root DIR]";
+
+struct Args {
+    command: String,
+    previous: Option<PathBuf>,
+    root: Option<PathBuf>,
+}
+
+fn parse_args() -> Result<Args, String> {
+    let mut it = std::env::args().skip(1);
+    let command = it.next().ok_or(USAGE)?;
+    let (mut previous, mut root) = (None, None);
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--previous" => previous = Some(PathBuf::from(it.next().ok_or("--previous needs a file")?)),
+            "--root" => root = Some(PathBuf::from(it.next().ok_or("--root needs a directory")?)),
+            other => return Err(format!("unknown argument `{other}`\n{USAGE}")),
+        }
+    }
+    if previous.is_some() && command != "check" {
+        return Err("--previous only applies to `check`".to_string());
+    }
+    Ok(Args { command, previous, root })
+}
+
+fn run() -> Result<bool, String> {
+    let args = parse_args()?;
+    let root = match args.root {
+        Some(r) => r,
+        None => tokens::find_root(&std::env::current_dir().map_err(|e| e.to_string())?)?,
+    };
+    match args.command.as_str() {
+        "check" => {
+            let (cat, tok) = tokens::load(&root)?;
+            let previous = match &args.previous {
+                Some(p) => {
+                    let text = std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))?;
+                    Some(tokens::schema::parse_catalog(&text).map_err(|e| format!("{}: {}", p.display(), e.join("; ")))?)
+                }
+                None => None,
+            };
+            let report = tokens::check::check_all(&cat, &tok, previous.as_ref(), &root)?;
+            print!("{}", report.render());
+            let failed = report.failures().len();
+            if failed == 0 {
+                println!("\ntokens check: {} rules passed", report.lines.len());
+                Ok(true)
+            } else {
+                println!("\ntokens check: {failed} of {} rules FAILED", report.lines.len());
+                Ok(false)
+            }
+        }
+        "derive" => {
+            let changes = tokens::run_derive(&root)?;
+            if changes.is_empty() {
+                println!("tokens derive: design/catalog.json already up to date");
+            } else {
+                for c in &changes {
+                    println!("  {c}");
+                }
+                println!("tokens derive: updated {} values in design/catalog.json", changes.len());
+            }
+            Ok(true)
+        }
+        "build" => {
+            let written = tokens::run_build(&root)?;
+            if written.is_empty() {
+                println!("tokens build: all generated files already up to date");
+            } else {
+                for w in &written {
+                    println!("  wrote {w}");
+                }
+                println!("tokens build: {} files written", written.len());
+            }
+            Ok(true)
+        }
+        "verify" => {
+            let problems = tokens::run_verify(&root)?;
+            if problems.is_empty() {
+                println!("tokens verify: every generated file matches a fresh build");
+                Ok(true)
+            } else {
+                for p in &problems {
+                    println!("  {p}");
+                }
+                println!("tokens verify: {} problems", problems.len());
+                Ok(false)
+            }
+        }
+        other => Err(format!("unknown command `{other}`\n{USAGE}")),
+    }
+}
+
+fn main() -> ExitCode {
+    match run() {
+        Ok(true) => ExitCode::SUCCESS,
+        Ok(false) => ExitCode::from(1),
+        Err(e) => {
+            eprintln!("tokens: {e}");
+            ExitCode::from(2)
+        }
+    }
+}

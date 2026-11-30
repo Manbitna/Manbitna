@@ -19,3 +19,6 @@
 *.tfplan
 tfplan
 crash.log
+
+# Cargo build output
+/target

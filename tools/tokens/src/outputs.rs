@@ -1,0 +1,88 @@
+//! Shared preparation for the generators: palettes resolved to concrete colours, neutral and
+//! status values per mode, and the list of every generated file.
+
+use crate::colour::{Rgb, parse_hex, to_hex};
+use crate::derive::{Resolved, resolve, resolve_ink};
+use crate::model::{Catalog, Mode, NEUTRAL_ORDER, Palette, SCRIM_ALPHA_DARK, SCRIM_ALPHA_LIGHT, STATUS_ORDER, Tokens};
+use std::path::Path;
+
+/// Everything a generator needs, computed once.
+pub struct Context<'a> {
+    pub cat: &'a Catalog,
+    pub tokens: &'a Tokens,
+    pub palettes: Vec<(&'a Palette, Resolved)>,
+    pub ink: Resolved,
+}
+
+/// Arabic and English names of the uncoloured "outside a school" palette.
+pub const INK_ID: &str = "ink";
+pub const INK_NAME_AR: &str = "حبر";
+pub const INK_NAME_EN: &str = "Ink";
+
+impl<'a> Context<'a> {
+    pub fn new(cat: &'a Catalog, tokens: &'a Tokens) -> Result<Self, String> {
+        let mut palettes = Vec::new();
+        for p in &cat.palettes {
+            palettes.push((p, resolve(p, tokens)?));
+        }
+        Ok(Context { cat, tokens, palettes, ink: resolve_ink(tokens)? })
+    }
+
+    /// Neutral token values for one mode, in [`NEUTRAL_ORDER`]. `scrim` includes its opacity as
+    /// an 8-digit `#RRGGBBAA`.
+    pub fn neutrals(&self, m: Mode) -> Result<Vec<(&'static str, String)>, String> {
+        NEUTRAL_ORDER
+            .iter()
+            .map(|&n| {
+                let base = self.tokens.colour(n)?.get(m);
+                let v = if n == "scrim" { with_alpha(base, if m == Mode::Light { SCRIM_ALPHA_LIGHT } else { SCRIM_ALPHA_DARK })? } else { base.to_string() };
+                Ok((n, v))
+            })
+            .collect()
+    }
+
+    /// Status token values for one mode, in [`STATUS_ORDER`].
+    pub fn status(&self, m: Mode) -> Result<Vec<(&'static str, String)>, String> {
+        STATUS_ORDER.iter().map(|&n| Ok((n, self.tokens.status_colour(n)?.get(m).to_string()))).collect()
+    }
+}
+
+/// `#RRGGBB` plus an opacity as `#RRGGBBAA`.
+pub fn with_alpha(hex: &str, alpha: f64) -> Result<String, String> {
+    let rgb: Rgb = parse_hex(hex).ok_or_else(|| format!("{hex} is not #RRGGBB"))?;
+    Ok(format!("{}{:02X}", to_hex(rgb), (alpha * 255.0).round() as u8))
+}
+
+/// `readex_pro` to `ReadexPro`.
+pub fn camel(id: &str) -> String {
+    id.split('_')
+        .map(|w| {
+            let mut c = w.chars();
+            c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
+        })
+        .collect()
+}
+
+/// `body_strong` to `bodyStrong`.
+pub fn lower_camel(id: &str) -> String {
+    let c = camel(id);
+    let mut ch = c.chars();
+    ch.next().map(|f| f.to_lowercase().collect::<String>() + ch.as_str()).unwrap_or_default()
+}
+
+/// Repository-relative paths of the generated files that are not icons.
+pub const CSS_PATH: &str = "static/css/tokens.css";
+pub const RUST_PATH: &str = "crates/design/src/generated.rs";
+pub const KOTLIN_PATH: &str = "android/app/src/main/java/com/manbitna/app/ui/theme/Tokens.kt";
+
+/// Every generated file as `(relative path, content)`.
+pub fn generate_all(root: &Path, cat: &Catalog, tokens: &Tokens) -> Result<Vec<(String, String)>, String> {
+    let ctx = Context::new(cat, tokens)?;
+    let mut out = vec![
+        (CSS_PATH.to_string(), crate::gen_css::generate(&ctx)?),
+        (RUST_PATH.to_string(), crate::gen_rust::generate(&ctx)?),
+        (KOTLIN_PATH.to_string(), crate::gen_kotlin::generate(&ctx)?),
+    ];
+    out.extend(crate::gen_icons::generate(root, tokens)?);
+    Ok(out)
+}

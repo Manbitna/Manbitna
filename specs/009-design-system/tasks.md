@@ -37,10 +37,10 @@ Repository root, as in [plan.md](plan.md) → Project Structure:
 
 **Purpose**: Workspace, sources of truth and client skeletons.
 
-- [ ] T001 Create the Cargo workspace in `Cargo.toml` with members `crates/design`, `crates/app`, `crates/devserver`, `tools/tokens`, `tools/brand`; set edition, `[profile.release]` (opt-level "z", lto, strip) and the `wasm32-unknown-unknown` notes from 001 research R1
-- [ ] T002 [P] Create `design/catalog.json` with the eight launch palettes from research R2 (fields per data-model.md `Palette.id`, `Palette.name_ar`, `Palette.name_en`, `Palette.status`, `Palette.light.main`, `Palette.light.second`, `Palette.light.second_ui`, `Palette.dark.main`, `Palette.dark.second`, `Palette.dark.second_ui`), the two typefaces (data-model.md `Typeface.id`, `Typeface.family`, `Typeface.weights`, `Typeface.web_file`, `Typeface.android_file`) and `default_typeface: "readex_pro"` (spec FR-011)
-- [ ] T003 [P] Create `design/tokens.json` with every foundation value from data-model.md (Neutral colours, Status colours, Type scale, Spacing/size/shape, Motion, Layout tables), conforming to `contracts/tokens.schema.json`
-- [ ] T004 [P] Copy the selected Lucide icons (about 60; research R4) into `design/icons/*.svg` with `design/icons/LICENSE` (ISC). List each in `design/tokens.json` `icons[]` with its `mirror` flag
+- [x] T001 Create the Cargo workspace in `Cargo.toml` with members `crates/design`, `crates/app`, `crates/devserver`, `tools/tokens`, `tools/brand`; set edition, `[profile.release]` (opt-level "z", lto, strip) and the `wasm32-unknown-unknown` notes from 001 research R1
+- [x] T002 [P] Create `design/catalog.json` with the eight launch palettes from research R2 (fields per data-model.md `Palette.id`, `Palette.name_ar`, `Palette.name_en`, `Palette.status`, `Palette.light.main`, `Palette.light.second`, `Palette.light.second_ui`, `Palette.dark.main`, `Palette.dark.second`, `Palette.dark.second_ui`), the two typefaces (data-model.md `Typeface.id`, `Typeface.family`, `Typeface.weights`, `Typeface.web_file`, `Typeface.android_file`) and `default_typeface: "readex_pro"` (spec FR-011)
+- [x] T003 [P] Create `design/tokens.json` with every foundation value from data-model.md (Neutral colours, Status colours, Type scale, Spacing/size/shape, Motion, Layout tables), conforming to `contracts/tokens.schema.json`
+- [x] T004 [P] Copy the selected Lucide icons (about 60; research R4) into `design/icons/*.svg` with `design/icons/LICENSE` (ISC). List each in `design/tokens.json` `icons[]` with its `mirror` flag
 - [x] T005 [P] Add the Readex Pro and Rubik variable font sources with `design/fonts/OFL.txt` under `design/fonts/` (research R3)
 - [ ] T006 [P] Create the Android project in `android/`: Gradle with Kotlin 2.x, Compose, `minSdk 26`, latest `targetSdk`, package `com.manbitna.app`, `supportsRtl="true"`, Arabic default locale via the per-app language config (001 research R11)
 - [ ] T007 Create `crates/app` (axum `Router`, Askama setup, `templates/` folder, static file serving hook) and `crates/devserver` (tokio binary serving the router and `static/` on `localhost:8787`)
@@ -57,29 +57,29 @@ deliverable: the `/design` reference with foundations.
 
 ### Tests for the foundation
 
-- [ ] T009 [P] Write unit tests for WCAG contrast, OKLCH round-trips and lightness-shift derivation in `tools/tokens/tests/colour.rs`. They must reproduce the research R2 table values (e.g. sidr dark main #2D6A57, 6.34:1 with white, 3.01:1 on #0E1012)
-- [ ] T010 [P] Write schema tests in `tools/tokens/tests/schema.rs`: valid catalog accepted; malformed hex, unknown typeface id and missing `second_ui` rejected (contracts/tokens.schema.json)
-- [ ] T011 [P] Write check-rule tests in `tools/tokens/tests/check.rs`: a fixture palette with white-on-main < 4.5:1 fails (data-model.md `Palette.light.main`, `Palette.dark.main`); `second_ui` < 3:1 fails (data-model.md `Palette.light.second_ui`); a catalog that drops an id present in the previous catalog fails, while a `retired` entry keeping its values passes (data-model.md `Palette.id`, `Palette.status`)
+- [x] T009 [P] Write unit tests for WCAG contrast, OKLCH round-trips and lightness-shift derivation in `tools/tokens/tests/colour.rs`. They must reproduce the research R2 table values (e.g. sidr dark main #2D6A57, 6.34:1 with white, 3.01:1 on #0E1012)
+- [x] T010 [P] Write schema tests in `tools/tokens/tests/schema.rs`: valid catalog accepted; malformed hex, unknown typeface id and missing `second_ui` rejected (contracts/tokens.schema.json)
+- [x] T011 [P] Write check-rule tests in `tools/tokens/tests/check.rs`: a fixture palette with white-on-main < 4.5:1 fails (data-model.md `Palette.light.main`, `Palette.dark.main`); `second_ui` < 3:1 fails (data-model.md `Palette.light.second_ui`); a catalog that drops an id present in the previous catalog fails, while a `retired` entry keeping its values passes (data-model.md `Palette.id`, `Palette.status`)
 
 ### Generator
 
-- [ ] T012 Implement colour maths (sRGB↔OKLCH, WCAG contrast, lightness shift with gamut clamp) in `tools/tokens/src/colour.rs`
-- [ ] T013 Implement schema loading and validation of `design/tokens.json` and `design/catalog.json` against `contracts/tokens.schema.json` in `tools/tokens/src/schema.rs`
-- [ ] T014 Implement `tokens derive` (writes derived `second_ui` and dark values into `design/catalog.json`, and computes `main_pressed`, `main_tint`, `main_text` per data-model.md Palette derived values) in `tools/tokens/src/derive.rs`
-- [ ] T015 Implement `tokens check`: every palette rule in both modes (data-model.md `Palette.light.*`, `Palette.dark.*`), the neutral and status contrast figures from data-model.md, typeface coverage against a sample string set (data-model.md `Typeface.coverage`), and catalog stability: with `--previous <file>`, every id of the previous catalog is still present, and retired entries keep their colour values (data-model.md `Palette.id`, `Palette.status`); in `tools/tokens/src/check.rs`
-- [ ] T016 [P] Implement the CSS generator in `tools/tokens/src/gen_css.rs`, writing `static/css/tokens.css`:
+- [x] T012 Implement colour maths (sRGB↔OKLCH, WCAG contrast, lightness shift with gamut clamp) in `tools/tokens/src/colour.rs`
+- [x] T013 Implement schema loading and validation of `design/tokens.json` and `design/catalog.json` against `contracts/tokens.schema.json` in `tools/tokens/src/schema.rs`
+- [x] T014 Implement `tokens derive` (writes derived `second_ui` and dark values into `design/catalog.json`, and computes `main_pressed`, `main_tint`, `main_text` per data-model.md Palette derived values) in `tools/tokens/src/derive.rs`
+- [x] T015 Implement `tokens check`: every palette rule in both modes (data-model.md `Palette.light.*`, `Palette.dark.*`), the neutral and status contrast figures from data-model.md, typeface coverage against a sample string set (data-model.md `Typeface.coverage`), and catalog stability: with `--previous <file>`, every id of the previous catalog is still present, and retired entries keep their colour values (data-model.md `Palette.id`, `Palette.status`); in `tools/tokens/src/check.rs`
+- [x] T016 [P] Implement the CSS generator in `tools/tokens/src/gen_css.rs`, writing `static/css/tokens.css`:
   - `@layer tokens`;
   - `:root` foundations;
   - `[data-palette="<id>"]` blocks;
   - `[data-typeface="<id>"]` font stacks;
   - dark values under `@media (prefers-color-scheme: dark)` guarded by `:root:not([data-theme="light"])` and again under `[data-theme="dark"]`;
   - light values forced in `@media print`.
-- [ ] T017 [P] Implement the Kotlin generator in `tools/tokens/src/gen_kotlin.rs`, writing `android/app/src/main/java/com/manbitna/app/ui/theme/Tokens.kt`: palettes, neutrals, status colours, type scale in sp, spacing in dp, motion
-- [ ] T018 [P] Implement the Rust generator in `tools/tokens/src/gen_rust.rs`, writing `crates/design/src/generated.rs`: `Palette` and `Typeface` enums with `from_id`, colour constants, `is_offered()` (used by 001 settings validation for `schools.palette_id` and `schools.typeface`)
-- [ ] T019 [P] Implement icon outputs in `tools/tokens/src/gen_icons.rs`: SVG sprite `static/icons.svg` (symbols with `data-mirror`) and `android/app/src/main/res/drawable/ic_<name>.xml` VectorDrawables with `autoMirrored` per `icons[].mirror`
-- [ ] T020 Implement the CLI (`check`, `derive`, `build`, `verify`) in `tools/tokens/src/main.rs`; `verify` fails when any generated file differs from a fresh build
+- [x] T017 [P] Implement the Kotlin generator in `tools/tokens/src/gen_kotlin.rs`, writing `android/app/src/main/java/com/manbitna/app/ui/theme/Tokens.kt`: palettes, neutrals, status colours, type scale in sp, spacing in dp, motion
+- [x] T018 [P] Implement the Rust generator in `tools/tokens/src/gen_rust.rs`, writing `crates/design/src/generated.rs`: `Palette` and `Typeface` enums with `from_id`, colour constants, `is_offered()` (used by 001 settings validation for `schools.palette_id` and `schools.typeface`)
+- [x] T019 [P] Implement icon outputs in `tools/tokens/src/gen_icons.rs`: SVG sprite `static/icons.svg` (symbols with `data-mirror`) and `android/app/src/main/res/drawable/ic_<name>.xml` VectorDrawables with `autoMirrored` per `icons[].mirror`
+- [x] T020 Implement the CLI (`check`, `derive`, `build`, `verify`) in `tools/tokens/src/main.rs`; `verify` fails when any generated file differs from a fresh build
 - [x] T021 [P] Create the font subsetting script `tools/fonts/subset.sh` (fonttools; Arabic, Arabic Presentation Forms, Basic Latin, Latin-1, digits, punctuation), producing `static/fonts/readex-pro.woff2`, `static/fonts/rubik.woff2` and `android/app/src/main/res/font/readex_pro.ttf`, `rubik.ttf` within the plan's budgets (research R3)
-- [ ] T022 Run `tokens derive` then `tokens build`; commit the generated `static/css/tokens.css`, `crates/design/src/generated.rs`, `Tokens.kt`, `static/icons.svg` and drawables
+- [x] T022 Run `tokens derive` then `tokens build`; commit the generated `static/css/tokens.css`, `crates/design/src/generated.rs`, `Tokens.kt`, `static/icons.svg` and drawables
 
 ### Base layers
 

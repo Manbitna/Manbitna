@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "palettes": [
+    {
+      "id": "sidr", "name_ar": "السدر", "name_en": "Sidr", "status": "offered",
+      "light": { "main": "#1D5C4A", "second": "#C9A227", "second_ui": "#B38E14" },
+      "dark":  { "main": "#2D6A57", "second": "#C9A227", "second_ui": "#C9A227" }
+    },
+    {
+      "id": "nour", "name_ar": "النور", "name_en": "Nour", "status": "offered",
+      "light": { "main": "#2F3E9E", "second": "#E8765C", "second_ui": "#E37158" },
+      "dark":  { "main": "#4457BA", "second": "#E8765C", "second_ui": "#E8765C" }
+    },
+    {
+      "id": "zaytoun", "name_ar": "الزيتون", "name_en": "Zaytoun", "status": "offered",
+      "light": { "main": "#4D5B23", "second": "#E3A82B", "second_ui": "#BE8A16" },
+      "dark":  { "main": "#57652D", "second": "#E3A82B", "second_ui": "#E3A82B" }
+    },
+    {
+      "id": "rumman", "name_ar": "الرمّان", "name_en": "Rumman", "status": "offered",
+      "light": { "main": "#8A1F3D", "second": "#E7A977", "second_ui": "#C18554" },
+      "dark":  { "main": "#A53953", "second": "#E7A977", "second_ui": "#E7A977" }
+    },
+    {
+      "id": "bahr", "name_ar": "البحر", "name_en": "Bahr", "status": "offered",
+      "light": { "main": "#0E6474", "second": "#E6C27A", "second_ui": "#B18E46" },
+      "dark":  { "main": "#166979", "second": "#E6C27A", "second_ui": "#E6C27A" }
+    },
+    {
+      "id": "layl", "name_ar": "الليل", "name_en": "Layl", "status": "offered",
+      "light": { "main": "#1E2A44", "second": "#6BA6D9", "second_ui": "#5D98CA" },
+      "dark":  { "main": "#51607D", "second": "#6BA6D9", "second_ui": "#6BA6D9" }
+    },
+    {
+      "id": "teen", "name_ar": "الطين", "name_en": "Teen", "status": "offered",
+      "light": { "main": "#8C3B23", "second": "#A8C47A", "second_ui": "#829C54" },
+      "dark":  { "main": "#9A4830", "second": "#A8C47A", "second_ui": "#A8C47A" }
+    },
+    {
+      "id": "khuzama", "name_ar": "الخزامى", "name_en": "Khuzama", "status": "offered",
+      "light": { "main": "#4B2F7A", "second": "#C9A0DC", "second_ui": "#AC84BF" },
+      "dark":  { "main": "#6C519F", "second": "#C9A0DC", "second_ui": "#C9A0DC" }
+    }
+  ],
+  "typefaces": [
+    {
+      "id": "readex_pro",
+      "family": "Readex Pro",
+      "weights": [400, 500, 600, 700],
+      "web_file": "static/fonts/readex-pro.woff2",
+      "android_file": "android/app/src/main/res/font/readex_pro.ttf"
+    },
+    {
+      "id": "rubik",
+      "family": "Rubik",
+      "weights": [400, 500, 600, 700],
+      "web_file": "static/fonts/rubik.woff2",
+      "android_file": "android/app/src/main/res/font/rubik.ttf"
+    }
+  ],
+  "default_typeface": "readex_pro"
+}

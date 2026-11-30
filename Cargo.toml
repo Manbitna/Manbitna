@@ -1,0 +1,24 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/design",
+    "crates/app",
+    "crates/devserver",
+    "tools/tokens",
+    "tools/brand",
+]
+
+[workspace.package]
+edition = "2024"
+license = "UNLICENSED"
+publish = false
+
+# Release profile for the Cloudflare Workers pilot (free tier: small wasm, 10 ms CPU).
+# Notes from 001 research R1: the Worker is built for `wasm32-unknown-unknown`
+# (`rustup target add wasm32-unknown-unknown`); `crates/design` has no dependencies so that it
+# builds for that target unchanged.
+[profile.release]
+opt-level = "z"
+lto = true
+strip = true
+codegen-units = 1
