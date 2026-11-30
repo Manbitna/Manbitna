@@ -88,7 +88,7 @@ jobs:
           node-version: 22
       - if: steps.suite.outputs.present == 'true'
         name: Run the design suite against the devserver
-        working-directory: tests/e2e/design
+        # From the repository root, so playwright.config.ts (baseURL, webServer, projects) applies.
         run: |
           npm ci
           npx playwright install --with-deps chromium
