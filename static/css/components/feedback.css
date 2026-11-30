@@ -1,0 +1,399 @@
+/* Feedback components (feature 009 T053): banner #33, toast #34, dialog #35, bottom sheet #36,
+   empty state #37, loading #38, sync indicator #39. Flat: no shadows; overlays are separated by
+   the scrim only. Motion is limited to loading indicators (base.css zeroes it under reduced
+   motion). */
+
+/* ---- Banner #33 ---- */
+.banner {
+  --k: var(--mb-excused);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mb-space-3);
+  padding-block: var(--mb-space-3);
+  padding-inline: var(--mb-space-4);
+  background-color: var(--mb-bg);
+  border: var(--mb-hair) solid var(--k);
+  border-inline-start-width: 4px;
+  border-radius: var(--mb-radius-control);
+  color: var(--mb-fg);
+}
+
+.banner[data-kind="success"] {
+  --k: var(--mb-present);
+}
+
+.banner[data-kind="warning"] {
+  --k: var(--mb-late);
+}
+
+.banner[data-kind="error"] {
+  --k: var(--mb-absent);
+}
+
+.banner-icon {
+  margin-block-start: 2px;
+  color: var(--k);
+}
+
+.banner-text {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.banner-action {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--mb-target);
+  margin-block: calc(-1 * var(--mb-space-3));
+}
+
+.banner-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--mb-target);
+  block-size: var(--mb-target);
+  margin-block: calc(-1 * var(--mb-space-3));
+  margin-inline-end: calc(-1 * var(--mb-space-3));
+  background: none;
+  border: 0;
+  border-radius: var(--mb-radius-pill);
+  color: var(--mb-fg);
+}
+
+/* ---- Toast #34: bottom centre, above the tab bar, one at a time ---- */
+.toast-region {
+  position: fixed;
+  inset-inline: 0;
+  inset-block-end: calc(var(--mb-space-4) + env(safe-area-inset-bottom));
+  z-index: var(--mb-z-toast);
+  display: grid;
+  justify-items: center;
+  padding-inline: var(--mb-space-4);
+  pointer-events: none;
+}
+
+body:has(.bottom-bar) .toast-region {
+  inset-block-end: calc(56px + var(--mb-space-4) + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 600px) {
+  body:has(.bottom-bar) .toast-region {
+    inset-block-end: calc(var(--mb-space-4) + env(safe-area-inset-bottom));
+  }
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-3);
+  min-block-size: var(--mb-control);
+  max-inline-size: 28rem;
+  padding-block: var(--mb-space-1);
+  padding-inline: var(--mb-space-4);
+  background-color: var(--mb-fg);
+  color: var(--mb-bg);
+  border-radius: var(--mb-radius-control);
+  pointer-events: auto;
+}
+
+.toast-text {
+  font-size: var(--mb-small-size);
+  line-height: var(--mb-small-line);
+}
+
+/* The focus ring colour equals the toast fill, so buttons inside it ring in the page colour. */
+.toast-undo {
+  min-block-size: var(--mb-target);
+  padding-inline: var(--mb-space-2);
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.toast-undo:focus-visible {
+  outline-color: var(--mb-bg);
+}
+
+/* ---- Dialog #35 ---- */
+.dialog,
+.sheet {
+  padding: 0;
+  background-color: var(--mb-raised);
+  color: var(--mb-fg);
+  border: 0;
+}
+
+.dialog::backdrop,
+.sheet::backdrop {
+  background-color: var(--mb-scrim);
+}
+
+.dialog {
+  z-index: var(--mb-z-dialog);
+  inline-size: calc(100% - 2 * var(--mb-space-4));
+  max-inline-size: 440px;
+  margin: auto;
+  border-radius: var(--mb-radius-panel);
+}
+
+.dialog-form {
+  display: grid;
+  gap: var(--mb-space-3);
+  padding: var(--mb-space-5);
+}
+
+.dialog-reason {
+  display: grid;
+  gap: var(--mb-space-1);
+}
+
+.dialog-reason-label {
+  color: var(--mb-fg);
+}
+
+.dialog-reason-input {
+  min-block-size: calc(3 * 1lh + 2 * var(--mb-space-2));
+  max-block-size: calc(8 * 1lh + 2 * var(--mb-space-2));
+  padding-block: var(--mb-space-2);
+  padding-inline: var(--mb-space-3);
+  background-color: var(--mb-bg);
+  border: var(--mb-hair) solid var(--mb-stone);
+  border-radius: var(--mb-radius-control);
+  field-sizing: content;
+  resize: block;
+  line-height: var(--mb-body-line);
+}
+
+.dialog-reason-input:focus {
+  outline: 0;
+  border: 2px solid var(--mb-main);
+  padding-block: calc(var(--mb-space-2) - 1px);
+  padding-inline: calc(var(--mb-space-3) - 1px);
+}
+
+.dialog-reason-input:user-invalid {
+  border: 2px solid var(--mb-absent);
+  padding-block: calc(var(--mb-space-2) - 1px);
+  padding-inline: calc(var(--mb-space-3) - 1px);
+}
+
+.dialog-reason-hint {
+  color: var(--mb-fg2);
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--mb-space-2);
+  margin-block-start: var(--mb-space-2);
+}
+
+/* ---- Bottom sheet #36 (also the context switcher) ---- */
+.sheet {
+  z-index: var(--mb-z-sheet);
+  inline-size: 100%;
+  max-inline-size: none;
+  max-block-size: 90dvh;
+  margin-block: auto 0;
+  margin-inline: 0;
+  border-start-start-radius: var(--mb-radius-panel);
+  border-start-end-radius: var(--mb-radius-panel);
+  overflow: auto;
+}
+
+.sheet-handle {
+  inline-size: 40px;
+  block-size: 4px;
+  margin-block: var(--mb-space-2) 0;
+  margin-inline: auto;
+  background-color: var(--mb-stone);
+  border-radius: var(--mb-radius-pill);
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mb-space-3);
+  padding-block: var(--mb-space-1);
+  padding-inline: var(--mb-space-4) var(--mb-space-2);
+}
+
+.sheet-close {
+  display: grid;
+  place-items: center;
+  inline-size: var(--mb-target);
+  block-size: var(--mb-target);
+  background: none;
+  border: 0;
+  border-radius: var(--mb-radius-pill);
+  color: var(--mb-fg);
+}
+
+.sheet-body {
+  padding-block-end: env(safe-area-inset-bottom);
+}
+
+/* Sticky footer actions inside a sheet. */
+.sheet-actions {
+  position: sticky;
+  inset-block-end: 0;
+  display: flex;
+  gap: var(--mb-space-2);
+  padding: var(--mb-space-4);
+  background-color: var(--mb-raised);
+  border-block-start: var(--mb-hair) solid var(--mb-line);
+}
+
+/* From 600 px a sheet is a centred dialog. */
+@media (min-width: 600px) {
+  .sheet {
+    inline-size: calc(100% - 2 * var(--mb-space-6));
+    max-inline-size: 440px;
+    margin: auto;
+    border-radius: var(--mb-radius-panel);
+  }
+
+  .sheet-handle {
+    display: none;
+  }
+
+  .sheet-head {
+    padding-block-start: var(--mb-space-3);
+  }
+}
+
+/* ---- Empty state #37 ---- */
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--mb-space-2);
+  padding-block: var(--mb-space-10);
+  padding-inline: var(--mb-space-4);
+  text-align: center;
+}
+
+.empty-icon {
+  inline-size: 48px;
+  block-size: 48px;
+  color: var(--mb-stone);
+}
+
+.empty-detail {
+  color: var(--mb-fg2);
+}
+
+.empty .btn {
+  margin-block-start: var(--mb-space-2);
+}
+
+/* ---- Loading #38: skeleton blocks and the spinner ---- */
+.skeleton {
+  display: grid;
+}
+
+.skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-3);
+  min-block-size: 56px;
+  padding-block: var(--mb-space-2);
+  padding-inline: var(--mb-space-4);
+}
+
+.skeleton-lines {
+  display: grid;
+  flex: 1;
+  gap: var(--mb-space-2);
+}
+
+.skel {
+  display: block;
+  background-color: var(--mb-surface);
+  border-radius: var(--mb-radius-control);
+  animation: mb-pulse 1.2s ease-in-out infinite;
+}
+
+.skel-line {
+  block-size: 14px;
+}
+
+.skel-short {
+  inline-size: 60%;
+}
+
+.skel-avatar {
+  flex: none;
+  inline-size: 40px;
+  block-size: 40px;
+  border-radius: var(--mb-radius-pill);
+}
+
+.skeleton[data-kind="table"] .skeleton-row > * {
+  flex: 1;
+}
+
+@keyframes mb-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.spinner {
+  display: inline-block;
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+  border: 2px solid var(--mb-line);
+  border-block-start-color: var(--mb-main);
+  border-radius: 50%;
+  animation: mb-spin 0.8s linear infinite;
+}
+
+.spinner[data-size="md"] {
+  inline-size: 24px;
+  block-size: 24px;
+}
+
+@keyframes mb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---- Sync indicator #39 ---- */
+.sync {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+}
+
+.sync[data-state="saved_local"] .sync-icon {
+  color: var(--mb-late);
+}
+
+.sync[data-state="sent"] .sync-icon {
+  color: var(--mb-present);
+}
+
+.sync[data-state="failed"] .sync-icon {
+  color: var(--mb-absent);
+}
+
+.sync-retry {
+  min-block-size: var(--mb-target);
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--mb-main-text);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}

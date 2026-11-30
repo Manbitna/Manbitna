@@ -1,0 +1,106 @@
+/* Layout of the /design/components/* reference pages (feature 009 T063). Not a component and not
+   bundled into components.css; never served in production. Unlayered on purpose, so these rules
+   win over the component layer and can show phone-only and desktop-only parts side by side.
+   Logical properties only; colours from tokens. */
+
+.demo {
+  padding: var(--mb-space-4);
+  background-color: var(--mb-bg);
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-panel);
+}
+
+.demo-grid {
+  display: grid;
+  gap: var(--mb-space-4);
+}
+
+@media (min-width: 600px) {
+  .demo-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.demo > * + * {
+  margin-block-start: var(--mb-space-3);
+}
+
+.demo.cluster > * + *,
+.demo.stack > * + * {
+  margin-block-start: 0;
+}
+
+.demo.stack {
+  display: grid;
+  gap: var(--mb-space-3);
+}
+
+.ref-page h3 {
+  margin-block-start: var(--mb-space-6);
+}
+
+/* Parts that are normally breakpoint-specific are shown at every width. */
+.demo-bar {
+  padding: 0;
+  overflow: hidden;
+}
+
+.demo-bar .bottom-bar {
+  position: static;
+  display: flex;
+}
+
+.demo-side {
+  display: grid;
+  padding: 0;
+  overflow: hidden;
+  background-color: var(--mb-surface);
+}
+
+.demo-side .side-nav {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  inline-size: min(100%, var(--mb-sidenav));
+  block-size: auto;
+  border-inline-end: var(--mb-hair) solid var(--mb-line);
+}
+
+.demo .page-header {
+  position: static;
+}
+
+.demo-panel {
+  padding: var(--mb-space-4);
+}
+
+.demo-options a {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--mb-target);
+  padding-inline: var(--mb-space-4);
+}
+
+.att-demo {
+  padding-block: var(--mb-space-2);
+  padding-inline: var(--mb-space-4);
+}
+
+.demo-sync {
+  margin-block-start: var(--mb-space-3);
+}
+
+/* design.css spaces every section child; open dialogs keep their own placement. */
+.ref-page section > dialog {
+  margin-block-start: auto;
+}
+
+.ref-page section > dialog.sheet {
+  margin-block-end: 0;
+}
+
+@media (min-width: 600px) {
+  .ref-page section > dialog.sheet {
+    margin-block-end: auto;
+  }
+}

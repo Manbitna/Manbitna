@@ -1,0 +1,38 @@
+{# Attendance control #14 (feature 009 T049). Marking one pupil in a register (feature 004).
+   A radio group: four equal segments (حاضر · غائب · متأخر · بعذر), each with its status shape and
+   word. Unmarked means no radio is checked, so nothing is posted for that pupil. A selected
+   segment is filled with its status colour and uses --mb-on-status for text and icon.
+   Tapping the selected mark again clears it: that needs the island static/js/attendance.js (a
+   radio cannot uncheck itself); without JavaScript a mark can be changed but not cleared.
+   Words and the accessible name come from the catalog at the call site. #}
+
+{# student_id: stable id (form field `mark-<student_id>`); name: the pupil's name;
+   mark: "" | present | absent | late | excused; legend: the accessible name of the group, for
+   example "أمين بن علي، الحضور: غائب"; words: ui::AttendanceWords; disabled: the register is
+   submitted and outside its correction window. #}
+{% macro attendance(student_id, name, mark, legend, words, disabled=false) %}
+<fieldset class="att"{% if disabled %} disabled{% endif %}>
+  <legend class="visually-hidden">{{ legend }}</legend>
+  <span class="att-ind" aria-hidden="true">
+    <svg class="icon icon-lg att-ind-unmarked"><use href="#i-circle-dashed"/></svg>
+    <svg class="icon icon-lg att-ind-present"><use href="#i-check"/></svg>
+    <svg class="icon icon-lg att-ind-absent"><use href="#i-x"/></svg>
+    <svg class="icon icon-lg att-ind-late"><use href="#i-clock"/></svg>
+    <svg class="icon icon-lg att-ind-excused"><use href="#i-circle-minus"/></svg>
+  </span>
+  <span class="att-name">{{ name }}</span>
+  <span class="att-marks">
+    <label class="att-seg" data-status="present"><input type="radio" name="mark-{{ student_id }}" value="present"{% if mark == "present" %} checked{% endif %}><svg class="icon att-shape" aria-hidden="true"><use href="#i-check"/></svg><span class="att-word">{{ words.present }}</span></label>
+    <label class="att-seg" data-status="absent"><input type="radio" name="mark-{{ student_id }}" value="absent"{% if mark == "absent" %} checked{% endif %}><svg class="icon att-shape" aria-hidden="true"><use href="#i-x"/></svg><span class="att-word">{{ words.absent }}</span></label>
+    <label class="att-seg" data-status="late"><input type="radio" name="mark-{{ student_id }}" value="late"{% if mark == "late" %} checked{% endif %}><svg class="icon att-shape" aria-hidden="true"><use href="#i-clock"/></svg><span class="att-word">{{ words.late }}</span></label>
+    <label class="att-seg" data-status="excused"><input type="radio" name="mark-{{ student_id }}" value="excused"{% if mark == "excused" %} checked{% endif %}><svg class="icon att-shape" aria-hidden="true"><use href="#i-circle-minus"/></svg><span class="att-word">{{ words.excused }}</span></label>
+  </span>
+</fieldset>
+{% endmacro %}
+
+{# The register-level action "الباقون حاضرون": sets every unmarked row of its form to present,
+   then shows a toast with undo (static/js/attendance.js and toast.js). `done` is the toast text
+   and `undo` its action label. A plain button: the lead switches it to the shared button macro. #}
+{% macro attendance_rest(label, done, undo) %}
+<button type="button" class="btn att-rest" data-variant="secondary" data-attendance-rest data-done="{{ done }}" data-undo="{{ undo }}">{{ label }}</button>
+{% endmacro %}

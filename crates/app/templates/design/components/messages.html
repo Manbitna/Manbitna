@@ -1,0 +1,40 @@
+{% extends "layouts/base.html" %}
+{% import "components/messages.html" as msg %}
+{% block head %}<link rel="stylesheet" href="/css/design.css"><link rel="stylesheet" href="/css/design-components.css">{% endblock %}
+{% block content %}
+{% include "design/_chrome.html" %}
+<div class="ref-page">
+  <h1 class="t-display">الإشعارات والمحادثة الخاصة</h1>
+  <p class="t-body">قائمة الإشعارات وصفحة الإشعار مع كتلة تأكيد الاطّلاع، ثم المحادثة الخاصة ومحرّر الرد.</p>
+
+  <section id="notice-item">
+    <h2 class="t-title">إشعار في قائمة · Notice item <span class="t-caption">#28</span></h2>
+    <p class="t-small">غير مقروء مع علامة مهم ومثبّت، غير مقروء بفوجين، ومقروء.</p>
+    <div class="demo" data-demo="notice-items">
+      <ul class="notice-list">
+        {% for n in items %}{{ msg::notice_item(n) }}{% endfor %}
+      </ul>
+    </div>
+  </section>
+
+  <section id="notice">
+    <h2 class="t-title">صفحة الإشعار · Notice detail <span class="t-caption">#28</span></h2>
+    <h3 class="t-heading">بانتظار التأكيد</h3>
+    <div class="demo" data-demo="notice-unread">{{ msg::notice(unread) }}</div>
+    <h3 class="t-heading">تم التأكيد</h3>
+    <div class="demo" data-demo="notice-acknowledged">{{ msg::notice(acknowledged) }}</div>
+    <h3 class="t-heading">معدَّل</h3>
+    <div class="demo" data-demo="notice-corrected">{{ msg::notice(corrected) }}</div>
+    <h3 class="t-heading">دون طلب تأكيد</h3>
+    <div class="demo" data-demo="notice-plain">{{ msg::notice(plain) }}</div>
+  </section>
+
+  <section id="thread">
+    <h2 class="t-title">محادثة خاصة · Message thread <span class="t-caption">#29</span></h2>
+    <div class="demo" data-demo="thread">
+      {{ msg::thread("محادثة خاصة مع أم أمين", messages) }}
+      {{ msg::composer("/design/components/messages#thread", "نص الرد", "إرسال") }}
+    </div>
+  </section>
+</div>
+{% endblock %}

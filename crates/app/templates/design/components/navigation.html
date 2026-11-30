@@ -1,0 +1,59 @@
+{% extends "layouts/base.html" %}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% block head %}<link rel="stylesheet" href="/css/design.css"><link rel="stylesheet" href="/css/design-components.css"><script src="/js/ui.js" defer></script>{% endblock %}
+{% block content %}
+{% include "design/_chrome.html" %}
+<div class="ref-page">
+  <h1 class="t-display">مكوّنات التنقل</h1>
+  <p class="t-body">ترويسة المدرسة وتبديل السياق والتبويبات وشريط التنقل السفلي والقائمة الجانبية ورأس الصفحة. يظهر الشريط السفلي في عرض الهاتف والقائمة الجانبية من 600 بكسل، وتعرض هذه الصفحة كليهما معًا للمراجعة.</p>
+
+  <section id="school-header">
+    <h2 class="t-title">ترويسة المدرسة · School header <span class="t-caption">#16</span></h2>
+    <div class="demo stack" data-demo="school-header">
+      {{ nav::school_header("مدرسة النور الأهلية", "معلّمة · سلمى بن يوسف", "switcher", "تبديل الحساب") }}
+      {{ nav::school_header("مدرسة النور الأهلية للتعليم القرآني والعلوم الشرعية في ولاية سطيف", "ولي أمر · سلمى بن يوسف", "switcher", "تبديل الحساب") }}
+      {{ nav::school_header("مدرسة النور الأهلية", "", "switcher", "تبديل الحساب", "compact") }}
+    </div>
+  </section>
+
+  <section id="context-switcher">
+    <h2 class="t-title">تبديل السياق · Context switcher <span class="t-caption">#17</span></h2>
+    <div class="demo cluster">
+      {{ fb::dialog_open("switcher", "فتح تبديل الحساب") }}
+    </div>
+    {{ nav::context_switcher(switcher) }}
+  </section>
+
+  <section id="tabs">
+    <h2 class="t-title">تبويبات · Tabs <span class="t-caption">#18</span></h2>
+    <div class="demo" data-demo="tabs">
+      {{ nav::tabs("أبناء ولي الأمر", tabs, "tab-panel") }}
+      <div id="tab-panel" role="tabpanel" class="demo-panel t-small">محتوى التبويب المحدد.</div>
+    </div>
+  </section>
+
+  <section id="bottom-bar">
+    <h2 class="t-title">شريط التنقل السفلي · Bottom tab bar <span class="t-caption">#19</span></h2>
+    <div class="demo demo-bar" data-demo="bottom-bar">
+      {{ nav::bottom_bar("التنقل", items) }}
+    </div>
+  </section>
+
+  <section id="side-nav">
+    <h2 class="t-title">القائمة الجانبية · Side navigation <span class="t-caption">#20</span></h2>
+    <div class="demo demo-side" data-demo="side-nav">
+      {{ nav::side_nav("التنقل الرئيس", "مدرسة النور الأهلية", "switcher", "تبديل الحساب", items, items, "منبتنا") }}
+    </div>
+  </section>
+
+  <section id="page-header">
+    <h2 class="t-title">رأس الصفحة · Page header <span class="t-caption">#21</span></h2>
+    <div class="demo stack" data-demo="page-header">
+      {{ nav::page_header("سجل الحضور", actions, "#back", "رجوع", "الصف الأول أ · الحصة الثانية") }}
+      {{ nav::page_header("اليوم", no_actions, "", "", "", true) }}
+      {{ nav::page_header("الإشعارات", no_actions, "#back", "رجوع") }}
+    </div>
+  </section>
+</div>
+{% endblock %}

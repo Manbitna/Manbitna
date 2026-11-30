@@ -1,0 +1,84 @@
+{% extends "layouts/base.html" %}
+{% import "components/content.html" as c %}
+{% import "components/feedback.html" as fb %}
+{% block head %}<link rel="stylesheet" href="/css/design.css"><link rel="stylesheet" href="/css/design-components.css">{% endblock %}
+{% block content %}
+{% include "design/_chrome.html" %}
+<div class="ref-page">
+  <h1 class="t-display">مكوّنات المحتوى</h1>
+  <p class="t-body">الصفوف وعناوين الأقسام ووسوم الحالة والعدّادات والصور الرمزية وقوائم البيانات والجداول. لا تعتمد الحالات على اللون وحده: لكلٍّ شكلها وكلمتها.</p>
+
+  <section id="status">
+    <h2 class="t-title">وسم الحالة · Status chip <span class="t-caption">#24</span></h2>
+    <div class="demo cluster" data-demo="chips">
+      {{ c::status("present", "حاضر") }}
+      {{ c::status("absent", "غائب") }}
+      {{ c::status("late", "متأخر") }}
+      {{ c::status("excused", "غياب بعذر") }}
+      {{ c::status("unmarked", "لم يُسجَّل") }}
+      {{ c::status("neutral", "مسودة") }}
+      {{ c::status("neutral", "مغلق") }}
+    </div>
+  </section>
+
+  <section id="badge">
+    <h2 class="t-title">عدّاد · Count badge <span class="t-caption">#25</span></h2>
+    <div class="demo cluster" data-demo="badges">
+      {{ c::badge("3") }}
+      {{ c::badge("12") }}
+      {{ c::badge("99+") }}
+      {{ c::badge() }}
+    </div>
+  </section>
+
+  <section id="avatar">
+    <h2 class="t-title">صورة الشخص · Avatar <span class="t-caption">#26</span></h2>
+    <div class="demo cluster" data-demo="avatars">
+      {{ c::avatar("أمين بن علي", 32) }}
+      {{ c::avatar("ليلى مرابط", 40) }}
+      {{ c::avatar("Élodie Martin", 40) }}
+    </div>
+  </section>
+
+  <section id="section-header">
+    <h2 class="t-title">عنوان قسم · Section header <span class="t-caption">#23</span></h2>
+    <div class="demo" data-demo="section-header">
+      {{ c::section_header("الأفواج اليوم", "12", "عرض الكل", "#all") }}
+      {{ c::section_header("إشعارات مثبّتة") }}
+    </div>
+  </section>
+
+  <section id="row">
+    <h2 class="t-title">سطر قائمة · List row <span class="t-caption">#22</span></h2>
+    <div class="demo" data-demo="rows">
+      <ul class="rows">
+        {{ c::row("أمين بن علي", "", "#r1", "", "أمين بن علي", "", "", "", true) }}
+        {{ c::row("الصف الأول أ · الحصة الثانية", "08:30 · القاعة 4", "#r2", "clock", "", "", "present", "حاضر", true) }}
+        {{ c::row("ليلى مرابط", "ولية الأمر: نادية مرابط", "#r3", "", "ليلى مرابط", "12 500 دج", "", "", true, true) }}
+        {{ c::row("يوسف حداد", "غياب متكرر هذا الأسبوع", "#r4", "", "يوسف حداد", "", "absent", "غائب", false, false, false, "المزيد", "#more") }}
+        {{ c::row("مريم قاسمي", "سجل مغلق", "", "", "مريم قاسمي", "", "neutral", "مغلق", false, false, true) }}
+        {{ c::row("اسم طويل جدًا لسطر في قائمة يمتد على أكثر من سطرين ليُظهر كيف يُقتطع النص عند حدّ السطرين", "هذا سطر ثانوي طويل أيضًا ويُقتطع عند حدّ السطرين حتى لا يتمدّد الصف أكثر من اللازم في القائمة", "#r6", "", "ن", "", "", "", true) }}
+      </ul>
+    </div>
+  </section>
+
+  <section id="details">
+    <h2 class="t-title">بيانات · Details list <span class="t-caption">#30</span></h2>
+    <div class="demo" data-demo="details">
+      {{ c::details(details) }}
+    </div>
+  </section>
+
+  <section id="table">
+    <h2 class="t-title">جدول · Data table <span class="t-caption">#31</span></h2>
+    <p class="t-small">ترويسة ثابتة وفرز بـ <bdi class="ltr">aria-sort</bdi> وأرقام بخط متساوي العرض. دون 600 بكسل تُعرض البيانات نفسها قائمةً.</p>
+    <div class="demo" data-demo="table">
+      {{ c::table("قائمة التلاميذ", columns, rows, "لا تلاميذ في هذا الفوج") }}
+    </div>
+    <h3 class="t-heading">تحميل</h3>
+    <div class="demo" data-demo="table-loading">{{ fb::skeleton("table", 3, "جارٍ التحميل") }}</div>
+    <h3 class="t-heading">فارغ</h3>
+    <div class="demo" data-demo="table-empty">{{ c::table("قائمة التلاميذ", columns, no_rows, "لا تلاميذ في هذا الفوج") }}</div>
+  </section>
+</div>
+{% endblock %}

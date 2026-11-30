@@ -1,0 +1,452 @@
+//! `/design/components/<group>` pages for the attendance, navigation, content, messages and
+//! feedback groups (feature 009 T063, web half).
+//!
+//! Like the rest of `/design`, the Arabic sample text here and in the templates is deliberate: the
+//! reference is a developer tool that is never served in production, so it is outside the
+//! translation layer. Real screens fill the same structs from the Fluent catalog.
+
+use std::collections::HashMap;
+
+use askama::Template;
+use axum::Router;
+use axum::extract::{Query, State};
+use axum::response::Response;
+use axum::routing::get;
+
+use super::{SwitchesView, page, parse, switches_view};
+use crate::Config;
+use crate::layout::Layout;
+use crate::ui::{
+    AttendanceWords, Cell, Column, Detail, HeaderAction, Membership, Message, NavItem, NoticeDetail,
+    NoticeItem, Switcher, Tab, TableRow, badge_text,
+};
+
+/// The routes of this module, merged into the `/design` router.
+pub fn routes() -> Router<Config> {
+    Router::new()
+        .route("/design/components/attendance", get(attendance))
+        .route("/design/components/navigation", get(navigation))
+        .route("/design/components/content", get(content))
+        .route("/design/components/messages", get(messages))
+        .route("/design/components/feedback", get(feedback))
+}
+
+fn s(v: &str) -> String {
+    v.to_string()
+}
+
+// ---------------------------------------------------------------------------------------------
+// Sample data (fictional names only)
+
+fn words() -> AttendanceWords {
+    AttendanceWords {
+        present: s("حاضر"),
+        absent: s("غائب"),
+        late: s("متأخر"),
+        excused: s("بعذر"),
+        unmarked: s("لم يُسجَّل"),
+    }
+}
+
+/// One pupil row of the register sample.
+pub struct Pupil {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub mark: &'static str,
+    pub legend: String,
+    pub disabled: bool,
+}
+
+fn pupil(id: &'static str, name: &'static str, mark: &'static str, disabled: bool) -> Pupil {
+    let word = match mark {
+        "present" => "حاضر",
+        "absent" => "غائب",
+        "late" => "متأخر",
+        "excused" => "بعذر",
+        _ => "لم يُسجَّل",
+    };
+    Pupil {
+        id,
+        name,
+        mark,
+        legend: format!("{name}، الحضور: {word}"),
+        disabled,
+    }
+}
+
+fn nav_items(current: usize) -> Vec<NavItem> {
+    let item = |i: usize, label: &str, href: &str, icon: &str, badge: &str, badge_label: &str| {
+        NavItem {
+            label: s(label),
+            href: s(href),
+            icon: s(icon),
+            badge: s(badge),
+            badge_label: s(badge_label),
+            current: i == current,
+        }
+    };
+    vec![
+        item(0, "اليوم", "#today", "house", "", ""),
+        item(1, "الحضور", "#register", "clipboard-check", "", ""),
+        item(2, "الإشعارات", "#notices", "bell", "", ""),
+        item(3, "الرسائل", "#messages", "message-circle", &badge_text(3), "الرسائل، 3 غير مقروءة"),
+        item(4, "حسابي", "#account", "user", "", ""),
+    ]
+}
+
+fn switcher() -> Switcher {
+    Switcher {
+        id: s("switcher"),
+        title: s("تبديل الحساب"),
+        close_label: s("إغلاق"),
+        current_label: s("الحالي"),
+        memberships: vec![
+            Membership {
+                school: s("مدرسة النور الأهلية"),
+                role: s("معلّمة"),
+                person: s("سلمى بن يوسف"),
+                href: s("#teacher"),
+                current: true,
+            },
+            Membership {
+                school: s("مدرسة النور الأهلية"),
+                role: s("وليّة أمر"),
+                person: s("سلمى بن يوسف"),
+                href: s("#guardian"),
+                current: false,
+            },
+            Membership {
+                school: s("أكاديمية الأفق"),
+                role: s("وليّة أمر"),
+                person: s("سلمى بن يوسف"),
+                href: s("#other-school"),
+                current: false,
+            },
+        ],
+        account_label: s("حسابي"),
+        account_href: s("#account"),
+        signout_label: s("تسجيل الخروج"),
+        signout_href: s("#signout"),
+        endorsement: s("منبتنا"),
+    }
+}
+
+fn tabs() -> Vec<Tab> {
+    let t = |label: &str, selected: bool, badge: &str| Tab {
+        label: s(label),
+        href: s("#tabs"),
+        selected,
+        badge: s(badge),
+    };
+    vec![
+        t("أمين", true, ""),
+        t("ليلى", false, "2"),
+        t("يوسف", false, ""),
+        t("الحضور", false, ""),
+        t("الرسوم", false, ""),
+        t("الإشعارات", false, "5"),
+        t("الملف الشخصي", false, ""),
+        t("الوثائق", false, ""),
+    ]
+}
+
+fn table_columns(sort: &str) -> Vec<Column> {
+    let col = |label: &str, key: &str, numeric: bool| Column {
+        label: s(label),
+        href: if key.is_empty() {
+            String::new()
+        } else {
+            format!("#sort-{key}")
+        },
+        sort: if key.is_empty() {
+            String::new()
+        } else if key == sort {
+            s("ascending")
+        } else {
+            s("none")
+        },
+        numeric,
+    };
+    vec![
+        col("رقم القيد", "id", false),
+        col("الاسم", "name", false),
+        col("الفوج", "group", false),
+        col("الرصيد (دج)", "balance", true),
+        col("ملاحظات", "", false),
+    ]
+}
+
+fn table_rows() -> Vec<TableRow> {
+    let cell = |t: &str, ltr: bool| Cell { text: s(t), ltr };
+    let row = |id: &str, name: &str, group: &str, balance: &str, note: &str, selected: bool| {
+        TableRow {
+            cells: vec![
+                cell(id, true),
+                cell(name, false),
+                cell(group, false),
+                cell(balance, true),
+                cell(note, false),
+            ],
+            selected,
+            select_label: format!("تحديد {name}"),
+        }
+    };
+    vec![
+        row("S-2041", "أمين بن علي", "الصف الأول أ", "12 500", "", false),
+        row("S-2042", "ليلى مرابط", "الصف الأول أ", "0", "مدفوع", true),
+        row("S-2043", "يوسف حداد", "الصف الثاني ب", "27 000", "قسط متأخر", false),
+        row("S-2044", "مريم قاسمي", "الصف الثاني ب", "6 250", "", false),
+        row("S-2045", "إبراهيم بوعلام", "الصف الثالث أ", "0", "", false),
+        row("S-2046", "نور الهدى سعدي", "الصف الثالث أ", "18 900", "", false),
+    ]
+}
+
+fn details() -> Vec<Detail> {
+    let d = |label: &str, value: &str, ltr: bool| Detail {
+        label: s(label),
+        value: s(value),
+        ltr,
+    };
+    vec![
+        d("الاسم", "أمين بن علي", false),
+        d("رقم القيد", "S-2041", true),
+        d("الفوج", "الصف الأول أ", false),
+        d("هاتف ولي الأمر", "+213 555 01 02 03", true),
+        d("البريد الإلكتروني", "parent@example.com", true),
+        d("تاريخ الالتحاق", "15 سبتمبر 2026", false),
+    ]
+}
+
+fn notice_items() -> Vec<NoticeItem> {
+    let base = |sender: &str, title: &str, time: &str| NoticeItem {
+        href: s("#notice"),
+        sender: s(sender),
+        title: s(title),
+        time: s(time),
+        unread_label: s("غير مقروء"),
+        important_label: s("مهم"),
+        pinned_label: s("مثبّت"),
+        ..NoticeItem::default()
+    };
+    vec![
+        NoticeItem {
+            unread: true,
+            important: true,
+            pinned: true,
+            classes: vec![s("الصف الأول أ")],
+            ..base("إدارة المدرسة", "تعديل موعد اجتماع أولياء الأمور", "قبل ساعة")
+        },
+        NoticeItem {
+            unread: true,
+            classes: vec![s("الصف الأول أ"), s("الصف الأول ب")],
+            ..base("الأستاذة سلمى بن يوسف", "رحلة إلى المكتبة الوطنية", "أمس")
+        },
+        base("الإدارة المالية", "تذكير بموعد القسط الثاني", "الأحد"),
+    ]
+}
+
+fn notice_detail(state: &str) -> NoticeDetail {
+    let mut n = NoticeDetail {
+        sender: s("إدارة المدرسة"),
+        title: s("تعديل موعد اجتماع أولياء الأمور"),
+        time: s("اليوم 09:15"),
+        body: vec![
+            s("السلام عليكم ورحمة الله وبركاته. نعلمكم أنّ اجتماع أولياء الأمور المقرّر يوم الخميس قد أُجِّل إلى يوم السبت في الساعة العاشرة صباحًا بقاعة المدرسة."),
+            s("نرجو من الأولياء تأكيد الاطّلاع على هذا الإشعار."),
+        ],
+        ack_requested: true,
+        ack_label: s("تأكيد الاطّلاع"),
+        ack_action: s("#ack"),
+        reply_label: s("ردّ خاص"),
+        reply_href: s("#reply"),
+        ..NoticeDetail::default()
+    };
+    match state {
+        "acknowledged" => n.acknowledged = s("اطّلعت في 14 نوفمبر 08:42"),
+        "corrected" => n.correction = s("عُدّل في 14 نوفمبر 07:50"),
+        "none" => n.ack_requested = false,
+        _ => {}
+    }
+    n
+}
+
+fn thread() -> Vec<Message> {
+    vec![
+        Message {
+            author: s("أم أمين"),
+            role: s("وليّة أمر"),
+            time: s("08:10"),
+            text: s("السلام عليكم، هل يمكن أن يغادر أمين مبكرًا يوم الخميس؟"),
+            own: false,
+            ..Message::default()
+        },
+        Message {
+            author: s("سلمى بن يوسف"),
+            role: s("معلّمة"),
+            time: s("08:32"),
+            text: s("وعليكم السلام. نعم، يكفي أن تمرّي على مكتب الاستقبال."),
+            own: true,
+            ..Message::default()
+        },
+        Message {
+            author: s("أم أمين"),
+            role: s("وليّة أمر"),
+            time: s("08:40"),
+            text: s("Merci beaucoup, je passerai à 11h30."),
+            own: false,
+            ..Message::default()
+        },
+        Message {
+            author: s("سلمى بن يوسف"),
+            role: s("معلّمة"),
+            time: s("08:41"),
+            text: s("في الرحب والسعة."),
+            own: true,
+            failed: s("لم يُرسَل · إعادة المحاولة"),
+            retry_action: s("#retry"),
+        },
+    ]
+}
+
+// ---------------------------------------------------------------------------------------------
+// Pages
+
+#[derive(Template)]
+#[template(path = "design/components/attendance.html")]
+struct AttendancePage {
+    layout: Layout,
+    sw: SwitchesView,
+    words: AttendanceWords,
+    pupils: Vec<Pupil>,
+}
+
+#[derive(Template)]
+#[template(path = "design/components/navigation.html")]
+struct NavigationPage {
+    layout: Layout,
+    sw: SwitchesView,
+    items: Vec<NavItem>,
+    switcher: Switcher,
+    tabs: Vec<Tab>,
+    actions: Vec<HeaderAction>,
+    no_actions: Vec<HeaderAction>,
+}
+
+#[derive(Template)]
+#[template(path = "design/components/content.html")]
+struct ContentPage {
+    layout: Layout,
+    sw: SwitchesView,
+    columns: Vec<Column>,
+    rows: Vec<TableRow>,
+    no_rows: Vec<TableRow>,
+    details: Vec<Detail>,
+}
+
+#[derive(Template)]
+#[template(path = "design/components/messages.html")]
+struct MessagesPage {
+    layout: Layout,
+    sw: SwitchesView,
+    items: Vec<NoticeItem>,
+    unread: NoticeDetail,
+    acknowledged: NoticeDetail,
+    corrected: NoticeDetail,
+    plain: NoticeDetail,
+    messages: Vec<Message>,
+}
+
+#[derive(Template)]
+#[template(path = "design/components/feedback.html")]
+struct FeedbackPage {
+    layout: Layout,
+    sw: SwitchesView,
+}
+
+type Q = Query<HashMap<String, String>>;
+
+async fn attendance(State(c): State<Config>, Query(q): Q) -> Response {
+    page(
+        parse(&q).map(|sw| AttendancePage {
+            layout: sw.layout("الحضور", (c.nonce)()),
+            sw: switches_view("/design/components/attendance", &sw),
+            words: words(),
+            pupils: vec![
+                pupil("p1", "أمين بن علي", "", false),
+                pupil("p2", "ليلى مرابط", "present", false),
+                pupil("p3", "يوسف حداد", "absent", false),
+                pupil("p4", "مريم قاسمي", "late", false),
+                pupil("p5", "إبراهيم بوعلام", "excused", false),
+                pupil("p6", "نور الهدى سعدي", "present", true),
+                pupil("p7", "عبد الرحمن بلقاسم", "", true),
+            ],
+        }),
+        |t| t.render(),
+    )
+}
+
+async fn navigation(State(c): State<Config>, Query(q): Q) -> Response {
+    page(
+        parse(&q).map(|sw| NavigationPage {
+            layout: sw.layout("التنقل", (c.nonce)()),
+            sw: switches_view("/design/components/navigation", &sw),
+            items: nav_items(3),
+            switcher: switcher(),
+            tabs: tabs(),
+            actions: vec![
+                HeaderAction {
+                    icon: s("search"),
+                    label: s("بحث"),
+                    href: s("#search"),
+                },
+                HeaderAction {
+                    icon: s("ellipsis"),
+                    label: s("المزيد"),
+                    href: s("#more"),
+                },
+            ],
+            no_actions: Vec::new(),
+        }),
+        |t| t.render(),
+    )
+}
+
+async fn content(State(c): State<Config>, Query(q): Q) -> Response {
+    page(
+        parse(&q).map(|sw| ContentPage {
+            layout: sw.layout("المحتوى", (c.nonce)()),
+            sw: switches_view("/design/components/content", &sw),
+            columns: table_columns("name"),
+            rows: table_rows(),
+            no_rows: Vec::new(),
+            details: details(),
+        }),
+        |t| t.render(),
+    )
+}
+
+async fn messages(State(c): State<Config>, Query(q): Q) -> Response {
+    page(
+        parse(&q).map(|sw| MessagesPage {
+            layout: sw.layout("الإشعارات والرسائل", (c.nonce)()),
+            sw: switches_view("/design/components/messages", &sw),
+            items: notice_items(),
+            unread: notice_detail("unread"),
+            acknowledged: notice_detail("acknowledged"),
+            corrected: notice_detail("corrected"),
+            plain: notice_detail("none"),
+            messages: thread(),
+        }),
+        |t| t.render(),
+    )
+}
+
+async fn feedback(State(c): State<Config>, Query(q): Q) -> Response {
+    page(
+        parse(&q).map(|sw| FeedbackPage {
+            layout: sw.layout("التغذية الراجعة", (c.nonce)()),
+            sw: switches_view("/design/components/feedback", &sw),
+        }),
+        |t| t.render(),
+    )
+}

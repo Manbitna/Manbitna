@@ -1,0 +1,114 @@
+{# Content components (feature 009 T039 web half, T051): #22 list row, #23 section header,
+   #24 status chip, #25 count badge, #26 avatar, #30 details list, #31 data table.
+   Every visible string is a parameter. Status colours are fixed (FR-013): a status always shows
+   its shape and its word. IDs, phones, emails and amounts are left-to-right isolates. #}
+{% import "components/feedback.html" as fb %}
+
+{# Status chip #24. kind: present | absent | late | excused | unmarked | neutral. The shape is
+   fixed per kind (check, cross, clock, dash in circle, dashed circle); `neutral` has none and
+   is for workflow words such as مسودة or مغلق. `label` is the word; never colour without it. #}
+{% macro status(kind, label) %}
+<span class="chip" data-kind="{{ kind }}">{% if kind == "present" %}<svg class="icon chip-icon" aria-hidden="true"><use href="#i-check"/></svg>{% else if kind == "absent" %}<svg class="icon chip-icon" aria-hidden="true"><use href="#i-x"/></svg>{% else if kind == "late" %}<svg class="icon chip-icon" aria-hidden="true"><use href="#i-clock"/></svg>{% else if kind == "excused" %}<svg class="icon chip-icon" aria-hidden="true"><use href="#i-circle-minus"/></svg>{% else if kind == "unmarked" %}<svg class="icon chip-icon" aria-hidden="true"><use href="#i-circle-dashed"/></svg>{% endif %}<span>{{ label }}</span></span>
+{% endmacro %}
+
+{# Count badge #25. `text` is the formatted count ("3", "99+"; see ui::badge_text); an empty
+   `text` draws the 8 px dot that marks something new without a count. `label` is the spoken
+   meaning, normally given to the parent instead (aria-label), so the badge is hidden from
+   screen readers unless `label` is set. #}
+{% macro badge(text="", label="") %}
+{% if text.is_empty() %}<span class="badge" data-dot="true"{% if label.is_empty() %} aria-hidden="true"{% endif %}>{% if !label.is_empty() %}<span class="visually-hidden">{{ label }}</span>{% endif %}</span>{% else %}<span class="badge"{% if label.is_empty() %} aria-hidden="true"{% endif %}>{{ text }}{% if !label.is_empty() %}<span class="visually-hidden"> {{ label }}</span>{% endif %}</span>{% endif %}
+{% endmacro %}
+
+{# Person avatar #26: a circle with the person's initial. No photos in the pilot. size: 32 | 40. #}
+{% macro avatar(name, size=40) %}
+<span class="avatar" data-size="{{ size }}" aria-hidden="true">{% if let Some(c) = name.chars().next() %}{{ c }}{% endif %}</span>
+{% endmacro %}
+
+{# Section header #23: a group label with an optional count and a quiet "see all" action. #}
+{% macro section_header(text, count="", action_label="", action_href="") %}
+<div class="section-head">
+  <h2 class="section-head-text t-caption">{{ text }}{% if !count.is_empty() %} <span class="section-head-count">· {{ count }}</span>{% endif %}</h2>
+  {% if !action_label.is_empty() %}<a class="section-head-action t-small" href="{{ action_href }}">{{ action_label }}</a>{% endif %}
+</div>
+{% endmacro %}
+
+{# List row #22. One `<li>`; put rows in `<ul class="rows">`. Lead: `icon` (a status or other
+   icon name) or `person` (a name, shown as its initial in an avatar). Trail: `trail` (a value), a status
+   chip (`chip_kind` + `chip_label`) and/or a `chevron`. The whole row is one target when `href`
+   is set; `action_label` + `action_href` add a separate quiet action at the end. `selected`
+   uses main_tint. `disabled` greys the row. #}
+{% macro row(primary, secondary="", href="", icon="", person="", trail="", chip_kind="", chip_label="", chevron=false, selected=false, disabled=false, action_label="", action_href="", action_icon="ellipsis") %}
+<li class="row"{% if selected %} data-selected="true"{% endif %}{% if !person.is_empty() || !icon.is_empty() %} data-lead="true"{% endif %}{% if disabled %} aria-disabled="true"{% endif %}>
+  {% if !href.is_empty() && !disabled %}<a class="row-main" href="{{ href }}"{% if selected %} aria-current="true"{% endif %}>{% else %}<div class="row-main">{% endif %}
+    {% if !person.is_empty() %}{{ avatar(person, 40) }}{% else if !icon.is_empty() %}<svg class="icon icon-lg row-lead" aria-hidden="true"><use href="#i-{{ icon }}"/></svg>{% endif %}
+    <span class="row-text"><span class="row-primary">{{ primary }}</span>{% if !secondary.is_empty() %}<span class="row-secondary">{{ secondary }}</span>{% endif %}</span>
+    {% if !trail.is_empty() || !chip_kind.is_empty() || chevron %}<span class="row-trail">
+      {% if !trail.is_empty() %}<span class="row-value">{{ trail }}</span>{% endif %}
+      {% if !chip_kind.is_empty() %}{{ status(chip_kind, chip_label) }}{% endif %}
+      {% if chevron %}<svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-chevron-left"/></svg>{% endif %}
+    </span>{% endif %}
+  {% if !href.is_empty() && !disabled %}</a>{% else %}</div>{% endif %}
+  {% if !action_label.is_empty() %}<a class="row-action" href="{{ action_href }}" aria-label="{{ action_label }}"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-{{ action_icon }}"/></svg></a>{% endif %}
+</li>
+{% endmacro %}
+
+{# Details list #30: key–value facts. Phones stack label above value, desktop uses two columns.
+   `rows` is a list of ui::Detail; values flagged `ltr` are left-to-right isolates. #}
+{% macro details(rows) %}
+<dl class="details">
+  {% for r in rows %}
+  <div class="details-row"><dt class="details-label t-small">{{ r.label }}</dt><dd class="details-value">{% if r.ltr %}<bdi class="ltr">{{ r.value }}</bdi>{% else %}{{ r.value }}{% endif %}</dd></div>
+  {% endfor %}
+</dl>
+{% endmacro %}
+
+{# Data table #31. `columns`: ui::Column (sortable ones carry `href` and `aria-sort`); `rows`:
+   ui::TableRow. From 600 px a real <table> with a sticky header; below it the same data renders
+   as list rows (FR-028): the first cell is the primary text and the others are label/value
+   pairs. Numbers are end-aligned with tabular figures. An empty `rows` shows the empty state
+   `empty_text`. `caption` names the table for screen readers. #}
+{% macro table(caption, columns, rows, empty_text) %}
+{% if rows.is_empty() %}
+{{ fb::empty(empty_text) }}
+{% else %}
+<div class="table-wrap" tabindex="0" role="region" aria-label="{{ caption }}">
+  <table class="table">
+    <caption class="visually-hidden">{{ caption }}</caption>
+    <thead>
+      <tr>
+        {% if !rows[0].select_label.is_empty() %}<td class="table-select"></td>{% endif %}
+        {% for c in columns %}
+        <th scope="col" class="{% if c.numeric %}is-num{% endif %}"{% if !c.sort.is_empty() %} aria-sort="{{ c.sort }}"{% endif %}>
+          {% if !c.href.is_empty() %}<a class="th-sort" href="{{ c.href }}"><span>{{ c.label }}</span><svg class="icon icon-sm" aria-hidden="true"><use href="#i-{% if c.sort == "ascending" %}arrow-up{% else if c.sort == "descending" %}arrow-down{% else %}arrow-up-down{% endif %}"/></svg></a>{% else %}{{ c.label }}{% endif %}
+        </th>
+        {% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      <tr{% if r.selected %} data-selected="true" aria-selected="true"{% endif %}>
+        {% if !r.select_label.is_empty() %}<td class="table-select"><input type="checkbox" name="select" aria-label="{{ r.select_label }}"{% if r.selected %} checked{% endif %}></td>{% endif %}
+        {% for cell in r.cells %}
+        <td class="{% if columns[loop.index0].numeric %}is-num{% endif %}">{% if cell.ltr %}<bdi class="ltr">{{ cell.text }}</bdi>{% else %}{{ cell.text }}{% endif %}</td>
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<ul class="rows table-list" aria-label="{{ caption }}">
+  {% for r in rows %}
+  <li class="row"{% if r.selected %} data-selected="true"{% endif %}>
+    <div class="row-main">
+      <span class="row-text">
+        <span class="row-primary">{% if r.cells[0].ltr %}<bdi class="ltr">{{ r.cells[0].text }}</bdi>{% else %}{{ r.cells[0].text }}{% endif %}</span>
+        <dl class="row-meta">
+          {% for cell in r.cells %}{% if !loop.first && !cell.text.is_empty() %}<div><dt class="visually-hidden">{{ columns[loop.index0].label }}</dt><dd><span class="row-meta-label" aria-hidden="true">{{ columns[loop.index0].label }}:</span> {% if cell.ltr %}<bdi class="ltr">{{ cell.text }}</bdi>{% else %}{{ cell.text }}{% endif %}</dd></div>{% endif %}{% endfor %}
+        </dl>
+      </span>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endmacro %}

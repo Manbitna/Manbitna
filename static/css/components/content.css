@@ -1,0 +1,385 @@
+/* Content components (feature 009 T039, T051): list row #22, section header #23, status chip
+   #24, count badge #25, avatar #26, details list #30, data table #31. */
+
+/* ---- Status chip #24: shape + word, 1 px border and text in the status colour on the page ---- */
+.chip {
+  --c: var(--mb-fg2);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mb-space-1);
+  min-block-size: 24px;
+  padding-inline: var(--mb-space-2);
+  background-color: var(--mb-bg);
+  border: var(--mb-hair) solid var(--c);
+  border-radius: var(--mb-radius-pill);
+  color: var(--c);
+  font-size: var(--mb-caption-size);
+  line-height: var(--mb-caption-line);
+  font-weight: var(--mb-caption-weight);
+  white-space: nowrap;
+}
+
+.chip[data-kind="present"] {
+  --c: var(--mb-present);
+}
+
+.chip[data-kind="absent"] {
+  --c: var(--mb-absent);
+}
+
+.chip[data-kind="late"] {
+  --c: var(--mb-late);
+}
+
+.chip[data-kind="excused"] {
+  --c: var(--mb-excused);
+}
+
+/* Unmarked is a boundary colour (3.4:1), too light for text: the word stays secondary text and
+   only the border and the dashed circle carry the status colour. */
+.chip[data-kind="unmarked"] {
+  border-color: var(--mb-unmarked);
+  color: var(--mb-fg2);
+}
+
+.chip[data-kind="unmarked"] .chip-icon {
+  color: var(--mb-unmarked);
+}
+
+.chip[data-kind="neutral"] {
+  border-color: var(--mb-stone);
+}
+
+.chip-icon {
+  inline-size: 13px;
+  block-size: 13px;
+}
+
+/* ---- Count badge #25 ---- */
+.badge {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 18px;
+  block-size: 18px;
+  padding-inline: 5px;
+  background-color: var(--mb-main);
+  color: var(--mb-on-main);
+  border-radius: var(--mb-radius-pill);
+  font-size: var(--mb-caption-size);
+  line-height: 1;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.badge[data-dot="true"] {
+  min-inline-size: 8px;
+  inline-size: 8px;
+  block-size: 8px;
+  padding: 0;
+  background-color: var(--mb-second-ui);
+}
+
+/* ---- Avatar #26 ---- */
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: 40px;
+  block-size: 40px;
+  background-color: var(--mb-surface);
+  color: var(--mb-fg2);
+  border-radius: var(--mb-radius-pill);
+  font-size: var(--mb-body-size);
+  line-height: 1;
+  font-weight: 500;
+}
+
+.avatar[data-size="32"] {
+  inline-size: 32px;
+  block-size: 32px;
+  font-size: var(--mb-small-size);
+}
+
+/* ---- Section header #23 ---- */
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mb-space-3);
+  padding-block: var(--mb-space-2);
+  padding-inline: var(--mb-space-4);
+  min-block-size: 40px;
+}
+
+.section-head-text {
+  color: var(--mb-fg2);
+}
+
+.section-head-action {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--mb-target);
+  margin-block: calc(-1 * var(--mb-space-2));
+}
+
+/* ---- List row #22 ---- */
+.rows {
+  display: block;
+}
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  --row-inset: 0px;
+}
+
+.row[data-lead="true"] {
+  --row-inset: 72px;
+}
+
+/* 1 px divider, inset from the start edge when the row has a leading element. */
+.row::after {
+  content: "";
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline: var(--row-inset) 0;
+  block-size: var(--mb-hair);
+  background-color: var(--mb-line);
+}
+
+.row-main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--mb-space-3);
+  min-inline-size: 0;
+  min-block-size: 56px;
+  padding-block: var(--mb-space-2);
+  padding-inline: var(--mb-space-4);
+  color: var(--mb-fg);
+  text-decoration: none;
+}
+
+.row-lead {
+  color: var(--mb-fg2);
+}
+
+.row-text {
+  display: grid;
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.row-primary,
+.row-secondary {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.row-primary {
+  font-size: var(--mb-body-strong-size);
+  line-height: var(--mb-body-strong-line);
+  font-weight: var(--mb-body-strong-weight);
+}
+
+.row-secondary {
+  font-size: var(--mb-small-size);
+  line-height: var(--mb-small-line);
+  color: var(--mb-fg2);
+}
+
+.row-trail {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--mb-space-2);
+  color: var(--mb-fg2);
+  font-size: var(--mb-small-size);
+  line-height: var(--mb-small-line);
+}
+
+.row-value {
+  font-variant-numeric: tabular-nums;
+}
+
+.row-action {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--mb-target);
+  color: var(--mb-fg2);
+  text-decoration: none;
+}
+
+a.row-main:active,
+.row-action:active {
+  background-color: var(--mb-surface);
+}
+
+@media (hover: hover) {
+  a.row-main:hover,
+  .row-action:hover {
+    background-color: var(--mb-surface);
+  }
+}
+
+.row[data-selected="true"] {
+  background-color: var(--mb-main-tint);
+}
+
+.row[data-selected="true"] .row-main:hover {
+  background-color: var(--mb-main-tint);
+}
+
+.row[aria-disabled="true"] .row-main {
+  color: var(--mb-fg2);
+}
+
+.row-main:focus-visible,
+.row-action:focus-visible {
+  outline-offset: -2px;
+}
+
+/* ---- Details list #30 ---- */
+.details {
+  display: grid;
+}
+
+.details-row {
+  display: grid;
+  gap: 0;
+  padding-block: var(--mb-space-2);
+  border-block-end: var(--mb-hair) solid var(--mb-line);
+}
+
+.details-label {
+  color: var(--mb-fg2);
+}
+
+.details-value {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 600px) {
+  .details-row {
+    grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr);
+    gap: var(--mb-space-4);
+    align-items: baseline;
+  }
+}
+
+/* ---- Data table #31: a table from 600 px, list rows below (FR-028) ---- */
+.table-wrap {
+  display: none;
+  max-block-size: 28rem;
+  overflow: auto;
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-panel);
+}
+
+.table-list {
+  display: block;
+}
+
+@media (min-width: 600px) {
+  .table-wrap {
+    display: block;
+  }
+
+  .table-list {
+    display: none;
+  }
+}
+
+.table {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table thead td {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  padding-inline: var(--mb-space-3);
+  min-block-size: var(--mb-target);
+  background-color: var(--mb-surface);
+  border-block-end: var(--mb-hair) solid var(--mb-line);
+  color: var(--mb-fg2);
+  font-size: var(--mb-caption-size);
+  line-height: var(--mb-caption-line);
+  font-weight: var(--mb-caption-weight);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.table td {
+  block-size: var(--mb-target);
+  padding-inline: var(--mb-space-3);
+  border-block-end: var(--mb-hair) solid var(--mb-line);
+}
+
+.table tbody tr:last-child td {
+  border-block-end: 0;
+}
+
+.table .is-num {
+  text-align: end;
+}
+
+.th-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mb-space-1);
+  min-block-size: var(--mb-target);
+  color: inherit;
+  text-decoration: none;
+}
+
+.th-sort:hover,
+th[aria-sort="ascending"] .th-sort,
+th[aria-sort="descending"] .th-sort {
+  color: var(--mb-fg);
+}
+
+.table-select {
+  inline-size: var(--mb-target);
+  text-align: center;
+}
+
+.table input[type="checkbox"] {
+  inline-size: 20px;
+  block-size: 20px;
+  accent-color: var(--mb-main);
+}
+
+@media (hover: hover) {
+  .table tbody tr:hover td {
+    background-color: var(--mb-surface);
+  }
+}
+
+.table tbody tr[data-selected="true"] td {
+  background-color: var(--mb-main-tint);
+}
+
+/* List fallback: the first cell is the primary text, the rest are label and value pairs. */
+.row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--mb-space-3);
+  color: var(--mb-fg2);
+  font-size: var(--mb-small-size);
+  line-height: var(--mb-small-line);
+}
+
+.row-meta dd {
+  margin: 0;
+}

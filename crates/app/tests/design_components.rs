@@ -1,0 +1,171 @@
+//! `/design/components/<group>` routes for the attendance, navigation, content, messages and
+//! feedback groups (feature 009 T049-T053, T063): status codes, switches and the markup contract
+//! of each component (semantic HTML, shape and word, required reason, no hard-coded words).
+
+use app::{Config, router};
+use axum::body::Body;
+use axum::http::{Request, StatusCode};
+use http_body_util::BodyExt;
+use tower::ServiceExt;
+
+async fn get(config: Config, uri: &str) -> (StatusCode, String) {
+    let res = router(config)
+        .oneshot(Request::builder().uri(uri).body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    let status = res.status();
+    let body = res.into_body().collect().await.unwrap().to_bytes();
+    (status, String::from_utf8(body.to_vec()).unwrap())
+}
+
+fn on() -> Config {
+    Config {
+        design_reference: true,
+        ..Config::default()
+    }
+}
+
+const GROUPS: [&str; 5] = ["attendance", "navigation", "content", "messages", "feedback"];
+
+async fn page(group: &str) -> String {
+    let (status, html) = get(on(), &format!("/design/components/{group}")).await;
+    assert_eq!(status, StatusCode::OK, "{group}");
+    html
+}
+
+#[tokio::test]
+async fn every_group_page_is_arabic_rtl() {
+    for g in GROUPS {
+        let html = page(g).await;
+        assert!(html.contains(r#"lang="ar" dir="rtl""#), "{g}");
+    }
+}
+
+#[tokio::test]
+async fn pages_are_not_served_in_production() {
+    for g in GROUPS {
+        let (status, _) = get(Config::default(), &format!("/design/components/{g}")).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{g}");
+    }
+}
+
+#[tokio::test]
+async fn switches_apply_and_invalid_ones_answer_400() {
+    for g in GROUPS {
+        let (status, html) = get(
+            on(),
+            &format!("/design/components/{g}?palette=layl&typeface=rubik&theme=dark"),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{g}");
+        assert!(
+            html.contains(r#"data-palette="layl" data-typeface="rubik" data-theme="dark""#),
+            "{g}"
+        );
+        let (bad, _) = get(on(), &format!("/design/components/{g}?palette=nope")).await;
+        assert_eq!(bad, StatusCode::BAD_REQUEST, "{g}");
+    }
+}
+
+#[tokio::test]
+async fn attendance_is_a_radio_group_with_shape_and_word_per_mark() {
+    let html = page("attendance").await;
+    // Seven pupils, four radios each.
+    assert_eq!(html.matches(r#"type="radio""#).count(), 28);
+    assert_eq!(html.matches("<fieldset").count(), 7);
+    for (status, shape, word) in [
+        ("present", "#i-check", "حاضر"),
+        ("absent", "#i-x", "غائب"),
+        ("late", "#i-clock", "متأخر"),
+        ("excused", "#i-circle-minus", "بعذر"),
+    ] {
+        assert!(html.contains(&format!(r#"data-status="{status}""#)), "{status}");
+        assert!(html.contains(&format!(r##"<use href="{shape}"/></svg><span class="att-word">{word}</span>"##)), "{status}: shape then word");
+    }
+    // Accessible name of the group, the disabled register and the bulk action.
+    assert!(html.contains("<legend class=\"visually-hidden\">يوسف حداد، الحضور: غائب</legend>"));
+    assert!(html.contains("<fieldset class=\"att\" disabled>"));
+    assert!(html.contains("data-attendance-rest"));
+    assert!(html.contains("الباقون حاضرون"));
+    // The unmarked pupil has no checked radio; the marked ones have exactly one (five marked rows).
+    assert_eq!(html.matches(" checked>").count(), 5);
+}
+
+#[tokio::test]
+async fn status_chips_always_carry_a_word_and_a_shape() {
+    let html = page("content").await;
+    for (kind, shape, word) in [
+        ("present", "#i-check", "حاضر"),
+        ("absent", "#i-x", "غائب"),
+        ("late", "#i-clock", "متأخر"),
+        ("excused", "#i-circle-minus", "غياب بعذر"),
+        ("unmarked", "#i-circle-dashed", "لم يُسجَّل"),
+    ] {
+        let want = format!(
+            r##"<span class="chip" data-kind="{kind}"><svg class="icon chip-icon" aria-hidden="true"><use href="{shape}"/></svg><span>{word}</span></span>"##
+        );
+        assert!(html.contains(&want), "{kind}");
+    }
+}
+
+#[tokio::test]
+async fn table_has_sortable_headers_and_a_list_fallback() {
+    let html = page("content").await;
+    assert!(html.contains(r#"aria-sort="ascending""#));
+    assert!(html.contains(r#"aria-sort="none""#));
+    assert!(html.contains(r#"<th scope="col""#));
+    assert!(html.contains(r#"class="rows table-list""#));
+    // Numbers and IDs are left-to-right isolates.
+    assert!(html.contains(r#"<bdi class="ltr">S-2041</bdi>"#));
+}
+
+#[tokio::test]
+async fn dialog_requires_a_reason_of_three_characters() {
+    let html = page("feedback").await;
+    assert!(html.contains("<dialog class=\"dialog\" id=\"dlg-reason\""));
+    assert!(html.contains(r#"required minlength="3""#));
+    assert!(html.contains("data-reason"));
+    assert!(html.contains("data-confirm"));
+    // Cancel closes without JavaScript; the trigger uses the native invoker.
+    assert!(html.contains(r#"formmethod="dialog""#));
+    assert!(html.contains(r#"command="show-modal" commandfor="dlg-reason""#));
+    // The plain confirmation has no reason field.
+    let plain = html.split("id=\"dlg-reason\"").next().unwrap();
+    assert!(!plain.contains("dlg-confirm-reason"));
+}
+
+#[tokio::test]
+async fn banners_toast_region_and_sync_states() {
+    let html = page("feedback").await;
+    assert!(html.contains(r#"role="alert""#));
+    assert!(html.contains(r#"aria-live="polite""#));
+    for state in ["saved_local", "sending", "sent", "failed"] {
+        assert!(html.contains(&format!(r#"data-state="{state}""#)), "{state}");
+    }
+    assert!(html.contains("<dialog class=\"sheet\" id=\"sheet-demo\""));
+}
+
+#[tokio::test]
+async fn navigation_marks_the_current_item_and_labels_icon_buttons() {
+    let html = page("navigation").await;
+    assert!(html.contains(r#"aria-current="page""#));
+    assert!(html.contains(r#"role="tablist""#));
+    assert!(html.contains(r#"aria-selected="true""#));
+    assert!(html.contains(r#"aria-label="الرسائل، 3 غير مقروءة""#));
+    assert!(html.contains(r#"aria-label="رجوع""#));
+    assert!(html.contains(r#"class="side-nav""#));
+    assert!(html.contains(r#"class="bottom-bar""#));
+}
+
+#[tokio::test]
+async fn notices_show_the_acknowledgement_block_in_each_state() {
+    let html = page("messages").await;
+    assert!(html.contains("تأكيد الاطّلاع"));
+    assert!(html.contains("ردّ خاص"));
+    assert!(html.contains("اطّلعت في 14 نوفمبر 08:42"));
+    assert!(html.contains("عُدّل في 14 نوفمبر 07:50"));
+    // Message text follows its own direction; the composer has a label and a send button name.
+    assert!(html.contains(r#"dir="auto">Merci beaucoup"#));
+    assert!(html.contains(r#"aria-label="إرسال""#));
+    assert!(html.contains(r#"for="composer-body""#));
+}

@@ -1,0 +1,84 @@
+{% extends "layouts/base.html" %}
+{% import "components/feedback.html" as fb %}
+{% block head %}<link rel="stylesheet" href="/css/design.css"><link rel="stylesheet" href="/css/design-components.css"><script src="/js/ui.js" defer></script><script src="/js/toast.js" defer></script>{% endblock %}
+{% block content %}
+{% include "design/_chrome.html" %}
+<div class="ref-page">
+  <h1 class="t-display">مكوّنات التغذية الراجعة</h1>
+  <p class="t-body">التنبيه والرسالة العابرة ونافذة التأكيد واللوحة السفلية والحالة الفارغة والتحميل ومؤشر المزامنة، كلٌّ بكل حالاته. تعمل النوافذ واللوحات بعنصر <bdi class="ltr">&lt;dialog&gt;</bdi> الأصلي.</p>
+
+  <section id="banner">
+    <h2 class="t-title">تنبيه · Banner <span class="t-caption">#33</span></h2>
+    <div class="demo stack" data-demo="banner">
+      {{ fb::banner("info", "المدرسة في فترة تجريبية حتى نهاية الشهر.") }}
+      {{ fb::banner("success", "أُرسل سجل الحضور إلى المدرسة.") }}
+      {{ fb::banner("warning", "لا يوجد اتصال بالشبكة. تُحفظ التغييرات على الهاتف وتُرسل عند عودة الاتصال.", "التفاصيل", "#banner") }}
+      {{ fb::banner("error", "تعذّر الإرسال. تحقّق من الاتصال ثم أعد المحاولة.", "", "", "إغلاق") }}
+    </div>
+  </section>
+
+  <section id="toast">
+    <h2 class="t-title">رسالة عابرة · Toast <span class="t-caption">#34</span></h2>
+    <p class="t-small">تظهر عند وصول الترويسة <bdi class="ltr">HX-Trigger: toast</bdi> وتختفي بعد 4 ثوانٍ (8 مع إجراء) وتتوقف عند المرور أو التركيز.</p>
+    <div class="demo cluster">
+      <button type="button" class="btn" data-variant="secondary" data-toast="أُرسل السجل" id="demo-toast">عرض رسالة</button>
+      <button type="button" class="btn" data-variant="secondary" data-toast="سُجّل الباقون حاضرين" data-toast-undo="تراجع" id="demo-toast-undo">عرض رسالة مع تراجع</button>
+    </div>
+    {{ fb::toast_region() }}
+  </section>
+
+  <section id="dialog">
+    <h2 class="t-title">نافذة تأكيد · Dialog <span class="t-caption">#35</span></h2>
+    <div class="demo cluster">
+      {{ fb::dialog_open("dlg-confirm", "حفظ التعديل", "primary") }}
+      {{ fb::dialog_open("dlg-reason", "إلغاء الحساب", "danger") }}
+    </div>
+    {{ fb::dialog("dlg-confirm", "حفظ التعديل؟", "سيُطبَّق التعديل ابتداءً من اليوم.", "حفظ", "إلغاء", "/design/components/feedback#dialog") }}
+    {{ fb::dialog("dlg-reason", "إنهاء اشتراك ولي الأمر", "يُنهى الوصول إلى سجلات التلميذ ابتداءً من اليوم، ويبقى التاريخ محفوظًا.", "تأكيد الإنهاء", "إلغاء", "/design/components/feedback#dialog", true, "سبب الإنهاء", "لا يقل السبب عن ثلاثة أحرف.", true) }}
+  </section>
+
+  <section id="sheet">
+    <h2 class="t-title">لوحة سفلية · Bottom sheet <span class="t-caption">#36</span></h2>
+    <div class="demo cluster">
+      {{ fb::dialog_open("sheet-demo", "فتح اللوحة") }}
+    </div>
+    {% call() fb::sheet("sheet-demo", "اختيار الفوج", "إغلاق") %}
+    <ul class="demo-options">
+      <li><a href="#sheet">الصف الأول أ</a></li>
+      <li><a href="#sheet">الصف الأول ب</a></li>
+      <li><a href="#sheet">الصف الثاني أ</a></li>
+    </ul>
+    {% endcall %}
+  </section>
+
+  <section id="empty">
+    <h2 class="t-title">حالة فارغة · Empty state <span class="t-caption">#37</span></h2>
+    <div class="demo-grid">
+      <div class="demo" data-demo="empty">{{ fb::empty("لا حصص لك اليوم", "يظهر جدول الغد مساء اليوم.") }}</div>
+      <div class="demo" data-demo="empty-action">{{ fb::empty("لا إشعارات بعد", "ستظهر هنا إشعارات المدرسة والفوج.", "كتابة إشعار", "#empty", "inbox") }}</div>
+    </div>
+  </section>
+
+  <section id="loading">
+    <h2 class="t-title">تحميل · Loading <span class="t-caption">#38</span></h2>
+    <div class="demo-grid">
+      <div class="demo" data-demo="skeleton-list">{{ fb::skeleton("list", 3, "جارٍ التحميل") }}</div>
+      <div class="demo" data-demo="skeleton-table">{{ fb::skeleton("table", 3, "جارٍ التحميل") }}</div>
+    </div>
+    <div class="demo cluster" data-demo="spinner">
+      {{ fb::spinner("جارٍ التحميل", "sm") }}
+      {{ fb::spinner("جارٍ التحميل", "md") }}
+    </div>
+  </section>
+
+  <section id="sync">
+    <h2 class="t-title">حالة المزامنة · Sync indicator <span class="t-caption">#39</span></h2>
+    <div class="demo stack" data-demo="sync">
+      {{ fb::sync_state("saved_local", "محفوظ على الهاتف · سيُرسل عند الاتصال") }}
+      {{ fb::sync_state("sending", "جارٍ الإرسال") }}
+      {{ fb::sync_state("sent", "وصل إلى المدرسة 08:42") }}
+      {{ fb::sync_state("failed", "تعذّر الإرسال · إعادة المحاولة") }}
+    </div>
+  </section>
+</div>
+{% endblock %}

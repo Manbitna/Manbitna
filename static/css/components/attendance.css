@@ -1,0 +1,212 @@
+/* Attendance control #14 (feature 009 T049). A radio group of four equal segments, each with its
+   status shape and word. A selected segment is filled with its status colour and uses
+   --mb-on-status for text and icon (dark in dark mode), never white directly (FR-013).
+   Unmarked: every segment is outlined and the row shows the dashed circle. */
+
+.att {
+  --att-seg: 48px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--mb-space-3);
+  min-block-size: 56px;
+  min-inline-size: 0;
+  margin: 0;
+  padding-block: var(--mb-space-1);
+  padding-inline: 0;
+  border: 0;
+  border-block-end: var(--mb-hair) solid var(--mb-line);
+}
+
+/* The row's state shape: dashed circle while unmarked, the mark's shape once marked. It follows
+   the radios (:has), so clearing a mark brings the dashed circle back with no script. */
+.att-ind {
+  display: grid;
+  place-items: center;
+  inline-size: var(--mb-icon-lg);
+  block-size: var(--mb-icon-lg);
+}
+
+.att-ind > svg {
+  display: none;
+  grid-area: 1 / 1;
+}
+
+.att-ind .att-ind-unmarked {
+  display: block;
+  color: var(--mb-unmarked);
+}
+
+.att:has(input:checked) .att-ind-unmarked {
+  display: none;
+}
+
+.att:has(input[value="present"]:checked) .att-ind-present,
+.att:has(input[value="absent"]:checked) .att-ind-absent,
+.att:has(input[value="late"]:checked) .att-ind-late,
+.att:has(input[value="excused"]:checked) .att-ind-excused {
+  display: block;
+}
+
+.att-ind-present {
+  color: var(--mb-present);
+}
+
+.att-ind-absent {
+  color: var(--mb-absent);
+}
+
+.att-ind-late {
+  color: var(--mb-late);
+}
+
+.att-ind-excused {
+  color: var(--mb-excused);
+}
+
+.att-name {
+  min-inline-size: 0;
+  font-size: var(--mb-body-strong-size);
+  line-height: var(--mb-body-strong-line);
+  font-weight: var(--mb-body-strong-weight);
+  overflow-wrap: anywhere;
+}
+
+.att-marks {
+  display: flex;
+  flex: none;
+}
+
+.att-seg {
+  --s: var(--mb-stone);
+  position: relative;
+  display: grid;
+  grid-auto-flow: row;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-inline-size: var(--att-seg);
+  min-block-size: 48px;
+  padding-inline: var(--mb-space-1);
+  background-color: var(--mb-bg);
+  color: var(--mb-fg);
+  border: var(--mb-hair) solid var(--mb-stone);
+  margin-inline-start: calc(-1 * var(--mb-hair));
+  font-size: var(--mb-caption-size);
+  line-height: var(--mb-caption-line);
+  font-weight: var(--mb-caption-weight);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color var(--mb-dur-fast) var(--mb-ease);
+}
+
+.att-seg:first-child {
+  margin-inline-start: 0;
+  border-start-start-radius: var(--mb-radius-control);
+  border-end-start-radius: var(--mb-radius-control);
+}
+
+.att-seg:last-child {
+  border-start-end-radius: var(--mb-radius-control);
+  border-end-end-radius: var(--mb-radius-control);
+}
+
+.att-seg[data-status="present"] {
+  --s: var(--mb-present);
+}
+
+.att-seg[data-status="absent"] {
+  --s: var(--mb-absent);
+}
+
+.att-seg[data-status="late"] {
+  --s: var(--mb-late);
+}
+
+.att-seg[data-status="excused"] {
+  --s: var(--mb-excused);
+}
+
+/* The radio fills the segment, invisible but focusable and tappable. */
+.att-seg > input {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.att-shape {
+  inline-size: var(--mb-icon-sm);
+  block-size: var(--mb-icon-sm);
+}
+
+.att-word {
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .att-seg:hover {
+    background-color: var(--mb-surface);
+  }
+}
+
+.att-seg:active {
+  background-color: var(--mb-surface);
+}
+
+/* Selected: the status fill with on-status text and icon. */
+.att-seg:has(input:checked),
+.att-seg:has(input:checked):hover,
+.att-seg:has(input:checked):active {
+  background-color: var(--s);
+  border-color: var(--s);
+  color: var(--mb-on-status);
+}
+
+.att-seg:has(input:checked) {
+  z-index: 1;
+}
+
+.att-seg:has(input:focus-visible) {
+  z-index: 2;
+  outline: var(--mb-focus-width) solid var(--mb-focus);
+  outline-offset: 2px;
+}
+
+/* Disabled: a submitted register outside its correction window. The mark stays legible. */
+.att:disabled .att-seg {
+  cursor: not-allowed;
+  background-color: var(--mb-bg);
+  color: var(--mb-fg2);
+}
+
+.att:disabled .att-seg:has(input:checked) {
+  background-color: var(--s);
+  border-color: var(--s);
+  color: var(--mb-on-status);
+}
+
+.att:disabled .att-name {
+  color: var(--mb-fg2);
+}
+
+/* Wider screens: the icon sits beside the word. */
+@media (min-width: 600px) {
+  .att {
+    --att-seg: 88px;
+  }
+
+  .att-seg {
+    grid-auto-flow: column;
+    gap: var(--mb-space-1);
+    font-size: var(--mb-small-size);
+    line-height: var(--mb-small-line);
+  }
+}
+
+.att-toolbar {
+  padding-block: var(--mb-space-2);
+}

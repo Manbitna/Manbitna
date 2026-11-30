@@ -1,0 +1,118 @@
+{# Navigation components (feature 009 T037 web half, T050): #16 school header, #17 context
+   switcher, #18 tabs, #19 bottom tab bar, #20 side navigation, #21 page header.
+   Every visible string is a parameter. Directional icons are mirrored by base.css through
+   data-mirror. The school mark is a placeholder (the book icon in the school's main colour)
+   until the brand macro `mark` (#27) exists; the lead swaps it at merge. Icon buttons are local
+   links styled in navigation.css; the lead may switch them to the shared icon button. #}
+
+{# School header #16. variant: full (home screens) | compact (inner screens, side navigation).
+   The name and the person line are one button that opens the context switcher (#17), whose
+   <dialog> has the id `switch_target`. `switch_label` is the accessible name of that button. #}
+{% macro school_header(school, person, switch_target, switch_label, variant="full") %}
+<header class="school-header" data-variant="{{ variant }}">
+  <span class="school-mark" aria-hidden="true"><svg class="icon icon-lg"><use href="#i-book-open"/></svg></span>
+  <button type="button" class="school-trigger" command="show-modal" commandfor="{{ switch_target }}" aria-haspopup="dialog" aria-label="{{ switch_label }}">
+    <span class="school-id">
+      <span class="school-name">{{ school }}</span>
+      {% if variant != "compact" && !person.is_empty() %}<span class="school-person">{{ person }}</span>{% endif %}
+    </span>
+    <svg class="icon icon-md school-chevron" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+  </button>
+</header>
+{% endmacro %}
+
+{# Context switcher #17: a bottom sheet on phones, a centred dialog from 600 px. `cs` is a
+   ui::Switcher. Choosing a row follows its link (the server switches context and redirects to
+   that role's home). Account and sign-out come last, then the small Manbitna endorsement. #}
+{% macro context_switcher(cs) %}
+<dialog class="sheet context-switcher" id="{{ cs.id }}" aria-labelledby="{{ cs.id }}-title">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-head">
+    <h2 class="sheet-title t-heading" id="{{ cs.id }}-title">{{ cs.title }}</h2>
+    <form method="dialog"><button class="sheet-close" aria-label="{{ cs.close_label }}" formnovalidate><svg class="icon icon-lg" aria-hidden="true"><use href="#i-x"/></svg></button></form>
+  </div>
+  <div class="sheet-body">
+    <ul class="switch-list">
+      {% for m in cs.memberships %}
+      <li><a class="switch-row" href="{{ m.href }}"{% if m.current %} aria-current="true" data-selected="true"{% endif %}>
+        <span class="school-mark" aria-hidden="true"><svg class="icon icon-lg"><use href="#i-book-open"/></svg></span>
+        <span class="switch-text"><span class="switch-school">{{ m.school }}</span><span class="switch-role">{{ m.role }} · {{ m.person }}</span></span>
+        {% if m.current %}<svg class="icon icon-md switch-check" aria-hidden="true"><use href="#i-check"/></svg><span class="visually-hidden">{{ cs.current_label }}</span>{% endif %}
+      </a></li>
+      {% endfor %}
+    </ul>
+    <ul class="switch-links">
+      <li><a class="switch-link" href="{{ cs.account_href }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-user"/></svg>{{ cs.account_label }}</a></li>
+      <li><a class="switch-link" href="{{ cs.signout_href }}"><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-log-out"/></svg>{{ cs.signout_label }}</a></li>
+    </ul>
+    <p class="switch-endorse t-caption">{{ cs.endorsement }}</p>
+  </div>
+</dialog>
+{% endmacro %}
+
+{# Tabs #18: links in a tablist; with htmx each one reloads the panel (`panel` is the id of the
+   fragment it controls, hx-target). Never wraps: it scrolls sideways, and static/js/ui.js scrolls
+   the selected tab into view. `tabs` is a list of ui::Tab. #}
+{% macro tabs(label, tabs, panel="") %}
+<div class="tabs" role="tablist" aria-label="{{ label }}">
+  {% for t in tabs %}
+  <a class="tab" role="tab" href="{{ t.href }}" aria-selected="{% if t.selected %}true{% else %}false{% endif %}"{% if !panel.is_empty() %} aria-controls="{{ panel }}" hx-get="{{ t.href }}" hx-target="#{{ panel }}" hx-push-url="true"{% endif %}{% if t.selected %} data-selected="true"{% endif %}>
+    <span>{{ t.label }}</span>{% if !t.badge.is_empty() %}<span class="badge" aria-hidden="true">{{ t.badge }}</span>{% endif %}
+  </a>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{# Bottom tab bar #19: phone widths only (hidden from 600 px, where the side navigation takes
+   over). 3 to 5 destinations; `items` is a list of ui::NavItem. A badge is announced with its
+   item through `badge_label`. #}
+{% macro bottom_bar(label, items) %}
+<nav class="bottom-bar" aria-label="{{ label }}">
+  {% for i in items %}
+  <a class="bar-item" href="{{ i.href }}"{% if i.current %} aria-current="page"{% endif %}{% if !i.badge_label.is_empty() %} aria-label="{{ i.badge_label }}"{% endif %}>
+    <span class="bar-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-{{ i.icon }}"/></svg>{% if !i.badge.is_empty() %}<span class="badge" aria-hidden="true">{{ i.badge }}</span>{% endif %}</span>
+    <span class="bar-label t-caption">{{ i.label }}</span>
+  </a>
+  {% endfor %}
+</nav>
+{% endmacro %}
+
+{# Side navigation #20: tablets and desktop (from 600 px), 248 px wide at the start edge, on the
+   surface colour. Compact school header at the top, items in 44 px rows, then `footer_items`
+   (account, help) and the small Manbitna endorsement. #}
+{% macro side_nav(label, school, switch_target, switch_label, items, footer_items, endorsement) %}
+<nav class="side-nav" aria-label="{{ label }}">
+  {{ school_header(school, "", switch_target, switch_label, "compact") }}
+  <ul class="side-items">
+    {% for i in items %}
+    <li><a class="side-item" href="{{ i.href }}"{% if i.current %} aria-current="page"{% endif %}{% if !i.badge_label.is_empty() %} aria-label="{{ i.badge_label }}"{% endif %}>
+      <svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ i.icon }}"/></svg><span class="side-label">{{ i.label }}</span>{% if !i.badge.is_empty() %}<span class="badge" aria-hidden="true">{{ i.badge }}</span>{% endif %}
+    </a></li>
+    {% endfor %}
+  </ul>
+  <div class="side-foot">
+    <ul class="side-items">
+      {% for i in footer_items %}
+      <li><a class="side-item" href="{{ i.href }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ i.icon }}"/></svg><span class="side-label">{{ i.label }}</span></a></li>
+      {% endfor %}
+    </ul>
+    <p class="side-endorse t-caption">{{ endorsement }}</p>
+  </div>
+</nav>
+{% endmacro %}
+
+{# Page header #21: sticky title of an inner screen. `back_href` (with `back_label`) adds the
+   mirrored back button at the start; `actions` is a list of up to two ui::HeaderAction at the end;
+   `home` uses the display size for home screens. #}
+{% macro page_header(title, actions, back_href="", back_label="", subtitle="", home=false) %}
+<header class="page-header">
+  {% if !back_href.is_empty() %}<a class="hdr-btn" href="{{ back_href }}" aria-label="{{ back_label }}"><svg class="icon icon-lg" aria-hidden="true" data-mirror="true"><use href="#i-arrow-left"/></svg></a>{% endif %}
+  <div class="page-titles">
+    <h1 class="page-title {% if home %}t-display{% else %}t-title{% endif %}">{{ title }}</h1>
+    {% if !subtitle.is_empty() %}<p class="page-sub t-small">{{ subtitle }}</p>{% endif %}
+  </div>
+  {% if !actions.is_empty() %}<div class="page-actions">
+    {% for a in actions %}<a class="hdr-btn" href="{{ a.href }}" aria-label="{{ a.label }}"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-{{ a.icon }}"/></svg></a>{% endfor %}
+  </div>{% endif %}
+</header>
+{% endmacro %}

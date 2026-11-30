@@ -25,6 +25,8 @@ use crate::Config;
 use crate::assets::{self, Icon};
 use crate::layout::Layout;
 
+mod ui_pages;
+
 /// The routes of the reference. Mounted by [`crate::router`].
 pub fn routes() -> Router<Config> {
     Router::new()
@@ -33,6 +35,7 @@ pub fn routes() -> Router<Config> {
         .route("/design/type", get(type_page))
         .route("/design/space", get(space))
         .route("/design/icons", get(icons))
+        .merge(ui_pages::routes())
 }
 
 // ---------------------------------------------------------------------------------------------

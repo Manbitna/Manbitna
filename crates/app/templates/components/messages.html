@@ -1,0 +1,84 @@
+{# Messages components (feature 009 T052): #28 notice (list item and detail with the
+   acknowledgement block) and #29 private message thread with its composer (feature 005).
+   Every visible string is a parameter. The buttons are plain `.btn` markup (variants through
+   data-variant); the lead swaps them for the shared button macro at merge. #}
+{% import "components/content.html" as content %}
+
+{# Notice list item #28. `n` is a ui::NoticeItem. Unread notices carry the second-colour dot at
+   the start (and a spoken label); "important" is the late icon plus the word; pinned notices
+   are grouped at the top by the caller. Class labels are neutral chips. Put it in a
+   `<ul class="notice-list">`. #}
+{% macro notice_item(n) %}
+<li class="notice-item"{% if n.unread %} data-unread="true"{% endif %}>
+  <a class="notice-link" href="{{ n.href }}">
+    <span class="notice-dot" aria-hidden="true"></span>
+    <span class="notice-body">
+      <span class="notice-sender t-small">{% if n.unread %}<span class="visually-hidden">{{ n.unread_label }} · </span>{% endif %}{{ n.sender }}</span>
+      <span class="notice-title t-heading">{{ n.title }}</span>
+      {% if n.important || n.pinned || !n.classes.is_empty() %}<span class="notice-flags">
+        {% if n.important %}{{ content::status("late", n.important_label) }}{% endif %}
+        {% if n.pinned %}<span class="chip" data-kind="neutral"><svg class="icon chip-icon" aria-hidden="true"><use href="#i-circle-dashed"/></svg><span>{{ n.pinned_label }}</span></span>{% endif %}
+        {% for label in n.classes %}{{ content::status("neutral", label) }}{% endfor %}
+      </span>{% endif %}
+    </span>
+    <time class="notice-time t-caption">{{ n.time }}</time>
+  </a>
+</li>
+{% endmacro %}
+
+{# Notice detail #28. `n` is a ui::NoticeDetail. Body paragraphs read at 680 px at most and
+   follow their own direction. The acknowledgement block shows the primary "تأكيد الاطّلاع" and
+   the secondary "ردّ خاص" until acknowledged, then "اطّلعت في …" with the present check and no
+   button. The server records the acknowledgement; the form posts without JavaScript. #}
+{% macro notice(n) %}
+<article class="notice">
+  <header class="notice-head">
+    <p class="notice-sender t-small">{{ n.sender }} · <time>{{ n.time }}</time></p>
+    <h1 class="notice-heading t-title">{{ n.title }}</h1>
+    {% if !n.correction.is_empty() %}<p class="notice-correction t-small">{{ n.correction }}</p>{% endif %}
+  </header>
+  <div class="notice-text t-body">
+    {% for p in n.body %}<p dir="auto">{{ p }}</p>{% endfor %}
+  </div>
+  {% if n.ack_requested || !n.acknowledged.is_empty() %}
+  <div class="ack">
+    {% if !n.acknowledged.is_empty() %}
+    <p class="ack-done t-body" role="status"><svg class="icon icon-lg ack-check" aria-hidden="true"><use href="#i-check"/></svg><span>{{ n.acknowledged }}</span></p>
+    {% else %}
+    <form class="ack-form" method="post" action="{{ n.ack_action }}" hx-post="{{ n.ack_action }}" hx-disabled-elt="find button">
+      <button type="submit" class="btn" data-variant="primary">{{ n.ack_label }}</button>
+      <a class="btn" data-variant="secondary" href="{{ n.reply_href }}">{{ n.reply_label }}</a>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+</article>
+{% endmacro %}
+
+{# Message thread #29: blocks without bubbles or tails. The viewer's own messages sit on
+   main_tint, the others on the surface colour; each shows the author, role and time, and its
+   text follows its own direction (dir="auto"), so a French reply reads left to right. A failed
+   send keeps its sentence and a retry button. `messages` is a list of ui::Message. #}
+{% macro thread(label, messages) %}
+<ol class="thread" aria-label="{{ label }}">
+  {% for m in messages %}
+  <li class="msg"{% if m.own %} data-own="true"{% endif %}>
+    <p class="msg-head t-caption"><span class="msg-author">{{ m.author }} · {{ m.role }}</span> <time class="msg-time">{{ m.time }}</time></p>
+    <p class="msg-text t-body" dir="auto">{{ m.text }}</p>
+    {% if !m.failed.is_empty() %}<form class="msg-failed t-small" method="post" action="{{ m.retry_action }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-x"/></svg><button type="submit" class="msg-retry">{{ m.failed }}</button></form>{% endif %}
+  </li>
+  {% endfor %}
+</ol>
+{% endmacro %}
+
+{# Composer #29: a text area that grows from 3 to 8 lines (direction follows the content) and a
+   send icon button whose arrow is mirrored in right-to-left layouts. The label is always present
+   (hidden visually): it is never replaced by placeholder text. `max` (0 = none) is the length
+   limit. #}
+{% macro composer(action, label, send_label, name="body", max=0) %}
+<form class="composer" method="post" action="{{ action }}">
+  <label class="visually-hidden" for="composer-{{ name }}">{{ label }}</label>
+  <textarea class="composer-input" id="composer-{{ name }}" name="{{ name }}" rows="3" dir="auto" required{% if max > 0 %} maxlength="{{ max }}"{% endif %}></textarea>
+  <button type="submit" class="send-btn" aria-label="{{ send_label }}"><svg class="icon icon-lg" aria-hidden="true" data-mirror="true"><use href="#i-send"/></svg></button>
+</form>
+{% endmacro %}

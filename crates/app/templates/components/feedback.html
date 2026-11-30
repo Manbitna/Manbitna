@@ -1,0 +1,110 @@
+{# Feedback components (feature 009 T053): #33 banner, #34 toast, #35 dialog, #36 bottom sheet,
+   #37 empty state, #38 loading, #39 sync indicator.
+   Every visible string is a parameter (constitution I). Semantic HTML first: the dialog and the
+   sheet are native <dialog>, opened by the invoker attributes `command="show-modal"` and
+   `commandfor`, which work without JavaScript; static/js/ui.js adds the reason gate and a
+   fallback for older browsers. Colours come only from --mb-* tokens (feedback.css). #}
+
+{# Banner #33. kind: info | success | warning | error. The shape follows the status shapes.
+   `action_label` + `action_href` give an optional quiet action; `close_label` (non-empty) adds a
+   close button that static/js/ui.js wires. Errors use role="alert", the rest role="status". #}
+{% macro banner(kind, text, action_label="", action_href="", close_label="") %}
+<div class="banner" data-kind="{{ kind }}" role="{% if kind == "error" %}alert{% else %}status{% endif %}">
+  <svg class="icon icon-md banner-icon" aria-hidden="true"><use href="#i-{% if kind == "success" %}check{% else if kind == "warning" %}clock{% else if kind == "error" %}x{% else %}circle-minus{% endif %}"/></svg>
+  <p class="banner-text t-small">{{ text }}</p>
+  {% if !action_label.is_empty() %}<a class="banner-action t-small" href="{{ action_href }}">{{ action_label }}</a>{% endif %}
+  {% if !close_label.is_empty() %}<button type="button" class="banner-close" data-dismiss=".banner" aria-label="{{ close_label }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-x"/></svg></button>{% endif %}
+</div>
+{% endmacro %}
+
+{# Toast region #34. Put it once in the layout, after <main>. static/js/toast.js fills it when an
+   htmx response carries `HX-Trigger: {"toast":{"message":"…","undo":{"label":"…","url":"…"}}}`. #}
+{% macro toast_region() %}
+<div class="toast-region" id="mb-toasts" aria-live="polite" aria-atomic="true"></div>
+{% endmacro %}
+
+{# The button that opens a dialog or a sheet (native invoker; no JavaScript needed). #}
+{% macro dialog_open(id, label, variant="secondary") %}
+<button type="button" class="btn" data-variant="{{ variant }}" command="show-modal" commandfor="{{ id }}" aria-haspopup="dialog">{{ label }}</button>
+{% endmacro %}
+
+{# Dialog #35. Native <dialog>; Escape cancels, focus is trapped while open and returns to the
+   trigger on close. `reason_required` adds the reason text area: it is `required` with
+   `minlength="3"` (the server checks again) and static/js/ui.js keeps the confirm button
+   disabled until the trimmed reason has 3 characters. `danger` makes the confirm button the
+   destructive fill. The cancel button closes the dialog without JavaScript (formmethod=dialog). #}
+{% macro dialog(id, title, body, confirm, cancel, action="", reason_required=false, reason_label="", reason_hint="", danger=false) %}
+<dialog class="dialog" id="{{ id }}" aria-labelledby="{{ id }}-title"{% if !body.is_empty() %} aria-describedby="{{ id }}-body"{% endif %}>
+  <form class="dialog-form" method="post" action="{{ action }}">
+    <h2 class="dialog-title t-title" id="{{ id }}-title">{{ title }}</h2>
+    {% if !body.is_empty() %}<p class="dialog-body t-body" id="{{ id }}-body">{{ body }}</p>{% endif %}
+    {% if reason_required %}
+    <div class="dialog-reason">
+      <label class="dialog-reason-label t-caption" for="{{ id }}-reason">{{ reason_label }}</label>
+      <textarea class="dialog-reason-input" id="{{ id }}-reason" name="reason" rows="3" required minlength="3" dir="auto" data-reason{% if !reason_hint.is_empty() %} aria-describedby="{{ id }}-hint"{% endif %}></textarea>
+      {% if !reason_hint.is_empty() %}<p class="dialog-reason-hint t-small" id="{{ id }}-hint">{{ reason_hint }}</p>{% endif %}
+    </div>
+    {% endif %}
+    <div class="dialog-actions">
+      <button type="submit" class="btn" data-variant="secondary" formmethod="dialog" formnovalidate value="cancel">{{ cancel }}</button>
+      <button type="submit" class="btn" data-variant="{% if danger %}danger{% else %}primary{% endif %}"{% if danger %} data-fill="true"{% endif %} data-confirm>{{ confirm }}</button>
+    </div>
+  </form>
+</dialog>
+{% endmacro %}
+
+{# Bottom sheet #36. A native <dialog class="sheet">; the content is the call block:
+   {% call(...) fb::sheet(id, title, close_label) %}…{% endcall %}. Phone: bottom edge with a
+   grab handle, up to 90% of the screen height. From 600 px it becomes a centred dialog. #}
+{% macro sheet(id, title, close_label) %}
+<dialog class="sheet" id="{{ id }}"{% if !title.is_empty() %} aria-labelledby="{{ id }}-title"{% else %} aria-label="{{ close_label }}"{% endif %}>
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-head">
+    <h2 class="sheet-title t-heading" id="{{ id }}-title">{{ title }}</h2>
+    <form method="dialog"><button class="sheet-close" aria-label="{{ close_label }}" formnovalidate><svg class="icon icon-lg" aria-hidden="true"><use href="#i-x"/></svg></button></form>
+  </div>
+  <div class="sheet-body">{{ caller() }}</div>
+</dialog>
+{% endmacro %}
+
+{# Empty state #37: an icon, one line, an optional second line and an optional action. #}
+{% macro empty(text, detail="", action_label="", action_href="", icon="book-open") %}
+<div class="empty">
+  <svg class="icon empty-icon" aria-hidden="true"><use href="#i-{{ icon }}"/></svg>
+  <p class="empty-text t-body">{{ text }}</p>
+  {% if !detail.is_empty() %}<p class="empty-detail t-small">{{ detail }}</p>{% endif %}
+  {% if !action_label.is_empty() %}<a class="btn" data-variant="primary" href="{{ action_href }}">{{ action_label }}</a>{% endif %}
+</div>
+{% endmacro %}
+
+{# Loading #38. skeleton: kind = list | table | text; rows = number of placeholder rows; `label`
+   is the spoken "جارٍ التحميل". Static under reduced motion (base.css). No full-screen spinners. #}
+{% macro skeleton(kind, rows, label) %}
+<div class="skeleton" data-kind="{{ kind }}" role="status" aria-busy="true" aria-label="{{ label }}">
+  {% for _ in 0..rows %}
+  <div class="skeleton-row">
+    {% if kind == "list" %}<span class="skel skel-avatar"></span>{% endif %}
+    <span class="skeleton-lines"><span class="skel skel-line"></span>{% if kind != "table" %}<span class="skel skel-line skel-short"></span>{% endif %}</span>
+    {% if kind == "table" %}<span class="skel skel-line"></span><span class="skel skel-line"></span>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{# Spinner #38: a ring inside buttons and fields only. size = sm (16) | md (24). #}
+{% macro spinner(label, size="sm") %}
+<span class="spinner" data-size="{{ size }}" role="status" aria-label="{{ label }}"></span>
+{% endmacro %}
+
+{# Sync indicator #39. state: saved_local | sending | sent | failed. `text` is the full sentence
+   from the catalog, time included ("وصل إلى المدرسة 08:42"). In the failed state the sentence is
+   the retry button. Announced politely when it changes. #}
+{% macro sync_state(state, text) %}
+<p class="sync t-small" data-state="{{ state }}" role="status" aria-live="polite">
+  {% if state == "sending" %}<span class="spinner" data-size="sm" aria-hidden="true"></span>
+  {% else if state == "sent" %}<svg class="icon icon-md sync-icon" aria-hidden="true"><use href="#i-check"/></svg>
+  {% else if state == "failed" %}<svg class="icon icon-md sync-icon" aria-hidden="true"><use href="#i-x"/></svg>
+  {% else %}<svg class="icon icon-md sync-icon" aria-hidden="true"><use href="#i-clock"/></svg>{% endif %}
+  {% if state == "failed" %}<button type="button" class="sync-retry" data-sync-retry>{{ text }}</button>{% else %}<span>{{ text }}</span>{% endif %}
+</p>
+{% endmacro %}

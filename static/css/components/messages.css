@@ -1,0 +1,236 @@
+/* Messages components (feature 009 T052): notice item and detail #28, message thread and
+   composer #29. */
+
+/* ---- Notice list item #28 ---- */
+.notice-list {
+  display: block;
+}
+
+.notice-item {
+  position: relative;
+}
+
+.notice-item::after {
+  content: "";
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline: var(--mb-space-4) 0;
+  block-size: var(--mb-hair);
+  background-color: var(--mb-line);
+}
+
+.notice-link {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mb-space-3);
+  min-block-size: 72px;
+  padding-block: var(--mb-space-3);
+  padding-inline: var(--mb-space-4);
+  color: var(--mb-fg);
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  .notice-link:hover {
+    background-color: var(--mb-surface);
+  }
+}
+
+.notice-link:active {
+  background-color: var(--mb-surface);
+}
+
+.notice-link:focus-visible {
+  outline-offset: -2px;
+}
+
+/* The unread dot keeps its space when read, so titles line up. */
+.notice-dot {
+  flex: none;
+  inline-size: 8px;
+  block-size: 8px;
+  margin-block-start: 10px;
+  border-radius: var(--mb-radius-pill);
+}
+
+.notice-item[data-unread="true"] .notice-dot {
+  background-color: var(--mb-second-ui);
+}
+
+.notice-body {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.notice-sender {
+  color: var(--mb-fg2);
+}
+
+.notice-item[data-unread="true"] .notice-title {
+  font-weight: 700;
+}
+
+.notice-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-1) var(--mb-space-2);
+  margin-block-start: var(--mb-space-1);
+}
+
+.notice-time {
+  flex: none;
+  margin-block-start: 4px;
+  color: var(--mb-fg2);
+}
+
+/* ---- Notice detail #28 ---- */
+.notice {
+  display: grid;
+  gap: var(--mb-space-4);
+  max-inline-size: var(--mb-reading-max);
+}
+
+.notice-head {
+  display: grid;
+  gap: var(--mb-space-1);
+}
+
+.notice-correction {
+  color: var(--mb-fg2);
+}
+
+.notice-text {
+  display: grid;
+  gap: var(--mb-space-3);
+}
+
+.ack {
+  padding-block-start: var(--mb-space-4);
+  border-block-start: var(--mb-hair) solid var(--mb-line);
+}
+
+.ack-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2) var(--mb-space-3);
+}
+
+.ack-done {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+}
+
+.ack-check {
+  color: var(--mb-present);
+}
+
+/* ---- Message thread #29 ---- */
+.thread {
+  display: grid;
+  gap: var(--mb-space-3);
+  max-inline-size: var(--mb-reading-max);
+}
+
+.msg {
+  display: grid;
+  gap: 2px;
+  padding-block: var(--mb-space-3);
+  padding-inline: var(--mb-space-4);
+  background-color: var(--mb-surface);
+  border-radius: var(--mb-radius-control);
+}
+
+.msg[data-own="true"] {
+  background-color: var(--mb-main-tint);
+}
+
+.msg-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--mb-space-3);
+  color: var(--mb-fg2);
+}
+
+.msg-text {
+  overflow-wrap: anywhere;
+}
+
+.msg-failed {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-1);
+  color: var(--mb-absent);
+}
+
+.msg-retry {
+  min-block-size: var(--mb-target);
+  padding-inline: var(--mb-space-1);
+  background: none;
+  border: 0;
+  color: var(--mb-absent);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* ---- Composer #29 ---- */
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--mb-space-2);
+  max-inline-size: var(--mb-reading-max);
+  margin-block-start: var(--mb-space-3);
+}
+
+.composer-input {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: calc(3 * 1lh + 2 * var(--mb-space-2));
+  max-block-size: calc(8 * 1lh + 2 * var(--mb-space-2));
+  padding-block: var(--mb-space-2);
+  padding-inline: var(--mb-space-3);
+  background-color: var(--mb-bg);
+  border: var(--mb-hair) solid var(--mb-stone);
+  border-radius: var(--mb-radius-control);
+  field-sizing: content;
+  resize: block;
+  line-height: var(--mb-body-line);
+}
+
+.composer-input:focus {
+  outline: 0;
+  border-color: var(--mb-main);
+  border-width: 2px;
+  padding-block: calc(var(--mb-space-2) - 1px);
+  padding-inline: calc(var(--mb-space-3) - 1px);
+}
+
+.composer-input:focus-visible {
+  outline: 0;
+}
+
+.send-btn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--mb-control);
+  block-size: var(--mb-control);
+  background-color: var(--mb-main);
+  color: var(--mb-on-main);
+  border: 0;
+  border-radius: var(--mb-radius-control);
+}
+
+.send-btn:active {
+  background-color: var(--mb-main-pressed);
+}
+
+@media (hover: hover) {
+  .send-btn:hover {
+    background-color: var(--mb-main-pressed);
+  }
+}

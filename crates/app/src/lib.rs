@@ -11,6 +11,7 @@ use axum::Router;
 pub mod assets;
 pub mod design;
 pub mod layout;
+pub mod ui;
 
 /// Runtime configuration of the router.
 #[derive(Clone, Copy, Debug)]

@@ -1,0 +1,29 @@
+{% extends "layouts/base.html" %}
+{% import "components/attendance.html" as att %}
+{% import "components/feedback.html" as fb %}
+{% block head %}<link rel="stylesheet" href="/css/design.css"><link rel="stylesheet" href="/css/design-components.css"><script src="/js/attendance.js" defer></script><script src="/js/toast.js" defer></script>{% endblock %}
+{% block content %}
+{% include "design/_chrome.html" %}
+<div class="ref-page">
+  <h1 class="t-display">مكوّن الحضور</h1>
+  <p class="t-body">أربع علامات: حاضر وغائب ومتأخر وبعذر، لكلٍّ شكلها وكلمتها ولونها الثابت. نقرة واحدة تضع العلامة، ونقرة ثانية على العلامة المحددة تعيد التلميذ إلى «لم يُسجَّل». لا يعتمد المكوّن على اللون وحده.</p>
+
+  <section id="control">
+    <h2 class="t-title">تسجيل الحضور · Attendance control <span class="t-caption">#14</span></h2>
+    <p class="t-small">من الأعلى: لم يُسجَّل، ثم العلامات الأربع، ثم سجل مغلق (معطّل).</p>
+    <form class="demo att-demo" id="register" method="post" action="/design/components/attendance#register" data-demo="register">
+      <div class="att-toolbar cluster">
+        {{ att::attendance_rest("الباقون حاضرون", "سُجّل الباقون حاضرين", "تراجع") }}
+      </div>
+      {% for p in pupils %}
+      {{ att::attendance(p.id, p.name, p.mark, p.legend, words, p.disabled) }}
+      {% endfor %}
+    </form>
+    <div class="demo-sync">
+      {{ fb::sync_state("saved_local", "محفوظ على الهاتف · سيُرسل عند الاتصال") }}
+    </div>
+  </section>
+
+  {{ fb::toast_region() }}
+</div>
+{% endblock %}
