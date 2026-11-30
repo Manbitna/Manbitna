@@ -1,0 +1,441 @@
+# Research: School Workspace, Sign-in and Role-Based Access
+
+**Feature**: 001-school-workspace-access | **Date**: 2026-11-30 | **Plan**: [plan.md](plan.md)
+
+All Technical Context unknowns are resolved below. Each item is in the format **Decision /
+Rationale / Alternatives considered**.
+
+---
+
+## R1. Rust on Workers talking to Postgres (the spike)
+
+**Decision**:
+- Use `worker` 0.9 with features `http`, `axum`, `tokio-postgres` and `queue`.
+- Per request, the Worker adapter calls `env.hyperdrive("DB")?.connect()`, which returns a
+  socket. It opens a `tokio_postgres` client on it with `Config::connect_raw(socket, NoTls)`.
+  TLS to Neon is terminated by Hyperdrive.
+- The connection future runs with `wasm_bindgen_futures::spawn_local`.
+- The client is handed to the axum router through a request extension
+  (`Extension<Arc<tokio_postgres::Client>>`).
+
+**Evidence (compile-level spike, 2026-11-30, in a scratch crate outside the repo)**:
+- **Source check.** Downloaded `worker` 0.9.0 (published 2026-11-11) from crates.io and read
+  its source:
+  - `Env::hyperdrive()` exists, returning a `Hyperdrive` with `connect()` and
+    `connection_string()`;
+  - `tokio-postgres` 0.7 is an optional dependency with its `js` feature (WebAssembly);
+  - `axum` 0.8 and `queue` features exist, plus a rate-limit binding.
+- **Build check.** A crate with worker + axum + tokio-postgres (transaction,
+  `query_typed`, `set_config(..., true)`) + Askama + Fluent (Arabic plural rules) + UUIDv7 +
+  HMAC built for `wasm32-unknown-unknown` with no errors.
+- **Size check.** The optimised binary is 1.50 MB raw and **469 KB gzip**, against the
+  Workers Free limit of 3 MB compressed: about 85% headroom.
+- **Portability check.** `tokio_postgres::Client` is `Send + Sync` on wasm32. An axum handler
+  that only knows `Extension<Arc<Client>>` compiles without `#[worker::send]`. So the `app`
+  crate stays free of any Workers dependency (constitution v1.2.0).
+
+**Still to prove at runtime**: the first implementation task, T001, needs a Cloudflare and a
+Neon account. It must show:
+- a transaction with `SET LOCAL` and RLS works through Hyperdrive's transaction pooling;
+- CPU time per request stays ≤ 5 ms in Workers observability;
+- the query count per request matches R2.
+
+**Fallback if T001 fails**: run the same `app` router from `devserver` on Google Cloud Run's
+free tier, with a native connection pool to Neon. Nothing in `domain`, `db` or `app` changes.
+
+**Alternatives considered**:
+- **Cloudflare D1 (SQLite)**: native to Workers, but no row-level security, no exclusion
+  constraints, and a weaker fit for the ledger. Rejected.
+- **Neon's HTTP query endpoint**: avoids Hyperdrive's query cap, but ties us to Neon and an
+  undocumented protocol for Rust. Rejected.
+
+---
+
+## R2. Per-request database context and query budget
+
+**Decision**:
+- **Single entry function.** Every authenticated request runs in one transaction that starts
+  with a single call: `SELECT * FROM app.begin_request($token_hash, $membership_id)`. This
+  `SECURITY DEFINER` function:
+  - checks the session (exists, not revoked, not expired, idle timeout per R4) and that the
+    membership is active and belongs to the session's account;
+  - sets `app.school_id`, `app.account_id`, `app.person_id` and `app.role` with
+    `set_config(..., true)`, which is transaction-local and so safe under pooling;
+  - touches `last_seen_at` at most once per 5 minutes;
+  - returns the actor: account, membership, role, permissions and school settings.
+- **Query budget.** Typical request: `BEGIN`, `begin_request`, 1–2 queries, `COMMIT` = 4–5
+  queries. Unauthenticated pages skip the transaction.
+- **Driver usage.** Use `query_typed` everywhere: unnamed statements with declared parameter
+  types, so no separate Prepare round trip. Cloudflare recommends this for `rust-postgres` on
+  Hyperdrive.
+- **Hyperdrive query caching is disabled.** Cached reads could show revoked access, which
+  breaks constitution III.
+
+**Rationale**:
+- Bundling the session check and the context setting into one function keeps us within
+  ≤ 5 round trips. At ~5 queries per request, the 100k queries/day cap allows ~20k requests a
+  day, far above one pilot school.
+- Transaction-local settings can't leak to another tenant on a pooled connection.
+
+**Alternatives considered**:
+- **Session-level `SET`**: leaks between tenants under transaction pooling. Rejected.
+- **A CTE that sets the context and queries in one statement**: evaluation order isn't
+  guaranteed for RLS. Rejected.
+- **Sessions in Workers KV**: the free plan allows only 1k KV writes a day, and revocation
+  would then live outside the transaction. Rejected.
+
+---
+
+## R3. Tenancy and row-level security
+
+**Decision**:
+- **Roles.**
+  - `manbitna_owner` owns the schema and runs migrations.
+  - `manbitna_app` (used by Hyperdrive) has no `BYPASSRLS`, isn't the table owner, and has
+    only the grants it needs.
+- **Tenant tables.** Every table carrying `school_id`:
+  - has `ENABLE` + `FORCE ROW LEVEL SECURITY`;
+  - uses the policy `USING (school_id = app.current_school_id())`, where the helper reads
+    `current_setting('app.school_id', true)` and returns NULL when unset, so nothing is
+    visible;
+  - uses composite foreign keys `(school_id, id)`, so a row can't reference another school's
+    row.
+- **Global tables** (`accounts`, `sessions`, `sign_in_codes`, `platform_operators`):
+  - not readable by `manbitna_app` directly;
+  - reached only through `SECURITY DEFINER` functions that return the caller's own rows
+    (`app.request_sign_in_code`, `app.verify_sign_in_code`, `app.begin_request`,
+    `app.my_memberships`).
+- **`schools`** is readable only for the current school (`id = app.current_school_id()`),
+  except through operator functions.
+- **Operator access** goes through `app.begin_operator_request(...)`. It sets the school
+  context only when an active support grant exists, and logs every request under it to the
+  audit trail.
+
+**Rationale**: isolation is enforced by the database, so a missing `WHERE` in application code
+returns nothing instead of another school's data (constitution II).
+
+**Alternatives considered**:
+- **Schema per school**: migration fan-out and pooling complexity with no benefit at this
+  scale.
+- **Database per school**: impossible on the free tier.
+- **Application-only filtering**: one bug away from a cross-school leak.
+
+---
+
+## R4. Sign-in, invitations and sessions
+
+**Decision**:
+- **Invitations.**
+  - Created by authorised staff (feature 008 for a school's first director). Each carries
+    school, person, role and initial permission grants.
+  - Emailed as a link `https://manbitna.com/i/{token}`: 32 random bytes, base64url; only the
+    SHA-256 hash is stored.
+  - Single-use, expire after 7 days (school setting later), revocable.
+  - Opening the link proves possession of the email: it creates or links the account and
+    starts a session.
+- **One-time sign-in codes.**
+  - `POST` an email address → a 6-digit code, valid 10 minutes, at most 5 wrong attempts.
+  - Stored as `HMAC-SHA256(pepper, email ‖ code)`, with the pepper held in Worker secrets.
+  - At most 3 codes per email per 15 minutes, plus a per-IP limit via the Workers rate-limit
+    binding.
+  - The response is identical whether or not the email exists, so it reveals nothing.
+- **Sessions.**
+  - 32 random bytes; only the SHA-256 hash is stored.
+  - Web: an `HttpOnly; Secure; SameSite=Lax` cookie. Android: a bearer token in DataStore,
+    encrypted with an Android Keystore key.
+  - Lifetime: 30 days, extended by use, for families, teachers and students. Sessions whose
+    membership holds tuition or salary permission end after 12 hours idle.
+  - "Sign out of all devices" revokes every session of the account. An administrator can end
+    all sessions of a person in their school.
+- **Revocation.** Checked inside `app.begin_request` on every request, so removing a role or
+  membership takes effect on the next request (SC-005).
+- **Cost.** Hashing uses SHA-256/HMAC (microseconds), never password hashing, which keeps
+  requests far below the 10 ms CPU limit.
+
+**Rationale**: implements the 001 clarification (email first) with no stored passwords and no
+account enumeration, within the free-tier CPU budget.
+
+**Alternatives considered**:
+- **Magic sign-in links**: they open in the wrong browser or app on Android. Codes are typed
+  where the person is. Kept only for invitations.
+- **Passwords**: rejected by the clarification, and Argon2 would exceed 10 ms of CPU.
+- **WhatsApp reverse verification**: deferred until Meta's terms and cost are checked.
+
+---
+
+## R5. Sending email
+
+**Decision**:
+- **Provider.** Resend HTTP API, called with `fetch` from the Worker. Sender
+  `no-reply@manbitna.com`, with SPF, DKIM and DMARC set up in Cloudflare DNS.
+- **Free-tier cap.** Resend allows 100 emails a day:
+  - sign-in codes are sent immediately;
+  - bulk invitations go through a Cloudflare Queue, released by a daily Cron Trigger within
+    the remaining quota;
+  - the office sees "queued — sends tomorrow" when over quota.
+- **Content.** Emails are Arabic, branded with the school's name and accent, and contain no
+  personal data beyond the recipient's name and the school.
+- **Portability.** A `Mailer` port in `app` with a Resend adapter. Brevo (300/day) and
+  Cloudflare Email Sending (paid plan) are drop-in adapters.
+
+**Rationale**: free, simple HTTP. The queue keeps invitation bursts inside the cap.
+
+**Alternatives considered**:
+- **Cloudflare Email Sending**: requires Workers Paid. Becomes the default once on the paid
+  plan.
+- **Amazon SES**: needs an AWS account, and its free tier is time-limited.
+
+---
+
+## R6. URLs and context switching
+
+**Decision**:
+- **Web.** Context lives in the URL: `/s/{school_slug}/{role}/…`, for example
+  `/s/sidr/teacher/` or `/s/sidr/guardian/child/{student_id}`.
+  - `begin_request` checks that the session's account holds that membership.
+  - The header shows the school name and role. The context switcher lists the account's
+    memberships (FR-013, FR-014).
+  - Several tabs can hold different contexts safely.
+- **API.** Context is the membership id in the path: `/api/v1/m/{membership_id}/…`. The
+  Android app keeps the active membership and switches explicitly.
+- **Operator console.** `/ops/…`, with operator sign-in only; no school context unless a
+  support grant is active.
+
+**Rationale**: explicit, bookmarkable context, with no hidden "current school" state that could
+leak between tabs.
+
+**Alternatives considered**:
+- **Subdomain per school**: needs wildcard DNS and certificates, and adds nothing for the pilot.
+- **Context stored in the session**: breaks with several tabs and makes leaks between contexts
+  likelier.
+
+---
+
+## R7. Authorisation model
+
+**Decision**:
+- **Policy crate.** A pure `domain::policy` with `can(actor, action, resource) -> Decision`.
+- **Role defaults.** A role → default-capabilities table:
+
+  | Role | Default scope |
+  |---|---|
+  | Director | Everything except salary visibility |
+  | Administrator | Operational records |
+  | Teacher | Own assignments |
+  | Guardian | Linked children |
+  | Student | Own record |
+  | Finance officer | Finance area only; tuition and salary data still need their grants |
+
+- **Sensitive permissions** are rows in `permission_grants`: `tuition`, `salary_visibility`,
+  `guardian_contacts`, `cover_announcements`, `manage_roles`.
+- **Last manager guard.** A deferred constraint trigger refuses any change leaving a school
+  with no active membership holding `manage_roles`. Directors hold it by default (FR-019).
+- **Defence in depth.** RLS isolates schools; the policy crate decides within a school; both
+  are tested.
+- **Access-matrix test.** Generated from a table of roles × actions × relationship cases,
+  including:
+  - teacher-who-is-a-parent;
+  - sibling under another payer (with feature 002 data);
+  - revoked role;
+  - expired support grant;
+  - other school.
+
+**Rationale**: one testable place for decisions; grants are explicit, as constitution III
+requires.
+
+**Alternatives considered**:
+- **OpenFGA / SpiceDB**: an extra service and over budget (constitution VIII).
+- **Permissions only in Postgres policies**: hard to unit-test and to explain in Arabic
+  errors.
+
+---
+
+## R8. Audit trail
+
+**Decision**:
+- **Table.** `audit_events` is append-only:
+  - `manbitna_app` has `INSERT` and `SELECT` (RLS-scoped) only;
+  - a trigger rejects `UPDATE` and `DELETE`.
+- **Writes.** Rows are written in the same transaction as the change, by the `db` crate's
+  `audit()` helper.
+- **Fields.** Actor kind (user / operator / system), account, membership, action, entity,
+  reason, a JSON diff of changed fields, and a request id.
+- **Who sees it.** Readable by school administrators and directors (FR-020). Operator access
+  under a support grant is logged per request (FR-022).
+
+**Rationale**: constitution IV; corrections and access stay explainable months later.
+
+**Alternatives considered**:
+- **Logs only (Workers observability)**: not durable, not queryable by the school, and may
+  contain personal data.
+- **Generic triggers on every table**: noisy, and they lack the "reason" and actor context.
+
+---
+
+## R9. Web pages: speed, RTL and security
+
+**Decision**:
+- **Rendering.** Askama templates compiled into the Worker.
+  - One base layout per audience: staff, family, operator.
+  - `<html lang="ar" dir="rtl">` by default; `lang`/`dir` follow the person's language when
+    French or English is added.
+- **JavaScript.** htmx 2, vendored under `static/` (no CDN), ~15 KB gzip. Forms work without
+  JS; htmx adds partial updates.
+- **CSS.** One file using logical properties only (`margin-inline-start`, `inset-inline-end`).
+  - The school accent comes from CSS variables, with a WCAG AA contrast check on save.
+  - Fonts: Noto Naskh Arabic (body) and Noto Kufi Arabic (headings), OFL, self-hosted as
+    woff2, Arabic subset.
+- **Bidirectional text.** Emails, IDs, numbers and Latin names are wrapped in `<bdi>` with
+  `unicode-bidi: isolate`.
+- **Navigation speed.** A `<script type="speculationrules">` block prefetches same-origin
+  links on hover or touch; view transitions between pages.
+- **Static files.** Served by Workers Static Assets: free, and they don't invoke the Worker.
+- **Security.**
+  - Cookies are `SameSite=Lax`, and every unsafe method checks that `Origin` (or
+    `Sec-Fetch-Site`) is same-origin.
+  - A strict CSP (`script-src 'self'` plus a nonce for the speculation rules).
+  - `X-Frame-Options: DENY`.
+  - No secrets or personal data in URLs, apart from opaque ids.
+
+**Rationale**: meets the 30 KB JS budget and the RTL principle, with minimal attack surface and
+no JS build step.
+
+**Alternatives considered**:
+- **Single-page app (Svelte, React)**: more round trips and a JS bundle before the first
+  screen.
+- **Leptos with hydration**: larger WebAssembly in the browser.
+- **Tailwind**: needs a build step; one hand-written stylesheet is small enough.
+
+---
+
+## R10. Translations, digits, dates
+
+**Decision**:
+- **Messages.** `locales/ar.ftl` (Fluent) is the source of truth; `fr.ftl` and `en.ftl` are
+  optional.
+  - Arabic plurals (zero/one/two/few/many/other) use Fluent's CLDR plural rules, confirmed
+    in the spike.
+  - Gendered wording uses Fluent selectors on a `$gender` argument, fed by the student's sex
+    recorded in feature 002.
+- **Digits.** A school setting (`arab` ١٢٣ / `latn` 123), applied by a small `arabic::digits`
+  formatter on every rendered number.
+- **Month names.** A school setting:
+  - Maghreb: جانفي … ديسمبر (Algeria);
+  - Mashreq: كانون الثاني …;
+  - Egyptian/Gulf: يناير ….
+- **Calendar.** Gregorian, Hijri, or both. Hijri uses the Umm al-Qura table, for display
+  only; local moon-sighting dates can differ by a day.
+- **Time zones.** `chrono-tz` built with only the zones schools use
+  (`CHRONO_TZ_TIMEZONE_FILTER`), to keep the WebAssembly small.
+- **Android.** `tools/i18n-export` converts the Fluent catalog to `values-ar/strings.xml`,
+  with `<plurals>` for numeric selectors and suffixed keys for gender. A CI lint rejects
+  Fluent constructs the exporter can't map.
+
+**Rationale**: one catalog for web and Android. Month naming differs across the Arab world and
+must be a setting (constitution VI).
+
+**Alternatives considered**:
+- **ICU4X with full CLDR data**: too large for the Worker bundle.
+- **Separate Android translations**: they would drift from the web wording.
+
+---
+
+## R11. Android app scope and stack for 001
+
+**Decision**:
+- **Scope.** Sign-in by email code, invitation App Links (`https://manbitna.com/i/*`,
+  verified via `/.well-known/assetlinks.json`), the membership list, the context switcher, and
+  role homes for teacher, guardian and student.
+  - Staff roles see a read-only home with a link to open the web office.
+  - School administration (invitations, roles, settings, grants) is web-only in the pilot.
+- **Stack.**
+  - Kotlin 2.x, Jetpack Compose with Material 3, `minSdk 26`, latest `targetSdk`.
+  - Ktor client + kotlinx.serialization, generated from `contracts/openapi.yaml` with
+    OpenAPI Generator (`kotlin`, `jvm-ktor`).
+  - DataStore + Android Keystore for the session token.
+  - Arabic is the default app locale (per-app language API); `supportsRtl="true"`; bundled
+    Noto Arabic fonts (OFL).
+- **Distribution.** Google Play internal testing track ($25 one-off), with an APK built by
+  GitHub Actions.
+- **Push.** Not in 001 (feature 005 adds FCM).
+
+**Rationale**: teachers and families do their daily actions on phones. Office work stays on the
+desktop web, which keeps the Android surface small for a team of two.
+
+**Alternatives considered**:
+- **Full administration in Android**: doubles the UI work for screens used at a desk.
+- **Retrofit**: fine, but Ktor client + kotlinx.serialization has better OpenAPI-generator
+  support for Kotlin multiplatform later.
+
+---
+
+## R12. Platform operator console
+
+**Decision**:
+- **Accounts.** Operator accounts live in `platform_operators`. They sign in with the same
+  email codes and must also confirm on each new device. Their sessions are separate from
+  school sessions.
+- **Console.** `/ops` lists schools with setup status, subscription status (feature 008) and
+  support requests. No school records.
+- **Support grants.**
+  - Created by a school director or an administrator with `manage_roles`.
+  - Fields: purpose, operator, start, end (maximum 7 days).
+  - Revocable, and they expire automatically.
+  - While a grant is active, the operator opens that school read-only through
+    `begin_operator_request`; every request is audited (FR-021, FR-022).
+
+**Rationale**: support is possible without standing access to children's data.
+
+**Alternatives considered**:
+- **A superuser database role for support**: unauditable, and violates constitution II.
+
+---
+
+## R13. Migrations, IDs and time
+
+**Decision**:
+- **Migrations.** Numbered plain-SQL files in `migrations/`, applied by `tools/migrate` (a Rust
+  CLI using `refinery` over a direct Neon connection, not Hyperdrive) as `manbitna_owner`.
+  - Migrations are forward-only.
+  - Neon branches are used for preview and testing.
+- **IDs.** UUIDv7, generated in Rust (time-ordered, index-friendly). Schools also get a
+  human-readable `slug` for URLs.
+- **Time.** Stored as `timestamptz` in UTC and displayed in the school timezone. Dates without
+  times use `date`.
+
+**Rationale**: plain SQL keeps RLS, exclusion constraints and functions first-class.
+
+**Alternatives considered**:
+- **sqlx migrations**: sqlx doesn't run on WebAssembly, and two drivers would be confusing.
+- **dbmate**: an extra Go binary.
+
+---
+
+## R14. Testing, fixtures and the free-tier budget
+
+**Decision**:
+- **Fixtures.** `tools/seed` creates two fictional schools:
+  - **مدرسة السدر**: Africa/Algiers, DZD, Fri–Sat weekend, Western digits, Maghreb months,
+    Gregorian + Hijri.
+  - **مدرسة النور**: Europe/Paris, EUR, Sat–Sun weekend, Arabic-Indic digits, Mashreq months.
+- **Rust tests.**
+  - `tests/access` runs the access matrix and tenant isolation through `devserver` against
+    PostgreSQL 17 with the real migrations and RLS.
+  - `cargo test` covers pure crates.
+- **Web tests.** Playwright: sign-in, invitation, role homes, context switch, revocation,
+  plus RTL screenshots of every role home in both fixture schools. A JS-budget check fails
+  the build above 30 KB gzip.
+- **Android tests.** JUnit for view-models; Compose UI tests for the sign-in and
+  context-switch screens in RTL.
+- **Budget monitoring.**
+  - Requests, queries and email counts per day go to a small `usage_daily` table, updated by
+    a Cron Trigger from Cloudflare analytics and the email provider.
+  - An alert fires in the operator console at 70% of any free limit, which is the trigger
+    for the recorded upgrade decision.
+
+**Rationale**: constitution II, III and VI tests are mandatory, and the free-tier limits are
+part of the design.
+
+**Alternatives considered**:
+- **Testing only through `wrangler dev`**: too slow for the matrix.
+- **Mocking the database**: would not exercise RLS, the very thing being tested.

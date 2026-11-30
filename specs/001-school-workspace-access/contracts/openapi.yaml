@@ -1,0 +1,413 @@
+openapi: 3.1.0
+info:
+  title: Manbitna API — 001 School workspace, sign-in and role-based access
+  version: 0.1.0
+  description: |
+    JSON API used by the native Android app (constitution v1.2.0). Web pages do not use this
+    API; they are rendered by the same Worker (see web-routes.md).
+
+    - Every request after sign-in carries `Authorization: Bearer <session token>`.
+    - Context is explicit: role-specific endpoints live under `/m/{membershipId}`.
+    - Errors use RFC 9457 problem details; `title` is localised from `Accept-Language`
+      (Arabic by default) and `code` is stable for the app.
+    - Responses never reveal whether an email address has an account.
+servers:
+  - url: https://manbitna.com/api/v1
+  - url: http://localhost:8787/api/v1
+    description: wrangler dev / devserver
+security:
+  - bearerAuth: []
+tags:
+  - name: auth
+  - name: context
+  - name: home
+paths:
+  /auth/code/request:
+    post:
+      tags: [auth]
+      summary: Send a one-time sign-in code to an email address
+      description: Always answers 202 with the same body, whether or not the email has an account (FR-008, research R4).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CodeRequest'
+      responses:
+        '202':
+          description: A code was sent if the address can sign in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodeRequestAccepted'
+        '429':
+          $ref: '#/components/responses/Problem'
+  /auth/code/verify:
+    post:
+      tags: [auth]
+      summary: Exchange a one-time code for a session
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CodeVerify'
+      responses:
+        '200':
+          description: Signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+        '400':
+          description: Wrong code (`code_invalid`, with `attempts_left`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '410':
+          description: Code expired, already used or locked (`code_expired`, `code_locked`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /auth/invitations/accept:
+    post:
+      tags: [auth]
+      summary: Accept an invitation opened from an App Link (https://manbitna.com/i/{token})
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationAccept'
+      responses:
+        '200':
+          description: Invitation accepted; membership active; session created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+        '410':
+          description: Invitation expired, revoked or already used (`invitation_unavailable`). The app shows "contact the school office".
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /auth/sign-out:
+    post:
+      tags: [auth]
+      summary: End this session
+      responses:
+        '204':
+          description: Signed out.
+  /auth/sign-out-all:
+    post:
+      tags: [auth]
+      summary: End every session of this account on all devices (FR-010)
+      responses:
+        '204':
+          description: All sessions ended.
+  /me:
+    get:
+      tags: [context]
+      summary: The signed-in account and its active memberships across schools
+      responses:
+        '200':
+          description: Account and memberships for the context switcher (FR-014).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/context:
+    get:
+      tags: [context]
+      summary: School identity, display settings, role and permissions for one context
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      responses:
+        '200':
+          description: Active context (FR-003, FR-004, FR-013, FR-017).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Context'
+        '403':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/home:
+    get:
+      tags: [home]
+      summary: Role-specific home content (FR-012)
+      description: Sections are filled by later features; until then each section is an empty list or null and carries an empty-state key.
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      responses:
+        '200':
+          description: Home for the membership's role.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Home'
+        '403':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/children:
+    get:
+      tags: [home]
+      summary: Children linked to a guardian membership (guardian role only)
+      description: Each child is listed only through a verified guardian link (feature 002). Unlinked siblings never appear (FR-015).
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      responses:
+        '200':
+          description: Linked children.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ChildSummary'
+        '403':
+          $ref: '#/components/responses/Problem'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Opaque 32-byte session token (base64url). Stored on the device encrypted with an Android Keystore key.
+  parameters:
+    MembershipId:
+      name: membershipId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
+    Problem:
+      description: Error (problem details).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+          description: Localised, human-readable (Arabic by default).
+        status:
+          type: integer
+        code:
+          type: string
+          enum: [code_invalid, code_expired, code_locked, rate_limited, invitation_unavailable, unauthenticated, forbidden, membership_ended, school_suspended]
+        attempts_left:
+          type: integer
+          minimum: 0
+    CodeRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+    CodeRequestAccepted:
+      type: object
+      required: [resend_after_seconds]
+      properties:
+        resend_after_seconds:
+          type: integer
+          example: 60
+    CodeVerify:
+      type: object
+      required: [email, code, device_label]
+      properties:
+        email:
+          type: string
+          format: email
+        code:
+          type: string
+          pattern: '^[0-9]{6}$'
+          description: Six digits; the app converts Arabic-Indic digits typed by the user to ASCII.
+        device_label:
+          type: string
+          maxLength: 80
+    InvitationAccept:
+      type: object
+      required: [token, device_label]
+      properties:
+        token:
+          type: string
+          description: Token from the invitation link.
+        device_label:
+          type: string
+          maxLength: 80
+    SessionResponse:
+      type: object
+      required: [token, expires_at, memberships]
+      properties:
+        token:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        memberships:
+          type: array
+          items:
+            $ref: '#/components/schemas/MembershipSummary'
+    Me:
+      type: object
+      required: [email, memberships]
+      properties:
+        email:
+          type: string
+          format: email
+        preferred_language:
+          type: [string, 'null']
+          enum: [ar, fr, en, null]
+        memberships:
+          type: array
+          items:
+            $ref: '#/components/schemas/MembershipSummary'
+    Role:
+      type: string
+      enum: [director, administrator, teacher, student, guardian, finance_officer]
+    Permission:
+      type: string
+      enum: [manage_roles, tuition, salary_visibility, guardian_contacts, cover_announcements]
+    MembershipSummary:
+      type: object
+      required: [membership_id, school, role, person_name]
+      properties:
+        membership_id:
+          type: string
+          format: uuid
+        role:
+          $ref: '#/components/schemas/Role'
+        person_name:
+          type: string
+          description: Name as entered (Arabic, or Latin if no Arabic name).
+        school:
+          $ref: '#/components/schemas/SchoolIdentity'
+    SchoolIdentity:
+      type: object
+      required: [school_id, slug, name_ar, accent_color]
+      properties:
+        school_id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name_ar:
+          type: string
+        name_latin:
+          type: [string, 'null']
+        logo_url:
+          type: [string, 'null']
+          format: uri
+        accent_color:
+          type: string
+          pattern: '^#[0-9A-Fa-f]{6}$'
+    DisplaySettings:
+      type: object
+      required: [timezone, currency, digit_system, month_names, calendar_display, weekend_days, language]
+      properties:
+        timezone:
+          type: string
+          example: Africa/Algiers
+        currency:
+          type: string
+          example: DZD
+        digit_system:
+          type: string
+          enum: [arab, latn]
+        month_names:
+          type: string
+          enum: [maghreb, mashreq, egyptian]
+        calendar_display:
+          type: string
+          enum: [gregorian, hijri, both]
+        weekend_days:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+            maximum: 7
+        language:
+          type: string
+          enum: [ar, fr, en]
+    Context:
+      type: object
+      required: [membership_id, role, person_name, school, settings, permissions, office_web_url]
+      properties:
+        membership_id:
+          type: string
+          format: uuid
+        role:
+          $ref: '#/components/schemas/Role'
+        person_name:
+          type: string
+        school:
+          $ref: '#/components/schemas/SchoolIdentity'
+        settings:
+          $ref: '#/components/schemas/DisplaySettings'
+        permissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Permission'
+        office_web_url:
+          type: string
+          format: uri
+          description: Web home for this context (staff open administration on the web).
+    EmptyState:
+      type: object
+      required: [key]
+      properties:
+        key:
+          type: string
+          description: Fluent message id for the empty-state text, e.g. `home-teacher-no-session`.
+    Home:
+      type: object
+      required: [role, sections]
+      properties:
+        role:
+          $ref: '#/components/schemas/Role'
+        sections:
+          type: array
+          description: Ordered sections for this role. In 001 each section is present with `items` empty and an `empty_state`.
+          items:
+            $ref: '#/components/schemas/HomeSection'
+    HomeSection:
+      type: object
+      required: [id, items]
+      properties:
+        id:
+          type: string
+          enum: [next_session, registers_due, uncovered_sessions, enrolment_queue, cover_desk, notices, todays_classes, my_attendance, children, due_instalments, open_pay_records, balances]
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        empty_state:
+          $ref: '#/components/schemas/EmptyState'
+    ChildSummary:
+      type: object
+      required: [student_id, name]
+      properties:
+        student_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        is_payer:
+          type: boolean
+          description: Whether this guardian is the payer for at least one of the child's charges (feature 006).

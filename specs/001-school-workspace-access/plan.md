@@ -1,0 +1,179 @@
+# Implementation Plan: School Workspace, Sign-in and Role-Based Access
+
+**Branch**: `001-school-workspace-access` | **Date**: 2026-11-30 | **Spec**: [spec.md](spec.md)
+
+**Input**: Feature specification from `/specs/001-school-workspace-access/spec.md`
+
+## Summary
+
+Deliver the foundation every other feature builds on:
+- a school workspace per tenant, with identity and calendar settings;
+- invitation-based accounts, with sign-in by email one-time code;
+- seven roles with their own Arabic RTL home screens, plus explicit switching between
+  contexts;
+- explicit grants for sensitive permissions, revocation that takes effect on the next request,
+  an audit trail, and time-limited platform support grants.
+
+Technical approach (constitution v1.2.0):
+- **Runtime**: one Rust codebase compiled to WebAssembly on Cloudflare Workers, serving
+  server-rendered Askama + htmx pages to browsers and a JSON API (OpenAPI) to a native Android
+  app.
+- **Data**: Neon PostgreSQL reached through Hyperdrive. Every request runs in a transaction
+  that sets the school context, and row-level security enforces tenant isolation in the
+  database.
+- **Portability**: business rules and SQL live in plain Rust crates. The same axum router
+  runs natively for tests and as a fallback host.
+
+## Technical Context
+
+**Language/Version**:
+- Rust stable (1.97+), compiled to `wasm32-unknown-unknown` for Workers and native for
+  tests/devserver.
+- Kotlin 2.x for Android.
+- SQL for PostgreSQL 17.
+
+**Primary Dependencies**:
+- Rust:
+  - `worker` 0.9 (features `http`, `axum`, `tokio-postgres`, `queue`), `axum` 0.8,
+    `tokio-postgres` 0.7 (`js`);
+  - `askama`, `fluent-bundle`, `uuid` (v7);
+  - `sha2`/`hmac`, `serde`.
+- Web: htmx 2 (vendored static file).
+- Android: Jetpack Compose, Ktor client + kotlinx.serialization (client generated from
+  OpenAPI), DataStore + Android Keystore.
+
+**Storage**:
+- PostgreSQL 17 on Neon Free (EU region), via Cloudflare Hyperdrive, with query caching
+  disabled.
+- Cloudflare R2 for school logos.
+- Static files on Workers Static Assets.
+
+**Testing**:
+- `cargo test`: domain and i18n units, plus SQL/RLS integration tests against a local
+  PostgreSQL through the native devserver.
+- Access-matrix and tenant-isolation suites.
+- Playwright: web end-to-end tests and RTL screenshots.
+- Android: JUnit and Compose UI tests.
+
+**Target Platform**:
+- Cloudflare Workers (free plan).
+- Browsers: current Chrome/Android, Safari iOS 16.4+, desktop Chrome/Edge/Firefox.
+- Android 8.0+ (API 26).
+
+**Project Type**: Web service + server-rendered web app + native Android app.
+
+**Performance Goals**:
+- At most 5 ms of Worker CPU per common request (hard limit 10 ms).
+- At most 5 database round trips per request.
+- Web pages ship at most 30 KB of compressed JS.
+- First usable page within 2 s on a low-end Android phone over a slow mobile connection.
+- Android: cold start to home within 2 s; download under 15 MB.
+
+**Constraints**:
+- Workers Free: 100k requests/day, 10 ms CPU, 50 subrequests, 3 MB compressed bundle.
+- Hyperdrive Free: 100k queries/day.
+- Email free tier: 100/day.
+- Neon Free: 100 CU-hours/month and 1 GB.
+- Strict tenant isolation, Arabic-first RTL, and fictional data only until the ANPDP question
+  is settled.
+
+**Scale/Scope**:
+- Pilot: 1 real school + 1 fixture school, ~50–500 accounts, 7 roles.
+- 001 delivers ~15 web pages, ~10 API endpoints, ~12 tables, and 5 Android screens.
+
+## Constitution Check
+
+*GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
+
+| Principle / section | How this plan complies | Status |
+|---|---|---|
+| I. Arabic first, RTL | Arabic Fluent catalog is the source. `dir="rtl"` layouts with CSS logical properties. `<bdi>` for emails/IDs. Compose layouts default to RTL. Digit, date and Hijri settings honoured. Arabic copy review is part of done. | ✅ |
+| II. One school, one tenant | `school_id` on every tenant table. RLS with `FORCE ROW LEVEL SECURITY`. The app role has no `BYPASSRLS`. The school context is set per transaction. Composite foreign keys. Isolation tests with two fixture schools. | ✅ |
+| III. Access follows relationships | A policy crate evaluates memberships, grants and assignments on every request. Sensitive permissions are separate grants. Access matrix with negative cases. Explicit context switching. | ✅ |
+| IV. History preserved | Memberships and grants end with a date and reason instead of being deleted. An append-only audit table is written in the same transaction. | ✅ |
+| V. Money ledger | No money in 001. Salary and tuition permissions are defined here as separate grants. | ✅ n/a |
+| VI. Configured per school | Timezone, currency, weekends, digits, dates, attendance mode, languages and branding are school settings. The second fixture school differs on every one. | ✅ |
+| VII. Phone-first | Native Android for teachers and families. Web pages within the 30 KB JS budget. Office pages work on phones. | ✅ |
+| VIII. Pilot-first simplicity | No SSO, no SMS, no iOS app. Administration is web-only. See Complexity Tracking for the crate split. | ✅ |
+| Data protection | Minimal identity data (name, email, role). Contact numbers are not in 001. Fictional data only. Tokens and codes are stored hashed. Secrets live in Worker secrets. | ✅ |
+| Technology constraints | Exact stack of v1.2.0. CPU, subrequest and query budgets checked in the spike and in CI. Free tiers only. | ✅ (spike pending, see research R1) |
+| Spec-driven workflow | Plan → tasks → analyze → implement. Tests required for isolation, access, audit and RTL. | ✅ |
+
+**Gate result**: PASS. No unjustified violations.
+
+**Post-design re-check (after Phase 1)**: PASS. The data model keeps every tenant table under
+RLS. Global identity tables (accounts, sessions, sign-in codes) are reachable only through
+security-definer functions that return the caller's own rows. The contracts expose no
+cross-school listing. The operator console reads only school metadata unless a support grant is
+active.
+
+## Project Structure
+
+### Documentation (this feature)
+
+```text
+specs/001-school-workspace-access/
+├── plan.md              # This file
+├── research.md          # Phase 0: decisions and the runtime spike
+├── data-model.md        # Phase 1: tables, RLS, state transitions
+├── quickstart.md        # Phase 1: validation guide
+├── contracts/
+│   ├── openapi.yaml     # JSON API used by the Android app
+│   └── web-routes.md    # Server-rendered pages, htmx fragments, cookies and headers
+└── tasks.md             # Phase 2 (/speckit-tasks)
+```
+
+### Source Code (repository root)
+
+```text
+Cargo.toml                    # Rust workspace
+crates/
+├── domain/                   # Pure rules: roles, permissions, policy `can()`, invitation/session/
+│                             #   one-time-code rules, settings validation, errors. No I/O.
+├── arabic/                   # Search normalisation, digit systems, month names, Hijri display,
+│                             #   bidi helpers. No I/O.
+├── i18n/                     # Fluent bundles (embeds locales/*.ftl), message lookup, formatting.
+├── db/                       # tokio-postgres repositories, request context (`app.begin_request`),
+│                             #   audit writer. Depends only on tokio-postgres.
+├── app/                      # axum Router: web pages (Askama templates in crates/app/templates/),
+│   └── templates/            #   JSON API `/api/v1`, auth extractors, CSRF/Origin checks. Generic over
+│                             #   ports: Mailer, Clock, FileStore, Queue.
+├── worker/                   # cdylib entry for Workers: fetch/queue/scheduled handlers; adapters for
+│                             #   Hyperdrive, R2, Queues, email HTTP API, secrets.
+└── devserver/                # Native binary: same Router on tokio with a local Postgres pool.
+migrations/                   # Numbered plain-SQL files: schema, RLS policies, functions, grants.
+locales/                      # ar.ftl (source of truth), fr.ftl, en.ftl
+static/                       # htmx.min.js (vendored), app.css, js islands, fonts (woff2), icons,
+                              #   manifest.webmanifest, sw.js
+tools/
+├── migrate/                  # Rust CLI applying migrations over a direct (non-Hyperdrive) connection
+├── seed/                     # Fictional fixture schools (مدرسة السدر + a second school)
+└── i18n-export/              # Fluent → Android strings.xml / plurals
+tests/
+├── access/                   # Rust: access matrix + tenant isolation against Postgres with RLS
+└── e2e/                      # Playwright: sign-in, role homes, context switch, RTL screenshots
+android/
+└── app/src/main/java/com/manbitna/app/
+    ├── auth/                 # Email code sign-in, invitation App Links, token storage
+    ├── context/              # Membership list and context switcher
+    ├── home/                 # Role homes (teacher, guardian, student; staff read-only)
+    ├── api/                  # Generated OpenAPI client
+    └── ui/                   # Theme (school accent), RTL, Arabic fonts, components
+wrangler.toml                 # Worker, Hyperdrive, R2, Queues, static assets, cron
+```
+
+**Structure Decision**:
+- **Rust workspace.** Pure crates (`domain`, `arabic`, `i18n`) and SQL (`db`) stay free of
+  any Workers dependency, as constitution v1.2.0 requires.
+- **One router, two hosts.** `app` holds the axum router used by both `worker` (production)
+  and `devserver` (tests, local development, and the fallback host).
+- **Android** is a separate Gradle project under `android/`.
+- **Static files** are served by Workers Static Assets, so they never invoke the Worker.
+
+## Complexity Tracking
+
+| Choice | Why needed | Simpler alternative rejected because |
+|---|---|---|
+| 7 Rust crates instead of 1 | The constitution requires domain/SQL code to be free of Workers dependencies. The devserver gives fast native tests and a fallback host. Pure crates compile and test in seconds. | A single crate would mix the WASM-only `worker` API with business rules, so native tests and the Cloud Run fallback would be impossible. |
+| Two client UIs (web pages + native Android) | Founder decision (constitution v1.2.0). | One shared UI codebase was rejected by the founder in favour of native Android. |
+| `devserver` native binary | Runs access and isolation tests against real RLS without building WASM. It is the portability fallback. | Testing only through `wrangler dev` is slow and can't easily run hundreds of matrix cases. |

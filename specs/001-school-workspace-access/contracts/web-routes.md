@@ -1,0 +1,107 @@
+# Web routes contract: 001 School workspace, sign-in and role-based access
+
+Server-rendered pages served by the Rust Worker (Askama + htmx). This is the web counterpart of
+[openapi.yaml](openapi.yaml): the URLs, what each page shows, who may open it, and the
+conventions every page follows.
+
+## Conventions (all pages)
+
+- **Document**:
+  - `<html lang="ar" dir="rtl">`; `lang`/`dir` follow the person's language when it isn't
+    Arabic.
+  - The header shows the school logo, the school name and the active role (FR-013).
+  - The provider endorsement "منبتنا" sits in the footer (FR-004).
+- **Context in the URL**: `/s/{slug}/{role}/…`. The server checks on every request that the
+  session's account holds an active membership with that role in that school. Otherwise it
+  returns **403**, an Arabic page with no data from the requested page (FR-012).
+- **Forms**:
+  - Plain HTML forms that work without JavaScript.
+  - htmx enhances them with `hx-post` / `hx-target`.
+  - A request with the `HX-Request` header receives only the fragment; a normal request
+    receives the full page.
+- **Unsafe methods** (POST/PUT/PATCH/DELETE) are refused unless `Origin` or `Sec-Fetch-Site`
+  is same-origin.
+- **Session cookie**: `__Host-mb_session`, `HttpOnly; Secure; SameSite=Lax; Path=/`.
+- **Response headers**:
+  - `Content-Security-Policy: default-src 'self'; script-src 'self' 'nonce-…'; img-src 'self' data:; style-src 'self'; frame-ancestors 'none'`;
+  - `Referrer-Policy: same-origin`;
+  - `X-Request-Id`.
+- **Speed**:
+  - at most 30 KB of compressed JS (htmx and islands);
+  - a speculation-rules block prefetches same-origin links on hover or touch;
+  - static files are served from `/static/…` with immutable caching.
+- **Errors**: Arabic pages for 403, 404, 410 (invitation unavailable) and 429 (too many code
+  requests), each with a "contact the school office" hint where relevant.
+
+## Public pages
+
+| Method & path | Purpose | Notes |
+|---|---|---|
+| `GET /` | Product landing, master brand | Static, no session needed |
+| `GET /sign-in` | Email form | |
+| `POST /sign-in` | Request a one-time code | Same response for any email; rate-limited; redirects to `/sign-in/code` |
+| `GET /sign-in/code` | 6-digit code form | Accepts Arabic-Indic digits |
+| `POST /sign-in/code` | Verify the code | Success: sets the cookie, then redirects to `/choose` (several memberships) or the single home |
+| `GET /i/{token}` | Invitation landing | Shows the school, role and invited name; asks to confirm. Expired/used/revoked → 410 page |
+| `POST /i/{token}` | Accept the invitation | Sets the cookie, then redirects to the role home |
+| `GET /.well-known/assetlinks.json` | Android App Links verification | Static |
+
+## Signed-in, any context
+
+| Method & path | Purpose |
+|---|---|
+| `GET /choose` | Context switcher: every active membership as "school · role · person" (FR-014) |
+| `GET /account` | Email, language preference, active sessions (device, last seen) |
+| `POST /account/sign-out` | End this session |
+| `POST /account/sign-out-all` | End all sessions (FR-010) |
+
+## Role homes (FR-012)
+
+Each home lists the sections defined for its role. In 001 every section renders with its Arabic
+empty state; features 002–007 fill them.
+
+| Path | Role | Sections (in order) |
+|---|---|---|
+| `GET /s/{slug}/director/` | Director | Today's groups · uncovered sessions · missing registers · notices · authorised balances |
+| `GET /s/{slug}/administrator/` | Administrator | Enrolment queue · timetable · cover desk · office inbox |
+| `GET /s/{slug}/teacher/` | Teacher | Next session (group, time, room) · registers due · notices |
+| `GET /s/{slug}/student/` | Student | Today's classes · class notices · my published attendance |
+| `GET /s/{slug}/guardian/` | Guardian | Child chooser (linked children only, FR-015) |
+| `GET /s/{slug}/guardian/child/{studentId}` | Guardian | The child's attendance, notices and (payer) statement; 403 if not linked |
+| `GET /s/{slug}/finance_officer/` | Finance officer | Due instalments · receipts · open pay records (each hidden without its grant) |
+
+## School administration (director, or administrator with `manage_roles`)
+
+| Method & path | Purpose | Spec |
+|---|---|---|
+| `GET /s/{slug}/{role}/admin/settings` | Identity (name, logo, accent, contacts), calendar basics, digits, month names, calendar display, languages, attendance mode | FR-003–FR-005 |
+| `POST /s/{slug}/{role}/admin/settings` | Save; accent refused below AA contrast; audited | FR-003, FR-020 |
+| `POST /s/{slug}/{role}/admin/settings/logo` | Upload a logo (≤ 512 KB; PNG/SVG/WebP) to R2 | FR-004 |
+| `GET /s/{slug}/{role}/admin/campuses` · `POST …` | List, add and archive campuses | FR-002 |
+| `GET /s/{slug}/{role}/admin/people` | People with roles, status and grants; Arabic search | FR-011, FR-017 |
+| `POST /s/{slug}/{role}/admin/people` | Create a person (name, optional Latin name, email) | FR-006 |
+| `POST /s/{slug}/{role}/admin/invitations` | Invite a person with a role and initial grants; queued when the email quota is used | FR-006, FR-007 |
+| `POST /s/{slug}/{role}/admin/invitations/{id}/revoke` · `/resend` | Revoke, or send a new link (the old one stops working) | FR-007 |
+| `POST /s/{slug}/{role}/admin/memberships/{id}/end` | End a role with a date and reason; refused if it would leave no `manage_roles` holder | FR-018, FR-019 |
+| `POST /s/{slug}/{role}/admin/memberships/{id}/end-sessions` | End all sessions of that person in this school | FR-010 |
+| `POST /s/{slug}/{role}/admin/grants` · `/grants/{id}/revoke` | Grant or revoke sensitive permissions, with a reason | FR-017 |
+| `GET /s/{slug}/{role}/admin/audit` | Audit trail: filters by person, action and date | FR-020 |
+| `GET /s/{slug}/{role}/admin/support` · `POST …` · `POST …/{id}/revoke` | Time-limited support grants for platform operators | FR-022 |
+
+`{role}` here is the admin's own active role (`director` or `administrator`), keeping the
+context explicit.
+
+## Platform operator console
+
+| Method & path | Purpose | Spec |
+|---|---|---|
+| `GET /ops/` | Schools: setup status, subscription status, support requests, service status. No school records. | FR-021 |
+| `GET /ops/schools/{schoolId}` | School metadata. Records visible only under an active support grant; every request audited in that school | FR-022 |
+
+## htmx fragments
+
+| Fragment | Trigger | Returns |
+|---|---|---|
+| `GET /s/{slug}/{role}/admin/people?q=` | Typing in the search box (`hx-trigger="input changed delay:250ms"`) | Table body rows |
+| `POST /s/{slug}/{role}/admin/settings` | Settings form | The form, with saved notice or Arabic validation errors |
+| `POST /s/{slug}/{role}/admin/memberships/{id}/end` | Confirm dialog | The updated person row |

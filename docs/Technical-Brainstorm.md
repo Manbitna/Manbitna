@@ -53,7 +53,9 @@ Each plan's `research.md` records the final detailed choices.
 | Capacitor / Flutter / React Native for mobile | ❌ Founder chose a native Android app. |
 
 **Main risk**: `workers-rs` + `rust-postgres` over Hyperdrive is less common than JavaScript on
-Workers. **The first task of `/speckit-plan` 001 is a spike** that proves:
+Workers. A compile-level spike passed on 2026-11-30: 469 KB gzip against the 3 MB limit, and the
+business-logic crates stay free of Workers code (see `specs/001-school-workspace-access/research.md`,
+R1). **The first implementation task (T001) is the runtime spike**, which proves:
 - a Rust Worker can run a transaction against Neon through Hyperdrive,
 - with `SET LOCAL app.school_id` and row-level security,
 - and that a typical request stays under 5 ms of CPU.
