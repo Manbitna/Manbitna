@@ -6,8 +6,9 @@ interfaces are in [contracts/](contracts/). Setup, tooling and the run commands 
 
 ## Prerequisites
 
-- Everything in the 001 quickstart, with 001 and 002 built (003 needs their tables and fixture students).
-- PostgreSQL 17 with the `btree_gist` extension (included in the standard contrib package; Neon provides it).
+- Everything in the 001 quickstart, with 001 and 002 built (003 needs their tables, fixture students and the
+  person-keyed phone numbers). Build order: 001, 002, 003, 004.
+- PostgreSQL 17 with the `btree_gist` extension (created by 001's first migration; Neon provides it).
 - **Fictional data only.** Never point any of this at real school data.
 
 ## Setup
@@ -16,25 +17,34 @@ interfaces are in [contracts/](contracts/). Setup, tooling and the run commands 
 # 1. Schema: 003 migrations come after 001 and 002
 cargo run -p migrate -- up
 
-# 2. Fixtures: the seed tool now also creates the 003 data (dates are relative to the day you seed)
+# 2. Fixtures: 003's own seed step (in tools/seed) adds the 003 data on top of 002's people (dates are relative to the day you seed)
 cargo run -p seed -- fixtures
 
-# 3. The queue consumer and cron run in the devserver too, so generation windows complete locally
+# 3. The queue consumer and the scheduled dispatcher (one `*/10 * * * *` tick, `crates/worker/src/schedule.rs`) run in the
+#    devserver too, so generation windows complete locally
 cargo run -p devserver
 ```
 
-The 003 fixtures, added to the 001 T014 schools:
+The 003 fixtures, added to `tools/seed` by 003's tasks (on top of 001's schools and 002's people; the cast is shared
+with the 002 and 004 quickstarts):
 
 - **مدرسة السدر** (Fri–Sat weekend, Africa/Algiers):
   - one academic year with three terms and a five-day holiday;
-  - programmes: full-time classes (default days), Arabic (Saturday and Monday), Qur'an circle (Wednesday and Saturday);
+  - programmes: full-time classes (default days, Sunday–Thursday), Arabic (Saturday and Monday), Qur'an circle
+    (Wednesday and Saturday);
   - rooms: غرفة ١، غرفة ٢، غرفة ٣، قاعة القرآن;
-  - staff: Amina (teacher), Yusuf, a teacher available Sunday–Tuesday mornings only, a teacher whose
-    employment ends on a set date, an occasional substitute;
-  - five groups, with students from the 002 fixtures (at least 12, including Amina's child);
+  - staff: Amina (regular); a second regular teacher (no `contact_visibility`, a session at 08:00); the **morning
+    teacher** (available Sunday–Tuesday mornings only); the **leaving teacher** (employment ends on a set date); an
+    **afternoon teacher** (13:00–17:00); Yusuf (occasional, with an end date); an **external substitute** with no
+    account;
+  - five groups: «الأولى أ» (full-time, Amina, 08:00–09:00, 25 students), «الثانية ب» (full-time, the second
+    teacher, 12 students including سلمى, Amina's daughter), «الثالثة أ» (full-time, Amina, 10:00–11:00, 10 students),
+    «العربية للمبتدئين» (Arabic, 8) and «حلقة القرآن» (Qur'an, 8), built from 002's 32 active Sidr students (003
+    creates no students);
   - one published regular timetable and no draft.
-- **مدرسة النور** (Sat–Sun weekend, Europe/Paris): two terms, one programme, two groups, Yusuf as staff, and a
-  special timetable that crosses the March daylight-saving change.
+- **مدرسة النور** (Sat–Sun weekend, Europe/Paris): two terms, one programme, two groups (the first meets four times a
+  day, Monday–Friday), Yusuf as a regular teacher, and a special timetable that crosses the March daylight-saving
+  change.
 
 ## Run
 
@@ -49,9 +59,9 @@ npx playwright test tests/e2e/timetable          # editor, preview, publish, fam
 
 | # | Scenario | Steps | Expected outcome | Spec |
 |---|---|---|---|---|
-| V1 | Set up the year | As the Sidr administrator, create the year, three terms, a holiday from 10 to 14 March, two programmes and four rooms. Then try to add a full-time slot on a Friday, and an Arabic slot on a Saturday | The Friday slot is refused (`outside_teaching_days`); the Saturday Arabic slot is accepted; all items are offered when creating groups and slots | US1, FR-001–FR-003 |
+| V1 | Set up the year | As the Sidr administrator, create the year, three terms, a holiday from 10 to 14 March (stored as `[10 March, 15 March)`; the form asks for the last day), two programmes and four rooms. Then try to add a full-time slot on a Friday, and an Arabic slot on a Saturday | The Friday slot is refused (`outside_teaching_days`); the Saturday Arabic slot is accepted; all items are offered when creating groups and slots | US1, FR-001–FR-003 |
 | V2 | Holiday leaves no sessions | Draft the holiday, preview it, publish it | The preview counts affected teachers, students and guardians; afterwards no session on 10–14 March has status `scheduled` or `changed` (they are `cancelled`, reason `holiday`), and families see a holiday banner, not cancelled rows | US1-2, FR-014, FR-015 |
-| V3 | Staff directory | Add three teachers with different availability. Open the directory as the administrator without the contact grant, then with it. Sign in as a teacher and open a colleague's record | Without the grant no phone or contact email appears in any page or API response; with it they do. The teacher gets 403 on the colleague. No page, response or export contains a pay field | US2, FR-004, FR-005, FR-007 |
+| V3 | Staff directory | Add three teachers with different availability and a phone number each. Open the directory as the administrator without `contact_visibility`, then with it. Sign in as a teacher and open a colleague's record | Without `contact_visibility` no phone number appears in any page or API response; with it the number (002's `contact_numbers` row of the staff person, written through 002's number change) does. The teacher gets 403 on the colleague. No page, response or export contains a pay field | US2, FR-004, FR-005, FR-007 |
 | V4 | Availability warning | Assign the Sunday–Tuesday teacher a Wednesday slot | The slot saves with the warning `teacher_outside_availability`; nothing is blocked | US2-2 |
 | V5 | Staff end date | End a teacher from 31 January; plan February | The teacher is not offered for slots after that date; sessions before it still show the name; sessions after it appear on the office "needs a teacher" list as `teacher_ended`; the teacher's assignments ended the same day | US2-1, FR-004 |
 | V6 | Groups and memberships | Add the same student to an Arabic group (Saturday) and a Qur'an circle (Wednesday). Next month, transfer them to a later Arabic group. Over-fill a group of capacity 10 | Both rosters list the student today; from the transfer date only the Saturday roster changes; the Wednesday group, past sessions and the old group's history are unchanged. The 11th add is refused with `capacity_exceeded`, then accepted with a reason, which is recorded | US3, FR-008–FR-010, SC-004 |
@@ -63,7 +73,7 @@ npx playwright test tests/e2e/timetable          # editor, preview, publish, fam
 | V12 | Preview and publish | Publish a regular draft that moves two slots, from next Sunday | The preview lists teachers, groups and counts of students and guardians; the first 14 days exist right after publishing; a banner shows generation progress and ends when the last window is done; each teacher and student sees only their own sessions | US4-2, FR-013 |
 | V13 | One-off room change and cancel | Move Wednesday's Arabic session to غرفة ٣, cancel Thursday's Qur'an session, publish both on their own (time it) | Published in under 3 minutes without help; only that Wednesday shows غرفة ٣ and the next Wednesday shows the usual room; the cancelled session is not in expected attendance or the "missing register" count; the teacher's and students' views mark both changes | US5, FR-014, FR-015, SC-002 |
 | V14 | Edit from next week, past intact | Publish a new regular version from next week. Lock one session of last week as `taught` through `app.lock_session` (standing in for 004) | Last week's sessions, including the taught one, are unchanged and still point at their original group and teacher; next week follows the new version | US5-3, FR-016 |
-| V15 | Taught sessions are immutable | Try to update a taught or locked session's room or time directly in SQL, and to cancel it through the API | The trigger rejects the update; the API answers `session_not_editable` | R7, FR-016 |
+| V15 | Taught sessions are immutable | Try to update a taught or locked session's room or time directly in SQL, and to cancel it through the API | The trigger rejects the update; the API answers `session_not_editable`. With 004's port wired, cancelling a session that has register marks answers `session_has_marks` | R7, FR-016 |
 | V16 | Special timetable | Clone the regular timetable as "رمضان" for three weeks, change some times, publish it. Check sessions inside and after the period | Sessions inside the period follow the special timetable; slots that did not change keep the same session ids; after the last day the regular timetable governs again and its sessions match what they were before | FR-014 |
 | V17 | Special across daylight saving | In مدرسة النور, publish the special timetable that crosses the late-March change | Every session keeps its local start time (08:00 stays 08:00 on both sides) | edge cases, FR-017 |
 | V18 | Everyone sees their own timetable | As a teacher, a student and a guardian, view today and this week, including a published room change | Each sees only their own sessions; the change is visibly marked with the usual value; the teacher's home shows the next session (group, time, room) first | US6, FR-018, FR-019 |

@@ -126,7 +126,7 @@ remains.
   links with the same actor, time and document, and writes one audit event.
 - An unverified number can still be called (the office needs the family reachable); the screen
   marks it "غير موثّق".
-- Verifying, and also entering or changing a number, needs the `guardian_contacts` permission
+- Verifying, and also entering or changing a number, needs the `contact_visibility` permission
   (R6).
 
 **Rationale**: the spec requires "who, when, which kind of document". Three small stamps are
@@ -150,7 +150,7 @@ simpler than a verification table and make "unverified" a plain column check for
 - One endpoint, `GET /students?q=`, searches students by their own name and school number **and**
   by their linked guardians' names and numbers. Each hit says why it matched
   (`matched_via`: `student`, `guardian_name`, `guardian_phone`). Guardian numbers are searched
-  only for callers holding `guardian_contacts`. `GET /guardians?q=` serves the guardian-first view.
+  only for callers holding `contact_visibility`. `GET /guardians?q=` serves the guardian-first view.
 - Order: names that start with the query first, then the normalised name, then id. The cursor
   carries the three sort keys, so paging stays stable. Names sort on the normalised string with
   `COLLATE "C"`.
@@ -177,14 +177,18 @@ simpler than a verification table and make "unverified" a plain column check for
 - Three layers (001 R7): RLS isolates the school; `domain::policy::can()` decides the action; the
   SQL that reads also carries the relationship predicate, so the read and the check are one
   statement and run at read time (constitution III).
-- 002 implements the guardian and student sides of the `RelationshipProvider` trait (001 T060)
-  in `crates/db/src/relationships.rs`; 003 implements the teacher side as the SQL function
-  `app.student_ids_in_reach(membership_id, on_date)`. The matrix is in
+- 002 implements the guardian and student methods of the `RelationshipProvider` trait (001 T060:
+  `guardian_can_view_child`, `guardian_can_see_charges`, `guardian_receives_attendance`,
+  `student_owns_record`) in `crates/db/src/relationships/family.rs`. The data queries `guardian_children`,
+  `guardians_of` and `payers_of` are db-layer functions in the same file, not trait methods. 002's
+  migration ships `app.student_ids_in_reach(membership_id, on_date)` as a stub returning no rows; 003
+  replaces it with teaching-assignment reach (and implements `teacher_reaches_group` and
+  `teacher_reaches_student`); 004 extends it with cover reach for the covered session only. The matrix is in
   [data-model.md](data-model.md) "Access rules".
 - Contact data (`contact` object in responses: number, verified state, email, language) is
-  present only for a caller holding the `guardian_contacts` grant (001 FR-017). The default
+  present only for a caller holding the `contact_visibility` grant (001 FR-017). The default
   Administrator does not hold it, the Director does. Without it the key is absent, never `null`.
-- Writing or verifying a number also needs `guardian_contacts`: someone who cannot see numbers
+- Writing or verifying a number also needs `contact_visibility`: someone who cannot see numbers
   must not type or confirm them. The pilot therefore grants it to the enrolment-desk
   administrators; the fixtures do so for مدرسة السدر and not for مدرسة النور so both paths are
   tested.
@@ -269,8 +273,10 @@ took. Arabic-Indic digits are converted to Western digits.
   `adult_learner` (US1-3). Ending the last current link of an enrolled minor asks for
   `confirmations.leave_without_guardian` and lists the child under the attention filter
   `no_guardian`.
-- Withdrawing calls a port implemented by 003, `EnrolmentPort::end_open_enrolments(student,
-  effective_on, reason)`, in the same transaction. 003 rosters also require
+- Withdrawing calls a port implemented by 003, `EnrolmentPort::end_enrolments_for_student(student,
+  effective_on, reason)`, in the same transaction (003's `db::groups::end_enrolments_for_student`; 002 never
+  writes `group_enrolments`). A withdrawal dated in the past is allowed for the status record, but 003 ends
+  enrolments at `max(effective_on, today)` so past rosters are not rewritten. 003 rosters also require
   `students.status = 'enrolled'`.
 - Archived students leave directories, rosters and work lists by default (`status` filter shows
   them). Their guardian links stay, so a guardian still reaches the archived child's history
@@ -282,7 +288,7 @@ took. Arabic-Indic digits are converted to Western digits.
 queryable.
 
 **Alternatives considered**:
-- **Future-dated status**: needs a cron to flip it, or a lateral join on every list.
+- **Future-dated status**: needs a scheduled job to flip it, or a lateral join on every list.
 - **A soft `archived_at` separate from status**: two ways to say the same thing.
 - **002 writes `group_enrolments` for transfers**: crosses the 003 ownership boundary.
 
@@ -330,8 +336,11 @@ queryable.
   name.
 - **Retention of staging data**: when a batch completes or is cancelled, `input` is set to NULL in
   the same transaction; the row skeleton (row number, outcome, created ids, issue codes) stays for
-  review. A batch not confirmed within 7 days is cancelled and purged by the daily cron through
-  `app.purge_stale_imports()` (a security-definer function, same mechanism as 001 R3).
+  review. A batch not confirmed within 7 days is cancelled and purged by the daily job `import_purge`
+  through `app.purge_stale_imports()` (a security-definer function, same mechanism as 001 R3). The job is
+  registered in the dispatch table `crates/worker/src/schedule.rs` (the single `*/10 * * * *` cron trigger
+  per Worker; daily jobs run in the 02:00 UTC tick), lists schools with `app.active_school_ids()` and enters
+  each through `app.begin_job(school_id)`; it does only the small bounded purge, never an import.
 - Created records get ids from `gen_random_uuid()` inside the set-based SQL (UUIDv7 is generated
   in Rust everywhere else; PostgreSQL 17 has no `uuidv7()`). Ordering of import-created rows is
   not relied on.
@@ -364,7 +373,7 @@ queryable.
   `CALL_PHONE` permission). The call goes out from the staff member's own phone; nothing is placed
   or recorded by 002 (spec assumption). 004 records contact events from absence entries and reuses
   this sheet.
-- Only a caller holding `guardian_contacts` is offered the action.
+- Only a caller holding `contact_visibility` is offered the action.
 
 **Alternatives considered**:
 - **`ACTION_CALL`**: needs a runtime permission and skips the confirmation the spec asks for.
@@ -438,16 +447,18 @@ separate `/check` endpoint (an extra round trip, and a race between check and wr
 ## R15. Testing and fixtures
 
 **Decision**:
-- **Fixtures** extend `tools/seed` (001 T014) and are listed in [quickstart.md](quickstart.md). They
-  include: Amina's daughter (teacher and guardian); siblings sharing a mother with different
+- **Fixtures** are added to `tools/seed` by 002's own tasks (not by 001's seed task) and are listed in
+  [quickstart.md](quickstart.md). They are the people the 003 and 004 fixtures build on, so the names are
+  shared. They include: Amina's daughter سلمى (teacher and guardian), and enough further students that Sidr
+  has 32 active students in all; siblings sharing a mother with different
   payers; names with diacritics; an adult learner; a withdrawn student to re-enrol; a duplicate
   pair; a shared family phone; the same phone number in both schools; and a sample CSV with a
   duplicate, a shared guardian and an invalid date. The two fixture schools differ on phone
-  region, digit system and on whether the administrator holds `guardian_contacts`.
+  region, digit system and on whether the administrator holds `contact_visibility`.
 - **Access-matrix additions** (`tests/access`): every row of the 002 matrix, plus the negative
   cases of constitution III: unrelated child; sibling under another payer; guardian link ended
   yesterday; link not yet started; shared phone or surname granting nothing; teacher outside
-  reach; teacher without `guardian_contacts`; guardian seeing a co-guardian; the other school.
+  reach; teacher without `contact_visibility`; guardian seeing a co-guardian; the other school.
 - **Isolation**: each new tenant table is added to the T033 suite; import staging included.
 - **Audit**: one assertion per audit action with actor and reason; the history endpoint is
   checked against the rows.

@@ -7,8 +7,9 @@ infrastructure commands are those of
 
 ## Prerequisites
 
-- Everything 001 requires, plus the 002 and 003 fixtures loaded (pupils, groups, staff, a published
-  timetable) because registers and cover depend on them.
+- Everything 001 requires, plus the 002 and 003 fixtures loaded (the 32 active Sidr pupils, the five Sidr groups,
+  the staff and the published timetable) because registers and cover depend on them. Build order: 001, 002, 003,
+  004; 004 adds no pupils, groups or staff of its own.
 - **Fictional data only**: never point any of this at real school data.
 - Playwright with a Chromium and a WebKit browser (the offline checks use `context.setOffline`).
 - An Android device or emulator for the offline test (airplane mode).
@@ -18,20 +19,21 @@ infrastructure commands are those of
 ```bash
 # Migrations for 004 are applied with the others
 cargo run -p migrate -- up
-# Fixtures: 001 + 002 + 003 + the 004 additions below
+# Fixtures: 001 + 002 + 003 + the 004 additions below (added to tools/seed by 004's own tasks)
 cargo run -p seed -- fixtures --with-attendance
 cargo run -p devserver                    # http://localhost:8787, dev mailer prints codes
 ```
 
-### Fixture additions (`tools/seed`, extends 001 T014)
+### Fixture additions (`tools/seed`, added by 004's own tasks)
 
-Dates are relative to the test clock (`Clock` port), so scenarios are repeatable. Sidr teaches
-Sunday–Thursday (Friday–Saturday weekend); Nour teaches Monday–Friday.
+The cast is the one shared with the 002 and 003 quickstarts. Dates are relative to the test clock (`Clock` port), so
+scenarios are repeatable. Sidr teaches Sunday–Thursday (Friday–Saturday weekend) and the test day is a Sunday; Nour
+(Saturday–Sunday weekend) teaches Monday–Friday and its test day is a Monday.
 
 | School | Addition |
 |---|---|
-| مدرسة السدر (`daily`, release on submission, window 1 teaching day, cutoff 10:00) | Group «الأولى أ» with 25 pupils; Amina teaches it at 08:00 and a second group at 10:00 on the test day; Amina's own child is in «الثانية ب», taught by another teacher; a **cover coordinator** (the timetable manager, a teacher-role membership); a free teacher, a teacher with a session at 08:00, a teacher available only in the afternoon; an **external substitute with no account**; Yusuf as an occasional substitute; an administrator holding `guardian_contacts`, and one without it; guardians flagged to receive attendance updates, one not flagged, one whose link has ended |
-| مدرسة النور (`per_session`, office release, window 0, Europe/Paris, cutoff n/a, grace 15) | A timetable of the same shape as Sidr's (four sessions a day for one group) so daily and per-session counts can be compared; Yusuf as a regular teacher; a day that crosses a daylight-saving change; its own director and administrator |
+| مدرسة السدر (`daily`, release on submission, window 1 teaching day, cutoff 10:00) | Uses 003's groups: «الأولى أ» (25 pupils; Amina teaches it at 08:00) and «الثالثة أ» (Amina at 10:00 on the test day); Amina's own child **سلمى** is in «الثانية ب», taught by 003's second teacher. 004 adds: a **cover coordinator** (the timetable manager, a teacher-role membership); 003's **morning teacher** (available Sunday–Tuesday mornings, so free at 08:00 on the test Sunday) as the "free teacher", the second teacher as "a teacher with a session at 08:00", 003's **afternoon teacher** as "available only in the afternoon"; 003's **external substitute** with no account; **Yusuf** as the occasional substitute; an administrator holding `contact_visibility` (002's desk administrator) and one without it; guardians flagged to receive attendance updates, one not flagged, one whose link has ended (002's Benali and Amina links) |
+| مدرسة النور (`per_session`, office release, window 0, Europe/Paris, cutoff n/a, grace 15) | 003's first Nour group, which meets four sessions a day (Monday–Friday), so daily and per-session counts can be compared with Sidr; **Yusuf as a regular teacher** (003); a day that crosses a daylight-saving change; its own director and administrator |
 
 ## Run
 
@@ -51,15 +53,15 @@ npx playwright test tests/e2e/budget.spec.ts          # JS budget including the 
 | V2 | Office enters on behalf, late | As the administrator, enter an absence for Amina that started an hour ago | The late reason is required and refused when empty; the record shows who entered it and for whom, with `entered_after_start` | US1-2, FR-011 |
 | V3 | Overlap | Report a second absence overlapping the first | `absence_overlaps` with the existing id; nothing created | data model |
 | V4 | Cover options | Open the options for the 08:00 session | Free teacher suggested; the teacher with a session at 08:00 and the afternoon-only teacher appear under "others" behind an override; Amina herself is blocked; an external substitute is listed with "no account" | US2-1, FR-006 |
-| V5 | Assign, publish, substitute view | Assign the free teacher; sign in as that teacher | Cover session appears on their phone with group, room, roster and attendance action; Amina's usual sessions next week are unchanged; the cover is documented on the session; `cover.decided` event written | US2-2, US2-4, FR-008 |
+| V5 | Assign, publish, substitute view | Assign the free teacher (003's morning teacher); sign in as that teacher | Cover session appears on their phone with group, room, roster and attendance action (read through `app.session_teacher_of_record`; `sessions.teacher_id` is unchanged); Amina's usual sessions next week are unchanged; the cover is documented on the session; `cover.decided` event written | US2-2, US2-4, FR-008 |
 | V6 | Override needs a reason | Assign the busy teacher without and with an override reason | Refused with `override_reason_required`, then accepted with `override_flags = [busy]` stored | FR-006, R9 |
 | V7 | Uncovered stays listed | Leave the 10:00 session undecided; reload the desk and the director home | It stays `pending` and counted. After "uncovered, decided" with a note it moves to that state and still shows on the desk | US2-3, FR-005, SC-003 |
-| V8 | Cancel excludes the register | Cancel the 10:00 session through the desk | Session status becomes cancelled (003), it is absent from expected and outstanding registers, no pupil is counted absent | US2-5, FR-015, FR-021, SC-005 |
+| V8 | Cancel excludes the register | Cancel the 10:00 session through the desk (and try a session that already has marks) | Session status becomes cancelled through 003's `db::sessions::cancel` with reason `teacher_absence` (the one with marks is refused, `session_has_marks`; Amina's own sessions are not rewritten), it is absent from expected and outstanding registers, no pupil is counted absent | US2-5, FR-015, FR-021, SC-005 |
 | V9 | Two users, one session | Two office users open the options for the same session; both assign different substitutes | One succeeds; the other receives `cover_conflict` and sees the current assignment and who made it | edge case, R9 |
 | V10 | Change needs a reason | Replace an assignment, then remove it after the session has started | Reason required each time; history shows every decision with actor and time; the earlier substitute loses access at once | FR-011, R7 |
-| V11 | External substitute | Assign the external substitute with an invitation email | Invitation sent for the cover window only; after acceptance the person sees only the covered session; the membership ends on the date the window closes | FR-007, FR-009, R11 |
+| V11 | External substitute | Assign the external substitute with an invitation email | Invitation sent for the cover window only; after acceptance the person sees only the covered session; the membership has `ends_on` = the day after the window closes (half-open), so it covers the closing day and no later one | FR-007, FR-009, R11 |
 | V12 | Announcement rights | Assign with "allow announcements" | A `cover_announcements` grant scoped to the group exists until the window closes and is revoked when the assignment ends; by default none exists | FR-010 |
-| V13 | Take attendance (SC-002) | On a phone viewport, open a 25-pupil roster, mark two absent and one late, use "mark remaining present", submit; time it | Only unmarked pupils became present, the absent marks are kept; status submitted; under 2 minutes without help | US3, FR-014, SC-002 |
+| V13 | Take attendance (SC-002) | On a phone viewport, open «الأولى أ»'s 25-pupil roster, mark two absent and one late, use "mark remaining present", submit; time it | Only unmarked pupils became present, the absent marks are kept; status submitted and the session (Sidr is `daily`: the anchor session) becomes `taught` (`app.lock_session(…, true)`; the register's first sync called `(…, false)`); under 2 minutes without help | US3, FR-014, SC-002 |
 | V14 | Untouched versus in progress | Open a roster and leave; mark three pupils and leave | No pupil counts as absent in either case; the first is untouched, the second in progress; both appear in outstanding after the due time | US3-1, FR-015, FR-021 |
 | V15 | Offline submit | Load the register, set the browser offline, mark all pupils, submit; go back online | The indicator shows `saved_local` and "submitted on this phone, not yet received"; after reconnecting it shows `sending` then `sent` with the server time; the school sees the register | FR-016, US3-4, R3, R5 |
 | V16 | Lost response | Drop the response of a sync request after the server processed it; the client retries | The retry returns the stored response with `replayed: true`; no mark is duplicated or changed; one `register.submitted` audit event | R3 |
@@ -72,7 +74,7 @@ npx playwright test tests/e2e/budget.spec.ts          # JS budget including the 
 | V23 | Attendance modes | Compare the same timetable shape in Sidr and Nour; change Sidr's mode and look at yesterday | Daily: one register per group per day; per session: one per session. A cancelled session expects no register. The mode change applies from the next day; past dates keep their old expectation | US7, FR-019, R14 |
 | V24 | Release policies | Submit with one absence in Sidr (release on submission) and in Nour (office review) | Sidr: the flagged guardian sees the absence at once and an `attendance.visible` event exists; Nour: nothing visible until the office releases; then visible. The unflagged guardian sees the mark but gets no event; the guardian whose link ended sees nothing | US5, FR-022, FR-023, R12 |
 | V25 | Two sessions, two marks | A pupil present in session one and absent in session two (Nour) | The guardian sees both, per session; in daily mode (Sidr) one entry for the day | US5-2, FR-020 |
-| V26 | Call a guardian | From the absent-pupils list as the administrator with `guardian_contacts`, tap the pupil, then call; record "no answer"; then acknowledge a notice for the same child as a guardian | Two taps to the call; name and relationship shown above the call button; the attempt is stored with a number **reference**, not the digits; the contact event and the acknowledgement appear as two distinct events. Without the grant the operation is refused and no number is returned | US6, FR-024 |
+| V26 | Call a guardian | From the absent-pupils list as the administrator with `contact_visibility`, tap the pupil, then call; record "no answer"; then acknowledge a notice for the same child as a guardian | Two taps to the call; name and relationship shown above the call button; the attempt is stored with a number **reference**, not the digits; the contact event and the acknowledgement appear as two distinct events. Without `contact_visibility` the operation is refused and no number is returned | US6, FR-024 |
 | V27 | Access: negative cases | `cargo test -p access-tests attendance` | Every case of research R17 passes: expired and removed substitutes, the absent teacher after cover is published, an unlinked child and sibling, unreleased and cancelled data, teacher-who-is-a-parent (Amina), no number without the grant, other school | Constitution II, III; SC-006, SC-005 |
 | V28 | Immutability | Run the immutability tests as `manbitna_app` | UPDATE or DELETE of a submitted mark, a correction, a decision's identity fields, a submitted register's status, a contact outcome already set: all fail | Constitution IV |
 | V29 | Audit trail | After V1–V26 review the audit page | Every absence report, confirmation, withdrawal, amendment, cover decision and change, submission, release, correction (with reason), settings change and contact attempt is listed with actor, time and reason | Constitution IV |

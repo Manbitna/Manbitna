@@ -22,12 +22,16 @@ UI components are cited by their number in
   calendar (001 settings). The week starts on the school's first teaching day; weekend days are hidden
   unless a programme teaches them. A form's date field is `ui::date` (#9, native `<input type="date">`
   without JavaScript).
+- **Date ranges are half-open** (`[starts_on, ends_on)`, as in 001, 002 and 004). Range fields on forms (year, term,
+  holiday, special timetable, staff end) ask for the last covered day ("حتى"); the handler stores
+  `ends_on = last day + 1`, and pages show `ends_on − 1` back as "حتى".
 - **Reasons**: every end, cancel, withdraw, override or transfer opens a dialog (#35) with a required
   reason of at least 3 characters.
 - **Drafts are office-only.** A teacher, student or guardian request for any draft URL is a 403. Family and
   teacher pages read published sessions only.
-- **No contact or pay data** appears on any page of this feature, except the staff contact block, which is
-  rendered only for holders of the contact permission and for the staff member's own record.
+- **No phone number or pay data** appears on any page of this feature, except the staff phone number, which
+  is rendered only for holders of `contact_visibility` and for the staff member's own record (the number is
+  002's `contact_numbers` row of the staff member's person, read through `app.reveal_contact_number`).
 - **Problems** (clash, not assigned, stale revision) come back as a form error (#40) or a banner (#33) with
   the localised message; the page never shows a raw code.
 - **Empty states** (#37) for every list: no groups, no staff, no slots, nothing today.
@@ -54,11 +58,11 @@ UI components are cited by their number in
 | `GET /s/{slug}/{role}/office/staff` | Directory: name, title, kind, active dates, current groups. Search with Arabic normalisation; filters for kind and "active on" | FR-004 | #31, #7, #24 |
 | `GET /s/{slug}/{role}/office/staff?q=` | htmx fragment: table body rows (`hx-trigger="input changed delay:250ms"`) | FR-004 | |
 | `GET /s/{slug}/{role}/office/staff/new` · `POST …/staff` | Add a staff member from an existing person or a new one; occasional and external require an end date | FR-004, FR-006 | #4, #8, #9 |
-| `GET /s/{slug}/{role}/office/staff/{id}` | Details: dates, assignments, weekly availability grid, and the contact block (hidden without the contact permission) | FR-004, FR-005 | #30, #22 |
+| `GET /s/{slug}/{role}/office/staff/{id}` | Details: dates, assignments, weekly availability grid, and the phone number (not emitted without `contact_visibility`) | FR-004, FR-005 | #30, #22 |
 | `POST /s/{slug}/{role}/office/staff/{id}` | Change title or kind | FR-004 | #4 |
 | `POST /s/{slug}/{role}/office/staff/{id}/end` | End from a date, with reason; the result banner says how many future sessions now need a teacher | FR-004 | #35, #33 |
 | `POST /s/{slug}/{role}/office/staff/{id}/availability` | Replace weekly windows (rows of day, from, to) | FR-004 | #8, #4 |
-| `POST /s/{slug}/{role}/office/staff/{id}/contact` | Set phone and contact email | FR-005 | #4 |
+| `POST /s/{slug}/{role}/office/staff/{id}/contact` | Set the phone number (needs `contact_visibility`; runs 002's number change, so the old number stays in the history) | FR-005 | #4 |
 
 ### Groups and rosters (US3)
 
@@ -125,18 +129,20 @@ UI components are cited by their number in
 |---|---|---|---|
 | `GET /s/{slug}/{role}/office/today` | Groups that meet today in time order, with room and teacher; a banner for a holiday or closure; the list of sessions that lack a teacher or whose teacher has left, each linking to its change dialog | FR-020 | #22, #33, #24 |
 
-The director's and administrator's homes (001 role homes) embed the same data: the director's "الأفواج اليوم"
-and "حصص بلا معلّم" sections, and the administrator's "الجدول" section, each linking to `…/office/today`
-and `…/office/timetables`.
+The director's and administrator's homes (001 role homes) embed the same data. 003 fills these 001
+`HomeSection` ids: `todays_groups` (director, "الأفواج اليوم", with the sessions that lack a teacher), `timetable`
+(administrator, "الجدول"), `next_session` (teacher) and `todays_classes` (student). They link to
+`…/office/today` and `…/office/timetables`. Both `todays_groups` and `timetable` are new ids that 001 adds to
+`HomeSection.id`.
 
 ## Teacher pages (US6)
 
 | Method & path | Purpose | Spec | Components |
 |---|---|---|---|
-| `GET /s/{slug}/teacher/` | Home: the **next session first** (group, time, room), then the rest of today. Registers and notices sections are filled by 004 and 005 | FR-018, SC-005 | #22, #23 |
-| `GET /s/{slug}/teacher/schedule?week=` | The teacher's week: today and the week, changed and cancelled sessions marked. Cover sessions are added by 004 | FR-018 | #13, #22, #24 |
+| `GET /s/{slug}/teacher/` | Home: the **next session first** (group, time, room), then the rest of today. The `registers_due` section is filled by 004 and notices by 005 | FR-018, SC-005 | #22, #23 |
+| `GET /s/{slug}/teacher/schedule?week=` | The teacher's week: today and the week, changed and cancelled sessions marked. Cover sessions appear without any 003 change once 004 replaces `app.session_teacher_of_record`, which the week reads | FR-018 | #13, #22, #24 |
 | `GET /s/{slug}/teacher/groups` · `…/groups/{id}` | Groups with a current teaching assignment, and the roster as of today (names only) | FR-008 | #22, #31 |
-| `GET /s/{slug}/teacher/me` | The teacher's own staff record: availability and, since it is their own, the contact block | FR-004 | #30 |
+| `GET /s/{slug}/teacher/me` | The teacher's own staff record: availability and, since it is their own, the phone number | FR-004 | #30 |
 
 A teacher requesting another group, another staff record, any draft, or the staff directory gets the 403 page.
 
@@ -144,12 +150,12 @@ A teacher requesting another group, another staff record, any draft, or the staf
 
 | Method & path | Purpose | Spec | Components |
 |---|---|---|---|
-| `GET /s/{slug}/student/` | Home: today's classes (time, group, room, teacher name) | FR-019 | #22 |
+| `GET /s/{slug}/student/` | Home: today's classes (`todays_classes`: time, group, room, teacher name) | FR-019 | #22 |
 | `GET /s/{slug}/student/schedule?week=` | The student's own week | FR-019 | #13, #22 |
 | `GET /s/{slug}/guardian/child/{studentId}/schedule?week=` | The child's week; 403 if the person has no active link to the child (002), re-checked on every request. Room, time and cancellation changes carry a visible mark and the usual value ("الغرفة ٣ بدل ٢") | FR-019 | #13, #22, #24 |
 
 Families see published sessions only: no drafts, no holiday-cancelled sessions as rows (a holiday appears
-as a banner on its days), and no teacher contact details. The guardian home (001) links each child to this
+as a banner on its days), and no teacher phone numbers. The guardian home (001) links each child to this
 page.
 
 ## Marking changes (FR-019)

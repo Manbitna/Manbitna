@@ -5,9 +5,11 @@ info:
   description: |-
     JSON API used by the native Android app (full parity with the web, constitution v1.3.0). Web pages do not use this API; they are rendered by the same Worker (see web-routes.md).
 
-    - Same conventions as feature 001: bearer session token, context in the path (`/m/{membershipId}/…`), RFC 9457 problems with a stable `code` and a localised `title`.
+    - Same conventions as feature 001: bearer sign-in token (001 `auth_sessions`), context in the path (`/m/{membershipId}/…`), RFC 9457 problems with a stable `code` and a localised `title`.
     - Dates are school-local `YYYY-MM-DD` and times are school-local `HH:MM`; the school timezone and weekend days come from the 001 `Context`. Nothing here is a UTC timestamp except `published_at` and `created_at` stamps.
     - Every effective-dated change takes an `effective_on` of today or later (`effective_date_in_past`).
+    - **Date ranges are half-open**, `[starts_on, ends_on)` (and `[effective_from, effective_to)`, `[affected_from, affected_to)`): an end date is the first day **not** covered. Ending "from E" stores `ends_on = E`. Screens ask for the last covered day and send that day plus one.
+    - `sessions` are the dated class meetings (001's sign-in table is `auth_sessions`). `Problem.code` is an open string; the codes this contract defines are listed in the `Problem` schema.
     - Drafts (timetables, one-off changes, calendar exceptions) are visible only to the office; teachers, students and guardians read published sessions only.
     - Access is by role and relationship, re-checked on every request: office (director, administrator) manages; a teacher reaches only groups with a current teaching assignment and their own sessions; a student or guardian reaches the student's published schedule through the 002 relationship.
     - Self-contained: shared 001 shapes are not imported; where a 001 object is meant it is named in the description.
@@ -21,7 +23,7 @@ tags:
 - name: calendar
   description: Academic years, terms, programmes, rooms, holidays and closures (FR-001–FR-003).
 - name: staff
-  description: Staff directory, availability and contact details (FR-004–FR-007).
+  description: Staff directory, availability and phone numbers (FR-004–FR-007).
 - name: groups
   description: Groups, teaching assignments and effective-dated memberships (FR-008–FR-010).
 - name: timetable
@@ -371,10 +373,12 @@ paths:
           $ref: '#/components/schemas/PublishingStatus'
       - name: from
         in: query
+        description: First date of the window, inclusive. Query windows are half-open, [from, to).
         schema:
           $ref: '#/components/schemas/Date'
       - name: to
         in: query
+        description: End of the window, exclusive (the first date not included).
         schema:
           $ref: '#/components/schemas/Date'
       responses:
@@ -486,7 +490,7 @@ paths:
       tags:
       - staff
       summary: Staff directory (FR-004)
-      description: Director and administrator only. Contact details are never in the list (FR-005, FR-007).
+      description: Director and administrator only. Phone numbers are never in the list (FR-005, FR-007).
       parameters:
       - $ref: '#/components/parameters/MembershipId'
       - name: q
@@ -545,7 +549,7 @@ paths:
       - staff
       summary: Staff free at a date and time
       description: Active that day, inside their declared availability (or none declared), and with no overlapping
-        session as teacher of record. Feature 004 narrows this further for cover.
+        session as teacher of record (`app.session_teacher_of_record`). Feature 004 adds its own absence and clash checks on top for cover.
       parameters:
       - $ref: '#/components/parameters/MembershipId'
       - name: date
@@ -599,7 +603,7 @@ paths:
       tags:
       - staff
       summary: One staff member
-      description: '`contact` is present only for the contact permission holder or the staff member themselves.
+      description: '`contact` is present only for a holder of `contact_visibility` or the staff member themselves; otherwise the key is absent.
         Assignments and availability are present for the office and the staff member.'
       parameters:
       - $ref: '#/components/parameters/MembershipId'
@@ -724,8 +728,10 @@ paths:
     put:
       tags:
       - staff
-      summary: Set the staff member's contact details
-      description: Requires the contact permission.
+      summary: Set the staff member's phone number
+      description: Requires `contact_visibility`. Writes the person's registered number in feature 002's `contact_numbers`
+        (the current row is ended and a new unverified row starts; `reason` is required when a number already exists).
+        Invalid numbers answer `phone_invalid` (a 002 code). The shared-number warning of 002 is not raised for staff numbers.
       parameters:
       - $ref: '#/components/parameters/MembershipId'
       - name: staffId
@@ -739,7 +745,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/StaffContact'
+              $ref: '#/components/schemas/StaffContactUpdate'
       responses:
         '200':
           description: OK
@@ -1096,7 +1102,8 @@ paths:
       tags:
       - groups
       summary: Move a student to another group from a date
-      description: Ends the old membership at the day before and starts the new one, atomically (002 FR-016). Past
+      description: Ends the old membership at `ends_on = effective_on` and starts the new one from the same date, atomically
+        (002 FR-016; 002's student record calls this operation, and 002 never writes memberships). Past
         sessions, registers and charges stay with the old group.
       parameters:
       - $ref: '#/components/parameters/MembershipId'
@@ -1126,7 +1133,7 @@ paths:
       tags:
       - groups
       summary: Roster on a date
-      description: Names only. A teacher needs a teaching assignment covering `on`; contact numbers are never here.
+      description: Names only. A teacher needs a teaching assignment covering `on`; phone numbers are never here.
       parameters:
       - $ref: '#/components/parameters/MembershipId'
       - name: groupId
@@ -1155,7 +1162,8 @@ paths:
       tags:
       - groups
       summary: A student's group history (002 FR-019)
-      description: Office, or a teacher who currently reaches the student.
+      description: Office, or a teacher who currently reaches the student. This is what 002's `EnrolmentPort::list_for_student`
+        returns for the Groups tab of the student record.
       parameters:
       - $ref: '#/components/parameters/MembershipId'
       - name: studentId
@@ -1687,11 +1695,13 @@ paths:
       - $ref: '#/components/parameters/MembershipId'
       - name: from
         in: query
+        description: First date of the window, inclusive. Query windows are half-open, [from, to).
         schema:
           $ref: '#/components/schemas/Date'
         required: true
       - name: to
         in: query
+        description: End of the window, exclusive (the first date not included).
         schema:
           $ref: '#/components/schemas/Date'
         required: true
@@ -1732,7 +1742,7 @@ paths:
       tags:
       - schedule
       summary: One session
-      description: Office; the session's teacher; a student or guardian whose child is in the group on that date.
+      description: Office; the session's teacher of record (`app.session_teacher_of_record`, so a cover substitute too); a student or guardian whose child is in the group on that date.
       parameters:
       - $ref: '#/components/parameters/MembershipId'
       - name: sessionId
@@ -1757,17 +1767,20 @@ paths:
       tags:
       - schedule
       summary: The signed-in teacher's sessions (FR-018)
-      description: Today and the week. Cover sessions (feature 004) are added to this list by 004; until then only
-        sessions where the teacher is the teacher of record.
+      description: Today and the week, read through `app.session_teacher_of_record` (cover sessions (feature 004) appear with no
+        change here once 004 replaces that view; until then only
+        sessions where the teacher is the teacher of record).
       parameters:
       - $ref: '#/components/parameters/MembershipId'
       - name: from
         in: query
+        description: First date of the window, inclusive. Query windows are half-open, [from, to).
         schema:
           $ref: '#/components/schemas/Date'
         required: true
       - name: to
         in: query
+        description: End of the window, exclusive (the first date not included).
         schema:
           $ref: '#/components/schemas/Date'
         required: true
@@ -1789,7 +1802,8 @@ paths:
       tags:
       - schedule
       summary: A student's published schedule (FR-019)
-      description: Through the student's own account or a verified guardian link (002), re-checked on every read.
+      description: Through the student's own account or a verified guardian link (002), re-checked on every read. A guardian
+        membership calls it with the child's student id, the same id as 001's `/children` and 002's `/children/{studentId}`.
         Cancelled sessions and changes are marked; holiday cancellations are omitted.
       parameters:
       - $ref: '#/components/parameters/MembershipId'
@@ -1801,11 +1815,13 @@ paths:
           format: uuid
       - name: from
         in: query
+        description: First date of the window, inclusive. Query windows are half-open, [from, to).
         schema:
           $ref: '#/components/schemas/Date'
         required: true
       - name: to
         in: query
+        description: End of the window, exclusive (the first date not included).
         schema:
           $ref: '#/components/schemas/Date'
         required: true
@@ -1891,7 +1907,7 @@ components:
     bearerAuth:
       type: http
       scheme: bearer
-      description: Opaque session token from feature 001.
+      description: Opaque sign-in token from feature 001 (`auth_sessions`).
   parameters:
     MembershipId:
       name: membershipId
@@ -1931,29 +1947,13 @@ components:
           type: integer
         code:
           type: string
-          enum:
-          - unauthenticated
-          - forbidden
-          - not_found
-          - validation_failed
-          - rate_limited
-          - stale_revision
-          - slot_clash
-          - teacher_not_assigned
-          - outside_teaching_days
-          - teacher_inactive
-          - draft_exists
-          - not_a_draft
-          - timetable_stale
-          - timetable_started
-          - timetable_overlap
-          - effective_date_in_past
-          - capacity_exceeded
-          - enrolment_overlap
-          - group_in_use
-          - term_has_taught_sessions
-          - session_not_editable
-          - publication_blocked
+          description: 'Stable machine code. An open set: each feature contract lists its own codes. This contract defines
+            `unauthenticated`, `forbidden`, `not_found`, `validation_failed`, `rate_limited`, `stale_revision`, `slot_clash`,
+            `teacher_not_assigned`, `outside_teaching_days`, `teacher_inactive`, `draft_exists`, `not_a_draft`,
+            `timetable_stale`, `timetable_started`, `timetable_overlap`, `effective_date_in_past`, `capacity_exceeded`,
+            `enrolment_overlap`, `group_in_use`, `term_has_taught_sessions`, `session_not_editable`, `session_has_marks`
+            (cancelling a session that has register marks, checked through 004''s port) and `publication_blocked`. A staff
+            phone number can also answer 002''s `phone_invalid`.'
         errors:
           type: object
           description: Per-field localised messages for `validation_failed`.
@@ -2012,6 +2012,10 @@ components:
       type: string
       format: date
       description: School-local calendar date.
+    EndDate:
+      type: string
+      format: date
+      description: "School-local calendar date, **exclusive** (the first day NOT covered by the range it closes)."
     TimeOfDay:
       type: string
       pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
@@ -2040,8 +2044,8 @@ components:
         effective_on:
           allOf:
           - $ref: '#/components/schemas/Date'
-          description: First day the change applies; today or later (`effective_date_in_past`). The record ends
-            the day before.
+          description: First day the change applies; today or later (`effective_date_in_past`). For an end, this
+            is stored as `ends_on` (exclusive), so the record does not cover this day.
         reason:
           type: string
           minLength: 3
@@ -2112,7 +2116,7 @@ components:
         starts_on:
           $ref: '#/components/schemas/Date'
         ends_on:
-          $ref: '#/components/schemas/Date'
+          $ref: '#/components/schemas/EndDate'
     AcademicYear:
       type: object
       required:
@@ -2130,7 +2134,7 @@ components:
         starts_on:
           $ref: '#/components/schemas/Date'
         ends_on:
-          $ref: '#/components/schemas/Date'
+          $ref: '#/components/schemas/EndDate'
         terms:
           type: array
           items:
@@ -2147,7 +2151,7 @@ components:
         starts_on:
           $ref: '#/components/schemas/Date'
         ends_on:
-          $ref: '#/components/schemas/Date'
+          $ref: '#/components/schemas/EndDate'
     Term:
       type: object
       required:
@@ -2168,7 +2172,7 @@ components:
         starts_on:
           $ref: '#/components/schemas/Date'
         ends_on:
-          $ref: '#/components/schemas/Date'
+          $ref: '#/components/schemas/EndDate'
     ProgrammeInput:
       type: object
       required:
@@ -2262,7 +2266,7 @@ components:
         starts_on:
           $ref: '#/components/schemas/Date'
         ends_on:
-          $ref: '#/components/schemas/Date'
+          $ref: '#/components/schemas/EndDate'
         programme_id:
           oneOf:
           - type: string
@@ -2292,7 +2296,7 @@ components:
         starts_on:
           $ref: '#/components/schemas/Date'
         ends_on:
-          $ref: '#/components/schemas/Date'
+          $ref: '#/components/schemas/EndDate'
         programme_id:
           oneOf:
           - type: string
@@ -2334,7 +2338,7 @@ components:
           $ref: '#/components/schemas/Date'
         ends_on:
           oneOf:
-          - $ref: '#/components/schemas/Date'
+          - $ref: '#/components/schemas/EndDate'
           - type: 'null'
           description: Required for occasional and external staff (FR-006).
     StaffUpdate:
@@ -2348,7 +2352,7 @@ components:
           $ref: '#/components/schemas/Date'
         ends_on:
           oneOf:
-          - $ref: '#/components/schemas/Date'
+          - $ref: '#/components/schemas/EndDate'
           - type: 'null'
       description: '`starts_on` can change only while it is in the future.'
     StaffSummary:
@@ -2359,7 +2363,7 @@ components:
       - name
       - kind
       - starts_on
-      description: A directory row. There is no contact and no pay field, by design (FR-005, FR-007).
+      description: A directory row. There is no phone number and no pay field, by design (FR-005, FR-007).
       additionalProperties: false
       properties:
         id:
@@ -2380,23 +2384,43 @@ components:
           $ref: '#/components/schemas/Date'
         ends_on:
           oneOf:
-          - $ref: '#/components/schemas/Date'
+          - $ref: '#/components/schemas/EndDate'
           - type: 'null'
         has_account:
           type: boolean
-    StaffContact:
+    StaffContactUpdate:
       type: object
+      required:
+      - phone
       additionalProperties: false
       properties:
         phone:
-          oneOf:
-          - type: string
-          - type: 'null'
-        contact_email:
-          oneOf:
-          - type: string
-            format: email
-          - type: 'null'
+          type: string
+          description: As typed (Arabic-Indic or Western digits); normalised by the server like 002's guardian numbers.
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+          description: Required when replacing an existing number.
+    StaffContact:
+      type: object
+      description: The staff member's current registered number (feature 002 `contact_numbers`, `ends_on` null), with the
+        same field names as 002's guardian `contact` object. The key is absent when the person has no number.
+      required:
+      - phone_e164
+      - phone_verified
+      additionalProperties: false
+      properties:
+        phone_e164:
+          type: string
+          example: '+213555123456'
+        phone_display:
+          type: string
+          example: 0555 12 34 56
+          description: Formatted for the school region; render as a left-to-right isolate.
+        phone_verified:
+          type: boolean
+          description: The 002 desk-verification state of the number.
     AvailabilityWindow:
       type: object
       required:
@@ -2449,7 +2473,7 @@ components:
           $ref: '#/components/schemas/Date'
         ends_on:
           oneOf:
-          - $ref: '#/components/schemas/Date'
+          - $ref: '#/components/schemas/EndDate'
           - type: 'null'
         ended_reason:
           oneOf:
@@ -2466,11 +2490,9 @@ components:
           items:
             $ref: '#/components/schemas/AvailabilityWindow'
         contact:
-          oneOf:
-          - $ref: '#/components/schemas/StaffContact'
-          - type: 'null'
-          description: Present only for the contact permission holder or the staff member themselves; otherwise
-            null.
+          $ref: '#/components/schemas/StaffContact'
+          description: Present only for a holder of `contact_visibility` or the staff member themselves; otherwise
+            the key is absent (never null).
     StaffPage:
       type: object
       required:
@@ -2497,7 +2519,7 @@ components:
           type: integer
         future_sessions_needing_teacher:
           type: integer
-          description: Sessions after the end date that keep this teacher and now need one.
+          description: Sessions on or after the end date that keep this teacher and now need one.
     GroupCreate:
       type: object
       required:
@@ -2628,7 +2650,7 @@ components:
           $ref: '#/components/schemas/Date'
         ends_on:
           oneOf:
-          - $ref: '#/components/schemas/Date'
+          - $ref: '#/components/schemas/EndDate'
           - type: 'null'
         ended_reason:
           oneOf:
@@ -2694,6 +2716,8 @@ components:
           format: uuid
         group_label:
           type: string
+        programme_name:
+          type: string
         student_id:
           type: string
           format: uuid
@@ -2703,7 +2727,7 @@ components:
           $ref: '#/components/schemas/Date'
         ends_on:
           oneOf:
-          - $ref: '#/components/schemas/Date'
+          - $ref: '#/components/schemas/EndDate'
           - type: 'null'
         ended_reason:
           oneOf:
@@ -2759,7 +2783,7 @@ components:
           $ref: '#/components/schemas/Date'
         effective_to:
           oneOf:
-          - $ref: '#/components/schemas/Date'
+          - $ref: '#/components/schemas/EndDate'
           - type: 'null'
           description: Required for `special`.
         clone_from_id:
@@ -2777,7 +2801,7 @@ components:
           $ref: '#/components/schemas/Date'
         effective_to:
           oneOf:
-          - $ref: '#/components/schemas/Date'
+          - $ref: '#/components/schemas/EndDate'
           - type: 'null'
     Timetable:
       type: object
@@ -2802,7 +2826,7 @@ components:
           $ref: '#/components/schemas/Date'
         effective_to:
           oneOf:
-          - $ref: '#/components/schemas/Date'
+          - $ref: '#/components/schemas/EndDate'
           - type: 'null'
         based_on_id:
           oneOf:
@@ -3064,7 +3088,7 @@ components:
           $ref: '#/components/schemas/Date'
         effective_to:
           oneOf:
-          - $ref: '#/components/schemas/Date'
+          - $ref: '#/components/schemas/EndDate'
           - type: 'null'
         slot_changes:
           type: array
@@ -3152,7 +3176,7 @@ components:
         affected_from:
           $ref: '#/components/schemas/Date'
         affected_to:
-          $ref: '#/components/schemas/Date'
+          $ref: '#/components/schemas/EndDate'
         summary:
           type: object
           required:
@@ -3188,10 +3212,11 @@ components:
               enum:
               - pending
               - done
-            through:
+            until:
               oneOf:
               - $ref: '#/components/schemas/Date'
               - type: 'null'
+              description: Every date before this has been generated (half-open).
     PublicationPage:
       type: object
       required:
@@ -3337,6 +3362,7 @@ components:
             - holiday
             - closure
             - office
+            - teacher_absence
           - type: 'null'
         cancel_note:
           oneOf:
@@ -3359,6 +3385,7 @@ components:
           oneOf:
           - $ref: '#/components/schemas/StaffRef'
           - type: 'null'
+          description: The teacher of record (`app.session_teacher_of_record`); null when none.
         extra:
           type: boolean
           description: True for a one-off session added by the office (no slot behind it).
@@ -3374,7 +3401,7 @@ components:
           - none
           - unassigned
           - teacher_ended
-          description: FR-020. Feature 004 adds `absent_uncovered`.
+          description: FR-020, computed from the teacher of record. Feature 004 adds `absent_uncovered`.
         cover:
           oneOf:
           - type: object
@@ -3388,7 +3415,8 @@ components:
               name:
                 type: string
           - type: 'null'
-          description: 'Reserved for feature 004: the covering teacher. Always null in 003.'
+          description: 'Reserved for feature 004: the covering substitute, when `app.session_teacher_of_record` has source `cover`
+            (then `teacher` is the same person and `changes` carries a `teacher` mark with the usual teacher). Always null in 003.'
     GroupRef:
       type: object
       required:

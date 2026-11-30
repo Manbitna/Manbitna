@@ -23,6 +23,7 @@ Arabic error pages.
 - **Names** are shown exactly as stored; phone numbers appear only in the call sheet, inside `<bdi>`.
 - **Mark wording** comes from `ui::mark_label(mark)`, which uses the school's label overrides.
 - **Dates and times** follow the school's digit, month and calendar settings (001 R10).
+- **Sessions** are 003's dated class meetings; nothing here refers to sign-in sessions (001 `auth_sessions`).
 - **Problem answers** on the web render the same Arabic `title` as the API, in a banner (#33) or a field
   message (#40).
 
@@ -33,7 +34,7 @@ Arabic error pages.
 | `GET /s/{slug}/teacher/registers` | "سجلاتي": registers the teacher may take for today and the next two teaching days, each as a list row (#22) with a status chip (#24: لم يبدأ · قيد التسجيل · مُرسل), the cover badge for cover sessions, and the sync indicator (#39). Asks the service worker to cache today's and tomorrow's register pages | `listMyRegisters` | FR-012, FR-015, US3 |
 | `GET /s/{slug}/teacher/sessions/{sessionId}/register` | The register: header with group, time, room; sync indicator under the header; one row per pupil with the attendance control (#14); "الباقون حاضرون"; submit button with the sync indicator beside it. After submission the rows are read-only unless inside the correction window | `getRegister` | FR-012–FR-016, FR-020 |
 | `POST /s/{slug}/teacher/sessions/{sessionId}/register` | **No-JS submit**: the whole register in one form post (all marks plus `submit`). Re-renders the page with a toast (#34 "أُرسل السجل") or the Arabic problem (`roster_incomplete` lists the unmarked pupils) | `syncRegister` | FR-014, FR-016 |
-| `POST /s/{slug}/teacher/sessions/{sessionId}/register/sync` | **Island endpoint**: JSON body identical to `SyncRequest`, JSON response identical to `SyncResult`. Same handler as the API; `Origin` checked; the session cookie authenticates | `syncRegister` | FR-016 |
+| `POST /s/{slug}/teacher/sessions/{sessionId}/register/sync` | **Island endpoint**: JSON body identical to `SyncRequest`, JSON response identical to `SyncResult`. Same handler as the API; `Origin` checked; the sign-in cookie authenticates | `syncRegister` | FR-016 |
 | `POST /s/{slug}/teacher/sessions/{sessionId}/register/mark-remaining` | No-JS fallback for "الباقون حاضرون": sets only unmarked pupils to present and re-renders with a toast whose undo form posts `…/register/clear` with the affected ids | `syncRegister` | FR-014 |
 | `POST /s/{slug}/teacher/sessions/{sessionId}/register/clear` | Clears the named pupils back to unmarked (the undo) | `syncRegister` | FR-014 |
 | `POST /s/{slug}/{role}/sessions/{sessionId}/register/corrections` | Correct marks (teacher of record inside the window; office at any time). A dialog (#35) with the mandatory reason; the island also posts JSON (`CorrectionRequest`) here when offline-queued | `correctRegister` | FR-017, US3-3, US4-2 |
@@ -42,7 +43,7 @@ Arabic error pages.
 | `GET /s/{slug}/teacher/absences/{absenceId}` | The absence and, once confirmed, its affected sessions with their cover state | `getAbsence` | FR-002 |
 | `POST /s/{slug}/teacher/absences/{absenceId}` | Edit while `reported` | `updateAbsence` | FR-001 |
 | `POST /s/{slug}/teacher/absences/{absenceId}/withdraw` | Withdraw with a reason (dialog #35) | `withdrawAbsence` | US1 |
-| `GET /s/{slug}/teacher/` (home sections) | 001's teacher home gains "السجلات المستحقة" (the next registers due) and "حصص الاستخلاف"; the next session shows the cover badge. Data from `listMyRegisters` | `listMyRegisters` | 001 FR-012 |
+| `GET /s/{slug}/teacher/` (home sections) | Fills 001's `registers_due` section ("السجلات المستحقة", the next registers due); a substitute's cover sessions appear in `registers_due` and in 003's `next_session` with the cover badge (no separate section id). Data from `listMyRegisters` | `listMyRegisters` | 001 FR-012 |
 
 ## Office (director and administrator; cover pages also for the cover coordinator)
 
@@ -65,12 +66,12 @@ Arabic error pages.
 | `POST /s/{slug}/{role}/sessions/{sessionId}/register/release` | Release one register | `releaseRegister` | FR-022 |
 | `GET /s/{slug}/{role}/sessions/{sessionId}/register` | Office view of any register, read-only with "تصحيح" per pupil (dialog with reason) and the correction history | `getRegister`, `getRegisterHistory` | FR-017, US4-2 |
 | `GET /s/{slug}/{role}/attendance/absent?date=&group=` | **Absent pupils**: pupils whose effective mark is غائب, متأخر or بعذر, with the group, the session and the follow-up status ("لم يُتَّصل" · "اتُّصل: لا رد"). Tapping a row opens the call sheet | `listAbsentPupils` | FR-024, US6 |
-| `GET /s/{slug}/{role}/students/{studentId}/contact` | Call sheet (bottom sheet #36): guardians in priority order, each with **name and relationship above a call button**, the unverified badge, and past attempts. Two taps from the absent list: row, then call | `listContactAttempts` | FR-024, US6-1 |
-| `POST /s/{slug}/{role}/students/{studentId}/contact-attempts` | Log the attempt. The call link is `<a href="tel:…" data-attempt="/…/contact-attempts">`; the island sends the log with `navigator.sendBeacon` on tap. Without JS, the "سجّل اتصالًا" form posts the guardian, outcome and note together. Requires `guardian_contacts` | `startContactAttempt` | FR-024, US6 |
+| `GET /s/{slug}/{role}/students/{studentId}/contact` | Call sheet (bottom sheet #36, the 002 call-sheet partial reused): guardians in priority order (002's `guardians_of`), each with **name and relationship above a call button**, the unverified badge, and past attempts. Two taps from the absent list: row, then call | `listContactAttempts` | FR-024, US6-1 |
+| `POST /s/{slug}/{role}/students/{studentId}/contact-attempts` | Log the attempt for a guardian (`guardian_id`) with a current link to the student. The call link is `<a href="tel:…" data-attempt="/…/contact-attempts">`; the island sends the log with `navigator.sendBeacon` on tap. Without JS, the "سجّل اتصالًا" form posts the guardian, outcome and note together. Requires `contact_visibility` | `startContactAttempt` | FR-024, US6 |
 | `POST /s/{slug}/{role}/contact-attempts/{attemptId}/outcome` | Record the outcome once (reached · no answer · wrong number · left message) | `recordContactOutcome` | FR-024, US6-2 |
 | `GET /s/{slug}/{role}/students/{studentId}/attendance?from=&to=` | A pupil's attendance, including unreleased registers and the corrections with actor, time and reason; the contact events appear beside it as a separate kind of event | `getStudentAttendance`, `listContactAttempts` | US4-2, US6-2 |
 | `GET /s/{slug}/{role}/admin/attendance-settings` · `POST …` | Release policy, correction window (teaching days), cutoff and grace, excuse-conversion roles, mark labels, **cover coordinator** (with a reason when replaced). Shows the attendance mode with a link to the 001 settings (changes take effect the next school day) | `getAttendanceSettings`, `updateAttendanceSettings` | FR-004, FR-013, FR-017, FR-019, FR-022, FR-025 |
-| `GET /s/{slug}/director/`, `GET /s/{slug}/administrator/` (home sections) | 001's homes gain "جلسات بلا قرار" (count badge, links to the desk), "سجلات ناقصة" (links to outstanding) and, for the director, today's absences | `getAttendanceToday` | 001 FR-012, SC-003 |
+| `GET /s/{slug}/director/`, `GET /s/{slug}/administrator/` (home sections) | Fill 001's `uncovered_sessions` (director: "جلسات بلا قرار", count badge linking to the desk, with today's absences as items), `cover_desk` (administrator, same data) and `registers_due` ("سجلات ناقصة", links to outstanding; the director's and administrator's lists must include it) | `getAttendanceToday` | 001 FR-012, SC-003 |
 
 ## Families and students
 
@@ -87,7 +88,7 @@ Attendance notifications (FR-023) are inbox items and push, delivered by 005 fro
 | Path | Purpose |
 |---|---|
 | `/static/js/register.js` | The offline register island, at most 6 KB gzip, loaded only on register pages and "سجلاتي" |
-| `/sw.js` | Service worker dispatcher; the register module (at most 3 KB gzip) caches the shell and the register pages of today and tomorrow (network first, cache fallback), evicts after 72 hours and on the `signed-out` message, and handles the Background Sync tag `register-flush`. Registered with scope `/s/`. 005 adds its push module to the same dispatcher |
+| `/sw.js` | Service worker dispatcher created by 004: it only `importScripts('/static/sw/register.js')` (005 later adds `/static/sw/push.js` to the same dispatcher). The register module `/static/sw/register.js` (at most 3 KB gzip) caches the shell and the register pages of today and tomorrow (network first, cache fallback), evicts after 72 hours and on the `signed-out` message, and handles the Background Sync tag `register-flush`. Registered with scope `/s/` |
 
 The island's behaviour, states and flush triggers are in research R3 and R5; its page-level contract:
 

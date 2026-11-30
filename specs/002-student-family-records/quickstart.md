@@ -21,21 +21,24 @@ cargo run -p migrate -- up              # adds the 002 migrations after 001's
 cargo run -p seed -- fixtures           # 001 fixtures plus the 002 families below
 ```
 
-### Fixture additions (`tools/seed`, extending 001 T014)
+### Fixture additions (`tools/seed`, added by 002's own tasks)
 
-All names are invented.
+All names are invented. These are the people the 003 and 004 fixtures build on (the cast is shared across the three
+quickstarts: Amina's daughter is **سلمى** everywhere, and Sidr has **32 active students** in all).
 
 | Where | Fixture | Purpose |
 |---|---|---|
 | السدر | **The Benali family**: mother فاطمة (guardian, number `0555 11 22 33`), father كريم (guardian), son أمين and half-sister ليلى (her father is not recorded). كريم is linked to أمين only and is his payer; فاطمة is linked to both and is payer for ليلى | Siblings with different payers (US1, V1, V9) |
-| السدر | **Amina** (001's teacher and guardian) is mother of سلمى, a Sidr student | Teacher who is also a parent (V8, V9) |
+| السدر | **Amina** (001's teacher and guardian) is mother of سلمى, a Sidr student (003 puts her in «الثانية ب») | Teacher who is also a parent (V8, V9) |
 | السدر | Students named `مُحَمَّد أَمِين` and `إيمان`; ten more with diacritics, `أ/إ/آ`, `ة/ه`, `ى/ي` variants (the SC-003 sample is 20 names) | Search (V6) |
 | السدر | An **adult learner** `عمر` | Adult rule (V4) |
 | السدر | A **withdrawn** student `هدى` with history | Re-enrolment (V16) |
+| السدر | **Roster filler**: further students named `طالب ٠١…` so that Sidr has 32 **active** students in all (003 builds groups of up to 25 from them) | Group rosters (003, 004) |
+| السدر | Link flags for 004: كريم's link to أمين has `receives_attendance` off; one former guardian whose link ended last month | Attendance notices (004 V24) |
 | السدر | Two students named `نور الدين` with the same date of birth | Duplicate flag (V10) |
 | السدر | Two unrelated guardians who share one family number | Shared phone (V3, V10) |
-| السدر | A teacher (not Amina) **without** `guardian_contacts`; the administrator **with** it | Contact permission (V8) |
-| النور | Students and guardians with Arabic-Indic digits; one guardian number equal to a Sidr guardian's number; the administrator **without** `guardian_contacts` | Isolation and second-school differences (V17) |
+| السدر | 003's **second teacher** (not Amina; has a session at 08:00) **without** `contact_visibility`; the desk administrator **with** it | Contact permission (V8) |
+| النور | At least 12 active students and their guardians, with Arabic-Indic digits (003 builds its two groups from them); one guardian number equal to a Sidr guardian's number; the administrator **without** `contact_visibility` | Isolation and second-school differences (V17) |
 | `tools/seed/fixtures/roster-sample.csv` | 12 rows: one duplicate student, one guardian shared by two rows, one invalid date, one ambiguous date, a `;`-separated variant and a Windows-1256 copy, and an `.xlsx` copy | Import (V10–V12) |
 
 ## Run
@@ -59,7 +62,7 @@ npx playwright test tests/e2e/students              # directory, enrolment, call
 | V5 | Contact priority | Reorder two guardians | The record, the call list and `GET …/guardians` show the new order | US1-4 |
 | V6 | Search | Search `ايمان`, `محمد`, `Mohamed` (Latin spelling), a school ID, a guardian's number (last six digits), a guardian's name; run the 20-name sample without diacritics | `إيمان` and `مُحَمَّد` found; each hit says why it matched; the sample finds all 20 on the first page | US2-1, FR-009, SC-003 |
 | V7 | Call a guardian | On a phone, open a student, tap the guardian row, tap "اتصال" | The sheet shows "الأم — فاطمة" and the number before dialling; the dialler opens with the number; two taps | US2-2, FR-011, SC-004 |
-| V8 | Contact permission and reach | Sign in as the teacher without `guardian_contacts` and open a student in their group; search a student outside their groups; sign in as Amina in the **teacher** context and look at her own daughter | Names and relationships appear, no number or email in the HTML or JSON; the outside student is absent (404/403); Amina's daughter is visible only if she is in Amina's group | US2-3, FR-010, FR-012 |
+| V8 | Contact permission and reach | Sign in as the teacher without `contact_visibility` and open a student in their group; search a student outside their groups; sign in as Amina in the **teacher** context and look at her own daughter | Names and relationships appear, no number or email in the HTML or JSON; the outside student is absent (404/403); Amina's daughter سلمى is not visible in the teacher context: she is in «الثانية ب», which another teacher teaches (003 fixture), so Amina has no reach to her there | US2-3, FR-010, FR-012 |
 | V9 | Family isolation | Sign in as Amina in the **guardian** context; open the Benali children by URL; sign in as كريم and open ليلى, then as فاطمة and read the charge visibility of أمين | Amina sees only سلمى and no other family's names or numbers; كريم is refused ليلى (403, no link, even though the siblings share a mother); فاطمة reaches both children but is not a payer for أمين and has `can_see_charges` off, so `RelationshipProvider` denies her أمين's charges | US2-4, SC-005, constitution III |
 | V10 | Import preview | Import `roster-sample.csv`: map columns, upload, analyse | Preview flags the duplicate (both rows), proposes linking the shared guardian once, marks the invalid date as an error and the ambiguous date as needing review; nothing is created yet | US3-1, US3-2, FR-013, FR-014 |
 | V11 | Cancel | Cancel at the preview | No student or guardian was created; the batch is `cancelled` and its payload is erased | US3-3 |
@@ -67,8 +70,8 @@ npx playwright test tests/e2e/students              # directory, enrolment, call
 | V13 | End a link | End Amina's link to سلمى today with a reason; reload as Amina (guardian) | سلمى is gone from her chooser on the next request; the history shows who, when and why | US4-1, FR-007, FR-018 (001) |
 | V14 | Payer change from next term | Change the payer of أمين from كريم to فاطمة from a date next month | Both periods are in the history; `payers_of(أمين, today)` is كريم and `payers_of(أمين, that date)` is فاطمة; a past date is refused | US4-2, FR-007 |
 | V15 | Number change and verification | Change فاطمة's number; then verify at the desk with "دفتر العائلة" | The old number is in the masked history; the new one is "غير موثّق" until verified; the stamp shows who, when and the document kind, and no field accepts a document number | US4-3, FR-008 |
-| V16 | Withdraw and return | Withdraw هدى today with a reason; open the group roster (003) and the directory; then re-enrol her | She leaves current rosters and the default directory, but a guardian still reads her history; re-enrolment reuses the record, school ID and guardians; the status history lists both changes | US5, FR-016–FR-019 |
-| V17 | Two schools | In النور, repeat V6 and V7; search the number shared with a Sidr guardian; sign in as the administrator without `guardian_contacts` | No result from Sidr; النور numbers render in the school's digit style; no number or call action for that administrator | Constitution II, VI |
+| V16 | Withdraw and return | Withdraw هدى today with a reason; open the group roster (003) and the directory; then re-enrol her | Her open group memberships are ended by 003's `end_enrolments_for_student` in the same transaction (002 writes no membership; before 003 exists the port is a no-op). She leaves current rosters and the default directory, but a guardian still reads her history; re-enrolment reuses the record, school ID and guardians; the status history lists both changes | US5, FR-016–FR-019 |
+| V17 | Two schools | In النور, repeat V6 and V7; search the number shared with a Sidr guardian; sign in as the administrator without `contact_visibility` | No result from Sidr; النور numbers render in the school's digit style; no number or call action for that administrator | Constitution II, VI |
 | V18 | Duplicates | Enrol a second `نور الدين` with the same date of birth | 409 with the match; confirming "ليسا الشخص نفسه" stores the pair as `distinct` and the pair stops being flagged | FR-014, research R7 |
 | V19 | Audit | Review `audit_events` after V1–V18 | Every created, changed, ended, verified, imported and resolved record has actor, time and, where required, a reason; no number or email appears in clear text | Constitution IV |
 | V20 | Android parity | In the Android app run V1, V6, V7, V13, V15, V16 and V10–V12 (file via the document picker) | Same outcomes as the web; the call opens the dialler with `ACTION_DIAL`; the import parses CSV and XLSX on the phone and yields the same canonical rows as the browser | Constitution v1.3.0 parity |

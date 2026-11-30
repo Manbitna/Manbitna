@@ -4,14 +4,14 @@ info:
   version: 0.1.0
   description: "JSON API used by the native Android app (constitution v1.3.0, full parity with the web). Web pages\n\
     do not use it; they are rendered by the same Worker (see web-routes.md).\n\n- Same conventions as feature 001:\
-    \ bearer session token, context in `/m/{membershipId}`, RFC 9457\n  problems whose `title` is localised (Arabic\
+    \ bearer sign-in token (001 `auth_sessions`), context in `/m/{membershipId}`, RFC 9457\n  problems whose `title` is localised (Arabic\
     \ by default) and whose `code` is stable.\n- Dates are school-local `YYYY-MM-DD`. Date ranges are half-open:\
     \ an end date is the first day a\n  link or number no longer applies.\n- Contact data (`contact` objects, guardian\
-    \ numbers, number-based search) appears only for callers\n  holding the `guardian_contacts` grant. The key is\
+    \ numbers, number-based search) appears only for callers\n  holding the `contact_visibility` grant. The key is\
     \ absent, never `null`, otherwise.\n- Advisory findings answer `409` with `needs` and `matches`; nothing is\
     \ written until the client\n  resends the same body with `confirmations` set (research R14).\n- Known problem\
     \ `code` values added by 002: `guardian_required`, `possible_duplicate`,\n  `phone_in_use`, `phone_invalid`,\
-    \ `school_number_taken`, `invalid_status_transition`,\n  `status_date_invalid`, `effective_date_past`, `link_overlap`,\
+    \ `school_number_taken`, `invalid_status_transition`,\n  `status_date_invalid`, `effective_date_in_past`, `link_overlap`,\
     \ `last_guardian`,\n  `self_link_invalid`, `import_open_exists`, `import_too_large`, `import_unresolved`,\n\
     \  `import_invalid_state`, `validation_failed`, `forbidden`, `not_found`.\n- 001's `GET /m/{membershipId}/children`\
     \ (child chooser) is defined in 001; this feature supplies\n  its data."
@@ -44,7 +44,7 @@ paths:
       - name: q
         in: query
         description: Matches Arabic names with or without diacritics and letter variants, Latin names, school IDs
-          and (with `guardian_contacts`) guardian numbers.
+          and (with `contact_visibility`) guardian numbers.
         schema:
           type: string
       - name: status
@@ -104,7 +104,7 @@ paths:
       tags:
       - students
       summary: Student record
-      description: Same screen for the office and, reduced, for teachers. Contact data only with `guardian_contacts`.
+      description: Same screen for the office and, reduced, for teachers. Contact data only with `contact_visibility`.
       parameters:
       - $ref: '#/components/parameters/MembershipId'
       - $ref: '#/components/parameters/StudentId'
@@ -153,7 +153,8 @@ paths:
       - students
       summary: Activate, withdraw, graduate or re-enrol (US5, FR-017, FR-018)
       description: Appends to the status history. Withdrawing or graduating archives the student and ends open group
-        enrolments through feature 003.
+        enrolments through feature 003's `end_enrolments_for_student` (002 never writes memberships; a past-dated
+        withdrawal ends memberships at the later of its date and today).
       parameters:
       - $ref: '#/components/parameters/MembershipId'
       - $ref: '#/components/parameters/StudentId'
@@ -254,7 +255,7 @@ paths:
       tags:
       - links
       summary: Change relationship, priority or a flag from a date (US4, FR-007)
-      description: Ends the current period at `effective_on` and starts the next. Past dates are refused (`effective_date_past`).
+      description: Ends the current period at `effective_on` and starts the next. Past dates are refused (`effective_date_in_past`).
       parameters:
       - $ref: '#/components/parameters/MembershipId'
       - $ref: '#/components/parameters/StudentId'
@@ -346,7 +347,7 @@ paths:
       - name: q
         in: query
         description: Matches Arabic names with or without diacritics and letter variants, Latin names, school IDs
-          and (with `guardian_contacts`) guardian numbers.
+          and (with `contact_visibility`) guardian numbers.
         schema:
           type: string
       - $ref: '#/components/parameters/Cursor'
@@ -412,7 +413,7 @@ paths:
       tags:
       - guardians
       summary: Change the registered phone number (US4-3, FR-007, FR-008)
-      description: Needs `guardian_contacts`. The old number stays in the history; the new one is unverified.
+      description: Needs `contact_visibility`. The old number stays in the history; the new one is unverified.
       parameters:
       - $ref: '#/components/parameters/MembershipId'
       - $ref: '#/components/parameters/GuardianId'
@@ -442,7 +443,7 @@ paths:
       tags:
       - guardians
       summary: Record the desk verification (FR-008)
-      description: Administrator or Director holding `guardian_contacts`. Records who, when and the kind of document;
+      description: Administrator or Director holding `contact_visibility`. Records who, when and the kind of document;
         never its number.
       parameters:
       - $ref: '#/components/parameters/MembershipId'
@@ -478,7 +479,7 @@ paths:
       - name: q
         in: query
         description: Matches Arabic names with or without diacritics and letter variants, Latin names, school IDs
-          and (with `guardian_contacts`) guardian numbers.
+          and (with `contact_visibility`) guardian numbers.
         schema:
           type: string
       responses:
@@ -820,7 +821,7 @@ components:
     bearerAuth:
       type: http
       scheme: bearer
-      description: Opaque session token from feature 001.
+      description: Opaque sign-in token from feature 001 (`auth_sessions`).
   parameters:
     MembershipId:
       name: membershipId
@@ -895,7 +896,11 @@ components:
           type: integer
         code:
           type: string
-          description: Stable machine code. Open set; the values 002 defines are listed in the API description.
+          description: 'Stable machine code. An open set: each feature contract lists its own codes. This contract defines
+            `guardian_required`, `possible_duplicate`, `phone_in_use`, `phone_invalid`, `school_number_taken`,
+            `invalid_status_transition`, `status_date_invalid`, `effective_date_in_past`, `link_overlap`, `last_guardian`,
+            `self_link_invalid`, `import_open_exists`, `import_too_large`, `import_unresolved`, `import_invalid_state`,
+            `validation_failed`, `forbidden` and `not_found`.'
         errors:
           type: object
           description: Per-field localised messages for `validation_failed`.
@@ -1056,7 +1061,7 @@ components:
           - student
           - guardian_name
           - guardian_phone
-          description: Why a search hit matched (research R5). `guardian_phone` only for callers holding `guardian_contacts`.
+          description: Why a search hit matched (research R5). `guardian_phone` only for callers holding `contact_visibility`.
         primary_guardian:
           $ref: '#/components/schemas/GuardianBrief'
         attention:
@@ -1109,7 +1114,7 @@ components:
             of creating one.
         phone:
           type: string
-          description: As typed; Arabic-Indic digits accepted. Needs `guardian_contacts`.
+          description: As typed; Arabic-Indic digits accepted. Needs `contact_visibility`.
         email:
           type: string
           format: email
@@ -1219,7 +1224,7 @@ components:
           $ref: '#/components/schemas/Confirmations'
     Contact:
       type: object
-      description: Present only for callers holding `guardian_contacts`; the key is absent otherwise. `phone_*`
+      description: Present only for callers holding `contact_visibility`; the key is absent otherwise. `phone_*`
         is absent when the guardian has no registered number.
       required:
       - phone_verified
@@ -1364,14 +1369,20 @@ components:
           - ended
     GroupEnrolmentSummary:
       type: object
-      description: Supplied by feature 003 through `EnrolmentPort`; the list is empty until 003 exists.
+      description: Supplied by feature 003 through `EnrolmentPort::list_for_student`; it has the fields of 003's `Enrolment`
+        (the response of `GET /students/{studentId}/enrolments`) without the student fields. The list is empty until 003
+        exists. 002 never writes memberships; `ends_on` is exclusive.
       properties:
+        id:
+          type: string
+          format: uuid
+          description: The 003 membership id (used by 003's end and transfer operations).
         group_id:
           type: string
           format: uuid
         group_label:
           type: string
-        programme:
+        programme_name:
           type: string
         starts_on:
           type: string
@@ -1381,6 +1392,11 @@ components:
           - string
           - 'null'
           format: date
+          description: Exclusive (the first day not covered).
+        ended_reason:
+          type:
+          - string
+          - 'null'
       additionalProperties: true
     StudentPermissions:
       type: object
@@ -1564,10 +1580,10 @@ components:
           type: boolean
         phone_display:
           type: string
-          description: Only with `guardian_contacts`.
+          description: Only with `contact_visibility`.
         phone_verified:
           type: boolean
-          description: Only with `guardian_contacts`.
+          description: Only with `contact_visibility`.
     GuardianPage:
       type: object
       required:
@@ -1630,7 +1646,7 @@ components:
             type: array
             items:
               $ref: '#/components/schemas/GuardianBrief'
-            description: Guardians sharing the current number. Only with `guardian_contacts`.
+            description: Guardians sharing the current number. Only with `contact_visibility`.
           number_history:
             type: array
             items:
@@ -1655,10 +1671,10 @@ components:
                   - 'null'
                 verified:
                   type: boolean
-            description: Past numbers, masked to the last four digits. Only with `guardian_contacts`.
+            description: Past numbers, masked to the last four digits. Only with `contact_visibility`.
     GuardianUpdate:
       type: object
-      description: Only the fields sent are changed. `email` needs `guardian_contacts`.
+      description: Only the fields sent are changed. `email` needs `contact_visibility`.
       properties:
         name_ar:
           type: string

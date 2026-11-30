@@ -26,6 +26,7 @@ Vocabulary used below:
   schools.timezone`.
 - Each row has `UNIQUE (school_id, id)`, so feature 004's `registers` and `cover_assignments`
   point at one session with a composite foreign key.
+- In all three plans `sessions` means these class meetings. 001's sign-in table is `auth_sessions`.
 - A session's `group_id` never changes after creation. This is what keeps a past register
   attributable to its original group when a student moves (SC-004).
 - Rows are never hard-deleted. A session that disappears from the schedule becomes
@@ -56,17 +57,18 @@ Vocabulary used below:
 **Decision**:
 - `timetables` rows are versions of two kinds:
   - **`regular`**: the school's normal week. A newly published regular version applies from
-    its `effective_from` forward and closes the previous one at `effective_from − 1 day`.
+    its `effective_from` forward and closes the previous one by setting that version's `effective_to`
+    to the new `effective_from` (half-open: the old version does not govern on that day).
   - **`special`**: a separate timetable for a date range (Ramadan, exams), per the FR-014
     decision. While it is published it *replaces* the regular timetable for those dates.
-    After `effective_to` the regular timetable governs again, unchanged.
+    From `effective_to` on (exclusive) the regular timetable governs again, unchanged.
 - A draft is created blank or by **cloning** a timetable (usually the current regular one).
   A clone copies every slot and keeps each slot's `slot_key`, a UUID naming the slot across
   versions.
 - A published version and its slots are immutable. Any edit means a new draft.
 - Non-overlap is enforced by the database: published `regular` versions cannot overlap, and
   published `special` versions cannot overlap (partial `EXCLUDE USING gist` on
-  `daterange(effective_from, effective_to, '[]')`).
+  `daterange(effective_from, effective_to)`, half-open).
 - At most one draft `regular` version exists per school (partial unique index). Special drafts
   can be several.
 - A published timetable that has not started can be withdrawn with a reason. If it was a
@@ -96,8 +98,8 @@ Vocabulary used below:
 ## R3. Double-booking is blocked by the database; overlaps are flagged by a query
 
 **Decision**:
-- Create a range type `timerange` over `time` (needs no extension) and enable `btree_gist`
-  (available on Neon).
+- Create a range type `timerange` over `time` (needs no extension). The `btree_gist` extension, needed
+  for the exclusion constraints, is created by 001's first migration (available on Neon).
 - **Slots**: three exclusion constraints on `timetable_slots`, each over
   `(timetable_id, weekday, <resource>, timerange(start_time, end_time))`, for `group_id`,
   `room_id` and `teacher_id`, restricted to rows where `removed_at IS NULL` and the resource is
@@ -139,6 +141,9 @@ Vocabulary used below:
 ## R4. Generating sessions: one reconcile statement, run in small idempotent chunks
 
 **Decision**:
+- **The whole term is generated; 004 never asks for it.** Sessions exist for every date of the affected
+  groups' terms once the chunked generation below has finished. Feature 004 (absences, registers,
+  cover) only reads sessions; it never calls a "materialise" function.
 - **One idempotent rule.** `app.desired_sessions(from date, to date)` is a `STABLE` SQL function
   (security invoker, so RLS applies) returning what *should* exist:
   - for each date in range, the governing timetable is the published `special` version covering
@@ -158,8 +163,11 @@ Vocabulary used below:
   synchronously, so tomorrow is right when the office sees the confirmation. It enqueues one
   Queue message per further 14-day window up to the end of the affected terms. Each message
   carries `{school_id, from, to}` and reruns the same two statements. The publication row
-  records `materialised_through` so the page can show "جارٍ التوليد" until the last window ends.
-- **Daily catch-up.** A Cron Trigger enqueues one message per active school. The message
+  records `materialised_until` so the page can show "جارٍ التوليد" until the last window ends.
+- **Daily catch-up.** The job `timetable.catch_up` is registered in the scheduled-handler dispatch table
+  (`crates/worker/src/schedule.rs`) and runs in the 02:00 UTC tick of the single `*/10 * * * *` cron
+  trigger (R17). It lists schools with `app.active_school_ids()` and enqueues one message per school on
+  `TIMETABLE_QUEUE` in a single batch send; it does no reconcile work itself. The message
   reconciles `today … end of the furthest term`. It repairs anything that missed a message,
   and picks up a change to the school's weekend days or timezone (001 settings) within a day.
 - **Expected sizes.** Pilot: ≤ ~300 rows per 14-day window (≈150 sessions a week × 2). A
@@ -172,19 +180,20 @@ Vocabulary used below:
   set-based), so the real constraint is keeping each transaction short on a shared database.
   Fourteen days keeps it short, and the first window gives instant feedback.
 - A single source of truth for "what should exist" (`desired_sessions`) is shared by publish,
-  the preview counts (R9), the queue job and the cron catch-up, so they cannot disagree.
+  the preview counts (R9), the queue job and the daily catch-up job, so they cannot disagree.
 - Idempotence means a duplicated or retried queue message is harmless.
 
 **Alternatives considered**:
 - **One statement for the whole term**: about 2,400 rows is fine for Postgres, but one long
   transaction holds locks during the publish and would not scale to a larger school.
 - **Per-session inserts from Rust**: thousands of round trips, over the 50 subrequest cap.
-- **Cron only (no sync window)**: the office would publish tomorrow's change and see nothing
+- **Scheduled job only (no sync window)**: the office would publish tomorrow's change and see nothing
   until the next run (breaks SC-002 and SC-003).
 
 **Needs from 001**: `app.begin_job(school_id)`, a security-definer function that sets the
-transaction-local school context for a Queue or Cron handler and records `actor_kind =
-'system'`; and `app.active_school_ids()` for the cron fan-out. Jobs must stay inside one school
+transaction-local school context for a Queue or scheduled handler and records `actor_kind =
+'system'`; and `app.active_school_ids()` for the cron fan-out. Every `TIMETABLE_QUEUE` message handler
+enters the database through `app.begin_job(school_id)`, and jobs stay inside one school
 (constitution II).
 
 ---
@@ -203,7 +212,10 @@ transaction-local school context for a Queue or Cron handler and records `actor_
 - Applying a change updates the session row, records `overridden` (a set of `room`, `time`,
   `teacher`) and `status = changed`; a cancel sets `status = cancelled` with reason `office`.
   The reconcile step (R4) never touches an overridden field, and never resurrects an
-  office-cancelled session.
+  office-cancelled session. Every cancel and restore goes through `db::sessions::cancel` and
+  `db::sessions::reinstate`, which feature 004 also calls for a cover decision (cancel reason
+  `teacher_absence`); `cancel` refuses a session that has register marks, asking the port
+  `RegisterMarksPort::has_marks`, which 003 stubs as always false and 004 implements.
 - Sessions keep a link to their current slot, so "the usual room" is read from the slot and
   the change is marked in the UI (FR-019) with no extra copy of the original.
 - A change is allowed only on an editable session (R7). A cancel is also allowed on a session
@@ -231,8 +243,11 @@ transaction-local school context for a Queue or Cron handler and records `actor_
 - Every effective-dated change in 003 takes an effective date **E ≥ today**:
   - staff end dates, teaching assignments, group enrolments (start, end, transfer);
   - timetable `effective_from`.
-- Ends are stored inclusive (`ends_on` = the last day), as in 001 memberships. Ending "from E"
-  stores `ends_on = E − 1`.
+- Ranges are half-open, `[starts_on, ends_on)`, as in 001, 002 and 004: `ends_on` is the first day not
+  covered. Ending "from E" stores `ends_on = E`, so "ended today" removes access today and a
+  successor can start on the same date with no gap or overlap.
+- A withdrawal from 002 may be dated in the past; `end_enrolments_for_student` then ends the
+  enrolments at `max(effective_on, today)`, never earlier, so a past roster is not rewritten.
 - A past start or end is refused with `effective_date_in_past` (HTTP 422). A start date in the
   future may be corrected until it takes effect.
 - A staff member who returns after leaving gets a **new `staff` row**, a new "stint". Rows for
@@ -261,9 +276,10 @@ a dated entry from today, and any money effect is entered explicitly in feature 
   `locked_at IS NULL`; its start (`session_date + start_time`) is later than now in school
   time. Reconcile, one-off changes and withdrawals touch only editable sessions. (The cancel
   exception in R5 applies.)
-- Feature 004 calls `app.lock_session(session_id, taught boolean)`: with `false` when a
-  register is opened for the session, with `true` when the register is submitted. The second
-  call sets `status = 'taught'`. Neither call can be undone.
+- Feature 004 calls `app.lock_session(session_id, taught boolean)`, the only locking mechanism: with
+  `false` when the register row is first created (a first sync, or the office starting a register),
+  with `true` when the register is submitted. The second call sets `status = 'taught'`. Neither call
+  can be undone, and there is no nightly job that marks sessions taught.
 - A trigger on `sessions` rejects any update to `group_id`, `session_date`, `start_time`,
   `end_time`, `room_id` or `teacher_id` when `locked_at IS NOT NULL` or `status = 'taught'`.
   It also rejects any status change out of `taught`.
@@ -288,24 +304,28 @@ negative tests (R15) try to break.
     student covering `on`.
   - Both are evaluated at read time against the date asked for, so an ended assignment removes
     access immediately (constitution III).
-  - 004 adds reach through `cover_assignments`; 001's `RelationshipProvider` is the seam.
+  - These are the teacher side of 001's `RelationshipProvider` (`teacher_reaches_group`,
+    `teacher_reaches_student`), implemented in `crates/db/src/relationships/teacher.rs`, and
+    003 replaces 002's stub of `app.student_ids_in_reach` with the same assignment reach.
+    004 extends the function with cover reach for the covered session only.
 - **Who sees what**:
 
   | Data | Director, administrator | Teacher | Student, guardian |
   |---|---|---|---|
   | Calendar, programmes, rooms | read and manage | read | none |
   | Staff directory | read and manage | own record only | none |
-  | Staff contact details | only with the contact permission | own record only | none |
+  | Staff phone number | only with `contact_visibility` | own record only | none |
   | Groups and rosters | all | groups they are assigned to (names only) | none |
   | Draft timetables and drafts of changes | all | none | none |
   | Published sessions | all | own sessions | own or linked child's sessions only |
 
-- **The contact permission** is 001's existing `guardian_contacts` grant, used for staff
-  contacts too (FR-005). A staff member always sees their own record. We ask 001 to relabel
-  the grant "contact numbers" in copy only; no schema change.
-- **Staff contact data is physically separate**: phone and contact email live in
-  `staff_contacts`, not on `staff`, so a list query or export can never carry them by
-  accident. Only the detail endpoint joins it, and only after the policy check.
+- **The contact permission** is 001's `contact_visibility` grant, which reveals any phone number,
+  guardian or staff (FR-005). A staff member always sees their own number. No second permission exists.
+- **Staff phone numbers live in 002's `contact_numbers`**, keyed by `person_id`, not in a 003 table, so a
+  list query or export can never carry one by accident and the same permission function guards both
+  kinds of number: 003 reads the number only through 002's `app.reveal_contact_number(person_id, on)`
+  and writes it through 002's `db::numbers` (`change_number`). 003 therefore depends on 002 for numbers.
+  A separate work email is not stored: the staff email is `persons.email`.
 - **No compensation field exists** on any 003 table (FR-007). A contract test asserts that
   no 003 response schema contains one.
 - **Student and guardian reach** comes from 002 through `RelationshipProvider` (guardian link
@@ -317,8 +337,8 @@ negative tests (R15) try to break.
 - A teacher's roster shows names only; numbers stay behind 002's rules.
 
 **Alternatives considered**:
-- **A new `staff_contacts` permission**: more precise, but it changes 001's enum for little
-  pilot value. Easy to add later by splitting the grant.
+- **A `staff_contacts` table in 003**: a second place for phone numbers with its own verification and
+  permission code; 002's person-keyed table already serves it.
 - **Teachers see the whole staff directory (names only)**: not needed by any story, so
   not granted (constitution III, VIII).
 
@@ -346,7 +366,9 @@ negative tests (R15) try to break.
 **Rationale**: one query path for the preview and the real apply means "what you saw is what
 you published". Storing ids, not person lists, keeps personal data out of the publication row.
 
-**Needs from 002**: an active-link read of `guardian_links` (see plan, "What 003 needs").
+**Needs from 002**: a read of `guardian_links (school_id, student_id, guardian_id, starts_on, ends_on)` with the
+half-open "current on D" predicate, used only to count guardians. 002 defines exactly these column names
+(plan, "What 003 needs from other features").
 
 ---
 
@@ -480,21 +502,29 @@ several thousand office and teacher requests.
 ## R15. Tests, fixtures and what proves the plan
 
 **Decision**:
-- **Fixtures** extend 001 T014. Dates are relative to the seed day so the "from today"
-  rules hold on any day.
+- **Fixtures** are added to `tools/seed` by 003's own tasks (not by 001's seed task), on top of the
+  002 people. Dates are relative to the seed day so the "from today" rules hold on any day. The cast is
+  shared with the 002 and 004 quickstarts.
   - **مدرسة السدر** (Fri–Sat weekend, Africa/Algiers): one academic year with three terms; a
-    holiday of five days; programmes full-time classes, Arabic (Saturday and Monday) and Qur'an
-    circle (Wednesday and Saturday); rooms غرفة ١ to ٣ and قاعة القرآن; staff Amina (teacher), Yusuf,
-    a teacher available Sunday–Tuesday mornings only, a teacher whose employment ends on a set
-    date, and an occasional substitute; five groups; a published regular timetable.
-  - **مدرسة النور** (Sat–Sun weekend, Europe/Paris): two terms, one programme, two groups, Yusuf
-    as staff, and a special timetable across the March daylight-saving change.
-  - Students come from the 002 fixtures; 003 needs at least 12 at Sidr, including Amina's child.
+    holiday of five days; programmes full-time classes (default teaching days, Sunday–Thursday), Arabic
+    (Saturday and Monday) and Qur'an circle (Wednesday and Saturday); rooms غرفة ١ to ٣ and قاعة القرآن.
+    - Staff: Amina (regular); a second regular teacher, who has no `contact_visibility` and a session
+      at 08:00; the **morning teacher**, available Sunday–Tuesday mornings only; the **leaving
+      teacher**, whose employment ends on a set date; an **afternoon teacher** (13:00–17:00); Yusuf
+      (occasional, with an end date); and an **external substitute** with no account.
+    - Five groups: «الأولى أ» (full-time, Amina, 08:00–09:00, 25 students), «الثانية ب» (full-time, the
+      second teacher, 12 students including سلمى, Amina's daughter), «الثالثة أ» (full-time, Amina,
+      10:00–11:00, 10 students), «العربية للمبتدئين» (Arabic, 8 students) and «حلقة القرآن» (Qur'an, 8
+      students). A published regular timetable and no draft.
+  - **مدرسة النور** (Sat–Sun weekend, Europe/Paris): two terms, one programme, two groups (the first
+    meets four times a day, Monday–Friday), Yusuf as a regular teacher, and a special timetable across
+    the March daylight-saving change.
+  - Students come from the 002 fixtures (32 active students at Sidr); 003 creates none.
 - **Negative tests** (constitution III and II), in `tests/access/tests/timetable.rs`:
   an unrelated child's schedule; a guardian whose link ended; a sibling under another guardian;
   a teacher's ended assignment; a teacher reading an unassigned group's roster; a teacher of
   group A reading group B's roster; a teacher reading a colleague's staff record or contact
-  details; an administrator without the contact grant reading staff contacts; a family member
+  number; an administrator without `contact_visibility` reading a staff phone number; a family member
   asking for a draft; and the same set against the second school.
 - **Property and unit tests** in `domain`: week order for each weekend shape, overlap
   detection, effective-date rules, the desired-session rule.
@@ -527,3 +557,25 @@ effect, without a flood of draft keystrokes.
 
 **Alternatives considered**: auditing every draft edit: noisy, and useless once a draft is
 published or discarded.
+
+---
+
+## R17. Scheduled work and queues
+
+**Decision**:
+- 003 adds **no cron trigger**. Each Worker has exactly one, `*/10 * * * *` (Cloudflare Free allows five
+  per account and staging and production share them). The scheduled handler dispatches jobs by time from
+  one table, `crates/worker/src/schedule.rs`; 003 registers one job in it: `timetable.catch_up`, a daily
+  job that runs in the 02:00 UTC tick, lists schools with `app.active_school_ids()` and sends one message
+  per school to `TIMETABLE_QUEUE` in a single batch (R4). It does no reconcile work in the tick.
+- 003's queue is the binding `TIMETABLE_QUEUE`, queue name `<prefix>-timetable`, with a dead-letter queue
+  `<prefix>-timetable-dlq`. 003's own tasks add both to `infra/modules/cloudflare` and to the rendered
+  `wrangler.jsonc`; nothing is created by hand. Its consumer (`timetable.materialise`) enters the database
+  through `app.begin_job(school_id)`.
+- Feature 004 and 005 use a different queue (`EVENTS_QUEUE`); 001 has `EMAIL_QUEUE`.
+
+**Rationale**: one dispatch table keeps the account within the free cron limit and lets every feature add a
+job without touching the trigger list.
+
+**Alternatives considered**: a cron trigger per feature (exceeds the account limit once staging and
+production both have them).

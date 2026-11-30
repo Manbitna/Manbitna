@@ -14,8 +14,10 @@ deletes, and an `audit_events` row written in the same transaction by `crates/db
 - **Date ranges are half-open**: `[starts_on, ends_on)`. `ends_on` is the first day the row no
   longer applies; `NULL` means open. Rows with `ends_on` set also carry `ended_reason`. Dates are
   school-local dates (001 R13); the request date is passed to SQL as a parameter.
-- **Extension**: `btree_gist`, for the exclusion constraints below (justified in plan Complexity
-  Tracking).
+- **Extension**: the exclusion constraints below use `btree_gist`, which is created by 001's first migration;
+  002 relies on it and does not create it (justified in plan Complexity Tracking).
+- **Naming**: `sessions` in the later features means 003's dated class meetings; 001's sign-in table is
+  `auth_sessions`. 002 refers to neither.
 - **Append-only tables** reject `UPDATE` and `DELETE` with the same trigger as `audit_events`
   (`student_status_changes`).
 - **Extends 001**: 002 reads `persons`, `memberships` and `permission_grants`, and writes `persons`
@@ -102,8 +104,11 @@ An adult responsible for one or more students. The name and optional email are o
 
 ### Contact number (`contact_numbers`, tenant)
 
-A person's registered phone number, as a history of rows (R3). Keyed by `person_id`, so an adult
-learner's own number and, if 003 chooses, staff numbers use the same table and the same permission.
+A person's registered phone number, as a history of rows (R3). Keyed by `person_id`, so a guardian's number,
+an adult learner's own number and 003's staff numbers use the same table, the same verification stamp columns and
+the same permission (`contact_visibility`). 003 therefore depends on 002 for phone numbers: it writes a staff
+number through `db::numbers::change_number(person_id, …)` and reads it through `app.reveal_contact_number`. The
+current number of a person is the row with `ends_on` null.
 
 | Field | Type | Rules |
 |---|---|---|
@@ -126,6 +131,8 @@ learner's own number and, if 003 chooses, staff numbers use the same table and t
 - **Changing a number** ends the current row and inserts a new, unverified row in one transaction.
   The old row stays readable in the history.
 - **State**: `unverified ──(desk check)──▶ verified`; a change always starts at `unverified`.
+- **Referenced by** feature 004: `family_contact_attempts.contact_number_id` has the composite foreign key
+  `(school_id, contact_number_id)` → `contact_numbers (school_id, id)` (a reference, never the digits).
 
 ### Guardian link (`guardian_links`, tenant)
 
@@ -280,10 +287,10 @@ date; for a student their own record. Everything is evaluated on each request (c
 | Student fields: date of birth, sex | ✓ | ✓ | ✗ | ✗ | ✓ linked | ✓ own |
 | Guardian name, relationship, priority | ✓ | ✓ | payers only (with `tuition`) | ✓ in reach | own link only | ✗ |
 | Link flags (`receives_attendance`, `can_see_charges`, `is_payer`) | ✓ | ✓ | `is_payer`, `can_see_charges` (with `tuition`) | ✗ | ✗ | ✗ |
-| Guardian number, email, verified state (`contact`) | with `guardian_contacts` (default) | needs the grant | needs the grant | needs the grant, in reach | ✗ | ✗ |
-| Call a guardian | with `guardian_contacts` | with the grant | with the grant | with the grant, in reach | ✗ | ✗ |
+| Guardian number, email, verified state (`contact`) | with `contact_visibility` (default) | needs the grant | needs the grant | needs the grant, in reach | ✗ | ✗ |
+| Call a guardian | with `contact_visibility` | with the grant | with the grant | with the grant, in reach | ✗ | ✗ |
 | Enrol, edit, change status, add/change/end/reorder links | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ |
-| Enter, change or verify a number | needs `guardian_contacts` | needs the grant | ✗ | ✗ | ✗ | ✗ |
+| Enter, change or verify a number | needs `contact_visibility` | needs the grant | ✗ | ✗ | ✗ | ✗ |
 | Import; review and resolve duplicates | ✓ | ✓ (numbers need the grant) | ✗ | ✗ | ✗ | ✗ |
 | Search guardians | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ |
 
@@ -304,8 +311,8 @@ medical, disability, address, photo or document-number field exists.
 | Date of birth | `students` | Duplicate detection (FR-014); age and adult check | Office, guardian, student |
 | Sex | `students` | Arabic wording; groups by sex (FR-002) | Office, guardian, student |
 | Status and history | `students`, `student_status_changes` | Lifecycle (FR-017–019) | By the matrix |
-| Guardian name, optional email | `persons` | Reach the family (FR-005) | Email: `guardian_contacts` |
-| Registered phone and its history | `contact_numbers` | Call the guardian (FR-005, FR-007, FR-011) | `guardian_contacts` |
+| Guardian name, optional email | `persons` | Reach the family (FR-005) | Email: `contact_visibility` |
+| Registered phone and its history | `contact_numbers` | Call the guardian (FR-005, FR-007, FR-011) | `contact_visibility` |
 | Contact language | `guardians` | Language of notices (FR-005) | Office |
 | Relationship, priority, three flags | `guardian_links` | Who to call; attendance, charges, payer (FR-005) | By the matrix |
 | Verifier, time, document **kind** | verification columns | Evidence of the desk check (FR-008) | Office |
@@ -319,11 +326,12 @@ Retention and the legal gate are in research R13.
 | Function | Purpose |
 |---|---|
 | `app.guardian_student_ids(person_id, on_date)` | Students a guardian person is linked to on that date (SQL, stable, security invoker: RLS applies). Used by the family app and the policy tests |
-| `app.student_ids_in_reach(membership_id, on_date)` | Students a teacher may see. **Owned by 003**; 002's migration creates a stub returning no rows for teachers until 003 replaces it |
+| `app.student_ids_in_reach(membership_id, on_date)` | Students a teacher may see. 002's migration ships a **stub** returning no rows for teachers; 003 replaces it with teaching-assignment reach; 004 extends it with cover reach for the covered session only |
+| `app.reveal_contact_number(person_id, on_date)` | **The only way a callable number leaves the database.** Security invoker (RLS applies). Returns `(contact_number_id, number_e164, verified_at)` for the person's number current on `on_date`, and only when the caller holds an active `contact_visibility` grant (found from the transaction-local `app.person_id` and `app.role` set by `app.begin_request`) or is that person; otherwise it returns no row. Reach to the student or guardian is checked by the calling query. Used by 002's student record and call sheet, 003's staff detail and 004's `tel:` URI |
 | `app.next_school_number(school_id)` | Atomic generated school ID (R8) |
 | `app.analyse_import(batch_id)` | Set-based matching and issue detection (R10) |
 | `app.apply_import_chunk(batch_id, limit)` | Applies the next chunk of rows and writes the audit events; returns the counts |
-| `app.purge_stale_imports()` | Security-definer; cancels batches unconfirmed for 7 days and nulls `input` of ended batches. Called by the daily cron |
+| `app.purge_stale_imports()` | Security-definer; for the current school (set by `app.begin_job`), cancels batches unconfirmed for 7 days and nulls `input` of ended batches, at most 50 batches per call. Run by the daily job `import_purge`, registered in the dispatch table `crates/worker/src/schedule.rs` and run in the 02:00 UTC tick |
 
 ## Audit actions (written by `crates/db/src/audit.rs`)
 
@@ -341,7 +349,7 @@ Retention and the legal gate are in research R13.
 `changes` never holds a phone number or an email in clear text: numbers are written as the last four
 digits (`…1234`) and emails as `…@domain`, so the audit trail, which the director and administrator
 read, does not widen access to contact data. The full history of numbers stays in `contact_numbers`
-behind `guardian_contacts`. Records created by an import also get `student.created` and
+behind `contact_visibility`. Records created by an import also get `student.created` and
 `guardian.created` events carrying the `import_batch_id`.
 
 ## Relationships
@@ -355,6 +363,8 @@ Student *─* Student (DuplicateCandidate, reviewed pairs)
 School 1─* ImportBatch 1─* ImportRow
 ```
 
-003 adds `group_enrolments` referencing `students(school_id, id)`; 004 adds `registers`,
-`attendance_marks` and `family_contact_attempts` referencing `students` and `guardians`; 006 reads
-`guardian_links` through `RelationshipProvider`. They plug in without changing this model.
+003 adds `group_enrolments` referencing `students(school_id, id)` (002 never writes it; withdrawal and
+transfer go through 003's functions) and writes staff numbers into `contact_numbers`; 004 adds `registers`,
+`attendance_marks` and `family_contact_attempts` referencing `students (school_id, id)`, `guardians
+(school_id, id)` and `contact_numbers (school_id, id)`; 006 reads `guardian_links` through
+`RelationshipProvider` and the db function `payers_of`. They plug in without changing this model.

@@ -7,17 +7,21 @@ info:
     pages are rendered by the same Worker (see web-routes.md); the web register island calls the same
     sync and correction handlers through the web routes `…/register/sync` and `…/register/corrections`.
 
-    - Same conventions as feature 001: `Authorization: Bearer <session token>`, context in the path
+    - Same conventions as feature 001: `Authorization: Bearer <sign-in token>` (001 `auth_sessions`), context in the path
       (`/m/{membershipId}`), RFC 9457 problems with a stable `code` and a localised `title`.
     - Self-contained: shared shapes (Problem, ids, dates) are repeated here, not referenced from 001.
     - **Offline protocol** (research R3): `sync` and `corrections` are idempotent by the client's
       `batch_id`. A replay returns the stored response with `replayed: true`. The same `batch_id` with a
       different body is `422 batch_id_reused`.
-    - **Times** are RFC 3339 instants; `session_date` and `register_date` are school-local dates.
+    - **Times** of absences, registers and receipts are RFC 3339 instants. A session's `session_date` and
+      `register_date` are school-local dates and its `start_time` and `end_time` are school-local `HH:MM`, exactly
+      as in feature 003 (`sessions` are 003's dated class meetings; 001's sign-in table is `auth_sessions`).
+    - **Date ranges are half-open**: query windows are `[from, to)` and every stored range is `[starts_on, ends_on)`.
+    - `Problem.code` is an open string; the codes this contract defines are listed in the `Problem` schema.
     - **Reads of attendance** are always the effective mark of a **submitted** register of a
       **non-cancelled** session (FR-021). Families see only **released** registers (FR-022).
     - Guardian phone numbers appear only in `startContactAttempt`, only for holders of
-      `guardian_contacts`, and only as a `tel:` URI.
+      `contact_visibility`, and only as a `tel:` URI.
 servers:
   - url: https://manbitna.com/api/v1
   - url: http://localhost:8787/api/v1
@@ -537,7 +541,8 @@ paths:
         - `change_reason` is required when replacing a decision or when the session has started (`reason_required`).
         - `invite_email` invites a substitute with no account for the cover window only (FR-007).
         - `allow_announcements` grants `cover_announcements` for the group until the window closes (FR-010).
-        - `cancelled` cancels the session through 003 in the same transaction.
+        - `cancelled` cancels the session through 003's `db::sessions::cancel` (reason `teacher_absence`) in the same
+          transaction; a session that already has register marks answers `409 session_has_marks`.
         The absence must be `confirmed` (`409 absence_status_invalid`).
       parameters:
         - $ref: '#/components/parameters/MembershipId'
@@ -586,7 +591,7 @@ paths:
       tags: [followup]
       operationId: getAttendanceToday
       summary: Counts and short lists for the director and administrator homes
-      description: Feeds the "uncovered sessions" and "missing registers" sections of the homes (001 FR-012).
+      description: Feeds the `uncovered_sessions`, `cover_desk` and `registers_due` sections of the homes (001 FR-012).
       parameters:
         - $ref: '#/components/parameters/MembershipId'
       responses:
@@ -652,7 +657,7 @@ paths:
       tags: [followup]
       operationId: listContactAttempts
       summary: Guardians that can be called (name and relationship first) and the attempts so far
-      description: Requires the `guardian_contacts` grant. No phone number is returned by this operation.
+      description: Requires the `contact_visibility` permission. No phone number is returned by this operation. The guardians come from 002 in priority order, each with a current link to the student.
       parameters:
         - $ref: '#/components/parameters/MembershipId'
         - $ref: '#/components/parameters/StudentId'
@@ -672,10 +677,10 @@ paths:
       operationId: startContactAttempt
       summary: Record that the office is calling a guardian, and get the tel URI
       description: |
-        Requires `guardian_contacts`. Idempotent by the client-generated `client_id` (a repeated id returns the
+        Requires `contact_visibility`. Idempotent by the client-generated `client_id` (a repeated id returns the
         same attempt). The attempt references the number dialled; it never stores it. `tel` is null when the
         request already carries an `outcome` (recording a call made earlier, the web form without JavaScript).
-        `409 guardian_link_ended` if the link is no longer current.
+        `409 guardian_link_ended` if the guardian no longer has a current link to the student.
       parameters:
         - $ref: '#/components/parameters/MembershipId'
         - $ref: '#/components/parameters/StudentId'
@@ -822,7 +827,7 @@ components:
     bearerAuth:
       type: http
       scheme: bearer
-      description: Opaque 32-byte session token (base64url), as in feature 001.
+      description: Opaque 32-byte sign-in token (base64url), as in feature 001 (`auth_sessions`).
   parameters:
     MembershipId:
       name: membershipId
@@ -870,14 +875,14 @@ components:
     From:
       name: from
       in: query
-      description: School-local start date (inclusive); defaults to today.
+      description: School-local start date, inclusive; defaults to today.
       schema:
         type: string
         format: date
     To:
       name: to
       in: query
-      description: School-local end date (inclusive); defaults to `from`. Ranges are limited (7 days for registers, 92 days for history).
+      description: 'School-local end date, **exclusive** (the window is [from, to)); defaults to the day after `from`. Ranges are limited (7 days for registers, 92 days for history).'
       schema:
         type: string
         format: date
@@ -916,33 +921,14 @@ components:
           type: integer
         code:
           type: string
-          enum:
-            - unauthenticated
-            - forbidden
-            - membership_ended
-            - school_suspended
-            - not_found
-            - validation_failed
-            - rate_limited
-            - batch_id_reused
-            - session_cancelled
-            - session_in_future
-            - no_register_for_session
-            - register_submitted
-            - register_not_submitted
-            - roster_incomplete
-            - correction_window_closed
-            - cover_access_ended
-            - mark_changed
-            - absence_overlaps
-            - absence_status_invalid
-            - late_reason_required
-            - reason_required
-            - cover_conflict
-            - substitute_unavailable
-            - override_reason_required
-            - guardian_link_ended
-            - outcome_already_recorded
+          description: 'Stable machine code. An open set: each feature contract lists its own codes. This contract defines
+            `unauthenticated`, `forbidden`, `membership_ended`, `school_suspended`, `not_found`, `validation_failed`,
+            `rate_limited`, `batch_id_reused`, `session_cancelled`, `session_in_future`, `no_register_for_session`,
+            `register_submitted`, `register_not_submitted`, `roster_incomplete`, `correction_window_closed`,
+            `cover_access_ended`, `mark_changed`, `absence_overlaps`, `absence_status_invalid`, `late_reason_required`,
+            `reason_required`, `cover_conflict`, `substitute_unavailable`, `override_reason_required`,
+            `guardian_link_ended` and `outcome_already_recorded`. It can also return 003''s `session_has_marks`
+            (cancelling a session that has register marks).'
         errors:
           type: object
           description: Per-field localised messages for `validation_failed`.
@@ -1020,8 +1006,25 @@ components:
           type: string
           minLength: 3
           maxLength: 280
-    PersonRef:
+    TimeOfDay:
+      type: string
+      pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+      example: '08:30'
+      description: School-local time, 24 hour, as in feature 003.
+    StaffRef:
       type: object
+      description: A 003 staff member (same shape as 003's `StaffRef`). `id` is the staff id.
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: Name exactly as stored.
+    StudentRef:
+      type: object
+      description: A 002 student. `id` is the student id.
       required: [id, name]
       properties:
         id:
@@ -1041,9 +1044,10 @@ components:
           type: string
     SessionRef:
       type: object
-      required: [session_id, group, session_date, starts_at, ends_at, status]
+      description: A subset of 003's `SessionView` (same field names).
+      required: [id, group, session_date, start_time, end_time, status]
       properties:
-        session_id:
+        id:
           type: string
           format: uuid
         group:
@@ -1051,17 +1055,25 @@ components:
         session_date:
           type: string
           format: date
-        starts_at:
-          type: string
-          format: date-time
-        ends_at:
-          type: string
-          format: date-time
+        start_time:
+          $ref: '#/components/schemas/TimeOfDay'
+        end_time:
+          $ref: '#/components/schemas/TimeOfDay'
         room:
-          type: [string, 'null']
+          description: The session's room, as in 003's `SessionView`.
+          oneOf:
+            - type: object
+              required: [id, name]
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                name:
+                  type: string
+            - type: 'null'
         status:
           type: string
-          description: The 003 session status.
+          description: The 003 session status (`withdrawn` sessions are never returned).
           enum: [scheduled, changed, cancelled, taught]
     RosterEntry:
       type: object
@@ -1367,7 +1379,7 @@ components:
           type: string
           format: uuid
         student:
-          $ref: '#/components/schemas/PersonRef'
+          $ref: '#/components/schemas/StudentRef'
         submitted_mark:
           $ref: '#/components/schemas/Mark'
         from_mark:
@@ -1431,7 +1443,7 @@ components:
         overdue:
           type: boolean
         teacher:
-          $ref: '#/components/schemas/PersonRef'
+          $ref: '#/components/schemas/StaffRef'
         cover:
           type: boolean
         last_reminded_at:
@@ -1527,7 +1539,7 @@ components:
           type: string
           format: uuid
         staff:
-          $ref: '#/components/schemas/PersonRef'
+          $ref: '#/components/schemas/StaffRef'
         starts_at:
           type: string
           format: date-time
@@ -1641,7 +1653,7 @@ components:
         absence_status:
           $ref: '#/components/schemas/AbsenceStatus'
         absent_teacher:
-          $ref: '#/components/schemas/PersonRef'
+          $ref: '#/components/schemas/StaffRef'
         state:
           $ref: '#/components/schemas/DeskState'
         decision:
@@ -1782,7 +1794,7 @@ components:
       required: [student, group, session, mark, mark_id, contact]
       properties:
         student:
-          $ref: '#/components/schemas/PersonRef'
+          $ref: '#/components/schemas/StudentRef'
         group:
           $ref: '#/components/schemas/GroupRef'
         session:
@@ -1840,7 +1852,7 @@ components:
       required: [student, entries]
       properties:
         student:
-          $ref: '#/components/schemas/PersonRef'
+          $ref: '#/components/schemas/StudentRef'
         entries:
           type: array
           items:
@@ -1856,13 +1868,15 @@ components:
           $ref: '#/components/schemas/RegisterScope'
         group_label:
           type: string
-        starts_at:
-          type: [string, 'null']
-          format: date-time
+        start_time:
+          oneOf:
+            - $ref: '#/components/schemas/TimeOfDay'
+            - type: 'null'
           description: Null for a daily register.
-        ends_at:
-          type: [string, 'null']
-          format: date-time
+        end_time:
+          oneOf:
+            - $ref: '#/components/schemas/TimeOfDay'
+            - type: 'null'
         mark:
           $ref: '#/components/schemas/Mark'
         corrected:
@@ -1873,7 +1887,7 @@ components:
       required: [student, labels, entries]
       properties:
         student:
-          $ref: '#/components/schemas/PersonRef'
+          $ref: '#/components/schemas/StudentRef'
         labels:
           $ref: '#/components/schemas/MarkLabels'
         entries:
@@ -1882,11 +1896,12 @@ components:
             $ref: '#/components/schemas/FamilyEntry'
     GuardianCallOption:
       type: object
-      required: [guardian_link_id, guardian_name, relationship, priority, number_verified]
+      required: [guardian_id, guardian_name, relationship, priority, number_verified]
       properties:
-        guardian_link_id:
+        guardian_id:
           type: string
           format: uuid
+          description: The 002 guardian; the guardian's `contact_numbers` row is referenced by the attempt, never returned.
         guardian_name:
           type: string
         relationship:
@@ -1898,7 +1913,7 @@ components:
           type: boolean
     ContactAttempt:
       type: object
-      required: [id, student_id, guardian_link_id, purpose, started_by, started_at]
+      required: [id, student_id, guardian_id, purpose, started_by, started_at]
       properties:
         id:
           type: string
@@ -1906,7 +1921,7 @@ components:
         student_id:
           type: string
           format: uuid
-        guardian_link_id:
+        guardian_id:
           type: string
           format: uuid
         attendance_mark_id:
@@ -1943,13 +1958,13 @@ components:
             $ref: '#/components/schemas/ContactAttempt'
     ContactAttemptCreate:
       type: object
-      required: [client_id, guardian_link_id, purpose]
+      required: [client_id, guardian_id, purpose]
       properties:
         client_id:
           type: string
           format: uuid
           description: Client-generated; makes the request idempotent.
-        guardian_link_id:
+        guardian_id:
           type: string
           format: uuid
         attendance_mark_id:
@@ -1971,7 +1986,7 @@ components:
           $ref: '#/components/schemas/ContactAttempt'
         tel:
           type: [string, 'null']
-          description: A `tel:` URI, only for holders of `guardian_contacts`; null when an outcome was sent with the request.
+          description: A `tel:` URI, only for holders of `contact_visibility`; null when an outcome was sent with the request.
     ContactOutcomeBody:
       type: object
       required: [outcome]

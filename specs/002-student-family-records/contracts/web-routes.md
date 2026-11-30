@@ -17,7 +17,7 @@ Components are cited from [009 components.md](../../009-design-system/contracts/
 - **Another school's or unknown ids** answer 404. **A same-school id outside the caller's reach**
   answers 403 with no record data in the page.
 - **Contact data** (numbers, emails, verified state, the call action) is rendered only for a caller
-  holding `guardian_contacts`. Without it the markup is not emitted at all (not hidden by CSS).
+  holding `contact_visibility`. Without it the markup is not emitted at all (not hidden by CSS).
 - **Phone numbers, emails and school IDs** are rendered inside `<bdi dir="ltr">` (constitution I,
   009 #30); digits follow the school's digit setting.
 - **The call action** is a `<button>` that opens the **call sheet** (a `<dialog class="sheet">`, 009
@@ -42,9 +42,9 @@ Components are cited from [009 components.md](../../009-design-system/contracts/
 | `GET /s/{slug}/{role}/students?q=&status=&attention=&cursor=` | same | The same page, or with `HX-Request` the rows only | US2 |
 | `GET /s/{slug}/{role}/students/new` | director, administrator | Enrolment form. Starts with "ابحث قبل الإضافة" (a search that lists existing students, including archived ones with a "إعادة تسجيل" action, FR-018). Sections: student (name, Latin spelling, sex, date of birth, school ID, adult learner, status), guardians (each: pick an existing guardian by search, reuse a person such as a teacher, or enter a new one; relationship, number, email, language; priority; three flags with the receives-attendance box on by default; verification box with the document kind) | FR-001, FR-005, US1 |
 | `POST /s/{slug}/{role}/students` | director, administrator | Create (one transaction). Success redirects to the record. 409 conflicts re-render the form (see above). Errors are shown per field (#40) | US1 |
-| `GET /s/{slug}/{role}/students/{studentId}` | all with directory access | Student record: page header (#21) with name and status chip; tabs (#18): **نظرة عامة** (details list #30: school ID, name, Latin spelling, sex and date of birth for the office, status and since when, account state), **أولياء الأمور** (rows in priority order, each with relationship, name, verified chip, flags for the office, a scheduled-change line, and the call action), **المجموعات** (from 003), **السجل** (history). `?tab=` switches via htmx. Teachers get names, relationships and priority only | US1, US2, FR-019 |
+| `GET /s/{slug}/{role}/students/{studentId}` | all with directory access | Student record: page header (#21) with name and status chip; tabs (#18): **نظرة عامة** (details list #30: school ID, name, Latin spelling, sex and date of birth for the office, status and since when, account state), **أولياء الأمور** (rows in priority order, each with relationship, name, verified chip, flags for the office, a scheduled-change line, and the call action), **المجموعات** (from 003 through `EnrolmentPort::list_for_student`; the transfer action on this tab is 003's `…/office/enrolments/transfer`, and 002 never writes memberships), **السجل** (history). `?tab=` switches via htmx. Teachers get names, relationships and priority only | US1, US2, FR-019 |
 | `GET /s/{slug}/{role}/students/{studentId}/edit` · `POST …` | director, administrator | Edit identity fields; a reason box appears when a field other than a name changes | FR-003 |
-| `POST /s/{slug}/{role}/students/{studentId}/status` | director, administrator | Activate, withdraw, graduate or re-enrol, with the effective date (today or earlier) and a reason; a dialog (#35). Returns the record header fragment | FR-017, FR-018, US5 |
+| `POST /s/{slug}/{role}/students/{studentId}/status` | director, administrator | Activate, withdraw, graduate or re-enrol, with the effective date (today or earlier) and a reason; a dialog (#35). A withdrawal also ends the student's group memberships through 003's `end_enrolments_for_student` in the same transaction. Returns the record header fragment | FR-017, FR-018, US5 |
 | `GET /s/{slug}/{role}/students/{studentId}/history` | office, teacher (no flags) | The history tab: status changes, link periods, number changes and verifications, groups from 003; newest first, paged by cursor | FR-019 |
 
 ## Guardian links
@@ -61,11 +61,11 @@ Components are cited from [009 components.md](../../009-design-system/contracts/
 
 | Method & path | Roles | Purpose | Spec |
 |---|---|---|---|
-| `GET /s/{slug}/{role}/guardians` | director, administrator | Guardian search (name; number with `guardian_contacts`); rows show the number of children | FR-009 |
+| `GET /s/{slug}/{role}/guardians` | director, administrator | Guardian search (name; number with `contact_visibility`); rows show the number of children | FR-009 |
 | `GET /s/{slug}/{role}/guardians/{guardianId}` | director, administrator | Guardian record: details (#30), children with relationship and flags, number and its history, shared-number notice ("يشترك في هذا الرقم …"), account state with a link to 001's invitation page (`/s/{slug}/{role}/admin/people`) | FR-005 |
-| `POST /s/{slug}/{role}/guardians/{guardianId}` | director, administrator | Correct name, language, email (email needs `guardian_contacts`) | FR-005 |
-| `POST /s/{slug}/{role}/guardians/{guardianId}/number` | director, administrator with `guardian_contacts` | Change the registered number; reason required; the new number is unverified | FR-007, US4-3 |
-| `POST /s/{slug}/{role}/guardians/{guardianId}/verify` | director, administrator with `guardian_contacts` | Desk verification: document kind (radio #11: بطاقة التعريف، دفتر العائلة), tick which number and links it covers. Nothing asks for the document number | FR-008 |
+| `POST /s/{slug}/{role}/guardians/{guardianId}` | director, administrator | Correct name, language, email (email needs `contact_visibility`) | FR-005 |
+| `POST /s/{slug}/{role}/guardians/{guardianId}/number` | director, administrator with `contact_visibility` | Change the registered number; reason required; the new number is unverified | FR-007, US4-3 |
+| `POST /s/{slug}/{role}/guardians/{guardianId}/verify` | director, administrator with `contact_visibility` | Desk verification: document kind (radio #11: بطاقة التعريف، دفتر العائلة), tick which number and links it covers. Nothing asks for the document number | FR-008 |
 
 ## Duplicates
 
@@ -77,7 +77,7 @@ Components are cited from [009 components.md](../../009-design-system/contracts/
 ## Import
 
 Every page below is for `director` and `administrator`. Numbers in an import need
-`guardian_contacts`; without it the preview says the phone column was ignored and nothing in it is
+`contact_visibility`; without it the preview says the phone column was ignored and nothing in it is
 stored.
 
 | Method & path | Purpose | Spec |
@@ -92,7 +92,7 @@ stored.
 ### Island JSON endpoints
 
 The island (`static/js/import.js`, at most 6 KB compressed, loaded on the import pages only) calls
-these same-origin JSON endpoints with the session cookie. They run the same app functions as the
+these same-origin JSON endpoints with the sign-in cookie (001 `auth_sessions`). They run the same app functions as the
 API and return the same bodies as the matching operations of `openapi.yaml`; the Origin check
 applies.
 
@@ -112,7 +112,7 @@ These fill sections of 001's pages; they add no new top-level navigation.
 | `GET /s/{slug}/guardian/child/{studentId}` | guardian | The "Profile" section at the top of 001's child page: name, school ID, date of birth, status, relationship, groups (003). 403 when there is no current link; a withdrawn child shows with the chip "غير مسجّل" and history only | US2-4, constitution III |
 | `GET /s/{slug}/guardian/` | guardian | The child chooser (001) lists children from 002's `RelationshipProvider`; each row shows the child's name and status | SC-005 |
 | `GET /s/{slug}/student/profile` | student | The student's own record: name, school ID, date of birth, groups. No guardian information | FR-016 (001) |
-| `GET /s/{slug}/administrator/` and `/director/` | administrator, director | Fill 001's `enrolment_queue` section: applicants and students needing attention (no guardian, no number, unverified), 20 at most, each linking to the record | FR-017 |
+| `GET /s/{slug}/administrator/` and `/director/` | administrator, director | Fill 001's `enrolment_queue` `HomeSection` (and the guardian home's `children` section from `guardian_children`): applicants and students needing attention (no guardian, no number, unverified), 20 at most, each linking to the record | FR-017 |
 
 ## htmx fragments
 
