@@ -17,6 +17,7 @@ Each plan's `research.md` records the final detailed choices.
 | Sign-in | **Email one-time codes first**; WhatsApp only if free; SMS later |
 | Receipts | Low priority: HTML printed from the browser |
 | Team | The founder + Claude |
+| Infrastructure | **All as code**: OpenTofu in `infra/` (Cloudflare, Neon, GitHub), encrypted state in R2, applied from CI; staging and production (constitution v1.5.0, 001 research R15) |
 
 ## 2. Architecture
 

@@ -12,6 +12,8 @@ How to run feature 001 locally and prove it works. Data shapes are in
 - **PostgreSQL 17** running locally, or a Neon branch.
 - **Playwright**: for the web end-to-end tests.
 - **Android**: JDK 17 and the Android SDK (Android Studio or command-line tools) for the app.
+- **OpenTofu** ≥ 1.10, only to change or inspect infrastructure. Applies normally run in CI
+  (research R15).
 - **Fictional data only**: never point any of this at real school data.
 
 ## Setup
@@ -26,11 +28,22 @@ cargo run -p seed -- fixtures     # مدرسة السدر (Algeria) and مدرس
 cp .dev.vars.example .dev.vars    # OTP_PEPPER, EMAIL_API_KEY=dev (dev mailer prints codes to the console)
 ```
 
+## Infrastructure (staging and production)
+
+```bash
+# One-time bootstrap, from a laptop, after the accounts in infra/README.md exist
+tofu -chdir=infra/bootstrap init && tofu -chdir=infra/bootstrap apply
+
+# Normal flow: push to main → CI plans both environments and applies staging;
+# production is applied by the manual "infra-production" workflow after reading its plan.
+tofu -chdir=infra/envs/staging init && tofu -chdir=infra/envs/staging plan   # inspect locally
+```
+
 ## Run
 
 ```bash
 cargo run -p devserver                 # native router at http://localhost:8787 (fast loop, tests)
-npx wrangler dev                       # the real Worker build, local Hyperdrive → local Postgres
+npx wrangler dev --config wrangler.dev.jsonc   # the real Worker build, local Hyperdrive → local Postgres
 cargo test --workspace                 # unit tests + access matrix + tenant isolation
 npx playwright test tests/e2e          # sign-in, homes, context switch, RTL screenshots
 (cd android && ./gradlew test connectedCheck)
@@ -59,8 +72,9 @@ npx playwright test tests/e2e          # sign-in, homes, context switch, RTL scr
 | V17 | Android sign-in | Install the debug APK; open an invitation link (App Link); switch context; kill and reopen the app | Opens in the app, RTL Arabic, correct home. Still signed in after reopening; home shows within 2 s | US1, US3, US4, R11 |
 | V18 | Arabic review | Show every role home (web and Android) to an Arabic-speaking staff member of the pilot school | No direction, truncation or wording defects reported | SC-006 |
 | V19 | Administration from Android | As the Sidr director in the Android app: invite a teacher; revoke and resend an invitation; end the only director's role; grant `tuition`; switch the palette and the typeface; change the logo via the photo picker; open the audit trail | Same outcomes as on the web (V2, V4, V11, V12, V6): the last-manager refusal shows the server's Arabic message; only catalog palettes and typefaces are offered. The palette, typeface, logo and settings appear on the web immediately. Every action is in the audit trail | FR-025, US1-5 |
+| V20 | Infrastructure as code | Run `tofu plan` for both environments on `main`; then change an R2 bucket setting by hand in the Cloudflare console and run the weekly drift job | No changes planned after an apply. The drift job fails and names the changed resource. `wrangler.jsonc` in the deploy step is rendered from outputs, and no production config exists in the repository | Constitution v1.5.0 |
 
 ## Done when
 
-All scenarios V1–V19 pass. The access-matrix and isolation suites are green in CI. The JS-budget
+All scenarios V1–V20 pass. The access-matrix and isolation suites are green in CI. The JS-budget
 check passes. Constitution Check items are re-confirmed in the PR description.

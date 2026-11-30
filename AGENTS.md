@@ -37,6 +37,8 @@ instructions in `.claude/skills/speckit-*/SKILL.md`.
 - Fictional data only in the repo, tests, demos and screenshots. No secrets in the repo.
 - Stack: Rust on Cloudflare Workers (web pages rendered server-side: Askama + htmx), Postgres
   on Neon, native Android app (Kotlin, Jetpack Compose); iOS deferred.
+- All infrastructure is code: OpenTofu in `infra/`, applied from CI. Never change anything by
+  hand in a provider's console; exceptions and runbooks are in `infra/README.md`.
   The pilot runs on free tiers: every request fits 10 ms of CPU and 50 subrequests.
 
 ## Repository map

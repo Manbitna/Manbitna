@@ -43,6 +43,8 @@ Technical approach (constitution v1.3.0):
 - Web: htmx 2 (vendored static file).
 - Android: Jetpack Compose, Ktor client + kotlinx.serialization (client generated from
   OpenAPI), DataStore + Android Keystore.
+- Infrastructure (constitution v1.5.0): OpenTofu ≥ 1.10 with providers `cloudflare/cloudflare`
+  v5, `neondatabase/neon` (pinned exactly while in beta) and `integrations/github` (research R15).
 
 **Storage**:
 - PostgreSQL 17 on Neon Free (EU region), via Cloudflare Hyperdrive, with query caching
@@ -56,6 +58,8 @@ Technical approach (constitution v1.3.0):
 - Access-matrix and tenant-isolation suites.
 - Playwright: web end-to-end tests and RTL screenshots.
 - Android: JUnit and Compose UI tests.
+- Infrastructure: `tofu fmt -check`, `tofu validate` and `tofu plan` in CI for both environments,
+  plus a weekly drift check.
 
 **Target Platform**:
 - Cloudflare Workers (free plan).
@@ -97,8 +101,9 @@ Technical approach (constitution v1.3.0):
 | VI. Configured per school | Timezone, currency, weekends, digits, dates, attendance mode, languages and branding are school settings. The second fixture school differs on every one. | ✅ |
 | VII. Phone-first | Native Android for every role, administration included. Web pages within the 30 KB JS budget. Office pages work on phones. | ✅ |
 | VIII. Pilot-first simplicity | No SSO, no SMS, no iOS app. All rules and validation live on the server once; Android admin screens are thin forms over the API. See Complexity Tracking. | ✅ |
-| Data protection | Minimal identity data (name, email, role). Contact numbers are not in 001. Fictional data only. Tokens and codes are stored hashed. Secrets live in Worker secrets. | ✅ |
-| Technology constraints | Exact stack of v1.3.0. Android parity: every web function has an API endpoint and an Android screen; the operator console is the only web-only part. CPU, subrequest and query budgets checked in the spike and in CI. Free tiers only. | ✅ (spike pending, see research R1) |
+| Data protection | Minimal identity data (name, email, role). Contact numbers are not in 001. Fictional data only. Tokens and codes are stored hashed. Secrets live in Worker secrets, set from OpenTofu outputs or CI secrets, never in the repository. | ✅ |
+| Technology constraints | Exact stack of v1.5.0. Android parity: every web function has an API endpoint and an Android screen; the operator console is the only web-only part. CPU, subrequest and query budgets checked in the spike and in CI. Free tiers only. | ✅ (spike pending, see research R1) |
+| Infrastructure as code (v1.5.0) | Every resource (Cloudflare DNS, R2, Queues, Hyperdrive, Worker domains; Neon project, branches, databases, roles; GitHub settings and secrets) is declared in `infra/` and applied from CI with encrypted state. `wrangler.jsonc` is rendered from OpenTofu outputs. Exceptions are listed with runbooks (research R15). | ✅ |
 | Spec-driven workflow | Plan → tasks → analyze → implement. Tests required for isolation, access, audit and RTL. | ✅ |
 
 **Gate result**: PASS. No unjustified violations.
@@ -163,7 +168,18 @@ android/
     │                         #   roles, grants, audit trail, support grants
     ├── api/                  # Generated OpenAPI client
     └── ui/                   # Theme (school palette + typeface from the 009 catalog), RTL, components
-wrangler.toml                 # Worker, Hyperdrive, R2, Queues, static assets, cron
+infra/                        # OpenTofu (research R15): the only place infrastructure is defined
+├── bootstrap/                # One-time: R2 state bucket and CI token (local, encrypted state)
+├── modules/
+│   ├── cloudflare/           # DNS (incl. email records), R2 buckets, queues, Hyperdrive, Worker domain
+│   ├── neon/                 # Project, environment branch, database, owner and app roles
+│   └── github/               # Repository settings, Actions variables and secrets
+├── envs/
+│   ├── staging/              # Backend key + variables; applied automatically from main
+│   └── production/           # Backend key + variables; applied by a manual CI run
+└── README.md                 # Exceptions no provider can manage, each with a runbook
+tools/deploy/                 # Renders wrangler.jsonc from `tofu output -json`; deploy and migrate steps
+wrangler.dev.jsonc            # Local development only (no account IDs); production config is rendered
 ```
 
 **Structure Decision**:
@@ -173,6 +189,9 @@ wrangler.toml                 # Worker, Hyperdrive, R2, Queues, static assets, c
   and `devserver` (tests, local development, and the fallback host).
 - **Android** is a separate Gradle project under `android/`.
 - **Static files** are served by Workers Static Assets, so they never invoke the Worker.
+- **Infrastructure** lives only in `infra/`. CI applies it, then a separate deploy step builds the
+  Worker, renders `wrangler.jsonc` from the OpenTofu outputs, deploys code and static files, and
+  runs migrations. No production `wrangler` configuration is written by hand.
 
 ## Complexity Tracking
 
@@ -180,4 +199,5 @@ wrangler.toml                 # Worker, Hyperdrive, R2, Queues, static assets, c
 |---|---|---|
 | 7 Rust crates instead of 1 | The constitution requires domain/SQL code to be free of Workers dependencies. The devserver gives fast native tests and a fallback host. Pure crates compile and test in seconds. | A single crate would mix the WASM-only `worker` API with business rules, so native tests and the Cloud Run fallback would be impossible. |
 | Two client UIs (web pages + native Android), each with every function including administration | Founder decisions (constitution v1.2.0 native Android; v1.3.0 parity). Mitigation: rules, validation and Arabic messages live once on the server; both clients render server answers; one Fluent catalog; contract tests run every admin action through both the web routes and the API. | One shared UI codebase and web-only administration were both rejected by the founder. |
+| OpenTofu with three providers and two environments | Constitution v1.5.0 requires every resource as code; staging is needed for the `/design` reference and pre-production checks. | Hand-created resources drift and can't be rebuilt; wrangler alone can't manage DNS, Neon or GitHub. |
 | `devserver` native binary | Runs access and isolation tests against real RLS without building WASM. It is the portability fallback. | Testing only through `wrangler dev` is slow and can't easily run hundreds of matrix cases. |
