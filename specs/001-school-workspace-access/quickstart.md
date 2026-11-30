@@ -53,7 +53,7 @@ npx playwright test tests/e2e          # sign-in, homes, context switch, RTL scr
 
 | # | Scenario | Steps | Expected outcome | Spec |
 |---|---|---|---|---|
-| V1 | Runtime spike (T001) | Deploy the Worker with Hyperdrive to a Neon branch; call a page that runs `begin_request` and one RLS-protected query | Correct rows for the fixture school and none from the other; Workers observability shows ≤ 5 ms CPU and ≤ 5 queries | research R1, R2 |
+| V1 | Runtime spike (T009) | Deploy the Worker with Hyperdrive to the staging environment created by OpenTofu; call a page that runs `begin_request` and one RLS-protected query | Correct rows for the fixture school and none from the other; Workers observability shows ≤ 5 ms CPU and ≤ 5 queries | research R1, R2 |
 | V2 | Staff invitation | As the Sidr director, invite a teacher; open the link printed by the dev mailer on a phone viewport | Lands on the teacher home in Arabic RTL; header shows "مدرسة السدر · المعلّم" | US1, FR-006, FR-013 |
 | V3 | Refused direct link | As that teacher, open `/s/sidr/director/admin/settings` | 403 Arabic page; no settings data in the HTML | US1-2, FR-012 |
 | V4 | Expired or revoked invitation | Revoke an invitation, then open its link | 410 page "contact the school office" | US1-3, FR-007 |
@@ -72,9 +72,10 @@ npx playwright test tests/e2e          # sign-in, homes, context switch, RTL scr
 | V17 | Android sign-in | Install the debug APK; open an invitation link (App Link); switch context; kill and reopen the app | Opens in the app, RTL Arabic, correct home. Still signed in after reopening; home shows within 2 s | US1, US3, US4, R11 |
 | V18 | Arabic review | Show every role home (web and Android) to an Arabic-speaking staff member of the pilot school | No direction, truncation or wording defects reported | SC-006 |
 | V19 | Administration from Android | As the Sidr director in the Android app: invite a teacher; revoke and resend an invitation; end the only director's role; grant `tuition`; switch the palette and the typeface; change the logo via the photo picker; open the audit trail | Same outcomes as on the web (V2, V4, V11, V12, V6): the last-manager refusal shows the server's Arabic message; only catalog palettes and typefaces are offered. The palette, typeface, logo and settings appear on the web immediately. Every action is in the audit trail | FR-025, US1-5 |
-| V20 | Infrastructure as code | Run `tofu plan` for both environments on `main`; then change an R2 bucket setting by hand in the Cloudflare console and run the weekly drift job | No changes planned after an apply. The drift job fails and names the changed resource. `wrangler.jsonc` in the deploy step is rendered from outputs, and no production config exists in the repository | Constitution v1.5.0 |
+| V20 | Infrastructure as code | Run `tofu plan` for both environments on `main`; then change an R2 bucket setting by hand in the Cloudflare console and run the weekly drift job | No changes planned after an apply; the state holds the imported `manbitna.com` zone and its registrar settings (auto-renew, transfer lock, privacy on). The drift job fails and names the changed resource. `wrangler.jsonc` in the deploy step is rendered from outputs, and no production config exists in the repository | Constitution v1.5.1 |
 
 ## Done when
 
 All scenarios V1–V20 pass. The access-matrix and isolation suites are green in CI. The JS-budget
-check passes. Constitution Check items are re-confirmed in the PR description.
+check passes. Constitution Check items are re-confirmed in `checklists/validation.md` (the project
+pushes to `main` without pull requests).

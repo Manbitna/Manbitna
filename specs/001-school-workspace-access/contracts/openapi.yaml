@@ -126,6 +126,27 @@ paths:
                 $ref: '#/components/schemas/Me'
         '401':
           $ref: '#/components/responses/Problem'
+    patch:
+      tags: [context]
+      summary: Change the signed-in person's own preferences (language, appearance)
+      description: Same as the web form `POST /account/preferences`. A language must be one the person's schools enable; refused with `validation_failed` otherwise.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreferencesUpdate'
+      responses:
+        '200':
+          description: The updated account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
   /m/{membershipId}/context:
     get:
       tags: [context]
@@ -706,7 +727,7 @@ components:
             $ref: '#/components/schemas/MembershipSummary'
     Me:
       type: object
-      required: [email, memberships]
+      required: [email, appearance, memberships]
       properties:
         email:
           type: string
@@ -714,10 +735,26 @@ components:
         preferred_language:
           type: [string, 'null']
           enum: [ar, fr, en, null]
+        appearance:
+          $ref: '#/components/schemas/Appearance'
         memberships:
           type: array
           items:
             $ref: '#/components/schemas/MembershipSummary'
+    Appearance:
+      type: string
+      enum: [system, light, dark]
+      description: Light or dark mode (feature 009 FR-019). `system` follows the device.
+    PreferencesUpdate:
+      type: object
+      description: Only the fields sent are changed.
+      properties:
+        preferred_language:
+          type: [string, 'null']
+          enum: [ar, fr, en, null]
+          description: '`null` returns to the school default.'
+        appearance:
+          $ref: '#/components/schemas/Appearance'
     Role:
       type: string
       enum: [director, administrator, teacher, student, guardian, finance_officer]
@@ -760,24 +797,48 @@ components:
           $ref: '#/components/schemas/Typeface'
     Palette:
       type: object
-      description: A palette from Manbitna's curated catalog (feature 009). Colours are sent resolved so older app versions can show palettes added later.
-      required: [id, main, second, second_ui]
+      description: A palette from Manbitna's curated catalog (feature 009 data-model.md). Colours are sent resolved for both modes, so older app versions can show palettes added later.
+      required: [id, name_ar, name_en, status, light, dark]
       properties:
         id:
           type: string
+          pattern: '^[a-z]{3,12}$'
           example: sidr
+        name_ar:
+          type: string
+          example: السدر
+        name_en:
+          type: string
+          example: Sidr
+        status:
+          type: string
+          enum: [offered, retired]
+          description: A retired palette is no longer offered; a school already using it keeps it (009 FR-010).
+        light:
+          $ref: '#/components/schemas/PaletteColours'
+        dark:
+          $ref: '#/components/schemas/PaletteColours'
+    PaletteColours:
+      type: object
+      description: One mode's resolved colours (009 data-model.md, Palette and its derived values).
+      required: [main, main_pressed, main_tint, main_text, second, second_ui]
+      properties:
         main:
-          type: string
-          pattern: '^#[0-9A-F]{6}$'
-          description: Fills the icon's book, primary buttons and the selected tab. Always holds white text at 4.5:1 or more.
+          $ref: '#/components/schemas/HexColour'
+        main_pressed:
+          $ref: '#/components/schemas/HexColour'
+        main_tint:
+          $ref: '#/components/schemas/HexColour'
+        main_text:
+          $ref: '#/components/schemas/HexColour'
         second:
-          type: string
-          pattern: '^#[0-9A-F]{6}$'
-          description: The icon's page lines.
+          $ref: '#/components/schemas/HexColour'
         second_ui:
-          type: string
-          pattern: '^#[0-9A-F]{6}$'
-          description: The second colour as used for small marks on white (3:1 or more).
+          $ref: '#/components/schemas/HexColour'
+    HexColour:
+      type: string
+      pattern: '^#[0-9A-F]{6}$'
+      description: 'main: the icon''s book, primary buttons and the selected tab, holding white text at 4.5:1 or more. main_pressed, main_tint, main_text: derived. second: the icon''s page lines. second_ui: small marks, 3:1 or more on the page.'
     Typeface:
       type: string
       enum: [readex_pro, rubik]
@@ -787,6 +848,7 @@ components:
       properties:
         palettes:
           type: array
+          description: Offered palettes only. A school's current palette, even if retired, comes with its `SchoolIdentity`.
           items:
             $ref: '#/components/schemas/Palette'
         typefaces:

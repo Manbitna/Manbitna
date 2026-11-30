@@ -14,7 +14,7 @@ entries a school uses (feature 001) and a person's appearance choice.
 |---|---|---|
 | id | string | `^[a-z]{3,12}$`, stable forever (stored in `schools.palette_id`) |
 | name_ar / name_en | string | Shown in the settings picker |
-| status | `offered` \| `retired` | Retired palettes are hidden from the picker; schools still using one keep it until moved (FR-010) |
+| status | `offered` \| `retired` | Retired palettes are hidden from the picker; schools still using one keep it until they choose another (FR-010). Entries are never deleted |
 | light.main | hex | White text on it ≥ 4.5:1 |
 | light.second | hex | The icon's page lines (exact colour) |
 | light.second_ui | hex | Small marks on white ≥ 3:1; derived (R2) |
@@ -35,11 +35,12 @@ entries a school uses (feature 001) and a person's appearance choice.
 **Lifecycle**:
 
 ```text
-proposed ──(check passes, reviewed)──▶ offered ──(no school uses it)──▶ retired
+proposed ──(check passes, reviewed)──▶ offered ──(operator decision)──▶ retired
 ```
 
-Retiring a palette still in use is refused by `tools/tokens check`, which reads a list of used ids
-exported from production.
+A retired palette keeps all its colour values, so schools that still use it render exactly as
+before. Removing an entry is refused by `tools/tokens check`, which compares the catalog with the
+previous commit's: an id, once published, never disappears.
 
 ### Typeface
 

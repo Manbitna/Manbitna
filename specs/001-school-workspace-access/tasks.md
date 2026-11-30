@@ -60,7 +60,7 @@ code and create staging; T009 is the runtime spike on it.
   - **مدرسة النور**: palette `nour`, Rubik, Europe/Paris, EUR, Arabic-Indic digits, Mashreq months.
   - **People**: a director per school; Amina (teacher and guardian at Sidr); Yusuf (staff in both schools); an operator.
 - [ ] T015 [P] Implement `tools/i18n-export` (Fluent → `android/app/src/main/res/values-ar/strings.xml` with `<plurals>`, gender as suffixed keys, and a lint for unsupported constructs) in `tools/i18n-export/src/main.rs` (research R10)
-- [ ] T016 Extend CI in `.github/workflows/ci.yml`: a Postgres 17 service, `migrate up`, `seed fixtures`, `cargo test --workspace`, the access suite, Playwright `tests/e2e`, Android unit tests
+- [ ] T016 Extend the CI workflow `.github/workflows/ci.yml` (created by 009 T008): a Postgres 17 service, `migrate up`, `seed fixtures`, `cargo test --workspace`, the access suite, Playwright `tests/e2e`, Android unit tests
 
 ---
 
@@ -79,10 +79,10 @@ code and create staging; T009 is the runtime spike on it.
   - fields per data-model.md `Person.name_ar`, `Person.name_latin`, `Person.name_search` (generated with a `pg_trgm` GIN index), `Person.email`, `Account.email`, `Account.preferred_language`, `Membership.role`, `Membership.status`, `Membership.starts_on`, `Membership.ends_on`, `Membership.ended_reason`;
   - the uniqueness of non-ended memberships;
   - the deferred last-manager constraint trigger (FR-019).
-- [ ] T020 Create `invitations` and `permission_grants` in `migrations/0004_invitations_grants.sql`, with fields per data-model.md `Invitation.token_hash`, `Invitation.status`, `Invitation.expires_at`, `Invitation.queued_until`, `Permission grant.permission`, `Permission grant.reason`, `Permission grant.ends_at`, `Permission grant.revoked_at`
-- [ ] T021 Create the global tables `sessions`, `sign_in_codes` and `platform_operators` in `migrations/0005_global_auth.sql`, with fields per data-model.md `Session.token_hash`, `Session.expires_at`, `Session.idle_timeout`, `Session.revoked_at`, `One-time sign-in code.code_hmac`, `One-time sign-in code.expires_at`, `One-time sign-in code.attempts`. No grants to `manbitna_app`
+- [ ] T020 Create `invitations` and `permission_grants` in `migrations/0004_invitations_grants.sql`, with fields per data-model.md `Invitation.token_hash`, `Invitation.status`, `Invitation.expires_at`, `Invitation.queued_until`, `Permission grant.permission`, `Permission grant.reason`, `Permission grant.granted_by`, `Permission grant.ends_at`, `Permission grant.revoked_at`
+- [ ] T021 Create the global tables `sessions`, `sign_in_codes` and `platform_operators` in `migrations/0005_global_auth.sql`, with fields per data-model.md `Session.token_hash`, `Session.last_seen_at`, `Session.expires_at`, `Session.idle_timeout`, `Session.revoked_at`, `Session.revoked_reason`, `One-time sign-in code.code_hmac`, `One-time sign-in code.expires_at`, `One-time sign-in code.attempts`, `One-time sign-in code.consumed_at`. No grants to `manbitna_app`
 - [ ] T022 Create `support_grants`, `audit_events` and `usage_daily` in `migrations/0006_support_audit_usage.sql`:
-  - fields per data-model.md `Support grant.ends_at` (≤ 7 days after start), `Audit event.action`, `Audit event.reason`, `Audit event.changes`, `Daily usage.metric`;
+  - fields per data-model.md `Support grant.operator_account_id`, `Support grant.purpose`, `Support grant.ends_at` (≤ 7 days after start), `Audit event.action`, `Audit event.reason`, `Audit event.changes`, `Daily usage.metric`;
   - a trigger rejecting `UPDATE`/`DELETE` on `audit_events`.
 - [ ] T023 Create the security-definer entry functions of data-model.md "Database functions" in `migrations/0007_entry_functions.sql`: `app.request_sign_in_code`, `app.verify_sign_in_code`, `app.accept_invitation`, `app.begin_request`, `app.my_memberships`, `app.begin_operator_request`, `app.revoke_sessions`
 
@@ -93,7 +93,7 @@ code and create staging; T009 is the runtime spike on it.
 - [ ] T026 [P] Implement `crates/i18n/src/lib.rs`: Fluent bundles embedding `locales/*.ftl`, Arabic plural and gender selectors, an Askama filter `t`, with unit tests for the six Arabic plural forms
 - [ ] T027 Implement `crates/db/src/context.rs` (transaction plus `app.begin_request` with `query_typed`, returning the actor) and `crates/db/src/audit.rs` (an `audit()` helper writing in the same transaction)
 - [ ] T028 Implement `crates/app/src/auth.rs` and `crates/app/src/http.rs`: cookie (`__Host-mb_session`) and bearer extractors; the Origin/`Sec-Fetch-Site` check on unsafe methods; CSP and security headers; problem-details errors with Fluent titles; context resolution for `/s/{slug}/{role}` and `/api/v1/m/{membershipId}`
-- [ ] T029 Implement the mail layer in `crates/app/src/mail.rs`: the `Mailer` port, a dev mailer (prints to the console), a Resend adapter, and the queue-backed invitation sender respecting the daily quota (data-model.md `Invitation.queued_until`, research R5)
+- [ ] T029 Implement the mail layer in `crates/app/src/mail.rs`: the `Mailer` port, a dev mailer (prints to the console), a Resend adapter, and the queue-backed invitation sender respecting the daily quota (data-model.md `Invitation.queued_until`, research R5). Email templates in `crates/app/templates/email/`, Arabic RTL from Fluent: the invitation carries the school's identity (name, logo or coloured icon, contacts) with the small Manbitna endorsement (FR-004); the sign-in code email is Manbitna's own, in ink
 - [ ] T030 Implement `crates/worker/src/lib.rs`: the fetch handler (Hyperdrive connection per request → `Extension<Arc<Client>>` → `app` router), the queue consumer for `EMAIL_QUEUE`, the scheduled handler (quota release, code cleanup, `usage_daily`) and the R2 adapter
 - [ ] T031 Wire `crates/devserver/src/main.rs` to a local Postgres pool (deadpool-postgres) providing the same extension as the Worker
 
@@ -118,25 +118,26 @@ role, on web and Android, with staff administration available in both (FR-025).
 
 ### Tests for User Story 1 ⚠️
 
-- [ ] T036 [P] [US1] Access tests `tests/access/tests/invitations.rs`: invitations are single-use, expire after 7 days and can be revoked (data-model.md `Invitation.status`, `Invitation.expires_at`, `Invitation.token_hash`)
+- [ ] T036 [P] [US1] Access tests `tests/access/tests/invitations.rs`: invitations are single-use, expire after 7 days and can be revoked (data-model.md `Invitation.status`, `Invitation.expires_at`, `Invitation.token_hash`); create, revoke, resend and accept each write one `invitation.*` audit event with actor and time
 - [ ] T037 [P] [US1] Access tests `tests/access/tests/sign_in_codes.rs` (data-model.md `One-time sign-in code.attempts`, `One-time sign-in code.expires_at`):
   - the response is identical for known and unknown emails;
   - the code is locked after 5 failed attempts;
   - the code expires after 10 minutes;
-  - at most 3 codes per email per 15 minutes.
+  - at most 3 codes per email per 15 minutes;
+  - sessions (data-model.md `Session.expires_at`, `Session.idle_timeout`, `Session.last_seen_at`): a session unused for 30 days is refused; a session that used a membership holding `tuition` or `salary_visibility` is refused after 12 hours idle (FR-009).
 - [ ] T038 [P] [US1] Playwright `tests/e2e/auth/staff-invite.spec.ts`: an invitation lands on the teacher home in Arabic RTL with the school/role header, a refused direct link returns 403, and a revoked link returns 410 (V2–V4)
 - [ ] T039 [P] [US1] Android unit tests `android/app/src/test/java/com/manbitna/app/auth/SignInViewModelTest.kt` (code flow, errors, token stored)
 
 ### Implementation for User Story 1
 
-- [ ] T040 [US1] Domain rules for invitations and codes in `crates/domain/src/auth.rs` (7-day expiry, 10-minute codes, 5 attempts, rate limits, single use)
+- [ ] T040 [US1] Domain rules for invitations, codes and sessions in `crates/domain/src/auth.rs` (7-day invitation expiry; 10-minute codes, 5 attempts, rate limits, single use; session lifetime of 30 days extended by use, 12-hour idle timeout once a membership with `tuition` or `salary_visibility` is used, `last_seen_at` refreshed at most every 5 minutes), applied by `app.begin_request`
 - [ ] T041 [US1] Web sign-in pages `/sign-in` and `/sign-in/code` in `crates/app/src/web/auth.rs` with `crates/app/templates/auth/sign_in.html` and `code.html`, using 009 components #4, #6, #1 and #40
 - [ ] T042 [US1] Web invitation landing `GET`/`POST /i/{token}` in `crates/app/src/web/invitations.rs` and `crates/app/templates/auth/invitation.html`; the 410 page for unavailable invitations
 - [ ] T043 [US1] API auth endpoints `/auth/code/request`, `/auth/code/verify`, `/auth/invitations/accept`, `/auth/sign-out`, `/auth/sign-out-all` per `contracts/openapi.yaml` in `crates/app/src/api/auth.rs`
 - [ ] T044 [US1] People and invitation administration, web (`crates/app/src/web/admin/people.rs`, `templates/admin/people.html`) and API (`crates/app/src/api/admin/people.rs`: `GET`/`POST /admin/people`, `POST /admin/invitations`, `/revoke`, `/resend`). Person search uses data-model.md `Person.name_search`; emails are queued past the quota
 - [ ] T045 [US1] Role homes for staff with sections and Fluent empty states in `crates/app/templates/homes/director.html`, `administrator.html`, `teacher.html`, `finance_officer.html`, and the API `GET /m/{membershipId}/home` and `/context` in `crates/app/src/api/context.rs`
 - [ ] T046 [US1] Out-of-role refusal: Arabic 403 page `crates/app/templates/errors/403.html` with no page data rendered (V3)
-- [ ] T047 [US1] Audit entries for invitation create, revoke, resend and accept via `crates/db/src/audit.rs` calls in `crates/app/src/web/admin/people.rs` and `crates/app/src/api/admin/people.rs` (FR-020)
+- [ ] T047 [US1] Audit entries for invitation create, revoke, resend and accept via `crates/db/src/audit.rs` calls in `crates/app/src/web/admin/people.rs` and `crates/app/src/api/admin/people.rs` (FR-020), making the T036 audit assertions pass
 - [ ] T048 [US1] Android API client generation from `contracts/openapi.yaml` (Gradle task in `android/api/build.gradle.kts`) and the session store (DataStore + Keystore) in `android/app/src/main/java/com/manbitna/app/auth/SessionStore.kt`
 - [ ] T049 [US1] Android sign-in (email, code) and invitation App Links in `android/app/src/main/java/com/manbitna/app/auth/`, plus `GET /.well-known/assetlinks.json` in `crates/app/src/web/well_known.rs`
 - [ ] T050 [US1] Android staff role homes and the people/invitation administration screens in `android/app/src/main/java/com/manbitna/app/home/` and `android/app/src/main/java/com/manbitna/app/admin/people/` (FR-025)
@@ -207,7 +208,7 @@ once 002 adds guardian links.
 ### Tests for User Story 4 ⚠️
 
 - [ ] T064 [P] [US4] Access tests `tests/access/tests/context.rs`: Amina's teacher context sees only her groups and her guardian context only her child; Yusuf's two schools never mix (V8, V9)
-- [ ] T065 [P] [US4] Playwright `tests/e2e/auth/context-switch.spec.ts`: switching via `/choose` changes the header, navigation, counts and search results
+- [ ] T065 [P] [US4] Playwright `tests/e2e/auth/context-switch.spec.ts`: switching from the header takes at most two taps (SC-004) and changes the header, navigation, counts and search results
 
 ### Implementation for User Story 4
 
@@ -230,15 +231,16 @@ once 002 adds guardian links.
 - [ ] T069 [P] [US5] Access tests `tests/access/tests/revocation.rs` (data-model.md `Membership.status`, `Membership.ends_on`, `Membership.ended_reason`, `Session.revoked_at`):
   - an ended membership is refused on the next request;
   - other memberships keep working;
-  - the last manager cannot be removed.
+  - the last manager cannot be removed;
+  - each end writes one `membership.ended` audit event with actor, time and reason (data-model.md `Audit event.action`, `Audit event.reason`).
 - [ ] T070 [P] [US5] Playwright `tests/e2e/admin/revocation.spec.ts`: the end-role dialog requires a reason (009 #35); the last-manager refusal shows its Arabic message (V10, V11)
 
 ### Implementation for User Story 5
 
-- [ ] T071 [US5] End membership (web + API `POST /admin/memberships/{id}/end`), mapping the trigger error to problem `last_manager`, in `crates/app/src/web/admin/memberships.rs` and `crates/app/src/api/admin/memberships.rs`
-- [ ] T072 [US5] End all sessions of a person (`POST /admin/memberships/{id}/end-sessions`, `app.revoke_sessions`), plus the account page with sign-out-all, in `crates/app/src/web/account.rs` and `crates/app/templates/account/sessions.html`
+- [ ] T071 [US5] End membership (web + API `POST /admin/memberships/{id}/end`), mapping the trigger error to problem `last_manager`, with the `membership.ended` audit entry, in `crates/app/src/web/admin/memberships.rs` and `crates/app/src/api/admin/memberships.rs`
+- [ ] T072 [US5] End all sessions of a person (`POST /admin/memberships/{id}/end-sessions`, `app.revoke_sessions`, audited), plus the account page with sign-out-all and the language preference (`POST /account/preferences`, API `PATCH /me` for `preferred_language`; data-model.md `Account.preferred_language`), in `crates/app/src/web/account.rs`, `crates/app/src/api/context.rs` and `crates/app/templates/account/sessions.html`
 - [ ] T073 [US5] Audit trail page and API (`GET /admin/audit` with filters; data-model.md `Audit event.action`, `Audit event.reason`, `Audit event.changes`) in `crates/app/src/web/admin/audit.rs` and `crates/app/src/api/admin/audit.rs`
-- [ ] T074 [US5] Android end-role, end-sessions, account and audit screens in `android/app/src/main/java/com/manbitna/app/admin/memberships/` and `android/app/src/main/java/com/manbitna/app/admin/audit/`
+- [ ] T074 [US5] Android end-role, end-sessions, account (sign-out-all, language preference) and audit screens in `android/app/src/main/java/com/manbitna/app/admin/memberships/` and `android/app/src/main/java/com/manbitna/app/admin/audit/`
 
 **Checkpoint**: revocation takes effect on the next request, everywhere, with an audit trail.
 
@@ -256,11 +258,13 @@ announcements.
 - [ ] T075 [P] [US6] Access tests `tests/access/tests/grants.rs` (data-model.md `Permission grant.permission`, `Permission grant.reason`, `Permission grant.revoked_at`):
   - salary visibility is never a default, not even for directors;
   - tuition without salary opens tuition only;
-  - grants and revocations require a reason.
+  - grants and revocations require a reason;
+  - only a holder of `manage_roles` can grant (data-model.md `Permission grant.granted_by`);
+  - each grant and revocation writes one `grant.created` or `grant.revoked` audit event with actor and reason.
 
 ### Implementation for User Story 6
 
-- [ ] T076 [US6] Grants web and API (`POST /admin/grants`, `POST /admin/grants/{id}/revoke`) in `crates/app/src/web/admin/grants.rs` and `crates/app/src/api/admin/grants.rs`
+- [ ] T076 [US6] Grants web and API (`POST /admin/grants`, `POST /admin/grants/{id}/revoke`), each writing its audit entry, in `crates/app/src/web/admin/grants.rs` and `crates/app/src/api/admin/grants.rs`
 - [ ] T077 [US6] Policy enforcement for the sensitive areas in `crates/domain/src/policy.rs`; the finance and director homes hide sections without the grant (`crates/app/templates/homes/*.html`)
 - [ ] T078 [US6] Android grants screens in `android/app/src/main/java/com/manbitna/app/admin/grants/`
 
@@ -276,8 +280,9 @@ announcements.
 
 ### Tests for User Story 7 ⚠️
 
-- [ ] T079 [P] [US7] Access tests `tests/access/tests/support.rs` (data-model.md `Support grant.ends_at`):
+- [ ] T079 [P] [US7] Access tests `tests/access/tests/support.rs` (data-model.md `Support grant.ends_at`, `Support grant.purpose`, `Support grant.operator_account_id`):
   - operators are refused without a grant;
+  - a grant needs a purpose and an active platform operator, and its creation and revocation are audited;
   - access is allowed during a grant, with a `support.access` audit entry per request;
   - access is refused after expiry;
   - grants longer than 7 days are refused.
@@ -285,7 +290,7 @@ announcements.
 ### Implementation for User Story 7
 
 - [ ] T080 [US7] Operator console `/ops` (operator sign-in; schools list from metadata only) in `crates/app/src/web/ops.rs` and `crates/app/templates/ops/*.html`
-- [ ] T081 [US7] Support-grant administration (web + API `/admin/support-grants`) in `crates/app/src/web/admin/support.rs` and `crates/app/src/api/admin/support.rs`, plus `app.begin_operator_request` use in `crates/db/src/context.rs`
+- [ ] T081 [US7] Support-grant administration (web + API `/admin/support-grants`, creation and revocation audited) in `crates/app/src/web/admin/support.rs` and `crates/app/src/api/admin/support.rs`, plus `app.begin_operator_request` use in `crates/db/src/context.rs`
 - [ ] T082 [US7] Android support-grant screens in `android/app/src/main/java/com/manbitna/app/admin/support/`
 
 **Checkpoint**: support is possible without standing access to school records.

@@ -25,13 +25,13 @@ cargo run -p devserver           # then open http://localhost:8787/design
 
 | # | Scenario | Steps | Expected outcome | Spec |
 |---|---|---|---|---|
-| D1 | Catalog contrast | `tokens check` | All 8 palettes pass: white on main ≥ 4.5:1 (light and dark); mark shades ≥ 3:1; dark mains ≥ 3:1 against the page. Neutrals and statuses pass. A deliberately broken palette in a test fixture fails the check | FR-007, SC-002 |
+| D1 | Catalog contrast | `tokens check` | All 8 palettes pass: white on main ≥ 4.5:1 (light and dark); mark shades ≥ 3:1; dark mains ≥ 3:1 against the page. Neutrals and statuses pass. A deliberately broken palette in a test fixture fails the check, and so does a catalog that drops an id present in the previous commit | FR-007, FR-010, SC-002 |
 | D2 | No custom values | Try to save a school with `palette_id = "custom"` or a hex value, through the web settings and through the API | Refused (001 contract); the picker offers only catalog entries | FR-009 |
 | D3 | School look | Open the same screens for Sidr (sidr, Readex Pro) and Nour (nour, Rubik) on web and Android | Each shows only its own palette, typeface and coloured icon; a school with a logo shows the logo instead | US1, FR-005 |
 | D4 | Outside a school | Open sign-in and the operator console | Ink icon and ink actions; no palette colour anywhere | US1-4, FR-001 |
 | D5 | Parity | Compare `/design` with the Android Showcase screenshots for every component | Same anatomy, variants, states and Arabic wording | US2, FR-020 |
 | D6 | Visual regression | `npx playwright test tests/e2e/design`; `./gradlew :app:verifyPaparazziDebug` | No unreviewed visual change in the matrix: typefaces × themes × {sidr, layl, khuzama} | FR-032 |
-| D7 | Accessibility (automatic) | Same Playwright run with axe; Compose semantics tests | Zero violations; every control has an Arabic name and a 44 px / 48 dp target | FR-030, SC-004 |
+| D7 | Accessibility (automatic) | Same Playwright run with axe plus a target-size measurement (axe alone checks only 24 px); Compose semantics tests | Zero violations; every control has an Arabic name and a 44 px / 48 dp target | FR-030, SC-004 |
 | D8 | Text size 200% | Teacher home and register at 200% (browser zoom and Android font scale 2.0) | No clipped text, no unreachable action | FR-031, SC-005 |
 | D9 | Screen reader | TalkBack (Arabic) through a notice and the register | Labels, roles and states announced in Arabic, e.g. "أمين بن علي، الحضور: غائب" | US3-4 |
 | D10 | Greyscale | Screenshot the register and the status chips in greyscale | Every status identifiable by shape and word | FR-013, US3-2 |

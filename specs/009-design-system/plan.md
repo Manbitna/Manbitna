@@ -79,7 +79,7 @@ native Android app.
 **Scale/Scope**:
 - 8 palettes, 2 typefaces, ~70 foundation values.
 - 40 components (see [contracts/components.md](contracts/components.md)).
-- ~60 icons, 24 brand asset files.
+- ~60 icons, 16 brand asset entries (see [contracts/brand-assets.md](contracts/brand-assets.md)).
 
 ## Constitution Check
 
@@ -90,16 +90,18 @@ native Android app.
 | I. Arabic first, RTL | Components are designed RTL first with logical properties and mirrored directional icons. Line heights suit vowel marks. LTR fields for emails, phones and IDs. Arabic labels for screen readers. Arabic review in done criteria. | ✅ |
 | II. One school, one tenant | The catalog is platform-level and read-only to schools. A school's choice is a column on its own row (RLS from 001). A page renders one school's palette only. | ✅ |
 | III. Access follows relationships | Palette and typeface changes require the settings permission from 001. | ✅ |
-| IV. History preserved | Branding changes are audited (001). Retiring a palette requires moving schools first; nothing is silently remapped. | ✅ |
+| IV. History preserved | Branding changes are audited (001). A retired palette stays valid for the schools already using it and ids are never deleted, so nothing is silently remapped. | ✅ |
 | V. Money ledger | Receipts follow FR-029 formatting only; no ledger change. | ✅ n/a |
 | VI. Configured per school, curated catalog | Palettes and typefaces come only from `design/catalog.json`, checked in CI. Both fixture schools use different entries. | ✅ |
 | VII. Phone-first | One-handed attendance control. 48 dp targets. Tested at 200% text. | ✅ |
 | VIII. Pilot-first simplicity | A ~400-line generator replaces three hand-maintained copies. No component framework on the web. See Complexity Tracking. | ✅ |
 | Data protection | No personal data in tokens or the reference. The reference uses fictional samples. | ✅ |
 | Technology constraints | No JS build step (the generator outputs plain CSS). Fonts and icons self-hosted. Free tools. JS budget untouched. Android parity: every component has a Compose counterpart. | ✅ |
+| Free-tier request limits | Tokens, fonts and icons are static files served by Workers Static Assets, so they cost no Worker CPU. `/design` exists only on the devserver and staging; production never serves it. | ✅ |
+| Infrastructure as code (v1.5.0) | 009 adds no cloud resource. `/design` runs on the staging Worker that 001's OpenTofu code creates; the CI workflow is a file in the repository. | ✅ |
 | Spec-driven workflow | Contracts precede implementation. Tests for RTL, contrast and accessibility are required. | ✅ |
 
-**Gate result**: PASS.
+**Gate result**: PASS (re-checked against constitution v1.5.1 on 2026-11-30).
 
 **Post-design re-check**: PASS. `data-model.md` keeps the school's choice in the 001 tables and
 adds only `accounts.appearance`. The contracts define one component inventory for both clients,
@@ -130,7 +132,9 @@ design/
 ├── catalog.json              # Palettes + typefaces (source of truth)
 └── icons/                    # Selected Lucide SVGs + LICENSE (ISC)
 tools/
-└── tokens/                   # Rust CLI: `check` (contrast), `build` (generate), `verify` (CI: outputs up to date)
+├── tokens/                   # Rust CLI: `check` (contrast), `build` (generate), `verify` (CI: outputs up to date)
+├── brand/                    # Rust CLI (resvg): exports brand/export/* and the web app manifest icons
+└── fonts/subset.sh           # fonttools subsetting into static/fonts and res/font
 crates/
 ├── design/                   # Generated Rust: catalog constants, palette lookup, typeface enum
 └── app/templates/
@@ -141,7 +145,9 @@ static/
 ├── css/base.css              # Reset, typography, layout primitives (cascade layers)
 ├── css/components.css        # Component styles
 ├── fonts/                    # readex-pro.woff2, rubik.woff2 (subsets) + OFL.txt
-└── icons.svg                 # Generated sprite
+├── js/                       # Small islands: date-picker.js, toast.js
+├── icons.svg                 # Generated sprite
+└── manifest.webmanifest      # Installable web app (Arabic name, RTL, icons from brand/export)
 android/app/src/
 ├── main/java/com/manbitna/app/ui/
 │   ├── theme/Tokens.kt       # Generated

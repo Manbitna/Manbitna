@@ -102,8 +102,8 @@ Technical approach (constitution v1.3.0):
 | VII. Phone-first | Native Android for every role, administration included. Web pages within the 30 KB JS budget. Office pages work on phones. | ✅ |
 | VIII. Pilot-first simplicity | No SSO, no SMS, no iOS app. All rules and validation live on the server once; Android admin screens are thin forms over the API. See Complexity Tracking. | ✅ |
 | Data protection | Minimal identity data (name, email, role). Contact numbers are not in 001. Fictional data only. Tokens and codes are stored hashed. Secrets live in Worker secrets, set from OpenTofu outputs or CI secrets, never in the repository. | ✅ |
-| Technology constraints | Exact stack of v1.5.0. Android parity: every web function has an API endpoint and an Android screen; the operator console is the only web-only part. CPU, subrequest and query budgets checked in the spike and in CI. Free tiers only. | ✅ (spike pending, see research R1) |
-| Infrastructure as code (v1.5.0) | Every resource (Cloudflare DNS, R2, Queues, Hyperdrive, Worker domains; Neon project, branches, databases, roles; GitHub settings and secrets) is declared in `infra/` and applied from CI with encrypted state. `wrangler.jsonc` is rendered from OpenTofu outputs. Exceptions are listed with runbooks (research R15). | ✅ |
+| Technology constraints | Exact stack of v1.5.1. Android parity: every web function has an API endpoint and an Android screen; the operator console is the only web-only part. CPU, subrequest and query budgets checked in the spike and in CI. Free tiers only. | ✅ (spike pending, see research R1) |
+| Infrastructure as code (v1.5.1) | Every resource (the `manbitna.com` registrar settings and imported zone, Cloudflare DNS, R2, Queues, Hyperdrive, Worker domains; Neon project, branches, databases, roles; GitHub settings and secrets) is declared in `infra/` and applied from CI with encrypted state. `wrangler.jsonc` is rendered from OpenTofu outputs. Exceptions are listed with runbooks (research R15). | ✅ |
 | Spec-driven workflow | Plan → tasks → analyze → implement. Tests required for isolation, access, audit and RTL. | ✅ |
 
 **Gate result**: PASS. No unjustified violations.
@@ -150,8 +150,9 @@ crates/
 └── devserver/                # Native binary: same Router on tokio with a local Postgres pool.
 migrations/                   # Numbered plain-SQL files: schema, RLS policies, functions, grants.
 locales/                      # ar.ftl (source of truth), fr.ftl, en.ftl
-static/                       # htmx.min.js (vendored), app.css, js islands, fonts (woff2), icons,
-                              #   manifest.webmanifest, sw.js
+static/                       # htmx.min.js (vendored); tokens.css, base.css, components.css, js islands,
+                              #   fonts, icons sprite and manifest.webmanifest from 009; sw.js arrives
+                              #   with 004/005 (offline register, web push)
 tools/
 ├── migrate/                  # Rust CLI applying migrations over a direct (non-Hyperdrive) connection
 ├── seed/                     # Fictional fixture schools (مدرسة السدر + a second school)
@@ -171,7 +172,8 @@ android/
 infra/                        # OpenTofu (research R15): the only place infrastructure is defined
 ├── bootstrap/                # One-time: R2 state bucket and CI token (local, encrypted state)
 ├── modules/
-│   ├── cloudflare/           # DNS (incl. email records), R2 buckets, queues, Hyperdrive, Worker domain
+│   ├── cloudflare/           # Imported zone and registrar settings, DNS (incl. email records), R2
+│   │                         #   buckets, queues, Hyperdrive, Worker domain
 │   ├── neon/                 # Project, environment branch, database, owner and app roles
 │   └── github/               # Repository settings, Actions variables and secrets
 ├── envs/

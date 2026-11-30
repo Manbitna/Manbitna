@@ -113,7 +113,7 @@ contrast thresholds and recognisability.
 
 **Acceptance Scenarios**:
 
-1. **Given** the "Night" palette, whose main colour is very dark, **When** dark mode is on,
+1. **Given** the Layl (night) palette, whose main colour is very dark, **When** dark mode is on,
    **Then** buttons use the palette's adapted dark-mode main colour and still meet contrast
    thresholds.
 2. **Given** a person who chose light mode in their account, **When** their device is in dark
@@ -169,8 +169,9 @@ and check identity, digits and legibility.
   box.
 - Arabic-Indic digits are typed into a code, phone or amount field: they are accepted and
   understood as the same numbers.
-- A palette is removed from the catalog while schools still use it: those schools keep it until a
-  platform operator moves them to another palette; they never fall back to unstyled screens.
+- A palette is retired from the catalog while schools still use it: those schools keep it until
+  they choose another; it is no longer offered to anyone else, and no school ever falls back to
+  unstyled screens.
 - The icon is shown below 24 px: it is drawn in one colour (the main colour, or ink outside a
   school) so the page lines do not blur.
 - A screen is printed from a browser in dark mode: printed output always uses the light theme.
@@ -212,8 +213,9 @@ and check identity, digits and legibility.
 - **FR-009**: Schools MUST choose their palette and typeface only from the catalog, with a live
   preview; entering a custom colour or font MUST be impossible. Changes are recorded in the
   school's audit trail.
-- **FR-010**: Only platform operators MAY add or retire catalog entries; retiring an entry
-  requires moving the schools that use it first.
+- **FR-010**: Only platform operators MAY add or retire catalog entries. A retired entry is no
+  longer offered, but schools already using it keep it until they choose another. Entries are
+  never deleted, so every id a school has stored stays valid.
 - **FR-011**: Manbitna's own screens (website, sign-in before a school is chosen, operator
   console) MUST use one default typeface: Readex Pro until the founder chooses between Readex Pro
   and Rubik (decision deliberately deferred on 2026-11-30). The final logo files MUST be produced
@@ -221,8 +223,9 @@ and check identity, digits and legibility.
 
 **Foundations**
 
-- **FR-012**: A fixed set of neutral colours (ink, graphite, line, paper, white, and their dark
-  equivalents) MUST be shared by all schools for text, surfaces and dividers.
+- **FR-012**: A fixed set of neutral colours (page, surface, raised surface, primary and secondary
+  text, control boundary, divider, ink, focus ring and dimming layer, each with a dark equivalent)
+  MUST be shared by all schools for text, surfaces and dividers.
 - **FR-013**: Attendance statuses (present, absent, late, excused, unmarked) MUST use fixed
   colours that no palette can change, and each MUST always appear with its own shape and its
   Arabic word.
@@ -235,8 +238,9 @@ and check identity, digits and legibility.
 - **FR-016**: Layouts MUST be right-to-left by default, mirror directional icons, and adapt to
   phone, tablet and desktop widths; office screens are optimised for desktop on the web and for
   one-handed use in the app.
-- **FR-017**: Motion MUST be short (200 ms or less), purposeful, and switched off when the person
-  has asked their device to reduce motion.
+- **FR-017**: Transitions MUST be short (200 ms or less) and purposeful. Only loading indicators
+  may loop. When the person has asked their device to reduce motion, transitions are instant and
+  loading placeholders stay still.
 - **FR-018**: Digit style and date display MUST follow the school's settings (feature 001) in all
   components, including inputs, tables and printed documents.
 - **FR-019**: Light and dark mode MUST be supported; the app follows the device setting unless the

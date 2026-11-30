@@ -51,7 +51,8 @@ conventions every page follows.
 | Method & path | Purpose |
 |---|---|
 | `GET /choose` | Context switcher: every active membership as "school · role · person" (FR-014) |
-| `GET /account` | Email, language preference, active sessions (device, last seen) |
+| `GET /account` | Email, language and appearance preferences, active sessions (device, last seen) |
+| `POST /account/preferences` | Save the language preference and appearance (`system`, `light`, `dark`; 009 FR-019); same rules as `PATCH /me` |
 | `POST /account/sign-out` | End this session |
 | `POST /account/sign-out-all` | End all sessions (FR-010) |
 

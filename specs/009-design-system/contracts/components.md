@@ -283,7 +283,8 @@ optional.
   `main_tint` and a check.
 - **Behaviour**:
   - Choosing a row switches context and returns to that role's home.
-  - Account and sign-out links sit at the bottom.
+  - Account and sign-out links sit at the bottom, followed by the small Manbitna endorsement
+    (the phone's place for it; on desktop it sits at the bottom of the side navigation, #20).
 - **Web**: `ui::context_switcher(memberships, current)`. **Android**: `MbContextSwitcher(...)`.
 
 ### 18. Tabs · تبويبات

@@ -44,7 +44,7 @@ Repository root, as in [plan.md](plan.md) → Project Structure:
 - [ ] T005 [P] Add the Readex Pro and Rubik variable font sources with `design/fonts/OFL.txt` under `design/fonts/` (research R3)
 - [ ] T006 [P] Create the Android project in `android/`: Gradle with Kotlin 2.x, Compose, `minSdk 26`, latest `targetSdk`, package `com.manbitna.app`, `supportsRtl="true"`, Arabic default locale via the per-app language config (001 research R11)
 - [ ] T007 Create `crates/app` (axum `Router`, Askama setup, `templates/` folder, static file serving hook) and `crates/devserver` (tokio binary serving the router and `static/` on `localhost:8787`)
-- [ ] T008 [P] Add the CI workflow `.github/workflows/design.yml`: `cargo test`, `tokens verify`, Playwright design suite, `./gradlew :app:verifyPaparazziDebug`, budget report
+- [ ] T008 [P] Create the main CI workflow `.github/workflows/ci.yml` (001 T016 extends it): `cargo test --workspace`, `tokens check --previous` against the catalog of the commit before the push (`github.event.before`), `tokens verify`, the Playwright design suite, `./gradlew :app:verifyPaparazziDebug`, the budget report
 
 ---
 
@@ -59,14 +59,14 @@ deliverable: the `/design` reference with foundations.
 
 - [ ] T009 [P] Write unit tests for WCAG contrast, OKLCH round-trips and lightness-shift derivation in `tools/tokens/tests/colour.rs`. They must reproduce the research R2 table values (e.g. sidr dark main #2D6A57, 6.34:1 with white, 3.01:1 on #0E1012)
 - [ ] T010 [P] Write schema tests in `tools/tokens/tests/schema.rs`: valid catalog accepted; malformed hex, unknown typeface id and missing `second_ui` rejected (contracts/tokens.schema.json)
-- [ ] T011 [P] Write check-rule tests in `tools/tokens/tests/check.rs`: a fixture palette with white-on-main < 4.5:1 fails (data-model.md `Palette.light.main`, `Palette.dark.main`); `second_ui` < 3:1 fails (data-model.md `Palette.light.second_ui`); retiring an id listed as in use fails (data-model.md `Palette.status`)
+- [ ] T011 [P] Write check-rule tests in `tools/tokens/tests/check.rs`: a fixture palette with white-on-main < 4.5:1 fails (data-model.md `Palette.light.main`, `Palette.dark.main`); `second_ui` < 3:1 fails (data-model.md `Palette.light.second_ui`); a catalog that drops an id present in the previous catalog fails, while a `retired` entry keeping its values passes (data-model.md `Palette.id`, `Palette.status`)
 
 ### Generator
 
 - [ ] T012 Implement colour maths (sRGB↔OKLCH, WCAG contrast, lightness shift with gamut clamp) in `tools/tokens/src/colour.rs`
 - [ ] T013 Implement schema loading and validation of `design/tokens.json` and `design/catalog.json` against `contracts/tokens.schema.json` in `tools/tokens/src/schema.rs`
 - [ ] T014 Implement `tokens derive` (writes derived `second_ui` and dark values into `design/catalog.json`, and computes `main_pressed`, `main_tint`, `main_text` per data-model.md Palette derived values) in `tools/tokens/src/derive.rs`
-- [ ] T015 Implement `tokens check`: every palette rule in both modes (data-model.md `Palette.light.*`, `Palette.dark.*`), the neutral and status contrast figures from data-model.md, typeface coverage against a sample string set (data-model.md `Typeface.coverage`), and retired-palette safety (data-model.md `Palette.status`); in `tools/tokens/src/check.rs`
+- [ ] T015 Implement `tokens check`: every palette rule in both modes (data-model.md `Palette.light.*`, `Palette.dark.*`), the neutral and status contrast figures from data-model.md, typeface coverage against a sample string set (data-model.md `Typeface.coverage`), and catalog stability: with `--previous <file>`, every id of the previous catalog is still present, and retired entries keep their colour values (data-model.md `Palette.id`, `Palette.status`); in `tools/tokens/src/check.rs`
 - [ ] T016 [P] Implement the CSS generator in `tools/tokens/src/gen_css.rs`, writing `static/css/tokens.css`:
   - `@layer tokens`;
   - `:root` foundations;
@@ -85,7 +85,7 @@ deliverable: the `/design` reference with foundations.
 
 - [ ] T023 [P] Write `static/css/base.css`: layers `reset`, `base`, `components`, `utilities`; type scale classes from data-model.md Type scale; logical properties only; focus ring; reduced-motion rule; tabular-figure utility
 - [ ] T024 [P] Add a stylelint config forbidding physical properties (`margin-left`, `left`, `text-align: left` …) and colour literals outside `tokens.css` in `.stylelintrc.json`
-- [ ] T025 Create the base Askama layout `crates/app/templates/layouts/base.html`: `<html lang dir data-palette data-typeface data-theme>`, `@font-face` for both typefaces with `font-display: swap`, the CSS links, the sprite inlined once, and a `speculationrules` script with nonce
+- [ ] T025 Create the base Askama layout `crates/app/templates/layouts/base.html`: `<html lang dir data-palette data-typeface data-theme>` taken from layout variables (001 T057 fills them from the school row and the account), `@font-face` for both typefaces with `font-display: swap`, the CSS links, `<link rel="manifest" href="/manifest.webmanifest">`, the sprite inlined once, and a `speculationrules` script with nonce
 - [ ] T026 Create `MbTheme` in `android/app/src/main/java/com/manbitna/app/ui/theme/MbTheme.kt`: palette, typeface (`FontFamily` with `FontVariation.weight` 400–700), appearance, `LocalMbColors`, `LocalMbType`, `LocalMbSpacing`; RTL from locale; reduced motion from system settings
 
 ### First deliverable: `/design` foundations
@@ -122,7 +122,7 @@ typefaces show only their own look; outside a school everything is ink.
 - [ ] T038 [US1] Android `MbSchoolHeader` (#16) and `MbTabs` (#18) in `android/app/src/main/java/com/manbitna/app/ui/components/Navigation.kt`
 - [ ] T039 [P] [US1] Web and Android count badge (#25) in `crates/app/templates/components/content.html` and `android/.../ui/components/Content.kt`
 - [ ] T040 [US1] Branding picker (#15), web in `crates/app/templates/components/branding.html` and Android `MbBrandingPicker` in `android/.../ui/components/Branding.kt`. It offers only palettes with data-model.md `Palette.status` = `offered` (plus the school's current one) and both typefaces (data-model.md `Typeface.id`), with a live preview
-- [ ] T041 [US1] Add the `school-look` section to `/design` (`crates/app/templates/design/school.html`) and the Showcase; the layout sets `data-palette`/`data-typeface` from the school row (data-model.md `schools.palette_id`, `schools.typeface`) and leaves them unset outside a school
+- [ ] T041 [US1] Add the `school-look` section to `/design` (`crates/app/templates/design/school.html`) and the Showcase, driven by the `palette`/`typeface` query switches and leaving both unset for the "outside a school" view. Reading them from the school row (data-model.md `schools.palette_id`, `schools.typeface`) belongs to 001 T057
 
 **Checkpoint**: US1 is demonstrable on `/design` and in the Showcase.
 
@@ -183,7 +183,7 @@ suites green; RTL details correct.
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T064 [P] [US3] axe-core run in `tests/e2e/design/a11y.spec.ts` over every `/design` page in the matrix; zero violations allowed (D7)
+- [ ] T064 [P] [US3] axe-core run in `tests/e2e/design/a11y.spec.ts` over every `/design` page in the matrix, zero violations allowed, plus a bounding-box check that every interactive element offers a target of at least 44 × 44 px (axe's own rule checks only 24 px) (D7)
 - [ ] T065 [P] [US3] Compose semantics tests `android/app/src/androidTest/java/com/manbitna/app/showcase/A11yTest.kt`: every clickable node has an Arabic content description and a ≥ 48 dp touch target (D7)
 - [ ] T066 [P] [US3] Text-scale tests: Playwright at 200% zoom for the attendance and notice pages (`tests/e2e/design/text-scale.spec.ts`) and Paparazzi at font scale 2.0 (`android/.../showcase/TextScaleTest.kt`), with no clipped text (D8)
 - [ ] T067 [P] [US3] Greyscale snapshot test `tests/e2e/design/greyscale.spec.ts` (CSS filter) for status chips and the attendance control (D10)
@@ -210,8 +210,8 @@ suites green; RTL details correct.
 
 ### Implementation for User Story 4
 
-- [ ] T072 [US4] Migration `migrations/0101_account_appearance.sql` adding data-model.md `accounts.appearance` (`system` | `light` | `dark`, default `system`) and exposing it through 001's `app.begin_request` actor
-- [ ] T073 [US4] Appearance setting on the web account page (`crates/app/templates/account/appearance.html`; sets `data-theme`) and in the Android account screen (`android/.../account/AppearanceSetting.kt`), saved to data-model.md `accounts.appearance`
+- [ ] T072 [US4] Migration `migrations/NNNN_account_appearance.sql` (the next free number) adding data-model.md `accounts.appearance` (`system` | `light` | `dark`, default `system`) and exposing it through 001's `app.begin_request` actor
+- [ ] T073 [US4] Appearance setting on the web account page (`crates/app/templates/account/appearance.html`, posting to `POST /account/preferences`; sets `data-theme`) and in the Android account screen (`android/.../account/AppearanceSetting.kt`, through `PATCH /me` of 001 `contracts/openapi.yaml`), saved to data-model.md `accounts.appearance`
 
 **Checkpoint**: dark mode works on both clients with every palette.
 
@@ -231,7 +231,7 @@ one master.
 ### Implementation for User Story 5
 
 - [ ] T075 [US5] Create the master `brand/source/mark.svg` (geometry unchanged, two paths `book` and `pages`) and the lockup sources `brand/source/lockup-ar.svg`, `brand/source/lockup-lat.svg` (live Readex Pro text, marked `draft`)
-- [ ] T076 [US5] Implement `tools/brand` (resvg) in `tools/brand/src/main.rs` exporting items 1–16 of contracts/brand-assets.md into `brand/export/` (Android adaptive and monochrome XML into `android/app/src/main/res/`)
+- [ ] T076 [US5] Implement `tools/brand` (resvg) in `tools/brand/src/main.rs` exporting items 1–16 of contracts/brand-assets.md into `brand/export/` (Android adaptive and monochrome XML into `android/app/src/main/res/`), and writing `static/manifest.webmanifest` (name مَنبِتنا, `lang` `ar`, `dir` `rtl`, the icons of item 9)
 - [ ] T077 [US5] Archive the previous kit into `brand/archive/` (no deletions) and update the links in `README.md` and `brand/` to the new exports
 
 **Checkpoint**: the asset set is complete, apart from final wordmark outlines that wait for FR-011.
