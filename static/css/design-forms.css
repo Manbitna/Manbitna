@@ -1,0 +1,182 @@
+/* Specimen styles of the /design component pages for the brand, actions, inputs, choices, date
+   and branding groups, and of the school-look page (feature 009 T041, T063). Reference only:
+   never used by product pages and never served in production. Logical properties, tokens only. */
+@layer components {
+  .spec-sec > * + * {
+    margin-block-start: var(--mb-space-4);
+  }
+
+  .spec-sec + .spec-sec {
+    margin-block-start: var(--mb-space-12);
+  }
+
+  .spec-sec > h2 {
+    padding-block-end: var(--mb-space-2);
+    border-block-end: var(--mb-hair) solid var(--mb-line);
+  }
+
+  .spec-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+    gap: var(--mb-space-4);
+    align-items: start;
+  }
+
+  .spec-grid.wide {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  }
+
+  .spec {
+    display: grid;
+    gap: var(--mb-space-3);
+    align-content: start;
+    min-inline-size: 0;
+    padding: var(--mb-space-3);
+    border: var(--mb-hair) solid var(--mb-line);
+    border-radius: var(--mb-radius-panel);
+  }
+
+  .spec > figcaption {
+    color: var(--mb-fg2);
+    font-size: var(--mb-caption-size);
+    line-height: var(--mb-caption-line);
+  }
+
+  .spec-demo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--mb-space-3);
+    min-inline-size: 0;
+  }
+
+  .spec-demo.stack {
+    display: grid;
+    align-items: start;
+  }
+
+  .spec-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--mb-space-2);
+    padding: var(--mb-space-2);
+    background-color: var(--mb-main);
+    border-radius: var(--mb-radius-control);
+  }
+
+  .spec-dark {
+    padding: var(--mb-space-3);
+    background-color: var(--mb-ink);
+    border-radius: var(--mb-radius-control);
+  }
+
+  .spec-dark .mark[data-kind="manbitna"] .mark-book,
+  .spec-dark .mark[data-kind="manbitna"] .mark-pages,
+  .spec-dark .lockup {
+    fill: var(--mb-bg);
+    color: var(--mb-bg);
+  }
+
+  .spec-sizes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--mb-space-4);
+  }
+
+  .spec-sizes > li {
+    display: grid;
+    justify-items: center;
+    gap: var(--mb-space-1);
+    color: var(--mb-fg2);
+  }
+
+  /* Palette strip of the mark page. */
+  .spec-pals {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
+    gap: var(--mb-space-3);
+  }
+
+  .spec-pals > li {
+    display: grid;
+    justify-items: center;
+    gap: var(--mb-space-1);
+    padding: var(--mb-space-3);
+    background-color: var(--mb-surface);
+    border-radius: var(--mb-radius-control);
+  }
+
+  .spec-sample {
+    max-inline-size: var(--mb-reading-max);
+  }
+
+  /* School-look page: plain-markup stand-ins for the header, tabs and unread dot until the
+     navigation and content groups land. */
+  .sl-head {
+    display: flex;
+    align-items: center;
+    gap: var(--mb-space-3);
+    padding: var(--mb-space-3) var(--mb-space-4);
+    background-color: var(--mb-surface);
+    border-block-end: var(--mb-hair) solid var(--mb-line);
+    border-radius: var(--mb-radius-panel);
+  }
+
+  .sl-name {
+    display: grid;
+  }
+
+  .sl-name > .t-small {
+    color: var(--mb-fg2);
+  }
+
+  .sl-tabs {
+    display: flex;
+    gap: var(--mb-space-4);
+    border-block-end: var(--mb-hair) solid var(--mb-line);
+  }
+
+  .sl-tab {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--mb-target);
+    padding-inline: var(--mb-space-2);
+    color: var(--mb-fg2);
+    border-block-end: var(--mb-tab-indicator) solid transparent;
+    text-decoration: none;
+  }
+
+  .sl-tab[aria-selected="true"] {
+    color: var(--mb-fg);
+    border-block-end-color: var(--mb-main);
+    font-weight: var(--mb-heading-weight);
+  }
+
+  .sl-row {
+    display: flex;
+    align-items: center;
+    gap: var(--mb-space-3);
+    padding-block: var(--mb-space-3);
+    border-block-end: var(--mb-hair) solid var(--mb-line);
+  }
+
+  .sl-dot {
+    inline-size: 8px;
+    block-size: 8px;
+    flex: none;
+    background-color: var(--mb-second-ui);
+    border-radius: 50%;
+  }
+
+  .sl-footer {
+    display: flex;
+    align-items: center;
+    gap: var(--mb-space-2);
+    color: var(--mb-fg2);
+  }
+
+  .sl-footer .mark {
+    opacity: 1;
+  }
+}

@@ -1,0 +1,149 @@
+/* Branding group (feature 009 T040, web half): #15 branding picker. The bundle wraps this file in
+   @layer components. Tiles show the mark in each palette's own colours through fill attributes
+   (light and dark variants, swapped here), so no inline style is needed. */
+
+.brand-pick {
+  display: grid;
+  gap: var(--mb-space-6);
+  max-inline-size: var(--mb-reading-max);
+}
+
+.brand-pals {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.brand-pals > legend {
+  margin-block-end: var(--mb-space-2);
+  padding: 0;
+}
+
+.brand-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--mb-space-3);
+}
+
+@media (min-width: 1024px) {
+  .brand-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.pal {
+  position: relative;
+  display: block;
+}
+
+.pal-input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.pal-tile {
+  display: grid;
+  justify-items: center;
+  gap: var(--mb-space-2);
+  padding: var(--mb-space-4);
+  background-color: var(--mb-surface);
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-panel);
+  font-weight: var(--mb-body-strong-weight);
+  text-align: center;
+}
+
+.pal-dark {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .pal-light {
+    display: none;
+  }
+
+  :root:not([data-theme="light"]) .pal-dark {
+    display: block;
+  }
+}
+
+:root[data-theme="dark"] .pal-light {
+  display: none;
+}
+
+:root[data-theme="dark"] .pal-dark {
+  display: block;
+}
+
+/* Selected: a 2 px ring in the text colour (the padding gives the pixel back). */
+.pal-input:checked + .pal-tile {
+  padding: calc(var(--mb-space-4) - var(--mb-hair));
+  border-width: var(--mb-focus-width);
+  border-color: var(--mb-fg);
+}
+
+.pal-input:focus-visible + .pal-tile,
+[data-force~="focus"] .pal-input:checked + .pal-tile {
+  outline: var(--mb-focus-width) solid var(--mb-focus);
+  outline-offset: 2px;
+}
+
+.brand-faces {
+  max-inline-size: 24rem;
+}
+
+/* The live preview: school header, a primary button and a notice line. The picker's script sets
+   the --mb-* colour and font properties on this element when a tile or typeface is picked. */
+.brand-preview {
+  display: grid;
+  gap: var(--mb-space-3);
+  padding: var(--mb-space-4);
+  background-color: var(--mb-bg);
+  color: var(--mb-fg);
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-panel);
+  font-family: var(--mb-font);
+}
+
+.pv-head {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-3);
+  padding: var(--mb-space-3);
+  background-color: var(--mb-surface);
+  border-radius: var(--mb-radius-control);
+}
+
+.pv-name {
+  display: grid;
+}
+
+.pv-role {
+  color: var(--mb-fg2);
+}
+
+.pv-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-4);
+}
+
+.pv-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+}
+
+.pv-dot {
+  inline-size: 8px;
+  block-size: 8px;
+  flex: none;
+  background-color: var(--mb-second-ui);
+  border-radius: 50%;
+}

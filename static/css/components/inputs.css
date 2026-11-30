@@ -1,0 +1,343 @@
+/* Inputs group (feature 009 T046): #4 text field, #5 text area, #6 one-time code, #7 search,
+   #8 select, #40 field message. The bundle wraps this file in @layer components.
+   A wrapper with data-force="focus | loading" shows that state statically (/design). */
+
+.field {
+  display: grid;
+  gap: var(--mb-space-1);
+  align-content: start;
+  min-inline-size: 0;
+}
+
+.field-label {
+  display: block;
+  padding: 0;
+  color: var(--mb-fg);
+  font-size: var(--mb-caption-size);
+  font-weight: var(--mb-caption-weight);
+  line-height: var(--mb-caption-line);
+}
+
+/* The required marker is drawn, not worded; the input carries `required`. */
+.req::after {
+  content: "*";
+  margin-inline-start: var(--mb-space-1);
+  color: var(--mb-absent);
+}
+
+.field-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.field-input {
+  inline-size: 100%;
+  min-block-size: var(--mb-control);
+  padding-block: 0;
+  padding-inline: var(--mb-space-3);
+  background-color: var(--mb-bg);
+  color: var(--mb-fg);
+  border: var(--mb-hair) solid var(--mb-stone);
+  border-radius: var(--mb-radius-control);
+  font-family: inherit;
+  font-size: var(--mb-body-size);
+  line-height: var(--mb-body-line);
+  text-align: start;
+}
+
+/* Focus: a 2 px main border. The padding gives the pixel back, so nothing shifts. */
+.field-input:focus,
+[data-force~="focus"] .field-input {
+  padding-inline: calc(var(--mb-space-3) - var(--mb-hair));
+  border-width: var(--mb-focus-width);
+  border-color: var(--mb-main);
+  outline: none;
+}
+
+.field[data-invalid="true"] .field-input,
+.field-input[aria-invalid="true"] {
+  border-width: var(--mb-focus-width);
+  border-color: var(--mb-absent);
+  padding-inline: calc(var(--mb-space-3) - var(--mb-hair));
+}
+
+.field-input:disabled {
+  background-color: var(--mb-surface);
+  color: var(--mb-stone);
+  border-color: var(--mb-line);
+  cursor: not-allowed;
+}
+
+.field-input[readonly] {
+  background-color: var(--mb-surface);
+  border-color: transparent;
+}
+
+/* Email, phone, ID and URL fields read left to right inside right-to-left screens. */
+.field-input[dir="ltr"] {
+  text-align: start;
+}
+
+.field-input[data-mono="true"] {
+  font-family: var(--mb-font-mono);
+  font-size: var(--mb-mono-size);
+}
+
+.field[data-kind="time"] .field-input,
+.field[data-kind="number"] .field-input,
+.field[data-kind="amount"] .field-input {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The currency sits at the right end of a left-to-right number. */
+.field[data-kind="amount"] .field-wrap {
+  direction: ltr;
+}
+
+.field[data-kind="amount"] .field-input {
+  padding-inline-end: calc(var(--mb-space-3) + 3.5rem);
+}
+
+.field-suffix {
+  position: absolute;
+  inset-inline-end: var(--mb-space-3);
+  color: var(--mb-fg2);
+  font-size: var(--mb-small-size);
+  pointer-events: none;
+}
+
+/* Field message (#40). */
+.fmsg {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mb-space-1);
+  color: var(--mb-fg2);
+  font-size: var(--mb-small-size);
+  line-height: var(--mb-small-line);
+}
+
+.fmsg .icon {
+  margin-block-start: 3px;
+}
+
+.fmsg[data-kind="error"] {
+  color: var(--mb-absent);
+}
+
+/* Text area (#5): three lines, growing to eight, then it scrolls. */
+.field[data-kind="textarea"] .field-input {
+  display: block;
+  min-block-size: calc(3 * var(--mb-body-line) + 2 * var(--mb-space-2) + 2 * var(--mb-hair));
+  max-block-size: calc(8 * var(--mb-body-line) + 2 * var(--mb-space-2) + 2 * var(--mb-hair));
+  padding-block: var(--mb-space-2);
+  field-sizing: content;
+  overflow: auto;
+  resize: none;
+}
+
+.field-count {
+  color: var(--mb-fg2);
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+/* One-time code (#6): one input drawn as six 42 x 50 boxes, always left to right. The input sits
+   over the boxes and is spaced so that digit n lands in box n (a monospace face, 1ch per digit). */
+.code-boxes {
+  --code-box: 42px;
+  --code-gap: 6px;
+  position: relative;
+  display: flex;
+  gap: var(--code-gap);
+  inline-size: calc(6 * var(--code-box) + 5 * var(--code-gap));
+  max-inline-size: 100%;
+}
+
+.code-box {
+  inline-size: var(--code-box);
+  block-size: 50px;
+  flex: none;
+  background-color: var(--mb-bg);
+  border: var(--mb-hair) solid var(--mb-stone);
+  border-radius: var(--mb-radius-control);
+}
+
+.code-input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  inline-size: 100%;
+  padding-block: 0;
+  padding-inline-start: calc((var(--code-box) - 1ch) / 2);
+  padding-inline-end: 0;
+  background: transparent;
+  color: var(--mb-fg);
+  border: 0;
+  outline: none;
+  caret-color: var(--mb-main);
+  font-family: var(--mb-font-mono);
+  font-size: 24px;
+  line-height: 50px;
+  letter-spacing: calc(var(--code-box) + var(--code-gap) - 1ch);
+  text-align: start;
+}
+
+/* The input comes first in the markup so the boxes can follow its state. */
+.code-input:focus ~ .code-box,
+[data-force~="focus"] .code-box {
+  border-width: var(--mb-focus-width);
+  border-color: var(--mb-main);
+}
+
+/* With forms.js, only the box being typed into is highlighted. */
+.code-boxes[data-pos] .code-input:focus ~ .code-box {
+  border-width: var(--mb-hair);
+  border-color: var(--mb-stone);
+}
+
+.code-boxes[data-pos="0"] .code-input:focus ~ .code-box:nth-of-type(1),
+.code-boxes[data-pos="1"] .code-input:focus ~ .code-box:nth-of-type(2),
+.code-boxes[data-pos="2"] .code-input:focus ~ .code-box:nth-of-type(3),
+.code-boxes[data-pos="3"] .code-input:focus ~ .code-box:nth-of-type(4),
+.code-boxes[data-pos="4"] .code-input:focus ~ .code-box:nth-of-type(5),
+.code-boxes[data-pos="5"] .code-input:focus ~ .code-box:nth-of-type(6) {
+  border-width: var(--mb-focus-width);
+  border-color: var(--mb-main);
+}
+
+.code[data-invalid="true"] .code-box,
+.code[data-invalid="true"] .code-input:focus ~ .code-box {
+  border-width: var(--mb-focus-width);
+  border-color: var(--mb-absent);
+}
+
+.code[data-locked="true"] .code-box {
+  background-color: var(--mb-surface);
+  border-color: var(--mb-line);
+}
+
+.code-input:disabled {
+  color: var(--mb-stone);
+  cursor: not-allowed;
+}
+
+.code-resend {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--mb-target);
+}
+
+/* Search (#7): the icon at the start, a clear button at the end, a spinner while loading. */
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search-icon,
+.search-spin {
+  position: absolute;
+  inset-inline-start: var(--mb-space-3);
+  color: var(--mb-fg2);
+  pointer-events: none;
+}
+
+.search-icon {
+  display: inline-flex;
+}
+
+.search-spin {
+  display: none;
+  inline-size: var(--mb-icon-md);
+  block-size: var(--mb-icon-md);
+  border: 2px solid var(--mb-main);
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: search-spin 0.8s linear infinite;
+}
+
+.search.htmx-request .search-icon,
+[data-force~="loading"] .search-icon {
+  display: none;
+}
+
+.search.htmx-request .search-spin,
+[data-force~="loading"] .search-spin {
+  display: block;
+}
+
+@keyframes search-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.search-input {
+  inline-size: 100%;
+  min-block-size: var(--mb-control);
+  padding-block: 0;
+  padding-inline-start: calc(var(--mb-space-3) + var(--mb-icon-md) + var(--mb-space-2));
+  padding-inline-end: var(--mb-target);
+  background-color: var(--mb-bg);
+  color: var(--mb-fg);
+  border: var(--mb-hair) solid var(--mb-stone);
+  border-radius: var(--mb-radius-control);
+  font-family: inherit;
+  font-size: var(--mb-body-size);
+  line-height: var(--mb-body-line);
+  appearance: none;
+}
+
+.search-input::-webkit-search-cancel-button,
+.search-input::-webkit-search-decoration {
+  appearance: none;
+  display: none;
+}
+
+.search-input::placeholder {
+  color: var(--mb-fg2);
+  opacity: 1;
+}
+
+.search-input:focus,
+[data-force~="focus"] .search-input {
+  padding-inline-start: calc(var(--mb-space-3) + var(--mb-icon-md) + var(--mb-space-2) - var(--mb-hair));
+  border-width: var(--mb-focus-width);
+  border-color: var(--mb-main);
+  outline: none;
+}
+
+.search-clear {
+  position: absolute;
+  inset-inline-end: 0;
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--mb-target);
+  block-size: var(--mb-target);
+  padding: 0;
+  background: transparent;
+  color: var(--mb-fg2);
+  border: 0;
+  border-radius: var(--mb-radius-control);
+}
+
+.search-clear:active {
+  background-color: var(--mb-surface);
+}
+
+/* Select (#8): a native <select> with its own chevron at the end. */
+.select-wrap .field-input {
+  appearance: none;
+  padding-inline-end: calc(var(--mb-space-3) + var(--mb-icon-md) + var(--mb-space-2));
+  text-overflow: ellipsis;
+}
+
+.select-chevron {
+  position: absolute;
+  inset-inline-end: var(--mb-space-3);
+  display: inline-flex;
+  color: var(--mb-fg2);
+  pointer-events: none;
+}

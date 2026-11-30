@@ -1,0 +1,72 @@
+{% extends "layouts/base.html" %}
+{% import "components/actions.html" as ui %}
+{% block head %}<link rel="stylesheet" href="/css/design.css"><link rel="stylesheet" href="/css/design-forms.css"><script src="/js/forms.js" defer></script>{% endblock %}
+{% block content %}
+{% include "design/_chrome.html" %}
+<div class="ref-page" data-group="actions">
+  <h1 class="t-display">الأزرار والروابط</h1>
+  <p class="t-body">الأزرار (#1) وأزرار الأيقونات (#2) والروابط (#3). تُعرض الحالات الساكنة كما هي، وتُحاكى حالات الضغط والتمرير والتركيز بالسمة <bdi class="ltr">data-force</bdi> على غلاف العيّنة فقط.</p>
+
+  <section class="spec-sec" id="button" aria-labelledby="button-h">
+    <h2 class="t-title" id="button-h">زر · <bdi class="ltr">#1 Button</bdi></h2>
+    <p class="t-body">يبدأ إجراءً. زر أساسي واحد لكل منطقة في الشاشة. الأسماء بصيغة المصدر.</p>
+
+    <h3 class="t-heading">الأنواع</h3>
+    <div class="spec-grid">
+      <figure class="spec"><div class="spec-demo">{% call ui::button("إرسال", "primary") %}{% endcall %}</div><figcaption><bdi class="ltr">primary · rest</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo">{% call ui::button("إلغاء", "secondary") %}{% endcall %}</div><figcaption><bdi class="ltr">secondary · rest</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo">{% call ui::button("عرض الكل", "quiet") %}{% endcall %}</div><figcaption><bdi class="ltr">quiet · rest</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo">{% call ui::button("إنهاء الوصاية", "danger") %}{% endcall %}</div><figcaption><bdi class="ltr">danger · rest</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo">{% call ui::button("تأكيد الإنهاء", "danger-fill") %}{% endcall %}</div><figcaption><bdi class="ltr">danger-fill · confirm of a destructive dialog</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo">{% call ui::button("متابعة", "ink") %}{% endcall %}</div><figcaption><bdi class="ltr">ink · outside a school</bdi></figcaption></figure>
+    </div>
+
+    <h3 class="t-heading">الحالات</h3>
+    <div class="spec-grid">
+      {% for v in ["primary", "secondary", "quiet", "danger", "danger-fill"] %}
+      <figure class="spec"><div class="spec-demo" data-force="pressed">{% call ui::button("حفظ", v) %}{% endcall %}</div><figcaption><bdi class="ltr">{{ v }} · pressed</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo" data-force="focus">{% call ui::button("حفظ", v) %}{% endcall %}</div><figcaption><bdi class="ltr">{{ v }} · focus</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo">{% call ui::button("حفظ", v, "button", "", "default", false, true) %}{% endcall %}</div><figcaption><bdi class="ltr">{{ v }} · disabled</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo">{% call ui::button("حفظ", v, "button", "", "default", true) %}{% endcall %}</div><figcaption><bdi class="ltr">{{ v }} · loading</bdi></figcaption></figure>
+      {% endfor %}
+      <figure class="spec"><div class="spec-demo" data-force="hover">{% call ui::button("حفظ", "primary") %}{% endcall %}</div><figcaption><bdi class="ltr">primary · hover (pointer only)</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo">{% call ui::button("حفظ", "primary", "button", "", "default", false, false, true) %}{% endcall %}</div><figcaption><bdi class="ltr">aria-disabled · stays focusable</bdi></figcaption></figure>
+    </div>
+
+    <h3 class="t-heading">أيقونة وحجم</h3>
+    <div class="spec-grid">
+      <figure class="spec"><div class="spec-demo">{% call ui::button("إرسال", "primary", "button", "send") %}{% endcall %}</div><figcaption><bdi class="ltr">start icon (send, mirrored)</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo">{% call ui::button("تحميل", "secondary", "button", "download") %}{% endcall %}</div><figcaption><bdi class="ltr">start icon (download)</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::button("تأكيد الاطّلاع", "primary", "button", "", "wide") %}{% endcall %}</div><figcaption><bdi class="ltr">size wide (phone footers)</bdi></figcaption></figure>
+    </div>
+  </section>
+
+  <section class="spec-sec" id="icon-button" aria-labelledby="icon-button-h">
+    <h2 class="t-title" id="icon-button-h">زر أيقونة · <bdi class="ltr">#2 Icon button</bdi></h2>
+    <p class="t-body">إجراء مضغوط في الترويسات والصفوف. الاسم المقروء إلزامي، والأيقونة نفسها مخفية عن قارئ الشاشة. أيقونتا الرجوع والإرسال تنعكسان في الاتجاه من اليمين إلى اليسار.</p>
+    <div class="spec-grid">
+      <figure class="spec"><div class="spec-demo">{% call ui::icon_button("x", "إغلاق") %}{% endcall %}{% call ui::icon_button("ellipsis", "المزيد") %}{% endcall %}{% call ui::icon_button("search", "بحث") %}{% endcall %}</div><figcaption><bdi class="ltr">plain · rest</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo">{% call ui::icon_button("arrow-left", "رجوع") %}{% endcall %}{% call ui::icon_button("send", "إرسال") %}{% endcall %}</div><figcaption><bdi class="ltr">mirrored in RTL: arrow-left, send</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo">{% call ui::icon_button("check", "تم") %}{% endcall %}{% call ui::icon_button("clock", "الوقت") %}{% endcall %}</div><figcaption><bdi class="ltr">not mirrored: check, clock</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo" data-force="pressed">{% call ui::icon_button("bell", "الإشعارات") %}{% endcall %}</div><figcaption><bdi class="ltr">plain · pressed</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo" data-force="focus">{% call ui::icon_button("bell", "الإشعارات") %}{% endcall %}</div><figcaption><bdi class="ltr">plain · focus</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo">{% call ui::icon_button("bell", "الإشعارات", "", "plain", "", true) %}{% endcall %}</div><figcaption><bdi class="ltr">plain · disabled</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo">{% call ui::icon_button("inbox", "الرسائل، 3 غير مقروءة", "", "plain", "3") %}{% endcall %}</div><figcaption><bdi class="ltr">with count badge</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo">{% call ui::icon_button("house", "الرئيسية", "/design") %}{% endcall %}</div><figcaption><bdi class="ltr">as a link (href)</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo"><div class="spec-bar">{% call ui::icon_button("menu", "القائمة", "", "on_main") %}{% endcall %}{% call ui::icon_button("bell", "الإشعارات", "", "on_main") %}{% endcall %}</div></div><figcaption><bdi class="ltr">on_main · on a school-coloured surface</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo"><div class="spec-bar" data-force="pressed">{% call ui::icon_button("bell", "الإشعارات", "", "on_main") %}{% endcall %}</div></div><figcaption><bdi class="ltr">on_main · pressed</bdi></figcaption></figure>
+    </div>
+  </section>
+
+  <section class="spec-sec" id="link" aria-labelledby="link-h">
+    <h2 class="t-title" id="link-h">رابط · <bdi class="ltr">#3 Link</bdi></h2>
+    <p class="t-body">للتنقل داخل النص أو «عرض الكل» الهادئ. لون النص الرئيس مع خط تحتي بسمك 1 بكسل وبُعد 4 بكسل.</p>
+    <div class="spec-grid">
+      <figure class="spec"><p class="t-body">اطّلع على {% call ui::link("/design", "جدول الحصص") %}{% endcall %} قبل الغد.</p><figcaption><bdi class="ltr">rest, in running text</bdi></figcaption></figure>
+      <figure class="spec"><p class="t-body" data-force="hover">اطّلع على {% call ui::link("/design", "جدول الحصص") %}{% endcall %} قبل الغد.</p><figcaption><bdi class="ltr">hover (thicker underline)</bdi></figcaption></figure>
+      <figure class="spec"><p class="t-body" data-force="focus">اطّلع على {% call ui::link("/design", "جدول الحصص") %}{% endcall %} قبل الغد.</p><figcaption><bdi class="ltr">focus</bdi></figcaption></figure>
+      <figure class="spec"><p class="t-body">اتصل بالمكتب على <a href="/design">الدعم</a> للمساعدة.</p><figcaption><bdi class="ltr">a bare &lt;a&gt; in a paragraph looks the same</bdi></figcaption></figure>
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,68 @@
+{# Choice inputs (feature 009 T047): #10 checkbox, #11 radio group, #12 switch, #13 segmented control.
+   Native inputs, restyled by static/css/components/choices.css; they work without JavaScript.
+   The whole row is the target. Every visible string is a parameter. #}
+{% import "components/actions.html" as ui %}
+{% import "components/inputs.html" as inputs %}
+
+{# #10 Checkbox. `indeterminate` is shown through data-indeterminate; forms.js also sets the DOM
+   property so assistive technology hears "mixed". The label is at the start of the row. #}
+{% macro checkbox(name, label, checked=false, indeterminate=false, disabled=false, error="", value="1", help="") %}
+<div class="choice-field"{% if !error.is_empty() %} data-invalid="true"{% endif %}>
+  <label class="check">
+    <input class="check-input" type="checkbox" name="{{ name }}" value="{{ value }}"
+      {%- if checked %} checked{% endif -%}
+      {%- if indeterminate %} data-indeterminate="true"{% endif -%}
+      {%- if disabled %} disabled{% endif -%}
+      {%- if !error.is_empty() %} aria-invalid="true"{% endif -%}
+      {%- if !help.is_empty() || !error.is_empty() %} aria-describedby="{% if !help.is_empty() %}{{ name }}-help{% endif %}{% if !help.is_empty() && !error.is_empty() %} {% endif %}{% if !error.is_empty() %}{{ name }}-error{% endif %}"{% endif %}>
+    <span class="check-mark" aria-hidden="true">{% call ui::sym("check", "sm") %}{% endcall %}{% call ui::sym("minus", "sm") %}{% endcall %}</span>
+    <span class="check-label">{{ label }}</span>
+  </label>
+  {%- if !help.is_empty() %}{% call inputs::field_message(name ~ "-help", "help", help) %}{% endcall %}{% endif %}
+  {%- if !error.is_empty() %}{% call inputs::field_message(name ~ "-error", "error", error) %}{% endcall %}{% endif %}
+</div>
+{% endmacro %}
+
+{# #11 Radio group: 2 to 5 visible options. `options` is a list of `ui_forms::Choice`; `value` is
+   the selected one. The fieldset is a radiogroup named by its legend. #}
+{% macro radio_group(name, legend, options, value="", error="", disabled=false) %}
+<fieldset class="radios" role="radiogroup"{% if !error.is_empty() %} data-invalid="true" aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}{% if disabled %} disabled{% endif %}>
+  <legend class="field-label">{{ legend }}</legend>
+  {%- for o in options %}
+  <label class="radio">
+    <input class="radio-input" type="radio" name="{{ name }}" value="{{ o.value }}"{% if o.value == value %} checked{% endif %}{% if o.disabled %} disabled{% endif %}>
+    <span class="radio-text"><span class="radio-label">{{ o.label }}</span>{% if !o.hint.is_empty() %}<span class="radio-hint t-small">{{ o.hint }}</span>{% endif %}</span>
+  </label>
+  {%- endfor %}
+  {%- if !error.is_empty() %}{% call inputs::field_message(name ~ "-error", "error", error) %}{% endcall %}{% endif %}
+</fieldset>
+{% endmacro %}
+
+{# #12 Switch: a setting that applies immediately. The label is at the start, the track at the
+   end; on means the thumb is at the end edge (left in Arabic). #}
+{% macro switch(name, label, checked=false, disabled=false, help="") %}
+<div class="choice-field">
+  <label class="switch">
+    <input class="switch-input" type="checkbox" role="switch" name="{{ name }}" value="1"
+      {%- if checked %} checked{% endif -%}
+      {%- if disabled %} disabled{% endif -%}
+      {%- if !help.is_empty() %} aria-describedby="{{ name }}-help"{% endif %}>
+    <span class="switch-label">{{ label }}</span>
+  </label>
+  {%- if !help.is_empty() %}{% call inputs::field_message(name ~ "-help", "help", help) %}{% endcall %}{% endif %}
+</div>
+{% endmacro %}
+
+{# #13 Segmented control: 2 to 4 mutually exclusive views or filters. Radio inputs drawn as
+   segments in a radiogroup; the legend is the accessible name (visually hidden unless
+   `show_legend`). #}
+{% macro segmented(name, legend, options, value="", show_legend=false, disabled=false) %}
+<fieldset class="seg" role="radiogroup"{% if disabled %} disabled{% endif %}>
+  <legend class="{% if show_legend %}field-label{% else %}visually-hidden{% endif %}">{{ legend }}</legend>
+  <span class="seg-track">
+    {%- for o in options %}
+    <label class="seg-item"><input class="seg-input" type="radio" name="{{ name }}" value="{{ o.value }}"{% if o.value == value %} checked{% endif %}{% if o.disabled %} disabled{% endif %}><span class="seg-text">{{ o.label }}</span></label>
+    {%- endfor %}
+  </span>
+</fieldset>
+{% endmacro %}

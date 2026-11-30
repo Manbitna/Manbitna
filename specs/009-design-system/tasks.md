@@ -109,20 +109,20 @@ typefaces show only their own look; outside a school everything is ink.
 
 ### Tests for User Story 1 ⚠️
 
-- [ ] T031 [P] [US1] Playwright test `tests/e2e/design/school-look.spec.ts`: `/design?palette=sidr&typeface=readex_pro` versus `nour`/`rubik`, checking the computed colours of the primary button, selected tab, unread dot and mark, and the font family; the same page with no palette is all ink (D3, D4)
+- [x] T031 [P] [US1] Playwright test `tests/e2e/design/school-look.spec.ts`: `/design?palette=sidr&typeface=readex_pro` versus `nour`/`rubik`, checking the computed colours of the primary button, selected tab, unread dot and mark, and the font family; the same page with no palette is all ink (D3, D4)
 - [ ] T032 [P] [US1] Paparazzi test `android/app/src/test/java/com/manbitna/app/showcase/SchoolLookTest.kt` rendering the header, a button and the mark for sidr/readex_pro and nour/rubik (D3)
 
 ### Implementation for User Story 1
 
-- [ ] T033 [P] [US1] Web mark (#27: `manbitna`, `school`, `logo`, `lockup_ar`, `lockup_lat`; one colour below 24 px) in `crates/app/templates/components/brand.html` with styles in `static/css/components/brand.css`
+- [x] T033 [P] [US1] Web mark (#27: `manbitna`, `school`, `logo`, `lockup_ar`, `lockup_lat`; one colour below 24 px) in `crates/app/templates/components/brand.html` with styles in `static/css/components/brand.css`
 - [ ] T034 [P] [US1] Android `MbMark` (#27) in `android/app/src/main/java/com/manbitna/app/ui/components/Brand.kt`
-- [ ] T035 [P] [US1] Web button (#1) with all variants and states in `crates/app/templates/components/actions.html` and `static/css/components/actions.css`
+- [x] T035 [P] [US1] Web button (#1) with all variants and states in `crates/app/templates/components/actions.html` and `static/css/components/actions.css`
 - [ ] T036 [P] [US1] Android `MbButton` (#1) in `android/app/src/main/java/com/manbitna/app/ui/components/Actions.kt`
 - [ ] T037 [US1] Web school header (#16) and tabs (#18) in `crates/app/templates/components/navigation.html` with `static/css/components/navigation.css` (web done; Android pending SDK)
 - [ ] T038 [US1] Android `MbSchoolHeader` (#16) and `MbTabs` (#18) in `android/app/src/main/java/com/manbitna/app/ui/components/Navigation.kt`
 - [ ] T039 [P] [US1] Web and Android count badge (#25) in `crates/app/templates/components/content.html` and `android/.../ui/components/Content.kt` (web done; Android pending SDK)
-- [ ] T040 [US1] Branding picker (#15), web in `crates/app/templates/components/branding.html` and Android `MbBrandingPicker` in `android/.../ui/components/Branding.kt`. It offers only palettes with data-model.md `Palette.status` = `offered` (plus the school's current one) and both typefaces (data-model.md `Typeface.id`), with a live preview
-- [ ] T041 [US1] Add the `school-look` section to `/design` (`crates/app/templates/design/school.html`) and the Showcase, driven by the `palette`/`typeface` query switches and leaving both unset for the "outside a school" view. Reading them from the school row (data-model.md `schools.palette_id`, `schools.typeface`) belongs to 001 T057
+- [ ] T040 [US1] Branding picker (#15), web in `crates/app/templates/components/branding.html` and Android `MbBrandingPicker` in `android/.../ui/components/Branding.kt`. It offers only palettes with data-model.md `Palette.status` = `offered` (plus the school's current one) and both typefaces (data-model.md `Typeface.id`), with a live preview (web done; Android pending SDK)
+- [ ] T041 [US1] Add the `school-look` section to `/design` (`crates/app/templates/design/school.html`) and the Showcase, driven by the `palette`/`typeface` query switches and leaving both unset for the "outside a school" view. Reading them from the school row (data-model.md `schools.palette_id`, `schools.typeface`) belongs to 001 T057 (web done; Android pending SDK)
 
 **Checkpoint**: US1 is demonstrable on `/design` and in the Showcase.
 
@@ -144,10 +144,10 @@ suites green; RTL details correct.
 
 ### Implementation for User Story 2 (web)
 
-- [ ] T045 [P] [US2] Web icon button (#2) and link (#3) in `crates/app/templates/components/actions.html`
-- [ ] T046 [P] [US2] Web inputs #4 text field (incl. `ltr`, `number`, `amount`), #5 text area, #6 one-time code, #7 search, #8 select, #40 field message, in `crates/app/templates/components/inputs.html` and `static/css/components/inputs.css`
-- [ ] T047 [P] [US2] Web choice inputs #10 checkbox, #11 radio group, #12 switch, #13 segmented control, in `crates/app/templates/components/choices.html` and `static/css/components/choices.css`
-- [ ] T048 [P] [US2] Web date picker #9, with the calendar island `static/js/date-picker.js` (school weekends, Hijri under Gregorian, month-name style; native input fallback), in `crates/app/templates/components/date.html`
+- [x] T045 [P] [US2] Web icon button (#2) and link (#3) in `crates/app/templates/components/actions.html`
+- [x] T046 [P] [US2] Web inputs #4 text field (incl. `ltr`, `number`, `amount`), #5 text area, #6 one-time code, #7 search, #8 select, #40 field message, in `crates/app/templates/components/inputs.html` and `static/css/components/inputs.css`
+- [x] T047 [P] [US2] Web choice inputs #10 checkbox, #11 radio group, #12 switch, #13 segmented control, in `crates/app/templates/components/choices.html` and `static/css/components/choices.css`
+- [x] T048 [P] [US2] Web date picker #9, with the calendar island `static/js/date-picker.js` (school weekends, Hijri under Gregorian, month-name style; native input fallback), in `crates/app/templates/components/date.html`
 - [x] T049 [P] [US2] Web attendance control #14 in `crates/app/templates/components/attendance.html` and `static/css/components/attendance.css` (radio semantics; shape and word per data-model.md Status colours)
 - [x] T050 [P] [US2] Web navigation #17 context switcher, #19 bottom tab bar, #20 side navigation, #21 page header, in `crates/app/templates/components/navigation.html`
 - [x] T051 [P] [US2] Web content #22 list row, #23 section header, #24 status chip, #26 avatar, #30 details list, #31 data table (sticky header, `aria-sort`, list fallback below 600 px), in `crates/app/templates/components/content.html` and `static/css/components/content.css`
@@ -168,7 +168,7 @@ suites green; RTL details correct.
 
 ### Reference
 
-- [ ] T063 [US2] Component pages in `crates/app/templates/design/components/*.html` (one per group, every component in every state) and the matching Showcase screens in `android/app/src/debug/java/com/manbitna/app/showcase/` (web done for attendance, navigation, content, messages and feedback; Android Showcase pending SDK)
+- [ ] T063 [US2] Component pages in `crates/app/templates/design/components/*.html` (one per group, every component in every state) and the matching Showcase screens in `android/app/src/debug/java/com/manbitna/app/showcase/` (web done for every group; Android Showcase pending SDK)
 
 **Checkpoint**: the parity checker is green, the visual suites have approved baselines, and
 `/design` and the Showcase cover all 40 components.

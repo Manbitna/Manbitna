@@ -1,0 +1,60 @@
+{% extends "layouts/base.html" %}
+{% import "components/choices.html" as ui %}
+{% block head %}<link rel="stylesheet" href="/css/design.css"><link rel="stylesheet" href="/css/design-forms.css"><script src="/js/forms.js" defer></script>{% endblock %}
+{% block content %}
+{% include "design/_chrome.html" %}
+<div class="ref-page" data-group="choices">
+  <h1 class="t-display">عناصر الاختيار</h1>
+  <p class="t-body">مربع الاختيار (#10) والاختيار الواحد (#11) ومفتاح التشغيل (#12) والمفاتيح المجزّأة (#13). كلها عناصر أصلية بتنسيق مخصّص، والصف كله هدف اللمس. تُحاكى حالة التركيز بالسمة <bdi class="ltr">data-force</bdi> على غلاف العيّنة فقط.</p>
+
+  <section class="spec-sec" id="checkbox" aria-labelledby="checkbox-h">
+    <h2 class="t-title" id="checkbox-h">مربع اختيار · <bdi class="ltr">#10 Checkbox</bdi></h2>
+    <p class="t-body">خيارات مستقلة أو تحديد متعدد في القوائم. الاسم عند بداية الصف والمربع عند نهايته.</p>
+    <div class="spec-grid">
+      <figure class="spec"><div class="spec-demo stack">{% call ui::checkbox("cb_off", "تذكّرني على هذا الجهاز") %}{% endcall %}</div><figcaption><bdi class="ltr">unchecked</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::checkbox("cb_on", "تذكّرني على هذا الجهاز", true) %}{% endcall %}</div><figcaption><bdi class="ltr">checked</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::checkbox("cb_mixed", "تحديد كل الطلاب", false, true) %}{% endcall %}</div><figcaption><bdi class="ltr">indeterminate</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack" data-force="focus">{% call ui::checkbox("cb_focus", "تذكّرني على هذا الجهاز", true) %}{% endcall %}</div><figcaption><bdi class="ltr">focus</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::checkbox("cb_dis", "تذكّرني على هذا الجهاز", false, false, true) %}{% endcall %}</div><figcaption><bdi class="ltr">disabled · unchecked</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::checkbox("cb_dis_on", "تذكّرني على هذا الجهاز", true, false, true) %}{% endcall %}</div><figcaption><bdi class="ltr">disabled · checked</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::checkbox("cb_err", "أوافق على شروط الاستخدام", false, false, false, "وافق على الشروط للمتابعة") %}{% endcall %}</div><figcaption><bdi class="ltr">error</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::checkbox("cb_help", "إشعارات الغياب", true, false, false, "", "1", "تصل إلى هاتف الوليّ فور التسجيل") %}{% endcall %}</div><figcaption><bdi class="ltr">with help</bdi></figcaption></figure>
+    </div>
+  </section>
+
+  <section class="spec-sec" id="radio" aria-labelledby="radio-h">
+    <h2 class="t-title" id="radio-h">اختيار واحد · <bdi class="ltr">#11 Radio group</bdi></h2>
+    <p class="t-body">اختيار واحد بين اثنين إلى خمسة خيارات ظاهرة. المختار نقطة باللون الرئيس داخل حلقة بالون نفسه.</p>
+    <div class="spec-grid">
+      <figure class="spec"><div class="spec-demo stack">{% call ui::radio_group("r_rest", "الجهة المسدِّدة", payers, "father") %}{% endcall %}</div><figcaption><bdi class="ltr">selected + hint + disabled option</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack" data-force="focus">{% call ui::radio_group("r_focus", "الجهة المسدِّدة", payers, "mother") %}{% endcall %}</div><figcaption><bdi class="ltr">focus (the selected option)</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::radio_group("r_err", "الجهة المسدِّدة", payers, "", "اختر الجهة المسدِّدة") %}{% endcall %}</div><figcaption><bdi class="ltr">error</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::radio_group("r_dis", "الجهة المسدِّدة", payers, "guardian", "", true) %}{% endcall %}</div><figcaption><bdi class="ltr">disabled group</bdi></figcaption></figure>
+    </div>
+  </section>
+
+  <section class="spec-sec" id="switch" aria-labelledby="switch-h">
+    <h2 class="t-title" id="switch-h">مفتاح تشغيل · <bdi class="ltr">#12 Switch</bdi></h2>
+    <p class="t-body">إعدادات تُطبَّق فورًا. وضع «تشغيل» عند نهاية المسار، أي إلى اليسار في العربية.</p>
+    <div class="spec-grid">
+      <figure class="spec"><div class="spec-demo stack">{% call ui::switch("sw_on", "الإشعارات الفورية", true) %}{% endcall %}</div><figcaption><bdi class="ltr">on · thumb at the end (left in Arabic)</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::switch("sw_off", "الإشعارات الفورية") %}{% endcall %}</div><figcaption><bdi class="ltr">off · thumb at the start (right in Arabic)</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack" data-force="focus">{% call ui::switch("sw_focus", "الإشعارات الفورية", true) %}{% endcall %}</div><figcaption><bdi class="ltr">focus</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::switch("sw_dis", "الإشعارات الفورية", false, true) %}{% endcall %}</div><figcaption><bdi class="ltr">disabled · off</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::switch("sw_dis_on", "الإشعارات الفورية", true, true) %}{% endcall %}</div><figcaption><bdi class="ltr">disabled · on</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::switch("sw_help", "المظهر الداكن", false, false, "يتبع إعداد الجهاز ما لم تختر غير ذلك") %}{% endcall %}</div><figcaption><bdi class="ltr">with help</bdi></figcaption></figure>
+    </div>
+  </section>
+
+  <section class="spec-sec" id="segmented" aria-labelledby="segmented-h">
+    <h2 class="t-title" id="segmented-h">مفاتيح مجزّأة · <bdi class="ltr">#13 Segmented control</bdi></h2>
+    <p class="t-body">من اثنين إلى أربعة خيارات متنافية (يوم أو أسبوع، الابن الأول أو الثاني). المحدَّد بخلفية النص الأساسي.</p>
+    <div class="spec-grid">
+      <figure class="spec"><div class="spec-demo stack">{% call ui::segmented("sg_rest", "طريقة العرض", views, "week") %}{% endcall %}</div><figcaption><bdi class="ltr">selected</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::segmented("sg_legend", "طريقة العرض", views, "day", true) %}{% endcall %}</div><figcaption><bdi class="ltr">with visible legend</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack" data-force="pressed focus">{% call ui::segmented("sg_focus", "طريقة العرض", views, "month") %}{% endcall %}</div><figcaption><bdi class="ltr">pressed (others) + focus (selected)</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::segmented("sg_dis", "طريقة العرض", views, "day", false, true) %}{% endcall %}</div><figcaption><bdi class="ltr">disabled</bdi></figcaption></figure>
+    </div>
+  </section>
+</div>
+{% endblock %}

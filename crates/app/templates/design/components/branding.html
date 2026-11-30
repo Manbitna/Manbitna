@@ -1,0 +1,20 @@
+{% extends "layouts/base.html" %}
+{% import "components/branding.html" as ui %}
+{% block head %}<link rel="stylesheet" href="/css/design.css"><link rel="stylesheet" href="/css/design-forms.css"><script src="/js/branding.js" defer></script>{% endblock %}
+{% block content %}
+{% include "design/_chrome.html" %}
+<div class="ref-page" data-group="branding">
+  <h1 class="t-display">اختيار هوية المدرسة</h1>
+  <p class="t-body">منتقي الهوية (#15) في إعدادات المدرسة: اختيار لوحة لونية وخط من الفهرس المنتقى فقط، مع معاينة فورية للترويسة والزر والإشعار. لا يوجد حقل لكتابة لون أو رفع خط. في المرجع يحفظ الزر الاختيار عبر مفاتيح الصفحة بدل إرسال النموذج.</p>
+
+  <section class="spec-sec" id="picker" aria-labelledby="picker-h">
+    <h2 class="t-title" id="picker-h">مدرسة لها لوحة وخط (اللوحة الحالية هي لوحة هذه الصفحة)</h2>
+    {% call ui::branding_picker(current) %}{% endcall %}
+  </section>
+
+  <section class="spec-sec" id="picker-new" aria-labelledby="picker-new-h">
+    <h2 class="t-title" id="picker-new-h">مدرسة لم تختر بعد (لا لوحة محدّدة)</h2>
+    {% call ui::branding_picker(fresh) %}{% endcall %}
+  </section>
+</div>
+{% endblock %}

@@ -36,6 +36,7 @@ pub fn routes() -> Router<Config> {
         .route("/design/space", get(space))
         .route("/design/icons", get(icons))
         .merge(ui_pages::routes())
+        .merge(crate::design_forms::routes())
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -99,7 +100,7 @@ impl Switches {
         }
     }
 
-    fn layout(&self, title: &str, nonce: String) -> Layout {
+    pub(crate) fn layout(&self, title: &str, nonce: String) -> Layout {
         let mut l = Layout::arabic(
             format!("{title} · مرجع التصميم"),
             nonce,
@@ -128,7 +129,7 @@ pub struct SwitchesView {
     pub query: String,
 }
 
-fn switches_view(action: &'static str, s: &Switches) -> SwitchesView {
+pub(crate) fn switches_view(action: &'static str, s: &Switches) -> SwitchesView {
     let mut palettes = vec![Opt {
         value: String::new(),
         label: "خارج المدارس (حبر)".into(),
@@ -581,7 +582,7 @@ struct IconsPage {
     icons: IconsData,
 }
 
-fn page<T: Template>(
+pub(crate) fn page<T: Template>(
     t: Result<T, String>,
     render: impl FnOnce(T) -> askama::Result<String>,
 ) -> Response {
@@ -598,7 +599,7 @@ fn page<T: Template>(
     }
 }
 
-fn parse(query: &HashMap<String, String>) -> Result<Switches, String> {
+pub(crate) fn parse(query: &HashMap<String, String>) -> Result<Switches, String> {
     Switches::parse(query)
 }
 

@@ -1,0 +1,96 @@
+{% extends "layouts/base.html" %}
+{% import "components/inputs.html" as ui %}
+{% block head %}<link rel="stylesheet" href="/css/design.css"><link rel="stylesheet" href="/css/design-forms.css"><script src="/js/forms.js" defer></script>{% endblock %}
+{% block content %}
+{% include "design/_chrome.html" %}
+<div class="ref-page" data-group="inputs">
+  <h1 class="t-display">حقول الإدخال</h1>
+  <p class="t-body">حقل نصي (#4) ومنطقة نص (#5) ورمز الدخول (#6) والبحث (#7) والقائمة (#8) ورسالة الحقل (#40). تُحاكى حالة التركيز بالسمة <bdi class="ltr">data-force</bdi> على غلاف العيّنة فقط.</p>
+
+  <section class="spec-sec" id="field" aria-labelledby="field-h">
+    <h2 class="t-title" id="field-h">حقل نصي · <bdi class="ltr">#4 Text field</bdi></h2>
+    <p class="t-body">اسم فوق الحقل لا يُستبدل بنص بديل، وتلميح اختياري تحته، ورسالة خطأ ترتبط بالحقل عبر <bdi class="ltr">aria-describedby</bdi>.</p>
+    <div class="spec-grid">
+      <figure class="spec"><div class="spec-demo stack">{% call ui::field("f_name", "اسم الطالب", "text", "أمين بن علي", "كما هو في شهادة الميلاد") %}{% endcall %}</div><figcaption><bdi class="ltr">text · rest + help</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack" data-force="focus">{% call ui::field("f_focus", "اسم الطالب", "text", "أمين") %}{% endcall %}</div><figcaption><bdi class="ltr">text · focus</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::field("f_err", "اسم الطالب", "text", "", "", "أدخل اسم الطالب كما في شهادة الميلاد", true) %}{% endcall %}</div><figcaption><bdi class="ltr">text · error + required</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::field("f_dis", "اسم الطالب", "text", "أمين بن علي", "", "", false, true) %}{% endcall %}</div><figcaption><bdi class="ltr">text · disabled</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::field("f_ro", "رقم التسجيل", "text", "2026-0142", "", "", false, false, true) %}{% endcall %}</div><figcaption><bdi class="ltr">text · readonly</bdi></figcaption></figure>
+    </div>
+
+    <h3 class="t-heading">يُقرأ من اليسار إلى اليمين داخل النص العربي</h3>
+    <div class="spec-grid">
+      <figure class="spec"><div class="spec-demo stack">{% call ui::field("f_mail", "البريد الإلكتروني", "ltr", "ahmed.benali@example.com", "سنرسل إليه رمز الدخول", "", true, false, false, "", "email", "email") %}{% endcall %}</div><figcaption><bdi class="ltr">ltr · email</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::field("f_mail_err", "البريد الإلكتروني", "ltr", "ahmed.benali@", "", "أدخل بريدًا إلكترونيًا صحيحًا، مثل name@example.com", false, false, false, "", "email", "email") %}{% endcall %}</div><figcaption><bdi class="ltr">ltr · error</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::field("f_phone", "رقم الهاتف", "ltr", "+213 555 01 23 45", "", "", false, false, false, "", "tel", "tel") %}{% endcall %}</div><figcaption><bdi class="ltr">ltr · phone</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::field("f_id", "المعرّف", "ltr", "ST-2026-0142", "", "", false, false, false, "", "", "off", true) %}{% endcall %}</div><figcaption><bdi class="ltr">ltr · mono ID</bdi></figcaption></figure>
+      <figure class="spec"><p class="t-body">راسل <bdi class="ltr">ahmed.benali@example.com</bdi> أو اتصل بـ <bdi class="ltr">+213 555 01 23 45</bdi> للمتابعة.</p><figcaption><bdi class="ltr">isolates inside running text</bdi></figcaption></figure>
+    </div>
+
+    <h3 class="t-heading">أرقام ومبالغ</h3>
+    <div class="spec-grid">
+      <figure class="spec"><div class="spec-demo stack">{% call ui::field("f_num", "عدد الأقساط", "number", "٣", "الأرقام الهندية تُقبل وتُخزَّن كأرقام لاتينية") %}{% endcall %}</div><figcaption><bdi class="ltr">number · Arabic-Indic digits accepted</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::field("f_amount", "المبلغ", "amount", "12500", "", "", false, false, false, "DA") %}{% endcall %}</div><figcaption><bdi class="ltr">amount · suffix, tabular digits</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::field("f_time", "وقت بداية الحصة", "time", "08:30", "بفارق خمس دقائق") %}{% endcall %}</div><figcaption><bdi class="ltr">time · 5-minute steps, LTR</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::field("f_time_err", "وقت نهاية الحصة", "time", "07:00", "", "يجب أن تنتهي الحصة بعد بدايتها") %}{% endcall %}</div><figcaption><bdi class="ltr">time · error</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::field("f_time_dis", "وقت بداية الحصة", "time", "08:30", "", "", false, true) %}{% endcall %}</div><figcaption><bdi class="ltr">time · disabled</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::field("f_amount_err", "المبلغ", "amount", "0", "", "أدخل مبلغًا أكبر من صفر", false, false, false, "DA") %}{% endcall %}</div><figcaption><bdi class="ltr">amount · error</bdi></figcaption></figure>
+    </div>
+  </section>
+
+  <section class="spec-sec" id="textarea" aria-labelledby="textarea-h">
+    <h2 class="t-title" id="textarea-h">نص متعدد الأسطر · <bdi class="ltr">#5 Text area</bdi></h2>
+    <p class="t-body">يبدأ بثلاثة أسطر ويكبر حتى ثمانية ثم يمرّر. العدّاد يظهر عند 80% من الحد. اتجاه النص يتبع المحتوى، فيُقرأ الرد الفرنسي من اليسار إلى اليمين.</p>
+    <div class="spec-grid wide">
+      <figure class="spec"><div class="spec-demo stack">{% call ui::textarea("t_reply", "ردّك", 200, "", "سيصل الرد إلى الإدارة فقط") %}{% endcall %}</div><figcaption><bdi class="ltr">rest + help + limit</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::textarea("t_count", "ردّك", 100, "شكرًا على التنبيه، سنوافيكم بالتفاصيل في أقرب وقت ممكن بإذن الله، ونرجو أن تكونوا بخير وعافية.") %}{% endcall %}</div><figcaption><bdi class="ltr">counter visible (above 80%)</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::textarea("t_fr", "ردّك", 0, "Merci pour l'information, nous reviendrons vers vous.") %}{% endcall %}</div><figcaption><bdi class="ltr">dir=auto · French reads LTR</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack" data-force="focus">{% call ui::textarea("t_focus", "السبب", 0, "") %}{% endcall %}</div><figcaption><bdi class="ltr">focus</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::textarea("t_err", "السبب", 0, "", "", "اكتب سببًا من ثلاثة أحرف على الأقل", true) %}{% endcall %}</div><figcaption><bdi class="ltr">error + required</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::textarea("t_dis", "السبب", 0, "تم التسجيل", "", "", false, true) %}{% endcall %}</div><figcaption><bdi class="ltr">disabled</bdi></figcaption></figure>
+    </div>
+  </section>
+
+  <section class="spec-sec" id="code" aria-labelledby="code-h">
+    <h2 class="t-title" id="code-h">رمز الدخول · <bdi class="ltr">#6 One-time code</bdi></h2>
+    <p class="t-body">حقل واحد بستة أرقام يُرسم صناديق، وترتيبه من اليسار إلى اليمين دائمًا. يقبل الأرقام الهندية ويحوّلها، ويقبل اللصق، ويُرسل النموذج عند اكتمال الرمز.</p>
+    <div class="spec-grid wide">
+      <figure class="spec"><div class="spec-demo stack">{% call ui::code_input("c_rest", "رمز الدخول", "رمز الدخول المكوّن من 6 أرقام", "", false, "", "", "إعادة الإرسال بعد 30 ثانية", "/design", false) %}{% endcall %}</div><figcaption><bdi class="ltr">rest + resend</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack" data-force="focus">{% call ui::code_input("c_focus", "رمز الدخول", "رمز الدخول المكوّن من 6 أرقام") %}{% endcall %}</div><figcaption><bdi class="ltr">focus (JS: only the current box)</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::code_input("c_err", "رمز الدخول", "رمز الدخول المكوّن من 6 أرقام", "الرمز غير صحيح، بقيت 3 محاولات") %}{% endcall %}</div><figcaption><bdi class="ltr">error</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::code_input("c_lock", "رمز الدخول", "رمز الدخول المكوّن من 6 أرقام", "", true, "تجاوزت عدد المحاولات، اطلب رمزًا جديدًا", "", "طلب رمز جديد", "/design") %}{% endcall %}</div><figcaption><bdi class="ltr">locked</bdi></figcaption></figure>
+    </div>
+  </section>
+
+  <section class="spec-sec" id="search" aria-labelledby="search-h">
+    <h2 class="t-title" id="search-h">بحث · <bdi class="ltr">#7 Search</bdi></h2>
+    <p class="t-body">الأيقونة عند البداية وزر المسح عند النهاية. تتحدّث النتائج بعد 250 مللي ثانية من التوقف عن الكتابة (<bdi class="ltr">hx-trigger="input changed delay:250ms"</bdi>). المطابقة بدون تشكيل ومع أشكال الحروف تتم في الخادم.</p>
+    <div class="spec-grid">
+      <figure class="spec"><div class="spec-demo stack">{% call ui::search("s_rest", "ابحث عن طالب أو فوج") %}{% endcall %}</div><figcaption><bdi class="ltr">rest</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::search("s_val", "ابحث عن طالب أو فوج", "#results", "/design/components/inputs", "أمين", "مسح البحث") %}{% endcall %}</div><figcaption><bdi class="ltr">with value + clear (htmx attributes)</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack" data-force="focus">{% call ui::search("s_focus", "ابحث عن طالب أو فوج") %}{% endcall %}</div><figcaption><bdi class="ltr">focus</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack" data-force="loading">{% call ui::search("s_load", "ابحث عن طالب أو فوج", "", "", "أمي") %}{% endcall %}</div><figcaption><bdi class="ltr">loading · spinner replaces the icon</bdi></figcaption></figure>
+    </div>
+  </section>
+
+  <section class="spec-sec" id="select" aria-labelledby="select-h">
+    <h2 class="t-title" id="select-h">قائمة اختيار · <bdi class="ltr">#8 Select</bdi></h2>
+    <p class="t-body">لأكثر من أربعة خيارات. على الويب عنصر <bdi class="ltr">&lt;select&gt;</bdi> أصلي، والهاتف يعرض قائمته الخاصة.</p>
+    <div class="spec-grid">
+      <figure class="spec"><div class="spec-demo stack">{% call ui::select("sel_rest", "الصف", grades, "g3", "اختر صف السنة الدراسية") %}{% endcall %}</div><figcaption><bdi class="ltr">rest + help</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack" data-force="focus">{% call ui::select("sel_focus", "الصف", grades, "") %}{% endcall %}</div><figcaption><bdi class="ltr">focus</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::select("sel_err", "الصف", grades, "", "", "اختر الصف", true) %}{% endcall %}</div><figcaption><bdi class="ltr">error + required</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::select("sel_dis", "الصف", grades, "g1", "", "", false, true) %}{% endcall %}</div><figcaption><bdi class="ltr">disabled</bdi></figcaption></figure>
+    </div>
+  </section>
+
+  <section class="spec-sec" id="message" aria-labelledby="message-h">
+    <h2 class="t-title" id="message-h">رسالة الحقل · <bdi class="ltr">#40 Field message</bdi></h2>
+    <p class="t-body">التلميح بلون النص الثانوي، والخطأ بلون «غائب» مع شكل الصليب، فلا يُعتمد على اللون وحده.</p>
+    <div class="spec-grid">
+      <figure class="spec"><div class="spec-demo stack">{% call ui::field_message("m_help", "help", "كما هو في شهادة الميلاد") %}{% endcall %}</div><figcaption><bdi class="ltr">help</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::field_message("m_err", "error", "أدخل بريدًا إلكترونيًا صحيحًا، مثل name@example.com") %}{% endcall %}</div><figcaption><bdi class="ltr">error</bdi></figcaption></figure>
+    </div>
+  </section>
+</div>
+{% endblock %}

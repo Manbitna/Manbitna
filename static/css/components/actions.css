@@ -1,0 +1,229 @@
+/* Actions group (feature 009 T035, T045): #1 button, #2 icon button, #3 link. The bundle wraps
+   this file in @layer components. Colours come from --mb-* only. A wrapper with
+   data-force="pressed | hover | focus" shows that state statically (the /design reference). */
+
+.btn {
+  --btn-bg: var(--mb-main);
+  --btn-fg: var(--mb-on-main);
+  --btn-bd: transparent;
+  --btn-bg-on: var(--mb-main-pressed);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mb-space-2);
+  min-block-size: var(--mb-control);
+  min-inline-size: var(--mb-control);
+  padding-block: 0;
+  padding-inline: var(--mb-space-5);
+  background-color: var(--btn-bg);
+  color: var(--btn-fg);
+  border: var(--mb-hair) solid var(--btn-bd);
+  border-radius: var(--mb-radius-control);
+  font-family: inherit;
+  font-size: var(--mb-body-size);
+  font-weight: var(--mb-body-strong-weight);
+  line-height: var(--mb-body-line);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--mb-dur-fast) var(--mb-ease),
+    border-color var(--mb-dur-fast) var(--mb-ease),
+    color var(--mb-dur-fast) var(--mb-ease);
+}
+
+.btn[data-variant="secondary"] {
+  --btn-bg: var(--mb-bg);
+  --btn-fg: var(--mb-fg);
+  --btn-bd: var(--mb-fg);
+  --btn-bg-on: var(--mb-surface);
+}
+
+.btn[data-variant="quiet"] {
+  --btn-bg: transparent;
+  --btn-fg: var(--mb-main-text);
+  --btn-bg-on: var(--mb-surface);
+}
+
+.btn[data-variant="danger"] {
+  --btn-bg: var(--mb-bg);
+  --btn-fg: var(--mb-absent);
+  --btn-bd: var(--mb-absent);
+  --btn-bg-on: var(--mb-surface);
+}
+
+/* The confirm button of a destructive dialog (#35). */
+.btn[data-variant="danger-fill"] {
+  --btn-bg: var(--mb-absent);
+  --btn-fg: var(--mb-on-status);
+  --btn-bg-on: color-mix(in srgb, var(--mb-absent) 82%, var(--mb-fg));
+}
+
+/* Screens outside a school: ink whatever the palette. */
+.btn[data-variant="ink"] {
+  --btn-bg: var(--mb-ink);
+  --btn-fg: var(--mb-bg);
+  --btn-bg-on: color-mix(in srgb, var(--mb-ink) 85%, var(--mb-bg));
+}
+
+.btn[data-size="wide"] {
+  inline-size: 100%;
+  min-block-size: var(--mb-control-lg);
+}
+
+.btn:active:not(:disabled, [aria-disabled="true"], [aria-busy="true"]),
+[data-force~="pressed"] .btn {
+  background-color: var(--btn-bg-on);
+}
+
+@media (hover: hover) {
+  .btn:hover:not(:disabled, [aria-disabled="true"], [aria-busy="true"]) {
+    background-color: var(--btn-bg-on);
+  }
+}
+
+[data-force~="hover"] .btn {
+  background-color: var(--btn-bg-on);
+}
+
+/* Quiet buttons underline their label on hover and focus. */
+.btn[data-variant="quiet"]:focus-visible .btn-label,
+[data-force~="hover"] .btn[data-variant="quiet"] .btn-label,
+[data-force~="focus"] .btn[data-variant="quiet"] .btn-label {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+@media (hover: hover) {
+  .btn[data-variant="quiet"]:hover:not(:disabled, [aria-disabled="true"]) .btn-label {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+
+[data-force~="focus"] .btn,
+[data-force~="focus"] .icon-btn {
+  outline: var(--mb-focus-width) solid var(--mb-focus);
+  outline-offset: 2px;
+}
+
+/* Disabled: surface fill, stone text. aria-disabled keeps the button discoverable. */
+.btn:disabled,
+.btn[aria-disabled="true"] {
+  --btn-bg: var(--mb-surface);
+  --btn-fg: var(--mb-stone);
+  --btn-bd: transparent;
+  cursor: not-allowed;
+}
+
+/* Loading: the label stays, a spinner replaces the icon, taps are ignored. */
+.btn[aria-busy="true"] {
+  cursor: progress;
+  pointer-events: none;
+}
+
+.btn-spin {
+  inline-size: var(--mb-icon-sm);
+  block-size: var(--mb-icon-sm);
+  flex: none;
+  border: 2px solid currentcolor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: btn-spin 0.8s linear infinite;
+}
+
+@keyframes btn-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Icon button: a 44 px square, a circle when pressed. */
+.icon-btn {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--mb-target);
+  block-size: var(--mb-target);
+  flex: none;
+  padding: 0;
+  background-color: transparent;
+  color: var(--mb-fg);
+  border: 0;
+  border-radius: var(--mb-radius-pill);
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--mb-dur-fast) var(--mb-ease);
+}
+
+.icon-btn[data-variant="on_main"] {
+  color: var(--mb-on-main);
+}
+
+.icon-btn:active:not(:disabled),
+[data-force~="pressed"] .icon-btn {
+  background-color: var(--mb-surface);
+}
+
+.icon-btn[data-variant="on_main"]:active:not(:disabled),
+[data-force~="pressed"] .icon-btn[data-variant="on_main"] {
+  background-color: var(--mb-main-pressed);
+}
+
+.icon-btn:disabled {
+  color: var(--mb-stone);
+  cursor: not-allowed;
+}
+
+.icon-btn-badge {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 2px;
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 18px;
+  block-size: 18px;
+  padding-inline: var(--mb-space-1);
+  background-color: var(--mb-second-ui);
+  color: var(--mb-on-status);
+  border-radius: var(--mb-radius-pill);
+  font-size: var(--mb-caption-size);
+  font-weight: var(--mb-caption-weight);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Link: main text colour, a 1 px underline 4 px away, thicker on hover and press. A bare <a> in a
+   paragraph gets the same look; anchors with their own class (navigation, buttons) do not. */
+.link,
+p > a:not([class]),
+li > a:not([class]) {
+  color: var(--mb-main-text);
+  text-decoration: underline;
+  text-decoration-thickness: var(--mb-hair);
+  text-underline-offset: 4px;
+}
+
+@media (hover: hover) {
+  .link:hover,
+  p > a:not([class]):hover,
+  li > a:not([class]):hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
+.link:active,
+p > a:not([class]):active,
+li > a:not([class]):active,
+[data-force~="pressed"] .link,
+[data-force~="hover"] .link {
+  text-decoration-thickness: 2px;
+}
+
+[data-force~="focus"] .link {
+  outline: var(--mb-focus-width) solid var(--mb-focus);
+  outline-offset: 2px;
+}

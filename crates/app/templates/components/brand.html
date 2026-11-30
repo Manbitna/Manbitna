@@ -1,0 +1,15 @@
+{# Brand (feature 009 T033): #27 mark. The geometry is the original kit's icon
+   (brand/Manbitna-Brand-Kit.zip, assets/gateway-mark.svg), two paths in a 64-unit box, cropped
+   here to their 50 x 45 extent (x 7..57, y 13..58). Do not redraw it.
+   kind:
+     manbitna   uncoloured: both parts in ink, whatever the school.
+     school     book in the school's main colour, page lines in its second colour (outside a
+                school both resolve to ink). One colour (main) below 24 px.
+     logo       the school's uploaded logo (`logo_url`), contained in a square of `size`.
+     lockup_ar  icon, then `text` (the Arabic wordmark), icon at the start (right) edge.
+     lockup_lat icon at the left, then `text` (the Latin wordmark); always left to right.
+   `label` is the accessible name; leave it empty when a visible name sits beside the mark. #}
+
+{% macro glyph(kind, size, book="", pages="") %}<svg class="mark" viewBox="7 13 50 45" width="{{ size }}" height="{{ size * 9 / 10 }}" data-kind="{{ kind }}"{% if size < 24 %} data-mono="true"{% endif %} aria-hidden="true" focusable="false"><path class="mark-book"{% if !book.is_empty() %} fill="{{ book }}"{% endif %} d="M7 13c9 0 17.2 4 23.5 10.1v5.1C25.1 31.7 21 36.3 21 42v8.1C16.9 47.4 12.2 46 7 46V13Zm50 0c-9 0-17.2 4-23.5 10.1v5.1C38.9 31.7 43 36.3 43 42v8.1C47.1 47.4 51.8 46 57 46V13Z"/><path class="mark-pages"{% if !pages.is_empty() %} fill="{{ pages }}"{% endif %} d="M7 50c5.2 0 9.9 1.5 14 4.4V58c-4.1-2.9-8.8-4.4-14-4.4V50Zm50 0c-5.2 0-9.9 1.5-14 4.4V58c4.1-2.9 8.8-4.4 14-4.4V50Z"/></svg>{% endmacro %}
+
+{% macro mark(kind, size=32, label="", logo_url="", text="") %}{% if kind == "logo" %}<img class="mark-logo" src="{{ logo_url }}" width="{{ size }}" height="{{ size }}" alt="{{ label }}" data-kind="logo">{% else if kind == "lockup_ar" || kind == "lockup_lat" %}<span class="lockup" data-kind="{{ kind }}" data-size="{{ size }}"{% if kind == "lockup_lat" %} dir="ltr"{% else %} dir="rtl"{% endif %}{% if !label.is_empty() %} role="img" aria-label="{{ label }}"{% endif %}><span class="lockup-icon" aria-hidden="true">{% call glyph("manbitna", size) %}{% endcall %}</span><span class="lockup-text">{{ text }}</span></span>{% else %}{% if label.is_empty() %}{% call glyph(kind, size) %}{% endcall %}{% else %}<span class="mark-wrap" role="img" aria-label="{{ label }}">{% call glyph(kind, size) %}{% endcall %}</span>{% endif %}{% endif %}{% endmacro %}

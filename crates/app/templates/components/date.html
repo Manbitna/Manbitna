@@ -1,0 +1,33 @@
+{# Date picker (feature 009 T048): #9. Without JavaScript it is a native <input type="date">
+   (the value is an ISO date, yyyy-mm-dd). static/js/date-picker.js upgrades it to a text field in
+   the school's digit style plus a calendar: a popover on desktop, a bottom sheet on phones.
+   The school's calendar settings come from `cfg` (`ui_forms::DateCfg`), set by the server:
+   weekend days, first day of the week, Gregorian / Hijri / both, month-name locale and digits.
+   `range` shows two fields (from, to) named `name` and `name_to`. #}
+{% import "components/inputs.html" as inputs %}
+
+{% macro date(name, label, cfg, value="", range=false, value_to="", help="", error="", required=false, disabled=false) %}
+<div class="date" data-date-picker data-range="{{ range }}" data-weekend="{{ cfg.weekend }}" data-first-day="{{ cfg.first_day }}" data-calendar="{{ cfg.calendar }}" data-locale="{{ cfg.month_locale }}" data-digits-style="{{ cfg.digits }}" data-label-open="{{ cfg.open_label }}" data-label-prev="{{ cfg.prev_label }}" data-label-next="{{ cfg.next_label }}" data-label-close="{{ cfg.close_label }}"{% if !error.is_empty() %} data-invalid="true"{% endif %}>
+  <div class="date-fields">
+    <div class="field" data-kind="date"{% if !error.is_empty() %} data-invalid="true"{% endif %}>
+      <label class="field-label" for="{{ name }}">{{ label }}{% if required %}<span class="req" aria-hidden="true"></span>{% endif %}</label>
+      <span class="field-wrap"><input class="field-input date-input" id="{{ name }}" name="{{ name }}" type="date" value="{{ value }}"
+        {%- if required %} required{% endif -%}
+        {%- if disabled %} disabled{% endif -%}
+        {%- if !error.is_empty() %} aria-invalid="true"{% endif -%}
+        {%- if !help.is_empty() || !error.is_empty() %} aria-describedby="{% if !help.is_empty() %}{{ name }}-help{% endif %}{% if !help.is_empty() && !error.is_empty() %} {% endif %}{% if !error.is_empty() %}{{ name }}-error{% endif %}"{% endif %}></span>
+    </div>
+    {%- if range %}
+    <div class="field" data-kind="date"{% if !error.is_empty() %} data-invalid="true"{% endif %}>
+      <label class="field-label" for="{{ name }}_to">{{ cfg.to_label }}</label>
+      <span class="field-wrap"><input class="field-input date-input" id="{{ name }}_to" name="{{ name }}_to" type="date" value="{{ value_to }}"
+        {%- if required %} required{% endif -%}
+        {%- if disabled %} disabled{% endif -%}
+        {%- if !error.is_empty() %} aria-invalid="true"{% endif %}></span>
+    </div>
+    {%- endif %}
+  </div>
+  {%- if !help.is_empty() %}{% call inputs::field_message(name ~ "-help", "help", help) %}{% endcall %}{% endif %}
+  {%- if !error.is_empty() %}{% call inputs::field_message(name ~ "-error", "error", error) %}{% endcall %}{% endif %}
+</div>
+{% endmacro %}

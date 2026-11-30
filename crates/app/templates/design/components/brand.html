@@ -1,0 +1,45 @@
+{% extends "layouts/base.html" %}
+{% import "components/brand.html" as ui %}
+{% block head %}<link rel="stylesheet" href="/css/design.css"><link rel="stylesheet" href="/css/design-forms.css">{% endblock %}
+{% block content %}
+{% include "design/_chrome.html" %}
+<div class="ref-page" data-group="brand">
+  <h1 class="t-display">الشعار</h1>
+  <p class="t-body">الشعار (#27): الكتاب المفتوح بينه قوس. هندسته هي هندسة الشعار الأصلي لم تُغيَّر. خارج أي مدرسة يظهر بلون الحبر وحده، وداخل المدرسة يأخذ الكتاب لونها الرئيس وخطوط الصفحات لونها الثاني. بدّل اللوحة من النموذج أعلاه لترى الفرق.</p>
+
+  <section class="spec-sec" id="kinds" aria-labelledby="kinds-h">
+    <h2 class="t-title" id="kinds-h">الأنواع</h2>
+    <div class="spec-grid">
+      <figure class="spec"><div class="spec-demo" data-testid="mark-manbitna">{% call ui::mark("manbitna", 64, "منبتنا") %}{% endcall %}</div><figcaption><bdi class="ltr">manbitna · uncoloured ink</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo" data-testid="mark-school">{% call ui::mark("school", 64, "شعار المدرسة") %}{% endcall %}</div><figcaption><bdi class="ltr">school · main + second (ink outside a school)</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo" data-testid="mark-logo">{% call ui::mark("logo", 64, "شعار مدرسة الفجر", "/design/sample-logo.svg") %}{% endcall %}</div><figcaption><bdi class="ltr">logo · the school's own, contained in a square</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo" data-testid="lockup-ar">{% call ui::mark("lockup_ar", 40, "منبتنا", "", "مَنبِتنا") %}{% endcall %}</div><figcaption><bdi class="ltr">lockup_ar · icon at the right, vowel marks</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo" data-testid="lockup-lat">{% call ui::mark("lockup_lat", 40, "Manbitna", "", "Manbitna") %}{% endcall %}</div><figcaption><bdi class="ltr">lockup_lat · icon at the left</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo spec-dark">{% call ui::mark("manbitna", 64, "منبتنا") %}{% endcall %}{% call ui::mark("lockup_ar", 40, "منبتنا", "", "مَنبِتنا") %}{% endcall %}</div><figcaption><bdi class="ltr">on dark: white</bdi></figcaption></figure>
+    </div>
+  </section>
+
+  <section class="spec-sec" id="sizes" aria-labelledby="sizes-h">
+    <h2 class="t-title" id="sizes-h">الأحجام</h2>
+    <p class="t-body">أصغر حجم 16 بكسل. تحت 24 بكسل يُرسم الشعار بلون واحد (اللون الرئيس، أو الحبر خارج المدرسة) حتى لا تتلاشى خطوط الصفحات.</p>
+    <ul class="spec-sizes" data-testid="mark-sizes">
+      <li>{% call ui::mark("school", 16) %}{% endcall %}<bdi class="ltr t-caption">16</bdi></li>
+      <li>{% call ui::mark("school", 20) %}{% endcall %}<bdi class="ltr t-caption">20</bdi></li>
+      <li>{% call ui::mark("school", 24) %}{% endcall %}<bdi class="ltr t-caption">24</bdi></li>
+      <li>{% call ui::mark("school", 32) %}{% endcall %}<bdi class="ltr t-caption">32</bdi></li>
+      <li>{% call ui::mark("school", 48) %}{% endcall %}<bdi class="ltr t-caption">48</bdi></li>
+      <li>{% call ui::mark("school", 64) %}{% endcall %}<bdi class="ltr t-caption">64</bdi></li>
+    </ul>
+  </section>
+
+  <section class="spec-sec" id="palettes" aria-labelledby="palettes-h">
+    <h2 class="t-title" id="palettes-h">الوحدات اللونية الثماني</h2>
+    <p class="t-body">الشعار بألوان كل لوحة في الفهرس (ألوان ثابتة لهذه العيّنة، لا تتبع لوحة الصفحة).</p>
+    <ul class="spec-pals">
+      {% for p in palettes %}
+      <li>{% call ui::glyph("fixed", 48, p.light.main, p.light.second) %}{% endcall %}<span class="t-small">{{ p.name_ar }}</span><bdi class="ltr t-caption">{{ p.name_en }}</bdi></li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+{% endblock %}

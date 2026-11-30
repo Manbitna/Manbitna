@@ -1,0 +1,316 @@
+/* Choices group (feature 009 T047): #10 checkbox, #11 radio group, #12 switch, #13 segmented
+   control. Native inputs drawn with appearance: none. The bundle wraps this file in
+   @layer components. A wrapper with data-force="pressed | focus" shows that state statically. */
+
+.choice-field {
+  display: grid;
+  gap: var(--mb-space-1);
+}
+
+/* Checkbox and switch rows: the label at the start, the control at the end; the whole row is the
+   target. */
+.check,
+.switch {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: var(--mb-space-3);
+  min-block-size: var(--mb-target);
+  cursor: pointer;
+}
+
+.check-label,
+.switch-label {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.check-input,
+.check-mark {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.check-input {
+  appearance: none;
+  inline-size: 20px;
+  block-size: 20px;
+  margin: 0;
+  background-color: var(--mb-bg);
+  border: var(--mb-hair) solid var(--mb-stone);
+  border-radius: var(--mb-radius-control);
+  cursor: pointer;
+  transition: background-color var(--mb-dur-fast) var(--mb-ease);
+}
+
+.check-mark {
+  display: grid;
+  place-items: center;
+  color: var(--mb-on-main);
+  pointer-events: none;
+}
+
+.check-mark .icon {
+  grid-area: 1 / 1;
+  display: none;
+}
+
+.check-input:checked,
+.check-input[data-indeterminate="true"] {
+  background-color: var(--mb-main);
+  border-color: var(--mb-main);
+}
+
+.check-input:checked ~ .check-mark .icon:nth-child(1) {
+  display: block;
+}
+
+.check-input[data-indeterminate="true"] ~ .check-mark .icon:nth-child(1) {
+  display: none;
+}
+
+.check-input[data-indeterminate="true"] ~ .check-mark .icon:nth-child(2) {
+  display: block;
+}
+
+.choice-field[data-invalid="true"] .check-input {
+  border-width: var(--mb-focus-width);
+  border-color: var(--mb-absent);
+}
+
+.check-input:disabled {
+  background-color: var(--mb-surface);
+  border-color: var(--mb-line);
+  cursor: not-allowed;
+}
+
+.check-input:disabled:checked,
+.check-input:disabled[data-indeterminate="true"] {
+  background-color: var(--mb-stone);
+  border-color: var(--mb-stone);
+}
+
+.check:has(:disabled),
+.switch:has(:disabled),
+.radio:has(:disabled) {
+  color: var(--mb-stone);
+  cursor: not-allowed;
+}
+
+[data-force~="focus"] .check-input,
+[data-force~="focus"] .radio-input,
+[data-force~="focus"] .switch-input {
+  outline: var(--mb-focus-width) solid var(--mb-focus);
+  outline-offset: 2px;
+}
+
+/* Radio group. */
+.radios {
+  display: grid;
+  gap: 0;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.radios > legend {
+  margin-block-end: var(--mb-space-1);
+  padding: 0;
+}
+
+.radio {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mb-space-3);
+  min-block-size: var(--mb-target);
+  padding-block: var(--mb-space-2);
+  cursor: pointer;
+}
+
+.radio-input {
+  appearance: none;
+  display: grid;
+  place-content: center;
+  inline-size: 20px;
+  block-size: 20px;
+  flex: none;
+  margin: 0;
+  margin-block-start: 4px;
+  background-color: var(--mb-bg);
+  border: var(--mb-hair) solid var(--mb-stone);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.radio-input::before {
+  content: "";
+  inline-size: 6px;
+  block-size: 6px;
+  background-color: var(--mb-main);
+  border-radius: 50%;
+  transform: scale(0);
+  transition: transform var(--mb-dur-fast) var(--mb-ease);
+}
+
+.radio-input:checked {
+  border-width: var(--mb-focus-width);
+  border-color: var(--mb-main);
+}
+
+.radio-input:checked::before {
+  transform: scale(1);
+}
+
+.radio-input:disabled {
+  background-color: var(--mb-surface);
+  border-color: var(--mb-line);
+  cursor: not-allowed;
+}
+
+.radio-input:disabled:checked {
+  border-color: var(--mb-stone);
+}
+
+.radio-input:disabled::before {
+  background-color: var(--mb-stone);
+}
+
+.radios[data-invalid="true"] .radio-input {
+  border-color: var(--mb-absent);
+}
+
+.radio-text {
+  display: grid;
+}
+
+.radio-hint {
+  color: var(--mb-fg2);
+}
+
+/* Switch: a 44 x 24 track with a 20 px thumb. On means the thumb at the end edge (left in
+   Arabic); the thumb is positioned with logical offsets, so it follows the direction. */
+.switch-input {
+  appearance: none;
+  position: relative;
+  grid-column: 2;
+  grid-row: 1;
+  inline-size: 44px;
+  block-size: 24px;
+  margin: 0;
+  background-color: var(--mb-stone);
+  border-radius: var(--mb-radius-pill);
+  cursor: pointer;
+  transition: background-color var(--mb-dur-fast) var(--mb-ease);
+}
+
+.switch-input::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-start: 2px;
+  inline-size: 20px;
+  block-size: 20px;
+  background-color: var(--mb-bg);
+  border-radius: 50%;
+  transition: inset-inline-start var(--mb-dur-fast) var(--mb-ease);
+}
+
+.switch-input:checked {
+  background-color: var(--mb-main);
+}
+
+.switch-input:checked::before {
+  inset-inline-start: 22px;
+}
+
+.switch-input:disabled {
+  background-color: var(--mb-line);
+  cursor: not-allowed;
+}
+
+.switch-input:disabled:checked {
+  background-color: var(--mb-stone);
+}
+
+/* Segmented control: a 1 px outline split into equal segments. */
+.seg {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.seg > legend.field-label {
+  margin-block-end: var(--mb-space-1);
+}
+
+.seg-track {
+  display: flex;
+  overflow: hidden;
+  border: var(--mb-hair) solid var(--mb-stone);
+  border-radius: var(--mb-radius-control);
+}
+
+.seg-item {
+  position: relative;
+  display: grid;
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+
+.seg-item + .seg-item {
+  border-inline-start: var(--mb-hair) solid var(--mb-stone);
+}
+
+.seg-input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.seg-text {
+  display: grid;
+  place-items: center;
+  min-block-size: var(--mb-control);
+  padding-inline: var(--mb-space-3);
+  background-color: var(--mb-bg);
+  color: var(--mb-fg);
+  font-weight: var(--mb-body-strong-weight);
+  text-align: center;
+  transition: background-color var(--mb-dur-fast) var(--mb-ease);
+}
+
+.seg-input:active:not(:checked, :disabled) + .seg-text,
+[data-force~="pressed"] .seg-input:not(:checked) + .seg-text {
+  background-color: var(--mb-surface);
+}
+
+.seg-input:checked + .seg-text {
+  background-color: var(--mb-fg);
+  color: var(--mb-bg);
+}
+
+.seg-input:focus-visible + .seg-text,
+[data-force~="focus"] .seg-input:checked + .seg-text {
+  outline: var(--mb-focus-width) solid var(--mb-focus);
+  outline-offset: -4px;
+}
+
+.seg-input:checked:focus-visible + .seg-text,
+[data-force~="focus"] .seg-input:checked + .seg-text {
+  outline-color: var(--mb-bg);
+}
+
+.seg-input:disabled + .seg-text {
+  background-color: var(--mb-surface);
+  color: var(--mb-stone);
+  cursor: not-allowed;
+}
+
+.seg-input:disabled:checked + .seg-text {
+  background-color: var(--mb-stone);
+  color: var(--mb-surface);
+}

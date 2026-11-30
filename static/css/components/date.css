@@ -1,0 +1,198 @@
+/* Date group (feature 009 T048): #9 date picker. Without JavaScript only the native date input
+   is shown. static/js/date-picker.js adds the calendar button and the calendar: a popover under
+   the field on desktop, a bottom sheet on phones. The bundle wraps this file in
+   @layer components. */
+
+.date {
+  position: relative;
+  display: grid;
+  gap: var(--mb-space-1);
+  min-inline-size: 0;
+}
+
+.date-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--mb-space-3);
+}
+
+/* The upgraded field: the text input leaves room for the calendar button at the end. */
+.date[data-enhanced="true"] .field-wrap {
+  direction: ltr;
+}
+
+.date[data-enhanced="true"] .date-input {
+  padding-inline-end: var(--mb-target);
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  text-align: start;
+}
+
+.date-open {
+  position: absolute;
+  inset-inline-end: 0;
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--mb-target);
+  block-size: var(--mb-target);
+  padding: 0;
+  background: transparent;
+  color: var(--mb-fg2);
+  border: 0;
+  border-radius: var(--mb-radius-control);
+  cursor: pointer;
+}
+
+.date-open[aria-expanded="true"] {
+  color: var(--mb-main);
+}
+
+.date-scrim {
+  display: none;
+}
+
+.date-pop {
+  position: absolute;
+  inset-block-start: calc(100% + var(--mb-space-1));
+  inset-inline-start: 0;
+  z-index: var(--mb-z-sheet);
+  inline-size: calc(7 * var(--mb-target) + 2 * var(--mb-space-3) + 2 * var(--mb-hair));
+  max-inline-size: 100vw;
+  padding: var(--mb-space-3);
+  background-color: var(--mb-raised);
+  color: var(--mb-fg);
+  border: var(--mb-hair) solid var(--mb-stone);
+  border-radius: var(--mb-radius-panel);
+}
+
+.cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mb-space-2);
+  margin-block-end: var(--mb-space-2);
+}
+
+.cal-title {
+  flex: 1;
+  text-align: center;
+  font-size: var(--mb-heading-size);
+  font-weight: var(--mb-heading-weight);
+  line-height: var(--mb-heading-line);
+}
+
+.cal-nav {
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--mb-target);
+  block-size: var(--mb-target);
+  padding: 0;
+  background: transparent;
+  color: var(--mb-fg);
+  border: 0;
+  border-radius: var(--mb-radius-pill);
+  cursor: pointer;
+}
+
+.cal-nav:active {
+  background-color: var(--mb-surface);
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.cal-wd {
+  display: grid;
+  place-items: center;
+  min-block-size: var(--mb-space-8);
+  color: var(--mb-fg2);
+  font-size: 11px;
+  white-space: nowrap;
+  font-weight: var(--mb-caption-weight);
+}
+
+.cal-day {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-inline-size: 0;
+  block-size: var(--mb-target);
+  padding: 0;
+  background-color: transparent;
+  color: var(--mb-fg);
+  border: var(--mb-hair) solid transparent;
+  border-radius: var(--mb-radius-control);
+  font-family: inherit;
+  font-size: var(--mb-body-size);
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.date-pop[data-both="true"] .cal-day {
+  block-size: 52px;
+}
+
+.cal-h {
+  color: var(--mb-fg2);
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.cal-day[data-weekend="true"] {
+  background-color: var(--mb-surface);
+  color: var(--mb-fg2);
+}
+
+.cal-day[data-today="true"] {
+  border-width: var(--mb-focus-width);
+  border-color: var(--mb-main);
+}
+
+.cal-day[data-in-range="true"] {
+  background-color: var(--mb-main-tint);
+  color: var(--mb-fg);
+}
+
+.cal-day[aria-pressed="true"] {
+  background-color: var(--mb-main);
+  color: var(--mb-on-main);
+}
+
+.cal-day[aria-pressed="true"] .cal-h {
+  color: inherit;
+}
+
+.cal-day:active:not([aria-pressed="true"]) {
+  background-color: var(--mb-main-tint);
+}
+
+/* Phones: a bottom sheet over a dimming layer. */
+@media (max-width: 599px) {
+  .date-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: var(--mb-z-sheet);
+    display: block;
+    background-color: var(--mb-scrim);
+  }
+
+  .date-pop {
+    position: fixed;
+    inset-block: auto 0;
+    inset-inline: 0;
+    inline-size: auto;
+    padding-block-end: var(--mb-space-6);
+    border-width: var(--mb-hair) 0 0;
+    border-radius: 0;
+    border-start-start-radius: var(--mb-radius-panel);
+    border-start-end-radius: var(--mb-radius-panel);
+  }
+
+  .cal-grid {
+    max-inline-size: calc(7 * var(--mb-target) + 2 * var(--mb-space-3));
+    margin-inline: auto;
+  }
+}

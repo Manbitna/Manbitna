@@ -34,6 +34,15 @@ pub fn icons() -> Vec<Icon> {
         .collect()
 }
 
+/// True when the named icon is directional (`arrow-left`, `send`, …) and must be mirrored in
+/// right-to-left layouts. Read from the sprite once. Used by the `sym` macro.
+pub fn is_mirrored(name: &str) -> bool {
+    static ALL: std::sync::OnceLock<Vec<Icon>> = std::sync::OnceLock::new();
+    ALL.get_or_init(icons)
+        .iter()
+        .any(|i| i.name == name && i.mirror)
+}
+
 fn attr<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
     let key = format!("{name}=\"");
     let start = tag.find(&key)? + key.len();

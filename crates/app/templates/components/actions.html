@@ -1,0 +1,21 @@
+{# Actions (feature 009 T035, T045): #1 button, #2 icon button, #3 link, plus the `sym` helper.
+   Every visible string is a parameter; nothing is worded here. #}
+
+{# An icon from the inlined sprite (`sym("check")`). Directional icons get data-mirror, which
+   base.css flips in right-to-left layouts. size: sm | md | lg (16, 20, 24). #}
+{% macro sym(name, size="md") %}<svg class="icon icon-{{ size }}" aria-hidden="true" focusable="false"{% if crate::assets::is_mirrored(name) %} data-mirror="true"{% endif %}><use href="#i-{{ name }}"/></svg>{% endmacro %}
+
+{# #1 Button. variant: primary | secondary | quiet | danger | danger-fill (the confirm button of a
+   destructive dialog). size: default | wide. `busy` keeps the label, shows a spinner and sets
+   aria-busy. `disabled` uses the native attribute; `discoverable` uses aria-disabled instead, so
+   the button stays focusable (forms.js blocks its activation). #}
+{% macro button(label, variant="primary", type_="button", icon="", size="default", busy=false, disabled=false, discoverable=false, name="", value="") %}<button class="btn" type="{{ type_ }}" data-variant="{{ variant }}" data-size="{{ size }}"{% if !name.is_empty() %} name="{{ name }}" value="{{ value }}"{% endif %}{% if disabled %} disabled{% endif %}{% if discoverable && !disabled %} aria-disabled="true"{% endif %}{% if busy %} aria-busy="true"{% endif %}>{% if busy %}<span class="btn-spin" aria-hidden="true"></span>{% else if !icon.is_empty() %}{% call sym(icon, "md") %}{% endcall %}{% endif %}<span class="btn-label">{{ label }}</span></button>{% endmacro %}
+
+{# #2 Icon button. The accessible name is mandatory. variant: plain | on_main. With `href` it is a
+   link. `badge` is the visible count text (#25); `label` should already carry the count for
+   screen readers ("الرسائل، 3 غير مقروءة"). #}
+{% macro icon_button(icon, label, href="", variant="plain", badge="", disabled=false, type_="button") %}{% if !href.is_empty() %}<a class="icon-btn" href="{{ href }}" aria-label="{{ label }}" data-variant="{{ variant }}">{% call sym(icon, "lg") %}{% endcall %}{% if !badge.is_empty() %}<span class="icon-btn-badge" aria-hidden="true">{{ badge }}</span>{% endif %}</a>{% else %}<button class="icon-btn" type="{{ type_ }}" aria-label="{{ label }}" data-variant="{{ variant }}"{% if disabled %} disabled{% endif %}>{% call sym(icon, "lg") %}{% endcall %}{% if !badge.is_empty() %}<span class="icon-btn-badge" aria-hidden="true">{{ badge }}</span>{% endif %}</button>{% endif %}{% endmacro %}
+
+{# #3 Link. A bare <a> already looks like a link (actions.css styles `a:not([class])`); the macro
+   only adds the class, and rel and target for external destinations. #}
+{% macro link(href, text, external=false) %}<a class="link" href="{{ href }}"{% if external %} rel="noopener noreferrer" target="_blank"{% endif %}>{{ text }}</a>{% endmacro %}

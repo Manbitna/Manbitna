@@ -1,0 +1,81 @@
+/* Brand group (feature 009 T033): #27 mark. The bundle wraps this file in @layer components.
+   The icon is drawn from two paths: `.mark-book` (the open book) and `.mark-pages` (the page
+   lines). Outside a school every palette colour resolves to ink, so `school` and `manbitna` look
+   the same there; inside a school only `manbitna` stays ink. Kind `fixed` carries its own fill
+   attributes (the branding picker's tiles) and is deliberately not styled here. */
+.mark {
+  display: inline-block;
+  flex: none;
+}
+
+.mark[data-kind="manbitna"] .mark-book,
+.mark[data-kind="manbitna"] .mark-pages {
+  fill: var(--mb-ink);
+}
+
+.mark[data-kind="school"] .mark-book {
+  fill: var(--mb-main);
+}
+
+.mark[data-kind="school"] .mark-pages {
+  fill: var(--mb-second);
+}
+
+/* Below 24 px the page lines would blur: draw the whole icon in the main colour (ink outside a
+   school). */
+.mark[data-kind="school"][data-mono="true"] .mark-pages {
+  fill: var(--mb-main);
+}
+
+.mark-wrap {
+  display: inline-flex;
+  flex: none;
+}
+
+.mark-logo {
+  display: block;
+  flex: none;
+  object-fit: contain;
+  border-radius: var(--mb-radius-control);
+}
+
+/* Lockups: the icon beside the wordmark, never stacked. The wordmark is live text in the page's
+   typeface until the founder records the FR-011 decision (research R10). */
+.lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+  color: var(--mb-ink);
+  white-space: nowrap;
+}
+
+.lockup-icon {
+  display: inline-flex;
+}
+
+.lockup-text {
+  font-size: var(--mb-title-size);
+  font-weight: var(--mb-title-weight);
+  /* Arabic vowel marks need room above and below the line. */
+  line-height: 1.6;
+}
+
+.lockup[data-size="16"] .lockup-text {
+  font-size: var(--mb-small-size);
+}
+
+.lockup[data-size="24"] .lockup-text {
+  font-size: var(--mb-body-size);
+}
+
+.lockup[data-size="40"] .lockup-text {
+  font-size: calc(var(--mb-title-size) * 1.25);
+}
+
+.lockup[data-size="48"] .lockup-text {
+  font-size: calc(var(--mb-title-size) * 1.5);
+}
+
+.lockup[data-size="64"] .lockup-text {
+  font-size: calc(var(--mb-title-size) * 2);
+}

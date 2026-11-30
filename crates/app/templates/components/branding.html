@@ -1,0 +1,49 @@
+{# Branding picker (feature 009 T040, web half): #15. A form with a palette grid (radio tiles
+   showing the mark in the palette's colours), a typeface segmented control and a live preview
+   (school header, a primary button, a notice line). Only palettes the server passes are shown:
+   the offered ones plus the school's current one (`ui_forms::BrandingPicker::new`).
+   Without JavaScript the preview shows the current look and a submit saves the choice;
+   static/js/branding.js previews a pick instantly by setting the --mb-* properties on the preview.
+   Posting writes an audit entry (feature 001); that is the server's job, not the macro's. #}
+{% import "components/actions.html" as ui %}
+{% import "components/brand.html" as brand %}
+
+{% macro branding_picker(b) %}
+<form class="brand-pick" method="{{ b.method }}" action="{{ b.action }}" data-branding-picker>
+  <fieldset class="brand-pals" role="radiogroup">
+    <legend class="field-label">{{ b.text.palette_legend }}</legend>
+    <div class="brand-grid">
+      {%- for p in b.palettes %}
+      <label class="pal">
+        <input class="pal-input" type="radio" name="palette" value="{{ p.id }}"{% if p.id == b.current_palette %} checked{% endif %} data-light="{{ p.light.main }},{{ p.light.main_pressed }},{{ p.light.main_tint }},{{ p.light.main_text }},{{ p.light.second }},{{ p.light.second_ui }},{{ p.light.on_main }}" data-dark="{{ p.dark.main }},{{ p.dark.main_pressed }},{{ p.dark.main_tint }},{{ p.dark.main_text }},{{ p.dark.second }},{{ p.dark.second_ui }},{{ p.dark.on_main }}">
+        <span class="pal-tile">
+          <span class="pal-mark pal-light">{% call brand::glyph("fixed", 48, p.light.main, p.light.second) %}{% endcall %}</span>
+          <span class="pal-mark pal-dark">{% call brand::glyph("fixed", 48, p.dark.main, p.dark.second) %}{% endcall %}</span>
+          <span class="pal-name">{{ p.name_ar }}</span>
+        </span>
+      </label>
+      {%- endfor %}
+    </div>
+  </fieldset>
+  <fieldset class="seg brand-faces" role="radiogroup">
+    <legend class="field-label">{{ b.text.typeface_legend }}</legend>
+    <span class="seg-track">
+      {%- for t in b.typefaces %}
+      <label class="seg-item"><input class="seg-input" type="radio" name="typeface" value="{{ t.value }}"{% if t.value == b.current_typeface %} checked{% endif %} data-family="{{ t.label }}"><span class="seg-text">{{ t.label }}</span></label>
+      {%- endfor %}
+    </span>
+  </fieldset>
+  <section class="brand-preview" aria-labelledby="brand-preview-h" data-preview>
+    <h2 class="field-label" id="brand-preview-h">{{ b.text.preview_label }}</h2>
+    <div class="pv-head">
+      {% call brand::mark("school", 40) %}{% endcall %}
+      <span class="pv-name"><span class="t-body-strong">{{ b.text.school_name }}</span><span class="t-small pv-role">{{ b.text.school_role }}</span></span>
+    </div>
+    <div class="pv-body">
+      {% call ui::button(b.text.button, "primary") %}{% endcall %}
+      <p class="pv-notice"><span class="pv-dot" aria-hidden="true"></span><span>{{ b.text.notice }}</span></p>
+    </div>
+  </section>
+  {% call ui::button(b.text.save, "primary", "submit") %}{% endcall %}
+</form>
+{% endmacro %}

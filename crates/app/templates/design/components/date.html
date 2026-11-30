@@ -1,0 +1,31 @@
+{% extends "layouts/base.html" %}
+{% import "components/date.html" as ui %}
+{% block head %}<link rel="stylesheet" href="/css/design.css"><link rel="stylesheet" href="/css/design-forms.css"><script src="/js/date-picker.js" defer></script>{% endblock %}
+{% block content %}
+{% include "design/_chrome.html" %}
+<div class="ref-page" data-group="date">
+  <h1 class="t-display">منتقي التاريخ</h1>
+  <p class="t-body">منتقي التاريخ (#9). بدون جافاسكربت يبقى حقل <bdi class="ltr">&lt;input type="date"&gt;</bdi> الأصلي. ومع الجزيرة الصغيرة <bdi class="ltr">date-picker.js</bdi> يصير الحقل نصًّا بأرقام المدرسة، ويفتح تقويمًا: نافذة منبثقة على الحاسوب ولوحة سفلية على الهاتف. الأسبوع وأيام العطلة وأسماء الأشهر والتقويم الهجري تأتي من إعدادات المدرسة عبر سمات يضبطها الخادم.</p>
+
+  <section class="spec-sec" id="date-dz" aria-labelledby="date-dz-h">
+    <h2 class="t-title" id="date-dz-h">مدرسة في الجزائر</h2>
+    <p class="t-body">العطلة الجمعة والسبت، الأسبوع يبدأ بالأحد، تقويمان معًا (الهجري تحت الميلادي)، أسماء الأشهر مغاربية، أرقام لاتينية.</p>
+    <div class="spec-grid wide">
+      <figure class="spec"><div class="spec-demo stack">{% call ui::date("d_rest", "تاريخ الغياب", algeria, "2026-12-03", false, "", "يمكنك كتابة التاريخ بالأرقام الهندية") %}{% endcall %}</div><figcaption><bdi class="ltr">date · rest</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::date("d_empty", "تاريخ الغياب", algeria) %}{% endcall %}</div><figcaption><bdi class="ltr">date · empty</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::date("d_err", "تاريخ الغياب", algeria, "", false, "", "", "اختر تاريخ الغياب", true) %}{% endcall %}</div><figcaption><bdi class="ltr">date · error + required</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::date("d_dis", "تاريخ الغياب", algeria, "2026-12-03", false, "", "", "", false, true) %}{% endcall %}</div><figcaption><bdi class="ltr">date · disabled</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::date("d_range", "من تاريخ", algeria, "2026-12-06", true, "2026-12-10") %}{% endcall %}</div><figcaption><bdi class="ltr">range · absences, terms</bdi></figcaption></figure>
+    </div>
+  </section>
+
+  <section class="spec-sec" id="date-second" aria-labelledby="date-second-h">
+    <h2 class="t-title" id="date-second-h">مدرسة ثانية بإعدادات مختلفة</h2>
+    <p class="t-body">العطلة الخميس والجمعة، الأسبوع يبدأ بالسبت، التقويم الهجري وحده، أسماء الأشهر مشرقية، أرقام هندية.</p>
+    <div class="spec-grid wide">
+      <figure class="spec"><div class="spec-demo stack">{% call ui::date("e_rest", "تاريخ بداية الفصل", second, "2026-12-03") %}{% endcall %}</div><figcaption><bdi class="ltr">date · hijri only, Arabic-Indic digits</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::date("e_range", "من تاريخ", second, "", true) %}{% endcall %}</div><figcaption><bdi class="ltr">range · empty</bdi></figcaption></figure>
+    </div>
+  </section>
+</div>
+{% endblock %}

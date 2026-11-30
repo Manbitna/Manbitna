@@ -1,0 +1,36 @@
+{% extends "layouts/base.html" %}
+{% import "../components/actions.html" as actions %}
+{% import "../components/brand.html" as brand %}
+{% block head %}<link rel="stylesheet" href="/css/design.css"><link rel="stylesheet" href="/css/design-forms.css"><script src="/js/forms.js" defer></script>{% endblock %}
+{% block content %}
+{% include "design/_chrome.html" %}
+<div class="ref-page" data-group="school-look">
+  <h1 class="t-display">هوية المدرسة</h1>
+  <p class="t-body">كيف تبدو شاشات مدرسة بلوحتها وخطها. اختر اللوحة والخط من النموذج أعلاه (<bdi class="ltr">palette</bdi> و<bdi class="ltr">typeface</bdi>). بلا لوحة تكون الشاشة خارج أي مدرسة، فتكون الأزرار والشعار بلون الحبر. عناصر الترويسة والتبويب والنقطة هنا من عندنا مؤقتًا إلى أن تصل مكوّنات التنقّل والمحتوى.</p>
+
+  <section class="spec-sec" id="look" aria-labelledby="look-h" data-testid="school-look">
+    <h2 class="t-title" id="look-h">شاشة المدرسة</h2>
+    <div class="sl-head" data-testid="school-header">
+      <span data-testid="school-mark">{% call brand::mark("school", 40) %}{% endcall %}</span>
+      <span class="sl-name"><span class="t-body-strong">مدرسة الفجر</span><span class="t-small">المدير · أمين بن علي</span></span>
+    </div>
+    <div class="sl-tabs" role="tablist" aria-label="الأقسام">
+      <a class="sl-tab" role="tab" href="#look" aria-selected="true" data-testid="tab-selected">اليوم</a>
+      <a class="sl-tab" role="tab" href="#look" aria-selected="false" data-testid="tab-other">الرسائل</a>
+      <a class="sl-tab" role="tab" href="#look" aria-selected="false">الإعلانات</a>
+    </div>
+    <div class="sl-row">
+      <span class="sl-dot" data-testid="unread-dot" aria-hidden="true"></span>
+      <span class="t-body-strong">إعلان جديد من الإدارة</span>
+    </div>
+    <div class="cluster">
+      <span data-testid="primary-button">{% call actions::button("تأكيد الاطّلاع", "primary") %}{% endcall %}</span>
+      <span data-testid="secondary-button">{% call actions::button("ردّ خاص", "secondary") %}{% endcall %}</span>
+      <span data-testid="quiet-button">{% call actions::button("عرض الكل", "quiet") %}{% endcall %}</span>
+      <span data-testid="ink-button">{% call actions::button("متابعة", "ink") %}{% endcall %}</span>
+    </div>
+    <p class="t-body">اتصل بالمكتب على <a href="#look" data-testid="school-link">الدعم</a> إن احتجت مساعدة.</p>
+    <p class="sl-footer t-small" data-testid="provider-endorsement">{% call brand::mark("manbitna", 16) %}{% endcall %}<span>مَنبِتنا</span></p>
+  </section>
+</div>
+{% endblock %}

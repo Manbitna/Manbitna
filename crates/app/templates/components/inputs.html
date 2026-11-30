@@ -1,0 +1,117 @@
+{# Inputs (feature 009 T046): #4 text field, #5 text area, #6 one-time code, #7 search, #8 select
+   and #40 field message. Semantic HTML first; static/js/forms.js only adds behaviour.
+   Every visible string is a parameter. The control's id is its `name`, so a name must be unique
+   on a page. An empty string means "absent" for the optional text parameters. #}
+{% import "components/actions.html" as ui %}
+
+{# #40 Field message. kind: help | error. An error carries the cross shape, never colour alone.
+   The field macros render it with an id and link it through aria-describedby. #}
+{% macro field_message(id, kind, text) %}<p class="fmsg" id="{{ id }}" data-kind="{{ kind }}">{% if kind == "error" %}{% call ui::sym("x", "sm") %}{% endcall %}{% endif %}<span>{{ text }}</span></p>{% endmacro %}
+
+{# #4 Text field. kind: text | ltr | time | number | amount.
+     ltr     forced left to right, start-aligned to the left (email, phone, ID, URL). `mono` uses the
+             monospace face (IDs). Pass `inputmode` ("email", "tel", "url") and `autocomplete`.
+     number  digits; Arabic-Indic digits are accepted and stored as ASCII (forms.js, and the server
+             must normalise too). A text input, because type=number rejects them.
+     time    a native time input, 5-minute steps (timetable slots), left to right. The browser shows
+             the time in the device locale; the value is always HH:MM.
+     amount  as number, plus `suffix` (the school's currency code) and tabular digits.
+   `error` sets aria-invalid and links the message; `help` is linked too. #}
+{% macro field(name, label, kind="text", value="", help="", error="", required=false, disabled=false, readonly=false, suffix="", inputmode="", autocomplete="", mono=false) %}
+<div class="field" data-kind="{{ kind }}"{% if !error.is_empty() %} data-invalid="true"{% endif %}>
+  <label class="field-label" for="{{ name }}">{{ label }}{% if required %}<span class="req" aria-hidden="true"></span>{% endif %}</label>
+  <span class="field-wrap">
+    <input class="field-input" id="{{ name }}" name="{{ name }}" type="{% if kind == "time" %}time{% else %}text{% endif %}" value="{{ value }}"{% if kind == "time" %} step="300"{% endif %}
+      {%- if kind == "ltr" || kind == "time" || kind == "number" || kind == "amount" %} dir="ltr" autocapitalize="off" autocorrect="off" spellcheck="false"{% endif -%}
+      {%- if kind == "number" || kind == "amount" %} inputmode="numeric" data-digits="true"{% else if !inputmode.is_empty() %} inputmode="{{ inputmode }}"{% endif -%}
+      {%- if !autocomplete.is_empty() %} autocomplete="{{ autocomplete }}"{% endif -%}
+      {%- if mono %} data-mono="true"{% endif -%}
+      {%- if required %} required{% endif -%}
+      {%- if disabled %} disabled{% endif -%}
+      {%- if readonly %} readonly{% endif -%}
+      {%- if !error.is_empty() %} aria-invalid="true"{% endif -%}
+      {%- if !help.is_empty() || !error.is_empty() %} aria-describedby="{% if !help.is_empty() %}{{ name }}-help{% endif %}{% if !help.is_empty() && !error.is_empty() %} {% endif %}{% if !error.is_empty() %}{{ name }}-error{% endif %}"{% endif %}>
+    {%- if !suffix.is_empty() %}<bdi class="field-suffix ltr">{{ suffix }}</bdi>{% endif %}
+  </span>
+  {%- if !help.is_empty() %}{% call field_message(name ~ "-help", "help", help) %}{% endcall %}{% endif %}
+  {%- if !error.is_empty() %}{% call field_message(name ~ "-error", "error", error) %}{% endcall %}{% endif %}
+</div>
+{% endmacro %}
+
+{# #5 Text area. Direction follows the content (dir="auto"), so a French reply reads left to right.
+   Grows from 3 to 8 lines, then scrolls. With `max`, forms.js shows a counter at 80% of the limit
+   (`digits`: latn | arab, the school's digit style). #}
+{% macro textarea(name, label, max=0, value="", help="", error="", required=false, disabled=false, digits="latn") %}
+<div class="field" data-kind="textarea"{% if !error.is_empty() %} data-invalid="true"{% endif %}>
+  <label class="field-label" for="{{ name }}">{{ label }}{% if required %}<span class="req" aria-hidden="true"></span>{% endif %}</label>
+  <textarea class="field-input" id="{{ name }}" name="{{ name }}" rows="3" dir="auto"
+    {%- if max > 0 %} maxlength="{{ max }}" data-max="{{ max }}" data-digits-style="{{ digits }}"{% endif -%}
+    {%- if required %} required{% endif -%}
+    {%- if disabled %} disabled{% endif -%}
+    {%- if !error.is_empty() %} aria-invalid="true"{% endif -%}
+    {%- if !help.is_empty() || !error.is_empty() %} aria-describedby="{% if !help.is_empty() %}{{ name }}-help{% endif %}{% if !help.is_empty() && !error.is_empty() %} {% endif %}{% if !error.is_empty() %}{{ name }}-error{% endif %}"{% endif %}>{{ value }}</textarea>
+  {%- if max > 0 %}<span class="field-count t-caption" data-count="{{ name }}" hidden></span>{% endif %}
+  {%- if !help.is_empty() %}{% call field_message(name ~ "-help", "help", help) %}{% endcall %}{% endif %}
+  {%- if !error.is_empty() %}{% call field_message(name ~ "-error", "error", error) %}{% endcall %}{% endif %}
+</div>
+{% endmacro %}
+
+{# #6 One-time code, six digits. One logical field: a single <input> drawn as six boxes, so it
+   works without JavaScript; forms.js adds Arabic-Indic digit conversion, paste, a highlighted
+   current box and the auto-submit when complete. The boxes are always laid out left to right.
+   `label` is visible; `aria_label` (optional) is the longer accessible name. `error` marks every
+   box; `locked` disables the field and shows `locked_message`. `resend_href` with `resend_label`
+   renders the resend link (the countdown, if any, belongs in the label text). #}
+{% macro code_input(name, label, aria_label="", error="", locked=false, locked_message="", help="", resend_label="", resend_href="", autosubmit=true) %}
+<div class="field code" data-kind="code"{% if !error.is_empty() %} data-invalid="true"{% endif %}{% if locked %} data-locked="true"{% endif %}>
+  <label class="field-label" for="{{ name }}">{{ label }}</label>
+  <span class="code-boxes" dir="ltr">
+    <input class="code-input" id="{{ name }}" name="{{ name }}" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9\u0660-\u0669\u06F0-\u06F9]{6}" autocapitalize="off" autocorrect="off" spellcheck="false" data-code="true"
+      {%- if autosubmit %} data-autosubmit="true"{% endif -%}
+      {%- if !aria_label.is_empty() %} aria-label="{{ aria_label }}"{% endif -%}
+      {%- if locked %} disabled{% endif -%}
+      {%- if !error.is_empty() %} aria-invalid="true"{% endif -%}
+      {%- if !error.is_empty() || !help.is_empty() || (locked && !locked_message.is_empty()) %} aria-describedby="{{ name }}-msg"{% endif %}>
+    <span class="code-box" aria-hidden="true"></span><span class="code-box" aria-hidden="true"></span><span class="code-box" aria-hidden="true"></span><span class="code-box" aria-hidden="true"></span><span class="code-box" aria-hidden="true"></span><span class="code-box" aria-hidden="true"></span>
+  </span>
+  {%- if !error.is_empty() %}{% call field_message(name ~ "-msg", "error", error) %}{% endcall %}
+  {%- else if locked && !locked_message.is_empty() %}{% call field_message(name ~ "-msg", "help", locked_message) %}{% endcall %}
+  {%- else if !help.is_empty() %}{% call field_message(name ~ "-msg", "help", help) %}{% endcall %}{% endif %}
+  {%- if !resend_href.is_empty() %}<a class="link code-resend" href="{{ resend_href }}">{{ resend_label }}</a>{% endif %}
+</div>
+{% endmacro %}
+
+{# #7 Search field. The label is the accessible name and the placeholder. With `url`, the field
+   carries the htmx attributes: results load into `target` (a selector) 250 ms after typing stops;
+   the field gets the `htmx-request` class while loading and shows a spinner in place of the
+   icon. The clear button appears (with forms.js) once the field is not empty. #}
+{% macro search(name, label, target="", url="", value="", clear_label="") %}
+<div class="search" role="search">
+  <label class="visually-hidden" for="{{ name }}">{{ label }}</label>
+  <span class="search-icon" aria-hidden="true">{% call ui::sym("search", "md") %}{% endcall %}</span>
+  <span class="search-spin" aria-hidden="true"></span>
+  <input class="search-input" id="{{ name }}" name="{{ name }}" type="search" value="{{ value }}" placeholder="{{ label }}" dir="auto" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"
+    {%- if !url.is_empty() %} hx-get="{{ url }}" hx-trigger="input changed delay:250ms, search" hx-target="{{ target }}" hx-indicator="closest .search"{% endif %}>
+  {%- if !clear_label.is_empty() %}<button class="search-clear" type="button" aria-label="{{ clear_label }}" data-clear="{{ name }}" hidden>{% call ui::sym("x", "md") %}{% endcall %}</button>{% endif %}
+</div>
+{% endmacro %}
+
+{# #8 Select. A native <select> with the chevron drawn by CSS. `options` is a list of
+   `ui_forms::Choice` (value, label, hint, disabled). On phones the platform opens its own sheet. #}
+{% macro select(name, label, options, value="", help="", error="", required=false, disabled=false) %}
+<div class="field" data-kind="select"{% if !error.is_empty() %} data-invalid="true"{% endif %}>
+  <label class="field-label" for="{{ name }}">{{ label }}{% if required %}<span class="req" aria-hidden="true"></span>{% endif %}</label>
+  <span class="field-wrap select-wrap">
+    <select class="field-input" id="{{ name }}" name="{{ name }}"
+      {%- if required %} required{% endif -%}
+      {%- if disabled %} disabled{% endif -%}
+      {%- if !error.is_empty() %} aria-invalid="true"{% endif -%}
+      {%- if !help.is_empty() || !error.is_empty() %} aria-describedby="{% if !help.is_empty() %}{{ name }}-help{% endif %}{% if !help.is_empty() && !error.is_empty() %} {% endif %}{% if !error.is_empty() %}{{ name }}-error{% endif %}"{% endif %}>
+      {%- for o in options %}<option value="{{ o.value }}"{% if o.value == value %} selected{% endif %}{% if o.disabled %} disabled{% endif %}>{{ o.label }}</option>{% endfor -%}
+    </select>
+    <span class="select-chevron" aria-hidden="true">{% call ui::sym("chevron-down", "md") %}{% endcall %}</span>
+  </span>
+  {%- if !help.is_empty() %}{% call field_message(name ~ "-help", "help", help) %}{% endcall %}{% endif %}
+  {%- if !error.is_empty() %}{% call field_message(name ~ "-error", "error", error) %}{% endcall %}{% endif %}
+</div>
+{% endmacro %}
