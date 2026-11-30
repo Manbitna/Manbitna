@@ -23,8 +23,11 @@ Components are cited from [009 components.md](../../009-design-system/contracts/
 - **The call action** is a `<button>` that opens the **call sheet** (a `<dialog class="sheet">`, 009
   #36) holding the guardian's name and relationship ("الأم — فاطمة"), the number, the verified chip
   (009 #24 neutral, "غير موثّق" when unverified) and one primary button (009 #1) that is a plain
-  `<a href="tel:+E164">` ("اتصال"). Two taps from the student record (SC-004). Without JavaScript the
+  `<a href="tel:+E164">` ("اتصال"); the partial lets the caller add attributes to that link (004 adds
+  `data-attempt`). Two taps from the student record (SC-004). Without JavaScript the
   button is a link to the guardian anchor with the same content (a `:target` dialog).
+- **Chips** (009 #24) are all `neutral` with a word (student status; "غير موثّق"; import row:
+  جاهز، يحتاج مراجعة، خطأ): #24 has no other workflow kinds, and meaning never rests on colour.
 - **Advisory conflicts** (`possible_duplicate`, `phone_in_use`, `last_guardian`) re-render the
   form with a banner (009 #33, warning) listing the matches and one extra checkbox (009 #10) for the
   confirmation; the same fields are resent. Nothing is saved on the first submit.
@@ -38,7 +41,7 @@ Components are cited from [009 components.md](../../009-design-system/contracts/
 
 | Method & path | Roles | Purpose | Spec |
 |---|---|---|---|
-| `GET /s/{slug}/{role}/students` | director, administrator, finance_officer, teacher | Directory: search box, status filter (segmented, 009 #13: current, archived, all), attention filter (office only: بلا ولي، بلا رقم، رقم غير موثّق، بلا دافع). Rows: avatar (#26), name as entered, school ID, status chip, primary guardian. A guardian match shows "عبر: الأم فاطمة". Empty state (#37) when nothing matches | FR-009, FR-010, US2 |
+| `GET /s/{slug}/{role}/students` | director, administrator, finance_officer, teacher | Directory: search box, status filter (segmented, 009 #13: current, archived, all), attention filter (office only: بلا ولي، بلا رقم، رقم غير موثّق، علاقة غير موثّقة، بلا دافع). Rows: avatar (#26), name as entered, school ID, status chip, primary guardian. A guardian match shows "عبر: الأم فاطمة". Empty state (#37) when nothing matches | FR-009, FR-010, US2 |
 | `GET /s/{slug}/{role}/students?q=&status=&attention=&cursor=` | same | The same page, or with `HX-Request` the rows only | US2 |
 | `GET /s/{slug}/{role}/students/new` | director, administrator | Enrolment form. Starts with "ابحث قبل الإضافة" (a search that lists existing students, including archived ones with a "إعادة تسجيل" action, FR-018). Sections: student (name, Latin spelling, sex, date of birth, school ID, adult learner, status), guardians (each: pick an existing guardian by search, reuse a person such as a teacher, or enter a new one; relationship, number, email, language; priority; three flags with the receives-attendance box on by default; verification box with the document kind) | FR-001, FR-005, US1 |
 | `POST /s/{slug}/{role}/students` | director, administrator | Create (one transaction). Success redirects to the record. 409 conflicts re-render the form (see above). Errors are shown per field (#40) | US1 |
@@ -53,7 +56,7 @@ Components are cited from [009 components.md](../../009-design-system/contracts/
 |---|---|---|---|
 | `GET /s/{slug}/{role}/students/{studentId}/guardians/add` | director, administrator | Bottom sheet or page (#36): search existing guardians and people ("هل هي نفس الشخص؟" for a teacher), or enter a new guardian; relationship, priority, flags | US1-2 |
 | `POST /s/{slug}/{role}/students/{studentId}/guardians` | director, administrator | Add the link | FR-006 |
-| `POST /s/{slug}/{role}/students/{studentId}/guardians/{guardianId}/change` | director, administrator | Change relationship, priority or a flag from a date (date picker #9, not before today), with a reason. Shows the effect: "من 1 سبتمبر: الأم دافعة" | FR-007, US4 |
+| `POST /s/{slug}/{role}/students/{studentId}/guardians/{guardianId}/change` | director, administrator | Change relationship, priority or a flag from a date (date picker #9; the server refuses a date before today), with a reason. Shows the effect: "من 1 سبتمبر: الأم دافعة" | FR-007, US4 |
 | `POST /s/{slug}/{role}/students/{studentId}/guardians/{guardianId}/end` | director, administrator | End the link from a date with a reason; warns when it is the last current guardian of an enrolled minor | US4-1 |
 | `POST /s/{slug}/{role}/students/{studentId}/guardians/reorder` | director, administrator | Save the priority order (up/down buttons; no drag needed) | US1-4 |
 
@@ -65,7 +68,7 @@ Components are cited from [009 components.md](../../009-design-system/contracts/
 | `GET /s/{slug}/{role}/guardians/{guardianId}` | director, administrator | Guardian record: details (#30), children with relationship and flags, number and its history, shared-number notice ("يشترك في هذا الرقم …"), account state with a link to 001's invitation page (`/s/{slug}/{role}/admin/people`) | FR-005 |
 | `POST /s/{slug}/{role}/guardians/{guardianId}` | director, administrator | Correct name, language, email (email needs `contact_visibility`) | FR-005 |
 | `POST /s/{slug}/{role}/guardians/{guardianId}/number` | director, administrator with `contact_visibility` | Change the registered number; reason required; the new number is unverified | FR-007, US4-3 |
-| `POST /s/{slug}/{role}/guardians/{guardianId}/verify` | director, administrator with `contact_visibility` | Desk verification: document kind (radio #11: بطاقة التعريف، دفتر العائلة), tick which number and links it covers. Nothing asks for the document number | FR-008 |
+| `POST /s/{slug}/{role}/guardians/{guardianId}/verify` | director, administrator (the "number" tick needs `contact_visibility`) | Desk verification: document kind (radio #11: بطاقة التعريف، دفتر العائلة), tick which links it covers and, with the grant, the number; the guardian's identity is always stamped. Nothing asks for the document number | FR-008 |
 
 ## Duplicates
 
@@ -82,7 +85,7 @@ stored.
 
 | Method & path | Purpose | Spec |
 |---|---|---|
-| `GET /s/{slug}/{role}/students/import` | Start page: history of batches (file name, date, who, counts, FR-015) and a file picker (**needs 009 `ui::file_picker`**). The island reads the file in the browser. CSV: UTF-8 or Windows-1256, `,` `;` or tab. XLSX: first sheet | FR-013, FR-015 |
+| `GET /s/{slug}/{role}/students/import` | Start page: history of batches (file name, date, who, counts, FR-015) and a file picker (a plain `<label>` with `<input type="file" accept=".csv,.xlsx">` until 009 adds `ui::file_picker`). The island reads the file in the browser. CSV: UTF-8 or Windows-1256, `,` `;` or tab. XLSX: first sheet | FR-013, FR-015 |
 | `GET /s/{slug}/{role}/students/import/{batchId}` | One batch. While `uploading`: the **mapping** step (a table of selects #8: each column to a field, suggestions from the header, a date-format choice #13) and a progress line. When `analysed`: the **preview** (below). When `applying`: the progress and a "متابعة" button. When `completed` or `cancelled`: the summary, with a row list of outcomes | US3 |
 | `GET /s/{slug}/{role}/students/import/{batchId}/rows?filter=&cursor=` | Preview rows, 50 per page, server-rendered table (#31; rows below 600 px): row number, student name, status chip (جاهز، يحتاج مراجعة، خطأ), issues in Arabic, proposal ("ربط بالولي الموجود: فاطمة"), decision selector. Filter segmented (#13): الكل، مراجعة، أخطاء | FR-014, US3-1, US3-2 |
 | `POST /s/{slug}/{role}/students/import/{batchId}/decisions` | Save decisions (create or skip) for rows on the page; htmx returns the updated rows | US3 |
@@ -109,7 +112,7 @@ These fill sections of 001's pages; they add no new top-level navigation.
 
 | Method & path | Role | Purpose | Spec |
 |---|---|---|---|
-| `GET /s/{slug}/guardian/child/{studentId}` | guardian | The "Profile" section at the top of 001's child page: name, school ID, date of birth, status, relationship, groups (003). 403 when there is no current link; a withdrawn child shows with the chip "غير مسجّل" and history only | US2-4, constitution III |
+| `GET /s/{slug}/guardian/child/{studentId}` | guardian | Not a new page: 001 owns this route (its handler in `web/family.rs`); 002 supplies the "Profile" partial `_child_profile.html` that the handler includes at the top: name, school ID, date of birth, status, relationship, groups (003). 403 when there is no current link; a withdrawn child shows with the chip "غير مسجّل" and history only | US2-4, constitution III |
 | `GET /s/{slug}/guardian/` | guardian | The child chooser (001) lists children from 002's `RelationshipProvider`; each row shows the child's name and status | SC-005 |
 | `GET /s/{slug}/student/profile` | student | The student's own record: name, school ID, date of birth, groups. No guardian information | FR-016 (001) |
 | `GET /s/{slug}/administrator/` and `/director/` | administrator, director | Fill 001's `enrolment_queue` `HomeSection` (and the guardian home's `children` section from `guardian_children`): applicants and students needing attention (no guardian, no number, unverified), 20 at most, each linking to the record | FR-017 |

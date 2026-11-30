@@ -6,23 +6,27 @@
 
 All of 001's data-model "Conventions" apply and are not repeated: UUIDv7 keys, `timestamptz` in UTC,
 `school_id` on every tenant table, `ENABLE` + `FORCE ROW LEVEL SECURITY` with
-`school_id = app.current_school_id()`, `UNIQUE (school_id, id)`, composite foreign keys, no hard
-deletes, and an `audit_events` row written in the same transaction by `crates/db/src/audit.rs`.
+`school_id = app.current_school_id()`, `UNIQUE (school_id, id)` (every table except
+`student_number_counters`, which has no `id`), composite foreign keys, no hard deletes, and an `audit_events` row written in the same transaction by `crates/db/src/audit.rs`.
 
 002 adds:
 
 - **Date ranges are half-open**: `[starts_on, ends_on)`. `ends_on` is the first day the row no
   longer applies; `NULL` means open. Rows with `ends_on` set also carry `ended_reason`. Dates are
   school-local dates (001 R13); the request date is passed to SQL as a parameter.
+- **Same-day supersession**: a period or number replaced on the day it began is closed with
+  `ends_on = starts_on`. That is an empty range: it is never current, it cannot overlap anything,
+  and it stays in the history with its actor and reason (constitution IV: nothing is edited or
+  deleted). Every `CHECK` below therefore reads `ends_on >= starts_on`.
 - **Extension**: the exclusion constraints below use `btree_gist`, which is created by 001's first migration;
   002 relies on it and does not create it (justified in plan Complexity Tracking).
 - **Naming**: `sessions` in the later features means 003's dated class meetings; 001's sign-in table is
   `auth_sessions`. 002 refers to neither.
 - **Append-only tables** reject `UPDATE` and `DELETE` with the same trigger as `audit_events`
   (`student_status_changes`).
-- **Extends 001**: 002 reads `persons`, `memberships` and `permission_grants`, and writes `persons`
-  through `db::persons`. It changes no column of them. It needs one new column on `schools`
-  (`phone_region`, see plan Interfaces).
+- **Extends 001**: 002 reads `persons`, `memberships`, `permission_grants` and `schools.phone_region`
+  (created by 001, T018), and writes `persons` through `db::persons`. It changes no column of them
+  and adds none to `schools`.
 
 ## Enumerations
 
@@ -124,8 +128,8 @@ current number of a person is the row with `ends_on` null.
 | created_at | timestamptz | |
 
 - **Constraints**: `EXCLUDE USING gist (school_id WITH =, person_id WITH =, daterange(starts_on,
-  ends_on) WITH &&)` allows one current number per person. `CHECK (ends_on IS NULL OR ends_on >
-  starts_on)`.
+  ends_on) WITH &&)` allows one current number per person. `CHECK (ends_on IS NULL OR ends_on >=
+  starts_on)` (same-day supersession, see Conventions).
 - **Lookup**: index `(school_id, number_e164)`. The same number on two persons is allowed (shared
   family phone); creating that is a confirmed action (`shared_phone`).
 - **Changing a number** ends the current row and inserts a new, unverified row in one transaction.
@@ -151,7 +155,7 @@ time make up the link's history.
 | is_payer | boolean | Default false. The accountable payer; several are allowed (006 decides how to split) |
 | starts_on | date | May be in the past only for the first period |
 | ends_on | date? | Exclusive; set by a change or an end |
-| reason | text | Why this period exists (`enrolment`, or the change reason). ≥ 3 characters |
+| reason | text | Why this period exists (`enrolment`, `import`, or the change reason). ≥ 3 characters |
 | ended_reason | text? | Required when `ends_on` is set |
 | verified_at, verified_by, verification_document | | Stamp for the relationship and payer role (R4). Copied to the next period unless the relationship or `is_payer` changed |
 | created_by | uuid | Membership |
@@ -159,7 +163,7 @@ time make up the link's history.
 | ended_by | uuid? | Membership |
 
 - **Constraints**: `EXCLUDE USING gist (school_id WITH =, guardian_id WITH =, student_id WITH =,
-  daterange(starts_on, ends_on) WITH &&)`; `CHECK (ends_on IS NULL OR ends_on > starts_on)`.
+  daterange(starts_on, ends_on) WITH &&)`; `CHECK (ends_on IS NULL OR ends_on >= starts_on)`.
 - **Indexes**: `(school_id, student_id, starts_on)`, `(school_id, guardian_id)`.
 - **Current on date D**: `starts_on <= D AND (ends_on IS NULL OR D < ends_on)`. Every access check
   and every list uses this predicate with the school-local date (constitution III: re-checked at
@@ -174,7 +178,9 @@ time make up the link's history.
 - **Operations** (all audited, reason required):
   - *add* a link: first period, `starts_on` today or earlier;
   - *change* from `effective_on >= today`: ends the current period at `effective_on` and inserts
-    the next; a pending future period is replaced by ending it and inserting a new one;
+    the next; a pending future period is replaced by ending it at its own `starts_on` (an empty
+    period, see Conventions) and inserting a new one; a period that began today and is changed
+    today is closed the same way;
   - *end* at `effective_on >= today`: sets `ends_on`;
   - *reorder*: changes `priority` through *change* from today for the rows that move.
 
@@ -187,7 +193,7 @@ time make up the link's history.
 | from_status | student_status? | NULL for the first row |
 | to_status | student_status | Must follow the state diagram |
 | effective_on | date | Not in the future; not before the previous row's `effective_on` |
-| reason | text | Required, ≥ 3 characters (the first row: `enrolment`) |
+| reason | text | Required, ≥ 3 characters (the first row: `enrolment`, or `import` for an imported student) |
 | changed_by | uuid | Membership |
 | created_at | timestamptz | |
 
@@ -203,9 +209,9 @@ A reviewed pair of students (R7). Unreviewed pairs are computed, not stored.
 | id, school_id | uuid | |
 | student_a_id, student_b_id | uuid | FKs; `CHECK (student_a_id < student_b_id)`; `UNIQUE (school_id, student_a_id, student_b_id)` |
 | basis | text | `name_dob` or `similar_name_dob` |
-| detected_via | text | `enrolment`, `import` or `scan` |
+| detected_via | text | `enrolment` (409 confirmed), `import` (a flagged row created by decision) or `scan` (the review page) |
 | status | duplicate_status | `distinct` or `duplicate_archived` |
-| reason | text | Required |
+| reason | text | Required. From a confirmation at enrolment or import the server writes the fixed code `confirmed_distinct_at_enrolment` or `confirmed_distinct_at_import` (shown localised); from the review page, the office's reason of at least 3 characters |
 | resolved_by | uuid | Membership |
 | resolved_at | timestamptz | |
 
@@ -256,9 +262,10 @@ One spreadsheet import (R10). The record stays after the data is purged.
 | row_no | integer | Spreadsheet row; `UNIQUE (school_id, batch_id, row_no)` |
 | chunk_index | integer | |
 | input | jsonb? | Canonical row `{student: {...}, guardians: [...≤3]}` as text values; **NULL after the batch ends** |
-| student_name_key | text? | `arabic.normalise(name_ar) ‖ ' ' ‖ lower(name_latin)`, computed in Rust |
-| student_dob | date? | Parsed; NULL when invalid |
-| guardian_phones | text[] | E.164 numbers of the guardian slots (index for matching) |
+| student_name_key | text? | `arabic.normalise(name_ar) ‖ ' ' ‖ lower(name_latin)`, computed in Rust; **NULL after the batch ends** |
+| guardian_name_keys | text[] | The same key for each guardian slot, computed in Rust. Used for the name-compatibility rule (R10) and as the `persons.name_search` value of created guardians, because set-based SQL never normalises names; **empty after the batch ends** |
+| student_dob | date? | Parsed; NULL when invalid; **NULL after the batch ends** |
+| guardian_phones | text[] | E.164 numbers of the guardian slots (index for matching); empty when the importer lacks `contact_visibility`; **empty after the batch ends** |
 | status | import_row_status | Set by analysis |
 | issues | jsonb | `[{code, severity (error|warning), field?, related: {student_id?, row_no?, guardian_id?}}]`; contains no names |
 | proposal | jsonb | `{student: create | existing(student_id), guardians: [{slot, action: create|link_existing|link_in_file|create_shared_phone, guardian_id?, row_no?}]}` |
@@ -268,9 +275,16 @@ One spreadsheet import (R10). The record stays after the data is purged.
 | applied_at | timestamptz? | |
 
 - **Issue codes**: errors `name_missing`, `dob_invalid`, `dob_ambiguous`, `dob_serial`, `sex_invalid`,
-  `phone_invalid`, `relationship_invalid`, `school_number_taken`, `school_number_in_file`,
-  `no_guardian`; warnings `possible_duplicate`, `duplicate_in_file`, `phone_shared`,
-  `phone_name_mismatch`, `dob_implausible`.
+  `phone_invalid`, `relationship_invalid`, `enrolled_on_invalid`, `school_number_taken`,
+  `school_number_in_file`, `no_guardian`; warnings `possible_duplicate`, `duplicate_in_file`,
+  `phone_shared`, `phone_name_mismatch`, `dob_implausible`, `email_in_use` (the email already
+  belongs to another person of the school, so the guardian is created without it; R1).
+- **What apply creates**: a student with status `enrolled` from `enrolled_on` (blank means today; a
+  future or unreadable value is `enrolled_on_invalid`), whose first `student_status_changes` row and
+  guardian links carry the reason `import`. A row marked `adult_learner` needs no guardian slot: apply
+  creates the learner's own guardian and `self` link as in R12, with no number. Any other row without a
+  valid guardian slot is the error `no_guardian`. A `possible_duplicate` row created by decision also
+  writes a `distinct` `duplicate_candidates` pair per match (`detected_via = import`).
 - **Apply idempotency**: a chunk selects `outcome = 'pending'` rows with `FOR UPDATE SKIP LOCKED`
   and marks them in the same transaction as the inserts. Re-running creates nothing twice.
 
@@ -290,7 +304,8 @@ date; for a student their own record. Everything is evaluated on each request (c
 | Guardian number, email, verified state (`contact`) | with `contact_visibility` (default) | needs the grant | needs the grant | needs the grant, in reach | ✗ | ✗ |
 | Call a guardian | with `contact_visibility` | with the grant | with the grant | with the grant, in reach | ✗ | ✗ |
 | Enrol, edit, change status, add/change/end/reorder links | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ |
-| Enter, change or verify a number | needs `contact_visibility` | needs the grant | ✗ | ✗ | ✗ | ✗ |
+| Enter or change a number; stamp the number as verified | needs `contact_visibility` | needs the grant | ✗ | ✗ | ✗ | ✗ |
+| Verify identity, relationship and payer role (no number involved) | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ |
 | Import; review and resolve duplicates | ✓ | ✓ (numbers need the grant) | ✗ | ✗ | ✗ | ✗ |
 | Search guardians | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ |
 
@@ -317,7 +332,7 @@ medical, disability, address, photo or document-number field exists.
 | Relationship, priority, three flags | `guardian_links` | Who to call; attendance, charges, payer (FR-005) | By the matrix |
 | Verifier, time, document **kind** | verification columns | Evidence of the desk check (FR-008) | Office |
 | Import file name, counts | `import_batches` | FR-015 | Office |
-| Import payload | `import_rows.input` | Preview before creation | Importing office staff; purged when the batch ends (R10) |
+| Import payload and derived keys | `import_rows.input`, `student_name_key`, `guardian_name_keys`, `student_dob`, `guardian_phones` | Preview and matching before creation | Importing office staff (numbers only with `contact_visibility`); all erased when the batch ends (R10) |
 
 Retention and the legal gate are in research R13.
 
@@ -330,8 +345,8 @@ Retention and the legal gate are in research R13.
 | `app.reveal_contact_number(person_id, on_date)` | **The only way a callable number leaves the database.** Security invoker (RLS applies). Returns `(contact_number_id, number_e164, verified_at)` for the person's number current on `on_date`, and only when the caller holds an active `contact_visibility` grant (found from the transaction-local `app.person_id` and `app.role` set by `app.begin_request`) or is that person; otherwise it returns no row. Reach to the student or guardian is checked by the calling query. Used by 002's student record and call sheet, 003's staff detail and 004's `tel:` URI |
 | `app.next_school_number(school_id)` | Atomic generated school ID (R8) |
 | `app.analyse_import(batch_id)` | Set-based matching and issue detection (R10) |
-| `app.apply_import_chunk(batch_id, limit)` | Applies the next chunk of rows and writes the audit events; returns the counts |
-| `app.purge_stale_imports()` | Security-definer; for the current school (set by `app.begin_job`), cancels batches unconfirmed for 7 days and nulls `input` of ended batches, at most 50 batches per call. Run by the daily job `import_purge`, registered in the dispatch table `crates/worker/src/schedule.rs` and run in the 02:00 UTC tick |
+| `app.apply_import_chunk(batch_id, limit)` | Applies the next chunk of rows (what apply creates: Import row) and writes the audit events; returns the counts |
+| `app.purge_stale_imports()` | Security-definer; for the current school (set by `app.begin_job`), cancels batches unconfirmed for 7 days and erases `input`, the name keys, the birth date and the phones of ended batches, at most 50 batches per call. Run by the daily job `import_purge`, registered in the dispatch table `crates/worker/src/schedule.rs` and run in the 02:00 UTC tick |
 
 ## Audit actions (written by `crates/db/src/audit.rs`)
 

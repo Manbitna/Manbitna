@@ -443,8 +443,9 @@ paths:
       tags:
       - guardians
       summary: Record the desk verification (FR-008)
-      description: Administrator or Director holding `contact_visibility`. Records who, when and the kind of document;
-        never its number.
+      description: Administrator or Director. Always stamps the guardian's identity and the chosen links (relationship
+        and payer role). Stamping the number (`verify_number`) also needs `contact_visibility`; asking for it
+        without the grant answers 403. Records who, when and the kind of document; never its number.
       parameters:
       - $ref: '#/components/parameters/MembershipId'
       - $ref: '#/components/parameters/GuardianId'
@@ -497,7 +498,7 @@ paths:
     get:
       tags:
       - duplicates
-      summary: Possible duplicate students not yet reviewed (US3, FR-014)
+      summary: Possible duplicate students not yet reviewed (US5, FR-014)
       parameters:
       - $ref: '#/components/parameters/MembershipId'
       - $ref: '#/components/parameters/Cursor'
@@ -952,7 +953,8 @@ components:
           items:
             type: string
             format: uuid
-          description: Existing students the office confirms are different people (advisory duplicates).
+          description: Existing students the office confirms are different people (advisory duplicates). The server
+            stores one `distinct` pair per id with the fixed reason `confirmed_distinct_at_enrolment`.
         shared_phone:
           type: boolean
           description: The office accepts that this number is also registered to another guardian.
@@ -1444,7 +1446,7 @@ components:
             type: array
             items:
               type: string
-            description: Advisory codes, e.g. `dob_implausible`.
+            description: Advisory codes, e.g. `dob_implausible` or `email_in_use` (a guardian email already used by another person was not stored).
     HistoryEvent:
       type: object
       required:
@@ -1718,7 +1720,8 @@ components:
           $ref: '#/components/schemas/VerificationDocument'
         verify_number:
           type: boolean
-          description: Stamp the current number. Default true.
+          description: Stamp the current number. Needs `contact_visibility`. Default true for a caller holding it,
+            false otherwise.
         student_ids:
           type: array
           items:
@@ -1993,6 +1996,10 @@ components:
       properties:
         code:
           type: string
+          description: 'Errors: `name_missing`, `dob_invalid`, `dob_ambiguous`, `dob_serial`, `sex_invalid`,
+            `phone_invalid`, `relationship_invalid`, `enrolled_on_invalid`, `school_number_taken`,
+            `school_number_in_file`, `no_guardian`. Warnings: `possible_duplicate`, `duplicate_in_file`,
+            `phone_shared`, `phone_name_mismatch`, `dob_implausible`, `email_in_use`.'
         severity:
           type: string
           enum:

@@ -229,6 +229,17 @@ archived one; verify rosters, history and the single person record.
 - **FR-019**: System MUST keep a readable history of each student's enrolment, memberships and
   guardian links.
 
+**Access**
+
+- **FR-020**: Access to student and guardian data MUST follow verified relationships, and the
+  boundaries are these. Directors and administrators see every student and guardian of their
+  school. A finance officer holding the tuition permission sees student names and payer data only.
+  A teacher sees names, relationship and contact priority only for students in their current
+  teaching or cover assignments. A guardian sees only the children they are currently linked to,
+  and a student only their own record. A shared surname, address or phone number never grants
+  access. Guardian numbers and emails need the separate contact-number permission. Every one of
+  these is checked each time data is read, so ending a link or an assignment removes access at once.
+
 ### Key Entities
 
 - **Student**: a learner in one school. School ID, Arabic name, optional Latin name, date of birth,
@@ -267,6 +278,7 @@ archived one; verify rosters, history and the single person record.
   tools.
 - Phone calls happen through the staff member's own phone; the system does not place or record
   calls.
-- Group definitions and group memberships are specified in feature 003; this feature stores the
-  link and its history.
+- Group definitions and group memberships are specified in feature 003. This feature keeps the
+  student's enrolment status and history, and asks feature 003 to end memberships on withdrawal
+  and to carry out a transfer from the student record; it stores no membership itself.
 - Account invitations for guardians and students follow feature 001.

@@ -18,7 +18,8 @@ reads:
 - a lifecycle (applicant, enrolled, withdrawn, graduated, re-enrolled) that never rewrites history;
 - the guardian and student sides of access (`RelationshipProvider`) that 001 left open.
 
-Technical approach (constitution v1.5.1), building on 001's decisions (cited, not repeated):
+Technical approach (constitution v1.5.1), building on 001's decisions (cited, not repeated; 002
+depends on 001's Phases 1-2, including `schools.phone_region`):
 - **Data**: nine tenant tables under 001's RLS conventions; students and guardians extend
   `persons` (research R1); guardian links are half-open date periods guarded by an exclusion
   constraint (R2).
@@ -65,8 +66,8 @@ and statement counting per endpoint (research R15).
 | Child profile (guardian) | 4 | Relationship predicate and data in one statement |
 
 **Constraints**: Workers Free (10 ms CPU, 50 subrequests; only the database is called), Hyperdrive
-100k queries/day. A pilot import of 500 rows costs about 60 statements. At most 2,000 rows per
-batch. Strict tenant isolation, Arabic-first RTL, fictional data only until the legal gate of
+100k queries/day. A pilot import of 500 rows costs about 25 requests (10 uploads, analyse, decisions,
+confirm, 10 apply chunks) and about 130 statements. At most 2,000 rows per batch. Strict tenant isolation, Arabic-first RTL, fictional data only until the legal gate of
 research R13 is recorded.
 
 **Scale/Scope**: pilot school ~300–600 students, ~600–1,000 guardians; 31 API operations; about 25
@@ -84,10 +85,10 @@ Android screens.
 | III. Access follows relationships | The matrix in data-model "Access rules"; guardian links evaluated on the request date inside the reading SQL; teacher reach through 003; `contact_visibility` gates every number. Shared surname, address or phone grants nothing (imports link a guardian by phone only when the names are compatible, R10). Negative tests: unrelated child, sibling under another payer, link ended yesterday, link not yet started, teacher outside reach, teacher without the grant, guardian seeing a co-guardian, other school | ✅ |
 | IV. History preserved | Links and numbers are dated rows; status is an append-only table; nothing is hard-deleted; a mistake is a new row with a reason. Audit written in the same transaction for every change (data-model "Audit actions"); audit never holds clear numbers or emails | ✅ |
 | V. Money ledger | No money in 002. Payer and `can_see_charges` are exposed to 006 through `RelationshipProvider`; 002 never reads a charge | ✅ n/a |
-| VI. Configured per school | New setting `schools.phone_region` (001, default `DZ`) drives number parsing and display. Digits, dates and months follow the school. The two fixture schools differ on region, digits and on whether the administrator holds `contact_visibility`. Relationship and status labels live in the catalog, not in code | ✅ |
-| VII. Phone-first | Directory, record, call and import work on a phone; the call is two taps; the office forms are single-column on phones; tables become rows below 600 px | ✅ |
+| VI. Configured per school | 001's setting `schools.phone_region` (default `DZ`) drives number parsing and display; a region missing from the table of `domain::phone` accepts only international numbers. Digits, dates and months follow the school. The two fixture schools differ on region, digits and on whether the administrator holds `contact_visibility`. Relationship and status labels live in the catalog, not in code | ✅ |
+| VII. Phone-first | Directory, record, call and import work on a phone; the call is two taps; the office forms are single-column on phones; tables become rows below 600 px. "The office can always call the registered guardian" holds for every holder of `contact_visibility` (the director by default, desk staff by grant: see Risks); a number is never in a notification | ✅ |
 | VIII. Pilot-first simplicity | One current number per guardian; no merge tool; no future-dated status; no Queue; no new Rust crate. Two extra mechanisms are justified in Complexity Tracking | ✅ |
-| Data protection | Field inventory with a spec justification for each (data-model); no health, address, photo or document number; sex used only for wording and groups (architecture test); import payload erased when the batch ends; retention proposed and the legal gate recorded (research R13); no exports | ✅ (retention figure and legal gate still to be confirmed by the school) |
+| Data protection | Field inventory with a spec justification for each (data-model); no health, address, photo or document number; sex used only for wording and groups (architecture test); import payload and its derived keys (names, birth date, numbers) erased when the batch ends; retention proposed and the legal gate recorded (research R13); no exports | ✅ (retention figure and legal gate still to be confirmed by the school) |
 | Technology constraints | Same stack. CPU and statement budgets above, measured in V21. Import work is client-side plus chunked SQL. JS: the import island is ≤ 6 KB compressed beside htmx. **Android parity**: every web function has an API operation and a native Android screen (table below); nothing is web-only. Free tiers only | ✅ |
 | Infrastructure as code | No new cloud resource, no new queue and no new cron trigger: the daily `import_purge` job is registered in the scheduled-handler dispatch table `crates/worker/src/schedule.rs` under the single `*/10 * * * *` trigger (001 R15) | ✅ |
 | Spec-driven workflow | Spec → plan → tasks → analyze → implement. Tests required for isolation, access, audit and RTL (research R15) | ✅ |
@@ -111,7 +112,7 @@ through ports and stubs that those features replace.
 
 - **Tables** (canonical): `students`, `guardians`, `guardian_links`, `contact_numbers`,
   `student_status_changes`, plus `duplicate_candidates`, `student_number_counters`,
-  `import_batches`, `import_rows`. Every one has `UNIQUE (school_id, id)`. Foreign keys from other
+  `import_batches`, `import_rows`. Every one except `student_number_counters` has `UNIQUE (school_id, id)`. Foreign keys from other
   features use `(school_id, student_id)` → `students` and `(school_id, guardian_id)` → `guardians`.
 - **Convention**: every date range is half-open, `[starts_on, ends_on)`; "current on D" means
   `starts_on <= D AND (ends_on IS NULL OR D < ends_on)`; D is the school-local date passed as a
@@ -143,41 +144,50 @@ through ports and stubs that those features replace.
 - **Phone numbers for everyone**: `contact_numbers` is keyed by `person_id`, so 003's staff numbers use it
   too (003 depends on 002 for numbers): `db::numbers::change_number(person_id, number, reason)` and
   `domain::phone` are shared.
-- **Ports 002 calls** (traits in `crates/domain`, implemented by 003; no-ops until then):
-  `EnrolmentPort::list_for_student(student_id)` and
+- **Ports 002 calls** (traits in `crates/domain/src/ports.rs`, the one file for ports that cross
+  features; 002 creates it, 003 adds `RegisterMarksPort` to it; implemented by 003, no-ops until then):
+  `EnrolmentPort::list_for_student(student_id)` (returning `EnrolmentSummary` values, a struct 002
+  declares beside the trait: the fields of 003's `Enrolment` without the student fields) and
   `EnrolmentPort::end_enrolments_for_student(student_id, effective_on, reason)`. 003 implements them with
   `db::groups::enrolments_for_student` and `db::groups::end_enrolments_for_student`. **002 never writes
   `group_enrolments`**; a transfer is 003's action (`db::groups::transfer`, `POST /group-enrolments/transfer`),
   called from the student record's Groups tab.
 - **UI reuse**: the call sheet (a web partial and `MbCallSheet`) is reused by 004 for absence
-  entries.
+  entries. It lets the caller add attributes to the `tel:` link (004 adds `data-attempt`) and, on
+  Android, pass an `onBeforeDial` callback (004 logs the attempt first).
+- **Re-exports**: `crates/db/src/relationships/mod.rs` re-exports `family::*`, so other features call
+  `db::relationships::guardians_of` and `guardian_children`.
 - **Home sections**: fills 001's `enrolment_queue` (administrator, director) and the `children`
   names of the guardian home.
 
 ### 002 needs
 
 - **From 001**:
-  1. `schools.phone_region char(2) NOT NULL DEFAULT 'DZ'` and a `phone_region` field in
-     `DisplaySettings`/`SchoolSettings` and the settings form (supported regions: the table in
-     `domain::phone`). Without it 002's migration adds the column itself.
+  1. `schools.phone_region char(2) NOT NULL DEFAULT 'DZ'`, created by 001 (001 T018, data model
+     `School.phone_region`, settings contract `SchoolSettings.phone_region`). 002 only reads it and
+     has no migration step for it; 001 validates the value as two capital letters, and the region
+     table lives in `domain::phone` (a region not in the table accepts only international numbers).
+     Optional for 001: show the field on its settings form.
   2. `crates/db/src/persons.rs` helper `insert_person(name_ar, name_latin, email)` and
      `update_person_names(...)` that compute `persons.name_search`; and `audit_many(...)` in
      `crates/db/src/audit.rs` for set-based audit writes.
-  3. `domain::policy` actions to add for the 002 matrix (listed in data-model); 001's T060 to
-     adopt the `RelationshipProvider` method names above (`guardian_can_view_child`,
-     `guardian_can_see_charges`, `guardian_receives_attendance`, `student_owns_record`,
-     `teacher_reaches_group`, `teacher_reaches_student`, `is_cover_coordinator`). The permission that
-     reveals any phone number is `contact_visibility` (renamed from `guardian_contacts`); the sign-in
-     table is `auth_sessions`; `HomeSection.id` values `enrolment_queue` and `children` are already
-     in 001's list.
+  3. `domain::policy` actions to add for the 002 matrix (listed in data-model). The
+     `RelationshipProvider` trait in `crates/domain/src/policy.rs` already has the method names this plan
+     uses (`guardian_can_view_child`, `guardian_can_see_charges`, `guardian_receives_attendance`,
+     `student_owns_record`, `teacher_reaches_group`, `teacher_reaches_student`,
+     `is_cover_coordinator`). The permission that reveals any phone number is `contact_visibility`; the
+     sign-in table is `auth_sessions`; `HomeSection.id` values `enrolment_queue` and `children` are
+     already in 001's list. 001's data model calls `persons.name_search` "generated"; 002 relies on it
+     being a stored column written by `db::persons` (and by 002's import with a key computed in Rust).
   4. 001's `GET /admin/people` must omit `email` for persons who are guardians unless the viewer
      holds `contact_visibility` (FR-012 in 002).
   5. Security-definer mechanism of 001 R3 reused by `app.purge_stale_imports()`, entered through 001's
      `app.begin_job(school_id)` and `app.active_school_ids()` by the daily job `import_purge`, which 002
      registers in the dispatch table `crates/worker/src/schedule.rs` (one `*/10 * * * *` cron trigger per
      Worker; the job runs in the 02:00 UTC tick).
-  6. `ChildSummary` (001 openapi) gains `status` so a withdrawn child can be shown as such;
-     `is_payer` is the current link flag.
+  6. `ChildSummary` (001 openapi) already has `status` (so a withdrawn child can be shown as such) and
+     `is_payer`; 002 fills them: `status` is the student's status, `is_payer` the current link flag. No
+     001 amendment is needed.
   7. Optional: invitations of guardians and students keep using 001 `POST /admin/invitations`
      (needs `manage_roles`). A guardian with no email cannot sign in (email-code sign-in only): a
      pilot risk, not a 002 change.
@@ -185,7 +195,8 @@ through ports and stubs that those features replace.
   (security invoker; teaching-assignment reach, replacing 002's stub; 004 then adds cover reach);
   `group_enrolments` with `(school_id, student_id)` → `students`, `starts_on`, `ends_on` (half-open);
   `db::groups::{enrolments_for_student, end_enrolments_for_student, transfer}` behind `EnrolmentPort`
-  (the response of `GET /students/{studentId}/enrolments` carries the fields of `GroupEnrolmentSummary`: `id`,
+  (the response of `GET /students/{studentId}/enrolments` is 003's `Enrolment` schema; 002's
+  `GroupEnrolmentSummary` and `EnrolmentSummary` are the same fields without the student ones: `id`,
   `group_id`, `group_label`, `programme_name`, `starts_on`, `ends_on`, `ended_reason`); rosters that also
   require `students.status = 'enrolled'`; the **transfer action** (FR-016) and its endpoint, wired to the
   student record's Groups tab; the teacher side of `RelationshipProvider` (`teacher_reaches_group`,
@@ -198,8 +209,12 @@ through ports and stubs that those features replace.
   `self` link needs a `guardian` membership for the family-app statement.
 - **From 009**: a file picker component, `ui::file_picker(name, label, accept, help?)` and
   `MbFilePicker(label, accept, onPicked)` (web `<input type="file">` with a styled label; Android
-  document picker). Everything else is composed from existing components (#1, #4, #7–#13, #16,
-  #18, #21–#24, #26, #30–#31, #33–#38, #40).
+  document picker). It is **not** in 009's component contract yet and does not block 002: the import
+  page uses a plain `<label>` and `<input type="file">` (and the Android wizard the system document
+  picker directly) until 009 adds it. Everything else is composed from existing components (#1, #4,
+  #7–#13, #16, #18, #21–#24, #26, #30–#31, #33–#38, #40). Two small limits are accepted: #24 offers
+  no workflow kinds beyond `neutral`, so 002's chips (status, verified, import row state) are
+  `neutral` with the word, and #9 has no `min` date, so "not before today" is enforced by the server.
 
 ## Parity: web function, API, Android screen
 
@@ -244,6 +259,7 @@ crates/
 │   │                      #   link period operations (add/change/end/reorder), duplicate keys
 │   ├── phone.rs           # Normalisation to E.164, region table, display formatting
 │   ├── import.rs          # Canonical row validation, date/sex/relationship parsing, issue codes
+│   ├── ports.rs           # EnrolmentPort, EnrolmentSummary, NoEnrolments (003 adds RegisterMarksPort)
 │   └── policy.rs          # + the 002 actions (data-model "Access rules")
 ├── arabic/                # + digit parsing (Arabic-Indic → ASCII) if T025 lacks it
 ├── db/src/
@@ -257,7 +273,7 @@ crates/
     ├── src/api/students/  # the 31 operations of contracts/openapi.yaml
     └── templates/students/ # Askama templates and the call-sheet partial
 migrations/
-├── NNNN_students_guardians.sql   # tables, enums, constraints, indexes, RLS, view, functions
+├── NNNN_students_guardians.sql   # tables, enums, constraints, indexes, RLS, view, functions (no `schools` change)
 └── NNNN_student_imports.sql      # import tables and functions (numbers assigned at implementation)
 locales/ar.ftl (+ fr, en)         # students-*, guardians-*, import-* keys
 static/js/import.js               # Island: read file, map columns, chunk upload, apply loop (≤ 6 KB gz)
@@ -290,8 +306,9 @@ import island and the Kotlin readers only produce canonical rows; they enforce n
 
 - **Guardians with no email cannot sign in** (001: email-code only; WhatsApp and SMS deferred).
   Phone-only families reach the school but not the app until a no-cost channel exists (001 R4).
-- **`contact_visibility` is needed for the whole enrolment desk**: an administrator without it can
-  enrol names and links but cannot enter, verify or call a number. The onboarding checklist (008)
+- **`contact_visibility` is needed for the number side of the enrolment desk**: an administrator without it can
+  enrol names and links and verify identity, relationship and payer role, but cannot enter a number,
+  stamp it as verified or call it. The onboarding checklist (008)
   must delegate the grant to desk staff; the fixtures cover both cases.
 - **Reads of contact numbers are not audited** (research R6): the control is the permission. If the
   school wants reveal logging, it is a later spec.

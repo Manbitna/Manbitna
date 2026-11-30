@@ -20,7 +20,8 @@ remains.
   learner), and so on. The roles stay separate memberships (001 FR-014).
 - A guardian's optional email is `persons.email`. It is the same column 001 uses for the
   invitation address, so it keeps 001's rule "one person per email per school". A second guardian
-  who shares a family email address is stored without an email and is reached by phone.
+  who shares a family email address is stored without an email and is reached by phone; the
+  response carries the warning `email_in_use` (an import row carries the issue of the same name).
 - 002 writes persons through the shared `db::persons` helper, which computes `name_search` with
   `crates/arabic` in Rust (001 T025). Set-based SQL never normalises names itself (R10).
 
@@ -53,6 +54,10 @@ remains.
 - A change or an end must have `effective_on >= today`; only the first `starts_on` of a link may
   be in the past (an enrolment recorded late). This keeps "a change applies from a date forward"
   (constitution IV). A mistake is corrected by ending the row with the reason "entered in error".
+- A period replaced on the day it began (a correction at the desk, or a pending future period
+  replaced before it starts) is closed with `ends_on = starts_on`: an empty range that is never
+  current and never overlaps, kept in the history. A strict `ends_on > starts_on` check would make
+  the same-day correction impossible without editing the row in place.
 - A new period copies the verification stamp unless the relationship or the payer flag changed
   (R4).
 - Priority is a plain integer. The server renumbers the current links 1..n on every write; ties
@@ -85,12 +90,16 @@ remains.
   is a small function in `crates/domain/src/phone.rs`:
   - `+CC…` and `00CC…` are international;
   - a single leading `0` is national and takes the school's calling code from a **region table
-    keyed by `schools.phone_region`** (a new 001 setting, default `DZ`);
-  - length 8–15 digits after the prefix, otherwise `phone_invalid`.
+    keyed by `schools.phone_region`** (001's setting, default `DZ`; 001 accepts any two-letter
+    region, so a region missing from the table accepts only `+CC…` and `00CC…` numbers and the
+    settings page of 001 is not asked to know the table);
+  - 8–15 digits in all once the country code is included (the `number_e164` CHECK), otherwise
+    `phone_invalid`.
 - Display is formatted by region (DZ: `0555 12 34 56`) in a left-to-right isolate (constitution
   I); the dial link uses the E.164 form.
 - Changing a number ends the current row with the reason and inserts a new, unverified row, in one
   transaction. It takes effect today (the columns are dated, the pilot UI offers no future date).
+  A number corrected on the day it was entered closes the first row as an empty period (R2).
 - One number on two guardians is allowed with a warning and a confirmation (`shared_phone`); each
   keeps separate links and access (spec edge case; constitution III).
 - Search by number: the query is normalised the same way; four or more digits match the end of
@@ -126,8 +135,10 @@ remains.
   links with the same actor, time and document, and writes one audit event.
 - An unverified number can still be called (the office needs the family reachable); the screen
   marks it "غير موثّق".
-- Verifying, and also entering or changing a number, needs the `contact_visibility` permission
-  (R6).
+- Entering or changing a number, and stamping the number as verified, need the
+  `contact_visibility` permission (R6). Verifying the guardian's identity, relationship and payer
+  role touches no number, so the default Administrator can do it without the grant (FR-008 names
+  the administrator as the verifier); `verify_number` is then false.
 
 **Rationale**: the spec requires "who, when, which kind of document". Three small stamps are
 simpler than a verification table and make "unverified" a plain column check for work lists.
@@ -188,10 +199,10 @@ simpler than a verification table and make "unverified" a plain column check for
 - Contact data (`contact` object in responses: number, verified state, email, language) is
   present only for a caller holding the `contact_visibility` grant (001 FR-017). The default
   Administrator does not hold it, the Director does. Without it the key is absent, never `null`.
-- Writing or verifying a number also needs `contact_visibility`: someone who cannot see numbers
-  must not type or confirm them. The pilot therefore grants it to the enrolment-desk
+- Writing a number or stamping it as verified also needs `contact_visibility`: someone who cannot
+  see numbers must not type or confirm them. The pilot therefore grants it to the enrolment-desk
   administrators; the fixtures do so for مدرسة السدر and not for مدرسة النور so both paths are
-  tested.
+  tested. Verifying identity, relationship and payer role needs no such grant (R4).
 - Link flags (`receives_attendance`, `can_see_charges`, `is_payer`) go to Director, Administrator
   and, for payer data, a Finance officer holding `tuition`. Teachers see guardian name,
   relationship and priority only. A guardian never sees a co-guardian.
@@ -219,7 +230,9 @@ numbers out of every payload that does not need them.
   The date of birth narrows the set to a handful, so no trigram index is needed.
 - Manual enrolment checks before writing. A hit answers `409 possible_duplicate` with the matches.
   The client resubmits with `confirmations.distinct_from = [ids]`, which inserts a
-  `duplicate_candidates` row per pair with status `distinct`, the actor and the reason.
+  `duplicate_candidates` row per pair with status `distinct`, the actor and the fixed reason
+  `confirmed_distinct_at_enrolment` (the confirmation box has no free text; the review page asks
+  for a reason).
 - `duplicate_candidates` stores only **reviewed** pairs (`distinct` or `duplicate_archived`).
   Unreviewed pairs are computed by `GET /student-duplicates`, which excludes reviewed ones. There
   is no merge: constitution IV forbids rewriting history. A true duplicate is archived through a
@@ -311,7 +324,9 @@ queryable.
 - **A row is one student with up to three guardian slots** (the shape of the school's sheets). A
   guardian shared by two students appears in two rows with the same phone.
 - **Staging in two tables.** `import_batches` (file name, counts, status) and `import_rows`
-  (canonical input as `jsonb`, computed keys, issues, proposal, decision, outcome).
+  (canonical input as `jsonb`, computed keys, issues, proposal, decision, outcome). The computed
+  keys are the student name key, one name key per guardian slot, the parsed birth date and the
+  guardian numbers; they are personal data too and are erased with the input (retention below).
 - **Chunks of 50 rows.** `PUT …/chunks/{n}` stores a chunk idempotently (it replaces the rows with
   the same `row_no`). The Worker validates and normalises each row in Rust, computes the name key
   and the E.164 numbers, and inserts the chunk with one `unnest` statement.
@@ -334,10 +349,16 @@ queryable.
 - **Counts for FR-015**: `students_created`, `guardians_created`, `guardians_linked` (to an
   existing guardian), `links_created`, `rows_skipped`, `rows_failed`, plus actor, dates and file
   name.
-- **Retention of staging data**: when a batch completes or is cancelled, `input` is set to NULL in
-  the same transaction; the row skeleton (row number, outcome, created ids, issue codes) stays for
-  review. A batch not confirmed within 7 days is cancelled and purged by the daily job `import_purge`
-  through `app.purge_stale_imports()` (a security-definer function, same mechanism as 001 R3). The job is
+- **Retention of staging data**: when a batch completes or is cancelled, `input`, the name keys,
+  the birth date and the numbers are erased in the same transaction (NULL or empty); the row
+  skeleton (row number, outcome, created ids, issue codes) stays for review.
+- **What apply creates**: students with status `enrolled` (first status row and link reason
+  `import`), guardians with `persons.name_search` taken from the precomputed key, and, for a row
+  marked `adult_learner`, the learner's own guardian and `self` link as in R12. A flagged
+  `possible_duplicate` row created by decision also stores the `distinct` pair
+  (`detected_via = import`). A batch not confirmed within 7 days is cancelled and purged by the daily job `import_purge`
+  through `app.purge_stale_imports()` (a security-definer function, same mechanism as 001 R3; it erases
+  the same columns). The job is
   registered in the dispatch table `crates/worker/src/schedule.rs` (the single `*/10 * * * *` cron trigger
   per Worker; daily jobs run in the 02:00 UTC tick), lists schools with `app.active_school_ids()` and enters
   each through `app.begin_job(school_id)`; it does only the small bounded purge, never an import.
@@ -452,7 +473,8 @@ separate `/check` endpoint (an extra round trip, and a race between check and wr
   shared. They include: Amina's daughter سلمى (teacher and guardian), and enough further students that Sidr
   has 32 active students in all; siblings sharing a mother with different
   payers; names with diacritics; an adult learner; a withdrawn student to re-enrol; a duplicate
-  pair; a shared family phone; the same phone number in both schools; and a sample CSV with a
+  pair (two unreviewed students that the review page lists; the enrolment check is tested by
+  enrolling a third); an applicant with no guardian; a shared family phone; the same phone number in both schools; and a sample CSV with a
   duplicate, a shared guardian and an invalid date. The two fixture schools differ on phone
   region, digit system and on whether the administrator holds `contact_visibility`.
 - **Access-matrix additions** (`tests/access`): every row of the 002 matrix, plus the negative
