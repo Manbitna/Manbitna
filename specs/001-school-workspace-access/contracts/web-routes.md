@@ -72,6 +72,9 @@ empty state; features 002–007 fill them.
 
 ## School administration (director, or administrator with `manage_roles`)
 
+Every function below also exists in the Android app via `openapi.yaml` `/m/{membershipId}/admin/*`
+(FR-025, constitution v1.3.0 parity). Both call the same server rules.
+
 | Method & path | Purpose | Spec |
 |---|---|---|
 | `GET /s/{slug}/{role}/admin/settings` | Identity (name, logo, accent, contacts), calendar basics, digits, month names, calendar display, languages, attendance mode | FR-003–FR-005 |

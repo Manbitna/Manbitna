@@ -12,9 +12,11 @@ Deliver the foundation every other feature builds on:
 - seven roles with their own Arabic RTL home screens, plus explicit switching between
   contexts;
 - explicit grants for sensitive permissions, revocation that takes effect on the next request,
-  an audit trail, and time-limited platform support grants.
+  an audit trail, and time-limited platform support grants;
+- the same functions on the web and in the native Android app, school administration included
+  (FR-025, constitution v1.3.0 parity rule).
 
-Technical approach (constitution v1.2.0):
+Technical approach (constitution v1.3.0):
 - **Runtime**: one Rust codebase compiled to WebAssembly on Cloudflare Workers, serving
   server-rendered Askama + htmx pages to browsers and a JSON API (OpenAPI) to a native Android
   app.
@@ -79,7 +81,7 @@ Technical approach (constitution v1.2.0):
 
 **Scale/Scope**:
 - Pilot: 1 real school + 1 fixture school, ~50–500 accounts, 7 roles.
-- 001 delivers ~15 web pages, ~10 API endpoints, ~12 tables, and 5 Android screens.
+- 001 delivers ~15 web pages, ~30 API endpoints, ~12 tables, and ~15 Android screens.
 
 ## Constitution Check
 
@@ -93,10 +95,10 @@ Technical approach (constitution v1.2.0):
 | IV. History preserved | Memberships and grants end with a date and reason instead of being deleted. An append-only audit table is written in the same transaction. | ✅ |
 | V. Money ledger | No money in 001. Salary and tuition permissions are defined here as separate grants. | ✅ n/a |
 | VI. Configured per school | Timezone, currency, weekends, digits, dates, attendance mode, languages and branding are school settings. The second fixture school differs on every one. | ✅ |
-| VII. Phone-first | Native Android for teachers and families. Web pages within the 30 KB JS budget. Office pages work on phones. | ✅ |
-| VIII. Pilot-first simplicity | No SSO, no SMS, no iOS app. Administration is web-only. See Complexity Tracking for the crate split. | ✅ |
+| VII. Phone-first | Native Android for every role, administration included. Web pages within the 30 KB JS budget. Office pages work on phones. | ✅ |
+| VIII. Pilot-first simplicity | No SSO, no SMS, no iOS app. All rules and validation live on the server once; Android admin screens are thin forms over the API. See Complexity Tracking. | ✅ |
 | Data protection | Minimal identity data (name, email, role). Contact numbers are not in 001. Fictional data only. Tokens and codes are stored hashed. Secrets live in Worker secrets. | ✅ |
-| Technology constraints | Exact stack of v1.2.0. CPU, subrequest and query budgets checked in the spike and in CI. Free tiers only. | ✅ (spike pending, see research R1) |
+| Technology constraints | Exact stack of v1.3.0. Android parity: every web function has an API endpoint and an Android screen; the operator console is the only web-only part. CPU, subrequest and query budgets checked in the spike and in CI. Free tiers only. | ✅ (spike pending, see research R1) |
 | Spec-driven workflow | Plan → tasks → analyze → implement. Tests required for isolation, access, audit and RTL. | ✅ |
 
 **Gate result**: PASS. No unjustified violations.
@@ -156,7 +158,9 @@ android/
 └── app/src/main/java/com/manbitna/app/
     ├── auth/                 # Email code sign-in, invitation App Links, token storage
     ├── context/              # Membership list and context switcher
-    ├── home/                 # Role homes (teacher, guardian, student; staff read-only)
+    ├── home/                 # Role homes for all six school roles
+    ├── admin/                # Settings, logo (photo picker), campuses, people, invitations,
+    │                         #   roles, grants, audit trail, support grants
     ├── api/                  # Generated OpenAPI client
     └── ui/                   # Theme (school accent), RTL, Arabic fonts, components
 wrangler.toml                 # Worker, Hyperdrive, R2, Queues, static assets, cron
@@ -164,7 +168,7 @@ wrangler.toml                 # Worker, Hyperdrive, R2, Queues, static assets, c
 
 **Structure Decision**:
 - **Rust workspace.** Pure crates (`domain`, `arabic`, `i18n`) and SQL (`db`) stay free of
-  any Workers dependency, as constitution v1.2.0 requires.
+  any Workers dependency, as the constitution requires.
 - **One router, two hosts.** `app` holds the axum router used by both `worker` (production)
   and `devserver` (tests, local development, and the fallback host).
 - **Android** is a separate Gradle project under `android/`.
@@ -175,5 +179,5 @@ wrangler.toml                 # Worker, Hyperdrive, R2, Queues, static assets, c
 | Choice | Why needed | Simpler alternative rejected because |
 |---|---|---|
 | 7 Rust crates instead of 1 | The constitution requires domain/SQL code to be free of Workers dependencies. The devserver gives fast native tests and a fallback host. Pure crates compile and test in seconds. | A single crate would mix the WASM-only `worker` API with business rules, so native tests and the Cloud Run fallback would be impossible. |
-| Two client UIs (web pages + native Android) | Founder decision (constitution v1.2.0). | One shared UI codebase was rejected by the founder in favour of native Android. |
+| Two client UIs (web pages + native Android), each with every function including administration | Founder decisions (constitution v1.2.0 native Android; v1.3.0 parity). Mitigation: rules, validation and Arabic messages live once on the server; both clients render server answers; one Fluent catalog; contract tests run every admin action through both the web routes and the API. | One shared UI codebase and web-only administration were both rejected by the founder. |
 | `devserver` native binary | Runs access and isolation tests against real RLS without building WASM. It is the portability fallback. | Testing only through `wrangler dev` is slow and can't easily run hundreds of matrix cases. |

@@ -192,6 +192,10 @@ the stack favours few moving parts, strong compile-time checks and no servers to
   the domain crates directly; likely next pages are preloaded with Speculation Rules.
 - **Android**: native Kotlin with Jetpack Compose. Registers work offline (stored on the phone,
   synced in the background); push through Firebase Cloud Messaging.
+- **Parity**: the Android app covers every school role's functions, including school
+  administration (invitations, roles, permissions, settings, and enrolment, timetable and finance
+  as those features arrive). A function may be web-only only if its plan records why. The
+  platform operator console is web-only; it is not a school role.
 - **iPhone**: the iOS app is deferred. Meanwhile iPhone users use the web app, installable on
   the home screen with web push. An iOS app is added when a paying school justifies it.
 - **API contract**: the Android app talks to a JSON API described in OpenAPI, written before
@@ -253,4 +257,4 @@ the stack favours few moving parts, strong compile-time checks and no servers to
 - Compliance is reviewed at each plan's Constitution Check and at code review. Unjustified
   complexity or an unjustified principle violation blocks merge.
 
-**Version**: 1.2.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-11-30
+**Version**: 1.3.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-11-30

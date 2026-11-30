@@ -58,8 +58,9 @@ npx playwright test tests/e2e          # sign-in, homes, context switch, RTL scr
 | V16 | Speed budget | Playwright on a throttled "slow 4G" low-end Android profile | ≤ 30 KB compressed JS per page; usable within 2 s | Constitution v1.2.0 |
 | V17 | Android sign-in | Install the debug APK; open an invitation link (App Link); switch context; kill and reopen the app | Opens in the app, RTL Arabic, correct home. Still signed in after reopening; home shows within 2 s | US1, US3, US4, R11 |
 | V18 | Arabic review | Show every role home (web and Android) to an Arabic-speaking staff member of the pilot school | No direction, truncation or wording defects reported | SC-006 |
+| V19 | Administration from Android | As the Sidr director in the Android app: invite a teacher; revoke and resend an invitation; end the only director's role; grant `tuition`; set an accent colour with poor contrast, then a valid one; change the logo via the photo picker; open the audit trail | Same outcomes as on the web (V2, V4, V11, V12, V6): last-manager refusal and contrast refusal show the server's Arabic messages. The logo and settings appear on the web immediately. Every action is in the audit trail | FR-025, US1-5 |
 
 ## Done when
 
-All scenarios V1–V18 pass. The access-matrix and isolation suites are green in CI. The JS-budget
+All scenarios V1–V19 pass. The access-matrix and isolation suites are green in CI. The JS-budget
 check passes. Constitution Check items are re-confirmed in the PR description.

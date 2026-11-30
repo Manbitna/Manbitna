@@ -3,7 +3,7 @@ info:
   title: Manbitna API — 001 School workspace, sign-in and role-based access
   version: 0.1.0
   description: |
-    JSON API used by the native Android app (constitution v1.2.0). Web pages do not use this
+    JSON API used by the native Android app (constitution v1.3.0, full parity with the web). Web pages do not use this
     API; they are rendered by the same Worker (see web-routes.md).
 
     - Every request after sign-in carries `Authorization: Bearer <session token>`.
@@ -21,6 +21,8 @@ tags:
   - name: auth
   - name: context
   - name: home
+  - name: admin
+    description: School administration for directors and administrators with `manage_roles` (FR-025 parity with the web).
 paths:
   /auth/code/request:
     post:
@@ -173,6 +175,408 @@ paths:
                   $ref: '#/components/schemas/ChildSummary'
         '403':
           $ref: '#/components/responses/Problem'
+  /m/{membershipId}/admin/settings:
+    get:
+      tags: [admin]
+      summary: School identity and settings (FR-003, FR-004)
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      responses:
+        '200':
+          description: Current settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SchoolSettings'
+        '403':
+          $ref: '#/components/responses/Problem'
+    patch:
+      tags: [admin]
+      summary: Change school settings (audited)
+      description: Refused with `validation_failed` and per-field `errors` (e.g. accent colour below AA contrast, unknown timezone).
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SettingsUpdate'
+      responses:
+        '200':
+          description: Saved settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SchoolSettings'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/admin/settings/logo:
+    put:
+      tags: [admin]
+      summary: Upload the school logo (PNG, SVG or WebP, at most 512 KB)
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          image/png:
+            schema:
+              type: string
+              format: binary
+          image/svg+xml:
+            schema:
+              type: string
+              format: binary
+          image/webp:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '200':
+          description: Logo stored; identity returned with the new logo URL.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SchoolIdentity'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/admin/campuses:
+    get:
+      tags: [admin]
+      summary: List campuses (FR-002)
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      responses:
+        '200':
+          description: Campuses, active first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Campus'
+    post:
+      tags: [admin]
+      summary: Add a campus
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CampusCreate'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Campus'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/admin/campuses/{campusId}/archive:
+    post:
+      tags: [admin]
+      summary: Archive a campus
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - name: campusId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Archived.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Campus'
+  /m/{membershipId}/admin/people:
+    get:
+      tags: [admin]
+      summary: People with their roles, status and grants; Arabic search (FR-011, FR-017)
+      description: '`q` matches Arabic names with or without diacritics, Latin names and emails.'
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: role
+          in: query
+          schema:
+            $ref: '#/components/schemas/Role'
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [invited, active, ended]
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of people.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PeoplePage'
+    post:
+      tags: [admin]
+      summary: Create a person (FR-006)
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PersonCreate'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Person'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/admin/invitations:
+    post:
+      tags: [admin]
+      summary: Invite a person with a role and initial grants (FR-006, FR-007)
+      description: Status is `queued` when the daily email quota is used; it is sent the next day.
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationCreate'
+      responses:
+        '201':
+          description: Invitation created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invitation'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/admin/invitations/{invitationId}/revoke:
+    post:
+      tags: [admin]
+      summary: Revoke an invitation; its link stops working
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - $ref: '#/components/parameters/InvitationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reason'
+      responses:
+        '200':
+          description: Revoked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invitation'
+  /m/{membershipId}/admin/invitations/{invitationId}/resend:
+    post:
+      tags: [admin]
+      summary: Send a new link; the previous link stops working
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - $ref: '#/components/parameters/InvitationId'
+      responses:
+        '201':
+          description: New invitation (the old one is revoked).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invitation'
+  /m/{membershipId}/admin/memberships/{targetMembershipId}/end:
+    post:
+      tags: [admin]
+      summary: End a role with a date and reason (FR-018)
+      description: Refused with 409 `last_manager` if no one able to manage roles would remain (FR-019).
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - $ref: '#/components/parameters/TargetMembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EndMembership'
+      responses:
+        '200':
+          description: Ended.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonMembership'
+        '409':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/admin/memberships/{targetMembershipId}/end-sessions:
+    post:
+      tags: [admin]
+      summary: End all sessions of that person in this school (FR-010)
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - $ref: '#/components/parameters/TargetMembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reason'
+      responses:
+        '204':
+          description: Sessions ended.
+  /m/{membershipId}/admin/grants:
+    post:
+      tags: [admin]
+      summary: Grant a sensitive permission (FR-017)
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GrantCreate'
+      responses:
+        '201':
+          description: Granted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Grant'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/admin/grants/{grantId}/revoke:
+    post:
+      tags: [admin]
+      summary: Revoke a permission grant
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - name: grantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reason'
+      responses:
+        '200':
+          description: Revoked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Grant'
+        '409':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/admin/audit:
+    get:
+      tags: [admin]
+      summary: Audit trail (FR-020)
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - name: person_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: action
+          in: query
+          schema:
+            type: string
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: A page of audit events, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditPage'
+  /m/{membershipId}/admin/support-grants:
+    get:
+      tags: [admin]
+      summary: Support grants for platform operators (FR-022)
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      responses:
+        '200':
+          description: Active and past grants.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SupportGrant'
+    post:
+      tags: [admin]
+      summary: Grant time-limited support access (at most 7 days)
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupportGrantCreate'
+      responses:
+        '201':
+          description: Granted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportGrant'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/admin/support-grants/{supportGrantId}/revoke:
+    post:
+      tags: [admin]
+      summary: Revoke a support grant
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - name: supportGrantId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Revoked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupportGrant'
 components:
   securitySchemes:
     bearerAuth:
@@ -187,6 +591,27 @@ components:
       schema:
         type: string
         format: uuid
+    TargetMembershipId:
+      name: targetMembershipId
+      in: path
+      required: true
+      description: The membership being acted on (not the caller's context).
+      schema:
+        type: string
+        format: uuid
+    InvitationId:
+      name: invitationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Cursor:
+      name: cursor
+      in: query
+      description: Opaque cursor from the previous page's `next_cursor`.
+      schema:
+        type: string
   responses:
     Problem:
       description: Error (problem details).
@@ -208,10 +633,15 @@ components:
           type: integer
         code:
           type: string
-          enum: [code_invalid, code_expired, code_locked, rate_limited, invitation_unavailable, unauthenticated, forbidden, membership_ended, school_suspended]
+          enum: [code_invalid, code_expired, code_locked, rate_limited, invitation_unavailable, unauthenticated, forbidden, membership_ended, school_suspended, validation_failed, last_manager, file_too_large]
         attempts_left:
           type: integer
           minimum: 0
+        errors:
+          type: object
+          description: Per-field localised messages for `validation_failed`.
+          additionalProperties:
+            type: string
     CodeRequest:
       type: object
       required: [email]
@@ -366,7 +796,7 @@ components:
         office_web_url:
           type: string
           format: uri
-          description: Web home for this context (staff open administration on the web).
+          description: Web home for this context (to share a link or print).
     EmptyState:
       type: object
       required: [key]
@@ -411,3 +841,311 @@ components:
         is_payer:
           type: boolean
           description: Whether this guardian is the payer for at least one of the child's charges (feature 006).
+    Reason:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+    SchoolSettings:
+      allOf:
+        - $ref: '#/components/schemas/SchoolIdentity'
+        - $ref: '#/components/schemas/DisplaySettings'
+        - type: object
+          required: [attendance_mode, enabled_languages]
+          properties:
+            attendance_mode:
+              type: string
+              enum: [daily, per_session]
+            enabled_languages:
+              type: array
+              items:
+                type: string
+                enum: [ar, fr, en]
+            contact_phone:
+              type: [string, 'null']
+            contact_email:
+              type: [string, 'null']
+            contact_address:
+              type: [string, 'null']
+    SettingsUpdate:
+      type: object
+      description: Only the fields sent are changed.
+      properties:
+        name_ar:
+          type: string
+        name_latin:
+          type: [string, 'null']
+        accent_color:
+          type: string
+          pattern: '^#[0-9A-Fa-f]{6}$'
+        timezone:
+          type: string
+        currency:
+          type: string
+        weekend_days:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+            maximum: 7
+        digit_system:
+          type: string
+          enum: [arab, latn]
+        month_names:
+          type: string
+          enum: [maghreb, mashreq, egyptian]
+        calendar_display:
+          type: string
+          enum: [gregorian, hijri, both]
+        attendance_mode:
+          type: string
+          enum: [daily, per_session]
+        enabled_languages:
+          type: array
+          items:
+            type: string
+            enum: [ar, fr, en]
+        contact_phone:
+          type: [string, 'null']
+        contact_email:
+          type: [string, 'null']
+        contact_address:
+          type: [string, 'null']
+    Campus:
+      type: object
+      required: [campus_id, name]
+      properties:
+        campus_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        archived_at:
+          type: [string, 'null']
+          format: date-time
+    CampusCreate:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+    PersonMembership:
+      type: object
+      required: [membership_id, role, status, grants]
+      properties:
+        membership_id:
+          type: string
+          format: uuid
+        role:
+          $ref: '#/components/schemas/Role'
+        status:
+          type: string
+          enum: [invited, active, ended]
+        starts_on:
+          type: string
+          format: date
+        ends_on:
+          type: [string, 'null']
+          format: date
+        grants:
+          type: array
+          items:
+            $ref: '#/components/schemas/Grant'
+    Person:
+      type: object
+      required: [person_id, memberships]
+      properties:
+        person_id:
+          type: string
+          format: uuid
+        name_ar:
+          type: [string, 'null']
+        name_latin:
+          type: [string, 'null']
+        email:
+          type: [string, 'null']
+          format: email
+        memberships:
+          type: array
+          items:
+            $ref: '#/components/schemas/PersonMembership'
+    PersonCreate:
+      type: object
+      description: At least one of `name_ar` or `name_latin` is required.
+      properties:
+        name_ar:
+          type: string
+        name_latin:
+          type: string
+        email:
+          type: string
+          format: email
+    PeoplePage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Person'
+        next_cursor:
+          type: [string, 'null']
+    Invitation:
+      type: object
+      required: [invitation_id, membership_id, email, role, status, expires_at]
+      properties:
+        invitation_id:
+          type: string
+          format: uuid
+        membership_id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/Role'
+        status:
+          type: string
+          enum: [queued, pending, accepted, expired, revoked]
+        expires_at:
+          type: string
+          format: date-time
+        queued_until:
+          type: [string, 'null']
+          format: date-time
+    InvitationCreate:
+      type: object
+      required: [person_id, role]
+      properties:
+        person_id:
+          type: string
+          format: uuid
+        role:
+          $ref: '#/components/schemas/Role'
+        grants:
+          type: array
+          items:
+            $ref: '#/components/schemas/Permission'
+    EndMembership:
+      type: object
+      required: [ends_on, reason]
+      properties:
+        ends_on:
+          type: string
+          format: date
+        reason:
+          type: string
+          minLength: 3
+    Grant:
+      type: object
+      required: [grant_id, membership_id, permission, granted_at]
+      properties:
+        grant_id:
+          type: string
+          format: uuid
+        membership_id:
+          type: string
+          format: uuid
+        permission:
+          $ref: '#/components/schemas/Permission'
+        granted_by_name:
+          type: string
+        granted_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: [string, 'null']
+          format: date-time
+        revoked_at:
+          type: [string, 'null']
+          format: date-time
+    GrantCreate:
+      type: object
+      required: [membership_id, permission, reason]
+      properties:
+        membership_id:
+          type: string
+          format: uuid
+        permission:
+          $ref: '#/components/schemas/Permission'
+        reason:
+          type: string
+          minLength: 3
+        ends_at:
+          type: [string, 'null']
+          format: date-time
+    AuditEvent:
+      type: object
+      required: [occurred_at, actor_kind, action, entity_type]
+      properties:
+        occurred_at:
+          type: string
+          format: date-time
+        actor_kind:
+          type: string
+          enum: [user, operator, system]
+        actor_name:
+          type: [string, 'null']
+        action:
+          type: string
+        entity_type:
+          type: string
+        entity_id:
+          type: [string, 'null']
+          format: uuid
+        reason:
+          type: [string, 'null']
+        changes:
+          type: object
+          additionalProperties: true
+    AuditPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEvent'
+        next_cursor:
+          type: [string, 'null']
+    SupportGrant:
+      type: object
+      required: [support_grant_id, operator_name, purpose, starts_at, ends_at, status]
+      properties:
+        support_grant_id:
+          type: string
+          format: uuid
+        operator_name:
+          type: string
+        purpose:
+          type: string
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [scheduled, active, expired, revoked]
+    SupportGrantCreate:
+      type: object
+      required: [operator_email, purpose, starts_at, ends_at]
+      properties:
+        operator_email:
+          type: string
+          format: email
+        purpose:
+          type: string
+          minLength: 3
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+          description: At most 7 days after `starts_at`.

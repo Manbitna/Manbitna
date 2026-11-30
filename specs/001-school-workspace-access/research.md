@@ -343,27 +343,48 @@ must be a setting (constitution VI).
 ## R11. Android app scope and stack for 001
 
 **Decision**:
-- **Scope.** Sign-in by email code, invitation App Links (`https://manbitna.com/i/*`,
-  verified via `/.well-known/assetlinks.json`), the membership list, the context switcher, and
-  role homes for teacher, guardian and student.
-  - Staff roles see a read-only home with a link to open the web office.
-  - School administration (invitations, roles, settings, grants) is web-only in the pilot.
-- **Stack.**
-  - Kotlin 2.x, Jetpack Compose with Material 3, `minSdk 26`, latest `targetSdk`.
+- **Scope: full parity with the web** (FR-025, constitution v1.3.0). The app covers:
+  - sign-in by email code;
+  - invitation App Links (`https://manbitna.com/i/*`, verified via
+    `/.well-known/assetlinks.json`);
+  - the membership list and context switcher;
+  - the home screens of all six school roles;
+  - **school administration**: settings, logo, campuses, people search and creation,
+    invitations (create, revoke, resend), ending roles and sessions, permission grants, the
+    audit trail and support grants.
+
+  Only the platform operator console stays web-only.
+- **Admin screens designed for phones**:
+  - searchable lists with one action per row;
+  - bottom sheets for create/edit;
+  - confirmation dialogs that require a reason when ending, revoking or correcting (FR-018,
+    FR-020);
+  - the logo picked with the Android Photo Picker, so no storage permission is needed.
+- **Thin client**:
+  - every rule (last-manager guard, accent contrast, rate limits, permission checks) runs on
+    the server;
+  - the app shows the server's localised problem `title` and per-field `errors`;
+  - no rule is re-implemented in Kotlin.
+- **Stack**:
+  - Kotlin 2.x, Jetpack Compose with Material 3, `minSdk 26`, latest `targetSdk`;
   - Ktor client + kotlinx.serialization, generated from `contracts/openapi.yaml` with
-    OpenAPI Generator (`kotlin`, `jvm-ktor`).
-  - DataStore + Android Keystore for the session token.
+    OpenAPI Generator (`kotlin`, `jvm-ktor`);
+  - DataStore + Android Keystore for the session token;
   - Arabic is the default app locale (per-app language API); `supportsRtl="true"`; bundled
     Noto Arabic fonts (OFL).
-- **Distribution.** Google Play internal testing track ($25 one-off), with an APK built by
+- **Distribution**: Google Play internal testing track ($25 one-off), with an APK built by
   GitHub Actions.
-- **Push.** Not in 001 (feature 005 adds FCM).
+- **Push**: not in 001 (feature 005 adds FCM).
 
-**Rationale**: teachers and families do their daily actions on phones. Office work stays on the
-desktop web, which keeps the Android surface small for a team of two.
+**Rationale**: the founder wants directors and administrators to run the school from their
+phone. Keeping every rule on the server makes the second UI a presentation layer only, so
+parity costs screens, not logic.
 
 **Alternatives considered**:
-- **Full administration in Android**: doubles the UI work for screens used at a desk.
+- **Web-only administration**: the first version of this plan; rejected by the founder on
+  2026-11-30.
+- **Showing the web admin pages inside the app (WebView)**: cheaper, but not native, which
+  goes against the founder's native-Android decision.
 - **Retrofit**: fine, but Ktor client + kotlinx.serialization has better OpenAPI-generator
   support for Kotlin multiplatform later.
 

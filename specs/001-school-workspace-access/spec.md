@@ -19,6 +19,10 @@ can login and each should see their appropriate interface; be Arabic first (RTL)
   the office, or a WhatsApp code? → A: Email first: a one-time code sent to the person's email
   address. WhatsApp verification may be added later only if it costs nothing; SMS later, because
   of its cost. (Founder decision; applies to every account, per constitution v1.1.0.)
+- Q: Is school administration (invitations, roles, permissions, settings, audit, support grants)
+  available only on the web, or also in the mobile app? → A: Also in the mobile app: every school
+  role, administrators and directors included, can do their work from the app as well as on the
+  web. (Founder decision; constitution v1.3.0 parity rule.)
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -51,6 +55,9 @@ only their role's navigation visible.
    **Then** it cannot be accepted and the recipient is told to contact the school office.
 4. **Given** the finance officer is signed in, **When** they open their home, **Then** they see
    finance work lists but no student attendance or message content beyond what their role allows.
+5. **Given** the director is signed in on the mobile app, **When** they invite a teacher, end a
+   role or change a school setting, **Then** the result is the same as on the web, including the
+   audit entry.
 
 ---
 
@@ -294,8 +301,11 @@ access appears in the school's audit trail and stops after expiry.
   layout and RTL focus order on phone and desktop.
 - **FR-024**: Phone numbers, emails, IDs and Latin-script names MUST be displayed in their natural
   direction within Arabic text.
-- **FR-025**: Teacher and family screens MUST be fully usable on a phone; office screens MUST be
-  usable on a phone and optimised for desktop.
+- **FR-025**: Every school role's functions, including school administration (invitations,
+  roles, permissions, settings, audit trail, support grants), MUST be available both in the
+  mobile app and on the web. Teacher and family screens MUST be fully usable on a phone; office
+  screens are optimised for desktop on the web and for one-handed use in the app. The platform
+  operator console is web-only.
 
 ### Key Entities
 
