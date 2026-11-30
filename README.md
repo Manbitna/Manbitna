@@ -1,3 +1,5 @@
+![Manbitna · منبتنا](brand/github/social-preview.png)
+
 # منبتنا · Manbitna
 
 Manbitna is an Arabic-first school operations and communication platform for independent Islamic schools. The founding pilot is a full-time school in Algeria. Product domain: `manbitna.com`.
