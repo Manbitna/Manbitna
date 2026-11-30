@@ -50,3 +50,5 @@ instructions in `.claude/skills/speckit-*/SKILL.md`.
 ## Commits
 
 Reference the feature and requirement, e.g. `feat(004): mark remaining present (FR-014)`.
+
+Push every commit to `main`. The project uses no pull requests for now.
