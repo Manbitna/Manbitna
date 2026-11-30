@@ -173,7 +173,8 @@ account enumeration, within the free-tier CPU budget.
   - bulk invitations go through a Cloudflare Queue, released by a daily Cron Trigger within
     the remaining quota;
   - the office sees "queued — sends tomorrow" when over quota.
-- **Content.** Emails are Arabic, branded with the school's name and accent, and contain no
+- **Content.** Emails are Arabic, branded with the school's name and logo (or the Manbitna icon in
+  the school's palette), and contain no
   personal data beyond the recipient's name and the school.
 - **Portability.** A `Mailer` port in `app` with a Resend adapter. Brevo (300/day) and
   Cloudflare Email Sending (paid plan) are drop-in adapters.
@@ -282,9 +283,11 @@ requires.
 - **JavaScript.** htmx 2, vendored under `static/` (no CDN), ~15 KB gzip. Forms work without
   JS; htmx adds partial updates.
 - **CSS.** One file using logical properties only (`margin-inline-start`, `inset-inline-end`).
-  - The school accent comes from CSS variables, with a WCAG AA contrast check on save.
-  - Fonts: Noto Naskh Arabic (body) and Noto Kufi Arabic (headings), OFL, self-hosted as
-    woff2, Arabic subset.
+  - The school's palette and typeface come from the catalog of feature 009 as CSS variables.
+    Catalog palettes are contrast-checked once when the catalog is built, so nothing is
+    checked on save.
+  - Fonts: Readex Pro and Rubik (OFL), self-hosted as woff2 with Arabic and Latin subsets. A
+    page loads only its school's typeface; screens outside a school use Readex Pro.
 - **Bidirectional text.** Emails, IDs, numbers and Latin names are wrapped in `<bdi>` with
   `unicode-bidi: isolate`.
 - **Navigation speed.** A `<script type="speculationrules">` block prefetches same-origin
@@ -361,7 +364,8 @@ must be a setting (constitution VI).
     FR-020);
   - the logo picked with the Android Photo Picker, so no storage permission is needed.
 - **Thin client**:
-  - every rule (last-manager guard, accent contrast, rate limits, permission checks) runs on
+  - every rule (last-manager guard, catalog-only palette and typeface, rate limits, permission
+    checks) runs on
     the server;
   - the app shows the server's localised problem `title` and per-field `errors`;
   - no rule is re-implemented in Kotlin.
@@ -370,8 +374,8 @@ must be a setting (constitution VI).
   - Ktor client + kotlinx.serialization, generated from `contracts/openapi.yaml` with
     OpenAPI Generator (`kotlin`, `jvm-ktor`);
   - DataStore + Android Keystore for the session token;
-  - Arabic is the default app locale (per-app language API); `supportsRtl="true"`; bundled
-    Noto Arabic fonts (OFL).
+  - Arabic is the default app locale (per-app language API); `supportsRtl="true"`; bundled Readex Pro and Rubik (OFL); the
+    school's palette and typeface apply once a context is chosen.
 - **Distribution**: Google Play internal testing track ($25 one-off), with an APK built by
   GitHub Actions.
 - **Push**: not in 001 (feature 005 adds FCM).
@@ -436,9 +440,9 @@ parity costs screens, not logic.
 
 **Decision**:
 - **Fixtures.** `tools/seed` creates two fictional schools:
-  - **مدرسة السدر**: Africa/Algiers, DZD, Fri–Sat weekend, Western digits, Maghreb months,
+  - **مدرسة السدر**: palette `sidr`, Readex Pro, Africa/Algiers, DZD, Fri–Sat weekend, Western digits, Maghreb months,
     Gregorian + Hijri.
-  - **مدرسة النور**: Europe/Paris, EUR, Sat–Sun weekend, Arabic-Indic digits, Mashreq months.
+  - **مدرسة النور**: palette `nour`, Rubik, Europe/Paris, EUR, Sat–Sun weekend, Arabic-Indic digits, Mashreq months.
 - **Rust tests.**
   - `tests/access` runs the access matrix and tenant isolation through `devserver` against
     PostgreSQL 17 with the real migrations and RLS.

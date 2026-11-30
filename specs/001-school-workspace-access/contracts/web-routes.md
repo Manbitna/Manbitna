@@ -77,8 +77,8 @@ Every function below also exists in the Android app via `openapi.yaml` `/m/{memb
 
 | Method & path | Purpose | Spec |
 |---|---|---|
-| `GET /s/{slug}/{role}/admin/settings` | Identity (name, logo, accent, contacts), calendar basics, digits, month names, calendar display, languages, attendance mode | FR-003–FR-005 |
-| `POST /s/{slug}/{role}/admin/settings` | Save; accent refused below AA contrast; audited | FR-003, FR-020 |
+| `GET /s/{slug}/{role}/admin/settings` | Identity (name, logo, palette and typeface chosen from the catalog, contacts), calendar basics, digits, month names, calendar display, languages, attendance mode | FR-003–FR-005 |
+| `POST /s/{slug}/{role}/admin/settings` | Save; a palette or typeface outside the catalog is refused; audited | FR-003, FR-020 |
 | `POST /s/{slug}/{role}/admin/settings/logo` | Upload a logo (≤ 512 KB; PNG/SVG/WebP) to R2 | FR-004 |
 | `GET /s/{slug}/{role}/admin/campuses` · `POST …` | List, add and archive campuses | FR-002 |
 | `GET /s/{slug}/{role}/admin/people` | People with roles, status and grants; Arabic search | FR-011, FR-017 |

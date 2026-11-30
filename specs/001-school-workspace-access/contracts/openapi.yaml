@@ -175,6 +175,17 @@ paths:
                   $ref: '#/components/schemas/ChildSummary'
         '403':
           $ref: '#/components/responses/Problem'
+  /branding/catalog:
+    get:
+      tags: [admin]
+      summary: The palettes and typefaces a school can choose from (feature 009)
+      responses:
+        '200':
+          description: Current catalog.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BrandingCatalog'
   /m/{membershipId}/admin/settings:
     get:
       tags: [admin]
@@ -193,7 +204,7 @@ paths:
     patch:
       tags: [admin]
       summary: Change school settings (audited)
-      description: Refused with `validation_failed` and per-field `errors` (e.g. accent colour below AA contrast, unknown timezone).
+      description: Refused with `validation_failed` and per-field `errors` (e.g. a palette or typeface not in the catalog, unknown timezone).
       parameters:
         - $ref: '#/components/parameters/MembershipId'
       requestBody:
@@ -729,7 +740,7 @@ components:
           $ref: '#/components/schemas/SchoolIdentity'
     SchoolIdentity:
       type: object
-      required: [school_id, slug, name_ar, accent_color]
+      required: [school_id, slug, name_ar, palette, typeface]
       properties:
         school_id:
           type: string
@@ -743,9 +754,45 @@ components:
         logo_url:
           type: [string, 'null']
           format: uri
-        accent_color:
+        palette:
+          $ref: '#/components/schemas/Palette'
+        typeface:
+          $ref: '#/components/schemas/Typeface'
+    Palette:
+      type: object
+      description: A palette from Manbitna's curated catalog (feature 009). Colours are sent resolved so older app versions can show palettes added later.
+      required: [id, main, second, second_ui]
+      properties:
+        id:
           type: string
-          pattern: '^#[0-9A-Fa-f]{6}$'
+          example: sidr
+        main:
+          type: string
+          pattern: '^#[0-9A-F]{6}$'
+          description: Fills the icon's book, primary buttons and the selected tab. Always holds white text at 4.5:1 or more.
+        second:
+          type: string
+          pattern: '^#[0-9A-F]{6}$'
+          description: The icon's page lines.
+        second_ui:
+          type: string
+          pattern: '^#[0-9A-F]{6}$'
+          description: The second colour as used for small marks on white (3:1 or more).
+    Typeface:
+      type: string
+      enum: [readex_pro, rubik]
+    BrandingCatalog:
+      type: object
+      required: [palettes, typefaces]
+      properties:
+        palettes:
+          type: array
+          items:
+            $ref: '#/components/schemas/Palette'
+        typefaces:
+          type: array
+          items:
+            $ref: '#/components/schemas/Typeface'
     DisplaySettings:
       type: object
       required: [timezone, currency, digit_system, month_names, calendar_display, weekend_days, language]
@@ -878,9 +925,11 @@ components:
           type: string
         name_latin:
           type: [string, 'null']
-        accent_color:
+        palette_id:
           type: string
-          pattern: '^#[0-9A-Fa-f]{6}$'
+          description: Must be an id from `GET /branding/catalog`.
+        typeface:
+          $ref: '#/components/schemas/Typeface'
         timezone:
           type: string
         currency:

@@ -162,7 +162,7 @@ android/
     ├── admin/                # Settings, logo (photo picker), campuses, people, invitations,
     │                         #   roles, grants, audit trail, support grants
     ├── api/                  # Generated OpenAPI client
-    └── ui/                   # Theme (school accent), RTL, Arabic fonts, components
+    └── ui/                   # Theme (school palette + typeface from the 009 catalog), RTL, components
 wrangler.toml                 # Worker, Hyperdrive, R2, Queues, static assets, cron
 ```
 

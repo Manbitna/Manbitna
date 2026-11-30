@@ -23,6 +23,11 @@ can login and each should see their appropriate interface; be Arabic first (RTL)
   available only on the web, or also in the mobile app? → A: Also in the mobile app: every school
   role, administrators and directors included, can do their work from the app as well as on the
   web. (Founder decision; constitution v1.3.0 parity rule.)
+- Q: Can a school enter any colours and font for its branding? → A: No. It picks one colour palette
+  (a main and a second colour) and one typeface (Readex Pro or Rubik) from Manbitna's curated
+  catalog. Inside the school, the Manbitna icon takes the school's palette when the school has no
+  logo; outside any school, Manbitna is shown uncoloured (ink). (Founder decision; constitution
+  v1.4.0; catalog defined in feature 009.)
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -63,8 +68,8 @@ only their role's navigation visible.
 
 ### User Story 2 - The school configures its identity and calendar basics (Priority: P1)
 
-The director or administrator sets the school's name, logo, approved accent colour, contact
-details, timezone, currency, weekend days, digit style (Arabic-Indic or Western), date display,
+The director or administrator sets the school's name, logo, colour palette and typeface (each
+chosen from Manbitna's catalog), contact details, timezone, currency, weekend days, digit style (Arabic-Indic or Western), date display,
 language preferences and attendance mode (one daily register or per-session registers). These
 settings appear immediately on every screen, invitation and printed document of that school.
 
@@ -83,6 +88,11 @@ digit styles; verify that each school's screens and invitations reflect only its
    invitation, **Then** it remains fully legible without overlapping the logo.
 3. **Given** the administrator changes the school timezone, **When** any user views times, **Then**
    times are shown in the school timezone, not the device timezone.
+4. **Given** school A picks one palette and typeface and school B another, **When** users of each
+   school open the app or the web, **Then** buttons, the selected tab and the Manbitna icon (for a
+   school without a logo) use their own school's palette and typeface only.
+5. **Given** the settings screen, **When** an administrator chooses colours, **Then** only catalog
+   palettes are offered; there is no way to enter a custom colour or font.
 
 ---
 
@@ -236,12 +246,14 @@ access appears in the school's audit trail and stops after expiry.
   isolated from every other school.
 - **FR-002**: System MUST let a school record one or more campuses within the school without
   creating a separate workspace.
-- **FR-003**: Authorised school staff MUST be able to set the school's name, logo, accent colour,
-  contact details, timezone, currency, weekend days, digit style, date display (Gregorian, Hijri
+- **FR-003**: Authorised school staff MUST be able to set the school's name, logo, colour palette
+  and typeface (each chosen only from Manbitna's curated catalog, feature 009), contact details, timezone, currency, weekend days, digit style, date display (Gregorian, Hijri
   or both), language preferences and attendance mode.
-- **FR-004**: System MUST apply the school's identity (name, logo, accent, contacts) to its
-  screens, invitations, family portal and printed documents, with Manbitna shown only as a small
-  provider endorsement.
+- **FR-004**: System MUST apply the school's identity (name, logo, palette, typeface, contacts) to
+  its screens, invitations, family portal and printed documents, with Manbitna shown only as a
+  small provider endorsement. A school without a logo shows the Manbitna icon in its palette.
+  Screens outside any school (sign-in before a school is chosen, the operator console) show
+  Manbitna uncoloured.
 - **FR-005**: System MUST display all times in the school's timezone.
 
 **Invitations and sign-in**
@@ -310,7 +322,7 @@ access appears in the school's audit trail and stops after expiry.
 ### Key Entities
 
 - **School**: an independent customer workspace; owns all of its records. Attributes: name,
-  logo, accent, contacts, timezone, currency, weekend days, digit/date display, languages,
+  logo, palette and typeface (from the catalog), contacts, timezone, currency, weekend days, digit/date display, languages,
   attendance mode, enabled programmes, status.
 - **Campus**: an optional physical site within one school.
 - **Person**: a human known to a school (staff member, student or guardian), with name as entered

@@ -250,7 +250,8 @@ group B; verify only the first sees it.
 
 - **FR-024**: Parents MUST be able to install the app from the school invitation, sign in, and allow
   or refuse push notifications.
-- **FR-025**: The app MUST open in the inviting school's branded workspace (name, logo, accent).
+- **FR-025**: The app MUST open in the inviting school's branded workspace (name, logo, palette,
+  typeface; see feature 001 FR-004).
 
 ### Key Entities
 

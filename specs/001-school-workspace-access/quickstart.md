@@ -45,7 +45,7 @@ npx playwright test tests/e2e          # sign-in, homes, context switch, RTL scr
 | V3 | Refused direct link | As that teacher, open `/s/sidr/director/admin/settings` | 403 Arabic page; no settings data in the HTML | US1-2, FR-012 |
 | V4 | Expired or revoked invitation | Revoke an invitation, then open its link | 410 page "contact the school office" | US1-3, FR-007 |
 | V5 | Email code sign-in | Request a code for a known and an unknown email; enter a wrong code 5 times | Identical response for both emails; after 5 wrong attempts the code is locked | FR-008, FR-009 |
-| V6 | School settings differ | Compare the director home of Sidr and Nour | Sidr: Western digits, Maghreb months (جانفي), Fri–Sat weekend. Nour: Arabic-Indic digits, Mashreq months. Each sees only its own branding | US2, FR-003, SC-007 |
+| V6 | School settings differ | Compare the director home of Sidr and Nour | Sidr: palette سدر, Readex Pro, Western digits, Maghreb months (جانفي), Fri–Sat weekend. Nour: palette نور, Rubik, Arabic-Indic digits, Mashreq months. Each sees only its own palette, typeface and branding | US2, FR-003, SC-007 |
 | V7 | Long school name | Set a 60-character Arabic school name with a logo | Header and invitation stay legible; no overlap with the logo | US2-2 |
 | V8 | Teacher who is also a parent | Fixture person Amina is a Sidr teacher and a Sidr guardian; switch context | Teacher view: her groups only. Guardian view: her child only. Search results follow the active context | US4, FR-014 |
 | V9 | Two schools, one person | Fixture person Yusuf is staff in both schools; switch school | No record, count or search result from the other school | US4-3, FR-001 |
@@ -58,7 +58,7 @@ npx playwright test tests/e2e          # sign-in, homes, context switch, RTL scr
 | V16 | Speed budget | Playwright on a throttled "slow 4G" low-end Android profile | ≤ 30 KB compressed JS per page; usable within 2 s | Constitution v1.2.0 |
 | V17 | Android sign-in | Install the debug APK; open an invitation link (App Link); switch context; kill and reopen the app | Opens in the app, RTL Arabic, correct home. Still signed in after reopening; home shows within 2 s | US1, US3, US4, R11 |
 | V18 | Arabic review | Show every role home (web and Android) to an Arabic-speaking staff member of the pilot school | No direction, truncation or wording defects reported | SC-006 |
-| V19 | Administration from Android | As the Sidr director in the Android app: invite a teacher; revoke and resend an invitation; end the only director's role; grant `tuition`; set an accent colour with poor contrast, then a valid one; change the logo via the photo picker; open the audit trail | Same outcomes as on the web (V2, V4, V11, V12, V6): last-manager refusal and contrast refusal show the server's Arabic messages. The logo and settings appear on the web immediately. Every action is in the audit trail | FR-025, US1-5 |
+| V19 | Administration from Android | As the Sidr director in the Android app: invite a teacher; revoke and resend an invitation; end the only director's role; grant `tuition`; switch the palette and the typeface; change the logo via the photo picker; open the audit trail | Same outcomes as on the web (V2, V4, V11, V12, V6): the last-manager refusal shows the server's Arabic message; only catalog palettes and typefaces are offered. The palette, typeface, logo and settings appear on the web immediately. Every action is in the audit trail | FR-025, US1-5 |
 
 ## Done when
 

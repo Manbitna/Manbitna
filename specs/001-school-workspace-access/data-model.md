@@ -56,7 +56,8 @@ The platform operator is not a school `role`. Operators are listed in `platform_
 | default_language | text | `ar` (pilot) |
 | enabled_languages | text[] | Subset of `{ar, fr, en}`; must contain `default_language` |
 | attendance_mode | attendance_mode | Used by feature 004 |
-| accent_color | char(7) | `#RRGGBB`; must reach WCAG AA contrast (4.5:1) with white text, otherwise refused with an Arabic explanation |
+| palette_id | text | Id of a palette in Manbitna's curated catalog (feature 009), e.g. `sidr`; free colours are impossible. Retiring a catalog palette requires a migration of the schools that use it |
+| typeface | text | `readex_pro` or `rubik` (catalog of feature 009) |
 | logo_object_key | text? | R2 key; PNG/SVG/WebP ≤ 512 KB |
 | contact_phone, contact_email, contact_address | text? | Shown on school-facing documents |
 | created_at, updated_at | timestamptz | |
