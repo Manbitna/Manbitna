@@ -14,6 +14,15 @@ enter custom values. Fixed attendance colours paired with a shape and a word. Fo
 components with states for both clients, brand assets." Founder decisions of 2026-11-30;
 brand proposal page https://claude.ai/artifact/8oNGfJ154bxd61JokDDXdx; constitution v1.4.0.
 
+## Clarifications
+
+### Session 2026-11-30
+
+- Q: Can several schools use the same palette, and what happens to schools when a palette is
+  retired? → A: Palettes are shared configuration. Any number of schools may use the same
+  palette, and nothing tracks which schools use which. Retiring a palette only stops offering it;
+  schools that already chose it keep it. (Founder decision 2026-11-30.)
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Each school looks like itself (Priority: P1)
@@ -213,9 +222,10 @@ and check identity, digits and legibility.
 - **FR-009**: Schools MUST choose their palette and typeface only from the catalog, with a live
   preview; entering a custom colour or font MUST be impossible. Changes are recorded in the
   school's audit trail.
-- **FR-010**: Only platform operators MAY add or retire catalog entries. A retired entry is no
-  longer offered, but schools already using it keep it until they choose another. Entries are
-  never deleted, so every id a school has stored stays valid.
+- **FR-010**: Catalog entries are shared configuration: any number of schools MAY use the same
+  entry, and the system MUST NOT track or limit which schools use which. Only platform operators
+  MAY add or retire entries. A retired entry is no longer offered, but schools that already chose
+  it keep it. Entries are never deleted, so every id a school has stored stays valid.
 - **FR-011**: Manbitna's own screens (website, sign-in before a school is chosen, operator
   console) MUST use one default typeface: Readex Pro until the founder chooses between Readex Pro
   and Rubik (decision deliberately deferred on 2026-11-30). The final logo files MUST be produced
