@@ -224,7 +224,7 @@ paths:
       tags: [registers]
       operationId: remindRegisterTeacher
       summary: Remind the teacher of record to take or submit this register (FR-018)
-      description: Director or administrator. Writes a `register.reminder` outbox event. At most one reminder per register per hour (`429 rate_limited`).
+      description: Director or administrator. Writes a `register.reminder` outbox event whose `dedupe_key` is `register.reminder:{session_id}:{yyyymmddhh}` (UTC clock hour). At most one reminder per register per clock hour; a second answers `429 rate_limited`.
       parameters:
         - $ref: '#/components/parameters/MembershipId'
         - $ref: '#/components/parameters/SessionId'
@@ -457,7 +457,7 @@ paths:
       operationId: amendAbsence
       summary: Change a confirmed absence's range or reason with a dated reason (FR-011)
       description: |
-        Administrator or director only. Creates a replacement absence (`replaces_absence_id`) and withdraws
+        Administrator or director only. Creates a replacement absence (`replaces_absence_id`), already `confirmed` by the amender, and withdraws
         the original as in `withdrawAbsence`; sessions still affected return to `pending` with their previous
         decision visible in history. `409 absence_status_invalid` unless the original is `confirmed`.
       parameters:
@@ -539,6 +539,8 @@ paths:
           (`override_reason_required`); a blocked candidate is `422 substitute_unavailable`.
         - `uncovered` needs `note`.
         - `change_reason` is required when replacing a decision or when the session has started (`reason_required`).
+        - **Removing a substitute is not a separate operation**: send a new decision of kind `uncovered` (with `note`) or
+          `cancelled`, with a `change_reason`. The assignment ends with cause `replaced` and the substitute loses access at once.
         - `invite_email` invites a substitute with no account for the cover window only (FR-007).
         - `allow_announcements` grants `cover_announcements` for the group until the window closes (FR-010).
         - `cancelled` cancels the session through 003's `db::sessions::cancel` (reason `teacher_absence`) in the same
@@ -1214,15 +1216,12 @@ components:
           description: Required for a late submission by an administrator or director.
     SyncRequest:
       type: object
-      required: [batch_id, device_id, ops]
+      required: [batch_id, ops]
       properties:
         batch_id:
           type: string
           format: uuid
           description: Client-generated; sealed batches are resent unchanged.
-        device_id:
-          type: string
-          maxLength: 40
         base_revision:
           type: integer
           description: The register revision the client last saw; advisory.
@@ -1316,14 +1315,11 @@ components:
           format: date-time
     CorrectionRequest:
       type: object
-      required: [batch_id, device_id, corrections]
+      required: [batch_id, corrections]
       properties:
         batch_id:
           type: string
           format: uuid
-        device_id:
-          type: string
-          maxLength: 40
         corrections:
           type: array
           minItems: 1
@@ -1457,6 +1453,16 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/OutstandingItem'
+        totals:
+          type: object
+          description: Over the whole `[from, to)` range, not only this page (feeds the SC-001 rate).
+          required: [expected, submitted_on_time]
+          properties:
+            expected:
+              type: integer
+            submitted_on_time:
+              type: integer
+              description: Registers with `submitted_at <= due_at`, where `due_at` is the value stamped on the register.
         next_cursor:
           type: [string, 'null']
     AwaitingReleaseItem:
@@ -1640,7 +1646,7 @@ components:
           format: date-time
         end_cause:
           type: [string, 'null']
-          enum: [replaced, absence_withdrawn, absence_amended, removed, null]
+          enum: [replaced, absence_withdrawn, absence_amended, null]
     DeskItem:
       type: object
       required: [session, absence_id, absence_status, absent_teacher, state]

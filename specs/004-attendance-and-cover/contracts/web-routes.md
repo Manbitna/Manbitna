@@ -12,7 +12,10 @@ Arabic error pages.
 
 - **Roles in the URL.** `{role}` is the caller's active role. Office pages exist under `director` and
   `administrator`; the cover pages also exist under `teacher` for the designated **cover coordinator**
-  (the route checks the designation, research R10, and shows nothing else of the office).
+  (the route checks the designation, research R10, and shows nothing else of the office). The coordinator is a teacher
+  membership, and `/s/{slug}/teacher/absences…` stays the teacher's **own** reports, so the coordinator's absence list, detail,
+  confirmation and on-behalf entry live at `/s/{slug}/teacher/cover/absences…` (the same handlers and templates as
+  `/{role}/absences…`, with the cover-desk permission check), next to `/s/{slug}/teacher/cover`.
 - **Pages are `Cache-Control: private, no-store`.** Only the service worker keeps a time-limited copy
   of register pages (research R5).
 - **Components** are cited by their 009 number: attendance control #14, list row #22, status chip #24,
@@ -43,7 +46,7 @@ Arabic error pages.
 | `GET /s/{slug}/teacher/absences/{absenceId}` | The absence and, once confirmed, its affected sessions with their cover state | `getAbsence` | FR-002 |
 | `POST /s/{slug}/teacher/absences/{absenceId}` | Edit while `reported` | `updateAbsence` | FR-001 |
 | `POST /s/{slug}/teacher/absences/{absenceId}/withdraw` | Withdraw with a reason (dialog #35) | `withdrawAbsence` | US1 |
-| `GET /s/{slug}/teacher/` (home sections) | Fills 001's `registers_due` section ("السجلات المستحقة", the next registers due); a substitute's cover sessions appear in `registers_due` and in 003's `next_session` with the cover badge (no separate section id). Data from `listMyRegisters` | `listMyRegisters` | 001 FR-012 |
+| `GET /s/{slug}/teacher/` (home sections) | For the designated cover coordinator the home also shows 001's `cover_desk` section (count of sessions without a decision, linking to `/teacher/cover`). Fills 001's `registers_due` section ("السجلات المستحقة", the next registers due); a substitute's cover sessions appear in `registers_due` and in 003's `next_session` with the cover badge (no separate section id). Data from `listMyRegisters` | `listMyRegisters` | 001 FR-012 |
 
 ## Office (director and administrator; cover pages also for the cover coordinator)
 
@@ -58,20 +61,20 @@ Arabic error pages.
 | `POST /s/{slug}/{role}/absences/{absenceId}/amend` | Change a confirmed absence (administrator, director): new range and a dated reason; creates the replacement | `amendAbsence` | FR-011 |
 | `GET /s/{slug}/{role}/cover?date=` | **Cover desk**: every session needing a decision on the date (default today), grouped by state, undecided first; count badge (#25) per state. Undecided sessions stay listed until decided. Layout is a list on phones and a table on desktop | `getCoverDesk` | FR-005, US2-3 |
 | `GET /s/{slug}/{role}/cover/sessions/{sessionId}` | htmx fragment, shown in a bottom sheet (#36): the session, then free teachers first, "آخرون" behind an override, blocked people greyed with the reason; external substitutes with an "دعوة" field when they have no account | `getCoverOptions` | FR-006, FR-007, US2-1 |
-| `POST /s/{slug}/{role}/cover/sessions/{sessionId}` | Decide: assign, cancel, or "غير مغطّاة — تم القرار" with a note. The override reason, the change reason (dialog #35) and the "السماح بإرسال إعلانات لهذا الفوج" checkbox appear when relevant. On `cover_conflict` the sheet reloads showing the current decision and who made it | `decideCover` | FR-005–FR-011, US2 |
+| `POST /s/{slug}/{role}/cover/sessions/{sessionId}` | Decide: assign, cancel, or "غير مغطّاة — تم القرار" with a note. **Removing a substitute is this same action**: choose "غير مغطّاة" or cancel, with a reason. The override reason, the change reason (dialog #35) and the "السماح بإرسال إعلانات لهذا الفوج" checkbox appear when relevant. On `cover_conflict` the sheet reloads showing the current decision and who made it | `decideCover` | FR-005–FR-011, US2 |
 | `GET /s/{slug}/{role}/cover/sessions/{sessionId}/history` | Every decision on the session, newest first, with actor, time, reason | `getCoverHistory` | FR-011 |
-| `GET /s/{slug}/{role}/registers/outstanding?from=&to=&group=&teacher=` | **Outstanding registers**: today by default, with the previous days one tap away; grouped by day then group, with the teacher and a status chip; overdue first. "تذكير" per row | `listOutstandingRegisters` | FR-018, US4-1 |
-| `POST /s/{slug}/{role}/sessions/{sessionId}/register/remind` | Remind the teacher of record (toast; at most hourly) | `remindRegisterTeacher` | FR-018 |
+| `GET /s/{slug}/{role}/registers/outstanding?from=&to=&group=&teacher=` | **Outstanding registers**: today by default, with the previous days one tap away; grouped by day then group, with the teacher and a status chip; overdue first. "تذكير" per row. A totals line (expected, submitted on time) over the chosen range gives the SC-001 rate | `listOutstandingRegisters` | FR-018, US4-1 |
+| `POST /s/{slug}/{role}/sessions/{sessionId}/register/remind` | Remind the teacher of record (toast; at most one per register per clock hour, by the outbox `dedupe_key`; a second answers `rate_limited` with the time of the first) | `remindRegisterTeacher` | FR-018 |
 | `GET /s/{slug}/{role}/registers/release` | Registers awaiting release (office review policy), each with the counts per mark and a "إتاحة للأسر" action; empty state when the policy is release on submission | `listAwaitingRelease` | FR-022, US5-1 |
 | `POST /s/{slug}/{role}/sessions/{sessionId}/register/release` | Release one register | `releaseRegister` | FR-022 |
 | `GET /s/{slug}/{role}/sessions/{sessionId}/register` | Office view of any register, read-only with "تصحيح" per pupil (dialog with reason) and the correction history | `getRegister`, `getRegisterHistory` | FR-017, US4-2 |
 | `GET /s/{slug}/{role}/attendance/absent?date=&group=` | **Absent pupils**: pupils whose effective mark is غائب, متأخر or بعذر, with the group, the session and the follow-up status ("لم يُتَّصل" · "اتُّصل: لا رد"). Tapping a row opens the call sheet | `listAbsentPupils` | FR-024, US6 |
 | `GET /s/{slug}/{role}/students/{studentId}/contact` | Call sheet (bottom sheet #36, the 002 call-sheet partial reused): guardians in priority order (002's `guardians_of`), each with **name and relationship above a call button**, the unverified badge, and past attempts. Two taps from the absent list: row, then call | `listContactAttempts` | FR-024, US6-1 |
-| `POST /s/{slug}/{role}/students/{studentId}/contact-attempts` | Log the attempt for a guardian (`guardian_id`) with a current link to the student. The call link is `<a href="tel:…" data-attempt="/…/contact-attempts">`; the island sends the log with `navigator.sendBeacon` on tap. Without JS, the "سجّل اتصالًا" form posts the guardian, outcome and note together. Requires `contact_visibility` | `startContactAttempt` | FR-024, US6 |
+| `POST /s/{slug}/{role}/students/{studentId}/contact-attempts` | Log the attempt for a guardian (`guardian_id`) with a current link to the student. The call link is `<a href="tel:…" data-attempt="/…/contact-attempts">`; `static/js/contact.js` (its own island, at most 0.5 KB gzip, not the register island) sends the log with `navigator.sendBeacon` on tap. Without JS, the "سجّل اتصالًا" form posts the guardian, outcome and note together. Requires `contact_visibility` | `startContactAttempt` | FR-024, US6 |
 | `POST /s/{slug}/{role}/contact-attempts/{attemptId}/outcome` | Record the outcome once (reached · no answer · wrong number · left message) | `recordContactOutcome` | FR-024, US6-2 |
 | `GET /s/{slug}/{role}/students/{studentId}/attendance?from=&to=` | A pupil's attendance, including unreleased registers and the corrections with actor, time and reason; the contact events appear beside it as a separate kind of event | `getStudentAttendance`, `listContactAttempts` | US4-2, US6-2 |
 | `GET /s/{slug}/{role}/admin/attendance-settings` · `POST …` | Release policy, correction window (teaching days), cutoff and grace, excuse-conversion roles, mark labels, **cover coordinator** (with a reason when replaced). Shows the attendance mode with a link to the 001 settings (changes take effect the next school day) | `getAttendanceSettings`, `updateAttendanceSettings` | FR-004, FR-013, FR-017, FR-019, FR-022, FR-025 |
-| `GET /s/{slug}/director/`, `GET /s/{slug}/administrator/` (home sections) | Fill 001's `uncovered_sessions` (director: "جلسات بلا قرار", count badge linking to the desk, with today's absences as items), `cover_desk` (administrator, same data) and `registers_due` ("سجلات ناقصة", links to outstanding; the director's and administrator's lists must include it) | `getAttendanceToday` | 001 FR-012, SC-003 |
+| `GET /s/{slug}/director/`, `GET /s/{slug}/administrator/` (home sections) | Fill 001's `uncovered_sessions` (director: "جلسات بلا قرار", count badge linking to the desk, with today's absences as items), `cover_desk` (administrator, same data) and `registers_due` ("سجلات ناقصة", links to outstanding). All three ids are already in 001's `HomeSection` enum; 004 fills them | `getAttendanceToday` | 001 FR-012, SC-003 |
 
 ## Families and students
 
@@ -88,6 +91,7 @@ Attendance notifications (FR-023) are inbox items and push, delivered by 005 fro
 | Path | Purpose |
 |---|---|
 | `/static/js/register.js` | The offline register island, at most 6 KB gzip, loaded only on register pages and "سجلاتي" |
+| `/static/js/contact.js` | The call-tracking island, at most 0.5 KB gzip: on tap of a `tel:` link carrying `data-attempt` it sends `navigator.sendBeacon` to log the attempt. Loaded only on the call sheet and the absent-pupils list, never on register pages; counted in the 30 KB page budget |
 | `/sw.js` | Service worker dispatcher created by 004: it only `importScripts('/static/sw/register.js')` (005 later adds `/static/sw/push.js` to the same dispatcher). The register module `/static/sw/register.js` (at most 3 KB gzip) caches the shell and the register pages of today and tomorrow (network first, cache fallback), evicts after 72 hours and on the `signed-out` message, and handles the Background Sync tag `register-flush`. Registered with scope `/s/` |
 
 The island's behaviour, states and flush triggers are in research R3 and R5; its page-level contract:
@@ -104,7 +108,7 @@ The island's behaviour, states and flush triggers are in research R3 and R5; its
 
 ## Web ↔ API ↔ Android parity
 
-Every row above has an API operation (third column). The Android screens are:
+Every row above has an API operation (third column). The Android screens are these 18 (screens and sheets; the home tiles are not counted):
 
 | Android screen (`com.manbitna.app…`) | Web routes it matches | API operations |
 |---|---|---|
@@ -115,10 +119,10 @@ Every row above has an API operation (third column). The Android screens are:
 | `cover/CoverDeskScreen`, `CoverOptionsSheet`, `CoverHistoryScreen` | `/{role}/cover…` | `getCoverDesk`, `getCoverOptions`, `decideCover`, `getCoverHistory` |
 | `followup/OutstandingRegistersScreen` | `/{role}/registers/outstanding` | `listOutstandingRegisters`, `remindRegisterTeacher` |
 | `followup/ReleaseQueueScreen` | `/{role}/registers/release` | `listAwaitingRelease`, `releaseRegister` |
-| `followup/AbsentPupilsScreen`, `CallSheet` | `/{role}/attendance/absent`, call sheet | `listAbsentPupils`, `listContactAttempts`, `startContactAttempt`, `recordContactOutcome` |
+| `followup/AbsentPupilsScreen`, `CallSheet` (reuses 002's `ui/MbCallSheet`) | `/{role}/attendance/absent`, call sheet | `listAbsentPupils`, `listContactAttempts`, `startContactAttempt`, `recordContactOutcome` |
 | `followup/PupilAttendanceScreen` | `/{role}/students/{id}/attendance` | `getStudentAttendance`, `getRegisterHistory` |
 | `family/ChildAttendanceScreen`, `family/MyAttendanceScreen` | guardian and student pages | `getChildAttendance`, `getMyAttendance` |
-| `admin/AttendanceSettingsScreen` | `/{role}/admin/attendance-settings` | `getAttendanceSettings`, `updateAttendanceSettings` |
+| `admin/attendance/AttendanceSettingsScreen` | `/{role}/admin/attendance-settings` | `getAttendanceSettings`, `updateAttendanceSettings` |
 | Home tiles (001 `home/`) | director and administrator home sections | `getAttendanceToday` |
 
 No function is web-only. The only web-only code is the service worker and the island, which are the

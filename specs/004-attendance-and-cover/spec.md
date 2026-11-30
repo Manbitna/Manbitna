@@ -264,8 +264,10 @@ counts for the same timetable shape.
 - **FR-023**: Guardians flagged to receive attendance updates MUST receive an in-app notification
   when their child's absence or lateness becomes visible.
 - **FR-024**: The office MUST be able to call an authorised guardian from an absence entry (name and
-  relationship shown first) and record the call and its outcome as a contact event distinct from
-  any notice acknowledgement.
+  relationship shown first) and record the call, its outcome and an optional short note (for example
+  "will call back after 14:00") as a contact event distinct from any notice acknowledgement. The
+  note is the only free text kept about a call, is limited to 280 characters, and carries the same
+  hint as other free text not to write health details.
 - **FR-025**: Which roles may convert an absence into an excused absence after a family contact
   MUST be configurable; the pilot default is administrators.
 
@@ -282,7 +284,8 @@ counts for the same timetable shape.
 - **Attendance mark**: one pupil's mark in one register, with history of corrections.
 - **Correction**: a change to a submitted mark or cover decision, with actor, time and reason.
 - **Release**: the act (automatic or manual) that makes a register visible to families.
-- **Contact event**: a recorded phone contact with a guardian, its purpose and outcome.
+- **Contact event**: a recorded phone contact with a guardian, its purpose, outcome and optional
+  short note.
 
 ## Success Criteria *(mandatory)*
 

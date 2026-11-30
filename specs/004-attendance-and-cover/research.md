@@ -32,7 +32,9 @@ reconciled); they are listed in plan.md "Interfaces with other features" and in 
   - **submitted**: `status = submitted`.
 - The register is **due** at `session end + grace` (per-session) or at the school's daily cutoff time
   (daily), both school settings (data-model `attendance_settings`). Past due and not submitted is
-  **outstanding**.
+  **outstanding**. The due time is **stamped on the register row when it is created** (`registers.due_at`) and never
+  changes, so editing the cutoff or grace later cannot rewrite whether a past register was on time (constitution IV,
+  SC-001); an expected register with no row yet uses the current settings.
 - Only a session on or before today (school timezone) may have a register opened for taking marks
   (`session_in_future` otherwise).
 - **Locking.** Creating the `registers` row (the first sync, or an office user starting the register; a
@@ -40,6 +42,11 @@ reconciled); they are listed in plan.md "Interfaces with other features" and in 
   submitting calls `app.lock_session(session_id, true)`, which makes the session `taught`. This is the only
   locking mechanism, and there is no nightly "taught" job. In `daily` mode the register belongs to the
   anchor session, so only that session is locked and marked `taught`; the day's other sessions keep their status.
+- **A daily anchor with a register row cannot be cancelled.** The unique index allows one `day` register per group per
+  date, so once the row exists its anchor must stay. `db::registers::has_marks(session_id)` therefore also answers true
+  for the anchor session of an existing `day` register, and 003's cancel refuses it with `session_has_marks`. Before the
+  row exists nothing is stored, and cancelling the anchor simply moves the derived anchor to the next non-cancelled
+  session of that group and day.
 
 **Rationale**:
 - Deriving "expected" from the timetable means a cancelled session (003) drops out by itself (FR-021,
@@ -218,11 +225,12 @@ standard, well-supported components that survive process death on low-end device
   Background Sync (`sync` event, tag `register-flush`) where the browser supports it (Chrome on
   Android). Safari on iPhone has no Background Sync: the queue is flushed the next time the page or the
   installed app opens, and the indicator says `saved_local` until then. This limit is shown in the
-  quickstart (V9).
+  quickstart (V15).
 - **CSRF**: 001 uses an `Origin` check, not tokens, so a cached page never carries a stale token.
 - **JS budget**: page total at most 30 KB gzip (constitution): htmx about 15, 009 base about 4,
   register island 6, service worker 3 (loaded separately), headroom 2. The 001 budget check counts the
-  island and the worker.
+  island, the worker and `static/js/contact.js` (0.5 KB, loaded only on the call sheet and the absent list, never together
+  with the register island, R13).
 - **`sw.js` is shared with 005** (web push). 004 creates `static/sw.js` as a small dispatcher that
   `importScripts` one module per feature: `static/sw/register.js` (004) now, and 005 later adds
   `static/sw/push.js`, so the two features never edit the same code. The worker is served from `/sw.js` and
@@ -316,7 +324,8 @@ expired-substitute case from the constitution.
   *current* teacher of record (`app.session_teacher_of_record`, planned or cover) is the absent person and
   whose time (`session_date + start_time` to `session_date + end_time` in school time) overlaps the
   absence range, with status `scheduled` or `changed`. A substitute who reports an absence therefore also affects the sessions
-  they were covering.
+  they were covering. The current decision of such a session answers the *earlier* absence, so for the substitute's absence
+  the session shows as `pending`; deciding again supersedes it (`replaced`) with a change reason.
 - 004 **never asks 003 to generate sessions**: 003 generates sessions for the whole term in chunks when a
   timetable is published and repairs gaps in its daily catch-up. Because the set is derived, a session that
   003 generates later inside the absence range appears as `pending` on its own. Registers, decisions and
@@ -332,10 +341,13 @@ expired-substitute case from the constitution.
   (`session_has_marks`), through the port `RegisterMarksPort::has_marks(session_id)` that 003 stubs as
   always false and 004 implements as `db::registers::has_marks` (true when the session's register is
   submitted or has at least one non-null draft mark).
+- **Removing a substitute** is a new cover decision with a reason, not a separate operation: `uncovered` (the session
+  returns to the desk as `uncovered` and is listed until covered or cancelled) or `cancelled`. The assignment ends with
+  cause `replaced` and the substitute loses access at once (R7, R9).
 - **Withdrawing an absence** supersedes all its current decisions in one transaction (assignments end
   with cause `absence_withdrawn`, cancelled sessions are reinstated).
 - **Amending a confirmed absence** (a late change, FR-011; administrator only, reason required) creates
-  a replacement absence linked by `replaces_absence_id` and withdraws the old one the same way; sessions
+  a replacement absence linked by `replaces_absence_id`, created already `confirmed` by the amender, and withdraws the old one the same way; sessions
   that are still affected are shown as pending again, with their previous decision visible in history.
 
 **Rationale**: derived sets cannot drift from the timetable; one source of truth for a session's
@@ -366,14 +378,16 @@ cancelled status.
 - **Eligibility** (FR-006), computed by one query and a pure function:
   - **suggested**: staff active on the date (`staff.starts_on <= date AND (ends_on IS NULL OR date <
     ends_on)`), within weekly availability (`staff_availability` windows of the weekday, `start_time` to
-    `end_time`, not removed), no overlapping session as teacher of record, no confirmed absence overlapping,
+    `end_time`, not removed; a staff member with **no declared windows** counts as available, as in 003's
+    `GET /staff/free`), no overlapping session as teacher of record, no confirmed absence overlapping,
     not the absent person;
   - **needs override** (selectable with an override reason; recorded as `override_flags`):
-    outside availability, or has an overlapping session (for example one substitute taking two groups
+    outside declared availability, or has an overlapping session (for example one substitute taking two groups
     together);
   - **blocked** (never selectable): the absent person (during their absence), anyone with a
     confirmed absence overlapping the session, anyone not active on that date. Enforced again by a
     constraint trigger on `cover_assignments`.
+- **Changing or removing** a decision is a new decision with a `change_reason` (R8): there is no "remove" operation.
 - Publishing is **immediate**: assigning creates an active assignment, updates the substitute's and the
   office's timetable (through `app.session_teacher_of_record`), and writes the `cover.decided` outbox event.
   There is no draft state.
@@ -399,7 +413,9 @@ undecided session look decided. Overrides stay possible because real schools com
   `is_cover_coordinator(membership_id, on)`; `domain::policy` treats cover-desk access as
   `director ∨ administrator ∨ coordinator`.
 - **Routing of `absence.reported`** (FR-004): to the current coordinator if there is one, otherwise to
-  all active administrators; **always** also to all directors (the backup, who may also assign cover).
+  all active administrators; **always** also to all directors (the backup, who may also assign cover). 004 owns the
+  rule as `db::absences::report_audience(absence_id)`; 005 calls it at delivery, because the outbox payload carries ids
+  only (R12, R18).
 - It is not a new `permission_grants` permission: the 001 enum stays unchanged, and a designation has a
   start, an end and a reason, which a grant does not need to model.
 
@@ -417,7 +433,8 @@ smallest model, and a timetable manager who is a teacher needs no extra role.
 **Decision**:
 - Substitutes are 003 `staff` rows (kind `occasional` or `external`) with limited active dates
   (003 FR-006). The cover request may include `invite_email` for a substitute with no account: 004 calls
-  001's invitation function to create a `teacher` membership with `starts_on` = the session date and
+  a 001 db function that creates an invitation with a membership window (plan "Interfaces": 001 provides
+  `db::invitations::create(person_id, role, starts_on, ends_on, grants)` and setting `persons.email`) to create a `teacher` membership with `starts_on` = the session date and
   `ends_on` = the day after the window closes (half-open). Such a person has no teaching assignments, so their teacher
   reach is the covered session only. They are never added to 003 groups.
 - **Announcement rights** (FR-010): the office may tick "السماح بإرسال إعلانات لهذا الفوج". 004 then
@@ -453,18 +470,20 @@ needs a manual clean-up.
 
   | `kind` | Written when | Intended audience (resolved at delivery by 005) |
   |---|---|---|
-  | `absence.reported` | an absence is reported or entered | coordinator (else administrators) + directors |
+  | `absence.reported` | an absence is reported or entered | `db::absences::report_audience`: coordinator (else administrators) + directors, called by 005 at delivery |
   | `absence.confirmed` | the office confirms | the teacher |
   | `absence.withdrawn` | an absence is withdrawn or replaced | the teacher, the substitutes concerned |
-  | `cover.decided` | a decision is taken, changed or revoked | the substitute; families only if the office chooses, through 005 notices |
-  | `register.reminder` | the office taps "remind" | the teacher of record |
+  | `cover.decided` | a decision is taken or changed (including removing a substitute, which is a new decision) | the substitute; families only if the office chooses, through 005 notices |
+  | `register.reminder` | the office taps "remind" (at most one per register per clock hour, by `dedupe_key`) | the teacher of record |
   | `attendance.visible` | a register is released, or a released mark is corrected | guardians flagged `receives_attendance` on each child's link, **checked at delivery** |
 
 - **Delivery.** After commit, the Worker enqueues `{school_id, outbox_ids[≤25]}` on `EVENTS_QUEUE` (queue
   `<prefix>-events`, created by 004's own tasks in `infra/modules/cloudflare` and the rendered
   `wrangler.jsonc`; 005 reuses the binding); the job `outbox_sweep`, registered in the dispatch table of the
-  single `*/10 * * * *` cron trigger (R19), enqueues rows older than 2 minutes that have no `processed_at`.
-  Rows are unique per `(school_id, dedupe_key)` so a replayed batch or release cannot notify twice.
+  single `*/10 * * * *` cron trigger (R19), re-enqueues unprocessed rows with exponential spacing and at most 6 attempts
+  (data-model "Attendance outbox").
+  Rows are unique per `(school_id, dedupe_key)` (the key of each kind is in the data model) so a replayed batch or release
+  cannot notify twice, and the reminder limit of one per register per clock hour is the same key.
   The consumer belongs to 005; 004 provides `attendance_outbox` and the message schema.
 - `attendance.visible` is emitted for effective marks of `absent`, `late` and `excused`, and for a
   correction on a released register whenever the effective mark changes (including back to present, so
@@ -493,7 +512,8 @@ inbox record (005) is the source of truth (constitution VII).
 - **Two steps**, because the system does not place calls (002 assumption): tapping the call button
   creates the attempt (`started_at`, outcome empty) and returns the `tel:` URI; after the call the
   staff member records the outcome (set once; a mistake is a new attempt). On the web a tiny handler
-  in the register island logs the attempt with `navigator.sendBeacon` when the `tel:` link is tapped; without
+  in its own island, `static/js/contact.js` (at most 0.5 KB gzip, loaded only on the call sheet and the absent list, not
+  in the register island), logs the attempt with `navigator.sendBeacon` when the `tel:` link is tapped; without
   JavaScript the same record is made by the "سجّل اتصالًا" form, which carries the outcome in the same post.
 - **Two taps**: the absent pupil's row opens a sheet (tap 1) showing the guardians in priority order,
   each with name and relationship above a Call button (tap 2). Name and relationship are visible before
@@ -563,7 +583,7 @@ an automated test asserts that no 004 migration references a 007 table (FR-003).
   - cover decision: `begin_request`, one CTE (supersede, insert decision, insert assignment, audit,
     outbox) plus 003's cancel when needed → 3 to 4 round trips;
   - outstanding list: `begin_request` + `app.expected_registers` joined to registers → 3 round trips.
-- **CPU**: JSON for at most 60 ops, one 25-row roster and one hash; well below 5 ms. The first
+- **CPU**: JSON for at most 200 ops (the contract's `maxItems`; a typical batch is 25 to 60), one 25-row roster and one hash; well below 5 ms. The first
   implementation task of 004 repeats 001's spike measurement on the register fetch and a 25-pupil submit
   and fails the build above 5 ms or 5 round trips.
 - **Pilot estimate**: 20 teachers × (1 list + 1 fetch + about 4 syncs) ≈ 120 requests/day, plus prefetch
@@ -627,7 +647,9 @@ push or email, does not render notices, and does not read inbox tables. 004 crea
 `EVENTS_QUEUE` (`<prefix>-events`); 005 provides:
 - a consumer for `EVENTS_QUEUE` that handles the six kinds, entering each school through
   `app.begin_job(school_id)`, re-resolving recipients and flags at
-  delivery;
+  delivery (for `absence.reported` by calling 004's `db::absences::report_audience`), and writing push text that is generic
+  (school name and a prompt, no pupil name or mark), as 005 FR-010 requires;
+- audience rules that accept a group with an active `cover_announcements` grant (FR-010) next to teaching assignments;
 - an inbox item type for attendance (`attendance-visible`) so the family sees the notification in the app
   even without push (constitution VII).
 
