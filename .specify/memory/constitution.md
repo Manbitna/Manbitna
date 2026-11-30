@@ -146,6 +146,74 @@ not by breadth.
   the repository, fixtures, screenshots or issue trackers.
 - Secrets (API keys, tokens, credentials) never enter the repository.
 
+## Technology Constraints
+
+Decided by the project owner on 2026-11-30. The team is the owner plus an AI coding agent, so
+the stack favours few moving parts, strong compile-time checks and no servers to operate.
+
+**Performance and footprint**
+
+- Lightning-fast and frugal is a requirement: every choice favours the smallest CPU, memory,
+  bundle-size and cost footprint that still meets the specs.
+- Every API request MUST fit the Cloudflare Workers Free limits: at most 10 ms of CPU and 50
+  subrequests. Target for common requests: at most 5 ms of CPU and 5 database round trips.
+- Work that cannot fit (push and email fan-out, imports, exports) MUST run through queues in
+  small, idempotent chunks, or in the browser.
+- Teacher and family screens MUST load at most 150 KB of compressed JavaScript on first visit
+  and become usable within 3 seconds on a low-end Android phone over a slow mobile connection.
+
+**Backend**
+
+- Rust, compiled to WebAssembly and run on Cloudflare Workers (`workers-rs`).
+- Domain rules (permissions, money, timetable, Arabic normalisation) and SQL access live in plain
+  Rust crates with no Workers dependency and are tested natively with `cargo test`. Only a thin
+  adapter touches the Workers runtime, so the same crates can run as a native server if the
+  project outgrows Workers.
+- Go was considered. Rust was chosen because it runs on Workers (no server, no cold start, free
+  tier) and its compiler catches more mistakes in money and permission code.
+
+**Data, files and background work**
+
+- PostgreSQL on Neon, reached through Cloudflare Hyperdrive with the `rust-postgres` driver. SQL
+  is written by hand; tenant isolation uses row-level security with a per-transaction school
+  setting (Principle II).
+- Files (logos, imports, exports) in Cloudflare R2. Background and scheduled work in Cloudflare
+  Queues and Cron Triggers.
+
+**Clients**
+
+- A web app and a mobile app from day one, built from ONE codebase: a Svelte single-page app
+  served as static assets by Cloudflare and packaged with Capacitor as an Android app.
+- During the pilot, iPhone users use the installable web app with web push. An iOS store app is
+  added when a paying school justifies the Apple developer fee.
+- API contracts are written as OpenAPI before implementation (the `contracts/` of
+  `/speckit-plan`); the web app uses types generated from them.
+- Receipts are rendered as HTML and printed from the browser; no server-side PDF generation in
+  the pilot.
+
+**Sign-in**
+
+- Every account signs in with a one-time code sent by email; no passwords are stored. WhatsApp
+  verification is added only if it can be done at no cost; SMS comes later (feature 001).
+
+**Cost and vendors**
+
+- The pilot runs on free tiers only: Cloudflare Workers Free, Neon Free and a free transactional
+  email tier. The only accepted costs are the one-off Google Play developer registration and the
+  domain.
+- Moving any component to a paid plan (the first expected is Cloudflare Workers Paid) is a
+  recorded decision in the relevant plan, taken when measured usage approaches a free-plan limit
+  (100k requests/day, 100k database queries/day, 10k queue operations/day, email daily caps).
+- Vendor-specific APIs stay behind adapters. No vendor feature is adopted without a reasonable
+  replacement path.
+
+**Hosting and the law**
+
+- Free tiers place data outside Algeria (Neon's EU region, Cloudflare's network). Development
+  and demos use fictional data only. Before any real school data is imported, the Algerian
+  transfer-authorisation question (Law 18-07 as amended by Law 25-11) MUST be settled and
+  recorded.
+
 ## Development Workflow (Spec-Driven)
 
 - All product and code changes follow Spec Kit: `/speckit-specify` → `/speckit-clarify` (when
@@ -175,4 +243,4 @@ not by breadth.
 - Compliance is reviewed at each plan's Constitution Check and at code review. Unjustified
   complexity or an unjustified principle violation blocks merge.
 
-**Version**: 1.0.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-11-30
+**Version**: 1.1.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-11-30

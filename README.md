@@ -11,7 +11,7 @@ Work in this repository follows [GitHub Spec Kit](https://github.com/github/spec
 
 - [Feature specs and build order](specs/README.md): eight features from sign-in to school onboarding
 - [Constitution](.specify/memory/constitution.md): the project-wide rules every feature follows
-- [Technical brainstorm](docs/Technical-Brainstorm.md): draft architecture options and open decisions
+- [Technical direction](docs/Technical-Brainstorm.md): chosen stack, free-tier budget and main risks
 
 ## Product brief (background)
 
