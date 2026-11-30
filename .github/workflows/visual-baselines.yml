@@ -1,0 +1,31 @@
+name: visual-baselines
+
+# Regenerates the Playwright screenshot baselines in the same container the CI compares them in
+# (009 research R8). Run it by hand after an intended visual change, download the artifact and
+# commit the *-snapshots folders it contains.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble
+    env:
+      VISUAL: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Regenerate baselines
+        run: |
+          npm ci
+          npx playwright test --update-snapshots=all
+      - uses: actions/upload-artifact@v4
+        with:
+          name: visual-baselines
+          path: tests/e2e/**/*-snapshots/**
+          if-no-files-found: error

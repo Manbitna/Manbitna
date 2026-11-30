@@ -114,24 +114,19 @@ jobs:
   playwright-design:
     name: playwright design suite
     runs-on: ubuntu-latest
+    # Screenshots are compared only inside the official Playwright image, where the baselines are
+    # made (workflow visual-baselines.yml), so system fonts and rendering never differ.
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble
+    env:
+      VISUAL: "1"
     steps:
       - uses: actions/checkout@v4
-      - name: Detect suite
-        id: suite
-        run: |
-          if [ -d tests/e2e/design ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; echo "tests/e2e/design/ does not exist yet: skipped."; fi
-      - if: steps.suite.outputs.present == 'true'
-        uses: dtolnay/rust-toolchain@stable
-      - if: steps.suite.outputs.present == 'true'
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - if: steps.suite.outputs.present == 'true'
-        name: Run the design suite against the devserver
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run the e2e suite against the devserver
         # From the repository root, so playwright.config.ts (baseURL, webServer, projects) applies.
         run: |
           npm ci
-          npx playwright install --with-deps chromium
           npx playwright test
 
   paparazzi:

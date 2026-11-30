@@ -215,6 +215,12 @@ Printing in dark mode wastes toner and is hard to read.
   - a black-and-white print of a receipt;
   - an Arabic-speaking staff review of new components (SC-006).
 
+- **Where screenshots are compared.** Baselines are made and compared only inside the official
+  Playwright container (`mcr.microsoft.com/playwright`, same version as `@playwright/test`): CI
+  compares, and the manual `visual-baselines` workflow regenerates them. Other machines render
+  system fonts differently, so local runs skip pixel comparisons (`VISUAL` unset) but still run
+  every behaviour assertion.
+
 **Rationale**: covers SC-002, SC-004, SC-005 and SC-006 automatically where possible. Three
 palettes (typical, darkest, lightest second colour) catch the extremes without testing all 8 ×
 2 × 2 on every run. The nightly job runs all eight.
