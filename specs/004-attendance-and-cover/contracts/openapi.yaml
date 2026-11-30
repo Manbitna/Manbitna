@@ -1,0 +1,2065 @@
+openapi: 3.1.0
+info:
+  title: Manbitna API — 004 Teacher absence, cover and student attendance
+  version: 0.1.0
+  description: |
+    JSON API used by the native Android app (constitution v1.5.1, full parity with the web). The web
+    pages are rendered by the same Worker (see web-routes.md); the web register island calls the same
+    sync and correction handlers through the web routes `…/register/sync` and `…/register/corrections`.
+
+    - Same conventions as feature 001: `Authorization: Bearer <session token>`, context in the path
+      (`/m/{membershipId}`), RFC 9457 problems with a stable `code` and a localised `title`.
+    - Self-contained: shared shapes (Problem, ids, dates) are repeated here, not referenced from 001.
+    - **Offline protocol** (research R3): `sync` and `corrections` are idempotent by the client's
+      `batch_id`. A replay returns the stored response with `replayed: true`. The same `batch_id` with a
+      different body is `422 batch_id_reused`.
+    - **Times** are RFC 3339 instants; `session_date` and `register_date` are school-local dates.
+    - **Reads of attendance** are always the effective mark of a **submitted** register of a
+      **non-cancelled** session (FR-021). Families see only **released** registers (FR-022).
+    - Guardian phone numbers appear only in `startContactAttempt`, only for holders of
+      `guardian_contacts`, and only as a `tel:` URI.
+servers:
+  - url: https://manbitna.com/api/v1
+  - url: http://localhost:8787/api/v1
+    description: wrangler dev / devserver
+security:
+  - bearerAuth: []
+tags:
+  - name: registers
+    description: Taking, syncing, correcting, releasing and following registers (teachers, substitutes, office).
+  - name: absences
+    description: Teacher absence reports and their confirmation.
+  - name: cover
+    description: The cover desk, cover options and decisions (director, administrator, cover coordinator).
+  - name: followup
+    description: Today's summary, absent pupils and calls to guardians (office).
+  - name: family
+    description: Published attendance for guardians and students.
+  - name: settings
+    description: Attendance settings and the cover coordinator.
+paths:
+  /m/{membershipId}/registers/mine:
+    get:
+      tags: [registers]
+      operationId: listMyRegisters
+      summary: The registers the caller is teacher of record for, in a date range
+      description: |
+        Used by the teacher home and by Android prefetch (research R4): call it for today and the next two
+        teaching days, then fetch each register. Cover sessions are included with `cover: true` from the
+        moment the assignment is active. In `daily` mode each item is the group's day register, keyed by
+        its anchor session.
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: Registers the caller may take, soonest first (at most 7 days).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyRegisters'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/sessions/{sessionId}/register:
+    get:
+      tags: [registers]
+      operationId: getRegister
+      summary: 'Open a register: roster as of the session date, with the marks so far'
+      description: |
+        Read-only (never creates a register). Every pupil is `mark: null` until marked. `can` says what this
+        caller may do now: `write` (take), `submit`, `correct`, `release`, `submit_late`.
+        Errors: `403 forbidden` / `cover_access_ended` (research R7), `404 not_found`,
+        `409 session_cancelled`, `404 no_register_for_session` (daily mode, not the anchor session; carries
+        `anchor_session_id`), `422 session_in_future`.
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200':
+          description: The register view.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterView'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/sessions/{sessionId}/register/sync:
+    post:
+      tags: [registers]
+      operationId: syncRegister
+      summary: Send a sealed batch of marks, optionally submitting the register (idempotent)
+      description: |
+        The offline protocol of research R3.
+        - Creates the register on the first batch.
+        - Applies each op under the per-pupil last-write rule; losing ops come back in `conflicts`.
+        - With `submit`, accepts only if every pupil on the current roster has a mark; otherwise
+          `422 roster_incomplete` (with `missing` and the current roster) and nothing is submitted.
+        - If the register was already submitted by another batch: `409 register_submitted` and nothing is
+          applied; the device offers its differing marks as corrections.
+        - Replay of a stored `batch_id`: the stored response, `replayed: true`.
+        Other errors: `403 forbidden` / `cover_access_ended`, `409 session_cancelled`,
+        `422 session_in_future`, `422 batch_id_reused`, `422 validation_failed`,
+        `423 correction_window_closed` (late submission by a teacher after the window, research R6).
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - $ref: '#/components/parameters/SessionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SyncRequest'
+      responses:
+        '200':
+          description: Batch accepted (and register submitted when `submit` was sent).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncResult'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '423':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/sessions/{sessionId}/register/corrections:
+    post:
+      tags: [registers]
+      operationId: correctRegister
+      summary: Correct marks of a submitted register (idempotent)
+      description: |
+        Each correction states the mark the corrector saw (`from_mark`) and a reason of at least 3
+        characters; it is applied only if that is still the effective mark (`mark_changed` otherwise, with the
+        current mark). `from_mark: null` adds a pupil to a submitted register (administrator or director only).
+        Authorised: teacher of record inside the correction window; administrator and director at any time;
+        `absent → excused` only for the roles in `excuse_conversion_roles` and directors (FR-025).
+        Errors: `403 forbidden`, `409 register_not_submitted`, `422 batch_id_reused`,
+        `423 correction_window_closed`.
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - $ref: '#/components/parameters/SessionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CorrectionRequest'
+      responses:
+        '200':
+          description: Per-correction outcome.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CorrectionResult'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '423':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/sessions/{sessionId}/register/history:
+    get:
+      tags: [registers]
+      operationId: getRegisterHistory
+      summary: Every correction on a register, original mark first (staff)
+      description: Director, administrator, and the teacher of record. Shows actor, time and reason (FR-017, US4).
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200':
+          description: Corrections, oldest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CorrectionItem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/sessions/{sessionId}/register/release:
+    post:
+      tags: [registers]
+      operationId: releaseRegister
+      summary: Release a submitted register to families (office review policy)
+      description: |
+        Director or administrator. Idempotent: releasing a released register returns it unchanged.
+        Writes the `attendance.visible` outbox events for absent, late and excused pupils.
+        `409 register_not_submitted` if not submitted.
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200':
+          description: The register summary with `released_at`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterSummary'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/sessions/{sessionId}/register/remind:
+    post:
+      tags: [registers]
+      operationId: remindRegisterTeacher
+      summary: Remind the teacher of record to take or submit this register (FR-018)
+      description: Director or administrator. Writes a `register.reminder` outbox event. At most one reminder per register per hour (`429 rate_limited`).
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '202':
+          description: Reminder queued.
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/registers/outstanding:
+    get:
+      tags: [registers]
+      operationId: listOutstandingRegisters
+      summary: Expected registers not yet submitted, by day, group and teacher (FR-018)
+      description: |
+        Director and administrator. Follows the school's attendance mode on each date (`daily` or
+        `per_session`); cancelled sessions are never listed (FR-021). `overdue` is true past the due time.
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - name: group_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: staff_id
+          in: query
+          description: The teacher of record.
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Outstanding registers.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OutstandingPage'
+        '403':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/registers/awaiting-release:
+    get:
+      tags: [registers]
+      operationId: listAwaitingRelease
+      summary: Submitted registers not yet released to families
+      description: Director and administrator. Empty when the school's policy is release on submission.
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: Registers awaiting release.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AwaitingReleaseItem'
+        '403':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/absences:
+    post:
+      tags: [absences]
+      operationId: reportAbsence
+      summary: Report a teacher absence (teacher for herself, or the office on her behalf)
+      description: |
+        A teacher reports for herself (`staff_id` omitted). Director, administrator and the cover coordinator
+        may send `staff_id` to enter one on a teacher's behalf (FR-001); the record shows who entered it.
+        If the range starts before now and the entry is on behalf, `late_reason` is required
+        (`late_reason_required`, FR-011). An overlapping absence is `409 absence_overlaps` with the existing id.
+        Writes `absence.reported`, routed to the cover coordinator (else administrators) and the directors (FR-004).
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AbsenceCreate'
+      responses:
+        '201':
+          description: Reported. Sessions in the range are shown as `pending_confirmation` until the office confirms.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Absence'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+    get:
+      tags: [absences]
+      operationId: listAbsences
+      summary: 'List absences (office: all; teacher: her own)'
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/AbsenceStatus'
+        - name: staff_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Absences, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AbsencePage'
+        '403':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/absences/{absenceId}:
+    get:
+      tags: [absences]
+      operationId: getAbsence
+      summary: One absence with every affected session and its cover state
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - $ref: '#/components/parameters/AbsenceId'
+      responses:
+        '200':
+          description: The absence with `affected_sessions`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Absence'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+    patch:
+      tags: [absences]
+      operationId: updateAbsence
+      summary: Edit a reported (not yet confirmed) absence
+      description: |
+        The reporter or the office, only while `reported`; audited with the field diff. From `confirmed` on,
+        the range and reason are immutable and a change is `amendAbsence` (`409 absence_status_invalid`).
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - $ref: '#/components/parameters/AbsenceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AbsenceEdit'
+      responses:
+        '200':
+          description: The updated absence.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Absence'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/absences/{absenceId}/confirm:
+    post:
+      tags: [absences]
+      operationId: confirmAbsence
+      summary: Confirm an absence and list every affected session (FR-002)
+      description: Director, administrator or cover coordinator. `409 absence_status_invalid` unless `reported`. Writes `absence.confirmed`.
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - $ref: '#/components/parameters/AbsenceId'
+      responses:
+        '200':
+          description: The confirmed absence with its affected sessions, all `pending`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Absence'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/absences/{absenceId}/withdraw:
+    post:
+      tags: [absences]
+      operationId: withdrawAbsence
+      summary: Withdraw an absence (the teacher is back, or it was a mistake)
+      description: |
+        The reporter while `reported`; the office at any time. A reason is required. Current cover decisions
+        of the absence are superseded in the same transaction: assignments end with cause
+        `absence_withdrawn` and cancelled sessions are reinstated (research R8).
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - $ref: '#/components/parameters/AbsenceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonBody'
+      responses:
+        '200':
+          description: The withdrawn absence.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Absence'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/absences/{absenceId}/amend:
+    post:
+      tags: [absences]
+      operationId: amendAbsence
+      summary: Change a confirmed absence's range or reason with a dated reason (FR-011)
+      description: |
+        Administrator or director only. Creates a replacement absence (`replaces_absence_id`) and withdraws
+        the original as in `withdrawAbsence`; sessions still affected return to `pending` with their previous
+        decision visible in history. `409 absence_status_invalid` unless the original is `confirmed`.
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - $ref: '#/components/parameters/AbsenceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AbsenceAmend'
+      responses:
+        '200':
+          description: The replacement absence.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Absence'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/cover/desk:
+    get:
+      tags: [cover]
+      operationId: getCoverDesk
+      summary: Every session that needs a cover decision on a date, with its state
+      description: |
+        Director, administrator, cover coordinator. Undecided sessions stay listed until decided (FR-005).
+        Sessions of reported but unconfirmed absences appear as `pending_confirmation` (read only).
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - $ref: '#/components/parameters/Date'
+      responses:
+        '200':
+          description: The desk for the date.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoverDesk'
+        '403':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/sessions/{sessionId}/cover-options:
+    get:
+      tags: [cover]
+      operationId: getCoverOptions
+      summary: Teachers free for this session, others behind an override, and blocked people
+      description: |
+        `free`: active, within availability, no overlapping session, no overlapping absence. `override`:
+        selectable only with an override reason (outside availability, or already teaching). `blocked`:
+        never selectable (the absent teacher during the absence, anyone absent then, anyone not active that day).
+        Occasional and external substitutes (003) are included with `has_account`.
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200':
+          description: Candidates grouped by eligibility.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoverOptions'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/sessions/{sessionId}/cover:
+    put:
+      tags: [cover]
+      operationId: decideCover
+      summary: Assign a substitute, cancel the session, or leave it uncovered (decided)
+      description: |
+        Publishes immediately (research R9). `expected_decision_id` must be the current decision the client
+        saw (or `null`); otherwise `409 cover_conflict` with the current decision, so the second of two
+        office users is told and sees the assignment.
+        - `assigned` needs `substitute_staff_id`; `override_reason` if the candidate needs an override
+          (`override_reason_required`); a blocked candidate is `422 substitute_unavailable`.
+        - `uncovered` needs `note`.
+        - `change_reason` is required when replacing a decision or when the session has started (`reason_required`).
+        - `invite_email` invites a substitute with no account for the cover window only (FR-007).
+        - `allow_announcements` grants `cover_announcements` for the group until the window closes (FR-010).
+        - `cancelled` cancels the session through 003 in the same transaction.
+        The absence must be `confirmed` (`409 absence_status_invalid`).
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - $ref: '#/components/parameters/SessionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoverDecisionRequest'
+      responses:
+        '200':
+          description: The new current decision.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoverDecision'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+    get:
+      tags: [cover]
+      operationId: getCoverHistory
+      summary: The current decision and every earlier one for a session
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - $ref: '#/components/parameters/SessionId'
+      responses:
+        '200':
+          description: Decisions, newest first; the first is current unless superseded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CoverDecision'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/attendance/today:
+    get:
+      tags: [followup]
+      operationId: getAttendanceToday
+      summary: Counts and short lists for the director and administrator homes
+      description: Feeds the "uncovered sessions" and "missing registers" sections of the homes (001 FR-012).
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      responses:
+        '200':
+          description: Today's summary in the school's timezone.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttendanceToday'
+        '403':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/attendance/absent-pupils:
+    get:
+      tags: [followup]
+      operationId: listAbsentPupils
+      summary: Pupils with an effective absent, late or excused mark on a date, with follow-up status
+      description: Director and administrator. Draws on submitted registers of non-cancelled sessions only.
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - $ref: '#/components/parameters/Date'
+        - name: group_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Absent pupils.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AbsentPupilPage'
+        '403':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/students/{studentId}/attendance:
+    get:
+      tags: [followup]
+      operationId: getStudentAttendance
+      summary: One pupil's attendance with correction history (staff)
+      description: |
+        Director and administrator for any pupil; a teacher only for pupils in registers they may read.
+        Includes unreleased registers and each correction's actor, time and reason.
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - $ref: '#/components/parameters/StudentId'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: The pupil's entries.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentAttendance'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/students/{studentId}/contact-attempts:
+    get:
+      tags: [followup]
+      operationId: listContactAttempts
+      summary: Guardians that can be called (name and relationship first) and the attempts so far
+      description: Requires the `guardian_contacts` grant. No phone number is returned by this operation.
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - $ref: '#/components/parameters/StudentId'
+      responses:
+        '200':
+          description: Callable guardians in contact-priority order and past attempts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactOptions'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+    post:
+      tags: [followup]
+      operationId: startContactAttempt
+      summary: Record that the office is calling a guardian, and get the tel URI
+      description: |
+        Requires `guardian_contacts`. Idempotent by the client-generated `client_id` (a repeated id returns the
+        same attempt). The attempt references the number dialled; it never stores it. `tel` is null when the
+        request already carries an `outcome` (recording a call made earlier, the web form without JavaScript).
+        `409 guardian_link_ended` if the link is no longer current.
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - $ref: '#/components/parameters/StudentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactAttemptCreate'
+      responses:
+        '201':
+          description: Attempt recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactAttemptStarted'
+        '200':
+          description: The attempt already existed for this `client_id`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactAttemptStarted'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/contact-attempts/{attemptId}/outcome:
+    post:
+      tags: [followup]
+      operationId: recordContactOutcome
+      summary: Record the outcome of a call (once)
+      description: '`409 outcome_already_recorded` if set; a mistake is recorded as a new attempt.'
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - $ref: '#/components/parameters/AttemptId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactOutcomeBody'
+      responses:
+        '200':
+          description: The attempt with its outcome.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactAttempt'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/children/{studentId}/attendance:
+    get:
+      tags: [family]
+      operationId: getChildAttendance
+      summary: A linked child's released attendance (guardian membership)
+      description: |
+        Only through a current guardian link (re-checked on every request) and only released registers.
+        Per session in `per_session` mode and per day in `daily` mode (US5 scenario 2). Never returns reasons,
+        teachers or other pupils. `403 forbidden` for an unlinked child.
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - $ref: '#/components/parameters/StudentId'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: Released entries, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FamilyAttendance'
+        '403':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/me/attendance:
+    get:
+      tags: [family]
+      operationId: getMyAttendance
+      summary: The signed-in student's own released attendance (student membership)
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: Released entries, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FamilyAttendance'
+        '403':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/admin/attendance-settings:
+    get:
+      tags: [settings]
+      operationId: getAttendanceSettings
+      summary: Attendance settings and the cover coordinator
+      description: Director and administrator.
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      responses:
+        '200':
+          description: Current settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttendanceSettings'
+        '403':
+          $ref: '#/components/responses/Problem'
+    put:
+      tags: [settings]
+      operationId: updateAttendanceSettings
+      summary: Change attendance settings and designate the cover coordinator
+      description: |
+        Director and administrator. Audited. Changing the coordinator ends the current designation (with
+        `coordinator_change_reason`) and starts a new one. The attendance mode itself is changed in the 001
+        school settings; it takes effect the next school day.
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttendanceSettingsUpdate'
+      responses:
+        '200':
+          description: The saved settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttendanceSettings'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Opaque 32-byte session token (base64url), as in feature 001.
+  parameters:
+    MembershipId:
+      name: membershipId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    SessionId:
+      name: sessionId
+      in: path
+      required: true
+      description: A 003 session. In `daily` mode a register is addressed by its anchor session.
+      schema:
+        type: string
+        format: uuid
+    AbsenceId:
+      name: absenceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    StudentId:
+      name: studentId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    AttemptId:
+      name: attemptId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Date:
+      name: date
+      in: query
+      description: School-local date; defaults to today in the school timezone.
+      schema:
+        type: string
+        format: date
+    From:
+      name: from
+      in: query
+      description: School-local start date (inclusive); defaults to today.
+      schema:
+        type: string
+        format: date
+    To:
+      name: to
+      in: query
+      description: School-local end date (inclusive); defaults to `from`. Ranges are limited (7 days for registers, 92 days for history).
+      schema:
+        type: string
+        format: date
+    Cursor:
+      name: cursor
+      in: query
+      description: Opaque cursor from the previous page's `next_cursor`.
+      schema:
+        type: string
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 100
+  responses:
+    Problem:
+      description: Error (problem details). `code` is stable; `title` is localised (Arabic by default).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+          description: Localised, human-readable.
+        status:
+          type: integer
+        code:
+          type: string
+          enum:
+            - unauthenticated
+            - forbidden
+            - membership_ended
+            - school_suspended
+            - not_found
+            - validation_failed
+            - rate_limited
+            - batch_id_reused
+            - session_cancelled
+            - session_in_future
+            - no_register_for_session
+            - register_submitted
+            - register_not_submitted
+            - roster_incomplete
+            - correction_window_closed
+            - cover_access_ended
+            - mark_changed
+            - absence_overlaps
+            - absence_status_invalid
+            - late_reason_required
+            - reason_required
+            - cover_conflict
+            - substitute_unavailable
+            - override_reason_required
+            - guardian_link_ended
+            - outcome_already_recorded
+        errors:
+          type: object
+          description: Per-field localised messages for `validation_failed`.
+          additionalProperties:
+            type: string
+        current_decision:
+          description: Present with `cover_conflict`.
+          $ref: '#/components/schemas/CoverDecision'
+        existing_absence_id:
+          type: string
+          format: uuid
+          description: Present with `absence_overlaps`.
+        anchor_session_id:
+          type: string
+          format: uuid
+          description: Present with `no_register_for_session`.
+        register:
+          description: Present with `register_submitted`.
+          $ref: '#/components/schemas/RegisterSummary'
+        missing:
+          type: array
+          description: Present with `roster_incomplete`; pupils without a mark.
+          items:
+            type: string
+            format: uuid
+        roster:
+          type: array
+          description: Present with `roster_incomplete`; the current roster.
+          items:
+            $ref: '#/components/schemas/RosterEntry'
+    Mark:
+      type: string
+      enum: [present, absent, late, excused]
+    RegisterStatus:
+      type: string
+      enum: [untouched, in_progress, submitted]
+    RegisterScope:
+      type: string
+      enum: [session, day]
+    AbsenceStatus:
+      type: string
+      enum: [reported, confirmed, withdrawn]
+    DeskState:
+      type: string
+      enum: [pending_confirmation, pending, assigned, cancelled, uncovered]
+    DecisionKind:
+      type: string
+      enum: [assigned, cancelled, uncovered]
+    OverrideFlag:
+      type: string
+      enum: [busy, outside_availability]
+    BlockedReason:
+      type: string
+      enum: [absent_themselves, confirmed_absence, not_active]
+    ContactOutcome:
+      type: string
+      enum: [reached, no_answer, wrong_number, left_message]
+    ReleasePolicy:
+      type: string
+      enum: [on_submission, office_review]
+    MarkLabels:
+      type: object
+      description: The wording shown for each mark in this school (defaults come from the Fluent catalog).
+      required: [present, absent, late, excused]
+      properties:
+        present: {type: string, maxLength: 24}
+        absent: {type: string, maxLength: 24}
+        late: {type: string, maxLength: 24}
+        excused: {type: string, maxLength: 24}
+    ReasonBody:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 280
+    PersonRef:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: Name exactly as stored.
+    GroupRef:
+      type: object
+      required: [id, label]
+      properties:
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+    SessionRef:
+      type: object
+      required: [session_id, group, session_date, starts_at, ends_at, status]
+      properties:
+        session_id:
+          type: string
+          format: uuid
+        group:
+          $ref: '#/components/schemas/GroupRef'
+        session_date:
+          type: string
+          format: date
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        room:
+          type: [string, 'null']
+        status:
+          type: string
+          description: The 003 session status.
+          enum: [scheduled, changed, cancelled, taught]
+    RosterEntry:
+      type: object
+      required: [student_id, name, mark]
+      properties:
+        student_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: Name exactly as entered (diacritics kept). No contact data is ever included.
+        mark:
+          oneOf:
+            - $ref: '#/components/schemas/Mark'
+            - type: 'null'
+          description: Draft mark while in progress; the effective mark once submitted. `null` is unmarked.
+        submitted_mark:
+          oneOf:
+            - $ref: '#/components/schemas/Mark'
+            - type: 'null'
+        corrected:
+          type: boolean
+        marked_at:
+          type: [string, 'null']
+          format: date-time
+    RegisterSummary:
+      type: object
+      required: [session_id, status, revision]
+      properties:
+        session_id:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/RegisterStatus'
+        revision:
+          type: integer
+        submitted_at:
+          type: [string, 'null']
+          format: date-time
+        released_at:
+          type: [string, 'null']
+          format: date-time
+    RegisterView:
+      type: object
+      required: [session, scope, status, revision, due_at, teacher_of_record, labels, roster, can, correction_window_ends_at, server_time]
+      properties:
+        session:
+          $ref: '#/components/schemas/SessionRef'
+        scope:
+          $ref: '#/components/schemas/RegisterScope'
+        status:
+          $ref: '#/components/schemas/RegisterStatus'
+        revision:
+          type: integer
+          description: 0 when untouched (no register row yet).
+        due_at:
+          type: string
+          format: date-time
+        overdue:
+          type: boolean
+        teacher_of_record:
+          type: object
+          required: [staff_id, name, source]
+          properties:
+            staff_id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            source:
+              type: string
+              enum: [regular, cover]
+        labels:
+          $ref: '#/components/schemas/MarkLabels'
+        roster:
+          type: array
+          items:
+            $ref: '#/components/schemas/RosterEntry'
+        submitted_at:
+          type: [string, 'null']
+          format: date-time
+        released_at:
+          type: [string, 'null']
+          format: date-time
+        correction_window_ends_at:
+          type: string
+          format: date-time
+        can:
+          type: object
+          required: [write, submit, correct, release, submit_late]
+          properties:
+            write: {type: boolean}
+            submit: {type: boolean}
+            correct: {type: boolean}
+            release: {type: boolean}
+            submit_late: {type: boolean}
+        server_time:
+          type: string
+          format: date-time
+          description: Lets the client show a clock-skew warning.
+    MarkOp:
+      type: object
+      required: [op_id, student_id, mark, marked_at]
+      properties:
+        op_id:
+          type: string
+          format: uuid
+          description: Client-generated.
+        student_id:
+          type: string
+          format: uuid
+        mark:
+          oneOf:
+            - $ref: '#/components/schemas/Mark'
+            - type: 'null'
+          description: '`null` clears the pupil back to unmarked.'
+        marked_at:
+          type: string
+          format: date-time
+          description: Device clock at the tap.
+    SubmitIntent:
+      type: object
+      required: [submitted_at, student_ids]
+      properties:
+        submitted_at:
+          type: string
+          format: date-time
+        student_ids:
+          type: array
+          description: The pupils the device believed to be on the roster.
+          items:
+            type: string
+            format: uuid
+        late_reason:
+          type: string
+          minLength: 3
+          maxLength: 280
+          description: Required for a late submission by an administrator or director.
+    SyncRequest:
+      type: object
+      required: [batch_id, device_id, ops]
+      properties:
+        batch_id:
+          type: string
+          format: uuid
+          description: Client-generated; sealed batches are resent unchanged.
+        device_id:
+          type: string
+          maxLength: 40
+        base_revision:
+          type: integer
+          description: The register revision the client last saw; advisory.
+        ops:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/MarkOp'
+        submit:
+          $ref: '#/components/schemas/SubmitIntent'
+    SyncResult:
+      type: object
+      required: [register, applied, rejected, conflicts, received_at, replayed]
+      properties:
+        register:
+          $ref: '#/components/schemas/RegisterSummary'
+        applied:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Op ids that changed a draft mark.
+        rejected:
+          type: array
+          items:
+            type: object
+            required: [op_id, student_id, reason]
+            properties:
+              op_id:
+                type: string
+                format: uuid
+              student_id:
+                type: string
+                format: uuid
+              reason:
+                type: string
+                enum: [not_on_roster]
+        conflicts:
+          type: array
+          description: Ops that lost to a newer mark. The client adopts `server_mark` and tells the teacher.
+          items:
+            type: object
+            required: [student_id, server_mark, set_at]
+            properties:
+              student_id:
+                type: string
+                format: uuid
+              server_mark:
+                oneOf:
+                  - $ref: '#/components/schemas/Mark'
+                  - type: 'null'
+              set_by_name:
+                type: string
+              set_at:
+                type: string
+                format: date-time
+        roster:
+          type: array
+          description: The current roster, present when it differs from the one the device sent.
+          items:
+            $ref: '#/components/schemas/RosterEntry'
+        received_at:
+          type: string
+          format: date-time
+          description: Shown as "وصل إلى المدرسة" (009 #39 `sent`).
+        replayed:
+          type: boolean
+    CorrectionOp:
+      type: object
+      required: [op_id, student_id, from_mark, to_mark, reason, marked_at]
+      properties:
+        op_id:
+          type: string
+          format: uuid
+        student_id:
+          type: string
+          format: uuid
+        from_mark:
+          oneOf:
+            - $ref: '#/components/schemas/Mark'
+            - type: 'null'
+          description: The effective mark the corrector saw; `null` adds a pupil (administrator or director only).
+        to_mark:
+          $ref: '#/components/schemas/Mark'
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 280
+        marked_at:
+          type: string
+          format: date-time
+    CorrectionRequest:
+      type: object
+      required: [batch_id, device_id, corrections]
+      properties:
+        batch_id:
+          type: string
+          format: uuid
+        device_id:
+          type: string
+          maxLength: 40
+        corrections:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/CorrectionOp'
+    CorrectionResult:
+      type: object
+      required: [register, applied, rejected, received_at, replayed]
+      properties:
+        register:
+          $ref: '#/components/schemas/RegisterSummary'
+        applied:
+          type: array
+          items:
+            type: object
+            required: [op_id, correction_id, effective_mark]
+            properties:
+              op_id:
+                type: string
+                format: uuid
+              correction_id:
+                type: string
+                format: uuid
+              effective_mark:
+                $ref: '#/components/schemas/Mark'
+        rejected:
+          type: array
+          items:
+            type: object
+            required: [op_id, reason]
+            properties:
+              op_id:
+                type: string
+                format: uuid
+              reason:
+                type: string
+                enum: [mark_changed, forbidden, correction_window_closed, not_on_register, excuse_not_permitted]
+              current_mark:
+                oneOf:
+                  - $ref: '#/components/schemas/Mark'
+                  - type: 'null'
+        received_at:
+          type: string
+          format: date-time
+        replayed:
+          type: boolean
+    CorrectionItem:
+      type: object
+      required: [correction_id, student, from_mark, to_mark, reason, corrected_by, corrected_at]
+      properties:
+        correction_id:
+          type: string
+          format: uuid
+        student:
+          $ref: '#/components/schemas/PersonRef'
+        submitted_mark:
+          $ref: '#/components/schemas/Mark'
+        from_mark:
+          oneOf:
+            - $ref: '#/components/schemas/Mark'
+            - type: 'null'
+        to_mark:
+          $ref: '#/components/schemas/Mark'
+        reason:
+          type: string
+        corrected_by:
+          type: string
+          description: Name of the actor.
+        corrected_at:
+          type: string
+          format: date-time
+    MyRegisters:
+      type: object
+      required: [from, to, items]
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            type: object
+            required: [session, scope, status, due_at, cover, roster_size, can_write]
+            properties:
+              session:
+                $ref: '#/components/schemas/SessionRef'
+              scope:
+                $ref: '#/components/schemas/RegisterScope'
+              status:
+                $ref: '#/components/schemas/RegisterStatus'
+              due_at:
+                type: string
+                format: date-time
+              cover:
+                type: boolean
+              roster_size:
+                type: integer
+              can_write:
+                type: boolean
+    OutstandingItem:
+      type: object
+      required: [session, scope, status, due_at, overdue, teacher, cover]
+      properties:
+        session:
+          $ref: '#/components/schemas/SessionRef'
+        scope:
+          $ref: '#/components/schemas/RegisterScope'
+        status:
+          $ref: '#/components/schemas/RegisterStatus'
+        due_at:
+          type: string
+          format: date-time
+        overdue:
+          type: boolean
+        teacher:
+          $ref: '#/components/schemas/PersonRef'
+        cover:
+          type: boolean
+        last_reminded_at:
+          type: [string, 'null']
+          format: date-time
+    OutstandingPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OutstandingItem'
+        next_cursor:
+          type: [string, 'null']
+    AwaitingReleaseItem:
+      type: object
+      required: [session, scope, submitted_at, counts]
+      properties:
+        session:
+          $ref: '#/components/schemas/SessionRef'
+        scope:
+          $ref: '#/components/schemas/RegisterScope'
+        submitted_at:
+          type: string
+          format: date-time
+        counts:
+          type: object
+          required: [present, absent, late, excused]
+          properties:
+            present: {type: integer}
+            absent: {type: integer}
+            late: {type: integer}
+            excused: {type: integer}
+    AbsenceCreate:
+      type: object
+      required: [starts_at, ends_at]
+      properties:
+        staff_id:
+          type: string
+          format: uuid
+          description: Office only; omit for a teacher reporting for herself.
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          maxLength: 280
+          description: Optional. The app asks not to write health details.
+        late_reason:
+          type: string
+          minLength: 3
+          maxLength: 280
+          description: Required when the office enters, on behalf, an absence that has already started.
+    AbsenceEdit:
+      type: object
+      description: Only the fields sent are changed.
+      properties:
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        reason:
+          type: [string, 'null']
+          maxLength: 280
+    AbsenceAmend:
+      type: object
+      required: [starts_at, ends_at, change_reason]
+      properties:
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          maxLength: 280
+        change_reason:
+          type: string
+          minLength: 3
+          maxLength: 280
+    Absence:
+      type: object
+      required: [id, staff, starts_at, ends_at, status, reported_by, reported_at, on_behalf, entered_after_start]
+      properties:
+        id:
+          type: string
+          format: uuid
+        staff:
+          $ref: '#/components/schemas/PersonRef'
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        reason:
+          type: [string, 'null']
+        status:
+          $ref: '#/components/schemas/AbsenceStatus'
+        reported_by:
+          type: string
+          description: Name of who entered it.
+        reported_at:
+          type: string
+          format: date-time
+        on_behalf:
+          type: boolean
+        entered_after_start:
+          type: boolean
+        late_reason:
+          type: [string, 'null']
+        confirmed_by:
+          type: [string, 'null']
+        confirmed_at:
+          type: [string, 'null']
+          format: date-time
+        withdrawn_reason:
+          type: [string, 'null']
+        replaces_absence_id:
+          type: [string, 'null']
+          format: uuid
+        affected_sessions:
+          type: array
+          description: Present on `getAbsence`, `confirmAbsence`, `amendAbsence` and `reportAbsence`.
+          items:
+            $ref: '#/components/schemas/DeskItem'
+    AbsencePage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Absence'
+        next_cursor:
+          type: [string, 'null']
+    Substitute:
+      type: object
+      required: [staff_id, name, override_flags, invited]
+      properties:
+        staff_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        override_flags:
+          type: array
+          items:
+            $ref: '#/components/schemas/OverrideFlag'
+        override_reason:
+          type: [string, 'null']
+        invited:
+          type: boolean
+          description: True when invited for the cover window only.
+    CoverDecision:
+      type: object
+      required: [id, session_id, absence_id, kind, late, decided_by, decided_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        session_id:
+          type: string
+          format: uuid
+        absence_id:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/DecisionKind'
+        note:
+          type: [string, 'null']
+        change_reason:
+          type: [string, 'null']
+        late:
+          type: boolean
+        decided_by:
+          type: string
+        decided_at:
+          type: string
+          format: date-time
+        substitute:
+          oneOf:
+            - $ref: '#/components/schemas/Substitute'
+            - type: 'null'
+        superseded_at:
+          type: [string, 'null']
+          format: date-time
+        end_cause:
+          type: [string, 'null']
+          enum: [replaced, absence_withdrawn, absence_amended, removed, null]
+    DeskItem:
+      type: object
+      required: [session, absence_id, absence_status, absent_teacher, state]
+      properties:
+        session:
+          $ref: '#/components/schemas/SessionRef'
+        absence_id:
+          type: string
+          format: uuid
+        absence_status:
+          $ref: '#/components/schemas/AbsenceStatus'
+        absent_teacher:
+          $ref: '#/components/schemas/PersonRef'
+        state:
+          $ref: '#/components/schemas/DeskState'
+        decision:
+          oneOf:
+            - $ref: '#/components/schemas/CoverDecision'
+            - type: 'null'
+    CoverDesk:
+      type: object
+      required: [date, items]
+      properties:
+        date:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeskItem'
+    Candidate:
+      type: object
+      required: [staff_id, name, kind, has_account]
+      properties:
+        staff_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        kind:
+          type: string
+          enum: [regular, occasional, external]
+        has_account:
+          type: boolean
+          description: When false, `invite_email` can invite them for the cover window.
+        override_flags:
+          type: array
+          items:
+            $ref: '#/components/schemas/OverrideFlag'
+        blocked_reasons:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlockedReason'
+    CoverOptions:
+      type: object
+      required: [session, free, override, blocked]
+      properties:
+        session:
+          $ref: '#/components/schemas/SessionRef'
+        free:
+          type: array
+          items:
+            $ref: '#/components/schemas/Candidate'
+        override:
+          type: array
+          items:
+            $ref: '#/components/schemas/Candidate'
+        blocked:
+          type: array
+          items:
+            $ref: '#/components/schemas/Candidate'
+    CoverDecisionRequest:
+      type: object
+      required: [absence_id, expected_decision_id, kind]
+      properties:
+        absence_id:
+          type: string
+          format: uuid
+        expected_decision_id:
+          type: [string, 'null']
+          format: uuid
+          description: The current decision the client saw, or `null` if it saw none. A mismatch is `cover_conflict`.
+        kind:
+          $ref: '#/components/schemas/DecisionKind'
+        substitute_staff_id:
+          type: string
+          format: uuid
+        override_reason:
+          type: string
+          minLength: 3
+          maxLength: 280
+        note:
+          type: string
+          maxLength: 280
+        change_reason:
+          type: string
+          minLength: 3
+          maxLength: 280
+        invite_email:
+          type: string
+          format: email
+        allow_announcements:
+          type: boolean
+          default: false
+    AttendanceToday:
+      type: object
+      required: [date, pending_confirmation, pending, uncovered_decided, registers_expected, registers_submitted, registers_outstanding]
+      properties:
+        date:
+          type: string
+          format: date
+        pending_confirmation:
+          type: integer
+        pending:
+          type: integer
+          description: Affected sessions with no decision yet (the "uncovered" count on the director home).
+        uncovered_decided:
+          type: integer
+        registers_expected:
+          type: integer
+        registers_submitted:
+          type: integer
+        registers_outstanding:
+          type: integer
+          description: Past due and not submitted (the "missing registers" count).
+        desk_preview:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/DeskItem'
+        outstanding_preview:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/OutstandingItem'
+    ContactSummary:
+      type: object
+      required: [attempts]
+      properties:
+        attempts:
+          type: integer
+        last_attempt_at:
+          type: [string, 'null']
+          format: date-time
+        last_outcome:
+          oneOf:
+            - $ref: '#/components/schemas/ContactOutcome'
+            - type: 'null'
+    AbsentPupilItem:
+      type: object
+      required: [student, group, session, mark, mark_id, contact]
+      properties:
+        student:
+          $ref: '#/components/schemas/PersonRef'
+        group:
+          $ref: '#/components/schemas/GroupRef'
+        session:
+          $ref: '#/components/schemas/SessionRef'
+        mark:
+          $ref: '#/components/schemas/Mark'
+        mark_id:
+          type: string
+          format: uuid
+        contact:
+          $ref: '#/components/schemas/ContactSummary'
+    AbsentPupilPage:
+      type: object
+      required: [date, items]
+      properties:
+        date:
+          type: string
+          format: date
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AbsentPupilItem'
+        next_cursor:
+          type: [string, 'null']
+    AttendanceEntry:
+      type: object
+      required: [register_date, scope, group, mark, corrected]
+      properties:
+        register_date:
+          type: string
+          format: date
+        scope:
+          $ref: '#/components/schemas/RegisterScope'
+        session:
+          oneOf:
+            - $ref: '#/components/schemas/SessionRef'
+            - type: 'null'
+        group:
+          $ref: '#/components/schemas/GroupRef'
+        mark:
+          $ref: '#/components/schemas/Mark'
+        submitted_mark:
+          $ref: '#/components/schemas/Mark'
+        corrected:
+          type: boolean
+        released_at:
+          type: [string, 'null']
+          format: date-time
+        corrections:
+          type: array
+          items:
+            $ref: '#/components/schemas/CorrectionItem'
+    StudentAttendance:
+      type: object
+      required: [student, entries]
+      properties:
+        student:
+          $ref: '#/components/schemas/PersonRef'
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/AttendanceEntry'
+    FamilyEntry:
+      type: object
+      required: [register_date, scope, group_label, mark, corrected]
+      properties:
+        register_date:
+          type: string
+          format: date
+        scope:
+          $ref: '#/components/schemas/RegisterScope'
+        group_label:
+          type: string
+        starts_at:
+          type: [string, 'null']
+          format: date-time
+          description: Null for a daily register.
+        ends_at:
+          type: [string, 'null']
+          format: date-time
+        mark:
+          $ref: '#/components/schemas/Mark'
+        corrected:
+          type: boolean
+          description: True when the mark was changed after submission. The reason is never shown to families.
+    FamilyAttendance:
+      type: object
+      required: [student, labels, entries]
+      properties:
+        student:
+          $ref: '#/components/schemas/PersonRef'
+        labels:
+          $ref: '#/components/schemas/MarkLabels'
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/FamilyEntry'
+    GuardianCallOption:
+      type: object
+      required: [guardian_link_id, guardian_name, relationship, priority, number_verified]
+      properties:
+        guardian_link_id:
+          type: string
+          format: uuid
+        guardian_name:
+          type: string
+        relationship:
+          type: string
+          description: For example "الأم". Shown before dialling (002 FR-011).
+        priority:
+          type: integer
+        number_verified:
+          type: boolean
+    ContactAttempt:
+      type: object
+      required: [id, student_id, guardian_link_id, purpose, started_by, started_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        student_id:
+          type: string
+          format: uuid
+        guardian_link_id:
+          type: string
+          format: uuid
+        attendance_mark_id:
+          type: [string, 'null']
+          format: uuid
+        purpose:
+          type: string
+          enum: [absence_follow_up, other]
+        started_by:
+          type: string
+        started_at:
+          type: string
+          format: date-time
+        outcome:
+          oneOf:
+            - $ref: '#/components/schemas/ContactOutcome'
+            - type: 'null'
+        outcome_at:
+          type: [string, 'null']
+          format: date-time
+        note:
+          type: [string, 'null']
+    ContactOptions:
+      type: object
+      required: [guardians, attempts]
+      properties:
+        guardians:
+          type: array
+          items:
+            $ref: '#/components/schemas/GuardianCallOption'
+        attempts:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContactAttempt'
+    ContactAttemptCreate:
+      type: object
+      required: [client_id, guardian_link_id, purpose]
+      properties:
+        client_id:
+          type: string
+          format: uuid
+          description: Client-generated; makes the request idempotent.
+        guardian_link_id:
+          type: string
+          format: uuid
+        attendance_mark_id:
+          type: string
+          format: uuid
+        purpose:
+          type: string
+          enum: [absence_follow_up, other]
+        outcome:
+          $ref: '#/components/schemas/ContactOutcome'
+        note:
+          type: string
+          maxLength: 280
+    ContactAttemptStarted:
+      type: object
+      required: [attempt]
+      properties:
+        attempt:
+          $ref: '#/components/schemas/ContactAttempt'
+        tel:
+          type: [string, 'null']
+          description: A `tel:` URI, only for holders of `guardian_contacts`; null when an outcome was sent with the request.
+    ContactOutcomeBody:
+      type: object
+      required: [outcome]
+      properties:
+        outcome:
+          $ref: '#/components/schemas/ContactOutcome'
+        note:
+          type: string
+          maxLength: 280
+    CoordinatorRef:
+      type: object
+      required: [membership_id, person_name, starts_on]
+      properties:
+        membership_id:
+          type: string
+          format: uuid
+        person_name:
+          type: string
+        starts_on:
+          type: string
+          format: date
+    AttendanceSettings:
+      type: object
+      required: [attendance_mode, release_policy, correction_window_teaching_days, daily_cutoff_time, session_grace_minutes, excuse_conversion_roles]
+      properties:
+        attendance_mode:
+          type: string
+          enum: [daily, per_session]
+          description: Read only here; changed in the 001 school settings and effective the next school day.
+        release_policy:
+          $ref: '#/components/schemas/ReleasePolicy'
+        correction_window_teaching_days:
+          type: integer
+          minimum: 0
+          maximum: 5
+        daily_cutoff_time:
+          type: string
+          format: time
+          description: School-local time.
+        session_grace_minutes:
+          type: integer
+          minimum: 0
+          maximum: 240
+        excuse_conversion_roles:
+          type: array
+          items:
+            type: string
+            enum: [administrator, teacher]
+        mark_labels:
+          oneOf:
+            - $ref: '#/components/schemas/MarkLabels'
+            - type: 'null'
+        cover_coordinator:
+          oneOf:
+            - $ref: '#/components/schemas/CoordinatorRef'
+            - type: 'null'
+    AttendanceSettingsUpdate:
+      type: object
+      description: Only the fields sent are changed.
+      properties:
+        release_policy:
+          $ref: '#/components/schemas/ReleasePolicy'
+        correction_window_teaching_days:
+          type: integer
+          minimum: 0
+          maximum: 5
+        daily_cutoff_time:
+          type: string
+          format: time
+        session_grace_minutes:
+          type: integer
+          minimum: 0
+          maximum: 240
+        excuse_conversion_roles:
+          type: array
+          items:
+            type: string
+            enum: [administrator, teacher]
+        mark_labels:
+          oneOf:
+            - $ref: '#/components/schemas/MarkLabels'
+            - type: 'null'
+        cover_coordinator_membership_id:
+          type: [string, 'null']
+          format: uuid
+          description: '`null` leaves no coordinator (reports go to the administrators and directors).'
+        coordinator_change_reason:
+          type: string
+          minLength: 3
+          maxLength: 280
+          description: Required when an existing coordinator is replaced or removed.
