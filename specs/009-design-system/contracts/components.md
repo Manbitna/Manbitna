@@ -235,7 +235,7 @@ optional.
   (16) and word.
 - **Unmarked**: all segments outlined, and the row shows a dashed status circle.
 - **States**:
-  - `selected`: the segment is filled with its status colour, with `on_main` text and icon.
+  - `selected`: the segment is filled with its status colour, with `on_status` text and icon.
   - `pressed`; `focus`.
   - `disabled`: register submitted and outside the correction window.
 - **Behaviour**:

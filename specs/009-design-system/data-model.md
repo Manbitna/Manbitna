@@ -66,7 +66,8 @@ previous commit's: an id, once published, never disappears.
 | `stone` | #868C94 | #6B7179 | Control boundaries, inactive icons (3.4:1 / 3.9:1) |
 | `line` | #E3E5E8 | #2A2E33 | Dividers only (decorative) |
 | `ink` | #121417 | #EDEFF1 | Actions outside a school; the uncoloured icon |
-| `on_main` | #FFFFFF | #FFFFFF | Text on palette main and on status fills |
+| `on_main` | #FFFFFF | #FFFFFF | Text on a palette main. On the ink palette (outside a school) it is `bg` (#FFFFFF / #0E1012), because dark-mode ink is light |
+| `on_status` | #FFFFFF | #0E1012 | Text and icons on status fills (dark status colours are light, so dark text holds ≥ 6.8:1) |
 | `scrim` | #121417 at 48% | #000000 at 60% | Behind dialogs and sheets |
 | `focus` | #121417 | #EDEFF1 | 2 px focus ring, 2 px offset |
 

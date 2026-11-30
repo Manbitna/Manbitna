@@ -89,7 +89,7 @@
         "version": { "type": "integer", "minimum": 1 },
         "colour": {
           "type": "object",
-          "required": ["bg", "surface", "raised", "fg", "fg2", "stone", "line", "ink", "on_main", "focus"],
+          "required": ["bg", "surface", "raised", "fg", "fg2", "stone", "line", "ink", "on_main", "on_status", "focus"],
           "additionalProperties": { "$ref": "#/$defs/pair" }
         },
         "status": {
