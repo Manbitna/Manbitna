@@ -484,7 +484,7 @@ part of the design.
 
   | Layer | Owns |
   |---|---|
-  | `infra/` (OpenTofu) | Zone DNS (including the email provider's SPF, DKIM and DMARC records), R2 buckets (logos, exports), queues, the Hyperdrive config, the Worker custom domain, the Neon project with one branch per environment, the database, the `manbitna_owner` and `manbitna_app` login roles, GitHub repository settings, Actions variables and secrets |
+  | `infra/` (OpenTofu) | The domain's registrar settings (`cloudflare_registrar_domain`: auto-renew, transfer lock, privacy; `manbitna.com` is registered with Cloudflare), the existing zone (imported), zone DNS (including the email provider's SPF, DKIM and DMARC records), R2 buckets (logos, exports), queues, the Hyperdrive config, the Worker custom domain, the Neon project with one branch per environment, the database, the `manbitna_owner` and `manbitna_app` login roles, GitHub repository settings, Actions variables and secrets |
   | Migrations | Everything inside the database: grants, RLS, functions, tables |
   | Rendered deploy config | Per-script settings that `wrangler` applies at deploy time (bindings, cron triggers, compatibility date). They are declared as OpenTofu outputs and rendered into `wrangler.jsonc`, so `infra/` stays the only source |
 
@@ -521,7 +521,6 @@ part of the design.
   - creating the Cloudflare, Neon, GitHub, Resend and Google Play accounts;
   - the bootstrap secrets in GitHub (Cloudflare and Neon API tokens, a fine-grained GitHub token
     for the provider, the state passphrase);
-  - delegating `manbitna.com` to Cloudflare at the registrar;
   - Resend domain verification and API key (no provider exists; its DNS records are in
     OpenTofu);
   - the Google Play Console listing (store metadata can later move to code with fastlane

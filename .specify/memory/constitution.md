@@ -230,7 +230,8 @@ the stack favours few moving parts, strong compile-time checks and no servers to
 
 - Every cloud resource and setting MUST be declared as code with OpenTofu (open source,
   Terraform-compatible) under `infra/`. This covers:
-  - the Cloudflare zone and DNS records;
+  - the domain `manbitna.com`, registered with Cloudflare Registrar (auto-renew, transfer lock,
+    privacy), and its zone (imported) with DNS records;
   - Workers resources and bindings, Hyperdrive, R2, Queues, cron triggers and rate limits;
   - the Neon project, branches, databases and roles;
   - GitHub repository settings, and Actions variables and secrets.
@@ -244,7 +245,6 @@ the stack favours few moving parts, strong compile-time checks and no servers to
 - What no provider can manage MUST be listed in `infra/README.md`, each with a step-by-step
   runbook:
   - account creation and the bootstrap tokens;
-  - domain registrar delegation;
   - the email provider's domain verification and API key;
   - the Google Play Console listing.
 
@@ -284,4 +284,4 @@ the stack favours few moving parts, strong compile-time checks and no servers to
 - Compliance is reviewed at each plan's Constitution Check and at code review. Unjustified
   complexity or an unjustified principle violation blocks merge.
 
-**Version**: 1.5.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-11-30
+**Version**: 1.5.1 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-11-30
