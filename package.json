@@ -1,0 +1,11 @@
+{
+  "name": "manbitna-dev-tools",
+  "private": true,
+  "description": "Development tooling only (end-to-end tests). The web app itself has no JavaScript build step.",
+  "scripts": {
+    "e2e": "playwright test --trace off"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}

@@ -22,3 +22,8 @@ crash.log
 
 # Cargo build output
 /target
+
+# Development tooling
+node_modules/
+test-results/
+playwright-report/

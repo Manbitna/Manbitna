@@ -1,0 +1,25 @@
+// End-to-end and visual tests (009 research R8, 001 tests/e2e). Runs against the native devserver.
+import { defineConfig, devices } from '@playwright/test';
+
+export default defineConfig({
+  testDir: 'tests/e2e',
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  reporter: [['list']],
+  expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.002 } },
+  use: {
+    baseURL: 'http://localhost:8787',
+    trace: 'off',
+    locale: 'ar-DZ',
+  },
+  webServer: {
+    command: 'cargo run -q -p devserver',
+    url: 'http://localhost:8787/design',
+    reuseExistingServer: !process.env.CI,
+    timeout: 600_000,
+  },
+  projects: [
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 } } },
+    { name: 'phone', use: { ...devices['Pixel 7'] } },
+  ],
+});
