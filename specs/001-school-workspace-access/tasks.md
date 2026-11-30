@@ -54,13 +54,13 @@ code and create staging; T009 is the runtime spike on it.
 - [ ] T009 Runtime spike (research R1, quickstart V1) on the staging environment created by T002–T008. In `spikes/worker-hyperdrive/`, deploy through the T008 pipeline a Worker that runs a transaction through Hyperdrive with `SET LOCAL app.school_id` and one RLS-protected query, and measure CPU per request in Workers observability. Record the result, or the switch to the Cloud Run fallback, in `specs/001-school-workspace-access/research.md` R1
 - [ ] T010 Add `crates/domain`, `crates/arabic`, `crates/i18n`, `crates/db`, `crates/worker`, `tools/migrate`, `tools/seed`, `tools/i18n-export` and `tests/access` to the workspace in `Cargo.toml` (created by 009 T001)
 - [x] T011 [P] Create `.dev.vars.example` (`OTP_PEPPER`, `EMAIL_API_KEY=dev`, `APP_ORIGIN`) and add `.dev.vars` to `.gitignore`
-- [ ] T012 [P] Create `locales/ar.ftl` (source), `locales/fr.ftl`, `locales/en.ftl` with the 001 strings (sign-in, invitations, role homes and empty states, errors, problem titles)
+- [x] T012 [P] Create `locales/ar.ftl` (source), `locales/fr.ftl`, `locales/en.ftl` with the 001 strings (sign-in, invitations, role homes and empty states, errors, problem titles)
 - [ ] T013 [P] Implement `tools/migrate` (refinery over a direct Neon/Postgres connection as `manbitna_owner`, read from `DATABASE_URL_OWNER`; forward-only) in `tools/migrate/src/main.rs` (research R13)
 - [ ] T014 [P] Implement `tools/seed` in `tools/seed/src/main.rs` (research R14). It creates the fictional fixture schools:
   - **مدرسة السدر**: palette `sidr`, Readex Pro, Africa/Algiers, DZD, Fri–Sat weekend, Western digits, Maghreb months.
   - **مدرسة النور**: palette `nour`, Rubik, Europe/Paris, EUR, Sat–Sun weekend, Arabic-Indic digits, Mashreq months.
   - **People**: a director per school; Amina (teacher and guardian at Sidr); Yusuf (staff in both schools); an operator.
-- [ ] T015 [P] Implement `tools/i18n-export` (Fluent → `android/app/src/main/res/values-ar/strings.xml` with `<plurals>`, gender as suffixed keys, and a lint for unsupported constructs) in `tools/i18n-export/src/main.rs` (research R10)
+- [x] T015 [P] Implement `tools/i18n-export` (Fluent → `android/app/src/main/res/values-ar/strings.xml` with `<plurals>`, gender as suffixed keys, and a lint for unsupported constructs) in `tools/i18n-export/src/main.rs` (research R10)
 - [ ] T016 Extend the CI workflow `.github/workflows/ci.yml` (created by 009 T008): a Postgres 17 service, `migrate up`, `seed fixtures`, `cargo test --workspace`, the access suite, Playwright `tests/e2e`, Android unit tests
 
 ---
@@ -89,9 +89,9 @@ code and create staging; T009 is the runtime spike on it.
 
 ### Crates
 
-- [ ] T024 [P] Implement `crates/domain/src/roles.rs` and `crates/domain/src/policy.rs`: the `Role` and `Permission` enums, the role-defaults table of data-model.md "Role defaults", and `can(actor, action, resource)`, with unit tests
-- [ ] T025 [P] Implement `crates/arabic/src/lib.rs`: search normalisation (research R9/constitution I), digit formatting `arab`/`latn`, Maghreb/Mashreq/Egyptian month names, Hijri display via the Umm al-Qura table, with unit tests
-- [ ] T026 [P] Implement `crates/i18n/src/lib.rs`: Fluent bundles embedding `locales/*.ftl`, Arabic plural and gender selectors, an Askama filter `t`, with unit tests for the six Arabic plural forms
+- [x] T024 [P] Implement `crates/domain/src/roles.rs` and `crates/domain/src/policy.rs`: the `Role` and `Permission` enums, the role-defaults table of data-model.md "Role defaults", and `can(actor, action, resource)`, with unit tests
+- [x] T025 [P] Implement `crates/arabic/src/lib.rs`: search normalisation (research R9/constitution I), digit formatting `arab`/`latn`, Maghreb/Mashreq/Egyptian month names, Hijri display via the Umm al-Qura table, with unit tests
+- [x] T026 [P] Implement `crates/i18n/src/lib.rs`: Fluent bundles embedding `locales/*.ftl`, Arabic plural and gender selectors, an Askama filter `t`, with unit tests for the six Arabic plural forms
 - [ ] T027 Implement `crates/db/src/context.rs` (transaction plus `app.begin_request` with `query_typed`, returning the actor; `begin_job` for system work), `crates/db/src/audit.rs` (`audit()` and `audit_many()` writing in the same transaction) and `crates/db/src/persons.rs` (`insert_person` and `update_person_names`, computing data-model.md `Person.name_search`; used by 002)
 - [ ] T028 Implement `crates/app/src/auth.rs` and `crates/app/src/http.rs`: cookie (`__Host-mb_session`) and bearer extractors; the Origin/`Sec-Fetch-Site` check on unsafe methods; CSP and security headers; problem-details errors with Fluent titles; context resolution for `/s/{slug}/{role}` and `/api/v1/m/{membershipId}`
 - [ ] T029 Implement the mail layer in `crates/app/src/mail.rs`: the `Mailer` port, a dev mailer (prints to the console), a Resend adapter, and the queue-backed invitation sender respecting the daily quota (data-model.md `Invitation.queued_until`, research R5). Email templates in `crates/app/templates/email/`, Arabic RTL from Fluent: the invitation carries the school's identity (name, logo or coloured icon, contacts) with the small Manbitna endorsement (FR-004); the sign-in code email is Manbitna's own, in ink

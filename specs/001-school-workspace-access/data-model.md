@@ -67,7 +67,8 @@ The platform operator is not a school `role`. Operators are listed in `platform_
 | created_at, updated_at | timestamptz | |
 
 - **RLS**: `manbitna_app` sees only `id = app.current_school_id()`. Updates require
-  `manage_roles` or the director/administrator role (policy crate) and are audited.
+  the director role, or an administrator holding `manage_roles` (policy crate; same rule as
+  `contracts/web-routes.md`), and are audited.
 - **State**:
 
   ```text

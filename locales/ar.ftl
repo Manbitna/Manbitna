@@ -1,0 +1,494 @@
+# Manbitna · منبتنا — Arabic catalog (source of truth), feature 001.
+#
+# TODO(T087): an Arabic-speaking school user must still review every string here (wording,
+# tone, direction, truncation) before the pilot. fr.ftl and en.ftl follow this file.
+#
+# Conventions:
+# - Modern standard Arabic, short and clear; verbal nouns on buttons (إرسال، حفظ).
+# - No exclamation marks; errors say what to do and do not apologise.
+# - Variables: $count (plural selector), $gender (male|female), $school, $role, $name, $email,
+#   $code, $link, $size. Numbers and digits follow the school's digit setting (crates/arabic).
+# - Constructs allowed (tools/i18n-export lints for them): plain text, { $variable }, one top-level
+#   plural select on $count with all six Arabic categories, one top-level select on $gender.
+# - Message ids are kebab-case; Android names replace "-" with "_".
+
+## Application shell
+
+app-name = منبتنا
+provider-endorsement = بدعم من منبتنا
+skip-to-content = الانتقال إلى المحتوى
+header-school = المدرسة
+header-role = الدور
+nav-home = الرئيسية
+nav-account = حسابي
+nav-switch-context = تبديل المدرسة أو الدور
+nav-administration = إدارة المدرسة
+language-direction-note = اتجاه الصفحة من اليمين إلى اليسار
+
+## Common actions
+
+action-send = إرسال
+action-save = حفظ
+action-cancel = إلغاء
+action-confirm = تأكيد
+action-back = رجوع
+action-continue = متابعة
+action-add = إضافة
+action-open = فتح
+action-close = إغلاق
+action-search = بحث
+action-revoke = إبطال
+action-resend = إعادة الإرسال
+action-end = إنهاء
+action-grant = منح
+action-upload = رفع
+action-archive = أرشفة
+action-sign-out = تسجيل الخروج
+action-sign-out-all = تسجيل الخروج من كل الأجهزة
+action-return-home = العودة إلى الرئيسية
+contact-office-hint = تواصل مع مكتب المدرسة.
+loading = جار التحميل
+saved-notice = تم الحفظ.
+
+## Common fields and statuses
+
+field-email = البريد الإلكتروني
+field-name-ar = الاسم بالعربية
+field-name-latin = الاسم بالحروف اللاتينية (اختياري)
+field-role = الدور
+field-reason = السبب
+field-reason-required = السبب (مطلوب)
+field-date = التاريخ
+field-status = الحالة
+field-person = الشخص
+status-invited = مدعوّ
+status-active = نشِط
+status-ended = منتهٍ
+status-none = لا شيء
+
+## Roles (FR-011)
+
+role-director = مدير المدرسة
+role-administrator = مسؤول الإدارة
+role-teacher = المعلّم
+role-student = الطالب
+role-guardian = وليّ الأمر
+role-finance-officer = مسؤول المالية
+role-operator = مسؤول المنصّة
+role-teacher-gendered =
+    { $gender ->
+        [female] المعلّمة
+       *[male] المعلّم
+    }
+role-student-gendered =
+    { $gender ->
+        [female] الطالبة
+       *[male] الطالب
+    }
+
+## Sensitive permissions (FR-017)
+
+permission-manage-roles = إدارة الأدوار والصلاحيات
+permission-tuition = التعامل مع الرسوم الدراسية
+permission-salary-visibility = الاطّلاع على الرواتب
+permission-contact-visibility = الاطّلاع على أرقام الهواتف
+permission-cover-announcements = نشر إعلانات التغطية
+permission-contact-visibility-hint = أرقام هواتف أولياء الأمور والموظفين.
+permission-salary-visibility-hint = لا تُمنح تلقائيًا لأي دور، حتى المدير.
+
+## Sign-in (FR-008, FR-009)
+
+sign-in-title = تسجيل الدخول
+sign-in-intro = أدخل بريدك الإلكتروني ليصلك رمز الدخول.
+sign-in-email-label = البريد الإلكتروني
+sign-in-submit = إرسال الرمز
+sign-in-code-title = إدخال الرمز
+sign-in-code-intro =
+    { $count ->
+        [zero] إن كان بريدك مسجّلًا فقد أرسلنا إليه رمزًا من ستة أرقام.
+        [one] إن كان بريدك مسجّلًا فقد أرسلنا إليه رمزًا من ستة أرقام. يصلح لمدة دقيقة واحدة.
+        [two] إن كان بريدك مسجّلًا فقد أرسلنا إليه رمزًا من ستة أرقام. يصلح لمدة دقيقتين.
+        [few] إن كان بريدك مسجّلًا فقد أرسلنا إليه رمزًا من ستة أرقام. يصلح لمدة { $count } دقائق.
+        [many] إن كان بريدك مسجّلًا فقد أرسلنا إليه رمزًا من ستة أرقام. يصلح لمدة { $count } دقيقة.
+       *[other] إن كان بريدك مسجّلًا فقد أرسلنا إليه رمزًا من ستة أرقام. يصلح لمدة { $count } دقيقة.
+    }
+sign-in-code-label = الرمز
+sign-in-code-submit = تأكيد الرمز
+sign-in-code-resend = إعادة إرسال الرمز
+sign-in-code-resend-wait =
+    { $count ->
+        [zero] يمكنك إعادة الإرسال الآن.
+        [one] يمكنك إعادة الإرسال بعد ثانية واحدة.
+        [two] يمكنك إعادة الإرسال بعد ثانيتين.
+        [few] يمكنك إعادة الإرسال بعد { $count } ثوانٍ.
+        [many] يمكنك إعادة الإرسال بعد { $count } ثانية.
+       *[other] يمكنك إعادة الإرسال بعد { $count } ثانية.
+    }
+sign-in-change-email = تغيير البريد الإلكتروني
+sign-in-no-account-hint = الحساب يُنشأ بدعوة من مكتب المدرسة.
+sign-in-device-label = اسم الجهاز
+
+## Context switcher (FR-013, FR-014)
+
+choose-title = اختيار المدرسة والدور
+choose-intro = اختر السياق الذي تريد العمل فيه.
+choose-empty = ليس لديك دور نشِط حاليًا. تواصل مع مكتب المدرسة.
+context-current = الحالي
+context-switch = تبديل
+
+## Role homes (FR-012): section titles and empty states
+
+home-title = الرئيسية
+
+section-todays-groups = مجموعات اليوم
+empty-todays-groups = لا توجد مجموعات اليوم.
+section-uncovered-sessions = الحصص غير المغطّاة
+empty-uncovered-sessions = لا توجد حصص غير مغطّاة.
+section-missing-registers = سجلّات الحضور الناقصة
+empty-missing-registers = لا توجد سجلّات حضور ناقصة.
+section-notices = الإشعارات
+empty-notices = لا توجد إشعارات.
+section-authorised-balances = الأرصدة المتاحة لك
+empty-authorised-balances = لا توجد أرصدة لعرضها.
+
+section-enrolment-queue = طلبات التسجيل
+empty-enrolment-queue = لا توجد طلبات تسجيل.
+section-timetable = الجدول الزمني
+empty-timetable = لم يُعدّ الجدول الزمني بعد.
+section-cover-desk = مكتب التغطية
+empty-cover-desk = لا توجد حصص تحتاج إلى تغطية.
+section-office-inbox = صندوق المكتب
+empty-office-inbox = صندوق المكتب فارغ.
+
+section-next-session = الحصة القادمة
+empty-next-session = لا توجد حصة قادمة.
+section-registers-due = سجلّات الحضور المطلوبة
+empty-registers-due = لا توجد سجلّات حضور مطلوبة.
+
+section-todays-classes = حصص اليوم
+empty-todays-classes = لا توجد حصص اليوم.
+section-class-notices = إشعارات الصفوف
+empty-class-notices = لا توجد إشعارات للصفوف.
+section-my-attendance = حضوري
+empty-my-attendance = لا يوجد حضور منشور بعد.
+
+section-child-chooser = اختيار الطفل
+empty-child-chooser = لا يوجد أطفال مرتبطون بحسابك. تواصل مع مكتب المدرسة.
+section-child-attendance = الحضور
+empty-child-attendance = لا يوجد حضور منشور بعد.
+section-child-notices = الإشعارات
+empty-child-notices = لا توجد إشعارات.
+section-child-statement = كشف الحساب
+empty-child-statement = لا توجد حركات في كشف الحساب.
+
+section-due-instalments = الأقساط المستحقة
+empty-due-instalments = لا توجد أقساط مستحقة.
+section-receipts = الإيصالات
+empty-receipts = لا توجد إيصالات.
+section-open-pay-records = سجلّات الأجور المفتوحة
+empty-open-pay-records = لا توجد سجلّات أجور مفتوحة.
+
+## Error pages
+
+forbidden-title = تعذّر فتح هذه الصفحة
+forbidden-body = دورك الحالي لا يتيح الوصول إلى هذه الصفحة. عُد إلى الرئيسية أو بدّل الدور.
+not-found-title = الصفحة غير موجودة
+not-found-body = تحقّق من الرابط أو عُد إلى الرئيسية.
+invitation-gone-title = هذه الدعوة غير متاحة
+invitation-gone-body = الدعوة منتهية أو مستخدمة أو مُبطلة. تواصل مع مكتب المدرسة ليرسل لك دعوة جديدة.
+rate-limited-title = طلبات كثيرة
+rate-limited-body = انتظر قليلًا ثم أعد المحاولة.
+server-error-title = تعذّر إكمال الطلب
+server-error-body = أعد المحاولة بعد قليل. إن تكرّر الأمر فتواصل مع مكتب المدرسة.
+
+## Invitation landing (FR-006, FR-007)
+
+invitation-title = دعوة للانضمام
+invitation-intro = دعتك { $school } للانضمام بصفة { $role }.
+invitation-name = الاسم: { $name }
+invitation-accept = قبول الدعوة
+invitation-accept-note = بعد القبول تسجّل الدخول برمز يصل إلى بريدك الإلكتروني.
+
+## Account (FR-010)
+
+account-title = حسابي
+account-email = البريد الإلكتروني
+account-preferences-title = التفضيلات
+account-language = اللغة
+language-default = لغة المدرسة
+language-ar = العربية
+language-fr = Français
+language-en = English
+account-appearance = المظهر
+appearance-system = حسب الجهاز
+appearance-light = فاتح
+appearance-dark = داكن
+account-preferences-saved = تم حفظ التفضيلات.
+account-sessions-title = الجلسات النشطة
+account-sessions-count =
+    { $count ->
+        [zero] لا توجد جلسات نشطة
+        [one] جلسة نشطة واحدة
+        [two] جلستان نشطتان
+        [few] { $count } جلسات نشطة
+        [many] { $count } جلسة نشطة
+       *[other] { $count } جلسة نشطة
+    }
+account-session-device = الجهاز
+account-session-last-seen = آخر استخدام
+account-session-current = هذا الجهاز
+account-sign-out-all-confirm = سيُسجَّل خروجك من كل الأجهزة، ومنها هذا الجهاز.
+account-signed-out-all = تم تسجيل الخروج من كل الأجهزة.
+
+## Administration: shared
+
+admin-title = إدارة المدرسة
+admin-nav-settings = الإعدادات
+admin-nav-campuses = الفروع
+admin-nav-people = الأشخاص
+admin-nav-invitations = الدعوات
+admin-nav-grants = الصلاحيات
+admin-nav-audit = سجلّ التدقيق
+admin-nav-support = وصول الدعم
+
+## Administration: people
+
+people-title = الأشخاص
+people-search-label = بحث بالاسم
+people-empty = لا يوجد أشخاص مطابقون.
+people-col-name = الاسم
+people-col-roles = الأدوار
+people-col-status = الحالة
+people-col-grants = الصلاحيات
+people-add = إضافة شخص
+person-form-title = شخص جديد
+person-created = تمت إضافة الشخص.
+person-email-needed-hint = أضف بريدًا إلكترونيًا ليتمكّن الشخص من إنشاء حساب.
+
+## Administration: invitations
+
+invitations-title = الدعوات
+invitations-empty = لا توجد دعوات.
+invite-form-title = دعوة شخص
+invite-submit = إرسال الدعوة
+invite-role-label = الدور
+invite-initial-grants-label = الصلاحيات الأولية
+invite-sent = أُرسلت الدعوة.
+invite-queued = ستُرسل الدعوة لاحقًا لأن حدّ الرسائل اليومي استُنفد.
+invite-no-email = لا يوجد بريد إلكتروني لهذا الشخص. أضفه ثم أعد الدعوة.
+invite-expires-in =
+    { $count ->
+        [zero] تنتهي الدعوة اليوم
+        [one] تنتهي الدعوة بعد يوم واحد
+        [two] تنتهي الدعوة بعد يومين
+        [few] تنتهي الدعوة بعد { $count } أيام
+        [many] تنتهي الدعوة بعد { $count } يومًا
+       *[other] تنتهي الدعوة بعد { $count } يوم
+    }
+invite-revoke = إبطال الدعوة
+invite-revoked = أُبطلت الدعوة.
+invite-resend = إرسال دعوة جديدة
+invite-resent = أُرسلت دعوة جديدة. الرابط السابق لم يعد يعمل.
+invite-status-pending = قيد الانتظار
+invite-status-accepted = مقبولة
+invite-status-expired = منتهية
+invite-status-revoked = مُبطلة
+
+## Administration: ending a role (FR-018, FR-019)
+
+membership-end-title = إنهاء الدور
+membership-end-warning = سيفقد الشخص الوصول المرتبط بهذا الدور. تبقى أدواره الأخرى كما هي.
+membership-end-date-label = تاريخ الانتهاء
+membership-end-reason-label = السبب (مطلوب)
+membership-end-submit = إنهاء الدور
+membership-ended = انتهى الدور.
+end-sessions-action = إنهاء جلسات الشخص
+end-sessions-confirm = سيُسجَّل خروج الشخص من كل أجهزته في هذه المدرسة.
+end-sessions-done = أُنهيت جلسات الشخص.
+
+## Administration: grants (FR-017)
+
+grants-title = الصلاحيات الحسّاسة
+grants-empty = لا توجد صلاحيات ممنوحة.
+grant-add = منح صلاحية
+grant-holder-label = المستفيد
+grant-permission-label = الصلاحية
+grant-reason-label = سبب المنح (مطلوب)
+grant-ends-label = تاريخ الانتهاء (اختياري)
+grant-submit = منح الصلاحية
+grant-created = مُنحت الصلاحية.
+grant-revoke = إبطال الصلاحية
+grant-revoke-reason-label = سبب الإبطال (مطلوب)
+grant-revoked = أُبطلت الصلاحية.
+
+## Administration: audit trail (FR-020)
+
+audit-title = سجلّ التدقيق
+audit-empty = لا توجد أحداث مطابقة.
+audit-filter-person = الشخص
+audit-filter-action = الإجراء
+audit-filter-from = من تاريخ
+audit-filter-to = إلى تاريخ
+audit-col-when = الوقت
+audit-col-who = المنفِّذ
+audit-col-action = الإجراء
+audit-col-reason = السبب
+audit-col-details = التفاصيل
+audit-actor-operator = مسؤول المنصّة
+audit-actor-system = النظام
+audit-action-person-created = إضافة شخص
+audit-action-invitation-sent = إرسال دعوة
+audit-action-invitation-revoked = إبطال دعوة
+audit-action-membership-ended = إنهاء دور
+audit-action-sessions-ended = إنهاء جلسات
+audit-action-grant-created = منح صلاحية
+audit-action-grant-revoked = إبطال صلاحية
+audit-action-settings-updated = تعديل الإعدادات
+audit-action-support-grant-created = منح وصول للدعم
+audit-action-support-grant-revoked = إبطال وصول الدعم
+audit-action-support-access = وصول الدعم إلى السجلات
+
+## Administration: support grants (FR-022)
+
+support-title = وصول الدعم
+support-intro = يمكنك السماح لمسؤول المنصّة بالاطّلاع على سجلّات المدرسة مدة محدودة. يُسجَّل كل وصول ويظهر في سجلّ التدقيق.
+support-purpose-label = الغرض (مطلوب)
+support-operator-label = مسؤول المنصّة
+support-starts-label = يبدأ في
+support-ends-label = ينتهي في
+support-max-hint = الحد الأقصى سبعة أيام.
+support-submit = منح الوصول
+support-created = مُنح الوصول.
+support-revoke = إبطال الوصول
+support-revoked = أُبطل الوصول.
+support-empty = لا توجد منح وصول.
+support-status-active = ساري
+support-status-expired = منتهٍ
+support-status-revoked = مُبطل
+
+## Administration: settings (FR-003 to FR-005)
+
+settings-title = إعدادات المدرسة
+settings-section-identity = هوية المدرسة
+settings-section-calendar = التقويم والأرقام
+settings-section-languages = اللغات
+settings-section-attendance = الحضور
+setting-name-ar = اسم المدرسة بالعربية
+setting-name-latin = اسم المدرسة بالحروف اللاتينية
+setting-logo = الشعار
+setting-logo-hint = PNG أو SVG أو WebP، بحجم لا يتجاوز 512 كيلوبايت.
+setting-palette = لوحة الألوان
+setting-palette-hint = اختر من اللوحات المعروضة فقط.
+setting-typeface = الخط
+typeface-readex-pro = Readex Pro
+typeface-rubik = Rubik
+setting-contact-phone = هاتف المدرسة
+setting-contact-email = بريد المدرسة
+setting-contact-address = عنوان المدرسة
+setting-timezone = المنطقة الزمنية
+setting-currency = العملة
+setting-weekend-days = أيام نهاية الأسبوع
+setting-digit-system = نمط الأرقام
+digit-arab = أرقام عربية (٠١٢٣)
+digit-latn = أرقام غربية (0123)
+setting-month-names = أسماء الأشهر
+month-names-maghreb = جانفي، فيفري، مارس
+month-names-mashreq = كانون الثاني، شباط، آذار
+month-names-egyptian = يناير، فبراير، مارس
+setting-calendar-display = عرض التاريخ
+calendar-gregorian = ميلادي
+calendar-hijri = هجري
+calendar-both = ميلادي وهجري
+hijri-era-suffix = هـ
+setting-default-language = لغة المدرسة
+setting-enabled-languages = اللغات المتاحة
+setting-attendance-mode = نمط الحضور
+attendance-daily = سجلّ يومي واحد
+attendance-per-session = سجلّ لكل حصة
+settings-saved = تم حفظ الإعدادات.
+weekday-1 = الاثنين
+weekday-2 = الثلاثاء
+weekday-3 = الأربعاء
+weekday-4 = الخميس
+weekday-5 = الجمعة
+weekday-6 = السبت
+weekday-7 = الأحد
+
+## Administration: campuses (FR-002)
+
+campuses-title = الفروع
+campuses-empty = لا توجد فروع مضافة.
+campus-add = إضافة فرع
+campus-name-label = اسم الفرع
+campus-added = تمت إضافة الفرع.
+campus-archived = تمت أرشفة الفرع.
+
+## Validation messages
+
+validation-required = هذا الحقل مطلوب.
+validation-email-invalid = أدخل بريدًا إلكترونيًا صحيحًا.
+validation-name-required = أدخل الاسم بالعربية أو بالحروف اللاتينية.
+validation-reason-required = اكتب السبب.
+validation-code-format = أدخل الرمز المكوّن من ستة أرقام.
+validation-palette-not-offered = هذه اللوحة غير متاحة. اختر لوحة من القائمة.
+validation-typeface-not-offered = هذا الخط غير متاح. اختر Readex Pro أو Rubik.
+validation-language-not-enabled = اللغة الافتراضية يجب أن تكون ضمن اللغات المتاحة.
+validation-date-invalid = أدخل تاريخًا صحيحًا.
+validation-support-max-days = لا تتجاوز مدة الوصول سبعة أيام.
+
+## Problem titles (one per `code` in contracts/openapi.yaml)
+
+problem-code-invalid = الرمز غير صحيح. أعد إدخاله.
+problem-code-attempts-left =
+    { $count ->
+        [zero] لم تبقَ محاولات.
+        [one] بقيت محاولة واحدة.
+        [two] بقيت محاولتان.
+        [few] بقيت { $count } محاولات.
+        [many] بقيت { $count } محاولة.
+       *[other] بقيت { $count } محاولة.
+    }
+problem-code-expired = انتهت صلاحية الرمز. اطلب رمزًا جديدًا.
+problem-code-locked = تعذّر قبول الرمز بعد محاولات كثيرة. اطلب رمزًا جديدًا.
+problem-rate-limited = طلبات كثيرة. انتظر قليلًا ثم أعد المحاولة.
+problem-invitation-unavailable = هذه الدعوة غير متاحة. تواصل مع مكتب المدرسة.
+problem-unauthenticated = سجّل الدخول للمتابعة.
+problem-forbidden = ليست لديك صلاحية فتح هذه الصفحة.
+problem-membership-ended = انتهى دورك في هذه المدرسة. اختر دورًا آخر أو سجّل الخروج.
+problem-school-suspended = المدرسة موقوفة مؤقتًا. تواصل مع مكتب المدرسة.
+problem-validation-failed = تحقّق من الحقول المعلَّمة ثم أعد المحاولة.
+problem-last-manager = لا يمكن إنهاء هذا الدور لأن المدرسة تحتاج دائمًا إلى من يدير الأدوار. امنح هذه الصلاحية لشخص آخر أولًا.
+problem-file-too-large = الملف أكبر من { $size }. اختر ملفًا أصغر.
+
+## Email: invitation
+
+email-invitation-subject = دعوة للانضمام إلى { $school }
+email-invitation-greeting = السلام عليكم { $name }،
+email-invitation-body = دعتك { $school } للانضمام إلى منبتنا بصفة { $role }. افتح الرابط التالي لقبول الدعوة.
+email-invitation-link = { $link }
+email-invitation-expiry =
+    { $count ->
+        [zero] تنتهي صلاحية الدعوة اليوم.
+        [one] تنتهي صلاحية الدعوة بعد يوم واحد.
+        [two] تنتهي صلاحية الدعوة بعد يومين.
+        [few] تنتهي صلاحية الدعوة بعد { $count } أيام.
+        [many] تنتهي صلاحية الدعوة بعد { $count } يومًا.
+       *[other] تنتهي صلاحية الدعوة بعد { $count } يوم.
+    }
+email-invitation-ignore = إن لم تكن تتوقع هذه الدعوة فتجاهل الرسالة.
+
+## Email: sign-in code
+
+email-code-subject = رمز الدخول إلى منبتنا
+email-code-greeting = السلام عليكم،
+email-code-body = رمز الدخول الخاص بك هو { $code }
+email-code-expiry =
+    { $count ->
+        [zero] ينتهي الرمز الآن.
+        [one] يصلح الرمز لمدة دقيقة واحدة.
+        [two] يصلح الرمز لمدة دقيقتين.
+        [few] يصلح الرمز لمدة { $count } دقائق.
+        [many] يصلح الرمز لمدة { $count } دقيقة.
+       *[other] يصلح الرمز لمدة { $count } دقيقة.
+    }
+email-code-ignore = إن لم تطلب هذا الرمز فتجاهل الرسالة، ولا تشاركه مع أحد.

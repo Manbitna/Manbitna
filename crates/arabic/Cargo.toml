@@ -1,0 +1,8 @@
+[package]
+name = "arabic"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+description = "Arabic search normalisation, digits, month names, Hijri display and bidi helpers (feature 001). No I/O, no dependencies."
+
+[dependencies]

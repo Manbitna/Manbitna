@@ -1,0 +1,10 @@
+[package]
+name = "domain"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+description = "Pure rules for Manbitna: roles, permissions and the access policy (feature 001). No I/O."
+
+[dependencies]
+uuid = { version = "1", default-features = false }
+chrono = { version = "0.4", default-features = false }

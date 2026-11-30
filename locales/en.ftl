@@ -1,0 +1,458 @@
+# Manbitna · منبتنا — English catalog, feature 001. Translation of ar.ftl (the source of truth).
+#
+# TODO(T087): the Arabic catalog still needs review by an Arabic-speaking school user; this file
+# follows it and must be re-checked when the Arabic wording changes. Same message ids as ar.ftl.
+# English plural categories: one, other. English is the default Android resource set (values/).
+
+## Application shell
+
+app-name = Manbitna
+provider-endorsement = Powered by Manbitna
+skip-to-content = Skip to content
+header-school = School
+header-role = Role
+nav-home = Home
+nav-account = My account
+nav-switch-context = Switch school or role
+nav-administration = School administration
+language-direction-note = The page reads from right to left
+
+## Common actions
+
+action-send = Send
+action-save = Save
+action-cancel = Cancel
+action-confirm = Confirm
+action-back = Back
+action-continue = Continue
+action-add = Add
+action-open = Open
+action-close = Close
+action-search = Search
+action-revoke = Revoke
+action-resend = Resend
+action-end = End
+action-grant = Grant
+action-upload = Upload
+action-archive = Archive
+action-sign-out = Sign out
+action-sign-out-all = Sign out of all devices
+action-return-home = Back to home
+contact-office-hint = Contact the school office.
+loading = Loading
+saved-notice = Saved.
+
+## Common fields and statuses
+
+field-email = Email address
+field-name-ar = Name in Arabic
+field-name-latin = Name in Latin letters (optional)
+field-role = Role
+field-reason = Reason
+field-reason-required = Reason (required)
+field-date = Date
+field-status = Status
+field-person = Person
+status-invited = Invited
+status-active = Active
+status-ended = Ended
+status-none = None
+
+## Roles (FR-011)
+
+role-director = School director
+role-administrator = Administrator
+role-teacher = Teacher
+role-student = Student
+role-guardian = Guardian
+role-finance-officer = Finance officer
+role-operator = Platform operator
+role-teacher-gendered =
+    { $gender ->
+        [female] Teacher (female)
+       *[male] Teacher (male)
+    }
+role-student-gendered =
+    { $gender ->
+        [female] Student (female)
+       *[male] Student (male)
+    }
+
+## Sensitive permissions (FR-017)
+
+permission-manage-roles = Manage roles and permissions
+permission-tuition = Handle tuition fees
+permission-salary-visibility = See salaries
+permission-contact-visibility = See phone numbers
+permission-cover-announcements = Post cover announcements
+permission-contact-visibility-hint = Phone numbers of guardians and staff.
+permission-salary-visibility-hint = Never granted automatically to any role, not even the director.
+
+## Sign-in (FR-008, FR-009)
+
+sign-in-title = Sign in
+sign-in-intro = Enter your email address to receive a sign-in code.
+sign-in-email-label = Email address
+sign-in-submit = Send code
+sign-in-code-title = Enter the code
+sign-in-code-intro =
+    { $count ->
+        [one] If your address is registered, we sent it a six-digit code. It is valid for { $count } minute.
+       *[other] If your address is registered, we sent it a six-digit code. It is valid for { $count } minutes.
+    }
+sign-in-code-label = Code
+sign-in-code-submit = Confirm code
+sign-in-code-resend = Resend code
+sign-in-code-resend-wait =
+    { $count ->
+        [one] You can resend the code in { $count } second.
+       *[other] You can resend the code in { $count } seconds.
+    }
+sign-in-change-email = Change email address
+sign-in-no-account-hint = Accounts are created by invitation from the school office.
+sign-in-device-label = Device name
+
+## Context switcher (FR-013, FR-014)
+
+choose-title = Choose school and role
+choose-intro = Choose the context you want to work in.
+choose-empty = You have no active role right now. Contact the school office.
+context-current = Current
+context-switch = Switch
+
+## Role homes (FR-012): section titles and empty states
+
+home-title = Home
+
+section-todays-groups = Today's groups
+empty-todays-groups = No groups today.
+section-uncovered-sessions = Uncovered sessions
+empty-uncovered-sessions = No uncovered sessions.
+section-missing-registers = Missing registers
+empty-missing-registers = No missing registers.
+section-notices = Notices
+empty-notices = No notices.
+section-authorised-balances = Balances you can see
+empty-authorised-balances = No balances to show.
+
+section-enrolment-queue = Enrolment requests
+empty-enrolment-queue = No enrolment requests.
+section-timetable = Timetable
+empty-timetable = The timetable has not been set up yet.
+section-cover-desk = Cover desk
+empty-cover-desk = No sessions need cover.
+section-office-inbox = Office inbox
+empty-office-inbox = The office inbox is empty.
+
+section-next-session = Next session
+empty-next-session = No upcoming session.
+section-registers-due = Registers due
+empty-registers-due = No registers due.
+
+section-todays-classes = Today's classes
+empty-todays-classes = No classes today.
+section-class-notices = Class notices
+empty-class-notices = No class notices.
+section-my-attendance = My attendance
+empty-my-attendance = No attendance published yet.
+
+section-child-chooser = Choose a child
+empty-child-chooser = No children are linked to your account. Contact the school office.
+section-child-attendance = Attendance
+empty-child-attendance = No attendance published yet.
+section-child-notices = Notices
+empty-child-notices = No notices.
+section-child-statement = Statement
+empty-child-statement = No entries in the statement.
+
+section-due-instalments = Instalments due
+empty-due-instalments = No instalments due.
+section-receipts = Receipts
+empty-receipts = No receipts.
+section-open-pay-records = Open pay records
+empty-open-pay-records = No open pay records.
+
+## Error pages
+
+forbidden-title = This page cannot be opened
+forbidden-body = Your current role does not allow access to this page. Go back to home or switch role.
+not-found-title = Page not found
+not-found-body = Check the link or go back to home.
+invitation-gone-title = This invitation is no longer available
+invitation-gone-body = The invitation has expired, been used or been revoked. Contact the school office to get a new invitation.
+rate-limited-title = Too many requests
+rate-limited-body = Wait a moment, then try again.
+server-error-title = The request did not go through
+server-error-body = Try again in a moment. If it keeps happening, contact the school office.
+
+## Invitation landing (FR-006, FR-007)
+
+invitation-title = Invitation
+invitation-intro = { $school } invites you to join as { $role }.
+invitation-name = Name: { $name }
+invitation-accept = Accept invitation
+invitation-accept-note = After accepting, you sign in with a code sent to your email address.
+
+## Account (FR-010)
+
+account-title = My account
+account-email = Email address
+account-preferences-title = Preferences
+account-language = Language
+language-default = School language
+language-ar = العربية
+language-fr = Français
+language-en = English
+account-appearance = Appearance
+appearance-system = Match device
+appearance-light = Light
+appearance-dark = Dark
+account-preferences-saved = Preferences saved.
+account-sessions-title = Active sessions
+account-sessions-count =
+    { $count ->
+        [one] { $count } active session
+       *[other] { $count } active sessions
+    }
+account-session-device = Device
+account-session-last-seen = Last used
+account-session-current = This device
+account-sign-out-all-confirm = You will be signed out of all your devices, including this one.
+account-signed-out-all = You are signed out of all devices.
+
+## Administration: shared
+
+admin-title = School administration
+admin-nav-settings = Settings
+admin-nav-campuses = Campuses
+admin-nav-people = People
+admin-nav-invitations = Invitations
+admin-nav-grants = Permissions
+admin-nav-audit = Audit trail
+admin-nav-support = Support access
+
+## Administration: people
+
+people-title = People
+people-search-label = Search by name
+people-empty = No matching people.
+people-col-name = Name
+people-col-roles = Roles
+people-col-status = Status
+people-col-grants = Permissions
+people-add = Add a person
+person-form-title = New person
+person-created = The person was added.
+person-email-needed-hint = Add an email address so the person can create an account.
+
+## Administration: invitations
+
+invitations-title = Invitations
+invitations-empty = No invitations.
+invite-form-title = Invite a person
+invite-submit = Send invitation
+invite-role-label = Role
+invite-initial-grants-label = Initial permissions
+invite-sent = The invitation was sent.
+invite-queued = The invitation will be sent later because the daily email limit has been reached.
+invite-no-email = This person has no email address. Add one, then invite again.
+invite-expires-in =
+    { $count ->
+        [one] The invitation expires in { $count } day
+       *[other] The invitation expires in { $count } days
+    }
+invite-revoke = Revoke invitation
+invite-revoked = The invitation was revoked.
+invite-resend = Send a new invitation
+invite-resent = A new invitation was sent. The previous link no longer works.
+invite-status-pending = Pending
+invite-status-accepted = Accepted
+invite-status-expired = Expired
+invite-status-revoked = Revoked
+
+## Administration: ending a role (FR-018, FR-019)
+
+membership-end-title = End role
+membership-end-warning = The person will lose the access tied to this role. Their other roles stay as they are.
+membership-end-date-label = End date
+membership-end-reason-label = Reason (required)
+membership-end-submit = End role
+membership-ended = The role has ended.
+end-sessions-action = End the person's sessions
+end-sessions-confirm = The person will be signed out of all their devices for this school.
+end-sessions-done = The person's sessions were ended.
+
+## Administration: grants (FR-017)
+
+grants-title = Sensitive permissions
+grants-empty = No permissions granted.
+grant-add = Grant a permission
+grant-holder-label = Holder
+grant-permission-label = Permission
+grant-reason-label = Reason for granting (required)
+grant-ends-label = End date (optional)
+grant-submit = Grant permission
+grant-created = The permission was granted.
+grant-revoke = Revoke permission
+grant-revoke-reason-label = Reason for revoking (required)
+grant-revoked = The permission was revoked.
+
+## Administration: audit trail (FR-020)
+
+audit-title = Audit trail
+audit-empty = No matching events.
+audit-filter-person = Person
+audit-filter-action = Action
+audit-filter-from = From
+audit-filter-to = To
+audit-col-when = When
+audit-col-who = By
+audit-col-action = Action
+audit-col-reason = Reason
+audit-col-details = Details
+audit-actor-operator = Platform operator
+audit-actor-system = System
+audit-action-person-created = Person added
+audit-action-invitation-sent = Invitation sent
+audit-action-invitation-revoked = Invitation revoked
+audit-action-membership-ended = Role ended
+audit-action-sessions-ended = Sessions ended
+audit-action-grant-created = Permission granted
+audit-action-grant-revoked = Permission revoked
+audit-action-settings-updated = Settings changed
+audit-action-support-grant-created = Support access granted
+audit-action-support-grant-revoked = Support access revoked
+audit-action-support-access = Support access to records
+
+## Administration: support grants (FR-022)
+
+support-title = Support access
+support-intro = You can allow a platform operator to view the school's records for a limited time. Every access is recorded and shown in the audit trail.
+support-purpose-label = Purpose (required)
+support-operator-label = Platform operator
+support-starts-label = Starts
+support-ends-label = Ends
+support-max-hint = Maximum seven days.
+support-submit = Grant access
+support-created = Access was granted.
+support-revoke = Revoke access
+support-revoked = Access was revoked.
+support-empty = No access grants.
+support-status-active = Active
+support-status-expired = Expired
+support-status-revoked = Revoked
+
+## Administration: settings (FR-003 to FR-005)
+
+settings-title = School settings
+settings-section-identity = School identity
+settings-section-calendar = Calendar and digits
+settings-section-languages = Languages
+settings-section-attendance = Attendance
+setting-name-ar = School name in Arabic
+setting-name-latin = School name in Latin letters
+setting-logo = Logo
+setting-logo-hint = PNG, SVG or WebP, up to 512 KB.
+setting-palette = Colour palette
+setting-palette-hint = Choose only from the palettes shown.
+setting-typeface = Typeface
+typeface-readex-pro = Readex Pro
+typeface-rubik = Rubik
+setting-contact-phone = School phone
+setting-contact-email = School email
+setting-contact-address = School address
+setting-timezone = Time zone
+setting-currency = Currency
+setting-weekend-days = Weekend days
+setting-digit-system = Digit style
+digit-arab = Arabic-Indic digits (٠١٢٣)
+digit-latn = Western digits (0123)
+setting-month-names = Month names
+month-names-maghreb = جانفي، فيفري، مارس (Maghreb)
+month-names-mashreq = كانون الثاني، شباط، آذار (Mashreq)
+month-names-egyptian = يناير، فبراير، مارس (Egypt and Gulf)
+setting-calendar-display = Date display
+calendar-gregorian = Gregorian
+calendar-hijri = Hijri
+calendar-both = Gregorian and Hijri
+hijri-era-suffix = AH
+setting-default-language = School language
+setting-enabled-languages = Available languages
+setting-attendance-mode = Attendance mode
+attendance-daily = One register per day
+attendance-per-session = One register per session
+settings-saved = Settings saved.
+weekday-1 = Monday
+weekday-2 = Tuesday
+weekday-3 = Wednesday
+weekday-4 = Thursday
+weekday-5 = Friday
+weekday-6 = Saturday
+weekday-7 = Sunday
+
+## Administration: campuses (FR-002)
+
+campuses-title = Campuses
+campuses-empty = No campuses added.
+campus-add = Add a campus
+campus-name-label = Campus name
+campus-added = The campus was added.
+campus-archived = The campus was archived.
+
+## Validation messages
+
+validation-required = This field is required.
+validation-email-invalid = Enter a valid email address.
+validation-name-required = Enter the name in Arabic or in Latin letters.
+validation-reason-required = Write the reason.
+validation-code-format = Enter the six-digit code.
+validation-palette-not-offered = This palette is not available. Choose a palette from the list.
+validation-typeface-not-offered = This typeface is not available. Choose Readex Pro or Rubik.
+validation-language-not-enabled = The default language must be one of the available languages.
+validation-date-invalid = Enter a valid date.
+validation-support-max-days = Access cannot last longer than seven days.
+
+## Problem titles (one per `code` in contracts/openapi.yaml)
+
+problem-code-invalid = The code is incorrect. Enter it again.
+problem-code-attempts-left =
+    { $count ->
+        [one] { $count } attempt left.
+       *[other] { $count } attempts left.
+    }
+problem-code-expired = The code has expired. Request a new code.
+problem-code-locked = Too many attempts with this code. Request a new code.
+problem-rate-limited = Too many requests. Wait a moment, then try again.
+problem-invitation-unavailable = This invitation is no longer available. Contact the school office.
+problem-unauthenticated = Sign in to continue.
+problem-forbidden = You do not have permission to open this page.
+problem-membership-ended = Your role in this school has ended. Choose another role or sign out.
+problem-school-suspended = The school is temporarily suspended. Contact the school office.
+problem-validation-failed = Check the highlighted fields, then try again.
+problem-last-manager = This role cannot be ended because the school always needs someone who manages roles. Grant that permission to another person first.
+problem-file-too-large = The file is larger than { $size }. Choose a smaller file.
+
+## Email: invitation
+
+email-invitation-subject = Invitation to join { $school }
+email-invitation-greeting = Hello { $name },
+email-invitation-body = { $school } invites you to join Manbitna as { $role }. Open the link below to accept the invitation.
+email-invitation-link = { $link }
+email-invitation-expiry =
+    { $count ->
+        [one] The invitation expires in { $count } day.
+       *[other] The invitation expires in { $count } days.
+    }
+email-invitation-ignore = If you were not expecting this invitation, ignore this message.
+
+## Email: sign-in code
+
+email-code-subject = Your Manbitna sign-in code
+email-code-greeting = Hello,
+email-code-body = Your sign-in code is { $code }
+email-code-expiry =
+    { $count ->
+        [one] The code is valid for { $count } minute.
+       *[other] The code is valid for { $count } minutes.
+    }
+email-code-ignore = If you did not request this code, ignore this message and do not share it with anyone.

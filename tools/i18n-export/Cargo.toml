@@ -1,0 +1,9 @@
+[package]
+name = "i18n-export"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+description = "Exports locales/*.ftl to Android strings.xml with plurals and gender-suffixed keys (feature 001, research R10)."
+
+[dependencies]
+fluent-syntax = "0.12"

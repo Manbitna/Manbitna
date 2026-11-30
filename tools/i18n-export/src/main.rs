@@ -1,0 +1,478 @@
+//! Fluent to Android string resources (research R10).
+//!
+//! ```text
+//! cargo run -p i18n-export            # write the three strings.xml files
+//! cargo run -p i18n-export -- --check # fail when the committed files are out of date (CI)
+//! ```
+//!
+//! `locales/ar.ftl` -> `android/app/src/main/res/values-ar/strings.xml`,
+//! `fr.ftl` -> `values-fr`, `en.ftl` -> `values` (the default resources).
+//!
+//! Mapping:
+//! - message id `a-b-c` -> resource name `a_b_c`;
+//! - `{ $name }` -> positional `%N$s` (`%N$d` for `$count`), N by first appearance, the selector
+//!   first;
+//! - a top-level select on `$count` -> `<plurals>` with one `<item>` per category;
+//! - a top-level select on `$gender` -> one `<string>` per variant, key suffixed `_female` /
+//!   `_male`.
+//!
+//! The lint fails (exit code 1) on anything Android cannot express: terms, attributes, message
+//! and term references, functions, number literals, nested or non-top-level selects, selectors
+//! other than `$count` and `$gender`, numeric variant keys, plural categories outside the CLDR
+//! six, a missing `other` or default variant, a literal `%`, and ids that differ from the
+//! Arabic source or variable sets that differ between languages.
+
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+use fluent_syntax::ast::{Entry, Expression, InlineExpression, Message, Pattern, PatternElement, VariantKey};
+
+const CATEGORIES: [&str; 6] = ["zero", "one", "two", "few", "many", "other"];
+
+/// Languages in export order: (locale file stem, Android resource directory).
+const TARGETS: [(&str, &str); 3] = [("ar", "values-ar"), ("fr", "values-fr"), ("en", "values")];
+
+#[derive(Debug, PartialEq, Eq)]
+enum Resource {
+    String { name: String, value: String },
+    Plurals { name: String, items: Vec<(String, String)> },
+}
+
+#[derive(Debug)]
+struct Exported {
+    resources: Vec<Resource>,
+    /// message id -> sorted variable names, for cross-language checks
+    variables: BTreeMap<String, Vec<String>>,
+}
+
+fn is_unsupported_text(s: &str) -> bool {
+    s.contains('%')
+}
+
+fn android_escape(s: &str) -> String {
+    let mut out = String::new();
+    for (i, c) in s.chars().enumerate() {
+        match c {
+            '\'' => out.push_str("\\'"),
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '@' | '?' if i == 0 => {
+                out.push('\\');
+                out.push(c);
+            }
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+struct Ctx<'a> {
+    id: &'a str,
+    errors: &'a mut Vec<String>,
+    /// variable names by first appearance (selector first)
+    order: Vec<String>,
+}
+
+impl Ctx<'_> {
+    fn err(&mut self, msg: impl std::fmt::Display) {
+        let id = self.id;
+        self.errors.push(format!("{id}: {msg}"));
+    }
+
+    fn index(&mut self, var: &str) -> usize {
+        if let Some(p) = self.order.iter().position(|v| v == var) {
+            p + 1
+        } else {
+            self.order.push(var.to_string());
+            self.order.len()
+        }
+    }
+
+    /// Render a pattern containing only text, string literals and variables.
+    fn simple(&mut self, p: &Pattern<&str>) -> String {
+        let mut out = String::new();
+        for el in &p.elements {
+            match el {
+                PatternElement::TextElement { value } => {
+                    if is_unsupported_text(value) {
+                        self.err("a literal `%` cannot be expressed; write the word instead");
+                    }
+                    out.push_str(&android_escape(value));
+                }
+                PatternElement::Placeable { expression } => match expression {
+                    Expression::Inline(InlineExpression::VariableReference { id }) => {
+                        let n = self.index(id.name);
+                        let kind = if id.name == "count" { 'd' } else { 's' };
+                        let _ = write!(out, "%{n}${kind}");
+                    }
+                    Expression::Inline(InlineExpression::StringLiteral { value }) => {
+                        out.push_str(&android_escape(value));
+                    }
+                    Expression::Inline(InlineExpression::MessageReference { .. }) => {
+                        self.err("message references are not supported");
+                    }
+                    Expression::Inline(InlineExpression::TermReference { .. }) => {
+                        self.err("terms are not supported");
+                    }
+                    Expression::Inline(InlineExpression::FunctionReference { .. }) => {
+                        self.err("functions (NUMBER, DATETIME, ...) are not supported");
+                    }
+                    Expression::Inline(InlineExpression::NumberLiteral { .. }) => {
+                        self.err("number literals are not supported");
+                    }
+                    Expression::Inline(InlineExpression::Placeable { .. }) => {
+                        self.err("nested placeables are not supported");
+                    }
+                    Expression::Select { .. } => {
+                        self.err("select expressions are only supported as the whole message value");
+                    }
+                },
+            }
+        }
+        out
+    }
+}
+
+fn convert_message(m: &Message<&str>, errors: &mut Vec<String>) -> (Vec<Resource>, Vec<String>) {
+    let id = m.id.name;
+    let name = id.replace('-', "_");
+    let mut ctx = Ctx { id, errors, order: Vec::new() };
+    if !m.attributes.is_empty() {
+        ctx.err("attributes are not supported");
+    }
+    let Some(pattern) = &m.value else {
+        ctx.err("a message without a value is not supported");
+        return (Vec::new(), Vec::new());
+    };
+
+    // A single top-level select?
+    let select = match pattern.elements.as_slice() {
+        [PatternElement::Placeable { expression: Expression::Select { selector, variants } }] => Some((selector, variants)),
+        _ => None,
+    };
+
+    let Some((selector, variants)) = select else {
+        let value = ctx.simple(pattern);
+        let mut vars = ctx.order.clone();
+        vars.sort();
+        return (vec![Resource::String { name, value }], vars);
+    };
+
+    let selector_name = match selector {
+        InlineExpression::VariableReference { id } => id.name.to_string(),
+        _ => {
+            ctx.err("a select must test a variable");
+            return (Vec::new(), Vec::new());
+        }
+    };
+    ctx.index(&selector_name);
+
+    let mut keyed: Vec<(String, String, bool)> = Vec::new();
+    for v in variants {
+        let key = match &v.key {
+            VariantKey::Identifier { name } => name.to_string(),
+            VariantKey::NumberLiteral { value } => {
+                ctx.err(format!("numeric variant key [{value}] is not supported; use plural categories"));
+                continue;
+            }
+        };
+        let text = ctx.simple(&v.value);
+        keyed.push((key, text, v.default));
+    }
+
+    let resources = match selector_name.as_str() {
+        "count" => {
+            for (k, _, _) in &keyed {
+                if !CATEGORIES.contains(&k.as_str()) {
+                    ctx.err(format!("[{k}] is not a plural category (zero, one, two, few, many, other)"));
+                }
+            }
+            match keyed.iter().find(|(_, _, d)| *d) {
+                Some((k, _, _)) if k == "other" => {}
+                _ => ctx.err("the default variant must be *[other]"),
+            }
+            let mut items: Vec<(String, String)> = keyed.into_iter().map(|(k, t, _)| (k, t)).collect();
+            items.sort_by_key(|(k, _)| CATEGORIES.iter().position(|c| c == k).unwrap_or(usize::MAX));
+            vec![Resource::Plurals { name, items }]
+        }
+        "gender" => {
+            if !keyed.iter().any(|(_, _, d)| *d) {
+                ctx.err("a gender select needs a default variant (*[male])");
+            }
+            keyed
+                .into_iter()
+                .map(|(k, value, _)| Resource::String { name: format!("{name}_{k}"), value })
+                .collect()
+        }
+        other => {
+            ctx.err(format!("selector ${other} is not supported; use $count (plurals) or $gender"));
+            Vec::new()
+        }
+    };
+    let mut vars = ctx.order.clone();
+    vars.sort();
+    (resources, vars)
+}
+
+fn convert(source: &str, lang: &str, errors: &mut Vec<String>) -> Exported {
+    let parsed = match fluent_syntax::parser::parse(source) {
+        Ok(r) => r,
+        Err((r, errs)) => {
+            for e in errs {
+                errors.push(format!("{lang}: syntax error: {e:?}"));
+            }
+            r
+        }
+    };
+    let mut local = Vec::new();
+    let mut resources = Vec::new();
+    let mut variables = BTreeMap::new();
+    for entry in &parsed.body {
+        match entry {
+            Entry::Message(m) => {
+                let (res, vars) = convert_message(m, &mut local);
+                resources.extend(res);
+                variables.insert(m.id.name.to_string(), vars);
+            }
+            Entry::Term(t) => local.push(format!("-{}: terms are not supported", t.id.name)),
+            Entry::Junk { content } => local.push(format!("junk: {}", content.lines().next().unwrap_or(""))),
+            _ => {}
+        }
+    }
+    errors.extend(local.into_iter().map(|e| format!("{lang}: {e}")));
+
+    // Resource names must be unique after "-" -> "_".
+    let mut seen = BTreeMap::new();
+    for r in &resources {
+        let n = match r {
+            Resource::String { name, .. } | Resource::Plurals { name, .. } => name,
+        };
+        if seen.insert(n.clone(), ()).is_some() {
+            errors.push(format!("{lang}: duplicate Android resource name `{n}`"));
+        }
+    }
+    Exported { resources, variables }
+}
+
+fn render(lang: &str, resources: &[Resource]) -> String {
+    let mut out = String::new();
+    out.push_str("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n");
+    let _ = writeln!(out, "<!-- Generated by `cargo run -p i18n-export` from locales/{lang}.ftl. Do not edit. -->");
+    out.push_str("<resources>\n");
+    for r in resources {
+        match r {
+            Resource::String { name, value } => {
+                let _ = writeln!(out, "    <string name=\"{name}\">{value}</string>");
+            }
+            Resource::Plurals { name, items } => {
+                let _ = writeln!(out, "    <plurals name=\"{name}\">");
+                for (q, v) in items {
+                    let _ = writeln!(out, "        <item quantity=\"{q}\">{v}</item>");
+                }
+                out.push_str("    </plurals>\n");
+            }
+        }
+    }
+    out.push_str("</resources>\n");
+    out
+}
+
+/// Cross-language lint: same ids and same variables as Arabic.
+fn parity(all: &[(&str, &Exported)], errors: &mut Vec<String>) {
+    let (_, source) = all[0];
+    for (lang, ex) in &all[1..] {
+        for (id, vars) in &source.variables {
+            match ex.variables.get(id) {
+                None => errors.push(format!("{lang}: missing message `{id}` (present in ar)")),
+                Some(v) if v != vars => errors.push(format!("{lang}: `{id}` uses variables {v:?}, ar uses {vars:?}")),
+                _ => {}
+            }
+        }
+        for id in ex.variables.keys() {
+            if !source.variables.contains_key(id) {
+                errors.push(format!("{lang}: `{id}` is not in ar"));
+            }
+        }
+    }
+}
+
+/// Arabic plurals must carry all six categories.
+fn arabic_categories(ex: &Exported, errors: &mut Vec<String>) {
+    for r in &ex.resources {
+        if let Resource::Plurals { name, items } = r {
+            for c in CATEGORIES {
+                if !items.iter().any(|(q, _)| q == c) {
+                    errors.push(format!("ar: plural `{name}` lacks `{c}`"));
+                }
+            }
+        }
+    }
+}
+
+fn repo_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn run(check: bool) -> Result<(), Vec<String>> {
+    let root = repo_root();
+    let mut errors = Vec::new();
+    let mut exported = Vec::new();
+    for (lang, _) in TARGETS {
+        let path = root.join("locales").join(format!("{lang}.ftl"));
+        match std::fs::read_to_string(&path) {
+            Ok(src) => exported.push((lang, convert(&src, lang, &mut errors))),
+            Err(e) => errors.push(format!("{}: {e}", path.display())),
+        }
+    }
+    if exported.len() == TARGETS.len() {
+        let refs: Vec<(&str, &Exported)> = exported.iter().map(|(l, e)| (*l, e)).collect();
+        parity(&refs, &mut errors);
+        arabic_categories(&exported[0].1, &mut errors);
+    }
+    if !errors.is_empty() {
+        return Err(errors);
+    }
+    for ((lang, dir), (_, ex)) in TARGETS.iter().zip(&exported) {
+        let target = root.join("android/app/src/main/res").join(dir).join("strings.xml");
+        let text = render(lang, &ex.resources);
+        if check {
+            if std::fs::read_to_string(&target).ok().as_deref() != Some(text.as_str()) {
+                return Err(vec![format!("{} is out of date; run `cargo run -p i18n-export`", target.display())]);
+            }
+        } else {
+            if let Some(parent) = target.parent() {
+                std::fs::create_dir_all(parent).map_err(|e| vec![e.to_string()])?;
+            }
+            std::fs::write(&target, &text).map_err(|e| vec![format!("{}: {e}", target.display())])?;
+            let count = ex.resources.len();
+            println!("wrote {} ({count} resources)", target.strip_prefix(&root).unwrap_or(&target).display());
+        }
+    }
+    Ok(())
+}
+
+fn main() -> ExitCode {
+    let check = std::env::args().any(|a| a == "--check");
+    match run(check) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(errors) => {
+            for e in &errors {
+                eprintln!("i18n-export: {e}");
+            }
+            eprintln!("i18n-export: {} problem(s)", errors.len());
+            ExitCode::FAILURE
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn lint(src: &str) -> (Vec<Resource>, Vec<String>) {
+        let mut errors = Vec::new();
+        let ex = convert(src, "t", &mut errors);
+        (ex.resources, errors)
+    }
+
+    #[test]
+    fn plain_and_variables() {
+        let (r, e) = lint("greet-user = مرحبًا { $name }، لديك { $count } رسائل\n");
+        assert!(e.is_empty(), "{e:?}");
+        assert_eq!(r, vec![Resource::String { name: "greet_user".into(), value: "مرحبًا %1$s، لديك %2$d رسائل".into() }]);
+    }
+
+    #[test]
+    fn escapes_android_specials() {
+        let (r, e) = lint("a = L'école & <b>\nb = @home\n");
+        assert!(e.is_empty(), "{e:?}");
+        assert_eq!(r[0], Resource::String { name: "a".into(), value: "L\\'école &amp; &lt;b&gt;".into() });
+        assert_eq!(r[1], Resource::String { name: "b".into(), value: "\\@home".into() });
+    }
+
+    #[test]
+    fn plurals() {
+        let (r, e) = lint("n =\n    { $count ->\n        [one] one { $count }\n       *[other] many { $count }\n    }\n");
+        assert!(e.is_empty(), "{e:?}");
+        assert_eq!(
+            r,
+            vec![Resource::Plurals {
+                name: "n".into(),
+                items: vec![("one".into(), "one %1$d".into()), ("other".into(), "many %1$d".into())]
+            }]
+        );
+    }
+
+    #[test]
+    fn gender_becomes_suffixed_keys() {
+        let (r, e) = lint("t =\n    { $gender ->\n        [female] F\n       *[male] M\n    }\n");
+        assert!(e.is_empty(), "{e:?}");
+        assert_eq!(
+            r,
+            vec![
+                Resource::String { name: "t_female".into(), value: "F".into() },
+                Resource::String { name: "t_male".into(), value: "M".into() },
+            ]
+        );
+    }
+
+    #[test]
+    fn lint_rejects_unsupported_constructs() {
+        for bad in [
+            "-term = x\n",
+            "a = x\n    .attr = y\n",
+            "a = { b }\nb = y\n",
+            "a = { NUMBER($n) }\n",
+            "a = { 3 }\n",
+            "a = 100%\n",
+            "a =\n    { $x ->\n       *[one] a\n    }\n",
+            "a =\n    { $count ->\n        [1] a\n       *[other] b\n    }\n",
+            "a =\n    { $count ->\n        [one] a\n        [other] b\n    }\n",
+            "a =\n    { $count ->\n        [many] a\n       *[some] b\n    }\n",
+            "a = x { $gender ->\n        [f] a\n       *[m] b\n    }\n",
+            "a =\n    { $gender ->\n        [female] a\n        [male] b\n    }\n",
+        ] {
+            let (_, e) = lint(bad);
+            assert!(!e.is_empty(), "should be rejected: {bad:?}");
+        }
+    }
+
+    #[test]
+    fn parity_checks_ids_and_variables() {
+        let mut e = Vec::new();
+        let ar = convert("a = { $x }\nb = y\n", "ar", &mut e);
+        let fr = convert("a = { $y }\nc = z\n", "fr", &mut e);
+        assert!(e.is_empty());
+        parity(&[("ar", &ar), ("fr", &fr)], &mut e);
+        assert_eq!(e.len(), 3, "{e:?}");
+    }
+
+    #[test]
+    fn arabic_needs_all_categories() {
+        let mut e = Vec::new();
+        let ar = convert("n =\n    { $count ->\n        [one] a\n       *[other] b\n    }\n", "ar", &mut e);
+        arabic_categories(&ar, &mut e);
+        assert_eq!(e.len(), 4);
+    }
+
+    #[test]
+    fn real_catalogs_pass_the_lint() {
+        let root = repo_root();
+        let mut errors = Vec::new();
+        let mut all = Vec::new();
+        for (lang, _) in TARGETS {
+            let src = std::fs::read_to_string(root.join("locales").join(format!("{lang}.ftl"))).unwrap();
+            all.push((lang, convert(&src, lang, &mut errors)));
+        }
+        let refs: Vec<(&str, &Exported)> = all.iter().map(|(l, e)| (*l, e)).collect();
+        parity(&refs, &mut errors);
+        arabic_categories(&all[0].1, &mut errors);
+        assert!(errors.is_empty(), "{errors:#?}");
+    }
+}

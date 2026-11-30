@@ -2,6 +2,10 @@
 resolver = "3"
 members = [
     "crates/design",
+    "crates/arabic",
+    "crates/domain",
+    "crates/i18n",
+    "tools/i18n-export",
     "crates/app",
     "crates/devserver",
     "tools/tokens",

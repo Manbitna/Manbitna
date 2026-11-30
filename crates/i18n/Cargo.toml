@@ -1,0 +1,13 @@
+[package]
+name = "i18n"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+description = "Fluent catalog (embeds locales/*.ftl), Arabic plurals, gender selector and lookup with fallback to Arabic (feature 001)."
+
+[dependencies]
+arabic = { path = "../arabic" }
+fluent-bundle = "0.16"
+fluent-syntax = "0.12"
+intl-memoizer = "0.5"
+unic-langid = "0.9"
