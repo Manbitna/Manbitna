@@ -35,7 +35,8 @@ instructions in `.claude/skills/speckit-*/SKILL.md`.
 - Never rewrite history: corrections are new records with actor, time and reason.
 - Money is integer amounts in a ledger; teacher pay is independent of tuition.
 - Fictional data only in the repo, tests, demos and screenshots. No secrets in the repo.
-- Stack: Rust on Cloudflare Workers, Postgres on Neon, one Svelte app for web and Android.
+- Stack: Rust on Cloudflare Workers (web pages rendered server-side: Askama + htmx), Postgres
+  on Neon, native Android app (Kotlin, Jetpack Compose); iOS deferred.
   The pilot runs on free tiers: every request fits 10 ms of CPU and 50 subrequests.
 
 ## Repository map

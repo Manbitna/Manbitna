@@ -1,6 +1,6 @@
 # Manbitna: technical direction
 
-**Status**: founder decisions of 2026-11-30 are recorded in the constitution (v1.1.0,
+**Status**: founder decisions of 2026-11-30 are recorded in the constitution (v1.2.0,
 "Technology Constraints"). This document explains them and is the input to `/speckit-plan`.
 Each plan's `research.md` records the final detailed choices.
 
@@ -11,7 +11,8 @@ Each plan's `research.md` records the final detailed choices.
 | Question | Decision |
 |---|---|
 | Stack | Lightning fast, smallest CPU and memory footprint, Rust or Go → **Rust on Cloudflare Workers** (section 3) |
-| Web or mobile | **Both from the start**, from one codebase |
+| Web or mobile | **Both from the start**: **native Android** (Kotlin, Jetpack Compose); iOS deferred |
+| Web stack | **Speed above all** → HTML rendered by the Rust Worker (Askama + htmx), no front-end framework |
 | Hosting | **Free for the pilot** (Cloudflare, Neon) |
 | Sign-in | **Email one-time codes first**; WhatsApp only if free; SMS later |
 | Receipts | Low priority: HTML printed from the browser |
@@ -20,12 +21,11 @@ Each plan's `research.md` records the final detailed choices.
 ## 2. Architecture
 
 ```text
- Android app (Capacitor)      iPhone: installable web app     Office: browser
-          └───────────────── one Svelte single-page app ─────────────────┘
-                         static assets on Cloudflare (free)
-                                      │  HTTPS, OpenAPI contract
+   Android app (Kotlin, Compose)          Office browser · iPhone (installable web app)
+              │ JSON API (OpenAPI)                    │ HTML pages + htmx (≤ 30 KB JS)
+              └──────────────────────┬────────────────┘
                      Cloudflare Worker: Rust compiled to WebAssembly
-             ┌──────────── thin Workers adapter (HTTP, env, queues) ────────────┐
+             ┌──── thin Workers adapter (HTTP, JSON API, Askama pages, queues) ─┐
              │ domain crates: policy · records · timetable · attendance ·       │
              │ inbox · tuition · pay · onboarding · arabic · money · audit      │
              │ (plain Rust, no Workers dependency, tested with cargo test)      │
@@ -48,8 +48,9 @@ Each plan's `research.md` records the final detailed choices.
 | Go on Google Cloud Run | Viable: fast cold starts, 2M requests/month free. Rejected for now because it needs a Google Cloud billing account, and it is a fourth vendor. This is the fallback if Workers limits bite. |
 | Go on Cloudflare Workers | ❌ Go doesn't run well as a Worker (needs TinyGo, and Postgres drivers don't work). |
 | TypeScript or Rails | ❌ Founder wants Rust/Go-level footprint. |
-| Rust front end (Leptos, Dioxus) | ❌ Larger first downloads on low-end phones. Less mature ecosystem for push, RTL components and Arabic i18n. |
-| Expo / React Native | ❌ Would need a second UI codebase next to the web app. The web platform also has the most mature RTL and Arabic text shaping. |
+| Single-page app (Svelte, React, Solid) | ❌ for speed: 3 round trips and a JS bundle before the first screen, versus 1 round trip for a server-rendered page. |
+| Rust front end (Leptos, Dioxus) | ❌ Larger WebAssembly downloads on low-end phones. Less mature ecosystem for push, RTL components and Arabic i18n. |
+| Capacitor / Flutter / React Native for mobile | ❌ Founder chose a native Android app. |
 
 **Main risk**: `workers-rs` + `rust-postgres` over Hyperdrive is less common than JavaScript on
 Workers. **The first task of `/speckit-plan` 001 is a spike** that proves:
@@ -93,20 +94,21 @@ app, which supports web push on iOS 16.4+.
   counters (`SELECT … FOR UPDATE`), and closed periods enforced by a trigger. Pay tables are
   separate from tuition.
 - **Arabic**:
-  - **Search**: a normalisation crate shared with the browser (via WebAssembly) and Postgres
-    `pg_trgm`.
-  - **Translations**: ICU-style messages with Arabic's six plural forms and gender.
+  - **Search**: a normalisation crate on the server plus Postgres `pg_trgm`. The Android app
+    searches through the API, so there is a single implementation.
+  - **Translations**: one Fluent catalog with Arabic's six plural forms and gender, used by
+    the Rust pages and exported to Android string resources.
   - **Digits**: an explicit digit setting per school (`ar-DZ` defaults to Western digits).
   - **Hijri dates**: display only.
   - **Layout**: CSS logical properties and `<bdi>` for names and numbers. Noto Arabic and Kufi
     (OFL) are bundled.
 - **Push**:
-  - Android app via FCM. The FCM access token is cached for an hour, because signing a new one
+  - Native Android app via FCM. The FCM access token is cached for an hour, because signing a new one
     each time is CPU-heavy.
   - Web push for the installable web app.
   - The payload is just a notice ID and a generic text. The inbox is the source of truth.
-- **Offline**: only attendance. Marks are queued in the app with idempotency keys and synced
-  later.
+- **Offline**: only attendance. On Android, marks are stored on the phone and synced in the
+  background with idempotency keys. On the web (iPhone), a small service worker queues them.
 - **Receipts**: an HTML page with a print stylesheet. No PDF service.
 
 ## 6. Sign-in

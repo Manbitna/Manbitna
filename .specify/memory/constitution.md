@@ -159,8 +159,10 @@ the stack favours few moving parts, strong compile-time checks and no servers to
   subrequests. Target for common requests: at most 5 ms of CPU and 5 database round trips.
 - Work that cannot fit (push and email fan-out, imports, exports) MUST run through queues in
   small, idempotent chunks, or in the browser.
-- Teacher and family screens MUST load at most 150 KB of compressed JavaScript on first visit
-  and become usable within 3 seconds on a low-end Android phone over a slow mobile connection.
+- Web pages MUST ship at most 30 KB of compressed JavaScript (htmx included) and become usable
+  within 2 seconds on a low-end Android phone over a slow mobile connection.
+- The Android app MUST open to a usable home screen within 2 seconds on a low-end phone, and its
+  download MUST stay under 15 MB.
 
 **Backend**
 
@@ -182,12 +184,20 @@ the stack favours few moving parts, strong compile-time checks and no servers to
 
 **Clients**
 
-- A web app and a mobile app from day one, built from ONE codebase: a Svelte single-page app
-  served as static assets by Cloudflare and packaged with Capacitor as an Android app.
-- During the pilot, iPhone users use the installable web app with web push. An iOS store app is
-  added when a paying school justifies the Apple developer fee.
-- API contracts are written as OpenAPI before implementation (the `contracts/` of
-  `/speckit-plan`); the web app uses types generated from them.
+- A web app and a native Android app from day one. Business logic lives once, in the Rust
+  crates; each client only presents it.
+- **Web (chosen for speed)**: HTML rendered by the Rust Worker with Askama templates, htmx for
+  in-page updates, and small plain-JavaScript islands only where needed (timetable editing,
+  offline register, web push). No front-end framework and no JavaScript build step. Pages call
+  the domain crates directly; likely next pages are preloaded with Speculation Rules.
+- **Android**: native Kotlin with Jetpack Compose. Registers work offline (stored on the phone,
+  synced in the background); push through Firebase Cloud Messaging.
+- **iPhone**: the iOS app is deferred. Meanwhile iPhone users use the web app, installable on
+  the home screen with web push. An iOS app is added when a paying school justifies it.
+- **API contract**: the Android app talks to a JSON API described in OpenAPI, written before
+  implementation (the `contracts/` of `/speckit-plan`); the Android client is generated from it.
+- **Translations**: one catalog (Fluent) is the single source of Arabic and other strings for
+  both the web pages and the Android app.
 - Receipts are rendered as HTML and printed from the browser; no server-side PDF generation in
   the pilot.
 
@@ -243,4 +253,4 @@ the stack favours few moving parts, strong compile-time checks and no servers to
 - Compliance is reviewed at each plan's Constitution Check and at code review. Unjustified
   complexity or an unjustified principle violation blocks merge.
 
-**Version**: 1.1.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-11-30
+**Version**: 1.2.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-11-30
