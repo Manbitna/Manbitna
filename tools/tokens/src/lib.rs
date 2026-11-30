@@ -9,6 +9,7 @@ pub mod check;
 pub mod colour;
 pub mod derive;
 pub mod font;
+pub mod gen_components_css;
 pub mod gen_css;
 pub mod gen_icons;
 pub mod gen_kotlin;

@@ -722,7 +722,7 @@ fn build_then_verify_passes_and_matches_the_committed_files() {
     let dir = scratch("build-verify");
     assert!(tokens::run_verify(&dir).unwrap().len() > 70, "nothing built yet: everything is missing");
     let written = tokens::run_build(&dir).unwrap();
-    assert_eq!(written.len(), 3 + 1 + 71);
+    assert_eq!(written.len(), 3 + 1 + 71 + 1); // tokens.css, generated.rs, Tokens.kt; sprite; 71 drawables; components.css
     assert!(tokens::run_verify(&dir).unwrap().is_empty());
     // Idempotent.
     assert!(tokens::run_build(&dir).unwrap().is_empty());

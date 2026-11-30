@@ -84,5 +84,6 @@ pub fn generate_all(root: &Path, cat: &Catalog, tokens: &Tokens) -> Result<Vec<(
         (KOTLIN_PATH.to_string(), crate::gen_kotlin::generate(&ctx)?),
     ];
     out.extend(crate::gen_icons::generate(root, tokens)?);
+    out.push(crate::gen_components_css::generate(root)?);
     Ok(out)
 }

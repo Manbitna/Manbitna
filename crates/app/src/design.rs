@@ -661,6 +661,8 @@ pub struct SnapshotAssets {
     pub tokens_css: String,
     pub base_css: String,
     pub design_css: String,
+    /// The generated bundle `static/css/components.css`.
+    pub components_css: String,
     /// Base64 of `static/fonts/readex-pro.woff2`.
     pub readex_woff2_b64: String,
     /// Base64 of `static/fonts/rubik.woff2`.

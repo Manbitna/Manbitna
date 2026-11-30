@@ -43,6 +43,7 @@ fn snapshot(root: &Path, out: &Path) -> Result<(), String> {
         tokens_css: read_text(root, "static/css/tokens.css")?,
         base_css: read_text(root, "static/css/base.css")?,
         design_css: read_text(root, "static/css/design.css")?,
+        components_css: read_text(root, "static/css/components.css")?,
         readex_woff2_b64: b64("static/fonts/readex-pro.woff2")?,
         rubik_woff2_b64: b64("static/fonts/rubik.woff2")?,
     };
