@@ -1,0 +1,49 @@
+# AGENTS.md
+
+Instructions for every AI coding agent (and human) working in this repository.
+
+## The rule: everything goes through Spec Kit
+
+This repo uses [GitHub Spec Kit](https://github.com/github/spec-kit). No feature, behaviour change,
+schema change or new dependency is made without a spec and a plan. Before doing anything:
+
+1. Read the constitution: `.specify/memory/constitution.md`.
+2. Find the feature in `specs/` (index: `specs/README.md`).
+3. Run the Spec Kit step that matches where the feature is:
+
+| Situation | Step |
+|---|---|
+| New capability, or a change to how the product behaves | `/speckit-specify` (or amend the existing `spec.md` first) |
+| `spec.md` still has `[NEEDS CLARIFICATION]` markers | `/speckit-clarify` |
+| No `plan.md` yet | `/speckit-plan` |
+| No `tasks.md` yet | `/speckit-tasks`, then `/speckit-analyze` |
+| Building | `/speckit-implement`, only for tasks listed in `tasks.md` |
+| Changing a project-wide principle | `/speckit-constitution` |
+| Bug | If the spec covers the behaviour, fix it with a test and cite the requirement (e.g. `FR-012`). If the spec is silent or wrong, amend the spec first. |
+
+If someone asks you to "just add X", name the Spec Kit step it needs and do that step first.
+The only exceptions are typo or link fixes in docs.
+
+In Claude Code the steps are skills (`/speckit-specify` …). Other agents: follow the same
+instructions in `.claude/skills/speckit-*/SKILL.md`.
+
+## Non-negotiables (summary of the constitution)
+
+- Arabic first, RTL by default. No hard-coded user-facing strings.
+- One school = one tenant. Never read or combine data across schools.
+- Access comes from verified relationships and explicit grants, re-checked at read time.
+- Never rewrite history: corrections are new records with actor, time and reason.
+- Money is integer amounts in a ledger; teacher pay is independent of tuition.
+- Fictional data only in the repo, tests, demos and screenshots. No secrets in the repo.
+
+## Repository map
+
+- `.specify/`: Spec Kit constitution, templates and scripts
+- `specs/NNN-feature/`: spec, checklist, and later plan, data model, contracts and tasks
+- `docs/`: original product brief, director brief, technical brainstorm (background input)
+- `demo/`: clickable walkthrough prototype (fictional data, not production code)
+- `brand/`: logos, colours, fonts
+
+## Commits
+
+Reference the feature and requirement, e.g. `feat(004): mark remaining present (FR-014)`.

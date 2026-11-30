@@ -1,0 +1,260 @@
+# Feature Specification: Staff, Groups and Weekly Timetable
+
+**Feature Branch**: `003-staff-groups-timetable`
+
+**Created**: 2026-11-30
+
+**Status**: Draft
+
+**Input**: Converted from `docs/Manbitna-Product-Spec.md` sections "Staff and groups ·
+المعلّمون والمجموعات" and "Weekly timetable · الجدول الدراسي", plus the Arabic director brief
+("البيانات التي يقوم عليها الجدول"). Founder request: "the list of teachers; the groups, their
+schedules etc."
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - Set up the school year, programmes and rooms (Priority: P1)
+
+The administrator defines the academic year and its terms, teaching days, school holidays and
+closures, the programmes the school runs (e.g. full-time classes, Arabic, Qur'an memorisation), and
+the rooms. Labels are the school's own words.
+
+**Why this priority**: Groups and timetables cannot exist without terms, teaching days and rooms.
+
+**Independent Test**: Create an academic year with three terms, two holidays, Friday–Saturday
+weekend, two programmes and four rooms; verify they are available when creating groups and slots.
+
+**Acceptance Scenarios**:
+
+1. **Given** the school's weekend is Friday and Saturday, **When** the administrator creates
+   recurring slots, **Then** weekend days are not offered unless the school marks them as teaching
+   days for a programme.
+2. **Given** a holiday from 10 to 14 March, **When** the timetable is published, **Then** no
+   sessions are scheduled on those days.
+
+---
+
+### User Story 2 - Maintain the staff directory (Priority: P1)
+
+The administrator keeps a directory of teachers and other staff: name, contact details (visible to
+authorised staff only), active dates, roles, teaching assignments and weekly availability. Finance
+manages compensation privately (feature 007); it is never shown in the directory.
+
+**Why this priority**: Timetables, cover and pay all refer to staff records.
+
+**Independent Test**: Add three teachers with different availability; verify the directory shows
+their assignments and availability, and that a teacher without contact permission cannot see
+colleagues' phone numbers.
+
+**Acceptance Scenarios**:
+
+1. **Given** a teacher's employment ends on 31 January, **When** the office plans February,
+   **Then** the teacher is not offered for new sessions after that date, and past sessions still
+   show their name.
+2. **Given** a teacher available only Sunday–Tuesday mornings, **When** the office assigns them a
+   Wednesday slot, **Then** the system warns that it is outside their availability.
+
+---
+
+### User Story 3 - Create groups and place students in them (Priority: P1)
+
+A group belongs to a programme and a term and carries a label the school chooses, such as
+"Arabic beginners" or "حلقة المراجعة". The administrator assigns one or more teachers to a group
+and adds students with an effective start date. A student may attend several groups without being
+enrolled twice. Moving a student changes membership from a date forward only.
+
+**Why this priority**: Rosters for attendance and audiences for messages come from group
+memberships.
+
+**Independent Test**: Create an Arabic group and a Qur'an circle, add the same student to both, then
+move the student to a later Arabic group next month; verify current and future rosters and the
+unchanged history.
+
+**Acceptance Scenarios**:
+
+1. **Given** a learner attends Arabic on Saturday and a Qur'an circle on Wednesday, **When** they
+   move to a later Arabic group from next month, **Then** only future Saturday rosters change;
+   their Wednesday group, past attendance and posted charges remain attributable to the original
+   group.
+2. **Given** a group with a capacity set by the school, **When** adding a student would exceed it,
+   **Then** the administrator is warned and may override with a reason.
+
+---
+
+### User Story 4 - Draft, check and publish the weekly timetable (Priority: P1)
+
+The office builds recurring weekly slots: day, start and end time, group, teacher and room where
+relevant. Drafts stay with the office. The system blocks double-booking of a group, a room or a
+teacher, and flags students whose group memberships overlap in time. Before publishing, the office
+sees exactly whose schedules change (teachers, students, guardians). Publishing makes the
+timetable visible to everyone concerned.
+
+**Why this priority**: The published timetable drives the director's "today" view, attendance and
+cover; it is the backbone of the operating day.
+
+**Independent Test**: Draft a week for three groups; attempt a double-booking (blocked); create a
+student overlap (flagged); publish and verify each teacher and student sees only their sessions.
+
+**Acceptance Scenarios**:
+
+1. **Given** a teacher already teaches group A on Sunday 08:00–09:00, **When** the office drafts
+   group B with the same teacher at 08:30, **Then** the slot is blocked with an explanation.
+2. **Given** a draft change, **When** the office opens the publish preview, **Then** it lists the
+   affected teachers, groups and number of students and guardians.
+3. **Given** a draft not yet published, **When** a teacher or guardian looks at the timetable,
+   **Then** they still see the currently published version.
+
+---
+
+### User Story 5 - Handle one-off changes, holidays and cancellations (Priority: P2)
+
+The office changes a single session's room or time, cancels a session, adds a holiday, or applies a
+temporary timetable for a date range. Each change can be published on its own. Cancelled sessions
+drop out of expected attendance. Previously taught sessions and submitted registers are never
+altered by later edits.
+
+**Why this priority**: Day-to-day changes are frequent, but a plain weekly timetable already gives
+value without them.
+
+**Independent Test**: Move Wednesday's Arabic session to room 3, cancel Thursday's Qur'an session,
+and verify the teacher's and students' views, the expected registers and the unchanged past.
+
+**Acceptance Scenarios**:
+
+1. **Given** a session moved to room 3 for one Wednesday, **When** the change is published,
+   **Then** only that occurrence shows room 3; the following Wednesday shows the usual room.
+2. **Given** a cancelled session, **When** the director checks outstanding registers, **Then** that
+   session is not counted as missing.
+3. **Given** a recurring slot edited from next week, **When** anyone views last week, **Then** last
+   week's sessions and registers appear as they were.
+
+---
+
+### User Story 6 - Everyone sees their own timetable (Priority: P2)
+
+Teachers see their sessions for today and the week, including cover sessions (feature 004).
+Students and guardians see the child's schedule and changes. The director sees which groups meet
+today. All times are in the school timezone.
+
+**Why this priority**: Visibility is what makes the timetable useful outside the office.
+
+**Independent Test**: Sign in as a teacher, a student and a guardian and verify each sees the
+correct sessions for today and this week, including a one-off room change.
+
+**Acceptance Scenarios**:
+
+1. **Given** a published room change for tomorrow, **When** a guardian opens the child's schedule,
+   **Then** the change is visibly marked.
+2. **Given** a teacher on a phone, **When** they open their home, **Then** the next session's group,
+   time and room are shown first.
+
+---
+
+### Edge Cases
+
+- A teacher is assigned to two groups that meet at overlapping times in different rooms: blocked.
+- Two groups share a room at different campuses with the same room name: rooms are distinct per
+  campus.
+- A student is placed in two groups that overlap in time: flagged, not blocked (the school may
+  intend it, e.g. a pupil leaving early for a circle).
+- A term ends and a new term starts: groups do not automatically carry over; the office rolls
+  them forward deliberately (see feature 008 for term roll-over).
+- A daylight-saving or timezone change: sessions keep their local school time.
+- Ramadan or exam periods change daily hours for weeks: handled as a temporary timetable for a date
+  range (see FR-014).
+- A slot is deleted after sessions were taught: past sessions and registers remain.
+
+## Requirements *(mandatory)*
+
+### Functional Requirements
+
+**Calendar and structure**
+
+- **FR-001**: Administrators MUST be able to define academic years, terms (with dates), teaching
+  days, holidays and closures, per school.
+- **FR-002**: Administrators MUST be able to define programmes (school-chosen names) and enable or
+  disable them.
+- **FR-003**: Administrators MUST be able to define rooms (per campus where campuses exist).
+
+**Staff**
+
+- **FR-004**: System MUST keep a staff directory with name, contact details, active dates, roles,
+  teaching assignments and weekly availability.
+- **FR-005**: Staff contact details MUST be visible only to staff with the contact permission.
+- **FR-006**: System MUST support occasional or external substitute teachers as staff records with
+  limited active dates (used by feature 004).
+- **FR-007**: Staff compensation MUST NOT appear in the staff directory.
+
+**Groups and memberships**
+
+- **FR-008**: A group MUST belong to one programme and one term and have a school-chosen label, an
+  optional capacity and one or more assigned teachers with effective dates.
+- **FR-009**: Student memberships in groups MUST be effective-dated; a change applies from its
+  effective date forward and never alters past rosters, registers or charges.
+- **FR-010**: A student MUST be able to belong to several groups simultaneously.
+
+**Timetable**
+
+- **FR-011**: The office MUST be able to create recurring weekly slots (day, start, end, group,
+  teacher, optional room) in a draft that only the office sees.
+- **FR-012**: System MUST block double-booking of a group, a room or a teacher, and MUST flag
+  students whose memberships overlap in time.
+- **FR-013**: Before publication, system MUST show who is affected: teachers, groups and counts of
+  students and guardians.
+- **FR-014**: The office MUST be able to make one-off changes (room, time, teacher), cancel a
+  session, add a holiday, and apply a temporary timetable for a date range
+  [NEEDS CLARIFICATION: how does the founding school change its timetable during Ramadan or exam
+  periods — a uniform shift of all session times, a completely separate timetable for that
+  period, or ad-hoc daily changes?].
+- **FR-015**: Cancelled sessions MUST be excluded from expected attendance.
+- **FR-016**: Edits MUST preserve previously taught sessions and submitted registers unchanged.
+- **FR-017**: All times MUST be entered and displayed in the school's timezone.
+
+**Visibility**
+
+- **FR-018**: Teachers MUST see their own sessions (regular and cover) for today and the week.
+- **FR-019**: Students and authorised guardians MUST see the child's published schedule and marked
+  changes.
+- **FR-020**: The director MUST see which groups meet today and which sessions lack a teacher.
+
+### Key Entities
+
+- **Academic year / Term**: date ranges that structure groups, charges and reports.
+- **Calendar day exception**: holiday or closure affecting all or some programmes.
+- **Programme**: a school-defined offering (e.g. full-time class, Arabic, Qur'an circle).
+- **Room**: a teaching space, optionally within a campus.
+- **Staff member**: a person who works for the school, with active dates, roles, availability and
+  type (regular, occasional, external).
+- **Group**: a set of students in a programme and term with a school-chosen label and assigned
+  teachers.
+- **Group membership**: a student's effective-dated membership of a group.
+- **Teaching assignment**: a teacher's effective-dated assignment to a group.
+- **Timetable slot**: a recurring weekly time for a group, teacher and room, with draft/published
+  status and effective dates.
+- **Session**: a dated occurrence of a slot (or a one-off), with its actual teacher, room, time and
+  status (scheduled, changed, cancelled, taught).
+- **Timetable publication**: a recorded publication of changes with its affected audience.
+
+## Success Criteria *(mandatory)*
+
+### Measurable Outcomes
+
+- **SC-001**: The founding school's full weekly timetable is entered and published before pilot
+  launch, with zero double-bookings.
+- **SC-002**: An administrator changes tomorrow's timetable (one room change and one cancellation)
+  and publishes it in under 3 minutes without founder help.
+- **SC-003**: After publication, 100% of affected teachers and guardians with the app see the change
+  the next time they open it.
+- **SC-004**: In a test where a student moves group mid-term, 100% of past registers and charges
+  remain attributable to the original group.
+- **SC-005**: A teacher finds their next session (group, time, room) on a phone within 5 seconds of
+  opening the app.
+
+## Assumptions
+
+- The founding school uses a weekly recurring timetable; rotating (A/B week) timetables are out of
+  scope for the pilot.
+- The pilot has one campus; campuses are supported but not required.
+- Group capacity is advisory.
+- Teacher pay basis and amounts live in feature 007; absence and cover live in feature 004.
+- Notifications about published changes are sent through the inbox (feature 005).

@@ -1,0 +1,234 @@
+# Feature Specification: Family Tuition, Payments and Receipts
+
+**Feature Branch**: `006-family-tuition`
+
+**Created**: 2026-11-30
+
+**Status**: Draft
+
+**Input**: Converted from `docs/Manbitna-Product-Spec.md` section "Family tuition · الرسوم
+الدراسية", the tuition rows of the illustrative DA table, step 3 of "The day the pilot should
+handle", and the Arabic director brief ("مراجعة الرسوم والأجور قبل إقفال الشهر"). Founder request:
+"student tuition".
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - Set up what each family owes (Priority: P1)
+
+The finance officer creates charges for a child: what it is for, the term or month, the amount in
+the school's currency, the due date and the accountable payer (from the guardian links in feature
+002). They can split a charge into instalments, apply an approved discount or waiver, and enter
+opening balances carried over from before the platform. For a whole group or programme, they can
+generate the term's charges from a fee schedule and review them before posting.
+
+**Why this priority**: Nothing can be paid, receipted or followed up until charges exist.
+
+**Independent Test**: Create a 12,000 DA charge with a 2,000 DA approved discount for one child and
+generate a term's monthly charges for a group from a schedule; verify amounts, due dates and payers.
+
+**Acceptance Scenarios**:
+
+1. **Given** a 12,000 DA charge, **When** an approved 2,000 DA discount is applied, **Then** the
+   amount due is 10,000 DA and the discount shows its approver and reason.
+2. **Given** a fee schedule for a group, **When** finance generates charges, **Then** a preview lists
+   each child, payer, amount and due date before anything is posted.
+3. **Given** a child whose payer changes from next term (feature 002), **When** next term's charges
+   are generated, **Then** they are assigned to the new payer and earlier charges stay with the
+   former payer.
+
+---
+
+### User Story 2 - Record a payment at the desk and print a receipt (Priority: P1)
+
+A parent pays cash at the desk for a sibling. The finance officer records the payment with date,
+method (cash or transfer), reference and allocation to one or several of that payer's charges
+(possibly across siblings). The system issues a uniquely numbered, school-branded Arabic receipt and
+updates the payer's statement immediately.
+
+**Why this priority**: This is the most frequent money action at the founding school and the
+evidence families keep.
+
+**Independent Test**: Record a 4,000 DA cash payment against the 10,000 DA charge above; print the
+receipt; verify the receipt number, the school identity, the amount in the school's digit style and
+the 6,000 DA outstanding balance.
+
+**Acceptance Scenarios**:
+
+1. **Given** tuition of 12,000 DA, an approved discount of 2,000 DA and a payment of 4,000 DA,
+   **When** the statement is viewed, **Then** 6,000 DA is outstanding and the receipt is for
+   4,000 DA.
+2. **Given** a payer with two children, **When** a single payment is allocated across both
+   children's charges, **Then** one receipt lists both allocations.
+3. **Given** a printed receipt, **When** it is reprinted later, **Then** it keeps the original
+   receipt number and is marked as a copy.
+4. **Given** money arrives before finance knows what it is for, **When** recorded, **Then** it is
+   held as unapplied credit on the payer's account until allocated.
+
+---
+
+### User Story 3 - Correct a payment without rewriting history (Priority: P1)
+
+The finance officer discovers a payment was entered as 4,000 DA instead of 3,500 DA. They record a
+reversal of the original and a replacement payment, with a reason. Both references remain visible to
+finance; the family's statement shows the corrected balance. Refunds are recorded the same way.
+
+**Why this priority**: Cash errors happen weekly; trust in balances depends on traceable corrections
+(Constitution Principle V).
+
+**Independent Test**: Correct the 4,000 DA payment to 3,500 DA; verify 6,500 DA is outstanding, both
+receipt references are visible to finance, and the original receipt is marked reversed.
+
+**Acceptance Scenarios**:
+
+1. **Given** a 4,000 DA payment, **When** finance corrects it to 3,500 DA using a reversal and
+   replacement, **Then** 6,500 DA is outstanding and both references remain visible to finance.
+2. **Given** any reversal, **When** it is saved without a reason, **Then** the system refuses it.
+3. **Given** a payment in a closed period, **When** finance tries to reverse it, **Then** a recorded
+   approval is required (feature 007).
+
+---
+
+### User Story 4 - A payer sees their own statement and receipts (Priority: P2)
+
+In the parent app, a guardian who is a designated payer opens a statement listing the charges
+assigned to them, payments, receipts and remaining balance, and can view or download any receipt. A
+guardian who is not the payer for a child sees no amounts for that child unless explicitly allowed.
+
+**Why this priority**: Reduces desk visits and disputes; depends on Stories 1–3.
+
+**Independent Test**: Sign in as the payer and as the non-paying other parent; verify the first sees
+the statement and receipts, and the second sees nothing financial unless granted.
+
+**Acceptance Scenarios**:
+
+1. **Given** siblings with different payers, **When** payer A opens their statement, **Then** they
+   never see payer B's charges or transactions, including in search or notifications.
+2. **Given** a reversed receipt, **When** the payer views it, **Then** it is clearly marked as
+   reversed with a reference to its replacement.
+
+---
+
+### User Story 5 - Follow up dues and reconcile cash (Priority: P2)
+
+Finance filters charges by status (due, overdue, paid), term and family, sees outstanding balances,
+and reconciles cash and transfers separately for a date range (e.g. today's cash drawer). The
+director sees authorised balance summaries on their home.
+
+**Why this priority**: Month-end reconciliation depends on it, but day-one payments can be recorded
+without it.
+
+**Independent Test**: Record five cash and two transfer payments over two days; reconcile each method
+per day; verify totals and the overdue list.
+
+**Acceptance Scenarios**:
+
+1. **Given** cash and transfer payments today, **When** finance opens the daily reconciliation,
+   **Then** cash and transfers are totalled separately with the receipts behind each total.
+2. **Given** charges past their due date and not fully paid, **When** finance filters overdue,
+   **Then** exactly those charges appear with their payer.
+
+---
+
+### Edge Cases
+
+- A payment exceeds the outstanding balance: the excess becomes unapplied credit, never a negative
+  charge.
+- A waiver is applied to a charge that was already partly paid: the paid part remains; the
+  remaining balance is waived; refunds are a separate decision.
+- A child withdraws mid-term: future charges are cancelled or kept according to an approved
+  decision; past payments remain.
+- A guardian is the payer for one child but not for the sibling: they see only their own charges.
+- Two receipts are being printed at the same time at two desks: numbers stay unique and sequential
+  per school.
+- An opening balance is wrong after import: corrected with a linked adjustment and reason.
+- A transfer is recorded but later bounces: reversed with reason; the receipt is marked reversed.
+
+## Requirements *(mandatory)*
+
+### Functional Requirements
+
+**Charges**
+
+- **FR-001**: A charge MUST have a student, a description, a term or period, an amount in the school
+  currency, a due date and an accountable payer.
+- **FR-002**: Finance MUST be able to split a charge into instalments with their own amounts and due
+  dates [NEEDS CLARIFICATION: what is the founding school's fee unit and instalment rule — a
+  monthly fee per child, a term fee, an annual fee paid in instalments, and are there sibling
+  discounts or registration fees?].
+- **FR-003**: Finance MUST be able to generate a period's charges for a group or programme from a fee
+  schedule with a preview before posting.
+- **FR-004**: Discounts and waivers MUST record amount, reason and approver; who may approve them
+  MUST be a configurable permission [NEEDS CLARIFICATION: which discounts, waivers and corrections
+  does the director approve personally, and which are delegated to the finance officer?].
+- **FR-005**: Finance MUST be able to enter opening balances per payer and student with a reference
+  to their source.
+
+**Payments and receipts**
+
+- **FR-006**: Finance MUST be able to record a payment with date, method (cash or transfer),
+  reference, payer and amount.
+- **FR-007**: A payment MUST be allocated explicitly to one or more of the payer's charges, across
+  siblings if needed; any unallocated amount MUST be held as unapplied credit.
+- **FR-008**: Each payment MUST produce a receipt with a number that is unique and sequential within
+  the school, the school's name, logo, contact details and configured legal identifiers, the
+  payer, the allocations, and amounts in the school's digit style.
+- **FR-009**: Receipts MUST be immutable; a reprint MUST keep the original number and be marked as a
+  copy.
+- **FR-010**: Corrections MUST be recorded as a linked reversal (and, if needed, a replacement
+  payment or refund) with actor, date and reason; the original remains visible to finance.
+- **FR-011**: Receipts MUST be printable on standard office printers and shareable as a document,
+  with correct Arabic RTL layout.
+
+**Statements and follow-up**
+
+- **FR-012**: A payer MUST be able to see, in the app, their own charges, payments, receipts and
+  remaining balance, and nothing else.
+- **FR-013**: Non-paying guardians MUST NOT see amounts unless granted the "can see charges" flag for
+  that child (feature 002).
+- **FR-014**: Finance MUST be able to filter charges by status (due, overdue, paid, waived), term,
+  group and family.
+- **FR-015**: Finance MUST be able to reconcile cash and transfers separately for a date range, with
+  the receipts behind each total.
+- **FR-016**: Tuition data MUST be accessible only to people holding the tuition permission
+  (feature 001); teachers MUST never see family balances.
+- **FR-017**: Tuition events MUST have no effect on teacher pay records (feature 007).
+
+### Key Entities
+
+- **Fee schedule**: a reusable definition of amounts and due dates for a programme, group or term.
+- **Charge**: an amount owed for one student by one payer, with period, due date and status.
+- **Instalment**: a scheduled portion of a charge with its own due date.
+- **Discount / Waiver**: an approved reduction of a charge, with reason and approver.
+- **Opening balance**: an amount carried over from before the platform.
+- **Payment**: money received from a payer, with date, method and reference.
+- **Allocation**: the part of a payment applied to a specific charge or instalment.
+- **Unapplied credit**: received money not yet allocated.
+- **Receipt**: the immutable, numbered document issued for a payment.
+- **Reversal / Refund**: a linked record that cancels or returns a payment, with reason.
+- **Statement**: the payer's view of their charges, payments and balance at a date.
+
+## Success Criteria *(mandatory)*
+
+### Measurable Outcomes
+
+- **SC-001**: Balances for a sample of ten families (or all, if fewer) reconcile exactly with the
+  school's own records, including a discount, a partial payment and a reversal.
+- **SC-002**: Finance records a desk payment and hands over a printed Arabic receipt in under 2
+  minutes.
+- **SC-003**: Zero cases in the agreed checks where a payer sees another payer's charges or
+  transactions, including through search, receipts or notifications.
+- **SC-004**: 100% of receipts carry a unique number; no number is reused or skipped without a
+  recorded reason.
+- **SC-005**: Arabic-speaking school staff confirm the printed receipt's layout, digits and dates
+  are correct on an actual printed copy.
+
+## Assumptions
+
+- The pilot records cash and bank transfers made outside the platform; online payment is out of
+  scope.
+- The founding school's currency is Algerian dinars (DA, دج) without fractional units in practice;
+  the system still supports minor units for other currencies.
+- Legal identifiers on receipts (e.g. registration numbers) are free-text school settings; the
+  school confirms which ones its receipts must carry.
+- Period close and post-close approvals are specified in feature 007.
+- Late fees and automatic penalties are out of scope for the pilot.

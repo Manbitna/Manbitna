@@ -4,7 +4,16 @@
 
 Manbitna is an Arabic-first school operations and communication platform for independent Islamic schools. The founding pilot is a full-time school in Algeria. Product domain: `manbitna.com`.
 
-## Product
+## Specifications (Spec Kit)
+
+Work in this repository follows [GitHub Spec Kit](https://github.com/github/spec-kit). Start with
+[AGENTS.md](AGENTS.md).
+
+- [Feature specs and build order](specs/README.md): eight features from sign-in to school onboarding
+- [Constitution](.specify/memory/constitution.md): the project-wide rules every feature follows
+- [Technical brainstorm](docs/Technical-Brainstorm.md): draft architecture options and open decisions
+
+## Product brief (background)
 
 - [Editable product specification](docs/Manbitna-Product-Spec.md)
 - [Product specification for review (PDF)](docs/Manbitna-Product-Spec.pdf)
