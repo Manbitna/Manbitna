@@ -289,6 +289,6 @@ School 1─* SupportGrant *─1 PlatformOperator(Account)
 School 1─* AuditEvent
 ```
 
-Features 002 and 003 add `students` and `guardian_links` (child chooser, sibling rules), and
-`staff`, `teaching_assignments` and `cover_assignments` (teacher reach). They plug into
+Feature 002 adds `students` and `guardian_links` (child chooser, sibling rules), 003 adds `staff`
+and `teaching_assignments`, and 004 adds `cover_assignments` (teacher reach). They plug into
 `domain::policy` without changing this model.
