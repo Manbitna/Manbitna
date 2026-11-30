@@ -56,7 +56,8 @@ calendar). Columns of numbers use tabular figures.
 - Content survives 200% text size.
 
 **Per-client API notation.** Web macros are written `ui::name(args)` and called as
-`{% call ui::name(...) %}`. Android composables are `MbName(params)`. Parameters marked `?` are
+`{{ group::name(...) }}` (Askama 0.16); `{% call() group::name(...) %}…{% endcall %}` only for macros
+that wrap content, such as the bottom sheet. Android composables are `MbName(params)`. Parameters marked `?` are
 optional.
 
 ---
@@ -357,14 +358,16 @@ optional.
   on `bg`.
 - **Variants**: the attendance statuses (fixed colours); `neutral` (`fg2`) for workflow states
   such as مسودة or مغلق.
-- **Rule**: never colour without the word.
+- **Rule**: never colour without the word. The `unmarked` chip draws its border and icon in
+  `unmarked` (stone, a boundary colour) and its word in `fg2`, because stone is too light for text.
 - **Web**: `ui::status(kind, label)`. **Android**: `MbStatusChip(kind, label)`.
 
 ### 25. Count badge · عدّاد
 
 - **Use**: Unread counts on tabs, icons and inbox rows.
-- **Anatomy**: pill, min 18 px, `second_ui` fill, white `caption` digits; "99+" above 99. A dot
-  variant (8 px) marks something new without a count.
+- **Anatomy**: pill, min 18 px, `main` fill with `on_main` `caption` digits; "99+" above 99. A dot
+  variant (8 px, `second_ui`) marks something new without a count. (White digits on `second_ui`
+  fail 4.5:1 for several palettes and in dark mode, so the count uses the main colour.)
 - **Accessibility**: announced with its parent, e.g. "الرسائل، 3 غير مقروءة".
 - **Web**: `ui::badge(count?)`. **Android**: `MbBadge(count = null)`.
 
@@ -499,7 +502,7 @@ optional.
 
 - **Use**: Any list or screen with nothing to show (FR-027).
 - **Anatomy**:
-  - The Manbitna icon outline (48, `line`) or a relevant icon.
+  - The Manbitna icon outline (48, `stone`) or a relevant icon. (`line` is too faint to see.)
   - One line of text (`body`).
   - An optional second line (`small`, `fg2`).
   - An optional primary or quiet action.
@@ -530,7 +533,8 @@ optional.
 
 - **Placement**: under the page header and next to the submit button; announced politely when
   it changes.
-- **Web**: `ui::sync_state(state, time?)`. **Android**: `MbSyncIndicator(state, time)`.
+- **Web**: `ui::sync_state(state, text)`, where `text` is the full sentence from the catalog,
+  including the time, so word order and digits follow the locale and school. **Android**: `MbSyncIndicator(state, time)`.
 
 ### 40. Field message · رسالة الحقل
 
