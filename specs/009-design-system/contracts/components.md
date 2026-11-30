@@ -55,9 +55,9 @@ calendar). Columns of numbers use tabular figures.
 - Nothing is conveyed by colour alone.
 - Content survives 200% text size.
 
-**Per-client API notation.** Web macros are written `ui::name(args)` and called as
-`{{ group::name(...) }}` (Askama 0.16); `{% call() group::name(...) %}…{% endcall %}` only for macros
-that wrap content, such as the bottom sheet. Android composables are `MbName(params)`. Parameters marked `?` are
+**Per-client API notation.** Web macros are written `ui::name(args)`. With Askama 0.16 they are called as
+`{% call group::name(...) %}{% endcall %}`, or as `{{ group::name(...) }}` where that compiles;
+macros that wrap content (such as the bottom sheet) use `{% call() group::name(...) %}…{% endcall %}`. Android composables are `MbName(params)`. Parameters marked `?` are
 optional.
 
 ---
@@ -116,7 +116,9 @@ optional.
   - `text`;
   - `ltr` (email, phone, ID, URL: forced LTR, `mono` for IDs, start-aligned to the left);
   - `number` (accepts Arabic-Indic digits and stores ASCII);
-  - `amount` (number plus currency suffix from the school setting, tabular digits).
+  - `amount` (number plus currency suffix from the school setting, tabular digits);
+  - `time` (time of day for timetables, feature 003: native time input in 5-minute steps, LTR,
+    tabular digits; the value is always `HH:MM`).
 - **States**:
   - `focus`: 2 px `main` border.
   - `error`: 2 px `absent` border plus the message.
@@ -145,7 +147,7 @@ optional.
 - **Use**: The 6-digit email sign-in code (feature 001).
 - **Anatomy**: label; six boxes (42×50) laid out LTR even in Arabic; resend link with countdown.
 - **Behaviour**:
-  - Typing advances to the next box; backspace goes back.
+  - It is one input drawn as six boxes, so typing naturally moves on and backspace goes back.
   - Pasting fills all six boxes.
   - Arabic-Indic digits are accepted and converted.
   - The code submits automatically when complete.
@@ -246,7 +248,10 @@ optional.
     undoable via a toast (#34).
 - **Accessibility**: radio-group semantics, named with the pupil's name, e.g. "أمين بن علي،
   الحضور: غائب".
-- **Web**: `ui::attendance(student_id, name, mark?)` (radios; the offline island queues changes).
+- **Labels**: the four words come from the caller, so a school that renames its marks (004
+  FR-013) shows its own words; shapes and colours never change.
+- **Web**: `ui::attendance(student_id, name, mark?, legend, words)` (radios; the offline island
+  queues changes).
 - **Android**: `MbAttendanceControl(mark, onMark, enabled = true)`.
 
 ### 15. Branding picker · اختيار هوية المدرسة
@@ -545,3 +550,16 @@ optional.
   name@example.com".
 - **Web**: rendered by the field macro, with an `id` linked through `aria-describedby`.
   **Android**: part of `MbTextField` and its siblings (`supportingText` semantics).
+
+### 41. File picker · اختيار ملف
+
+- **Use**: Choosing a file to upload, such as a roster import (feature 002) or a school logo
+  (feature 001).
+- **Anatomy**: label; a secondary button «اختيار ملف» and the chosen file's name (LTR isolate)
+  with its size; help text listing the accepted types and the maximum size; error (#40).
+- **States**: `rest`, `focus`, `chosen`, `error` (wrong type or too large, checked before upload
+  and again by the server), `disabled`.
+- **Accessibility**: a real `<input type="file">` with its label, so screen readers and keyboards
+  work without the island.
+- **Web**: `ui::file_picker(name, label, accept, help?)`. **Android**: `MbFilePicker(label, accept,
+  onPicked)`, using the system document picker (or the Photo Picker for images).

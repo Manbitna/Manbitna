@@ -171,7 +171,7 @@ suites green; RTL details correct.
 - [ ] T063 [US2] Component pages in `crates/app/templates/design/components/*.html` (one per group, every component in every state) and the matching Showcase screens in `android/app/src/debug/java/com/manbitna/app/showcase/` (web done for every group; Android Showcase pending SDK)
 
 **Checkpoint**: the parity checker is green, the visual suites have approved baselines, and
-`/design` and the Showcase cover all 40 components.
+`/design` and the Showcase cover all 41 components.
 
 ---
 
@@ -264,6 +264,7 @@ one master.
 - [ ] T083 Arabic-speaking staff review of `/design` in both typefaces, with findings fixed and recorded in `specs/009-design-system/checklists/arabic-review.md` (D16, SC-006)
 - [ ] T084 Re-render `design/reference-snapshot/index.html` (components, dark mode, school look), republish it to the founder's review page and retire the outdated proposal page
 - [ ] T085 Run every scenario of `specs/009-design-system/quickstart.md` (D1–D16) and record the results in `specs/009-design-system/checklists/validation.md`
+- [ ] T086 File picker (#41), requested by 002 (roster import) and 001 (logo): web macro in `crates/app/templates/components/inputs.html` with styles in `static/css/components/inputs.css` and its `/design` specimen, Android `MbFilePicker` in `android/app/src/main/java/com/manbitna/app/ui/components/Inputs.kt`
 
 ---
 

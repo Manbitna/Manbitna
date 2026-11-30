@@ -78,7 +78,7 @@ native Android app.
 
 **Scale/Scope**:
 - 8 palettes, 2 typefaces, ~70 foundation values.
-- 40 components (see [contracts/components.md](contracts/components.md)).
+- 41 components (see [contracts/components.md](contracts/components.md)).
 - ~60 icons, 16 brand asset entries (see [contracts/brand-assets.md](contracts/brand-assets.md)).
 
 ## Constitution Check
