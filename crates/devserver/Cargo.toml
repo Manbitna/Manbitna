@@ -3,5 +3,11 @@ name = "devserver"
 version = "0.1.0"
 edition.workspace = true
 publish.workspace = true
+description = "Native binary: the app Router plus static/ on localhost:8787, and the design snapshot command."
 
 [dependencies]
+app = { path = "../app" }
+axum = { version = "0.8", default-features = false, features = ["tokio", "http1"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
+tower-http = { version = "0.7", default-features = false, features = ["fs"] }
+base64 = "0.22"

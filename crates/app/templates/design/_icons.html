@@ -1,0 +1,14 @@
+{# Icons reference (T028). The list is read from the generated sprite, so it cannot drift. #}
+<section id="icons" aria-labelledby="icons-h">
+  <h1 class="t-display" id="icons-h">الأيقونات</h1>
+  <p class="t-body">كل رموز <bdi class="ltr">icons.svg</bdi> ({{ icons.icons.len() }} أيقونة). تُعكس الأيقونات الاتجاهية ({{ icons.mirrored }}) في الاتجاه من اليمين إلى اليسار، وتحمل شارة «تُعكس». بقية الأيقونات لا تُعكس أبدًا.</p>
+  <ul class="icon-grid">
+    {% for i in icons.icons %}
+    <li class="icon-cell{% if i.mirror %} is-mirrored{% endif %}">
+      <svg class="icon icon-lg" aria-hidden="true"{% if i.mirror %} data-mirror="true"{% endif %}><use href="#i-{{ i.name }}"/></svg>
+      <bdi class="ltr t-mono">{{ i.name }}</bdi>
+      {% if i.mirror %}<span class="flag t-caption">تُعكس</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>

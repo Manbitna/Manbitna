@@ -1,0 +1,74 @@
+{
+  "rules": {
+    "property-disallowed-list": [
+      [
+        "left",
+        "right",
+        "margin-left",
+        "margin-right",
+        "padding-left",
+        "padding-right",
+        "border-left",
+        "border-right",
+        "border-left-color",
+        "border-right-color",
+        "border-left-style",
+        "border-right-style",
+        "border-left-width",
+        "border-right-width",
+        "border-top-left-radius",
+        "border-top-right-radius",
+        "border-bottom-left-radius",
+        "border-bottom-right-radius",
+        "scroll-margin-left",
+        "scroll-margin-right",
+        "scroll-padding-left",
+        "scroll-padding-right",
+        "overflow-x",
+        "overflow-y",
+        "min-width",
+        "max-width",
+        "min-height",
+        "max-height",
+        "width",
+        "height"
+      ],
+      {
+        "message": "Use logical properties (margin-inline-start, inset-inline-end, inline-size, …). Manbitna is right-to-left by default."
+      }
+    ],
+    "declaration-property-value-disallowed-list": [
+      {
+        "text-align": ["left", "right"],
+        "float": ["left", "right"],
+        "clear": ["left", "right"],
+        "resize": ["horizontal", "vertical"]
+      },
+      {
+        "message": "Use start/end (text-align: start, float: inline-start). Manbitna is right-to-left by default."
+      }
+    ],
+    "color-no-hex": [
+      true,
+      { "message": "Colours come from tokens (var(--mb-…)); hex literals live only in tokens.css." }
+    ],
+    "color-named": [
+      "never",
+      { "message": "Colours come from tokens (var(--mb-…)); named colours are not allowed." }
+    ],
+    "function-disallowed-list": [
+      ["rgb", "rgba", "hsl", "hsla", "hwb", "lab", "lch", "oklab", "oklch", "color"],
+      { "message": "Colours come from tokens (var(--mb-…)); colour functions live only in tokens.css." }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["static/css/tokens.css"],
+      "rules": {
+        "color-no-hex": null,
+        "color-named": null,
+        "function-disallowed-list": null
+      }
+    }
+  ]
+}

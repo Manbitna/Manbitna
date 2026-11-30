@@ -1,0 +1,63 @@
+{# Type reference (T028). The scale is read from the generated tokens.css; text is sample copy for
+   developers (see the note in _chrome.html). Vowel marks and both digit systems are deliberate. #}
+<section id="type" aria-labelledby="type-h">
+  <h1 class="t-display" id="type-h">الخط</h1>
+  <p class="t-body">السُّلَّم الطباعي بالخط الحالي للصفحة. بدّل الخط من النموذج لمقارنة «Readex Pro» و«Rubik». الأرقام في الجداول تستعمل الأشكال المتناسقة العرض.</p>
+
+  <h2 class="t-title">السُّلَّم</h2>
+  <ul class="ref-list">
+    {% for r in typo.scale %}
+    <li class="type-row">
+      <div class="type-meta">
+        <bdi class="ltr t-mono">{{ r.name }}</bdi>
+        <bdi class="ltr t-mono">{{ r.size }} / {{ r.line }} · {{ r.weight }}</bdi>
+        <span class="t-small">{{ r.use_ar }}</span>
+      </div>
+      {% if r.name == "mono" %}
+      <p class="{{ r.class }} ltr-block" dir="ltr">INV-2026-0042 · AB12CD34 · a.benali@school.example</p>
+      {% else %}
+      <p class="{{ r.class }}">مَدْرَسَةُ السِّدْرِ: سَجِّلِ الحُضُورَ قَبْلَ بِدَايَةِ الحِصَّةِ ٠١٢٣٤٥٦٧٨٩</p>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+
+  <h2 class="t-title">نص عربي مُشكَّل</h2>
+  <p class="t-body">يُرْجَى مِنَ الأَوْلِيَاءِ الاطِّلَاعُ عَلَى الإِشْعَارِ الجَدِيدِ قَبْلَ يَوْمِ الخَمِيسِ، وَتَأْكِيدُ الحُضُورِ عَبْرَ الصَّفْحَةِ الرَّئِيسَةِ. وَيُمْكِنُ لِلْمُعَلِّمِ أَنْ يَفْتَحَ حِصَّةَ تَعْوِيضٍ مِنْ هَاتِفِهِ.</p>
+  <p class="t-small">تَنْبِيهٌ: تَظْهَرُ الحَرَكَاتُ فَوْقَ الحُرُوفِ وَتَحْتَهَا دُونَ تَدَاخُلٍ مَعَ السَّطْرِ الَّذِي قَبْلَهَا.</p>
+
+  <h2 class="t-title">نظاما الأرقام</h2>
+  <div class="digits">
+    <div>
+      <span class="t-caption">أرقام عربية-هندية</span>
+      <p class="t-heading tnum">٠ ١ ٢ ٣ ٤ ٥ ٦ ٧ ٨ ٩</p>
+      <p class="t-body tnum">١٬٢٣٤٫٥٠ دج · <bdi class="ltr">٣٠/١١/٢٠٢٦</bdi> · <bdi class="ltr">٠٥٥٥&#x200E; ١٢&#x200E; ٣٤&#x200E; ٥٦</bdi>{# LRM after each group: Arabic-Indic digits are bidi class AN, so the spaces would otherwise resolve right-to-left and reverse the groups #}</p>
+    </div>
+    <div>
+      <span class="t-caption">أرقام غربية</span>
+      <p class="t-heading tnum">0 1 2 3 4 5 6 7 8 9</p>
+      <p class="t-body tnum">1,234.50 دج · <bdi class="ltr">30/11/2026</bdi> · <bdi class="ltr">0555 12 34 56</bdi></p>
+    </div>
+  </div>
+  <p class="t-small">عمودان بأرقام متناسقة العرض:</p>
+  <table class="tnum-table">
+    <caption class="t-caption">أرصدة تجريبية</caption>
+    <tbody>
+      <tr><th scope="row">أ</th><td>١١١٫١١ دج</td><td>111.11 دج</td></tr>
+      <tr><th scope="row">ب</th><td>٨٨٨٫٨٨ دج</td><td>888.88 دج</td></tr>
+      <tr><th scope="row">ج</th><td>١٬٠٠٠٫٠٠ دج</td><td>1,000.00 دج</td></tr>
+    </tbody>
+  </table>
+
+  <h2 class="t-title">الخطّان جنبًا إلى جنب</h2>
+  <div class="faces">
+    {% for f in typo.faces %}
+    <div class="face {{ f.2 }}">
+      <bdi class="ltr t-mono">{{ f.0 }}</bdi>
+      <p class="t-title">{{ f.1 }}</p>
+      <p class="t-body">تَعَلَّمِ القِرَاءَةَ وَالكِتَابَةَ كُلَّ يَوْمٍ ١٢٣٤٥ 12345</p>
+      <p class="t-small">مدرسة السدر الابتدائية · الصف الثالث · حصة القراءة</p>
+    </div>
+    {% endfor %}
+  </div>
+</section>

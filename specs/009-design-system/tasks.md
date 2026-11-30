@@ -43,8 +43,8 @@ Repository root, as in [plan.md](plan.md) → Project Structure:
 - [x] T004 [P] Copy the selected Lucide icons (about 60; research R4) into `design/icons/*.svg` with `design/icons/LICENSE` (ISC). List each in `design/tokens.json` `icons[]` with its `mirror` flag
 - [x] T005 [P] Add the Readex Pro and Rubik variable font sources with `design/fonts/OFL.txt` under `design/fonts/` (research R3)
 - [ ] T006 [P] Create the Android project in `android/`: Gradle with Kotlin 2.x, Compose, `minSdk 26`, latest `targetSdk`, package `com.manbitna.app`, `supportsRtl="true"`, Arabic default locale via the per-app language config (001 research R11)
-- [ ] T007 Create `crates/app` (axum `Router`, Askama setup, `templates/` folder, static file serving hook) and `crates/devserver` (tokio binary serving the router and `static/` on `localhost:8787`)
-- [ ] T008 [P] Create the main CI workflow `.github/workflows/ci.yml` (001 T016 extends it): `cargo test --workspace`, `tokens check --previous` against the catalog of the commit before the push (`github.event.before`), `tokens verify`, the Playwright design suite, `./gradlew :app:verifyPaparazziDebug`, the budget report
+- [x] T007 Create `crates/app` (axum `Router`, Askama setup, `templates/` folder, static file serving hook) and `crates/devserver` (tokio binary serving the router and `static/` on `localhost:8787`)
+- [x] T008 [P] Create the main CI workflow `.github/workflows/ci.yml` (001 T016 extends it): `cargo test --workspace`, `tokens check --previous` against the catalog of the commit before the push (`github.event.before`), `tokens verify`, the Playwright design suite, `./gradlew :app:verifyPaparazziDebug`, the budget report
 
 ---
 
@@ -83,17 +83,17 @@ deliverable: the `/design` reference with foundations.
 
 ### Base layers
 
-- [ ] T023 [P] Write `static/css/base.css`: layers `reset`, `base`, `components`, `utilities`; type scale classes from data-model.md Type scale; logical properties only; focus ring; reduced-motion rule; tabular-figure utility
-- [ ] T024 [P] Add a stylelint config forbidding physical properties (`margin-left`, `left`, `text-align: left` …) and colour literals outside `tokens.css` in `.stylelintrc.json`
-- [ ] T025 Create the base Askama layout `crates/app/templates/layouts/base.html`: `<html lang dir data-palette data-typeface data-theme>` taken from layout variables (001 T057 fills them from the school row and the account), `@font-face` for both typefaces with `font-display: swap`, the CSS links, `<link rel="manifest" href="/manifest.webmanifest">`, the sprite inlined once, and a `speculationrules` script with nonce
+- [x] T023 [P] Write `static/css/base.css`: layers `reset`, `base`, `components`, `utilities`; type scale classes from data-model.md Type scale; logical properties only; focus ring; reduced-motion rule; tabular-figure utility
+- [x] T024 [P] Add a stylelint config forbidding physical properties (`margin-left`, `left`, `text-align: left` …) and colour literals outside `tokens.css` in `.stylelintrc.json`
+- [x] T025 Create the base Askama layout `crates/app/templates/layouts/base.html`: `<html lang dir data-palette data-typeface data-theme>` taken from layout variables (001 T057 fills them from the school row and the account), `@font-face` for both typefaces with `font-display: swap`, the CSS links, `<link rel="manifest" href="/manifest.webmanifest">`, the sprite inlined once, and a `speculationrules` script with nonce
 - [ ] T026 Create `MbTheme` in `android/app/src/main/java/com/manbitna/app/ui/theme/MbTheme.kt`: palette, typeface (`FontFamily` with `FontVariation.weight` 400–700), appearance, `LocalMbColors`, `LocalMbType`, `LocalMbSpacing`; RTL from locale; reduced motion from system settings
 
 ### First deliverable: `/design` foundations
 
-- [ ] T027 Add the `/design` routes (devserver and staging only, never production) in `crates/app/src/design.rs`, with query switches `palette`, `typeface`, `theme`
-- [ ] T028 Create the foundation pages in `crates/app/templates/design/`: `colours.html` (neutrals, status, all eight palettes with contrast figures from `crates/design`), `type.html` (scale in both typefaces, Arabic sample text, both digit systems), `space.html` (spacing, radius, lines, motion), `icons.html` (all icons, mirrored ones flagged)
+- [x] T027 Add the `/design` routes (devserver and staging only, never production) in `crates/app/src/design.rs`, with query switches `palette`, `typeface`, `theme`
+- [x] T028 Create the foundation pages in `crates/app/templates/design/`: `colours.html` (neutrals, status, all eight palettes with contrast figures from `crates/design`), `type.html` (scale in both typefaces, Arabic sample text, both digit systems), `space.html` (spacing, radius, lines, motion), `icons.html` (all icons, mirrored ones flagged)
 - [ ] T029 Create the debug Showcase activity skeleton with foundation screens in `android/app/src/debug/java/com/manbitna/app/showcase/ShowcaseActivity.kt`
-- [ ] T030 Render the `/design` foundation pages to `design/reference-snapshot/index.html` and publish that file as a private page for founder review (research R9)
+- [x] T030 Render the `/design` foundation pages to `design/reference-snapshot/index.html` and publish that file as a private page for founder review (research R9)
 
 **Checkpoint**: `tokens check` passes, generated files are committed and verified, and `/design`
 shows the foundations in both typefaces, light and dark, with any palette.

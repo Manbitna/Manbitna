@@ -1,0 +1,80 @@
+{# Space, shape and motion reference (T028). Every value is read from the generated tokens.css. #}
+<section id="space" aria-labelledby="space-h">
+  <h1 class="t-display" id="space-h">المسافات والأشكال</h1>
+  <p class="t-body">لا ظلال ولا تدرّجات في أي مكان: تُفصل الطبقات بالخطوط والستار فقط. كل الأحجام بالبكسل على الويب وبـ dp على أندرويد.</p>
+
+  <h2 class="t-title">المسافات</h2>
+  <ul class="ref-list">
+    {% for s in space.space %}
+    <li class="space-row">
+      <bdi class="ltr t-mono">space-{{ s.name }}</bdi>
+      <bdi class="ltr t-mono">{{ s.value }}</bdi>
+      <svg class="bar" width="{{ s.number }}" height="16" viewBox="0 0 {{ s.number }} 16" aria-hidden="true"><rect width="{{ s.number }}" height="16" fill="currentColor"/></svg>
+    </li>
+    {% endfor %}
+  </ul>
+
+  <h2 class="t-title">الاستدارة</h2>
+  <ul class="shapes">
+    {% for r in space.radius %}
+    <li>
+      <span class="shape r-{{ r.name }}" aria-hidden="true"></span>
+      <bdi class="ltr t-mono">radius-{{ r.name }}</bdi>
+      <bdi class="ltr t-mono">{{ r.value }}</bdi>
+    </li>
+    {% endfor %}
+  </ul>
+
+  <h2 class="t-title">الخطوط</h2>
+  <ul class="ref-list">
+    {% for l in space.lines %}
+    <li class="space-row">
+      <bdi class="ltr t-mono">{{ l.name }}</bdi>
+      <bdi class="ltr t-mono">{{ l.value }}</bdi>
+      <svg class="bar" width="160" height="{{ l.number }}" viewBox="0 0 160 {{ l.number }}" aria-hidden="true"><rect width="160" height="{{ l.number }}" fill="currentColor"/></svg>
+    </li>
+    {% endfor %}
+  </ul>
+
+  <h2 class="t-title">الأيقونات</h2>
+  <ul class="shapes">
+    {% for i in space.icon_sizes %}
+    {% if i.name != "stroke" %}
+    <li>
+      <svg class="icon icon-{{ i.name }}" aria-hidden="true"><use href="#i-calendar-days"/></svg>
+      <bdi class="ltr t-mono">icon-{{ i.name }}</bdi>
+      <bdi class="ltr t-mono">{{ i.value }}</bdi>
+    </li>
+    {% endif %}
+    {% endfor %}
+  </ul>
+  <p class="t-small">سُمك الخط في الأيقونات <bdi class="ltr t-mono">1.75</bdi> في كل الأحجام.</p>
+
+  <h2 class="t-title">الحركة</h2>
+  <p class="t-small">مرِّر المؤشر أو ركّز على المربعات لترى الانتقال. مع «تقليل الحركة» في الجهاز تصبح كل المدد صفرًا.</p>
+  <ul class="ref-list">
+    {% for m in space.motion %}
+    <li class="space-row">
+      <bdi class="ltr t-mono">{{ m.name }}</bdi>
+      <bdi class="ltr t-mono">{{ m.value }}</bdi>
+      {% if m.name == "dur-fast" %}<span class="motion motion-fast" tabindex="0" aria-hidden="true"></span>{% endif %}
+      {% if m.name == "dur-base" %}<span class="motion motion-base" tabindex="0" aria-hidden="true"></span>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+
+  <h2 class="t-title">التخطيط والأحجام</h2>
+  <ul class="ref-list">
+    {% for l in space.layout %}
+    <li class="space-row"><bdi class="ltr t-mono">{{ l.name }}</bdi><bdi class="ltr t-mono">{{ l.value }}</bdi></li>
+    {% endfor %}
+  </ul>
+  <p class="t-small">نقاط الانكسار: هاتف أقل من <bdi class="ltr t-mono">600</bdi>، لوحي <bdi class="ltr t-mono">600–1023</bdi>، سطح مكتب من <bdi class="ltr t-mono">1024</bdi>. الشريط الجانبي عند طرف البداية (اليمين بالعربية).</p>
+
+  <h2 class="t-title">الطبقات (z)</h2>
+  <ul class="ref-list">
+    {% for z in space.layers %}
+    <li class="space-row"><bdi class="ltr t-mono">z-{{ z.name }}</bdi><bdi class="ltr t-mono">{{ z.value }}</bdi></li>
+    {% endfor %}
+  </ul>
+</section>

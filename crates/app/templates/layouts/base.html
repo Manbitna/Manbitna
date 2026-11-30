@@ -1,0 +1,42 @@
+<!doctype html>
+{# Base layout (feature 009 T025). Variables come from `crate::layout::Layout` (field `layout`).
+   data-palette is absent outside a school; data-theme is absent when following the device.
+   Both typefaces are declared; the browser fetches only the one the page uses. #}
+<html lang="{{ layout.lang }}" dir="{{ layout.dir }}"{% if let Some(p) = layout.palette %} data-palette="{{ p }}"{% endif %} data-typeface="{{ layout.typeface }}"{% if let Some(t) = layout.theme %} data-theme="{{ t }}"{% endif %}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ layout.title }}</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="preload" href="{{ layout.font_url() }}" as="font" type="font/woff2" crossorigin>
+<style nonce="{{ layout.nonce }}">
+@font-face {
+  font-family: "Readex Pro";
+  src: url("/fonts/readex-pro.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Rubik";
+  src: url("/fonts/rubik.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+</style>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/base.css">
+{% block head %}{% endblock %}
+<script type="speculationrules" nonce="{{ layout.nonce }}">
+{"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">{{ layout.skip_label }}</a>
+{{ layout.sprite()|safe }}
+<main id="main">
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

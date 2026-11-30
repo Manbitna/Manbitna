@@ -1,0 +1,33 @@
+{# Developer reference chrome (feature 009 T027). The Arabic text in the /design templates is
+   sample and navigation copy for developers; /design is never served in production, so it is
+   outside the translation layer. #}
+<header class="ref-header">
+  <nav class="ref-nav" aria-label="صفحات المرجع">
+    <a href="/design{{ sw.query }}">الفهرس</a>
+    <a href="/design/colours{{ sw.query }}">الألوان</a>
+    <a href="/design/type{{ sw.query }}">الخط</a>
+    <a href="/design/space{{ sw.query }}">المسافات والأشكال</a>
+    <a href="/design/icons{{ sw.query }}">الأيقونات</a>
+  </nav>
+  <form class="ref-switches" method="get" action="{{ sw.action }}">
+    <label>
+      <span class="t-caption">اللوحة اللونية</span>
+      <select name="palette">
+        {% for o in sw.palettes %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>
+      <span class="t-caption">الخط</span>
+      <select name="typeface">
+        {% for o in sw.typefaces %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>
+      <span class="t-caption">المظهر</span>
+      <select name="theme">
+        {% for o in sw.themes %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="ref-button">تطبيق</button>
+  </form>
+</header>

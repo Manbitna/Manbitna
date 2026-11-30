@@ -1,0 +1,81 @@
+<!doctype html>
+{# Self-contained snapshot of the /design foundation pages (T030): CSS, fonts and icons inline,
+   plus one small script that switches palette, typeface and light/dark. Written by
+   `cargo run -p devserver -- snapshot <path>`. Sample Arabic text is developer copy, as in /design. #}
+<html lang="ar" dir="rtl" data-typeface="readex_pro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مرجع التصميم · لقطة</title>
+<style>
+@font-face { font-family: "Readex Pro"; src: url("data:font/woff2;base64,{{ assets.readex_woff2_b64 }}") format("woff2"); font-weight: 400 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Rubik"; src: url("data:font/woff2;base64,{{ assets.rubik_woff2_b64 }}") format("woff2"); font-weight: 400 700; font-style: normal; font-display: swap; }
+</style>
+<style>
+{{ assets.tokens_css|safe }}
+</style>
+<style>
+{{ assets.base_css|safe }}
+</style>
+<style>
+{{ assets.design_css|safe }}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#colours">انتقل إلى المحتوى</a>
+{{ sprite|safe }}
+<header class="ref-header snapshot-bar">
+  <nav class="ref-nav" aria-label="أقسام المرجع">
+    <a href="#colours">الألوان</a>
+    <a href="#type">الخط</a>
+    <a href="#space">المسافات والأشكال</a>
+    <a href="#icons">الأيقونات</a>
+  </nav>
+  <div class="ref-switches">
+    <label>
+      <span class="t-caption">اللوحة اللونية</span>
+      <select id="sw-palette">
+        <option value="">خارج المدارس (حبر)</option>
+        {% for p in palettes %}<option value="{{ p.0 }}">{{ p.1 }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>
+      <span class="t-caption">الخط</span>
+      <select id="sw-typeface">
+        <option value="readex_pro">Readex Pro</option>
+        <option value="rubik">Rubik</option>
+      </select>
+    </label>
+    <label>
+      <span class="t-caption">المظهر</span>
+      <select id="sw-theme">
+        <option value="">حسب الجهاز</option>
+        <option value="light">فاتح</option>
+        <option value="dark">داكن</option>
+      </select>
+    </label>
+  </div>
+</header>
+<main id="main" class="ref-page">
+<p class="t-small">لقطة ثابتة من صفحات <bdi class="ltr">/design</bdi> لمراجعة المؤسِّس، مولَّدة من ملفات الرموز نفسها. أرقام التباين محسوبة بالدالة نفسها التي تفحص الفهرس.</p>
+{% include "design/_colours.html" %}
+{% include "design/_type.html" %}
+{% include "design/_space.html" %}
+{% include "design/_icons.html" %}
+</main>
+<script>
+(function () {
+  var root = document.documentElement;
+  function bind(id, attr, keepEmpty) {
+    var el = document.getElementById(id);
+    el.addEventListener("change", function () {
+      if (el.value === "" && !keepEmpty) { root.removeAttribute(attr); } else { root.setAttribute(attr, el.value); }
+    });
+  }
+  bind("sw-palette", "data-palette");
+  bind("sw-typeface", "data-typeface", true);
+  bind("sw-theme", "data-theme");
+})();
+</script>
+</body>
+</html>

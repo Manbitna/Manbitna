@@ -1,0 +1,114 @@
+name: ci
+
+# Main CI (feature 009 T008). Feature 001 T016 extends it (database, access tests, Worker build).
+# Steps that need files which do not exist yet are skipped until those files appear:
+#   tests/e2e/design/ (Playwright), android/build.gradle.kts (Paparazzi), tools/tokens/src/budget.rs.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust:
+    name: rust and design tokens
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # tokens check compares with the catalog of the commit before the push
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: cargo test
+        run: cargo test --workspace
+
+      - name: tokens check (an id, once published, never disappears)
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          previous="$RUNNER_TEMP/previous-catalog.json"
+          if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] \
+             && git show "$BEFORE:design/catalog.json" > "$previous" 2>/dev/null; then
+            cargo run -q -p tokens -- check --previous "$previous"
+          else
+            echo "No catalog on the previous commit (or first push): plain check."
+            cargo run -q -p tokens -- check
+          fi
+
+      - name: tokens verify (generated files match a fresh build)
+        run: cargo run -q -p tokens -- verify
+
+      - name: wasm build (app and design must compile for Workers)
+        run: cargo build -p app -p design --target wasm32-unknown-unknown
+
+      - name: Budget report
+        run: |
+          if [ -f tools/tokens/src/budget.rs ]; then
+            cargo run -q -p tokens -- budget
+          else
+            echo "tools/tokens/src/budget.rs does not exist yet: skipped."
+          fi
+
+  stylelint:
+    name: stylelint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: stylelint (logical properties only, no colour literals outside tokens.css)
+        run: npx --yes stylelint@18.1.0 "static/css/**/*.css"
+
+  playwright-design:
+    name: playwright design suite
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Detect suite
+        id: suite
+        run: |
+          if [ -d tests/e2e/design ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; echo "tests/e2e/design/ does not exist yet: skipped."; fi
+      - if: steps.suite.outputs.present == 'true'
+        uses: dtolnay/rust-toolchain@stable
+      - if: steps.suite.outputs.present == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - if: steps.suite.outputs.present == 'true'
+        name: Run the design suite against the devserver
+        working-directory: tests/e2e/design
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test
+
+  paparazzi:
+    name: paparazzi
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Detect Android project
+        id: android
+        run: |
+          if [ -f android/build.gradle.kts ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; echo "android/build.gradle.kts does not exist yet: skipped."; fi
+      - if: steps.android.outputs.present == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - if: steps.android.outputs.present == 'true'
+        name: Verify Paparazzi screenshots
+        working-directory: android
+        run: ./gradlew :app:verifyPaparazziDebug
