@@ -1,0 +1,21 @@
+[package]
+name = "db"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+description = "Database access for Manbitna (feature 001): request context, audit trail and persons over tokio-postgres. Builds for wasm32-unknown-unknown (Cloudflare Workers) and natively."
+
+[dependencies]
+arabic = { path = "../arabic" }
+domain = { path = "../domain" }
+uuid = "1"
+serde_json = "1"
+
+# Native (tests, devserver, tools): the default tokio-postgres, with sockets.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+tokio-postgres = { version = "0.7", features = ["with-uuid-1", "with-serde_json-1"] }
+
+# Workers: no OS sockets; the `js` feature is the WebAssembly build (research R1). The Worker adapter
+# hands it a Hyperdrive socket through `Config::connect_raw`.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+tokio-postgres = { version = "0.7", default-features = false, features = ["js", "with-uuid-1", "with-serde_json-1"] }

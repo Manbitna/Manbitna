@@ -1,0 +1,37 @@
+//! `seed fixtures`: loads the fictional fixture schools (feature 001 T014).
+//!
+//! ```text
+//! DATABASE_URL_OWNER=postgres://manbitna_owner@localhost/manbitna cargo run -p seed -- fixtures
+//! ```
+//!
+//! Fictional data only. Never point this at a database that holds real school data.
+
+use std::process::ExitCode;
+
+#[tokio::main]
+async fn main() -> ExitCode {
+    match run().await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("seed: {e}");
+            ExitCode::from(1)
+        }
+    }
+}
+
+async fn run() -> seed::Result<()> {
+    let mut args = std::env::args().skip(1);
+    match args.next().as_deref() {
+        Some("fixtures") => {}
+        _ => return Err("usage: seed fixtures".into()),
+    }
+    let url = std::env::var("DATABASE_URL_OWNER")
+        .map_err(|_| "DATABASE_URL_OWNER is not set (a postgres:// URL of the owner role)")?;
+    let mut client = migrate::connect(&url).await?;
+    if seed::fixtures(&mut client).await? {
+        println!("seed: loaded the fixture schools sidr and nour");
+    } else {
+        println!("seed: the fixtures are already loaded; nothing changed");
+    }
+    Ok(())
+}

@@ -4,12 +4,16 @@ members = [
     "crates/design",
     "crates/arabic",
     "crates/domain",
+    "crates/db",
     "crates/i18n",
     "tools/i18n-export",
     "crates/app",
     "crates/devserver",
     "tools/tokens",
     "tools/brand",
+    "tools/migrate",
+    "tools/seed",
+    "tests/access",
 ]
 
 [workspace.package]

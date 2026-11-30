@@ -55,13 +55,13 @@ code and create staging; T009 is the runtime spike on it.
 - [ ] T010 Add `crates/domain`, `crates/arabic`, `crates/i18n`, `crates/db`, `crates/worker`, `tools/migrate`, `tools/seed`, `tools/i18n-export` and `tests/access` to the workspace in `Cargo.toml` (created by 009 T001)
 - [x] T011 [P] Create `.dev.vars.example` (`OTP_PEPPER`, `EMAIL_API_KEY=dev`, `APP_ORIGIN`) and add `.dev.vars` to `.gitignore`
 - [x] T012 [P] Create `locales/ar.ftl` (source), `locales/fr.ftl`, `locales/en.ftl` with the 001 strings (sign-in, invitations, role homes and empty states, errors, problem titles)
-- [ ] T013 [P] Implement `tools/migrate` (refinery over a direct Neon/Postgres connection as `manbitna_owner`, read from `DATABASE_URL_OWNER`; forward-only) in `tools/migrate/src/main.rs` (research R13)
-- [ ] T014 [P] Implement `tools/seed` in `tools/seed/src/main.rs` (research R14). It creates the fictional fixture schools:
+- [x] T013 [P] Implement `tools/migrate` (refinery over a direct Neon/Postgres connection as `manbitna_owner`, read from `DATABASE_URL_OWNER`; forward-only) in `tools/migrate/src/main.rs` (research R13)
+- [x] T014 [P] Implement `tools/seed` in `tools/seed/src/main.rs` (research R14). It creates the fictional fixture schools:
   - **مدرسة السدر**: palette `sidr`, Readex Pro, Africa/Algiers, DZD, Fri–Sat weekend, Western digits, Maghreb months.
   - **مدرسة النور**: palette `nour`, Rubik, Europe/Paris, EUR, Sat–Sun weekend, Arabic-Indic digits, Mashreq months.
   - **People**: a director per school; Amina (teacher and guardian at Sidr); Yusuf (staff in both schools); an operator.
 - [x] T015 [P] Implement `tools/i18n-export` (Fluent → `android/app/src/main/res/values-ar/strings.xml` with `<plurals>`, gender as suffixed keys, and a lint for unsupported constructs) in `tools/i18n-export/src/main.rs` (research R10)
-- [ ] T016 Extend the CI workflow `.github/workflows/ci.yml` (created by 009 T008): a Postgres 17 service, `migrate up`, `seed fixtures`, `cargo test --workspace`, the access suite, Playwright `tests/e2e`, Android unit tests
+- [x] T016 Extend the CI workflow `.github/workflows/ci.yml` (created by 009 T008): a Postgres 17 service, `migrate up`, `seed fixtures`, `cargo test --workspace`, the access suite, Playwright `tests/e2e`, Android unit tests
 
 ---
 
@@ -71,39 +71,39 @@ code and create staging; T009 is the runtime spike on it.
 
 ### Database
 
-- [ ] T017 Create the roles, schema and helpers in `migrations/0001_roles_and_helpers.sql`: roles `manbitna_owner` and `manbitna_app` (no `BYPASSRLS`, and removed from `neon_superuser` on Neon; research R15), the `btree_gist` and `pg_trgm` extensions (range constraints in 002–004; Arabic name search), schema `app`, `app.current_school_id()`, and every enumeration of data-model.md Enumerations
-- [ ] T018 Create `schools` and `campuses` in `migrations/0002_schools_campuses.sql`:
+- [x] T017 Create the roles, schema and helpers in `migrations/0001_roles_and_helpers.sql`: roles `manbitna_owner` and `manbitna_app` (no `BYPASSRLS`, and removed from `neon_superuser` on Neon; research R15), the `btree_gist` and `pg_trgm` extensions (range constraints in 002–004; Arabic name search), schema `app`, `app.current_school_id()`, and every enumeration of data-model.md Enumerations
+- [x] T018 Create `schools` and `campuses` in `migrations/0002_schools_campuses.sql`:
   - `schools` fields per data-model.md `School.slug`, `School.name_ar`, `School.status`, `School.timezone`, `School.currency`, `School.weekend_days`, `School.digit_system`, `School.month_names`, `School.calendar_display`, `School.default_language`, `School.enabled_languages`, `School.attendance_mode`, `School.palette_id`, `School.typeface`, `School.logo_object_key`, `School.phone_region`;
   - `campuses` per data-model.md `Campus.name`;
   - RLS with `FORCE`, and composite unique keys `(school_id, id)`.
-- [ ] T019 Create `persons`, `accounts` and `memberships` in `migrations/0003_people_memberships.sql`:
+- [x] T019 Create `persons`, `accounts` and `memberships` in `migrations/0003_people_memberships.sql`:
   - fields per data-model.md `Person.name_ar`, `Person.name_latin`, `Person.name_search` (generated with a `pg_trgm` GIN index), `Person.email`, `Account.email`, `Account.preferred_language`, `Membership.role`, `Membership.status`, `Membership.starts_on`, `Membership.ends_on`, `Membership.ended_reason`;
   - the uniqueness of non-ended memberships;
   - the deferred last-manager constraint trigger (FR-019).
-- [ ] T020 Create `invitations` and `permission_grants` in `migrations/0004_invitations_grants.sql`, with fields per data-model.md `Invitation.token_hash`, `Invitation.status`, `Invitation.expires_at`, `Invitation.queued_until`, `Permission grant.permission`, `Permission grant.reason`, `Permission grant.granted_by`, `Permission grant.ends_at`, `Permission grant.revoked_at`
-- [ ] T021 Create the global tables `auth_sessions`, `sign_in_codes` and `platform_operators` in `migrations/0005_global_auth.sql`, with fields per data-model.md `Session.token_hash`, `Session.last_seen_at`, `Session.expires_at`, `Session.idle_timeout`, `Session.revoked_at`, `Session.revoked_reason`, `One-time sign-in code.code_hmac`, `One-time sign-in code.expires_at`, `One-time sign-in code.attempts`, `One-time sign-in code.consumed_at`. No grants to `manbitna_app`
-- [ ] T022 Create `support_grants`, `audit_events` and `usage_daily` in `migrations/0006_support_audit_usage.sql`:
+- [x] T020 Create `invitations` and `permission_grants` in `migrations/0004_invitations_grants.sql`, with fields per data-model.md `Invitation.token_hash`, `Invitation.status`, `Invitation.expires_at`, `Invitation.queued_until`, `Permission grant.permission`, `Permission grant.reason`, `Permission grant.granted_by`, `Permission grant.ends_at`, `Permission grant.revoked_at`
+- [x] T021 Create the global tables `auth_sessions`, `sign_in_codes` and `platform_operators` in `migrations/0005_global_auth.sql`, with fields per data-model.md `Session.token_hash`, `Session.last_seen_at`, `Session.expires_at`, `Session.idle_timeout`, `Session.revoked_at`, `Session.revoked_reason`, `One-time sign-in code.code_hmac`, `One-time sign-in code.expires_at`, `One-time sign-in code.attempts`, `One-time sign-in code.consumed_at`. No grants to `manbitna_app`
+- [x] T022 Create `support_grants`, `audit_events` and `usage_daily` in `migrations/0006_support_audit_usage.sql`:
   - fields per data-model.md `Support grant.operator_account_id`, `Support grant.purpose`, `Support grant.ends_at` (≤ 7 days after start), `Audit event.action`, `Audit event.reason`, `Audit event.changes`, `Daily usage.metric`;
   - a trigger rejecting `UPDATE`/`DELETE` on `audit_events`.
-- [ ] T023 Create the security-definer entry functions of data-model.md "Database functions" in `migrations/0007_entry_functions.sql`: `app.request_sign_in_code`, `app.verify_sign_in_code`, `app.accept_invitation`, `app.begin_request`, `app.my_memberships`, `app.begin_operator_request`, `app.revoke_sessions`, `app.begin_job`, `app.active_school_ids`
+- [x] T023 Create the security-definer entry functions of data-model.md "Database functions" in `migrations/0007_entry_functions.sql`: `app.request_sign_in_code`, `app.verify_sign_in_code`, `app.accept_invitation`, `app.begin_request`, `app.my_memberships`, `app.begin_operator_request`, `app.revoke_sessions`, `app.begin_job`, `app.active_school_ids`
 
 ### Crates
 
 - [x] T024 [P] Implement `crates/domain/src/roles.rs` and `crates/domain/src/policy.rs`: the `Role` and `Permission` enums, the role-defaults table of data-model.md "Role defaults", and `can(actor, action, resource)`, with unit tests
 - [x] T025 [P] Implement `crates/arabic/src/lib.rs`: search normalisation (research R9/constitution I), digit formatting `arab`/`latn`, Maghreb/Mashreq/Egyptian month names, Hijri display via the Umm al-Qura table, with unit tests
 - [x] T026 [P] Implement `crates/i18n/src/lib.rs`: Fluent bundles embedding `locales/*.ftl`, Arabic plural and gender selectors, an Askama filter `t`, with unit tests for the six Arabic plural forms
-- [ ] T027 Implement `crates/db/src/context.rs` (transaction plus `app.begin_request` with `query_typed`, returning the actor; `begin_job` for system work), `crates/db/src/audit.rs` (`audit()` and `audit_many()` writing in the same transaction) and `crates/db/src/persons.rs` (`insert_person` and `update_person_names`, computing data-model.md `Person.name_search`; used by 002)
+- [x] T027 Implement `crates/db/src/context.rs` (transaction plus `app.begin_request` with `query_typed`, returning the actor; `begin_job` for system work), `crates/db/src/audit.rs` (`audit()` and `audit_many()` writing in the same transaction) and `crates/db/src/persons.rs` (`insert_person` and `update_person_names`, computing data-model.md `Person.name_search`; used by 002)
 - [ ] T028 Implement `crates/app/src/auth.rs` and `crates/app/src/http.rs`: cookie (`__Host-mb_session`) and bearer extractors; the Origin/`Sec-Fetch-Site` check on unsafe methods; CSP and security headers; problem-details errors with Fluent titles; context resolution for `/s/{slug}/{role}` and `/api/v1/m/{membershipId}`
 - [ ] T029 Implement the mail layer in `crates/app/src/mail.rs`: the `Mailer` port, a dev mailer (prints to the console), a Resend adapter, and the queue-backed invitation sender respecting the daily quota (data-model.md `Invitation.queued_until`, research R5). Email templates in `crates/app/templates/email/`, Arabic RTL from Fluent: the invitation carries the school's identity (name, logo or coloured icon, contacts) with the small Manbitna endorsement (FR-004); the sign-in code email is Manbitna's own, in ink
 - [ ] T030 Implement `crates/worker/src/lib.rs`: the fetch handler (Hyperdrive connection per request → `Extension<Arc<Client>>` → `app` router), the queue consumer for `EMAIL_QUEUE`, the scheduled handler with the job dispatch table in `crates/worker/src/schedule.rs` (research R16: every-tick jobs, and daily jobs at 02:00 UTC for quota release, code cleanup and `usage_daily`) and the R2 adapter
-- [ ] T031 Wire `crates/devserver/src/main.rs` to a local Postgres pool (deadpool-postgres) providing the same extension as the Worker
+- [x] T031 Wire `crates/devserver/src/main.rs` to a local Postgres pool (deadpool-postgres) providing the same extension as the Worker
 
 ### Access test harness
 
-- [ ] T032 Build the test harness in `tests/access/src/lib.rs`: migrate and seed a fresh database, plus helpers acting as any fixture membership through `app.begin_request`
-- [ ] T033 [P] Tenant isolation suite `tests/access/tests/tenant_isolation.rs`: every tenant table returns nothing of the other school and `schools` returns only the caller's row; `manbitna_app` has no `BYPASSRLS` and cannot `SET ROLE` to any role that has it (constitution II, V15)
-- [ ] T034 [P] Unset-context suite `tests/access/tests/no_context.rs`: with no `app.school_id`, every tenant table returns zero rows
-- [ ] T035 [P] Audit immutability test `tests/access/tests/audit_append_only.rs`: `UPDATE` and `DELETE` on `audit_events` fail
+- [x] T032 Build the test harness in `tests/access/src/lib.rs`: migrate and seed a fresh database, plus helpers acting as any fixture membership through `app.begin_request`
+- [x] T033 [P] Tenant isolation suite `tests/access/tests/tenant_isolation.rs`: every tenant table returns nothing of the other school and `schools` returns only the caller's row; `manbitna_app` has no `BYPASSRLS` and cannot `SET ROLE` to any role that has it (constitution II, V15)
+- [x] T034 [P] Unset-context suite `tests/access/tests/no_context.rs`: with no `app.school_id`, every tenant table returns zero rows
+- [x] T035 [P] Audit immutability test `tests/access/tests/audit_append_only.rs`: `UPDATE` and `DELETE` on `audit_events` fail
 
 **Checkpoint**: migrations apply cleanly, the isolation suites are green, and the devserver and
 the Worker serve the same router.

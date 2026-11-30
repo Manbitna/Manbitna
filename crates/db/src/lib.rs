@@ -1,0 +1,48 @@
+//! Database access for Manbitna (feature 001 T027).
+//!
+//! - [`context`]: the transaction of a request (`app.begin_request`) and of a system job
+//!   (`app.begin_job`). Everything runs inside that transaction, so the school context is
+//!   transaction-local and safe under Hyperdrive's transaction pooling (research R2).
+//! - [`audit`]: `audit()` and `audit_many()` write the audit trail in the same transaction.
+//! - [`persons`]: persons with their normalised search column.
+//!
+//! All statements use `query_typed` (unnamed, parameter types declared): no Prepare round trip.
+//! The crate builds natively and for `wasm32-unknown-unknown`; it generates no randomness, so ids
+//! (UUIDv7) come from the caller.
+
+pub mod audit;
+pub mod context;
+pub mod persons;
+
+pub use tokio_postgres;
+
+/// Errors of this crate.
+#[derive(Debug)]
+pub enum Error {
+    /// The database refused or failed.
+    Postgres(tokio_postgres::Error),
+    /// A value the database returned or the caller supplied does not fit the model.
+    Data(String),
+}
+
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Error::Postgres(e) => match e.as_db_error() {
+                Some(db) => write!(f, "{} ({})", db.message(), db.code().code()),
+                None => write!(f, "{e}"),
+            },
+            Error::Data(m) => write!(f, "{m}"),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
+impl From<tokio_postgres::Error> for Error {
+    fn from(e: tokio_postgres::Error) -> Self {
+        Error::Postgres(e)
+    }
+}
+
+pub type Result<T> = std::result::Result<T, Error>;

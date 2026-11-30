@@ -5,6 +5,12 @@
 //! devserver snapshot <path>      write the self-contained /design snapshot to <path>
 //! ```
 //!
+//! With `DATABASE_URL_APP` set (a `postgres://` URL of the `manbitna_app` role, for example
+//! `postgres://manbitna_app@localhost/manbitna`), the server connects a local pool
+//! (deadpool-postgres) and adds it to the router as `Extension<deadpool_postgres::Pool>`: the
+//! devserver's counterpart of the Worker's per-request Hyperdrive connection (feature 001 T031).
+//! Without it, nothing needs a database and `/design` is served as before.
+//!
 //! Static files are served at the site root (`/css/tokens.css`, `/fonts/…`, `/icons.svg`), the
 //! same URLs Workers Static Assets serves from `static/` in production. Run it from the
 //! repository root, or set `MANBITNA_ROOT`.
@@ -56,12 +62,41 @@ fn snapshot(root: &Path, out: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// The local pool, when `DATABASE_URL_APP` is set. A set but unusable URL is an error: someone asked
+/// for a database.
+async fn connect_pool() -> Result<Option<deadpool_postgres::Pool>, String> {
+    let Ok(url) = std::env::var("DATABASE_URL_APP") else {
+        return Ok(None);
+    };
+    let mut config = deadpool_postgres::Config::new();
+    config.url = Some(url);
+    config.pool = Some(deadpool_postgres::PoolConfig::new(8));
+    let pool = config
+        .create_pool(Some(deadpool_postgres::Runtime::Tokio1), tokio_postgres::NoTls)
+        .map_err(|e| format!("DATABASE_URL_APP: {e}"))?;
+    let client = pool
+        .get()
+        .await
+        .map_err(|e| format!("cannot connect to DATABASE_URL_APP: {e}"))?;
+    let who: String = client
+        .query_one("SELECT current_user::text", &[])
+        .await
+        .map_err(|e| format!("DATABASE_URL_APP: {e}"))?
+        .get(0);
+    println!("devserver: database connected as {who}");
+    Ok(Some(pool))
+}
+
 async fn serve(root: &Path) -> Result<(), String> {
     let config = Config {
         design_reference: true,
         ..Config::default()
     };
-    let router = app::router(config).fallback_service(ServeDir::new(root.join("static")));
+    let mut router = app::router(config).fallback_service(ServeDir::new(root.join("static")));
+    match connect_pool().await? {
+        Some(pool) => router = router.layer(axum::Extension(pool)),
+        None => println!("devserver: DATABASE_URL_APP is not set; running without a database"),
+    }
     let listener = tokio::net::TcpListener::bind(ADDR)
         .await
         .map_err(|e| format!("{ADDR}: {e}"))?;

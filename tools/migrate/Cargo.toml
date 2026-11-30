@@ -1,0 +1,21 @@
+[package]
+name = "migrate"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+description = "Forward-only SQL migration runner for Manbitna (feature 001 T013, research R13). Reads DATABASE_URL_OWNER."
+
+[lib]
+name = "migrate"
+
+[[bin]]
+name = "migrate"
+path = "src/main.rs"
+
+[dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time"] }
+tokio-postgres = "0.7"
+tokio-postgres-rustls = "0.14"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+webpki-roots = "1"
+sha2 = "0.10"

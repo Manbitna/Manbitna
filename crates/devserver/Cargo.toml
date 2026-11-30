@@ -11,3 +11,5 @@ axum = { version = "0.8", default-features = false, features = ["tokio", "http1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
 tower-http = { version = "0.7", default-features = false, features = ["fs"] }
 base64 = "0.22"
+deadpool-postgres = "0.14"
+tokio-postgres = "0.7"

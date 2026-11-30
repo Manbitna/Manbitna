@@ -1,6 +1,7 @@
 name: ci
 
-# Main CI (feature 009 T008). Feature 001 T016 extends it (database, access tests, Worker build).
+# Main CI (feature 009 T008). Feature 001 T016 added the PostgreSQL 17 service, migrate, seed and the
+# access suite to the `rust` job; the Worker build and Android tests come with their own tasks.
 # Steps that need files which do not exist yet are skipped until those files appear:
 #   tests/e2e/design/ (Playwright), android/build.gradle.kts (Paparazzi), tools/tokens/src/budget.rs.
 
@@ -14,11 +15,26 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  # Throwaway database of the job (a service container on the runner; trust authentication, no
+  # passwords, fictional fixture data only). The access suite creates a fresh database per test.
+  DATABASE_URL_OWNER: postgres://manbitna_owner@localhost:5432/manbitna?sslmode=disable
 
 jobs:
   rust:
     name: rust and design tokens
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,8 +46,32 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: cargo test
+      - name: database roles (what OpenTofu creates on Neon; 0001 leaves existing roles alone)
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE manbitna_owner LOGIN CREATEDB;
+          CREATE ROLE manbitna_app LOGIN;
+          CREATE DATABASE manbitna OWNER manbitna_owner;
+          SQL
+
+      - name: cargo test (the access suite skips without a database; it runs below)
+        env:
+          DATABASE_URL_OWNER: ""
         run: cargo test --workspace
+
+      - name: migrate up
+        run: cargo run -q -p migrate -- up
+
+      - name: migrate up again (a second run changes nothing)
+        run: cargo run -q -p migrate -- up | tee /dev/stderr | grep -q "nothing to apply"
+
+      - name: seed fixtures
+        run: cargo run -q -p seed -- fixtures
+
+      - name: access suite (tenant isolation, unset context, audit) against PostgreSQL 17
+        env:
+          MANBITNA_REQUIRE_DB: "1"
+        run: cargo test -p access-tests
 
       - name: tokens check (an id, once published, never disappears)
         env:
@@ -49,8 +89,8 @@ jobs:
       - name: tokens verify (generated files match a fresh build)
         run: cargo run -q -p tokens -- verify
 
-      - name: wasm build (app and design must compile for Workers)
-        run: cargo build -p app -p design --target wasm32-unknown-unknown
+      - name: wasm build (app, design and the pure and database crates must compile for Workers)
+        run: cargo build -p app -p design -p db -p domain -p arabic -p i18n --target wasm32-unknown-unknown
 
       - name: Budget report
         run: |

@@ -1,0 +1,239 @@
+//! Harness of the access suites (feature 001 T032).
+//!
+//! Each test gets a fresh database on the server named by `DATABASE_URL_OWNER`: the harness creates
+//! it, runs the real migrations, loads the fixture schools and drops it afterwards. Tests then act
+//! as the application does: a `manbitna_app` connection, and `app.begin_request` for any fixture
+//! membership.
+//!
+//! - `DATABASE_URL_OWNER` unset: the suites print a skip message and pass, unless
+//! - `MANBITNA_REQUIRE_DB=1` is set (CI does): then a missing database fails the suite.
+//! - `DATABASE_URL_APP` (optional) names the `manbitna_app` login. Without it the harness uses the
+//!   owner URL's server with the user `manbitna_app` and no password.
+//!
+//! The owner role needs `CREATEDB`; it is only ever pointed at a throwaway server. Tests use the
+//! multi-thread runtime: dropping the harness waits for the database to be dropped, which needs the
+//! test's own connection tasks to keep running.
+
+use std::io::Write as _;
+use std::sync::atomic::{AtomicU32, Ordering};
+
+use db::context::{Request, begin_request};
+use seed::ids;
+use sha2::{Digest, Sha256};
+use tokio_postgres::config::Host;
+use tokio_postgres::{Client, Config};
+use uuid::Uuid;
+
+pub use seed;
+
+/// Tenant tables and the column that holds the school (`schools` is the tenant root).
+pub const TENANT_TABLES: [(&str, &str); 8] = [
+    ("schools", "id"),
+    ("campuses", "school_id"),
+    ("persons", "school_id"),
+    ("memberships", "school_id"),
+    ("invitations", "school_id"),
+    ("permission_grants", "school_id"),
+    ("support_grants", "school_id"),
+    ("audit_events", "school_id"),
+];
+
+/// Tables that no manbitna_app privilege reaches. Everything else in `public` is a tenant table.
+pub const GLOBAL_TABLES: [&str; 6] = [
+    "accounts",
+    "auth_sessions",
+    "sign_in_codes",
+    "platform_operators",
+    "usage_daily",
+    "schema_migrations",
+];
+
+/// Fixture memberships that can sign in, with their school.
+pub const ACTIVE_MEMBERSHIPS: [(&str, Uuid, Uuid); 6] = [
+    ("Sidr director", ids::MEMBERSHIP_SIDR_DIRECTOR, ids::SIDR),
+    ("Sidr Amina (teacher)", ids::MEMBERSHIP_SIDR_AMINA_TEACHER, ids::SIDR),
+    ("Sidr Amina (guardian)", ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN, ids::SIDR),
+    ("Sidr Yusuf (administrator)", ids::MEMBERSHIP_SIDR_YUSUF, ids::SIDR),
+    ("Nour director", ids::MEMBERSHIP_NOUR_DIRECTOR, ids::NOUR),
+    ("Nour Yusuf (teacher)", ids::MEMBERSHIP_NOUR_YUSUF, ids::NOUR),
+];
+
+static COUNTER: AtomicU32 = AtomicU32::new(0);
+
+/// Writes to stderr past the test harness's output capture, so a skip is visible without
+/// `--nocapture`.
+pub fn say(message: &str) {
+    let _ = writeln!(std::io::stderr(), "{message}");
+}
+
+/// A fresh, migrated and seeded database, dropped when this value is.
+pub struct TestDb {
+    /// A connection as the owner (the harness's own, for set-up and checks).
+    pub owner: Client,
+    admin_config: Config,
+    owner_config: Config,
+    app_config: Config,
+    name: String,
+}
+
+impl TestDb {
+    /// The database, or `None` when the suite should skip (and has said so).
+    pub async fn start() -> Option<TestDb> {
+        let require = std::env::var("MANBITNA_REQUIRE_DB").is_ok_and(|v| v == "1");
+        let Some(url) = std::env::var("DATABASE_URL_OWNER").ok().filter(|v| !v.is_empty()) else {
+            if require {
+                panic!("DATABASE_URL_OWNER is not set, and MANBITNA_REQUIRE_DB=1 makes a missing database a failure");
+            }
+            say("access-tests: SKIPPED, DATABASE_URL_OWNER is not set (set it to run against PostgreSQL; MANBITNA_REQUIRE_DB=1 makes this a failure)");
+            return None;
+        };
+        Some(Self::create(&url).await.unwrap_or_else(|e| panic!("access-tests: cannot prepare the test database: {e}")))
+    }
+
+    async fn create(url: &str) -> migrate::Result<TestDb> {
+        let admin_config: Config = url.parse()?;
+        let name = format!(
+            "mb_access_{}_{}_{}",
+            std::process::id(),
+            COUNTER.fetch_add(1, Ordering::SeqCst),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.subsec_nanos())
+        );
+        let admin = migrate::connect_config(&admin_config).await?;
+        admin.batch_execute(&format!("CREATE DATABASE {name}")).await?;
+        drop(admin);
+
+        let mut owner_config = admin_config.clone();
+        owner_config.dbname(&name);
+        let app_config = match std::env::var("DATABASE_URL_APP") {
+            Ok(app_url) => {
+                let mut c: Config = app_url.parse()?;
+                c.dbname(&name);
+                c
+            }
+            Err(_) => {
+                let mut c = Config::new();
+                for host in owner_config.get_hosts() {
+                    match host {
+                        Host::Tcp(h) => c.host(h),
+                        Host::Unix(p) => c.host_path(p),
+                    };
+                }
+                for port in owner_config.get_ports() {
+                    c.port(*port);
+                }
+                c.user("manbitna_app").dbname(&name).ssl_mode(owner_config.get_ssl_mode());
+                c
+            }
+        };
+
+        let mut owner = migrate::connect_config(&owner_config).await?;
+        let migrations = migrate::load(&migrate::default_dir())?;
+        migrate::up(&mut owner, &migrations).await?;
+        seed::fixtures(&mut owner).await?;
+        Ok(TestDb {
+            owner,
+            admin_config,
+            owner_config,
+            app_config,
+            name,
+        })
+    }
+
+    /// A new connection as the owner.
+    pub async fn owner_connection(&self) -> Client {
+        migrate::connect_config(&self.owner_config).await.expect("owner connection")
+    }
+
+    /// A new connection as `manbitna_app`, with no school context.
+    pub async fn app(&self) -> Client {
+        migrate::connect_config(&self.app_config).await.expect("manbitna_app connection")
+    }
+
+    /// Starts a session for the membership's account (as the owner) and runs
+    /// `app.begin_request` for it on `app`, the way the application does. Panics if refused.
+    pub async fn act_as<'a>(&self, app: &'a mut Client, membership: Uuid) -> Request<'a> {
+        let token_hash = self.session_for(membership).await;
+        begin_request(app, &token_hash, membership, new_id())
+            .await
+            .expect("begin_request")
+            .expect("begin_request refused a fixture membership")
+    }
+
+    /// Inserts a session for the account of a membership and returns its token hash.
+    pub async fn session_for(&self, membership: Uuid) -> Vec<u8> {
+        let token_hash = new_token_hash();
+        self.owner
+            .execute(
+                "INSERT INTO auth_sessions (id, account_id, token_hash, client, expires_at) \
+                 SELECT app.uuid_v7(), m.account_id, $2, 'web', now() + interval '30 days' \
+                   FROM memberships m WHERE m.id = $1 AND m.account_id IS NOT NULL",
+                &[&membership, &token_hash],
+            )
+            .await
+            .expect("insert session");
+        token_hash
+    }
+}
+
+impl Drop for TestDb {
+    fn drop(&mut self) {
+        let config = self.admin_config.clone();
+        let name = self.name.clone();
+        let _ = std::thread::spawn(move || {
+            let Ok(runtime) = tokio::runtime::Builder::new_current_thread().enable_all().build() else {
+                return;
+            };
+            runtime.block_on(async {
+                // FORCE would need the right to end other roles' sessions, so retry briefly instead.
+                let Ok(admin) = migrate::connect_config(&config).await else {
+                    return;
+                };
+                let mut last = String::new();
+                for _ in 0..50 {
+                    // End the owner role's own sessions on it (the harness's connection among them);
+                    // the app role's close when their tests finish.
+                    let _ = admin
+                        .execute(
+                            "SELECT pg_terminate_backend(pid) FROM pg_stat_activity \
+                              WHERE datname = $1 AND usename = current_user AND pid <> pg_backend_pid()",
+                            &[&name],
+                        )
+                        .await;
+                    match admin.batch_execute(&format!("DROP DATABASE IF EXISTS {name}")).await {
+                        Ok(()) => return,
+                        Err(e) => last = e.to_string(),
+                    }
+                    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                }
+                say(&format!("access-tests: could not drop {name}: {last}"));
+            });
+        })
+        .join();
+    }
+}
+
+/// 32 distinct bytes standing in for the SHA-256 of a session token.
+pub fn new_token_hash() -> Vec<u8> {
+    let n = COUNTER.fetch_add(1, Ordering::SeqCst);
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    Sha256::digest(format!("test-session-{n}-{nanos}-{}", std::process::id())).to_vec()
+}
+
+/// A fresh id for rows the tests create (production code uses UUIDv7 from its own generator).
+pub fn new_id() -> Uuid {
+    let digest = Sha256::digest(format!("id-{}-{}", COUNTER.fetch_add(1, Ordering::SeqCst), std::process::id()));
+    let mut bytes = [0u8; 16];
+    bytes.copy_from_slice(&digest[..16]);
+    bytes[6] = (bytes[6] & 0x0f) | 0x70;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    Uuid::from_bytes(bytes)
+}
+
+/// The SQLSTATE of a failed statement, if the server gave one.
+pub fn sqlstate(error: &tokio_postgres::Error) -> Option<String> {
+    error.code().map(|c| c.code().to_string())
+}
