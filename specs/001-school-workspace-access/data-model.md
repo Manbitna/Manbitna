@@ -103,6 +103,7 @@ The sign-in identity of a human across schools.
 | id | uuid | |
 | email | citext | Unique |
 | preferred_language | text? | Overrides the school default for this person |
+| appearance | text | `system` (default), `light` or `dark`; added by feature 009 (research R7) |
 | created_at | timestamptz | |
 | disabled_at | timestamptz? | Platform-level block (abuse) |
 

@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://manbitna.com/schemas/design-tokens.schema.json",
+  "title": "Manbitna design tokens and branding catalog",
+  "description": "Shape of design/catalog.json and design/tokens.json (feature 009). tools/tokens validates these files against this schema, then runs the contrast checks of research R2.",
+  "$defs": {
+    "hex": { "type": "string", "pattern": "^#[0-9A-F]{6}$" },
+    "modeColours": {
+      "type": "object",
+      "required": ["main", "second", "second_ui"],
+      "additionalProperties": false,
+      "properties": {
+        "main": { "$ref": "#/$defs/hex", "description": "Icon book, primary buttons, selected tab. White text >= 4.5:1." },
+        "second": { "$ref": "#/$defs/hex", "description": "Icon page lines, exact colour." },
+        "second_ui": { "$ref": "#/$defs/hex", "description": "Small marks on the page >= 3:1." }
+      }
+    },
+    "palette": {
+      "type": "object",
+      "required": ["id", "name_ar", "name_en", "status", "light", "dark"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z]{3,12}$" },
+        "name_ar": { "type": "string", "minLength": 1 },
+        "name_en": { "type": "string", "minLength": 1 },
+        "status": { "enum": ["offered", "retired"] },
+        "light": { "$ref": "#/$defs/modeColours" },
+        "dark": { "$ref": "#/$defs/modeColours" }
+      }
+    },
+    "typeface": {
+      "type": "object",
+      "required": ["id", "family", "weights", "web_file", "android_file"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "enum": ["readex_pro", "rubik"] },
+        "family": { "type": "string" },
+        "weights": { "type": "array", "items": { "enum": [400, 500, 600, 700] }, "minItems": 4, "uniqueItems": true },
+        "web_file": { "type": "string", "pattern": "^static/fonts/[a-z0-9-]+\\.woff2$" },
+        "android_file": { "type": "string", "pattern": "^android/app/src/main/res/font/[a-z0-9_]+\\.ttf$" }
+      }
+    },
+    "pair": {
+      "type": "object",
+      "required": ["light", "dark"],
+      "additionalProperties": false,
+      "properties": { "light": { "$ref": "#/$defs/hex" }, "dark": { "$ref": "#/$defs/hex" } }
+    },
+    "typeStep": {
+      "type": "object",
+      "required": ["size", "line", "weight"],
+      "additionalProperties": false,
+      "properties": {
+        "size": { "type": "integer", "minimum": 12, "maximum": 64 },
+        "line": { "type": "integer" },
+        "weight": { "enum": [400, 500, 600, 700] },
+        "web_only": { "type": "boolean" }
+      }
+    },
+    "icon": {
+      "type": "object",
+      "required": ["name", "mirror"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z0-9-]+$", "description": "Lucide icon name; file design/icons/<name>.svg" },
+        "mirror": { "type": "boolean", "description": "Flip horizontally in right-to-left layouts." }
+      }
+    }
+  },
+  "oneOf": [
+    {
+      "title": "catalog.json",
+      "type": "object",
+      "required": ["version", "palettes", "typefaces", "default_typeface"],
+      "additionalProperties": false,
+      "properties": {
+        "version": { "type": "integer", "minimum": 1 },
+        "palettes": { "type": "array", "items": { "$ref": "#/$defs/palette" }, "minItems": 1 },
+        "typefaces": { "type": "array", "items": { "$ref": "#/$defs/typeface" }, "minItems": 1 },
+        "default_typeface": { "enum": ["readex_pro", "rubik"], "description": "Manbitna's own screens (spec FR-011). readex_pro until the founder decides." }
+      }
+    },
+    {
+      "title": "tokens.json",
+      "type": "object",
+      "required": ["version", "colour", "status", "type", "space", "radius", "control", "motion", "layout", "icons"],
+      "additionalProperties": false,
+      "properties": {
+        "version": { "type": "integer", "minimum": 1 },
+        "colour": {
+          "type": "object",
+          "required": ["bg", "surface", "raised", "fg", "fg2", "stone", "line", "ink", "on_main", "focus"],
+          "additionalProperties": { "$ref": "#/$defs/pair" }
+        },
+        "status": {
+          "type": "object",
+          "required": ["present", "absent", "late", "excused"],
+          "additionalProperties": { "$ref": "#/$defs/pair" }
+        },
+        "type": {
+          "type": "object",
+          "required": ["display", "title", "heading", "body", "body_strong", "small", "caption"],
+          "additionalProperties": { "$ref": "#/$defs/typeStep" }
+        },
+        "space": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } },
+        "radius": {
+          "type": "object",
+          "required": ["control", "panel", "pill"],
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        },
+        "control": {
+          "type": "object",
+          "required": ["height_web", "height_android", "height_lg", "target_web", "target_android"],
+          "additionalProperties": { "type": "integer" }
+        },
+        "motion": {
+          "type": "object",
+          "required": ["fast_ms", "base_ms", "ease"],
+          "properties": {
+            "fast_ms": { "type": "integer", "maximum": 200 },
+            "base_ms": { "type": "integer", "maximum": 200 },
+            "ease": { "type": "string" }
+          }
+        },
+        "layout": {
+          "type": "object",
+          "required": ["breakpoints", "gutter", "max_width", "side_nav"],
+          "properties": {
+            "breakpoints": { "type": "object", "required": ["tablet", "desktop"], "additionalProperties": { "type": "integer" } },
+            "gutter": { "type": "object", "required": ["phone", "tablet", "desktop"], "additionalProperties": { "type": "integer" } },
+            "max_width": { "type": "object", "required": ["office", "reading"], "additionalProperties": { "type": "integer" } },
+            "side_nav": { "type": "integer" }
+          }
+        },
+        "icons": { "type": "array", "items": { "$ref": "#/$defs/icon" } }
+      }
+    }
+  ]
+}
