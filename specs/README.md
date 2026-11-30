@@ -9,7 +9,7 @@ These feature specs are the source of truth for what Manbitna does. They were co
 
 | # | Feature | Covers (from the product brief) | Depends on | Open questions |
 |---|---|---|---|---|
-| 001 | [School workspace, sign-in and role-based access](001-school-workspace-access/spec.md) | What each person sees after sign-in; school identity and configuration; Arabic from the start | — | 1 |
+| 001 | [School workspace, sign-in and role-based access](001-school-workspace-access/spec.md) | What each person sees after sign-in; school identity and configuration; Arabic from the start | — | 0 |
 | 002 | [Student and family records](002-student-family-records/spec.md) | Student and family directory; calling a guardian | 001 | 1 |
 | 003 | [Staff, groups and weekly timetable](003-staff-groups-timetable/spec.md) | Staff and groups; weekly timetable | 001, 002 | 1 |
 | 004 | [Teacher absence, cover and student attendance](004-attendance-and-cover/spec.md) | Teacher absence and cover; student attendance; reaching a family | 002, 003 | 1 |

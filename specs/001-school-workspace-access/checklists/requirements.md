@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -32,6 +32,5 @@
 ## Notes
 
 - Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`
-- 1 open question(s) for the director, kept on purpose because the product brief lists them under "Decisions before a technical specification". Resolve with `/speckit-clarify` before `/speckit-plan`:
-  1. how does a guardian prove they hold the registered phone at first sign-in — an SMS one-time code (per-message cost, depends on Algerian SMS delivery), a one-time invitation code handed over or printed by the school office, or a WhatsApp code?
+- The sign-in question (FR-008) was resolved by the founder on 2026-11-30 via `/speckit-clarify`: email one-time codes first. Ready for `/speckit-plan`.
 - Validated on 2026-11-30 during conversion from `docs/Manbitna-Product-Spec.md`; all other items pass on the first iteration.

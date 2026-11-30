@@ -11,6 +11,15 @@ sign-in", "School identity and configuration" and "Arabic from the start", plus 
 director brief ("بوابة المدرسة وصلاحيات الدخول"). Founder request: "students, teachers, admins
 can login and each should see their appropriate interface; be Arabic first (RTL)."
 
+## Clarifications
+
+### Session 2026-11-30
+
+- Q: How does a guardian prove who they are at first sign-in: an SMS code, a code handed over by
+  the office, or a WhatsApp code? → A: Email first: a one-time code sent to the person's email
+  address. WhatsApp verification may be added later only if it costs nothing; SMS later, because
+  of its cost. (Founder decision; applies to every account, per constitution v1.1.0.)
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Staff sign in by invitation and land on their role's home (Priority: P1)
@@ -92,8 +101,11 @@ sign in as each and verify each sees only their own scope.
    transactions.
 3. **Given** a student account, **When** the student signs in, **Then** they see only their own
    record and items for their enrolled groups.
-4. **Given** a guardian without an email address, **When** they accept their invitation, **Then**
-   they can complete sign-in using their registered phone.
+4. **Given** a guardian whose record has an email address, **When** they accept their
+   invitation, **Then** they sign in with a one-time code sent to that email address.
+5. **Given** a guardian whose record has no email address, **When** the office prepares their
+   invitation, **Then** the office is told that an email address is needed for an app account,
+   and the guardian stays reachable by phone call (feature 002).
 
 ---
 
@@ -195,14 +207,15 @@ access appears in the school's audit trail and stops after expiry.
   school from having no one able to manage roles.
 - An invitation is sent to a wrong or outdated phone number or email: the administrator can revoke
   it and send a new one; the old one can no longer be used.
-- Two guardians in the same family share one phone number: each guardian is still a separate
-  verified person with separate access; how they each prove identity must not merge them.
+- Two guardians in the same family share one email address: only one account can use it; the
+  other guardian needs their own address before getting an app account. They remain separate
+  people with separate access.
 - A person's role is removed while they have a page open: the next action is refused; no cached
   data from that role remains visible after refresh.
 - A pupil is invited as a student and later becomes an adult learner: the same record and account
   continue; no duplicate person is created.
-- A guardian's registered phone number changes: access continues only after the new number is
-  verified by the school.
+- A person's email address changes or is lost: an administrator updates it after confirming
+  the person's identity; the old address can no longer receive sign-in codes.
 - A device's language is French or English while the school language is Arabic: the school's
   language preference applies unless the person chose another supported language.
 
@@ -230,12 +243,14 @@ access appears in the school's audit trail and stops after expiry.
   verified person record, issued by an authorised school user (or by a platform operator for a
   school's first owner — see feature 008).
 - **FR-007**: Invitations MUST expire, be revocable, and be single-use.
-- **FR-008**: Guardians MUST be able to sign in without an email address
-  [NEEDS CLARIFICATION: how does a guardian prove they hold the registered phone at first
-  sign-in — an SMS one-time code (per-message cost, depends on Algerian SMS delivery), a one-time
-  invitation code handed over or printed by the school office, or a WhatsApp code?].
-- **FR-009**: Staff MUST be able to sign in with an email address or phone number and a secret
-  only they know, and MUST be able to recover access through a verified channel.
+- **FR-008**: Every account (staff, guardian, student) MUST sign in with a one-time code sent to
+  the person's email address; no passwords are stored. A person without an email address cannot
+  have an account until one is added. WhatsApp verification MAY be added later only if it can be
+  offered at no cost; SMS codes are out of scope for the pilot.
+- **FR-009**: One-time codes MUST expire, be single-use and limit failed attempts. Sessions MUST
+  persist on a personal device so teachers and families are not asked to sign in every day;
+  sessions of people with tuition or salary access MUST expire sooner. A person who loses access
+  to their email address regains access after an administrator updates it (see Edge Cases).
 - **FR-010**: System MUST let a signed-in person sign out of all their devices, and let an
   administrator end all sessions of a person in that school.
 
@@ -291,7 +306,8 @@ access appears in the school's audit trail and stops after expiry.
 - **Person**: a human known to a school (staff member, student or guardian), with name as entered
   in Arabic and optional Latin spelling. The same human may be a person in several schools; each
   school's record is separate.
-- **Account**: the sign-in identity of a human, linked to one or more school memberships.
+- **Account**: the sign-in identity of a human, identified by their email address, linked to
+  one or more school memberships.
 - **Membership / Role assignment**: links an account to a school with one role, active dates and
   status.
 - **Invitation**: a single-use, expiring offer for a verified person to create or link an account
@@ -324,7 +340,11 @@ access appears in the school's audit trail and stops after expiry.
 ## Assumptions
 
 - The founding school's staff have smartphones; the office has at least one desktop or laptop.
-- Guardians are identified primarily by their registered phone number; email is optional.
+- A guardian's registered phone number remains the main contact for calls (feature 002); an
+  email address is required only for an app account during the pilot.
+- Default sign-in settings (adjustable in planning): codes valid 10 minutes with at most 5
+  attempts; family and teacher sessions last 30 days on a device; sessions with tuition or salary
+  access end after 12 hours of inactivity.
 - Which older pupils receive student accounts is decided by each school; the pilot default is
   guardian access only, with student accounts enabled per student.
 - French and English interface translations are desirable for future schools but not required for
