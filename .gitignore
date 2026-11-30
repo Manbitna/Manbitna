@@ -2,3 +2,6 @@
 .claude/settings.local.json
 .env
 .env.*
+
+# Agent worktrees (Claude Code)
+.claude/worktrees/
