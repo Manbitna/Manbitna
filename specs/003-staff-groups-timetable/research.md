@@ -155,8 +155,10 @@ Vocabulary used below:
 - **Reconcile** is two statements over a date window, both inside the publishing transaction
   or the queue job:
   1. Upsert the desired rows on `UNIQUE (school_id, slot_key, session_date)`. A conflicting
-     row is updated only in the fields not pinned (R5), and only if the session is *editable*:
-     not locked, not `taught`, not started, not cancelled by the office.
+     row is updated only in the fields not pinned (R5), and only if the session is *reconcilable* (R7):
+     editable, or cancelled by a holiday or closure (so withdrawing the exception can restore it), and in
+     both cases not locked, not `taught` and not started. A session cancelled by the office or by an
+     absence is never touched.
   2. Mark existing timetable-sourced rows in the window that are no longer desired as
      `withdrawn`, with the same editable guard.
 - **Chunking.** A publish reconciles the first **14 days** (from `max(effective_from, today)`)
@@ -168,7 +170,9 @@ Vocabulary used below:
   (`crates/worker/src/schedule.rs`) and runs in the 02:00 UTC tick of the single `*/10 * * * *` cron
   trigger (R17). It lists schools with `app.active_school_ids()` and enqueues one message per school on
   `TIMETABLE_QUEUE` in a single batch send; it does no reconcile work itself. The message
-  reconciles `today … end of the furthest term`. It repairs anything that missed a message,
+  covers `today … end of the furthest term`, but its consumer reconciles only the first 14-day window of
+  that range and re-sends the remainder as one follow-up message, so no handler run touches more than
+  one window (~300 rows, the budget of R14). It repairs anything that missed a message,
   and picks up a change to the school's weekend days or timezone (001 settings) within a day.
 - **Expected sizes.** Pilot: ≤ ~300 rows per 14-day window (≈150 sessions a week × 2). A
   100-group school: ≤ ~1,200. A 16-week term is 8 windows, so at most 8 queue messages per
@@ -274,8 +278,12 @@ a dated entry from today, and any money effect is entered explicitly in feature 
 **Decision**:
 - A session is **editable** only if all hold: `status` is `scheduled` or `changed`;
   `locked_at IS NULL`; its start (`session_date + start_time`) is later than now in school
-  time. Reconcile, one-off changes and withdrawals touch only editable sessions. (The cancel
+  time. One-off changes and withdrawals touch only editable sessions. (The cancel
   exception in R5 applies.)
+- A session is **reconcilable** (the guard of R4) if it is editable, or if it is `cancelled` with reason
+  `holiday` or `closure`, is not locked and has not started. This is what lets a withdrawn exception
+  restore its sessions to `scheduled`; a session cancelled by the office (`office`) or by an absence
+  (`teacher_absence`) is never reconcilable.
 - Feature 004 calls `app.lock_session(session_id, taught boolean)`, the only locking mechanism: with
   `false` when the register row is first created (a first sync, or the office starting a register),
   with `true` when the register is submitted. The second call sets `status = 'taught'`. Neither call
@@ -376,7 +384,7 @@ half-open "current on D" predicate, used only to count guardians. 002 defines ex
 
 **Decision**:
 - **Without JavaScript** (and on phones), the editor is a day-by-day list. Each slot is a row
-  (#22); choosing it opens a form (#4, #8, #13 for the day). Every change is a normal form POST.
+  (#22); choosing it opens a form (#4, #8; the day tabs are #18). Every change is a normal form POST.
   Over htmx, the server replies with the updated day fragment.
 - **With JavaScript**, one island `static/js/timetable-grid.js` (target ≤ 4 KB gzip) adds, on
   desktop only:
@@ -518,7 +526,7 @@ several thousand office and teacher requests.
       students). A published regular timetable and no draft.
   - **مدرسة النور** (Sat–Sun weekend, Europe/Paris): two terms, one programme, two groups (the first
     meets four times a day, Monday–Friday), Yusuf as a regular teacher, and a special timetable across
-    the March daylight-saving change.
+    the next daylight-saving change of Europe/Paris after the seed day (late March or late October).
   - Students come from the 002 fixtures (32 active students at Sidr); 003 creates none.
 - **Negative tests** (constitution III and II), in `tests/access/tests/timetable.rs`:
   an unrelated child's schedule; a guardian whose link ended; a sibling under another guardian;

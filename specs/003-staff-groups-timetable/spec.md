@@ -208,7 +208,7 @@ correct sessions for today and this week, including a one-off room change.
 - **FR-013**: Before publication, system MUST show who is affected: teachers, groups and counts of
   students and guardians.
 - **FR-014**: The office MUST be able to make one-off changes (room, time, teacher), cancel a
-  session, add a holiday, and apply a temporary timetable for a date range: a separate timetable
+  session, add an extra one-off session, add a holiday, and apply a temporary timetable for a date range: a separate timetable
   (for example for Ramadan or exams) that replaces the regular one for that period, is drafted and
   published like the regular one, and after which the regular timetable resumes unchanged.
 - **FR-015**: Cancelled sessions MUST be excluded from expected attendance.
@@ -221,6 +221,17 @@ correct sessions for today and this week, including a one-off room change.
 - **FR-019**: Students and authorised guardians MUST see the child's published schedule and marked
   changes.
 - **FR-020**: The director MUST see which groups meet today and which sessions lack a teacher.
+
+**Access boundaries**
+
+- **FR-021**: Access MUST follow relationships and be re-checked on every read (constitution III):
+  - the director and administrator manage the calendar, staff, groups, memberships and timetables, and
+    alone see drafts of timetables, one-off changes and holidays;
+  - a teacher sees the roster (names only) of a group only while assigned to it, their own sessions, and
+    their own staff record, never a colleague's record or phone number;
+  - a student or guardian sees only published sessions of the student's own groups (guardians through an
+    active link), never a roster of other students or a teacher's phone number;
+  - nobody sees another school's data; the staff phone number follows FR-005 and no pay field exists (FR-007).
 
 ### Key Entities
 

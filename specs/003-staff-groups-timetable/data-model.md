@@ -28,6 +28,8 @@ PostgreSQL 17, UUIDv7 keys, tenant tables with `school_id`, `ENABLE` + `FORCE RO
   create it.
 - **Naming**: in this feature, and in 002 and 004, `sessions` always means the dated class meetings
   defined below. 001's sign-in table is `auth_sessions`. Nothing in 003 refers to sign-in sessions.
+  The spec's "group membership" is the table `group_enrolments` ("enrolment" in the API and the code);
+  001's `memberships` are a person's roles in a school and are a different thing.
 - **Depends on 002** for `students`, `guardian_links` (preview counts) and the person-keyed
   `contact_numbers` (staff phone numbers); see "Other features' use of these tables". Build order:
   001, 002, 003, 004.
@@ -109,7 +111,8 @@ A holiday or closure covering a date range. It stays a draft until a changes pub
 
 - **State**: `draft ──publish──▶ published ──withdraw (reason)──▶ withdrawn`; `draft ──discard──▶ withdrawn`.
 - **Effect**: sessions of the covered dates and programme become `cancelled` with reason `holiday` or
-  `closure` (research R4); withdrawing the exception lets reconcile restore them.
+  `closure` (research R4); withdrawing the exception lets reconcile restore them, because a session cancelled
+  for a holiday or closure is *reconcilable* (research R7), unlike one cancelled by the office or an absence.
 
 ### Room (`rooms`)
 
@@ -187,7 +190,7 @@ Weekly windows in which a staff member can teach. No rows means "not declared" a
 | term_id | uuid | FK `(school_id, term_id)`; FR-008 |
 | label | text | School-chosen, for example "العربية للمبتدئين"; unique per `(school_id, term_id, programme_id)` among non-archived |
 | capacity | integer? | Advisory; `> 0` (FR-008, Assumptions) |
-| archived_at | timestamptz? | Refused while the group has sessions on or after today (`group_in_use`) |
+| archived_at | timestamptz? | Refused while the group has sessions on or after today whose status is not `withdrawn` (`group_in_use`) |
 | created_by, created_at | | |
 
 - **Immutable after creation**: `programme_id` and `term_id` (history stays attributable).
@@ -291,7 +294,7 @@ A version of the weekly schedule: regular, or a separate timetable for a date ra
 | group_id | uuid | FK; the group must be in a term overlapping the timetable's range |
 | weekday | smallint | Must be a teaching day of the group's programme (`outside_teaching_days`) |
 | start_time, end_time | time | `start_time < end_time` |
-| teacher_id | uuid? | FK `(school_id, staff_id)`; if set, must hold an assignment to the group overlapping the timetable's range (`teacher_not_assigned`); must be active on `effective_from` |
+| teacher_id | uuid? | FK `(school_id, teacher_id)` to `staff (school_id, id)`; if set, must hold an assignment to the group overlapping the timetable's range (`teacher_not_assigned`); must be active on `effective_from` |
 | room_id | uuid? | FK `(school_id, room_id)` |
 | revision | integer | Starts at 1, incremented on each update; updates must send it (`stale_revision`) |
 | removed_at | timestamptz? | Removal from a draft; published slots are never changed |
@@ -305,8 +308,11 @@ A version of the weekly schedule: regular, or a separate timetable for a date ra
   - `slots_teacher_excl` for `teacher_id`.
 - `UNIQUE (school_id, timetable_id, slot_key) WHERE removed_at IS NULL`.
 - **Immutability**: a trigger rejects any insert, update or removal when the timetable is not a draft.
-- **Flags, not constraints**: a teacher outside availability, a slot with no teacher or room, and
-  student overlaps between groups are returned as warnings (research R3).
+- **Flags, not constraints**: a teacher outside availability (`teacher_outside_availability`), a slot with
+  no teacher or room (`no_teacher`, `no_room`), a teacher whose stint ends inside the timetable's range
+  (`teacher_ends_during`), a group whose term ends inside it (`group_term_ends`), a slot on a day that has
+  since become a weekend (`outside_teaching_days`) and student overlaps between groups (`student_overlap`)
+  are returned as warnings (research R3, R12).
 
 ### Session (`sessions`)
 
@@ -360,8 +366,9 @@ A dated class meeting. Features 004 (registers, cover) and 007 (pay evidence) re
   `status = 'cancelled'`. 003's office cancel and restore, holiday handling and 004's cover decision
   (`teacher_absence`) all call them. `cancel` refuses a session that is not editable (R7) or that has
   register marks (`session_has_marks`); the marks check goes through the port
-  `RegisterMarksPort::has_marks(session_id) -> bool` (in `crates/domain`), which 003 implements as
-  "always false" and 004 replaces with `db::registers::has_marks`. `reinstate` only clears a cancel of
+  `RegisterMarksPort::has_marks(session_id) -> bool` (declared in `crates/domain/src/ports.rs`), which 003
+  implements as "always false" in `crates/db/src/sessions.rs` (the single injection point) and 004 replaces with
+  `db::registers::has_marks`. `reinstate` only clears a cancel of
   the reason it is given (an office or absence cancel; a holiday cancel is lifted by withdrawing the
   exception).
 
@@ -416,7 +423,7 @@ A drafted one-off change. The session row itself only changes when the change is
 | `app.lock_session(session_id uuid, taught boolean)` | The **only** locking mechanism, called by 004: `taught = false` sets `locked_at` (when a register row is first created), `taught = true` also sets `taught_at` and `status = 'taught'` (when the register is submitted). Irreversible; there is no nightly "taught" job |
 | `app.session_teacher_of_record` (view, security invoker) | `(school_id, session_id, staff_id, source)`, one row per session; in 003 `staff_id = sessions.teacher_id` and `source = 'regular'`. The teacher timetable (`teacher_sessions`), "needs a teacher" and the session views read it. 004's migration replaces the view (`CREATE OR REPLACE`, same columns) to prefer the active cover substitute with `source = 'cover'` |
 | `app.next_teaching_day(after date)` | The first date after `after` that is a school teaching day: not in `schools.weekend_days` and not covered by a published calendar exception for all programmes. 004 uses it for the correction window |
-| `app.student_ids_in_reach(membership_id, on date)` | Replaces 002's stub: students on the roster, on `on`, of groups the membership's staff stint is assigned to on `on` (see Teaching assignment). 004 extends it |
+| `app.student_ids_in_reach(membership_id uuid, p_on date)` | Replaces 002's stub (same signature): students on the roster, on `on`, of groups the membership's staff stint is assigned to on `on` (see Teaching assignment). 004 extends it |
 | `app.sessions_guard()` trigger on `sessions` | Refuses changes to a locked or taught session (research R7) |
 | `app.timetable_slots_guard()` trigger | Refuses slot changes on a non-draft timetable |
 | `app.end_staff(staff_id, ends_on, reason)` | Ends the stint and its open assignments together (`ends_on` exclusive) |

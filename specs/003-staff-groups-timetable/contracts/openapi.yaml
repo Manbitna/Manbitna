@@ -548,7 +548,7 @@ paths:
       tags:
       - staff
       summary: Staff free at a date and time
-      description: Active that day, inside their declared availability (or none declared), and with no overlapping
+      description: Office only, and API only because 003 has no web page for it (see web-routes.md, API-only operation). Active that day, inside their declared availability (or none declared), and with no overlapping
         session as teacher of record (`app.session_teacher_of_record`). Feature 004 adds its own absence and clash checks on top for cover.
       parameters:
       - $ref: '#/components/parameters/MembershipId'
@@ -2388,6 +2388,16 @@ components:
           - type: 'null'
         has_account:
           type: boolean
+        roles:
+          type: array
+          description: The person's active system roles in this school (001 `Role` values, from 001 memberships), so the directory shows both the staff record and the roles (FR-004). Empty when the person has no account.
+          items:
+            type: string
+        current_groups:
+          type: array
+          description: Groups the staff member is assigned to today (teaching assignments current today). Omitted by `GET /staff/free`.
+          items:
+            $ref: '#/components/schemas/GroupRef'
     StaffContactUpdate:
       type: object
       required:
@@ -2481,6 +2491,11 @@ components:
           - type: 'null'
         has_account:
           type: boolean
+        roles:
+          type: array
+          description: The person's active system roles in this school (001 `Role` values), as in `StaffSummary`.
+          items:
+            type: string
         assignments:
           type: array
           items:

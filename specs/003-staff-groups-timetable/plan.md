@@ -106,7 +106,7 @@ tables, and about 25 Android screens.
 |---|---|---|
 | I. Arabic first, RTL | Arabic is the source for every label, error, empty state and problem title (Fluent). Weekday order starts at the school's first teaching day; the week grid and day list are RTL (logical start/end); times, rooms and numbers are bidi-isolated; digits, month names and Hijri display follow school settings. Arabic search for staff and students uses the 001 normalisation. Arabic copy review is part of done (quickstart V28). | ✅ |
 | II. One school, one tenant | Every table carries `school_id` with `FORCE` RLS and composite foreign keys, so a Nour slot cannot point at a Sidr group. Queue and scheduled jobs enter the database through `app.begin_job(school_id)`, one school per message. Isolation tests with Yusuf's two schools (V22). | ✅ |
-| III. Access follows relationships | Teacher reach comes only from `teaching_assignments`, evaluated at read time against the date asked; ending an assignment or a staff stint removes it at once. Students and guardians reach schedules through 002 relationships. Staff phone numbers are in 002's person-keyed table behind `contact_visibility`; the directory has no pay field (FR-007). Negative tests: unrelated child, ended guardian link, sibling under another guardian, ended assignment, other group's roster, colleague's record, draft access, other school (R15, V21). | ✅ |
+| III. Access follows relationships | The spec states the boundaries (FR-021). Teacher reach comes only from `teaching_assignments`, evaluated at read time against the date asked; ending an assignment or a staff stint removes it at once. Students and guardians reach schedules through 002 relationships. Staff phone numbers are in 002's person-keyed table behind `contact_visibility`; the directory has no pay field (FR-007). Negative tests: unrelated child, ended guardian link, sibling under another guardian, ended assignment, other group's roster, colleague's record, draft access, other school (R15, V21). | ✅ |
 | IV. History preserved | Timetable versions and slots are effective-dated and immutable once published; memberships and assignments end with a date and reason; effective dates are today-or-later; taught or locked sessions are protected by a trigger; a session's `group_id` never changes, so registers and charges stay attributable (SC-004). One-off changes and publications record actor, time and reason. | ✅ |
 | V. Money ledger | No money here. FR-007 is enforced by absence: no compensation column, and a contract test asserts no 003 response has one. Feature 007 references `staff`. | ✅ n/a |
 | VI. Configured per school | Weekend days, timezone, digits, months and calendar display come from 001 school settings; terms, programmes, teaching days, holidays and rooms are school data. The second fixture school differs in weekend, timezone (with daylight saving), digits and terms (V17, V23). | ✅ |
@@ -136,19 +136,30 @@ other plan has adopted it. Build order: 001, 002, 003, 004.
 
 | From | Need |
 |---|---|
-| **001** | (1) The sign-in table is named `auth_sessions`, so `sessions` is free for class meetings (decided). (2) `app.begin_job(school_id)`: security definer, sets the transaction-local school context for a Queue or scheduled handler and records `actor_kind = 'system'`; and `app.active_school_ids()` for the daily fan-out. (3) `HomeSection.id` additions `todays_groups` (director) and `timetable` (administrator); `next_session` and `todays_classes` are filled by 003. (4) `RelationshipProvider` (T060) exposes `teacher_reaches_group(person_id, group_id, on) -> bool` and `teacher_reaches_student(person_id, student_id, on) -> bool`, which 003 implements, next to 002's `guardian_can_view_child` and `student_owns_record`. (5) The permission that reveals any phone number is **`contact_visibility`** (renamed from `guardian_contacts`). (6) `btree_gist` is created in 001's first migration. (7) The scheduled handler dispatches from one table in `crates/worker/src/schedule.rs` under the single `*/10 * * * *` cron trigger; 003 registers `timetable.catch_up`. (8) Nour's weekend is Sat–Sun (001 R14); the 003 fixtures are added to `tools/seed` by 003's own tasks. |
-| **002** | (1) `students (school_id, id)` with `person_id`, referenced by `group_enrolments`. (2) `guardian_links (school_id, student_id, guardian_id, starts_on, ends_on)`, half-open, read only to count guardians in the publish preview (FR-013). (3) Staff phone numbers: `contact_numbers` keyed by `person_id` (current = `ends_on` null), `db::numbers::change_number`, `domain::phone`, and `app.reveal_contact_number(person_id, on)`. (4) 002's withdrawal calls `db::groups::end_enrolments_for_student`, and its transfer button calls `db::groups::transfer`; 002 never writes `group_enrolments`. 002 implements its `EnrolmentPort` trait against these. (5) 32 active Sidr students in the fixtures (003 creates none). (6) `RelationshipProvider` implementations for student and guardian reach (`guardian_can_view_child`, `student_owns_record`), used by the schedule endpoints. (7) The stub `app.student_ids_in_reach(membership_id, on)` that 003 replaces. |
+| **001** | (1) The sign-in table is named `auth_sessions`, so `sessions` is free for class meetings (decided). (2) `app.begin_job(school_id)`: security definer, sets the transaction-local school context for a Queue or scheduled handler and records `actor_kind = 'system'`; and `app.active_school_ids()` for the daily fan-out. (3) `HomeSection.id` values `todays_groups` (director), `timetable` (administrator), `next_session` (teacher) and `todays_classes` (student) already exist in 001's contract (`contracts/openapi.yaml`); 003 fills all four and adds nothing to the enum. (4) `RelationshipProvider` (001 T060, declared in `crates/domain/src/policy.rs`) lists `teacher_reaches_group(person_id, group_id, on) -> bool` and `teacher_reaches_student(person_id, student_id, on) -> bool`, which 003 implements in `crates/db/src/relationships/teacher.rs`, next to 002's `guardian_can_view_child` and `student_owns_record`. 001 T060's text does not list the methods yet, so 003's T020 adds them to the trait if absent. (5) The permission that reveals any phone number is **`contact_visibility`** (renamed from `guardian_contacts`). (6) `btree_gist` is created in 001's first migration. (7) The scheduled handler dispatches from one table in `crates/worker/src/schedule.rs` under the single `*/10 * * * *` cron trigger; 003 registers `timetable.catch_up`. (8) Nour's weekend is Sat–Sun (001 R14); the 003 fixtures are added to `tools/seed` by 003's own tasks. |
+| **002** | (1) `students (school_id, id)` with `person_id`, referenced by `group_enrolments`. (2) `guardian_links (school_id, student_id, guardian_id, starts_on, ends_on)`, half-open, read only to count guardians in the publish preview (FR-013). (3) Staff phone numbers: `contact_numbers` keyed by `person_id` (current = `ends_on` null), `db::numbers::change_number`, `domain::phone`, and `app.reveal_contact_number(person_id, on)`. (4) 002's withdrawal calls `db::groups::end_enrolments_for_student`, and its transfer button calls `db::groups::transfer`; 002 never writes `group_enrolments`. 002 declares the `EnrolmentPort` trait and its no-op `NoEnrolments` in `crates/domain/src/ports.rs` (002 T002, T015); 003 implements the trait against these functions and wires it in place of the no-op (T057). (5) 32 active Sidr students in the fixtures (003 creates none). (6) `RelationshipProvider` implementations for student and guardian reach (`guardian_can_view_child`, `student_owns_record`), used by the schedule endpoints. (7) The stub `app.student_ids_in_reach(membership_id, on)` that 003 replaces. |
 
 ### 003 provides
 
 | To | What |
 |---|---|
 | **002** | `db::groups::{enrolments_for_student, transfer, end_enrolments_for_student}` (the `EnrolmentPort` implementation), the transfer endpoint `POST /group-enrolments/transfer`, `GET /students/{studentId}/enrolments`, and the replacement of `app.student_ids_in_reach` with teaching-assignment reach. Rosters also require `students.status = 'enrolled'` |
-| **004** | `app.lock_session(session_id, taught)` (the only locking mechanism); `app.session_teacher_of_record` (a view returning `sessions.teacher_id`, which 004's migration replaces to prefer the active cover substitute); `db::sessions::cancel` and `reinstate` (cancel refuses a session with register marks through `RegisterMarksPort::has_marks`, stubbed false here and implemented by 004); `app.next_teaching_day(after)`; sessions for the whole term, generated by 003 in chunks (004 never asks for generation); `GET /staff/free` and `db::timetable::free_teachers`; `staff` (`starts_on`, `ends_on`), `staff_availability` (`weekday`, `start_time`, `end_time`), `groups`, `group_enrolments`, `teaching_assignments`; the `teacher_absence` cancel reason; the extension points `db::timetable::teacher_sessions` (reads the teacher-of-record view, so cover appears with no change), `db::timetable::needs_teacher` (004 adds `absent_uncovered`) and `SessionView.cover` |
+| **004** | `app.lock_session(session_id, taught)` (the only locking mechanism); `app.session_teacher_of_record` (a view returning `sessions.teacher_id`, which 004's migration replaces to prefer the active cover substitute); `db::sessions::cancel` and `reinstate` (cancel refuses a session with register marks through `RegisterMarksPort::has_marks`; the trait is declared by 003 in `crates/domain/src/ports.rs`, its always-false stub lives in `crates/db/src/sessions.rs` as the single injection point, and 004 replaces the stub); `app.next_teaching_day(after)`; sessions for the whole term, generated by 003 in chunks (004 never asks for generation); `GET /staff/free` and `db::timetable::free_teachers`; `staff` (`starts_on`, `ends_on`), `staff_availability` (`weekday`, `start_time`, `end_time`), `groups`, `group_enrolments`, `teaching_assignments`; the `teacher_absence` cancel reason; the extension points `db::timetable::teacher_sessions` (reads the teacher-of-record view, so cover appears with no change), `db::timetable::needs_teacher` (004 adds `absent_uncovered`) and `SessionView.cover`, all in `crates/db/src/timetable/reads.rs` |
 | **005** | `timetable_publications` (`affected_group_ids`, `affected_staff_ids`, `affected_from`, `affected_to`) for the audience of "timetable changed" notices. 003 sends nothing itself |
 | **007** | `staff (school_id, id)` and `sessions (school_id, id)` |
 | **008** | Term roll-over composes 003's `POST /groups` and `POST /timetables` with `clone_from_id`; nothing extra needed |
-| **009** | (1) `ui::week_grid` and `MbWeekGrid` (read-only on tablets) are built here from tokens; promote them to the component contract if reused. (2) Session-change status words use the existing `neutral` status chip (#24); if the design wants hues for them, add schedule variants |
+| **009** | (1) `ui::week_grid` and `MbWeekGrid` (read-only on tablets) are built here from tokens; promote them to the component contract if reused. (2) Session-change status words use the existing `neutral` status chip (#24); if the design wants hues for them, add schedule variants. (3) **A time-of-day field.** Slots, availability windows and one-off time changes need one, and #4 has only `text`, `ltr`, `number` and `amount`. 003 asks 009 to add a `time` variant to #4 (`ui::field(kind="time")`: native `<input type="time" step="300">`; `MbTextField(kind = Time)` on Android with 5-minute steps, times shown in the school's digit style, bidi-isolated). Until 009 has it, 003 renders the same field locally from tokens |
+
+### Ports that cross features
+
+Every trait that one feature declares and another implements lives in **`crates/domain/src/ports.rs`** (created by 002 T002; 003 only adds to it):
+
+| Port | Declared by | Implemented by | Until then |
+|---|---|---|---|
+| `EnrolmentPort` (`list_for_student`, `end_enrolments_for_student`) | 002 (T015) | 003 (T057, in `crates/db/src/groups.rs`) | 002's no-op `NoEnrolments` |
+| `RegisterMarksPort` (`has_marks(session_id)`) | 003 (T020) | 004 (T071, `db::registers::has_marks`) | 003's always-false stub in `crates/db/src/sessions.rs` (T096) |
+
+`RelationshipProvider` is not in `ports.rs`: it is 001's trait in `crates/domain/src/policy.rs`, and 003 adds its teacher methods there.
 
 ## Android screens
 
@@ -176,7 +187,7 @@ read-only week grid. These limits are a gesture difference only.
 ```text
 specs/003-staff-groups-timetable/
 ├── plan.md              # This file
-├── research.md          # Phase 0: decisions R1–R16
+├── research.md          # Phase 0: decisions R1–R17
 ├── data-model.md        # Phase 1: tables, constraints, state transitions
 ├── quickstart.md        # Phase 1: validation scenarios V1–V28
 ├── contracts/
@@ -194,13 +205,17 @@ crates/
 │   ├── timetable.rs      # slot validation, clash and warning types, pure reference of the desired-session rule
 │   ├── groups.rs         # capacity, transfer, roster-as-of rules
 │   ├── staff.rs          # active-on-date, availability containment
-│   └── policy.rs         # (extended) timetable, staff, group and session actions; teacher reach
+│   ├── policy.rs         # (extended) timetable, staff, group and session actions; teacher reach
+│   └── ports.rs          # (002 creates it) 003 adds `RegisterMarksPort`; `EnrolmentPort` is implemented by 003
 ├── db/src/
-│   ├── calendar/ staff/ groups/    # repositories, hand-written SQL
+│   ├── calendar/ staff/ changes/   # repositories, hand-written SQL (changes: drafts, exceptions, publish)
+│   ├── groups.rs sessions.rs       # groups and enrolments; session cancel and reinstate, the `RegisterMarksPort` stub
+│   ├── relationships/teacher.rs    # teacher side of `RelationshipProvider`
 │   └── timetable/                  # slots, clone, check, preview, publish, reconcile_window,
-│                                   #   teacher_sessions, free_teachers, publication_audience
+│                                   #   reads (teacher_sessions, needs_teacher), free_teachers, publication_audience
 ├── app/src/
-│   ├── web/{office,teacher,family}/ # office pages, teacher and family schedule pages
+│   ├── jobs.rs                      # the `TimetableJobs` port (publish sends through it)
+│   ├── web/{office,teacher}/ + web/family/schedule.rs  # office, teacher and family schedule pages (family.rs is 001's)
 │   ├── api/                         # calendar, staff, groups, timetable, changes, schedule
 │   └── templates/{office,schedule,components/week_grid.html}
 └── worker/src/{queue.rs,schedule.rs} # `timetable.materialise` consumer (TIMETABLE_QUEUE); `timetable.catch_up` registered in the dispatch table
@@ -233,7 +248,7 @@ desired-session rule lives in `domain` so it can be tested natively against the 
 
 - **No backdating** (research R6) is the simplest way to honour FR-009 and FR-016, but a school may need to
   record "joined last week". The planned answer is a dated entry from today plus an explicit charge in 006; a
-  correction-record model with director approval is deferred. Confirm with the director before pilot launch.
+  correction-record model with director approval is deferred. The director has not decided this yet, so 003 keeps the clear refusal (`effective_date_in_past`, V7) and this note until the director answers. Confirm with the director before pilot launch.
 - **Sessions exist for the whole term**, but generation is chunked. A family may briefly miss later weeks
   right after a publish; the banner and the progress poll make this visible, and the daily catch-up repairs a
   lost message.

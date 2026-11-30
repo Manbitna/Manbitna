@@ -25,6 +25,9 @@ UI components are cited by their number in
 - **Date ranges are half-open** (`[starts_on, ends_on)`, as in 001, 002 and 004). Range fields on forms (year, term,
   holiday, special timetable, staff end) ask for the last covered day ("حتى"); the handler stores
   `ends_on = last day + 1`, and pages show `ends_on − 1` back as "حتى".
+- **Times of day** (slot start and end, availability windows, a one-off time change) use a `time` field: #4 with
+  `kind="time"`, a native `<input type="time" step="300">`, 5-minute steps. 009 has no such variant yet; 003 asks
+  for it (plan, "003 needs from 009") and renders the same field from tokens until then.
 - **Reasons**: every end, cancel, withdraw, override or transfer opens a dialog (#35) with a required
   reason of at least 3 characters.
 - **Drafts are office-only.** A teacher, student or guardian request for any draft URL is a 403. Family and
@@ -47,7 +50,8 @@ UI components are cited by their number in
 | `GET /s/{slug}/{role}/office/calendar` | Academic years with terms, holidays and closures (drafts marked مسودة), programmes, rooms, in tabs | FR-001–FR-003 | #18, #22, #24, #9 (range) |
 | `POST /s/{slug}/{role}/office/calendar/years` · `…/years/{id}` | Create or change a year | FR-001 | #4, #9 |
 | `POST /s/{slug}/{role}/office/calendar/years/{id}/terms` · `…/terms/{termId}` | Add or change a term; overlap and taught-session errors shown on the field | FR-001 | #9 |
-| `POST /s/{slug}/{role}/office/calendar/exceptions` · `…/{id}` · `…/{id}/withdraw` | Draft, change and withdraw a holiday or closure (reason when withdrawing) | FR-001, FR-014 | #9 (range), #8, #35 |
+| `POST /s/{slug}/{role}/office/calendar/exceptions` · `…/{id}` | Draft and change a holiday or closure, or discard a draft. A draft is published from the drafts-to-publish page (US5) | FR-001, FR-014 | #9 (range), #8 |
+| `POST /s/{slug}/{role}/office/calendar/exceptions/{id}/withdraw` | **US5.** Withdraw a published holiday or closure (reason); the sessions it cancelled return | FR-014 | #35 |
 | `POST /s/{slug}/{role}/office/programmes` · `…/{id}` | Create, rename, set teaching days (day checkboxes), enable or disable | FR-002 | #10, #12 |
 | `POST /s/{slug}/{role}/office/rooms` · `…/{id}` · `…/{id}/archive` | Create, rename, archive; campus select only if the school has campuses | FR-003 | #4, #8 |
 
@@ -55,7 +59,7 @@ UI components are cited by their number in
 
 | Method & path | Purpose | Spec | Components |
 |---|---|---|---|
-| `GET /s/{slug}/{role}/office/staff` | Directory: name, title, kind, active dates, current groups. Search with Arabic normalisation; filters for kind and "active on" | FR-004 | #31, #7, #24 |
+| `GET /s/{slug}/{role}/office/staff` | Directory: name, title, kind, the person's system roles (001 memberships), active dates, current groups. Search with Arabic normalisation; filters for kind and "active on" | FR-004 | #31, #7, #24 |
 | `GET /s/{slug}/{role}/office/staff?q=` | htmx fragment: table body rows (`hx-trigger="input changed delay:250ms"`) | FR-004 | |
 | `GET /s/{slug}/{role}/office/staff/new` · `POST …/staff` | Add a staff member from an existing person or a new one; occasional and external require an end date | FR-004, FR-006 | #4, #8, #9 |
 | `GET /s/{slug}/{role}/office/staff/{id}` | Details: dates, assignments, weekly availability grid, and the phone number (not emitted without `contact_visibility`) | FR-004, FR-005 | #30, #22 |
@@ -132,8 +136,18 @@ UI components are cited by their number in
 The director's and administrator's homes (001 role homes) embed the same data. 003 fills these 001
 `HomeSection` ids: `todays_groups` (director, "الأفواج اليوم", with the sessions that lack a teacher), `timetable`
 (administrator, "الجدول"), `next_session` (teacher) and `todays_classes` (student). They link to
-`…/office/today` and `…/office/timetables`. Both `todays_groups` and `timetable` are new ids that 001 adds to
-`HomeSection.id`.
+`…/office/today` and `…/office/timetables`. All four ids already exist in 001's `HomeSection.id` enum, so 003
+adds nothing to it and only fills the sections.
+
+### API-only operation: `GET /staff/free`
+
+`GET /m/{membershipId}/staff/free?date=&start_time=&end_time=` (staff active and free at a time, from
+`db::timetable::free_teachers`) has **no web page in 003**. No 003 story asks the office to search for a free
+teacher: the timetable editor already blocks a clash and warns about availability, and the only consumer is
+feature 004. 004's cover desk page builds its options in-process (`db::timetable::free_teachers` where it
+fits, with its own absence checks: 004 T070, research R16), so it never calls this endpoint over HTTP. The
+endpoint is the API form of the same rule for 004's Android cover desk (constitution: parity is by API). It is
+open to the office only, and 004 adds its own absence and clash checks on top.
 
 ## Teacher pages (US6)
 
