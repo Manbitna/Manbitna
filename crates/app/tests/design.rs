@@ -119,6 +119,8 @@ async fn layout_links_assets_and_inlines_the_sprite_once() {
         r#"href="/css/tokens.css""#,
         r#"href="/css/base.css""#,
         r#"href="/manifest.webmanifest""#,
+        r#"rel="icon" href="/favicon.svg""#,
+        r#"rel="apple-touch-icon" href="/apple-touch-icon.png""#,
         "font-display: swap",
         r#"type="speculationrules""#,
     ] {

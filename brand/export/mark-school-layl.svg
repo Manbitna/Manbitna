@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="7 13 50 45" width="50" height="45">
+<title>Manbitna · مَنبِتنا</title>
+<!-- Master icon: an open book whose inner page edges form an arch. Geometry unchanged from the
+     original kit (gateway-mark.svg). Do not redraw it. tools/brand recolours it by id. -->
+<path id="book" fill="#1E2A44" d="M7 13c9 0 17.2 4 23.5 10.1v5.1C25.1 31.7 21 36.3 21 42v8.1C16.9 47.4 12.2 46 7 46V13Zm50 0c-9 0-17.2 4-23.5 10.1v5.1C38.9 31.7 43 36.3 43 42v8.1C47.1 47.4 51.8 46 57 46V13Z"/>
+<path id="pages" fill="#6BA6D9" d="M7 50c5.2 0 9.9 1.5 14 4.4V58c-4.1-2.9-8.8-4.4-14-4.4V50Zm50 0c-5.2 0-9.9 1.5-14 4.4V58c4.1-2.9 8.8-4.4 14-4.4V50Z"/>
+</svg>

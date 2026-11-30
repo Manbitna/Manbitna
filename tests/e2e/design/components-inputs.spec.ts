@@ -114,3 +114,70 @@ test('the time field is a native 5-minute time input, left to right', async ({ p
   await expect(t).toHaveValue('08:30');
   expect((await t.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });
+
+// File picker (#41, T086).
+const csv = { name: 'students-2026.csv', mimeType: 'text/csv', buffer: Buffer.from('name,class\nأمين,3\n') };
+
+test('the file picker is a real file input with two labels and a 44 px button', async ({ page }) => {
+  await page.goto(PATH);
+  const input = page.locator('#fp_rest');
+  await expect(input).toHaveAttribute('type', 'file');
+  await expect(page.locator('label[for="fp_rest"]')).toHaveCount(2); // the field label and the button
+  const button = page.locator('label.btn[for="fp_rest"]');
+  await expect(button).toContainText('اختيار ملف');
+  expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // The button is the click target of the hidden input, and the keyboard reaches the input.
+  await input.focus();
+  await expect(input).toBeFocused();
+});
+
+test('a chosen file shows its name and size as left-to-right isolates', async ({ page }) => {
+  await page.goto(PATH);
+  const field = page.locator('.filepick:has(#fp_rest)');
+  await expect(field).toHaveAttribute('data-state', 'rest');
+  await expect(field.locator('.filepick-name')).toContainText('لم يُختر أي ملف');
+  await page.locator('#fp_rest').setInputFiles(csv);
+  await expect(field).toHaveAttribute('data-state', 'chosen');
+  const name = field.locator('.filepick-file');
+  await expect(name).toHaveText('students-2026.csv');
+  await expect(name).toHaveCSS('direction', 'ltr');
+  await expect(field.locator('.filepick-size')).toHaveCSS('direction', 'ltr');
+  await expect(field.locator('.filepick-size')).not.toBeEmpty();
+  await expect(page.locator('#fp_rest-error')).toBeHidden();
+  await expect(page.locator('#fp_rest')).not.toHaveAttribute('aria-invalid', 'true');
+});
+
+test('a wrong type is refused before upload with the page message', async ({ page }) => {
+  await page.goto(PATH);
+  const field = page.locator('.filepick:has(#fp_rest)');
+  await page.locator('#fp_rest').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from('x') });
+  await expect(field).toHaveAttribute('data-state', 'error');
+  await expect(page.locator('#fp_rest-error')).toBeVisible();
+  await expect(page.locator('#fp_rest-error')).toContainText('نوع الملف غير مدعوم');
+  await expect(page.locator('#fp_rest')).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.locator('#fp_rest')).toHaveAttribute('aria-describedby', 'fp_rest-help fp_rest-error');
+  expect(await page.locator('#fp_rest').evaluate((el: HTMLInputElement) => el.files!.length)).toBe(0); // nothing to upload
+  await expect(field.locator('.filepick-name')).toContainText('لم يُختر أي ملف');
+});
+
+test('a file over the limit is refused, and a valid one clears the error', async ({ page }) => {
+  await page.goto(PATH);
+  const field = page.locator('.filepick:has(#fp_rest)');
+  await page.locator('#fp_rest').setInputFiles({ name: 'big.csv', mimeType: 'text/csv', buffer: Buffer.alloc(2 * 1024 * 1024 + 1024) });
+  await expect(field).toHaveAttribute('data-state', 'error');
+  await expect(page.locator('#fp_rest-error')).toContainText('أكبر من 2 ميغابايت');
+  expect(await page.locator('#fp_rest').evaluate((el: HTMLInputElement) => el.files!.length)).toBe(0);
+  await page.locator('#fp_rest').setInputFiles(csv);
+  await expect(field).toHaveAttribute('data-state', 'chosen');
+  await expect(page.locator('#fp_rest-error')).toBeHidden();
+  await expect(page.locator('#fp_rest')).toHaveAttribute('aria-describedby', 'fp_rest-help');
+});
+
+test('the file picker states render: server error, chosen and disabled', async ({ page }) => {
+  await page.goto(PATH);
+  await expect(page.locator('.filepick:has(#fp_err)')).toHaveAttribute('data-state', 'error');
+  await expect(page.locator('#fp_err-error')).toBeVisible();
+  await expect(page.locator('.filepick:has(#fp_chosen) .filepick-file')).toHaveText('students-2026-term1.csv');
+  await expect(page.locator('#fp_dis')).toBeDisabled();
+  await expect(page.locator('label.btn[for="fp_dis"]')).toHaveAttribute('aria-disabled', 'true');
+});

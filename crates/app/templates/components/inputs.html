@@ -115,3 +115,36 @@
   {%- if !error.is_empty() %}{% call field_message(name ~ "-error", "error", error) %}{% endcall %}{% endif %}
 </div>
 {% endmacro %}
+
+{# #41 File picker. A real <input type="file"> with its label, so keyboards and screen readers work
+   without the island; the visible button is a second label for the same input (the browser's own
+   button text cannot be translated). forms.js adds the chosen file's name and size (an LTR isolate)
+   and checks the type and the size before upload; the server validates again.
+     accept        the input's accept list: extensions and/or MIME types (".csv,text/csv", "image/*").
+     choose_label  the button text; empty_label the text while nothing is chosen.
+     max_bytes     0 = no client-side size limit.
+     type_error, size_error  the two client-side messages (the page words them, with the limits).
+     error         a server-side message; it puts the field in the error state.
+     chosen_name, chosen_size  render the chosen state statically (the /design reference only).
+   The help text names the accepted types and the maximum size. #}
+{% macro file_picker(name, label, accept, choose_label, empty_label, help="", max_bytes=0, type_error="", size_error="", error="", required=false, disabled=false, chosen_name="", chosen_size="", digits="latn") %}
+<div class="field filepick" data-kind="file" data-state="{% if !error.is_empty() %}error{% else if !chosen_name.is_empty() %}chosen{% else %}rest{% endif %}"{% if !error.is_empty() %} data-invalid="true"{% endif %}>
+  <label class="field-label" for="{{ name }}">{{ label }}{% if required %}<span class="req" aria-hidden="true"></span>{% endif %}</label>
+  <span class="filepick-row">
+    <input class="filepick-input visually-hidden" id="{{ name }}" name="{{ name }}" type="file" accept="{{ accept }}" data-filepick="true" data-digits-style="{{ digits }}"
+      {%- if max_bytes > 0 %} data-max-bytes="{{ max_bytes }}"{% endif -%}
+      {%- if !type_error.is_empty() %} data-type-error="{{ type_error }}"{% endif -%}
+      {%- if !size_error.is_empty() %} data-size-error="{{ size_error }}"{% endif -%}
+      {%- if required %} required{% endif -%}
+      {%- if disabled %} disabled{% endif -%}
+      {%- if !error.is_empty() %} aria-invalid="true"{% endif -%}
+      {%- if !help.is_empty() || !error.is_empty() %} aria-describedby="{% if !help.is_empty() %}{{ name }}-help{% endif %}{% if !help.is_empty() && !error.is_empty() %} {% endif %}{% if !error.is_empty() %}{{ name }}-error{% endif %}"{% endif %}>
+    <label class="btn" data-variant="secondary" for="{{ name }}"{% if disabled %} aria-disabled="true"{% endif %}>{% call ui::sym("upload", "md") %}{% endcall %}<span class="btn-label">{{ choose_label }}</span></label>
+    <span class="filepick-name" data-empty="{{ empty_label }}" aria-live="polite">
+      {%- if !chosen_name.is_empty() %}<bdi class="ltr filepick-file">{{ chosen_name }}</bdi>{% if !chosen_size.is_empty() %} <bdi class="ltr filepick-size">{{ chosen_size }}</bdi>{% endif %}{% else %}{{ empty_label }}{% endif -%}
+    </span>
+  </span>
+  {%- if !help.is_empty() %}{% call field_message(name ~ "-help", "help", help) %}{% endcall %}{% endif %}
+  <p class="fmsg" id="{{ name }}-error" data-kind="error"{% if error.is_empty() %} hidden{% endif %}>{% call ui::sym("x", "sm") %}{% endcall %}<span>{{ error }}</span></p>
+</div>
+{% endmacro %}

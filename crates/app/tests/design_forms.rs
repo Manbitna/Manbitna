@@ -120,6 +120,28 @@ async fn search_carries_the_debounced_htmx_trigger() {
 }
 
 #[tokio::test]
+async fn file_picker_is_a_real_file_input_with_its_label_and_limits() {
+    // #41: a real <input type="file"> with a label (works without the island), the accepted types
+    // and the size limit as data for forms.js, and the server-side error linked to the input.
+    let (_, html) = get("/design/components/inputs").await;
+    assert!(html.contains(r#"<label class="field-label" for="fp_rest">"#));
+    assert!(html.contains(r#"id="fp_rest" name="fp_rest" type="file" accept=".csv,text/csv" data-filepick="true""#));
+    assert!(html.contains(r#"data-max-bytes="2097152""#));
+    assert!(html.contains(r#"data-type-error="#) && html.contains(r#"data-size-error="#));
+    // The visible button is a second label of the same input.
+    assert!(html.contains(r#"<label class="btn" data-variant="secondary" for="fp_rest">"#));
+    assert!(html.contains(r#"aria-describedby="fp_rest-help""#));
+    // States: chosen shows the name and size as LTR isolates; error links its message; disabled.
+    assert!(html.contains(r#"data-state="chosen""#));
+    assert!(html.contains(r#"<bdi class="ltr filepick-file">students-2026-term1.csv</bdi>"#));
+    assert!(html.contains(r#"aria-invalid="true" aria-describedby="fp_err-help fp_err-error""#));
+    assert!(html.contains(r#"id="fp_err-error" data-kind="error">"#));
+    assert!(html.contains(r#"id="fp_rest-error" data-kind="error" hidden"#));
+    assert!(html.contains(r#"id="fp_dis" name="fp_dis" type="file" accept=".csv,text/csv" data-filepick="true" data-digits-style="latn" disabled"#));
+    assert_eq!(html.matches(r#"data-filepick="true""#).count(), 5, "five specimens");
+}
+
+#[tokio::test]
 async fn choices_use_native_inputs_and_roles() {
     let (_, html) = get("/design/components/choices").await;
     assert!(html.contains(r#"type="checkbox" role="switch""#));

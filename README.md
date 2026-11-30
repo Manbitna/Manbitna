@@ -1,4 +1,4 @@
-![Manbitna · منبتنا](brand/github/social-preview.png)
+![Manbitna · منبتنا](brand/export/social-preview.png)
 
 # منبتنا · Manbitna
 
@@ -29,6 +29,6 @@ The [editable screen source](demo/source/) includes the Arabic fonts and brand a
 
 The colour choice is open for review with the director.
 
-- [Palette comparison](brand/Manbitna-Colour-Studies.png)
-- [Brand guide](brand/Manbitna-Brand-Guide.pdf) and [preview](brand/Brand-Preview.png)
-- [Downloadable logos, icons and theme tokens](brand/Manbitna-Brand-Kit.zip)
+- [Master icon and lockup sources](brand/source/): `mark.svg`, `lockup-ar.svg`, `lockup-lat.svg`. The wordmarks are live Readex Pro text marked `draft` until the typeface decision (FR-011).
+- [Generated asset set](brand/export/): icons, lockups, favicons, app icons, store graphics and email headers. Regenerate with `cargo run -p brand -- export`; CI runs `cargo run -p brand -- check`.
+- Previous identity, kept for reference: [palette comparison](brand/archive/Manbitna-Colour-Studies.png), [brand guide](brand/archive/Manbitna-Brand-Guide.pdf) and [preview](brand/archive/Brand-Preview.png), [downloadable kit](brand/archive/Manbitna-Brand-Kit.zip), [GitHub images](brand/archive/github/).

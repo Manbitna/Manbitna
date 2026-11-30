@@ -2346,6 +2346,54 @@ body:has(.bottom-bar) .toast-region {
   color: var(--mb-fg2);
   pointer-events: none;
 }
+
+/* File picker (#41): the real input is visually hidden; its label is the secondary button, and
+   the chosen file's name and size follow it. forms.js sets data-state (rest | chosen | error). */
+.fmsg[hidden] {
+  display: none;
+}
+
+.filepick-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-3);
+  min-inline-size: 0;
+}
+
+.filepick-input:focus-visible + .btn {
+  outline: var(--mb-focus-width) solid var(--mb-focus);
+  outline-offset: 2px;
+}
+
+.filepick-name {
+  flex: 1 1 8rem;
+  min-inline-size: 0;
+  color: var(--mb-fg2);
+  font-size: var(--mb-small-size);
+  line-height: var(--mb-small-line);
+  overflow-wrap: anywhere;
+}
+
+.filepick[data-state="chosen"] .filepick-name {
+  color: var(--mb-fg);
+}
+
+.filepick-size {
+  color: var(--mb-fg2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The error state shows the cross message (and the 2 px absent border on the button). */
+.filepick[data-state="error"] .btn {
+  --btn-bd: var(--mb-absent);
+  border-width: var(--mb-focus-width);
+  padding-inline: calc(var(--mb-space-5) - var(--mb-hair));
+}
+
+.filepick:has(.filepick-input:disabled) .filepick-name {
+  color: var(--mb-stone);
+}
 }
 
 /* --- components/messages.css --- */

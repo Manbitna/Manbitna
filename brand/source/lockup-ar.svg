@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 772 360" width="772" height="360" data-status="draft">
+<title>Manbitna lockup, Arabic (draft)</title>
+<!-- DRAFT: the wordmark is live Readex Pro text until the founder records the FR-011 typeface
+     decision. Only then is it converted to outlines and this mark removed. Clear space: half the
+     icon height on every side. The icon geometry is identical to mark.svg (tools/brand checks it). -->
+<g id="icon" transform="translate(454 38) scale(4)">
+<path id="book" fill="#121417" d="M7 13c9 0 17.2 4 23.5 10.1v5.1C25.1 31.7 21 36.3 21 42v8.1C16.9 47.4 12.2 46 7 46V13Zm50 0c-9 0-17.2 4-23.5 10.1v5.1C38.9 31.7 43 36.3 43 42v8.1C47.1 47.4 51.8 46 57 46V13Z"/>
+<path id="pages" fill="#121417" d="M7 50c5.2 0 9.9 1.5 14 4.4V58c-4.1-2.9-8.8-4.4-14-4.4V50Zm50 0c-5.2 0-9.9 1.5-14 4.4V58c4.1-2.9 8.8-4.4 14-4.4V50Z"/>
+</g>
+<text id="wordmark" x="442" y="226" fill="#121417" font-family="Readex Pro" font-size="150" font-weight="600" text-anchor="end" direction="rtl" xml:lang="ar">مَنبِتنا</text>
+</svg>

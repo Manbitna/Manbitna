@@ -226,13 +226,13 @@ one master.
 
 ### Tests for User Story 5 ⚠️
 
-- [ ] T074 [P] [US5] Inventory test `tools/brand/tests/inventory.rs`: every file in contracts/brand-assets.md exists with the right size and colourway; wordmarks carry `draft` while spec FR-011 is undecided (D15)
+- [x] T074 [P] [US5] Inventory test `tools/brand/tests/inventory.rs`: every file in contracts/brand-assets.md exists with the right size and colourway; wordmarks carry `draft` while spec FR-011 is undecided (D15)
 
 ### Implementation for User Story 5
 
-- [ ] T075 [US5] Create the master `brand/source/mark.svg` (geometry unchanged, two paths `book` and `pages`) and the lockup sources `brand/source/lockup-ar.svg`, `brand/source/lockup-lat.svg` (live Readex Pro text, marked `draft`)
-- [ ] T076 [US5] Implement `tools/brand` (resvg) in `tools/brand/src/main.rs` exporting items 1–16 of contracts/brand-assets.md into `brand/export/` (Android adaptive and monochrome XML into `android/app/src/main/res/`), and writing `static/manifest.webmanifest` (name مَنبِتنا, `lang` `ar`, `dir` `rtl`, the icons of item 9)
-- [ ] T077 [US5] Archive the previous kit into `brand/archive/` (no deletions) and update the links in `README.md` and `brand/` to the new exports
+- [x] T075 [US5] Create the master `brand/source/mark.svg` (geometry unchanged, two paths `book` and `pages`) and the lockup sources `brand/source/lockup-ar.svg`, `brand/source/lockup-lat.svg` (live Readex Pro text, marked `draft`)
+- [x] T076 [US5] Implement `tools/brand` (resvg) in `tools/brand/src/main.rs` exporting items 1–16 of contracts/brand-assets.md into `brand/export/` (Android adaptive and monochrome XML into `android/app/src/main/res/`), and writing `static/manifest.webmanifest` (name مَنبِتنا, `lang` `ar`, `dir` `rtl`, the icons of item 9)
+- [x] T077 [US5] Archive the previous kit into `brand/archive/` (no deletions) and update the links in `README.md` and `brand/` to the new exports
 
 **Checkpoint**: the asset set is complete, apart from final wordmark outlines that wait for FR-011.
 
@@ -264,7 +264,7 @@ one master.
 - [ ] T083 Arabic-speaking staff review of `/design` in both typefaces, with findings fixed and recorded in `specs/009-design-system/checklists/arabic-review.md` (D16, SC-006)
 - [ ] T084 Re-render `design/reference-snapshot/index.html` (components, dark mode, school look), republish it to the founder's review page and retire the outdated proposal page
 - [ ] T085 Run every scenario of `specs/009-design-system/quickstart.md` (D1–D16) and record the results in `specs/009-design-system/checklists/validation.md`
-- [ ] T086 File picker (#41), requested by 002 (roster import) and 001 (logo): web macro in `crates/app/templates/components/inputs.html` with styles in `static/css/components/inputs.css` and its `/design` specimen, Android `MbFilePicker` in `android/app/src/main/java/com/manbitna/app/ui/components/Inputs.kt`
+- [ ] T086 (web done; Android pending SDK) File picker (#41), requested by 002 (roster import) and 001 (logo): web macro in `crates/app/templates/components/inputs.html` with styles in `static/css/components/inputs.css` and its `/design` specimen, Android `MbFilePicker` in `android/app/src/main/java/com/manbitna/app/ui/components/Inputs.kt`
 
 ---
 

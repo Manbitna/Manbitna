@@ -7,7 +7,10 @@
    - Text area (#5): a character counter from 80% of the limit.
    - Checkbox (#10): data-indeterminate also sets the DOM property.
    - Search (#7): the clear button shows when the field is not empty.
-   - Buttons (#1): aria-disabled and aria-busy buttons ignore activation (they stay focusable). */
+   - Buttons (#1): aria-disabled and aria-busy buttons ignore activation (they stay focusable).
+   - File picker (#41): shows the chosen file's name and size (LTR isolates) and checks the type
+     (accept) and the size (data-max-bytes) before upload. A refused file is dropped from the input.
+     The server validates again; this only saves a round trip. */
 (() => {
   'use strict';
 
@@ -90,6 +93,96 @@
   document.addEventListener('input', (e) => {
     const t = e.target;
     if (t instanceof HTMLTextAreaElement && t.dataset.max) count(t);
+  });
+
+  // File picker (#41).
+  const accepts = (file, accept) => {
+    const tokens = accept.toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
+    if (!tokens.length) return true;
+    const name = file.name.toLowerCase();
+    const type = (file.type || '').toLowerCase();
+    const mimes = tokens.filter((t) => !t.startsWith('.'));
+    return tokens.some((t) => {
+      if (t.startsWith('.')) return name.endsWith(t);
+      if (t.endsWith('/*')) return type.startsWith(t.slice(0, -1));
+      return type === t;
+    }) || (!type && mimes.length === tokens.length); // an unknown type is left to the server
+  };
+
+  const sizeText = (bytes, style) => {
+    const kb = bytes >= 1048576 ? 0 : 1;
+    const unit = kb ? 'kilobyte' : 'megabyte';
+    const value = kb ? Math.max(bytes / 1024, 0.1) : bytes / 1048576;
+    const lang = document.documentElement.lang || 'ar';
+    try {
+      return new Intl.NumberFormat(lang + '-u-nu-' + (style === 'arab' ? 'arab' : 'latn'), {
+        style: 'unit', unit, unitDisplay: 'short', maximumFractionDigits: 1,
+      }).format(value);
+    } catch (_) {
+      return fmt(Math.round(value * 10) / 10, style);
+    }
+  };
+
+  const showFile = (input, file) => {
+    const field = input.closest('.filepick');
+    const out = field && field.querySelector('.filepick-name');
+    if (!out) return;
+    out.textContent = '';
+    if (!file) {
+      out.textContent = out.dataset.empty || '';
+      return;
+    }
+    const name = document.createElement('bdi');
+    name.className = 'ltr filepick-file';
+    name.textContent = file.name;
+    const size = document.createElement('bdi');
+    size.className = 'ltr filepick-size';
+    size.textContent = sizeText(file.size, input.dataset.digitsStyle);
+    out.append(name, ' ', size);
+  };
+
+  // `message` is the error text, or null to clear the error (an empty text still marks the error).
+  const fileError = (input, message) => {
+    const field = input.closest('.filepick');
+    if (!field) return;
+    const box = document.getElementById(input.id + '-error');
+    const help = document.getElementById(input.id + '-help');
+    const bad = message !== null;
+    field.dataset.state = bad ? 'error' : input.files && input.files.length ? 'chosen' : 'rest';
+    if (bad) field.dataset.invalid = 'true';
+    else delete field.dataset.invalid;
+    if (box) {
+      const text = box.querySelector('span');
+      if (text) text.textContent = message;
+      box.hidden = !bad;
+    }
+    if (bad) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
+    const ids = [help && help.id, bad && box && box.id].filter(Boolean).join(' ');
+    if (ids) input.setAttribute('aria-describedby', ids);
+    else input.removeAttribute('aria-describedby');
+  };
+
+  document.addEventListener('change', (e) => {
+    const t = e.target;
+    if (!(t instanceof HTMLInputElement) || !t.matches('[data-filepick]')) return;
+    const file = t.files && t.files[0];
+    if (!file) {
+      showFile(t, null);
+      fileError(t, null);
+      return;
+    }
+    const wrongType = !accepts(file, t.getAttribute('accept') || '');
+    const tooBig = !!t.dataset.maxBytes && file.size > Number(t.dataset.maxBytes);
+    if (wrongType || tooBig) {
+      // Refused: nothing is uploaded, and the field goes back to empty with the message.
+      t.value = '';
+      showFile(t, null);
+      fileError(t, (wrongType ? t.dataset.typeError : t.dataset.sizeError) || '');
+      return;
+    }
+    showFile(t, file);
+    fileError(t, null);
   });
 
   // Search clear button.

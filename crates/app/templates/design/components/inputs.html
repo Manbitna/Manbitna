@@ -5,7 +5,7 @@
 {% include "design/_chrome.html" %}
 <div class="ref-page" data-group="inputs">
   <h1 class="t-display">حقول الإدخال</h1>
-  <p class="t-body">حقل نصي (#4) ومنطقة نص (#5) ورمز الدخول (#6) والبحث (#7) والقائمة (#8) ورسالة الحقل (#40). تُحاكى حالة التركيز بالسمة <bdi class="ltr">data-force</bdi> على غلاف العيّنة فقط.</p>
+  <p class="t-body">حقل نصي (#4) ومنطقة نص (#5) ورمز الدخول (#6) والبحث (#7) والقائمة (#8) واختيار ملف (#41) ورسالة الحقل (#40). تُحاكى حالة التركيز بالسمة <bdi class="ltr">data-force</bdi> على غلاف العيّنة فقط.</p>
 
   <section class="spec-sec" id="field" aria-labelledby="field-h">
     <h2 class="t-title" id="field-h">حقل نصي · <bdi class="ltr">#4 Text field</bdi></h2>
@@ -81,6 +81,18 @@
       <figure class="spec"><div class="spec-demo stack" data-force="focus">{% call ui::select("sel_focus", "الصف", grades, "") %}{% endcall %}</div><figcaption><bdi class="ltr">focus</bdi></figcaption></figure>
       <figure class="spec"><div class="spec-demo stack">{% call ui::select("sel_err", "الصف", grades, "", "", "اختر الصف", true) %}{% endcall %}</div><figcaption><bdi class="ltr">error + required</bdi></figcaption></figure>
       <figure class="spec"><div class="spec-demo stack">{% call ui::select("sel_dis", "الصف", grades, "g1", "", "", false, true) %}{% endcall %}</div><figcaption><bdi class="ltr">disabled</bdi></figcaption></figure>
+    </div>
+  </section>
+
+  <section class="spec-sec" id="file" aria-labelledby="file-h">
+    <h2 class="t-title" id="file-h">اختيار ملف · <bdi class="ltr">#41 File picker</bdi></h2>
+    <p class="t-body">عنصر <bdi class="ltr">&lt;input type="file"&gt;</bdi> حقيقي بتسميته، فيعمل بلوحة المفاتيح وقارئ الشاشة دون سكربت. يضيف السكربت اسم الملف (معزولًا من اليسار إلى اليمين) وحجمه، ويفحص النوع والحجم قبل الرفع، ويفحصهما الخادم مرة أخرى.</p>
+    <div class="spec-grid wide">
+      <figure class="spec"><div class="spec-demo stack">{% call ui::file_picker("fp_rest", "ملف قائمة الطلاب", ".csv,text/csv", "اختيار ملف", "لم يُختر أي ملف", "ملف CSV بحجم أقصاه 2 ميغابايت", 2097152, "نوع الملف غير مدعوم، اختر ملف CSV", "الملف أكبر من 2 ميغابايت") %}{% endcall %}</div><figcaption><bdi class="ltr">rest + help (try it: type and size are checked)</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack" data-force="focus">{% call ui::file_picker("fp_focus", "شعار المدرسة", "image/png,image/jpeg", "اختيار ملف", "لم يُختر أي ملف", "صورة PNG أو JPEG بحجم أقصاه 512 كيلوبايت", 524288, "نوع الملف غير مدعوم، اختر صورة PNG أو JPEG", "الصورة أكبر من 512 كيلوبايت") %}{% endcall %}</div><figcaption><bdi class="ltr">focus</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::file_picker("fp_chosen", "ملف قائمة الطلاب", ".csv,text/csv", "اختيار ملف", "لم يُختر أي ملف", "ملف CSV بحجم أقصاه 2 ميغابايت", 2097152, "", "", "", false, false, "students-2026-term1.csv", "48.2 ك.ب") %}{% endcall %}</div><figcaption><bdi class="ltr">chosen · name and size, LTR isolates</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::file_picker("fp_err", "ملف قائمة الطلاب", ".csv,text/csv", "اختيار ملف", "لم يُختر أي ملف", "ملف CSV بحجم أقصاه 2 ميغابايت", 2097152, "", "", "الملف أكبر من 2 ميغابايت", true) %}{% endcall %}</div><figcaption><bdi class="ltr">error + required</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::file_picker("fp_dis", "ملف قائمة الطلاب", ".csv,text/csv", "اختيار ملف", "لم يُختر أي ملف", "", 0, "", "", "", false, true) %}{% endcall %}</div><figcaption><bdi class="ltr">disabled</bdi></figcaption></figure>
     </div>
   </section>
 
