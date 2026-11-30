@@ -11,6 +11,13 @@
 discussion") and step 3 of "The day the pilot should handle", plus the Arabic director brief
 ("صندوق رسائل المدرسة", "التطبيق والتنبيهات والاتصال المباشر").
 
+## Clarifications
+
+### Session 2026-11-30
+
+- Q: May the director or administrators read private threads between a teacher and a family? → A: Only when needed, with the reason recorded and visible to the participants. (Founder decision 2026-11-30, question page.)
+- Q: Who answers the office inbox day to day, and who phones families about urgent unacknowledged notices? → A: The administrator, with the director as backup. (Founder decision 2026-11-30, question page.)
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - A teacher sends one notice to two groups' families (Priority: P1)
@@ -172,7 +179,7 @@ group B; verify only the first sees it.
 - A guardianship ends after a notice was sent: the former guardian can no longer open it, even
   though they were in the saved audience (access is re-checked at read time).
 - A teacher's assignment to a group ends: they can no longer post to that group; their past threads
-  follow school policy for staff access.
+  stay readable by their participants, and other staff may open them only as FR-014 allows.
 - A guardian is linked to a child in a selected group and is also a staff member in the selected
   staff audience: they receive the notice once per context (staff inbox and guardian inbox).
 - A notice is sent to a group with no guardians who have the app: the notice is stored; the sender
@@ -218,10 +225,9 @@ group B; verify only the first sees it.
 
 - **FR-013**: Guardians MUST be able to reply privately to the office or to the class teacher, or
   start a private enquiry with the office about their child.
-- **FR-014**: A private thread MUST be visible only to its participants and staff authorised by
-  school policy [NEEDS CLARIFICATION: may the director or administrators read private threads
-  between a teacher and a family — never, always (for safeguarding and continuity), or only on a
-  recorded need?].
+- **FR-014**: A private thread MUST be visible only to its participants. The director or an
+  administrator MAY open one only when needed, after recording a reason; the reason, who opened it
+  and when MUST be shown to the participants in the thread and written to the audit trail.
 - **FR-015**: Office threads MUST be assignable to a named staff member and marked open or resolved.
 - **FR-016**: Other families MUST never see replies, participants' contact details or recipient
   lists.
@@ -234,10 +240,9 @@ group B; verify only the first sees it.
 - **FR-019**: Senders MUST be able to remind outstanding recipients only.
 - **FR-020**: For urgent notices, the office MUST be able to call the registered guardian from the
   recipient status view; the call is recorded as a contact event distinct from acknowledgement.
-- **FR-021**: The people responsible for answering the office inbox and following up urgent
-  unacknowledged notices MUST be configurable [NEEDS CLARIFICATION: at the founding school, who
-  answers the office inbox day to day and who phones families about urgent unacknowledged
-  notices?].
+- **FR-021**: By default the office inbox and the follow-up of urgent unacknowledged notices MUST
+  be assigned to the school's administrator, with the director as backup; the school can change
+  these assignments in its settings.
 
 **Corrections**
 

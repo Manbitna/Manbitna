@@ -11,6 +11,12 @@
 ("البيانات التي يقوم عليها الجدول"). Founder request: "the list of teachers; the groups, their
 schedules etc."
 
+## Clarifications
+
+### Session 2026-11-30
+
+- Q: How does the school change its timetable during Ramadan or exam periods? → A: With a separate timetable for that period. (Founder decision 2026-11-30, question page.)
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Set up the school year, programmes and rooms (Priority: P1)
@@ -202,10 +208,9 @@ correct sessions for today and this week, including a one-off room change.
 - **FR-013**: Before publication, system MUST show who is affected: teachers, groups and counts of
   students and guardians.
 - **FR-014**: The office MUST be able to make one-off changes (room, time, teacher), cancel a
-  session, add a holiday, and apply a temporary timetable for a date range
-  [NEEDS CLARIFICATION: how does the founding school change its timetable during Ramadan or exam
-  periods — a uniform shift of all session times, a completely separate timetable for that
-  period, or ad-hoc daily changes?].
+  session, add a holiday, and apply a temporary timetable for a date range: a separate timetable
+  (for example for Ramadan or exams) that replaces the regular one for that period, is drafted and
+  published like the regular one, and after which the regular timetable resumes unchanged.
 - **FR-015**: Cancelled sessions MUST be excluded from expected attendance.
 - **FR-016**: Edits MUST preserve previously taught sessions and submitted registers unchanged.
 - **FR-017**: All times MUST be entered and displayed in the school's timezone.

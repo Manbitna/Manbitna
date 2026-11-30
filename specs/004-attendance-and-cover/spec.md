@@ -12,6 +12,12 @@ of "The day the pilot should handle", plus the Arabic director brief ("حين ي
 الدوام", "من يتولى الحصة يسجل حضورها", "سجل واضح لما حدث وما تقرر"). Founder request: "absences
 for teachers and students".
 
+## Clarifications
+
+### Session 2026-11-30
+
+- Q: Who receives a teacher's absence report in the morning, and who assigns a substitute if the timetable manager cannot be reached? → A: A named person (for example the timetable manager), with the director as backup. (Founder decision 2026-11-30, question page.)
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Report a teacher absence and see what it affects (Priority: P1)
@@ -209,10 +215,9 @@ counts for the same timetable shape.
   session in the range.
 - **FR-003**: Teacher absences MUST NOT by themselves change teacher pay or create family charges;
   they are evidence for separately approved adjustments (feature 007).
-- **FR-004**: The people who receive teacher-absence reports and who may assign cover MUST be
-  configurable roles [NEEDS CLARIFICATION: at the founding school, who receives a teacher's
-  absence report at the start of the day, and who assigns a substitute if the timetable manager
-  cannot be reached — the director, any administrator, or a named deputy?].
+- **FR-004**: Teacher-absence reports MUST go to the school's cover coordinator, a named staff
+  member designated in school settings (for example the timetable manager), who assigns cover. The
+  director receives the same reports as backup and may also assign cover.
 
 **Cover**
 

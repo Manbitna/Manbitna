@@ -11,6 +11,14 @@ the teacher-pay rows of the illustrative DA table, "Month-end output" and step 4
 pilot should handle", plus the Arabic director brief ("مراجعة الرسوم والأجور قبل إقفال الشهر",
 "سجل واضح لما حدث وما تقرر"). Founder request: "teacher salaries".
 
+## Clarifications
+
+### Session 2026-11-30
+
+- Q: How does the school pay teachers? → A: A combination of bases. Details were not given, so each teacher's combination is recorded as written in their staff agreement. (Founder decision 2026-11-30, question page.)
+- Q: Which receipts, cash summaries and pay reports does the director use today to close the month? → A: Nothing formal yet; Manbitna proposes the month-end outputs. (Founder decision 2026-11-30, question page.)
+- Q: Who approves corrections after a period is closed? → A: The director only. (Founder decision 2026-11-30, question page.)
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Record what each teacher is owed and paid (Priority: P1)
@@ -130,10 +138,9 @@ the approval.
 **Pay records**
 
 - **FR-001**: Finance MUST be able to record, per staff member, the agreed pay basis as described in
-  their staff agreement (e.g. monthly amount, hourly rate, per-session rate, or a combination) with
-  effective dates [NEEDS CLARIFICATION: how does the founding school pay teachers — a monthly
-  salary, hourly, per session, or a combination — so we know which amounts may later be suggested
-  automatically?].
+  their staff agreement (e.g. monthly amount, hourly rate, per-session rate) with effective dates.
+  The founding school uses a combination of bases, recorded for each teacher as written in their
+  agreement; nothing is computed automatically in the pilot (FR-003).
 - **FR-002**: For each staff member and period, finance MUST be able to record the approved amount
   due, adjustments, payments (date, method, reference) and see the outstanding amount.
 - **FR-003**: Pay amounts MUST be entered and approved; the system MUST NOT compute pay automatically
@@ -154,16 +161,14 @@ the approval.
 **Month-end**
 
 - **FR-009**: Finance MUST be able to produce, for the same period, the fee ledger, receipt list,
-  outstanding family balances and a restricted teacher-pay summary
-  [NEEDS CLARIFICATION: which receipts, cash summaries and pay reports does the director use today
-  to close the month, so the outputs can match their current format?].
+  outstanding family balances and a restricted teacher-pay summary. The school has no formal
+  month-end reports today, so these four outputs become its standard month-end pack; the director
+  reviews them at the first pilot month-end.
 - **FR-010**: Exports MUST be scoped to the requester's permissions and recorded with requester,
   scope and time.
 - **FR-011**: An authorised person MUST be able to close a period for tuition and teacher pay.
-- **FR-012**: After a period is closed, any correction affecting it MUST require a recorded approval
-  and be recorded as a dated correction referencing the approval
-  [NEEDS CLARIFICATION: who approves corrections after a period is closed — the director only, or
-  the finance officer with the director informed?].
+- **FR-012**: After a period is closed, any correction affecting it MUST be approved by the director
+  and recorded as a dated correction referencing that approval.
 - **FR-013**: Closed-period outputs MUST be reproducible as closed, with later corrections shown
   separately.
 

@@ -11,6 +11,12 @@
 director brief ("البيانات التي يقوم عليها الجدول"). Founder request: "student profiles (name,
 birthdate…) and student parent info (contact etc.)".
 
+## Clarifications
+
+### Session 2026-11-30
+
+- Q: Who verifies each guardian, their registered phone number and their payer role? → A: The administrator, at the enrolment desk, on sight of an ID card or the family booklet. (Founder decision 2026-11-30, question page.)
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Enrol a student with their guardians (Priority: P1)
@@ -185,10 +191,10 @@ archived one; verify rosters, history and the single person record.
 - **FR-006**: System MUST allow multiple guardians per student and multiple students per guardian.
 - **FR-007**: Guardian links, payer assignments and phone numbers MUST be effective-dated, with
   actor, date and reason recorded for every change.
-- **FR-008**: A newly entered or changed guardian phone number MUST be marked unverified until it is
-  verified [NEEDS CLARIFICATION: who verifies each guardian, their registered number and their
-  payer role — the administrator at the enrolment desk (e.g. on sight of an ID or family booklet),
-  the director's approval, or self-declaration by the enrolling guardian?].
+- **FR-008**: A newly entered or changed guardian phone number MUST be marked unverified until an
+  administrator verifies it at the enrolment desk, on sight of an ID card or the family booklet. The
+  same check confirms the guardian's identity, relationship and payer role. The system records who
+  verified, when, and which kind of document was seen, never the document's number.
 
 **Search and contact**
 

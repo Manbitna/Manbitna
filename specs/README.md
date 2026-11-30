@@ -10,13 +10,13 @@ These feature specs are the source of truth for what Manbitna does. They were co
 | # | Feature | Covers (from the product brief) | Depends on | Open questions |
 |---|---|---|---|---|
 | 001 | [School workspace, sign-in and role-based access](001-school-workspace-access/spec.md) | What each person sees after sign-in; school identity and configuration; Arabic from the start | — | 0 |
-| 002 | [Student and family records](002-student-family-records/spec.md) | Student and family directory; calling a guardian | 001 | 1 |
-| 003 | [Staff, groups and weekly timetable](003-staff-groups-timetable/spec.md) | Staff and groups; weekly timetable | 001, 002 | 1 |
-| 004 | [Teacher absence, cover and student attendance](004-attendance-and-cover/spec.md) | Teacher absence and cover; student attendance; reaching a family | 002, 003 | 1 |
-| 005 | [School inbox, notices and parent app](005-school-inbox/spec.md) | The school inbox; push; acknowledgements; private replies | 001–003 | 2 |
-| 006 | [Family tuition, payments and receipts](006-family-tuition/spec.md) | Family tuition; DA receipts; statements | 001, 002 | 2 |
-| 007 | [Teacher pay and month-end close](007-teacher-pay-month-close/spec.md) | Teacher pay; cover allowances; month-end output | 003, 004, 006 | 3 |
-| 008 | [School onboarding, demo, subscription and exit](008-school-onboarding-exit/spec.md) | A product other schools can buy; sales demo; ready for school two | all | 1 |
+| 002 | [Student and family records](002-student-family-records/spec.md) | Student and family directory; calling a guardian | 001 | 0 |
+| 003 | [Staff, groups and weekly timetable](003-staff-groups-timetable/spec.md) | Staff and groups; weekly timetable | 001, 002 | 0 |
+| 004 | [Teacher absence, cover and student attendance](004-attendance-and-cover/spec.md) | Teacher absence and cover; student attendance; reaching a family | 002, 003 | 0 |
+| 005 | [School inbox, notices and parent app](005-school-inbox/spec.md) | The school inbox; push; acknowledgements; private replies | 001–003 | 0 |
+| 006 | [Family tuition, payments and receipts](006-family-tuition/spec.md) | Family tuition; DA receipts; statements | 001, 002 | 0 |
+| 007 | [Teacher pay and month-end close](007-teacher-pay-month-close/spec.md) | Teacher pay; cover allowances; month-end output | 003, 004, 006 | 0 |
+| 008 | [School onboarding, demo, subscription and exit](008-school-onboarding-exit/spec.md) | A product other schools can buy; sales demo; ready for school two | all | 0 |
 | 009 | [Design system and brand](009-design-system/spec.md) | Brand, school palettes and typefaces, components for web and Android (added 2026-11-30, not in the original brief) | 001 | 0 |
 
 **Founding-school pilot** = 001–007, built on the 009 design system (its foundations and core components come first). **Ready for school two** = 008 plus the second-school checks

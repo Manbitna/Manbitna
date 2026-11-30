@@ -11,6 +11,13 @@
 handle", and the Arabic director brief ("مراجعة الرسوم والأجور قبل إقفال الشهر"). Founder request:
 "student tuition".
 
+## Clarifications
+
+### Session 2026-11-30
+
+- Q: What is the school's fee unit and instalment rule? → A: A monthly fee per child. (Founder decision 2026-11-30, question page.)
+- Q: Which discounts, waivers and corrections does the director approve personally, and which are delegated to the finance officer? → A: The finance officer approves up to an amount; the director approves above it. The amount was not given, so it is a school setting the director sets. (Founder decision 2026-11-30, question page.)
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Set up what each family owes (Priority: P1)
@@ -151,15 +158,14 @@ per day; verify totals and the overdue list.
 
 - **FR-001**: A charge MUST have a student, a description, a term or period, an amount in the school
   currency, a due date and an accountable payer.
-- **FR-002**: Finance MUST be able to split a charge into instalments with their own amounts and due
-  dates [NEEDS CLARIFICATION: what is the founding school's fee unit and instalment rule — a
-  monthly fee per child, a term fee, an annual fee paid in instalments, and are there sibling
-  discounts or registration fees?].
+- **FR-002**: The founding school charges a monthly fee per child; charges are generated per child
+  and per month. Finance MUST still be able to split a charge into instalments with their own
+  amounts and due dates.
 - **FR-003**: Finance MUST be able to generate a period's charges for a group or programme from a fee
   schedule with a preview before posting.
-- **FR-004**: Discounts and waivers MUST record amount, reason and approver; who may approve them
-  MUST be a configurable permission [NEEDS CLARIFICATION: which discounts, waivers and corrections
-  does the director approve personally, and which are delegated to the finance officer?].
+- **FR-004**: Discounts, waivers and corrections MUST record amount, reason and approver. The
+  finance officer approves them up to an amount the director sets in school settings; above that
+  amount only the director approves.
 - **FR-005**: Finance MUST be able to enter opening balances per payer and student with a reference
   to their source.
 
@@ -232,3 +238,5 @@ per day; verify totals and the overdue list.
   school confirms which ones its receipts must carry.
 - Period close and post-close approvals are specified in feature 007.
 - Late fees and automatic penalties are out of scope for the pilot.
+- Sibling discounts and a registration fee were not specified; if the school uses them, they are
+  recorded as approved discounts and as a separate charge.

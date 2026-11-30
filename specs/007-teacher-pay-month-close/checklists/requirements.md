@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -32,8 +32,5 @@
 ## Notes
 
 - Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`
-- 3 open question(s) for the director, kept on purpose because the product brief lists them under "Decisions before a technical specification". Resolve with `/speckit-clarify` before `/speckit-plan`:
-  1. how does the founding school pay teachers — a monthly salary, hourly, per session, or a combination — so we know which amounts may later be suggested automatically?
-  2. which receipts, cash summaries and pay reports does the director use today to close the month, so the outputs can match their current format?
-  3. who approves corrections after a period is closed — the director only, or the finance officer with the director informed?
+- All open questions were answered by the founder on 2026-11-30 (question page) and recorded with `/speckit-clarify`. Ready for `/speckit-plan`.
 - Validated on 2026-11-30 during conversion from `docs/Manbitna-Product-Spec.md`; all other items pass on the first iteration.

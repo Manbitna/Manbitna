@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -32,6 +32,5 @@
 ## Notes
 
 - Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`
-- 1 open question(s) for the director, kept on purpose because the product brief lists them under "Decisions before a technical specification". Resolve with `/speckit-clarify` before `/speckit-plan`:
-  1. what export window, retention period after closure and deletion terms will be offered in the subscription agreement — e.g. 30/60/90 days to export, then deletion, or retention required by law?
+- All open questions were answered by the founder on 2026-11-30 (question page) and recorded with `/speckit-clarify`. Ready for `/speckit-plan`.
 - Validated on 2026-11-30 during conversion from `docs/Manbitna-Product-Spec.md`; all other items pass on the first iteration.

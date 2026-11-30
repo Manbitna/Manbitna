@@ -11,6 +11,12 @@ buy" ("From sign-up to exit", "Commercial hypothesis"), "What a buyer should be 
 demo" and the "Ready for school two" milestone. Founder ambition: "sell this to other private
 religious schools".
 
+## Clarifications
+
+### Session 2026-11-30
+
+- Q: What export window and deletion terms are offered when a school leaves? → A: 90 days to export, then deletion. (Founder decision 2026-11-30, question page.)
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Provision a new school (Priority: P1)
@@ -200,10 +206,8 @@ removes access after the window.
 
 - **FR-012**: A school MUST be able to request a full export of its data in open, documented formats,
   delivered to agreed recipients and recorded.
-- **FR-013**: Closure MUST follow an agreed export window and retention terms
-  [NEEDS CLARIFICATION: what export window, retention period after closure and deletion terms will
-  be offered in the subscription agreement — e.g. 30/60/90 days to export, then deletion, or
-  retention required by law?].
+- **FR-013**: Closure MUST follow a 90-day export window, after which the school's data is deleted;
+  the subscription agreement states these terms.
 
 ### Key Entities
 
@@ -239,3 +243,5 @@ removes access after the window.
 - Separately owned schools never share records; multi-campus within one school is supported
   (feature 001).
 - Assisted setup and historical data clean-up are services quoted separately, not product features.
+- Before the first paid subscription, counsel confirms that no record must legally be kept longer
+  than the 90-day window; the leaving school keeps its own export.
