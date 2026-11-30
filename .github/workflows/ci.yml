@@ -122,6 +122,8 @@ jobs:
       VISUAL: "1"
     steps:
       - uses: actions/checkout@v4
+      - name: C toolchain for Rust (not in the Playwright image)
+        run: apt-get update && apt-get install -y --no-install-recommends build-essential
       - uses: dtolnay/rust-toolchain@stable
       - name: Run the e2e suite against the devserver
         # From the repository root, so playwright.config.ts (baseURL, webServer, projects) applies.
