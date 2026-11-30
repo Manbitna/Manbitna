@@ -2,6 +2,7 @@
 //!
 //! ```text
 //! devserver                      serve the app Router and static/ on http://localhost:8787
+//!                                (set MB_PORT to use another port, e.g. for parallel test runs)
 //! devserver snapshot <path>      write the self-contained /design snapshot to <path>
 //! ```
 //!
@@ -23,7 +24,7 @@ use app::design::SnapshotAssets;
 use base64::Engine as _;
 use tower_http::services::ServeDir;
 
-const ADDR: &str = "127.0.0.1:8787";
+const DEFAULT_PORT: &str = "8787";
 
 fn repo_root() -> PathBuf {
     if let Some(root) = std::env::var_os("MANBITNA_ROOT") {
@@ -97,10 +98,12 @@ async fn serve(root: &Path) -> Result<(), String> {
         Some(pool) => router = router.layer(axum::Extension(pool)),
         None => println!("devserver: DATABASE_URL_APP is not set; running without a database"),
     }
-    let listener = tokio::net::TcpListener::bind(ADDR)
+    let port = std::env::var("MB_PORT").unwrap_or_else(|_| DEFAULT_PORT.to_string());
+    let addr = format!("127.0.0.1:{port}");
+    let listener = tokio::net::TcpListener::bind(&addr)
         .await
-        .map_err(|e| format!("{ADDR}: {e}"))?;
-    println!("devserver: http://localhost:8787  (design reference: http://localhost:8787/design)");
+        .map_err(|e| format!("{addr}: {e}"))?;
+    println!("devserver: http://localhost:{port}  (design reference: http://localhost:{port}/design)");
     axum::serve(listener, router)
         .await
         .map_err(|e| e.to_string())
