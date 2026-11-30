@@ -75,12 +75,14 @@ variable "compatibility_date" {
 }
 
 variable "cron_schedules" {
-  description = "Cron triggers (UTC), rendered into wrangler.jsonc. Names document each schedule; the Worker's scheduled handler routes on the cron string."
+  description = "Cron triggers (UTC), rendered into wrangler.jsonc. Exactly one per Worker: Workers Free allows 5 per account, shared by staging and production. The scheduled handler dispatches every job by time (001 research R16)."
   type        = map(string)
   default = {
-    email_quota_release = "5 0 * * *"   # daily, just after the email provider's quota resets (research R5)
-    code_cleanup        = "20 3 * * *"  # daily: rows older than 24 h (data model)
-    usage_daily         = "40 23 * * *" # daily: requests, queries and emails into usage_daily (research R14)
+    tick = "*/10 * * * *" # every-tick jobs; daily jobs (quota release, code cleanup, usage_daily, …) run in the 02:00 UTC tick
+  }
+  validation {
+    condition     = length(var.cron_schedules) == 1
+    error_message = "Use a single cron trigger per Worker and register jobs in crates/worker/src/schedule.rs (research R16)."
   }
 }
 

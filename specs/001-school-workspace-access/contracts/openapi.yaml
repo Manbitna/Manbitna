@@ -665,7 +665,7 @@ components:
           type: integer
         code:
           type: string
-          enum: [code_invalid, code_expired, code_locked, rate_limited, invitation_unavailable, unauthenticated, forbidden, membership_ended, school_suspended, validation_failed, last_manager, file_too_large]
+          description: 'Stable machine code. Open set: each feature contract lists its own codes, and clients treat unknown codes as a generic error with the localised `title`. 001 codes: code_invalid, code_expired, code_locked, rate_limited, invitation_unavailable, unauthenticated, forbidden, membership_ended, school_suspended, validation_failed, last_manager, file_too_large.'
         attempts_left:
           type: integer
           minimum: 0
@@ -760,7 +760,7 @@ components:
       enum: [director, administrator, teacher, student, guardian, finance_officer]
     Permission:
       type: string
-      enum: [manage_roles, tuition, salary_visibility, guardian_contacts, cover_announcements]
+      enum: [manage_roles, tuition, salary_visibility, contact_visibility, cover_announcements]
     MembershipSummary:
       type: object
       required: [membership_id, school, role, person_name]
@@ -883,6 +883,10 @@ components:
         language:
           type: string
           enum: [ar, fr, en]
+        phone_region:
+          type: string
+          pattern: '^[A-Z]{2}$'
+          description: ISO 3166 region used to read local phone numbers (feature 002); default DZ.
     Context:
       type: object
       required: [membership_id, role, person_name, school, settings, permissions, office_web_url]
@@ -930,7 +934,7 @@ components:
       properties:
         id:
           type: string
-          enum: [next_session, registers_due, uncovered_sessions, enrolment_queue, cover_desk, notices, todays_classes, my_attendance, children, due_instalments, open_pay_records, balances]
+          enum: [next_session, registers_due, uncovered_sessions, enrolment_queue, cover_desk, notices, todays_classes, todays_groups, timetable, my_attendance, children, due_instalments, open_pay_records, balances]
         items:
           type: array
           items:
@@ -950,6 +954,9 @@ components:
         is_payer:
           type: boolean
           description: Whether this guardian is the payer for at least one of the child's charges (feature 006).
+        status:
+          type: string
+          description: The student's status from feature 002 (e.g. `enrolled`, `withdrawn`).
     Reason:
       type: object
       required: [reason]
@@ -1014,6 +1021,9 @@ components:
         attendance_mode:
           type: string
           enum: [daily, per_session]
+        phone_region:
+          type: string
+          pattern: '^[A-Z]{2}$'
         enabled_languages:
           type: array
           items:
@@ -1079,6 +1089,7 @@ components:
         email:
           type: [string, 'null']
           format: email
+          description: Omitted for a guardian person unless the viewer holds `contact_visibility`.
         memberships:
           type: array
           items:

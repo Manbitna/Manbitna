@@ -100,7 +100,7 @@ free tier, with a native connection pool to Neon. Nothing in `domain`, `db` or `
     visible;
   - uses composite foreign keys `(school_id, id)`, so a row can't reference another school's
     row.
-- **Global tables** (`accounts`, `sessions`, `sign_in_codes`, `platform_operators`):
+- **Global tables** (`accounts`, `auth_sessions`, `sign_in_codes`, `platform_operators`):
   - not readable by `manbitna_app` directly;
   - reached only through `SECURITY DEFINER` functions that return the caller's own rows
     (`app.request_sign_in_code`, `app.verify_sign_in_code`, `app.begin_request`,
@@ -170,7 +170,8 @@ account enumeration, within the free-tier CPU budget.
   `no-reply@manbitna.com`, with SPF, DKIM and DMARC set up in Cloudflare DNS (declared in `infra/`, R15).
 - **Free-tier cap.** Resend allows 100 emails a day:
   - sign-in codes are sent immediately;
-  - bulk invitations go through a Cloudflare Queue, released by a daily Cron Trigger within
+  - bulk invitations go through a Cloudflare Queue, released by a daily job of the scheduled
+    dispatcher (below) within
     the remaining quota;
   - the office sees "queued — sends tomorrow" when over quota.
 - **Content.** Emails are Arabic, branded with the school's name and logo (or the Manbitna icon in
@@ -228,7 +229,7 @@ leak between tabs.
   | Finance officer | Finance area only; tuition and salary data still need their grants |
 
 - **Sensitive permissions** are rows in `permission_grants`: `tuition`, `salary_visibility`,
-  `guardian_contacts`, `cover_announcements`, `manage_roles`.
+  `contact_visibility` (guardians' and staff's phone numbers), `cover_announcements`, `manage_roles`.
 - **Last manager guard.** A deferred constraint trigger refuses any change leaving a school
   with no active membership holding `manage_roles`. Directors hold it by default (FR-019).
 - **Defence in depth.** RLS isolates schools; the policy crate decides within a school; both
@@ -466,6 +467,26 @@ part of the design.
 - **Mocking the database**: would not exercise RLS, the very thing being tested.
 
 ---
+
+## R16. Scheduled work: one cron trigger per Worker
+
+**Decision**: each Worker has exactly one cron trigger, `*/10 * * * *`. The scheduled handler
+(`crates/worker/src/schedule.rs`) holds a dispatch table:
+- every-tick jobs run on each tick (for example 004's outbox sweep);
+- daily jobs run in the tick at 02:00 UTC (email quota release, sign-in code cleanup,
+  `usage_daily`, and the daily jobs of later features). They only enqueue work or do small
+  chunked steps, so each tick stays within the Worker CPU limit.
+
+Features register jobs in the table; they never add cron triggers. System jobs enter the database
+through `app.begin_job(school_id)` and iterate over `app.active_school_ids()`.
+
+**Rationale**: Cloudflare Workers Free allows 5 cron triggers per account, and staging and
+production share the account. One trigger per Worker leaves room for both environments and
+future needs.
+
+**Alternatives considered**: one trigger per job (6 already for two environments, over the
+limit); Queues with delayed messages as a timer (works, but needs a seed message and is harder to
+see).
 
 ## R15. Infrastructure as code (constitution v1.5.0)
 

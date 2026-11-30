@@ -14,6 +14,9 @@
     foreign keys `(school_id, x_id)`.
 - **Global tables** are never granted to `manbitna_app`. They are reached only through the
   `SECURITY DEFINER` functions listed at the end.
+- **Date ranges** are half-open everywhere, `[starts_on, ends_on)`: `ends_on` is the first day not
+  covered, and `NULL` means open-ended. Range exclusion constraints use the `btree_gist` extension,
+  created in the first migration for every feature.
 - **History**: nothing a person did is hard-deleted. Records end (`ends_on`, `revoked_at`,
   `status`) with an actor and a reason, and the change is written to `audit_events` in the
   same transaction.
@@ -23,7 +26,7 @@
 | Type | Values |
 |---|---|
 | `role` | `director`, `administrator`, `teacher`, `student`, `guardian`, `finance_officer` |
-| `permission` | `manage_roles`, `tuition`, `salary_visibility`, `guardian_contacts`, `cover_announcements` |
+| `permission` | `manage_roles`, `tuition`, `salary_visibility`, `contact_visibility` (guardians' and staff's phone numbers, 003 FR-005), `cover_announcements` |
 | `school_status` | `provisioning`, `active`, `suspended`, `closed` |
 | `membership_status` | `invited`, `active`, `ended` |
 | `invitation_status` | `pending`, `accepted`, `expired`, `revoked` |
@@ -56,6 +59,7 @@ The platform operator is not a school `role`. Operators are listed in `platform_
 | default_language | text | `ar` (pilot) |
 | enabled_languages | text[] | Subset of `{ar, fr, en}`; must contain `default_language` |
 | attendance_mode | attendance_mode | Used by feature 004 |
+| phone_region | char(2) | ISO 3166 region for parsing local phone numbers (feature 002 research R3); default `DZ` |
 | palette_id | text | Id of a palette in Manbitna's curated catalog (feature 009), e.g. `sidr`; free colours are impossible. A new choice must be an `offered` palette; a school keeps a palette that was retired after it chose it (009 FR-010) |
 | typeface | text | `readex_pro` or `rubik` (catalog of feature 009) |
 | logo_object_key | text? | R2 key; PNG/SVG/WebP ≤ 512 KB |
@@ -119,7 +123,7 @@ Links an account (once accepted) and a person to one school with one role.
 | role | role | |
 | status | membership_status | |
 | starts_on | date | |
-| ends_on | date? | Set when ended |
+| ends_on | date? | Set when ended; the first day without the role (half-open) |
 | ended_reason | text? | Required when ended |
 | created_by | uuid | Membership that created it |
 
@@ -169,15 +173,17 @@ Links an account (once accepted) and a person to one school with one role.
 | membership_id | uuid | The holder |
 | permission | permission | |
 | scope | jsonb? | Reserved (e.g. `cover_announcements` for one group, feature 004) |
-| granted_by | uuid | Must hold `manage_roles` |
+| granted_by | uuid | Must hold `manage_roles`. Exception: a `cover_announcements` grant scoped to one group with a required `ends_at` may be created by the cover desk (director, administrator or the current cover coordinator) through feature 004's cover decision, and is audited |
 | granted_at | timestamptz | |
 | ends_at | timestamptz? | Optional end |
 | revoked_at, revoked_by, reason | | Reason is required on grant and on revocation |
 
 **Defaults on invitation**: the director role receives `manage_roles`, `tuition` and
-`guardian_contacts`. Salary visibility is never a default (spec, director row).
+`contact_visibility`. Salary visibility is never a default (spec, director row).
 
-### Session (`sessions`, global)
+### Session (`auth_sessions`, global)
+
+The table is named `auth_sessions` because `sessions` is feature 003's dated class meetings.
 
 | Field | Type | Rules |
 |---|---|---|
@@ -204,7 +210,7 @@ Links an account (once accepted) and a person to one school with one role.
 
 - **Rate limit**: at most 3 codes per email per 15 minutes, enforced inside
   `app.request_sign_in_code`.
-- **Cleanup**: rows older than 24 h are removed by a daily Cron Trigger. They are not personal
+- **Cleanup**: rows older than 24 h are removed by a daily job of the scheduled dispatcher (research R5). They are not personal
   history, only transient credentials.
 
 ### Platform operator (`platform_operators`, global)
@@ -277,12 +283,14 @@ Read only through operator functions; drives the 70% free-tier alert (research R
 | `app.my_memberships(token_hash)` | Lists the caller's active memberships across schools (for the context switcher) |
 | `app.begin_operator_request(token_hash, school_id)` | Operator session; sets the school context only under an active support grant; writes a `support.access` audit event |
 | `app.revoke_sessions(account_id, reason)` | Sign out everywhere. Callable by the account itself, or by an administrator for persons in their school |
+| `app.begin_job(school_id)` | For system work only (cron ticks and queue consumers): sets the transaction-local school context with `actor_kind = system`. Refuses a school that is not `active` or `suspended` |
+| `app.active_school_ids()` | Lists the schools system jobs iterate over (`active` and `suspended`), without any school data |
 
 ## Relationships
 
 ```text
 School 1─* Campus
-School 1─* Person 1─* Membership *─1 Account 1─* Session
+School 1─* Person 1─* Membership *─1 Account 1─* Session (auth_sessions)
 Membership 1─* PermissionGrant
 Membership 1─* Invitation
 School 1─* SupportGrant *─1 PlatformOperator(Account)

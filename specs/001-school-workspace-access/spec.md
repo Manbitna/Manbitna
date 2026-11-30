@@ -175,7 +175,7 @@ open rosters or messages for their former groups, while their guardian access re
 
 ### User Story 6 - Sensitive permissions are granted explicitly (Priority: P3)
 
-Salary visibility, tuition handling, guardian contact numbers and announcement rights for cover
+Salary visibility, tuition handling, contact numbers (guardians' and staff's) and announcement rights for cover
 staff are separate permissions. The director grants or delegates them to named people. For
 example, an administrator can be given tuition duties without salary visibility, and the director
 sees salaries only if explicitly granted.
@@ -290,7 +290,7 @@ access appears in the school's audit trail and stops after expiry.
 
 **Permissions and revocation**
 
-- **FR-017**: Tuition handling, salary visibility, guardian contact numbers and announcement rights
+- **FR-017**: Tuition handling, salary visibility, contact numbers (guardians' and staff's) and announcement rights
   for cover staff MUST be separate permissions that a director can grant or delegate to named
   people.
 - **FR-018**: Removing a role, ending an assignment or ending a guardian link MUST remove the

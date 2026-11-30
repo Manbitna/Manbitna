@@ -27,7 +27,7 @@
     "producers": [{ "binding": "EMAIL_QUEUE", "queue": "manbitna-dev-email" }],
     "consumers": [{ "queue": "manbitna-dev-email" }]
   },
-  "triggers": { "crons": ["5 0 * * *", "20 3 * * *", "40 23 * * *"] },
+  "triggers": { "crons": ["*/10 * * * *"] },
   "assets": { "directory": "./static" },
   "ratelimits": [
     { "name": "CODE_LIMITER", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }
