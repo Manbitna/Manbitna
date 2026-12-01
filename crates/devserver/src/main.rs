@@ -16,6 +16,15 @@
 //! memory, and sign-in codes are not rate limited. `OTP_PEPPER` comes from the environment; without
 //! it a random one lives for this run.
 //!
+//! `/dev/outbox` (devserver only, never in the app router) lists the emails the dev mailer has
+//! "sent", as JSON, so the end-to-end tests can read an invitation link or a sign-in code.
+//!
+//! With `MANBITNA_FRESH_DATABASE=1` and `DATABASE_URL_OWNER` (an owner login on a throwaway server,
+//! for example `postgres://postgres@localhost:54329/postgres`), the server first creates the
+//! database `mb_dev_<port>` (dropping an old one), runs the migrations, loads the fictional fixture
+//! schools and connects as `manbitna_app`: a clean, seeded database for each run. The seeded
+//! invitation links are printed.
+//!
 //! Static files are served at the site root (`/css/tokens.css`, `/fonts/…`, `/icons.svg`), the
 //! same URLs Workers Static Assets serves from `static/` in production. Run it from the
 //! repository root, or set `MANBITNA_ROOT`.
@@ -127,8 +136,7 @@ impl EmailQueue for InlineQueue {
     }
 }
 
-fn services(port: &str) -> Services {
-    let mailer = DevMailer::stdout();
+fn services(port: &str, mailer: DevMailer) -> Services {
     let pepper = std::env::var("OTP_PEPPER").unwrap_or_else(|_| {
         app::http::random_bytes::<16>()
             .iter()
@@ -144,14 +152,21 @@ fn services(port: &str) -> Services {
         invitations: InvitationSender::new(Arc::new(InlineQueue(mailer)), Quota::default()),
         logos: Arc::new(MemoryLogoStore::default()),
         code_limiter: Arc::new(Unlimited),
+        background: Arc::new(app::services::Inline),
     }
 }
 
 /// The local pool, when `DATABASE_URL_APP` is set. A set but unusable URL is an error: someone asked
 /// for a database.
-async fn connect_pool() -> Result<Option<deadpool_postgres::Pool>, String> {
-    let Ok(url) = std::env::var("DATABASE_URL_APP") else {
-        return Ok(None);
+async fn connect_pool(port: &str) -> Result<Option<deadpool_postgres::Pool>, String> {
+    let fresh = std::env::var("MANBITNA_FRESH_DATABASE").is_ok_and(|v| v == "1");
+    let url = if fresh {
+        fresh_database(port).await?
+    } else {
+        match std::env::var("DATABASE_URL_APP") {
+            Ok(url) => url,
+            Err(_) => return Ok(None),
+        }
     };
     let mut config = deadpool_postgres::Config::new();
     config.url = Some(url);
@@ -172,16 +187,72 @@ async fn connect_pool() -> Result<Option<deadpool_postgres::Pool>, String> {
     Ok(Some(pool))
 }
 
+/// Creates `mb_dev_<port>` on the server of `DATABASE_URL_OWNER`, migrates and seeds it, and returns
+/// the `manbitna_app` URL of it.
+async fn fresh_database(port: &str) -> Result<String, String> {
+    let owner_url = std::env::var("DATABASE_URL_OWNER")
+        .map_err(|_| "MANBITNA_FRESH_DATABASE=1 needs DATABASE_URL_OWNER".to_string())?;
+    let admin_config: tokio_postgres::Config = owner_url.parse().map_err(|e| format!("DATABASE_URL_OWNER: {e}"))?;
+    let name = format!("mb_dev_{port}");
+    let admin = migrate::connect_config(&admin_config).await.map_err(|e| e.to_string())?;
+    // One statement per call: neither may run inside a transaction block.
+    for statement in [format!("DROP DATABASE IF EXISTS {name} WITH (FORCE)"), format!("CREATE DATABASE {name}")] {
+        admin
+            .batch_execute(&statement)
+            .await
+            .map_err(|e| format!("{statement}: {e}"))?;
+    }
+    let mut owner_config = admin_config.clone();
+    owner_config.dbname(&name);
+    let mut owner = migrate::connect_config(&owner_config).await.map_err(|e| e.to_string())?;
+    let migrations = migrate::load(&migrate::default_dir()).map_err(|e| e.to_string())?;
+    migrate::up(&mut owner, &migrations).await.map_err(|e| e.to_string())?;
+    seed::fixtures(&mut owner).await.map_err(|e| e.to_string())?;
+    let host = admin_config
+        .get_hosts()
+        .iter()
+        .find_map(|h| match h {
+            tokio_postgres::config::Host::Tcp(h) => Some(h.clone()),
+            _ => None,
+        })
+        .unwrap_or_else(|| "localhost".to_string());
+    let db_port = admin_config.get_ports().first().copied().unwrap_or(5432);
+    println!("devserver: fresh database {name} migrated and seeded");
+    println!("devserver: seeded invitation links (fictional):");
+    println!("  http://localhost:{port}/i/{}  (Salma, teacher, Sidr)", seed::ids::INVITATION_TOKEN_SIDR);
+    println!("  http://localhost:{port}/i/{}  (Huda, administrator, Nour)", seed::ids::INVITATION_TOKEN_NOUR);
+    Ok(format!("postgres://manbitna_app@{host}:{db_port}/{name}"))
+}
+
 async fn serve(root: &Path) -> Result<(), String> {
     let config = Config {
         design_reference: true,
         ..Config::default()
     };
     let port = std::env::var("MANBITNA_PORT").unwrap_or_else(|_| DEFAULT_PORT.to_string());
+    let mailer = DevMailer::stdout();
+    let outbox = mailer.clone();
     let mut router = app::router(config)
+        .route(
+            "/dev/outbox",
+            axum::routing::get(move || {
+                let outbox = outbox.clone();
+                async move {
+                    let list: Vec<serde_json::Value> = outbox
+                        .outbox()
+                        .iter()
+                        .map(|e| serde_json::json!({ "to": e.to, "subject": e.subject, "text": e.text }))
+                        .collect();
+                    (
+                        [("content-type", "application/json"), ("cache-control", "no-store")],
+                        serde_json::Value::Array(list).to_string(),
+                    )
+                }
+            }),
+        )
         .fallback_service(ServeDir::new(root.join("static")))
-        .layer(axum::Extension(services(&port)));
-    match connect_pool().await? {
+        .layer(axum::Extension(services(&port, mailer)));
+    match connect_pool(&port).await? {
         Some(pool) => router = router.layer(axum::Extension(Db::new(PoolSource(pool)))),
         None => println!("devserver: DATABASE_URL_APP is not set; running without a database"),
     }

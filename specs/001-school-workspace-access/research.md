@@ -205,7 +205,12 @@ returns nothing instead of another school's data (constitution II).
   - Stored as `HMAC-SHA256(pepper, email ‖ code)`, with the pepper held in Worker secrets.
   - At most 3 codes per email per 15 minutes, plus a per-IP limit via the Workers rate-limit
     binding.
-  - The response is identical whether or not the email exists, so it reveals nothing.
+  - The response is identical whether or not the email exists, so it reveals nothing. The email is
+    sent after the response (`ctx.wait_until` on the Worker), so the response time does not tell
+    the two apart either.
+  - Verification answers the same way for an unknown address and for a wrong code: a generic
+    `code_invalid`. Only an address that has a code (`app.sign_in_code_status`) is told the tries
+    left, that the code is locked, or that it expired; an unknown address never is.
 - **Sessions.**
   - 32 random bytes; only the SHA-256 hash is stored.
   - Web: an `HttpOnly; Secure; SameSite=Lax` cookie. Android: a bearer token in DataStore,
@@ -241,6 +246,21 @@ account enumeration, within the free-tier CPU budget.
     dispatcher (below) within
     the remaining quota;
   - the office sees "queued — sends tomorrow" when over quota.
+- **Quota rule (pilot default).** The mail layer (`crates/app/src/mail.rs`, `Quota`) counts the
+  emails the queue consumer sent on the UTC day (`usage_daily.emails_sent`).
+  - An invitation is sent only while that count is below the daily limit minus the reserve, that
+    is 100 − 20 = 80. Over that, the invitation is held in the queue (redelivered, `queued_until`
+    set to the start of the next UTC day) and goes out in the next day's quota. It is never
+    dropped and never sent past the limit.
+  - 20 emails a day are reserved for sign-in codes, which are sent at once and never queued, so a
+    burst of invitations cannot stop people signing in.
+  - Both numbers (`DAILY_LIMIT` 100, `CODE_RESERVE` 20) are pilot defaults tuned to Resend's free
+    plan; they change with the plan or the provider, in one place.
+- **Queue consumer settings** (OpenTofu, rendered into `wrangler.jsonc`): a small
+  `max_batch_size` (5), `max_concurrency` 1 (the day's count is read and written without a lock),
+  `max_retries` above the default 3 (20: a held invitation is redelivered about once per quota
+  day), and a dead-letter queue (`cloudflare_queue.email_dlq`) so a message that runs out of retries
+  can be found and sent again.
 - **Content.** Emails are Arabic, branded with the school's name and logo (or the Manbitna icon in
   the school's palette), and contain no
   personal data beyond the recipient's name and the school.

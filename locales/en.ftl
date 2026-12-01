@@ -518,3 +518,21 @@ email-code-expiry =
        *[other] The code is valid for { $count } minutes.
     }
 email-code-ignore = If you did not request this code, ignore this message and do not share it with anyone.
+
+## Sign-in, people and invitations: additions of user story 1
+
+action-choose = Choose
+home-no-access = No access has been granted yet to show data here. Contact the school office.
+date-open = Open calendar
+date-prev-month = Previous month
+date-next-month = Next month
+date-to = To date
+membership-window = From { $from } to { $to }
+invite-status-queued = Held until tomorrow
+invite-revoke-body = The link of this invitation will stop working.
+invite-starts-on = Role starts on (optional)
+invite-ends-on = Role ends on (optional)
+invite-ends-help = The first day the person no longer holds this role.
+validation-email-taken = This address already belongs to another person of the school.
+validation-role-exists = This person already holds this role or has an invitation to it.
+validation-window-invalid = The end date must be after the start date.

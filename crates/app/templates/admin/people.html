@@ -1,0 +1,55 @@
+{% extends "layouts/app.html" %}
+{# People and invitations (feature 001 T044, FR-006, FR-007, FR-011, FR-017; web-routes.md "School
+   administration"). Director, or administrator with manage_roles. Plain forms that work without
+   JavaScript; the search box also serves the htmx fragment `_people_rows.html`. Components #4 text
+   field, #7 search, #8 select, #9 date, #10 checkbox, #1 button, #33 banner, #35 dialog. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/choices.html" as choices %}
+{% import "components/date.html" as dates %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
+{% block page %}
+{{ nav::page_header(title, no_actions) }}
+{% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", close_label) }}{% endif %}
+{% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
+
+<section class="stack" aria-labelledby="people-h">
+  <h2 class="t-heading" id="people-h">{{ title }}</h2>
+  <form method="get" action="{{ people_action }}" role="search">
+    {{ inputs::search("q", search_label, "#people-list", people_action, q, clear_label) }}
+  </form>
+  <ul class="people" id="people-list">
+    {% include "admin/_people_rows.html" %}
+  </ul>
+  {% if let Some(href) = next_href %}<a class="btn" data-variant="secondary" href="{{ href }}">{{ next_label }}</a>{% endif %}
+</section>
+
+<section class="stack" aria-labelledby="add-h">
+  <h2 class="t-heading" id="add-h">{{ person_form_title }}</h2>
+  <form method="post" action="{{ people_action }}" class="stack" novalidate>
+    {% call inputs::field("name_ar", name_ar_label, "text", person.name_ar, "", person.errors.name_ar) %}{% endcall %}
+    {% call inputs::field("name_latin", name_latin_label, "ltr", person.name_latin, "", person.errors.name_latin) %}{% endcall %}
+    {% call inputs::field("email", email_label, "ltr", person.email, "", person.errors.email, false, false, false, "", "email", "email") %}{% endcall %}
+    {% call actions::button(add_label, "primary", "submit") %}{% endcall %}
+  </form>
+</section>
+
+{% if !invite.people.is_empty() %}
+<section class="stack" aria-labelledby="invite-h">
+  <h2 class="t-heading" id="invite-h">{{ invite_form_title }}</h2>
+  <form method="post" action="{{ invitations_action }}" class="stack" novalidate>
+    {% call inputs::select("person_id", person_label, invite.people, invite.person_id, "", invite.errors.person_id, true) %}{% endcall %}
+    {% call inputs::select("role", role_label, invite.roles, invite.role, "", invite.errors.role, true) %}{% endcall %}
+    <fieldset class="stack invite-grants">
+      <legend class="field-label">{{ grants_label }}</legend>
+      {% for g in invite.grants %}{% call choices::checkbox("grants", g.label, g.checked, false, false, "", g.value, g.hint) %}{% endcall %}{% endfor %}
+    </fieldset>
+    {% call dates::date("starts_on", starts_label, date_cfg, invite.starts_on, false, "", "", invite.errors.starts_on) %}{% endcall %}
+    {% call dates::date("ends_on", ends_label, date_cfg, invite.ends_on, false, "", ends_help, invite.errors.ends_on) %}{% endcall %}
+    {% call actions::button(invite_submit, "primary", "submit") %}{% endcall %}
+  </form>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,70 @@
+//! Reading a submitted HTML form (feature 001 T041 to T044).
+//!
+//! `application/x-www-form-urlencoded` bodies, parsed into pairs so that a field that occurs more
+//! than once (a group of checkboxes) keeps every value. Nothing here validates: handlers check the
+//! values they use and answer with field messages from the translation layer.
+
+/// The pairs of a submitted form.
+#[derive(Clone, Debug, Default)]
+pub struct Form(Vec<(String, String)>);
+
+impl Form {
+    pub fn parse(body: &[u8]) -> Form {
+        Form(
+            form_urlencoded::parse(body)
+                .map(|(k, v)| (k.into_owned(), v.into_owned()))
+                .collect(),
+        )
+    }
+
+    /// The first value of `name`.
+    pub fn get(&self, name: &str) -> Option<&str> {
+        self.0.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str())
+    }
+
+    /// The first value of `name`, trimmed; empty when absent.
+    pub fn text(&self, name: &str) -> String {
+        self.get(name).map(str::trim).unwrap_or_default().to_string()
+    }
+
+    /// The first value of `name`, trimmed, or `None` when absent or blank.
+    pub fn optional(&self, name: &str) -> Option<String> {
+        Some(self.text(name)).filter(|v| !v.is_empty())
+    }
+
+    /// Every value of `name`, in order.
+    pub fn all(&self, name: &str) -> Vec<&str> {
+        self.0
+            .iter()
+            .filter(|(k, _)| k == name)
+            .map(|(_, v)| v.as_str())
+            .collect()
+    }
+}
+
+/// Query-string text for a value (`?email=…`).
+pub fn url_encode(value: &str) -> String {
+    form_urlencoded::byte_serialize(value.as_bytes()).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn repeated_fields_keep_every_value_and_text_is_decoded() {
+        let form = Form::parse(
+            "name=%D9%87%D8%A7%D9%84%D8%A9&grants=tuition&grants=contact_visibility&blank=+++".as_bytes(),
+        );
+        assert_eq!(form.text("name"), "هالة");
+        assert_eq!(form.all("grants"), ["tuition", "contact_visibility"]);
+        assert_eq!(form.optional("blank"), None);
+        assert_eq!(form.optional("missing"), None);
+        assert_eq!(form.get("missing"), None);
+    }
+
+    #[test]
+    fn query_values_are_encoded() {
+        assert_eq!(url_encode("a+b@example.test"), "a%2Bb%40example.test");
+    }
+}

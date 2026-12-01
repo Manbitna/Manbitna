@@ -1,0 +1,10 @@
+{% extends "layouts/app.html" %}
+{# Finance officer home (feature 001 T045, FR-012): due instalments, receipts and open pay records,
+   each only with its grant. A finance officer with no grant yet sees the empty-home line. #}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% block page %}
+{{ nav::page_header(title, actions, "", "", "", true) }}
+{% include "homes/_sections.html" %}
+{% if sections.is_empty() %}{{ fb::empty(no_access) }}{% endif %}
+{% endblock %}

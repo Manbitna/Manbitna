@@ -1,0 +1,744 @@
+//! People and invitations, web (feature 001 T044, T047; FR-006, FR-007, FR-011, FR-017, FR-020).
+//!
+//! Director, or administrator with `manage_roles` (the access policy decides, after
+//! `app.begin_request`). Every form posts to a URL of this module and answers with a redirect back to
+//! the list (with a notice), or with the page again and a field message (422). The same rules run
+//! for the Android app through `crate::api::admin::people`; both call `crate::people`.
+//!
+//! A person's email is shown to everyone who may open this page, except that a guardian's email
+//! needs `contact_visibility` (data-model.md Person).
+
+use std::collections::HashMap;
+
+use arabic::digits::localise_digits;
+use askama::Template;
+use axum::body::Bytes;
+use axum::extract::{Path, Query, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::Response;
+use axum::routing::{get, post};
+use axum::{Extension, Router};
+use chrono::NaiveDate;
+use db::context::{Actor, Request};
+use db::invitations::InvitationState;
+use db::persons::{PeopleQuery, PersonEntry, PersonMembership};
+use domain::{Action, Permission, Role};
+use i18n::{Args, Translator};
+use uuid::Uuid;
+
+use crate::Config;
+use crate::auth::Auth;
+use crate::forms::Form;
+use crate::http::{Db, Problem, ProblemCode};
+use crate::layout::Layout;
+use crate::page::{Shell, display_name, layout_for_actor, may, translator_for_actor};
+use crate::people::{
+    EmailOutcome, InviteInput, PersonInput, create_person, dispatch, invite, invite_error_message, resend, set_email,
+    validate_person,
+};
+use crate::services::Services;
+use crate::ui::HeaderAction;
+use crate::ui_forms::{Choice, DateCfg};
+use crate::web::{no_store, render, see_other};
+
+const PAGE_SIZE: i64 = 30;
+
+pub fn routes() -> Router<Config> {
+    let base = "/s/{slug}/{role}/admin";
+    Router::new()
+        .route(&format!("{base}/people"), get(list).post(add_person))
+        .route(&format!("{base}/people/{{person_id}}/email"), post(save_email))
+        .route(&format!("{base}/invitations"), post(add_invitation))
+        .route(&format!("{base}/invitations/{{invitation_id}}/revoke"), post(revoke_invitation))
+        .route(&format!("{base}/invitations/{{invitation_id}}/resend"), post(resend_invitation))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Views
+
+#[derive(Default, Clone)]
+pub struct PersonErrors {
+    pub name_ar: String,
+    pub name_latin: String,
+    pub email: String,
+}
+
+#[derive(Default, Clone)]
+pub struct PersonForm {
+    pub name_ar: String,
+    pub name_latin: String,
+    pub email: String,
+    pub errors: PersonErrors,
+}
+
+#[derive(Default, Clone)]
+pub struct InviteErrors {
+    pub person_id: String,
+    pub role: String,
+    pub starts_on: String,
+    pub ends_on: String,
+}
+
+pub struct GrantChoice {
+    pub value: String,
+    pub label: String,
+    pub hint: String,
+    pub checked: bool,
+}
+
+pub struct InviteForm {
+    pub people: Vec<Choice>,
+    pub roles: Vec<Choice>,
+    pub grants: Vec<GrantChoice>,
+    pub person_id: String,
+    pub role: String,
+    pub starts_on: String,
+    pub ends_on: String,
+    pub errors: InviteErrors,
+}
+
+pub struct InvitationView {
+    pub id: Uuid,
+    pub state: &'static str,
+    pub label: String,
+    pub note: String,
+    pub can_act: bool,
+    pub can_revoke: bool,
+    pub resend_action: String,
+    pub resend_label: String,
+    pub dialog_id: String,
+    pub revoke_label: String,
+    pub revoke_title: String,
+    pub revoke_body: String,
+    pub revoke_confirm: String,
+    pub cancel_label: String,
+    pub revoke_action: String,
+    pub reason_label: String,
+}
+
+pub struct MembershipView {
+    pub id: Uuid,
+    pub kind: &'static str,
+    pub status: String,
+    pub role: String,
+    pub window: String,
+    pub grants: String,
+    pub invitation: Option<InvitationView>,
+}
+
+pub struct PersonView {
+    pub id: Uuid,
+    pub name: String,
+    pub latin: String,
+    pub email: String,
+    pub needs_email: bool,
+    pub email_action: String,
+    pub email_label: String,
+    pub email_save: String,
+    pub email_hint: String,
+    pub memberships: Vec<MembershipView>,
+}
+
+#[derive(Template)]
+#[template(path = "admin/people.html")]
+#[allow(dead_code)]
+struct PeoplePage {
+    layout: Layout,
+    tr: Translator,
+    shell: Shell,
+    title: String,
+    no_actions: Vec<HeaderAction>,
+    notice: Option<String>,
+    problem: Option<String>,
+    close_label: String,
+    people_action: String,
+    search_label: String,
+    clear_label: String,
+    q: String,
+    people: Vec<PersonView>,
+    empty_text: String,
+    next_href: Option<String>,
+    next_label: String,
+    person_form_title: String,
+    person: PersonForm,
+    name_ar_label: String,
+    name_latin_label: String,
+    email_label: String,
+    add_label: String,
+    invite: InviteForm,
+    invite_form_title: String,
+    invitations_action: String,
+    person_label: String,
+    role_label: String,
+    grants_label: String,
+    date_cfg: DateCfg,
+    starts_label: String,
+    ends_label: String,
+    ends_help: String,
+    invite_submit: String,
+}
+
+#[derive(Template)]
+#[template(path = "admin/_people_rows.html")]
+struct PeopleRows {
+    people: Vec<PersonView>,
+    empty_text: String,
+}
+
+/// What a request brings to the page besides the data: the search, the notice or problem to show,
+/// and the forms as the person left them.
+#[derive(Default)]
+struct State_ {
+    q: String,
+    offset: i64,
+    notice: Option<&'static str>,
+    problem: Option<String>,
+    person: PersonForm,
+    invite: InviteValues,
+}
+
+#[derive(Default, Clone)]
+struct InviteValues {
+    person_id: String,
+    role: String,
+    grants: Vec<String>,
+    starts_on: String,
+    ends_on: String,
+    errors: InviteErrors,
+}
+
+/// The notices a redirect may carry, by the value of `?notice=`. Anything else shows nothing.
+fn notice_key(value: &str) -> Option<&'static str> {
+    match value {
+        "person-created" => Some("person-created"),
+        "invite-sent" => Some("invite-sent"),
+        "invite-queued" => Some("invite-queued"),
+        "invite-revoked" => Some("invite-revoked"),
+        "invite-resent" => Some("invite-resent"),
+        "saved-notice" => Some("saved-notice"),
+        _ => None,
+    }
+}
+
+fn people_path(actor: &Actor) -> String {
+    format!("/s/{}/{}/admin/people", actor.school.slug, actor.role.as_str())
+}
+
+fn back_with_notice(actor: &Actor, notice: &str) -> Response {
+    see_other(&format!("{}?notice={notice}", people_path(actor)))
+}
+
+/// A school's weekdays, month names and digits for the date picker (ISO weekdays 1 to 7 become
+/// JavaScript's 0 to 6, Sunday first).
+fn date_cfg(actor: &Actor, tr: Translator) -> DateCfg {
+    let s = &actor.school;
+    let weekend: Vec<i16> = s.weekend_days.iter().map(|d| d % 7).collect();
+    let first_day = weekend
+        .iter()
+        .copied()
+        .find(|d| !weekend.contains(&((d + 1) % 7)))
+        .map_or(0, |d| ((d + 1) % 7) as u8);
+    DateCfg {
+        weekend: weekend.iter().map(i16::to_string).collect::<Vec<_>>().join(","),
+        first_day,
+        calendar: match s.calendar_display.as_str() {
+            "hijri" => "hijri",
+            "both" => "both",
+            _ => "gregory",
+        },
+        month_locale: match s.month_names.as_str() {
+            "maghreb" => "ar-DZ",
+            "egyptian" => "ar-EG",
+            _ => "ar-SA",
+        }
+        .to_string(),
+        digits: if s.digit_system == "arab" { "arab" } else { "latn" },
+        open_label: tr.t("date-open"),
+        prev_label: tr.t("date-prev-month"),
+        next_label: tr.t("date-next-month"),
+        close_label: tr.t("action-close"),
+        to_label: tr.t("date-to"),
+    }
+}
+
+fn status_kind(status: &str) -> &'static str {
+    match status {
+        "active" => "present",
+        "invited" => "late",
+        _ => "neutral",
+    }
+}
+
+fn day(d: NaiveDate, tr: Translator) -> String {
+    localise_digits(&d.to_string(), tr.digits)
+}
+
+fn membership_view(actor: &Actor, tr: Translator, person_id: Uuid, m: &PersonMembership, can_see_grants: bool) -> MembershipView {
+    let _ = person_id;
+    let window = match (m.starts_on, m.ends_on) {
+        (_, Some(end)) => tr.t_args(
+            "membership-window",
+            &Args::new().str("from", day(m.starts_on, tr)).str("to", day(end, tr)),
+        ),
+        _ => String::new(),
+    };
+    let grants = if can_see_grants {
+        m.grants.iter().map(|g| tr.t(g.permission.message_key())).collect::<Vec<_>>().join("، ")
+    } else {
+        String::new()
+    };
+    let base = format!("/s/{}/{}/admin/invitations", actor.school.slug, actor.role.as_str());
+    let invitation = m.invitation.as_ref().map(|i| {
+        let label = tr.t(match i.state {
+            InvitationState::Queued => "invite-status-queued",
+            InvitationState::Pending => "invite-status-pending",
+            InvitationState::Accepted => "invite-status-accepted",
+            InvitationState::Expired => "invite-status-expired",
+            InvitationState::Revoked => "invite-status-revoked",
+        });
+        let open = matches!(i.state, InvitationState::Queued | InvitationState::Pending | InvitationState::Expired)
+            && m.status == "invited";
+        let note = match i.state {
+            InvitationState::Pending => {
+                let days = (i.expires_at - chrono::Utc::now()).num_days().max(0);
+                tr.t_args("invite-expires-in", &Args::new().num("count", days))
+            }
+            _ => String::new(),
+        };
+        InvitationView {
+            id: i.invitation_id,
+            state: i.state.as_str(),
+            label,
+            note,
+            can_act: open,
+            can_revoke: open && i.state != InvitationState::Expired,
+            resend_action: format!("{base}/{}/resend", i.invitation_id),
+            resend_label: tr.t("invite-resend"),
+            dialog_id: format!("revoke-{}", i.invitation_id),
+            revoke_label: tr.t("invite-revoke"),
+            revoke_title: tr.t("invite-revoke"),
+            revoke_body: tr.t("invite-revoke-body"),
+            revoke_confirm: tr.t("invite-revoke"),
+            cancel_label: tr.t("action-cancel"),
+            revoke_action: format!("{base}/{}/revoke", i.invitation_id),
+            reason_label: tr.t("field-reason-required"),
+        }
+    });
+    MembershipView {
+        id: m.membership_id,
+        kind: status_kind(&m.status),
+        status: tr.t(match m.status.as_str() {
+            "active" => "status-active",
+            "invited" => "status-invited",
+            _ => "status-ended",
+        }),
+        role: tr.t(m.role.message_key()),
+        window,
+        grants,
+        invitation,
+    }
+}
+
+fn person_view(actor: &Actor, tr: Translator, p: &PersonEntry) -> PersonView {
+    let sees_contacts = actor.has_permission(Permission::ContactVisibility);
+    let email_shown = !p.is_guardian() || sees_contacts;
+    PersonView {
+        id: p.person_id,
+        name: display_name(p.name_ar.as_deref(), p.name_latin.as_deref()),
+        latin: match (&p.name_ar, &p.name_latin) {
+            (Some(_), Some(latin)) => latin.clone(),
+            _ => String::new(),
+        },
+        email: if email_shown { p.email.clone().unwrap_or_default() } else { String::new() },
+        needs_email: p.email.is_none(),
+        email_action: format!("/s/{}/{}/admin/people/{}/email", actor.school.slug, actor.role.as_str(), p.person_id),
+        email_label: tr.t("field-email"),
+        email_save: tr.t("action-save"),
+        email_hint: tr.t("person-email-needed-hint"),
+        memberships: p
+            .memberships
+            .iter()
+            .map(|m| membership_view(actor, tr, p.person_id, m, true))
+            .collect(),
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Building the page
+
+async fn build(
+    req: &Request<'_>,
+    auth: &Auth,
+    state: &State_,
+    fragment_only: bool,
+) -> Result<(PeoplePage, Vec<PersonEntry>), Problem> {
+    let _ = fragment_only;
+    let actor = &req.actor;
+    let tr = translator_for_actor(actor);
+    let query = PeopleQuery {
+        q: Some(state.q.clone()).filter(|q| !q.trim().is_empty()),
+        limit: PAGE_SIZE + 1,
+        offset: state.offset,
+        ..PeopleQuery::default()
+    };
+    let mut entries = db::persons::list_people(&req.tx, &query).await.map_err(|e| auth.internal(e))?;
+    let has_more = entries.len() as i64 > PAGE_SIZE;
+    entries.truncate(PAGE_SIZE as usize);
+    let memberships = db::context::my_memberships(&req.tx, &auth.token.hash())
+        .await
+        .map_err(|e| auth.internal(e))?;
+
+    let people: Vec<PersonView> = entries.iter().map(|p| person_view(actor, tr, p)).collect();
+    // Anyone with an email who could still be invited to something is offered in the form.
+    let mut person_options = vec![Choice::new("", tr.t("action-choose"))];
+    person_options.extend(entries.iter().map(|p| {
+        Choice::new(
+            p.person_id.to_string(),
+            display_name(p.name_ar.as_deref(), p.name_latin.as_deref()),
+        )
+    }));
+    let selected: Vec<&str> = state.invite.grants.iter().map(String::as_str).collect();
+    let grants = Permission::ALL
+        .iter()
+        .map(|g| GrantChoice {
+            value: g.as_str().to_string(),
+            label: tr.t(g.message_key()),
+            hint: match g {
+                Permission::ContactVisibility => tr.t("permission-contact-visibility-hint"),
+                Permission::SalaryVisibility => tr.t("permission-salary-visibility-hint"),
+                _ => String::new(),
+            },
+            checked: selected.contains(&g.as_str()),
+        })
+        .collect();
+    let base = people_path(actor);
+    let next_href = has_more.then(|| {
+        let mut href = format!("{base}?cursor={}", state.offset + PAGE_SIZE);
+        if !state.q.trim().is_empty() {
+            href.push_str(&format!("&q={}", crate::forms::url_encode(&state.q)));
+        }
+        href
+    });
+    let page = PeoplePage {
+        layout: layout_for_actor(actor, tr, tr.t("people-title")),
+        tr,
+        shell: Shell::new(actor, tr, &memberships),
+        title: tr.t("people-title"),
+        no_actions: Vec::new(),
+        notice: state.notice.map(|k| tr.t(k)),
+        problem: state.problem.clone(),
+        close_label: tr.t("action-close"),
+        people_action: base.clone(),
+        search_label: tr.t("people-search-label"),
+        clear_label: tr.t("action-close"),
+        q: state.q.clone(),
+        empty_text: tr.t("people-empty"),
+        people,
+        next_href,
+        next_label: tr.t("action-continue"),
+        person_form_title: tr.t("person-form-title"),
+        person: state.person.clone(),
+        name_ar_label: tr.t("field-name-ar"),
+        name_latin_label: tr.t("field-name-latin"),
+        email_label: tr.t("field-email"),
+        add_label: tr.t("people-add"),
+        invite: InviteForm {
+            people: person_options,
+            roles: Role::ALL.iter().map(|r| Choice::new(r.as_str(), tr.t(r.message_key()))).collect(),
+            grants,
+            person_id: state.invite.person_id.clone(),
+            role: state.invite.role.clone(),
+            starts_on: state.invite.starts_on.clone(),
+            ends_on: state.invite.ends_on.clone(),
+            errors: state.invite.errors.clone(),
+        },
+        invite_form_title: tr.t("invite-form-title"),
+        invitations_action: format!("/s/{}/{}/admin/invitations", actor.school.slug, actor.role.as_str()),
+        person_label: tr.t("field-person"),
+        role_label: tr.t("invite-role-label"),
+        grants_label: tr.t("invite-initial-grants-label"),
+        date_cfg: date_cfg(actor, tr),
+        starts_label: tr.t("invite-starts-on"),
+        ends_label: tr.t("invite-ends-on"),
+        ends_help: tr.t("invite-ends-help"),
+        invite_submit: tr.t("invite-submit"),
+    };
+    Ok((page, entries))
+}
+
+async fn page_response(
+    req: &Request<'_>,
+    auth: &Auth,
+    state: &State_,
+    fragment: bool,
+    status: StatusCode,
+) -> Result<Response, Problem> {
+    let (page, _) = build(req, auth, state, fragment).await?;
+    let headers = HeaderMap::new();
+    let response = if fragment {
+        render(status, &PeopleRows { people: page.people, empty_text: page.empty_text }, &headers)?
+    } else {
+        render(status, &page, &headers)?
+    };
+    Ok(no_store(response))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Handlers
+
+fn allow(auth: &Auth, actor: &Actor, action: Action) -> Result<(), Problem> {
+    if may(actor, action) { Ok(()) } else { Err(auth.problem(ProblemCode::Forbidden)) }
+}
+
+async fn list(
+    auth: Auth,
+    headers: HeaderMap,
+    Extension(db): Extension<Db>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    allow(&auth, &req.actor, Action::ViewPeople)?;
+    let state = State_ {
+        q: query.get("q").cloned().unwrap_or_default(),
+        offset: query.get("cursor").and_then(|c| c.parse::<i64>().ok()).unwrap_or(0).max(0),
+        notice: query.get("notice").and_then(|n| notice_key(n)),
+        ..State_::default()
+    };
+    page_response(&req, &auth, &state, headers.contains_key("hx-request"), StatusCode::OK).await
+}
+
+async fn add_person(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    allow(&auth, &req.actor, Action::ManagePeople)?;
+    let tr = translator_for_actor(&req.actor);
+    let form = Form::parse(&body);
+    let values = PersonForm {
+        name_ar: form.text("name_ar"),
+        name_latin: form.text("name_latin"),
+        email: form.text("email"),
+        errors: PersonErrors::default(),
+    };
+    let input = PersonInput {
+        name_ar: Some(values.name_ar.clone()),
+        name_latin: Some(values.name_latin.clone()),
+        email: Some(values.email.clone()),
+    };
+    let errors = match validate_person(&input) {
+        Ok(valid) => match create_person(&req, &valid, (config.now_ms)()).await {
+            Ok(_) => {
+                let actor = req.actor.clone();
+                req.commit().await.map_err(|e| auth.internal(e))?;
+                return Ok(back_with_notice(&actor, "person-created"));
+            }
+            Err(errors) => errors,
+        },
+        Err(errors) => errors,
+    };
+    if errors.contains_key("") {
+        return Err(auth.problem(ProblemCode::Internal));
+    }
+    let mut person = values;
+    for (field, key) in errors {
+        let text = tr.t(key);
+        match field {
+            "name_ar" => person.errors.name_ar = text,
+            "name_latin" => person.errors.name_latin = text,
+            _ => person.errors.email = text,
+        }
+    }
+    let state = State_ { person, ..State_::default() };
+    page_response(&req, &auth, &state, false, StatusCode::UNPROCESSABLE_ENTITY).await
+}
+
+async fn save_email(
+    auth: Auth,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    allow(&auth, &req.actor, Action::ManagePeople)?;
+    let tr = translator_for_actor(&req.actor);
+    let person_id = params
+        .get("person_id")
+        .and_then(|p| Uuid::parse_str(p).ok())
+        .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let form = Form::parse(&body);
+    match set_email(&req, person_id, form.get("email")).await.map_err(|e| auth.internal(e))? {
+        EmailOutcome::Saved => {
+            let actor = req.actor.clone();
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            Ok(back_with_notice(&actor, "saved-notice"))
+        }
+        EmailOutcome::NoSuchPerson => Err(auth.problem(ProblemCode::NotFound)),
+        EmailOutcome::Refused(key) => {
+            let state = State_ { problem: Some(tr.t(key)), ..State_::default() };
+            page_response(&req, &auth, &state, false, StatusCode::UNPROCESSABLE_ENTITY).await
+        }
+    }
+}
+
+fn parse_day(text: &str) -> Result<Option<NaiveDate>, ()> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Ok(None);
+    }
+    NaiveDate::parse_from_str(&arabic::digits::fold_digits(text), "%Y-%m-%d").map(Some).map_err(|_| ())
+}
+
+async fn add_invitation(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<Services>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    allow(&auth, &req.actor, Action::ManageInvitations)?;
+    let tr = translator_for_actor(&req.actor);
+    let form = Form::parse(&body);
+    let mut values = InviteValues {
+        person_id: form.text("person_id"),
+        role: form.text("role"),
+        grants: form.all("grants").iter().map(|g| g.to_string()).collect(),
+        starts_on: form.text("starts_on"),
+        ends_on: form.text("ends_on"),
+        errors: InviteErrors::default(),
+    };
+    let person_id = Uuid::parse_str(&values.person_id).ok();
+    let role = Role::parse(&values.role);
+    let starts_on = parse_day(&values.starts_on);
+    let ends_on = parse_day(&values.ends_on);
+    if person_id.is_none() {
+        values.errors.person_id = tr.t("validation-required");
+    }
+    if role.is_none() {
+        values.errors.role = tr.t("validation-required");
+    }
+    if starts_on.is_err() {
+        values.errors.starts_on = tr.t("validation-date-invalid");
+    }
+    if ends_on.is_err() {
+        values.errors.ends_on = tr.t("validation-date-invalid");
+    }
+    let (Some(person_id), Some(role), Ok(starts_on), Ok(ends_on)) = (person_id, role, starts_on, ends_on) else {
+        let state = State_ { invite: values, ..State_::default() };
+        return page_response(&req, &auth, &state, false, StatusCode::UNPROCESSABLE_ENTITY).await;
+    };
+    let input = InviteInput {
+        person_id,
+        role,
+        grants: values.grants.iter().filter_map(|g| Permission::parse(g)).collect(),
+        starts_on,
+        ends_on,
+    };
+    let now_ms = (config.now_ms)();
+    match invite(&req, &input, &services.settings.app_origin, now_ms).await {
+        Ok(sent) => {
+            let actor = req.actor.clone();
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            let record = dispatch(&db, &services.invitations, sent, now_ms)
+                .await
+                .map_err(|e| auth.internal(e))?;
+            let notice = if record.state == InvitationState::Queued { "invite-queued" } else { "invite-sent" };
+            Ok(back_with_notice(&actor, notice))
+        }
+        Err(error) => match invite_error_message(&error) {
+            Some((field, key)) => {
+                let text = tr.t(key);
+                match field {
+                    "person_id" => values.errors.person_id = text,
+                    "role" => values.errors.role = text,
+                    "ends_on" => values.errors.ends_on = text,
+                    _ => {
+                        let state = State_ { problem: Some(text), invite: values, ..State_::default() };
+                        return page_response(&req, &auth, &state, false, StatusCode::UNPROCESSABLE_ENTITY).await;
+                    }
+                }
+                let state = State_ { invite: values, ..State_::default() };
+                page_response(&req, &auth, &state, false, StatusCode::UNPROCESSABLE_ENTITY).await
+            }
+            None => Err(auth.internal(error)),
+        },
+    }
+}
+
+fn invitation_id(auth: &Auth, params: &HashMap<String, String>) -> Result<Uuid, Problem> {
+    params
+        .get("invitation_id")
+        .and_then(|p| Uuid::parse_str(p).ok())
+        .ok_or_else(|| auth.problem(ProblemCode::NotFound))
+}
+
+async fn revoke_invitation(
+    auth: Auth,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    allow(&auth, &req.actor, Action::ManageInvitations)?;
+    let tr = translator_for_actor(&req.actor);
+    let id = invitation_id(&auth, &params)?;
+    let reason = Form::parse(&body).text("reason");
+    let problem = if reason.chars().count() < 3 {
+        Some(tr.t("validation-reason-required"))
+    } else {
+        match db::invitations::revoke(&req, id, &reason).await {
+            Ok(_) => {
+                let actor = req.actor.clone();
+                req.commit().await.map_err(|e| auth.internal(e))?;
+                return Ok(back_with_notice(&actor, "invite-revoked"));
+            }
+            Err(e) => match invite_error_message(&e) {
+                Some((_, key)) => Some(tr.t(key)),
+                None => return Err(auth.internal(e)),
+            },
+        }
+    };
+    let state = State_ { problem, ..State_::default() };
+    page_response(&req, &auth, &state, false, StatusCode::UNPROCESSABLE_ENTITY).await
+}
+
+async fn resend_invitation(
+    auth: Auth,
+    State(config): State<Config>,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<Services>,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    allow(&auth, &req.actor, Action::ManageInvitations)?;
+    let tr = translator_for_actor(&req.actor);
+    let id = invitation_id(&auth, &params)?;
+    let now_ms = (config.now_ms)();
+    match resend(&req, id, &services.settings.app_origin, now_ms).await {
+        Ok(sent) => {
+            let actor = req.actor.clone();
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            let record = dispatch(&db, &services.invitations, sent, now_ms)
+                .await
+                .map_err(|e| auth.internal(e))?;
+            let notice = if record.state == InvitationState::Queued { "invite-queued" } else { "invite-resent" };
+            Ok(back_with_notice(&actor, notice))
+        }
+        Err(error) => match invite_error_message(&error) {
+            Some((_, key)) => {
+                let state = State_ { problem: Some(tr.t(key)), ..State_::default() };
+                page_response(&req, &auth, &state, false, StatusCode::UNPROCESSABLE_ENTITY).await
+            }
+            None => Err(auth.internal(error)),
+        },
+    }
+}

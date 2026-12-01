@@ -99,3 +99,21 @@ variable "code_limiter" {
     period       = 60
   }
 }
+
+variable "email_consumer" {
+  description = "Consumer settings of EMAIL_QUEUE, rendered into wrangler.jsonc (001 research R5). A small batch, because each message costs a database transaction and an HTTP call within the 50 subrequests of a free-plan invocation. One consumer at a time, because the day's email count is read and written without a lock. More than the default 3 retries, because a held invitation is redelivered once per quota day; a message that runs out of retries goes to the dead-letter queue."
+  type = object({
+    max_batch_size  = number
+    max_concurrency = number
+    max_retries     = number
+  })
+  default = {
+    max_batch_size  = 5
+    max_concurrency = 1
+    max_retries     = 20
+  }
+  validation {
+    condition     = var.email_consumer.max_concurrency == 1 && var.email_consumer.max_retries > 3 && var.email_consumer.max_batch_size >= 1 && var.email_consumer.max_batch_size <= 10
+    error_message = "EMAIL_QUEUE needs max_concurrency 1, max_retries above 3 and a small max_batch_size (1 to 10)."
+  }
+}

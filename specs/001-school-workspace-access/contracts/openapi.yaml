@@ -111,6 +111,7 @@ paths:
     post:
       tags: [auth]
       summary: End every session of this account on all devices (FR-010)
+      description: Uses `app.revoke_sessions` in the school of one of the account's memberships, so the school's audit trail records it; a session with no usable membership uses `app.sign_out_all` instead.
       responses:
         '204':
           description: All sessions ended.
@@ -374,6 +375,38 @@ paths:
       responses:
         '201':
           description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Person'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/admin/people/{personId}/email:
+    put:
+      tags: [admin]
+      summary: Add, correct or remove a person's email address (FR-008, FR-009)
+      description: So an invitee's address can be fixed before the invitation is sent, and a person who lost their mailbox can sign in again. `email` null or empty removes it. Refused with `validation_failed` when the address is malformed or another person of the school has it. Audited as `person.updated`.
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+        - name: personId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: [string, 'null']
+                  format: email
+      responses:
+        '200':
+          description: The updated person.
           content:
             application/json:
               schema:
@@ -935,7 +968,7 @@ components:
       properties:
         id:
           type: string
-          enum: [next_session, registers_due, uncovered_sessions, enrolment_queue, cover_desk, notices, todays_classes, todays_groups, timetable, my_attendance, children, due_instalments, open_pay_records, balances]
+          enum: [next_session, registers_due, uncovered_sessions, missing_registers, enrolment_queue, cover_desk, office_inbox, notices, todays_classes, todays_groups, timetable, my_attendance, children, due_instalments, receipts, open_pay_records, balances]
         items:
           type: array
           items:

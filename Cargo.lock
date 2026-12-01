@@ -75,6 +75,7 @@ dependencies = [
  "db",
  "design",
  "domain",
+ "form_urlencoded",
  "getrandom 0.3.4",
  "http-body-util",
  "i18n",
@@ -558,6 +559,9 @@ dependencies = [
  "base64",
  "db",
  "deadpool-postgres",
+ "migrate",
+ "seed",
+ "serde_json",
  "tokio",
  "tokio-postgres",
  "tower-http",
@@ -1874,8 +1878,10 @@ checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 name = "seed"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "db",
  "migrate",
+ "sha2 0.10.9",
  "tokio",
  "tokio-postgres",
  "uuid",

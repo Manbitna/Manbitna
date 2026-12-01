@@ -1,0 +1,13 @@
+{% extends "layouts/base.html" %}
+{# Sign-out confirmation (feature 001 T043). The context switcher's link is a GET; signing out is a
+   POST, so the link lands here and the button does it. #}
+{% import "components/actions.html" as actions %}
+{% block content %}
+<div class="page page-reading auth stack" data-page="sign-out">
+  <h1 class="t-title">{{ tr.t("action-sign-out") }}</h1>
+  <form method="post" action="/account/sign-out" class="stack">
+    {% call actions::button(tr.t("action-sign-out"), "primary", "submit", "", "wide") %}{% endcall %}
+  </form>
+  <a class="btn" data-variant="quiet" href="{{ back_href }}">{{ tr.t("action-cancel") }}</a>
+</div>
+{% endblock %}

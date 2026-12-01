@@ -1,0 +1,20 @@
+{% extends "layouts/base.html" %}
+{# Invitation landing (feature 001 T042, FR-006, FR-007): the school, the role and the invited name,
+   and one button to accept. Opening the link changes nothing; only the button does, so a link
+   preview or a prefetch never uses the invitation. The page wears the school's palette and
+   typeface (FR-004). #}
+{% import "components/actions.html" as actions %}
+{% import "components/brand.html" as brand %}
+{% block content %}
+<div class="page page-reading auth stack" data-page="invitation">
+  <div class="auth-mark">{{ brand::mark("school", 48) }}</div>
+  <h1 class="t-title">{{ tr.t("invitation-title") }}</h1>
+  <p class="t-body-strong auth-school">{{ school_name }}{% if let Some(latin) = school_latin %} <bdi class="ltr t-small">{{ latin }}</bdi>{% endif %}</p>
+  <p class="t-body">{{ intro }}</p>
+  <p class="t-body">{{ name_line }}</p>
+  <form method="post" action="{{ accept_action }}" class="stack">
+    {% call actions::button(tr.t("invitation-accept"), "primary", "submit", "", "wide") %}{% endcall %}
+  </form>
+  <p class="t-small">{{ tr.t("invitation-accept-note") }}</p>
+</div>
+{% endblock %}

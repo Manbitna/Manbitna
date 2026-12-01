@@ -194,7 +194,7 @@ pub struct MembershipChoice {
 }
 
 impl MembershipChoice {
-    fn from_row(row: &Row) -> Result<MembershipChoice> {
+    pub(crate) fn from_row(row: &Row) -> Result<MembershipChoice> {
         Ok(MembershipChoice {
             session_id: row.try_get("session_id")?,
             account_id: row.try_get("account_id")?,

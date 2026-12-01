@@ -70,3 +70,445 @@ pub async fn release_stale_holds(client: &impl GenericClient) -> Result<u64> {
         .await?;
     Ok(changed)
 }
+
+// ---------------------------------------------------------------------------------------------
+// Creating, revoking and resending (feature 001 T044, T047; FR-006, FR-007, FR-020)
+// ---------------------------------------------------------------------------------------------
+//
+// These run inside the request of a signed-in office user (`Request`), so row-level security holds
+// them to the actor's school, and they write the audit trail in the same transaction (one
+// `invitation.*` event each; initial grants add one `grant.created` each). The token never reaches
+// this module except as its SHA-256; the caller keeps the raw token to put in the link.
+
+use chrono::{DateTime, NaiveDate, Utc};
+use domain::auth::{InvitationStatus, effective_invitation_status};
+use domain::{Permission, Role, default_permissions};
+use serde_json::{Value, json};
+use tokio_postgres::error::SqlState;
+
+use crate::audit::{AuditEvent, audit_many};
+use crate::context::Request;
+use crate::Error;
+
+/// Why an invitation could not be made, revoked or resent. The first four are answers a person can
+/// act on; `Db` is a failure.
+#[derive(Debug)]
+pub enum InviteError {
+    /// The person has no email address: add one, then invite (FR-008).
+    NoEmail,
+    /// The person already holds, or has been invited to, this role.
+    MembershipExists,
+    /// `ends_on` is not after `starts_on`.
+    InvalidWindow,
+    /// No such invitation or person in this school.
+    NotFound,
+    /// The invitation is not open any more (accepted, revoked, expired where pending is needed).
+    NotOpen,
+    Db(Error),
+}
+
+impl std::fmt::Display for InviteError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            InviteError::NoEmail => f.write_str("the person has no email address"),
+            InviteError::MembershipExists => f.write_str("the person already holds this role"),
+            InviteError::InvalidWindow => f.write_str("the membership window ends before it starts"),
+            InviteError::NotFound => f.write_str("no such invitation or person"),
+            InviteError::NotOpen => f.write_str("the invitation is not open"),
+            InviteError::Db(e) => write!(f, "{e}"),
+        }
+    }
+}
+
+impl std::error::Error for InviteError {}
+
+impl From<Error> for InviteError {
+    fn from(e: Error) -> Self {
+        InviteError::Db(e)
+    }
+}
+
+impl From<tokio_postgres::Error> for InviteError {
+    fn from(e: tokio_postgres::Error) -> Self {
+        if e.code() == Some(&SqlState::UNIQUE_VIOLATION) {
+            InviteError::MembershipExists
+        } else {
+            InviteError::Db(Error::Postgres(e))
+        }
+    }
+}
+
+/// What the office sees of an invitation. `queued` is the state of a pending invitation that the
+/// daily email quota holds back (data-model.md `Invitation.queued_until`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InvitationState {
+    Queued,
+    Pending,
+    Accepted,
+    Expired,
+    Revoked,
+}
+
+impl InvitationState {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            InvitationState::Queued => "queued",
+            InvitationState::Pending => "pending",
+            InvitationState::Accepted => "accepted",
+            InvitationState::Expired => "expired",
+            InvitationState::Revoked => "revoked",
+        }
+    }
+
+    /// The office-facing state from the stored columns and the clock.
+    pub fn of(
+        status: InvitationStatus,
+        expires_at: DateTime<Utc>,
+        queued_until: Option<DateTime<Utc>>,
+        sent_at: Option<DateTime<Utc>>,
+        now: DateTime<Utc>,
+    ) -> InvitationState {
+        match effective_invitation_status(status, expires_at, now) {
+            InvitationStatus::Pending if sent_at.is_none() && queued_until.is_some_and(|q| q > now) => {
+                InvitationState::Queued
+            }
+            InvitationStatus::Pending => InvitationState::Pending,
+            InvitationStatus::Accepted => InvitationState::Accepted,
+            InvitationStatus::Expired => InvitationState::Expired,
+            InvitationStatus::Revoked => InvitationState::Revoked,
+        }
+    }
+}
+
+/// One invitation with the membership it offers.
+#[derive(Clone, Debug)]
+pub struct InvitationRecord {
+    pub invitation_id: Uuid,
+    pub membership_id: Uuid,
+    pub person_id: Uuid,
+    pub email: String,
+    pub role: Role,
+    pub state: InvitationState,
+    pub expires_at: DateTime<Utc>,
+    pub queued_until: Option<DateTime<Utc>>,
+}
+
+const RECORD_SELECT: &str = "SELECT i.id, i.membership_id, m.person_id, i.email::text, m.role::text, \
+        i.status::text, i.expires_at, i.queued_until, i.sent_at, now() \
+     FROM invitations i JOIN memberships m ON m.school_id = i.school_id AND m.id = i.membership_id";
+
+fn record_of(row: &tokio_postgres::Row) -> std::result::Result<InvitationRecord, Error> {
+    let role_text: String = row.try_get(4)?;
+    let status_text: String = row.try_get(5)?;
+    let expires_at: DateTime<Utc> = row.try_get(6)?;
+    let queued_until: Option<DateTime<Utc>> = row.try_get(7)?;
+    let sent_at: Option<DateTime<Utc>> = row.try_get(8)?;
+    let now: DateTime<Utc> = row.try_get(9)?;
+    let status = InvitationStatus::parse(&status_text)
+        .ok_or_else(|| Error::Data(format!("unknown invitation status `{status_text}`")))?;
+    Ok(InvitationRecord {
+        invitation_id: row.try_get(0)?,
+        membership_id: row.try_get(1)?,
+        person_id: row.try_get(2)?,
+        email: row.try_get(3)?,
+        role: Role::parse(&role_text).ok_or_else(|| Error::Data(format!("unknown role `{role_text}`")))?,
+        state: InvitationState::of(status, expires_at, queued_until, sent_at, now),
+        expires_at,
+        queued_until,
+    })
+}
+
+/// One invitation of the actor's school, or `None`.
+pub async fn get(tx: &impl GenericClient, invitation_id: Uuid) -> Result<Option<InvitationRecord>> {
+    let rows = tx
+        .query_typed(&format!("{RECORD_SELECT} WHERE i.id = $1"), &[(&invitation_id, Type::UUID)])
+        .await?;
+    rows.first().map(record_of).transpose()
+}
+
+/// Everything `create` needs. The caller generates the ids (UUIDv7), the token and its hash, and
+/// `expires_at` from `domain::auth::invitation_expires_at`.
+#[derive(Clone, Debug)]
+pub struct NewInvitation<'a> {
+    pub invitation_id: Uuid,
+    /// The id of the pending membership this invitation offers.
+    pub membership_id: Uuid,
+    pub person_id: Uuid,
+    pub role: Role,
+    pub token_hash: [u8; 32],
+    pub expires_at: DateTime<Utc>,
+    /// First day of the membership; the school's today when absent.
+    pub starts_on: Option<NaiveDate>,
+    /// Exclusive end of the membership window; open-ended when absent.
+    pub ends_on: Option<NaiveDate>,
+    /// Grants beyond the role's defaults (`domain::default_permissions`).
+    pub grants: &'a [Permission],
+}
+
+/// The school's today, as its timezone sees it.
+async fn school_today(req: &Request<'_>) -> Result<NaiveDate> {
+    let timezone = req.actor.school.timezone.as_str();
+    let rows = req
+        .tx
+        .query_typed(
+            "SELECT (now() AT TIME ZONE $1)::date",
+            &[(&timezone, Type::TEXT)],
+        )
+        .await?;
+    Ok(rows[0].try_get(0)?)
+}
+
+/// Creates the pending membership, the invitation, the grants (the role's defaults and the extra
+/// ones, each with the reason it was given) and the audit events.
+pub async fn create(
+    req: &Request<'_>,
+    new: &NewInvitation<'_>,
+) -> std::result::Result<InvitationRecord, InviteError> {
+    let actor = &req.actor;
+    let rows = req
+        .tx
+        .query_typed(
+            "SELECT p.email::text FROM persons p WHERE p.id = $1 AND p.archived_at IS NULL",
+            &[(&new.person_id, Type::UUID)],
+        )
+        .await?;
+    let Some(row) = rows.first() else {
+        return Err(InviteError::NotFound);
+    };
+    let email: Option<String> = row.try_get(0).map_err(Error::from)?;
+    let Some(email) = email else {
+        return Err(InviteError::NoEmail);
+    };
+
+    let starts_on = match new.starts_on {
+        Some(d) => d,
+        None => school_today(req).await?,
+    };
+    if new.ends_on.is_some_and(|end| end <= starts_on) {
+        return Err(InviteError::InvalidWindow);
+    }
+
+    // Checked first, so the usual refusal leaves the transaction usable (a failed statement would
+    // abort it); the partial unique index remains the safety net for a race.
+    let open = req
+        .tx
+        .query_typed(
+            "SELECT 1 FROM memberships WHERE person_id = $1 AND role = $2::text::role AND status <> 'ended'",
+            &[(&new.person_id, Type::UUID), (&new.role.as_str(), Type::TEXT)],
+        )
+        .await?;
+    if !open.is_empty() {
+        return Err(InviteError::MembershipExists);
+    }
+    req.tx
+        .query_typed(
+            "INSERT INTO memberships (id, school_id, person_id, role, status, starts_on, ends_on, created_by) \
+             VALUES ($1, $2, $3, $4::text::role, 'invited', $5, $6, $7)",
+            &[
+                (&new.membership_id, Type::UUID),
+                (&actor.school_id, Type::UUID),
+                (&new.person_id, Type::UUID),
+                (&new.role.as_str(), Type::TEXT),
+                (&starts_on, Type::DATE),
+                (&new.ends_on, Type::DATE),
+                (&actor.membership_id, Type::UUID),
+            ],
+        )
+        .await?;
+    insert_invitation(req, new.invitation_id, new.membership_id, &email, &new.token_hash, new.expires_at).await?;
+
+    // Grants: the role's defaults first, then the extra ones, each permission once.
+    let mut permissions: Vec<(Permission, &str)> = default_permissions(new.role)
+        .iter()
+        .map(|p| (*p, "role default"))
+        .collect();
+    for p in new.grants {
+        if !permissions.iter().any(|(q, _)| q == p) {
+            permissions.push((*p, "initial grant at invitation"));
+        }
+    }
+    let mut events = vec![
+        AuditEvent::new("invitation.created", "invitation", new.invitation_id)
+            .change("invitation.status", Value::Null, json!("pending"))
+            .change("membership.role", Value::Null, json!(new.role.as_str()))
+            .change("membership.starts_on", Value::Null, json!(starts_on.to_string()))
+            .change("membership.ends_on", Value::Null, json!(new.ends_on.map(|d| d.to_string()))),
+    ];
+    for (permission, reason) in &permissions {
+        let grant_id = new_grant(req, new.membership_id, *permission, reason).await?;
+        events.push(
+            AuditEvent::new("grant.created", "permission_grant", grant_id)
+                .reason(reason)
+                .change("permission", Value::Null, json!(permission.as_str()))
+                .change("membership_id", Value::Null, json!(new.membership_id.to_string())),
+        );
+    }
+    audit_many(&req.tx, req, req.request_id, &events).await?;
+
+    get(&req.tx, new.invitation_id).await?.ok_or(InviteError::NotFound)
+}
+
+async fn insert_invitation(
+    req: &Request<'_>,
+    invitation_id: Uuid,
+    membership_id: Uuid,
+    email: &str,
+    token_hash: &[u8; 32],
+    expires_at: DateTime<Utc>,
+) -> Result<()> {
+    let token_hash: &[u8] = token_hash;
+    req.tx
+        .query_typed(
+            "INSERT INTO invitations (id, school_id, membership_id, email, token_hash, expires_at, created_by) \
+             VALUES ($1, $2, $3, $4::text::citext, $5, $6, $7)",
+            &[
+                (&invitation_id, Type::UUID),
+                (&req.actor.school_id, Type::UUID),
+                (&membership_id, Type::UUID),
+                (&email, Type::TEXT),
+                (&token_hash, Type::BYTEA),
+                (&expires_at, Type::TIMESTAMPTZ),
+                (&req.actor.membership_id, Type::UUID),
+            ],
+        )
+        .await?;
+    Ok(())
+}
+
+async fn new_grant(req: &Request<'_>, membership_id: Uuid, permission: Permission, reason: &str) -> Result<Uuid> {
+    let rows = req
+        .tx
+        .query_typed(
+            "INSERT INTO permission_grants (id, school_id, membership_id, permission, granted_by, reason) \
+             VALUES (app.uuid_v7(), $1, $2, $3::text::permission, $4, $5) RETURNING id",
+            &[
+                (&req.actor.school_id, Type::UUID),
+                (&membership_id, Type::UUID),
+                (&permission.as_str(), Type::TEXT),
+                (&req.actor.membership_id, Type::UUID),
+                (&reason, Type::TEXT),
+            ],
+        )
+        .await?;
+    Ok(rows[0].try_get(0)?)
+}
+
+/// The invitation row locked for update, with the status of its membership.
+struct Locked {
+    membership_id: Uuid,
+    status: InvitationStatus,
+    membership_status: String,
+}
+
+async fn lock(req: &Request<'_>, invitation_id: Uuid) -> std::result::Result<Locked, InviteError> {
+    let rows = req
+        .tx
+        .query_typed(
+            "SELECT i.membership_id, i.status::text, m.status::text \
+               FROM invitations i JOIN memberships m ON m.school_id = i.school_id AND m.id = i.membership_id \
+              WHERE i.id = $1 FOR UPDATE OF i, m",
+            &[(&invitation_id, Type::UUID)],
+        )
+        .await?;
+    let Some(row) = rows.first() else {
+        return Err(InviteError::NotFound);
+    };
+    let status_text: String = row.try_get(1).map_err(Error::from)?;
+    Ok(Locked {
+        membership_id: row.try_get(0).map_err(Error::from)?,
+        status: InvitationStatus::parse(&status_text)
+            .ok_or_else(|| Error::Data(format!("unknown invitation status `{status_text}`")))?,
+        membership_status: row.try_get(2).map_err(Error::from)?,
+    })
+}
+
+async fn mark_revoked(req: &Request<'_>, invitation_id: Uuid) -> Result<()> {
+    req.tx
+        .query_typed(
+            "UPDATE invitations SET status = 'revoked', revoked_at = now(), revoked_by = $2, queued_until = NULL \
+              WHERE id = $1",
+            &[(&invitation_id, Type::UUID), (&req.actor.membership_id, Type::UUID)],
+        )
+        .await?;
+    Ok(())
+}
+
+/// Revokes a pending invitation: the link stops working. When no other pending invitation offers
+/// the membership, the membership ends too (`invited` to `ended`, the reason "invitation revoked"),
+/// which frees the role for a new invitation. Audited as `invitation.revoked` with the reason.
+pub async fn revoke(
+    req: &Request<'_>,
+    invitation_id: Uuid,
+    reason: &str,
+) -> std::result::Result<InvitationRecord, InviteError> {
+    let locked = lock(req, invitation_id).await?;
+    if locked.status != InvitationStatus::Pending {
+        return Err(InviteError::NotOpen);
+    }
+    mark_revoked(req, invitation_id).await?;
+    if locked.membership_status == "invited" {
+        req.tx
+            .query_typed(
+                "UPDATE memberships m SET status = 'ended', ended_reason = 'invitation revoked', \
+                        ends_on = GREATEST(m.starts_on, (now() AT TIME ZONE $3)::date) \
+                  WHERE m.id = $1 AND m.status = 'invited' \
+                    AND NOT EXISTS (SELECT 1 FROM invitations i WHERE i.school_id = m.school_id \
+                                     AND i.membership_id = m.id AND i.id <> $2 AND i.status = 'pending')",
+                &[
+                    (&locked.membership_id, Type::UUID),
+                    (&invitation_id, Type::UUID),
+                    (&req.actor.school.timezone.as_str(), Type::TEXT),
+                ],
+            )
+            .await?;
+    }
+    let event = AuditEvent::new("invitation.revoked", "invitation", invitation_id)
+        .reason(reason)
+        .change("invitation.status", json!("pending"), json!("revoked"));
+    audit_many(&req.tx, req, req.request_id, std::slice::from_ref(&event)).await?;
+    get(&req.tx, invitation_id).await?.ok_or(InviteError::NotFound)
+}
+
+/// A new link for the same pending membership (`invitation_id`'s), with a new token: the old
+/// invitation, if still pending, is revoked, so only the new link works. An expired invitation can
+/// be resent. Audited as one `invitation.resent` event on the new invitation. The address is the
+/// person's current one, so a corrected address takes effect here.
+pub async fn resend(
+    req: &Request<'_>,
+    invitation_id: Uuid,
+    new_invitation_id: Uuid,
+    token_hash: [u8; 32],
+    expires_at: DateTime<Utc>,
+) -> std::result::Result<InvitationRecord, InviteError> {
+    let locked = lock(req, invitation_id).await?;
+    if !matches!(locked.status, InvitationStatus::Pending | InvitationStatus::Expired)
+        || locked.membership_status != "invited"
+    {
+        return Err(InviteError::NotOpen);
+    }
+    let rows = req
+        .tx
+        .query_typed(
+            "SELECT p.email::text FROM memberships m JOIN persons p ON p.school_id = m.school_id AND p.id = m.person_id \
+              WHERE m.id = $1",
+            &[(&locked.membership_id, Type::UUID)],
+        )
+        .await?;
+    let email: Option<String> = rows
+        .first()
+        .ok_or(InviteError::NotFound)?
+        .try_get(0)
+        .map_err(Error::from)?;
+    let Some(email) = email else {
+        return Err(InviteError::NoEmail);
+    };
+    if locked.status == InvitationStatus::Pending {
+        mark_revoked(req, invitation_id).await?;
+    }
+    insert_invitation(req, new_invitation_id, locked.membership_id, &email, &token_hash, expires_at).await?;
+    let event = AuditEvent::new("invitation.resent", "invitation", new_invitation_id)
+        .change("invitation.replaces", Value::Null, json!(invitation_id.to_string()))
+        .change("invitation.previous_status", json!(locked.status.as_str()), json!("revoked"));
+    audit_many(&req.tx, req, req.request_id, std::slice::from_ref(&event)).await?;
+    get(&req.tx, new_invitation_id).await?.ok_or(InviteError::NotFound)
+}

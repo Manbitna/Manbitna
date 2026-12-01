@@ -23,7 +23,12 @@ conventions every page follows.
   is same-origin.
 - **Session cookie**: `__Host-mb_session`, `HttpOnly; Secure; SameSite=Lax; Path=/`.
 - **Response headers**:
-  - `Content-Security-Policy: default-src 'self'; script-src 'self' 'nonce-…'; img-src 'self' data:; style-src 'self'; frame-ancestors 'none'`;
+  - `Content-Security-Policy: default-src 'self'; script-src 'self' 'nonce-{n}'; style-src 'self' 'nonce-{n}'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'`,
+    where `{n}` is a fresh 16-byte base64url nonce per request. The nonce on `style-src` is for the
+    one inline `<style>` of the base layout (the two `@font-face` rules); the nonce on `script-src`
+    is for the speculation-rules block. There are no inline style attributes and no inline event
+    handlers, and no `'unsafe-inline'` anywhere. The source of truth is
+    `app::http::content_security_policy`;
   - `Referrer-Policy: same-origin`;
   - `X-Request-Id`.
 - **Speed**:
@@ -53,7 +58,7 @@ conventions every page follows.
 | `GET /choose` | Context switcher: every active membership as "school · role · person" (FR-014) |
 | `GET /account` | Email, language and appearance preferences, active sessions (device, last seen) |
 | `POST /account/preferences` | Save the language preference and appearance (`system`, `light`, `dark`; 009 FR-019); same rules as `PATCH /me` |
-| `POST /account/sign-out` | End this session only (`app.sign_out`) |
+| `GET`/`POST /account/sign-out` | `GET` shows a confirmation (the context switcher links to it); `POST` ends this session only (`app.sign_out`) and clears the cookie |
 | `POST /account/sign-out-all` | End all sessions (FR-010) |
 
 ## Role homes (FR-012)
@@ -84,6 +89,7 @@ Every function below also exists in the Android app via `openapi.yaml` `/m/{memb
 | `GET /s/{slug}/{role}/admin/campuses` · `POST …` | List, add and archive campuses | FR-002 |
 | `GET /s/{slug}/{role}/admin/people` | People with roles, status and grants; Arabic search | FR-011, FR-017 |
 | `POST /s/{slug}/{role}/admin/people` | Create a person (name, optional Latin name, email) | FR-006 |
+| `POST /s/{slug}/{role}/admin/people/{personId}/email` | Add, correct or remove a person's email before inviting them | FR-008, FR-009 |
 | `POST /s/{slug}/{role}/admin/invitations` | Invite a person with a role, initial grants and, optionally, a membership window (`starts_on`, `ends_on` exclusive; feature 004's external substitutes); queued when the email quota is used | FR-006, FR-007 |
 | `POST /s/{slug}/{role}/admin/invitations/{id}/revoke` · `/resend` | Revoke, or send a new link (the old one stops working) | FR-007 |
 | `POST /s/{slug}/{role}/admin/memberships/{id}/end` | End a role with a date and reason; refused if it would leave no `manage_roles` holder | FR-018, FR-019 |

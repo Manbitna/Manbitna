@@ -42,7 +42,7 @@
       {% endfor %}
     </ul>
     <ul class="switch-links">
-      <li><a class="switch-link" href="{{ cs.account_href }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-user"/></svg>{{ cs.account_label }}</a></li>
+      {% if !cs.account_href.is_empty() %}<li><a class="switch-link" href="{{ cs.account_href }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-user"/></svg>{{ cs.account_label }}</a></li>{% endif %}
       <li><a class="switch-link" href="{{ cs.signout_href }}"><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-log-out"/></svg>{{ cs.signout_label }}</a></li>
     </ul>
     <p class="switch-endorse t-caption">{{ cs.endorsement }}</p>

@@ -73,6 +73,14 @@ resource "cloudflare_queue" "email" {
   queue_name = "${local.name_prefix}-email"
 }
 
+# Dead-letter queue of EMAIL_QUEUE: a message that used up its retries lands here instead of
+# vanishing, so an invitation that never went out can be found and sent again. The consumer
+# settings (batch size, concurrency, retries, this queue) are rendered into wrangler.jsonc.
+resource "cloudflare_queue" "email_dlq" {
+  account_id = var.account_id
+  queue_name = "${local.name_prefix}-email-dlq"
+}
+
 # ---------------------------------------------------------------------------------------------
 # Hyperdrive: the Worker's only way to the database
 # ---------------------------------------------------------------------------------------------

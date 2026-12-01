@@ -30,6 +30,9 @@ async fn run() -> seed::Result<()> {
     let mut client = migrate::connect(&url).await?;
     if seed::fixtures(&mut client).await? {
         println!("seed: loaded the fixture schools sidr and nour");
+        println!("seed: pending invitation links (fictional; the origin is the devserver's):");
+        println!("  http://localhost:8787/i/{}  (Salma, teacher, Sidr)", seed::ids::INVITATION_TOKEN_SIDR);
+        println!("  http://localhost:8787/i/{}  (Huda, administrator, Nour)", seed::ids::INVITATION_TOKEN_NOUR);
     } else {
         println!("seed: the fixtures are already loaded; nothing changed");
     }

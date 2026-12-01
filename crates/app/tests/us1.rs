@@ -1,0 +1,668 @@
+//! User story 1 over HTTP, against the real router, templates and migrations (feature 001 T041 to
+//! T047): sign-in by email code, the invitation landing, the role homes, the refusal outside the
+//! role, and people and invitation administration on web and API.
+//!
+//! The database suites skip without `DATABASE_URL_OWNER` unless `MANBITNA_REQUIRE_DB=1`.
+
+use std::sync::Arc;
+
+use access_tests::seed::{self, ids};
+use access_tests::TestDb;
+use app::auth::Token;
+use app::http::{BoxFuture, Db, Holder, Lease, Source};
+use app::mail::{DevMailer, EmailQueue, InvitationSender, Mailer, QueueError, QueuedInvitation, Quota, render_invitation};
+use app::services::{Inline, MemoryLogoStore, Services, Settings, Unlimited};
+use app::{Config, router};
+use axum::Router;
+use axum::body::Body;
+use axum::http::{Method, Request, Response, StatusCode};
+use db::tokio_postgres::Client;
+use http_body_util::BodyExt;
+use serde_json::{Value, json};
+use tower::ServiceExt;
+use uuid::Uuid;
+
+struct TestSource(Arc<TestDb>);
+struct TestHolder(Client);
+
+impl Holder for TestHolder {
+    fn get(&self) -> &Client {
+        &self.0
+    }
+    fn get_mut(&mut self) -> &mut Client {
+        &mut self.0
+    }
+}
+
+impl Source for TestSource {
+    fn lease(&self) -> BoxFuture<'_, db::Result<Lease>> {
+        Box::pin(async move { Ok(Lease::new(TestHolder(self.0.app().await))) })
+    }
+}
+
+/// Sends an invitation at once through the dev mailer (no queue, no quota), like the devserver.
+struct InlineQueue(DevMailer);
+
+impl EmailQueue for InlineQueue {
+    fn enqueue<'a>(&'a self, m: &'a QueuedInvitation, _delay: u32) -> BoxFuture<'a, Result<(), QueueError>> {
+        Box::pin(async move {
+            let email = render_invitation(&m.to, &m.content, Some(m.invitation_id.to_string()))
+                .map_err(|e| QueueError(e.to_string()))?;
+            self.0.send(&email).await.map_err(|e| QueueError(e.to_string()))
+        })
+    }
+}
+
+struct Site {
+    app: Router,
+    mailer: DevMailer,
+    db: Arc<TestDb>,
+}
+
+async fn site() -> Option<Site> {
+    let db = Arc::new(TestDb::start().await?);
+    let mailer = DevMailer::new(|_| {});
+    let services = Services {
+        settings: Settings { app_origin: "http://localhost:8787".into(), otp_pepper: "test-pepper".into() },
+        mailer: Arc::new(mailer.clone()),
+        invitations: InvitationSender::new(Arc::new(InlineQueue(mailer.clone())), Quota::default()),
+        logos: Arc::new(MemoryLogoStore::default()),
+        code_limiter: Arc::new(Unlimited),
+        background: Arc::new(Inline),
+    };
+    let app = router(Config::default())
+        .layer(axum::Extension(Db::new(TestSource(db.clone()))))
+        .layer(axum::Extension(services));
+    Some(Site { app, mailer, db })
+}
+
+struct Reply {
+    status: StatusCode,
+    headers: axum::http::HeaderMap,
+    body: String,
+}
+
+impl Reply {
+    fn header(&self, name: &str) -> String {
+        self.headers.get(name).and_then(|v| v.to_str().ok()).unwrap_or_default().to_string()
+    }
+    fn json(&self) -> Value {
+        serde_json::from_str(&self.body).unwrap_or_else(|_| panic!("not JSON: {}", self.body))
+    }
+    /// The `name=value` pair of a `Set-Cookie` header.
+    fn cookie(&self) -> String {
+        self.header("set-cookie").split(';').next().unwrap_or_default().to_string()
+    }
+}
+
+impl Site {
+    async fn send(&self, req: Request<Body>) -> Reply {
+        let res: Response<Body> = self.app.clone().oneshot(req).await.unwrap();
+        let (parts, body) = res.into_parts();
+        Reply {
+            status: parts.status,
+            headers: parts.headers,
+            body: String::from_utf8_lossy(&body.collect().await.unwrap().to_bytes()).into_owned(),
+        }
+    }
+
+    async fn get(&self, uri: &str, cookie: &str) -> Reply {
+        let mut b = Request::builder().uri(uri);
+        if !cookie.is_empty() {
+            b = b.header("cookie", cookie);
+        }
+        self.send(b.body(Body::empty()).unwrap()).await
+    }
+
+    async fn form(&self, uri: &str, cookie: &str, body: &str) -> Reply {
+        let mut b = Request::builder()
+            .method(Method::POST)
+            .uri(uri)
+            .header("content-type", "application/x-www-form-urlencoded")
+            .header("sec-fetch-site", "same-origin");
+        if !cookie.is_empty() {
+            b = b.header("cookie", cookie);
+        }
+        self.send(b.body(Body::from(body.to_string())).unwrap()).await
+    }
+
+    async fn api(&self, method: Method, uri: &str, token: &str, body: Option<Value>) -> Reply {
+        let mut b = Request::builder().method(method).uri(uri).header("content-type", "application/json");
+        if !token.is_empty() {
+            b = b.header("authorization", format!("Bearer {token}"));
+        }
+        let body = body.map_or_else(Body::empty, |v| Body::from(v.to_string()));
+        self.send(b.body(body).unwrap()).await
+    }
+
+    /// A live web session of the membership's account (as sign-in leaves it); returns the cookie.
+    async fn cookie_for(&self, membership: Uuid) -> String {
+        format!("__Host-mb_session={}", self.token_for(membership).await)
+    }
+
+    async fn token_for(&self, membership: Uuid) -> String {
+        let token = Token::generate();
+        self.db
+            .owner
+            .execute(
+                "INSERT INTO auth_sessions (id, account_id, token_hash, client, expires_at) \
+                 SELECT app.uuid_v7(), m.account_id, $2, 'web', now() + interval '30 days' \
+                   FROM memberships m WHERE m.id = $1 AND m.account_id IS NOT NULL",
+                &[&membership, &token.hash().to_vec()],
+            )
+            .await
+            .unwrap();
+        token.encode()
+    }
+
+    /// The six-digit code in the last email to `to`.
+    fn last_code(&self, to: &str) -> String {
+        let mail = self.mailer.outbox().into_iter().rev().find(|e| e.to == to).expect("a code email");
+        let text = mail.text;
+        let digits: Vec<char> = text.chars().collect();
+        (0..digits.len().saturating_sub(5))
+            .map(|i| digits[i..i + 6].iter().collect::<String>())
+            .find(|w| w.chars().all(|c| c.is_ascii_digit()))
+            .expect("six digits in the email")
+    }
+
+    /// The invitation token in the last invitation email to `to`.
+    fn last_link_token(&self, to: &str) -> String {
+        let mail = self.mailer.outbox().into_iter().rev().find(|e| e.to == to).expect("an invitation email");
+        let at = mail.text.find("/i/").expect("a link") + 3;
+        mail.text[at..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect()
+    }
+}
+
+fn enc(s: &str) -> String {
+    app::forms::url_encode(s)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Sign-in (T041, T043)
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_answer_to_a_code_request_is_the_same_for_known_and_unknown_addresses() {
+    let Some(site) = site().await else { return };
+    let known = site.form("/sign-in", "", &format!("email={}", enc(seed::AMINA_EMAIL))).await;
+    let unknown = site.form("/sign-in", "", &format!("email={}", enc("nobody@example.test"))).await;
+    assert_eq!((known.status, unknown.status), (StatusCode::SEE_OTHER, StatusCode::SEE_OTHER));
+    assert_eq!(known.body, unknown.body);
+    assert_eq!(
+        known.header("location").replace(&enc(seed::AMINA_EMAIL), "E"),
+        unknown.header("location").replace(&enc("nobody@example.test"), "E")
+    );
+    let sent: Vec<String> = site.mailer.outbox().into_iter().map(|m| m.to).collect();
+    assert_eq!(sent, [seed::AMINA_EMAIL], "only the known address got a code");
+
+    // The same on the API: 202 and the same body.
+    let a = site.api(Method::POST, "/api/v1/auth/code/request", "", Some(json!({"email": seed::YUSUF_EMAIL}))).await;
+    let b = site.api(Method::POST, "/api/v1/auth/code/request", "", Some(json!({"email": "nobody@example.test"}))).await;
+    assert_eq!((a.status, b.status), (StatusCode::ACCEPTED, StatusCode::ACCEPTED));
+    assert_eq!(a.body, b.body);
+    assert_eq!(a.json()["resend_after_seconds"], 60);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_code_signs_a_director_in_to_their_home_and_works_once() {
+    let Some(site) = site().await else { return };
+    let email = seed::SIDR_DIRECTOR_EMAIL;
+    let r = site.form("/sign-in", "", &format!("email={}", enc(email))).await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER);
+    // The code page asks for the code, in Arabic.
+    let page = site.get(&r.header("location"), "").await;
+    assert_eq!(page.status, StatusCode::OK);
+    assert!(page.body.contains(r#"dir="rtl""#) && page.body.contains("data-code"));
+
+    let code = site.last_code(email);
+    // Arabic-Indic digits are accepted.
+    let arabic: String = code.chars().map(|c| char::from_u32(0x0660 + c.to_digit(10).unwrap()).unwrap()).collect();
+    let ok = site.form("/sign-in/code", "", &format!("email={}&code={}", enc(email), enc(&arabic))).await;
+    assert_eq!(ok.status, StatusCode::SEE_OTHER);
+    assert_eq!(ok.header("location"), "/s/sidr/director/");
+    let set = ok.header("set-cookie");
+    assert!(set.starts_with("__Host-mb_session=") && set.contains("HttpOnly") && set.contains("Secure"));
+
+    let home = site.get("/s/sidr/director/", &ok.cookie()).await;
+    assert_eq!(home.status, StatusCode::OK);
+    assert!(home.body.contains("مدرسة السدر"), "the header shows the school");
+    assert!(home.body.contains("مدير المدرسة"), "and the active role");
+    assert!(home.body.contains("مجموعات اليوم") && home.body.contains("لا توجد مجموعات اليوم"), "section and empty state");
+    assert!(home.body.contains(r#"data-palette="sidr""#));
+    assert_eq!(home.header("cache-control"), "no-store");
+
+    let again = site.form("/sign-in/code", "", &format!("email={}&code={}", enc(email), enc(&code))).await;
+    assert_eq!(again.status, StatusCode::BAD_REQUEST, "single use");
+    assert!(again.body.contains("الرمز غير صحيح"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn five_wrong_codes_lock_the_code_and_unknown_addresses_look_the_same_as_a_wrong_code() {
+    let Some(site) = site().await else { return };
+    let email = seed::AMINA_EMAIL;
+    site.form("/sign-in", "", &format!("email={}", enc(email))).await;
+    let code = site.last_code(email);
+    let wrong = if code == "000000" { "111111" } else { "000000" };
+    for tried in 1..=5 {
+        let r = site.form("/sign-in/code", "", &format!("email={}&code={wrong}", enc(email))).await;
+        if tried < 5 {
+            assert_eq!(r.status, StatusCode::BAD_REQUEST);
+        } else {
+            assert_eq!(r.status, StatusCode::GONE, "the fifth wrong attempt locks the code");
+        }
+    }
+    let locked = site.form("/sign-in/code", "", &format!("email={}&code={}", enc(email), code)).await;
+    assert_eq!(locked.status, StatusCode::GONE, "even the right code is refused");
+    assert!(locked.body.contains("disabled"), "the field is disabled");
+
+    // An unknown address: a generic invalid code, never locked or expired.
+    let r = site.form("/sign-in/code", "", &format!("email={}&code=123456", enc("nobody@example.test"))).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    assert!(r.body.contains("الرمز غير صحيح") && !r.body.contains("بقيت"));
+    // A malformed code is a field error before the database.
+    let r = site.form("/sign-in/code", "", &format!("email={}&code=12", enc(email))).await;
+    assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_api_signs_in_returns_the_context_and_signs_out() {
+    let Some(site) = site().await else { return };
+    let email = seed::SIDR_DIRECTOR_EMAIL;
+    site.api(Method::POST, "/api/v1/auth/code/request", "", Some(json!({"email": email}))).await;
+    let code = site.last_code(email);
+
+    let wrong = site.api(Method::POST, "/api/v1/auth/code/verify", "", Some(json!({"email": email, "code": "000000", "device_label": "Pixel"}))).await;
+    assert_eq!(wrong.status, StatusCode::BAD_REQUEST);
+    assert_eq!(wrong.json()["code"], "code_invalid");
+    assert_eq!(wrong.json()["attempts_left"], 4);
+    assert_eq!(wrong.header("content-type"), "application/problem+json");
+
+    let ok = site.api(Method::POST, "/api/v1/auth/code/verify", "", Some(json!({"email": email, "code": code, "device_label": "Pixel"}))).await;
+    assert_eq!(ok.status, StatusCode::OK);
+    let session = ok.json();
+    let token = session["token"].as_str().unwrap().to_string();
+    assert_eq!(token.len(), 43);
+    let membership = session["memberships"][0]["membership_id"].as_str().unwrap().to_string();
+    assert_eq!(session["memberships"][0]["role"], "director");
+    assert_eq!(session["memberships"][0]["school"]["palette"]["id"], "sidr");
+
+    let context = site.api(Method::GET, &format!("/api/v1/m/{membership}/context"), &token, None).await;
+    assert_eq!(context.status, StatusCode::OK);
+    let c = context.json();
+    assert_eq!(c["school"]["slug"], "sidr");
+    assert_eq!(c["settings"]["weekend_days"], json!([5, 6]));
+    assert_eq!(c["settings"]["digit_system"], "latn");
+    assert!(c["permissions"].as_array().unwrap().contains(&json!("manage_roles")));
+    assert_eq!(c["office_web_url"], "http://localhost:8787/s/sidr/director/");
+
+    let home = site.api(Method::GET, &format!("/api/v1/m/{membership}/home"), &token, None).await.json();
+    assert_eq!(home["role"], "director");
+    let ids: Vec<&str> = home["sections"].as_array().unwrap().iter().map(|s| s["id"].as_str().unwrap()).collect();
+    assert_eq!(ids, ["todays_groups", "uncovered_sessions", "missing_registers", "notices", "balances"]);
+    assert_eq!(home["sections"][0]["items"], json!([]));
+    assert_eq!(home["sections"][0]["empty_state"]["key"], "empty-todays-groups");
+
+    // Another membership of another account is refused; no token is 401.
+    let other = site.api(Method::GET, &format!("/api/v1/m/{}/home", ids::MEMBERSHIP_NOUR_DIRECTOR), &token, None).await;
+    assert_eq!(other.status, StatusCode::FORBIDDEN);
+    let none = site.api(Method::GET, &format!("/api/v1/m/{membership}/home"), "", None).await;
+    assert_eq!(none.status, StatusCode::UNAUTHORIZED);
+
+    // Sign-out ends this session only.
+    let second = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    assert_eq!(site.api(Method::POST, "/api/v1/auth/sign-out", &token, None).await.status, StatusCode::NO_CONTENT);
+    let gone = site.api(Method::GET, &format!("/api/v1/m/{membership}/home"), &token, None).await;
+    assert_eq!(gone.status, StatusCode::UNAUTHORIZED);
+    let alive = site.api(Method::GET, &format!("/api/v1/m/{}/home", ids::MEMBERSHIP_SIDR_DIRECTOR), &second, None).await;
+    assert_eq!(alive.status, StatusCode::OK, "the other device stays signed in");
+
+    // Sign-out-all ends every session, and is audited.
+    let third = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    assert_eq!(site.api(Method::POST, "/api/v1/auth/sign-out-all", &third, None).await.status, StatusCode::NO_CONTENT);
+    for t in [&second, &third] {
+        let r = site.api(Method::GET, &format!("/api/v1/m/{}/home", ids::MEMBERSHIP_SIDR_DIRECTOR), t, None).await;
+        assert_eq!(r.status, StatusCode::UNAUTHORIZED);
+    }
+    let audited: i64 = site
+        .db
+        .owner
+        .query_one("SELECT count(*) FROM audit_events WHERE action = 'sessions.revoked'", &[])
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(audited, 1);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn web_sign_out_ends_only_this_session_and_clears_the_cookie() {
+    let Some(site) = site().await else { return };
+    let a = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let b = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let r = site.form("/account/sign-out", &a, "").await;
+    assert_eq!((r.status, r.header("location").as_str()), (StatusCode::SEE_OTHER, "/sign-in"));
+    assert!(r.header("set-cookie").contains("Max-Age=0"));
+    // The ended session is sent to sign in; the other one works.
+    let ended = site.get("/s/sidr/director/", &a).await;
+    assert_eq!((ended.status, ended.header("location").as_str()), (StatusCode::SEE_OTHER, "/sign-in"));
+    assert_eq!(site.get("/s/sidr/director/", &b).await.status, StatusCode::OK);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Invitations and homes (T042, T045, T046)
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_invitation_lands_the_teacher_on_their_home_and_direct_links_are_refused() {
+    let Some(site) = site().await else { return };
+    let link = format!("/i/{}", seed::ids::INVITATION_TOKEN_SIDR);
+
+    let page = site.get(&link, "").await;
+    assert_eq!(page.status, StatusCode::OK);
+    assert!(page.body.contains("مدرسة السدر") && page.body.contains("المعلّم") && page.body.contains("سلمى قاسم"));
+    assert!(page.body.contains(r#"data-palette="sidr""#), "the school's identity");
+    // Looking at it changes nothing.
+    assert_eq!(site.get(&link, "").await.status, StatusCode::OK);
+
+    let accepted = site.form(&link, "", "").await;
+    assert_eq!((accepted.status, accepted.header("location").as_str()), (StatusCode::SEE_OTHER, "/s/sidr/teacher/"));
+    let cookie = accepted.cookie();
+    let home = site.get("/s/sidr/teacher/", &cookie).await;
+    assert_eq!(home.status, StatusCode::OK);
+    assert!(home.body.contains(r#"<html lang="ar" dir="rtl""#));
+    assert!(home.body.contains("مدرسة السدر") && home.body.contains("المعلّم"));
+    assert!(home.body.contains("الحصة القادمة") && home.body.contains("لا توجد حصة قادمة"));
+    assert!(!home.body.contains("مكتب التغطية"), "no cover desk for a teacher");
+
+    // V3: a direct link outside the role is a 403 with nothing of the page.
+    // (The settings page of V3 arrives with US2; the people page stands in for administration.)
+    for path in ["/s/sidr/director/", "/s/sidr/director/admin/people", "/s/nour/teacher/"] {
+        let r = site.get(path, &cookie).await;
+        assert_eq!(r.status, StatusCode::FORBIDDEN, "{path}");
+        assert!(r.body.contains("تعذّر فتح هذه الصفحة") && r.body.contains(r#"dir="rtl""#));
+        assert!(!r.body.contains("سلمى قاسم") && !r.body.contains("مجموعات اليوم") && !r.body.contains("section"), "{path}");
+    }
+    // As a teacher she cannot open administration of her own role either.
+    assert_eq!(site.get("/s/sidr/teacher/admin/people", &cookie).await.status, StatusCode::FORBIDDEN);
+
+    // Single use: the used link is the 410 page.
+    let used = site.get(&link, "").await;
+    assert_eq!(used.status, StatusCode::GONE);
+    assert!(used.body.contains("هذه الدعوة غير متاحة") && used.body.contains("مكتب المدرسة"));
+    assert_eq!(site.form(&link, "", "").await.status, StatusCode::GONE);
+    // Not a token, and an unknown one: the same page.
+    assert_eq!(site.get("/i/not-a-token", "").await.status, StatusCode::GONE);
+    assert_eq!(site.get(&format!("/i/{}", "A".repeat(43)), "").await.status, StatusCode::GONE);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_revoked_invitation_link_is_a_410() {
+    let Some(site) = site().await else { return };
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let revoke = format!("/s/sidr/director/admin/invitations/{}/revoke", ids::INVITATION_SIDR);
+    let short = site.form(&revoke, &director, "reason=x").await;
+    assert_eq!(short.status, StatusCode::UNPROCESSABLE_ENTITY, "a reason is required");
+    let r = site.form(&revoke, &director, &format!("reason={}", enc("بريد خاطئ"))).await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER);
+    let link = format!("/i/{}", seed::ids::INVITATION_TOKEN_SIDR);
+    assert_eq!(site.get(&link, "").await.status, StatusCode::GONE);
+    assert_eq!(site.form(&link, "", "").await.status, StatusCode::GONE);
+    let revoked: i64 = site
+        .db
+        .owner
+        .query_one("SELECT count(*) FROM audit_events WHERE action = 'invitation.revoked' AND reason = 'بريد خاطئ'", &[])
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(revoked, 1);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn homes_follow_the_role_and_the_grants() {
+    let Some(site) = site().await else { return };
+    let admin = site.cookie_for(ids::MEMBERSHIP_SIDR_YUSUF).await;
+    let r = site.get("/s/sidr/administrator/", &admin).await;
+    assert_eq!(r.status, StatusCode::OK);
+    // Yusuf prefers French, so the words are French; the sections are the administrator's.
+    assert!(r.body.contains(r#"lang="fr""#));
+    for id in ["enrolment_queue", "timetable", "cover_desk", "registers_due", "office_inbox"] {
+        assert!(r.body.contains(&format!(r#"data-section="{id}""#)), "{id}");
+    }
+    // Yusuf is a teacher at Nour, in French (his preference).
+    let nour = site.cookie_for(ids::MEMBERSHIP_NOUR_YUSUF).await;
+    let r = site.get("/s/nour/teacher/", &nour).await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert!(r.body.contains(r#"lang="fr""#) && r.body.contains(r#"data-palette="nour""#) && r.body.contains(r#"data-typeface="rubik""#));
+    // Student and guardian homes belong to US3.
+    let guardian = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN).await;
+    assert_eq!(site.get("/s/sidr/guardian/", &guardian).await.status, StatusCode::NOT_FOUND);
+    // No session: sent to sign in.
+    let r = site.get("/s/sidr/teacher/", "").await;
+    assert_eq!((r.status, r.header("location").as_str()), (StatusCode::SEE_OTHER, "/sign-in"));
+}
+
+// ---------------------------------------------------------------------------------------------
+// People and invitation administration (T044, T047)
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_director_adds_a_person_invites_them_and_they_sign_in() {
+    let Some(site) = site().await else { return };
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+
+    let page = site.get("/s/sidr/director/admin/people", &director).await;
+    assert_eq!(page.status, StatusCode::OK);
+    assert!(page.body.contains("أمينة بوزيد") && page.body.contains("Amina Bouzid"));
+    assert!(page.body.contains("amina@example.test"));
+    // Search with and without diacritics, as a fragment too.
+    let found = site.send(
+        Request::builder()
+            .uri(format!("/s/sidr/director/admin/people?q={}", enc("أَمينة")))
+            .header("cookie", &director)
+            .header("hx-request", "true")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(found.status, StatusCode::OK);
+    assert!(found.body.contains("أمينة بوزيد") && !found.body.contains("يوسف مراد") && !found.body.contains("<html"));
+
+    // A new person, then an invitation.
+    let bad = site.form("/s/sidr/director/admin/people", &director, "name_ar=&name_latin=&email=oops").await;
+    assert_eq!(bad.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(bad.body.contains("أدخل الاسم") && bad.body.contains("أدخل بريدًا إلكترونيًا صحيحًا"));
+    let added = site
+        .form("/s/sidr/director/admin/people", &director, &format!("name_ar={}&email=hala%40example.test", enc("هالة رشيد")))
+        .await;
+    assert_eq!((added.status, added.header("location").as_str()), (StatusCode::SEE_OTHER, "/s/sidr/director/admin/people?notice=person-created"));
+    let person: Uuid = site
+        .db
+        .owner
+        .query_one("SELECT id FROM persons WHERE email = 'hala@example.test'", &[])
+        .await
+        .unwrap()
+        .get(0);
+
+    let invite = site
+        .form("/s/sidr/director/admin/invitations", &director, &format!("person_id={person}&role=finance_officer&grants=tuition&starts_on=&ends_on="))
+        .await;
+    assert_eq!(invite.status, StatusCode::SEE_OTHER, "{}", invite.body);
+    assert!(invite.header("location").ends_with("notice=invite-sent"));
+    // The email carries the link; the pending membership holds the grant.
+    let token = site.last_link_token("hala@example.test");
+    assert_eq!(token.len(), 43);
+    let granted: i64 = site
+        .db
+        .owner
+        .query_one("SELECT count(*) FROM permission_grants g JOIN memberships m ON m.id = g.membership_id WHERE m.person_id = $1 AND g.permission = 'tuition'", &[&person])
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(granted, 1);
+    // Inviting twice is refused with a message, nothing changes.
+    let twice = site
+        .form("/s/sidr/director/admin/invitations", &director, &format!("person_id={person}&role=finance_officer"))
+        .await;
+    assert_eq!(twice.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(twice.body.contains("لدى هذا الشخص هذا الدور"));
+
+    // She opens the link and lands on the finance home, which shows what her grant allows.
+    let accepted = site.form(&format!("/i/{token}"), "", "").await;
+    assert_eq!(accepted.header("location"), "/s/sidr/finance_officer/");
+    let home = site.get("/s/sidr/finance_officer/", &accepted.cookie()).await;
+    assert_eq!(home.status, StatusCode::OK);
+    assert!(home.body.contains("الأقساط المستحقة") && home.body.contains("الإيصالات") && !home.body.contains("سجلّات الأجور المفتوحة"));
+
+    // The trail has it all.
+    let actions: Vec<String> = site
+        .db
+        .owner
+        .query("SELECT action FROM audit_events WHERE action LIKE 'invitation.%' OR action LIKE 'person.%' ORDER BY occurred_at, id", &[])
+        .await
+        .unwrap()
+        .iter()
+        .map(|r| r.get(0))
+        .collect();
+    for expected in ["person.created", "invitation.created", "invitation.accepted"] {
+        assert!(actions.iter().any(|a| a == expected), "{expected} in {actions:?}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_missing_email_can_be_added_before_the_invitation_and_resend_replaces_the_link() {
+    let Some(site) = site().await else { return };
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    site.form("/s/sidr/director/admin/people", &director, &format!("name_ar={}", enc("بلا بريد"))).await;
+    let person: Uuid = site.db.owner.query_one("SELECT id FROM persons WHERE name_ar = 'بلا بريد'", &[]).await.unwrap().get(0);
+
+    let no_email = site.form("/s/sidr/director/admin/invitations", &director, &format!("person_id={person}&role=teacher")).await;
+    assert_eq!(no_email.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(no_email.body.contains("لا يوجد بريد إلكتروني لهذا الشخص"));
+
+    let email_path = format!("/s/sidr/director/admin/people/{person}/email");
+    assert_eq!(site.form(&email_path, &director, "email=nope").await.status, StatusCode::UNPROCESSABLE_ENTITY);
+    let taken = site.form(&email_path, &director, &format!("email={}", enc(seed::AMINA_EMAIL))).await;
+    assert_eq!(taken.status, StatusCode::UNPROCESSABLE_ENTITY, "another person's address");
+    assert_eq!(site.form(&email_path, &director, "email=new.person%40example.test").await.status, StatusCode::SEE_OTHER);
+
+    assert_eq!(
+        site.form("/s/sidr/director/admin/invitations", &director, &format!("person_id={person}&role=teacher&starts_on=2027-01-10&ends_on=2027-01-24")).await.status,
+        StatusCode::SEE_OTHER
+    );
+    let first = site.last_link_token("new.person@example.test");
+    let invitation: Uuid = site.db.owner.query_one("SELECT id FROM invitations ORDER BY created_at DESC LIMIT 1", &[]).await.unwrap().get(0);
+    let resend = site.form(&format!("/s/sidr/director/admin/invitations/{invitation}/resend"), &director, "").await;
+    assert_eq!(resend.status, StatusCode::SEE_OTHER);
+    let second = site.last_link_token("new.person@example.test");
+    assert_ne!(first, second);
+    assert_eq!(site.get(&format!("/i/{first}"), "").await.status, StatusCode::GONE, "the old link stopped");
+    assert_eq!(site.get(&format!("/i/{second}"), "").await.status, StatusCode::OK);
+    let window: (String, Option<String>) = {
+        let row = site.db.owner.query_one("SELECT starts_on::text, ends_on::text FROM memberships WHERE person_id = $1", &[&person]).await.unwrap();
+        (row.get(0), row.get(1))
+    };
+    assert_eq!(window, ("2027-01-10".to_string(), Some("2027-01-24".to_string())));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_guardians_email_needs_contact_visibility_and_other_schools_stay_out_of_view() {
+    let Some(site) = site().await else { return };
+    // The Sidr administrator holds no manage_roles: refused on the web and the API.
+    let admin = site.cookie_for(ids::MEMBERSHIP_SIDR_YUSUF).await;
+    assert_eq!(site.get("/s/sidr/administrator/admin/people", &admin).await.status, StatusCode::FORBIDDEN);
+    let token = site.token_for(ids::MEMBERSHIP_SIDR_YUSUF).await;
+    let r = site.api(Method::GET, &format!("/api/v1/m/{}/admin/people", ids::MEMBERSHIP_SIDR_YUSUF), &token, None).await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN);
+    assert_eq!(r.json()["code"], "forbidden");
+
+    // The director: Amina holds a guardian membership, and the director has contact_visibility.
+    let director = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let base = format!("/api/v1/m/{}/admin/people", ids::MEMBERSHIP_SIDR_DIRECTOR);
+    let list = site.api(Method::GET, &base, &director, None).await.json();
+    let names: Vec<&str> = list["items"].as_array().unwrap().iter().map(|p| p["name_latin"].as_str().unwrap()).collect();
+    assert!(names.contains(&"Amina Bouzid") && !names.contains(&"Karim Haddad") && !names.contains(&"Huda Mansour"));
+    let amina = list["items"].as_array().unwrap().iter().find(|p| p["name_latin"] == "Amina Bouzid").unwrap();
+    assert_eq!(amina["email"], "amina@example.test");
+    assert_eq!(amina["memberships"].as_array().unwrap().len(), 2);
+
+    // Take contact_visibility away: the guardian's email disappears, the teacher-only person's stays.
+    site.db
+        .owner
+        .execute("UPDATE permission_grants SET revoked_at = now(), revoked_reason = 'test' WHERE membership_id = $1 AND permission = 'contact_visibility'", &[&ids::MEMBERSHIP_SIDR_DIRECTOR])
+        .await
+        .unwrap();
+    let list = site.api(Method::GET, &base, &director, None).await.json();
+    let amina = list["items"].as_array().unwrap().iter().find(|p| p["name_latin"] == "Amina Bouzid").unwrap();
+    assert!(amina.get("email").is_none(), "{amina}");
+    let yusuf = list["items"].as_array().unwrap().iter().find(|p| p["name_latin"] == "Yusuf Mourad").unwrap();
+    assert!(yusuf.get("email").is_some());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_api_creates_a_person_invites_revokes_and_resends() {
+    let Some(site) = site().await else { return };
+    let token = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let m = ids::MEMBERSHIP_SIDR_DIRECTOR;
+    let created = site
+        .api(Method::POST, &format!("/api/v1/m/{m}/admin/people"), &token, Some(json!({"name_ar": "هالة رشيد", "email": "hala@example.test"})))
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED);
+    let person = created.json()["person_id"].as_str().unwrap().to_string();
+
+    let bad = site.api(Method::POST, &format!("/api/v1/m/{m}/admin/people"), &token, Some(json!({"email": "x"}))).await;
+    assert_eq!(bad.status, StatusCode::UNPROCESSABLE_ENTITY);
+    let errors = bad.json();
+    assert_eq!(errors["code"], "validation_failed");
+    assert!(errors["errors"]["name_ar"].is_string() && errors["errors"]["email"].is_string());
+
+    let inv = site
+        .api(Method::POST, &format!("/api/v1/m/{m}/admin/invitations"), &token, Some(json!({"person_id": person, "role": "teacher", "starts_on": "2027-01-10", "ends_on": "2027-01-24"})))
+        .await;
+    assert_eq!(inv.status, StatusCode::CREATED, "{}", inv.body);
+    let inv = inv.json();
+    assert_eq!((inv["status"].as_str(), inv["role"].as_str()), (Some("pending"), Some("teacher")));
+    let id = inv["invitation_id"].as_str().unwrap().to_string();
+    let first = site.last_link_token("hala@example.test");
+
+    let window = site
+        .api(Method::POST, &format!("/api/v1/m/{m}/admin/invitations"), &token, Some(json!({"person_id": ids::PERSON_SIDR_YUSUF, "role": "teacher", "starts_on": "2027-02-10", "ends_on": "2027-02-01"})))
+        .await;
+    assert_eq!(window.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(window.json()["errors"]["ends_on"].is_string());
+
+    let resent = site.api(Method::POST, &format!("/api/v1/m/{m}/admin/invitations/{id}/resend"), &token, None).await;
+    assert_eq!(resent.status, StatusCode::CREATED);
+    let new_id = resent.json()["invitation_id"].as_str().unwrap().to_string();
+    assert_ne!(first, site.last_link_token("hala@example.test"));
+
+    let revoked = site
+        .api(Method::POST, &format!("/api/v1/m/{m}/admin/invitations/{new_id}/revoke"), &token, Some(json!({"reason": "changed my mind"})))
+        .await;
+    assert_eq!(revoked.status, StatusCode::OK);
+    assert_eq!(revoked.json()["status"], "revoked");
+    let again = site
+        .api(Method::POST, &format!("/api/v1/m/{m}/admin/invitations/{new_id}/revoke"), &token, Some(json!({"reason": "again"})))
+        .await;
+    assert_eq!(again.status, StatusCode::GONE);
+
+    // Accepting by the API, with a link that works, and one that does not.
+    let ok_link = site.last_link_token("hala@example.test");
+    let dead = site.api(Method::POST, "/api/v1/auth/invitations/accept", "", Some(json!({"token": ok_link, "device_label": "Pixel"}))).await;
+    assert_eq!(dead.status, StatusCode::GONE);
+    assert_eq!(dead.json()["code"], "invitation_unavailable");
+    let junk = site.api(Method::POST, "/api/v1/auth/invitations/accept", "", Some(json!({"token": "junk", "device_label": "Pixel"}))).await;
+    assert_eq!(junk.status, StatusCode::GONE);
+    let salma = site
+        .api(Method::POST, "/api/v1/auth/invitations/accept", "", Some(json!({"token": seed::ids::INVITATION_TOKEN_SIDR, "device_label": "Pixel"})))
+        .await;
+    assert_eq!(salma.status, StatusCode::OK);
+    assert_eq!(salma.json()["memberships"][0]["role"], "teacher");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fixture_invitation_tokens_follow_the_token_convention() {
+    // Pure: no database. The printed link of the quickstart works because the token parses and
+    // hashes the way the database stored it.
+    for token in [seed::ids::INVITATION_TOKEN_SIDR, seed::ids::INVITATION_TOKEN_NOUR] {
+        let parsed = Token::parse(token).expect("a 32-byte base64url token");
+        assert_eq!(parsed.encode(), token);
+        assert_eq!(Some(parsed.hash()), seed::token_hash(token));
+    }
+}

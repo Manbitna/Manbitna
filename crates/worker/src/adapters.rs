@@ -178,3 +178,22 @@ impl RateLimiter for BindingLimiter {
         }))
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Background work: ctx.wait_until
+
+/// `Background` over the fetch event's `ctx.waitUntil`: the response is not held for the task.
+pub struct WaitUntil(std::sync::Arc<worker::Context>);
+
+impl WaitUntil {
+    pub fn new(ctx: std::sync::Arc<worker::Context>) -> Self {
+        WaitUntil(ctx)
+    }
+}
+
+impl app::services::Background for WaitUntil {
+    fn defer(&self, task: BoxFuture<'static, ()>) -> BoxFuture<'static, ()> {
+        self.0.wait_until(task);
+        Box::pin(async {})
+    }
+}

@@ -1,0 +1,19 @@
+{% extends "layouts/base.html" %}
+{# Sign-in, step 1 (feature 001 T041, FR-008): the email address. Components #4 text field, #1
+   button, #40 field message (inside the field). Works without JavaScript. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/brand.html" as brand %}
+{% block head %}<script src="/js/forms.js" defer></script>{% endblock %}
+{% block content %}
+<div class="page page-reading auth stack" data-page="sign-in">
+  <div class="auth-mark">{{ brand::mark("manbitna", 48) }}</div>
+  <h1 class="t-title">{{ tr.t("sign-in-title") }}</h1>
+  <p class="t-body">{{ tr.t("sign-in-intro") }}</p>
+  <form method="post" action="/sign-in" class="stack" novalidate>
+    {% call inputs::field("email", tr.t("sign-in-email-label"), "ltr", email, "", error, true, false, false, "", "email", "email") %}{% endcall %}
+    {% call actions::button(tr.t("sign-in-submit"), "primary", "submit", "", "wide") %}{% endcall %}
+  </form>
+  <p class="t-small">{{ tr.t("sign-in-no-account-hint") }}</p>
+</div>
+{% endblock %}

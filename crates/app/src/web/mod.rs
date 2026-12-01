@@ -1,15 +1,123 @@
-//! Server-rendered web pages (`/s/{slug}/{role}/…`, contracts/web-routes.md of each feature).
+//! The server-rendered pages of feature 001 (`contracts/web-routes.md`): sign-in, the invitation
+//! landing, the role homes and school administration.
 //!
-//! Each feature owns a submodule and a `routes()`; [`routes`] merges them for [`crate::router`].
-//! - [`students`]: the student and family records of feature 002.
+//! Every handler here follows the same shape. A page that needs no session (`/sign-in`, `/i/{token}`)
+//! talks to the database through the entry functions only. A page of a signed-in person extracts
+//! [`crate::auth::Auth`], opens the request's transaction with `Auth::begin` (which answers 401 or
+//! 403 before anything of the page is read), reads what it shows, commits, and renders. Pages work
+//! without JavaScript; a request with `HX-Request` gets the fragment where the contract says so.
 
+use askama::Template;
 use axum::Router;
+use axum::http::header::{self, HeaderValue};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{Html, IntoResponse, Response};
 
 use crate::Config;
+use crate::http::{Problem, ProblemCode, Surface, translator_for};
 
+pub mod admin;
+pub mod auth;
+pub mod home;
+pub mod invitations;
 pub mod students;
 
-/// The web routes of every feature.
+/// The routes of every page of feature 001.
 pub fn routes() -> Router<Config> {
-    Router::new().merge(students::routes())
+    Router::new()
+        .merge(auth::routes())
+        .merge(invitations::routes())
+        .merge(home::routes())
+        .merge(admin::routes())
+        .merge(students::routes())
+}
+
+/// A web error for a request that has no signed-in person: in the language of its
+/// `Accept-Language`.
+pub fn problem(code: ProblemCode, headers: &HeaderMap) -> Problem {
+    Problem::new(code, Surface::Web, translator_for(headers))
+}
+
+/// Renders a page with a status. A template failure is a server error and says nothing of the cause.
+pub fn render<T: Template>(status: StatusCode, page: &T, headers: &HeaderMap) -> Result<Response, Problem> {
+    let html = page
+        .render()
+        .map_err(|_| problem(ProblemCode::Internal, headers))?;
+    Ok((status, Html(html)).into_response())
+}
+
+/// A `303 See Other` (the answer to a form post).
+pub fn see_other(to: &str) -> Response {
+    let mut response = StatusCode::SEE_OTHER.into_response();
+    if let Ok(v) = HeaderValue::from_str(to) {
+        response.headers_mut().insert(header::LOCATION, v);
+    }
+    response
+}
+
+/// A `303 See Other` that also sets or clears the session cookie.
+pub fn see_other_with_cookie(to: &str, cookie: &str) -> Response {
+    let mut response = see_other(to);
+    if let Ok(v) = HeaderValue::from_str(cookie) {
+        response.headers_mut().append(header::SET_COOKIE, v);
+    }
+    response
+}
+
+/// Pages that carry a person's data are never cached by the browser or a shared cache: signing out
+/// must not leave a readable page behind the back button.
+pub fn no_store(mut response: Response) -> Response {
+    response
+        .headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    response
+}
+
+/// The address of the client for the per-IP rate limit: Cloudflare's header, else the first
+/// `X-Forwarded-For` entry, else a shared bucket. Only a limiter key, never stored.
+pub fn client_key(headers: &HeaderMap) -> String {
+    headers
+        .get("cf-connecting-ip")
+        .or_else(|| headers.get("x-forwarded-for"))
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.split(',').next())
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| "unknown".to_string())
+}
+
+/// A short label for the session of this browser (`auth_sessions.device_label`): the start of the
+/// `User-Agent`, at most 80 characters, or `web`.
+pub fn device_label(headers: &HeaderMap) -> String {
+    headers
+        .get(header::USER_AGENT)
+        .and_then(|v| v.to_str().ok())
+        .map(|ua| ua.chars().filter(|c| !c.is_control()).take(80).collect::<String>())
+        .filter(|ua| !ua.trim().is_empty())
+        .unwrap_or_else(|| "web".to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_client_key_prefers_cloudflare_then_forwarded_for() {
+        let mut h = HeaderMap::new();
+        assert_eq!(client_key(&h), "unknown");
+        h.insert("x-forwarded-for", HeaderValue::from_static("203.0.113.9, 10.0.0.1"));
+        assert_eq!(client_key(&h), "203.0.113.9");
+        h.insert("cf-connecting-ip", HeaderValue::from_static("198.51.100.7"));
+        assert_eq!(client_key(&h), "198.51.100.7");
+    }
+
+    #[test]
+    fn the_device_label_is_short_and_has_a_default() {
+        let mut h = HeaderMap::new();
+        assert_eq!(device_label(&h), "web");
+        h.insert(header::USER_AGENT, HeaderValue::from_static("Mozilla/5.0 (X11; Linux x86_64) Chrome/130"));
+        assert_eq!(device_label(&h), "Mozilla/5.0 (X11; Linux x86_64) Chrome/130");
+        h.insert(header::USER_AGENT, HeaderValue::from_str(&"a".repeat(300)).unwrap());
+        assert_eq!(device_label(&h).chars().count(), 80);
+    }
 }

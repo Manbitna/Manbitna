@@ -67,6 +67,27 @@ pub trait RateLimiter: Send + Sync {
     fn allow<'a>(&'a self, key: &'a str) -> BoxFuture<'a, bool>;
 }
 
+/// Work that should finish after the response has been sent. The Worker runs it under
+/// `ctx.wait_until`, so the person does not wait for it; the devserver and tests run it before
+/// answering, so output is in order. Used for the sign-in code email: sending it only for known
+/// addresses, inside the response path, would let the response time tell an address that has an
+/// account from one that has not.
+pub trait Background: Send + Sync {
+    /// Takes the task; the returned future is what the handler awaits (immediate for the Worker,
+    /// the task itself for [`Inline`]).
+    fn defer(&self, task: BoxFuture<'static, ()>) -> BoxFuture<'static, ()>;
+}
+
+/// Runs the work in the handler's own request.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Inline;
+
+impl Background for Inline {
+    fn defer(&self, task: BoxFuture<'static, ()>) -> BoxFuture<'static, ()> {
+        task
+    }
+}
+
 /// Everything handlers need beyond the database.
 #[derive(Clone)]
 pub struct Services {
@@ -75,6 +96,7 @@ pub struct Services {
     pub invitations: InvitationSender,
     pub logos: Arc<dyn LogoStore>,
     pub code_limiter: Arc<dyn RateLimiter>,
+    pub background: Arc<dyn Background>,
 }
 
 /// Logos kept in memory (devserver and tests).

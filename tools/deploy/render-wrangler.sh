@@ -54,7 +54,15 @@ jq --arg main "$worker_main" --arg assets "$assets_dir" '
       r2_buckets: [ { binding: "LOGOS", bucket_name: $d.logos_bucket } ],
       queues: {
         producers: [ { binding: "EMAIL_QUEUE", queue: $d.email_queue } ],
-        consumers: [ { queue: $d.email_queue } ]
+        consumers: [
+          {
+            queue: $d.email_queue,
+            max_batch_size: $d.email_consumer.max_batch_size,
+            max_concurrency: $d.email_consumer.max_concurrency,
+            max_retries: $d.email_consumer.max_retries,
+            dead_letter_queue: $d.email_dlq
+          }
+        ]
       },
       triggers: { crons: $d.cron_schedules },
       assets: { directory: $assets },

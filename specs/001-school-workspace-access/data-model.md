@@ -311,6 +311,20 @@ lives in `app.request_context`, an `UNLOGGED` table owned by the owner role, wit
 - **Pooling**: the key is the transaction, not the connection, so it is correct whichever server
   connection Hyperdrive's transaction pooling gives the next transaction (research R2).
 
+## Token convention
+
+Session tokens and invitation tokens follow one rule, implemented by `app::auth::Token`:
+
+- A token is **32 random bytes** from the platform's secure generator, written on the wire as
+  **base64url without padding** (43 characters): in the invitation link `https://manbitna.com/i/{token}`,
+  the session cookie and the bearer token.
+- The stored hash (`auth_sessions.token_hash`, `invitations.token_hash`) is the **SHA-256 of the 32
+  raw bytes**, not of the 43-character text. The database never sees the token.
+- Anything that is not 43 base64url characters decoding to exactly 32 bytes is refused before the
+  database is touched.
+- Fixtures follow the same rule (`tools/seed`): the fictional invitation tokens are 43-character
+  strings, so `Token::parse` accepts them and the printed link works in quickstart V2.
+
 ## Database functions (the only doors to global tables)
 
 Every function is `SECURITY DEFINER` with an explicit `search_path` (`pg_temp` last, or absent),
@@ -323,6 +337,9 @@ never reaches the database).
 | `app.request_sign_in_code(email citext, code_hmac bytea, ip_hash bytea DEFAULT NULL)` → boolean | Rate-limits (3 per email per 15 minutes) and stores a code. Returns whether to send an email; false for unknown or disabled addresses and rate-limited requests, so the caller answers identically. `ip_hash` is accepted and not stored (the per-IP limit is the Workers binding, research R4) |
 | `app.verify_sign_in_code(email citext, code_hmac bytea, session_token_hash bytea, client client_kind, device_label text DEFAULT NULL)` → rows of `app.membership_choice` | Checks attempts and expiry, consumes the code, starts a session whose token hash the caller supplies. No rows when the code is wrong, expired, locked or used; a wrong code counts an attempt against every outstanding code of the address |
 | `app.accept_invitation(token_hash bytea, session_token_hash bytea, client client_kind, device_label text DEFAULT NULL)` → rows of `app.membership_choice` | Accepts the invitation, links or creates the account, activates the membership, starts a session, writes the `invitation.accepted` audit event. No rows when the link is unknown, used, expired or revoked |
+| `app.invitation_preview(token_hash bytea)` → one row or none | School slug, name, palette, typeface, language and digits, role and invited name of a link that can still be accepted (pending, not expired, membership invited, school not closed); no row otherwise. The invitation landing page reads it before any session exists. Never returns the address or the token |
+| `app.sign_in_code_status(email citext)` → attempts, expired, consumed | State of the address's latest code, so a failed verification can say wrong, locked or expired. No row when the address has no code (an unknown address looks like a wrong code) |
+| `app.sign_out_all(session_token_hash bytea)` → integer | Ends every live session of the token's account (`revoked_reason` "sign out all"); for a session with no usable membership, which has no school for `app.revoke_sessions` to audit in |
 | `app.begin_request(token_hash bytea, membership_id uuid)` → `app.actor` | Validates session and membership (research R2), writes the request context, returns the actor. No row, and no context, when anything fails |
 | `app.my_memberships(token_hash bytea)` → rows of `app.membership_choice` | Lists the caller's active memberships across schools (for the context switcher) |
 | `app.begin_operator_request(token_hash bytea, school_id uuid)` → `app.operator_access` | Operator session; writes the school context (`actor_kind = operator`) only under an active support grant; writes a `support.access` audit event |

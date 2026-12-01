@@ -3,7 +3,7 @@ name = "domain"
 version = "0.1.0"
 edition.workspace = true
 publish.workspace = true
-description = "Pure rules for Manbitna: roles, permissions and the access policy (feature 001) and the student and family rules (feature 002). No I/O."
+description = "Pure rules for Manbitna: roles, permissions and the access policy and the student and family rules (features 001 and 002); invitations, codes and sessions included. No I/O."
 
 [dependencies]
 arabic = { path = "../arabic" }

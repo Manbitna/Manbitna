@@ -1,0 +1,8 @@
+{% extends "layouts/app.html" %}
+{# Teacher home (feature 001 T045, FR-012): next session, registers due and notices. The cover desk
+   belongs to the designated cover coordinator (feature 004) and is not shown here. #}
+{% import "components/navigation.html" as nav %}
+{% block page %}
+{{ nav::page_header(title, actions, "", "", "", true) }}
+{% include "homes/_sections.html" %}
+{% endblock %}

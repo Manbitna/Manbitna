@@ -1,0 +1,339 @@
+//! People and invitation administration, the part web and API share (feature 001 T044, T047;
+//! FR-006, FR-007, FR-020, FR-025).
+//!
+//! Both surfaces call the same functions, so they apply the same rules: the same validation, the
+//! same database calls (which write the audit trail in the transaction), and the same hand-off of a
+//! new invitation to the email queue. The web pages and the JSON endpoints only read the request and
+//! shape the answer.
+//!
+//! A new invitation goes in two steps. [`invite`] runs inside the request and returns a [`Sent`]
+//! holding the raw token (the only moment it exists besides the email). After the request's
+//! transaction has committed, [`dispatch`] queues the email: the queue consumer reads the committed
+//! invitation, so it must not be sent before the commit.
+
+use std::collections::BTreeMap;
+
+use chrono::{DateTime, NaiveDate, Utc};
+use db::context::{Actor, Request};
+use db::invitations::{InvitationRecord, InvitationState, InviteError, NewInvitation};
+use db::persons::{EmailChange, NewPerson, PersonEntry};
+use domain::auth::{INVITATION_VALIDITY_DAYS, invitation_expires_at};
+use domain::{Permission, Role};
+use uuid::Uuid;
+
+use crate::auth::Token;
+use crate::code::normalise_email;
+use crate::http::{Db, uuid_v7};
+use crate::jobs::{JobError, submit_invitation};
+use crate::mail::{InvitationContent, InvitationSender, QueuedInvitation, SchoolIdentity, Submitted};
+use crate::page::display_name;
+
+/// A message key per field name: what is wrong with a submitted form. The pages and the API turn the
+/// keys into localised text, so no wording is decided here.
+pub type FieldErrors = BTreeMap<&'static str, &'static str>;
+
+/// A person as submitted, before checking.
+#[derive(Clone, Debug, Default)]
+pub struct PersonInput {
+    pub name_ar: Option<String>,
+    pub name_latin: Option<String>,
+    pub email: Option<String>,
+}
+
+/// A person that passed [`validate_person`].
+#[derive(Clone, Debug)]
+pub struct ValidPerson {
+    pub name_ar: Option<String>,
+    pub name_latin: Option<String>,
+    /// Lower-cased and trimmed.
+    pub email: Option<String>,
+}
+
+fn blank(value: &Option<String>) -> Option<String> {
+    value.as_deref().map(str::trim).filter(|v| !v.is_empty()).map(str::to_string)
+}
+
+/// A person needs an Arabic or a Latin name; an email, if given, must look like one (FR-006,
+/// FR-008).
+pub fn validate_person(input: &PersonInput) -> Result<ValidPerson, FieldErrors> {
+    let mut errors = FieldErrors::new();
+    let name_ar = blank(&input.name_ar);
+    let name_latin = blank(&input.name_latin);
+    if name_ar.is_none() && name_latin.is_none() {
+        errors.insert("name_ar", "validation-name-required");
+    }
+    let email = match blank(&input.email) {
+        None => None,
+        Some(raw) => match normalise_email(&raw) {
+            Some(email) => Some(email),
+            None => {
+                errors.insert("email", "validation-email-invalid");
+                None
+            }
+        },
+    };
+    if errors.is_empty() {
+        Ok(ValidPerson { name_ar, name_latin, email })
+    } else {
+        Err(errors)
+    }
+}
+
+fn internal<E>(_: E) -> FieldErrors {
+    FieldErrors::from([("", "server-error-body")])
+}
+
+/// Adds a person to the actor's school and audits it (`person.created`). An address another person
+/// of the school already has is refused with `Err`.
+pub async fn create_person(
+    req: &Request<'_>,
+    person: &ValidPerson,
+    now_ms: u64,
+) -> Result<PersonEntry, FieldErrors> {
+    if let Some(email) = &person.email {
+        let taken = req
+            .tx
+            .query_typed(
+                "SELECT 1 FROM persons WHERE email = $1::text::citext",
+                &[(email, db::tokio_postgres::types::Type::TEXT)],
+            )
+            .await
+            .map_err(internal)?;
+        if !taken.is_empty() {
+            return Err(FieldErrors::from([("email", "validation-email-taken")]));
+        }
+    }
+    let id = uuid_v7(now_ms);
+    db::persons::insert_person(
+        &req.tx,
+        req.actor.school_id,
+        &NewPerson {
+            id,
+            name_ar: person.name_ar.as_deref(),
+            name_latin: person.name_latin.as_deref(),
+            email: person.email.as_deref(),
+        },
+    )
+    .await
+    .map_err(internal)?;
+    let event = db::audit::AuditEvent::new("person.created", "person", id)
+        .change("person.name_ar", serde_json::Value::Null, serde_json::json!(person.name_ar))
+        .change("person.name_latin", serde_json::Value::Null, serde_json::json!(person.name_latin))
+        .change("person.has_email", serde_json::Value::Null, serde_json::json!(person.email.is_some()));
+    db::audit::audit(&req.tx, req, req.request_id, &event).await.map_err(internal)?;
+    db::persons::get_person(&req.tx, id)
+        .await
+        .map_err(internal)?
+        .ok_or_else(|| FieldErrors::from([("", "server-error-body")]))
+}
+
+/// How [`set_email`] ended.
+#[derive(Debug, PartialEq, Eq)]
+pub enum EmailOutcome {
+    Saved,
+    /// No such person in this school.
+    NoSuchPerson,
+    /// The address is invalid or another person's: the message key of the problem.
+    Refused(&'static str),
+}
+
+/// Adds or corrects a person's email address before an invitation is sent (and audits it,
+/// `person.updated`). A blank address removes it.
+pub async fn set_email(req: &Request<'_>, person_id: Uuid, email: Option<&str>) -> Result<EmailOutcome, db::Error> {
+    let email = match email.map(str::trim).filter(|e| !e.is_empty()) {
+        None => None,
+        Some(raw) => match normalise_email(raw) {
+            Some(email) => Some(email),
+            None => return Ok(EmailOutcome::Refused("validation-email-invalid")),
+        },
+    };
+    match db::persons::set_person_email(&req.tx, person_id, email.as_deref()).await? {
+        EmailChange::NoSuchPerson => Ok(EmailOutcome::NoSuchPerson),
+        EmailChange::Taken => Ok(EmailOutcome::Refused("validation-email-taken")),
+        EmailChange::Changed { old } => {
+            // The trail records that the address changed, not the addresses themselves.
+            let event = db::audit::AuditEvent::new("person.updated", "person", person_id).change(
+                "person.has_email",
+                serde_json::json!(old.is_some()),
+                serde_json::json!(email.is_some()),
+            );
+            db::audit::audit(&req.tx, req, req.request_id, &event).await?;
+            Ok(EmailOutcome::Saved)
+        }
+    }
+}
+
+/// An invitation as submitted.
+#[derive(Clone, Debug)]
+pub struct InviteInput {
+    pub person_id: Uuid,
+    pub role: Role,
+    pub grants: Vec<Permission>,
+    pub starts_on: Option<NaiveDate>,
+    /// Exclusive end of the membership window.
+    pub ends_on: Option<NaiveDate>,
+}
+
+/// What [`invite`] and [`resend`] return: the stored invitation, and the message to queue once the
+/// request has committed. The raw token lives only in the message's link.
+pub struct Sent {
+    pub record: InvitationRecord,
+    pub message: QueuedInvitation,
+}
+
+/// The school of the actor, as an invitation email shows it. `origin` is `APP_ORIGIN`.
+pub fn school_identity(actor: &Actor, origin: &str) -> SchoolIdentity {
+    let school = &actor.school;
+    SchoolIdentity {
+        name_ar: school.name_ar.clone(),
+        name_latin: school.name_latin.clone(),
+        palette_id: school.palette_id.clone(),
+        logo_url: school
+            .logo_object_key
+            .as_ref()
+            .map(|key| format!("{}/logos/{key}", origin.trim_end_matches('/'))),
+        contact_phone: school.contact_phone.clone(),
+        contact_email: school.contact_email.clone(),
+        contact_address: school.contact_address.clone(),
+    }
+}
+
+async fn message_for(
+    req: &Request<'_>,
+    record: &InvitationRecord,
+    token: &Token,
+    origin: &str,
+    now_ms: u64,
+) -> Result<QueuedInvitation, InviteError> {
+    let person = db::persons::get_person(&req.tx, record.person_id)
+        .await?
+        .ok_or(InviteError::NotFound)?;
+    let actor = &req.actor;
+    Ok(QueuedInvitation {
+        school_id: actor.school_id,
+        invitation_id: record.invitation_id,
+        to: record.email.clone(),
+        content: InvitationContent {
+            recipient_name: display_name(person.name_ar.as_deref(), person.name_latin.as_deref()),
+            school: school_identity(actor, origin),
+            role: record.role.as_str().to_string(),
+            link: format!("{}/i/{}", origin.trim_end_matches('/'), token.encode()),
+            expires_in_days: INVITATION_VALIDITY_DAYS,
+            lang: actor.school.default_language.clone(),
+            digits: actor.school.digit_system.clone(),
+        },
+        not_before_ms: now_ms,
+    })
+}
+
+fn now_utc(now_ms: u64) -> DateTime<Utc> {
+    DateTime::from_timestamp_millis(i64::try_from(now_ms).unwrap_or(0)).unwrap_or_default()
+}
+
+/// Creates an invitation for a person of the actor's school: the pending membership with its window,
+/// the initial grants, the invitation and the audit events, all in the request's transaction.
+/// Returns the message to [`dispatch`] after the commit.
+pub async fn invite(
+    req: &Request<'_>,
+    input: &InviteInput,
+    origin: &str,
+    now_ms: u64,
+) -> Result<Sent, InviteError> {
+    let token = Token::generate();
+    let record = db::invitations::create(
+        req,
+        &NewInvitation {
+            invitation_id: uuid_v7(now_ms),
+            membership_id: uuid_v7(now_ms),
+            person_id: input.person_id,
+            role: input.role,
+            token_hash: token.hash(),
+            expires_at: invitation_expires_at(now_utc(now_ms)),
+            starts_on: input.starts_on,
+            ends_on: input.ends_on,
+            grants: &input.grants,
+        },
+    )
+    .await?;
+    let message = message_for(req, &record, &token, origin, now_ms).await?;
+    Ok(Sent { record, message })
+}
+
+/// Sends a new link for an invitation; the old link stops working. Returns the message to
+/// [`dispatch`] after the commit.
+pub async fn resend(
+    req: &Request<'_>,
+    invitation_id: Uuid,
+    origin: &str,
+    now_ms: u64,
+) -> Result<Sent, InviteError> {
+    let token = Token::generate();
+    let record = db::invitations::resend(
+        req,
+        invitation_id,
+        uuid_v7(now_ms),
+        token.hash(),
+        invitation_expires_at(now_utc(now_ms)),
+    )
+    .await?;
+    let message = message_for(req, &record, &token, origin, now_ms).await?;
+    Ok(Sent { record, message })
+}
+
+/// Queues the email of a committed invitation within the daily quota. The record comes back as the
+/// office should see it: `queued` when the quota held the email until tomorrow.
+pub async fn dispatch(
+    db: &Db,
+    sender: &InvitationSender,
+    mut sent: Sent,
+    now_ms: u64,
+) -> Result<InvitationRecord, JobError> {
+    if let Submitted::Held { until_ms } = submit_invitation(db, sender, sent.message, now_ms).await? {
+        sent.record.state = InvitationState::Queued;
+        sent.record.queued_until = DateTime::from_timestamp_millis(i64::try_from(until_ms).unwrap_or(0));
+    }
+    Ok(sent.record)
+}
+
+/// The message key of a refusal to create, revoke or resend an invitation, for the field it
+/// belongs to (`""` for the form as a whole).
+pub fn invite_error_message(error: &InviteError) -> Option<(&'static str, &'static str)> {
+    match error {
+        InviteError::NoEmail => Some(("person_id", "invite-no-email")),
+        InviteError::MembershipExists => Some(("role", "validation-role-exists")),
+        InviteError::InvalidWindow => Some(("ends_on", "validation-window-invalid")),
+        InviteError::NotFound => Some(("person_id", "not-found-title")),
+        InviteError::NotOpen => Some(("", "problem-invitation-unavailable")),
+        InviteError::Db(_) => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_person_needs_a_name_and_a_plausible_email() {
+        let ok = validate_person(&PersonInput {
+            name_ar: Some(" هالة ".into()),
+            name_latin: None,
+            email: Some(" Hala@Example.TEST ".into()),
+        })
+        .unwrap();
+        assert_eq!(ok.name_ar.as_deref(), Some("هالة"));
+        assert_eq!(ok.email.as_deref(), Some("hala@example.test"));
+
+        let none = validate_person(&PersonInput::default()).unwrap_err();
+        assert_eq!(none.get("name_ar"), Some(&"validation-name-required"));
+        let bad = validate_person(&PersonInput {
+            name_latin: Some("Hala".into()),
+            email: Some("not an email".into()),
+            ..PersonInput::default()
+        })
+        .unwrap_err();
+        assert_eq!(bad.get("email"), Some(&"validation-email-invalid"));
+        assert!(!bad.contains_key("name_ar"));
+        // No email is allowed: the person just cannot be invited yet.
+        assert!(validate_person(&PersonInput { name_latin: Some("Hala".into()), ..PersonInput::default() }).is_ok());
+    }
+}

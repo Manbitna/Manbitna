@@ -1,0 +1,8 @@
+{% extends "layouts/app.html" %}
+{# Director home (feature 001 T045, FR-012): today's groups, uncovered sessions, missing registers,
+   notices, and the balances the director may see. #}
+{% import "components/navigation.html" as nav %}
+{% block page %}
+{{ nav::page_header(title, actions, "", "", "", true) }}
+{% include "homes/_sections.html" %}
+{% endblock %}

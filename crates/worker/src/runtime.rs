@@ -76,7 +76,7 @@ pub fn mailer(env: &Env) -> worker::Result<Arc<dyn Mailer>> {
 }
 
 /// Everything handlers need besides the database.
-pub fn services(env: &Env) -> worker::Result<Services> {
+pub fn services(env: &Env, ctx: Arc<worker::Context>) -> worker::Result<Services> {
     Ok(Services {
         settings: Settings {
             app_origin: setting(env, "APP_ORIGIN")?,
@@ -89,6 +89,7 @@ pub fn services(env: &Env) -> worker::Result<Services> {
         ),
         logos: Arc::new(R2Logos::new(env.bucket("LOGOS")?)),
         code_limiter: Arc::new(BindingLimiter::new(env.rate_limiter("CODE_LIMITER")?)),
+        background: Arc::new(crate::adapters::WaitUntil::new(ctx)),
     })
 }
 

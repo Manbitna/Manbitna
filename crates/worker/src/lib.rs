@@ -36,8 +36,9 @@ fn start() {
 async fn fetch(
     req: HttpRequest,
     env: Env,
-    _ctx: Context,
+    ctx: Context,
 ) -> worker::Result<axum::http::Response<axum::body::Body>> {
+    let ctx = std::sync::Arc::new(ctx);
     let (parts, body) = req.into_parts();
     let mut req = axum::http::Request::from_parts(parts, axum::body::Body::new(body));
     // Pages that need neither the database nor a service still work without them; the others
@@ -48,7 +49,7 @@ async fn fetch(
         }
         Err(e) => worker::console_error!("database unavailable: {e}"),
     }
-    match runtime::services(&env) {
+    match runtime::services(&env, ctx) {
         Ok(services) => {
             req.extensions_mut().insert(services);
         }

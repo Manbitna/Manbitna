@@ -128,6 +128,8 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         .str("code", "123456")
         .str("link", "https://example.test/i/x")
         .str("size", "512 KB")
+        .str("from", "2026-01-10")
+        .str("to", "2026-01-24")
         .gender(Gender::Female);
     for lang in Lang::ALL {
         for id in Catalog::message_ids(lang) {

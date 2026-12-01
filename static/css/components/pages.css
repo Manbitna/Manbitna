@@ -1,0 +1,101 @@
+/* Pages of feature 001 (T041 to T046): sign-in, the invitation landing, the signed-in shell, the
+   role homes and the people list. Layout only: the components bring their own looks. Logical
+   properties and --mb-* tokens only. */
+
+/* ---- Sign-in and invitation: a short, centred reading column ---- */
+.auth {
+  padding-block: var(--mb-space-10);
+}
+
+.auth-mark {
+  display: flex;
+  justify-content: center;
+}
+
+.auth-school {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--mb-space-2);
+}
+
+/* ---- Signed-in shell ---- */
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100dvh;
+}
+
+.app-page {
+  flex: 1;
+  padding-block: var(--mb-space-6);
+}
+
+.app-footer {
+  padding-block: var(--mb-space-6);
+  padding-inline: var(--mb-gutter);
+  text-align: center;
+  color: var(--mb-fg2);
+}
+
+/* ---- Role homes ---- */
+.home-section {
+  border-block-start: var(--mb-hair) solid var(--mb-line);
+  padding-block-start: var(--mb-space-4);
+}
+
+/* ---- People list ---- */
+.people {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.person {
+  display: grid;
+  gap: var(--mb-space-2);
+  padding-block: var(--mb-space-4);
+  border-block-end: var(--mb-hair) solid var(--mb-line);
+}
+
+.person-head,
+.person-membership {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-2) var(--mb-space-3);
+}
+
+.person-memberships {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--mb-space-2);
+}
+
+.person-email,
+.person-grants,
+.person-hint,
+.people-empty {
+  color: var(--mb-fg2);
+}
+
+.person-actions,
+.person-email-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-2);
+}
+
+.person-email-form .field-input {
+  flex: 1;
+  min-inline-size: 12rem;
+}
+
+.invite-grants {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}

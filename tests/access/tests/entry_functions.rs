@@ -177,8 +177,7 @@ async fn an_invitation_is_single_use_and_expires() {
     let Some(db) = TestDb::start().await else { return };
     let app = db.app().await;
     let hash = |token: &str| -> Vec<u8> {
-        use sha2::{Digest, Sha256};
-        Sha256::digest(token.as_bytes()).to_vec()
+        seed::token_hash(token).map_or_else(|| vec![0; 32], |h| h.to_vec())
     };
     let accept = |token: Vec<u8>| {
         let app = &app;

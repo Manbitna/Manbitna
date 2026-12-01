@@ -7,7 +7,7 @@
 # - Modern standard Arabic, short and clear; verbal nouns on buttons (إرسال، حفظ).
 # - No exclamation marks; errors say what to do and do not apologise.
 # - Variables: $count (plural selector), $gender (male|female), $school, $role, $name, $email,
-#   $code, $link, $size. Numbers and digits follow the school's digit setting (crates/arabic).
+#   $code, $link, $size, $from, $to. Numbers and digits follow the school's digit setting (crates/arabic).
 # - Constructs allowed (tools/i18n-export lints for them): plain text, { $variable }, one top-level
 #   plural select on $count with all six Arabic categories, one top-level select on $gender.
 # - Message ids are kebab-case; Android names replace "-" with "_".
@@ -554,3 +554,21 @@ email-code-expiry =
        *[other] يصلح الرمز لمدة { $count } دقيقة.
     }
 email-code-ignore = إن لم تطلب هذا الرمز فتجاهل الرسالة، ولا تشاركه مع أحد.
+
+## Sign-in, people and invitations: additions of user story 1
+
+action-choose = اختر
+home-no-access = لم تُمنح بعد صلاحية لعرض بيانات هنا. تواصل مع مكتب المدرسة.
+date-open = فتح التقويم
+date-prev-month = الشهر السابق
+date-next-month = الشهر التالي
+date-to = إلى تاريخ
+membership-window = من { $from } إلى { $to }
+invite-status-queued = مؤجّلة إلى الغد
+invite-revoke-body = سيتوقف رابط هذه الدعوة عن العمل.
+invite-starts-on = يبدأ الدور في (اختياري)
+invite-ends-on = ينتهي الدور في (اختياري)
+invite-ends-help = اليوم الأول الذي لا يشغل فيه الشخص هذا الدور.
+validation-email-taken = هذا البريد مستخدم لشخص آخر في المدرسة.
+validation-role-exists = لدى هذا الشخص هذا الدور أو دعوة إليه بالفعل.
+validation-window-invalid = يجب أن يكون تاريخ الانتهاء بعد تاريخ البداية.

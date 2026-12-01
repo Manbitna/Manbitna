@@ -18,3 +18,5 @@ db = { path = "../../crates/db" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time"] }
 tokio-postgres = { version = "0.7", features = ["with-uuid-1"] }
 uuid = "1"
+base64 = "0.22"
+sha2 = "0.10"

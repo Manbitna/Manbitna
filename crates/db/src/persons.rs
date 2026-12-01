@@ -110,3 +110,296 @@ mod tests {
         assert!(check_named(None, Some("Yusuf")).is_ok());
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Administration (feature 001 T044): the email setter and the people list
+// ---------------------------------------------------------------------------------------------
+
+use chrono::{DateTime, NaiveDate, Utc};
+use domain::auth::InvitationStatus;
+use domain::{Permission, Role};
+use tokio_postgres::error::SqlState;
+
+use crate::invitations::InvitationState;
+
+/// How `set_person_email` ended.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum EmailChange {
+    /// No such person in this school.
+    NoSuchPerson,
+    /// Another person of the school already has this address (`UNIQUE (school_id, email)`).
+    Taken,
+    /// Saved. `old` is the previous address.
+    Changed { old: Option<String> },
+}
+
+/// Adds, corrects or (with `None`) removes a person's email address, so an invitee's address can be
+/// fixed before the invitation is sent (and a person who lost their mailbox can sign in again,
+/// FR-009). The address is stored as given, trimmed; sign-in matches it case-insensitively
+/// (`citext`). Audit the change with `person.updated` (the caller writes it, with the actor).
+pub async fn set_person_email(
+    tx: &impl GenericClient,
+    person_id: Uuid,
+    email: Option<&str>,
+) -> Result<EmailChange> {
+    let email = blank(email);
+    let rows = tx
+        .query_typed(
+            "SELECT email::text FROM persons WHERE id = $1 FOR UPDATE",
+            &[(&person_id, Type::UUID)],
+        )
+        .await?;
+    let Some(row) = rows.first() else {
+        return Ok(EmailChange::NoSuchPerson);
+    };
+    let old: Option<String> = row.try_get(0)?;
+    // Checked first, so the usual refusal leaves the transaction usable (a failed statement would
+    // abort it); the unique constraint remains the safety net for a race.
+    if let Some(address) = email {
+        let taken = tx
+            .query_typed(
+                "SELECT 1 FROM persons WHERE email = $2::text::citext AND id <> $1",
+                &[(&person_id, Type::UUID), (&address, Type::TEXT)],
+            )
+            .await?;
+        if !taken.is_empty() {
+            return Ok(EmailChange::Taken);
+        }
+    }
+    let updated = tx
+        .query_typed(
+            "UPDATE persons SET email = $2::text::citext WHERE id = $1",
+            &[(&person_id, Type::UUID), (&email, Type::TEXT)],
+        )
+        .await;
+    match updated {
+        Ok(_) => Ok(EmailChange::Changed { old }),
+        Err(e) if e.code() == Some(&SqlState::UNIQUE_VIOLATION) => Ok(EmailChange::Taken),
+        Err(e) => Err(e.into()),
+    }
+}
+
+/// A membership of a person, as the people list shows it.
+#[derive(Clone, Debug)]
+pub struct PersonMembership {
+    pub membership_id: Uuid,
+    pub role: Role,
+    /// `invited`, `active` or `ended`.
+    pub status: String,
+    pub starts_on: NaiveDate,
+    pub ends_on: Option<NaiveDate>,
+    /// Grants active now.
+    pub grants: Vec<PersonGrant>,
+    /// The latest invitation of the membership, if any.
+    pub invitation: Option<PersonInvitation>,
+}
+
+/// A grant active now (not revoked, not past `ends_at`).
+#[derive(Clone, Debug)]
+pub struct PersonGrant {
+    pub grant_id: Uuid,
+    pub permission: Permission,
+    pub granted_at: DateTime<Utc>,
+    pub ends_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Clone, Debug)]
+pub struct PersonInvitation {
+    pub invitation_id: Uuid,
+    pub state: InvitationState,
+    pub expires_at: DateTime<Utc>,
+    pub queued_until: Option<DateTime<Utc>>,
+}
+
+/// A person with their memberships.
+#[derive(Clone, Debug)]
+pub struct PersonEntry {
+    pub person_id: Uuid,
+    pub name_ar: Option<String>,
+    pub name_latin: Option<String>,
+    pub email: Option<String>,
+    pub memberships: Vec<PersonMembership>,
+}
+
+impl PersonEntry {
+    /// Whether the person holds a guardian membership of any status: their email is shown only to
+    /// a viewer with `contact_visibility` (data-model.md Person, FR-017).
+    pub fn is_guardian(&self) -> bool {
+        self.memberships.iter().any(|m| m.role == Role::Guardian)
+    }
+}
+
+/// What to list.
+#[derive(Clone, Debug, Default)]
+pub struct PeopleQuery {
+    /// Free text: matches Arabic names with or without diacritics, Latin names and emails.
+    pub q: Option<String>,
+    pub role: Option<Role>,
+    /// `invited`, `active` or `ended`.
+    pub status: Option<String>,
+    pub limit: i64,
+    pub offset: i64,
+}
+
+/// The text a search matches against `name_search` and the email: normalised, lower-cased, with the
+/// `LIKE` wildcards escaped.
+pub fn search_pattern(q: &str) -> Option<String> {
+    let normalised = arabic::normalise(q).to_lowercase();
+    if normalised.is_empty() {
+        return None;
+    }
+    let mut out = String::with_capacity(normalised.len() + 2);
+    for c in normalised.chars() {
+        if matches!(c, '\\' | '%' | '_') {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    Some(format!("%{out}%"))
+}
+
+const PERSON_COLUMNS: &str = "p.id, p.name_ar, p.name_latin, p.email::text";
+
+/// People of the school (not archived), by name, with their memberships. Request context only: the
+/// row-level policy limits every table to the actor's school.
+pub async fn list_people(tx: &impl GenericClient, query: &PeopleQuery) -> Result<Vec<PersonEntry>> {
+    let pattern = query.q.as_deref().and_then(search_pattern);
+    let role = query.role.map(Role::as_str);
+    let status = query.status.as_deref();
+    let rows = tx
+        .query_typed(
+            &format!(
+                "SELECT {PERSON_COLUMNS} FROM persons p \
+                  WHERE p.archived_at IS NULL \
+                    AND ($1::text IS NULL OR p.name_search ILIKE $1 OR p.email::text ILIKE $1) \
+                    AND ($2::text IS NULL OR EXISTS (SELECT 1 FROM memberships m \
+                          WHERE m.school_id = p.school_id AND m.person_id = p.id AND m.role = $2::text::role)) \
+                    AND ($3::text IS NULL OR EXISTS (SELECT 1 FROM memberships m \
+                          WHERE m.school_id = p.school_id AND m.person_id = p.id AND m.status = $3::text::membership_status)) \
+                  ORDER BY p.name_search, p.id LIMIT $4 OFFSET $5"
+            ),
+            &[
+                (&pattern, Type::TEXT),
+                (&role, Type::TEXT),
+                (&status, Type::TEXT),
+                (&query.limit, Type::INT8),
+                (&query.offset, Type::INT8),
+            ],
+        )
+        .await?;
+    with_memberships(tx, rows).await
+}
+
+/// One person of the school, with memberships.
+pub async fn get_person(tx: &impl GenericClient, person_id: Uuid) -> Result<Option<PersonEntry>> {
+    let rows = tx
+        .query_typed(
+            &format!("SELECT {PERSON_COLUMNS} FROM persons p WHERE p.id = $1"),
+            &[(&person_id, Type::UUID)],
+        )
+        .await?;
+    Ok(with_memberships(tx, rows).await?.into_iter().next())
+}
+
+async fn with_memberships(tx: &impl GenericClient, people: Vec<tokio_postgres::Row>) -> Result<Vec<PersonEntry>> {
+    let mut entries: Vec<PersonEntry> = people
+        .iter()
+        .map(|r| {
+            Ok(PersonEntry {
+                person_id: r.try_get(0)?,
+                name_ar: r.try_get(1)?,
+                name_latin: r.try_get(2)?,
+                email: r.try_get(3)?,
+                memberships: Vec::new(),
+            })
+        })
+        .collect::<Result<_>>()?;
+    if entries.is_empty() {
+        return Ok(entries);
+    }
+    let ids: Vec<Uuid> = entries.iter().map(|e| e.person_id).collect();
+    let rows = tx
+        .query_typed(
+            "SELECT m.person_id, m.id, m.role::text, m.status::text, m.starts_on, m.ends_on, \
+                    NULL::text, \
+                    i.id, i.status::text, i.expires_at, i.queued_until, i.sent_at, now() \
+               FROM memberships m \
+               LEFT JOIN LATERAL (SELECT * FROM invitations i WHERE i.school_id = m.school_id \
+                                   AND i.membership_id = m.id ORDER BY i.created_at DESC LIMIT 1) i ON true \
+              WHERE m.person_id = ANY($1) \
+              ORDER BY m.starts_on, m.id",
+            &[(&ids, Type::UUID_ARRAY)],
+        )
+        .await?;
+    let membership_ids: Vec<Uuid> = rows.iter().map(|r| r.try_get(1)).collect::<std::result::Result<_, _>>()?;
+    let grant_rows = tx
+        .query_typed(
+            "SELECT g.membership_id, g.id, g.permission::text, g.granted_at, g.ends_at FROM permission_grants g \
+              WHERE g.membership_id = ANY($1) AND g.revoked_at IS NULL AND (g.ends_at IS NULL OR g.ends_at > now()) \
+              ORDER BY g.permission::text, g.id",
+            &[(&membership_ids, Type::UUID_ARRAY)],
+        )
+        .await?;
+    let mut grants: Vec<(Uuid, PersonGrant)> = Vec::new();
+    for g in &grant_rows {
+        let text: String = g.try_get(2)?;
+        if let Some(permission) = Permission::parse(&text) {
+            grants.push((
+                g.try_get(0)?,
+                PersonGrant { grant_id: g.try_get(1)?, permission, granted_at: g.try_get(3)?, ends_at: g.try_get(4)? },
+            ));
+        }
+    }
+    for row in &rows {
+        let person_id: Uuid = row.try_get(0)?;
+        let role_text: String = row.try_get(2)?;
+        let invitation_id: Option<Uuid> = row.try_get(7)?;
+        let invitation = match invitation_id {
+            None => None,
+            Some(invitation_id) => {
+                let status_text: String = row.try_get(8)?;
+                let expires_at: DateTime<Utc> = row.try_get(9)?;
+                let queued_until: Option<DateTime<Utc>> = row.try_get(10)?;
+                let sent_at: Option<DateTime<Utc>> = row.try_get(11)?;
+                let now: DateTime<Utc> = row.try_get(12)?;
+                let status = InvitationStatus::parse(&status_text)
+                    .ok_or_else(|| Error::Data(format!("unknown invitation status `{status_text}`")))?;
+                Some(PersonInvitation {
+                    invitation_id,
+                    state: InvitationState::of(status, expires_at, queued_until, sent_at, now),
+                    expires_at,
+                    queued_until,
+                })
+            }
+        };
+        let membership_id: Uuid = row.try_get(1)?;
+        let membership = PersonMembership {
+            membership_id,
+            role: Role::parse(&role_text).ok_or_else(|| Error::Data(format!("unknown role `{role_text}`")))?,
+            status: row.try_get(3)?,
+            starts_on: row.try_get(4)?,
+            ends_on: row.try_get(5)?,
+            grants: grants.iter().filter(|(m, _)| *m == membership_id).map(|(_, g)| g.clone()).collect(),
+            invitation,
+        };
+        if let Some(entry) = entries.iter_mut().find(|e| e.person_id == person_id) {
+            entry.memberships.push(membership);
+        }
+    }
+    Ok(entries)
+}
+
+#[cfg(test)]
+mod people_tests {
+    use super::*;
+
+    #[test]
+    fn the_search_pattern_normalises_and_escapes() {
+        assert_eq!(search_pattern("  "), None);
+        assert_eq!(search_pattern("Amina").as_deref(), Some("%amina%"));
+        assert_eq!(search_pattern("100%_x").as_deref(), Some("%100\\%\\_x%"));
+        let with_marks = search_pattern("أَمينة").unwrap();
+        let plain = search_pattern("امينه").unwrap();
+        assert_eq!(with_marks, plain, "diacritics and letter variants match");
+    }
+}

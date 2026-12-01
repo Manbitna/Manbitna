@@ -1,0 +1,47 @@
+{# The people of the school (feature 001 T044): the rows of the list, also served alone as the htmx
+   fragment of the search box. Variables: `people` (Vec<PersonView>), `empty_text`. Every word is
+   a field of the view; emails and Latin names are left-to-right isolates (FR-024). Components #24
+   status chip, #35 dialog. #}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+{% import "components/actions.html" as actions %}
+{% if people.is_empty() %}
+<li class="people-empty t-body">{{ empty_text }}</li>
+{% endif %}
+{% for p in people %}
+<li class="person" data-person="{{ p.id }}">
+  <div class="person-head">
+    <span class="t-body-strong">{{ p.name }}</span>
+    {% if !p.latin.is_empty() %}<bdi class="ltr t-small">{{ p.latin }}</bdi>{% endif %}
+    {% if !p.email.is_empty() %}<bdi class="ltr t-small person-email">{{ p.email }}</bdi>{% endif %}
+  </div>
+  {% if p.needs_email %}
+  <form class="person-email-form" method="post" action="{{ p.email_action }}">
+    <label class="visually-hidden" for="email-{{ p.id }}">{{ p.email_label }}</label>
+    <input class="field-input" id="email-{{ p.id }}" name="email" type="text" dir="ltr" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="{{ p.email_label }}" required>
+    {{ actions::button(p.email_save, "secondary", "submit") }}
+  </form>
+  <p class="t-small person-hint">{{ p.email_hint }}</p>
+  {% endif %}
+  <ul class="person-memberships">
+    {% for m in p.memberships %}
+    <li class="person-membership" data-membership="{{ m.id }}">
+      {{ content::status(m.kind, m.status) }}
+      <span class="t-body">{{ m.role }}</span>
+      {% if !m.window.is_empty() %}<span class="t-small">{{ m.window }}</span>{% endif %}
+      {% if !m.grants.is_empty() %}<span class="t-small person-grants">{{ m.grants }}</span>{% endif %}
+      {% if let Some(i) = m.invitation %}
+      <span class="t-small person-invitation" data-invitation="{{ i.id }}" data-state="{{ i.state }}">{{ i.label }}{% if !i.note.is_empty() %} · {{ i.note }}{% endif %}</span>
+      {% if i.can_act %}
+      <span class="person-actions">
+        <form method="post" action="{{ i.resend_action }}">{{ actions::button(i.resend_label, "secondary", "submit") }}</form>
+        {% if i.can_revoke %}{{ fb::dialog_open(i.dialog_id, i.revoke_label, "quiet") }}{% endif %}
+      </span>
+      {% if i.can_revoke %}{{ fb::dialog(i.dialog_id, i.revoke_title, i.revoke_body, i.revoke_confirm, i.cancel_label, i.revoke_action, true, i.reason_label, "", true) }}{% endif %}
+      {% endif %}
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</li>
+{% endfor %}

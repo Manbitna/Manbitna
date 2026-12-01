@@ -475,6 +475,17 @@ struct ErrorPage {
     home_label: String,
 }
 
+/// The page of a refused request (feature 001 T046): 403 with no data of the page asked for.
+#[derive(Template)]
+#[template(path = "errors/403.html")]
+struct ForbiddenPage {
+    layout: Layout,
+    title: String,
+    body: String,
+    hint: String,
+    home_label: String,
+}
+
 impl IntoResponse for Problem {
     fn into_response(self) -> Response {
         let status = self.code.status();
@@ -506,6 +517,10 @@ impl IntoResponse for Problem {
     }
 }
 
+fn status_is_forbidden(code: ProblemCode) -> bool {
+    matches!(code, ProblemCode::Forbidden | ProblemCode::MembershipEnded | ProblemCode::SchoolSuspended)
+}
+
 impl Problem {
     fn page(&self) -> askama::Result<Response> {
         let (title_key, body_key) = self.code.page_keys();
@@ -513,6 +528,17 @@ impl Problem {
         let mut layout = Layout::arabic(tr.t(title_key), request_nonce(), tr.t("skip-to-content"));
         layout.lang = tr.lang.code();
         layout.dir = tr.lang.dir();
+        if status_is_forbidden(self.code) {
+            let html = ForbiddenPage {
+                layout,
+                title: tr.t(title_key),
+                body: tr.t(body_key),
+                hint: tr.t("contact-office-hint"),
+                home_label: tr.t("action-return-home"),
+            }
+            .render()?;
+            return Ok((self.code.status(), axum::response::Html(html)).into_response());
+        }
         let page = ErrorPage {
             layout,
             title: tr.t(title_key),

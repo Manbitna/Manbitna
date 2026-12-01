@@ -25,7 +25,15 @@
   "r2_buckets": [{ "binding": "LOGOS", "bucket_name": "manbitna-dev-logos" }],
   "queues": {
     "producers": [{ "binding": "EMAIL_QUEUE", "queue": "manbitna-dev-email" }],
-    "consumers": [{ "queue": "manbitna-dev-email" }]
+    "consumers": [
+      {
+        "queue": "manbitna-dev-email",
+        "max_batch_size": 5,
+        "max_concurrency": 1,
+        "max_retries": 20,
+        "dead_letter_queue": "manbitna-dev-email-dlq"
+      }
+    ]
   },
   "triggers": { "crons": ["*/10 * * * *"] },
   "assets": { "directory": "./static" },

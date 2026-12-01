@@ -18,7 +18,8 @@ use uuid::Uuid;
 
 use crate::http::{Db, uuid_v7};
 use crate::mail::{
-    Decision, Mailer, MailError, QueuedInvitation, Quota, decide, quota_day, render_invitation,
+    Decision, InvitationSender, Mailer, MailError, QueuedInvitation, Quota, Submitted, decide, quota_day,
+    render_invitation,
 };
 
 /// A failure of a job. Carries a message safe to log: never a token or an address.
@@ -133,6 +134,34 @@ pub async fn deliver_invitation(
     record_usage(&job.tx, day, "emails_sent", i64::from(sent_today) + 1).await?;
     job.commit().await?;
     Ok(Delivery::Sent)
+}
+
+/// Hands a new invitation to the email queue, after the request that created it has committed (the
+/// consumer reads the committed row, so an earlier send could find nothing and drop the email).
+///
+/// Runs in a `begin_job` transaction of the invitation's school, because the day's count of sent
+/// emails (`usage_daily`) is platform data that a member's request cannot read. When the quota of
+/// the day is used, the invitation is queued with a delay and `queued_until` records when it goes,
+/// for the office to see "queued, sends tomorrow" (data-model.md `Invitation.queued_until`).
+pub async fn submit_invitation(
+    db: &Db,
+    sender: &InvitationSender,
+    message: QueuedInvitation,
+    now_ms: u64,
+) -> Result<Submitted, JobError> {
+    let (school_id, invitation_id) = (message.school_id, message.invitation_id);
+    let mut conn = db.lease().await?;
+    let job = begin_job(&mut conn, school_id, uuid_v7(now_ms)).await?;
+    let sent_today = emails_sent(&job.tx, quota_date(now_ms)).await?;
+    let submitted = sender
+        .submit(message, sent_today, now_ms)
+        .await
+        .map_err(|e| JobError(e.to_string()))?;
+    if let Submitted::Held { until_ms } = submitted {
+        db::invitations::set_queued_until(&job.tx, invitation_id, until_ms).await?;
+    }
+    job.commit().await?;
+    Ok(submitted)
 }
 
 /// Daily: clears stale "queued" labels (`invitations.queued_until` on invitations that are sent,

@@ -1,0 +1,10 @@
+{# The sections of a role home (feature 001 T045). Each is a heading (#23 section header) and, until
+   features 002 to 007 fill it, the Arabic empty state (#37). Variables: `sections` (crate::web::home::Section). #}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+{% for s in sections %}
+<section class="home-section" data-section="{{ s.id }}" aria-label="{{ s.title }}">
+  {{ content::section_header(s.title, "", "", "") }}
+  {{ fb::empty(s.empty, "", "", "", s.icon) }}
+</section>
+{% endfor %}

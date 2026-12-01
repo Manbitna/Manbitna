@@ -19,8 +19,18 @@
 //! The rows are written as `manbitna_owner`. Row-level security is forced on the owner too, so each
 //! school's transaction sets that school's context first, as the application would.
 
+use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use sha2::{Digest, Sha256};
 use tokio_postgres::{Client, Transaction};
 use uuid::Uuid;
+
+/// The stored hash of a token in wire form: SHA-256 of the 32 decoded bytes (data-model.md "Token
+/// convention"). `None` when the text is not 32 bytes of base64url without padding.
+pub fn token_hash(token: &str) -> Option<[u8; 32]> {
+    let bytes = URL_SAFE_NO_PAD.decode(token).ok()?;
+    (bytes.len() == 32).then(|| Sha256::digest(&bytes).into())
+}
 
 /// Fixed ids so tests and demos can name fixture rows. UUIDv7-shaped (version nibble 7).
 pub mod ids {
@@ -58,9 +68,11 @@ pub mod ids {
 
     pub const INVITATION_SIDR: Uuid = id(0x4001);
     pub const INVITATION_NOUR: Uuid = id(0x4011);
-    /// Fictional invitation tokens (their SHA-256 is stored). Not secrets.
-    pub const INVITATION_TOKEN_SIDR: &str = "fixture-invitation-sidr-salma";
-    pub const INVITATION_TOKEN_NOUR: &str = "fixture-invitation-nour-huda";
+    /// Fictional invitation tokens, in the wire form of the token convention (data-model.md
+    /// "Token convention"): 32 bytes, base64url without padding. Their SHA-256 is stored. Not
+    /// secrets. The links are `/i/{token}`; `seed fixtures` prints them.
+    pub const INVITATION_TOKEN_SIDR: &str = "Zml4dHVyZS1zaWRyLXNhbG1hLWludml0ZS0wMDAwMDE";
+    pub const INVITATION_TOKEN_NOUR: &str = "Zml4dHVyZS1ub3VyLWh1ZGEtaW52aXRlLTAwMDAwMDE";
 
     pub const SUPPORT_GRANT_SIDR: Uuid = id(0x6001);
     pub const SUPPORT_GRANT_NOUR: Uuid = id(0x6011);
@@ -302,8 +314,8 @@ async fn school(
     let (invitation_id, membership_id, email, token) = invitation;
     tx.execute(
         "INSERT INTO public.invitations (id, school_id, membership_id, email, token_hash, expires_at, created_by) \
-         VALUES ($1, $2, $3, $4::text::citext, sha256(convert_to($5, 'UTF8')), now() + interval '7 days', $6)",
-        &[&invitation_id, &s.id, &membership_id, &email, &token, &director_membership],
+         VALUES ($1, $2, $3, $4::text::citext, $5, now() + interval '7 days', $6)",
+        &[&invitation_id, &s.id, &membership_id, &email, &token_hash(token).ok_or("fixture token is not 32 base64url bytes")?.as_slice(), &director_membership],
     )
     .await?;
 

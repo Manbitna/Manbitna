@@ -1,0 +1,12 @@
+{% extends "layouts/base.html" %}
+{# The page of a refused request (feature 001 T046, FR-012, quickstart V3): the person asked for a
+   page outside their active role, in another school, or after their role ended. It shows the
+   refusal and nothing of the page that was asked for; the server reads no data for it. #}
+{% block content %}
+<div class="empty page page-reading" data-page="forbidden">
+  <h1 class="t-title">{{ title }}</h1>
+  <p class="empty-text t-body">{{ body }}</p>
+  <p class="empty-detail t-small">{{ hint }}</p>
+  <a class="btn" data-variant="primary" href="/">{{ home_label }}</a>
+</div>
+{% endblock %}

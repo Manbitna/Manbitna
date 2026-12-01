@@ -1,15 +1,100 @@
 //! JSON API for the Android app (`/api/v1/m/{membershipId}/…`, contracts/openapi.yaml of each
 //! feature). Each feature owns a submodule and a `routes()`; [`routes`] merges them for
 //! [`crate::router`].
+//! - [`auth`], [`context`] and [`admin`]: sign-in, the context and home, and people and
+//!   invitation administration of feature 001 (T043 to T045).
 //! - [`students`]: the student and family records of feature 002.
+//!
+//! Errors are RFC 9457 problem details (`crate::http::Problem` with `Surface::Api`); the titles are
+//! localised from `Accept-Language`, and `code` is the stable part.
 
 use axum::Router;
+use axum::http::StatusCode;
+use axum::http::header::{self, HeaderValue};
+use axum::response::{IntoResponse, Response};
+use serde::de::DeserializeOwned;
+use serde_json::{Value, json};
 
 use crate::Config;
+use crate::http::{Problem, ProblemCode, Surface, translator_for};
 
+pub mod admin;
+pub mod auth;
+pub mod context;
 pub mod students;
 
 /// The API routes of every feature.
 pub fn routes() -> Router<Config> {
-    Router::new().merge(students::routes())
+    Router::new()
+        .merge(auth::routes())
+        .merge(context::routes())
+        .merge(admin::routes())
+        .merge(students::routes())
+}
+
+/// A JSON answer.
+pub fn reply(status: StatusCode, body: &Value) -> Response {
+    let mut response = (status, body.to_string()).into_response();
+    response
+        .headers_mut()
+        .insert(header::CONTENT_TYPE, HeaderValue::from_static("application/json"));
+    response
+        .headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    response
+}
+
+/// An API error for a request with no signed-in person yet, in the language of its headers.
+pub fn problem(code: ProblemCode, headers: &axum::http::HeaderMap) -> Problem {
+    Problem::new(code, Surface::Api, translator_for(headers))
+}
+
+/// A `validation_failed` problem with a message per field.
+pub fn validation(headers: &axum::http::HeaderMap, errors: &[(&str, String)]) -> Problem {
+    let mut p = problem(ProblemCode::ValidationFailed, headers);
+    for (field, text) in errors {
+        p.errors.insert((*field).to_string(), text.clone());
+    }
+    p
+}
+
+/// Reads a JSON body; anything unreadable is `validation_failed` (422), never a 500.
+pub fn read_json<T: DeserializeOwned>(headers: &axum::http::HeaderMap, body: &[u8]) -> Result<T, Problem> {
+    serde_json::from_slice(body).map_err(|_| problem(ProblemCode::ValidationFailed, headers))
+}
+
+/// The palette object of openapi `Palette`, resolved for both modes. An unknown id falls back to ink.
+pub fn palette_json(id: &str) -> Value {
+    let p = design::PALETTES.iter().find(|p| p.id == id).unwrap_or(&design::INK);
+    let colours = |c: &design::Colours| {
+        json!({
+            "main": c.main, "main_pressed": c.main_pressed, "main_tint": c.main_tint,
+            "main_text": c.main_text, "second": c.second, "second_ui": c.second_ui,
+        })
+    };
+    json!({
+        "id": p.id, "name_ar": p.name_ar, "name_en": p.name_en,
+        "status": if p.offered { "offered" } else { "retired" },
+        "light": colours(&p.light), "dark": colours(&p.dark),
+    })
+}
+
+/// `logo_url` for a stored logo key: the school's logo route (feature 001 US2 serves it).
+pub fn logo_url(key: Option<&str>) -> Value {
+    key.map_or(Value::Null, |k| json!(format!("/logos/{k}")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_palette_has_both_modes_and_unknown_ids_fall_back_to_ink() {
+        let p = palette_json("sidr");
+        assert_eq!(p["id"], "sidr");
+        assert_eq!(p["status"], "offered");
+        assert!(p["light"]["main"].as_str().unwrap().starts_with('#'));
+        assert!(p["dark"]["second_ui"].is_string());
+        assert_eq!(palette_json("nope")["id"], "ink");
+    }
 }

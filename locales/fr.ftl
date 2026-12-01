@@ -518,3 +518,21 @@ email-code-expiry =
        *[other] Le code est valable { $count } minutes.
     }
 email-code-ignore = Si vous n'avez pas demandé ce code, ignorez ce message et ne le partagez avec personne.
+
+## Sign-in, people and invitations: additions of user story 1
+
+action-choose = Choisir
+home-no-access = Aucun droit ne vous a encore été accordé pour afficher des données ici. Contactez le bureau de l'école.
+date-open = Ouvrir le calendrier
+date-prev-month = Mois précédent
+date-next-month = Mois suivant
+date-to = Date de fin
+membership-window = Du { $from } au { $to }
+invite-status-queued = Reportée à demain
+invite-revoke-body = Le lien de cette invitation cessera de fonctionner.
+invite-starts-on = Début du rôle (facultatif)
+invite-ends-on = Fin du rôle (facultatif)
+invite-ends-help = Le premier jour où la personne n'a plus ce rôle.
+validation-email-taken = Cette adresse est déjà celle d'une autre personne de l'école.
+validation-role-exists = Cette personne a déjà ce rôle ou une invitation pour celui-ci.
+validation-window-invalid = La date de fin doit être postérieure à la date de début.

@@ -121,8 +121,22 @@ jobs:
     # made (workflow visual-baselines.yml), so system fonts and rendering never differ.
     container:
       image: mcr.microsoft.com/playwright:v1.63.0-noble
+    # A throwaway PostgreSQL 17 for the auth suites (001 T038): the devserver makes a fresh database
+    # on it, migrates and seeds it (MANBITNA_FRESH_DATABASE). Trust authentication, fictional data.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       VISUAL: "1"
+      DATABASE_URL_OWNER: postgres://postgres@postgres:5432/postgres?sslmode=disable
+      MANBITNA_REQUIRE_DB: "1"
     steps:
       - uses: actions/checkout@v4
       - name: C toolchain for Rust (not in the Playwright image)

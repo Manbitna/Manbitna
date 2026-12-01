@@ -24,6 +24,9 @@ export default defineConfig({
     command: 'cargo run -q -p devserver',
     url: `http://localhost:${port}/design`,
     reuseExistingServer: !process.env.CI,
+    // With DATABASE_URL_OWNER the devserver makes a fresh, seeded database for the run (the auth
+    // suites need one); without it the design suite still runs and the auth suites skip.
+    env: process.env.DATABASE_URL_OWNER ? { MANBITNA_FRESH_DATABASE: '1' } : {},
     timeout: 600_000,
   },
   projects: [
