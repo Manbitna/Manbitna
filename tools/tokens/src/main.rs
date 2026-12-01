@@ -5,6 +5,7 @@
 //! tokens derive [--root <dir>]
 //! tokens build  [--root <dir>]
 //! tokens verify [--root <dir>]
+//! tokens budget [--root <dir>]
 //! ```
 //!
 //! Exit status 0 on success, 1 when a check or verification fails, 2 on usage or I/O errors.
@@ -12,7 +13,7 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: tokens <check [--previous FILE] | derive | build | verify> [--root DIR]";
+const USAGE: &str = "usage: tokens <check [--previous FILE] | derive | build | verify | budget> [--root DIR]";
 
 struct Args {
     command: String,
@@ -98,6 +99,18 @@ fn run() -> Result<bool, String> {
                     println!("  {p}");
                 }
                 println!("tokens verify: {} problems", problems.len());
+                Ok(false)
+            }
+        }
+        "budget" => {
+            let report = tokens::budget::measure(&root)?;
+            print!("{}", report.render());
+            let over = report.failures().len();
+            if over == 0 {
+                println!("\ntokens budget: every figure is within its budget");
+                Ok(true)
+            } else {
+                println!("\ntokens budget: {over} figures OVER budget");
                 Ok(false)
             }
         }

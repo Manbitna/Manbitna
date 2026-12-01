@@ -67,9 +67,9 @@
     <p class="t-body">الأيقونة عند البداية وزر المسح عند النهاية. تتحدّث النتائج بعد 250 مللي ثانية من التوقف عن الكتابة (<bdi class="ltr">hx-trigger="input changed delay:250ms"</bdi>). المطابقة بدون تشكيل ومع أشكال الحروف تتم في الخادم.</p>
     <div class="spec-grid">
       <figure class="spec"><div class="spec-demo stack">{% call ui::search("s_rest", "ابحث عن طالب أو فوج") %}{% endcall %}</div><figcaption><bdi class="ltr">rest</bdi></figcaption></figure>
-      <figure class="spec"><div class="spec-demo stack">{% call ui::search("s_val", "ابحث عن طالب أو فوج", "#results", "/design/components/inputs", "أمين", "مسح البحث") %}{% endcall %}</div><figcaption><bdi class="ltr">with value + clear (htmx attributes)</bdi></figcaption></figure>
-      <figure class="spec"><div class="spec-demo stack" data-force="focus">{% call ui::search("s_focus", "ابحث عن طالب أو فوج") %}{% endcall %}</div><figcaption><bdi class="ltr">focus</bdi></figcaption></figure>
-      <figure class="spec"><div class="spec-demo stack" data-force="loading">{% call ui::search("s_load", "ابحث عن طالب أو فوج", "", "", "أمي") %}{% endcall %}</div><figcaption><bdi class="ltr">loading · spinner replaces the icon</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack">{% call ui::search("s_val", "ابحث في قائمة الطلاب", "#results", "/design/components/inputs", "أمين", "مسح البحث") %}{% endcall %}</div><figcaption><bdi class="ltr">with value + clear (htmx attributes)</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack" data-force="focus">{% call ui::search("s_focus", "ابحث عن فوج") %}{% endcall %}</div><figcaption><bdi class="ltr">focus</bdi></figcaption></figure>
+      <figure class="spec"><div class="spec-demo stack" data-force="loading">{% call ui::search("s_load", "ابحث عن إشعار", "", "", "أمي") %}{% endcall %}</div><figcaption><bdi class="ltr">loading · spinner replaces the icon</bdi></figcaption></figure>
     </div>
   </section>
 

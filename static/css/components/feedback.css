@@ -397,3 +397,19 @@ body:has(.bottom-bar) .toast-region {
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
+
+/* Raised surfaces. `main_text` is guaranteed 4.5:1 on the page only (tokens check), and in dark
+   mode the raised surface is lighter than the page, so it reads 3.8 to 3.9:1 there for every
+   palette. Inside a sheet or dialog, links and quiet buttons therefore use `fg`; links keep their
+   underline, so they are still told apart from the text around them without colour. */
+.sheet a:not([class]),
+.sheet .link,
+.dialog a:not([class]),
+.dialog .link {
+  color: var(--mb-fg);
+}
+
+.sheet .btn[data-variant="quiet"],
+.dialog .btn[data-variant="quiet"] {
+  --btn-fg: var(--mb-fg);
+}

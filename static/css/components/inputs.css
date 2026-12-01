@@ -144,9 +144,15 @@
 
 /* One-time code (#6): one input drawn as six 42 x 50 boxes, always left to right. The input sits
    over the boxes and is spaced so that digit n lands in box n (a monospace face, 1ch per digit). */
+/* The field is a size container: below 282 px (a 200% zoom on a phone) the six boxes shrink to fit
+   the line instead of running past it. The single input over them stays the 44 px-high target. */
+.code {
+  container-type: inline-size;
+}
+
 .code-boxes {
-  --code-box: 42px;
   --code-gap: 6px;
+  --code-box: min(42px, calc((100cqi - 5 * var(--code-gap)) / 6));
   position: relative;
   display: flex;
   gap: var(--code-gap);

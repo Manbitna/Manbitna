@@ -1,6 +1,7 @@
 // Shared matrix of the component visual specs (009 T042, research R8).
 // By default two combinations are captured; FULL_MATRIX=1 (the nightly job, T082) runs the whole
-// {readex_pro, rubik} x {light, dark} x {sidr, layl, khuzama} matrix.
+// {readex_pro, rubik} x {light, dark} x {every palette of design/catalog.json} matrix.
+import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 
 export type Combo = { typeface: 'readex_pro' | 'rubik'; theme: 'light' | 'dark'; palette: string };
@@ -10,11 +11,17 @@ const DEFAULT: Combo[] = [
   { typeface: 'rubik', theme: 'dark', palette: 'layl' },
 ];
 
+/** Every palette id of the catalog (eight at launch), for the nightly matrix. */
+function catalogPalettes(): string[] {
+  const catalog = JSON.parse(readFileSync('design/catalog.json', 'utf8'));
+  return catalog.palettes.map((p: { id: string }) => p.id);
+}
+
 function full(): Combo[] {
   const out: Combo[] = [];
   for (const typeface of ['readex_pro', 'rubik'] as const)
     for (const theme of ['light', 'dark'] as const)
-      for (const palette of ['sidr', 'layl', 'khuzama']) out.push({ typeface, theme, palette });
+      for (const palette of catalogPalettes()) out.push({ typeface, theme, palette });
   return out;
 }
 

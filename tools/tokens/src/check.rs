@@ -84,6 +84,10 @@ pub fn check_palette(p: &Palette, tokens: &Tokens) -> Result<Report, String> {
         r.contrast(format!("{tag}: second_ui on page"), &c.second_ui, &page, UI_MIN);
         let roles = if m == Mode::Light { &res.light } else { &res.dark };
         r.contrast(format!("{tag}: main_text on page"), &roles.main_text, &page, TEXT_MIN);
+        for s in ["surface", "raised"] {
+            let bg = tokens.colour(s)?.get(m).to_string();
+            r.contrast(format!("{tag}: main_text on {s}"), &roles.main_text, &bg, TEXT_MIN);
+        }
     }
     Ok(r)
 }
@@ -186,6 +190,10 @@ pub fn check_neutrals_and_status(tokens: &Tokens) -> Result<Report, String> {
     for (m, roles) in [(Mode::Light, &ink.light), (Mode::Dark, &ink.dark)] {
         let page = tokens.colour("bg")?.get(m).to_string();
         r.contrast(format!("{}: ink main_text on page", m.name()), &roles.main_text, &page, TEXT_MIN);
+        for s in ["surface", "raised"] {
+            let bg = tokens.colour(s)?.get(m).to_string();
+            r.contrast(format!("{}: ink main_text on {s}", m.name()), &roles.main_text, &bg, TEXT_MIN);
+        }
         r.contrast(format!("{}: ink second_ui on page", m.name()), &roles.second_ui, &page, UI_MIN);
     }
     Ok(r)

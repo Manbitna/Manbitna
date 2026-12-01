@@ -51,14 +51,14 @@
   <p class="t-small">سُمك الخط في الأيقونات <bdi class="ltr t-mono">1.75</bdi> في كل الأحجام.</p>
 
   <h2 class="t-title">الحركة</h2>
-  <p class="t-small">مرِّر المؤشر أو ركّز على المربعات لترى الانتقال. مع «تقليل الحركة» في الجهاز تصبح كل المدد صفرًا.</p>
+  <p class="t-small">مرِّر المؤشر على المربعات لترى الانتقال. مع «تقليل الحركة» في الجهاز تصبح كل المدد صفرًا.</p>
   <ul class="ref-list">
     {% for m in space.motion %}
     <li class="space-row">
       <bdi class="ltr t-mono">{{ m.name }}</bdi>
       <bdi class="ltr t-mono">{{ m.value }}</bdi>
-      {% if m.name == "dur-fast" %}<span class="motion motion-fast" tabindex="0" aria-hidden="true"></span>{% endif %}
-      {% if m.name == "dur-base" %}<span class="motion motion-base" tabindex="0" aria-hidden="true"></span>{% endif %}
+      {% if m.name == "dur-fast" %}<span class="motion motion-fast" aria-hidden="true"></span>{% endif %}
+      {% if m.name == "dur-base" %}<span class="motion motion-base" aria-hidden="true"></span>{% endif %}
     </li>
     {% endfor %}
   </ul>

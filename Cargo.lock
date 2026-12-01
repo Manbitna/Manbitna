@@ -2240,6 +2240,7 @@ name = "tokens"
 version = "0.1.0"
 dependencies = [
  "design",
+ "flate2",
  "jsonschema",
  "serde",
  "serde_json",

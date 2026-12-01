@@ -86,7 +86,7 @@
    the field gets the `htmx-request` class while loading and shows a spinner in place of the
    icon. The clear button appears (with forms.js) once the field is not empty. #}
 {% macro search(name, label, target="", url="", value="", clear_label="") %}
-<div class="search" role="search">
+<div class="search" role="search" aria-label="{{ label }}">
   <label class="visually-hidden" for="{{ name }}">{{ label }}</label>
   <span class="search-icon" aria-hidden="true">{% call ui::sym("search", "md") %}{% endcall %}</span>
   <span class="search-spin" aria-hidden="true"></span>

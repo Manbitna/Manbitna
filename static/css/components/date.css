@@ -135,6 +135,10 @@
   block-size: 52px;
 }
 
+.cal-h::before {
+  content: attr(data-h);
+}
+
 .cal-h {
   color: var(--mb-fg2);
   font-size: 11px;

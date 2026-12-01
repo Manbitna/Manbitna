@@ -87,7 +87,7 @@
     <tbody>
       {% for r in rows %}
       <tr{% if r.selected %} data-selected="true" aria-selected="true"{% endif %}>
-        {% if !r.select_label.is_empty() %}<td class="table-select"><input type="checkbox" name="select" aria-label="{{ r.select_label }}"{% if r.selected %} checked{% endif %}></td>{% endif %}
+        {% if !r.select_label.is_empty() %}<td class="table-select"><label class="table-check"><input type="checkbox" name="select" aria-label="{{ r.select_label }}"{% if r.selected %} checked{% endif %}></label></td>{% endif %}
         {% for cell in r.cells %}
         <td class="{% if columns[loop.index0].numeric %}is-num{% endif %}">{% if cell.ltr %}<bdi class="ltr">{{ cell.text }}</bdi>{% else %}{{ cell.text }}{% endif %}</td>
         {% endfor %}

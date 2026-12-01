@@ -166,6 +166,48 @@ pub struct Message {
     pub retry_action: String,
 }
 
+/// One totals line under the table of a printable document (#32).
+#[derive(Clone, Debug, Default)]
+pub struct DocTotal {
+    pub label: String,
+    /// The amount, already formatted in the school's digit system.
+    pub value: String,
+    /// The last line (amount paid, balance): bold with a heavier rule above.
+    pub grand: bool,
+}
+
+/// A printable document (#32): receipts, statements, month-end outputs.
+///
+/// Every string is formatted by the caller from the Fluent catalog and the school's number style
+/// (FR-018). Values that must read left to right (numbers, references, phones, emails) are flagged
+/// `ltr` and shown in an isolate; the caller applies
+/// `arabic::bidi::lrm_after_digit_groups` to them so Arabic-Indic digit groups keep their order.
+#[derive(Clone, Debug, Default)]
+pub struct DocumentData {
+    /// `a4` or `a5`.
+    pub size: &'static str,
+    /// The school's name, beside its mark at the top start.
+    pub school_name: String,
+    /// The uploaded logo; empty shows the school mark in the school's colours.
+    pub logo_url: String,
+    pub title: String,
+    pub number_label: String,
+    /// The document number, a left-to-right isolate at the top end.
+    pub number: String,
+    /// The reprint mark ("نسخة"); empty on the original.
+    pub reprint: String,
+    pub details: Vec<Detail>,
+    /// Accessible name of the table.
+    pub table_caption: String,
+    pub columns: Vec<Column>,
+    pub rows: Vec<TableRow>,
+    pub totals: Vec<DocTotal>,
+    /// Footer: the school's contact facts.
+    pub contact: Vec<Detail>,
+    /// The small Manbitna endorsement.
+    pub endorsement: String,
+}
+
 /// The text shown in a count badge: the count, or `99+` above 99. Callers that need another
 /// number style format the count themselves and pass the string to the macro.
 pub fn badge_text(count: u32) -> String {

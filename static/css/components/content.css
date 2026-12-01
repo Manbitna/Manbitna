@@ -354,6 +354,14 @@ th[aria-sort="descending"] .th-sort {
   text-align: center;
 }
 
+/* The label is the 44 x 44 px target around the 20 px box. */
+.table-check {
+  display: grid;
+  place-items: center;
+  min-inline-size: var(--mb-target);
+  min-block-size: var(--mb-target);
+}
+
 .table input[type="checkbox"] {
   inline-size: 20px;
   block-size: 20px;

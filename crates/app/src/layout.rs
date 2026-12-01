@@ -1,6 +1,5 @@
 //! Variables of the base layout `templates/layouts/base.html` (feature 009 T025).
 
-use std::sync::OnceLock;
 
 use crate::assets::SPRITE;
 
@@ -49,10 +48,9 @@ impl Layout {
     /// is in `tools/tokens` (a class and a rule in base.css); until then this keeps the sprite
     /// hidden under the CSP.
     pub fn sprite(&self) -> &'static str {
-        static SPRITE_FOR_CSP: OnceLock<String> = OnceLock::new();
-        SPRITE_FOR_CSP
-            .get_or_init(|| SPRITE.replacen(r#" style="position:absolute""#, r#" display="none""#, 1))
-            .as_str()
+        // The generated sprite carries class `sprite` (taken out of the flow by base.css), so no
+        // inline style is needed under the CSP.
+        SPRITE
     }
 
     /// URL of the current typeface's web font (preloaded; the other one is never fetched).

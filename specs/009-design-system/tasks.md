@@ -183,15 +183,15 @@ suites green; RTL details correct.
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T064 [P] [US3] axe-core run in `tests/e2e/design/a11y.spec.ts` over every `/design` page in the matrix, zero violations allowed, plus a bounding-box check that every interactive element offers a target of at least 44 × 44 px (axe's own rule checks only 24 px) (D7)
+- [x] T064 [P] [US3] axe-core run in `tests/e2e/design/a11y.spec.ts` over every `/design` page in the matrix, zero violations allowed, plus a bounding-box check that every interactive element offers a target of at least 44 × 44 px (axe's own rule checks only 24 px) (D7)
 - [ ] T065 [P] [US3] Compose semantics tests `android/app/src/androidTest/java/com/manbitna/app/showcase/A11yTest.kt`: every clickable node has an Arabic content description and a ≥ 48 dp touch target (D7)
-- [ ] T066 [P] [US3] Text-scale tests: Playwright at 200% zoom for the attendance and notice pages (`tests/e2e/design/text-scale.spec.ts`) and Paparazzi at font scale 2.0 (`android/.../showcase/TextScaleTest.kt`), with no clipped text (D8)
-- [ ] T067 [P] [US3] Greyscale snapshot test `tests/e2e/design/greyscale.spec.ts` (CSS filter) for status chips and the attendance control (D10)
+- [ ] T066 [P] [US3] Text-scale tests: Playwright at 200% zoom for the attendance, notice and inputs pages (`tests/e2e/design/text-scale.spec.ts`) and Paparazzi at font scale 2.0 (`android/.../showcase/TextScaleTest.kt`), with no clipped text (D8) (web done; Android pending SDK)
+- [x] T067 [P] [US3] Greyscale snapshot test `tests/e2e/design/greyscale.spec.ts` (CSS filter) for status chips and the attendance control (D10)
 
 ### Implementation for User Story 3
 
-- [ ] T068 [US3] Fix every finding from T064–T067 in the affected component files under `crates/app/templates/components/`, `static/css/components/` and `android/app/src/main/java/com/manbitna/app/ui/components/`
-- [ ] T069 [US3] Write the manual TalkBack (Arabic) checklist for the register and a notice in `specs/009-design-system/checklists/talkback.md` (D9)
+- [ ] T068 [US3] Fix every finding from T064–T067 in the affected component files under `crates/app/templates/components/`, `static/css/components/` and `android/app/src/main/java/com/manbitna/app/ui/components/` (web done; Android pending SDK)
+- [x] T069 [US3] Write the manual TalkBack (Arabic) checklist for the register and a notice in `specs/009-design-system/checklists/talkback.md` (D9)
 
 **Checkpoint**: the accessibility suites are green on both clients.
 
@@ -246,11 +246,11 @@ one master.
 
 ### Tests for User Story 6 ⚠️
 
-- [ ] T078 [P] [US6] Playwright print-media test `tests/e2e/design/print.spec.ts`: a receipt renders light, with the school's digits, "نسخة" on reprint, minimum 9 pt text and no interactive controls (D14)
+- [x] T078 [P] [US6] Playwright print-media test `tests/e2e/design/print.spec.ts`: a receipt renders light, with the school's digits, "نسخة" on reprint, minimum 9 pt text and no interactive controls (D14)
 
 ### Implementation for User Story 6
 
-- [ ] T079 [US6] Printable document (#32) macro `crates/app/templates/components/document.html` and print stylesheet `static/css/print.css` (`@page` A4/A5, 15 mm margins, LTR isolates for numbers and references)
+- [x] T079 [US6] Printable document (#32) macro `crates/app/templates/components/document.html` and print stylesheet `static/css/print.css` (`@page` A4/A5, 15 mm margins, LTR isolates for numbers and references)
 - [ ] T080 [US6] Android print entry point `android/.../ui/components/PrintDocument.kt`, opening the web document through the Android print framework
 
 **Checkpoint**: receipts print correctly for both fixture schools.
@@ -259,8 +259,8 @@ one master.
 
 ## Phase 9: Polish & Cross-Cutting Concerns
 
-- [ ] T081 [P] Budget report `tools/tokens/src/budget.rs`: CSS ≤ 25 KB gzip, each font ≤ 100 KB, sprite ≤ 15 KB, page JS ≤ 30 KB; fails CI when over (D13)
-- [ ] T082 [P] Nightly CI job running the visual and a11y suites for all eight palettes in `.github/workflows/design-nightly.yml` (research R8)
+- [x] T081 [P] Budget report `tools/tokens/src/budget.rs`: CSS ≤ 25 KB gzip, each font ≤ 100 KB, sprite ≤ 15 KB, page JS ≤ 30 KB; fails CI when over (D13). Page JS is computed from the scripts each `/design` page template references, not from a manifest
+- [x] T082 [P] Nightly CI job running the visual and a11y suites for all eight palettes in `.github/workflows/design-nightly.yml` (research R8)
 - [ ] T083 Arabic-speaking staff review of `/design` in both typefaces, with findings fixed and recorded in `specs/009-design-system/checklists/arabic-review.md` (D16, SC-006)
 - [ ] T084 Re-render `design/reference-snapshot/index.html` (components, dark mode, school look), republish it to the founder's review page and retire the outdated proposal page
 - [ ] T085 Run every scenario of `specs/009-design-system/quickstart.md` (D1–D16) and record the results in `specs/009-design-system/checklists/validation.md`

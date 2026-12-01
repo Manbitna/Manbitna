@@ -1,0 +1,20 @@
+{% extends "layouts/base.html" %}
+{% import "components/document.html" as doc %}
+{% block head %}<link rel="stylesheet" href="/css/design.css"><link rel="stylesheet" href="/css/design-components.css">{% endblock %}
+{% block content %}
+{% include "design/_chrome.html" %}
+<div class="ref-page">
+  <h1 class="t-display no-print">مستند للطباعة</h1>
+  <p class="t-body no-print">إيصال بهوية المدرسة وخطها، يُطبع دائمًا بالألوان الفاتحة ويبقى مقروءًا بالأبيض والأسود: لا يعتمد على اللون، والنصوص لا تقلّ عن 9 نقاط، والخطوط لا تقلّ عن نصف نقطة، ولا أزرار فيه. الأرقام والمراجع معزولة من اليسار إلى اليمين. اطبع الصفحة (<bdi class="ltr">Ctrl+P</bdi>) لترى النتيجة: صفحة A4 ثم صفحة A5.</p>
+
+  <section id="receipt-sidr" aria-labelledby="receipt-sidr-h">
+    <h2 class="t-title no-print" id="receipt-sidr-h">إيصال مدرسة السدر · أرقام غربية · A4 <span class="t-caption">#32</span></h2>
+    <div class="demo" data-demo="receipt-sidr">{% call doc::document("receipt", sidr) %}{% endcall %}</div>
+  </section>
+
+  <section id="receipt-nour" aria-labelledby="receipt-nour-h">
+    <h2 class="t-title no-print" id="receipt-nour-h">إيصال مدرسة النور · أرقام هندية · A5 · نسخة <span class="t-caption">#32</span></h2>
+    <div class="demo" data-demo="receipt-nour">{% call doc::document("receipt", nour) %}{% endcall %}</div>
+  </section>
+</div>
+{% endblock %}

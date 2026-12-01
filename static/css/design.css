@@ -28,8 +28,15 @@
   .ref-nav a {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     min-block-size: var(--mb-target);
+    min-inline-size: var(--mb-target);
+    padding-inline: var(--mb-space-1);
+    color: var(--mb-fg);
     font-weight: var(--mb-body-strong-weight);
+    text-decoration: underline;
+    text-decoration-thickness: var(--mb-hair);
+    text-underline-offset: 4px;
   }
 
   .ref-switches {
@@ -416,8 +423,7 @@
     transition: transform var(--mb-dur-base) var(--mb-ease), background-color var(--mb-dur-base) var(--mb-ease);
   }
 
-  .motion:hover,
-  .motion:focus {
+  .motion:hover {
     background-color: var(--mb-main);
     transform: scale(1.4);
   }

@@ -1,0 +1,63 @@
+{# Printable document #32 (feature 009 T079): receipts, statements, month-end outputs.
+   `kind` names the document (`receipt`) and is only a hook for styles and tests; `d` is a
+   ui::DocumentData. Layout: the school's mark and name at the top start; the title, reprint mark
+   and number at the top end; the details list (#30); a table with totals; the footer with the
+   school's contact and the small Manbitna endorsement.
+   Print rules live in static/css/print.css: light tokens only, A4 or A5 with 15 mm margins,
+   9 pt minimum text, 0.5 pt minimum lines, no controls, legible in greyscale (nothing is carried by
+   colour: the reprint mark is a word in a frame). Numbers and references are LTR isolates; the
+   caller adds LRM after Arabic-Indic digit groups (arabic::bidi::lrm_after_digit_groups). #}
+{% import "components/brand.html" as brand %}
+
+{% macro document(kind, d) %}
+<article class="doc" data-kind="{{ kind }}" data-size="{{ d.size }}" aria-label="{{ d.title }}">
+  <header class="doc-head">
+    <div class="doc-school">
+      {% if d.logo_url.is_empty() %}{% call brand::mark("school", 48) %}{% endcall %}{% else %}{% call brand::mark("logo", 48, "", d.logo_url) %}{% endcall %}{% endif %}
+      <span class="doc-school-name">{{ d.school_name }}</span>
+    </div>
+    <div class="doc-id">
+      <h2 class="doc-title">{{ d.title }}</h2>
+      {% if !d.reprint.is_empty() %}<p class="doc-reprint">{{ d.reprint }}</p>{% endif %}
+      <p class="doc-number"><span class="doc-number-label">{{ d.number_label }}</span> <bdi class="ltr">{{ d.number }}</bdi></p>
+    </div>
+  </header>
+
+  <dl class="doc-details">
+    {% for r in d.details %}
+    <div class="doc-details-row"><dt>{{ r.label }}</dt><dd>{% if r.ltr %}<bdi class="ltr">{{ r.value }}</bdi>{% else %}{{ r.value }}{% endif %}</dd></div>
+    {% endfor %}
+  </dl>
+
+  <table class="doc-table">
+    <caption class="visually-hidden">{{ d.table_caption }}</caption>
+    <thead>
+      <tr>
+        {% for c in d.columns %}<th scope="col" class="{% if c.numeric %}is-num{% endif %}">{{ c.label }}</th>{% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in d.rows %}
+      <tr>
+        {% for cell in r.cells %}<td class="{% if d.columns[loop.index0].numeric %}is-num{% endif %}">{% if cell.ltr %}<bdi class="ltr">{{ cell.text }}</bdi>{% else %}{{ cell.text }}{% endif %}</td>{% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      {% for t in d.totals %}
+      <tr{% if t.grand %} class="doc-grand"{% endif %}>
+        <th scope="row" colspan="{{ d.columns.len() - 1 }}">{{ t.label }}</th>
+        <td class="is-num"><bdi class="ltr">{{ t.value }}</bdi></td>
+      </tr>
+      {% endfor %}
+    </tfoot>
+  </table>
+
+  <footer class="doc-foot">
+    <ul class="doc-contact">
+      {% for r in d.contact %}<li><span class="doc-contact-label">{{ r.label }}</span> {% if r.ltr %}<bdi class="ltr">{{ r.value }}</bdi>{% else %}{{ r.value }}{% endif %}</li>{% endfor %}
+    </ul>
+    <p class="doc-endorsement">{% call brand::mark("manbitna", 16) %}{% endcall %}<span>{{ d.endorsement }}</span></p>
+  </footer>
+</article>
+{% endmacro %}

@@ -248,6 +248,17 @@
   .ltr {
     direction: ltr;
     unicode-bidi: isolate;
+    /* A long email or reference wraps in a narrow line (200% zoom) instead of running past it. */
+    overflow-wrap: anywhere;
+  }
+
+  /* The inline icon sprite (static/icons.svg): out of the flow on screen and in print, so it never
+     adds a line or a page (a style attribute would be blocked by the CSP). */
+  .sprite {
+    position: absolute;
+    inline-size: 0;
+    block-size: 0;
+    overflow: hidden;
   }
 
   .visually-hidden {

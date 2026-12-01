@@ -228,7 +228,7 @@ pub fn load_icons(root: &Path, tokens: &Tokens) -> Result<Vec<(Icon, Svg)>, Stri
 /// `static/icons.svg`: one `<symbol id="i-<name>">` per icon.
 pub fn sprite(icons: &[(Icon, Svg)]) -> String {
     let mut s = format!("<!-- {GENERATED_HEADER} -->\n");
-    s.push_str("<svg xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" width=\"0\" height=\"0\" style=\"position:absolute\">\n");
+    s.push_str("<svg xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" width=\"0\" height=\"0\" class=\"sprite\">\n");
     for (icon, svg) in icons {
         s.push_str(&format!(
             "<symbol id=\"i-{}\" viewBox=\"0 0 24 24\" data-mirror=\"{}\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"{ICON_STROKE}\" stroke-linecap=\"round\" stroke-linejoin=\"round\">",

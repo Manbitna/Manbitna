@@ -80,8 +80,9 @@ fn foundations(ctx: &Context) -> Result<Vec<(String, String)>, String> {
     for name in TYPE_ORDER {
         let s = t.type_step(name)?;
         let k = kebab(name);
-        v.push(d(&format!("--mb-{k}-size"), format!("{}px", s.size)));
-        v.push(d(&format!("--mb-{k}-line"), format!("{}px", s.line)));
+        // rem, so the browser's text-size setting scales type (009 FR-031); 1rem = 16px by default.
+        v.push(d(&format!("--mb-{k}-size"), rem(s.size)));
+        v.push(d(&format!("--mb-{k}-line"), rem(s.line)));
         v.push(d(&format!("--mb-{k}-weight"), s.weight.to_string()));
     }
     for (n, val) in t.space_steps() {
@@ -181,4 +182,13 @@ pub fn generate(ctx: &Context) -> Result<String, String> {
 
     let _ = writeln!(o, "}}");
     Ok(o)
+}
+
+/// Pixels at the default 16px root size, written as rem with no trailing zeros (e.g. 23 -> 1.4375rem).
+fn rem(px: impl Into<f64>) -> String {
+    let v = px.into() / 16.0;
+    let mut t = format!("{v:.4}");
+    while t.ends_with('0') { t.pop(); }
+    if t.ends_with('.') { t.pop(); }
+    format!("{t}rem")
 }

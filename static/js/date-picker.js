@@ -154,7 +154,9 @@
         const inRange = range && from && to && cmp(v, from) > 0 && cmp(v, to) < 0;
         const main = mode === 'hijri' ? hij({ day: 'numeric' }).format(dt) : fmt('', { day: 'numeric' }).format(dt);
         const kids = [el('span', { class: 'cal-d', text: main })];
-        if (mode === 'both') kids.push(el('span', { class: 'cal-h', text: hij({ day: 'numeric' }).format(dt) }));
+        // The Hijri day is painted by CSS from data-h, so the button's text is only the Gregorian day,
+        // which the aria-label (full Gregorian and Hijri date) contains (WCAG 2.5.3 label in name).
+        if (mode === 'both') kids.push(el('span', { class: 'cal-h', 'aria-hidden': 'true', 'data-h': hij({ day: 'numeric' }).format(dt) }));
         grid.append(el('button', {
           type: 'button', class: 'cal-day', 'data-d': day,
           'data-weekend': weekend.has(dt.getUTCDay()) ? 'true' : null,
@@ -162,7 +164,11 @@
           'data-in-range': inRange ? 'true' : null,
           'aria-pressed': sel ? 'true' : 'false',
           'aria-current': same(v, T) ? 'date' : null,
-          'aria-label': fmt('', { dateStyle: 'full' }).format(dt) + (mode === 'both' ? ' – ' + hij({ dateStyle: 'long' }).format(dt) : ''),
+          // The name always contains the visible day (WCAG 2.5.3): the Hijri date leads in Hijri mode,
+          // where the visible number is the Hijri day.
+          'aria-label': mode === 'hijri'
+            ? hij({ dateStyle: 'full' }).format(dt) + ' – ' + fmt('', { dateStyle: 'full' }).format(dt)
+            : fmt('', { dateStyle: 'full' }).format(dt) + (mode === 'both' ? ' – ' + hij({ dateStyle: 'long' }).format(dt) : ''),
           tabindex: day === active ? '0' : '-1',
         }, kids));
       }

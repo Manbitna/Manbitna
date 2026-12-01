@@ -291,7 +291,8 @@ and check identity, digits and legibility.
 
 - **FR-030**: Text MUST meet 4.5:1 contrast (3:1 for large text and for control boundaries and
   icons); focus MUST be visible; touch targets MUST be at least 44 px on the web and 48 dp on
-  Android; no information may rely on colour alone.
+  Android, except links inside a sentence (the WCAG 2.5.8 inline exception); no information may
+  rely on colour alone.
 - **FR-031**: All screens MUST remain usable with system text size up to 200% and MUST expose
   Arabic labels, roles and states to screen readers.
 

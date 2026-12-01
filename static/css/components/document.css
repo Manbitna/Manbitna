@@ -1,0 +1,183 @@
+/* Printable document #32 (feature 009 T079): the layout of a receipt or statement, as a paper
+   preview on screen and as the page itself in print (print.css removes the frame and sets the
+   page size). Sizes are in pt because paper is the medium: nothing is below 9 pt and no line is
+   thinner than 0.5 pt (1 px = 0.75 pt). Colours come from tokens, which print.css forces light.
+   Nothing is carried by colour alone. Logical properties only: the school's mark sits at the
+   start edge, the title and number at the end edge. */
+.doc {
+  display: grid;
+  gap: 14pt;
+  inline-size: 100%;
+  max-inline-size: 210mm;
+  margin-inline: auto;
+  padding: 15mm;
+  background-color: var(--mb-bg);
+  color: var(--mb-fg);
+  border: var(--mb-hair) solid var(--mb-line);
+  font-size: 10.5pt;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  page: a4;
+}
+
+.doc[data-size="a5"] {
+  max-inline-size: 148mm;
+  page: a5;
+}
+
+.doc-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8pt 16pt;
+  padding-block-end: 10pt;
+  border-block-end: var(--mb-hair) solid var(--mb-fg);
+}
+
+.doc-school {
+  display: flex;
+  align-items: center;
+  gap: 8pt;
+}
+
+.doc-school-name {
+  font-size: 13pt;
+  font-weight: var(--mb-body-strong-weight);
+}
+
+.doc-id {
+  display: grid;
+  justify-items: end;
+  gap: 2pt;
+  text-align: end;
+}
+
+.doc-title {
+  font-size: 16pt;
+  line-height: 1.3;
+  font-weight: var(--mb-title-weight);
+}
+
+/* The reprint mark: a word in a frame, so it survives a black-and-white printer. */
+.doc-reprint {
+  padding-block: 1pt;
+  padding-inline: 8pt;
+  border: 1.5pt solid var(--mb-fg);
+  font-size: 11pt;
+  font-weight: var(--mb-body-strong-weight);
+}
+
+.doc-number {
+  color: var(--mb-fg);
+}
+
+.doc-number-label {
+  color: var(--mb-fg2);
+}
+
+.doc-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4pt 24pt;
+}
+
+.doc[data-size="a5"] .doc-details {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.doc-details-row {
+  display: grid;
+  grid-template-columns: minmax(0, 9em) minmax(0, 1fr);
+  gap: 8pt;
+  padding-block: 3pt;
+  border-block-end: var(--mb-hair) solid var(--mb-line);
+}
+
+.doc-details dt {
+  color: var(--mb-fg2);
+}
+
+.doc-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.doc-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+.doc-table th,
+.doc-table td {
+  padding-block: 4pt;
+  padding-inline: 6pt;
+  text-align: start;
+  vertical-align: top;
+  border-block-end: var(--mb-hair) solid var(--mb-stone);
+}
+
+.doc-table thead th {
+  border-block-end: var(--mb-hair) solid var(--mb-fg);
+  font-weight: var(--mb-body-strong-weight);
+}
+
+.doc-table .is-num {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.doc-table tfoot th {
+  font-weight: var(--mb-body-weight);
+  text-align: end;
+}
+
+.doc-table .doc-grand th,
+.doc-table .doc-grand td {
+  border-block-start: 1.5pt solid var(--mb-fg);
+  font-weight: var(--mb-body-strong-weight);
+}
+
+.doc-table tr {
+  break-inside: avoid;
+}
+
+.doc-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 6pt 16pt;
+  padding-block-start: 8pt;
+  border-block-start: var(--mb-hair) solid var(--mb-stone);
+  font-size: 9pt;
+  line-height: 1.5;
+}
+
+.doc-contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2pt 14pt;
+}
+
+.doc-contact-label {
+  color: var(--mb-fg2);
+}
+
+.doc-endorsement {
+  display: inline-flex;
+  align-items: center;
+  gap: 4pt;
+  color: var(--mb-fg2);
+}
+
+/* A phone shows the paper preview without the paper margins. */
+@media screen and (width < 600px) {
+  .doc {
+    padding: var(--mb-space-4);
+  }
+
+  .doc-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

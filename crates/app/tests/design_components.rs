@@ -25,7 +25,7 @@ fn on() -> Config {
     }
 }
 
-const GROUPS: [&str; 5] = ["attendance", "navigation", "content", "messages", "feedback"];
+const GROUPS: [&str; 6] = ["attendance", "navigation", "content", "messages", "feedback", "document"];
 
 async fn page(group: &str) -> String {
     let (status, html) = get(on(), &format!("/design/components/{group}")).await;
@@ -168,4 +168,27 @@ async fn notices_show_the_acknowledgement_block_in_each_state() {
     assert!(html.contains(r#"dir="auto">Merci beaucoup"#));
     assert!(html.contains(r#"aria-label="إرسال""#));
     assert!(html.contains(r#"for="composer-body""#));
+}
+
+// --- #32 printable document (T079) ---------------------------------------------------------------
+
+#[tokio::test]
+async fn the_layout_links_the_print_stylesheet_for_print_only() {
+    let html = page("document").await;
+    assert!(html.contains(r#"<link rel="stylesheet" href="/css/print.css" media="print">"#));
+}
+
+#[tokio::test]
+async fn the_document_marks_the_reprint_and_isolates_numbers_in_their_digit_system() {
+    let html = page("document").await;
+    // Two receipts: the Sidr original (A4, Western digits) and the Nour reprint (A5, Arabic-Indic).
+    assert_eq!(html.matches(r#"<article class="doc""#).count(), 2);
+    assert_eq!(html.matches(r#"class="doc-reprint""#).count(), 1, "only the reprint is marked");
+    assert!(html.contains(r#"data-size="a4""#) && html.contains(r#"data-size="a5""#));
+    assert!(html.contains(r#"<bdi class="ltr">R-2026-000142</bdi>"#));
+    // Arabic-Indic digit groups carry the LRM of crates/arabic: "+٢١٣‎ ٥٥٥‎ ٠٤‎ ٠٥‎ ٠٦".
+    assert!(html.contains("+٢١٣\u{200E} ٥٥٥\u{200E} ٠٤\u{200E} ٠٥\u{200E} ٠٦"));
+    // The document has no interactive control of its own.
+    let doc = &html[html.find(r#"<article class="doc""#).unwrap()..];
+    assert!(!doc.contains("<button") && !doc.contains("<input") && !doc.contains("<select"));
 }

@@ -44,7 +44,9 @@
 .btn[data-variant="quiet"] {
   --btn-bg: transparent;
   --btn-fg: var(--mb-main-text);
-  --btn-bg-on: var(--mb-surface);
+  /* main_text is guaranteed 4.5:1 on the page only (tokens check), so a quiet button changes no
+     fill on hover or press; the underline below is its feedback. */
+  --btn-bg-on: transparent;
 }
 
 .btn[data-variant="danger"] {
@@ -90,6 +92,8 @@
 
 /* Quiet buttons underline their label on hover and focus. */
 .btn[data-variant="quiet"]:focus-visible .btn-label,
+.btn[data-variant="quiet"]:active:not(:disabled, [aria-disabled="true"]) .btn-label,
+[data-force~="pressed"] .btn[data-variant="quiet"] .btn-label,
 [data-force~="hover"] .btn[data-variant="quiet"] .btn-label,
 [data-force~="focus"] .btn[data-variant="quiet"] .btn-label {
   text-decoration: underline;

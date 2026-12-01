@@ -210,3 +210,35 @@
 .att-toolbar {
   padding-block: var(--mb-space-2);
 }
+
+/* Narrow lines (a 320 px phone, or a larger phone at 200% zoom): the four marks drop under the
+   name as separate 44 px buttons, in one row and then in two rows of two. A register stays usable
+   at 200% with no sideways scroll. The single row above is kept from 340 px up. */
+@media (width < 340px) {
+  .att {
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: var(--mb-space-2);
+    padding-block: var(--mb-space-2);
+  }
+
+  .att-marks {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(var(--mb-target), 1fr));
+    gap: var(--mb-space-1);
+  }
+
+  .att-seg,
+  .att-seg:first-child,
+  .att-seg:last-child {
+    min-inline-size: 0;
+    margin-inline-start: 0;
+    border-radius: var(--mb-radius-control);
+  }
+}
+
+@media (width < 260px) {
+  .att-marks {
+    grid-template-columns: repeat(2, minmax(var(--mb-target), 1fr));
+  }
+}

@@ -4,7 +4,9 @@
 //! - `derive`: writes derived palette values into `design/catalog.json`
 //! - `build`: writes the CSS, Rust, Kotlin and icon outputs
 //! - `verify`: fails when a generated file differs from a fresh build (CI)
+//! - `budget`: fails when CSS, a font, the icon sprite or a page's JavaScript is over budget
 
+pub mod budget;
 pub mod check;
 pub mod colour;
 pub mod derive;

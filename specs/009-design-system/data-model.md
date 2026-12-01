@@ -28,7 +28,7 @@ entries a school uses (feature 001) and a person's appearance choice.
 |---|---|
 | `main_pressed` | Main, 8% lower OKLCH lightness |
 | `main_tint` | Main at 10% over the page; selected rows, focus backgrounds |
-| `main_text` | Main, used as text on the page (links and quiet buttons); ≥ 4.5:1 or darkened/lightened until it is |
+| `main_text` | Main, used as text (links and quiet buttons); ≥ 4.5:1 on the page, `surface` and `raised` (panels, dialogs, sheets), darkened or lightened until it is |
 
 **Launch values**: research R2 table (eight palettes, all checks passing).
 

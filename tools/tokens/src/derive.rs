@@ -19,7 +19,7 @@ pub const SECOND_UI_STEP: f64 = 0.005;
 pub const DARK_MAIN_TARGET: f64 = 3.0;
 /// Lightness step (OKLCH L) when lightening dark-mode colours.
 pub const DARK_STEP: f64 = 0.004;
-/// `main_text` must reach this contrast on the page (WCAG AA text).
+/// `main_text` must reach this contrast on every surface it is drawn on (WCAG AA text).
 pub const TEXT_TARGET: f64 = 4.5;
 /// Lightness step when adjusting `main_text`.
 pub const TEXT_STEP: f64 = 0.005;
@@ -79,13 +79,21 @@ pub struct Roles {
     pub on_main: String,
 }
 
-/// Computes `main_pressed`, `main_tint` and `main_text` for one mode (data-model.md).
+/// Computes `main_pressed`, `main_tint` and `main_text` for one mode, with `main_text` checked on
+/// the page only. See [`roles_on`].
 pub fn roles(main: Rgb, second: Rgb, second_ui: Rgb, page: Rgb, on_main: Rgb, mode: Mode) -> Roles {
+    roles_on(main, second, second_ui, page, on_main, mode, &[page])
+}
+
+/// Computes `main_pressed`, `main_tint` and `main_text` for one mode (data-model.md). `main_text` is
+/// shifted until it reaches [`TEXT_TARGET`] on every one of `text_on` (page, surface and raised
+/// surface: links and quiet buttons appear in panels, dialogs and sheets too).
+pub fn roles_on(main: Rgb, second: Rgb, second_ui: Rgb, page: Rgb, on_main: Rgb, mode: Mode, text_on: &[Rgb]) -> Roles {
     let k = rgb_to_oklch(main);
     let pressed = colour::oklch_to_rgb(colour::Oklch { l: k.l * PRESSED_FACTOR, ..k });
     let tint = blend(main, page, TINT_ALPHA);
     let dir = if mode == Mode::Light { -1.0 } else { 1.0 };
-    let text = shift_until(main, dir, TEXT_STEP, |c| contrast(c, page) >= TEXT_TARGET);
+    let text = shift_until(main, dir, TEXT_STEP, |c| text_on.iter().all(|&bg| contrast(c, bg) >= TEXT_TARGET));
     Roles {
         main: to_hex(main),
         main_pressed: to_hex(pressed),
@@ -108,6 +116,15 @@ fn rgb(s: &str, what: &str) -> Result<Rgb, String> {
     parse_hex(s).ok_or_else(|| format!("{what}: `{s}` is not #RRGGBB"))
 }
 
+/// The surfaces `main_text` must be readable on: page, surface and raised surface.
+pub fn text_surfaces(tokens: &Tokens, m: Mode) -> Result<[Rgb; 3], String> {
+    Ok([
+        rgb(tokens.colour("bg")?.get(m), "colour.bg")?,
+        rgb(tokens.colour("surface")?.get(m), "colour.surface")?,
+        rgb(tokens.colour("raised")?.get(m), "colour.raised")?,
+    ])
+}
+
 /// Resolves a catalog palette (stored values plus computed roles).
 pub fn resolve(p: &crate::model::Palette, tokens: &Tokens) -> Result<Resolved, String> {
     let mut out = Vec::new();
@@ -115,8 +132,9 @@ pub fn resolve(p: &crate::model::Palette, tokens: &Tokens) -> Result<Resolved, S
         let c = p.mode(m);
         let page = rgb(tokens.colour("bg")?.get(m), "colour.bg")?;
         let on_main = rgb(tokens.colour("on_main")?.get(m), "colour.on_main")?;
+        let surfaces = text_surfaces(tokens, m)?;
         let w = |s: &str, f: &str| rgb(s, &format!("palette {} {}.{f}", p.id, m.name()));
-        out.push(roles(w(&c.main, "main")?, w(&c.second, "second")?, w(&c.second_ui, "second_ui")?, page, on_main, m));
+        out.push(roles_on(w(&c.main, "main")?, w(&c.second, "second")?, w(&c.second_ui, "second_ui")?, page, on_main, m, &surfaces));
     }
     let dark = out.pop().unwrap();
     let light = out.pop().unwrap();
@@ -130,7 +148,8 @@ pub fn resolve_ink(tokens: &Tokens) -> Result<Resolved, String> {
     for m in Mode::BOTH {
         let ink = rgb(tokens.colour("ink")?.get(m), "colour.ink")?;
         let page = rgb(tokens.colour("bg")?.get(m), "colour.bg")?;
-        out.push(roles(ink, ink, ink, page, page, m));
+        let surfaces = text_surfaces(tokens, m)?;
+        out.push(roles_on(ink, ink, ink, page, page, m, &surfaces));
     }
     let dark = out.pop().unwrap();
     let light = out.pop().unwrap();

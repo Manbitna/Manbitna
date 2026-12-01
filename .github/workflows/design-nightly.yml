@@ -1,0 +1,53 @@
+name: design-nightly
+
+# Nightly accessibility and behaviour suites over the whole matrix (feature 009 T082, research R8):
+# both typefaces x light and dark x all eight launch palettes of design/catalog.json
+# (FULL_MATRIX=1; the per-push job in ci.yml runs two combinations to stay fast).
+#
+# Pixel comparisons stay with the per-push job (two combinations, VISUAL=1 in ci.yml): baselines
+# for the full matrix would add hundreds of images to the repository for little extra safety,
+# since every palette goes through the same CSS and is checked here by axe, target sizes, 200% zoom,
+# greyscale and print. So VISUAL is unset and screenshots are skipped in this job.
+#
+# Runs in the official Playwright container, as ci.yml does; it has no C toolchain or Rust, which
+# the devserver started by playwright.config.ts needs.
+
+on:
+  schedule:
+    - cron: "23 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: design-nightly
+  cancel-in-progress: true
+
+jobs:
+  full-matrix:
+    name: accessibility and behaviour suites, all palettes
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble
+    env:
+      FULL_MATRIX: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: C toolchain for Rust (not in the Playwright image)
+        run: apt-get update && apt-get install -y --no-install-recommends build-essential
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: npm ci
+      - name: Accessibility suites (axe, 44 px targets, 200% zoom, greyscale)
+        run: npx playwright test --trace off a11y text-scale greyscale
+      - name: Behaviour specs (components, print, school look, foundations)
+        run: npx playwright test --trace off components- print school-look foundations
+      - name: Test results (failures)
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: design-nightly-results
+          path: test-results/
+          if-no-files-found: ignore

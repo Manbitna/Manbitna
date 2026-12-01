@@ -16,9 +16,12 @@ use axum::routing::get;
 use super::{SwitchesView, page, parse, switches_view};
 use crate::Config;
 use crate::layout::Layout;
+use arabic::bidi::lrm_after_digit_groups;
+use arabic::digits::{DigitSystem, format_grouped, localise_digits};
+
 use crate::ui::{
-    AttendanceWords, Cell, Column, Detail, HeaderAction, Membership, Message, NavItem, NoticeDetail,
-    NoticeItem, Switcher, Tab, TableRow, badge_text,
+    AttendanceWords, Cell, Column, Detail, DocTotal, DocumentData, HeaderAction, Membership,
+    Message, NavItem, NoticeDetail, NoticeItem, Switcher, Tab, TableRow, badge_text,
 };
 
 /// The routes of this module, merged into the `/design` router.
@@ -29,6 +32,7 @@ pub fn routes() -> Router<Config> {
         .route("/design/components/content", get(content))
         .route("/design/components/messages", get(messages))
         .route("/design/components/feedback", get(feedback))
+        .route("/design/components/document", get(document))
 }
 
 fn s(v: &str) -> String {
@@ -308,6 +312,78 @@ fn thread() -> Vec<Message> {
     ]
 }
 
+/// A receipt of a fictional school (#32). `digits` is the school's digit system: the amounts, the
+/// number and the phone follow it, and every left-to-right value gets the LRM rule of
+/// `crates/arabic` so Arabic-Indic digit groups keep their order inside the isolate.
+struct ReceiptFacts {
+    digits: DigitSystem,
+    size: &'static str,
+    school: &'static str,
+    number: &'static str,
+    reprint: bool,
+    pupil: &'static str,
+    group: &'static str,
+    phone: &'static str,
+    email: &'static str,
+}
+
+fn receipt(f: &ReceiptFacts) -> DocumentData {
+    let digits = f.digits;
+    let n = |v: &str| localise_digits(v, digits);
+    let ltr = |v: &str| lrm_after_digit_groups(&localise_digits(v, digits));
+    let amount = |v: i64| lrm_after_digit_groups(&format_grouped(v, digits));
+    let d = |label: &str, value: String, is_ltr: bool| Detail {
+        label: s(label),
+        value,
+        ltr: is_ltr,
+    };
+    let cell = |t: String, is_ltr: bool| Cell { text: t, ltr: is_ltr };
+    let row = |item: &str, period: String, value: i64| TableRow {
+        cells: vec![cell(s(item), false), cell(period, false), cell(amount(value), true)],
+        ..TableRow::default()
+    };
+    let col = |label: &str, numeric: bool| Column {
+        label: s(label),
+        numeric,
+        ..Column::default()
+    };
+    DocumentData {
+        size: f.size,
+        school_name: s(f.school),
+        title: s("إيصال دفع"),
+        number_label: s("رقم الإيصال"),
+        number: ltr(f.number),
+        reprint: if f.reprint { s("نسخة") } else { String::new() },
+        details: vec![
+            d("التلميذ", s(f.pupil), false),
+            d("الفوج", s(f.group), false),
+            d("تاريخ الدفع", n("15 سبتمبر 2026"), false),
+            d("طريقة الدفع", s("نقدًا"), false),
+        ],
+        table_caption: s("بنود الإيصال"),
+        columns: vec![col("البند", false), col("الفترة", false), col("المبلغ (دج)", true)],
+        rows: vec![
+            row("رسوم التمدرس · القسط الأول", n("سبتمبر – نوفمبر 2026"), 12_500),
+            row("النقل المدرسي", n("سبتمبر – نوفمبر 2026"), 3_000),
+        ],
+        totals: vec![
+            DocTotal {
+                label: s("المجموع"),
+                value: amount(15_500),
+                grand: false,
+            },
+            DocTotal {
+                label: s("المبلغ المدفوع"),
+                value: amount(15_500),
+                grand: true,
+            },
+        ],
+        contact: vec![d("الهاتف", ltr(f.phone), true), d("البريد", s(f.email), true)],
+        endorsement: s("صدر عن مَنبِتنا"),
+        ..DocumentData::default()
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Pages
 
@@ -361,6 +437,17 @@ struct MessagesPage {
 struct FeedbackPage {
     layout: Layout,
     sw: SwitchesView,
+}
+
+#[derive(Template)]
+#[template(path = "design/components/document.html")]
+struct DocumentPage {
+    layout: Layout,
+    sw: SwitchesView,
+    /// Sidr: Western digits, A4, the original.
+    sidr: DocumentData,
+    /// Nour: Arabic-Indic digits, A5, a reprint.
+    nour: DocumentData,
 }
 
 type Q = Query<HashMap<String, String>>;
@@ -446,6 +533,38 @@ async fn feedback(State(c): State<Config>, Query(q): Q) -> Response {
         parse(&q).map(|sw| FeedbackPage {
             layout: sw.layout("التغذية الراجعة", (c.nonce)()),
             sw: switches_view("/design/components/feedback", &sw),
+        }),
+        |t| t.render(),
+    )
+}
+
+async fn document(State(c): State<Config>, Query(q): Q) -> Response {
+    page(
+        parse(&q).map(|sw| DocumentPage {
+            layout: sw.layout("مستند للطباعة", (c.nonce)()),
+            sw: switches_view("/design/components/document", &sw),
+            sidr: receipt(&ReceiptFacts {
+                digits: DigitSystem::Latn,
+                size: "a4",
+                school: "مدرسة السدر",
+                number: "R-2026-000142",
+                reprint: false,
+                pupil: "أمين بن علي",
+                group: "الصف الأول أ",
+                phone: "+213 555 01 02 03",
+                email: "contact@sidr-school.example",
+            }),
+            nour: receipt(&ReceiptFacts {
+                digits: DigitSystem::Arab,
+                size: "a5",
+                school: "مدرسة النور الأهلية",
+                number: "R-2026-000207",
+                reprint: true,
+                pupil: "ليلى مرابط",
+                group: "الصف الثاني ب",
+                phone: "+213 555 04 05 06",
+                email: "contact@nour-school.example",
+            }),
         }),
         |t| t.render(),
     )

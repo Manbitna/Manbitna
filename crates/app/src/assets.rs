@@ -95,7 +95,7 @@ mod tests {
     fn default_vars_hold_the_scale() {
         let v = default_vars();
         assert_eq!(var(&v, "space-4"), "16px");
-        assert_eq!(var(&v, "body-size"), "16px");
+        assert_eq!(var(&v, "body-size"), "1rem");
         assert_eq!(var(&v, "dur-fast"), "120ms");
     }
 }

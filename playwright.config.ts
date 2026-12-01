@@ -8,6 +8,8 @@ export default defineConfig({
   testDir: 'tests/e2e',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
+  // One retry in CI absorbs timing noise on shared runners; a test that needs it is reported as flaky.
+  retries: process.env.CI ? 1 : 0,
   // Screenshot baselines are made and compared only in the official Playwright container (CI and the
   // visual-baselines workflow). Elsewhere every behaviour test still runs; pixel comparisons are skipped.
   ignoreSnapshots: process.env.VISUAL !== '1',

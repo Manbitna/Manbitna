@@ -33,8 +33,8 @@
       {%- endfor %}
     </span>
   </fieldset>
-  <section class="brand-preview" aria-labelledby="brand-preview-h" data-preview>
-    <h2 class="field-label" id="brand-preview-h">{{ b.text.preview_label }}</h2>
+  <div class="brand-preview" role="group" aria-label="{{ b.text.preview_label }}" data-preview>
+    <h2 class="field-label">{{ b.text.preview_label }}</h2>
     <div class="pv-head">
       {% call brand::mark("school", 40) %}{% endcall %}
       <span class="pv-name"><span class="t-body-strong">{{ b.text.school_name }}</span><span class="t-small pv-role">{{ b.text.school_role }}</span></span>
@@ -43,7 +43,7 @@
       {% call ui::button(b.text.button, "primary") %}{% endcall %}
       <p class="pv-notice"><span class="pv-dot" aria-hidden="true"></span><span>{{ b.text.notice }}</span></p>
     </div>
-  </section>
+  </div>
   {% call ui::button(b.text.save, "primary", "submit") %}{% endcall %}
 </form>
 {% endmacro %}

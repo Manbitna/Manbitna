@@ -48,7 +48,9 @@
 .btn[data-variant="quiet"] {
   --btn-bg: transparent;
   --btn-fg: var(--mb-main-text);
-  --btn-bg-on: var(--mb-surface);
+  /* main_text is guaranteed 4.5:1 on the page only (tokens check), so a quiet button changes no
+     fill on hover or press; the underline below is its feedback. */
+  --btn-bg-on: transparent;
 }
 
 .btn[data-variant="danger"] {
@@ -94,6 +96,8 @@
 
 /* Quiet buttons underline their label on hover and focus. */
 .btn[data-variant="quiet"]:focus-visible .btn-label,
+.btn[data-variant="quiet"]:active:not(:disabled, [aria-disabled="true"]) .btn-label,
+[data-force~="pressed"] .btn[data-variant="quiet"] .btn-label,
 [data-force~="hover"] .btn[data-variant="quiet"] .btn-label,
 [data-force~="focus"] .btn[data-variant="quiet"] .btn-label {
   text-decoration: underline;
@@ -446,6 +450,38 @@ li > a:not([class]):active,
 
 .att-toolbar {
   padding-block: var(--mb-space-2);
+}
+
+/* Narrow lines (a 320 px phone, or a larger phone at 200% zoom): the four marks drop under the
+   name as separate 44 px buttons, in one row and then in two rows of two. A register stays usable
+   at 200% with no sideways scroll. The single row above is kept from 340 px up. */
+@media (width < 340px) {
+  .att {
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: var(--mb-space-2);
+    padding-block: var(--mb-space-2);
+  }
+
+  .att-marks {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(var(--mb-target), 1fr));
+    gap: var(--mb-space-1);
+  }
+
+  .att-seg,
+  .att-seg:first-child,
+  .att-seg:last-child {
+    min-inline-size: 0;
+    margin-inline-start: 0;
+    border-radius: var(--mb-radius-control);
+  }
+}
+
+@media (width < 260px) {
+  .att-marks {
+    grid-template-columns: repeat(2, minmax(var(--mb-target), 1fr));
+  }
 }
 }
 
@@ -1365,6 +1401,14 @@ th[aria-sort="descending"] .th-sort {
   text-align: center;
 }
 
+/* The label is the 44 x 44 px target around the 20 px box. */
+.table-check {
+  display: grid;
+  place-items: center;
+  min-inline-size: var(--mb-target);
+  min-block-size: var(--mb-target);
+}
+
 .table input[type="checkbox"] {
   inline-size: 20px;
   block-size: 20px;
@@ -1535,6 +1579,10 @@ th[aria-sort="descending"] .th-sort {
   block-size: 52px;
 }
 
+.cal-h::before {
+  content: attr(data-h);
+}
+
 .cal-h {
   color: var(--mb-fg2);
   font-size: 11px;
@@ -1594,6 +1642,193 @@ th[aria-sort="descending"] .th-sort {
   .cal-grid {
     max-inline-size: calc(7 * var(--mb-target) + 2 * var(--mb-space-3));
     margin-inline: auto;
+  }
+}
+}
+
+/* --- components/document.css --- */
+@layer components {
+/* Printable document #32 (feature 009 T079): the layout of a receipt or statement, as a paper
+   preview on screen and as the page itself in print (print.css removes the frame and sets the
+   page size). Sizes are in pt because paper is the medium: nothing is below 9 pt and no line is
+   thinner than 0.5 pt (1 px = 0.75 pt). Colours come from tokens, which print.css forces light.
+   Nothing is carried by colour alone. Logical properties only: the school's mark sits at the
+   start edge, the title and number at the end edge. */
+.doc {
+  display: grid;
+  gap: 14pt;
+  inline-size: 100%;
+  max-inline-size: 210mm;
+  margin-inline: auto;
+  padding: 15mm;
+  background-color: var(--mb-bg);
+  color: var(--mb-fg);
+  border: var(--mb-hair) solid var(--mb-line);
+  font-size: 10.5pt;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  page: a4;
+}
+
+.doc[data-size="a5"] {
+  max-inline-size: 148mm;
+  page: a5;
+}
+
+.doc-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8pt 16pt;
+  padding-block-end: 10pt;
+  border-block-end: var(--mb-hair) solid var(--mb-fg);
+}
+
+.doc-school {
+  display: flex;
+  align-items: center;
+  gap: 8pt;
+}
+
+.doc-school-name {
+  font-size: 13pt;
+  font-weight: var(--mb-body-strong-weight);
+}
+
+.doc-id {
+  display: grid;
+  justify-items: end;
+  gap: 2pt;
+  text-align: end;
+}
+
+.doc-title {
+  font-size: 16pt;
+  line-height: 1.3;
+  font-weight: var(--mb-title-weight);
+}
+
+/* The reprint mark: a word in a frame, so it survives a black-and-white printer. */
+.doc-reprint {
+  padding-block: 1pt;
+  padding-inline: 8pt;
+  border: 1.5pt solid var(--mb-fg);
+  font-size: 11pt;
+  font-weight: var(--mb-body-strong-weight);
+}
+
+.doc-number {
+  color: var(--mb-fg);
+}
+
+.doc-number-label {
+  color: var(--mb-fg2);
+}
+
+.doc-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4pt 24pt;
+}
+
+.doc[data-size="a5"] .doc-details {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.doc-details-row {
+  display: grid;
+  grid-template-columns: minmax(0, 9em) minmax(0, 1fr);
+  gap: 8pt;
+  padding-block: 3pt;
+  border-block-end: var(--mb-hair) solid var(--mb-line);
+}
+
+.doc-details dt {
+  color: var(--mb-fg2);
+}
+
+.doc-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.doc-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+.doc-table th,
+.doc-table td {
+  padding-block: 4pt;
+  padding-inline: 6pt;
+  text-align: start;
+  vertical-align: top;
+  border-block-end: var(--mb-hair) solid var(--mb-stone);
+}
+
+.doc-table thead th {
+  border-block-end: var(--mb-hair) solid var(--mb-fg);
+  font-weight: var(--mb-body-strong-weight);
+}
+
+.doc-table .is-num {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.doc-table tfoot th {
+  font-weight: var(--mb-body-weight);
+  text-align: end;
+}
+
+.doc-table .doc-grand th,
+.doc-table .doc-grand td {
+  border-block-start: 1.5pt solid var(--mb-fg);
+  font-weight: var(--mb-body-strong-weight);
+}
+
+.doc-table tr {
+  break-inside: avoid;
+}
+
+.doc-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 6pt 16pt;
+  padding-block-start: 8pt;
+  border-block-start: var(--mb-hair) solid var(--mb-stone);
+  font-size: 9pt;
+  line-height: 1.5;
+}
+
+.doc-contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2pt 14pt;
+}
+
+.doc-contact-label {
+  color: var(--mb-fg2);
+}
+
+.doc-endorsement {
+  display: inline-flex;
+  align-items: center;
+  gap: 4pt;
+  color: var(--mb-fg2);
+}
+
+/* A phone shows the paper preview without the paper margins. */
+@media screen and (width < 600px) {
+  .doc {
+    padding: var(--mb-space-4);
+  }
+
+  .doc-details {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 }
@@ -1999,6 +2234,22 @@ body:has(.bottom-bar) .toast-region {
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
+
+/* Raised surfaces. `main_text` is guaranteed 4.5:1 on the page only (tokens check), and in dark
+   mode the raised surface is lighter than the page, so it reads 3.8 to 3.9:1 there for every
+   palette. Inside a sheet or dialog, links and quiet buttons therefore use `fg`; links keep their
+   underline, so they are still told apart from the text around them without colour. */
+.sheet a:not([class]),
+.sheet .link,
+.dialog a:not([class]),
+.dialog .link {
+  color: var(--mb-fg);
+}
+
+.sheet .btn[data-variant="quiet"],
+.dialog .btn[data-variant="quiet"] {
+  --btn-fg: var(--mb-fg);
+}
 }
 
 /* --- components/inputs.css --- */
@@ -2149,9 +2400,15 @@ body:has(.bottom-bar) .toast-region {
 
 /* One-time code (#6): one input drawn as six 42 x 50 boxes, always left to right. The input sits
    over the boxes and is spaced so that digit n lands in box n (a monospace face, 1ch per digit). */
+/* The field is a size container: below 282 px (a 200% zoom on a phone) the six boxes shrink to fit
+   the line instead of running past it. The single input over them stays the 44 px-high target. */
+.code {
+  container-type: inline-size;
+}
+
 .code-boxes {
-  --code-box: 42px;
   --code-gap: 6px;
+  --code-box: min(42px, calc((100cqi - 5 * var(--code-gap)) / 6));
   position: relative;
   display: flex;
   gap: var(--code-gap);
@@ -2559,10 +2816,15 @@ body:has(.bottom-bar) .toast-region {
   overflow-wrap: anywhere;
 }
 
+/* The failed state is the word and the shape; the red icon is only a reinforcement. The text is
+   `fg` because the status red does not reach 4.5:1 on the tinted own-message bubble. */
 .msg-failed {
   display: flex;
   align-items: center;
   gap: var(--mb-space-1);
+}
+
+.msg-failed .icon {
   color: var(--mb-absent);
 }
 
@@ -2571,7 +2833,7 @@ body:has(.bottom-bar) .toast-region {
   padding-inline: var(--mb-space-1);
   background: none;
   border: 0;
-  color: var(--mb-absent);
+  color: var(--mb-fg);
   font: inherit;
   text-decoration: underline;
   text-underline-offset: 0.2em;

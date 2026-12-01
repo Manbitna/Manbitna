@@ -159,10 +159,15 @@
   overflow-wrap: anywhere;
 }
 
+/* The failed state is the word and the shape; the red icon is only a reinforcement. The text is
+   `fg` because the status red does not reach 4.5:1 on the tinted own-message bubble. */
 .msg-failed {
   display: flex;
   align-items: center;
   gap: var(--mb-space-1);
+}
+
+.msg-failed .icon {
   color: var(--mb-absent);
 }
 
@@ -171,7 +176,7 @@
   padding-inline: var(--mb-space-1);
   background: none;
   border: 0;
-  color: var(--mb-absent);
+  color: var(--mb-fg);
   font: inherit;
   text-decoration: underline;
   text-underline-offset: 0.2em;
