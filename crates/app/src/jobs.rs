@@ -18,7 +18,7 @@
 pub use chrono::NaiveDate;
 use chrono::Days;
 use db::context::{active_school_ids, begin_job};
-use db::usage::{self, record_usage};
+use db::usage::{self, MailKind, record_usage};
 use serde::{Deserialize, Serialize};
 pub use uuid::Uuid;
 
@@ -71,22 +71,8 @@ pub fn quota_date(now_ms: u64) -> NaiveDate {
         .expect("a date within range")
 }
 
-/// The emails the queue consumer has sent on `day` (`usage_daily.emails_sent`).
-async fn emails_sent(client: &impl db::tokio_postgres::GenericClient, day: NaiveDate) -> Result<u32, JobError> {
-    let next = day.checked_add_days(Days::new(1)).expect("a date within range");
-    let rows = usage::usage_summary(client, day, next).await?;
-    let value = rows
-        .iter()
-        .find(|u| u.metric == "emails_sent")
-        .map_or(0, |u| u.value);
-    Ok(u32::try_from(value.max(0)).unwrap_or(u32::MAX))
-}
-
-/// Delivers one queued invitation: checks it is still wanted, checks the day's quota, sends, and
-/// records the send, all inside one `begin_job` transaction of the message's school.
-///
-/// A resend after a crash between the provider's answer and the commit repeats the send; the
-/// invitation id as the provider's idempotency key makes that harmless within 24 hours.
+/// Reserves the non-OTP budget before sending. The provider's idempotency key protects
+/// retries between acceptance and the database commit within its 24-hour window.
 pub async fn deliver_invitation(
     db: &Db,
     mailer: &dyn Mailer,
@@ -102,8 +88,11 @@ pub async fn deliver_invitation(
         return Ok(Delivery::NoLongerNeeded);
     }
     let day = quota_date(now_ms);
-    let sent_today = emails_sent(&job.tx, day).await?;
-    match decide(now_ms, message.not_before_ms, sent_today, quota) {
+    let capacity = quota.daily_limit.saturating_sub(quota.reserved_for_codes);
+    let admitted = now_ms >= message.not_before_ms
+        && usage::reserve_mail(&job.tx, day, MailKind::Invitation, message.invitation_id, capacity).await?;
+    let decision = if admitted { Decision::Send } else { decide(now_ms, message.not_before_ms, capacity, quota) };
+    match decision {
         Decision::Wait { retry_in_secs } => {
             job.commit().await?;
             return Ok(Delivery::Wait { retry_in_secs });
@@ -119,6 +108,12 @@ pub async fn deliver_invitation(
         Decision::Send => {}
     }
 
+    job.commit().await?;
+    let job = begin_job(&mut conn, message.school_id, uuid_v7(now_ms)).await?;
+    if !db::invitations::is_deliverable(&job.tx, message.invitation_id).await? {
+        job.commit().await?;
+        return Ok(Delivery::NoLongerNeeded);
+    }
     let email = render_invitation(
         &message.to,
         &message.content,
@@ -127,8 +122,7 @@ pub async fn deliver_invitation(
     .map_err(|e| JobError(format!("invitation template: {e}")))?;
     match mailer.send(&email).await {
         Ok(()) => {}
-        // Dropping the job rolls the transaction back: nothing is recorded for a send that
-        // did not happen.
+        // The committed reservation remains available for a retry of the same invitation.
         Err(MailError::Transient { retry_after_secs, .. }) => {
             return Ok(Delivery::Retry {
                 retry_in_secs: retry_after_secs,
@@ -137,7 +131,7 @@ pub async fn deliver_invitation(
         Err(MailError::Permanent(detail)) => return Ok(Delivery::Failed(detail)),
     }
     db::invitations::mark_sent(&job.tx, message.invitation_id).await?;
-    record_usage(&job.tx, day, "emails_sent", i64::from(sent_today) + 1).await?;
+    usage::confirm_mail(&job.tx, day, MailKind::Invitation, message.invitation_id).await?;
     job.commit().await?;
     Ok(Delivery::Sent)
 }
@@ -158,7 +152,7 @@ pub async fn submit_invitation(
     let (school_id, invitation_id) = (message.school_id, message.invitation_id);
     let mut conn = db.lease().await?;
     let job = begin_job(&mut conn, school_id, uuid_v7(now_ms)).await?;
-    let sent_today = emails_sent(&job.tx, quota_date(now_ms)).await?;
+    let sent_today = usage::non_otp_mail_used(&job.tx, quota_date(now_ms)).await?;
     let submitted = sender
         .submit(message, sent_today, now_ms)
         .await
@@ -176,8 +170,11 @@ pub async fn release_quota_holds(db: &Db, now_ms: u64) -> Result<u64, JobError> 
     let mut conn = db.lease().await?;
     let schools = active_school_ids(&*conn).await?;
     let mut cleared = 0;
-    for school in schools {
+    for (index, school) in schools.into_iter().enumerate() {
         let job = begin_job(&mut conn, school, uuid_v7(now_ms)).await?;
+        if index == 0 {
+            usage::prune_mail(&job.tx, quota_date(now_ms)).await?;
+        }
         cleared += db::invitations::release_stale_holds(&job.tx).await?;
         job.commit().await?;
     }
@@ -479,6 +476,9 @@ impl EventsMessage {
 /// consumer.
 pub trait EventsJobs: Send + Sync {
     fn send<'a>(&'a self, messages: &'a [EventsMessage]) -> BoxFuture<'a, Result<(), QueueError>>;
+    fn send_inbox<'a>(&'a self, _messages: &'a [crate::inbox::delivery::Work]) -> BoxFuture<'a, Result<(), QueueError>> {
+        Box::pin(async { Err(QueueError("inbox queue unavailable".into())) })
+    }
 }
 
 /// The handle jobs and handlers receive: the Worker's binding, the devserver's in-process stand-in, or a

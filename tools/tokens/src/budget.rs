@@ -60,12 +60,13 @@ pub const BASE_LAYOUT: &str = "crates/app/templates/layouts/base.html";
 pub const APP_LAYOUT: &str = "crates/app/templates/layouts/app.html";
 /// Product pages that load an island of their own, measured like the `/design` pages (base layout,
 /// app layout, the page's own scripts): feature 002's import pages carry `import.js`, 003's timetable editor `timetable-grid.js`.
-pub const PRODUCT_PAGES: [(&str, &str); 5] = [
+pub const PRODUCT_PAGES: [(&str, &str); 6] = [
     ("/students/import", "crates/app/templates/students/import_index.html"),
     ("/students/import/{batchId}", "crates/app/templates/students/import_batch.html"),
     ("/office/timetables/{id} (the editor)", "crates/app/templates/office/timetable_editor.html"),
     ("/teacher/sessions/{id}/register (004)", "crates/app/templates/attendance/teacher/register.html"),
     ("/attendance/absent (004)", "crates/app/templates/attendance/office/absent.html"),
+    ("/inbox/drafts/{id}", "crates/app/templates/inbox/compose.html"),
 ];
 
 /// One measured figure against its limit.

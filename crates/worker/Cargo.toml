@@ -22,9 +22,12 @@ db = { path = "../db" }
 # Hyperdrive socket. The SDK is named `worker`, as its macros require.
 worker = { version = "0.9", features = ["http", "axum", "queue", "tokio-postgres"] }
 axum = { version = "0.8", default-features = false }
+chrono = { version = "0.4", default-features = false }
+serde_json = "1"
 tower-service = "0.3"
 console_error_panic_hook = "0.1"
 serde-wasm-bindgen = "0.6"
+wasm-bindgen = "0.2"
 
 [dev-dependencies]
 access-tests = { path = "../../tests/access" }

@@ -239,3 +239,8 @@
     background-color: var(--mb-main-pressed);
   }
 }
+
+.inbox-message-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

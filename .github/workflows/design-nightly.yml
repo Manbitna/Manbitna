@@ -25,29 +25,54 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  build-devserver:
+    name: build devserver
+    # Match mcr.microsoft.com/playwright:v1.63.0-noble (Ubuntu 24.04) glibc.
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build -p devserver
+      - uses: actions/upload-artifact@v4
+        with:
+          name: devserver-nightly
+          path: target/debug/devserver
+          retention-days: 1
+
   full-matrix:
-    name: accessibility and behaviour suites, all palettes
+    name: accessibility and behaviour suites, all palettes (${{ matrix.shard }}/4)
+    needs: build-devserver
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     container:
       image: mcr.microsoft.com/playwright:v1.63.0-noble
     env:
       FULL_MATRIX: "1"
+      MANBITNA_DEVSERVER_BIN: ./target/devserver
     steps:
       - uses: actions/checkout@v4
-      - name: C toolchain for Rust (not in the Playwright image)
-        run: apt-get update && apt-get install -y --no-install-recommends build-essential
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - run: npm ci
-      - name: Accessibility suites (axe, 44 px targets, 200% zoom, greyscale)
-        run: npx playwright test --trace off a11y text-scale greyscale
-      - name: Behaviour specs (components, print, school look, foundations)
-        run: npx playwright test --trace off components- print school-look foundations
+      - uses: actions/download-artifact@v4
+        with:
+          name: devserver-nightly
+          path: target
+      - name: Run accessibility and behaviour suites shard ${{ matrix.shard }}/4
+        run: |
+          chmod +x target/devserver
+          npm ci
+          npx playwright test --trace off --shard=${{ matrix.shard }}/4 \
+            a11y text-scale greyscale components- print school-look foundations
       - name: Test results (failures)
         if: ${{ failure() }}
         uses: actions/upload-artifact@v4
         with:
-          name: design-nightly-results
+          name: design-nightly-results-shard-${{ matrix.shard }}
           path: test-results/
           if-no-files-found: ignore

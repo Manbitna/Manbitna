@@ -15,24 +15,30 @@ const port = process.env.MANBITNA_PORT ?? '8787';
 // so they share no fixture people; the devserver lifts the per-address limit for them, because every
 // test comes from one address.
 const demoRun = process.env.MANBITNA_E2E_DEMO === '1';
+const devserverBin = process.env.MANBITNA_DEVSERVER_BIN || undefined;
+const rootEnv = devserverBin ? { MANBITNA_ROOT: process.env.MANBITNA_ROOT || process.cwd() } : {};
 
 const productServer = {
-  command: 'cargo run -q -p devserver',
+  command: devserverBin ?? 'cargo run -q -p devserver',
   url: `http://localhost:${port}/design`,
   reuseExistingServer: !process.env.CI,
   // With DATABASE_URL_OWNER the devserver makes a fresh, seeded database for the run (the auth
   // suites need one); without it the design suite still runs and the auth suites skip.
   // The suites ask for codes from one address, so the devserver's per-IP limit (10 a minute by
   // default, like the Worker binding) is off here; crates/app/tests/us1.rs covers the limit.
-  env: process.env.DATABASE_URL_OWNER ? { MANBITNA_FRESH_DATABASE: '1', MANBITNA_CODE_LIMIT: '0' } : { MANBITNA_CODE_LIMIT: '0' },
+  env: {
+    ...rootEnv,
+    ...(process.env.DATABASE_URL_OWNER ? { MANBITNA_FRESH_DATABASE: '1', MANBITNA_CODE_LIMIT: '0' } : { MANBITNA_CODE_LIMIT: '0' }),
+  },
   timeout: 600_000,
 };
 
 const demoServer = {
-  command: 'cargo run -q -p devserver --features demo',
+  command: devserverBin ?? 'cargo run -q -p devserver --features demo',
   url: `http://localhost:${port}/`,
   reuseExistingServer: !process.env.CI,
   env: {
+    ...rootEnv,
     MANBITNA_DEMO: '1',
     MANBITNA_FRESH_DATABASE: '1',
     MANBITNA_CODE_LIMIT: '0',

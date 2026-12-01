@@ -33,4 +33,4 @@
 
 - Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`
 - All open questions were answered by the founder on 2026-11-30 (question page) and recorded with `/speckit-clarify`. Ready for `/speckit-plan`.
-- Validated on 2026-11-30 during conversion from `docs/Manbitna-Product-Spec.md`; all other items pass on the first iteration.
+- Validated on 2026-11-30 during conversion from `docs/Manbitna-Product-Spec.md`. Rechecked on 2026-12-01 for inbox fallback email, demo mailbox behavior for both channels, the 004 event handoff and read-time access.

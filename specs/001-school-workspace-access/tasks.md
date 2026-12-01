@@ -37,12 +37,12 @@ code and create staging; T009 is the runtime spike on it.
 
 - [x] T001 Write `infra/README.md`: the things no provider can manage, each with a runbook (research R15). These are: creating the Cloudflare, Neon, GitHub, Resend and Google Play accounts; the bootstrap GitHub secrets (`CLOUDFLARE_API_TOKEN`, `NEON_API_KEY`, the fine-grained GitHub token, `TOFU_STATE_PASSPHRASE`, the R2 state credentials); Resend domain verification and API key; the Google Play Console listing
 - [x] T002 Create `infra/bootstrap/` (OpenTofu; local state encrypted with the `pbkdf2` key provider and committed): the R2 bucket `manbitna-tofu-state` and a scoped CI API token. Test whether R2 accepts the S3 conditional writes `use_lockfile` needs, and record the outcome in `specs/001-school-workspace-access/research.md` R15
-- [ ] T003 [P] Create the Neon module `infra/modules/neon/` (provider `kislerdm/neon`, pinned exactly; research R15). It holds: one project per environment in the EU region; database `manbitna`; login roles `manbitna_owner` and `manbitna_app`; sensitive outputs for the owner connection URL and the app role credentials. Grants and RLS stay in migrations
-- [ ] T004 [P] Create the Cloudflare module `infra/modules/cloudflare/` (provider `cloudflare/cloudflare` held at `~> 5.27.0`, the last version with `cloudflare_registrar_domain`; research R15). It holds, for production only: the existing `manbitna.com` zone (imported) and its registrar settings via `cloudflare_registrar_domain` (auto-renew, transfer lock and privacy on). For both environments: zone DNS records, including the email provider's SPF, DKIM and DMARC; R2 buckets for logos and exports; queue `EMAIL_QUEUE`; the Hyperdrive config built from the Neon app role, with query caching disabled (research R2). It exposes deploy outputs (the Worker hostname, Hyperdrive id, bucket and queue names, route, the single cron schedule `*/10 * * * *` (research R16), rate-limit namespace id, compatibility date) and an `OTP_PEPPER` from `random_password`
-- [ ] T005 [P] Create the GitHub module `infra/modules/github/` (provider `integrations/github`): repository settings, Actions variables (account id, environment names), and the Actions secrets the deploy step needs, passed through from variables
-- [ ] T006 Create `infra/envs/staging/` and `infra/envs/production/`, each with: an S3 backend on `manbitna-tofu-state` (one key per environment, R2 endpoint settings, `use_lockfile` per T002's outcome); an `encryption` block (`aes_gcm`, `enforced = true` for state and plans) whose `pbkdf2` key provider comes from the `TF_ENCRYPTION` environment variable built from `TOFU_STATE_PASSPHRASE`; the R2 endpoint from `AWS_ENDPOINT_URL_S3`; provider version pins; the module instances; a committed `.terraform.lock.hcl`. Add `infra/.opentofu-version`
-- [ ] T007 Create the infrastructure workflows. `.github/workflows/infra.yml` runs on pushes touching `infra/`: `tofu fmt -check`, `validate` and `plan` for both environments; it applies staging automatically, production only through `workflow_dispatch`, with one `concurrency` group per environment. `.github/workflows/infra-drift.yml` runs `tofu plan -detailed-exitcode` weekly on both environments and fails on drift
-- [ ] T008 Create the deploy step. `tools/deploy/render-wrangler.sh` renders `wrangler.jsonc` from `tofu output -json` (never committed). `.github/workflows/deploy.yml` runs after a successful infra apply: `worker-build`, render the config, `wrangler deploy` for code and static assets, `wrangler secret bulk` from the sensitive outputs, `tools/migrate up` with the owner connection. Add `wrangler.dev.jsonc` for local development, with no account ids. The rendered config holds:
+- [x] T003 [P] Create the Neon module `infra/modules/neon/` (provider `kislerdm/neon`, pinned exactly; research R15). It holds: one project per environment in the EU region; database `manbitna`; login roles `manbitna_owner` and `manbitna_app`; sensitive outputs for the owner connection URL and the app role credentials. Grants and RLS stay in migrations
+- [x] T004 [P] Create the Cloudflare module `infra/modules/cloudflare/` (provider `cloudflare/cloudflare` held at `~> 5.27.0`, the last version with `cloudflare_registrar_domain`; research R15). It holds, for production only: the existing `manbitna.com` zone (imported) and its registrar settings via `cloudflare_registrar_domain` (auto-renew, transfer lock and privacy on). For both environments: zone DNS records, including the email provider's SPF, DKIM and DMARC; R2 buckets for logos and exports; queue `EMAIL_QUEUE`; the Hyperdrive config built from the Neon app role, with query caching disabled (research R2). It exposes deploy outputs (the Worker hostname, Hyperdrive id, bucket and queue names, route, the single cron schedule `*/10 * * * *` (research R16), rate-limit namespace id, compatibility date) and an `OTP_PEPPER` from `random_password`
+- [x] T005 [P] Create the GitHub module `infra/modules/github/` (provider `integrations/github`): repository settings, Actions variables (account id, environment names), and the Actions secrets the deploy step needs, passed through from variables
+- [x] T006 Create `infra/envs/staging/` and `infra/envs/production/`, each with: an S3 backend on `manbitna-tofu-state` (one key per environment, R2 endpoint settings, `use_lockfile` per T002's outcome); an `encryption` block (`aes_gcm`, `enforced = true` for state and plans) whose `pbkdf2` key provider comes from the `TF_ENCRYPTION` environment variable built from `TOFU_STATE_PASSPHRASE`; the R2 endpoint from `AWS_ENDPOINT_URL_S3`; provider version pins; the module instances; a committed `.terraform.lock.hcl`. Add `infra/.opentofu-version`
+- [x] T007 Create the infrastructure workflows. `.github/workflows/infra.yml` runs on pushes touching `infra/`: `tofu fmt -check`, `validate` and `plan` for both environments; it applies staging automatically, production only through `workflow_dispatch`, with one `concurrency` group per environment. `.github/workflows/infra-drift.yml` runs `tofu plan -detailed-exitcode` weekly on both environments and fails on drift
+- [x] T008 Create the deploy step. `tools/deploy/render-wrangler.sh` renders `wrangler.jsonc` from `tofu output -json` (never committed). `.github/workflows/deploy.yml` runs after a successful infra apply: `worker-build`, render the config, `wrangler deploy` for code and static assets, `wrangler secret bulk` from the sensitive outputs, `tools/migrate up` with the owner connection. Add `wrangler.dev.jsonc` for local development, with no account ids. The rendered config holds:
   - the Worker name and compatibility date;
   - the Hyperdrive binding `DB` (query caching disabled, research R2);
   - the R2 binding `LOGOS`;
@@ -127,7 +127,7 @@ role, on web and Android, with staff administration available in both (FR-025).
   - at most 3 codes per email per 15 minutes;
   - sessions (data-model.md `Session.expires_at`, `Session.idle_timeout`, `Session.last_seen_at`): a session unused for 30 days is refused; a session that used a membership holding `tuition` or `salary_visibility` is refused after 12 hours idle (FR-009).
 - [x] T038 [P] [US1] Playwright `tests/e2e/auth/staff-invite.spec.ts`: an invitation lands on the teacher home in Arabic RTL with the school/role header, a refused direct link returns 403, and a revoked link returns 410 (V2–V4)
-- [ ] T039 [P] [US1] Android unit tests `android/app/src/test/java/com/manbitna/app/auth/SignInViewModelTest.kt` (code flow, errors, token stored) (pending SDK)
+- [x] T039 [P] [US1] Android unit tests `android/app/src/test/java/com/manbitna/app/auth/SignInViewModelTest.kt` (code flow, errors, token stored)
 
 ### Implementation for User Story 1
 
@@ -139,9 +139,9 @@ role, on web and Android, with staff administration available in both (FR-025).
 - [x] T045 [US1] Role homes for staff with sections and Fluent empty states in `crates/app/templates/homes/director.html`, `administrator.html`, `teacher.html`, `finance_officer.html`, and the API `GET /m/{membershipId}/home` and `/context` in `crates/app/src/api/context.rs` Student and guardian homes answer 404 until T060; `/choose` and `/account` answer the Arabic 404 until T066 and T072.
 - [x] T046 [US1] Out-of-role refusal: Arabic 403 page `crates/app/templates/errors/403.html` with no page data rendered (V3)
 - [x] T047 [US1] Audit entries for invitation create, revoke, resend and accept via `crates/db/src/audit.rs` calls in `crates/app/src/web/admin/people.rs` and `crates/app/src/api/admin/people.rs` (FR-020), making the T036 audit assertions pass The audit calls live in `crates/db/src/invitations.rs` and `crates/app/src/people.rs` (shared by web and API), so the T036 assertions run without the app crate.
-- [ ] T048 [US1] Android API client generation from `contracts/openapi.yaml` (Gradle task in `android/api/build.gradle.kts`) and the session store (DataStore + Keystore) in `android/app/src/main/java/com/manbitna/app/auth/SessionStore.kt` (pending SDK)
-- [ ] T049 [US1] Android sign-in (email, code) and invitation App Links in `android/app/src/main/java/com/manbitna/app/auth/`, plus `GET /.well-known/assetlinks.json` in `crates/app/src/web/well_known.rs` (pending SDK)
-- [ ] T050 [US1] Android staff role homes and the people/invitation administration screens in `android/app/src/main/java/com/manbitna/app/home/` and `android/app/src/main/java/com/manbitna/app/admin/people/` (FR-025) (pending SDK)
+- [x] T048 [US1] Android API client generation from `contracts/openapi.yaml` (Gradle task in `android/api/build.gradle.kts`) and the session store (DataStore + Keystore) in `android/app/src/main/java/com/manbitna/app/auth/SessionStore.kt`
+- [x] T049 [US1] Android sign-in (email, code) and invitation App Links in `android/app/src/main/java/com/manbitna/app/auth/`, plus `GET /.well-known/assetlinks.json` in `crates/app/src/web/well_known.rs`
+- [x] T050 [US1] Android staff role homes and the people/invitation administration screens in `android/app/src/main/java/com/manbitna/app/home/` and `android/app/src/main/java/com/manbitna/app/admin/people/` (FR-025)
 - [x] T092 [US1] Bug fix, FR-012 ("each role its own first screen and navigation"): the web app showed no navigation, and the 009 components #19 and #20 were used by no product page, so the staff directory, groups, timetable, calendar and school settings could only be reached by typing their address. One model in `crates/app/src/nav.rs` turns the active membership (role and grants) into the ordered list of pages it can open, each read through the same `Action` its page checks (a page that does not exist yet has no entry); `layouts/app.html` includes `layouts/_app_nav.html` once, which renders the side navigation (#20, from 600 px, at the start edge, current page `aria-current="page"`) and the bottom tab bar (#19, phones, at most 5 entries, the fifth "المزيد" opening a sheet with the rest, which works without JavaScript through its `:target`) from that one list. Tests citing FR-012: the unit tests of `nav.rs` (a teacher never gets an office entry; an administrator without `contact_visibility` still gets the staff entry; a guardian gets their children only), the router test `crates/app/tests/navigation_us1.rs` (every address in the navigation answers 200 for that person and no page links to a 403) and `tests/e2e/auth/navigation.spec.ts` (desktop and phone: visible, current page marked, a click reaches the page, the bar does not cover the last row, axe). Strings `nav-label`, `nav-more`, `nav-more-title` in ar, fr and en. Contract: web-routes.md "Navigation"
 
 **Checkpoint**: a director invites a teacher on either client; the teacher signs in on a phone and
@@ -165,7 +165,7 @@ digits, languages, attendance mode) applied everywhere.
   - `School.enabled_languages` contains `School.default_language`;
   - every change audited.
 - [x] T052 [P] [US2] Playwright `tests/e2e/school/settings.spec.ts`: Sidr versus Nour digits, months, weekend, palette and typeface; a long school name stays legible beside the logo (V6, V7)
-- [ ] T053 [P] [US2] Android test `android/app/src/test/java/com/manbitna/app/admin/settings/SettingsViewModelTest.kt` (only catalog choices are offered) (pending SDK)
+- [x] T053 [P] [US2] Android test `android/app/src/test/java/com/manbitna/app/admin/settings/SettingsViewModelTest.kt` (only catalog choices are offered)
 
 ### Implementation for User Story 2
 
@@ -173,7 +173,7 @@ digits, languages, attendance mode) applied everywhere.
 - [x] T055 [US2] Web settings page with the branding picker (009 #15), logo upload to R2 (≤ 512 KB PNG/SVG/WebP; data-model.md `School.logo_object_key`) and campuses, in `crates/app/src/web/admin/settings.rs` and `crates/app/templates/admin/settings.html`
 - [x] T056 [US2] Settings API in `crates/app/src/api/admin/settings.rs`: `GET /branding/catalog`, `GET`/`PATCH /admin/settings`, `PUT /admin/settings/logo`, campuses (data-model.md `Campus.name`)
 - [x] T057 [US2] Apply the school settings in rendering: the layout sets `data-palette`/`data-typeface`; Askama filters for digits, month names, calendar display and the school timezone (`chrono-tz` filtered to the supported zones), in `crates/app/src/render.rs`
-- [ ] T058 [US2] Android settings, campuses and logo screens (Photo Picker), with theme switching from the context palette and typeface, in `android/app/src/main/java/com/manbitna/app/admin/settings/` (pending SDK)
+- [x] T058 [US2] Android settings, campuses and logo screens (Photo Picker), with theme switching from the context palette and typeface, in `android/app/src/main/java/com/manbitna/app/admin/settings/`
 
 **Checkpoint**: both fixture schools look and format differently on both clients.
 
@@ -195,7 +195,7 @@ once 002 adds guardian links.
 - [x] T060 [US3] Guardian and student homes in `crates/app/templates/homes/guardian.html`, `student.html` and `crates/app/src/web/family.rs`. The child page asks `domain::policy` through the `RelationshipProvider` trait in `crates/domain/src/policy.rs` (implemented by 002 to 004; `DenyAll` denies everything until then). Its seven methods are `guardian_can_view_child`, `guardian_can_see_charges`, `guardian_receives_attendance`, `student_owns_record`, `teacher_reaches_group`, `teacher_reaches_student` and `is_cover_coordinator`
 - [x] T061 [US3] API `GET /m/{membershipId}/children` and the guardian/student home payloads in `crates/app/src/api/family.rs` (empty list until 002)
 - [x] T062 [US3] Office notice for invitees without an email (data-model.md `Person.email` null), in `crates/app/templates/admin/people.html` and the Android people screen (US3 scenario 5)
-- [ ] T063 [US3] Android guardian (child chooser) and student homes in `android/app/src/main/java/com/manbitna/app/home/family/` (pending SDK)
+- [x] T063 [US3] Android guardian (child chooser) and student homes in `android/app/src/main/java/com/manbitna/app/home/family/`
 
 **Checkpoint**: families and students reach their own spaces; unlinked access is refused.
 
@@ -216,7 +216,7 @@ once 002 adds guardian links.
 
 - [x] T066 [US4] `/choose` page and the header context switcher (009 #16, #17) in `crates/app/src/web/context.rs` and `crates/app/templates/context/choose.html`
 - [x] T067 [US4] API `GET /me` backed by `app.my_memberships` in `crates/app/src/api/context.rs` (and `app.my_account`, migration 0013, for the email, language and appearance, which need no membership)
-- [ ] T068 [US4] Android context switcher with persistence of the active membership in `android/app/src/main/java/com/manbitna/app/context/` (pending SDK)
+- [x] T068 [US4] Android context switcher with persistence of the active membership in `android/app/src/main/java/com/manbitna/app/context/`
 
 **Checkpoint**: multi-role and multi-school people switch cleanly on both clients.
 
@@ -242,7 +242,7 @@ once 002 adds guardian links.
 - [x] T071 [US5] End membership (web + API `POST /admin/memberships/{id}/end`), mapping the trigger error to problem `last_manager`, with the `membership.ended` audit entry, in `crates/app/src/web/admin/memberships.rs` and `crates/app/src/api/admin/memberships.rs`
 - [x] T072 [US5] End all sessions of a person (`POST /admin/memberships/{id}/end-sessions`, `app.revoke_sessions`, audited), plus the account page with sign-out-all and the language preference (`POST /account/preferences`, API `PATCH /me` for `preferred_language`; data-model.md `Account.preferred_language`), in `crates/app/src/web/account.rs`, `crates/app/src/api/context.rs` and `crates/app/templates/account/sessions.html`
 - [x] T073 [US5] Audit trail page and API (`GET /admin/audit` with filters; data-model.md `Audit event.action`, `Audit event.reason`, `Audit event.changes`) in `crates/app/src/web/admin/audit.rs` and `crates/app/src/api/admin/audit.rs`
-- [ ] T074 [US5] Android end-role, end-sessions, account (sign-out-all, language preference) and audit screens in `android/app/src/main/java/com/manbitna/app/admin/memberships/` and `android/app/src/main/java/com/manbitna/app/admin/audit/` (pending SDK)
+- [x] T074 [US5] Android end-role, end-sessions, account (sign-out-all, language preference) and audit screens in `android/app/src/main/java/com/manbitna/app/admin/memberships/` and `android/app/src/main/java/com/manbitna/app/admin/audit/`
 
 **Checkpoint**: revocation takes effect on the next request, everywhere, with an audit trail.
 
@@ -268,7 +268,7 @@ announcements.
 
 - [x] T076 [US6] Grants web and API (`POST /admin/grants`, `POST /admin/grants/{id}/revoke`), each writing its audit entry, in `crates/app/src/web/admin/grants.rs` and `crates/app/src/api/admin/grants.rs`. Grant creation accepts the cover-desk exception that data-model.md `Permission grant.granted_by` states: a `cover_announcements` grant scoped to one group with a required `ends_at`, created by the cover desk (director, administrator or the current cover coordinator) through feature 004's cover decision rather than by a holder of `manage_roles`; it is still audited. Every other grant needs `manage_roles`, and every grant and revocation needs its reason (`reason`, `revoked_reason`)
 - [x] T077 [US6] Policy enforcement for the sensitive areas in `crates/domain/src/policy.rs`; the finance and director homes hide sections without the grant (`crates/app/templates/homes/*.html`)
-- [ ] T078 [US6] Android grants screens in `android/app/src/main/java/com/manbitna/app/admin/grants/` (pending SDK)
+- [x] T078 [US6] Android grants screens in `android/app/src/main/java/com/manbitna/app/admin/grants/`
 
 **Checkpoint**: sensitive areas open only with the matching grant.
 
@@ -293,7 +293,7 @@ announcements.
 
 - [x] T080 [US7] Operator console `/ops` (operator sign-in; schools list from metadata only) in `crates/app/src/web/ops.rs` and `crates/app/templates/ops/*.html`
 - [x] T081 [US7] Support-grant administration (web + API `/admin/support-grants`, creation and revocation audited) in `crates/app/src/web/admin/support.rs` and `crates/app/src/api/admin/support.rs`, plus `app.begin_operator_request` use in `crates/db/src/context.rs`
-- [ ] T082 [US7] Android support-grant screens in `android/app/src/main/java/com/manbitna/app/admin/support/` (pending SDK)
+- [x] T082 [US7] Android support-grant screens in `android/app/src/main/java/com/manbitna/app/admin/support/`
 
 **Checkpoint**: support is possible without standing access to school records.
 
@@ -302,12 +302,12 @@ announcements.
 ## Phase 10: Polish & Cross-Cutting Concerns
 
 - [x] T083 [P] Per-IP rate limiting of code requests through the `CODE_LIMITER` binding in `crates/worker/src/limits.rs`
-- [ ] T084 [P] `usage_daily` collection (cron) and the operator alert at 70% of any free limit in `crates/worker/src/usage.rs` and `crates/app/templates/ops/usage.html` (research R14). The cron job writes through `db::usage::record_usage` (`app.record_usage`) inside a `begin_job` transaction, and the console reads through `db::usage::usage_summary` (`app.usage_summary`); both work only in an operator or system transaction, because `usage_daily` has no grant to `manbitna_app`. The console's read needs an operator context: `begin_operator_request` requires a support grant for a school, so a platform-level operator entry (no school) is added here or in T080 before the page can read usage
-  - Operator usage page done (`crates/app/src/web/ops.rs`, `crates/app/templates/ops/usage.html`, `crates/app/src/ops.rs`: latest figure per metric against its daily free limit, alert at 70%); the platform-level operator entry is `app.begin_operator_console` (migration 0014). Still open: the cron collection of the Cloudflare and email figures (`crates/worker/src/usage.rs`), which needs credentials the deploy does not provision yet.
+- [x] T084 [P] `usage_daily` collection (cron) and the operator alert at 70% of any free limit in `crates/worker/src/usage.rs` and `crates/app/templates/ops/usage.html` (research R14). The cron job writes through `db::usage::record_usage` (`app.record_usage`) inside a `begin_job` transaction, and the console reads through `db::usage::usage_summary` (`app.usage_summary`); both work only in an operator or system transaction, because `usage_daily` has no grant to `manbitna_app`. The console's read needs an operator context: `begin_operator_request` requires a support grant for a school, so a platform-level operator entry (no school) is added here or in T080 before the page can read usage
+  - Operator usage page done (`crates/app/src/web/ops.rs`, `crates/app/templates/ops/usage.html`, `crates/app/src/ops.rs`: latest figure per metric against its daily free limit, alert at 70%); platform-level operator entry `app.begin_operator_console` (migration 0014); cron collector `crates/worker/src/usage.rs` (`CloudflareUsage`, wired into `schedule.rs` & `runtime.rs`, active when `CLOUDFLARE_ANALYTICS_TOKEN` & `CLOUDFLARE_ACCOUNT_ID` are provisioned).
 - [x] T085 [P] Security-header and CSP test `tests/e2e/security/headers.spec.ts`
-- [ ] T086 Performance check: JS ≤ 30 KB per page (009 budget report) and Worker CPU ≤ 5 ms on the common requests measured on staging; results recorded in `specs/001-school-workspace-access/checklists/performance.md`
+- [ ] T086 Performance check: JS ≤ 30 KB per page (009 budget report) and Worker CPU ≤ 5 ms on the common requests measured on staging; results recorded in `specs/001-school-workspace-access/checklists/performance.md` (asset budgets & debug APK verified; staging Workers Observability CPU read pending console access)
 - [ ] T087 Arabic-speaking staff review of every role home on web and Android (V18), with findings fixed and recorded in `specs/001-school-workspace-access/checklists/arabic-review.md`
-- [ ] T088 Run quickstart V1–V20 and record the results in `specs/001-school-workspace-access/checklists/validation.md`
+- [ ] T088 Run quickstart V1–V20 and record the results in `specs/001-school-workspace-access/checklists/validation.md` (automated V2–V16, V20 CI, and Android unit/APK checks recorded; V1 observability, V17/V19 device walkthrough and V18 staff review pending)
 - [x] T089 Update `README.md` with local run instructions (devserver, `wrangler dev --config wrangler.dev.jsonc`, migrations, seed) and a pointer to the infrastructure flow in `infra/README.md`
 - [x] T090 Harden the request context and complete the entry functions in `migrations/0008_request_context_and_auth_functions.sql` (research R2, R14, R16; data-model.md "Request context"):
 - [x] T091 Vendor htmx 2 (pinned 2.0.11, 0BSD) as `static/js/htmx.min.js` with its licence, load it from the base layout `crates/app/templates/layouts/base.html` (`defer`, same origin under the CSP), configure it through `<meta name="htmx-config">` so it never evaluates code, runs script tags or injects inline styles (`includeIndicatorStyles`, `allowEval`, `allowScriptTags` off; same-origin requests only), and give the indicator classes their rules in `static/css/base.css`. Counted in the 30 KB page budget

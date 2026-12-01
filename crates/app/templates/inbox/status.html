@@ -1,0 +1,29 @@
+{% extends "layouts/app.html" %}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back, tr.t("action-back")) }}
+{% if let Some((command, revision)) = reminder %}
+<form method="post" action="{{ back }}/reminders">
+  <input type="hidden" name="command" value="{{ command }}">
+  <input type="hidden" name="revision" value="{{ revision }}">
+  <button class="btn btn-ghost" type="submit">{{ tr.t("inbox-remind") }}</button>
+</form>
+{% endif %}
+{% if rows.is_empty() %}
+{{ fb::empty(tr.t("inbox-no-recipients"), "", "", "", "users") }}
+{% else %}
+<ul class="sched-rows">
+  {% for row in rows %}
+  <li class="sched-row">
+    <div class="sched-row-main">
+      <span class="row-primary"><bdi>{{ row.name }}</bdi></span>
+      <span class="row-secondary">{{ row.role }}</span>
+    </div>
+    <span>{{ row.status }}</span>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if let Some(href) = next %}<a class="btn btn-ghost" href="{{ href }}">{{ tr.t("inbox-more") }}</a>{% endif %}
+{% endblock %}

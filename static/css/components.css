@@ -2553,6 +2553,10 @@ body:has(.bottom-bar) .toast-region {
     background-color: var(--mb-main-pressed);
   }
 }
+.inbox-message-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 }
 
 /* --- components/navigation.css --- */

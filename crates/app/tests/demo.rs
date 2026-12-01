@@ -73,6 +73,7 @@ async fn site_with(settings: Settings) -> Option<Site> {
     let services = Services {
         settings: ServiceSettings { app_origin: "http://localhost:8857".into(), otp_pepper: "test-pepper".into() },
         mailer: Arc::new(mailer.clone()),
+        inbox: None,
         invitations: InvitationSender::new(Arc::new(NoQueue), Quota::default()),
         logos: Arc::new(MemoryLogoStore::default()),
         code_limiter: Arc::new(Unlimited),

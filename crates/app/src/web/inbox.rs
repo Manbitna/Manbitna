@@ -1,0 +1,845 @@
+//! Arabic-first server-rendered inbox, composer and audience confirmation.
+
+use std::collections::HashMap;
+
+use askama::Template;
+use axum::body::Bytes;
+use axum::extract::{Path, Query, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::Response;
+use axum::routing::{get, post};
+use axum::{Extension, Router};
+use db::context::{Actor, Request};
+use db::inbox::{self, AudienceOptions, Draft, NoticeView, Preview, ReceiptEvent, Refusal};
+use domain::{
+    Role,
+    inbox::{Content, Flags, GroupRecipients, Selection},
+};
+use i18n::{Args, Translator};
+use uuid::Uuid;
+
+use crate::inbox::{attribution, problem};
+use crate::web::{
+    no_store, render, see_other,
+    students::common::{chrome, home_path},
+};
+use crate::{
+    Config,
+    auth::Auth,
+    forms::Form,
+    http::{Db, Problem, ProblemCode, uuid_v7},
+    layout::Layout,
+    page::Shell,
+    render::SchoolFormat,
+    ui::HeaderAction,
+};
+
+mod followup;
+mod history;
+mod preferences;
+
+use crate::inbox::delivery;
+use crate::jobs::EventsQueue;
+mod settings;
+mod threads;
+
+const BASE: &str = "/s/{slug}/{role}/inbox";
+const PAGE_SIZE: i64 = 25;
+
+pub fn routes() -> Router<Config> {
+    Router::new()
+        .merge(threads::routes())
+        .merge(followup::routes())
+        .merge(history::routes())
+        .merge(settings::routes())
+        .merge(preferences::routes())
+        .route("/inbox/open/{locator}", get(link))
+        .route(BASE, get(list))
+        .route(&format!("{BASE}/drafts"), get(drafts).post(create))
+        .route(&format!("{BASE}/drafts/{{id}}"), get(compose).post(save))
+        .route(&format!("{BASE}/drafts/{{id}}/preview"), post(preview))
+        .route(&format!("{BASE}/drafts/{{id}}/publish"), post(publish))
+        .route(&format!("{BASE}/notices/{{id}}"), get(notice))
+        .route(&format!("{BASE}/notices/{{id}}/opened"), post(opened))
+        .route(
+            &format!("{BASE}/notices/{{id}}/acknowledgements"),
+            post(acknowledge),
+        )
+}
+
+fn base(a: &Actor) -> String {
+    format!("/s/{}/{}/inbox", a.school.slug, a.role.as_str())
+}
+
+fn composer(a: &Actor) -> bool {
+    a.role == Role::Teacher || a.role.is_office()
+}
+
+fn path_id(params: &HashMap<String, String>, auth: &Auth) -> Result<Uuid, Problem> {
+    params
+        .get("id")
+        .and_then(|v| Uuid::parse_str(v).ok())
+        .ok_or_else(|| auth.problem(ProblemCode::NotFound))
+}
+
+fn command(form: &Form, auth: &Auth) -> Result<Uuid, Problem> {
+    form.get("command")
+        .and_then(|v| Uuid::parse_str(v).ok())
+        .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))
+}
+
+fn revision(form: &Form, auth: &Auth) -> Result<i32, Problem> {
+    form.get("revision")
+        .and_then(|v| v.parse().ok())
+        .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))
+}
+
+#[derive(Template)]
+#[template(path = "inbox/list.html")]
+struct ListPage {
+    layout: Layout,
+    tr: Translator,
+    shell: Shell,
+    no_actions: Vec<HeaderAction>,
+    title: String,
+    base: String,
+    back: String,
+    can_compose: bool,
+    can_manage: bool,
+    rows: Vec<NoticeRow>,
+    next: Option<String>,
+    unread: String,
+    children: Vec<Choice>,
+}
+
+struct NoticeRow {
+    href: String,
+    label: String,
+    by: String,
+    when: String,
+    important: bool,
+    pinned: bool,
+    reminded: bool,
+    opening: Option<(Uuid, i32)>,
+}
+
+async fn list(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    State(cfg): State<Config>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    let parse = |name| {
+        q.get(name)
+            .filter(|v| !v.is_empty())
+            .map(|v| Uuid::parse_str(v).map_err(|_| auth.problem(ProblemCode::ValidationFailed)))
+            .transpose()
+    };
+    let view = match q.get("view").map(String::as_str) {
+        None | Some("received") => NoticeView::Received,
+        Some("sent") => NoticeView::Sent,
+        Some("archived") => NoticeView::Archived,
+        _ => return Err(auth.problem(ProblemCode::ValidationFailed)),
+    };
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let (tr, layout, shell) = chrome(
+        &req,
+        &auth,
+        &crate::page::translator_for_actor(&req.actor).t("inbox-title"),
+    )
+    .await?;
+    let prefix = base(&req.actor);
+    let child_filter = parse("childId")?;
+    let children = inbox::children(&req)
+        .await
+        .map_err(|e| problem(&auth, e))?
+        .into_iter()
+        .map(|child| Choice {
+            value: child.id.to_string(),
+            label: child.label,
+            checked: child_filter == Some(child.id),
+        })
+        .collect();
+    let list = inbox::list_notices(&req, view, child_filter, parse("cursor")?, PAGE_SIZE)
+        .await
+        .map_err(|e| problem(&auth, e))?;
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let rows = list
+        .items
+        .iter()
+        .map(|n| NoticeRow {
+            href: format!("{prefix}/notices/{}", n.reference.id),
+            label: n.body.chars().take(120).collect(),
+            by: attribution(n, tr),
+            when: fmt.datetime(n.published_at),
+            important: n.flags.important,
+            pinned: n.pinned,
+            reminded: n.last_reminded_at.is_some(),
+            opening: (!n.archived && n.is_recipient && n.state == "not_opened")
+                .then(|| (uuid_v7((cfg.now_ms)()), n.reference.sequence)),
+        })
+        .collect();
+    let filter = q
+        .get("childId")
+        .map_or_else(String::new, |v| format!("&childId={v}"));
+    let page = ListPage {
+        layout,
+        tr,
+        shell,
+        no_actions: vec![],
+        title: tr.t("inbox-title"),
+        base: prefix.clone(),
+        back: home_path(&req.actor),
+        can_compose: composer(&req.actor),
+        can_manage: req.actor.role.is_office()
+            && req.actor.has_permission(domain::Permission::ManageRoles),
+        rows,
+        next: list
+            .next_cursor
+            .map(|c| format!("{prefix}?view={}&cursor={c}{filter}", view.as_str())),
+        unread: tr.t_args("inbox-unread", &Args::new().num("count", list.unread_count)),
+        children,
+    };
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+}
+
+#[derive(Template)]
+#[template(path = "inbox/drafts.html")]
+struct DraftList {
+    layout: Layout,
+    tr: Translator,
+    shell: Shell,
+    no_actions: Vec<HeaderAction>,
+    title: String,
+    base: String,
+    command: Uuid,
+    rows: Vec<NoticeRow>,
+    next: Option<String>,
+}
+
+async fn drafts(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    State(cfg): State<Config>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    let after = q
+        .get("cursor")
+        .map(|v| Uuid::parse_str(v).map_err(|_| auth.problem(ProblemCode::ValidationFailed)))
+        .transpose()?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if !composer(&req.actor) {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let (tr, layout, shell) = chrome(
+        &req,
+        &auth,
+        &crate::page::translator_for_actor(&req.actor).t("inbox-drafts"),
+    )
+    .await?;
+    let prefix = base(&req.actor);
+    let all = inbox::list_drafts(&req, after, PAGE_SIZE + 1)
+        .await
+        .map_err(|e| problem(&auth, e))?;
+    let rows = all
+        .iter()
+        .take(PAGE_SIZE as usize)
+        .map(|d| NoticeRow {
+            href: format!("{prefix}/drafts/{}", d.id),
+            label: if d.content.body.trim().is_empty() {
+                tr.t("inbox-empty-draft")
+            } else {
+                d.content.body.chars().take(120).collect()
+            },
+            by: String::new(),
+            when: String::new(),
+            important: false,
+            pinned: false,
+            reminded: false,
+            opening: None,
+        })
+        .collect();
+    let page = DraftList {
+        layout,
+        tr,
+        shell,
+        no_actions: vec![],
+        title: tr.t("inbox-drafts"),
+        base: prefix.clone(),
+        command: uuid_v7((cfg.now_ms)()),
+        rows,
+        next: (all.len() > PAGE_SIZE as usize)
+            .then(|| format!("{prefix}/drafts?cursor={}", all[PAGE_SIZE as usize - 1].id)),
+    };
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+}
+
+async fn create(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let command = command(&Form::parse(&body), &auth)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let selection = if req.actor.role.is_office() {
+        Selection::AllGuardians
+    } else {
+        Selection::Groups {
+            ids: vec![],
+            recipients: Some(GroupRecipients::Guardians),
+        }
+    };
+    let content = Content {
+        body: String::new(),
+        selection,
+        flags: Flags::default(),
+    };
+    let draft = inbox::create_draft(&req, command, &content)
+        .await
+        .map_err(|e| problem(&auth, e))?;
+    let path = format!("{}/drafts/{}", base(&req.actor), draft.id);
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(no_store(see_other(&path)))
+}
+
+struct Choice {
+    value: String,
+    label: String,
+    checked: bool,
+}
+
+struct Summary {
+    school: String,
+    classes: Vec<String>,
+    count: String,
+    digest: String,
+    revision: i32,
+}
+
+#[derive(Template)]
+#[template(path = "inbox/compose.html")]
+struct ComposePage {
+    layout: Layout,
+    tr: Translator,
+    shell: Shell,
+    no_actions: Vec<HeaderAction>,
+    title: String,
+    action: String,
+    back: String,
+    draft: Draft,
+    groups: Vec<Choice>,
+    staff: Vec<Choice>,
+    modes: Vec<Choice>,
+    recipient_types: Vec<Choice>,
+    pin_until: String,
+    command: Uuid,
+    publish_key: Uuid,
+    summary: Option<Summary>,
+    error: Option<String>,
+    recovery_key: String,
+}
+
+fn choices<'a>(
+    values: impl IntoIterator<Item = (&'a str, &'a str)>,
+    selected: &str,
+    tr: Translator,
+) -> Vec<Choice> {
+    values
+        .into_iter()
+        .map(|(value, key)| Choice {
+            value: value.to_string(),
+            label: tr.t(key),
+            checked: value == selected,
+        })
+        .collect()
+}
+
+async fn compose_page(
+    req: &Request<'_>,
+    auth: &Auth,
+    cfg: &Config,
+    draft: Draft,
+    summary: Option<Preview>,
+    error: Option<String>,
+) -> Result<ComposePage, Problem> {
+    let (tr, layout, shell) = chrome(
+        req,
+        auth,
+        &crate::page::translator_for_actor(&req.actor).t("inbox-compose"),
+    )
+    .await?;
+    let selection = &draft.content.selection;
+    let group_rows = inbox::options(req, false, None, i64::MAX)
+        .await
+        .map_err(|e| problem(auth, e))?;
+    let groups = match group_rows {
+        AudienceOptions::Groups(rows) => rows
+            .into_iter()
+            .map(|r| Choice {
+                value: r.id.to_string(),
+                label: r.label,
+                checked: selection.group_ids().contains(&r.id),
+            })
+            .collect(),
+        _ => unreachable!("asked for group options"),
+    };
+    let mut modes = vec![("groups", "inbox-groups")];
+    let mut staff = Vec::new();
+    if req.actor.role.is_office() {
+        modes.extend([
+            ("all_staff", "inbox-all-staff"),
+            ("teachers_only", "inbox-teachers-only"),
+            ("selected_staff", "inbox-selected-staff"),
+            ("all_guardians", "inbox-all-guardians"),
+        ]);
+        if let AudienceOptions::Staff(rows) = inbox::options(req, true, None, i64::MAX)
+            .await
+            .map_err(|e| problem(auth, e))?
+        {
+            staff = rows
+                .into_iter()
+                .map(|r| Choice {
+                    value: r.membership_id.to_string(),
+                    label: Role::parse(&r.role).map_or_else(
+                        || r.label.clone(),
+                        |role| format!("{} · {}", r.label, tr.t(role.message_key())),
+                    ),
+                    checked: selection.staff_ids().contains(&r.membership_id),
+                })
+                .collect();
+        }
+    }
+    let recipient_types = choices(
+        [
+            ("guardians", "inbox-guardians"),
+            ("students", "inbox-students"),
+            ("both", "inbox-both"),
+        ],
+        selection
+            .group_recipients()
+            .map(GroupRecipients::as_str)
+            .unwrap_or_default(),
+        tr,
+    );
+    let path = format!("{}/drafts", base(&req.actor));
+    Ok(ComposePage {
+        layout,
+        tr,
+        shell,
+        no_actions: vec![],
+        title: tr.t("inbox-compose"),
+        action: format!("{path}/{}", draft.id),
+        back: path,
+        groups,
+        staff,
+        modes: choices(modes, selection.mode(), tr),
+        recipient_types,
+        pin_until: draft
+            .content
+            .flags
+            .pin_until
+            .map(|d| d.to_string())
+            .unwrap_or_default(),
+        draft,
+        command: uuid_v7((cfg.now_ms)()),
+        publish_key: uuid_v7((cfg.now_ms)()),
+        summary: summary.map(|p| Summary {
+            school: req.actor.school.name_ar.clone(),
+            classes: p.class_labels,
+            count: tr.t_args(
+                "inbox-preview-count",
+                &Args::new().num("count", p.recipient_count),
+            ),
+            digest: p.audience_digest,
+            revision: p.draft_revision,
+        }),
+        error,
+        recovery_key: auth.token.inbox_draft_key(req.actor.membership_id),
+    })
+}
+
+async fn draw_compose(
+    auth: &Auth,
+    db: &Db,
+    cfg: &Config,
+    id: Uuid,
+    with_preview: bool,
+    warning: Option<ProblemCode>,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let draft = inbox::get_draft(&req, id)
+        .await
+        .map_err(|e| problem(auth, e))?;
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let (summary, error) = if with_preview {
+        match inbox::preview(&req, id).await {
+            Ok(p) => (Some(p), None),
+            Err(Refusal::Invalid | Refusal::GroupUnavailable) => {
+                (None, Some(tr.t("inbox-preview-unavailable")))
+            }
+            Err(e) => return Err(problem(auth, e)),
+        }
+    } else {
+        (None, None)
+    };
+    let error = warning.map(|code| tr.t(code.title_key())).or(error);
+    let page = compose_page(&req, auth, cfg, draft, summary, error).await?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+}
+
+async fn compose(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    State(cfg): State<Config>,
+    Path(p): Path<HashMap<String, String>>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    draw_compose(
+        &auth,
+        &db,
+        &cfg,
+        path_id(&p, &auth)?,
+        q.contains_key("preview"),
+        None,
+    )
+    .await
+}
+
+async fn preview(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    State(cfg): State<Config>,
+    Path(p): Path<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    draw_compose(&auth, &db, &cfg, path_id(&p, &auth)?, true, None).await
+}
+
+fn form_content(form: &Form, auth: &Auth) -> Result<Content, Problem> {
+    let invalid = || auth.problem(ProblemCode::ValidationFailed);
+    let ids = |name| {
+        form.all(name)
+            .iter()
+            .map(|v| Uuid::parse_str(v).map_err(|_| invalid()))
+            .collect::<Result<Vec<_>, _>>()
+    };
+    let selection = match form.get("mode") {
+        Some("all_staff") => Selection::AllStaff,
+        Some("teachers_only") => Selection::TeachersOnly,
+        Some("all_guardians") => Selection::AllGuardians,
+        Some("selected_staff") => Selection::SelectedStaff(ids("staff")?),
+        Some("groups") => Selection::Groups {
+            ids: ids("group")?,
+            recipients: form
+                .get("group_recipients")
+                .and_then(GroupRecipients::parse),
+        },
+        _ => return Err(invalid()),
+    };
+    let pin_until = form
+        .optional("pin_until")
+        .as_deref()
+        .map(|v| domain::calendar::parse_date(v).map_err(|_| invalid()))
+        .transpose()?;
+    Ok(Content {
+        body: form.get("body").unwrap_or_default().into(),
+        selection,
+        flags: Flags {
+            important: form.get("important").is_some(),
+            request_acknowledgement: form.get("request_acknowledgement").is_some(),
+            pin_until,
+        },
+    })
+}
+
+async fn save(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    State(cfg): State<Config>,
+    Path(p): Path<HashMap<String, String>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let id = path_id(&p, &auth)?;
+    let form = Form::parse(&body);
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let draft = inbox::save_draft(
+        &req,
+        id,
+        revision(&form, &auth)?,
+        command(&form, &auth)?,
+        &form_content(&form, &auth)?,
+    )
+    .await
+    .map_err(|e| problem(&auth, e))?;
+    let path = format!("{}/drafts/{id}", base(&req.actor));
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    if headers.contains_key("x-inbox-autosave") {
+        return Ok(crate::api::reply(
+            StatusCode::OK,
+            &serde_json::json!({
+                "revision": draft.revision, "command": uuid_v7((cfg.now_ms)())
+            }),
+        ));
+    }
+    let suffix = if form.get("intent") == Some("preview") {
+        "?preview=1"
+    } else {
+        ""
+    };
+    Ok(no_store(see_other(&format!("{path}{suffix}"))))
+}
+
+async fn publish(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    queue: Option<Extension<EventsQueue>>,
+    State(cfg): State<Config>,
+    Path(p): Path<HashMap<String, String>>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let draft_id = path_id(&p, &auth)?;
+    let form = Form::parse(&body);
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let outcome = inbox::publish(
+        &req,
+        draft_id,
+        revision(&form, &auth)?,
+        &form.text("digest"),
+        command(&form, &auth)?,
+    )
+    .await;
+    match outcome {
+        Ok(n) => {
+            let path = format!("{}/notices/{}", base(&req.actor), n.id);
+            let school = req.actor.school_id;
+            let intent = inbox::dispatch::intent_for_revision(&req, n.id, n.sequence)
+                .await
+                .map_err(|e| auth.internal(e))?;
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            drop(conn);
+            delivery::announce(queue.as_ref().map(|q| &q.0), school, intent).await;
+            Ok(no_store(see_other(&path)))
+        }
+        Err(error @ (Refusal::AudienceChanged | Refusal::Revision)) => {
+            let code = if matches!(error, Refusal::AudienceChanged) {
+                ProblemCode::InboxAudienceChanged
+            } else {
+                ProblemCode::InboxRevisionConflict
+            };
+            drop(req);
+            drop(conn);
+            let mut response = draw_compose(&auth, &db, &cfg, draft_id, true, Some(code)).await?;
+            *response.status_mut() = StatusCode::CONFLICT;
+            Ok(response)
+        }
+        Err(e) => Err(problem(&auth, e)),
+    }
+}
+
+#[derive(Template)]
+#[template(path = "inbox/notice.html")]
+struct NoticePage {
+    layout: Layout,
+    tr: Translator,
+    shell: Shell,
+    title: String,
+    no_actions: Vec<HeaderAction>,
+    back: String,
+    notice: db::inbox::Notice,
+    author: String,
+    when: String,
+    corrected: Option<String>,
+    reminded: Option<String>,
+    command: Uuid,
+    action: String,
+    reply_children: Vec<Choice>,
+    staff_reply: bool,
+}
+
+async fn notice(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    State(cfg): State<Config>,
+    Path(p): Path<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let row = inbox::get_notice(&req, path_id(&p, &auth)?)
+        .await
+        .map_err(|e| problem(&auth, e))?
+        .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let (tr, layout, shell) = chrome(
+        &req,
+        &auth,
+        &crate::page::translator_for_actor(&req.actor).t("inbox-notice"),
+    )
+    .await?;
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let reply_children = if row.is_recipient && !row.archived {
+        inbox::question_children(&req)
+            .await
+            .map_err(|e| problem(&auth, e))?
+            .into_iter()
+            .filter(|child| row.children.contains(&child.id))
+            .map(|child| Choice {
+                value: child.id.to_string(),
+                label: child.label,
+                checked: false,
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let staff_reply = row.is_recipient
+        && !row.archived
+        && row.attribution_kind == "office"
+        && !matches!(req.actor.role, Role::Guardian | Role::Student);
+    let page = NoticePage {
+        reply_children,
+        staff_reply,
+        layout,
+        tr,
+        shell,
+        title: tr.t("inbox-notice"),
+        no_actions: vec![],
+        back: base(&req.actor),
+        author: attribution(&row, tr),
+        when: fmt.datetime(row.published_at),
+        corrected: row.corrected_at.map(|at| fmt.datetime(at)),
+        reminded: row.last_reminded_at.map(|at| fmt.datetime(at)),
+        action: format!("{}/notices/{}", base(&req.actor), row.reference.id),
+        command: uuid_v7((cfg.now_ms)()),
+        notice: row,
+    };
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+}
+
+async fn apply_receipt(
+    auth: Auth,
+    db: Db,
+    p: HashMap<String, String>,
+    body: Bytes,
+    event: ReceiptEvent,
+) -> Result<Response, Problem> {
+    let id = path_id(&p, &auth)?;
+    let form = Form::parse(&body);
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    inbox::record_receipt(
+        &req,
+        id,
+        revision(&form, &auth)?,
+        command(&form, &auth)?,
+        event,
+    )
+    .await
+    .map_err(|e| problem(&auth, e))?;
+    let path = format!("{}/notices/{id}", base(&req.actor));
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(no_store(see_other(&path)))
+}
+
+async fn opened(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(p): Path<HashMap<String, String>>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    apply_receipt(auth, db, p, body, ReceiptEvent::Opened).await
+}
+
+async fn acknowledge(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(p): Path<HashMap<String, String>>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    apply_receipt(auth, db, p, body, ReceiptEvent::Acknowledged).await
+}
+
+const RESUME_COOKIE: &str = "__Host-mb_inbox_resume";
+
+pub(crate) fn resume_link(headers: &axum::http::HeaderMap) -> Option<String> {
+    let cookies = headers.get(axum::http::header::COOKIE)?.to_str().ok()?;
+    let locator = cookies
+        .split(';')
+        .filter_map(|pair| pair.trim().split_once('='))
+        .find_map(|(name, value)| (name == RESUME_COOKIE).then_some(value))?;
+    delivery::decode_locator(locator)?;
+    Some(format!("/inbox/open/{locator}"))
+}
+
+fn resume_cookie(locator: &str, max_age: u32) -> String {
+    format!("{RESUME_COOKIE}={locator}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age={max_age}")
+}
+
+#[derive(Template)]
+#[template(path = "inbox/link_account.html")]
+struct LinkAccount {
+    layout: Layout,
+    tr: Translator,
+    demo: bool,
+}
+
+async fn link(
+    Extension(db): Extension<Db>,
+    Path(locator): Path<String>,
+    request: axum::extract::Request,
+) -> Result<Response, Problem> {
+    use crate::web::see_other_with_cookie;
+    let (parts, _) = request.into_parts();
+    let sign_in = || {
+        no_store(see_other_with_cookie(
+            "/sign-in",
+            &resume_cookie(&locator, 600),
+        ))
+    };
+    let (auth, recipient) = match delivery::link_auth(&parts, &locator) {
+        Ok(pair) => pair,
+        Err(p) if p.code == ProblemCode::Unauthenticated => return Ok(sign_in()),
+        Err(p) => return Err(p),
+    };
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = match auth.begin(&mut conn).await {
+        Ok(req) => req,
+        Err(p) if p.code == ProblemCode::Unauthenticated => return Ok(sign_in()),
+        Err(p) if p.code == ProblemCode::Forbidden => {
+            let tr = auth.translator;
+            let page = LinkAccount {
+                layout: crate::page::layout_public(tr, tr.t("inbox-alert-open")),
+                tr,
+                demo: cfg!(feature = "demo"),
+            };
+            let mut response = no_store(render(StatusCode::FORBIDDEN, &page, &parts.headers)?);
+            if !page.demo
+                && let Ok(cookie) = axum::http::HeaderValue::from_str(&resume_cookie(&locator, 600))
+            {
+                response
+                    .headers_mut()
+                    .append(axum::http::header::SET_COOKIE, cookie);
+            }
+            return Ok(response);
+        }
+        Err(p) => return Err(p),
+    };
+    let notice = inbox::dispatch::linked_notice(&req, recipient)
+        .await
+        .map_err(|e| auth.internal(e))?
+        .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let path = format!("{}/notices/{notice}", base(&req.actor));
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(no_store(see_other_with_cookie(
+        &path,
+        &resume_cookie("", 0),
+    )))
+}

@@ -1,2 +1,2 @@
-// Service worker dispatcher (feature 004 T103; research R5). 005 adds `/static/sw/push.js`.
-importScripts('/sw/register.js');
+// Service worker dispatcher (feature 004 T103; feature 005 push).
+importScripts('/sw/register.js', '/sw/push.js');

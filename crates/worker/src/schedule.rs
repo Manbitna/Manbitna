@@ -9,6 +9,8 @@
 //! The job bodies are in `app::jobs` (testable natively against PostgreSQL); this module decides
 //! which run when. It is free of Workers calls, so the table is tested natively too.
 
+use std::sync::Arc;
+
 use app::http::{BoxFuture, Db};
 use app::jobs::{self, EventsQueue, JobError, TimetableQueue, UsageSource};
 
@@ -30,6 +32,8 @@ pub struct JobContext {
     pub timetable: TimetableQueue,
     /// The producer side of `EVENTS_QUEUE`, for the outbox sweep (feature 004).
     pub events: EventsQueue,
+    /// Source of the day's free-tier figures (feature 001 T084; research R14).
+    pub usage: Arc<dyn UsageSource>,
 }
 
 /// A job's result: a short line for the log (counts, never personal data), or the failure.
@@ -149,7 +153,7 @@ fn sign_in_code_purge(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
 
 fn usage_daily(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
     Box::pin(async move {
-        let stored = jobs::record_daily_usage(&ctx.db, &Figures, ctx.now_ms).await?;
+        let stored = jobs::record_daily_usage(&ctx.db, ctx.usage.as_ref(), ctx.now_ms).await?;
         Ok(format!("stored {stored} usage figures"))
     })
 }
@@ -192,9 +196,11 @@ fn register_syncs_purge(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
 /// `app.begin_job(school_id)`. An idle school costs one query. Counts only in the log (research R19).
 fn outbox_sweep(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
     Box::pin(async move {
+        let inbox = app::inbox::delivery::sweep(&ctx.db, ctx.events.as_ref(), ctx.now_ms).await;
         let done = jobs::outbox_sweep(&ctx.db, ctx.events.as_ref(), ctx.now_ms).await?;
+        let inbox = inbox?;
         let beyond = if done.exhausted > 0 { format!(", {} rows beyond their attempts", done.exhausted) } else { String::new() };
-        Ok(format!("swept {} schools, re-enqueued {} rows in {} messages{beyond}", done.schools, done.resent, done.messages))
+        Ok(format!("swept {} schools, re-enqueued {} rows in {} messages and queued {inbox} inbox jobs{beyond}", done.schools, done.resent, done.messages))
     })
 }
 
@@ -210,14 +216,10 @@ fn demo_erase_expired(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
     })
 }
 
-/// The day's free-tier figures the Worker can supply (research R14). The request, query and queue
-/// counts come from the Cloudflare analytics API and the email count from the provider; both need
-/// credentials that the deploy does not provision yet (no such secret in `.dev.vars.example`).
-/// Until they do, nothing is stored, and `emails_sent` is kept by the queue consumer itself as it
-/// sends (`app::jobs::deliver_invitation`).
-struct Figures;
+/// A no-op usage source for tests that do not exercise analytics collection.
+pub struct NoUsage;
 
-impl UsageSource for Figures {
+impl UsageSource for NoUsage {
     fn figures<'a>(
         &'a self,
         _day: jobs::NaiveDate,
@@ -309,6 +311,7 @@ mod tests {
             now_ms: at(5, 30),
             timetable: std::sync::Arc::new(jobs::MemoryTimetableQueue::default()),
             events: std::sync::Arc::new(jobs::MemoryEventsQueue::default()),
+            usage: Arc::new(NoUsage),
         };
         let results = run_jobs(&table, &ctx, at(5, 30)).await;
         assert_eq!(results.len(), 2);

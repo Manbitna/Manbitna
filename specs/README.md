@@ -13,7 +13,7 @@ These feature specs are the source of truth for what Manbitna does. They were co
 | 002 | [Student and family records](002-student-family-records/spec.md) | Student and family directory; calling a guardian | 001 | 0 |
 | 003 | [Staff, groups and weekly timetable](003-staff-groups-timetable/spec.md) | Staff and groups; weekly timetable | 001, 002 | 0 |
 | 004 | [Teacher absence, cover and student attendance](004-attendance-and-cover/spec.md) | Teacher absence and cover; student attendance; reaching a family | 002, 003 | 0 |
-| 005 | [School inbox, notices and parent app](005-school-inbox/spec.md) | The school inbox; push; acknowledgements; private replies | 001–003 | 0 |
+| 005 | [School inbox, notices and parent app](005-school-inbox/spec.md) | The school inbox, push and optional email, acknowledgements, private replies | 001–004, 009, 010 | 0 |
 | 006 | [Family tuition, payments and receipts](006-family-tuition/spec.md) | Family tuition; DA receipts; statements | 001, 002 | 0 |
 | 007 | [Teacher pay and month-end close](007-teacher-pay-month-close/spec.md) | Teacher pay; cover allowances; month-end output | 003, 004, 006 | 0 |
 | 008 | [School onboarding, demo, subscription and exit](008-school-onboarding-exit/spec.md) | A product other schools can buy; sales demo; ready for school two | all | 0 |

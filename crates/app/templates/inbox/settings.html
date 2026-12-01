@@ -1,0 +1,24 @@
+{% extends "layouts/app.html" %}
+{% import "components/navigation.html" as nav %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back, tr.t("action-back")) }}
+<form method="post" action="{{ action }}" class="stack">
+  <input type="hidden" name="command" value="{{ command }}">
+  {% for duty in duties %}
+  <div class="stack">
+    <label for="{{ duty.field }}">{{ duty.label }}</label>
+    <select name="{{ duty.field }}" id="{{ duty.field }}">
+      <option value="">{{ tr.t("inbox-default-assignment") }}</option>
+      {% for option in duty.choices %}<option value="{{ option.value }}"{% if option.checked %} selected{% endif %}>{{ option.label }}</option>{% endfor %}
+    </select>
+  </div>
+  {% endfor %}
+  <div class="stack">
+    <label for="student-ages">{{ tr.t("inbox-student-ages") }}</label>
+    <input id="student-ages" name="student_ages" dir="ltr" value="{{ student_ages }}" aria-describedby="student-ages-hint">
+    <p class="t-small" id="student-ages-hint">{{ tr.t("inbox-student-ages-hint") }}</p>
+  </div>
+  <label><input name="sender_corrections" type="checkbox"{% if sender_corrections %} checked{% endif %}> {{ tr.t("inbox-author-corrections") }}</label>
+  <button class="btn btn-primary" type="submit">{{ tr.t("action-save") }}</button>
+</form>
+{% endblock %}

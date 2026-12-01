@@ -6,9 +6,8 @@
 //!   would (the school's identity, the link) and stores it for the invitation's school. There is no
 //!   queue, no quota and no provider, so a demo deployment has neither the email queue binding nor an
 //!   email secret.
-//! - As the [`Mailer`], it is the port every later feature's notice would go through. A bare
-//!   [`Email`] names no school, so it cannot be filed in a mailbox: the only caller today is the
-//!   sign-in code, and a demo build closes the code endpoints, so nothing reaches it. It sends nothing.
+//! - The bare [`Mailer`] is used by sign-in codes. Demo closes those endpoints. Feature 005
+//!   uses the school-aware inbox ports returned by [`outbound`], which save their dispatches.
 //!
 //! [`outbound`] is the one place a demo build chooses its senders; the devserver, the Worker and the
 //! tests all use it, and `Services::outbound` lists every sender a test must find to be a demo one.
@@ -75,7 +74,10 @@ impl Mailer for DemoMailer {
 }
 
 /// The senders of a demo build: the demo mailer as the port and as the invitations' queue.
-pub fn outbound(db: Db, now_ms: fn() -> u64) -> (Arc<dyn Mailer>, InvitationSender) {
+pub fn outbound(
+    db: Db, now_ms: fn() -> u64,
+) -> (Arc<dyn Mailer>, InvitationSender, crate::inbox::delivery::Outbound) {
+    let inbox = super::inbox_delivery::outbound(db.clone(), now_ms);
     let mailer = DemoMailer::new(db, now_ms);
-    (Arc::new(mailer.clone()), InvitationSender::new(Arc::new(mailer), Quota::default()))
+    (Arc::new(mailer.clone()), InvitationSender::new(Arc::new(mailer), Quota::default()), inbox)
 }

@@ -1,0 +1,402 @@
+//! Notification consent and recoverable dispatches. Credential values stay inside the adapter.
+
+use serde_json::json;
+use tokio_postgres::types::Type;
+use uuid::Uuid;
+
+use crate::Result;
+use crate::context::{Job, Request};
+use crate::inbox::{Refusal, commands::reserve};
+
+const SCOPE: &str = include_str!("dispatch_scope.sql");
+const PAGE: i64 = 25;
+
+pub enum Device<'a> {
+    Fcm(&'a str),
+    WebPush {
+        endpoint: &'a str,
+        p256dh: &'a str,
+        auth: &'a str,
+    },
+    Demo,
+}
+
+impl Device<'_> {
+    fn fields(&self) -> (&str, &str, Option<&str>, Option<&str>) {
+        match self {
+            Self::Fcm(token) => ("fcm", token, None, None),
+            Self::WebPush {
+                endpoint,
+                p256dh,
+                auth,
+            } => ("web_push", endpoint, Some(p256dh), Some(auth)),
+            Self::Demo => ("demo", "", None, None),
+        }
+    }
+}
+
+pub struct Preferences {
+    pub email_enabled: bool,
+    pub registrations: Vec<Uuid>,
+}
+
+pub async fn preferences(req: &Request<'_>) -> Result<Preferences> {
+    let membership = req.actor.membership_id;
+    let session = req.actor.session_id;
+    let r = req.tx.query_one("SELECT EXISTS (SELECT FROM inbox_email_preferences
+                WHERE school_id = app.current_school_id() AND membership_id = $1 AND enabled_at IS NOT NULL),
+            ARRAY(SELECT id FROM inbox_devices WHERE school_id = app.current_school_id()
+                AND membership_id = $1 AND (kind = 'demo' OR session_id = $2) AND revoked_at IS NULL AND expires_at > now() ORDER BY id)",
+        &[&membership, &session]).await?;
+    Ok(Preferences {
+        email_enabled: r.get(0),
+        registrations: r.get(1),
+    })
+}
+
+pub async fn set_email(
+    req: &Request<'_>,
+    enabled: bool,
+    key: Uuid,
+) -> std::result::Result<(), Refusal> {
+    let receipt = reserve(
+        req,
+        "inbox.email_consent",
+        key,
+        &json!(enabled),
+        Some(req.actor.membership_id),
+        1,
+    )
+    .await?;
+    if !receipt.replay {
+        req.tx.execute("INSERT INTO inbox_email_preferences (id, school_id, membership_id, enabled_at)
+                VALUES (app.uuid_v7(), app.current_school_id(), app.current_membership_id(), CASE WHEN $1 THEN now() END)
+                ON CONFLICT (school_id, membership_id) DO UPDATE SET enabled_at = excluded.enabled_at", &[&enabled]).await?;
+    }
+    Ok(())
+}
+
+pub async fn register(
+    req: &Request<'_>,
+    device: Device<'_>,
+    key: Uuid,
+) -> std::result::Result<Uuid, Refusal> {
+    let (kind, destination, p256dh, auth) = device.fields();
+    let session = req.actor.session_id;
+    let account = req.actor.account_id;
+    let identity = if kind == "demo" {
+        req.actor.membership_id.to_string()
+    } else {
+        destination.to_string()
+    };
+    req.tx
+        .query_one(
+            "SELECT pg_advisory_xact_lock(hashtextextended(app.current_school_id()::text, 6181))",
+            &[],
+        )
+        .await?;
+    let existing = req.tx.query_opt(
+        "SELECT id FROM inbox_devices WHERE school_id = app.current_school_id() AND membership_id = app.current_membership_id()
+           AND kind = $1 AND destination_key = sha256(convert_to($2, 'UTF8')) AND revoked_at IS NULL",
+        &[&kind, &identity]
+    ).await?.map(|row| row.get::<_, Uuid>(0));
+    let payload = json!([session, kind, destination, p256dh, auth]);
+    let command = reserve(req, "inbox.register_device", key, &payload, existing, 1).await?;
+    if command.replay {
+        return preferences(req)
+            .await?
+            .registrations
+            .contains(&command.id)
+            .then_some(command.id)
+            .ok_or(Refusal::Missing);
+    }
+    req.tx.execute(
+        "UPDATE inbox_devices d SET revoked_at = now() FROM memberships m
+         WHERE d.school_id = app.current_school_id() AND m.school_id = d.school_id AND m.id = d.membership_id
+           AND d.kind = $1 AND d.revoked_at IS NULL AND d.id <> $3
+           AND ((d.destination_key = sha256(convert_to($2, 'UTF8')) AND m.account_id IS DISTINCT FROM $4)
+                OR (d.session_id = $5 AND d.membership_id = app.current_membership_id()))",
+        &[&kind, &identity, &command.id, &account, &session]
+    ).await?;
+    req.tx.execute(
+        "INSERT INTO inbox_devices (id, school_id, membership_id, session_id, kind, destination_key, destination, p256dh, auth_key, expires_at)
+         VALUES ($1, app.current_school_id(), app.current_membership_id(), $2, $3, sha256(convert_to($4, 'UTF8')),
+             $5, $6, $7, now() + interval '30 days')
+         ON CONFLICT (id) DO UPDATE SET session_id = excluded.session_id, expires_at = excluded.expires_at,
+             p256dh = excluded.p256dh, auth_key = excluded.auth_key",
+        &[&command.id, &session, &kind, &identity, &destination, &p256dh, &auth]
+    ).await?;
+    Ok(command.id)
+}
+
+pub async fn revoke(req: &Request<'_>, id: Uuid, key: Uuid) -> std::result::Result<(), Refusal> {
+    let command = reserve(
+        req,
+        "inbox.revoke_device",
+        key,
+        &json!([id, req.actor.session_id]),
+        Some(id),
+        1,
+    )
+    .await?;
+    let row = req
+        .tx
+        .query_opt(
+            "UPDATE inbox_devices SET revoked_at = coalesce(revoked_at, now())
+         WHERE school_id = app.current_school_id() AND membership_id = app.current_membership_id()
+           AND id = $1 AND (kind = 'demo' OR session_id = $2) RETURNING id",
+            &[&command.id, &req.actor.session_id],
+        )
+        .await?;
+    row.map(|_| ()).ok_or(Refusal::Missing)
+}
+
+pub async fn intent_for_revision(
+    req: &Request<'_>,
+    notice: Uuid,
+    revision: i32,
+) -> Result<Option<Uuid>> {
+    Ok(req
+        .tx
+        .query_opt(
+            "SELECT id FROM inbox_alert_intents WHERE school_id = app.current_school_id()
+        AND notice_id = $1 AND revision = $2 AND reminder_id IS NULL AND NOT complete",
+            &[&notice, &revision],
+        )
+        .await?
+        .map(|row| row.get(0)))
+}
+
+pub struct Fanout {
+    pub dispatches: Vec<Uuid>,
+    pub more: bool,
+}
+
+pub async fn expand(job: &Job<'_>, intent: Uuid) -> Result<Fanout> {
+    let target = job
+        .tx
+        .query_opt(
+            "SELECT cursor_recipient_id, cursor_registration_id FROM inbox_alert_intents
+         WHERE school_id = app.current_school_id() AND id = $1 AND NOT complete FOR UPDATE",
+            &[&intent],
+        )
+        .await?;
+    let Some(target) = target else {
+        return Ok(Fanout {
+            dispatches: Vec::new(),
+            more: false,
+        });
+    };
+    let recipient: Option<Uuid> = target.get(0);
+    let registration: Option<Uuid> = target.get(1);
+    let sql = format!("{SCOPE},
+        next_rows AS MATERIALIZED (
+            SELECT e.recipient_id, d.id AS registration_id,
+                   coalesce(d.id, '00000000-0000-0000-0000-000000000000') AS target_cursor
+            FROM eligible e LEFT JOIN live_devices d ON d.school_id = e.school_id AND d.membership_id = e.membership_id
+            WHERE e.intent_id = $1 AND (d.id IS NOT NULL OR e.email_enabled)
+              AND ($2::uuid IS NULL OR (e.recipient_id, coalesce(d.id, '00000000-0000-0000-0000-000000000000'))
+                   > ($2, coalesce($3::uuid, '00000000-0000-0000-0000-000000000000')))
+            ORDER BY e.recipient_id, target_cursor LIMIT ($4 + 1)
+        ), page AS MATERIALIZED (
+            SELECT * FROM next_rows ORDER BY recipient_id, target_cursor LIMIT $4
+        ), inserted AS (
+            INSERT INTO inbox_dispatches (id, school_id, intent_id, recipient_id, channel, target_id, registration_id)
+            SELECT app.uuid_v7(), app.current_school_id(), $1, recipient_id,
+                   CASE WHEN registration_id IS NULL THEN 'email' ELSE 'push' END, registration_id, registration_id FROM page
+            ON CONFLICT DO NOTHING RETURNING id
+        )
+        SELECT (SELECT count(*) > $4 FROM next_rows), ARRAY(SELECT id FROM inserted),
+               (SELECT recipient_id FROM page ORDER BY recipient_id DESC, target_cursor DESC LIMIT 1),
+               (SELECT registration_id FROM page ORDER BY recipient_id DESC, target_cursor DESC LIMIT 1)");
+    let rows = job
+        .tx
+        .query_typed(
+            &sql,
+            &[
+                (&intent, Type::UUID),
+                (&recipient, Type::UUID),
+                (&registration, Type::UUID),
+                (&PAGE, Type::INT8),
+            ],
+        )
+        .await?;
+    let row = &rows[0];
+    let more: bool = row.get(0);
+    let recipient: Option<Uuid> = row.get(2);
+    let registration: Option<Uuid> = row.get(3);
+    job.tx.execute("UPDATE inbox_alert_intents SET cursor_recipient_id = $2, cursor_registration_id = $3, complete = NOT $4
+        WHERE school_id = app.current_school_id() AND id = $1", &[&intent, &recipient, &registration, &more]).await?;
+    Ok(Fanout {
+        dispatches: row.get(1),
+        more,
+    })
+}
+
+pub struct Target {
+    pub dispatch_id: Uuid,
+    pub lease_id: Uuid,
+    pub registration_id: Option<Uuid>,
+    pub membership_id: Uuid,
+    pub recipient_id: Uuid,
+    pub attempts: i32,
+    pub ttl_seconds: u32,
+    pub language: String,
+    pub digit_system: String,
+    pub school: String,
+    pub email: String,
+    pub demo_label: String,
+    pub kind: Option<String>,
+    pub destination: Option<String>,
+    pub p256dh: Option<String>,
+    pub auth: Option<String>,
+}
+
+pub struct Claim {
+    pub target: Option<Target>,
+    pub fallback: Option<Uuid>,
+}
+
+pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Claim> {
+    let sql = format!("{SCOPE},
+        pending AS MATERIALIZED (
+            SELECT d.*, lower(e.language) AS language, e.digit_system::text AS digit_system, e.name_ar, e.name_latin,
+                   e.email, e.demo_label, e.membership_id, e.email_enabled, e.deadline,
+                   dev.kind, dev.destination, dev.p256dh, dev.auth_key,
+                   EXISTS (SELECT FROM live_devices other WHERE other.school_id = e.school_id AND other.membership_id = e.membership_id) AS has_push
+            FROM inbox_dispatches d
+            LEFT JOIN eligible e ON e.school_id = d.school_id AND e.intent_id = d.intent_id AND e.recipient_id = d.recipient_id
+            LEFT JOIN live_devices dev ON dev.school_id = d.school_id AND dev.id = d.registration_id AND dev.membership_id = e.membership_id
+            WHERE d.school_id = app.current_school_id() AND d.id = $1 AND d.due_at <= now()
+              AND (d.state = 'pending' OR (d.state = 'leased' AND d.leased_until <= now()))
+            FOR UPDATE OF d SKIP LOCKED
+        ), assessed AS (
+            SELECT p.*,
+                   p.membership_id IS NOT NULL AND p.attempts < 6
+                       AND CASE p.channel WHEN 'push' THEN p.kind IS NOT NULL ELSE p.email_enabled AND NOT p.has_push END AS can_send
+            FROM pending p
+        ), updated AS (
+            UPDATE inbox_dispatches d SET state = CASE WHEN p.can_send THEN 'leased' ELSE 'skipped' END,
+                lease_id = CASE WHEN p.can_send THEN $2::uuid END,
+                leased_until = CASE WHEN p.can_send THEN now() + interval '2 minutes' END,
+                attempts = d.attempts + CASE WHEN p.can_send THEN 1 ELSE 0 END,
+                finished_at = CASE WHEN NOT p.can_send THEN now() END,
+                outcome = CASE WHEN NOT p.can_send THEN 'ineligible' END
+            FROM assessed p WHERE d.school_id = p.school_id AND d.id = p.id
+            RETURNING d.id, d.attempts
+        ), fallback AS (
+            INSERT INTO inbox_dispatches (id, school_id, intent_id, recipient_id, channel)
+            SELECT app.uuid_v7(), p.school_id, p.intent_id, p.recipient_id, 'email'
+            FROM assessed p JOIN updated u ON u.id = p.id
+            WHERE p.channel = 'push' AND p.kind IS NULL AND p.email_enabled AND NOT p.has_push
+            ON CONFLICT DO NOTHING RETURNING id
+        )
+        SELECT p.can_send, p.membership_id, p.recipient_id, u.attempts, p.language, p.digit_system,
+               CASE WHEN p.language = 'ar' THEN p.name_ar ELSE coalesce(p.name_latin, p.name_ar) END AS school_name,
+               p.email, p.demo_label, p.kind, p.destination, p.p256dh, p.auth_key, p.registration_id,
+               (SELECT id FROM fallback), floor(extract(epoch FROM (p.deadline - now())))::integer
+        FROM assessed p JOIN updated u ON u.id = p.id");
+    let rows = job
+        .tx
+        .query_typed(&sql, &[(&dispatch, Type::UUID), (&lease, Type::UUID)])
+        .await?;
+    let Some(r) = rows.first() else {
+        return Ok(Claim {
+            target: None,
+            fallback: None,
+        });
+    };
+    let target = r.get::<_, bool>(0).then(|| Target {
+        dispatch_id: dispatch,
+        lease_id: lease,
+        membership_id: r.get(1),
+        recipient_id: r.get(2),
+        attempts: r.get(3),
+        ttl_seconds: u32::try_from(r.get::<_, i32>(15)).unwrap_or(0),
+        language: r.get(4),
+        digit_system: r.get(5),
+        school: r.get(6),
+        email: r.get(7),
+        demo_label: r.get(8),
+        kind: r.get(9),
+        destination: r.get(10),
+        p256dh: r.get(11),
+        auth: r.get(12),
+        registration_id: r.get(13),
+    });
+    Ok(Claim {
+        target,
+        fallback: r.get(14),
+    })
+}
+
+pub async fn store_fingerprint(job: &Job<'_>, target: &Target, digest: &[u8]) -> Result<bool> {
+    Ok(job.tx.execute("UPDATE inbox_dispatches SET request_fingerprint = $3 WHERE school_id = app.current_school_id()
+        AND id = $1 AND lease_id = $2 AND (request_fingerprint IS NULL OR request_fingerprint = $3)",
+        &[&target.dispatch_id, &target.lease_id, &digest]).await? == 1)
+}
+
+pub enum Completion {
+    Accepted,
+    Skipped(&'static str),
+    Failed(&'static str),
+    Retry(u32),
+}
+
+pub async fn finish(job: &Job<'_>, target: &Target, result: Completion) -> Result<()> {
+    let (state, reason, delay) = match result {
+        Completion::Accepted => ("accepted", None, None),
+        Completion::Skipped(reason) => ("skipped", Some(reason), None),
+        Completion::Failed(reason) => ("failed", Some(reason), None),
+        Completion::Retry(after) => (
+            "pending",
+            Some("retry"),
+            Some(i32::try_from(after).unwrap_or(i32::MAX)),
+        ),
+    };
+    job.tx.execute("UPDATE inbox_dispatches SET state = $3, outcome = $4, lease_id = NULL, leased_until = NULL,
+        due_at = coalesce(now() + make_interval(secs => $5::integer), due_at),
+        finished_at = CASE WHEN $3 <> 'pending' THEN now() END
+        WHERE school_id = app.current_school_id() AND id = $1 AND lease_id = $2",
+        &[&target.dispatch_id, &target.lease_id, &state, &reason, &delay]).await?;
+    Ok(())
+}
+
+pub async fn retire(job: &Job<'_>, registration: Uuid) -> Result<()> {
+    job.tx
+        .execute(
+            "UPDATE inbox_devices SET revoked_at = coalesce(revoked_at, now())
+        WHERE school_id = app.current_school_id() AND id = $1",
+            &[&registration],
+        )
+        .await?;
+    Ok(())
+}
+
+pub async fn recover(job: &Job<'_>) -> Result<(Vec<Uuid>, Vec<Uuid>)> {
+    job.tx.execute("DELETE FROM inbox_devices WHERE school_id = app.current_school_id() AND id IN (
+        SELECT id FROM inbox_devices WHERE school_id = app.current_school_id()
+          AND (revoked_at IS NOT NULL OR expires_at <= now() OR NOT app.inbox_delivery_session(membership_id, session_id, kind = 'demo'))
+        ORDER BY id LIMIT 25)", &[]).await?;
+    let row = job.tx.query_one("SELECT
+        ARRAY(SELECT id FROM inbox_alert_intents WHERE school_id = app.current_school_id() AND NOT complete
+            ORDER BY created_at, id LIMIT 25),
+        ARRAY(SELECT id FROM inbox_dispatches WHERE school_id = app.current_school_id() AND due_at <= now()
+            AND (state = 'pending' OR (state = 'leased' AND leased_until <= now())) ORDER BY due_at, id LIMIT 50)", &[]).await?;
+    Ok((row.get(0), row.get(1)))
+}
+
+pub async fn linked_notice(req: &Request<'_>, recipient: Uuid) -> Result<Option<Uuid>> {
+    let sql = format!(
+        "{}{}
+        SELECT id FROM readable WHERE is_recipient AND recipient_id = $1",
+        super::access::PUBLISH_SCOPE,
+        super::notices::NOTICE_SCOPE
+    );
+    Ok(req
+        .tx
+        .query_typed(&sql, &[(&recipient, Type::UUID)])
+        .await?
+        .first()
+        .map(|r| r.get(0)))
+}

@@ -72,3 +72,65 @@ pub async fn usage_summary(
         })
         .collect()
 }
+
+#[derive(Clone, Copy)]
+pub enum MailKind {
+    Invitation,
+    Inbox,
+}
+
+impl MailKind {
+    fn code(self) -> &'static str {
+        match self {
+            Self::Invitation => "invitation",
+            Self::Inbox => "inbox",
+        }
+    }
+}
+
+pub async fn non_otp_mail_used(client: &impl GenericClient, day: NaiveDate) -> Result<u32> {
+    let count: i64 = client
+        .query_one("SELECT app.non_otp_mail_used($1)", &[&day])
+        .await?
+        .get(0);
+    Ok(u32::try_from(count).unwrap_or(u32::MAX))
+}
+
+pub async fn reserve_mail(
+    client: &impl GenericClient,
+    day: NaiveDate,
+    kind: MailKind,
+    id: uuid::Uuid,
+    capacity: u32,
+) -> Result<bool> {
+    let capacity = i32::try_from(capacity).unwrap_or(i32::MAX);
+    Ok(client
+        .query_one(
+            "SELECT app.reserve_non_otp_mail($1, $2, $3, $4)",
+            &[&day, &kind.code(), &id, &capacity],
+        )
+        .await?
+        .get(0))
+}
+
+pub async fn confirm_mail(
+    client: &impl GenericClient,
+    day: NaiveDate,
+    kind: MailKind,
+    id: uuid::Uuid,
+) -> Result<()> {
+    client
+        .query_one(
+            "SELECT app.confirm_non_otp_mail($1, $2, $3)",
+            &[&day, &kind.code(), &id],
+        )
+        .await?;
+    Ok(())
+}
+
+pub async fn prune_mail(client: &impl GenericClient, day: NaiveDate) -> Result<()> {
+    client
+        .query_one("SELECT app.prune_non_otp_mail($1)", &[&day])
+        .await?;
+    Ok(())
+}

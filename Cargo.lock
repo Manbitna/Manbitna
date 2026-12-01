@@ -3022,11 +3022,14 @@ dependencies = [
  "access-tests",
  "app",
  "axum",
+ "chrono",
  "console_error_panic_hook",
  "db",
  "serde-wasm-bindgen",
+ "serde_json",
  "tokio",
  "tower-service",
+ "wasm-bindgen",
  "worker 0.9.0",
 ]
 

@@ -82,6 +82,9 @@ module "cloudflare" {
   dns_records      = var.email_dns_records
   worker_subdomain = null
 
+  # Enable when feature 004's audience projectors and cutover are ready.
+  events_consumer_enabled = false
+
   hyperdrive_origin = {
     host     = module.neon.host
     database = module.neon.database_name

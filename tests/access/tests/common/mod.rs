@@ -79,6 +79,7 @@ impl AttendanceSite {
                 otp_pepper: "test-pepper".into(),
             },
             mailer: Arc::new(DevMailer::new(|_| {})),
+            inbox: None,
             invitations: InvitationSender::new(Arc::new(SiteNoMail), Quota::default()),
             logos: Arc::new(MemoryLogoStore::default()),
             code_limiter: Arc::new(Unlimited),

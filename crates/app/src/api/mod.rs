@@ -32,6 +32,7 @@ pub mod context;
 pub mod cover;
 pub mod family;
 pub mod groups;
+pub mod inbox;
 pub mod registers;
 pub mod schedule;
 pub mod staff;
@@ -49,6 +50,7 @@ pub fn routes() -> Router<Config> {
         .merge(calendar::routes())
         .merge(staff::routes())
         .merge(groups::routes())
+        .merge(inbox::routes())
         .merge(timetable::routes())
         .merge(changes::routes())
         .merge(schedule::routes())
