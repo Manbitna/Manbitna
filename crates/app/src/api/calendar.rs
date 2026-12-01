@@ -116,7 +116,7 @@ fn room_json(r: &Room) -> Value {
     json!({ "id": r.id, "name": r.name, "campus_id": r.campus_id, "archived": r.archived })
 }
 
-fn exception_json(e: &CalendarException) -> Value {
+pub(crate) fn exception_json(e: &CalendarException) -> Value {
     json!({
         "id": e.id, "kind": e.kind, "label": e.label, "starts_on": e.starts_on.to_string(),
         "ends_on": e.ends_on.to_string(), "programme_id": e.programme_id, "status": e.status,
@@ -342,6 +342,13 @@ async fn exceptions(auth: Auth, Extension(db): Extension<Db>, Query(query): Quer
     if status.is_some_and(|s| !["draft", "published", "withdrawn"].contains(&s)) {
         return Err(auth.problem(ProblemCode::ValidationFailed));
     }
+    // Drafts are the office's (FR-014): a teacher reads the published holidays and closures only, and asking for a
+    // draft or a withdrawn one is refused.
+    let office = crate::page::may(&req.actor, Action::ViewDraftTimetable);
+    if !office && status.is_some_and(|s| s != "published") {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let status = if office { status } else { Some("published") };
     let list = db::calendar::exceptions::list(&req.tx, status, date("from")?, date("to")?).await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &Value::Array(list.iter().map(exception_json).collect())))
 }

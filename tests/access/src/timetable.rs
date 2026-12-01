@@ -182,3 +182,35 @@ pub async fn sessions(owner: &Client, school: Uuid) -> Vec<(NaiveDate, Uuid, Nai
         .map(|r| (r.get(0), r.get(1), r.get(2), r.get(3)))
         .collect()
 }
+
+/// Sidr's week for the schedule and changes suites: Amina's 08:00 and 10:00 Sunday sessions and her Monday one,
+/// the second teacher's 08:00 Sunday session, Arabic on Saturday and the Qur'an circle on Wednesday. Published as
+/// the director from the first Sunday that is at least `from_offset` days ahead, with every window run.
+/// Returns the draft id, the slot keys by name, the first day and today.
+pub async fn published_sidr_week(db: &crate::TestDb, from_offset: i64) -> (Uuid, std::collections::BTreeMap<&'static str, Uuid>, NaiveDate, NaiveDate) {
+    use seed::scheduling::groups::ids as gid;
+    use seed::scheduling::staff::ids as staff;
+    let mut app = db.app().await;
+    let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let today_ = db::timetable::today(&req).await.unwrap();
+    let from = on_or_after(today_ + Days::new(from_offset.max(0) as u64), 7);
+    let tt = draft(&req, today_, Kind::Regular, "الأسبوع العادي", from, None, None).await;
+    let mut keys = std::collections::BTreeMap::new();
+    for (name, group, weekday, start, end, teacher, room) in [
+        ("first_sun", gid::SIDR_FIRST_A, 7, "08:00", "09:00", Some(staff::STAFF_SIDR_AMINA), cal::SIDR_ROOM_1),
+        ("first_mon", gid::SIDR_FIRST_A, 1, "08:00", "09:00", Some(staff::STAFF_SIDR_AMINA), cal::SIDR_ROOM_1),
+        ("second_sun", gid::SIDR_SECOND_B, 7, "08:00", "09:00", Some(gid::STAFF_SIDR_HALA), cal::SIDR_ROOM_2),
+        ("third_sun", gid::SIDR_THIRD_A, 7, "10:00", "11:00", Some(staff::STAFF_SIDR_AMINA), cal::SIDR_ROOM_1),
+        ("arabic_sat", gid::SIDR_ARABIC_BEGINNERS, 6, "10:00", "11:00", Some(staff::STAFF_SIDR_KHALED), cal::SIDR_ROOM_3),
+        ("quran_wed", gid::SIDR_QURAN_CIRCLE, 3, "14:00", "15:00", Some(staff::STAFF_SIDR_SAID), cal::SIDR_ROOM_QURAN),
+    ] {
+        let slot = new_slot(tt.id, group, weekday, start, end, teacher, Some(room));
+        keys.insert(name, slot.slot_key);
+        add_slot(&req, today_, slot).await;
+    }
+    publish(&req, tt.id, today_).await;
+    req.commit().await.unwrap();
+    let end: NaiveDate = db.owner.query_one("SELECT ends_on FROM terms WHERE id = $1", &[&cal::SIDR_TERM_1]).await.unwrap().get(0);
+    run_windows(db, ids::SIDR, from, end).await;
+    (tt.id, keys, from, today_)
+}

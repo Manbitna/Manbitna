@@ -66,7 +66,10 @@ struct Calendar {
 const YEAR_BEFORE: i64 = 90;
 const YEAR_LENGTH: i64 = 365;
 
-pub async fn load(client: &mut Client) -> Result<()> {
+/// `daylight_saving`: Nour's first term runs until two weeks past the next daylight-saving change of Europe/Paris, so
+/// that its groups are in a term that holds the special timetable of `timetable.rs` (T090). Without it the term is
+/// 200 days from the start of the year, as before.
+pub async fn load(client: &mut Client, daylight_saving: bool) -> Result<()> {
     let sidr = Calendar {
         school: base::SIDR,
         created_by: base::MEMBERSHIP_SIDR_DIRECTOR,
@@ -91,13 +94,20 @@ pub async fn load(client: &mut Client) -> Result<()> {
             (ids::SIDR_ROOM_QURAN, "قاعة القرآن"),
         ],
     };
+    let nour_split = if daylight_saving {
+        let today: NaiveDate = client.query_one("SELECT (now() AT TIME ZONE 'Europe/Paris')::date", &[]).await?.get(0);
+        let change = super::timetable::next_dst_change(today);
+        (change - (today - chrono::Duration::days(YEAR_BEFORE)) + chrono::Duration::days(14)).num_days().max(200)
+    } else {
+        200
+    };
     let nour = Calendar {
         school: base::NOUR,
         created_by: base::MEMBERSHIP_NOUR_DIRECTOR,
         campus: base::CAMPUS_NOUR,
         timezone: "Europe/Paris",
         year: (ids::NOUR_YEAR, "2026/2027"),
-        terms: vec![(ids::NOUR_TERM_1, "الفصل الأول", 0, 200), (ids::NOUR_TERM_2, "الفصل الثاني", 200, YEAR_LENGTH)],
+        terms: vec![(ids::NOUR_TERM_1, "الفصل الأول", 0, nour_split), (ids::NOUR_TERM_2, "الفصل الثاني", nour_split, YEAR_LENGTH)],
         exception: (ids::NOUR_CLOSURE_DRAFT, "closure", "إغلاق للصيانة", 14, 2),
         programmes: vec![(ids::NOUR_PROGRAMME, "الأقسام الكاملة", None)],
         rooms: vec![(ids::NOUR_ROOM, "قاعة ١")],

@@ -25,7 +25,7 @@ async fn run() -> seed::Result<()> {
         Some("fixtures") => {}
         _ => return Err("usage: seed fixtures [--skip scheduling]".into()),
     }
-    let mut options = seed::Options::default();
+    let mut options = seed::Options { timetable: true, ..seed::Options::default() };
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--skip" => options.skip.push(args.next().ok_or("--skip needs a step group name (scheduling)")?),
@@ -41,7 +41,7 @@ async fn run() -> seed::Result<()> {
         if options.skip.iter().any(|s| s == seed::scheduling::STEP) {
             println!("seed: skipped the 003 step group `scheduling`");
         } else {
-            println!("seed: loaded the 003 calendar fixtures (years, terms, programmes, rooms, a draft holiday) and the staff directory (7 staff members at sidr and 1 at nour, with availability and a phone number each), then the groups (5 at sidr with the second teacher's stint, 2 at nour), their teaching assignments and memberships from today");
+            println!("seed: loaded the 003 calendar fixtures (years, terms, programmes, rooms, a draft holiday) and the staff directory (7 staff members at sidr and 1 at nour, with availability and a phone number each), then the groups (5 at sidr with the second teacher's stint, 2 at nour), their teaching assignments and memberships from today, then the published timetables (sidr's week; nour's regular and special timetables) with their sessions");
         }
         println!("seed: pending invitation links (fictional; the origin is the devserver's):");
         println!("  http://localhost:8787/i/{}  (Salma, teacher, Sidr)", seed::ids::INVITATION_TOKEN_SIDR);

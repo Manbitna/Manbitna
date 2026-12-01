@@ -1,0 +1,50 @@
+{% extends "layouts/app.html" %}
+{# The preview of publishing chosen drafts (feature 003 US5 T100; web-routes.md "One-off changes"; FR-013, FR-014;
+   research R9): the same layout as the timetable preview. The numbers are computed by applying the drafts inside a
+   savepoint that is rolled back, so the office sees exactly what the publish does: who is affected, how many
+   students and guardians, the sessions changed, cancelled, created or returned. Publishing sends all the drafts as
+   one publication. #}
+{% import "components/actions.html" as actions %}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
+
+<section class="stack" aria-labelledby="cp-facts-h" data-testid="cp-facts">
+  <h2 class="t-heading" id="cp-facts-h">{{ tr.t("timetable-preview-affected") }}</h2>
+  {{ content::details(facts) }}
+  <p class="t-small">{{ tr.t("timetable-preview-teachers") }}: <span data-testid="cp-teachers">{% for t in teachers %}{% if !loop.first %}، {% endif %}{{ t }}{% endfor %}</span></p>
+  <p class="t-small">{{ tr.t("timetable-preview-groups") }}: <span data-testid="cp-groups">{% for g in groups %}{% if !loop.first %}، {% endif %}{{ g }}{% endfor %}</span></p>
+</section>
+
+<section class="stack" aria-labelledby="cp-items-h" data-testid="cp-items">
+  <h2 class="t-heading" id="cp-items-h">{{ tr.t("changes-preview-items") }}</h2>
+  <ul class="sched-rows">
+    {% for c in items %}
+    <li class="sched-row" data-testid="cp-item">
+      <div class="sched-row-main">
+        <span class="row-primary">{{ c.label }}</span>
+        <span class="row-secondary">{{ c.summary }}</span>
+        <span class="row-secondary">{{ c.reason }}</span>
+      </div>
+      {{ content::status("neutral", c.kind_label) }}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section class="stack" aria-labelledby="cp-sessions-h" data-testid="cp-sessions">
+  <h2 class="t-heading" id="cp-sessions-h">{{ tr.t("timetable-preview-sessions") }}</h2>
+  {{ content::details(sessions) }}
+</section>
+
+<section class="stack" data-testid="cp-publish">
+  <form method="post" action="{{ publish_action }}" class="stack">
+    {% for id in session_change_ids %}<input type="hidden" name="session_change_ids" value="{{ id }}">{% endfor %}
+    {% for id in exception_ids %}<input type="hidden" name="calendar_exception_ids" value="{{ id }}">{% endfor %}
+    {% call actions::button(tr.t("changes-publish-action"), "primary", "submit") %}{% endcall %}
+  </form>
+</section>
+{% endblock %}

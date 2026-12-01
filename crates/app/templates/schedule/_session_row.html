@@ -1,0 +1,33 @@
+{# One session as a list row (feature 003 US6 T111; web-routes.md "Marking changes"; FR-019). The neutral
+   status chip (#24) carries the word "معدّلة" or "ملغاة" (or "إضافية" for an extra session), always present, so
+   colour is never the only signal; a second line gives the usual value ("الغرفة ٣ بدل ٢") and, for an office
+   cancel, the reason text. Times, rooms and names are bidi-isolated. A holiday is a banner on its day, never a
+   row. `r` is `crate::schedule::Row`; `change_label` is the office's "تعديل" link text (empty off the office
+   pages, where `r.change_href` is empty too). #}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+{% macro row(r, change_label="", show_group=true) %}
+<li class="sched-row" data-testid="session-row" data-status="{{ r.status }}" data-session="{{ r.id }}">
+  <div class="sched-row-main">
+    <span class="row-primary"><bdi class="tt-time t-body">{{ r.time }}</bdi>{% if show_group %} <bdi>{{ r.group }}</bdi>{% endif %}</span>
+    {% if !r.room.is_empty() || !r.teacher.is_empty() %}<span class="row-secondary">{% if !r.room.is_empty() %}<bdi data-testid="session-room">{{ r.room }}</bdi>{% endif %}{% if !r.room.is_empty() && !r.teacher.is_empty() %} · {% endif %}{% if !r.teacher.is_empty() %}<bdi data-testid="session-teacher">{{ r.teacher }}</bdi>{% endif %}</span>{% endif %}
+    {% for n in r.notes %}<span class="row-secondary" data-testid="session-note">{{ n }}</span>{% endfor %}
+    {% if !r.needs.is_empty() %}<span class="row-secondary" data-testid="needs-teacher">{{ r.needs }}</span>{% endif %}
+  </div>
+  {% if !r.chip_label.is_empty() %}{{ content::status(r.chip_kind, r.chip_label) }}{% endif %}
+  {% if !r.change_href.is_empty() && r.editable %}<a class="link" data-testid="session-change-link" href="{{ r.change_href }}">{{ change_label }}</a>{% endif %}
+</li>
+{% endmacro %}
+
+{# The days of a week or a list: a heading per day, its holiday banner, its rows. `days` is `Vec<crate::schedule::Day>`. #}
+{% macro days(days, change_label="", show_group=true) %}
+{% for d in days %}
+<section class="stack" data-testid="schedule-day" data-date="{{ d.date }}"{% if d.today %} data-today="true"{% endif %}>
+  <h2 class="t-heading">{{ d.label }}</h2>
+  {% if let Some(b) = d.banner %}<div data-testid="holiday-banner">{{ fb::banner("info", b) }}</div>{% endif %}
+  <ul class="sched-rows">
+    {% for r in d.rows %}{% call row(r, change_label, show_group) %}{% endcall %}{% endfor %}
+  </ul>
+</section>
+{% endfor %}
+{% endmacro %}

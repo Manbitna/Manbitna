@@ -39,9 +39,12 @@ use crate::ui::{Detail, HeaderAction};
 use crate::web::home::{Section, section_views};
 use crate::web::{no_store, render};
 
+pub mod schedule;
+
 pub fn routes() -> Router<Config> {
     Router::new()
         .route("/s/{slug}/{role}/child/{student_id}", get(child))
+        .merge(schedule::routes())
         .route("/s/{slug}/{role}/profile", get(student_profile))
 }
 
@@ -124,6 +127,10 @@ struct ChildPage {
     /// A student who is no longer enrolled: the profile and the history, nothing current.
     history_only: bool,
     history_note: String,
+    /// The child's week (feature 003 US6): a link to `…/child/{id}/schedule`.
+    schedule_title: String,
+    schedule_open: String,
+    schedule_href: String,
     show_attendance: bool,
     attendance_title: String,
     attendance_empty: String,
@@ -213,6 +220,8 @@ fn details(tr: Translator, record: &db::students::Record, birth_sex: bool) -> Ve
 pub async fn student_home(auth: &Auth, req: Request<'_>) -> Result<Response, Problem> {
     let actor = req.actor.clone();
     let own = crate::family::load_own(&req).await.map_err(|e| auth.internal(e))?;
+    // Today's classes (feature 003 T115): the student's own sessions only.
+    let schedule_home = crate::schedule::home_data(&req).await.map_err(|e| auth.internal(e))?;
     let memberships =
         db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
     req.commit().await.map_err(|e| auth.internal(e))?;
@@ -222,6 +231,8 @@ pub async fn student_home(auth: &Auth, req: Request<'_>) -> Result<Response, Pro
         Some(Own { record, birth_sex, .. }) => details(tr, record, *birth_sex),
         None => Vec::new(),
     };
+    let mut home_sections = section_views(&sections(actor.role, &actor.permissions), tr);
+    crate::web::home::fill_schedule(&mut home_sections, &schedule_home, &actor, tr);
     let page = StudentHome {
         layout: layout_for_actor(&actor, tr, tr.t("home-title")),
         tr,
@@ -230,7 +241,7 @@ pub async fn student_home(auth: &Auth, req: Request<'_>) -> Result<Response, Pro
         actions: Vec::new(),
         record_title: tr.t("student-record-title"),
         details,
-        sections: section_views(&sections(actor.role, &actor.permissions), tr),
+        sections: home_sections,
         areas: Vec::new(),
         queue: Vec::new(),
         queue_href: String::new(),
@@ -283,6 +294,9 @@ async fn child(
         details: details(tr, &record, birth_sex),
         history_only,
         history_note: tr.t("family-child-history-only"),
+        schedule_title: tr.t("schedule-family-title"),
+        schedule_open: tr.t("schedule-week-link"),
+        schedule_href: format!("{}child/{}/schedule", home_path(&actor.school.slug, actor.role), student_id),
         show_attendance: attendance && !history_only,
         attendance_title: tr.t("section-child-attendance"),
         attendance_empty: tr.t("empty-child-attendance"),

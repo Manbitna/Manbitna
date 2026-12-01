@@ -55,6 +55,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{cal}/exceptions"), post(draft_exception))
         .route(&format!("{cal}/exceptions/{{id}}"), post(update_exception))
         .route(&format!("{cal}/exceptions/{{id}}/discard"), post(discard_exception))
+        .route(&format!("{cal}/exceptions/{{id}}/withdraw"), post(withdraw_exception))
         .route(&format!("{office}/programmes"), post(create_programme))
         .route(&format!("{office}/programmes/{{id}}"), post(update_programme))
         .route(&format!("{office}/rooms"), post(create_room))
@@ -148,6 +149,10 @@ pub struct YearView {
 }
 
 pub struct ExceptionView {
+    /// A published exception can be withdrawn with a reason (US5).
+    pub withdrawable: bool,
+    pub withdraw_id: String,
+    pub withdraw_action: String,
     pub kind: String,
     pub label: String,
     pub range: String,
@@ -354,7 +359,9 @@ async fn build(req: &Request<'_>, auth: &Auth, view: &View) -> Result<CalendarPa
     // Holidays and closures.
     let mut exceptions_view = Vec::new();
     if view.tab == "exceptions" {
-        let list = db::calendar::exceptions::list(tx, None, None, None).await.map_err(internal)?;
+        // Drafts are the office's: anyone else reads the published holidays and closures only.
+        let shown = if may(actor, Action::ViewDraftTimetable) { None } else { Some("published") };
+        let list = db::calendar::exceptions::list(tx, shown, None, None).await.map_err(internal)?;
         for e in &list {
             exceptions_view.push(exception_view(e, view, &cal, tr, &fmt, manage, &programme_name(e.programme_id)));
         }
@@ -464,6 +471,9 @@ fn exception_view(
         .overlay(view)
     });
     ExceptionView {
+        withdrawable: e.status == "published" && manage,
+        withdraw_id: format!("withdraw-{}", e.id),
+        withdraw_action: format!("{cal}/exceptions/{}/withdraw", e.id),
         kind: tr.t(&format!("calendar-kind-{}", e.kind)),
         label: e.label.clone(),
         range: range_text(tr, fmt, e.starts_on, e.ends_on),
@@ -742,6 +752,38 @@ async fn discard_exception(
     let result = calendar::discard_exception(&req, id, &form.text("reason")).await;
     let outcome = settle(&auth, req, result).await?;
     respond(&auth, &mut conn, outcome, s).await
+}
+
+/// Withdraws a published holiday or closure with a reason (US5, FR-014): the sessions it cancelled return.
+async fn withdraw_exception(
+    auth: Auth,
+    State(config): State<Config>,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    Extension(queue): Extension<crate::jobs::TimetableQueue>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let id = id_of(&params, "id", &auth)?;
+    begin!(auth, db, conn, req, Action::PublishChanges);
+    let form = Form::parse(&body);
+    let s = Spec { tab: "exceptions", key: format!("withdraw-{id}"), notice: "exception-withdrawn", form: form.clone(), banner_only: true };
+    match crate::changes::withdraw_exception(req, queue.as_ref(), uuid_v7((config.now_ms)()), id, &form.text("reason")).await {
+        Ok(done) => Ok(see_other(&format!("{}/publications/{}?notice=changes-published", office_of(&auth), done.publication.id))),
+        Err(failed) => {
+            let refused = match failed {
+                crate::timetable::Failed::Refused(r) => r,
+                _ => Refused::Internal("an exception withdrawal cannot clash".into()),
+            };
+            respond(&auth, &mut conn, Err(refused), s).await
+        }
+    }
+}
+
+fn office_of(auth: &Auth) -> String {
+    match &auth.target {
+        Target::Role { slug, role } => format!("/s/{slug}/{}/office", role.as_str()),
+        Target::Membership(_) => String::new(),
+    }
 }
 
 async fn create_programme(

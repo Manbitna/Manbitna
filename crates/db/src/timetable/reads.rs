@@ -1,0 +1,414 @@
+//! The schedule reads (feature 003 US6 T110; FR-018 to FR-020; research R14): the teacher's own sessions,
+//! a child's week for the family, the office's list and "today", and the sessions that need a teacher.
+//! Feature 004 extends this file (cover, `absent_uncovered`) by replacing the view
+//! `app.session_teacher_of_record`, which every read here goes through, so cover appears with no change.
+//!
+//! Each function is **one query** after `begin_request` (the hot reads stay at four round trips with the
+//! `BEGIN`, `begin_request` and `COMMIT`): the family week folds its reach check (a guardian's current
+//! link, or the student's own record) into that query and answers `None` when it does not hold, so nothing
+//! of a child that is not theirs is ever read. Row-level security narrows every read to the school.
+//!
+//! What differs from the usual timetable is read from the slot the session follows
+//! (`sessions.timetable_slot_id`): the usual room, time and teacher, so a page can show "الغرفة ٣ بدل ٢"
+//! without keeping a copy of the original (research R5, FR-019).
+
+use chrono::{NaiveDate, NaiveTime};
+use tokio_postgres::GenericClient;
+use tokio_postgres::types::Type;
+use uuid::Uuid;
+
+use super::name_of;
+use crate::Result;
+
+/// A session as the schedule pages and the API show it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SessionView {
+    pub id: Uuid,
+    pub group_id: Uuid,
+    pub group_label: String,
+    pub date: NaiveDate,
+    pub start: NaiveTime,
+    pub end: NaiveTime,
+    /// `scheduled`, `changed`, `cancelled` or `taught` (a withdrawn session is never read).
+    pub status: String,
+    /// `holiday`, `closure`, `office` or `teacher_absence`.
+    pub cancel_reason: Option<String>,
+    pub cancel_note: Option<String>,
+    /// The label of the calendar exception behind a holiday or closure.
+    pub holiday_label: Option<String>,
+    pub room_id: Option<Uuid>,
+    pub room_name: Option<String>,
+    /// The teacher of record (`app.session_teacher_of_record`).
+    pub teacher_id: Option<Uuid>,
+    pub teacher_name: Option<String>,
+    /// An extra session the office added (no slot behind it).
+    pub extra: bool,
+    /// Whether a slot is behind the session, so that the usual values below mean something.
+    pub has_slot: bool,
+    pub usual_start: Option<NaiveTime>,
+    pub usual_end: Option<NaiveTime>,
+    pub usual_room_id: Option<Uuid>,
+    pub usual_room_name: Option<String>,
+    pub usual_teacher_id: Option<Uuid>,
+    pub usual_teacher_name: Option<String>,
+    /// `none`, `unassigned` or `teacher_ended` (FR-020; 004 adds `absent_uncovered`).
+    pub needs_teacher: String,
+    /// Scheduled or changed (or cancelled by the office, which a restore can lift), never locked, never taught: the
+    /// office may still change it.
+    pub editable: bool,
+}
+
+/// What differs from the usual timetable (FR-019), for the "changed" marks.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Mark {
+    Room { usual: Option<String> },
+    Time { usual_start: NaiveTime, usual_end: NaiveTime },
+    Teacher { usual: Option<String> },
+}
+
+impl SessionView {
+    /// The differences from the slot the session follows. Empty for an extra session, which has no usual.
+    pub fn marks(&self) -> Vec<Mark> {
+        let mut marks = Vec::new();
+        if !self.has_slot {
+            return marks;
+        }
+        if self.usual_room_id != self.room_id {
+            marks.push(Mark::Room { usual: self.usual_room_name.clone() });
+        }
+        if let (Some(s), Some(e)) = (self.usual_start, self.usual_end)
+            && (s, e) != (self.start, self.end)
+        {
+            marks.push(Mark::Time { usual_start: s, usual_end: e });
+        }
+        if self.usual_teacher_id != self.teacher_id {
+            marks.push(Mark::Teacher { usual: self.usual_teacher_name.clone() });
+        }
+        marks
+    }
+
+    /// Cancelled by a holiday or a closure: families and teachers see a banner instead of a row.
+    pub fn is_holiday(&self) -> bool {
+        self.status == "cancelled" && matches!(self.cancel_reason.as_deref(), Some("holiday" | "closure"))
+    }
+}
+
+const COLUMNS: &str = "s.id, s.group_id, g.label, s.session_date, s.start_time, s.end_time, s.status::text, s.cancel_reason::text, s.cancel_note, \
+        ce.label, s.room_id, rm.name, sor.staff_id, tp.name_ar, tp.name_latin, (s.source = 'one_off'), (sl.id IS NOT NULL), \
+        sl.start_time, sl.end_time, sl.room_id, urm.name, sl.teacher_id, utp.name_ar, utp.name_latin, \
+        CASE WHEN s.status NOT IN ('scheduled', 'changed') THEN 'none' \
+             WHEN sor.staff_id IS NULL THEN 'unassigned' \
+             WHEN ts.ends_on IS NOT NULL AND ts.ends_on <= s.session_date THEN 'teacher_ended' \
+             ELSE 'none' END AS needs, \
+        ((s.status IN ('scheduled', 'changed') OR (s.status = 'cancelled' AND s.cancel_reason = 'office')) AND s.locked_at IS NULL AND s.taught_at IS NULL)";
+
+const FROM: &str = "sessions s \
+        JOIN app.session_teacher_of_record sor ON sor.school_id = s.school_id AND sor.session_id = s.id \
+        JOIN groups g ON g.school_id = s.school_id AND g.id = s.group_id \
+        LEFT JOIN rooms rm ON rm.school_id = s.school_id AND rm.id = s.room_id \
+        LEFT JOIN staff ts ON ts.school_id = s.school_id AND ts.id = sor.staff_id \
+        LEFT JOIN persons tp ON tp.school_id = ts.school_id AND tp.id = ts.person_id \
+        LEFT JOIN timetable_slots sl ON sl.school_id = s.school_id AND sl.id = s.timetable_slot_id \
+        LEFT JOIN rooms urm ON urm.school_id = sl.school_id AND urm.id = sl.room_id \
+        LEFT JOIN staff uts ON uts.school_id = sl.school_id AND uts.id = sl.teacher_id \
+        LEFT JOIN persons utp ON utp.school_id = uts.school_id AND utp.id = uts.person_id \
+        LEFT JOIN calendar_exceptions ce ON ce.school_id = s.school_id AND ce.id = s.cancel_exception_id";
+
+const ORDER: &str = "ORDER BY s.session_date, s.start_time, g.label, s.id";
+
+fn view_of(r: &tokio_postgres::Row) -> Result<SessionView> {
+    Ok(SessionView {
+        id: r.try_get(0)?,
+        group_id: r.try_get(1)?,
+        group_label: r.try_get(2)?,
+        date: r.try_get(3)?,
+        start: r.try_get(4)?,
+        end: r.try_get(5)?,
+        status: r.try_get(6)?,
+        cancel_reason: r.try_get(7)?,
+        cancel_note: r.try_get(8)?,
+        holiday_label: r.try_get(9)?,
+        room_id: r.try_get(10)?,
+        room_name: r.try_get(11)?,
+        teacher_id: r.try_get(12)?,
+        teacher_name: {
+            let name = name_of(r.try_get(13)?, r.try_get(14)?);
+            if name.is_empty() { None } else { Some(name) }
+        },
+        extra: r.try_get(15)?,
+        has_slot: r.try_get(16)?,
+        usual_start: r.try_get(17)?,
+        usual_end: r.try_get(18)?,
+        usual_room_id: r.try_get(19)?,
+        usual_room_name: r.try_get(20)?,
+        usual_teacher_id: r.try_get(21)?,
+        usual_teacher_name: {
+            let name = name_of(r.try_get(22)?, r.try_get(23)?);
+            if name.is_empty() { None } else { Some(name) }
+        },
+        needs_teacher: r.try_get(24)?,
+        editable: r.try_get(25)?,
+    })
+}
+
+/// The office's filters of the session list.
+#[derive(Clone, Debug, Default)]
+pub struct Filter {
+    pub group_id: Option<Uuid>,
+    /// The teacher of record.
+    pub teacher_id: Option<Uuid>,
+    pub room_id: Option<Uuid>,
+    pub status: Option<String>,
+}
+
+/// The sessions of `[from, to)` for the office: every status but `withdrawn`, holiday cancellations
+/// included, narrowed by the filters.
+pub async fn office_sessions(tx: &impl GenericClient, from: NaiveDate, to: NaiveDate, filter: &Filter) -> Result<Vec<SessionView>> {
+    let rows = tx
+        .query_typed(
+            &format!(
+                "SELECT {COLUMNS} FROM {FROM} \
+                  WHERE s.school_id = (SELECT app.current_school_id()) AND s.session_date >= $1 AND s.session_date < $2 \
+                    AND s.status <> 'withdrawn' \
+                    AND ($3::uuid IS NULL OR s.group_id = $3) AND ($4::uuid IS NULL OR sor.staff_id = $4) \
+                    AND ($5::uuid IS NULL OR s.room_id = $5) AND ($6::text IS NULL OR s.status::text = $6) \
+                  {ORDER} LIMIT 500"
+            ),
+            &[
+                (&from, Type::DATE),
+                (&to, Type::DATE),
+                (&filter.group_id, Type::UUID),
+                (&filter.teacher_id, Type::UUID),
+                (&filter.room_id, Type::UUID),
+                (&filter.status, Type::TEXT),
+            ],
+        )
+        .await?;
+    rows.iter().map(view_of).collect()
+}
+
+/// One session, for the office (any), as the API shows it.
+pub async fn office_session(tx: &impl GenericClient, id: Uuid) -> Result<Option<SessionView>> {
+    let rows = tx
+        .query_typed(
+            &format!("SELECT {COLUMNS} FROM {FROM} WHERE s.school_id = (SELECT app.current_school_id()) AND s.id = $1 AND s.status <> 'withdrawn'"),
+            &[(&id, Type::UUID)],
+        )
+        .await?;
+    rows.first().map(view_of).transpose()
+}
+
+/// The sessions of the teacher whose person is `person_id` over `[from, to)`, through
+/// `app.session_teacher_of_record` (so cover appears with no change once 004 replaces it), in time
+/// order. Holiday cancellations are in the rows (`is_holiday`): the page shows them as a banner.
+pub async fn teacher_sessions(tx: &impl GenericClient, person_id: Uuid, from: NaiveDate, to: NaiveDate) -> Result<Vec<SessionView>> {
+    let rows = tx
+        .query_typed(
+            &format!(
+                "SELECT {COLUMNS} FROM {FROM} \
+                  WHERE s.school_id = (SELECT app.current_school_id()) AND s.session_date >= $1 AND s.session_date < $2 \
+                    AND s.status <> 'withdrawn' \
+                    AND sor.staff_id IN (SELECT st.id FROM staff st WHERE st.school_id = s.school_id AND st.person_id = $3) \
+                  {ORDER}"
+            ),
+            &[(&from, Type::DATE), (&to, Type::DATE), (&person_id, Type::UUID)],
+        )
+        .await?;
+    rows.iter().map(view_of).collect()
+}
+
+/// How the reader reaches a child's schedule (decided by the access policy before the read): the office reads
+/// any child of the school; a guardian needs a current link; a student needs the record to be their own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reach {
+    Office,
+    Guardian,
+    Student,
+}
+
+impl Reach {
+    fn as_str(self) -> &'static str {
+        match self {
+            Reach::Office => "office",
+            Reach::Guardian => "guardian",
+            Reach::Student => "student",
+        }
+    }
+}
+
+/// A child's week for the family, with the holidays of those days apart.
+#[derive(Clone, Debug, Default)]
+pub struct FamilyWeek {
+    /// The student's name, for the page title.
+    pub student_name: String,
+    /// Published sessions of the groups the student belongs to on each date, without the holiday
+    /// cancellations.
+    pub sessions: Vec<SessionView>,
+    /// The holidays and closures of those days: `(kind, label, date)`.
+    pub holidays: Vec<(String, String, NaiveDate)>,
+}
+
+/// The week of `student_id` over `[from, to)`, or `None` when the person has no right to it: the reach is
+/// folded into the query and re-checked on every read. A guardian needs a link to the child that covers
+/// `today`; a student needs the record to be their own. Neither staff nor another family reaches it
+/// through this function (the office reads the sessions of a group, not a child's schedule).
+pub async fn family_week(
+    tx: &impl GenericClient,
+    person_id: Uuid,
+    reach: Reach,
+    student_id: Uuid,
+    today: NaiveDate,
+    from: NaiveDate,
+    to: NaiveDate,
+) -> Result<Option<FamilyWeek>> {
+    let rows = tx
+        .query_typed(
+            &format!(
+                "WITH reach AS ( \
+                    SELECT CASE WHEN $3::text = 'office' THEN true WHEN $3::text = 'guardian' THEN EXISTS ( \
+                              SELECT FROM guardian_links l JOIN guardians gd ON gd.school_id = l.school_id AND gd.id = l.guardian_id \
+                               WHERE l.school_id = (SELECT app.current_school_id()) AND gd.person_id = $2 AND l.student_id = $1 \
+                                 AND l.starts_on <= $4 AND (l.ends_on IS NULL OR $4 < l.ends_on)) \
+                           ELSE EXISTS ( \
+                              SELECT FROM students st WHERE st.school_id = (SELECT app.current_school_id()) AND st.id = $1 AND st.person_id = $2) \
+                           END AS ok) \
+                 SELECT r.ok, (SELECT p.name_ar FROM students st JOIN persons p ON p.school_id = st.school_id AND p.id = st.person_id WHERE st.id = $1), \
+                        (SELECT p.name_latin FROM students st JOIN persons p ON p.school_id = st.school_id AND p.id = st.person_id WHERE st.id = $1), \
+                        v.* \
+                   FROM reach r \
+                   LEFT JOIN LATERAL ( \
+                     SELECT {COLUMNS} FROM {FROM} \
+                      WHERE s.school_id = (SELECT app.current_school_id()) AND s.session_date >= $5 AND s.session_date < $6 \
+                        AND s.status <> 'withdrawn' \
+                        AND EXISTS (SELECT FROM group_enrolments e WHERE e.school_id = s.school_id AND e.group_id = s.group_id AND e.student_id = $1 \
+                                       AND e.starts_on <= s.session_date AND (e.ends_on IS NULL OR s.session_date < e.ends_on)) \
+                      {ORDER}) v ON r.ok"
+            ),
+            &[
+                (&student_id, Type::UUID),
+                (&person_id, Type::UUID),
+                (&reach.as_str(), Type::TEXT),
+                (&today, Type::DATE),
+                (&from, Type::DATE),
+                (&to, Type::DATE),
+            ],
+        )
+        .await?;
+    let Some(first) = rows.first() else { return Ok(None) };
+    if !first.try_get::<_, bool>(0)? {
+        return Ok(None);
+    }
+    let mut week = FamilyWeek { student_name: name_of(first.try_get(1)?, first.try_get(2)?), ..FamilyWeek::default() };
+    for r in &rows {
+        // `v.*` starts at column 3; a reachable student with no session has one row of nulls.
+        if r.try_get::<_, Option<Uuid>>(3)?.is_none() {
+            continue;
+        }
+        let view = view_of_offset(r, 3)?;
+        if view.is_holiday() {
+            let kind = view.cancel_reason.clone().unwrap_or_default();
+            week.holidays.push((kind, view.holiday_label.clone().unwrap_or_default(), view.date));
+        } else {
+            week.sessions.push(view);
+        }
+    }
+    week.holidays.dedup();
+    Ok(Some(week))
+}
+
+fn view_of_offset(r: &tokio_postgres::Row, o: usize) -> Result<SessionView> {
+    Ok(SessionView {
+        id: r.try_get(o)?,
+        group_id: r.try_get(o + 1)?,
+        group_label: r.try_get(o + 2)?,
+        date: r.try_get(o + 3)?,
+        start: r.try_get(o + 4)?,
+        end: r.try_get(o + 5)?,
+        status: r.try_get(o + 6)?,
+        cancel_reason: r.try_get(o + 7)?,
+        cancel_note: r.try_get(o + 8)?,
+        holiday_label: r.try_get(o + 9)?,
+        room_id: r.try_get(o + 10)?,
+        room_name: r.try_get(o + 11)?,
+        teacher_id: r.try_get(o + 12)?,
+        teacher_name: {
+            let name = name_of(r.try_get(o + 13)?, r.try_get(o + 14)?);
+            if name.is_empty() { None } else { Some(name) }
+        },
+        extra: r.try_get(o + 15)?,
+        has_slot: r.try_get(o + 16)?,
+        usual_start: r.try_get(o + 17)?,
+        usual_end: r.try_get(o + 18)?,
+        usual_room_id: r.try_get(o + 19)?,
+        usual_room_name: r.try_get(o + 20)?,
+        usual_teacher_id: r.try_get(o + 21)?,
+        usual_teacher_name: {
+            let name = name_of(r.try_get(o + 22)?, r.try_get(o + 23)?);
+            if name.is_empty() { None } else { Some(name) }
+        },
+        needs_teacher: r.try_get(o + 24)?,
+        editable: r.try_get(o + 25)?,
+    })
+}
+
+/// The office's view of one day: every session of the date (holiday cancellations included, so the
+/// banner can be built), in time order.
+pub async fn office_today(tx: &impl GenericClient, date: NaiveDate) -> Result<Vec<SessionView>> {
+    let next = date.succ_opt().unwrap_or(date);
+    office_sessions(tx, date, next, &Filter::default()).await
+}
+
+/// The sessions of `[from, to)` that need a teacher (FR-020): none of record (`unassigned`) or a teacher
+/// whose stint ended on or before the session date (`teacher_ended`). Cancelled sessions are left out.
+/// 004 adds `absent_uncovered` here.
+pub async fn needs_teacher(tx: &impl GenericClient, from: NaiveDate, to: NaiveDate) -> Result<Vec<SessionView>> {
+    let rows = tx
+        .query_typed(
+            &format!(
+                "SELECT * FROM ( SELECT {COLUMNS} FROM {FROM} \
+                  WHERE s.school_id = (SELECT app.current_school_id()) AND s.session_date >= $1 AND s.session_date < $2 \
+                    AND s.status IN ('scheduled', 'changed') {ORDER}) x WHERE x.needs IN ('unassigned', 'teacher_ended') LIMIT 200"
+            ),
+            &[(&from, Type::DATE), (&to, Type::DATE)],
+        )
+        .await?;
+    rows.iter().map(view_of).collect()
+}
+
+/// How many sessions of `[from, to)` need a teacher, for a home section (one query).
+pub async fn needs_teacher_count(tx: &impl GenericClient, from: NaiveDate, to: NaiveDate) -> Result<i64> {
+    let rows = tx
+        .query_typed(
+            "SELECT count(*) FROM sessions s \
+               JOIN app.session_teacher_of_record sor ON sor.school_id = s.school_id AND sor.session_id = s.id \
+               LEFT JOIN staff ts ON ts.school_id = s.school_id AND ts.id = sor.staff_id \
+              WHERE s.school_id = (SELECT app.current_school_id()) AND s.session_date >= $1 AND s.session_date < $2 \
+                AND s.status IN ('scheduled', 'changed') \
+                AND (sor.staff_id IS NULL OR (ts.ends_on IS NOT NULL AND ts.ends_on <= s.session_date))",
+            &[(&from, Type::DATE), (&to, Type::DATE)],
+        )
+        .await?;
+    Ok(rows[0].try_get(0)?)
+}
+
+/// The upcoming sessions of a teacher for the home page: those that have not ended yet, in the school's
+/// clock, within the next `days` days, cancelled ones included (marked) and holiday cancellations left out
+/// (the page shows a banner). The first non-cancelled row is "the next session". One query; at most 12 rows.
+pub async fn teacher_upcoming(tx: &impl GenericClient, person_id: Uuid, days: i32) -> Result<Vec<SessionView>> {
+    let rows = tx
+        .query_typed(
+            &format!(
+                "SELECT {COLUMNS} FROM {FROM} JOIN schools sc ON sc.id = s.school_id \
+                  WHERE s.school_id = (SELECT app.current_school_id()) \
+                    AND (s.session_date + s.end_time) > (now() AT TIME ZONE sc.timezone) \
+                    AND s.session_date < (now() AT TIME ZONE sc.timezone)::date + $2::int \
+                    AND s.status <> 'withdrawn' \
+                    AND NOT (s.status = 'cancelled' AND s.cancel_reason IN ('holiday', 'closure')) \
+                    AND sor.staff_id IN (SELECT st.id FROM staff st WHERE st.school_id = s.school_id AND st.person_id = $1) \
+                  {ORDER} LIMIT 12"
+            ),
+            &[(&person_id, Type::UUID), (&days, Type::INT4)],
+        )
+        .await?;
+    rows.iter().map(view_of).collect()
+}

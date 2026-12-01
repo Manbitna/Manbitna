@@ -19,6 +19,9 @@
 </section>
 {% endif %}
 {% if !history_only %}
+<section class="home-section" data-section="child-schedule" aria-label="{{ schedule_title }}">
+  {{ content::section_header(schedule_title, "", schedule_open, schedule_href) }}
+</section>
 <section class="home-section" data-section="child-notices" aria-label="{{ notices_title }}">
   {{ content::section_header(notices_title, "", "", "") }}
   {{ fb::empty(notices_empty, "", "", "", "bell") }}

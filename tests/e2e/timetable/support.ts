@@ -75,3 +75,54 @@ export async function discard(page: Page, editor: string) {
   await page.locator('#discard-dialog button[data-confirm]').click();
   await expect(page.locator('.banner').first()).toContainText('حُذفت المسودة');
 }
+
+// ---------------------------------------------------------------------------------------------
+// Sessions, one-off changes and publishing them on their own (feature 003 US5, US6). The seeded published
+// timetable (tools/seed T090) gives Sidr sessions every day: the full-time groups Sunday to Thursday, Arabic on
+// Saturday and Monday, the Qur'an circle on Wednesday and Saturday.
+export const SESSIONS = '/s/sidr/director/office/sessions';
+export const CHANGES = '/s/sidr/director/office/changes';
+export const CALENDAR = '/s/sidr/director/office/calendar';
+export const SECOND_B = '01930000-0000-7000-8000-0000000c0012';
+export const QURAN = '01930000-0000-7000-8000-0000000c0015';
+export const ROOM_3 = '01930000-0000-7000-8000-0000000a000b';
+export const ROOM_QURAN = '01930000-0000-7000-8000-0000000a000c';
+
+/** The first date at least `minDaysAhead` days from now that falls on the ISO weekday (1 Monday to 7 Sunday). */
+export function nextWeekday(isoWeekday: number, minDaysAhead: number): string {
+  const from = new Date(Date.now() + minDaysAhead * 86_400_000);
+  const day = from.getUTCDay() === 0 ? 7 : from.getUTCDay();
+  const add = (isoWeekday - day + 7) % 7;
+  return new Date(from.getTime() + add * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** Opens the change page of the one session of `group` on `date` (the office's list has a "تعديل" link on it). */
+export async function openChange(page: Page, date: string, group: string) {
+  await page.goto(`${SESSIONS}?from=${date}&from_to=${date}&group=${group}`);
+  await page.getByTestId('session-change-link').first().click();
+  await expect(page.getByTestId('change-form')).toBeVisible();
+}
+
+/** Drafts a one-off change from the change page that is open: the kind by its label, the fields, the reason. */
+export async function draftChange(page: Page, kindLabel: string, fields: Record<string, string>, reason: string) {
+  await page.getByText(kindLabel, { exact: true }).click();
+  for (const [id, value] of Object.entries(fields)) await page.locator(`#${id}`).selectOption(value);
+  await page.locator('#reason').fill(reason);
+  await page.getByRole('button', { name: 'حفظ المسودّة' }).click();
+  await expect(page.locator('.banner').first()).toContainText('حُفظ التعديل مسودّة');
+}
+
+/**
+ * Ticks every drafted session change of the drafts-to-publish page and, when `exceptionLabel` is given, the drafted
+ * holiday of that name (the seeded draft holiday is never ticked: publishing it cannot be undone), previews, and
+ * publishes them together as one publication.
+ */
+export async function publishAll(page: Page, exceptionLabel?: string) {
+  await page.goto(CHANGES);
+  for (const box of await page.locator('input[name=session_change_ids]').all()) await box.check({ force: true });
+  if (exceptionLabel) await page.locator('[data-testid=exception-draft-row]', { hasText: exceptionLabel }).locator('input[name=calendar_exception_ids]').check({ force: true });
+  await page.getByRole('button', { name: 'معاينة ونشر' }).click();
+  await expect(page.getByTestId('cp-items')).toBeVisible();
+  await page.getByRole('button', { name: 'نشر الآن' }).click();
+  await expect(page.locator('.banner').first()).toContainText('نُشرت التعديلات');
+}

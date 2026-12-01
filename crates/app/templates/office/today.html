@@ -1,0 +1,35 @@
+{% extends "layouts/app.html" %}
+{# The office's today (feature 003 US6 T114; web-routes.md "Today"; FR-020): the groups that meet today in time
+   order with room and teacher, the banner of a holiday or a closure, and the sessions that need a teacher (no
+   teacher of record, or a teacher whose stint has ended), each linking to its change dialog. Office only. #}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% import "schedule/_session_row.html" as sr %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), date_label) }}
+{% if let Some(b) = banner %}<div data-testid="holiday-banner">{{ fb::banner("info", b) }}</div>{% endif %}
+
+<section class="stack" aria-labelledby="today-needs-h" data-testid="needs-teacher-list">
+  <h2 class="t-heading" id="today-needs-h">{{ tr.t("today-needs-teacher") }}</h2>
+  {% if needs.is_empty() %}<p class="t-small" data-testid="needs-none">{{ tr.t("today-needs-none") }}</p>{% endif %}
+  <ul class="sched-rows">
+    {% for r in needs %}{% call sr::row(r, tr.t("changes-change-session"), true) %}{% endcall %}{% endfor %}
+  </ul>
+</section>
+
+<section class="stack" aria-labelledby="today-groups-h" data-testid="today-groups">
+  <h2 class="t-heading" id="today-groups-h">{{ tr.t("today-groups") }}</h2>
+  <p class="t-small" data-testid="today-counts">{{ counts }}</p>
+  {% if groups.is_empty() %}{{ fb::empty(tr.t("today-empty"), "", "", "", "calendar") }}{% endif %}
+  {% for g in groups %}
+  <section class="stack" data-testid="today-group">
+    <h3 class="t-title">{{ g.label }}</h3>
+    <ul class="sched-rows">
+      {% for r in g.rows %}{% call sr::row(r, tr.t("changes-change-session"), false) %}{% endcall %}{% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+</section>
+<p><a class="link" href="{{ sessions_href }}">{{ tr.t("today-all-sessions") }}</a></p>
+{% endblock %}

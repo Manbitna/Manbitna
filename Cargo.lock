@@ -1961,6 +1961,7 @@ dependencies = [
  "base64",
  "chrono",
  "db",
+ "domain",
  "migrate",
  "sha2 0.10.9",
  "tokio",

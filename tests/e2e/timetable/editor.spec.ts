@@ -112,7 +112,8 @@ test('V8 to V12 the director drafts a week, is refused a clash, assigns a teache
         await expect(page.getByRole('heading', { level: 1, name: 'معاينة النشر' })).toBeVisible();
         await expect(page.getByTestId('pv-teachers')).toContainText('أمينة');
         await expect(page.getByTestId('pv-groups')).toContainText('الأولى أ');
-        await expect(page.getByTestId('pv-change')).toHaveCount(3);
+        // The seeded regular timetable's own slots show as removed (a special timetable replaces it for its days): only the three it adds are counted.
+        await expect(page.getByTestId('pv-change').filter({ hasText: 'مضافة' })).toHaveCount(3);
         await expect(page.getByTestId('pv-sessions')).toContainText('حصص تُنشأ');
         await page.getByTestId('pv-publish').getByRole('button', { name: 'نشر الجدول' }).click();
         await expect(page.locator('.banner').first()).toContainText('نُشر الجدول');
