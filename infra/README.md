@@ -128,7 +128,15 @@ Do these once, in order. Anything the first four steps create is then recorded i
    (step 4).
 5. **Google Play Console**: see "Google Play Console listing" below. It is not needed before the Android app.
 
-### 2. Bootstrap tokens and the bootstrap apply (from a laptop, once)
+### 2. Bootstrap tokens and the bootstrap apply (once)
+
+**From the Actions tab (no tool needed).** Set the secrets `CLOUDFLARE_BOOTSTRAP_TOKEN` (the temporary
+token of step 1 below), `TOFU_STATE_PASSPHRASE` and `TOFU_GITHUB_TOKEN`, and the variable
+`CLOUDFLARE_ACCOUNT_ID`. Then run the `infra-bootstrap` workflow, typing `bootstrap` when asked. It does
+steps 3 to 6 and 8 below: it stores the CI token and the R2 keys as repository secrets and commits the
+encrypted state and the lock files to main. Then delete the temporary token and its secret (step 7).
+
+**From a laptop** (the same steps by hand):
 
 1. In Cloudflare, create a **temporary account API token** (Manage Account, Account API Tokens) with
    `Account API Tokens Write`, `Workers R2 Storage Write` and `Account Settings Read` on the account. It
