@@ -6,7 +6,7 @@
       "name": "School workspace, sign-in and roles",
       "phase": "Build",
       "pilot": true,
-      "note": "Web done; staging and production live (manbitna.com)"
+      "note": "Web done; staging and production live; Android screens and the staging CPU spike (T009) left"
     },
     {
       "num": "009",
@@ -14,7 +14,7 @@
       "name": "Design system and brand",
       "phase": "Build",
       "pilot": true,
-      "note": "Web and Android components, parity checker, Paparazzi and Playwright suites done; manual TalkBack, Arabic review and founder snapshot republish left"
+      "note": "Web and Android built; staff review and final reference snapshot left"
     },
     {
       "num": "002",
@@ -22,7 +22,7 @@
       "name": "Students and families",
       "phase": "Build",
       "pilot": true,
-      "note": "Web, API, Android and Phase 8 automated polish done; staging CPU, legal gate (T121) and Arabic staff review left"
+      "note": "Web and Android built, polish done; waits on staging CPU measurement, staff review, Law 18-07 decision, roster reconciliation"
     },
     {
       "num": "003",
@@ -30,7 +30,7 @@
       "name": "Staff, groups and weekly timetable",
       "phase": "Build",
       "pilot": true,
-      "note": "Web, Android screens/tests (47/47, 1.2 MB APK) and local polish done (budget suite, i18n audit, V1–V26); staging CPU, live device walk and Arabic staff review wait"
+      "note": "Web and Android built, polish done; waits on staging CPU measurement, staff review, device walkthrough"
     },
     {
       "num": "004",
@@ -82,15 +82,14 @@
     }
   ],
   "now": [
-    "Staging is re-applying for 004's events queue",
-    "Next sessions: started by you, one job each (docs/SESSIONS.md)"
+    "Next sessions, started by you: 004 user stories, plans for 005/006/007, demo.manbitna.com, the staging CPU spike (001 T009)"
   ],
   "recent": [
+    "Android: design system, 002 student screens and 003 timetable screens, with Paparazzi and parity checks",
+    "002 and 003 polish: statement budgets, translation audits, validation records",
     "Production is live: manbitna.com (empty, ready for the first school)",
     "004 setup and foundation on main",
-    "Demo school (010): one-command Docker demo, demo mailbox, living school on any date",
-    "Staging is live: staging.manbitna.com",
-    "Security fix: the app's database role can never bypass the per-school filtering"
+    "Demo school (010): one-command Docker demo, demo mailbox, living school on any date"
   ],
   "waiting_on_you": [
     "Before any real student data: the Law 18-07 data-transfer decision (002 T121)",
