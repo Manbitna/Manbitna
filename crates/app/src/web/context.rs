@@ -73,6 +73,10 @@ async fn choose(session: Session, Extension(db): Extension<Db>) -> Result<Respon
             })
         })
         .collect();
+    // A platform operator has no school: the console is their home (feature 001 T080).
+    if usable.is_empty() && crate::web::ops::is_operator(&db, &hash).await {
+        return Ok(no_store(see_other("/ops/")));
+    }
     if let [only] = usable.as_slice() {
         return Ok(no_store(see_other(&only.href)));
     }

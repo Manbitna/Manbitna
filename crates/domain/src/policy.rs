@@ -211,6 +211,64 @@ impl Action {
     }
 }
 
+/// The facts of a permission grant that is being created, as the policy judges them
+/// ([`grant_route`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GrantRequest {
+    pub permission: Permission,
+    /// The grant is scoped to one group (`scope.group_id`).
+    pub scoped_to_group: bool,
+    /// The grant has an end (`ends_at`).
+    pub has_end: bool,
+}
+
+/// How a grant creation is authorised (data-model.md `Permission grant.granted_by`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GrantRoute {
+    /// The creator is the director, or an administrator, holding `manage_roles`.
+    ManageRoles,
+    /// The cover-desk exception: a `cover_announcements` grant scoped to one group with an end,
+    /// created through feature 004's cover decision by the director, an administrator or the
+    /// current cover coordinator, none of whom needs `manage_roles` for it.
+    CoverDesk,
+}
+
+impl GrantRoute {
+    /// The value written to the audit trail (`route`).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            GrantRoute::ManageRoles => "manage_roles",
+            GrantRoute::CoverDesk => "cover_desk",
+        }
+    }
+}
+
+/// Who may create this grant, and by which route. Every grant needs `manage_roles`, except the
+/// cover-desk exception: `cover_announcements`, scoped to one group, with an end, created by the
+/// director, an administrator or the current cover coordinator (`is_cover_coordinator`, decided by
+/// feature 004's [`RelationshipProvider`]; always false until 004 exists).
+///
+/// An operator never creates a grant, with or without a support grant.
+pub fn grant_route(actor: &Actor, request: &GrantRequest, is_cover_coordinator: bool) -> Result<GrantRoute, DenyReason> {
+    let Actor::Member(m) = actor else {
+        return Err(DenyReason::WrongResource);
+    };
+    if m.role.is_office() && m.has(Permission::ManageRoles) {
+        return Ok(GrantRoute::ManageRoles);
+    }
+    let cover_shaped =
+        request.permission == Permission::CoverAnnouncements && request.scoped_to_group && request.has_end;
+    let cover_desk = m.role.is_office() || is_cover_coordinator;
+    if cover_shaped && cover_desk {
+        return Ok(GrantRoute::CoverDesk);
+    }
+    Err(if m.role.is_office() && !cover_shaped {
+        DenyReason::MissingGrant(Permission::ManageRoles)
+    } else {
+        DenyReason::RoleNotAllowed
+    })
+}
+
 /// A relationship fact to confirm before allowing (implemented by features 002-004).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RelationshipCheck {
@@ -726,6 +784,82 @@ mod tests {
         }
         // Another school stays closed.
         assert!(!allowed(&op, Action::ViewPeople, Resource::School(SCHOOL_B)));
+    }
+
+    fn cover_grant() -> GrantRequest {
+        GrantRequest { permission: Permission::CoverAnnouncements, scoped_to_group: true, has_end: true }
+    }
+
+    #[test]
+    fn every_grant_needs_manage_roles_except_the_cover_desk_exception() {
+        let director = with_defaults(Role::Director);
+        let delegated = member(Role::Administrator, &[Permission::ManageRoles]);
+        let plain_admin = with_defaults(Role::Administrator);
+        let teacher = with_defaults(Role::Teacher);
+        for p in Permission::ALL {
+            let request = GrantRequest { permission: p, scoped_to_group: false, has_end: false };
+            assert_eq!(grant_route(&director, &request, false), Ok(GrantRoute::ManageRoles), "{p:?}");
+            assert_eq!(grant_route(&delegated, &request, false), Ok(GrantRoute::ManageRoles), "{p:?}");
+            assert_eq!(
+                grant_route(&plain_admin, &request, false),
+                Err(DenyReason::MissingGrant(Permission::ManageRoles)),
+                "{p:?}"
+            );
+            assert_eq!(grant_route(&teacher, &request, false), Err(DenyReason::RoleNotAllowed), "{p:?}");
+            // A cover coordinator is not a manager: no unscoped cover grant, no other permission.
+            assert_eq!(grant_route(&teacher, &request, true), Err(DenyReason::RoleNotAllowed), "{p:?}");
+        }
+    }
+
+    #[test]
+    fn the_cover_desk_may_grant_a_scoped_cover_announcement_with_an_end_and_nothing_else() {
+        let plain_admin = with_defaults(Role::Administrator);
+        let teacher = with_defaults(Role::Teacher);
+        let guardian = with_defaults(Role::Guardian);
+        // The director and an administrator are the cover desk; a teacher only as the coordinator.
+        assert_eq!(grant_route(&plain_admin, &cover_grant(), false), Ok(GrantRoute::CoverDesk));
+        assert_eq!(grant_route(&teacher, &cover_grant(), true), Ok(GrantRoute::CoverDesk));
+        assert_eq!(grant_route(&teacher, &cover_grant(), false), Err(DenyReason::RoleNotAllowed));
+        assert_eq!(grant_route(&guardian, &cover_grant(), false), Err(DenyReason::RoleNotAllowed));
+        // The exception is exactly this shape: another permission, no group or no end is not it.
+        for request in [
+            GrantRequest { permission: Permission::ContactVisibility, ..cover_grant() },
+            GrantRequest { permission: Permission::Tuition, ..cover_grant() },
+            GrantRequest { scoped_to_group: false, ..cover_grant() },
+            GrantRequest { has_end: false, ..cover_grant() },
+        ] {
+            assert_eq!(
+                grant_route(&plain_admin, &request, false),
+                Err(DenyReason::MissingGrant(Permission::ManageRoles)),
+                "{request:?}"
+            );
+            assert_eq!(grant_route(&teacher, &request, true), Err(DenyReason::RoleNotAllowed), "{request:?}");
+        }
+        // A manager takes the ordinary route even for a cover grant.
+        assert_eq!(grant_route(&with_defaults(Role::Director), &cover_grant(), false), Ok(GrantRoute::ManageRoles));
+    }
+
+    #[test]
+    fn an_operator_never_creates_a_grant() {
+        let op = Actor::Operator(Operator { support_grant_school: Some(SCHOOL_A) });
+        assert_eq!(grant_route(&op, &cover_grant(), true), Err(DenyReason::WrongResource));
+    }
+
+    #[test]
+    fn each_sensitive_permission_opens_only_its_own_area() {
+        // FR-017: separate permissions. A holder of one never reaches the area of another.
+        let areas = [Action::ViewTuition, Action::ViewSalary];
+        for role in [Role::Director, Role::Administrator, Role::FinanceOfficer] {
+            for (grant, opens) in [
+                (Permission::Tuition, [true, false]),
+                (Permission::SalaryVisibility, [false, true]),
+                (Permission::ManageRoles, [false, false]),
+                (Permission::ContactVisibility, [false, false]),
+            ] {
+                let a = member(role, &[grant]);
+                assert_eq!(areas.map(|act| allowed(&a, act, school())), opens, "{role:?} {grant:?}");
+            }
+        }
     }
 
     #[test]

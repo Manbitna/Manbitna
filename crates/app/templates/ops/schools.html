@@ -1,0 +1,13 @@
+{% extends "ops/base.html" %}
+{# The schools of the platform (feature 001 T080, FR-021): metadata only. Component #22 list row. #}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+{% block ops_page %}
+<p class="t-body">{{ intro }}</p>
+{% if schools.is_empty() %}{{ fb::empty(empty_text) }}{% endif %}
+<ul class="rows" data-testid="schools">
+  {% for s in schools %}
+  {{ content::row(s.name, s.secondary, s.href, "book-open", "", "", s.chip_kind, s.chip_label, true) }}
+  {% endfor %}
+</ul>
+{% endblock %}

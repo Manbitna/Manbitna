@@ -256,7 +256,7 @@ announcements.
 
 ### Tests for User Story 6 ⚠️
 
-- [ ] T075 [P] [US6] Access tests `tests/access/tests/grants.rs` (data-model.md `Permission grant.permission`, `Permission grant.reason`, `Permission grant.revoked_at`):
+- [x] T075 [P] [US6] Access tests `tests/access/tests/grants.rs` (data-model.md `Permission grant.permission`, `Permission grant.reason`, `Permission grant.revoked_at`):
   - salary visibility is never a default, not even for directors;
   - tuition without salary opens tuition only;
   - grants and revocations require a reason;
@@ -265,9 +265,9 @@ announcements.
 
 ### Implementation for User Story 6
 
-- [ ] T076 [US6] Grants web and API (`POST /admin/grants`, `POST /admin/grants/{id}/revoke`), each writing its audit entry, in `crates/app/src/web/admin/grants.rs` and `crates/app/src/api/admin/grants.rs`. Grant creation accepts the cover-desk exception that data-model.md `Permission grant.granted_by` states: a `cover_announcements` grant scoped to one group with a required `ends_at`, created by the cover desk (director, administrator or the current cover coordinator) through feature 004's cover decision rather than by a holder of `manage_roles`; it is still audited. Every other grant needs `manage_roles`, and every grant and revocation needs its reason (`reason`, `revoked_reason`)
-- [ ] T077 [US6] Policy enforcement for the sensitive areas in `crates/domain/src/policy.rs`; the finance and director homes hide sections without the grant (`crates/app/templates/homes/*.html`)
-- [ ] T078 [US6] Android grants screens in `android/app/src/main/java/com/manbitna/app/admin/grants/`
+- [x] T076 [US6] Grants web and API (`POST /admin/grants`, `POST /admin/grants/{id}/revoke`), each writing its audit entry, in `crates/app/src/web/admin/grants.rs` and `crates/app/src/api/admin/grants.rs`. Grant creation accepts the cover-desk exception that data-model.md `Permission grant.granted_by` states: a `cover_announcements` grant scoped to one group with a required `ends_at`, created by the cover desk (director, administrator or the current cover coordinator) through feature 004's cover decision rather than by a holder of `manage_roles`; it is still audited. Every other grant needs `manage_roles`, and every grant and revocation needs its reason (`reason`, `revoked_reason`)
+- [x] T077 [US6] Policy enforcement for the sensitive areas in `crates/domain/src/policy.rs`; the finance and director homes hide sections without the grant (`crates/app/templates/homes/*.html`)
+- [ ] T078 [US6] Android grants screens in `android/app/src/main/java/com/manbitna/app/admin/grants/` (pending SDK)
 
 **Checkpoint**: sensitive areas open only with the matching grant.
 
@@ -281,7 +281,7 @@ announcements.
 
 ### Tests for User Story 7 ⚠️
 
-- [ ] T079 [P] [US7] Access tests `tests/access/tests/support.rs` (data-model.md `Support grant.ends_at`, `Support grant.purpose`, `Support grant.operator_account_id`):
+- [x] T079 [P] [US7] Access tests `tests/access/tests/support.rs` (data-model.md `Support grant.ends_at`, `Support grant.purpose`, `Support grant.operator_account_id`):
   - operators are refused without a grant;
   - a grant needs a purpose and an active platform operator, and its creation and revocation are audited;
   - access is allowed during a grant, with a `support.access` audit entry per request;
@@ -290,9 +290,9 @@ announcements.
 
 ### Implementation for User Story 7
 
-- [ ] T080 [US7] Operator console `/ops` (operator sign-in; schools list from metadata only) in `crates/app/src/web/ops.rs` and `crates/app/templates/ops/*.html`
-- [ ] T081 [US7] Support-grant administration (web + API `/admin/support-grants`, creation and revocation audited) in `crates/app/src/web/admin/support.rs` and `crates/app/src/api/admin/support.rs`, plus `app.begin_operator_request` use in `crates/db/src/context.rs`
-- [ ] T082 [US7] Android support-grant screens in `android/app/src/main/java/com/manbitna/app/admin/support/`
+- [x] T080 [US7] Operator console `/ops` (operator sign-in; schools list from metadata only) in `crates/app/src/web/ops.rs` and `crates/app/templates/ops/*.html`
+- [x] T081 [US7] Support-grant administration (web + API `/admin/support-grants`, creation and revocation audited) in `crates/app/src/web/admin/support.rs` and `crates/app/src/api/admin/support.rs`, plus `app.begin_operator_request` use in `crates/db/src/context.rs`
+- [ ] T082 [US7] Android support-grant screens in `android/app/src/main/java/com/manbitna/app/admin/support/` (pending SDK)
 
 **Checkpoint**: support is possible without standing access to school records.
 
@@ -302,6 +302,7 @@ announcements.
 
 - [ ] T083 [P] Per-IP rate limiting of code requests through the `CODE_LIMITER` binding in `crates/worker/src/limits.rs`
 - [ ] T084 [P] `usage_daily` collection (cron) and the operator alert at 70% of any free limit in `crates/worker/src/usage.rs` and `crates/app/templates/ops/usage.html` (research R14). The cron job writes through `db::usage::record_usage` (`app.record_usage`) inside a `begin_job` transaction, and the console reads through `db::usage::usage_summary` (`app.usage_summary`); both work only in an operator or system transaction, because `usage_daily` has no grant to `manbitna_app`. The console's read needs an operator context: `begin_operator_request` requires a support grant for a school, so a platform-level operator entry (no school) is added here or in T080 before the page can read usage
+  - Operator usage page done (`crates/app/src/web/ops.rs`, `crates/app/templates/ops/usage.html`, `crates/app/src/ops.rs`: latest figure per metric against its daily free limit, alert at 70%); the platform-level operator entry is `app.begin_operator_console` (migration 0014). Still open: the cron collection of the Cloudflare and email figures (`crates/worker/src/usage.rs`), which needs credentials the deploy does not provision yet.
 - [ ] T085 [P] Security-header and CSP test `tests/e2e/security/headers.spec.ts`
 - [ ] T086 Performance check: JS ≤ 30 KB per page (009 budget report) and Worker CPU ≤ 5 ms on the common requests measured on staging; results recorded in `specs/001-school-workspace-access/checklists/performance.md`
 - [ ] T087 Arabic-speaking staff review of every role home on web and Android (V18), with findings fixed and recorded in `specs/001-school-workspace-access/checklists/arabic-review.md`

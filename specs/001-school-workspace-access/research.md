@@ -126,6 +126,15 @@ free tier, with a native connection pool to Neon. Nothing in `domain`, `db` or `
     built-in one. Until 0008 the private helpers (`app.start_session` among them) were
     executable by `manbitna_app`. Migration 0008 revokes them, and the access suite checks that
     `manbitna_app` executes exactly the functions in `APP_CALLABLE_FUNCTIONS`.
+- **Operator console entry (migration 0014).** `begin_operator_request` needs a support grant for a
+  school, so it cannot serve the console that lists schools and shows usage. A second, minimal entry,
+  `app.begin_operator_console(token_hash)`, proves the session is an active platform operator and
+  writes a context with **no school** (`actor_kind = operator`, `school_id` NULL). Every tenant policy
+  compares `school_id` with the context's school, so that context sees no row of any tenant table by
+  construction. What it can read is what two functions return: `app.operator_schools` (school metadata
+  only) and `app.usage_summary` (usage). Both entries run in `READ ONLY` transactions
+  (`db::operator`). A school's records are reached only through `begin_operator_request`, under a
+  grant, with one `support.access` audit event per request.
 - **Query budget.** Typical request: `BEGIN`, `begin_request`, 1–2 queries, `COMMIT` = 4–5
   queries. Unauthenticated pages skip the transaction.
 - **Driver usage.** Use `query_typed` everywhere: unnamed statements with declared parameter
@@ -496,6 +505,17 @@ parity costs screens, not logic.
   - Revocable, and they expire automatically.
   - While a grant is active, the operator opens that school read-only through
     `begin_operator_request`; every request is audited (FR-021, FR-022).
+
+- **Console entry and sign-in.** The console uses `app.begin_operator_console` (R2), not a school
+  context. An operator signs in at `/sign-in` with the usual email code (a new device is a new
+  session, so a new code); a signed-in person with no school who is an operator is sent from `/choose`
+  to `/ops/`. The schools list is metadata (status, support access in force); subscription status and
+  support requests arrive with feature 008, which owns that data.
+- **Choosing the operator.** A school's administrators choose the operator of a grant from
+  `app.support_operators()` (active operators' addresses; only for those who manage the school).
+- **Support grant rules.** Purpose required, at most 7 days, active operator, audited creation and
+  revocation (the revocation reason is in the audit event). The operator's people view shows names and
+  roles only, no contact data.
 
 **Rationale**: support is possible without standing access to children's data.
 

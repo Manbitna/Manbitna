@@ -1,0 +1,47 @@
+{% extends "layouts/app.html" %}
+{# Support grants for platform operators (feature 001 T081, FR-022; web-routes.md "School
+   administration"). Director, or administrator with manage_roles. Components #8 select, #4 text
+   field, #24 status chip, #35 dialog, #18 tabs. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% block page %}
+{{ nav::page_header(title, no_actions) }}
+{{ nav::tabs(admin_nav_label, admin_tabs) }}
+{% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", close_label) }}{% endif %}
+{% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
+<p class="t-body">{{ intro }}</p>
+
+<section class="stack" aria-labelledby="support-h">
+  <h2 class="t-heading" id="support-h">{{ title }}</h2>
+  {% if grants.is_empty() %}{{ fb::empty(empty_text) }}{% endif %}
+  <ul class="people" data-testid="support-grants">
+    {% for g in grants %}
+    <li class="person" data-support="{{ g.id }}" data-state="{{ g.state }}">
+      <div class="person-membership">
+        {{ content::status(g.state, g.state_label) }}
+        <span class="t-body-strong">{{ g.purpose }}</span>
+      </div>
+      {% for d in g.details %}<p class="t-small">{{ d }}</p>{% endfor %}
+      {% if let Some(d) = g.revoke %}
+      <span class="person-actions">{{ fb::dialog_open(d.dialog_id, d.open_label, "quiet") }}</span>
+      {{ fb::dialog(d.dialog_id, d.title, d.body, d.confirm, d.cancel_label, d.action, true, d.reason_label, "", true) }}
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  <a class="btn" data-variant="quiet" href="{{ audit_href }}">{{ audit_label }}</a>
+</section>
+
+<section class="stack" aria-labelledby="support-add-h">
+  <h2 class="t-heading" id="support-add-h">{{ form_title }}</h2>
+  <form method="post" action="{{ form_action }}" class="stack" novalidate>
+    {% call inputs::select("operator", operator_label, form.operators, form.operator, "", form.errors.operator, true) %}{% endcall %}
+    {% call inputs::field("purpose", purpose_label, "text", form.purpose, "", form.errors.purpose, true) %}{% endcall %}
+    {% call inputs::select("duration", duration_label, form.durations, form.duration, max_hint, form.errors.duration, true) %}{% endcall %}
+    {% call actions::button(submit_label, "primary", "submit") %}{% endcall %}
+  </form>
+</section>
+{% endblock %}

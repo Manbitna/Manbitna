@@ -1,0 +1,53 @@
+{% extends "layouts/app.html" %}
+{# Sensitive permission grants (feature 001 T076, FR-017; web-routes.md "School administration").
+   Director, or administrator with manage_roles. Plain forms that work without JavaScript. Components
+   #8 select, #9 date, #4 text field, #24 status chip, #35 dialog, #18 tabs. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/date.html" as dates %}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
+{% block page %}
+{{ nav::page_header(title, no_actions) }}
+{{ nav::tabs(admin_nav_label, admin_tabs) }}
+{% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", close_label) }}{% endif %}
+{% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
+<p class="t-body">{{ intro }}</p>
+
+<section class="stack" aria-labelledby="grants-h">
+  <h2 class="t-heading" id="grants-h">{{ title }}</h2>
+  {% if grants.is_empty() %}{{ fb::empty(empty_text) }}{% endif %}
+  <ul class="people" data-testid="grants">
+    {% for g in grants %}
+    <li class="person" data-grant="{{ g.id }}" data-state="{{ g.state }}">
+      <div class="person-head">
+        <span class="t-body-strong">{{ g.holder }}</span>
+        <span class="t-small">{{ g.role }}</span>
+      </div>
+      <div class="person-membership">
+        {{ content::status(g.state, g.state_label) }}
+        <span class="t-body">{{ g.permission }}</span>
+      </div>
+      {% for d in g.details %}<p class="t-small">{{ d }}</p>{% endfor %}
+      {% if let Some(d) = g.revoke %}
+      <span class="person-actions">{{ fb::dialog_open(d.dialog_id, d.open_label, "quiet") }}</span>
+      {{ fb::dialog(d.dialog_id, d.title, d.body, d.confirm, d.cancel_label, d.action, true, d.reason_label, "", true) }}
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section class="stack" aria-labelledby="grant-add-h">
+  <h2 class="t-heading" id="grant-add-h">{{ form_title }}</h2>
+  <form method="post" action="{{ form_action }}" class="stack" novalidate>
+    {% call inputs::select("membership_id", holder_label, form.holders, form.membership_id, "", form.errors.membership_id, true) %}{% endcall %}
+    {% call inputs::select("permission", permission_label, form.permissions, form.permission, "", form.errors.permission, true) %}{% endcall %}
+    {% call inputs::field("reason", reason_label, "text", form.reason, "", form.errors.reason, true) %}{% endcall %}
+    {% call dates::date("ends_on", ends_label, date_cfg, form.ends_on, false, "", ends_help, form.errors.ends_on) %}{% endcall %}
+    {% call actions::button(submit_label, "primary", "submit") %}{% endcall %}
+  </form>
+</section>
+{% endblock %}

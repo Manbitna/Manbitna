@@ -1,0 +1,14 @@
+{% extends "ops/base.html" %}
+{# One school's metadata (feature 001 T080, FR-021, FR-022). The people of the school open only under
+   an active support grant. Components #30 details list, #1 button. #}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+{% block ops_page %}
+<a class="btn" data-variant="quiet" href="/ops/">{{ back_label }}</a>
+{{ content::details(details) }}
+{% if let Some(href) = records_href %}
+<a class="btn" data-variant="primary" href="{{ href }}" data-testid="records-link">{{ records_label }}</a>
+{% else %}
+{{ fb::banner("info", no_grant) }}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,11 @@
+{% extends "layouts/app.html" %}
+{# A sensitive area (feature 001 T077, FR-017): tuition or teacher pay. It opens only with its own
+   grant; features 006 and 007 fill it. #}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% block page %}
+{{ nav::page_header(title, actions, back_href, back_label) }}
+<section class="home-section" data-area="{{ area }}" aria-label="{{ title }}">
+  {{ fb::empty(empty, "", "", "", "wallet") }}
+</section>
+{% endblock %}

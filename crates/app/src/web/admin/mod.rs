@@ -6,7 +6,10 @@ use axum::Router;
 use crate::Config;
 
 pub mod audit;
+pub mod grants;
 pub mod memberships;
+pub mod nav;
+pub mod support;
 pub mod campuses;
 pub mod people;
 pub mod settings;
@@ -18,4 +21,6 @@ pub fn routes() -> Router<Config> {
         .merge(audit::routes())
         .merge(settings::routes())
         .merge(campuses::routes())
+        .merge(grants::routes())
+        .merge(support::routes())
 }

@@ -180,13 +180,15 @@ Links an account (once accepted) and a person to one school with one role.
 | id, school_id | uuid | |
 | membership_id | uuid | The holder |
 | permission | permission | |
-| scope | jsonb? | Reserved (e.g. `cover_announcements` for one group, feature 004) |
+| scope | jsonb? | Only for `cover_announcements`, to one group: `{"group_id": "<uuid>"}` (check constraint, migration 0014). `app.begin_request` returns the **unscoped** grants only as the request's permissions: a scoped grant never becomes a school-wide permission, and the feature that owns the scope (004) reads its scoped grants itself |
 | granted_by | uuid? | Must hold `manage_roles`. NULL only for the role defaults given when the platform provisions a school's first director, who has no granter yet. Exception: a `cover_announcements` grant scoped to one group with a required `ends_at` may be created by the cover desk (director, administrator or the current cover coordinator) through feature 004's cover decision, and is audited |
 | granted_at | timestamptz | |
 | ends_at | timestamptz? | Optional end |
 | reason | text | Why the grant was made. Required |
 | revoked_at, revoked_by | timestamptz?, uuid? | |
 | revoked_reason | text? | Why it was revoked. Required once revoked. A separate column, so revoking never overwrites the reason the grant was made |
+
+**Rules of creation** (`db::grants`, `app::grants`): a reason of at least 3 characters; the holder's membership is not ended; the permission applies to the holder's role (`Permission::applies_to`: tuition and salary for director, administrator and finance officer; contact numbers not for students and guardians; cover announcements for teachers; manage roles for director and administrator); the end, if any, is in the future; no identical grant (same permission and scope) is already in force. Revoking needs a reason, a grant in force, and is refused when it would leave the school without a manager (FR-019). Each writes `grant.created` or `grant.revoked` (actor, reason, `route`: `manage_roles` or `cover_desk`).
 
 **Defaults on invitation**: the director role receives `manage_roles`, `tuition` and
 `contact_visibility`. Salary visibility is never a default (spec, director row).
@@ -240,7 +242,9 @@ The table is named `auth_sessions` because `sessions` is feature 003's dated cla
 | purpose | text | Required, shown to the school |
 | granted_by | uuid | Membership holding `manage_roles` |
 | starts_at, ends_at | timestamptz | `ends_at − starts_at ≤ 7 days` |
-| revoked_at, revoked_by | | |
+| revoked_at, revoked_by | | The reason of the revocation is in its `support_grant.revoked` audit event |
+
+`operator_account_id` is chosen from `app.support_operators()`. Creating and revoking are audited (`support_grant.created`, with the purpose as reason and the operator's address redacted; `support_grant.revoked`). The school sees, per grant, how many requests were made under it (`support.access` events).
 
 **State**: `active (now within [starts_at, ends_at) and not revoked)` → `expired` or `revoked`.
 
@@ -345,7 +349,10 @@ never reaches the database).
 | `app.my_account(token_hash bytea)` → one row or none | The account of a live session: id, email, `preferred_language`, `appearance` and the languages its schools enable (every supported one with no active membership). Needs no school context, so `GET /me` and the account page work for a person on the chooser or with no usable membership (migration 0013) |
 | `app.my_sessions(token_hash bytea)` → rows | The live sessions of the caller's account (client, device label, created, last seen, which one is this request's), this one first. Never returns a token or its hash |
 | `app.update_account_preferences(token_hash bytea, set_language boolean, language text, set_appearance boolean, appearance text)` → one row or none | Changes only what is flagged, for the caller's own account: a language must be enabled by a school of the person's active memberships (`NULL` returns to the school default), an appearance is `system`, `light` or `dark`; otherwise SQLSTATE 22023. Serves `POST /account/preferences` and `PATCH /me` |
-| `app.begin_operator_request(token_hash bytea, school_id uuid)` → `app.operator_access` | Operator session; writes the school context (`actor_kind = operator`) only under an active support grant; writes a `support.access` audit event |
+| `app.begin_operator_request(token_hash bytea, school_id uuid)` → `app.operator_access` | Operator session; writes the school context (`actor_kind = operator`) only under an active support grant; writes a `support.access` audit event, once per call, so once per request (a second call in the same transaction raises 55000 before any second event). The web runs it in a `READ ONLY` transaction. Nothing is written when it refuses |
+| `app.begin_operator_console(token_hash bytea)` → rows `(account_id, email)` | The platform-level operator entry (migration 0014). A live session of an active platform operator; writes a context with **no school** (`actor_kind = operator`, `school_id` NULL), so every tenant policy matches nothing. No row, and no context, otherwise. Writes no audit event (no school record is touched). The web console runs it in a `READ ONLY` transaction |
+| `app.operator_schools(school_id uuid DEFAULT NULL)` → rows | School metadata for the console: id, slug, names, status, `created_at`, and when the calling operator's support grant for it ends (NULL when none is in force). No count of people, no person. Works only in the console context (SQLSTATE 42501 otherwise, including under `begin_operator_request`) |
+| `app.support_operators()` → rows `(account_id, email, active)` | The platform operators, for the director or an administrator holding `manage_roles` choosing the operator of a support grant (`platform_operators` and `accounts` are not readable by `manbitna_app`). Anyone else: 42501 |
 | `app.revoke_sessions(account_id uuid, reason text)` → integer | Sign out everywhere. Callable by the account itself, or by a director or administrator for an account with a membership in their school (read from the request context); audited in the school |
 | `app.sign_out(session_token_hash bytea)` → boolean | Ends the one session with that token hash, `revoked_reason` "sign out" (FR-010 single sign-out; `/auth/sign-out`). Needs no context: the token is the proof. False if no live session matched |
 | `app.begin_job(school_id uuid)` → void | For system work only (cron ticks and queue consumers): writes the school context with `actor_kind = system`. Refuses a school that is not `active` or `suspended` |

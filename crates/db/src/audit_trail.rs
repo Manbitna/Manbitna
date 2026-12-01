@@ -15,7 +15,7 @@ use crate::Result;
 
 /// The actions a school can filter by, in the order the filter lists them: every action the
 /// application writes today (features 001 and 002 add theirs as they write them).
-pub const KNOWN_ACTIONS: [&str; 10] = [
+pub const KNOWN_ACTIONS: [&str; 13] = [
     "person.created",
     "invitation.created",
     "invitation.resent",
@@ -24,7 +24,10 @@ pub const KNOWN_ACTIONS: [&str; 10] = [
     "membership.ended",
     "sessions.revoked",
     "grant.created",
+    "grant.revoked",
     "settings.updated",
+    "support_grant.created",
+    "support_grant.revoked",
     "support.access",
 ];
 
@@ -84,6 +87,9 @@ pub async fn list(tx: &impl GenericClient, timezone: &str, query: &AuditQuery) -
                         WHEN 'invitation' THEN (SELECT m.person_id FROM invitations i JOIN memberships m \
                                                   ON m.school_id = i.school_id AND m.id = i.membership_id \
                                                  WHERE i.school_id = a.school_id AND i.id = a.entity_id) \
+                        WHEN 'permission_grant' THEN (SELECT m.person_id FROM permission_grants pg JOIN memberships m \
+                                                        ON m.school_id = pg.school_id AND m.id = pg.membership_id \
+                                                       WHERE pg.school_id = a.school_id AND pg.id = a.entity_id) \
                         WHEN 'account' THEN (SELECT m.person_id FROM memberships m WHERE m.school_id = a.school_id \
                                                 AND m.account_id = a.entity_id ORDER BY m.starts_on, m.id LIMIT 1) \
                      END) sp ON true \

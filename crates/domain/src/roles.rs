@@ -95,6 +95,20 @@ impl Permission {
         Permission::ALL.into_iter().find(|p| p.as_str() == s)
     }
 
+    /// Whether the permission means anything for the role: the access policy denies the rest
+    /// whatever is granted (`policy::can`), so the grant forms refuse them too (FR-017). Salary
+    /// visibility and tuition are for the roles that can ever reach finance; phone numbers are not
+    /// for students and guardians; cover announcements are for teachers; managing roles is for the
+    /// office.
+    pub fn applies_to(self, role: Role) -> bool {
+        match self {
+            Permission::ManageRoles => role.is_office(),
+            Permission::Tuition | Permission::SalaryVisibility => role.is_finance_capable(),
+            Permission::ContactVisibility => !matches!(role, Role::Student | Role::Guardian),
+            Permission::CoverAnnouncements => role == Role::Teacher,
+        }
+    }
+
     pub fn message_key(self) -> &'static str {
         match self {
             Permission::ManageRoles => "permission-manage-roles",
@@ -133,6 +147,19 @@ mod tests {
         }
         assert_eq!(Role::parse("operator"), None);
         assert_eq!(Permission::parse("guardian_contacts"), None);
+    }
+
+    #[test]
+    fn a_permission_applies_only_to_the_roles_the_policy_can_ever_allow_it_for() {
+        for role in Role::ALL {
+            assert_eq!(Permission::ManageRoles.applies_to(role), role.is_office(), "{role:?}");
+            assert_eq!(Permission::Tuition.applies_to(role), role.is_finance_capable(), "{role:?}");
+            assert_eq!(Permission::SalaryVisibility.applies_to(role), role.is_finance_capable(), "{role:?}");
+            assert_eq!(Permission::CoverAnnouncements.applies_to(role), role == Role::Teacher, "{role:?}");
+        }
+        assert!(Permission::ContactVisibility.applies_to(Role::Teacher));
+        assert!(!Permission::ContactVisibility.applies_to(Role::Guardian));
+        assert!(!Permission::ContactVisibility.applies_to(Role::Student));
     }
 
     #[test]

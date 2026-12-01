@@ -1,0 +1,135 @@
+// Sensitive permission grants (feature 001 T075 to T077; US6; FR-017; quickstart V12).
+//
+// Each test invites its own people, so the desktop and phone projects never grant each other's
+// permissions, and the fixture people stay as they were. Runs against the devserver with a fresh seeded
+// database; the invitation links are read from the dev mailer. The director signs in through the shared
+// sign-in cache (auth/support.ts), never on its own. Fictional data only.
+import { test, expect, type Page } from '@playwright/test';
+import { withLock, portOf } from '../locks';
+import { DIRECTOR, inviteAndAccept, needsDatabase, sessionCookies } from '../auth/support';
+
+needsDatabase(test.skip);
+test.setTimeout(90_000);
+
+const REASON = 'مسؤولة عن الرسوم هذا الفصل';
+
+/** The director's grants page: grants `permission` to the person named `name`. */
+async function grant(page: Page, name: string, permission: string, reason: string) {
+  await page.goto('/s/sidr/director/admin/grants');
+  const option = page.locator('#membership_id option', { hasText: name }).first();
+  await page.locator('#membership_id').selectOption((await option.getAttribute('value'))!);
+  await page.locator('#permission').selectOption(permission);
+  await page.locator('#reason').fill(reason);
+  await page.getByRole('button', { name: 'منح الصلاحية' }).click();
+}
+
+test('V12: tuition without salary visibility opens the tuition area only, and revoking closes it', async ({
+  browser,
+  baseURL,
+  page,
+}, info) => {
+  const stamp = `${info.project.name}${Date.now()}`;
+  const director = await sessionCookies(browser, baseURL!, DIRECTOR);
+  const person = await inviteAndAccept(browser, baseURL!, director, stamp, ['administrator'], info.project.use);
+  const tuition = '/s/sidr/administrator/finance/tuition';
+  const pay = '/s/sidr/administrator/finance/pay';
+
+  // Before any grant: both areas are refused, and the refusal shows nothing of the area.
+  expect((await person.page.goto(tuition))?.status()).toBe(403);
+  await expect(person.page.locator('body')).not.toContainText('لا توجد أرصدة رسوم');
+
+  await page.context().addCookies(director);
+  // A reason is required: the form answers with its Arabic message and grants nothing.
+  await page.goto('/s/sidr/director/admin/grants');
+  const option = page.locator('#membership_id option', { hasText: person.name }).first();
+  await page.locator('#membership_id').selectOption((await option.getAttribute('value'))!);
+  await page.locator('#permission').selectOption('tuition');
+  await page.getByRole('button', { name: 'منح الصلاحية' }).click();
+  await expect(page.locator('[data-kind="error"], .fmsg[data-kind="error"]').first()).toBeVisible();
+  expect((await person.page.goto(tuition))?.status()).toBe(403);
+
+  // Tuition without salary visibility: tuition opens, teacher pay stays refused.
+  await grant(page, person.name, 'tuition', REASON);
+  await expect(page.locator('.banner')).toContainText('مُنحت الصلاحية');
+  const row = page.locator('li.person[data-grant]', { hasText: person.name });
+  await expect(row).toContainText('التعامل مع الرسوم الدراسية');
+  await expect(row).toContainText(REASON);
+  await expect(row.locator('.chip')).toContainText('سارية');
+
+  expect((await person.page.goto(tuition))?.status()).toBe(200);
+  await expect(person.page.locator('[data-area="tuition"]')).toBeVisible();
+  expect((await person.page.goto(pay))?.status()).toBe(403);
+  await expect(person.page.getByRole('heading', { name: 'تعذّر فتح هذه الصفحة' })).toBeVisible();
+  await person.page.goto('/s/sidr/administrator/');
+  await expect(person.page.locator('[data-area="tuition"]')).toBeVisible();
+  await expect(person.page.locator('[data-area="pay"]')).toHaveCount(0);
+
+  // Revoking needs a reason (the confirm button waits for it) and closes the area at the next request.
+  await page.goto('/s/sidr/director/admin/grants');
+  const active = page.locator('li.person[data-grant][data-state="present"]', { hasText: person.name });
+  await active.getByRole('button', { name: 'إبطال الصلاحية' }).click();
+  const dialog = active.locator('dialog');
+  await expect(dialog.locator('[data-confirm]')).toBeDisabled();
+  await dialog.locator('textarea[name="reason"]').fill('انتهت مهمة الرسوم');
+  await dialog.locator('[data-confirm]').click();
+  await expect(page.locator('.banner')).toContainText('أُبطلت الصلاحية');
+  await expect(page.locator('li.person[data-grant]', { hasText: person.name }).locator('.chip')).toContainText('مُبطلة');
+  expect((await person.page.goto(tuition))?.status()).toBe(403);
+
+  // Both events are in the audit trail with their reasons.
+  await page.goto('/s/sidr/director/admin/audit?action=grant.revoked');
+  await expect(page.locator('[data-testid="audit-rows"]')).toContainText('انتهت مهمة الرسوم');
+  await page.goto('/s/sidr/director/admin/audit?action=grant.created');
+  await expect(page.locator('[data-testid="audit-rows"]')).toContainText(REASON);
+  await person.context.close();
+});
+
+test('V12: a director never sees pay by default, and salary visibility is a separate grant', async ({
+  browser,
+  baseURL,
+  page,
+}) => {
+  // The Nour director: the director defaults (manage roles, tuition, contact numbers) and no salary.
+  // Shared fixture, so the test takes a lock and puts the grant back.
+  const nour = await sessionCookies(browser, baseURL!, 'director@nour.example.test');
+  await withLock(portOf(baseURL), 'nour-salary', async () => {
+    await page.context().addCookies(nour);
+    await page.goto('/s/nour/director/');
+    await expect(page.locator('[data-area="tuition"]')).toBeVisible();
+    await expect(page.locator('[data-area="pay"]')).toHaveCount(0);
+    expect((await page.goto('/s/nour/director/finance/pay'))?.status()).toBe(403);
+
+    await page.goto('/s/nour/director/admin/grants');
+    const option = page.locator('#membership_id option', { hasText: 'كريم الحداد' }).first();
+    await page.locator('#membership_id').selectOption((await option.getAttribute('value'))!);
+    await page.locator('#permission').selectOption('salary_visibility');
+    await page.locator('#reason').fill('اطّلاع على الرواتب لإعداد الشهر');
+    await page.getByRole('button', { name: 'منح الصلاحية' }).click();
+    await expect(page.locator('.banner')).toContainText('مُنحت الصلاحية');
+    try {
+      await page.goto('/s/nour/director/');
+      await expect(page.locator('[data-area="pay"]')).toBeVisible();
+      expect((await page.goto('/s/nour/director/finance/pay'))?.status()).toBe(200);
+      await expect(page.locator('[data-area="pay"]')).toContainText('لا توجد سجلّات رواتب');
+    } finally {
+      await page.goto('/s/nour/director/admin/grants');
+      const row = page.locator('li.person[data-grant][data-state="present"]', { hasText: 'الاطّلاع على الرواتب' });
+      await row.getByRole('button', { name: 'إبطال الصلاحية' }).click();
+      const dialog = row.locator('dialog');
+      await dialog.locator('textarea[name="reason"]').fill('انتهى إعداد الشهر');
+      await dialog.locator('[data-confirm]').click();
+      await expect(page.locator('.banner')).toContainText('أُبطلت الصلاحية');
+    }
+    expect((await page.goto('/s/nour/director/finance/pay'))?.status()).toBe(403);
+  });
+});
+
+test('the grants and support pages are refused to an administrator without manage_roles', async ({ browser, baseURL }, info) => {
+  const stamp = `${info.project.name}${Date.now()}`;
+  const director = await sessionCookies(browser, baseURL!, DIRECTOR);
+  const admin = await inviteAndAccept(browser, baseURL!, director, stamp, ['administrator'], info.project.use);
+  for (const path of ['grants', 'support', 'people', 'audit']) {
+    expect((await admin.page.goto(`/s/sidr/administrator/admin/${path}`))?.status(), path).toBe(403);
+  }
+  await admin.context.close();
+});

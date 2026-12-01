@@ -95,6 +95,7 @@ Every function below also exists in the Android app via `openapi.yaml` `/m/{memb
 | `POST /s/{slug}/{role}/admin/memberships/{id}/end` | End a role with a reason and, optionally, an `ends_on` date (default today; never later than today, never before the role began); refused with 409 and the Arabic explanation if it would leave no `manage_roles` holder | FR-018, FR-019 |
 | `POST /s/{slug}/{role}/admin/memberships/{id}/end-sessions` | End all sessions of that person in this school | FR-010 |
 | `POST /s/{slug}/{role}/admin/grants` · `/grants/{id}/revoke` | Grant or revoke sensitive permissions, with a reason | FR-017 |
+| `GET /s/{slug}/{role}/admin/grants` | The school's grants (holder, permission, reason, who, until when, state) with the grant form and a revoke dialog; the director, or an administrator with `manage_roles` | FR-017 |
 | `GET /s/{slug}/{role}/admin/audit` | Audit trail: filters by person, action and date | FR-020 |
 | `GET /s/{slug}/{role}/admin/support` · `POST …` · `POST …/{id}/revoke` | Time-limited support grants for platform operators | FR-022 |
 
@@ -107,6 +108,18 @@ context explicit.
 |---|---|---|
 | `GET /ops/` | Schools: setup status, subscription status, support requests, service status. No school records. | FR-021 |
 | `GET /ops/schools/{schoolId}` | School metadata. Records visible only under an active support grant; every request audited in that school | FR-022 |
+| `GET /ops/schools/{schoolId}/people` | Under an active support grant: the school's people (names and roles, read only); 403 without one; one `support.access` audit event per request | FR-022 |
+| `GET /ops/usage` | Free-tier figures against their daily limits; alert at 70% | FR-021, research R14 |
+| `POST /ops/sign-out` | Ends the operator's session | |
+
+## Sensitive areas (US6)
+
+| Method & path | Purpose | Spec |
+|---|---|---|
+| `GET /s/{slug}/{role}/finance/tuition` | The tuition area: opens only with `tuition` (director, administrator, finance officer); features 006 fills it | FR-017 |
+| `GET /s/{slug}/{role}/finance/pay` | The teacher pay area: opens only with `salary_visibility`; feature 007 fills it | FR-017 |
+
+The homes of those roles link only the areas their grants open.
 
 ## htmx fragments
 

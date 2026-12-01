@@ -1,0 +1,16 @@
+{% extends "layouts/base.html" %}
+{# The operator console shell (feature 001 T080, FR-021): outside any school, so no school header.
+   A title, the console tabs and sign-out. Child templates fill `ops_page`. Variables: `title`,
+   `nav_label`, `tabs` (ui::Tab), `signout_label`, `endorsement`. #}
+{% import "components/actions.html" as actions %}
+{% import "components/navigation.html" as nav %}
+{% block head %}<script src="/js/ui.js" defer></script>{% endblock %}
+{% block content %}
+<div class="page page-reading stack" data-page="ops">
+  {{ nav::page_header(title, no_actions) }}
+  {{ nav::tabs(nav_label, tabs) }}
+  {% block ops_page %}{% endblock %}
+  <form method="post" action="/ops/sign-out">{% call actions::button(signout_label, "quiet", "submit") %}{% endcall %}</form>
+  <p class="app-footer t-small">{{ endorsement }}</p>
+</div>
+{% endblock %}

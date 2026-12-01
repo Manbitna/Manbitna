@@ -15,7 +15,7 @@ use i18n::Translator;
 
 use crate::Config;
 use crate::auth::Auth;
-use crate::homes::{SectionDef, sections};
+use crate::homes::{SectionDef, areas, sections};
 use crate::http::{Db, Problem, ProblemCode};
 use crate::layout::Layout;
 use crate::page::{Shell, layout_for_actor, translator_for_actor};
@@ -70,6 +70,28 @@ pub fn section_views(defs: &[SectionDef], tr: Translator) -> Vec<Section> {
         .collect()
 }
 
+/// A sensitive area the person's grants open (feature 001 T077): a link, and its empty state.
+pub struct AreaView {
+    pub id: &'static str,
+    pub title: String,
+    pub empty: String,
+    pub href: String,
+    pub open_label: String,
+}
+
+fn area_views(actor: &db::context::Actor, tr: Translator) -> Vec<AreaView> {
+    areas(actor.role, &actor.permissions)
+        .into_iter()
+        .map(|a| AreaView {
+            id: a.id,
+            title: tr.t(a.title_key),
+            empty: tr.t(a.empty_key),
+            href: format!("/s/{}/{}/{}", actor.school.slug, actor.role.as_str(), a.path),
+            open_label: tr.t("action-open"),
+        })
+        .collect()
+}
+
 macro_rules! home_page {
     ($name:ident, $path:literal) => {
         #[derive(Template)]
@@ -82,6 +104,7 @@ macro_rules! home_page {
             title: String,
             actions: Vec<HeaderAction>,
             sections: Vec<Section>,
+            areas: Vec<AreaView>,
             no_access: String,
         }
     };
@@ -106,6 +129,7 @@ async fn home(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Prob
     let layout = layout_for_actor(&actor, tr, tr.t("home-title"));
     let sections = section_views(&sections(actor.role, &actor.permissions), tr);
     let title = tr.t("home-title");
+    let areas = area_views(&actor, tr);
     let no_access = tr.t("home-no-access");
     let mut actions = Vec::new();
     if !shell.admin_href.is_empty() {
@@ -125,22 +149,22 @@ async fn home(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Prob
     let response = match actor.role {
         Role::Director => render(
             StatusCode::OK,
-            &DirectorHome { layout, tr, shell, title, actions, sections, no_access },
+            &DirectorHome { layout, tr, shell, title, actions, sections, areas, no_access },
             &headers,
         ),
         Role::Administrator => render(
             StatusCode::OK,
-            &AdministratorHome { layout, tr, shell, title, actions, sections, no_access },
+            &AdministratorHome { layout, tr, shell, title, actions, sections, areas, no_access },
             &headers,
         ),
         Role::Teacher => render(
             StatusCode::OK,
-            &TeacherHome { layout, tr, shell, title, actions, sections, no_access },
+            &TeacherHome { layout, tr, shell, title, actions, sections, areas, no_access },
             &headers,
         ),
         Role::FinanceOfficer => render(
             StatusCode::OK,
-            &FinanceHome { layout, tr, shell, title, actions, sections, no_access },
+            &FinanceHome { layout, tr, shell, title, actions, sections, areas, no_access },
             &headers,
         ),
         // The student and guardian homes are US3 (T060).

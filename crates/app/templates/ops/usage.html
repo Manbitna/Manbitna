@@ -1,0 +1,12 @@
+{% extends "ops/base.html" %}
+{# Free-tier usage (feature 001 T084, research R14): the latest figure of each metric against its daily
+   free limit, with an alert at 70% or more. Components #31 data table, #33 banner. #}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+{% block ops_page %}
+<p class="t-body">{{ intro }}</p>
+{% for text in alerts %}{{ fb::banner("warning", text) }}{% endfor %}
+<section class="stack" data-testid="usage">
+  {{ content::table(caption, columns, rows, empty_text) }}
+</section>
+{% endblock %}

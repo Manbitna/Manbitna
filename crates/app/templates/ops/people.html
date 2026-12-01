@@ -1,0 +1,15 @@
+{% extends "ops/base.html" %}
+{# The people of a school under a support grant (feature 001 T080, T081, FR-022): read only, names and
+   roles, no contact data. Every request is audited in the school. #}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+{% block ops_page %}
+<a class="btn" data-variant="quiet" href="{{ back_href }}">{{ back_label }}</a>
+{{ fb::banner("info", banner) }}
+{% if people.is_empty() %}{{ fb::empty(empty_text) }}{% endif %}
+<ul class="rows" data-testid="people">
+  {% for p in people %}
+  {{ content::row(p.name, p.roles) }}
+  {% endfor %}
+</ul>
+{% endblock %}

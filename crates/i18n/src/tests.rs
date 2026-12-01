@@ -133,6 +133,13 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         .str("date", "2026-11-30")
         .str("document", "بطاقة الهوية")
         .num("number", 2)
+        // Grants, support access and the operator console (feature 001 US6, US7).
+        .str("reason", "سبب")
+        .str("operator", "operator@example.test")
+        .str("time", "2026-01-10 14:30 UTC")
+        .str("purpose", "مساعدة")
+        .str("metric", "الرسائل")
+        .str("percent", "70")
         .gender(Gender::Female);
     for lang in Lang::ALL {
         for id in Catalog::message_ids(lang) {

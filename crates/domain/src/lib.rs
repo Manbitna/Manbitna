@@ -21,7 +21,7 @@ pub mod students;
 pub mod timetable;
 
 pub use policy::{
-    Action, Actor, Decision, DenyAll, DenyReason, Member, Operator, RelationshipCheck,
-    RelationshipProvider, Resource, can, can_with,
+    Action, Actor, Decision, DenyAll, DenyReason, GrantRequest, GrantRoute, Member, Operator,
+    RelationshipCheck, RelationshipProvider, Resource, can, can_with, grant_route,
 };
 pub use roles::{Permission, Role, default_permissions};

@@ -13,6 +13,8 @@
 //! - [`auth`]: single sign-out and the daily sign-in code purge.
 //! - [`invitations`]: delivery bookkeeping (queued hold, `sent_at`) of invitation emails.
 //! - [`usage`]: daily free-tier usage (operator or system transactions only).
+//! - [`grants`], [`support`] and [`operator`]: sensitive permission grants (US6), support grants and the
+//!   operator console (US7).
 //! - Feature 002, student and family records: [`students`], [`guardians`], [`links`], [`numbers`],
 //!   [`status`], [`search`], [`imports`] and [`relationships`] (the family side of
 //!   `domain::RelationshipProvider`, and the `guardians_of`, `guardian_children` and `payers_of`
@@ -33,12 +35,14 @@ pub mod calendar;
 pub mod changes;
 pub mod context;
 pub mod groups;
+pub mod grants;
 pub mod guardians;
 pub mod imports;
 pub mod invitations;
 pub mod links;
 pub mod memberships;
 pub mod numbers;
+pub mod operator;
 pub mod persons;
 pub mod relationships;
 pub mod search;
@@ -46,6 +50,7 @@ pub mod sessions;
 pub mod staff;
 pub mod settings;
 pub mod status;
+pub mod support;
 pub mod students;
 pub mod timetable;
 pub mod usage;

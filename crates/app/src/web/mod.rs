@@ -18,12 +18,14 @@ use crate::Config;
 use crate::http::{Problem, ProblemCode, Surface, translator_for};
 
 pub mod account;
+pub mod areas;
 pub mod admin;
 pub mod auth;
 pub mod context;
 pub mod home;
 pub mod invitations;
 pub mod office;
+pub mod ops;
 pub mod logos;
 pub mod students;
 pub mod teacher;
@@ -34,7 +36,9 @@ pub fn routes() -> Router<Config> {
         .merge(auth::routes())
         .merge(context::routes())
         .merge(account::routes())
+        .merge(areas::routes())
         .merge(invitations::routes())
+        .merge(ops::routes())
         .merge(logos::routes())
         .merge(home::routes())
         .merge(admin::routes())

@@ -74,6 +74,40 @@ pub fn sections(role: Role, permissions: &[Permission]) -> Vec<SectionDef> {
     }
 }
 
+/// A sensitive area a home links to (feature 001 T077, FR-017): the tuition area and the teacher pay
+/// area. 006 and 007 fill them; until then each shows its empty state. Each exists for a membership
+/// only with its own grant, and the page enforces the same rule (`domain::Action::ViewTuition`,
+/// `ViewSalary`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AreaDef {
+    pub id: &'static str,
+    pub title_key: &'static str,
+    pub empty_key: &'static str,
+    /// The path after `/s/{slug}/{role}/`.
+    pub path: &'static str,
+}
+
+pub const TUITION_AREA: AreaDef =
+    AreaDef { id: "tuition", title_key: "area-tuition-title", empty_key: "area-tuition-empty", path: "finance/tuition" };
+pub const PAY_AREA: AreaDef =
+    AreaDef { id: "pay", title_key: "area-pay-title", empty_key: "area-pay-empty", path: "finance/pay" };
+
+/// The sensitive areas of `role`'s home for a membership holding `permissions`: tuition needs
+/// `tuition`, teacher pay needs `salary_visibility`, and only a role that can ever reach finance has
+/// either. Salary visibility is never a default, so a director sees no pay area until it is granted.
+pub fn areas(role: Role, permissions: &[Permission]) -> Vec<AreaDef> {
+    let mut list = Vec::new();
+    if role.is_finance_capable() {
+        if permissions.contains(&Permission::Tuition) {
+            list.push(TUITION_AREA);
+        }
+        if permissions.contains(&Permission::SalaryVisibility) {
+            list.push(PAY_AREA);
+        }
+    }
+    list
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -115,6 +149,19 @@ mod tests {
             ids(Role::FinanceOfficer, &[Permission::Tuition, Permission::SalaryVisibility]),
             ["due_instalments", "receipts", "open_pay_records"]
         );
+    }
+
+    #[test]
+    fn the_areas_follow_the_grants_and_never_open_with_another() {
+        let ids = |role, grants: &[Permission]| areas(role, grants).iter().map(|a| a.id).collect::<Vec<_>>();
+        assert!(ids(Role::Director, &[Permission::ManageRoles, Permission::ContactVisibility]).is_empty());
+        assert_eq!(ids(Role::Director, &[Permission::Tuition]), ["tuition"]);
+        assert_eq!(ids(Role::Administrator, &[Permission::Tuition]), ["tuition"]);
+        assert_eq!(ids(Role::FinanceOfficer, &[Permission::SalaryVisibility]), ["pay"]);
+        assert_eq!(ids(Role::FinanceOfficer, &[Permission::Tuition, Permission::SalaryVisibility]), ["tuition", "pay"]);
+        for role in [Role::Teacher, Role::Student, Role::Guardian] {
+            assert!(ids(role, &Permission::ALL).is_empty(), "{role:?}");
+        }
     }
 
     #[test]

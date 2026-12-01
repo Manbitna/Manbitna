@@ -165,6 +165,8 @@ struct PeoplePage {
     shell: Shell,
     title: String,
     no_actions: Vec<HeaderAction>,
+    admin_nav_label: String,
+    admin_tabs: Vec<crate::ui::Tab>,
     notice: Option<String>,
     problem: Option<String>,
     close_label: String,
@@ -490,6 +492,8 @@ async fn build(
         } else {
             Vec::new()
         },
+        admin_nav_label: tr.t("admin-nav-label"),
+        admin_tabs: crate::web::admin::nav::tabs(actor, tr, "people"),
         notice: state.notice.map(|k| tr.t(k)),
         problem: state.problem.clone(),
         close_label: tr.t("action-close"),
