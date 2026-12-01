@@ -249,6 +249,11 @@ account enumeration, within the free-tier CPU budget.
 **Decision**:
 - **Provider.** Resend HTTP API, called with `fetch` from the Worker. Sender
   `no-reply@manbitna.com`, with SPF, DKIM and DMARC set up in Cloudflare DNS (declared in `infra/`, R15).
+- **No inbound mail for now** (founder, 2026-12-01). manbitna.com has no MX for receiving and the emails
+  carry no `Reply-To`. `contact@manbitna.com` is the address to use when receiving is wanted: Cloudflare
+  Email Routing (free) forwards it, declared in `infra/`; its MX records sit on the apex and do not clash
+  with Resend's records on `send.manbitna.com`. Cloudflare's own sending (Email Service) needs Workers
+  Paid, so Resend stays the sender while the pilot is on the free plan.
 - **Free-tier cap.** Resend allows 100 emails a day:
   - sign-in codes are sent immediately;
   - bulk invitations go through a Cloudflare Queue, released by a daily job of the scheduled
