@@ -70,7 +70,7 @@
       "name": "Demo school",
       "phase": "Build",
       "pilot": false,
-      "note": "First build on main; Docker command, mailbox and realism being finished (resumed after an interruption)"
+      "note": "Built on the web and in Docker (docker compose up); the web address waits for the demo environment"
     },
     {
       "num": "008",
@@ -83,22 +83,22 @@
   ],
   "now": [
     "004 attendance and cover: setup and foundation (last agent of this session)",
-    "Demo school (010): one-command Docker demo, demo mailbox, realism, things to try (last agent of this session)",
-    "Next sessions: started by you, one job each (see the session guide)"
+    "Production: plan read, waiting for your approval",
+    "Next sessions: started by you, one job each"
   ],
   "recent": [
-    "Staging is live: staging.manbitna.com (Arabic sign-in page answers)",
+    "Demo school (010): one-command Docker demo, demo mailbox, living school on any date, things to try",
+    "Staging is live: staging.manbitna.com",
+    "Resend's DNS records declared as code and adopted; no duplicates",
     "Security fix: the app's database role is now created by SQL, so it can never bypass the per-school filtering",
-    "Infrastructure bootstrapped: state bucket, CI token and secrets; state locking verified",
-    "Demo school (010) first build on main",
-    "Role menu on every page: side bar on desktop, tab bar on phones (001 FR-012)"
+    "Infrastructure bootstrapped; state locking verified"
   ],
   "waiting_on_you": [
-    "Resend's DNS records for manbitna.com (paste them here; they are public), then production",
+    "Approve production (infra, production, apply) or reply 'approve'",
+    "Resend API key (sending access, manbitna.com) as the EMAIL_API_KEY secret",
+    "Before any real student data: the Law 18-07 data-transfer decision (002 T121)",
     "Paste the list of 'permission groups that could carry the registrar settings' from the bootstrap run's summary",
-    "Check manbitna.com's auto-renew, transfer lock and privacy are on (Cloudflare dashboard)",
     "Network access to the Android SDK (dl.google.com) for the Android app",
-    "Manbitna's own typeface, before the final logo files",
-    "Search: should أ إ آ ا all match each other (hamza)? Back-dating in timetable and groups: allowed?"
+    "Manbitna's own typeface; hamza in search; back-dating in timetable and groups"
   ]
 }
