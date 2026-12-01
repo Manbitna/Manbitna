@@ -1551,6 +1551,8 @@
     <string name="mark_absent">Absent</string>
     <string name="mark_late">En retard</string>
     <string name="mark_excused">Absent excusé</string>
+    <string name="mark_excused_short">Excusé</string>
+    <string name="mark_unmarked">Non marqué</string>
     <string name="register_status_untouched">Pas commencé</string>
     <string name="register_status_in_progress">En cours</string>
     <string name="register_status_submitted">Envoyé</string>

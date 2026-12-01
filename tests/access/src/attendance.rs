@@ -335,3 +335,37 @@ async fn seed_school(owner: &Client, r: SchoolRows, substitute: Uuid) -> School0
         .expect("an outbox row");
     s
 }
+
+/// Adds `n` enrolled pupils to a group, from 30 days ago, as the owner (the budget spike and the suites that need a
+/// full roster). Returns their ids.
+pub async fn enrol_pupils(owner: &Client, school: Uuid, group: Uuid, created_by: Uuid, n: usize) -> Vec<Uuid> {
+    let mut students = Vec::new();
+    for i in 0..n {
+        let (person, student) = (new_id(), new_id());
+        db::persons::insert_person(
+            owner,
+            school,
+            &db::persons::NewPerson { id: person, name_ar: Some("تلميذ تجريبي"), name_latin: Some("Extra Pupil"), email: None },
+        )
+        .await
+        .expect("a person");
+        owner
+            .execute(
+                "INSERT INTO students (id, school_id, person_id, school_number, sex, date_of_birth, status, status_since, created_by) \
+                 VALUES ($1, $2, $3, $4, 'male', DATE '2015-03-02', 'enrolled', current_date - 60, $5)",
+                &[&student, &school, &person, &format!("X{}-{i}", &student.simple().to_string()[20..]), &created_by],
+            )
+            .await
+            .expect("a student");
+        owner
+            .execute(
+                "INSERT INTO group_enrolments (id, school_id, group_id, student_id, starts_on, created_by) \
+                 VALUES (app.uuid_v7(), $1, $2, $3, current_date - 30, $4)",
+                &[&school, &group, &student, &created_by],
+            )
+            .await
+            .expect("an enrolment");
+        students.push(student);
+    }
+    students
+}

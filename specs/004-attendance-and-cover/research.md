@@ -599,6 +599,28 @@ an automated test asserts that no 004 migration references a 007 table (FR-003).
   seq)`, `cover_decisions` and `cover_assignments` partial unique on the current row,
   `teacher_absences (school_id, staff_id, starts_at)`, `attendance_outbox` partial on unprocessed.
 
+**Spike result (T003, `spikes/register-budget`, run against the 001 to 004 fixtures with a 25-pupil roster,
+release build, local PostgreSQL 17, through `app.begin_request`; `cargo run -p register-budget --release`)**:
+
+| Statement group | Round trips (`begin_request` counted, BEGIN and COMMIT pipelined) | Client CPU |
+|---|---|---|
+| register fetch, 25 pupils (head query + roster and marks as one `jsonb_agg`) | 3 | about 0.5 ms |
+| sync with submit, 25 marks (CTE 1: register and marks upsert; CTE 2: submit, receipt, audit, outbox) | 3 | about 0.5 ms |
+| cover decision that changes an assignment (one CTE: supersede, end, insert decision and assignment, audit, outbox) | 2 | about 0.5 ms |
+
+All three are inside the budget (5 round trips, 5 ms). Findings that shape the statements:
+- **A sync that submits is two CTEs, not one.** The submit `UPDATE` cannot see the register and marks that a
+  sibling CTE inserted in the same statement (one snapshot), so the upsert and the submit stay two statements.
+  Everything else in each is one statement, and the second can be pipelined with the first where a handler
+  wants 2 round trips.
+- **The cover change is one CTE**: the unique "one current decision" and "one active assignment" indexes and the
+  guards accept the supersede, the end and the new rows of one statement.
+- The CPU is the native client side (encode, decode, JSON) measured as the thread's on-CPU time. It is a lower
+  bound of the Workers figure (WebAssembly is slower, and the TLS and WebSocket costs of Hyperdrive are not in
+  it); the margin is 10 times, and the same statements are re-measured on the Worker when staging exists (001 T009).
+- The spike has no counting wrapper in `crates/db/src/context.rs` (the task names one that does not exist): it
+  counts in its own `Counting` wrapper around the transaction, and exits 1 above the budget so it can gate CI.
+
 **Rationale**: constitution budgets are requirements; designing the statements around them now avoids
 a rewrite after the spike.
 

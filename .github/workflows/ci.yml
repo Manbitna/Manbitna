@@ -112,6 +112,8 @@ jobs:
           cargo run -q -p seed -- fixtures --with-attendance
           cargo test -p access-tests -- attendance_ cover_ absence_
           cargo test -p domain -- attendance_ absence_ cover_
+          # The budget spike (T003, research R16): fails above 5 round trips or 5 ms of client CPU.
+          cargo run -q -p register-budget --release
 
       - name: tokens check (an id, once published, never disappears)
         env:
@@ -206,7 +208,8 @@ jobs:
       - name: build the demo devserver and the demo Worker (wasm)
         run: |
           cargo build -p app -p devserver --features demo
-          cargo build -p app -p db -p worker@0.1.0 --features app/demo,db/demo,worker/demo --target wasm32-unknown-unknown
+          cargo build -p app -p db --features app/demo,db/demo --target wasm32-unknown-unknown
+          cargo build -p worker@0.1.0 --features demo --target wasm32-unknown-unknown
 
       - name: cargo test with the demo feature (no database, so the database suites skip)
         env:

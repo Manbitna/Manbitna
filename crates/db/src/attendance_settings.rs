@@ -371,7 +371,7 @@ pub async fn designate_coordinator(req: &Request<'_>, new: &NewDesignation<'_>) 
         .change("starts_on", Value::Null, json!(new.starts_on.to_string()));
     audit(&req.tx, req, req.request_id, &event).await?;
     let rows = req.tx.query_typed(&format!("{SELECT_COORDINATORS} AND c.id = $1"), &[(&new.id, Type::UUID)]).await?;
-    Ok(rows.first().map(coordinator).transpose()?.ok_or(Refusal::NoCoordinator)?)
+    rows.first().map(coordinator).transpose()?.ok_or(Refusal::NoCoordinator)
 }
 
 /// Ends the open designation at `ends_on` (exclusive), with a reason, and audits `cover_coordinator.ended`.
@@ -390,7 +390,7 @@ pub async fn end_coordinator(req: &Request<'_>, ends_on: NaiveDate, reason: &str
     let id: Uuid = open.first().ok_or(Refusal::NoCoordinator)?.try_get(0)?;
     end_row(req, id, ends_on, reason).await?;
     let rows = req.tx.query_typed(&format!("{SELECT_COORDINATORS} AND c.id = $1"), &[(&id, Type::UUID)]).await?;
-    Ok(rows.first().map(coordinator).transpose()?.ok_or(Refusal::NoCoordinator)?)
+    rows.first().map(coordinator).transpose()?.ok_or(Refusal::NoCoordinator)
 }
 
 async fn end_row(req: &Request<'_>, id: Uuid, ends_on: NaiveDate, reason: &str) -> std::result::Result<(), Refusal> {

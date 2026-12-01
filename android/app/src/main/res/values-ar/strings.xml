@@ -1583,6 +1583,8 @@
     <string name="mark_absent">غائب</string>
     <string name="mark_late">متأخر</string>
     <string name="mark_excused">غائب بعذر</string>
+    <string name="mark_excused_short">بعذر</string>
+    <string name="mark_unmarked">لم يُسجَّل</string>
     <string name="register_status_untouched">لم يبدأ</string>
     <string name="register_status_in_progress">قيد التسجيل</string>
     <string name="register_status_submitted">أُرسل</string>
