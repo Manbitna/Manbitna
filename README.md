@@ -64,7 +64,7 @@ role at it:
 ```bash
 export DATABASE_URL_OWNER=postgres://manbitna_owner@localhost/manbitna
 cargo run -p migrate -- up        # `migrate status` lists what is applied
-cargo run -p seed -- fixtures     # fictional schools, staff, students and guardians
+cargo run -p seed -- fixtures --with-attendance   # fictional schools, staff, students, timetable and 004 attendance
 DATABASE_URL_APP=postgres://manbitna_app@localhost/manbitna cargo run -p devserver
 ```
 
@@ -77,7 +77,10 @@ also compile for Workers: `cargo build -p app -p design -p db -p domain -p arabi
 --workspace --all-targets`; `cargo run -p tokens -- verify`; `cargo run -p tokens -- budget`;
 `cargo run -p brand -- check`; `cargo run -p i18n-export -- --check`; `npx stylelint "static/css/**/*.css"`;
 targeted 002 suites (`cargo test -p access-tests --test 'students_*'`, `cargo test -p app --test 'students_*'`,
-`cargo test -p arch-tests`, `npx playwright test tests/e2e/students tests/e2e/family`); and the full
+`cargo test -p arch-tests`, `npx playwright test tests/e2e/students tests/e2e/family`), targeted 004
+suites (`cargo test -p access-tests --test 'attendance_*'`,
+`npx playwright test tests/e2e/attendance-*.spec.ts tests/e2e/budget.spec.ts --project desktop --project phone`,
+and the offline Safari/iPhone project `npx playwright test tests/e2e/attendance-offline.spec.ts --project phone --project webkit`); and the full
 end-to-end suite `npm ci && npx playwright install chromium && npx playwright test --trace off` (it
 starts the devserver; with `DATABASE_URL_OWNER` set the signed-in suites run too, `MANBITNA_PORT`
 picks the port). Sample rosters for import testing live under `tools/seed/fixtures/roster-sample*`

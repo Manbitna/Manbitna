@@ -1,0 +1,26 @@
+{% extends "layouts/app.html" %}
+{# Teacher's own absences list ("غياباتي", feature 004 US1 T052; web-routes.md "Teacher and substitute"). #}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% block page %}
+{{ nav::page_header(title, header_actions, back_href, tr.t("action-back"), "", true) }}
+{% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
+
+{% if rows.is_empty() %}
+{{ fb::empty(tr.t("absence-empty"), "", "", "", "calendar") }}
+{% else %}
+<ul class="att-list" data-testid="my-absences-list">
+  {% for r in rows %}
+  <li class="att-row" data-testid="my-absence-row">
+    <div class="att-row-main">
+      <a class="link" href="{{ r.href }}">
+        <span dir="ltr"><bdi>{{ r.starts_label }}</bdi></span> — <span dir="ltr"><bdi>{{ r.ends_label }}</bdi></span>
+      </a>
+      {% if !r.reason.is_empty() %}<p class="t-small">{{ r.reason }}</p>{% endif %}
+    </div>
+    <span class="att-chip {{ r.chip_class }}">{{ r.status_label }}</span>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

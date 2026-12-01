@@ -6,10 +6,86 @@
 //! renames «غائب» to its own word changes it everywhere at once (FR-013). The meaning of a mark never
 //! changes with its wording.
 
+use axum::http::header::{self, HeaderValue};
+use axum::response::Response;
+use chrono::{DateTime, NaiveDate, NaiveDateTime, TimeZone, Utc};
+use db::context::{Actor, Request};
+use domain::absence::{AbsenceStatus, DeskState, local_to_utc};
 use domain::attendance::{Label, Mark, MarkLabels};
+use domain::{Action, Decision, Resource, can_with};
 use i18n::Translator;
 
+use crate::page::member;
 use crate::ui::AttendanceWords;
+use crate::{Config, Relationships};
+
+/// Evaluates a feature 004 policy action against the request's transaction relationships (never cached).
+pub async fn allow_action(req: &Request<'_>, action: Action, resource: &Resource, today: NaiveDate) -> bool {
+    let actor = domain::Actor::Member(member(&req.actor));
+    let rel = Relationships::new(&req.tx);
+    can_with(&actor, action, resource, &rel, today).await == Decision::Allow
+}
+
+pub fn now_utc(config: &Config) -> DateTime<Utc> {
+    let ms = (config.now_ms)() as i64;
+    Utc.timestamp_millis_opt(ms).single().unwrap_or_else(Utc::now)
+}
+
+pub fn school_today(actor: &Actor, now: DateTime<Utc>) -> NaiveDate {
+    let tz: chrono_tz::Tz = actor.school.timezone.parse().unwrap_or(chrono_tz::UTC);
+    now.with_timezone(&tz).date_naive()
+}
+
+/// 004 pages carry `Cache-Control: private, no-store` (web-routes.md "Conventions specific to 004").
+pub fn private_no_store(mut response: Response) -> Response {
+    response
+        .headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("private, no-store"));
+    response
+}
+
+/// Parses an RFC 3339 instant or an HTML `datetime-local` (`YYYY-MM-DDTHH:MM`) in the school's timezone.
+pub fn parse_school_datetime(raw: &str, tz_name: &str) -> Option<DateTime<Utc>> {
+    let s = raw.trim();
+    if s.is_empty() {
+        return None;
+    }
+    if let Ok(dt) = DateTime::parse_from_rfc3339(s) {
+        return Some(dt.with_timezone(&Utc));
+    }
+    let tz: chrono_tz::Tz = tz_name.parse().unwrap_or(chrono_tz::UTC);
+    let naive = NaiveDateTime::parse_from_str(s, "%Y-%m-%dT%H:%M")
+        .or_else(|_| NaiveDateTime::parse_from_str(s, "%Y-%m-%dT%H:%M:%S"))
+        .ok()?;
+    Some(local_to_utc(tz, naive.date(), naive.time()))
+}
+
+pub fn format_school_datetime(dt: DateTime<Utc>, tz_name: &str) -> String {
+    let tz: chrono_tz::Tz = tz_name.parse().unwrap_or(chrono_tz::UTC);
+    dt.with_timezone(&tz).format("%Y-%m-%d %H:%M").to_string()
+}
+
+pub fn format_datetime_local(dt: DateTime<Utc>, tz_name: &str) -> String {
+    let tz: chrono_tz::Tz = tz_name.parse().unwrap_or(chrono_tz::UTC);
+    dt.with_timezone(&tz).format("%Y-%m-%dT%H:%M").to_string()
+}
+
+pub fn absence_status_chip(status: AbsenceStatus) -> &'static str {
+    match status {
+        AbsenceStatus::Reported => "att-chip--warn",
+        AbsenceStatus::Confirmed => "att-chip--ok",
+        AbsenceStatus::Withdrawn => "",
+    }
+}
+
+pub fn desk_state_chip(state: DeskState) -> &'static str {
+    match state {
+        DeskState::PendingConfirmation | DeskState::Pending => "att-chip--warn",
+        DeskState::Assigned => "att-chip--ok",
+        DeskState::Cancelled => "",
+        DeskState::Uncovered => "att-chip--danger",
+    }
+}
 
 /// The words of one mark: the school's own text when it renamed the mark, else the Fluent message
 /// (`mark-present`, `mark-absent`, `mark-late`, `mark-excused`).

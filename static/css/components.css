@@ -2,10 +2,6 @@
 
 /* --- components/actions.css --- */
 @layer components {
-/* Actions group (feature 009 T035, T045): #1 button, #2 icon button, #3 link. The bundle wraps
-   this file in @layer components. Colours come from --mb-* only. A wrapper with
-   data-force="pressed | hover | focus" shows that state statically (the /design reference). */
-
 .btn {
   --btn-bg: var(--mb-main);
   --btn-fg: var(--mb-on-main);
@@ -37,64 +33,49 @@
     border-color var(--mb-dur-fast) var(--mb-ease),
     color var(--mb-dur-fast) var(--mb-ease);
 }
-
 .btn[data-variant="secondary"] {
   --btn-bg: var(--mb-bg);
   --btn-fg: var(--mb-fg);
   --btn-bd: var(--mb-fg);
   --btn-bg-on: var(--mb-surface);
 }
-
 .btn[data-variant="quiet"] {
   --btn-bg: transparent;
   --btn-fg: var(--mb-main-text);
-  /* main_text is guaranteed 4.5:1 on the page only (tokens check), so a quiet button changes no
-     fill on hover or press; the underline below is its feedback. */
   --btn-bg-on: transparent;
 }
-
 .btn[data-variant="danger"] {
   --btn-bg: var(--mb-bg);
   --btn-fg: var(--mb-absent);
   --btn-bd: var(--mb-absent);
   --btn-bg-on: var(--mb-surface);
 }
-
-/* The confirm button of a destructive dialog (#35). */
 .btn[data-variant="danger-fill"] {
   --btn-bg: var(--mb-absent);
   --btn-fg: var(--mb-on-status);
   --btn-bg-on: color-mix(in srgb, var(--mb-absent) 82%, var(--mb-fg));
 }
-
-/* Screens outside a school: ink whatever the palette. */
 .btn[data-variant="ink"] {
   --btn-bg: var(--mb-ink);
   --btn-fg: var(--mb-bg);
   --btn-bg-on: color-mix(in srgb, var(--mb-ink) 85%, var(--mb-bg));
 }
-
 .btn[data-size="wide"] {
   inline-size: 100%;
   min-block-size: var(--mb-control-lg);
 }
-
 .btn:active:not(:disabled, [aria-disabled="true"], [aria-busy="true"]),
 [data-force~="pressed"] .btn {
   background-color: var(--btn-bg-on);
 }
-
 @media (hover: hover) {
   .btn:hover:not(:disabled, [aria-disabled="true"], [aria-busy="true"]) {
     background-color: var(--btn-bg-on);
   }
 }
-
 [data-force~="hover"] .btn {
   background-color: var(--btn-bg-on);
 }
-
-/* Quiet buttons underline their label on hover and focus. */
 .btn[data-variant="quiet"]:focus-visible .btn-label,
 .btn[data-variant="quiet"]:active:not(:disabled, [aria-disabled="true"]) .btn-label,
 [data-force~="pressed"] .btn[data-variant="quiet"] .btn-label,
@@ -103,21 +84,17 @@
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-
 @media (hover: hover) {
   .btn[data-variant="quiet"]:hover:not(:disabled, [aria-disabled="true"]) .btn-label {
     text-decoration: underline;
     text-underline-offset: 4px;
   }
 }
-
 [data-force~="focus"] .btn,
 [data-force~="focus"] .icon-btn {
   outline: var(--mb-focus-width) solid var(--mb-focus);
   outline-offset: 2px;
 }
-
-/* Disabled: surface fill, stone text. aria-disabled keeps the button discoverable. */
 .btn:disabled,
 .btn[aria-disabled="true"] {
   --btn-bg: var(--mb-surface);
@@ -125,13 +102,10 @@
   --btn-bd: transparent;
   cursor: not-allowed;
 }
-
-/* Loading: the label stays, a spinner replaces the icon, taps are ignored. */
 .btn[aria-busy="true"] {
   cursor: progress;
   pointer-events: none;
 }
-
 .btn-spin {
   inline-size: var(--mb-icon-sm);
   block-size: var(--mb-icon-sm);
@@ -141,14 +115,11 @@
   border-radius: 50%;
   animation: btn-spin 0.8s linear infinite;
 }
-
 @keyframes btn-spin {
   to {
     transform: rotate(360deg);
   }
 }
-
-/* Icon button: a 44 px square, a circle when pressed. */
 .icon-btn {
   position: relative;
   display: inline-grid;
@@ -166,26 +137,21 @@
   -webkit-tap-highlight-color: transparent;
   transition: background-color var(--mb-dur-fast) var(--mb-ease);
 }
-
 .icon-btn[data-variant="on_main"] {
   color: var(--mb-on-main);
 }
-
 .icon-btn:active:not(:disabled),
 [data-force~="pressed"] .icon-btn {
   background-color: var(--mb-surface);
 }
-
 .icon-btn[data-variant="on_main"]:active:not(:disabled),
 [data-force~="pressed"] .icon-btn[data-variant="on_main"] {
   background-color: var(--mb-main-pressed);
 }
-
 .icon-btn:disabled {
   color: var(--mb-stone);
   cursor: not-allowed;
 }
-
 .icon-btn-badge {
   position: absolute;
   inset-block-start: 4px;
@@ -203,9 +169,6 @@
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
-
-/* Link: main text colour, a 1 px underline 4 px away, thicker on hover and press. A bare <a> in a
-   paragraph gets the same look; anchors with their own class (navigation, buttons) do not. */
 .link,
 p > a:not([class]),
 li > a:not([class]) {
@@ -214,7 +177,6 @@ li > a:not([class]) {
   text-decoration-thickness: var(--mb-hair);
   text-underline-offset: 4px;
 }
-
 @media (hover: hover) {
   .link:hover,
   p > a:not([class]):hover,
@@ -222,7 +184,6 @@ li > a:not([class]) {
     text-decoration-thickness: 2px;
   }
 }
-
 .link:active,
 p > a:not([class]):active,
 li > a:not([class]):active,
@@ -230,7 +191,6 @@ li > a:not([class]):active,
 [data-force~="hover"] .link {
   text-decoration-thickness: 2px;
 }
-
 [data-force~="focus"] .link {
   outline: var(--mb-focus-width) solid var(--mb-focus);
   outline-offset: 2px;
@@ -239,11 +199,6 @@ li > a:not([class]):active,
 
 /* --- components/attendance.css --- */
 @layer components {
-/* Attendance control #14 (feature 009 T049). A radio group of four equal segments, each with its
-   status shape and word. A selected segment is filled with its status colour and uses
-   --mb-on-status for text and icon (dark in dark mode), never white directly (FR-013).
-   Unmarked: every segment is outlined and the row shows the dashed circle. */
-
 .att {
   --att-seg: 48px;
   display: grid;
@@ -258,53 +213,41 @@ li > a:not([class]):active,
   border: 0;
   border-block-end: var(--mb-hair) solid var(--mb-line);
 }
-
-/* The row's state shape: dashed circle while unmarked, the mark's shape once marked. It follows
-   the radios (:has), so clearing a mark brings the dashed circle back with no script. */
 .att-ind {
   display: grid;
   place-items: center;
   inline-size: var(--mb-icon-lg);
   block-size: var(--mb-icon-lg);
 }
-
 .att-ind > svg {
   display: none;
   grid-area: 1 / 1;
 }
-
 .att-ind .att-ind-unmarked {
   display: block;
   color: var(--mb-unmarked);
 }
-
 .att:has(input:checked) .att-ind-unmarked {
   display: none;
 }
-
 .att:has(input[value="present"]:checked) .att-ind-present,
 .att:has(input[value="absent"]:checked) .att-ind-absent,
 .att:has(input[value="late"]:checked) .att-ind-late,
 .att:has(input[value="excused"]:checked) .att-ind-excused {
   display: block;
 }
-
 .att-ind-present {
   color: var(--mb-present);
 }
-
 .att-ind-absent {
   color: var(--mb-absent);
 }
-
 .att-ind-late {
   color: var(--mb-late);
 }
-
 .att-ind-excused {
   color: var(--mb-excused);
 }
-
 .att-name {
   min-inline-size: 0;
   font-size: var(--mb-body-strong-size);
@@ -312,12 +255,10 @@ li > a:not([class]):active,
   font-weight: var(--mb-body-strong-weight);
   overflow-wrap: anywhere;
 }
-
 .att-marks {
   display: flex;
   flex: none;
 }
-
 .att-seg {
   --s: var(--mb-stone);
   position: relative;
@@ -340,35 +281,27 @@ li > a:not([class]):active,
   user-select: none;
   transition: background-color var(--mb-dur-fast) var(--mb-ease);
 }
-
 .att-seg:first-child {
   margin-inline-start: 0;
   border-start-start-radius: var(--mb-radius-control);
   border-end-start-radius: var(--mb-radius-control);
 }
-
 .att-seg:last-child {
   border-start-end-radius: var(--mb-radius-control);
   border-end-end-radius: var(--mb-radius-control);
 }
-
 .att-seg[data-status="present"] {
   --s: var(--mb-present);
 }
-
 .att-seg[data-status="absent"] {
   --s: var(--mb-absent);
 }
-
 .att-seg[data-status="late"] {
   --s: var(--mb-late);
 }
-
 .att-seg[data-status="excused"] {
   --s: var(--mb-excused);
 }
-
-/* The radio fills the segment, invisible but focusable and tappable. */
 .att-seg > input {
   position: absolute;
   inset: 0;
@@ -378,27 +311,21 @@ li > a:not([class]):active,
   opacity: 0;
   cursor: inherit;
 }
-
 .att-shape {
   inline-size: var(--mb-icon-sm);
   block-size: var(--mb-icon-sm);
 }
-
 .att-word {
   white-space: nowrap;
 }
-
 @media (hover: hover) {
   .att-seg:hover {
     background-color: var(--mb-surface);
   }
 }
-
 .att-seg:active {
   background-color: var(--mb-surface);
 }
-
-/* Selected: the status fill with on-status text and icon. */
 .att-seg:has(input:checked),
 .att-seg:has(input:checked):hover,
 .att-seg:has(input:checked):active {
@@ -406,40 +333,31 @@ li > a:not([class]):active,
   border-color: var(--s);
   color: var(--mb-on-status);
 }
-
 .att-seg:has(input:checked) {
   z-index: 1;
 }
-
 .att-seg:has(input:focus-visible) {
   z-index: 2;
   outline: var(--mb-focus-width) solid var(--mb-focus);
   outline-offset: 2px;
 }
-
-/* Disabled: a submitted register outside its correction window. The mark stays legible. */
 .att:disabled .att-seg {
   cursor: not-allowed;
   background-color: var(--mb-bg);
   color: var(--mb-fg2);
 }
-
 .att:disabled .att-seg:has(input:checked) {
   background-color: var(--s);
   border-color: var(--s);
   color: var(--mb-on-status);
 }
-
 .att:disabled .att-name {
   color: var(--mb-fg2);
 }
-
-/* Wider screens: the icon sits beside the word. */
 @media (min-width: 600px) {
   .att {
     --att-seg: 88px;
   }
-
   .att-seg {
     grid-auto-flow: column;
     gap: var(--mb-space-1);
@@ -447,28 +365,21 @@ li > a:not([class]):active,
     line-height: var(--mb-small-line);
   }
 }
-
 .att-toolbar {
   padding-block: var(--mb-space-2);
 }
-
-/* Narrow lines (a 320 px phone, or a larger phone at 200% zoom): the four marks drop under the
-   name as separate 44 px buttons, in one row and then in two rows of two. A register stays usable
-   at 200% with no sideways scroll. The single row above is kept from 340 px up. */
 @media (width < 340px) {
   .att {
     grid-template-columns: auto minmax(0, 1fr);
     row-gap: var(--mb-space-2);
     padding-block: var(--mb-space-2);
   }
-
   .att-marks {
     grid-column: 1 / -1;
     display: grid;
     grid-template-columns: repeat(4, minmax(var(--mb-target), 1fr));
     gap: var(--mb-space-1);
   }
-
   .att-seg,
   .att-seg:first-child,
   .att-seg:last-child {
@@ -477,7 +388,6 @@ li > a:not([class]):active,
     border-radius: var(--mb-radius-control);
   }
 }
-
 @media (width < 260px) {
   .att-marks {
     grid-template-columns: repeat(2, minmax(var(--mb-target), 1fr));
@@ -487,49 +397,33 @@ li > a:not([class]):active,
 
 /* --- components/brand.css --- */
 @layer components {
-/* Brand group (feature 009 T033): #27 mark. The bundle wraps this file in @layer components.
-   The icon is drawn from two paths: `.mark-book` (the open book) and `.mark-pages` (the page
-   lines). Outside a school every palette colour resolves to ink, so `school` and `manbitna` look
-   the same there; inside a school only `manbitna` stays ink. Kind `fixed` carries its own fill
-   attributes (the branding picker's tiles) and is deliberately not styled here. */
 .mark {
   display: inline-block;
   flex: none;
 }
-
 .mark[data-kind="manbitna"] .mark-book,
 .mark[data-kind="manbitna"] .mark-pages {
   fill: var(--mb-ink);
 }
-
 .mark[data-kind="school"] .mark-book {
   fill: var(--mb-main);
 }
-
 .mark[data-kind="school"] .mark-pages {
   fill: var(--mb-second);
 }
-
-/* Below 24 px the page lines would blur: draw the whole icon in the main colour (ink outside a
-   school). */
 .mark[data-kind="school"][data-mono="true"] .mark-pages {
   fill: var(--mb-main);
 }
-
 .mark-wrap {
   display: inline-flex;
   flex: none;
 }
-
 .mark-logo {
   display: block;
   flex: none;
   object-fit: contain;
   border-radius: var(--mb-radius-control);
 }
-
-/* Lockups: the icon beside the wordmark, never stacked. The wordmark is live text in the page's
-   typeface until the founder records the FR-011 decision (research R10). */
 .lockup {
   display: inline-flex;
   align-items: center;
@@ -537,34 +431,26 @@ li > a:not([class]):active,
   color: var(--mb-ink);
   white-space: nowrap;
 }
-
 .lockup-icon {
   display: inline-flex;
 }
-
 .lockup-text {
   font-size: var(--mb-title-size);
   font-weight: var(--mb-title-weight);
-  /* Arabic vowel marks need room above and below the line. */
   line-height: 1.6;
 }
-
 .lockup[data-size="16"] .lockup-text {
   font-size: var(--mb-small-size);
 }
-
 .lockup[data-size="24"] .lockup-text {
   font-size: var(--mb-body-size);
 }
-
 .lockup[data-size="40"] .lockup-text {
   font-size: calc(var(--mb-title-size) * 1.25);
 }
-
 .lockup[data-size="48"] .lockup-text {
   font-size: calc(var(--mb-title-size) * 1.5);
 }
-
 .lockup[data-size="64"] .lockup-text {
   font-size: calc(var(--mb-title-size) * 2);
 }
@@ -572,45 +458,35 @@ li > a:not([class]):active,
 
 /* --- components/branding.css --- */
 @layer components {
-/* Branding group (feature 009 T040, web half): #15 branding picker. The bundle wraps this file in
-   @layer components. Tiles show the mark in each palette's own colours through fill attributes
-   (light and dark variants, swapped here), so no inline style is needed. */
-
 .brand-pick {
   display: grid;
   gap: var(--mb-space-6);
   max-inline-size: var(--mb-reading-max);
 }
-
 .brand-pals {
   min-inline-size: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
-
 .brand-pals > legend {
   margin-block-end: var(--mb-space-2);
   padding: 0;
 }
-
 .brand-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: var(--mb-space-3);
 }
-
 @media (min-width: 1024px) {
   .brand-grid {
     grid-template-columns: repeat(4, 1fr);
   }
 }
-
 .pal {
   position: relative;
   display: block;
 }
-
 .pal-input {
   position: absolute;
   inset: 0;
@@ -619,7 +495,6 @@ li > a:not([class]):active,
   opacity: 0;
   cursor: pointer;
 }
-
 .pal-tile {
   display: grid;
   justify-items: center;
@@ -631,48 +506,36 @@ li > a:not([class]):active,
   font-weight: var(--mb-body-strong-weight);
   text-align: center;
 }
-
 .pal-dark {
   display: none;
 }
-
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .pal-light {
     display: none;
   }
-
   :root:not([data-theme="light"]) .pal-dark {
     display: block;
   }
 }
-
 :root[data-theme="dark"] .pal-light {
   display: none;
 }
-
 :root[data-theme="dark"] .pal-dark {
   display: block;
 }
-
-/* Selected: a 2 px ring in the text colour (the padding gives the pixel back). */
 .pal-input:checked + .pal-tile {
   padding: calc(var(--mb-space-4) - var(--mb-hair));
   border-width: var(--mb-focus-width);
   border-color: var(--mb-fg);
 }
-
 .pal-input:focus-visible + .pal-tile,
 [data-force~="focus"] .pal-input:checked + .pal-tile {
   outline: var(--mb-focus-width) solid var(--mb-focus);
   outline-offset: 2px;
 }
-
 .brand-faces {
   max-inline-size: 24rem;
 }
-
-/* The live preview: school header, a primary button and a notice line. The picker's script sets
-   the --mb-* colour and font properties on this element when a tile or typeface is picked. */
 .brand-preview {
   display: grid;
   gap: var(--mb-space-3);
@@ -683,7 +546,6 @@ li > a:not([class]):active,
   border-radius: var(--mb-radius-panel);
   font-family: var(--mb-font);
 }
-
 .pv-head {
   display: flex;
   align-items: center;
@@ -692,28 +554,23 @@ li > a:not([class]):active,
   background-color: var(--mb-surface);
   border-radius: var(--mb-radius-control);
 }
-
 .pv-name {
   display: grid;
 }
-
 .pv-role {
   color: var(--mb-fg2);
 }
-
 .pv-body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--mb-space-4);
 }
-
 .pv-notice {
   display: flex;
   align-items: center;
   gap: var(--mb-space-2);
 }
-
 .pv-dot {
   inline-size: 8px;
   block-size: 8px;
@@ -725,17 +582,10 @@ li > a:not([class]):active,
 
 /* --- components/choices.css --- */
 @layer components {
-/* Choices group (feature 009 T047): #10 checkbox, #11 radio group, #12 switch, #13 segmented
-   control. Native inputs drawn with appearance: none. The bundle wraps this file in
-   @layer components. A wrapper with data-force="pressed | focus" shows that state statically. */
-
 .choice-field {
   display: grid;
   gap: var(--mb-space-1);
 }
-
-/* Checkbox and switch rows: the label at the start, the control at the end; the whole row is the
-   target. */
 .check,
 .switch {
   display: grid;
@@ -745,19 +595,16 @@ li > a:not([class]):active,
   min-block-size: var(--mb-target);
   cursor: pointer;
 }
-
 .check-label,
 .switch-label {
   grid-column: 1;
   grid-row: 1;
 }
-
 .check-input,
 .check-mark {
   grid-column: 2;
   grid-row: 1;
 }
-
 .check-input {
   appearance: none;
   inline-size: 20px;
@@ -769,69 +616,56 @@ li > a:not([class]):active,
   cursor: pointer;
   transition: background-color var(--mb-dur-fast) var(--mb-ease);
 }
-
 .check-mark {
   display: grid;
   place-items: center;
   color: var(--mb-on-main);
   pointer-events: none;
 }
-
 .check-mark .icon {
   grid-area: 1 / 1;
   display: none;
 }
-
 .check-input:checked,
 .check-input[data-indeterminate="true"] {
   background-color: var(--mb-main);
   border-color: var(--mb-main);
 }
-
 .check-input:checked ~ .check-mark .icon:nth-child(1) {
   display: block;
 }
-
 .check-input[data-indeterminate="true"] ~ .check-mark .icon:nth-child(1) {
   display: none;
 }
-
 .check-input[data-indeterminate="true"] ~ .check-mark .icon:nth-child(2) {
   display: block;
 }
-
 .choice-field[data-invalid="true"] .check-input {
   border-width: var(--mb-focus-width);
   border-color: var(--mb-absent);
 }
-
 .check-input:disabled {
   background-color: var(--mb-surface);
   border-color: var(--mb-line);
   cursor: not-allowed;
 }
-
 .check-input:disabled:checked,
 .check-input:disabled[data-indeterminate="true"] {
   background-color: var(--mb-stone);
   border-color: var(--mb-stone);
 }
-
 .check:has(:disabled),
 .switch:has(:disabled),
 .radio:has(:disabled) {
   color: var(--mb-stone);
   cursor: not-allowed;
 }
-
 [data-force~="focus"] .check-input,
 [data-force~="focus"] .radio-input,
 [data-force~="focus"] .switch-input {
   outline: var(--mb-focus-width) solid var(--mb-focus);
   outline-offset: 2px;
 }
-
-/* Radio group. */
 .radios {
   display: grid;
   gap: 0;
@@ -840,12 +674,10 @@ li > a:not([class]):active,
   padding: 0;
   border: 0;
 }
-
 .radios > legend {
   margin-block-end: var(--mb-space-1);
   padding: 0;
 }
-
 .radio {
   display: flex;
   align-items: flex-start;
@@ -854,7 +686,6 @@ li > a:not([class]):active,
   padding-block: var(--mb-space-2);
   cursor: pointer;
 }
-
 .radio-input {
   appearance: none;
   display: grid;
@@ -869,7 +700,6 @@ li > a:not([class]):active,
   border-radius: 50%;
   cursor: pointer;
 }
-
 .radio-input::before {
   content: "";
   inline-size: 6px;
@@ -879,44 +709,33 @@ li > a:not([class]):active,
   transform: scale(0);
   transition: transform var(--mb-dur-fast) var(--mb-ease);
 }
-
 .radio-input:checked {
   border-width: var(--mb-focus-width);
   border-color: var(--mb-main);
 }
-
 .radio-input:checked::before {
   transform: scale(1);
 }
-
 .radio-input:disabled {
   background-color: var(--mb-surface);
   border-color: var(--mb-line);
   cursor: not-allowed;
 }
-
 .radio-input:disabled:checked {
   border-color: var(--mb-stone);
 }
-
 .radio-input:disabled::before {
   background-color: var(--mb-stone);
 }
-
 .radios[data-invalid="true"] .radio-input {
   border-color: var(--mb-absent);
 }
-
 .radio-text {
   display: grid;
 }
-
 .radio-hint {
   color: var(--mb-fg2);
 }
-
-/* Switch: a 44 x 24 track with a 20 px thumb. On means the thumb at the end edge (left in
-   Arabic); the thumb is positioned with logical offsets, so it follows the direction. */
 .switch-input {
   appearance: none;
   position: relative;
@@ -930,7 +749,6 @@ li > a:not([class]):active,
   cursor: pointer;
   transition: background-color var(--mb-dur-fast) var(--mb-ease);
 }
-
 .switch-input::before {
   content: "";
   position: absolute;
@@ -942,54 +760,43 @@ li > a:not([class]):active,
   border-radius: 50%;
   transition: inset-inline-start var(--mb-dur-fast) var(--mb-ease);
 }
-
 .switch-input:checked {
   background-color: var(--mb-main);
 }
-
 .switch-input:checked::before {
   inset-inline-start: 22px;
 }
-
 .switch-input:disabled {
   background-color: var(--mb-line);
   cursor: not-allowed;
 }
-
 .switch-input:disabled:checked {
   background-color: var(--mb-stone);
 }
-
-/* Segmented control: a 1 px outline split into equal segments. */
 .seg {
   min-inline-size: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
-
 .seg > legend.field-label {
   margin-block-end: var(--mb-space-1);
 }
-
 .seg-track {
   display: flex;
   overflow: hidden;
   border: var(--mb-hair) solid var(--mb-stone);
   border-radius: var(--mb-radius-control);
 }
-
 .seg-item {
   position: relative;
   display: grid;
   flex: 1 1 0;
   min-inline-size: 0;
 }
-
 .seg-item + .seg-item {
   border-inline-start: var(--mb-hair) solid var(--mb-stone);
 }
-
 .seg-input {
   position: absolute;
   inset: 0;
@@ -997,7 +804,6 @@ li > a:not([class]):active,
   opacity: 0;
   cursor: pointer;
 }
-
 .seg-text {
   display: grid;
   place-items: center;
@@ -1009,34 +815,28 @@ li > a:not([class]):active,
   text-align: center;
   transition: background-color var(--mb-dur-fast) var(--mb-ease);
 }
-
 .seg-input:active:not(:checked, :disabled) + .seg-text,
 [data-force~="pressed"] .seg-input:not(:checked) + .seg-text {
   background-color: var(--mb-surface);
 }
-
 .seg-input:checked + .seg-text {
   background-color: var(--mb-fg);
   color: var(--mb-bg);
 }
-
 .seg-input:focus-visible + .seg-text,
 [data-force~="focus"] .seg-input:checked + .seg-text {
   outline: var(--mb-focus-width) solid var(--mb-focus);
   outline-offset: -4px;
 }
-
 .seg-input:checked:focus-visible + .seg-text,
 [data-force~="focus"] .seg-input:checked + .seg-text {
   outline-color: var(--mb-bg);
 }
-
 .seg-input:disabled + .seg-text {
   background-color: var(--mb-surface);
   color: var(--mb-stone);
   cursor: not-allowed;
 }
-
 .seg-input:disabled:checked + .seg-text {
   background-color: var(--mb-stone);
   color: var(--mb-surface);
@@ -1045,10 +845,6 @@ li > a:not([class]):active,
 
 /* --- components/content.css --- */
 @layer components {
-/* Content components (feature 009 T039, T051): list row #22, section header #23, status chip
-   #24, count badge #25, avatar #26, details list #30, data table #31. */
-
-/* ---- Status chip #24: shape + word, 1 px border and text in the status colour on the page ---- */
 .chip {
   --c: var(--mb-fg2);
   display: inline-flex;
@@ -1065,44 +861,32 @@ li > a:not([class]):active,
   font-weight: var(--mb-caption-weight);
   white-space: nowrap;
 }
-
 .chip[data-kind="present"] {
   --c: var(--mb-present);
 }
-
 .chip[data-kind="absent"] {
   --c: var(--mb-absent);
 }
-
 .chip[data-kind="late"] {
   --c: var(--mb-late);
 }
-
 .chip[data-kind="excused"] {
   --c: var(--mb-excused);
 }
-
-/* Unmarked is a boundary colour (3.4:1), too light for text: the word stays secondary text and
-   only the border and the dashed circle carry the status colour. */
 .chip[data-kind="unmarked"] {
   border-color: var(--mb-unmarked);
   color: var(--mb-fg2);
 }
-
 .chip[data-kind="unmarked"] .chip-icon {
   color: var(--mb-unmarked);
 }
-
 .chip[data-kind="neutral"] {
   border-color: var(--mb-stone);
 }
-
 .chip-icon {
   inline-size: 13px;
   block-size: 13px;
 }
-
-/* ---- Count badge #25 ---- */
 .badge {
   display: inline-grid;
   place-items: center;
@@ -1117,7 +901,6 @@ li > a:not([class]):active,
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-
 .badge[data-dot="true"] {
   min-inline-size: 8px;
   inline-size: 8px;
@@ -1125,8 +908,6 @@ li > a:not([class]):active,
   padding: 0;
   background-color: var(--mb-second-ui);
 }
-
-/* ---- Avatar #26 ---- */
 .avatar {
   display: inline-grid;
   place-items: center;
@@ -1140,14 +921,11 @@ li > a:not([class]):active,
   line-height: 1;
   font-weight: 500;
 }
-
 .avatar[data-size="32"] {
   inline-size: 32px;
   block-size: 32px;
   font-size: var(--mb-small-size);
 }
-
-/* ---- Section header #23 ---- */
 .section-head {
   display: flex;
   align-items: center;
@@ -1157,35 +935,27 @@ li > a:not([class]):active,
   padding-inline: var(--mb-space-4);
   min-block-size: 40px;
 }
-
 .section-head-text {
   color: var(--mb-fg2);
 }
-
 .section-head-action {
   display: inline-flex;
   align-items: center;
   min-block-size: var(--mb-target);
   margin-block: calc(-1 * var(--mb-space-2));
 }
-
-/* ---- List row #22 ---- */
 .rows {
   display: block;
 }
-
 .row {
   position: relative;
   display: flex;
   align-items: stretch;
   --row-inset: 0px;
 }
-
 .row[data-lead="true"] {
   --row-inset: 72px;
 }
-
-/* 1 px divider, inset from the start edge when the row has a leading element. */
 .row::after {
   content: "";
   position: absolute;
@@ -1194,7 +964,6 @@ li > a:not([class]):active,
   block-size: var(--mb-hair);
   background-color: var(--mb-line);
 }
-
 .row-main {
   display: flex;
   flex: 1;
@@ -1207,17 +976,14 @@ li > a:not([class]):active,
   color: var(--mb-fg);
   text-decoration: none;
 }
-
 .row-lead {
   color: var(--mb-fg2);
 }
-
 .row-text {
   display: grid;
   flex: 1;
   min-inline-size: 0;
 }
-
 .row-primary,
 .row-secondary {
   display: -webkit-box;
@@ -1226,19 +992,16 @@ li > a:not([class]):active,
   line-clamp: 2;
   overflow: hidden;
 }
-
 .row-primary {
   font-size: var(--mb-body-strong-size);
   line-height: var(--mb-body-strong-line);
   font-weight: var(--mb-body-strong-weight);
 }
-
 .row-secondary {
   font-size: var(--mb-small-size);
   line-height: var(--mb-small-line);
   color: var(--mb-fg2);
 }
-
 .row-trail {
   display: flex;
   flex: none;
@@ -1248,11 +1011,9 @@ li > a:not([class]):active,
   font-size: var(--mb-small-size);
   line-height: var(--mb-small-line);
 }
-
 .row-value {
   font-variant-numeric: tabular-nums;
 }
-
 .row-action {
   display: grid;
   place-items: center;
@@ -1261,57 +1022,45 @@ li > a:not([class]):active,
   color: var(--mb-fg2);
   text-decoration: none;
 }
-
 a.row-main:active,
 .row-action:active {
   background-color: var(--mb-surface);
 }
-
 @media (hover: hover) {
   a.row-main:hover,
   .row-action:hover {
     background-color: var(--mb-surface);
   }
 }
-
 .row[data-selected="true"] {
   background-color: var(--mb-main-tint);
 }
-
 .row[data-selected="true"] .row-main:hover {
   background-color: var(--mb-main-tint);
 }
-
 .row[aria-disabled="true"] .row-main {
   color: var(--mb-fg2);
 }
-
 .row-main:focus-visible,
 .row-action:focus-visible {
   outline-offset: -2px;
 }
-
-/* ---- Details list #30 ---- */
 .details {
   display: grid;
 }
-
 .details-row {
   display: grid;
   gap: 0;
   padding-block: var(--mb-space-2);
   border-block-end: var(--mb-hair) solid var(--mb-line);
 }
-
 .details-label {
   color: var(--mb-fg2);
 }
-
 .details-value {
   margin: 0;
   overflow-wrap: anywhere;
 }
-
 @media (min-width: 600px) {
   .details-row {
     grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr);
@@ -1319,8 +1068,6 @@ a.row-main:active,
     align-items: baseline;
   }
 }
-
-/* ---- Data table #31: a table from 600 px, list rows below (FR-028) ---- */
 .table-wrap {
   display: none;
   max-block-size: 28rem;
@@ -1328,28 +1075,23 @@ a.row-main:active,
   border: var(--mb-hair) solid var(--mb-line);
   border-radius: var(--mb-radius-panel);
 }
-
 .table-list {
   display: block;
 }
-
 @media (min-width: 600px) {
   .table-wrap {
     display: block;
   }
-
   .table-list {
     display: none;
   }
 }
-
 .table {
   inline-size: 100%;
   border-collapse: separate;
   border-spacing: 0;
   font-variant-numeric: tabular-nums;
 }
-
 .table th,
 .table thead td {
   position: sticky;
@@ -1366,21 +1108,17 @@ a.row-main:active,
   text-align: start;
   white-space: nowrap;
 }
-
 .table td {
   block-size: var(--mb-target);
   padding-inline: var(--mb-space-3);
   border-block-end: var(--mb-hair) solid var(--mb-line);
 }
-
 .table tbody tr:last-child td {
   border-block-end: 0;
 }
-
 .table .is-num {
   text-align: end;
 }
-
 .th-sort {
   display: inline-flex;
   align-items: center;
@@ -1389,43 +1127,34 @@ a.row-main:active,
   color: inherit;
   text-decoration: none;
 }
-
 .th-sort:hover,
 th[aria-sort="ascending"] .th-sort,
 th[aria-sort="descending"] .th-sort {
   color: var(--mb-fg);
 }
-
 .table-select {
   inline-size: var(--mb-target);
   text-align: center;
 }
-
-/* The label is the 44 x 44 px target around the 20 px box. */
 .table-check {
   display: grid;
   place-items: center;
   min-inline-size: var(--mb-target);
   min-block-size: var(--mb-target);
 }
-
 .table input[type="checkbox"] {
   inline-size: 20px;
   block-size: 20px;
   accent-color: var(--mb-main);
 }
-
 @media (hover: hover) {
   .table tbody tr:hover td {
     background-color: var(--mb-surface);
   }
 }
-
 .table tbody tr[data-selected="true"] td {
   background-color: var(--mb-main-tint);
 }
-
-/* List fallback: the first cell is the primary text, the rest are label and value pairs. */
 .row-meta {
   display: flex;
   flex-wrap: wrap;
@@ -1434,7 +1163,6 @@ th[aria-sort="descending"] .th-sort {
   font-size: var(--mb-small-size);
   line-height: var(--mb-small-line);
 }
-
 .row-meta dd {
   margin: 0;
 }
@@ -1442,36 +1170,26 @@ th[aria-sort="descending"] .th-sort {
 
 /* --- components/date.css --- */
 @layer components {
-/* Date group (feature 009 T048): #9 date picker. Without JavaScript only the native date input
-   is shown. static/js/date-picker.js adds the calendar button and the calendar: a popover under
-   the field on desktop, a bottom sheet on phones. The bundle wraps this file in
-   @layer components. */
-
 .date {
   position: relative;
   display: grid;
   gap: var(--mb-space-1);
   min-inline-size: 0;
 }
-
 .date-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
   gap: var(--mb-space-3);
 }
-
-/* The upgraded field: the text input leaves room for the calendar button at the end. */
 .date[data-enhanced="true"] .field-wrap {
   direction: ltr;
 }
-
 .date[data-enhanced="true"] .date-input {
   padding-inline-end: var(--mb-target);
   font-variant-numeric: tabular-nums;
   direction: ltr;
   text-align: start;
 }
-
 .date-open {
   position: absolute;
   inset-inline-end: 0;
@@ -1486,15 +1204,12 @@ th[aria-sort="descending"] .th-sort {
   border-radius: var(--mb-radius-control);
   cursor: pointer;
 }
-
 .date-open[aria-expanded="true"] {
   color: var(--mb-main);
 }
-
 .date-scrim {
   display: none;
 }
-
 .date-pop {
   position: absolute;
   inset-block-start: calc(100% + var(--mb-space-1));
@@ -1508,7 +1223,6 @@ th[aria-sort="descending"] .th-sort {
   border: var(--mb-hair) solid var(--mb-stone);
   border-radius: var(--mb-radius-panel);
 }
-
 .cal-head {
   display: flex;
   align-items: center;
@@ -1516,7 +1230,6 @@ th[aria-sort="descending"] .th-sort {
   gap: var(--mb-space-2);
   margin-block-end: var(--mb-space-2);
 }
-
 .cal-title {
   flex: 1;
   text-align: center;
@@ -1524,7 +1237,6 @@ th[aria-sort="descending"] .th-sort {
   font-weight: var(--mb-heading-weight);
   line-height: var(--mb-heading-line);
 }
-
 .cal-nav {
   display: inline-grid;
   place-items: center;
@@ -1537,16 +1249,13 @@ th[aria-sort="descending"] .th-sort {
   border-radius: var(--mb-radius-pill);
   cursor: pointer;
 }
-
 .cal-nav:active {
   background-color: var(--mb-surface);
 }
-
 .cal-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
 }
-
 .cal-wd {
   display: grid;
   place-items: center;
@@ -1556,7 +1265,6 @@ th[aria-sort="descending"] .th-sort {
   white-space: nowrap;
   font-weight: var(--mb-caption-weight);
 }
-
 .cal-day {
   display: grid;
   align-content: center;
@@ -1574,50 +1282,39 @@ th[aria-sort="descending"] .th-sort {
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
-
 .date-pop[data-both="true"] .cal-day {
   block-size: 52px;
 }
-
 .cal-h::before {
   content: attr(data-h);
 }
-
 .cal-h {
   color: var(--mb-fg2);
   font-size: 11px;
   line-height: 1.2;
 }
-
 .cal-day[data-weekend="true"] {
   background-color: var(--mb-surface);
   color: var(--mb-fg2);
 }
-
 .cal-day[data-today="true"] {
   border-width: var(--mb-focus-width);
   border-color: var(--mb-main);
 }
-
 .cal-day[data-in-range="true"] {
   background-color: var(--mb-main-tint);
   color: var(--mb-fg);
 }
-
 .cal-day[aria-pressed="true"] {
   background-color: var(--mb-main);
   color: var(--mb-on-main);
 }
-
 .cal-day[aria-pressed="true"] .cal-h {
   color: inherit;
 }
-
 .cal-day:active:not([aria-pressed="true"]) {
   background-color: var(--mb-main-tint);
 }
-
-/* Phones: a bottom sheet over a dimming layer. */
 @media (max-width: 599px) {
   .date-scrim {
     position: fixed;
@@ -1626,7 +1323,6 @@ th[aria-sort="descending"] .th-sort {
     display: block;
     background-color: var(--mb-scrim);
   }
-
   .date-pop {
     position: fixed;
     inset-block: auto 0;
@@ -1638,7 +1334,6 @@ th[aria-sort="descending"] .th-sort {
     border-start-start-radius: var(--mb-radius-panel);
     border-start-end-radius: var(--mb-radius-panel);
   }
-
   .cal-grid {
     max-inline-size: calc(7 * var(--mb-target) + 2 * var(--mb-space-3));
     margin-inline: auto;
@@ -1648,12 +1343,6 @@ th[aria-sort="descending"] .th-sort {
 
 /* --- components/document.css --- */
 @layer components {
-/* Printable document #32 (feature 009 T079): the layout of a receipt or statement, as a paper
-   preview on screen and as the page itself in print (print.css removes the frame and sets the
-   page size). Sizes are in pt because paper is the medium: nothing is below 9 pt and no line is
-   thinner than 0.5 pt (1 px = 0.75 pt). Colours come from tokens, which print.css forces light.
-   Nothing is carried by colour alone. Logical properties only: the school's mark sits at the
-   start edge, the title and number at the end edge. */
 .doc {
   display: grid;
   gap: 14pt;
@@ -1669,12 +1358,10 @@ th[aria-sort="descending"] .th-sort {
   font-variant-numeric: tabular-nums;
   page: a4;
 }
-
 .doc[data-size="a5"] {
   max-inline-size: 148mm;
   page: a5;
 }
-
 .doc-head {
   display: flex;
   flex-wrap: wrap;
@@ -1684,32 +1371,26 @@ th[aria-sort="descending"] .th-sort {
   padding-block-end: 10pt;
   border-block-end: var(--mb-hair) solid var(--mb-fg);
 }
-
 .doc-school {
   display: flex;
   align-items: center;
   gap: 8pt;
 }
-
 .doc-school-name {
   font-size: 13pt;
   font-weight: var(--mb-body-strong-weight);
 }
-
 .doc-id {
   display: grid;
   justify-items: end;
   gap: 2pt;
   text-align: end;
 }
-
 .doc-title {
   font-size: 16pt;
   line-height: 1.3;
   font-weight: var(--mb-title-weight);
 }
-
-/* The reprint mark: a word in a frame, so it survives a black-and-white printer. */
 .doc-reprint {
   padding-block: 1pt;
   padding-inline: 8pt;
@@ -1717,25 +1398,20 @@ th[aria-sort="descending"] .th-sort {
   font-size: 11pt;
   font-weight: var(--mb-body-strong-weight);
 }
-
 .doc-number {
   color: var(--mb-fg);
 }
-
 .doc-number-label {
   color: var(--mb-fg2);
 }
-
 .doc-details {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4pt 24pt;
 }
-
 .doc[data-size="a5"] .doc-details {
   grid-template-columns: minmax(0, 1fr);
 }
-
 .doc-details-row {
   display: grid;
   grid-template-columns: minmax(0, 9em) minmax(0, 1fr);
@@ -1743,21 +1419,17 @@ th[aria-sort="descending"] .th-sort {
   padding-block: 3pt;
   border-block-end: var(--mb-hair) solid var(--mb-line);
 }
-
 .doc-details dt {
   color: var(--mb-fg2);
 }
-
 .doc-details dd {
   margin: 0;
   overflow-wrap: anywhere;
 }
-
 .doc-table {
   inline-size: 100%;
   border-collapse: collapse;
 }
-
 .doc-table th,
 .doc-table td {
   padding-block: 4pt;
@@ -1766,32 +1438,26 @@ th[aria-sort="descending"] .th-sort {
   vertical-align: top;
   border-block-end: var(--mb-hair) solid var(--mb-stone);
 }
-
 .doc-table thead th {
   border-block-end: var(--mb-hair) solid var(--mb-fg);
   font-weight: var(--mb-body-strong-weight);
 }
-
 .doc-table .is-num {
   text-align: end;
   white-space: nowrap;
 }
-
 .doc-table tfoot th {
   font-weight: var(--mb-body-weight);
   text-align: end;
 }
-
 .doc-table .doc-grand th,
 .doc-table .doc-grand td {
   border-block-start: 1.5pt solid var(--mb-fg);
   font-weight: var(--mb-body-strong-weight);
 }
-
 .doc-table tr {
   break-inside: avoid;
 }
-
 .doc-foot {
   display: flex;
   flex-wrap: wrap;
@@ -1803,30 +1469,24 @@ th[aria-sort="descending"] .th-sort {
   font-size: 9pt;
   line-height: 1.5;
 }
-
 .doc-contact {
   display: flex;
   flex-wrap: wrap;
   gap: 2pt 14pt;
 }
-
 .doc-contact-label {
   color: var(--mb-fg2);
 }
-
 .doc-endorsement {
   display: inline-flex;
   align-items: center;
   gap: 4pt;
   color: var(--mb-fg2);
 }
-
-/* A phone shows the paper preview without the paper margins. */
 @media screen and (width < 600px) {
   .doc {
     padding: var(--mb-space-4);
   }
-
   .doc-details {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1835,12 +1495,6 @@ th[aria-sort="descending"] .th-sort {
 
 /* --- components/feedback.css --- */
 @layer components {
-/* Feedback components (feature 009 T053): banner #33, toast #34, dialog #35, bottom sheet #36,
-   empty state #37, loading #38, sync indicator #39. Flat: no shadows; overlays are separated by
-   the scrim only. Motion is limited to loading indicators (base.css zeroes it under reduced
-   motion). */
-
-/* ---- Banner #33 ---- */
 .banner {
   --k: var(--mb-excused);
   display: flex;
@@ -1854,29 +1508,23 @@ th[aria-sort="descending"] .th-sort {
   border-radius: var(--mb-radius-control);
   color: var(--mb-fg);
 }
-
 .banner[data-kind="success"] {
   --k: var(--mb-present);
 }
-
 .banner[data-kind="warning"] {
   --k: var(--mb-late);
 }
-
 .banner[data-kind="error"] {
   --k: var(--mb-absent);
 }
-
 .banner-icon {
   margin-block-start: 2px;
   color: var(--k);
 }
-
 .banner-text {
   flex: 1;
   min-inline-size: 0;
 }
-
 .banner-action {
   flex: none;
   display: inline-flex;
@@ -1884,7 +1532,6 @@ th[aria-sort="descending"] .th-sort {
   min-block-size: var(--mb-target);
   margin-block: calc(-1 * var(--mb-space-3));
 }
-
 .banner-close {
   display: grid;
   place-items: center;
@@ -1898,8 +1545,6 @@ th[aria-sort="descending"] .th-sort {
   border-radius: var(--mb-radius-pill);
   color: var(--mb-fg);
 }
-
-/* ---- Toast #34: bottom centre, above the tab bar, one at a time ---- */
 .toast-region {
   position: fixed;
   inset-inline: 0;
@@ -1910,17 +1555,14 @@ th[aria-sort="descending"] .th-sort {
   padding-inline: var(--mb-space-4);
   pointer-events: none;
 }
-
 body:has(.bottom-bar) .toast-region {
   inset-block-end: calc(56px + var(--mb-space-4) + env(safe-area-inset-bottom));
 }
-
 @media (min-width: 600px) {
   body:has(.bottom-bar) .toast-region {
     inset-block-end: calc(var(--mb-space-4) + env(safe-area-inset-bottom));
   }
 }
-
 .toast {
   display: flex;
   align-items: center;
@@ -1934,13 +1576,10 @@ body:has(.bottom-bar) .toast-region {
   border-radius: var(--mb-radius-control);
   pointer-events: auto;
 }
-
 .toast-text {
   font-size: var(--mb-small-size);
   line-height: var(--mb-small-line);
 }
-
-/* The focus ring colour equals the toast fill, so buttons inside it ring in the page colour. */
 .toast-undo {
   min-block-size: var(--mb-target);
   padding-inline: var(--mb-space-2);
@@ -1952,12 +1591,9 @@ body:has(.bottom-bar) .toast-region {
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
-
 .toast-undo:focus-visible {
   outline-color: var(--mb-bg);
 }
-
-/* ---- Dialog #35 ---- */
 .dialog,
 .sheet {
   padding: 0;
@@ -1965,12 +1601,10 @@ body:has(.bottom-bar) .toast-region {
   color: var(--mb-fg);
   border: 0;
 }
-
 .dialog::backdrop,
 .sheet::backdrop {
   background-color: var(--mb-scrim);
 }
-
 .dialog {
   z-index: var(--mb-z-dialog);
   inline-size: calc(100% - 2 * var(--mb-space-4));
@@ -1978,22 +1612,18 @@ body:has(.bottom-bar) .toast-region {
   margin: auto;
   border-radius: var(--mb-radius-panel);
 }
-
 .dialog-form {
   display: grid;
   gap: var(--mb-space-3);
   padding: var(--mb-space-5);
 }
-
 .dialog-reason {
   display: grid;
   gap: var(--mb-space-1);
 }
-
 .dialog-reason-label {
   color: var(--mb-fg);
 }
-
 .dialog-reason-input {
   min-block-size: calc(3 * 1lh + 2 * var(--mb-space-2));
   max-block-size: calc(8 * 1lh + 2 * var(--mb-space-2));
@@ -2006,24 +1636,20 @@ body:has(.bottom-bar) .toast-region {
   resize: block;
   line-height: var(--mb-body-line);
 }
-
 .dialog-reason-input:focus {
   outline: 0;
   border: 2px solid var(--mb-main);
   padding-block: calc(var(--mb-space-2) - 1px);
   padding-inline: calc(var(--mb-space-3) - 1px);
 }
-
 .dialog-reason-input:user-invalid {
   border: 2px solid var(--mb-absent);
   padding-block: calc(var(--mb-space-2) - 1px);
   padding-inline: calc(var(--mb-space-3) - 1px);
 }
-
 .dialog-reason-hint {
   color: var(--mb-fg2);
 }
-
 .dialog-actions {
   display: flex;
   flex-wrap: wrap;
@@ -2031,8 +1657,6 @@ body:has(.bottom-bar) .toast-region {
   gap: var(--mb-space-2);
   margin-block-start: var(--mb-space-2);
 }
-
-/* ---- Bottom sheet #36 (also the context switcher) ---- */
 .sheet {
   z-index: var(--mb-z-sheet);
   inline-size: 100%;
@@ -2044,7 +1668,6 @@ body:has(.bottom-bar) .toast-region {
   border-start-end-radius: var(--mb-radius-panel);
   overflow: auto;
 }
-
 .sheet-handle {
   inline-size: 40px;
   block-size: 4px;
@@ -2053,7 +1676,6 @@ body:has(.bottom-bar) .toast-region {
   background-color: var(--mb-stone);
   border-radius: var(--mb-radius-pill);
 }
-
 .sheet-head {
   display: flex;
   align-items: center;
@@ -2062,7 +1684,6 @@ body:has(.bottom-bar) .toast-region {
   padding-block: var(--mb-space-1);
   padding-inline: var(--mb-space-4) var(--mb-space-2);
 }
-
 .sheet-close {
   display: grid;
   place-items: center;
@@ -2073,12 +1694,9 @@ body:has(.bottom-bar) .toast-region {
   border-radius: var(--mb-radius-pill);
   color: var(--mb-fg);
 }
-
 .sheet-body {
   padding-block-end: env(safe-area-inset-bottom);
 }
-
-/* Sticky footer actions inside a sheet. */
 .sheet-actions {
   position: sticky;
   inset-block-end: 0;
@@ -2088,8 +1706,6 @@ body:has(.bottom-bar) .toast-region {
   background-color: var(--mb-raised);
   border-block-start: var(--mb-hair) solid var(--mb-line);
 }
-
-/* From 600 px a sheet is a centred dialog. */
 @media (min-width: 600px) {
   .sheet {
     inline-size: calc(100% - 2 * var(--mb-space-6));
@@ -2097,17 +1713,13 @@ body:has(.bottom-bar) .toast-region {
     margin: auto;
     border-radius: var(--mb-radius-panel);
   }
-
   .sheet-handle {
     display: none;
   }
-
   .sheet-head {
     padding-block-start: var(--mb-space-3);
   }
 }
-
-/* ---- Empty state #37 ---- */
 .empty {
   display: grid;
   justify-items: center;
@@ -2116,26 +1728,20 @@ body:has(.bottom-bar) .toast-region {
   padding-inline: var(--mb-space-4);
   text-align: center;
 }
-
 .empty-icon {
   inline-size: 48px;
   block-size: 48px;
   color: var(--mb-stone);
 }
-
 .empty-detail {
   color: var(--mb-fg2);
 }
-
 .empty .btn {
   margin-block-start: var(--mb-space-2);
 }
-
-/* ---- Loading #38: skeleton blocks and the spinner ---- */
 .skeleton {
   display: grid;
 }
-
 .skeleton-row {
   display: flex;
   align-items: center;
@@ -2144,45 +1750,37 @@ body:has(.bottom-bar) .toast-region {
   padding-block: var(--mb-space-2);
   padding-inline: var(--mb-space-4);
 }
-
 .skeleton-lines {
   display: grid;
   flex: 1;
   gap: var(--mb-space-2);
 }
-
 .skel {
   display: block;
   background-color: var(--mb-surface);
   border-radius: var(--mb-radius-control);
   animation: mb-pulse 1.2s ease-in-out infinite;
 }
-
 .skel-line {
   block-size: 14px;
 }
-
 .skel-short {
   inline-size: 60%;
 }
-
 .skel-avatar {
   flex: none;
   inline-size: 40px;
   block-size: 40px;
   border-radius: var(--mb-radius-pill);
 }
-
 .skeleton[data-kind="table"] .skeleton-row > * {
   flex: 1;
 }
-
 @keyframes mb-pulse {
   50% {
     opacity: 0.5;
   }
 }
-
 .spinner {
   display: inline-block;
   flex: none;
@@ -2193,37 +1791,29 @@ body:has(.bottom-bar) .toast-region {
   border-radius: 50%;
   animation: mb-spin 0.8s linear infinite;
 }
-
 .spinner[data-size="md"] {
   inline-size: 24px;
   block-size: 24px;
 }
-
 @keyframes mb-spin {
   to {
     transform: rotate(360deg);
   }
 }
-
-/* ---- Sync indicator #39 ---- */
 .sync {
   display: inline-flex;
   align-items: center;
   gap: var(--mb-space-2);
 }
-
 .sync[data-state="saved_local"] .sync-icon {
   color: var(--mb-late);
 }
-
 .sync[data-state="sent"] .sync-icon {
   color: var(--mb-present);
 }
-
 .sync[data-state="failed"] .sync-icon {
   color: var(--mb-absent);
 }
-
 .sync-retry {
   min-block-size: var(--mb-target);
   padding: 0;
@@ -2234,18 +1824,12 @@ body:has(.bottom-bar) .toast-region {
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
-
-/* Raised surfaces. `main_text` is guaranteed 4.5:1 on the page only (tokens check), and in dark
-   mode the raised surface is lighter than the page, so it reads 3.8 to 3.9:1 there for every
-   palette. Inside a sheet or dialog, links and quiet buttons therefore use `fg`; links keep their
-   underline, so they are still told apart from the text around them without colour. */
 .sheet a:not([class]),
 .sheet .link,
 .dialog a:not([class]),
 .dialog .link {
   color: var(--mb-fg);
 }
-
 .sheet .btn[data-variant="quiet"],
 .dialog .btn[data-variant="quiet"] {
   --btn-fg: var(--mb-fg);
@@ -2254,38 +1838,24 @@ body:has(.bottom-bar) .toast-region {
 
 /* --- components/identity.css --- */
 @layer components {
-/* School identity (feature 001 T055, T057): the school's logo in the header, the invitation page and
-   the settings page, the campus rows and the settings form. 009 tokens only; logical properties so
-   RTL is the default and nothing is mirrored by hand. The pages compose these with the 009
-   components (school header #16, file picker #41, branding picker #15, text field #4, tabs #18);
-   these classes add only what those do not cover. */
-
-/* ---- The logo in the school header (#16) and the invitation page ----
-   A logo of any shape fits its square without being cut or stretched; the school mark box keeps its
-   size, so a long school name beside it wraps in its own column and never runs under the logo. */
 .school-mark .mark-logo {
   inline-size: 100%;
   block-size: 100%;
   object-fit: contain;
 }
-
 .school-header[data-variant="compact"] .school-mark .mark-logo {
   inline-size: 32px;
   block-size: 32px;
 }
-
 .auth-mark .mark-logo {
   inline-size: 48px;
   block-size: 48px;
 }
-
-/* ---- Settings page ---- */
 .logo-current {
   display: flex;
   align-items: center;
   gap: var(--mb-space-4);
 }
-
 .logo-preview {
   display: grid;
   flex: none;
@@ -2297,18 +1867,14 @@ body:has(.bottom-bar) .toast-region {
   border: var(--mb-hair) solid var(--mb-line);
   border-radius: var(--mb-radius-control);
 }
-
 .logo-none {
   color: var(--mb-main);
 }
-
 .logo-note,
 .settings-hint {
   min-inline-size: 0;
   color: var(--mb-fg2);
 }
-
-/* A group of checkboxes (weekend days, languages) reads as one block under its legend. */
 .settings-weekend,
 .settings-form fieldset {
   min-inline-size: 0;
@@ -2316,8 +1882,6 @@ body:has(.bottom-bar) .toast-region {
   padding: 0;
   border: 0;
 }
-
-/* ---- Campus rows ---- */
 .campuses {
   display: grid;
   margin: 0;
@@ -2325,7 +1889,6 @@ body:has(.bottom-bar) .toast-region {
   list-style: none;
   border-block-start: var(--mb-hair) solid var(--mb-line);
 }
-
 .campus {
   display: flex;
   flex-wrap: wrap;
@@ -2336,7 +1899,6 @@ body:has(.bottom-bar) .toast-region {
   padding-block: var(--mb-space-3);
   border-block-end: var(--mb-hair) solid var(--mb-line);
 }
-
 .campus-name {
   flex: 1 1 12rem;
   min-inline-size: 0;
@@ -2346,12 +1908,10 @@ body:has(.bottom-bar) .toast-region {
   font-weight: var(--mb-body-strong-weight);
   overflow-wrap: anywhere;
 }
-
 .campus[data-state="archived"] .campus-name {
   color: var(--mb-fg2);
   font-weight: 400;
 }
-
 .campus-badge {
   color: var(--mb-fg2);
 }
@@ -2359,16 +1919,10 @@ body:has(.bottom-bar) .toast-region {
 
 /* --- components/imports.css --- */
 @layer components {
-/* Spreadsheet import components (feature 002 T006): the column-mapping table and the preview
-   rows. 009 tokens only; logical properties so RTL is the default. Below 600 px the table becomes
-   stacked rows, as the constitution asks of every table. */
-
-/* ---- Mapping table: one row per spreadsheet column, the field it maps to ---- */
 .mapping-table {
   inline-size: 100%;
   border-collapse: collapse;
 }
-
 .mapping-table th,
 .mapping-table td {
   padding-block: var(--mb-space-2);
@@ -2377,22 +1931,18 @@ body:has(.bottom-bar) .toast-region {
   text-align: start;
   vertical-align: middle;
 }
-
 .mapping-table th {
   color: var(--mb-fg2);
   font-size: var(--mb-small-size);
   line-height: var(--mb-small-line);
   font-weight: var(--mb-body-strong-weight);
 }
-
-/* A sample cell of the file: the file's own direction, isolated. */
 .mapping-sample {
   color: var(--mb-fg2);
   font-size: var(--mb-small-size);
   unicode-bidi: isolate;
   overflow-wrap: anywhere;
 }
-
 @media (max-width: 599px) {
   .mapping-table,
   .mapping-table tbody,
@@ -2401,7 +1951,6 @@ body:has(.bottom-bar) .toast-region {
     display: block;
     inline-size: 100%;
   }
-
   .mapping-table thead {
     position: absolute;
     inline-size: 1px;
@@ -2409,25 +1958,20 @@ body:has(.bottom-bar) .toast-region {
     overflow: hidden;
     clip-path: inset(50%);
   }
-
   .mapping-table tr {
     padding-block: var(--mb-space-3);
     border-block-end: var(--mb-hair) solid var(--mb-line);
   }
-
   .mapping-table td {
     border-block-end: 0;
     padding-block: var(--mb-space-1);
     padding-inline: var(--mb-space-4);
   }
 }
-
-/* ---- Preview rows: a row of the file, its state as a chip and a word, its issues ---- */
 .preview-rows {
   display: grid;
   gap: 0;
 }
-
 .preview-row {
   display: grid;
   grid-template-columns: auto 1fr auto;
@@ -2437,8 +1981,6 @@ body:has(.bottom-bar) .toast-region {
   padding-inline: var(--mb-space-4);
   border-block-end: var(--mb-hair) solid var(--mb-line);
 }
-
-/* The spreadsheet row number, in its own isolate so the digits do not reorder. */
 .preview-row-no {
   min-inline-size: 28px;
   color: var(--mb-fg2);
@@ -2447,26 +1989,20 @@ body:has(.bottom-bar) .toast-region {
   direction: ltr;
   unicode-bidi: isolate;
 }
-
 .preview-row-main {
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
-
-/* A row that needs a decision stands out by a line at its start and by the word of its chip. */
 .preview-row[data-state="error"],
 .preview-row[data-state="needs_review"] {
   border-inline-start: 3px solid var(--mb-stone);
 }
-
 .preview-row[data-state="error"] {
   border-inline-start-color: var(--mb-absent);
 }
-
 .preview-row[data-state="needs_review"] {
   border-inline-start-color: var(--mb-late);
 }
-
 .preview-issues {
   margin: var(--mb-space-1) 0 0;
   padding: 0;
@@ -2475,7 +2011,6 @@ body:has(.bottom-bar) .toast-region {
   font-size: var(--mb-small-size);
   line-height: var(--mb-small-line);
 }
-
 .preview-summary {
   display: flex;
   flex-wrap: wrap;
@@ -2483,16 +2018,12 @@ body:has(.bottom-bar) .toast-region {
   padding: var(--mb-space-4);
   color: var(--mb-fg);
 }
-
-/* ---- The decision of a row: one small form per row, so it works without JavaScript ---- */
 .import-decision {
   margin-block-start: var(--mb-space-2);
 }
-
 .import-decision .field-wrap {
   min-inline-size: 10rem;
 }
-
 .preview-issues li + li {
   margin-block-start: var(--mb-space-1);
 }
@@ -2500,17 +2031,12 @@ body:has(.bottom-bar) .toast-region {
 
 /* --- components/inputs.css --- */
 @layer components {
-/* Inputs group (feature 009 T046): #4 text field, #5 text area, #6 one-time code, #7 search,
-   #8 select, #40 field message. The bundle wraps this file in @layer components.
-   A wrapper with data-force="focus | loading" shows that state statically (/design). */
-
 .field {
   display: grid;
   gap: var(--mb-space-1);
   align-content: start;
   min-inline-size: 0;
 }
-
 .field-label {
   display: block;
   padding: 0;
@@ -2519,20 +2045,16 @@ body:has(.bottom-bar) .toast-region {
   font-weight: var(--mb-caption-weight);
   line-height: var(--mb-caption-line);
 }
-
-/* The required marker is drawn, not worded; the input carries `required`. */
 .req::after {
   content: "*";
   margin-inline-start: var(--mb-space-1);
   color: var(--mb-absent);
 }
-
 .field-wrap {
   position: relative;
   display: flex;
   align-items: center;
 }
-
 .field-input {
   inline-size: 100%;
   min-block-size: var(--mb-control);
@@ -2547,8 +2069,6 @@ body:has(.bottom-bar) .toast-region {
   line-height: var(--mb-body-line);
   text-align: start;
 }
-
-/* Focus: a 2 px main border. The padding gives the pixel back, so nothing shifts. */
 .field-input:focus,
 [data-force~="focus"] .field-input {
   padding-inline: calc(var(--mb-space-3) - var(--mb-hair));
@@ -2556,51 +2076,40 @@ body:has(.bottom-bar) .toast-region {
   border-color: var(--mb-main);
   outline: none;
 }
-
 .field[data-invalid="true"] .field-input,
 .field-input[aria-invalid="true"] {
   border-width: var(--mb-focus-width);
   border-color: var(--mb-absent);
   padding-inline: calc(var(--mb-space-3) - var(--mb-hair));
 }
-
 .field-input:disabled {
   background-color: var(--mb-surface);
   color: var(--mb-stone);
   border-color: var(--mb-line);
   cursor: not-allowed;
 }
-
 .field-input[readonly] {
   background-color: var(--mb-surface);
   border-color: transparent;
 }
-
-/* Email, phone, ID and URL fields read left to right inside right-to-left screens. */
 .field-input[dir="ltr"] {
   text-align: start;
 }
-
 .field-input[data-mono="true"] {
   font-family: var(--mb-font-mono);
   font-size: var(--mb-mono-size);
 }
-
 .field[data-kind="time"] .field-input,
 .field[data-kind="number"] .field-input,
 .field[data-kind="amount"] .field-input {
   font-variant-numeric: tabular-nums;
 }
-
-/* The currency sits at the right end of a left-to-right number. */
 .field[data-kind="amount"] .field-wrap {
   direction: ltr;
 }
-
 .field[data-kind="amount"] .field-input {
   padding-inline-end: calc(var(--mb-space-3) + 3.5rem);
 }
-
 .field-suffix {
   position: absolute;
   inset-inline-end: var(--mb-space-3);
@@ -2608,8 +2117,6 @@ body:has(.bottom-bar) .toast-region {
   font-size: var(--mb-small-size);
   pointer-events: none;
 }
-
-/* Field message (#40). */
 .fmsg {
   display: flex;
   align-items: flex-start;
@@ -2618,16 +2125,12 @@ body:has(.bottom-bar) .toast-region {
   font-size: var(--mb-small-size);
   line-height: var(--mb-small-line);
 }
-
 .fmsg .icon {
   margin-block-start: 3px;
 }
-
 .fmsg[data-kind="error"] {
   color: var(--mb-absent);
 }
-
-/* Text area (#5): three lines, growing to eight, then it scrolls. */
 .field[data-kind="textarea"] .field-input {
   display: block;
   min-block-size: calc(3 * var(--mb-body-line) + 2 * var(--mb-space-2) + 2 * var(--mb-hair));
@@ -2637,21 +2140,14 @@ body:has(.bottom-bar) .toast-region {
   overflow: auto;
   resize: none;
 }
-
 .field-count {
   color: var(--mb-fg2);
   text-align: end;
   font-variant-numeric: tabular-nums;
 }
-
-/* One-time code (#6): one input drawn as six 42 x 50 boxes, always left to right. The input sits
-   over the boxes and is spaced so that digit n lands in box n (a monospace face, 1ch per digit). */
-/* The field is a size container: below 282 px (a 200% zoom on a phone) the six boxes shrink to fit
-   the line instead of running past it. The single input over them stays the 44 px-high target. */
 .code {
   container-type: inline-size;
 }
-
 .code-boxes {
   --code-gap: 6px;
   --code-box: min(42px, calc((100cqi - 5 * var(--code-gap)) / 6));
@@ -2661,7 +2157,6 @@ body:has(.bottom-bar) .toast-region {
   inline-size: calc(6 * var(--code-box) + 5 * var(--code-gap));
   max-inline-size: 100%;
 }
-
 .code-box {
   inline-size: var(--code-box);
   block-size: 50px;
@@ -2670,7 +2165,6 @@ body:has(.bottom-bar) .toast-region {
   border: var(--mb-hair) solid var(--mb-stone);
   border-radius: var(--mb-radius-control);
 }
-
 .code-input {
   position: absolute;
   inset: 0;
@@ -2690,20 +2184,15 @@ body:has(.bottom-bar) .toast-region {
   letter-spacing: calc(var(--code-box) + var(--code-gap) - 1ch);
   text-align: start;
 }
-
-/* The input comes first in the markup so the boxes can follow its state. */
 .code-input:focus ~ .code-box,
 [data-force~="focus"] .code-box {
   border-width: var(--mb-focus-width);
   border-color: var(--mb-main);
 }
-
-/* With forms.js, only the box being typed into is highlighted. */
 .code-boxes[data-pos] .code-input:focus ~ .code-box {
   border-width: var(--mb-hair);
   border-color: var(--mb-stone);
 }
-
 .code-boxes[data-pos="0"] .code-input:focus ~ .code-box:nth-of-type(1),
 .code-boxes[data-pos="1"] .code-input:focus ~ .code-box:nth-of-type(2),
 .code-boxes[data-pos="2"] .code-input:focus ~ .code-box:nth-of-type(3),
@@ -2713,37 +2202,30 @@ body:has(.bottom-bar) .toast-region {
   border-width: var(--mb-focus-width);
   border-color: var(--mb-main);
 }
-
 .code[data-invalid="true"] .code-box,
 .code[data-invalid="true"] .code-input:focus ~ .code-box {
   border-width: var(--mb-focus-width);
   border-color: var(--mb-absent);
 }
-
 .code[data-locked="true"] .code-box {
   background-color: var(--mb-surface);
   border-color: var(--mb-line);
 }
-
 .code-input:disabled {
   color: var(--mb-stone);
   cursor: not-allowed;
 }
-
 .code-resend {
   justify-self: start;
   display: inline-flex;
   align-items: center;
   min-block-size: var(--mb-target);
 }
-
-/* Search (#7): the icon at the start, a clear button at the end, a spinner while loading. */
 .search {
   position: relative;
   display: flex;
   align-items: center;
 }
-
 .search-icon,
 .search-spin {
   position: absolute;
@@ -2751,11 +2233,9 @@ body:has(.bottom-bar) .toast-region {
   color: var(--mb-fg2);
   pointer-events: none;
 }
-
 .search-icon {
   display: inline-flex;
 }
-
 .search-spin {
   display: none;
   inline-size: var(--mb-icon-md);
@@ -2765,23 +2245,19 @@ body:has(.bottom-bar) .toast-region {
   border-radius: 50%;
   animation: search-spin 0.8s linear infinite;
 }
-
 .search.htmx-request .search-icon,
 [data-force~="loading"] .search-icon {
   display: none;
 }
-
 .search.htmx-request .search-spin,
 [data-force~="loading"] .search-spin {
   display: block;
 }
-
 @keyframes search-spin {
   to {
     transform: rotate(360deg);
   }
 }
-
 .search-input {
   inline-size: 100%;
   min-block-size: var(--mb-control);
@@ -2797,18 +2273,15 @@ body:has(.bottom-bar) .toast-region {
   line-height: var(--mb-body-line);
   appearance: none;
 }
-
 .search-input::-webkit-search-cancel-button,
 .search-input::-webkit-search-decoration {
   appearance: none;
   display: none;
 }
-
 .search-input::placeholder {
   color: var(--mb-fg2);
   opacity: 1;
 }
-
 .search-input:focus,
 [data-force~="focus"] .search-input {
   padding-inline-start: calc(var(--mb-space-3) + var(--mb-icon-md) + var(--mb-space-2) - var(--mb-hair));
@@ -2816,7 +2289,6 @@ body:has(.bottom-bar) .toast-region {
   border-color: var(--mb-main);
   outline: none;
 }
-
 .search-clear {
   position: absolute;
   inset-inline-end: 0;
@@ -2830,18 +2302,14 @@ body:has(.bottom-bar) .toast-region {
   border: 0;
   border-radius: var(--mb-radius-control);
 }
-
 .search-clear:active {
   background-color: var(--mb-surface);
 }
-
-/* Select (#8): a native <select> with its own chevron at the end. */
 .select-wrap .field-input {
   appearance: none;
   padding-inline-end: calc(var(--mb-space-3) + var(--mb-icon-md) + var(--mb-space-2));
   text-overflow: ellipsis;
 }
-
 .select-chevron {
   position: absolute;
   inset-inline-end: var(--mb-space-3);
@@ -2849,13 +2317,9 @@ body:has(.bottom-bar) .toast-region {
   color: var(--mb-fg2);
   pointer-events: none;
 }
-
-/* File picker (#41): the real input is visually hidden; its label is the secondary button, and
-   the chosen file's name and size follow it. forms.js sets data-state (rest | chosen | error). */
 .fmsg[hidden] {
   display: none;
 }
-
 .filepick-row {
   display: flex;
   flex-wrap: wrap;
@@ -2863,12 +2327,10 @@ body:has(.bottom-bar) .toast-region {
   gap: var(--mb-space-3);
   min-inline-size: 0;
 }
-
 .filepick-input:focus-visible + .btn {
   outline: var(--mb-focus-width) solid var(--mb-focus);
   outline-offset: 2px;
 }
-
 .filepick-name {
   flex: 1 1 8rem;
   min-inline-size: 0;
@@ -2877,23 +2339,18 @@ body:has(.bottom-bar) .toast-region {
   line-height: var(--mb-small-line);
   overflow-wrap: anywhere;
 }
-
 .filepick[data-state="chosen"] .filepick-name {
   color: var(--mb-fg);
 }
-
 .filepick-size {
   color: var(--mb-fg2);
   font-variant-numeric: tabular-nums;
 }
-
-/* The error state shows the cross message (and the 2 px absent border on the button). */
 .filepick[data-state="error"] .btn {
   --btn-bd: var(--mb-absent);
   border-width: var(--mb-focus-width);
   padding-inline: calc(var(--mb-space-5) - var(--mb-hair));
 }
-
 .filepick:has(.filepick-input:disabled) .filepick-name {
   color: var(--mb-stone);
 }
@@ -2901,18 +2358,12 @@ body:has(.bottom-bar) .toast-region {
 
 /* --- components/messages.css --- */
 @layer components {
-/* Messages components (feature 009 T052): notice item and detail #28, message thread and
-   composer #29. */
-
-/* ---- Notice list item #28 ---- */
 .notice-list {
   display: block;
 }
-
 .notice-item {
   position: relative;
 }
-
 .notice-item::after {
   content: "";
   position: absolute;
@@ -2921,7 +2372,6 @@ body:has(.bottom-bar) .toast-region {
   block-size: var(--mb-hair);
   background-color: var(--mb-line);
 }
-
 .notice-link {
   display: flex;
   align-items: flex-start;
@@ -2932,22 +2382,17 @@ body:has(.bottom-bar) .toast-region {
   color: var(--mb-fg);
   text-decoration: none;
 }
-
 @media (hover: hover) {
   .notice-link:hover {
     background-color: var(--mb-surface);
   }
 }
-
 .notice-link:active {
   background-color: var(--mb-surface);
 }
-
 .notice-link:focus-visible {
   outline-offset: -2px;
 }
-
-/* The unread dot keeps its space when read, so titles line up. */
 .notice-dot {
   flex: none;
   inline-size: 8px;
@@ -2955,88 +2400,70 @@ body:has(.bottom-bar) .toast-region {
   margin-block-start: 10px;
   border-radius: var(--mb-radius-pill);
 }
-
 .notice-item[data-unread="true"] .notice-dot {
   background-color: var(--mb-second-ui);
 }
-
 .notice-body {
   display: grid;
   flex: 1;
   gap: 2px;
   min-inline-size: 0;
 }
-
 .notice-sender {
   color: var(--mb-fg2);
 }
-
 .notice-item[data-unread="true"] .notice-title {
   font-weight: 700;
 }
-
 .notice-flags {
   display: flex;
   flex-wrap: wrap;
   gap: var(--mb-space-1) var(--mb-space-2);
   margin-block-start: var(--mb-space-1);
 }
-
 .notice-time {
   flex: none;
   margin-block-start: 4px;
   color: var(--mb-fg2);
 }
-
-/* ---- Notice detail #28 ---- */
 .notice {
   display: grid;
   gap: var(--mb-space-4);
   max-inline-size: var(--mb-reading-max);
 }
-
 .notice-head {
   display: grid;
   gap: var(--mb-space-1);
 }
-
 .notice-correction {
   color: var(--mb-fg2);
 }
-
 .notice-text {
   display: grid;
   gap: var(--mb-space-3);
 }
-
 .ack {
   padding-block-start: var(--mb-space-4);
   border-block-start: var(--mb-hair) solid var(--mb-line);
 }
-
 .ack-form {
   display: flex;
   flex-wrap: wrap;
   gap: var(--mb-space-2) var(--mb-space-3);
 }
-
 .ack-done {
   display: flex;
   align-items: center;
   gap: var(--mb-space-2);
 }
-
 .ack-check {
   color: var(--mb-present);
 }
-
-/* ---- Message thread #29 ---- */
 .thread {
   display: grid;
   gap: var(--mb-space-3);
   max-inline-size: var(--mb-reading-max);
 }
-
 .msg {
   display: grid;
   gap: 2px;
@@ -3045,11 +2472,9 @@ body:has(.bottom-bar) .toast-region {
   background-color: var(--mb-surface);
   border-radius: var(--mb-radius-control);
 }
-
 .msg[data-own="true"] {
   background-color: var(--mb-main-tint);
 }
-
 .msg-head {
   display: flex;
   flex-wrap: wrap;
@@ -3057,23 +2482,17 @@ body:has(.bottom-bar) .toast-region {
   gap: 0 var(--mb-space-3);
   color: var(--mb-fg2);
 }
-
 .msg-text {
   overflow-wrap: anywhere;
 }
-
-/* The failed state is the word and the shape; the red icon is only a reinforcement. The text is
-   `fg` because the status red does not reach 4.5:1 on the tinted own-message bubble. */
 .msg-failed {
   display: flex;
   align-items: center;
   gap: var(--mb-space-1);
 }
-
 .msg-failed .icon {
   color: var(--mb-absent);
 }
-
 .msg-retry {
   min-block-size: var(--mb-target);
   padding-inline: var(--mb-space-1);
@@ -3084,8 +2503,6 @@ body:has(.bottom-bar) .toast-region {
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
-
-/* ---- Composer #29 ---- */
 .composer {
   display: flex;
   align-items: flex-end;
@@ -3093,7 +2510,6 @@ body:has(.bottom-bar) .toast-region {
   max-inline-size: var(--mb-reading-max);
   margin-block-start: var(--mb-space-3);
 }
-
 .composer-input {
   flex: 1;
   min-inline-size: 0;
@@ -3108,7 +2524,6 @@ body:has(.bottom-bar) .toast-region {
   resize: block;
   line-height: var(--mb-body-line);
 }
-
 .composer-input:focus {
   outline: 0;
   border-color: var(--mb-main);
@@ -3116,11 +2531,9 @@ body:has(.bottom-bar) .toast-region {
   padding-block: calc(var(--mb-space-2) - 1px);
   padding-inline: calc(var(--mb-space-3) - 1px);
 }
-
 .composer-input:focus-visible {
   outline: 0;
 }
-
 .send-btn {
   display: grid;
   place-items: center;
@@ -3132,17 +2545,14 @@ body:has(.bottom-bar) .toast-region {
   border: 0;
   border-radius: var(--mb-radius-control);
 }
-
 .send-btn:active {
   background-color: var(--mb-main-pressed);
 }
-
 @media (hover: hover) {
   .send-btn:hover {
     background-color: var(--mb-main-pressed);
   }
 }
-
 .inbox-message-body {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -3151,24 +2561,16 @@ body:has(.bottom-bar) .toast-region {
 
 /* --- components/navigation.css --- */
 @layer components {
-/* Navigation components (feature 009 T037, T050): school header #16, context switcher #17,
-   tabs #18, bottom tab bar #19, side navigation #20, page header #21. Start is the right edge in
-   Arabic; everything uses logical properties. */
-
-/* ---- App shell: the bottom bar on phones, the side navigation from 600 px ---- */
 .app-shell {
   display: block;
   min-block-size: 100dvh;
 }
-
 @media (min-width: 600px) {
   .app-shell {
     display: grid;
     grid-template-columns: var(--mb-sidenav) minmax(0, 1fr);
   }
 }
-
-/* ---- School header #16 ---- */
 .school-header {
   display: flex;
   align-items: center;
@@ -3178,7 +2580,6 @@ body:has(.bottom-bar) .toast-region {
   background-color: var(--mb-bg);
   border-block-end: var(--mb-hair) solid var(--mb-line);
 }
-
 .school-mark {
   display: grid;
   place-items: center;
@@ -3187,12 +2588,10 @@ body:has(.bottom-bar) .toast-region {
   block-size: 40px;
   color: var(--mb-main);
 }
-
 .school-mark .icon {
   inline-size: 32px;
   block-size: 32px;
 }
-
 .school-trigger {
   display: flex;
   flex: 1;
@@ -3206,13 +2605,11 @@ body:has(.bottom-bar) .toast-region {
   color: var(--mb-fg);
   text-align: start;
 }
-
 .school-id {
   display: grid;
   flex: 1;
   min-inline-size: 0;
 }
-
 .school-name {
   font-size: var(--mb-body-strong-size);
   line-height: var(--mb-body-strong-line);
@@ -3220,42 +2617,33 @@ body:has(.bottom-bar) .toast-region {
   overflow-wrap: break-word;
   hyphens: manual;
 }
-
 .school-person {
   font-size: var(--mb-small-size);
   line-height: var(--mb-small-line);
   color: var(--mb-fg2);
 }
-
 .school-chevron {
   color: var(--mb-fg2);
 }
-
 .school-header[data-variant="compact"] {
   padding-block: var(--mb-space-2);
 }
-
 .school-header[data-variant="compact"] .school-mark {
   inline-size: 32px;
   block-size: 32px;
 }
-
 .school-header[data-variant="compact"] .school-mark .icon {
   inline-size: 24px;
   block-size: 24px;
 }
-
 .school-header[data-variant="compact"] .school-name {
   font-size: var(--mb-small-size);
   line-height: var(--mb-small-line);
   font-weight: 600;
 }
-
-/* ---- Context switcher #17 (a sheet; see feedback.css for the sheet itself) ---- */
 .switch-list {
   display: grid;
 }
-
 .switch-row {
   display: flex;
   align-items: center;
@@ -3266,48 +2654,39 @@ body:has(.bottom-bar) .toast-region {
   color: var(--mb-fg);
   text-decoration: none;
 }
-
 .switch-row[data-selected="true"] {
   background-color: var(--mb-main-tint);
 }
-
 @media (hover: hover) {
   .switch-row:hover {
     background-color: var(--mb-surface);
   }
 }
-
 .switch-row:focus-visible {
   outline-offset: -2px;
 }
-
 .switch-text {
   display: grid;
   flex: 1;
   min-inline-size: 0;
 }
-
 .switch-school {
   font-size: var(--mb-body-strong-size);
   line-height: var(--mb-body-strong-line);
   font-weight: var(--mb-body-strong-weight);
 }
-
 .switch-role {
   font-size: var(--mb-small-size);
   line-height: var(--mb-small-line);
   color: var(--mb-fg2);
 }
-
 .switch-check {
   color: var(--mb-main-text);
 }
-
 .switch-links {
   display: grid;
   border-block-start: var(--mb-hair) solid var(--mb-line);
 }
-
 .switch-link {
   display: flex;
   align-items: center;
@@ -3317,36 +2696,28 @@ body:has(.bottom-bar) .toast-region {
   color: var(--mb-fg);
   text-decoration: none;
 }
-
 .switch-link:focus-visible {
   outline-offset: -2px;
 }
-
-/* The "more" sheet of the bottom bar marks the current page like the bar does. */
 .switch-link[aria-current="page"] {
   background-color: var(--mb-main-tint);
   font-weight: 600;
 }
-
 .switch-endorse {
   padding-block: var(--mb-space-4);
   padding-inline: var(--mb-space-4);
   color: var(--mb-fg2);
   text-align: center;
 }
-
-/* ---- Tabs #18 ---- */
 .tabs {
   display: flex;
   overflow: auto hidden;
   border-block-end: var(--mb-hair) solid var(--mb-line);
   scrollbar-width: none;
 }
-
 .tabs::-webkit-scrollbar {
   display: none;
 }
-
 .tab {
   display: inline-flex;
   flex: none;
@@ -3360,24 +2731,19 @@ body:has(.bottom-bar) .toast-region {
   text-decoration: none;
   white-space: nowrap;
 }
-
 .tab[aria-selected="true"] {
   border-block-end-color: var(--mb-main);
   color: var(--mb-fg);
   font-weight: 600;
 }
-
 @media (hover: hover) {
   .tab:hover {
     color: var(--mb-fg);
   }
 }
-
 .tab:focus-visible {
   outline-offset: -2px;
 }
-
-/* ---- Bottom tab bar #19: phone widths only ---- */
 .bottom-bar {
   position: fixed;
   inset-block-end: 0;
@@ -3388,7 +2754,6 @@ body:has(.bottom-bar) .toast-region {
   background-color: var(--mb-bg);
   border-block-start: var(--mb-hair) solid var(--mb-line);
 }
-
 .bar-item {
   position: relative;
   display: grid;
@@ -3402,11 +2767,9 @@ body:has(.bottom-bar) .toast-region {
   color: var(--mb-fg2);
   text-decoration: none;
 }
-
 .bar-item[aria-current="page"] {
   color: var(--mb-fg);
 }
-
 .bar-item[aria-current="page"]::before {
   content: "";
   position: absolute;
@@ -3415,40 +2778,32 @@ body:has(.bottom-bar) .toast-region {
   block-size: var(--mb-tab-indicator);
   background-color: var(--mb-main);
 }
-
 .bar-item:focus-visible {
   outline-offset: -2px;
 }
-
 .bar-icon {
   position: relative;
   display: inline-grid;
 }
-
 .bar-icon .badge {
   position: absolute;
   inset-block-start: -6px;
   inset-inline-start: 55%;
 }
-
 .bar-label {
   max-inline-size: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
 @media (min-width: 600px) {
   .bottom-bar {
     display: none;
   }
 }
-
-/* ---- Side navigation #20: from 600 px, 248 px wide at the start edge ---- */
 .side-nav {
   display: none;
 }
-
 @media (min-width: 600px) {
   .side-nav {
     position: sticky;
@@ -3461,17 +2816,14 @@ body:has(.bottom-bar) .toast-region {
     border-inline-end: var(--mb-hair) solid var(--mb-line);
   }
 }
-
 .side-nav .school-header {
   background-color: transparent;
 }
-
 .side-items {
   display: grid;
   gap: 2px;
   padding-block: var(--mb-space-2);
 }
-
 .side-item {
   display: flex;
   align-items: center;
@@ -3482,41 +2834,33 @@ body:has(.bottom-bar) .toast-region {
   color: var(--mb-fg2);
   text-decoration: none;
 }
-
 .side-label {
   flex: 1;
   min-inline-size: 0;
 }
-
 @media (hover: hover) {
   .side-item:hover {
     background-color: var(--mb-bg);
   }
 }
-
 .side-item[aria-current="page"] {
   background-color: var(--mb-bg);
   border-inline-start-color: var(--mb-main);
   color: var(--mb-fg);
   font-weight: 600;
 }
-
 .side-item:focus-visible {
   outline-offset: -2px;
 }
-
 .side-foot {
   margin-block-start: auto;
   border-block-start: var(--mb-hair) solid var(--mb-line);
 }
-
 .side-endorse {
   padding-block: var(--mb-space-3);
   padding-inline: var(--mb-space-4);
   color: var(--mb-fg2);
 }
-
-/* ---- Page header #21 ---- */
 .page-header {
   position: sticky;
   inset-block-start: 0;
@@ -3530,27 +2874,22 @@ body:has(.bottom-bar) .toast-region {
   background-color: var(--mb-bg);
   border-block-end: var(--mb-hair) solid var(--mb-line);
 }
-
 .page-titles {
   display: grid;
   flex: 1;
   min-inline-size: 0;
   padding-inline-start: var(--mb-space-2);
 }
-
 .page-title {
   overflow-wrap: break-word;
 }
-
 .page-sub {
   color: var(--mb-fg2);
 }
-
 .page-actions {
   display: flex;
   flex: none;
 }
-
 .hdr-btn {
   display: grid;
   place-items: center;
@@ -3561,13 +2900,11 @@ body:has(.bottom-bar) .toast-region {
   color: var(--mb-fg);
   text-decoration: none;
 }
-
 @media (hover: hover) {
   .hdr-btn:hover {
     background-color: var(--mb-surface);
   }
 }
-
 .hdr-btn:active {
   background-color: var(--mb-surface);
 }
@@ -3575,16 +2912,11 @@ body:has(.bottom-bar) .toast-region {
 
 /* --- components/office.css --- */
 @layer components {
-/* Office pages of staff, groups and the weekly timetable (feature 003): the calendar tabs' cards,
-   rows and edit disclosures. 009 tokens only; logical properties so RTL is the default. The pages
-   compose these with the 009 components (tabs #18, status chip #24, fields, dialog #35). */
-
 .sched-item {
   padding: var(--mb-space-4);
   border: var(--mb-hair) solid var(--mb-line);
   border-radius: var(--mb-radius-panel);
 }
-
 .sched-head {
   display: flex;
   flex-wrap: wrap;
@@ -3592,7 +2924,6 @@ body:has(.bottom-bar) .toast-region {
   justify-content: space-between;
   gap: var(--mb-space-2);
 }
-
 .sched-rows {
   display: flex;
   flex-direction: column;
@@ -3601,7 +2932,6 @@ body:has(.bottom-bar) .toast-region {
   padding: 0;
   list-style: none;
 }
-
 .sched-row {
   display: flex;
   flex-wrap: wrap;
@@ -3611,7 +2941,6 @@ body:has(.bottom-bar) .toast-region {
   padding-inline: var(--mb-space-3);
   border-block-end: var(--mb-hair) solid var(--mb-line);
 }
-
 .sched-row-main {
   display: flex;
   flex: 1 1 12rem;
@@ -3619,22 +2948,17 @@ body:has(.bottom-bar) .toast-region {
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
-
-/* Dates and times keep their digit order inside Arabic text. */
 .sched-range {
   unicode-bidi: isolate;
 }
-
 .sched-edit {
   flex: 1 1 100%;
 }
-
 .sched-edit > summary {
   min-block-size: var(--mb-target);
   color: var(--mb-main-text);
   cursor: pointer;
 }
-
 .sched-days {
   display: flex;
   flex-direction: column;
@@ -3647,83 +2971,60 @@ body:has(.bottom-bar) .toast-region {
 
 /* --- components/pages.css --- */
 @layer components {
-/* Pages of feature 001 (T041 to T046): sign-in, the invitation landing, the signed-in shell, the
-   role homes and the people list. Layout only: the components bring their own looks. Logical
-   properties and --mb-* tokens only. */
-
-/* ---- Sign-in and invitation: a short, centred reading column ---- */
 .auth {
   padding-block: var(--mb-space-10);
 }
-
 .auth-mark {
   display: flex;
   justify-content: center;
 }
-
 .auth-school {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--mb-space-2);
 }
-
-/* ---- Signed-in shell ----
-   .app-shell holds the navigation (side bar from 600 px, bottom tab bar below; navigation.css
-   lays them out) and .app-main, the header, the page and the footer. */
 .app-main {
   display: flex;
   flex-direction: column;
   min-block-size: 100dvh;
   min-inline-size: 0;
 }
-
-/* The bottom tab bar is fixed: the last row of a page must clear it and the safe area. */
 @media (max-width: 599px) {
   .app-main[data-nav] {
     padding-block-end: calc(56px + var(--mb-hair) + env(safe-area-inset-bottom));
   }
 }
-
-/* The side navigation already ends with the endorsement. */
 @media (min-width: 600px) {
   .app-main[data-nav] .app-footer {
     display: none;
   }
 }
-
 .app-page {
   flex: 1;
   padding-block: var(--mb-space-6);
 }
-
 .app-footer {
   padding-block: var(--mb-space-6);
   padding-inline: var(--mb-gutter);
   text-align: center;
   color: var(--mb-fg2);
 }
-
-/* ---- Role homes ---- */
 .home-section {
   border-block-start: var(--mb-hair) solid var(--mb-line);
   padding-block-start: var(--mb-space-4);
 }
-
-/* ---- People list ---- */
 .people {
   list-style: none;
   margin: 0;
   padding: 0;
 }
-
 .person {
   display: grid;
   gap: var(--mb-space-2);
   padding-block: var(--mb-space-4);
   border-block-end: var(--mb-hair) solid var(--mb-line);
 }
-
 .person-head,
 .person-membership {
   display: flex;
@@ -3731,7 +3032,6 @@ body:has(.bottom-bar) .toast-region {
   align-items: center;
   gap: var(--mb-space-2) var(--mb-space-3);
 }
-
 .person-memberships {
   list-style: none;
   margin: 0;
@@ -3739,14 +3039,12 @@ body:has(.bottom-bar) .toast-region {
   display: grid;
   gap: var(--mb-space-2);
 }
-
 .person-email,
 .person-grants,
 .person-hint,
 .people-empty {
   color: var(--mb-fg2);
 }
-
 .person-actions,
 .person-email-form {
   display: flex;
@@ -3754,56 +3052,149 @@ body:has(.bottom-bar) .toast-region {
   align-items: center;
   gap: var(--mb-space-2);
 }
-
 .person-email-form .field-input {
   flex: 1;
   min-inline-size: 12rem;
 }
-
 .invite-grants {
   border: 0;
   margin: 0;
   padding: 0;
 }
-
-/* ---- People filter and the invitation form's person picker ---- */
 .people-filter {
   display: flex;
   flex-wrap: wrap;
   gap: var(--mb-space-2);
 }
-
 .picker {
   border-block-end: var(--mb-hair) solid var(--mb-line);
   padding-block-end: var(--mb-space-4);
 }
 }
 
+/* --- components/register.css --- */
+@layer components {
+.att-list,
+.att-row-main,
+.att-reg-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mb-space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.att-row,
+.att-sticky-bar,
+.att-row-actions,
+.att-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-2);
+}
+.att-row,
+.att-sticky-bar {
+  justify-content: space-between;
+  padding: var(--mb-space-3);
+  border-block-end: var(--mb-hair) solid var(--mb-line);
+}
+.att-row-main {
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+}
+.att-meta,
+.att-sync-indicator {
+  color: var(--mb-fg2);
+  font-size: var(--mb-small-size);
+}
+.att-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem var(--mb-space-2);
+  border-radius: 999px;
+  font-size: var(--mb-small-size);
+  font-weight: 600;
+  background: var(--mb-surface-2);
+}
+.att-chip--warn {
+  color: var(--mb-late);
+}
+.att-chip--ok {
+  color: var(--mb-present);
+}
+.att-chip--danger {
+  color: var(--mb-absent);
+}
+.att-sticky-bar {
+  position: sticky;
+  inset-block-end: 0;
+  background: var(--mb-bg);
+  border-block-start: var(--mb-hair) solid var(--mb-line);
+}
+.att-reg-controls {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--mb-space-1);
+}
+.att-reg-radio {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 44px;
+  padding-inline: var(--mb-space-2);
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-r-sm);
+  cursor: pointer;
+}
+.att-reg-radio input {
+  position: absolute;
+  opacity: 0;
+}
+.att-reg-radio:has(input:checked) {
+  border-color: var(--mb-main);
+  background: var(--mb-main-tint);
+  font-weight: 700;
+}
+.att-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--mb-space-3);
+}
+.att-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+.att-table th,
+.att-table td {
+  text-align: start;
+  padding: var(--mb-space-2) var(--mb-space-3);
+  border-block-end: var(--mb-hair) solid var(--mb-line);
+}
+@media (max-width: 48rem) {
+  .att-table-desktop {
+    display: none;
+  }
+}
+@media (min-width: 48.01rem) {
+  .att-list-mobile {
+    display: none;
+  }
+}
+}
+
 /* --- components/schedule.css --- */
 @layer components {
-/* The week grid (`ui::week_grid`, feature 003 US4 T083) and the timetable editor around it. 009 tokens only;
-   logical properties only, so RTL is the default and a column starts at the school's first teaching day.
-
-   No inline style is allowed (CSP), so a slot's place is made of classes: `wg-h8` (starts in hour 8),
-   `wg-m3` (and 3 five-minute steps in), `wg-lh1` and `wg-lm3` (lasts one hour and three steps), on a grid whose
-   `data-from` is its first hour, `data-hours` the hours it shows and `data-days` the columns it has. The classes
-   below are the whole vocabulary, generated once for hours 0 to 23, 0 to 11 steps and lengths up to 15 hours.
-   A row is one five-minute step, which is also what the editor island snaps to. */
-
 .wg-wrap {
   margin-block: var(--mb-space-3);
 }
-
-/* The editor shows the grid only once the island is ready (a wide screen with JavaScript); until then, and
-   always on a phone, the day-by-day list below it is the editor. */
 .wg-wrap[data-island]:not([data-ready]) {
   display: none;
 }
-
 .wg-wrap[data-ready] ~ .tt-days {
   display: none;
 }
-
 .wg {
   --wg-row: 0.25rem;
   --wg-axis: 3.25rem;
@@ -3816,7 +3207,6 @@ body:has(.bottom-bar) .toast-region {
   background-color: var(--mb-raised);
   overflow: hidden;
 }
-
 .wg-head {
   padding-block: var(--mb-space-2);
   padding-inline: var(--mb-space-2);
@@ -3826,11 +3216,9 @@ body:has(.bottom-bar) .toast-region {
   font-weight: var(--mb-body-strong-weight);
   text-align: center;
 }
-
 .wg-corner {
   border-block-end: var(--mb-hair) solid var(--mb-line);
 }
-
 .wg-axis,
 .wg-col {
   position: relative;
@@ -3839,7 +3227,6 @@ body:has(.bottom-bar) .toast-region {
   list-style: none;
   min-block-size: calc(var(--wg-hours, 12) * 12 * var(--wg-row));
 }
-
 .wg-col {
   border-inline-start: var(--mb-hair) solid var(--mb-line);
   background-image: repeating-linear-gradient(
@@ -3850,7 +3237,6 @@ body:has(.bottom-bar) .toast-region {
     var(--mb-line) calc(12 * var(--wg-row))
   );
 }
-
 .wg-tick {
   position: absolute;
   inset-inline: 0;
@@ -3861,7 +3247,6 @@ body:has(.bottom-bar) .toast-region {
   line-height: var(--mb-caption-line);
   text-align: end;
 }
-
 .wg-slot {
   --wg-lh: 0;
   --wg-lm: 0;
@@ -3888,48 +3273,38 @@ body:has(.bottom-bar) .toast-region {
   touch-action: none;
   user-select: none;
 }
-
 .wg-slot:focus-visible {
   outline: var(--mb-focus-width) solid var(--mb-focus);
   outline-offset: 1px;
 }
-
 .wg-slot[data-selected] {
   background-color: var(--mb-main-tint);
   box-shadow: 0 0 0 2px var(--mb-main);
 }
-
 .wg-slot[data-dragging] {
   z-index: 2;
   opacity: 0.8;
   box-shadow: 0 0 0 2px var(--mb-main);
 }
-
 .wg-slot[data-flagged] {
   border-inline-start-color: var(--mb-late);
 }
-
 .wg-title {
   font-weight: var(--mb-body-strong-weight);
   overflow-wrap: anywhere;
 }
-
 .wg-sub {
   color: var(--mb-fg2);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-/* Times, rooms and numbers keep their digit order inside Arabic text. */
 .wg-time,
 .tt-time {
   unicode-bidi: isolate;
   direction: ltr;
   font-variant-numeric: tabular-nums;
 }
-
-/* A clash or a warning on a slot is an icon and a word, never a colour alone. */
 .wg-mark {
   display: inline-flex;
   align-items: center;
@@ -3937,7 +3312,6 @@ body:has(.bottom-bar) .toast-region {
   color: var(--mb-fg);
   font-size: var(--mb-caption-size);
 }
-
 .wg-grip {
   position: absolute;
   inset-inline: 0;
@@ -3945,7 +3319,6 @@ body:has(.bottom-bar) .toast-region {
   block-size: 0.5rem;
   cursor: ns-resize;
 }
-
 .wg-live {
   position: absolute;
   inline-size: 1px;
@@ -3954,21 +3327,17 @@ body:has(.bottom-bar) .toast-region {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-
-/* The editor around the grid. */
 .tt-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--mb-space-2);
 }
-
 .tt-days {
   display: flex;
   flex-direction: column;
   gap: var(--mb-space-3);
 }
-
 .tt-slot {
   display: grid;
   grid-template-columns: 5.5rem 1fr auto;
@@ -3978,51 +3347,40 @@ body:has(.bottom-bar) .toast-region {
   padding-inline: var(--mb-space-3);
   border-block-end: var(--mb-hair) solid var(--mb-line);
 }
-
 .tt-slot[data-selected] {
   background-color: var(--mb-main-tint);
 }
-
 .tt-slot-main {
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
-
 .tt-flags {
   display: flex;
   flex-wrap: wrap;
   gap: var(--mb-space-2);
 }
-
 .tt-warnings {
   margin: 0;
   padding-inline-start: var(--mb-space-5);
 }
-
 .tt-form {
   padding: var(--mb-space-4);
 }
-
 .tt-progress {
   display: flex;
   align-items: center;
   gap: var(--mb-space-3);
 }
-
 @media (max-width: 599px) {
   .tt-slot {
     grid-template-columns: 4.5rem 1fr;
   }
-
   .tt-slot > .tt-actions {
     grid-column: 1 / -1;
   }
 }
-
-/* Without JavaScript the sheet that holds the slot form opens through its :target, as the call sheet does;
-   a sheet the server rendered open (a refused form, a slot to change) sits at the bottom of the screen. */
 dialog.sheet[open]:not(:modal),
 dialog.sheet:not([open]):target {
   display: block;
@@ -4031,8 +3389,6 @@ dialog.sheet:not([open]):target {
   inset-inline: 0;
   z-index: var(--mb-z-sheet);
 }
-
-/* --- the vocabulary of the grid: generated, see the header --- */
 .wg[data-days="1"] { --wg-days: 1; }
 .wg[data-days="2"] { --wg-days: 2; }
 .wg[data-days="3"] { --wg-days: 3; }
@@ -4156,12 +3512,6 @@ dialog.sheet:not([open]):target {
 
 /* --- components/students.css --- */
 @layer components {
-/* Student and family components (feature 002 T006): directory rows, record header, guardian rows,
-   call sheet and verified chip. 009 tokens only; logical properties so RTL is the default and
-   nothing is mirrored by hand. The pages compose these with the 009 components (list row #22,
-   status chip #24, tabs #18, header #21); these classes add only what those do not cover. */
-
-/* ---- Directory rows: a student, the reason a search matched, the status ---- */
 .student-row {
   display: flex;
   align-items: center;
@@ -4170,12 +3520,10 @@ dialog.sheet:not([open]):target {
   padding-block: var(--mb-space-2);
   padding-inline: var(--mb-space-4);
 }
-
 .student-row-main {
   flex: 1 1 auto;
   min-inline-size: 0;
 }
-
 .student-row-name {
   color: var(--mb-fg);
   font-size: var(--mb-body-strong-size);
@@ -4183,30 +3531,22 @@ dialog.sheet:not([open]):target {
   font-weight: var(--mb-body-strong-weight);
   overflow-wrap: anywhere;
 }
-
-/* Why the row matched (name, school ID, a guardian, a number): secondary text, never colour alone. */
 .student-row-why {
   color: var(--mb-fg2);
   font-size: var(--mb-small-size);
   line-height: var(--mb-small-line);
 }
-
-/* School IDs, numbers and Latin names keep their own direction inside Arabic text. */
 .student-id,
 .student-number {
   direction: ltr;
   unicode-bidi: isolate;
   font-variant-numeric: tabular-nums;
 }
-
-/* Below 600 px a table becomes rows: the directory is only ever rows. */
 @media (min-width: 600px) {
   .student-row {
     padding-inline: var(--mb-space-6);
   }
 }
-
-/* ---- Record header: name, school ID, status chip, the actions ---- */
 .student-header {
   display: flex;
   flex-wrap: wrap;
@@ -4217,7 +3557,6 @@ dialog.sheet:not([open]):target {
   padding-inline: var(--mb-space-4);
   border-block-end: var(--mb-hair) solid var(--mb-line);
 }
-
 .student-header-name {
   margin: 0;
   color: var(--mb-fg);
@@ -4226,7 +3565,6 @@ dialog.sheet:not([open]):target {
   font-weight: var(--mb-title-weight);
   overflow-wrap: anywhere;
 }
-
 .student-header-meta {
   display: flex;
   flex-wrap: wrap;
@@ -4236,13 +3574,10 @@ dialog.sheet:not([open]):target {
   font-size: var(--mb-small-size);
   line-height: var(--mb-small-line);
 }
-
-/* ---- Guardian rows, in priority order ---- */
 .guardian-rows {
   display: grid;
   gap: 0;
 }
-
 .guardian-row {
   display: grid;
   grid-template-columns: auto 1fr auto auto;
@@ -4253,12 +3588,9 @@ dialog.sheet:not([open]):target {
   padding-inline: var(--mb-space-4);
   border-block-end: var(--mb-hair) solid var(--mb-line);
 }
-
 .guardian-row:last-child {
   border-block-end: 0;
 }
-
-/* The contact priority: a number in a circle, 1 being the first to call. */
 .guardian-priority {
   display: inline-grid;
   place-items: center;
@@ -4271,16 +3603,13 @@ dialog.sheet:not([open]):target {
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
-
 .guardian-row-main {
   min-inline-size: 0;
 }
-
 .guardian-row-name {
   color: var(--mb-fg);
   overflow-wrap: anywhere;
 }
-
 .guardian-row-detail {
   display: flex;
   flex-wrap: wrap;
@@ -4289,8 +3618,6 @@ dialog.sheet:not([open]):target {
   font-size: var(--mb-small-size);
   line-height: var(--mb-small-line);
 }
-
-/* The three link flags as words with a mark, so nothing depends on colour. */
 .guardian-flags {
   display: flex;
   flex-wrap: wrap;
@@ -4299,21 +3626,17 @@ dialog.sheet:not([open]):target {
   padding: 0;
   list-style: none;
 }
-
-/* ---- Call sheet: who, which relationship, the number before dialling ---- */
 .call-sheet {
   display: grid;
   gap: var(--mb-space-4);
   padding: var(--mb-space-4);
 }
-
 .call-sheet-who {
   color: var(--mb-fg);
   font-size: var(--mb-heading-size);
   line-height: var(--mb-heading-line);
   font-weight: var(--mb-heading-weight);
 }
-
 .call-sheet-number {
   color: var(--mb-fg);
   font-size: var(--mb-title-size);
@@ -4324,8 +3647,6 @@ dialog.sheet:not([open]):target {
   unicode-bidi: isolate;
   text-align: start;
 }
-
-/* The dial action is a full-width target on a phone: two taps from the record. */
 .call-sheet-dial {
   display: flex;
   align-items: center;
@@ -4337,15 +3658,10 @@ dialog.sheet:not([open]):target {
   color: var(--mb-on-main);
   text-decoration: none;
 }
-
 .call-sheet-dial:focus-visible {
   outline: var(--mb-focus-width) solid var(--mb-focus);
   outline-offset: 2px;
 }
-
-/* Without JavaScript the guardian's row links to the sheet's anchor: the :target rule shows the
-   closed dialog as a bottom sheet (a centred dialog from 600 px), and its close link goes back to
-   the row. With JavaScript the dialog is opened as a modal and this rule never applies. */
 dialog.sheet:not([open]):target {
   display: block;
   position: fixed;
@@ -4354,7 +3670,6 @@ dialog.sheet:not([open]):target {
   z-index: var(--mb-z-sheet);
   box-shadow: 0 0 0 100vmax var(--mb-scrim);
 }
-
 @media (min-width: 600px) {
   dialog.sheet:not([open]):target {
     inset-block: 0;
@@ -4362,12 +3677,9 @@ dialog.sheet:not([open]):target {
     block-size: fit-content;
   }
 }
-
 .call-sheet-back {
   justify-self: center;
 }
-
-/* ---- Verified chip: the desk check, as a word and a mark ("موثّق" / "غير موثّق") ---- */
 .verified-chip {
   display: inline-flex;
   align-items: center;
@@ -4383,27 +3695,20 @@ dialog.sheet:not([open]):target {
   font-weight: var(--mb-caption-weight);
   white-space: nowrap;
 }
-
 .verified-chip[data-verified="true"] {
   border-color: var(--mb-present);
   color: var(--mb-fg);
 }
-
 .verified-chip-icon {
   inline-size: 13px;
   block-size: 13px;
 }
-
 .verified-chip[data-verified="true"] .verified-chip-icon {
   color: var(--mb-present);
 }
-
-/* ---- Forms of the enrolment and add-guardian pages (feature 002 T038, T041) ---- */
 .student-form {
   max-inline-size: 40rem;
 }
-
-/* One guardian section: a bordered group so the three sections read as three, on a phone too. */
 .guardian-fields {
   margin: 0;
   padding-block: var(--mb-space-4);
@@ -4412,97 +3717,73 @@ dialog.sheet:not([open]):target {
   border-radius: var(--mb-radius-control);
   min-inline-size: 0;
 }
-
 .guardian-fields > legend {
   padding-inline: var(--mb-space-2);
 }
-
 .guardian-note {
   color: var(--mb-fg2);
 }
-
-/* A link flag as a mark and a word: on or off is never shown by colour alone. */
 .guardian-flag {
   display: inline-flex;
   align-items: center;
   gap: var(--mb-space-1);
 }
-
 .guardian-flag[data-on="false"] {
   color: var(--mb-fg2);
 }
-
 .student-header-meta {
   padding-inline: var(--mb-gutter);
 }
-
-/* ---- Links over time, status, history and duplicates (feature 002 US4 and US5) ---- */
 .student-header-block {
   display: grid;
   gap: var(--mb-space-2);
   padding-block-end: var(--mb-space-2);
 }
-
 .student-header-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--mb-space-2);
   padding-inline: var(--mb-gutter);
 }
-
-/* The change already scheduled for a link ("من 1 سبتمبر: الأم دافعة"): a line of its own. */
 .scheduled-change {
   color: var(--mb-fg);
   font-weight: var(--mb-body-strong-weight);
 }
-
 .guardian-row-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--mb-space-1);
   margin-block-start: var(--mb-space-1);
 }
-
-/* Up and down buttons of the contact order: two small forms stacked. */
 .guardian-row-order {
   display: grid;
   gap: var(--mb-space-1);
 }
-
 .guardian-row-order form {
   margin: 0;
 }
-
-/* The fields of the change, end and status dialogs and pages. */
 .link-fields,
 .status-fields {
   display: grid;
   gap: var(--mb-space-3);
 }
-
 .dialog-reason-input {
   inline-size: 100%;
   min-block-size: 5rem;
 }
-
-/* A form that opens in place on the guardian record (number, desk verification, correction). */
 .record-form {
   display: grid;
   gap: var(--mb-space-3);
 }
-
 .record-form > summary {
   display: inline-flex;
   inline-size: fit-content;
   cursor: pointer;
   list-style: none;
 }
-
 .record-form > summary::-webkit-details-marker {
   display: none;
 }
-
-/* The history: one line per event, newest first, with who and why in secondary text. */
 .history-list {
   display: grid;
   gap: 0;
@@ -4510,7 +3791,6 @@ dialog.sheet:not([open]):target {
   padding: 0;
   list-style: none;
 }
-
 .history-item {
   display: grid;
   gap: var(--mb-space-1);
@@ -4519,44 +3799,35 @@ dialog.sheet:not([open]):target {
   border-block-end: var(--mb-hair) solid var(--mb-line);
   overflow-wrap: anywhere;
 }
-
 .history-item:last-child {
   border-block-end: 0;
 }
-
 .history-text {
   color: var(--mb-fg);
 }
-
 .history-meta {
   color: var(--mb-fg2);
   font-size: var(--mb-small-size);
   line-height: var(--mb-small-line);
 }
-
-/* Duplicate review: two records side by side on a wide screen, stacked on a phone. */
 .duplicate-pair {
   padding-block: var(--mb-space-4);
   padding-inline: var(--mb-space-4);
   border: var(--mb-hair) solid var(--mb-line);
   border-radius: var(--mb-radius-control);
 }
-
 .duplicate-sides {
   display: grid;
   gap: var(--mb-space-4);
 }
-
 .duplicate-side {
   min-inline-size: 0;
 }
-
 .duplicate-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--mb-space-2);
 }
-
 @media (min-width: 600px) {
   .duplicate-sides {
     grid-template-columns: 1fr 1fr;

@@ -26,11 +26,54 @@ pub fn generate(root: &Path) -> Result<(String, String), String> {
     for name in names {
         let path = dir.join(&name);
         let css = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let stripped = strip_comments(&css);
         out.push_str(&format!("\n/* --- components/{name} --- */\n@layer components {{\n"));
-        out.push_str(css.trim_end());
+        out.push_str(stripped.trim());
         out.push_str("\n}\n");
     }
     Ok((OUT_PATH.to_string(), out))
+}
+
+/// Strips `/* ... */` block comments outside quoted strings and collapses blank lines so
+/// production `components.css` does not ship source commentary over the wire.
+fn strip_comments(src: &str) -> String {
+    let bytes = src.as_bytes();
+    let mut out = String::with_capacity(src.len());
+    let mut i = 0;
+    let mut quote: Option<u8> = None;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if let Some(q) = quote {
+            out.push(b as char);
+            if b == b'\\' && i + 1 < bytes.len() {
+                i += 1;
+                out.push(bytes[i] as char);
+            } else if b == q {
+                quote = None;
+            }
+            i += 1;
+            continue;
+        }
+        if b == b'"' || b == b'\'' {
+            quote = Some(b);
+            out.push(b as char);
+            i += 1;
+        } else if b == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'*' {
+            i += 2;
+            while i + 1 < bytes.len() && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
+                i += 1;
+            }
+            i = (i + 2).min(bytes.len());
+        } else {
+            out.push(b as char);
+            i += 1;
+        }
+    }
+    out.lines()
+        .map(str::trim_end)
+        .filter(|l| !l.trim().is_empty())
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 #[cfg(test)]

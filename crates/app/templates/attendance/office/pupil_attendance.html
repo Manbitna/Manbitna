@@ -1,0 +1,53 @@
+{% extends "layouts/app.html" %}
+{# Office pupil attendance page: marks + corrections, plus contact attempts as a separate section (T116, T141). #}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), student_name, true) }}
+
+<section class="stack" aria-labelledby="marks-h" data-testid="pupil-marks-section">
+  <h2 class="t-heading" id="marks-h">{{ tr.t("family-attendance-title") }}</h2>
+  {% if entries.is_empty() %}
+  {{ fb::empty(tr.t("family-attendance-empty"), "", "", "", "clipboard-check") }}
+  {% else %}
+  <ul class="att-list">
+    {% for e in entries %}
+    <li class="att-row" data-testid="pupil-entry-row">
+      <div class="att-row-main">
+        <strong>{{ e.group_label }} — {{ e.date_label }}</strong>
+        <div class="att-meta">
+          <span>{{ e.mark_label }}</span>
+          {% if e.corrected %}<span class="att-chip">{{ tr.t("register-corrected-flag") }}</span>{% endif %}
+        </div>
+        {% for c in e.corrections %}
+        <p class="t-small">{{ c }}</p>
+        {% endfor %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+
+<section class="stack" aria-labelledby="contacts-h" data-testid="pupil-contacts-section">
+  <h2 class="t-heading" id="contacts-h">{{ tr.t("contact-attempts-title") }}</h2>
+  {% if attempts.is_empty() %}
+  <p class="t-small">{{ tr.t("contact-attempts-empty") }}</p>
+  {% else %}
+  <ul class="att-list">
+    {% for a in attempts %}
+    <li class="att-row" data-testid="pupil-contact-attempt-row">
+      <div class="att-row-main">
+        <strong>{{ a.outcome_label }}</strong>
+        <div class="att-meta">
+          <span>{{ a.started_by }}</span>
+          <span dir="ltr"><bdi>{{ a.started_at }}</bdi></span>
+        </div>
+        {% if !a.note.is_empty() %}<p class="t-small">{{ a.note }}</p>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endblock %}

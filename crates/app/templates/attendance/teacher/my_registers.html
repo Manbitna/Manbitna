@@ -1,0 +1,33 @@
+{% extends "layouts/app.html" %}
+{# Teacher "My registers" ("سجلاتي", feature 004 US3 T098, US7 T148). #}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% block page_head %}<script src="/js/register.js" defer></script>{% endblock %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", true) }}
+
+{% if items.is_empty() %}
+{{ fb::empty(tr.t("register-empty"), "", "", "", "clipboard-check") }}
+{% else %}
+<ul class="att-list" data-mb-registers-list data-testid="my-registers-list">
+  {% for item in items %}
+  <li class="att-row" data-testid="my-register-row" data-scope="{{ item.scope }}">
+    <div class="att-row-main">
+      <a class="link" href="{{ item.href }}" data-prefetch-register>
+        <strong>{{ item.group_label }}</strong>
+      </a>
+      <div class="att-meta">
+        <span>{{ item.scope_label }}</span>
+        <span>{{ item.date_label }}</span>
+        <span dir="ltr"><bdi>{{ item.time_label }}</bdi></span>
+      </div>
+    </div>
+    <div class="att-row-actions">
+      {% if item.cover %}<span class="att-chip att-chip--warn" data-testid="cover-badge">{{ tr.t("cover-badge") }}</span>{% endif %}
+      <span class="att-chip {{ item.chip_class }}" data-testid="register-status-chip">{{ item.status_label }}</span>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

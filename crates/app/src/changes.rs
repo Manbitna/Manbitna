@@ -18,7 +18,7 @@ use db::changes::exceptions::{self as exceptions_db, Withdrawn};
 use db::changes::publish::{self as publish_db, Applied, ChangeSet};
 use db::changes::Kind;
 use db::context::Request;
-use db::sessions::NoRegisterMarks;
+use db::registers::RegisterMarks;
 use domain::calendar as calendar_rules;
 use domain::timetable as rules;
 use uuid::Uuid;
@@ -109,7 +109,8 @@ pub async fn draft(req: &Request<'_>, id: Uuid, form: &ChangeForm) -> Outcome<Ch
         Kind::Cancel | Kind::Restore => {}
     }
     invalid(errors)?;
-    Ok(drafts::create(req, &NoRegisterMarks, &new).await?)
+    let marks = RegisterMarks::new(&req.tx);
+    Ok(drafts::create(req, &marks, &new).await?)
 }
 
 /// Throws a drafted change away.
@@ -147,7 +148,8 @@ fn set_of(form: &SetForm) -> Outcome<ChangeSet> {
 pub async fn preview(req: &Request<'_>, form: &SetForm) -> Outcome<Applied> {
     let set = set_of(form)?;
     let today = db::timetable::today(req).await?;
-    Ok(publish_db::preview(req, &NoRegisterMarks, today, &set).await?)
+    let marks = RegisterMarks::new(&req.tx);
+    Ok(publish_db::preview(req, &marks, today, &set).await?)
 }
 
 /// Publishes the chosen drafts as one publication, commits, and sends the further generation windows of a
@@ -155,7 +157,8 @@ pub async fn preview(req: &Request<'_>, form: &SetForm) -> Outcome<Applied> {
 pub async fn publish(req: Request<'_>, queue: &dyn TimetableJobs, publication_id: Uuid, form: &SetForm) -> Outcome<Applied> {
     let set = set_of(form)?;
     let today = db::timetable::today(&req).await?;
-    let applied = publish_db::publish(&req, &NoRegisterMarks, publication_id, today, &set).await?;
+    let marks = RegisterMarks::new(&req.tx);
+    let applied = publish_db::publish(&req, &marks, publication_id, today, &set).await?;
     let school = req.actor.school_id;
     req.commit().await?;
     let _ = send_windows(queue, school, applied.publication.id, &applied.windows).await;

@@ -1,0 +1,30 @@
+{% extends "layouts/app.html" %}
+{# Office release queue (feature 004 US5 T127; web-routes.md "Office"). #}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", true) }}
+{% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
+
+{% if items.is_empty() %}
+{{ fb::empty(tr.t("release-queue-empty"), "", "", "", "clipboard-check") }}
+{% else %}
+<ul class="att-list" data-testid="release-queue-list">
+  {% for item in items %}
+  <li class="att-row" data-testid="release-queue-row">
+    <div class="att-row-main">
+      <strong>{{ item.group_label }}</strong>
+      <div class="att-meta">
+        <span>{{ item.date_label }}</span>
+        <span dir="ltr"><bdi>{{ item.time_label }}</bdi></span>
+        <span>{{ item.counts_line }}</span>
+      </div>
+    </div>
+    <form method="post" action="{{ item.release_href }}">
+      <button class="btn btn-primary" type="submit" data-testid="btn-release">{{ tr.t("release-action") }}</button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

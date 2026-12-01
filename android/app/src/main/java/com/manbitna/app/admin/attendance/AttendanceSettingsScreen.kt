@@ -1,0 +1,100 @@
+package com.manbitna.app.admin.attendance
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.manbitna.app.R
+import com.manbitna.app.api.ApiProblem
+import com.manbitna.app.api.AttendanceApi
+import com.manbitna.app.api.AttendanceSettingsDto
+import com.manbitna.app.api.AttendanceSettingsUpdate
+import com.manbitna.app.api.ProblemException
+import kotlinx.coroutines.launch
+
+/** State holder for AttendanceSettingsScreen (feature 004 US1 T061, US7 T150). */
+class AttendanceSettingsViewModel(private val api: AttendanceApi) {
+    var settings by mutableStateOf<AttendanceSettingsDto?>(null)
+        private set
+    var problem by mutableStateOf<ApiProblem?>(null)
+        private set
+    var saved by mutableStateOf(false)
+        private set
+
+    suspend fun load(): Boolean = runCatchingProblem {
+        settings = api.getAttendanceSettings()
+    }
+
+    suspend fun save(update: AttendanceSettingsUpdate): Boolean = runCatchingProblem {
+        settings = api.updateAttendanceSettings(update)
+        saved = true
+    }
+
+    private suspend fun runCatchingProblem(block: suspend () -> Unit): Boolean {
+        problem = null
+        saved = false
+        return try {
+            block()
+            true
+        } catch (e: ProblemException) {
+            problem = e.problem
+            false
+        }
+    }
+}
+
+/** Office attendance settings and cover coordinator screen (feature 004 T061, T150). */
+@Composable
+fun AttendanceSettingsScreen(
+    vm: AttendanceSettingsViewModel,
+    modifier: Modifier = Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { vm.load() }
+    val s = vm.settings ?: return
+    var windowDays by remember(s) { mutableStateOf(s.correctionWindowTeachingDays.toString()) }
+    var cutoff by remember(s) { mutableStateOf(s.dailyCutoffTime) }
+    var grace by remember(s) { mutableStateOf(s.sessionGraceMinutes.toString()) }
+    var coordinatorReason by remember { mutableStateOf("") }
+
+    Column(modifier = modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.attendance_settings_title))
+        Text(
+            stringResource(
+                if (s.attendanceMode == "daily") R.string.attendance_settings_mode_daily
+                else R.string.attendance_settings_mode_per_session
+            )
+        )
+        Text(stringResource(R.string.attendance_settings_mode_note))
+        s.coverCoordinator?.let { c -> Text(c.personName) } ?: Text(stringResource(R.string.attendance_settings_coordinator_none))
+        OutlinedTextField(value = windowDays, onValueChange = { windowDays = it }, label = { Text(stringResource(R.string.attendance_settings_window_label)) }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = cutoff, onValueChange = { cutoff = it }, label = { Text(stringResource(R.string.attendance_settings_cutoff_label)) }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = grace, onValueChange = { grace = it }, label = { Text(stringResource(R.string.attendance_settings_grace_label)) }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = coordinatorReason, onValueChange = { coordinatorReason = it }, label = { Text(stringResource(R.string.attendance_settings_coordinator_reason)) }, modifier = Modifier.fillMaxWidth())
+        Button(onClick = {
+            scope.launch {
+                vm.save(
+                    AttendanceSettingsUpdate(
+                        correctionWindowTeachingDays = windowDays.toIntOrNull(),
+                        dailyCutoffTime = cutoff,
+                        sessionGraceMinutes = grace.toIntOrNull(),
+                        coordinatorChangeReason = coordinatorReason.takeIf { it.isNotBlank() },
+                    )
+                )
+            }
+        }) { Text(stringResource(R.string.attendance_settings_save)) }
+    }
+}

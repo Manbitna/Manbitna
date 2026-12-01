@@ -70,6 +70,14 @@ pub enum RegisterState {
 }
 
 impl RegisterState {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            RegisterState::Untouched => "untouched",
+            RegisterState::InProgress => "in_progress",
+            RegisterState::Submitted => "submitted",
+        }
+    }
+
     pub fn message_key(self) -> &'static str {
         match self {
             RegisterState::Untouched => "register-status-untouched",

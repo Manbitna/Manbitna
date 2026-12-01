@@ -1,0 +1,114 @@
+{% extends "layouts/app.html" %}
+{# Teacher & substitute attendance register (feature 004 US3 T098, US7 T148; web-routes.md). #}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% block page_head %}<script src="/js/register.js" defer></script>{% endblock %}
+{% block page %}
+<div data-mb-register
+     data-session-id="{{ session_id }}"
+     data-sync-url="{{ sync_url }}"
+     data-corr-url="{{ corr_url }}"
+     data-revision="{{ revision }}"
+     data-status="{{ status }}"
+     data-scope="{{ scope }}"
+     data-t-saved="{{ tr.t("sync-saved-local") }}"
+     data-t-sending="{{ tr.t("sync-sending") }}"
+     data-t-sent="{{ tr.t("register-submitted-toast") }}"
+     data-t-failed="{{ tr.t("sync-failed") }}"
+     data-t-sub-local="{{ tr.t("sync-submitted-local") }}"
+     data-t-conflict="{{ tr.t("register-conflict-banner") }}"
+     data-t-sub-elsewhere="{{ tr.t("register-submitted-elsewhere-banner") }}"
+     data-t-stale="{{ tr.t("register-stale-unsent") }}">
+
+  {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), subtitle, true) }}
+
+  <div class="att-meta">
+    <span class="att-chip" data-testid="register-scope-chip">{{ scope_label }}</span>
+    <span class="att-chip {{ chip_class }}" data-testid="register-status-chip">{{ status_label }}</span>
+    <span class="att-sync-indicator" data-sync-indicator data-sync-state="sent" data-testid="sync-indicator-top">{{ sync_text }}</span>
+  </div>
+
+  {% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
+  {% if let Some(err) = problem %}{{ fb::banner("error", err) }}{% endif %}
+  {% if !undo_ids.is_empty() %}
+  <form method="post" action="{{ clear_url }}" class="att-row" data-testid="undo-mark-remaining-form">
+    <input type="hidden" name="student_ids" value="{{ undo_ids }}">
+    <span>{{ tr.t("register-mark-remaining") }}</span>
+    <button class="btn btn-secondary" type="submit">{{ tr.t("register-undo") }}</button>
+  </form>
+  {% endif %}
+
+  <div class="banner" data-register-banner data-testid="register-banner" hidden></div>
+
+  {% if can_write %}
+  <form method="post" action="{{ submit_url }}" class="stack" data-register-form data-testid="register-form" novalidate>
+    <div class="att-row-actions">
+      <button class="btn btn-secondary" type="submit" formaction="{{ mark_remaining_url }}" data-mark-remaining data-testid="btn-mark-remaining">{{ tr.t("register-mark-remaining") }}</button>
+      <button class="btn btn-secondary" type="button" data-undo-remaining hidden>{{ tr.t("register-undo") }}</button>
+    </div>
+
+    <div class="stack" data-testid="roster-rows">
+      {% for p in roster %}
+      <div class="att-reg-row" data-student-row data-student-id="{{ p.student_id }}">
+        <strong>{{ p.name }}</strong>
+        <div class="att-reg-controls" role="radiogroup" aria-label="{{ p.name }}">
+          <label class="att-reg-radio">
+            <input type="radio" name="mark_{{ p.student_id }}" value="present"{% if p.mark == "present" %} checked{% endif %}>
+            <span>{{ lbl_present }}</span>
+          </label>
+          <label class="att-reg-radio">
+            <input type="radio" name="mark_{{ p.student_id }}" value="absent"{% if p.mark == "absent" %} checked{% endif %}>
+            <span>{{ lbl_absent }}</span>
+          </label>
+          <label class="att-reg-radio">
+            <input type="radio" name="mark_{{ p.student_id }}" value="late"{% if p.mark == "late" %} checked{% endif %}>
+            <span>{{ lbl_late }}</span>
+          </label>
+          <label class="att-reg-radio">
+            <input type="radio" name="mark_{{ p.student_id }}" value="excused"{% if p.mark == "excused" %} checked{% endif %}>
+            <span>{{ lbl_excused }}</span>
+          </label>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="att-sticky-bar">
+      <span class="att-sync-indicator" data-sync-indicator data-sync-state="sent" data-testid="sync-indicator-bottom">{{ sync_text }}</span>
+      <button class="btn btn-primary" type="submit" name="submit" value="1" data-testid="btn-submit-register">{{ tr.t("register-submit") }}</button>
+    </div>
+  </form>
+  {% else %}
+  <ul class="att-list" data-testid="roster-readonly">
+    {% for p in roster %}
+    <li class="att-row" data-student-row data-student-id="{{ p.student_id }}">
+      <div class="att-row-main">
+        <strong>{{ p.name }}</strong>
+        {% if p.corrected %}<span class="att-chip">{{ tr.t("register-corrected-flag") }}</span>{% endif %}
+      </div>
+      <div class="att-row-actions">
+        <span class="att-chip">{{ p.mark_label }}</span>
+        {% if can_correct %}
+        <details>
+          <summary class="btn btn-secondary">{{ tr.t("register-correct-action") }}</summary>
+          <form method="post" action="{{ corr_url }}" class="stack" data-correction-form>
+            <input type="hidden" name="student_id" value="{{ p.student_id }}">
+            <input type="hidden" name="from_mark" value="{{ p.mark }}">
+            <select class="input" name="to_mark" required>
+              <option value="present">{{ lbl_present }}</option>
+              <option value="absent">{{ lbl_absent }}</option>
+              <option value="late">{{ lbl_late }}</option>
+              <option value="excused">{{ lbl_excused }}</option>
+            </select>
+            <input class="input" name="reason" type="text" minlength="3" maxlength="280" placeholder="{{ tr.t("register-correct-reason") }}" required>
+            <button class="btn btn-primary" type="submit">{{ tr.t("register-correct-save") }}</button>
+          </form>
+        </details>
+        {% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</div>
+{% endblock %}

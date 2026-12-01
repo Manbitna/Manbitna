@@ -1,0 +1,27 @@
+{% extends "layouts/app.html" %}
+{# Cover decision history for one session (feature 004 US2 T074; FR-011). #}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", true) }}
+{% if rows.is_empty() %}
+{{ fb::empty(tr.t("cover-history-empty"), "", "", "", "calendar") }}
+{% else %}
+<ul class="att-list" data-testid="cover-history-list">
+  {% for r in rows %}
+  <li class="att-row" data-testid="cover-history-row">
+    <div class="att-row-main">
+      <strong>{{ r.kind_label }}{% if !r.substitute_name.is_empty() %} — {{ r.substitute_name }}{% endif %}</strong>
+      <div class="att-meta">
+        <span>{{ r.decided_by }}</span>
+        <span dir="ltr"><bdi>{{ r.decided_at }}</bdi></span>
+        {% if !r.end_cause.is_empty() %}<span>{{ r.end_cause }}</span>{% endif %}
+      </div>
+      {% if !r.change_reason.is_empty() %}<p class="t-small">{{ r.change_reason }}</p>{% endif %}
+      {% if !r.note.is_empty() %}<p class="t-small">{{ r.note }}</p>{% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

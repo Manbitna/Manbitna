@@ -89,8 +89,10 @@ test('Yusuf switches school in two taps and nothing of the other school stays', 
     await expect(page.locator('.school-name')).toHaveText('مدرسة النور');
     await expect(page.locator('.school-person')).toContainText('Enseignant');
     // The counts and the navigation are the teacher's, not the administrator's.
-    expect(await page.locator('.home-section').count()).toBe(3); // next session, registers due, notices
+    // Yusuf is Nour's cover coordinator in the 004 fixtures (T040/T076), so his teacher home includes cover_desk.
+    expect(await page.locator('.home-section').count()).toBe(4);
     await expect(page.locator('[data-section="enrolment_queue"]')).toHaveCount(0);
+    await expect(page.locator('[data-section="office_inbox"]')).toHaveCount(0);
     await expect(page.locator('.app-page')).not.toContainText('مدرسة السدر'); // the page itself; the switcher rightly lists both
     // The switcher still offers the way back, and marks where he is.
     await page.locator('.school-trigger').click();

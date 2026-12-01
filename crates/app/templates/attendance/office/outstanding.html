@@ -1,0 +1,48 @@
+{% extends "layouts/app.html" %}
+{# Office outstanding registers (feature 004 US4 T116, US7 T148; web-routes.md "Office"). #}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", true) }}
+{% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
+{% if let Some(err) = problem %}{{ fb::banner("error", err) }}{% endif %}
+
+<div class="att-row" data-testid="outstanding-filters">
+  <form method="get" action="{{ action }}" class="att-row-actions">
+    <input class="input" dir="ltr" name="from" type="date" value="{{ from_input }}">
+    <input class="input" dir="ltr" name="to" type="date" value="{{ to_input }}">
+    <button class="btn btn-secondary" type="submit">{{ tr.t("action-open") }}</button>
+  </form>
+  <a class="link" href="{{ prev_days_href }}">{{ prev_days_label }}</a>
+</div>
+
+<p class="t-small" data-testid="outstanding-totals">{{ totals_line }}</p>
+
+{% if items.is_empty() %}
+{{ fb::empty(tr.t("outstanding-empty"), "", "", "", "clipboard-check") }}
+{% else %}
+<ul class="att-list" data-testid="outstanding-list">
+  {% for item in items %}
+  <li class="att-row" data-testid="outstanding-row" data-overdue="{{ item.overdue }}">
+    <div class="att-row-main">
+      <a class="link" href="{{ item.register_href }}"><strong>{{ item.group_label }}</strong></a>
+      <div class="att-meta">
+        <span>{{ item.scope_label }}</span>
+        <span>{{ item.date_label }}</span>
+        <span dir="ltr"><bdi>{{ item.time_label }}</bdi></span>
+        <span>{{ item.teacher_name }}</span>
+        {% if item.cover %}<span class="att-chip att-chip--warn">{{ tr.t("cover-badge") }}</span>{% endif %}
+      </div>
+    </div>
+    <div class="att-row-actions">
+      {% if item.overdue %}<span class="att-chip att-chip--danger">{{ tr.t("outstanding-overdue") }}</span>{% endif %}
+      <span class="att-chip">{{ item.status_label }}</span>
+      <form method="post" action="{{ item.remind_href }}">
+        <button class="btn btn-secondary" type="submit" data-testid="btn-remind">{{ tr.t("outstanding-remind") }}</button>
+      </form>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

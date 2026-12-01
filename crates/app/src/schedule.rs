@@ -66,6 +66,7 @@ pub fn needs_word(tr: Translator, needs: &str) -> String {
     match needs {
         "unassigned" => tr.t("schedule-needs-unassigned"),
         "teacher_ended" => tr.t("schedule-needs-teacher-ended"),
+        "absent_uncovered" => tr.t("cover-needs-absent-uncovered"),
         _ => String::new(),
     }
 }
@@ -104,7 +105,9 @@ pub fn row(view: &SessionView, tr: Translator, fmt: &SchoolFormat, change_href: 
                     },
                 });
             }
-            if view.extra {
+            if view.cover {
+                ("excused", tr.t("cover-badge"))
+            } else if view.extra {
                 ("neutral", tr.t("schedule-chip-extra"))
             } else if !marks.is_empty() {
                 ("neutral", tr.t("schedule-chip-changed"))
@@ -332,6 +335,7 @@ mod tests {
             usual_teacher_name: None,
             needs_teacher: "none".into(),
             editable: true,
+            cover: false,
         }
     }
 

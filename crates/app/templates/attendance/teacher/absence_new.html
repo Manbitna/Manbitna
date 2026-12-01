@@ -1,0 +1,29 @@
+{% extends "layouts/app.html" %}
+{# Teacher reports own absence (feature 004 US1 T052; FR-001). #}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", true) }}
+{% if let Some(err) = problem %}{{ fb::banner("error", err) }}{% endif %}
+
+<form method="post" action="{{ action }}" class="stack" data-testid="teacher-absence-form" novalidate>
+  <div class="att-form-grid">
+    <div class="field">
+      <label class="field-label" for="starts_at">{{ tr.t("absence-field-starts") }}</label>
+      <input class="input" dir="ltr" id="starts_at" name="starts_at" type="datetime-local" value="{{ starts_at }}" required>
+    </div>
+    <div class="field">
+      <label class="field-label" for="ends_at">{{ tr.t("absence-field-ends") }}</label>
+      <input class="input" dir="ltr" id="ends_at" name="ends_at" type="datetime-local" value="{{ ends_at }}" required>
+    </div>
+  </div>
+  <div class="field">
+    <label class="field-label" for="reason">{{ tr.t("absence-field-reason") }}</label>
+    <input class="input" id="reason" name="reason" type="text" maxlength="280" value="{{ reason }}">
+    <p class="t-small" data-testid="health-hint">{{ tr.t("absence-reason-hint") }}</p>
+  </div>
+  <div>
+    <button class="btn btn-primary" type="submit" data-testid="submit-absence-btn">{{ tr.t("absence-action-report") }}</button>
+  </div>
+</form>
+{% endblock %}

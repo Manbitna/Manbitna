@@ -182,6 +182,10 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         .str("status", "منسحبة")
         .str("flags", "الدافع: نعم")
         .str("covers", "الهوية")
+        // Attendance and cover (feature 004).
+        .str("by", "يوسف")
+        .num("on_time", 4)
+        .num("expected", 5)
         .gender(Gender::Female);
     for lang in Lang::ALL {
         for id in Catalog::message_ids(lang) {

@@ -6,6 +6,7 @@
 //! read (quickstart V3). The student and guardian homes are US3 and are built by `web::family`.
 
 use askama::Template;
+use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::Response;
 use axum::routing::get;
@@ -19,9 +20,10 @@ use crate::homes::{SectionDef, areas, sections};
 use crate::http::{Db, Problem, ProblemCode};
 use crate::layout::Layout;
 use crate::page::{Shell, layout_for_actor, translator_for_actor};
-use crate::ui::HeaderAction;
-use crate::web::students::directory::{Row as QueueRow, row_of};
 use crate::schedule::{self, Home, Row};
+use crate::ui::HeaderAction;
+use crate::web::attendance_ui::{now_utc, school_today};
+use crate::web::students::directory::{Row as QueueRow, row_of};
 use crate::web::{no_store, render, see_other};
 
 pub fn routes() -> Router<Config> {
@@ -136,7 +138,7 @@ home_page!(AdministratorHome, "homes/administrator.html");
 home_page!(TeacherHome, "homes/teacher.html");
 home_page!(FinanceHome, "homes/finance_officer.html");
 
-async fn home(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+async fn home(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let request = auth.begin(&mut conn).await?;
     // The family homes ask the relationship policy for their data (feature 001 T060).
@@ -146,6 +148,8 @@ async fn home(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Prob
         _ => {}
     }
     let actor = request.actor.clone();
+    let now = now_utc(&config);
+    let today = school_today(&actor, now);
     let memberships = db::context::my_memberships(&request.tx, &auth.token.hash())
         .await
         .map_err(|e| auth.internal(e))?;
@@ -153,6 +157,24 @@ async fn home(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Prob
     let queued = crate::students::enrolment_queue(&request).await.map_err(|e| auth.internal(e))?;
     // What the schedule adds to the home (feature 003 T115): the next session, today's groups, the timetable.
     let schedule_home = schedule::home_data(&request).await.map_err(|e| auth.internal(e))?;
+    // Feature 004 T055: attendance today counts for director, administrator and cover coordinator.
+    let is_coordinator = if actor.role == Role::Teacher {
+        db::relationships::cover::is_cover_coordinator(&request.tx, actor.membership_id, today).await
+    } else {
+        false
+    };
+    let attendance_today = if actor.role.is_office() || is_coordinator {
+        Some(db::absences::today_summary(&request.tx, today, now).await.map_err(|e| auth.internal(e))?)
+    } else {
+        None
+    };
+    let teacher_registers = if actor.role == Role::Teacher {
+        db::registers::list_mine(&request.tx, actor.person_id, today, today + chrono::Duration::days(3), now)
+            .await
+            .map_err(|e| auth.internal(e))?
+    } else {
+        Vec::new()
+    };
     request.commit().await.map_err(|e| auth.internal(e))?;
 
     let tr = translator_for_actor(&actor);
@@ -161,8 +183,25 @@ async fn home(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Prob
     let headers = axum::http::HeaderMap::new();
     let shell = Shell::new(&actor, tr, &memberships).at(&auth.path);
     let layout = layout_for_actor(&actor, tr, tr.t("home-title"));
-    let mut sections = section_views(&sections(actor.role, &actor.permissions), tr);
+    let mut section_defs = sections(actor.role, &actor.permissions);
+    if is_coordinator {
+        section_defs.insert(
+            0,
+            SectionDef {
+                id: "cover_desk",
+                title_key: "section-cover-desk",
+                empty_key: "empty-cover-desk",
+            },
+        );
+    }
+    let mut sections = section_views(&section_defs, tr);
     fill_schedule(&mut sections, &schedule_home, &actor, tr);
+    if let Some(ref att) = attendance_today {
+        fill_attendance_office(&mut sections, att, &actor, tr);
+    }
+    if actor.role == Role::Teacher {
+        fill_teacher_registers(&mut sections, &teacher_registers, &actor, tr);
+    }
     let title = tr.t("home-title");
     let areas = area_views(&actor, tr);
     let no_access = tr.t("home-no-access");
@@ -278,6 +317,89 @@ pub fn fill_schedule(sections: &mut [Section], home: &Home, actor: &db::context:
                 section.link_href = format!("{office}/timetables");
             }
             _ => {}
+        }
+    }
+}
+
+/// Fills feature 004's `uncovered_sessions`, `cover_desk`, `missing_registers` and `registers_due`
+/// sections on the director, administrator and cover-coordinator homes (T055, T076, T118).
+fn fill_attendance_office(
+    sections: &mut [Section],
+    att: &db::absences::TodaySummary,
+    actor: &db::context::Actor,
+    tr: Translator,
+) {
+    let fmt = crate::render::SchoolFormat::new(&actor.school, tr);
+    let root = format!("/s/{}/{}", actor.school.slug, actor.role.as_str());
+    let cover_href = format!("{root}/cover");
+    let outstanding_href = format!("{root}/registers/outstanding");
+    let num = |n: i64| fmt.digits(&n.to_string());
+    for section in sections.iter_mut() {
+        match section.id {
+            "uncovered_sessions" | "cover_desk" => {
+                section.link_label = tr.t("home-open-cover-desk");
+                section.link_href = cover_href.clone();
+                if att.pending > 0 || att.pending_confirmation > 0 || !att.today_absences.is_empty() {
+                    section.has_content = true;
+                    section.lines.push(tr.t_args("home-uncovered-count", &Args::new().str("count", num(att.pending))));
+                    if att.pending_confirmation > 0 {
+                        section.lines.push(tr.t_args(
+                            "home-pending-confirmation-count",
+                            &Args::new().str("count", num(att.pending_confirmation)),
+                        ));
+                    }
+                    for a in &att.today_absences {
+                        section.lines.push(format!(
+                            "{} — {}",
+                            a.staff_name,
+                            tr.t(&format!("absence-status-{}", a.status.as_str()))
+                        ));
+                    }
+                }
+            }
+            "missing_registers" | "registers_due" if actor.role.is_office() => {
+                section.link_label = tr.t("action-open");
+                section.link_href = outstanding_href.clone();
+                if att.registers_outstanding > 0 {
+                    section.has_content = true;
+                    section.lines.push(format!(
+                        "{}: {}",
+                        tr.t("section-missing-registers"),
+                        num(att.registers_outstanding)
+                    ));
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Fills the teacher home `registers_due` section with cover badges for substitutes (T076, T101).
+fn fill_teacher_registers(
+    sections: &mut [Section],
+    items: &[db::registers::MyRegisterItem],
+    actor: &db::context::Actor,
+    tr: Translator,
+) {
+    let root = format!("/s/{}/teacher", actor.school.slug);
+    for section in sections.iter_mut() {
+        if section.id == "registers_due" {
+            section.link_label = tr.t("register-my-title");
+            section.link_href = format!("{root}/registers");
+            if !items.is_empty() {
+                section.has_content = true;
+                for item in items.iter().take(5) {
+                    let badge = if item.cover { format!(" · {}", tr.t("cover-badge")) } else { String::new() };
+                    section.lines.push(format!(
+                        "{} ({}-{}) — {}{}",
+                        item.session.group_label,
+                        item.session.start_time.format("%H:%M"),
+                        item.session.end_time.format("%H:%M"),
+                        tr.t(item.status.message_key()),
+                        badge
+                    ));
+                }
+            }
         }
     }
 }

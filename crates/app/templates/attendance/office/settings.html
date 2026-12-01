@@ -1,0 +1,104 @@
+{% extends "layouts/app.html" %}
+{# Attendance settings and cover coordinator (feature 004 US1 T050; web-routes.md "Office"). #}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", true) }}
+{% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
+{% if let Some(err) = problem %}{{ fb::banner("error", err) }}{% endif %}
+
+<section class="stack" aria-labelledby="mode-h" data-testid="attendance-mode-card">
+  <h2 class="t-heading" id="mode-h">{{ tr.t("attendance-settings-mode-label") }}</h2>
+  <p class="t-body">
+    <strong>{% if mode == "daily" %}{{ tr.t("attendance-settings-mode-daily") }}{% else %}{{ tr.t("attendance-settings-mode-per-session") }}{% endif %}</strong>
+  </p>
+  <p class="t-small">{{ tr.t("attendance-settings-mode-note") }}
+    <a class="link" href="{{ school_settings_href }}">{{ tr.t("attendance-settings-mode-link") }}</a>
+  </p>
+</section>
+
+<form method="post" action="{{ action }}" class="stack" data-testid="attendance-settings-form" novalidate>
+  <section class="stack" aria-labelledby="policy-h">
+    <h2 class="t-heading" id="policy-h">{{ tr.t("attendance-settings-release-label") }}</h2>
+    <label class="choice">
+      <input type="radio" name="release_policy" value="on_submission"{% if release_policy == "on_submission" %} checked{% endif %}>
+      <span>{{ tr.t("attendance-settings-release-on-submission") }}</span>
+    </label>
+    <label class="choice">
+      <input type="radio" name="release_policy" value="office_review"{% if release_policy == "office_review" %} checked{% endif %}>
+      <span>{{ tr.t("attendance-settings-release-office-review") }}</span>
+    </label>
+  </section>
+
+  <section class="att-form-grid">
+    <div class="field">
+      <label class="field-label" for="correction_window_teaching_days">{{ tr.t("attendance-settings-window-label") }}</label>
+      <input class="input" id="correction_window_teaching_days" name="correction_window_teaching_days" type="number" min="0" max="5" value="{{ window_days }}">
+    </div>
+    <div class="field">
+      <label class="field-label" for="daily_cutoff_time">{{ tr.t("attendance-settings-cutoff-label") }}</label>
+      <input class="input" dir="ltr" id="daily_cutoff_time" name="daily_cutoff_time" type="time" value="{{ daily_cutoff }}">
+    </div>
+    <div class="field">
+      <label class="field-label" for="session_grace_minutes">{{ tr.t("attendance-settings-grace-label") }}</label>
+      <input class="input" id="session_grace_minutes" name="session_grace_minutes" type="number" min="0" max="240" value="{{ session_grace }}">
+    </div>
+  </section>
+
+  <fieldset class="stack">
+    <legend class="field-label">{{ tr.t("attendance-settings-excuse-label") }}</legend>
+    <label class="choice">
+      <input type="checkbox" name="excuse_roles" value="administrator"{% if excuse_admin %} checked{% endif %}>
+      <span>{{ tr.t("role-administrator") }}</span>
+    </label>
+    <label class="choice">
+      <input type="checkbox" name="excuse_roles" value="teacher"{% if excuse_teacher %} checked{% endif %}>
+      <span>{{ tr.t("role-teacher") }}</span>
+    </label>
+  </fieldset>
+
+  <fieldset class="stack">
+    <legend class="field-label">{{ tr.t("attendance-settings-labels-title") }}</legend>
+    <div class="att-form-grid">
+      <div class="field">
+        <label class="field-label" for="label_present">{{ tr.t("mark-present") }}</label>
+        <input class="input" id="label_present" name="label_present" type="text" maxlength="24" value="{{ label_present }}">
+      </div>
+      <div class="field">
+        <label class="field-label" for="label_absent">{{ tr.t("mark-absent") }}</label>
+        <input class="input" id="label_absent" name="label_absent" type="text" maxlength="24" value="{{ label_absent }}">
+      </div>
+      <div class="field">
+        <label class="field-label" for="label_late">{{ tr.t("mark-late") }}</label>
+        <input class="input" id="label_late" name="label_late" type="text" maxlength="24" value="{{ label_late }}">
+      </div>
+      <div class="field">
+        <label class="field-label" for="label_excused">{{ tr.t("mark-excused") }}</label>
+        <input class="input" id="label_excused" name="label_excused" type="text" maxlength="24" value="{{ label_excused }}">
+      </div>
+    </div>
+  </fieldset>
+
+  <section class="stack" aria-labelledby="coord-h">
+    <h2 class="t-heading" id="coord-h">{{ tr.t("attendance-settings-coordinator-title") }}</h2>
+    <p class="t-small" data-testid="current-coordinator">{{ coordinator_summary }}</p>
+    <div class="field">
+      <label class="field-label" for="cover_coordinator_membership_id">{{ tr.t("attendance-settings-coordinator-select") }}</label>
+      <select class="input" id="cover_coordinator_membership_id" name="cover_coordinator_membership_id">
+        <option value="">—</option>
+        {% for opt in coordinator_options %}
+        <option value="{{ opt.id }}"{% if opt.selected %} selected{% endif %}>{{ opt.label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label class="field-label" for="coordinator_change_reason">{{ tr.t("attendance-settings-coordinator-reason") }}</label>
+      <input class="input" id="coordinator_change_reason" name="coordinator_change_reason" type="text" maxlength="280" value="{{ coordinator_reason }}">
+    </div>
+  </section>
+
+  <div>
+    <button class="btn btn-primary" type="submit">{{ tr.t("attendance-settings-save") }}</button>
+  </div>
+</form>
+{% endblock %}

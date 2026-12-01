@@ -51,11 +51,13 @@ pub struct SessionView {
     pub usual_room_name: Option<String>,
     pub usual_teacher_id: Option<Uuid>,
     pub usual_teacher_name: Option<String>,
-    /// `none`, `unassigned` or `teacher_ended` (FR-020; 004 adds `absent_uncovered`).
+    /// `none`, `unassigned`, `teacher_ended` or `absent_uncovered` (FR-020; extended by 004 T073).
     pub needs_teacher: String,
     /// Scheduled or changed (or cancelled by the office, which a restore can lift), never locked, never taught: the
     /// office may still change it.
     pub editable: bool,
+    /// True when the teacher of record comes from an active cover assignment (`source = 'cover'`, 004 T073).
+    pub cover: bool,
 }
 
 /// What differs from the usual timetable (FR-019), for the "changed" marks.
@@ -99,8 +101,15 @@ const COLUMNS: &str = "s.id, s.group_id, g.label, s.session_date, s.start_time, 
         CASE WHEN s.status NOT IN ('scheduled', 'changed') THEN 'none' \
              WHEN sor.staff_id IS NULL THEN 'unassigned' \
              WHEN ts.ends_on IS NOT NULL AND ts.ends_on <= s.session_date THEN 'teacher_ended' \
+             WHEN EXISTS (SELECT 1 FROM teacher_absences ab JOIN schools sc ON sc.id = ab.school_id \
+                           WHERE ab.school_id = s.school_id AND ab.staff_id = sor.staff_id AND ab.status = 'confirmed' \
+                             AND tstzrange(ab.starts_at, ab.ends_at) \
+                                 && tstzrange((s.session_date + s.start_time) AT TIME ZONE sc.timezone, \
+                                              (s.session_date + s.end_time) AT TIME ZONE sc.timezone)) \
+             THEN 'absent_uncovered' \
              ELSE 'none' END AS needs, \
-        ((s.status IN ('scheduled', 'changed') OR (s.status = 'cancelled' AND s.cancel_reason = 'office')) AND s.locked_at IS NULL AND s.taught_at IS NULL)";
+        ((s.status IN ('scheduled', 'changed') OR (s.status = 'cancelled' AND s.cancel_reason = 'office')) AND s.locked_at IS NULL AND s.taught_at IS NULL), \
+        (sor.source = 'cover')";
 
 const FROM: &str = "sessions s \
         JOIN app.session_teacher_of_record sor ON sor.school_id = s.school_id AND sor.session_id = s.id \
@@ -148,6 +157,7 @@ fn view_of(r: &tokio_postgres::Row) -> Result<SessionView> {
         },
         needs_teacher: r.try_get(24)?,
         editable: r.try_get(25)?,
+        cover: r.try_get(26)?,
     })
 }
 
@@ -348,6 +358,7 @@ fn view_of_offset(r: &tokio_postgres::Row, o: usize) -> Result<SessionView> {
         },
         needs_teacher: r.try_get(o + 24)?,
         editable: r.try_get(o + 25)?,
+        cover: r.try_get(o + 26)?,
     })
 }
 
