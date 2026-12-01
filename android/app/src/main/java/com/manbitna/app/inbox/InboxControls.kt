@@ -1,0 +1,169 @@
+package com.manbitna.app.inbox
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.manbitna.api.ProblemException
+import com.manbitna.app.R
+import com.manbitna.app.ui.components.MbButton
+import com.manbitna.app.ui.components.MbButtonVariant
+import com.manbitna.app.ui.components.MbListRow
+import com.manbitna.app.ui.theme.LocalMbColors
+import com.manbitna.app.ui.theme.LocalMbType
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+internal fun inboxCommandKey(): String = UUID.randomUUID().toString()
+
+internal class InboxActions(private val scope: CoroutineScope) {
+    var busy by mutableStateOf(false)
+        private set
+    var error by mutableStateOf<Exception?>(null)
+        private set
+    private var retry: (suspend () -> Unit)? = null
+
+    fun run(action: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        error = null
+        scope.launch {
+            try {
+                action()
+                retry = null
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                error = failure
+                val ambiguous = failure !is ProblemException || failure.problem.status >= 500
+                retry = action.takeIf { ambiguous }
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun write(action: suspend (command: String) -> Unit) {
+        val key = inboxCommandKey()
+        run { action(key) }
+    }
+
+    fun retry(fallback: (() -> Unit)?) {
+        val previous = retry
+        if (previous != null) run(previous) else fallback?.invoke()
+    }
+
+    val canRetry: Boolean get() = retry != null
+}
+
+@Composable
+internal fun rememberInboxActions(): InboxActions {
+    val scope = rememberCoroutineScope()
+    return remember(scope) { InboxActions(scope) }
+}
+
+@Composable
+internal fun <T> InboxLoad(
+    actions: InboxActions,
+    fetch: suspend () -> T,
+    content: @Composable (T, reload: () -> Unit) -> Unit,
+) {
+    var value by remember { mutableStateOf<T?>(null) }
+    val reload: () -> Unit = { actions.run { value = fetch() } }
+    LaunchedEffect(Unit) { reload() }
+    InboxFeedback(actions, if (value == null) reload else null)
+    value?.let { content(it, reload) }
+}
+
+@Composable
+internal fun InboxFeedback(actions: InboxActions, fallback: (() -> Unit)? = null) {
+    if (actions.busy) CircularProgressIndicator(modifier = Modifier.padding(vertical = 8.dp))
+    actions.error?.let { failure ->
+        val message = (failure as? ProblemException)?.problem?.title
+            ?: stringResource(R.string.inbox_request_failed)
+        Text(message, color = LocalMbColors.current.absent)
+        if (actions.canRetry || fallback != null) {
+            InboxButton(R.string.sync_retry, onClick = { actions.retry(fallback) })
+        }
+    }
+}
+
+@Composable
+internal fun InboxPage(
+    @StringRes title: Int,
+    modifier: Modifier = Modifier,
+    back: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        back?.let { InboxButton(R.string.action_back, onClick = it) }
+        InboxHeading(title)
+        content()
+    }
+}
+
+@Composable
+internal fun InboxHeading(@StringRes title: Int) {
+    Text(
+        stringResource(title),
+        style = LocalMbType.current.bodyStrong,
+        color = LocalMbColors.current.fg,
+        modifier = Modifier.semantics { heading() },
+    )
+}
+
+@Composable
+internal fun InboxText(text: String) {
+    Text(text, style = LocalMbType.current.body, color = LocalMbColors.current.fg)
+}
+
+@Composable
+internal fun InboxButton(@StringRes title: Int, enabled: Boolean = true, onClick: () -> Unit) {
+    MbButton(
+        stringResource(title), onClick, Modifier.fillMaxWidth(),
+        variant = MbButtonVariant.Secondary, enabled = enabled,
+    )
+}
+
+@Composable
+internal fun InboxChoice(label: String, selected: Boolean, onClick: () -> Unit) {
+    MbListRow(label, selected = selected, onClick = onClick)
+}
+
+@Composable
+internal fun inboxDate(timestamp: String, zone: String): String {
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    return runCatching {
+        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+            .withLocale(locale)
+            .format(OffsetDateTime.parse(timestamp).atZoneSameInstant(ZoneId.of(zone)))
+    }.getOrDefault(timestamp)
+}

@@ -476,7 +476,7 @@ jobs:
       - if: steps.android.outputs.present == 'true'
         name: Verify Paparazzi screenshots, unit tests and androidTest compilation
         working-directory: android
-        run: ./gradlew :app:verifyPaparazziDebug :app:compileDebugAndroidTestKotlin
+        run: ./gradlew :app:verifyPaparazziDebug :app:compileDebugAndroidTestKotlin :app:assembleDemo
       # Feature 004 (T008): the unit tests of the attendance, absence, cover, followup and family packages. The
       # instrumented offline test (airplane mode) runs only where an emulator exists, not on this runner.
       - if: steps.android.outputs.present == 'true'

@@ -1,4 +1,4 @@
-//! HTTP coverage for the Arabic inbox and the Android contract (005 FR-003–FR-012).
+//! HTTP coverage for the Arabic inbox and the Android contract (005 FR-003–FR-012, FR-017).
 
 use std::sync::Arc;
 
@@ -69,6 +69,42 @@ async fn api(
         parts.status
     );
     (parts.status, value)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn student_enquiry_choices_reflect_current_school_policy() {
+    let Some(db) = TestDb::start().await else {
+        return;
+    };
+    let student = new_id();
+    db.owner.execute(
+        "WITH account AS (
+            INSERT INTO accounts (id, email) VALUES (app.uuid_v7(), 'inbox-student@example.test') RETURNING id
+         )
+         INSERT INTO memberships (id, school_id, person_id, account_id, role, status, starts_on)
+         SELECT $1, $2, $3, account.id, 'student', 'active', current_date - 1 FROM account",
+        &[&student, &ids::SIDR, &family::PERSON_SALMA],
+    ).await.unwrap();
+    let db = Arc::new(db);
+    let source = Db::new(FromTestDb(db.clone()));
+    let router = app::router(app::Config::default()).layer(axum::Extension(source));
+    let student_session = session(&db, student).await;
+    let director = session(&db, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let threads = format!("/api/v1/m/{student}/inbox/threads");
+    let (status, page) = api(&router, "GET", &threads, &student_session, Value::Null).await;
+    assert_eq!(status, StatusCode::OK, "{page}");
+    assert_eq!(page["questionChildren"], json!([]));
+
+    let settings = format!("/api/v1/m/{}/inbox/settings", ids::MEMBERSHIP_SIDR_DIRECTOR);
+    let (status, result) = api(&router, "PUT", &settings, &director, json!({
+        "officePrimary": null, "officeBackup": null, "urgentPrimary": null, "urgentBackup": null,
+        "studentQuestionAges": [{"minimumYears": 6, "maximumYears": 18}], "senderCorrections": true,
+    })).await;
+    assert_eq!(status, StatusCode::OK, "{result}");
+    let (status, page) = api(&router, "GET", &threads, &student_session, Value::Null).await;
+    assert_eq!(status, StatusCode::OK, "{page}");
+    assert_eq!(page["questionChildren"].as_array().unwrap().len(), 1);
+    assert_eq!(page["questionChildren"][0]["id"], json!(family::STUDENT_SALMA));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -145,7 +181,13 @@ async fn send_from_api_read_arabic_and_acknowledge_as_the_linked_guardian() {
         item["item"]["state"], "not_opened",
         "a GET must not register an open"
     );
-    let (status, _) = api(
+    assert_eq!(item["canOpen"], true);
+    assert_eq!(item["canAcknowledge"], false);
+    assert_eq!(item["canViewStatus"], false);
+    assert_eq!(item["canCorrect"], false);
+    assert_eq!(item["canArchive"], false);
+    assert_eq!(item["item"]["pinned"], false);
+    let (status, problem) = api(
         &router,
         "POST",
         &format!("{detail}/acknowledgements"),
@@ -154,6 +196,12 @@ async fn send_from_api_read_arabic_and_acknowledge_as_the_linked_guardian() {
     )
     .await;
     assert_eq!(status, StatusCode::CONFLICT);
+    let problem_fixture: Value = serde_json::from_str(include_str!(
+        "../../../specs/005-school-inbox/contracts/fixtures/acknowledgement-unavailable.json"
+    )).unwrap();
+    for key in ["type", "status", "code"] {
+        assert_eq!(problem[key], problem_fixture[key]);
+    }
     let (status, opened) = api(
         &router,
         "POST",
@@ -187,7 +235,10 @@ async fn send_from_api_read_arabic_and_acknowledge_as_the_linked_guardian() {
         )
         .await;
         assert_eq!(status, StatusCode::OK, "{ack}");
-        assert_eq!(ack["state"], "acknowledged");
+        let receipt_fixture: Value = serde_json::from_str(include_str!(
+            "../../../specs/005-school-inbox/contracts/fixtures/acknowledged.json"
+        )).unwrap();
+        assert_eq!(ack, receipt_fixture);
     }
     let (_, page) = api(
         &router,

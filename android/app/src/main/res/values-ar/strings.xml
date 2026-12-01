@@ -1747,4 +1747,15 @@
     <string name="inbox_install_browser">من قائمة المتصفّح، اختر تثبيت التطبيق أو الإضافة إلى الشاشة الرئيسية. اقبل الدعوة هنا لفتح مساحة مدرستك.</string>
     <string name="inbox_contact_guardian">إرسال رسالة خاصة إلى وليّ أمر</string>
     <string name="inbox_family">الطالب ووليّ الأمر</string>
+    <string name="inbox_request_failed">تعذّر إكمال الطلب في صندوق المدرسة.</string>
+    <string name="inbox_corrected">إشعار مصحّح</string>
+    <string name="inbox_pin_format">أدخل التاريخ بصيغة سنة-شهر-يوم (YYYY-MM-DD).</string>
+    <string name="inbox_reload_draft">تحميل أحدث نسخة والاحتفاظ بتعديلاتي</string>
+    <string name="inbox_settings_saved">حُفظت إعدادات صندوق المدرسة</string>
+    <string name="inbox_thread_active">محادثة مفتوحة</string>
+    <string name="inbox_thread_unassigned">غير مسندة</string>
+    <string name="inbox_log_call">سجّل محاولة التواصل وافتح لوحة الاتصال</string>
+    <string name="inbox_dialer_unavailable">لوحة الاتصال غير متاحة على هذا الجهاز.</string>
+    <string name="inbox_review_reference">مراجعة محادثة خاصة باستخدام معرّفها</string>
+    <string name="inbox_thread_reference">معرّف المحادثة</string>
 </resources>

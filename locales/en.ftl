@@ -1939,3 +1939,15 @@ inbox-install = Install the school app
 inbox-install-browser = In your browser menu, choose Install app or Add to Home Screen. Accept the invitation here to open your school.
 inbox-contact-guardian = Start a private message to a guardian
 inbox-family = Child and guardian
+
+inbox-request-failed = The inbox request could not be completed.
+inbox-corrected = Corrected notice
+inbox-pin-format = Enter a date as YYYY-MM-DD.
+inbox-reload-draft = Load the latest revision and keep my edits
+inbox-settings-saved = Inbox settings saved
+inbox-thread-active = Open conversation
+inbox-thread-unassigned = Unassigned
+inbox-log-call = Record contact attempt and open phone dialer
+inbox-dialer-unavailable = The phone dialer is unavailable on this device.
+inbox-review-reference = Review a private thread by reference
+inbox-thread-reference = Thread reference

@@ -742,6 +742,7 @@ async fn the_api_creates_a_person_invites_revokes_and_resends() {
         .await;
     assert_eq!(salma.status, StatusCode::OK);
     assert_eq!(salma.json()["memberships"][0]["role"], "teacher");
+    assert_eq!(salma.json()["invited_membership_id"], salma.json()["memberships"][0]["membership_id"]);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

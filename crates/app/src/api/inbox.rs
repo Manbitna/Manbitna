@@ -222,7 +222,7 @@ fn notice_json(n: &Notice, tr: i18n::Translator) -> Value {
         "publishedAt": n.published_at.to_rfc3339(), "summary": n.body.chars().take(160).collect::<String>(),
         "attribution": { "kind": n.attribution_kind, "label": attribution(n, tr) },
         "flags": flags_json(&n.flags), "classLabels": n.class_labels, "state": n.state,
-        "archived": n.archived, "correctedAt": n.corrected_at.map(|t| t.to_rfc3339()), "lastRemindedAt": n.last_reminded_at.map(|t| t.to_rfc3339())
+        "archived": n.archived, "pinned": n.pinned, "correctedAt": n.corrected_at.map(|t| t.to_rfc3339()), "lastRemindedAt": n.last_reminded_at.map(|t| t.to_rfc3339())
     })
 }
 
@@ -523,11 +523,20 @@ async fn notice(
             req.actor.role,
             domain::Role::Guardian | domain::Role::Student
         );
+    let office = req.actor.role.is_office();
+    let can_view_status = office || (req.actor.role == domain::Role::Teacher && n.is_sender);
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(
         StatusCode::OK,
-        &json!({"item": notice_json(&n, tr), "body": n.body,
-        "canAcknowledge": n.is_recipient && !n.archived && n.flags.request_acknowledgement && n.state == "opened", "replyChildren": children, "canReplyToOfficeWithoutChild": staff_reply}),
+        &json!({
+            "item": notice_json(&n, tr), "body": n.body,
+            "canOpen": n.is_recipient && !n.archived && n.state == "not_opened",
+            "canAcknowledge": n.is_recipient && !n.archived && n.flags.request_acknowledgement && n.state == "opened",
+            "canViewStatus": can_view_status,
+            "canCorrect": !n.archived && n.can_correct,
+            "canArchive": !n.archived && office,
+            "replyChildren": children, "canReplyToOfficeWithoutChild": staff_reply,
+        }),
     ))
 }
 
@@ -619,12 +628,21 @@ async fn threads(
             row.label = label.clone();
         }
     }
+    let mut body = json!({
+        "items": rows.iter().take(limit as usize).map(thread_json).collect::<Vec<_>>(),
+        "nextCursor": (rows.len() > limit as usize).then(|| rows[limit as usize - 1].id),
+    });
+    if view == inbox::ThreadView::Mine && cursor.is_none() {
+        let children = inbox::question_children(&req)
+            .await
+            .map_err(|e| problem(&auth, e))?;
+        body["questionChildren"] = json!(children
+            .iter()
+            .map(|child| json!({"id": child.id, "label": child.label}))
+            .collect::<Vec<_>>());
+    }
     req.commit().await.map_err(|e| auth.internal(e))?;
-    let next = (rows.len() > limit as usize).then(|| rows[limit as usize - 1].id);
-    Ok(reply(
-        StatusCode::OK,
-        &json!({ "items": rows.iter().take(limit as usize).map(thread_json).collect::<Vec<_>>(), "nextCursor": next }),
-    ))
+    Ok(reply(StatusCode::OK, &body))
 }
 
 async fn thread(

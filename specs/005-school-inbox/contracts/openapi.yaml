@@ -626,6 +626,7 @@ components:
         classLabels: {"type":"array","items":{"type":"string"}}
         state: {"type":"string","enum":["not_opened","opened","acknowledged"]}
         archived: {"type":"boolean"}
+        pinned: {"type":"boolean","description":"The pin is active on the school's current date."}
         correctedAt: {"type":["string","null"],"format":"date-time"}
         lastRemindedAt: {"type":["string","null"],"format":"date-time","description":"Most recent targeted reminder while this recipient remains outstanding in the current epoch."}
       additionalProperties: false
@@ -644,6 +645,10 @@ components:
         item: {"$ref":"#/components/schemas/NoticeItem"}
         body: {"type":"string"}
         canAcknowledge: {"type":"boolean"}
+        canOpen: {"type":"boolean"}
+        canViewStatus: {"type":"boolean"}
+        canCorrect: {"type":"boolean"}
+        canArchive: {"type":"boolean"}
         replyChildren: {"type":"array","items":{"$ref":"#/components/schemas/PersonOption"}}
         canReplyToOfficeWithoutChild: {"type":"boolean"}
       additionalProperties: false
@@ -772,6 +777,7 @@ components:
       properties:
         items: {"type":"array","items":{"$ref":"#/components/schemas/ThreadSummary"},"maxItems":50}
         nextCursor: {"type":["string","null"]}
+        questionChildren: {"type":"array","items":{"$ref":"#/components/schemas/PersonOption"},"description":"Choices for opening a private enquiry in the active role, including self only when current school policy allows it. Returned on the first mine page."}
       additionalProperties: false
     ThreadEntry:
       type: "object"

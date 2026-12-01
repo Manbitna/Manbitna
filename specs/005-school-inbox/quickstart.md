@@ -12,11 +12,9 @@ Feature 005 reserves product migrations 0050–0059 and demo migrations D002–D
 and apply the pending lower-numbered 004 migrations before applying 0050 to a shared
 database. The migrator rejects a lower-numbered migration introduced after 0050.
 
-At the start of implementation, 004's Events producer and schema were present. Its
-audience resolver, contact-attempt service and offline worker dispatcher still need their
-own implementation tasks. Main includes [009 T006's Gradle project](../009-design-system/tasks.md)
-and [001's generated API client, session store, sign-in and school context](../001-school-workspace-access/tasks.md).
-Feature 005 still needs its own API generation, Android screens and device validation.
+004 provides the Events queue and schema. Its event-producing operations, audience resolver,
+contact-attempt service and offline register dispatcher still gate their 005 integrations.
+Native demo entry and persona switching depend on [010 T022](../010-demo-school/tasks.md).
 
 ## Implementation progress
 
@@ -33,26 +31,43 @@ explicit sign-out, opt-out and reset still invalidate the simulated destination.
 Product destinations remain bound to the opted-in session. Demo delivery jobs and the
 retry sweep enter active visitor copies only, keeping the seed template intact.
 
-The remaining 004 work covers the contact-attempt service, attendance event projection,
-and shared service-worker dispatcher. Keep the staging and production Events subscription
-disabled until that bridge and the lower-numbered migrations are ready. Staging delivery,
-low-end device timings and the data-handling and Arabic copy reviews require external
-inputs. The [task checklist](tasks.md) records completion by task.
+Android uses generated models from the inbox contract. The native screens cover drafting
+with encrypted 24-hour recovery, audience preview, publication, received notices, receipts,
+private threads, office handover and review, history, corrections, reminders and duty and
+student age settings. Invitation acceptance selects the invited membership and loads its
+brand. Signed-in notification links resolve to the addressed membership.
+
+The Android demo APK omits the Firebase SDK and messaging service. It sends a simulated device
+registration to the demo server when a demo session opts in. Both outbound transports use the
+demo mailbox. Use the browser demo for persona selection and mailbox inspection until 010
+ships the native demo entrance.
+
+Keep the staging and production Events subscription disabled until the 004 projector and the
+lower-numbered migrations are ready. Staging delivery, low-end device timings, data-handling
+approval and Arabic-speaking school-user approval for inbox, error, push and email copy remain
+release gates. The [task checklist](tasks.md) records completion by task.
 
 ### Local delivery and budget results
 
 - The demo publish journey generated one entry per logical push and email dispatch.
   Duplicate jobs, another copy, and a reset were exercised using fictional data.
-- Ten desktop and phone Chromium checks passed across the product and demo. They covered
+- The product and demo Chromium checks covered
   draft recovery in Arabic, sign-in resume, reminders, distinct acknowledgements, notice
-  history, both mailbox channels, office review and student enquiries.
+  history, both mailbox channels, office review and student enquiries. Additional desktop
+  and phone checks passed for Arabic keyboard order, mixed-direction text and the root
+  service worker's inbox push module.
 - The 41- and 500-recipient database checks produced 2 and 20 fan-out pages, respectively.
   The local preview-plus-publish samples were approximately 12 ms and 21 ms of wall time
   including PostgreSQL. Fan-out took approximately 26 ms and 267 ms in total. Individual
   fan-out pages handle up to 25 destinations. Dispatch messages carry at most three IDs.
 - The adapters passed the Web Push encryption test vector, provider response tests, and
   product and demo WebAssembly checks. Local tests use fictional providers and devices.
-  Staging Worker CPU, external delivery and Android download size remain to be measured.
+  Hosted Worker CPU, provider quotas and live delivery still require staging measurements.
+- The four inbox JavaScript files total about 3.2 KB compressed individually with gzip.
+  Android contract and local state tests passed, and the Arabic notice and App Link
+  instrumentation compiled. The minified unsigned product APK was 2.8 MB and the
+  debug-signed demo APK was 13.8 MB locally. Low-end device and signed store download
+  measurements are pending.
 
 ## Start
 
@@ -88,13 +103,19 @@ cargo test -p app --features demo --test demo_mailbox
 MANBITNA_TEST_DEMO=1 cargo test -p access-tests --test demo_template
 node --test crates/worker/tests/inbox_push.test.mjs
 npx playwright test tests/e2e/inbox/ --project desktop --project phone --workers 1
-MANBITNA_E2E_DEMO=1 MANBITNA_PORT=8857 npx playwright test tests/e2e/demo/inbox-
+MANBITNA_E2E_DEMO=1 MANBITNA_PORT=8857 npx playwright test \
+  tests/e2e/demo/inbox-mailbox.spec.ts tests/e2e/demo/inbox-stories.spec.ts
+cd android
+./gradlew :api:testDebugUnitTest :app:testDebugUnitTest --tests 'com.manbitna.app.inbox.*' \
+  :app:compileDebugAndroidTestKotlin :app:assembleRelease :app:assembleDemo
 ```
 
-Generate and compile the Android client from the OpenAPI contract using 001's workflow.
-After implementing the inbox Android tasks, run `./gradlew test connectedCheck` from
-`android/`. Include notification permission refusal, deep links after sign-in, same
-account in different roles, and the full school-role journeys in the Android tests.
+With a device attached, run `./gradlew :app:connectedDebugAndroidTest` from `android/`.
+Use an SDK build pointed at the applicable server. Supply the Firebase public client
+configuration described in the [infrastructure runbook](../../infra/README.md#school-inbox-delivery)
+for live device tests. Exercise permission refusal, both verified App Links hosts, school
+switching for a dual-role account, and the full school-role journeys on the pilot device.
+The hosted app store download measurement uses a signed distribution build.
 
 ## Acceptance checks
 

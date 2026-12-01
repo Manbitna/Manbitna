@@ -90,6 +90,7 @@ data class SessionResponse(
     val token: String,
     @SerialName("expires_at") val expiresAt: String,
     val memberships: List<MembershipSummary>,
+    @SerialName("invited_membership_id") val invitedMembershipId: String? = null,
 )
 
 @Serializable

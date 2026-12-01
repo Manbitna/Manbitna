@@ -277,5 +277,21 @@ production credentials. Only the deploy job passes these values into the Worker.
 A demo build uses its mailbox for both channels and requires none of these values or a Resend
 credential. The demo devserver consumes inbox jobs in process. Register only fictional staging
 devices while the platform data-handling decision is pending. The 005 rollout review must cover
-Firebase setup, who can issue and rotate credentials, provider regions, retention and deletion
-before any pilot data is used.
+Firebase setup, who can issue and rotate credentials, and provider regions. The data-handling
+decision must cover sign-in identity, FCM registration tokens, Web Push subscriptions, fallback
+email destinations, retention, deletion and international transfer before any pilot data is used.
+Record any provider exception here when the deployment owner approves it.
+
+Android product builds take public Firebase client configuration from Gradle properties
+`manbitnaFirebaseAppId`, `manbitnaFirebaseApiKey`, `manbitnaFirebaseProjectId` and
+`manbitnaFirebaseSenderId`. Set them only for the target Firebase project. Keep the sender
+service account credentials in the Worker deployment environment above. The app enrolls a token
+after permission and a school-role opt-in. The `demo` APK excludes Firebase and enrolls a
+simulated device against a demo server. CI generates the inbox contract models, compiles the
+device tests and assembles the demo APK.
+
+Set `ANDROID_APP_CERT_SHA256` for the signing certificate associated with each environment's
+App Links. Before rollout, verify both `/i/` and `/inbox/open/` on a signed Android build.
+Use staging and fictional data to verify delivery and recovery before adding the first school
+or enabling the Events consumer. Keep attendance events generated before cutover outside the
+alert window and validate late-event recovery with the 005 quickstart.

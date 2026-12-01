@@ -1715,4 +1715,15 @@
     <string name="inbox_install_browser">In your browser menu, choose Install app or Add to Home Screen. Accept the invitation here to open your school.</string>
     <string name="inbox_contact_guardian">Start a private message to a guardian</string>
     <string name="inbox_family">Child and guardian</string>
+    <string name="inbox_request_failed">The inbox request could not be completed.</string>
+    <string name="inbox_corrected">Corrected notice</string>
+    <string name="inbox_pin_format">Enter a date as YYYY-MM-DD.</string>
+    <string name="inbox_reload_draft">Load the latest revision and keep my edits</string>
+    <string name="inbox_settings_saved">Inbox settings saved</string>
+    <string name="inbox_thread_active">Open conversation</string>
+    <string name="inbox_thread_unassigned">Unassigned</string>
+    <string name="inbox_log_call">Record contact attempt and open phone dialer</string>
+    <string name="inbox_dialer_unavailable">The phone dialer is unavailable on this device.</string>
+    <string name="inbox_review_reference">Review a private thread by reference</string>
+    <string name="inbox_thread_reference">Thread reference</string>
 </resources>

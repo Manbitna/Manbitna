@@ -1979,3 +1979,15 @@ inbox-install = تثبيت تطبيق المدرسة
 inbox-install-browser = من قائمة المتصفّح، اختر تثبيت التطبيق أو الإضافة إلى الشاشة الرئيسية. اقبل الدعوة هنا لفتح مساحة مدرستك.
 inbox-contact-guardian = إرسال رسالة خاصة إلى وليّ أمر
 inbox-family = الطالب ووليّ الأمر
+
+inbox-request-failed = تعذّر إكمال الطلب في صندوق المدرسة.
+inbox-corrected = إشعار مصحّح
+inbox-pin-format = أدخل التاريخ بصيغة سنة-شهر-يوم (YYYY-MM-DD).
+inbox-reload-draft = تحميل أحدث نسخة والاحتفاظ بتعديلاتي
+inbox-settings-saved = حُفظت إعدادات صندوق المدرسة
+inbox-thread-active = محادثة مفتوحة
+inbox-thread-unassigned = غير مسندة
+inbox-log-call = سجّل محاولة التواصل وافتح لوحة الاتصال
+inbox-dialer-unavailable = لوحة الاتصال غير متاحة على هذا الجهاز.
+inbox-review-reference = مراجعة محادثة خاصة باستخدام معرّفها
+inbox-thread-reference = معرّف المحادثة

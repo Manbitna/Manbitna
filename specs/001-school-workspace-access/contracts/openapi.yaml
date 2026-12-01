@@ -767,6 +767,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/MembershipSummary'
+        invited_membership_id:
+          type: string
+          format: uuid
+          description: The membership activated by invitation acceptance, when the response is from the accept endpoint.
     Me:
       type: object
       required: [email, appearance, memberships]

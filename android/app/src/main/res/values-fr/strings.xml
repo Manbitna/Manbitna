@@ -1715,4 +1715,15 @@
     <string name="inbox_install_browser">Dans le menu du navigateur, choisissez Installer l’application ou Ajouter à l’écran d’accueil. Acceptez l’invitation ici pour ouvrir votre école.</string>
     <string name="inbox_contact_guardian">Écrire en privé à un responsable</string>
     <string name="inbox_family">Enfant et responsable</string>
+    <string name="inbox_request_failed">La demande dans la messagerie scolaire a échoué.</string>
+    <string name="inbox_corrected">Avis corrigé</string>
+    <string name="inbox_pin_format">Saisissez une date au format AAAA-MM-JJ.</string>
+    <string name="inbox_reload_draft">Charger la dernière version et conserver mes modifications</string>
+    <string name="inbox_settings_saved">Paramètres de la messagerie enregistrés</string>
+    <string name="inbox_thread_active">Conversation ouverte</string>
+    <string name="inbox_thread_unassigned">Non attribuée</string>
+    <string name="inbox_log_call">Consigner la tentative de contact et ouvrir le téléphone</string>
+    <string name="inbox_dialer_unavailable">Le clavier téléphonique est indisponible sur cet appareil.</string>
+    <string name="inbox_review_reference">Examiner une conversation privée par référence</string>
+    <string name="inbox_thread_reference">Référence de la conversation</string>
 </resources>

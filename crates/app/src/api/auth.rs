@@ -61,16 +61,17 @@ pub fn membership_summary(m: &MembershipChoice) -> Option<Value> {
     }))
 }
 
-fn session_response(token: &Token, now_ms: u64, rows: &[MembershipChoice]) -> Response {
+fn session_response(token: &Token, now_ms: u64, rows: &[MembershipChoice], invited: Option<uuid::Uuid>) -> Response {
     let now = DateTime::<Utc>::from_timestamp_millis(i64::try_from(now_ms).unwrap_or(0)).unwrap_or_default();
-    reply(
-        StatusCode::OK,
-        &json!({
-            "token": token.encode(),
-            "expires_at": session_expires_at(now).to_rfc3339(),
-            "memberships": rows.iter().filter_map(membership_summary).collect::<Vec<_>>(),
-        }),
-    )
+    let mut body = json!({
+        "token": token.encode(),
+        "expires_at": session_expires_at(now).to_rfc3339(),
+        "memberships": rows.iter().filter_map(membership_summary).collect::<Vec<_>>(),
+    });
+    if let Some(id) = invited {
+        body["invited_membership_id"] = json!(id);
+    }
+    reply(StatusCode::OK, &body)
 }
 
 #[derive(Deserialize)]
@@ -152,7 +153,7 @@ async fn code_verify(
         .await
         .map_err(internal)?;
     if !rows.is_empty() {
-        return Ok(session_response(&token, (config.now_ms)(), &rows));
+        return Ok(session_response(&token, (config.now_ms)(), &rows, None));
     }
     // Why not: only an address that has a code says more than "wrong code", so an unknown address
     // and a wrong code look the same.
@@ -189,10 +190,15 @@ async fn accept(
     };
     let internal = |_| problem(ProblemCode::Internal, &headers);
     let conn = db.lease().await.map_err(internal)?;
+    let hash = invitation.hash();
+    let preview = db::auth::invitation_preview(&*conn, &hash)
+        .await
+        .map_err(internal)?
+        .ok_or_else(|| problem(ProblemCode::InvitationUnavailable, &headers))?;
     let session = Token::generate();
     let rows = db::auth::accept_invitation(
         &*conn,
-        &invitation.hash(),
+        &hash,
         &session.hash(),
         ClientKind::Android,
         device(&request.device_label).as_deref(),
@@ -202,7 +208,13 @@ async fn accept(
     if rows.is_empty() {
         return Err(problem(ProblemCode::InvitationUnavailable, &headers));
     }
-    Ok(session_response(&session, (config.now_ms)(), &rows))
+    let invited = rows.iter().find_map(|row| {
+        (row.school_slug.as_deref() == Some(preview.school_slug.as_str())
+            && row.role.as_deref() == Some(preview.role.as_str()))
+            .then_some(row.membership_id)
+            .flatten()
+    });
+    Ok(session_response(&session, (config.now_ms)(), &rows, invited))
 }
 
 async fn sign_out(parts: Parts, Extension(db): Extension<Db>) -> Result<Response, Problem> {

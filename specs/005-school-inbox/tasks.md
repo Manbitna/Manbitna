@@ -17,7 +17,7 @@ to `manbitna_app`. Apply each migration cohort twice against clean product and d
 
 - [x] T001 Confirm 001–003 domain interfaces, allocate product and demo migration ranges and record 004 and Android prerequisites in `specs/005-school-inbox/quickstart.md` before assigning filenames.
 - [x] T002 [P] Create the feature modules and test harnesses at `crates/domain/src/inbox.rs`, `crates/db/src/inbox/mod.rs` and `crates/app/src/inbox/mod.rs`; use the existing app services, HTTP and connection abstractions.
-- [ ] T003 [P] Wire Android model generation for `specs/005-school-inbox/contracts/openapi.yaml` in the shared Android build in `android/app/build.gradle.kts`. Set up response/Problem fixtures for `crates/app/tests/inbox.rs` and the Android contract decoding tests. Android generation depends on 009 T006, 001 T048 and the SDK.
+- [x] T003 [P] Wire Android model generation for `specs/005-school-inbox/contracts/openapi.yaml` in the shared Android API module in `android/api/build.gradle.kts`. Set up response/Problem fixtures for `crates/app/tests/inbox.rs` and the Android contract decoding tests. Android generation depends on 009 T006, 001 T048 and the SDK.
 
 ## Phase 2 — Foundations
 
@@ -40,7 +40,7 @@ equal-count audience change invalidates preview, and publishing leaves the timet
 - [x] T012 [US1] Implement teacher group options, autosave CAS, canonical preview digest, same-snapshot publication and audited command replay in `crates/db/src/inbox/notices.rs`, `crates/db/src/inbox/audience.rs` and `crates/app/src/inbox/notices.rs` (FR-002–FR-006, FR-008). The committed inbox works before the outbound consumer comes online.
 - [x] T013 [US1] Wire draft, options, publish, received/sent listing and detail in `crates/app/src/api/inbox.rs`; always scope current paths and exclude recipient identity from preview for FR-004, FR-006 and FR-016.
 - [x] T014 [P] [US1] Build Arabic RTL compose, preview, publish and notice screens with 009 components in `crates/app/src/web/inbox.rs`, `crates/app/templates/inbox/compose.html`, `crates/app/templates/inbox/notice.html` and `locales/ar.ftl`, `locales/fr.ftl`, `locales/en.ftl`. Support no-JS save/preview and implement session-scoped, encrypted pending-draft recovery in `static/js/inbox-draft.js` (FR-003, FR-004, FR-008).
-- [ ] T015 [P] [US1] Build teacher compose, preview, publish and scoped receive journeys in `android/app/src/main/java/com/manbitna/app/inbox/ComposeNoticeScreen.kt` and `NoticeScreen.kt`, backed by the generated client, shared Fluent export and session-scoped encrypted recovery in `android/app/src/main/java/com/manbitna/app/inbox/DraftRecovery.kt` (FR-002–FR-008, SC-005).
+- [x] T015 [P] [US1] Build teacher compose, preview, publish and scoped receive journeys in `android/app/src/main/java/com/manbitna/app/inbox/ComposeNoticeScreen.kt` and `NoticeScreen.kt`, backed by the generated client, shared Fluent export and session-scoped encrypted recovery in `android/app/src/main/java/com/manbitna/app/inbox/DraftRecovery.kt` (FR-002–FR-008, SC-005).
 
 ## Phase 4 — US2 Guardian receives, acknowledges and replies (P1)
 
@@ -64,7 +64,7 @@ channels enter the publisher's demo copy mailbox, each once on replay.
 - [x] T027 [US2] Route inbox jobs by queue name in `crates/worker/src/queue.rs` and `crates/worker/src/events.rs`. Implement leases, recovery via the existing `crates/worker/src/schedule.rs` dispatcher, and the same job path with fakes or mailbox transports on `crates/devserver/src/main.rs`. Keep product and demo consumers explicit. The legacy events projector in T054 gates enabling the Events subscription (FR-010, FR-026, FR-027).
 - [x] T028 [P] [US2] Define Events consumer and DLQ configuration, FCM and VAPID deployment inputs and credential-free demo wiring in `infra/modules/cloudflare/main.tf`, `infra/envs/staging/main.tf`, `infra/envs/production/main.tf`, `tools/deploy/render-wrangler.sh`, `wrangler.dev.jsonc` and `.github/workflows/deploy.yml`. Record documented bootstrap exceptions and CI secret management in `infra/README.md` (FR-010, FR-026, FR-027).
 - [ ] T029 [P] [US2] Implement web read/account-switch routing, preferences, private reply/review and invitation install/continue in `crates/app/src/web/inbox.rs`, `crates/app/templates/inbox/thread.html`, `crates/app/templates/inbox/preferences.html`, `crates/app/templates/auth/invitation.html`, `static/sw.js`, `static/sw/push.js` and `static/js/inbox-push.js`. Coordinate the dispatcher with 004 and preserve its offline register behavior. The demo toggle avoids browser subscriptions (FR-009–FR-014, FR-024–FR-027).
-- [ ] T030 [P] [US2] Implement Android branded invite routing, the permission and token lifecycle, notification deep link, inbox child filter and unread count, opened/ack and reply/review in `android/app/src/main/java/com/manbitna/app/inbox/InboxScreen.kt`, `NotificationPreferencesScreen.kt`, `InboxMessagingService.kt` and `ThreadScreen.kt`. Use verified App Links in `android/app/src/main/AndroidManifest.xml` and serve the corresponding association via `/.well-known/assetlinks.json` in `crates/app/src/lib.rs`. Exclude Firebase production token enrollment from the demo variant (FR-009–FR-014, FR-024–FR-027).
+- [x] T030 [P] [US2] Implement Android branded invite routing, the permission and token lifecycle, notification deep link, inbox child filter and unread count, opened/ack and reply/review in `android/app/src/main/java/com/manbitna/app/inbox/InboxScreen.kt`, `NotificationPreferencesScreen.kt`, `InboxMessagingService.kt` and `ThreadScreen.kt`. Use verified App Links in `android/app/src/main/AndroidManifest.xml` and serve the corresponding association via `/.well-known/assetlinks.json` in `crates/app/src/lib.rs`. Exclude Firebase production token enrollment from the demo variant (FR-009–FR-014, FR-024–FR-027).
 
 ## Phase 5 — US3 Office audiences, importance and pins (P1)
 
@@ -76,7 +76,7 @@ the school-local boundary with continued access to the notice.
 - [x] T031 [P] [US3] Test all five office audience modes, selected staff role validity, importance, acknowledgement defaults, role separation and pin expiry in `tests/access/tests/inbox_office.rs` and `tests/e2e/demo/inbox-mailbox.spec.ts` (FR-001, FR-005–FR-008, SC-001, V05).
 - [x] T032 [US3] Implement office authorization, staff and family selection and two-role result validation in `crates/db/src/inbox/audience.rs`; apply inclusive local-date pin ordering in `crates/db/src/inbox/notices.rs` (FR-001, FR-005–FR-008).
 - [x] T033 [P] [US3] Wire office sender, audience choices, important/pin/ack controls and sent identity into `crates/app/src/web/inbox.rs`, `crates/app/src/api/inbox.rs` and `crates/app/templates/inbox/compose.html` (FR-001, FR-007, FR-008).
-- [ ] T034 [P] [US3] Add equivalent school office choices and stylings in `android/app/src/main/java/com/manbitna/app/inbox/ComposeNoticeScreen.kt` and `NoticeScreen.kt`, including pin date and importance labels (FR-001, FR-007, FR-008).
+- [x] T034 [P] [US3] Add equivalent school office choices and stylings in `android/app/src/main/java/com/manbitna/app/inbox/ComposeNoticeScreen.kt` and `NoticeScreen.kt`, including pin date and importance labels (FR-001, FR-007, FR-008).
 
 ## Phase 6 — US4 Status, reminders and urgent calls (P2)
 
@@ -90,7 +90,7 @@ before dispatch. Only the three still outstanding receive it. A permitted call a
 - [x] T037 [US4] Implement read-scoped status/history, transactional reminder targets, a scoped in-app reminder indicator on the original notice and live dispatch filters in `crates/db/src/inbox/followup.rs` and `crates/app/src/inbox/delivery.rs` (FR-018, FR-019, FR-026). Stop archived or stale-epoch reminders, including retries.
 - [ ] T038 [US4] Extend 004's call audit model in `migrations/` and `crates/db/src/contact.rs` for `data-model.md` field `ContactAttempt.notice_context`. Reuse 002's scoped guardian phone lookup and 004's service, verify the addressed live child and urgent state, require the follow-up duty and `contact_visibility`, record only the number reference, and return a current authorized `tel:` URI. Require a new command if the logged number reference changed before replay (FR-020, FR-021).
 - [ ] T039 [P] [US4] Add status, reminder, call, and duty settings routes in `crates/app/src/api/inbox.rs`, `crates/app/src/web/inbox.rs`, `crates/app/templates/inbox/status.html` and `crates/app/templates/inbox/settings.html`. Use the 004 contact pattern with explicit dial action (FR-018–FR-021).
-- [ ] T040 [P] [US4] Build status, inbox reminder indicator, urgent follow-up, dialer and duty controls in `android/app/src/main/java/com/manbitna/app/inbox/NoticeStatusScreen.kt` and `InboxSettingsScreen.kt` (FR-018–FR-021).
+- [x] T040 [P] [US4] Build status, inbox reminder indicator, urgent follow-up, dialer and duty controls in `android/app/src/main/java/com/manbitna/app/inbox/NoticeStatusScreen.kt` and `InboxSettingsScreen.kt` (FR-018–FR-021).
 
 ## Phase 7 — US5 Private office enquiries (P2)
 
@@ -102,7 +102,7 @@ the conversation, and other staff cannot enter without the recorded review path.
 - [x] T041 [P] [US5] Test enquiry creation, office notice replies, assignment handoff, backup metadata, review actor/reason visibility, a retry that cannot see newer messages or widen its page, loss of prior assignee access and reopening in `tests/access/tests/inbox_threads.rs` and `tests/e2e/demo/inbox-stories.spec.ts` (FR-013–FR-016, FR-021, V07).
 - [x] T042 [US5] Implement office enquiry and reply routing, audited default assignment and takeover, participant-only posting, resolve and reply-reopen transitions in `crates/db/src/inbox/threads.rs` and `crates/app/src/inbox/threads.rs` (FR-013–FR-016, FR-021). Keep review privilege separate from office participation.
 - [x] T043 [P] [US5] Expose enquiry, office queue, assignment, resolution and reassignment in `crates/app/src/api/inbox.rs`, `crates/app/src/web/inbox.rs` and `crates/app/templates/inbox/thread.html` (FR-013–FR-016, FR-021).
-- [ ] T044 [P] [US5] Implement family enquiry and office handover, assign, resolve and reopen controls in `android/app/src/main/java/com/manbitna/app/inbox/OfficeThreadsScreen.kt` and `ThreadScreen.kt` (FR-013–FR-016, FR-021).
+- [x] T044 [P] [US5] Implement family enquiry and office handover, assign, resolve and reopen controls in `android/app/src/main/java/com/manbitna/app/inbox/OfficeThreadsScreen.kt` and `ThreadScreen.kt` (FR-013–FR-016, FR-021).
 
 ## Phase 8 — US6 Correct or archive sent notices (P2)
 
@@ -114,7 +114,7 @@ can request a new acknowledgement without deleting old versions, receipts or the
 - [x] T045 [P] [US6] Add immutable correction/version, new acknowledgement epoch, stale sequence race, archived-but-scoped history and actor/time/reason audit checks in `tests/access/tests/inbox_history.rs` and `tests/e2e/inbox/notice.spec.ts` (FR-006, FR-012, FR-018, FR-022, FR-023, FR-026, V08).
 - [x] T046 [US6] Implement append-only correction and archive in `crates/db/src/inbox/notices.rs` and `crates/app/src/inbox/notices.rs`. Enforce sender policy with original-group reach, preserve saved audience and receipts, create significant correction intent, record audit reason and suppress old work after archive (FR-022, FR-023, FR-026).
 - [x] T047 [P] [US6] Expose correction, archive and history routes and significant correction UI in `crates/app/src/api/inbox.rs`, `crates/app/src/web/inbox.rs` and `crates/app/templates/inbox/history.html` (FR-022, FR-023).
-- [ ] T048 [P] [US6] Implement visible correction markers, correction/archival reason forms, and authorized version history in `android/app/src/main/java/com/manbitna/app/inbox/NoticeHistoryScreen.kt` (FR-022, FR-023).
+- [x] T048 [P] [US6] Implement visible correction markers, correction/archival reason forms, and authorized version history in `android/app/src/main/java/com/manbitna/app/inbox/NoticeHistoryScreen.kt` (FR-022, FR-023).
 
 ## Phase 9 — US7 Student access and questions (P3)
 
@@ -126,7 +126,7 @@ removes the question action and refuses direct requests.
 - [x] T049 [P] [US7] Add same-group and other-group access, current role, age boundary/policy change, office enquiries about self and student-to-student denial tests in `tests/access/tests/inbox_students.rs` and `tests/e2e/demo/inbox-stories.spec.ts` (FR-001, FR-002, FR-006, FR-012, FR-017, V09).
 - [x] T050 [US7] Apply student enrolment and active-account selection, self reads, acknowledgement, recipient-scoped staff replies, student self-enquiries and school-local age calculation in `crates/db/src/inbox/audience.rs`, `crates/db/src/inbox/threads.rs` and `crates/domain/src/inbox.rs` (FR-001, FR-002, FR-006, FR-012, FR-017). Require the age policy on each question or follow-up.
 - [x] T051 [P] [US7] Add student notice/reply views, the self-enquiry action and authorized settings controls for age bands in `crates/app/src/api/inbox.rs`, `crates/app/src/web/inbox.rs` and `crates/app/templates/inbox/settings.html` (FR-017).
-- [ ] T052 [P] [US7] Wire student inbox, self-enquiries, policy-aware replies and settings in `android/app/src/main/java/com/manbitna/app/inbox/InboxScreen.kt`, `ThreadScreen.kt` and `InboxSettingsScreen.kt` (FR-017).
+- [x] T052 [P] [US7] Wire student inbox, self-enquiries, policy-aware replies and settings in `android/app/src/main/java/com/manbitna/app/inbox/InboxScreen.kt`, `ThreadScreen.kt` and `InboxSettingsScreen.kt` (FR-017).
 
 ## Phase 10 — Cross-cutting integration and release checks
 
@@ -168,6 +168,9 @@ catalogs or the demo template are integrated in order even when their other work
   004's offline register service worker is pending.
 - T035 and T039 cover reminders, recipient status and office duty settings locally.
   Their urgent call portions require T038 and the 004 contact-attempt service.
+- T040 implements Android status, reminder badges and duty controls. The dialer uses the
+  contract's authorized call response. T038 and T039 must land before the server offers calls.
 - T056 and T057 have locally verified Arabic rendering, exported strings, WebAssembly
   checks for both editions, adapter tests, recipient-size checks and product and demo
-  browser coverage. Android, field copy review and staging measurements remain open.
+  browser coverage. Both Android editions build and instrumentation compiles.
+  Device execution, field copy review and staging measurements remain open.

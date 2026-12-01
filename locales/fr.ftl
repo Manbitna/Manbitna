@@ -1939,3 +1939,15 @@ inbox-install = Installer l’application de l’école
 inbox-install-browser = Dans le menu du navigateur, choisissez Installer l’application ou Ajouter à l’écran d’accueil. Acceptez l’invitation ici pour ouvrir votre école.
 inbox-contact-guardian = Écrire en privé à un responsable
 inbox-family = Enfant et responsable
+
+inbox-request-failed = La demande dans la messagerie scolaire a échoué.
+inbox-corrected = Avis corrigé
+inbox-pin-format = Saisissez une date au format AAAA-MM-JJ.
+inbox-reload-draft = Charger la dernière version et conserver mes modifications
+inbox-settings-saved = Paramètres de la messagerie enregistrés
+inbox-thread-active = Conversation ouverte
+inbox-thread-unassigned = Non attribuée
+inbox-log-call = Consigner la tentative de contact et ouvrir le téléphone
+inbox-dialer-unavailable = Le clavier téléphonique est indisponible sur cet appareil.
+inbox-review-reference = Examiner une conversation privée par référence
+inbox-thread-reference = Référence de la conversation
