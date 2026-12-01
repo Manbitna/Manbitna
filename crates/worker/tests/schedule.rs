@@ -65,12 +65,12 @@ async fn daily_jobs_run_in_the_0200_tick_and_only_there() {
     assert!(run_jobs(&JOBS, &ctx, ordinary).await.is_empty());
     assert_eq!(count("SELECT count(*) FROM sign_in_codes").await, 1);
 
-    // The 02:00 tick runs all three, and each succeeds.
+    // The 02:00 tick runs all four, and each succeeds.
     let daily = base + 2 * 3_600_000;
     let ctx = JobContext { db, now_ms: daily };
     let results = run_jobs(&JOBS, &ctx, daily).await;
     let names: Vec<_> = results.iter().map(|(n, _)| *n).collect();
-    assert_eq!(names, vec!["email_quota_release", "sign_in_code_purge", "usage_daily"]);
+    assert_eq!(names, vec!["email_quota_release", "sign_in_code_purge", "usage_daily", "import_purge"]);
     for (name, result) in &results {
         assert!(result.is_ok(), "{name}: {result:?}");
     }

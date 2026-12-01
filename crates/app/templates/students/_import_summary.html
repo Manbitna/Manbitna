@@ -1,0 +1,15 @@
+{# The counts and the actions of the import preview (feature 002 T082), also served as the
+   out-of-band fragment a decision redraws. Variables: `tr`, `summary` (import::Summary), `oob`.
+   Confirming opens the dialog (#35) with the counts that will be created; it needs every flagged row
+   decided. Cancelling erases the uploaded data. #}
+{% import "components/feedback.html" as fb %}
+<div class="stack" id="import-summary"{% if oob %} hx-swap-oob="true"{% endif %}>
+  <p class="t-body">{{ summary.text }}</p>
+  {% if let Some(u) = summary.undecided %}<p class="t-small" role="status">{{ u }}</p>{% endif %}
+  <div class="cluster">
+    {% if summary.can_confirm %}{% call fb::dialog_open("import-confirm", tr.t("import-confirm-open"), "primary") %}{% endcall %}{% else %}<button type="button" class="btn" data-variant="primary" disabled>{{ tr.t("import-confirm-open") }}</button>{% endif %}
+    {% call fb::dialog_open("import-cancel", tr.t("import-cancel-open")) %}{% endcall %}
+  </div>
+  {% call fb::dialog("import-confirm", tr.t("import-confirm-title"), summary.confirm_body, tr.t("import-confirm-yes"), tr.t("action-back"), summary.confirm_action) %}{% endcall %}
+  {% call fb::dialog("import-cancel", tr.t("import-cancel-title"), tr.t("import-cancel-body"), tr.t("import-cancel-yes"), tr.t("action-back"), summary.cancel_action, false, "", "", true) %}{% endcall %}
+</div>

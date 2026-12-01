@@ -41,8 +41,9 @@ pub struct Job {
     pub run: JobFn,
 }
 
-/// The table. 001 registers the three daily jobs; 004's outbox sweep will add an every-tick row.
-pub static JOBS: [Job; 3] = [
+/// The table. 001 registers the three daily jobs, 002 adds `import_purge` (the 7-day purge of spreadsheet
+/// imports); 004's outbox sweep will add an every-tick row.
+pub static JOBS: [Job; 4] = [
     Job {
         name: "email_quota_release",
         cadence: Cadence::Daily,
@@ -57,6 +58,11 @@ pub static JOBS: [Job; 3] = [
         name: "usage_daily",
         cadence: Cadence::Daily,
         run: usage_daily,
+    },
+    Job {
+        name: "import_purge",
+        cadence: Cadence::Daily,
+        run: import_purge,
     },
 ];
 
@@ -119,6 +125,18 @@ fn usage_daily(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
     })
 }
 
+// ---------------------------------------------------------------------------------------------
+// The 002 job
+
+/// Cancels the spreadsheet imports left unconfirmed for 7 days and erases the payload of ended ones, in
+/// every active school (`app.purge_stale_imports`; research R10). Counts only in the log.
+fn import_purge(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
+    Box::pin(async move {
+        let handled = jobs::purge_stale_imports(&ctx.db, ctx.now_ms).await?;
+        Ok(format!("purged {handled} import batches"))
+    })
+}
+
 /// The day's free-tier figures the Worker can supply (research R14). The request, query and queue
 /// counts come from the Cloudflare analytics API and the email count from the provider; both need
 /// credentials that the deploy does not provision yet (no such secret in `.dev.vars.example`).
@@ -169,7 +187,7 @@ mod tests {
     }
 
     #[test]
-    fn the_table_registers_the_three_daily_jobs() {
+    fn the_table_registers_the_daily_jobs() {
         let names: Vec<_> = JOBS.iter().map(|j| (j.name, j.cadence)).collect();
         assert_eq!(
             names,
@@ -177,10 +195,12 @@ mod tests {
                 ("email_quota_release", Cadence::Daily),
                 ("sign_in_code_purge", Cadence::Daily),
                 ("usage_daily", Cadence::Daily),
+                ("import_purge", Cadence::Daily),
             ]
         );
         assert_eq!(due(&JOBS, at(3, 0)).count(), 0, "no daily job on an ordinary tick");
-        assert_eq!(due(&JOBS, at(2, 0)).count(), 3);
+        assert_eq!(due(&JOBS, at(2, 0)).count(), 4);
+        assert!(due(&JOBS, at(2, 0)).any(|j| j.name == "import_purge"), "the purge runs in the 02:00 UTC tick");
     }
 
     #[test]

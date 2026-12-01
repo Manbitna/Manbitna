@@ -1,0 +1,53 @@
+{# The rows of the import preview and of the outcome list (feature 002 T082), also served alone as the
+   htmx fragment of the filter and of a decision. Variables: `tr`, `rows` (RowsView). From 600 px a table
+   (#31: row number, student, status chip, notes, decision or outcome); below it the same data as list
+   rows, one per row, so a phone has no sideways scroll. Issues are sentences with a mark (never colour
+   alone); the proposal says what would be linked or created. No number or email is ever shown. #}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+<div id="import-rows" class="stack" aria-live="polite">
+{% if rows.rows.is_empty() %}
+{{ fb::empty(rows.empty_text) }}
+{% else %}
+<div class="table-wrap" tabindex="0" role="region" aria-label="{{ tr.t("import-rows-label") }}">
+  <table class="table">
+    <caption class="visually-hidden">{{ tr.t("import-rows-label") }}</caption>
+    <thead>
+      <tr>
+        <th scope="col" class="is-num">{{ tr.t("import-col-row") }}</th>
+        <th scope="col">{{ tr.t("import-col-student") }}</th>
+        <th scope="col">{{ tr.t("import-col-status") }}</th>
+        <th scope="col">{{ tr.t("import-col-issues") }}</th>
+        <th scope="col">{{ tr.t("import-col-decision") }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rows.rows %}
+      <tr id="row-{{ r.row_no }}">
+        <td class="is-num"><bdi class="ltr">{{ r.row_text }}</bdi></td>
+        <td>{{ r.name }}</td>
+        <td>{{ content::status("neutral", r.status_word) }}</td>
+        <td>{% include "students/_import_notes.html" %}</td>
+        <td>{% if rows.show_decisions && r.decidable %}{% let suffix = "" %}{% include "students/_import_decision.html" %}{% else if rows.show_outcome %}{{ r.outcome_word }}{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<ul class="rows table-list" aria-label="{{ tr.t("import-rows-label") }}">
+  {% for r in rows.rows %}
+  <li class="row" id="rowl-{{ r.row_no }}">
+    <div class="row-main">
+      <div class="row-text">
+        <span class="row-primary"><bdi class="ltr">{{ r.row_text }}</bdi> · {{ r.name }}</span>
+        <span class="row-secondary">{{ content::status("neutral", r.status_word) }}</span>
+        {% include "students/_import_notes.html" %}
+        {% if rows.show_decisions && r.decidable %}{% let suffix = "-l" %}{% include "students/_import_decision.html" %}{% else if rows.show_outcome %}<span class="row-secondary">{{ r.outcome_word }}</span>{% endif %}
+      </div>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if let Some(h) = rows.next_href %}<p><a class="btn" data-variant="secondary" href="{{ h }}">{{ tr.t("import-rows-more") }}</a></p>{% endif %}
+</div>

@@ -195,6 +195,7 @@ async fn index(
     let mut actions = Vec::new();
     if can_enrol {
         actions.push(HeaderAction { icon: "user-plus".into(), label: tr.t("students-new-title"), href: format!("{action}/new") });
+        actions.push(HeaderAction { icon: "upload".into(), label: tr.t("import-action"), href: format!("{action}/import") });
     }
     let statuses = vec![
         Choice::new("current", tr.t("students-filter-current")),

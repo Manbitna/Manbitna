@@ -2483,6 +2483,19 @@ body:has(.bottom-bar) .toast-region {
   padding: var(--mb-space-4);
   color: var(--mb-fg);
 }
+
+/* ---- The decision of a row: one small form per row, so it works without JavaScript ---- */
+.import-decision {
+  margin-block-start: var(--mb-space-2);
+}
+
+.import-decision .field-wrap {
+  min-inline-size: 10rem;
+}
+
+.preview-issues li + li {
+  margin-block-start: var(--mb-space-1);
+}
 }
 
 /* --- components/inputs.css --- */

@@ -40,6 +40,7 @@ pub mod forms;
 pub mod grants;
 pub mod groups;
 pub mod homes;
+pub mod imports;
 pub mod page;
 pub mod people;
 pub mod design;

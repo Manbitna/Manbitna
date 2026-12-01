@@ -1,6 +1,6 @@
 //! Web pages of the student and family records (feature 002; contracts/web-routes.md):
 //! the directory, the enrolment form, the student record and its tabs, the call sheet, guardians,
-//! duplicates and the import wizard. Templates are in `crates/app/templates/students/` and are
+//! duplicates and the import pages (`import`: user story 3). Templates are in `crates/app/templates/students/` and are
 //! composed from the 009 component macros.
 //!
 //! The pages are added by the tasks of the user stories: user story 1 has the enrolment form, the
@@ -16,6 +16,7 @@ pub mod common;
 pub mod directory;
 pub mod enrol;
 pub mod guardians;
+pub mod import;
 pub mod links;
 pub mod record;
 
@@ -27,4 +28,5 @@ pub fn routes() -> Router<Config> {
         .merge(enrol::routes())
         .merge(record::routes())
         .merge(links::routes())
+        .merge(import::routes())
 }

@@ -1,0 +1,68 @@
+{% extends "layouts/app.html" %}
+{# The import start page (feature 002 T082; web-routes.md "Import"; FR-013, FR-015; US3). The history
+   of the batches and the file picker (#41). The island `static/js/import.js` reads the chosen file on
+   the device (CSV in UTF-8 or Windows-1256, XLSX first sheet), suggests which column is which field
+   from the headings, lets the person confirm, then uploads canonical rows in chunks of 50 and
+   analyses them; the batch page is the preview. The mapping happens here, before the batch exists,
+   because creating a batch needs the date format and the row count. Components #8 select (the field
+   selects are the same markup with `data-map`), #13 date format, #22 list row, #33 banner, #37 empty
+   state, #41 file picker. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% import "components/actions.html" as actions %}
+{% block page_head %}<script src="/js/import.js" defer></script>{% endblock %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+<p class="t-body">{{ tr.t("import-intro") }}</p>
+{% if let Some(o) = open %}{{ fb::banner("info", o.banner, tr.t("import-open-resume"), o.href) }}{% endif %}
+
+<div class="stack" data-import data-base="{{ base }}"
+     data-msg-read="{{ text.read }}" data-msg-upload="{{ text.upload }}" data-msg-analyse="{{ text.analyse }}"
+     data-err-open="{{ text.err_open }}" data-err-large="{{ text.err_large }}"
+     data-err-unreadable="{{ text.err_unreadable }}" data-err-failed="{{ text.err_failed }}">
+  {% if open.is_none() %}
+  <section class="stack" aria-labelledby="file-h">
+    <h2 class="t-heading" id="file-h">{{ tr.t("import-file-label") }}</h2>
+    {% if !with_phone %}{{ fb::banner("info", tr.t("import-phone-ignored")) }}{% endif %}
+    {% call inputs::file_picker("import-file", tr.t("import-file-label"), ".csv,.xlsx", tr.t("import-file-choose"), tr.t("import-file-empty"), max_rows_help, 5242880, type_error, size_error) %}{% endcall %}
+    <p class="fmsg" data-kind="error" role="alert" data-import-error hidden></p>
+  </section>
+
+  <section class="stack" aria-labelledby="mapping-h" data-import-mapping hidden>
+    <h2 class="t-heading" id="mapping-h">{{ tr.t("import-mapping-title") }}</h2>
+    <p class="t-small">{{ tr.t("import-mapping-hint") }}</p>
+    <p class="t-small" role="status" data-import-status></p>
+    {% call inputs::select("date_format", tr.t("import-date-format-label"), date_formats, "auto") %}{% endcall %}
+    {% for g in groups %}
+    <details class="stack"{% if !g.folded %} open{% endif %}>
+      <summary class="t-heading">{{ g.title }}</summary>
+      {% for f in g.fields %}
+      <div class="field" data-kind="select">
+        <label class="field-label" for="map-{{ f.target }}">{{ f.label }}</label>
+        <span class="field-wrap select-wrap">
+          <select class="field-input" id="map-{{ f.target }}" data-map="{{ f.target }}"><option value="">{{ tr.t("import-mapping-none") }}</option></select>
+          <span class="select-chevron" aria-hidden="true">{% call actions::sym("chevron-down", "md") %}{% endcall %}</span>
+        </span>
+      </div>
+      {% endfor %}
+    </details>
+    {% endfor %}
+    <progress data-import-bar value="0" max="1" hidden></progress>
+    <button type="button" class="btn" data-variant="primary" data-import-start><span class="btn-label">{{ tr.t("import-start") }}</span></button>
+  </section>
+  {% endif %}
+</div>
+
+<section class="stack" aria-labelledby="history-h">
+  <h2 class="t-heading" id="history-h">{{ tr.t("import-history-title") }}</h2>
+  {% if history.is_empty() %}
+  {{ fb::empty(tr.t("import-history-empty"), "", "", "", "file") }}
+  {% else %}
+  <ul class="rows" aria-label="{{ tr.t("import-history-title") }}">
+    {% for h in history %}{{ content::row(h.file, h.secondary, h.href, "", "", h.counts, "neutral", h.status_word, true) }}{% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endblock %}
