@@ -1,0 +1,363 @@
+package com.manbitna.app.staff
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.manbitna.app.R
+import com.manbitna.app.api.AvailabilityWindow
+import com.manbitna.app.ui.components.BidiTimeText
+import com.manbitna.app.ui.components.MbAvatar
+import com.manbitna.app.ui.components.MbBanner
+import com.manbitna.app.ui.components.MbBannerKind
+import com.manbitna.app.ui.components.MbButton
+import com.manbitna.app.ui.components.MbButtonVariant
+import com.manbitna.app.ui.components.MbDetailRow
+import com.manbitna.app.ui.components.MbDetails
+import com.manbitna.app.ui.components.MbDialog
+import com.manbitna.app.ui.components.MbEmptyState
+import com.manbitna.app.ui.components.MbFieldKind
+import com.manbitna.app.ui.components.MbListRow
+import com.manbitna.app.ui.components.MbOption
+import com.manbitna.app.ui.components.MbSearchField
+import com.manbitna.app.ui.components.MbSectionHeader
+import com.manbitna.app.ui.components.MbSegmented
+import com.manbitna.app.ui.components.MbSelect
+import com.manbitna.app.ui.components.MbStatusChip
+import com.manbitna.app.ui.components.MbStatusKind
+import com.manbitna.app.ui.components.MbTextField
+import com.manbitna.app.ui.components.MbTopBar
+import com.manbitna.app.ui.components.weekdayStringRes
+import com.manbitna.app.ui.theme.LocalMbColors
+import com.manbitna.app.ui.theme.LocalMbSpacing
+import kotlinx.coroutines.launch
+
+/** US2 Staff directory screen with Arabic search, kind filter and add-staff form. */
+@Composable
+fun StaffDirectoryScreen(
+    vm: StaffViewModel,
+    onOpenStaff: (String) -> Unit,
+    onBack: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalMbColors.current
+    val space = LocalMbSpacing.current
+    val scope = rememberCoroutineScope()
+    var showAdd by remember { mutableStateOf(false) }
+
+    LaunchedEffect(vm) { vm.search() }
+
+    Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
+        MbTopBar(
+            title = stringResource(R.string.staff_title),
+            onBack = onBack,
+            backLabel = stringResource(R.string.action_back),
+            actions = {
+                MbButton(
+                    text = stringResource(R.string.staff_add),
+                    onClick = { showAdd = !showAdd },
+                    variant = MbButtonVariant.Quiet,
+                )
+            },
+        )
+
+        vm.problem?.let { p ->
+            MbBanner(
+                kind = MbBannerKind.Error,
+                text = p.title,
+                onClose = vm::clearProblem,
+                closeLabel = stringResource(R.string.action_close),
+                modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2),
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(space.s2),
+        ) {
+            MbSearchField(
+                query = vm.query,
+                onQueryChange = { q -> scope.launch { vm.search(q = q) } },
+                label = stringResource(R.string.staff_search_label),
+                loading = vm.loading,
+                modifier = Modifier.padding(horizontal = space.s4),
+            )
+
+            if (showAdd) {
+                AddStaffForm(
+                    vm = vm,
+                    onCreated = {
+                        showAdd = false
+                        onOpenStaff(it)
+                    },
+                )
+            }
+
+            if (vm.directory.isEmpty()) {
+                MbEmptyState(text = stringResource(R.string.staff_title))
+            } else {
+                vm.directory.forEach { member ->
+                    val kindLabel = stringResource(staffKindRes(member.kind))
+                    MbListRow(
+                        primary = member.name,
+                        secondary = listOfNotNull(kindLabel, member.title).joinToString(" · "),
+                        leading = { MbAvatar(name = member.name) },
+                        trailing = if (member.endsOn != null) {
+                            { MbStatusChip(MbStatusKind.Neutral, stringResource(R.string.staff_leaving_chip)) }
+                        } else null,
+                        onClick = { onOpenStaff(member.id) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddStaffForm(vm: StaffViewModel, onCreated: (String) -> Unit) {
+    val space = LocalMbSpacing.current
+    val scope = rememberCoroutineScope()
+    var nameAr by remember { mutableStateOf("") }
+    var kind by remember { mutableStateOf("regular") }
+    var title by remember { mutableStateOf("") }
+    var startsOn by remember { mutableStateOf("") }
+    var endsOn by remember { mutableStateOf("") }
+    val errors = vm.problem?.errors.orEmpty()
+
+    Column(
+        modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2),
+        verticalArrangement = Arrangement.spacedBy(space.s2),
+    ) {
+        MbSectionHeader(text = stringResource(R.string.staff_add_title))
+        MbTextField(nameAr, { nameAr = it }, label = stringResource(R.string.staff_person_new), error = errors["name_ar"])
+        MbSegmented(
+            options = listOf(
+                MbOption("regular", stringResource(R.string.staff_kind_regular)),
+                MbOption("occasional", stringResource(R.string.staff_kind_occasional)),
+                MbOption("external", stringResource(R.string.staff_kind_external)),
+            ),
+            selectedId = kind,
+            onSelect = { kind = it },
+        )
+        MbTextField(title, { title = it }, label = stringResource(R.string.staff_title_label))
+        MbTextField(startsOn, { startsOn = it }, label = stringResource(R.string.staff_starts_label), kind = MbFieldKind.Ltr, error = errors["starts_on"])
+        MbTextField(endsOn, { endsOn = it }, label = stringResource(R.string.staff_ends_label), kind = MbFieldKind.Ltr, error = errors["ends_on"])
+        MbButton(
+            text = stringResource(R.string.action_save),
+            onClick = {
+                scope.launch {
+                    val created = vm.createStaff(nameAr, kind, title.ifBlank { null }, startsOn, endsOn.ifBlank { null })
+                    if (created != null) onCreated(created.id)
+                }
+            },
+            loading = vm.loading,
+        )
+    }
+}
+
+/** US2 Staff detail screen: phone block ONLY when returned by API; weekly availability editor; end stint dialog. */
+@Composable
+fun StaffDetailScreen(
+    vm: StaffViewModel,
+    staffId: String? = null,
+    selfView: Boolean = false,
+    onBack: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalMbColors.current
+    val space = LocalMbSpacing.current
+    val scope = rememberCoroutineScope()
+    var endDialogOpen by remember { mutableStateOf(false) }
+    var endDate by remember { mutableStateOf("") }
+    var endReason by remember { mutableStateOf("") }
+    var newDay by remember { mutableStateOf("7") }
+    var newStart by remember { mutableStateOf("08:00") }
+    var newEnd by remember { mutableStateOf("12:00") }
+
+    LaunchedEffect(vm, staffId, selfView) {
+        if (selfView) vm.loadMyRecord() else if (staffId != null) vm.loadDetail(staffId)
+    }
+
+    val detail = vm.detail
+
+    Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
+        MbTopBar(
+            title = if (selfView) stringResource(R.string.staff_me_title) else (detail?.name ?: stringResource(R.string.staff_title)),
+            onBack = onBack,
+            backLabel = stringResource(R.string.action_back),
+            actions = if (!selfView && detail != null) {
+                {
+                    MbButton(
+                        text = stringResource(R.string.staff_end),
+                        onClick = { endDialogOpen = true },
+                        variant = MbButtonVariant.Danger,
+                    )
+                }
+            } else null,
+        )
+
+        vm.problem?.let { p ->
+            MbBanner(
+                kind = MbBannerKind.Error,
+                text = p.title,
+                onClose = vm::clearProblem,
+                closeLabel = stringResource(R.string.action_close),
+                modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2),
+            )
+        }
+
+        if (detail != null) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(bottom = space.s6),
+                verticalArrangement = Arrangement.spacedBy(space.s3),
+            ) {
+                val dates = if (detail.endsOn == null) {
+                    stringResource(R.string.staff_dates_open, detail.startsOn)
+                } else {
+                    stringResource(R.string.staff_dates_range, detail.startsOn, detail.endsOn)
+                }
+                MbDetails(
+                    rows = buildList {
+                        add(MbDetailRow(stringResource(R.string.staff_detail_kind), stringResource(staffKindRes(detail.kind))))
+                        detail.title?.let { add(MbDetailRow(stringResource(R.string.staff_detail_title), it)) }
+                        add(MbDetailRow(stringResource(R.string.staff_detail_dates), dates))
+                    },
+                    modifier = Modifier.padding(horizontal = space.s4),
+                )
+
+                // Phone block rendered ONLY when the API returned `contact` (FR-005).
+                detail.contact?.let { contact ->
+                    MbSectionHeader(text = stringResource(R.string.staff_contact))
+                    MbDetails(
+                        rows = listOf(
+                            MbDetailRow(
+                                label = stringResource(R.string.staff_contact_field),
+                                value = contact.phoneDisplay,
+                                ltrValue = true,
+                            ),
+                        ),
+                        modifier = Modifier.padding(horizontal = space.s4),
+                    )
+                }
+
+                MbSectionHeader(text = stringResource(R.string.staff_availability))
+                if (vm.draftAvailability.isEmpty()) {
+                    MbListRow(primary = stringResource(R.string.staff_availability_none), showDivider = false)
+                } else {
+                    vm.draftAvailability.forEachIndexed { idx, w ->
+                        MbListRow(
+                            primary = stringResource(weekdayStringRes(w.weekday)),
+                            trailing = {
+                                Row(horizontalArrangement = Arrangement.spacedBy(space.s2)) {
+                                    BidiTimeText("${w.startTime}–${w.endTime}")
+                                    if (!selfView) {
+                                        MbButton(
+                                            text = stringResource(R.string.action_close),
+                                            onClick = { vm.removeAvailabilityWindow(idx) },
+                                            variant = MbButtonVariant.Quiet,
+                                        )
+                                    }
+                                }
+                            },
+                        )
+                    }
+                }
+
+                if (!selfView) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = space.s4),
+                        verticalArrangement = Arrangement.spacedBy(space.s2),
+                    ) {
+                        MbSelect(
+                            options = listOf(7, 1, 2, 3, 4, 5, 6).map { MbOption(it.toString(), stringResource(weekdayStringRes(it))) },
+                            selectedId = newDay,
+                            onSelect = { newDay = it },
+                            label = stringResource(R.string.staff_availability_day),
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(space.s2),
+                        ) {
+                            MbTextField(
+                                value = newStart,
+                                onValueChange = { newStart = it },
+                                label = stringResource(R.string.staff_availability_from),
+                                kind = MbFieldKind.Time,
+                                modifier = Modifier.weight(1f),
+                            )
+                            MbTextField(
+                                value = newEnd,
+                                onValueChange = { newEnd = it },
+                                label = stringResource(R.string.staff_availability_to),
+                                kind = MbFieldKind.Time,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(space.s2)) {
+                            MbButton(
+                                text = stringResource(R.string.action_add),
+                                onClick = {
+                                    val dayInt = newDay.toIntOrNull() ?: 7
+                                    vm.addAvailabilityWindow(AvailabilityWindow(dayInt, newStart, newEnd))
+                                },
+                                variant = MbButtonVariant.Secondary,
+                            )
+                            MbButton(
+                                text = stringResource(R.string.staff_availability_save),
+                                onClick = { scope.launch { vm.saveAvailability() } },
+                                loading = vm.loading,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (endDialogOpen) {
+        MbDialog(
+            title = stringResource(R.string.staff_end_title),
+            body = stringResource(R.string.staff_end_body),
+            confirmLabel = stringResource(R.string.staff_end),
+            cancelLabel = stringResource(R.string.action_cancel),
+            destructive = true,
+            reasonRequired = true,
+            reason = endReason,
+            onReasonChange = { endReason = it },
+            onConfirm = {
+                scope.launch {
+                    if (vm.endStint(endDate.ifBlank { detail?.startsOn.orEmpty() }, endReason)) {
+                        endDialogOpen = false
+                        endReason = ""
+                    }
+                }
+            },
+            onDismiss = { endDialogOpen = false },
+        )
+    }
+}
+
+private fun staffKindRes(kind: String): Int = when (kind) {
+    "occasional" -> R.string.staff_kind_occasional
+    "external" -> R.string.staff_kind_external
+    else -> R.string.staff_kind_regular
+}

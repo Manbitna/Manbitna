@@ -25,6 +25,7 @@ chrono = { version = "0.4", default-features = false }
 # dev-dependencies, so `app`'s own tests, which use this crate as a library, are unaffected.
 [dev-dependencies]
 app = { path = "../../crates/app" }
+tokens = { path = "../../tools/tokens" }
 axum = { version = "0.8", default-features = false }
 tower = { version = "0.5", features = ["util"] }
 http-body-util = "0.1"

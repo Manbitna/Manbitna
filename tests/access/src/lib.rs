@@ -346,6 +346,11 @@ impl TestDb {
         migrate::connect_config(&self.app_config).await.expect("manbitna_app connection")
     }
 
+    /// Connection config for `manbitna_app` (used by the budget suite's wire-level round-trip counter).
+    pub fn app_config(&self) -> &Config {
+        &self.app_config
+    }
+
     /// Starts a session for the membership's account (as the owner) and runs
     /// `app.begin_request` for it on `app`, the way the application does. Panics if refused.
     pub async fn act_as<'a>(&self, app: &'a mut Client, membership: Uuid) -> Request<'a> {
