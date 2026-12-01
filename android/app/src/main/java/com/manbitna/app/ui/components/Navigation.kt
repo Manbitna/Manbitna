@@ -1,0 +1,545 @@
+package com.manbitna.app.ui.components
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.manbitna.app.R
+import com.manbitna.app.ui.theme.LocalMbColors
+import com.manbitna.app.ui.theme.LocalMbSpacing
+import com.manbitna.app.ui.theme.LocalMbType
+import com.manbitna.app.ui.theme.MbPalette
+import com.manbitna.app.ui.theme.MbTokens
+
+enum class MbSchoolHeaderVariant {
+    Full,
+    Compact,
+}
+
+/** #16 School header · ترويسة المدرسة. */
+@Composable
+fun MbSchoolHeader(
+    schoolName: String,
+    roleAndPerson: String,
+    onSwitch: () -> Unit,
+    modifier: Modifier = Modifier,
+    variant: MbSchoolHeaderVariant = MbSchoolHeaderVariant.Full,
+    switchLabel: String = "تبديل الحساب",
+    hasLogo: Boolean = false,
+    logoContent: (@Composable () -> Unit)? = null,
+    actions: (@Composable () -> Unit)? = null,
+) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(if (pressed) colors.surface else colors.bg)
+            .padding(horizontal = space.s4, vertical = space.s2),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(space.s3),
+    ) {
+        if (hasLogo && logoContent != null) {
+            MbMark(kind = MbMarkKind.Logo, size = if (variant == MbSchoolHeaderVariant.Compact) 28.dp else 36.dp, logoContent = logoContent)
+        } else {
+            MbMark(kind = MbMarkKind.School, size = if (variant == MbSchoolHeaderVariant.Compact) 28.dp else 36.dp)
+        }
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .defaultMinSize(minHeight = space.touchTarget)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onSwitch,
+                )
+                .semantics {
+                    contentDescription = "$schoolName · $switchLabel"
+                },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(space.s2),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                BasicText(
+                    text = schoolName,
+                    style = type.bodyStrong.copy(color = colors.fg),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (variant == MbSchoolHeaderVariant.Full && roleAndPerson.isNotEmpty()) {
+                    BasicText(
+                        text = roleAndPerson,
+                        style = type.small.copy(color = colors.fg2),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Icon(
+                painter = painterResource(R.drawable.ic_chevron_down),
+                contentDescription = null,
+                tint = colors.fg2,
+                modifier = Modifier.size(MbTokens.Size.iconMd),
+            )
+        }
+        if (actions != null) {
+            actions()
+        }
+    }
+}
+
+data class MbMembershipItem(
+    val id: String,
+    val schoolName: String,
+    val roleLabel: String,
+    val personName: String,
+    val palette: MbPalette? = null,
+    val current: Boolean = false,
+)
+
+/** #17 Context switcher · تبديل السياق. */
+@Composable
+fun MbContextSwitcher(
+    memberships: List<MbMembershipItem>,
+    onSelect: (MbMembershipItem) -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    title: String = "تبديل المدرسة أو الدور",
+    onAccount: (() -> Unit)? = null,
+    onSignOut: (() -> Unit)? = null,
+    accountLabel: String = "حسابي",
+    signOutLabel: String = "تسجيل الخروج",
+    endorsement: String = "بدعم من منبتنا",
+) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+
+    MbBottomSheet(
+        onDismiss = onDismiss,
+        title = title,
+        modifier = modifier,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            memberships.forEach { m ->
+                MbListRow(
+                    primary = m.schoolName,
+                    secondary = "${m.roleLabel} · ${m.personName}",
+                    selected = m.current,
+                    leading = {
+                        MbMark(kind = MbMarkKind.School, size = 28.dp, palette = m.palette)
+                    },
+                    trailing = if (m.current) {
+                        {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_check),
+                                contentDescription = "الحالي",
+                                tint = colors.mainText,
+                                modifier = Modifier.size(MbTokens.Size.iconMd),
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                    onClick = { onSelect(m) },
+                )
+            }
+            if (onAccount != null) {
+                MbListRow(
+                    primary = accountLabel,
+                    leading = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_user),
+                            contentDescription = null,
+                            tint = colors.fg2,
+                            modifier = Modifier.size(MbTokens.Size.iconMd),
+                        )
+                    },
+                    onClick = onAccount,
+                )
+            }
+            if (onSignOut != null) {
+                MbListRow(
+                    primary = signOutLabel,
+                    leading = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_log_out),
+                            contentDescription = null,
+                            tint = colors.fg2,
+                            modifier = Modifier.size(MbTokens.Size.iconMd),
+                        )
+                    },
+                    showDivider = false,
+                    onClick = onSignOut,
+                )
+            }
+            BasicText(
+                text = endorsement,
+                style = type.caption.copy(color = colors.fg2),
+                modifier = Modifier.padding(horizontal = space.s4, vertical = space.s3),
+            )
+        }
+    }
+}
+
+data class MbTabItem(
+    val id: String,
+    val label: String,
+    val badgeCount: Int? = null,
+)
+
+/** #18 Tabs · تبويبات. Horizontal scrolling, never wraps, 2 dp main underline on selected. */
+@Composable
+fun MbTabs(
+    tabs: List<MbTabItem>,
+    selectedId: String,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+
+    Column(modifier = modifier.fillMaxWidth().background(colors.bg)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+        ) {
+            tabs.forEach { tab ->
+                val isSelected = tab.id == selectedId
+                Column(
+                    modifier = Modifier
+                        .width(IntrinsicSize.Max)
+                        .defaultMinSize(minWidth = space.touchTarget, minHeight = space.touchTarget)
+                        .clickable(role = Role.Tab) { onSelect(tab.id) }
+                        .semantics { selected = isSelected },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = space.s4, vertical = space.s3),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(space.s2),
+                    ) {
+                        BasicText(
+                            text = tab.label,
+                            maxLines = 1,
+                            style = type.body.copy(
+                                color = if (isSelected) colors.fg else colors.fg2,
+                                fontWeight = if (isSelected) FontWeight(600) else FontWeight(400),
+                            ),
+                        )
+                        if (tab.badgeCount != null && tab.badgeCount > 0) {
+                            MbBadge(count = tab.badgeCount)
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(MbTokens.Size.tabIndicator)
+                            .background(if (isSelected) colors.main else Color.Transparent),
+                    )
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(space.hair)
+                .background(colors.line),
+        )
+    }
+}
+
+data class MbNavItem(
+    val id: String,
+    val label: String,
+    @DrawableRes val icon: Int,
+    val badgeCount: Int? = null,
+    val badgeDescription: String? = null,
+)
+
+/** #19 Bottom tab bar · شريط التنقل السفلي. 3–5 destinations, 2 dp top main indicator. */
+@Composable
+fun MbBottomBar(
+    items: List<MbNavItem>,
+    selectedId: String,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(colors.bg)
+            .navigationBarsPadding(),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(space.hair)
+                .background(colors.line),
+        )
+        Row(modifier = Modifier.fillMaxWidth()) {
+            items.forEach { item ->
+                val isSelected = item.id == selectedId
+                val itemColor = if (isSelected) colors.fg else colors.fg2
+                val a11yName = item.badgeDescription ?: if (item.badgeCount != null && item.badgeCount > 0) {
+                    "${item.label}، ${item.badgeCount} غير مقروءة"
+                } else {
+                    item.label
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 56.dp)
+                        .clickable(role = Role.Tab) { onSelect(item.id) }
+                        .semantics(mergeDescendants = true) {
+                            selected = isSelected
+                            contentDescription = a11yName
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(MbTokens.Size.tabIndicator)
+                            .background(if (isSelected) colors.main else Color.Transparent),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Box {
+                        Icon(
+                            painter = painterResource(item.icon),
+                            contentDescription = null,
+                            tint = itemColor,
+                            modifier = Modifier.size(MbTokens.Size.iconLg),
+                        )
+                        if (item.badgeCount != null && item.badgeCount > 0) {
+                            Box(
+                                modifier = Modifier.align(Alignment.TopEnd),
+                            ) {
+                                MbBadge(count = item.badgeCount)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    BasicText(
+                        text = item.label,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = type.caption.copy(color = itemColor),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                }
+            }
+        }
+    }
+}
+
+/** #20 Side navigation · القائمة الجانبية (tablets, 248 dp wide on surface). */
+@Composable
+fun MbNavigationRail(
+    schoolName: String,
+    items: List<MbNavItem>,
+    selectedId: String,
+    onSelect: (String) -> Unit,
+    onSwitchSchool: () -> Unit,
+    modifier: Modifier = Modifier,
+    footerItems: List<MbNavItem> = emptyList(),
+    endorsement: String = "بدعم من منبتنا",
+) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+
+    Column(
+        modifier = modifier
+            .width(248.dp)
+            .fillMaxHeight()
+            .background(colors.surface)
+            .padding(vertical = space.s3),
+    ) {
+        MbSchoolHeader(
+            schoolName = schoolName,
+            roleAndPerson = "",
+            onSwitch = onSwitchSchool,
+            variant = MbSchoolHeaderVariant.Compact,
+        )
+        Spacer(Modifier.height(space.s2))
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            items.forEach { item ->
+                RailItem(item = item, isSelected = item.id == selectedId, onClick = { onSelect(item.id) })
+            }
+        }
+        footerItems.forEach { item ->
+            RailItem(item = item, isSelected = item.id == selectedId, onClick = { onSelect(item.id) })
+        }
+        BasicText(
+            text = endorsement,
+            style = type.caption.copy(color = colors.fg2),
+            modifier = Modifier.padding(horizontal = space.s4, vertical = space.s3),
+        )
+    }
+}
+
+@Composable
+private fun RailItem(item: MbNavItem, isSelected: Boolean, onClick: () -> Unit) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = space.touchTarget)
+            .background(if (isSelected) colors.bg else Color.Transparent)
+            .clickable(role = Role.Tab, onClick = onClick)
+            .semantics(mergeDescendants = true) { selected = isSelected },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(MbTokens.Size.tabIndicator)
+                .height(space.touchTarget)
+                .background(if (isSelected) colors.main else Color.Transparent),
+        )
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = space.s3, vertical = space.s2),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(space.s3),
+        ) {
+            Icon(
+                painter = painterResource(item.icon),
+                contentDescription = null,
+                tint = if (isSelected) colors.fg else colors.fg2,
+                modifier = Modifier.size(MbTokens.Size.iconMd),
+            )
+            BasicText(
+                text = item.label,
+                modifier = Modifier.weight(1f),
+                style = type.body.copy(
+                    color = if (isSelected) colors.fg else colors.fg2,
+                    fontWeight = if (isSelected) FontWeight(600) else FontWeight(400),
+                ),
+            )
+            if (item.badgeCount != null && item.badgeCount > 0) {
+                MbBadge(count = item.badgeCount)
+            }
+        }
+    }
+}
+
+/** #21 Page header · رأس الصفحة. */
+@Composable
+fun MbTopBar(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    home: Boolean = false,
+    onBack: (() -> Unit)? = null,
+    backLabel: String = "رجوع",
+    scrolled: Boolean = false,
+    actions: (@Composable () -> Unit)? = null,
+) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+
+    Column(modifier = modifier.fillMaxWidth().background(colors.bg)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 56.dp)
+                .padding(horizontal = space.s2, vertical = space.s2),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(space.s2),
+        ) {
+            if (onBack != null) {
+                MbIconButton(
+                    icon = R.drawable.ic_arrow_left,
+                    contentDescription = backLabel,
+                    onClick = onBack,
+                )
+            } else {
+                Spacer(Modifier.width(space.s2))
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                BasicText(
+                    text = title,
+                    style = (if (home) type.display else type.title).copy(color = colors.fg),
+                    modifier = Modifier.semantics { heading() },
+                )
+                if (!subtitle.isNullOrEmpty()) {
+                    BasicText(
+                        text = subtitle,
+                        style = type.small.copy(color = colors.fg2),
+                    )
+                }
+            }
+            if (actions != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(space.s1),
+                ) {
+                    actions()
+                }
+            }
+        }
+        if (scrolled) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(space.hair)
+                    .background(colors.line),
+            )
+        }
+    }
+}

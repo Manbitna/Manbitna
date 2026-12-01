@@ -1,0 +1,257 @@
+package com.manbitna.app.ui.components
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import com.manbitna.app.ui.theme.LocalMbColors
+import com.manbitna.app.ui.theme.LocalMbSpacing
+import com.manbitna.app.ui.theme.LocalMbType
+import com.manbitna.app.ui.theme.MbTokens
+
+enum class MbButtonVariant {
+    Primary,
+    Secondary,
+    Quiet,
+    Danger,
+    DangerFill,
+}
+
+enum class MbButtonSize {
+    Default,
+    Wide,
+}
+
+/** #1 Button · زر. */
+@Composable
+fun MbButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    variant: MbButtonVariant = MbButtonVariant.Primary,
+    @DrawableRes icon: Int? = null,
+    size: MbButtonSize = MbButtonSize.Default,
+    loading: Boolean = false,
+    enabled: Boolean = true,
+) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val interactive = enabled && !loading
+    val shape = RoundedCornerShape(MbTokens.Radius.control)
+
+    val bg = when {
+        !enabled -> colors.surface
+        variant == MbButtonVariant.Primary -> if (pressed) colors.mainPressed else colors.main
+        variant == MbButtonVariant.DangerFill -> colors.absent
+        variant == MbButtonVariant.Quiet -> if (pressed) colors.surface else Color.Transparent
+        else -> if (pressed) colors.surface else colors.bg
+    }
+    val fg = when {
+        !enabled -> colors.stone
+        variant == MbButtonVariant.Primary -> colors.onMain
+        variant == MbButtonVariant.DangerFill -> colors.onStatus
+        variant == MbButtonVariant.Quiet -> colors.mainText
+        variant == MbButtonVariant.Danger -> colors.absent
+        else -> colors.fg
+    }
+    val borderColor = when {
+        !enabled -> Color.Transparent
+        variant == MbButtonVariant.Secondary -> colors.fg
+        variant == MbButtonVariant.Danger -> colors.absent
+        else -> Color.Transparent
+    }
+
+    val minHeight = if (size == MbButtonSize.Wide) space.controlLg else space.control
+    val sizeMod = if (size == MbButtonSize.Wide) {
+        modifier.fillMaxWidth().defaultMinSize(minHeight = minHeight)
+    } else {
+        modifier.defaultMinSize(minWidth = space.touchTarget, minHeight = minHeight)
+    }
+
+    Row(
+        modifier = sizeMod
+            .clip(shape)
+            .background(bg)
+            .then(
+                if (borderColor != Color.Transparent) {
+                    Modifier.border(space.hair, borderColor, shape)
+                } else {
+                    Modifier
+                },
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = interactive,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .semantics {
+                if (loading) stateDescription = "جارٍ التحميل"
+            }
+            .padding(horizontal = space.s4, vertical = space.s2),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(space.s2, Alignment.CenterHorizontally),
+    ) {
+        if (loading) {
+            MbSpinner(size = MbTokens.Size.iconMd, color = fg)
+        } else if (icon != null) {
+            Icon(
+                painter = painterResource(icon),
+                contentDescription = null,
+                tint = fg,
+                modifier = Modifier.size(MbTokens.Size.iconMd),
+            )
+        }
+        BasicText(
+            text = text,
+            style = type.bodyStrong.copy(
+                color = fg,
+                textDecoration = if (variant == MbButtonVariant.Quiet && pressed) {
+                    TextDecoration.Underline
+                } else {
+                    TextDecoration.None
+                },
+            ),
+        )
+    }
+}
+
+enum class MbIconButtonVariant {
+    Plain,
+    OnMain,
+}
+
+/** #2 Icon button · زر أيقونة. 48 dp square target; mandatory Arabic contentDescription. */
+@Composable
+fun MbIconButton(
+    @DrawableRes icon: Int,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    variant: MbIconButtonVariant = MbIconButtonVariant.Plain,
+    badgeCount: Int? = null,
+    showBadgeDot: Boolean = false,
+    enabled: Boolean = true,
+) {
+    val colors = LocalMbColors.current
+    val space = LocalMbSpacing.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+
+    val tint = when {
+        !enabled -> colors.stone
+        variant == MbIconButtonVariant.OnMain -> colors.onMain
+        else -> colors.fg
+    }
+    val bg = if (pressed && enabled) colors.surface else Color.Transparent
+
+    Box(
+        modifier = modifier
+            .size(space.touchTarget)
+            .clip(CircleShape)
+            .background(bg)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .semantics {
+                this.contentDescription = contentDescription
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(MbTokens.Size.iconLg),
+        )
+        if (badgeCount != null && badgeCount > 0) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 4.dp, end = 4.dp),
+            ) {
+                MbBadge(count = badgeCount)
+            }
+        } else if (showBadgeDot) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 8.dp, end = 8.dp),
+            ) {
+                MbBadge(count = null)
+            }
+        }
+    }
+}
+
+/** #3 Link · رابط. */
+@Composable
+fun MbLink(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+
+    Box(
+        modifier = modifier
+            .defaultMinSize(minWidth = space.touchTarget, minHeight = space.touchTarget)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(horizontal = space.s1),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        BasicText(
+            text = text,
+            style = type.body.copy(
+                color = if (!enabled) colors.stone else if (pressed) colors.mainPressed else colors.mainText,
+                textDecoration = TextDecoration.Underline,
+            ),
+        )
+    }
+}

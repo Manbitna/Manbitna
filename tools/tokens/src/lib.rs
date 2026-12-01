@@ -18,6 +18,7 @@ pub mod gen_kotlin;
 pub mod gen_rust;
 pub mod model;
 pub mod outputs;
+pub mod parity;
 pub mod schema;
 
 use std::path::{Path, PathBuf};

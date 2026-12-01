@@ -1,0 +1,475 @@
+package com.manbitna.app.ui.components
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import com.manbitna.app.R
+import com.manbitna.app.ui.theme.LocalMbColors
+import com.manbitna.app.ui.theme.LocalMbSpacing
+import com.manbitna.app.ui.theme.LocalMbType
+import com.manbitna.app.ui.theme.MbTokens
+
+/** #22 List row · سطر قائمة. */
+@Composable
+fun MbListRow(
+    primary: String,
+    modifier: Modifier = Modifier,
+    secondary: String? = null,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    selected: Boolean = false,
+    enabled: Boolean = true,
+    showDivider: Boolean = true,
+    onClick: (() -> Unit)? = null,
+) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+
+    val bg = when {
+        selected -> colors.mainTint
+        pressed && onClick != null && enabled -> colors.surface
+        else -> colors.bg
+    }
+    val minHeight = if (secondary.isNullOrEmpty()) 56.dp else 72.dp
+
+    Column(modifier = modifier.fillMaxWidth().background(bg)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = minHeight)
+                .then(
+                    if (onClick != null) {
+                        Modifier.clickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            enabled = enabled,
+                            role = Role.Button,
+                            onClick = onClick,
+                        )
+                    } else {
+                        Modifier
+                    },
+                )
+                .semantics {
+                    if (selected) this.selected = true
+                }
+                .padding(horizontal = space.s4, vertical = space.s3),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(space.s3),
+        ) {
+            if (leading != null) {
+                leading()
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                BasicText(
+                    text = primary,
+                    style = type.bodyStrong.copy(color = if (enabled) colors.fg else colors.stone),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!secondary.isNullOrEmpty()) {
+                    BasicText(
+                        text = secondary,
+                        style = type.small.copy(color = if (enabled) colors.fg2 else colors.stone),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            if (trailing != null) {
+                trailing()
+            }
+        }
+        if (showDivider) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = space.s4)
+                    .height(space.hair)
+                    .background(colors.line),
+            )
+        }
+    }
+}
+
+/** #23 Section header · عنوان قسم. */
+@Composable
+fun MbSectionHeader(
+    text: String,
+    modifier: Modifier = Modifier,
+    count: String? = null,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+    val title = if (count.isNullOrEmpty()) text else "$text · $count"
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = space.s4, vertical = space.s2),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        BasicText(
+            text = title,
+            style = type.caption.copy(color = colors.fg2),
+            modifier = Modifier.semantics { heading() },
+        )
+        if (!actionLabel.isNullOrEmpty() && onAction != null) {
+            MbButton(
+                text = actionLabel,
+                onClick = onAction,
+                variant = MbButtonVariant.Quiet,
+            )
+        }
+    }
+}
+
+enum class MbStatusKind {
+    Present,
+    Absent,
+    Late,
+    Excused,
+    Unmarked,
+    Neutral,
+}
+
+@DrawableRes
+internal fun statusIconRes(kind: MbStatusKind): Int = when (kind) {
+    MbStatusKind.Present -> R.drawable.ic_check
+    MbStatusKind.Absent -> R.drawable.ic_x
+    MbStatusKind.Late -> R.drawable.ic_clock
+    MbStatusKind.Excused -> R.drawable.ic_circle_minus
+    MbStatusKind.Unmarked -> R.drawable.ic_circle_dashed
+    MbStatusKind.Neutral -> R.drawable.ic_info
+}
+
+/** #24 Status chip · وسم الحالة. Never colour without word; unmarked text uses fg2. */
+@Composable
+fun MbStatusChip(
+    kind: MbStatusKind,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val shape = RoundedCornerShape(MbTokens.Radius.pill)
+
+    val strokeColor = when (kind) {
+        MbStatusKind.Present -> colors.present
+        MbStatusKind.Absent -> colors.absent
+        MbStatusKind.Late -> colors.late
+        MbStatusKind.Excused -> colors.excused
+        MbStatusKind.Unmarked -> colors.unmarked
+        MbStatusKind.Neutral -> colors.fg2
+    }
+    val textColor = if (kind == MbStatusKind.Unmarked) colors.fg2 else strokeColor
+
+    Row(
+        modifier = modifier
+            .clip(shape)
+            .background(colors.bg)
+            .border(MbTokens.Size.hair, strokeColor, shape)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(
+            painter = painterResource(statusIconRes(kind)),
+            contentDescription = null,
+            tint = strokeColor,
+            modifier = Modifier.size(13.dp),
+        )
+        BasicText(
+            text = label,
+            style = type.caption.copy(color = textColor),
+        )
+    }
+}
+
+/** #25 Count badge · عدّاد. Count pill in main/onMain ("99+" cap), or 8 dp secondUi dot. */
+@Composable
+fun MbBadge(
+    count: Int? = null,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    if (count == null) {
+        Box(
+            modifier = modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(colors.secondUi),
+        )
+    } else {
+        val text = if (count > 99) "99+" else count.toString()
+        Box(
+            modifier = modifier
+                .defaultMinSize(minWidth = 18.dp, minHeight = 18.dp)
+                .clip(RoundedCornerShape(MbTokens.Radius.pill))
+                .background(colors.main)
+                .padding(horizontal = 5.dp, vertical = 1.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            BasicText(
+                text = text,
+                style = type.caption.copy(
+                    color = colors.onMain,
+                    fontFeatureSettings = "tnum",
+                ),
+            )
+        }
+    }
+}
+
+/** #26 Person avatar · صورة الشخص. Initials only (no photos in pilot). */
+@Composable
+fun MbAvatar(
+    name: String,
+    modifier: Modifier = Modifier,
+    size: Dp = 40.dp,
+) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val initial = name.trim().firstOrNull()?.toString() ?: "؟"
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(colors.surface)
+            .border(MbTokens.Size.hair, colors.line, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        BasicText(
+            text = initial,
+            style = type.bodyStrong.copy(color = colors.fg2),
+        )
+    }
+}
+
+data class MbDetailRow(
+    val label: String,
+    val value: String,
+    val ltrValue: Boolean = false,
+)
+
+/** #30 Details list · بيانات. */
+@Composable
+fun MbDetails(
+    rows: List<MbDetailRow>,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+    Column(modifier = modifier.fillMaxWidth()) {
+        rows.forEachIndexed { idx, row ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = space.s2),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                BasicText(
+                    text = row.label,
+                    style = type.small.copy(color = colors.fg2),
+                )
+                if (row.ltrValue) {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        BasicText(
+                            text = row.value,
+                            style = type.body.copy(
+                                color = colors.fg,
+                                fontFeatureSettings = "tnum",
+                            ),
+                        )
+                    }
+                } else {
+                    BasicText(
+                        text = row.value,
+                        style = type.body.copy(color = colors.fg),
+                    )
+                }
+            }
+            if (idx < rows.lastIndex) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(space.hair)
+                        .background(colors.line),
+                )
+            }
+        }
+    }
+}
+
+enum class MbSortDirection {
+    None,
+    Ascending,
+    Descending,
+}
+
+data class MbTableColumn(
+    val key: String,
+    val label: String,
+    val width: Dp = 140.dp,
+    val numeric: Boolean = false,
+    val sortable: Boolean = false,
+)
+
+/** #31 Data table · جدول (read-only for tablets; phones use MbListRow). */
+@Composable
+fun MbTable(
+    columns: List<MbTableColumn>,
+    rows: List<List<String>>,
+    modifier: Modifier = Modifier,
+    sortColumn: String? = null,
+    sortDirection: MbSortDirection = MbSortDirection.None,
+    onSort: ((String) -> Unit)? = null,
+    loading: Boolean = false,
+    emptyText: String = "لا توجد بيانات",
+) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+
+    if (loading) {
+        MbSkeleton(rows = 4, modifier = modifier)
+        return
+    }
+    if (rows.isEmpty()) {
+        MbEmptyState(text = emptyText, modifier = modifier)
+        return
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .border(space.hair, colors.line, RoundedCornerShape(MbTokens.Radius.control)),
+    ) {
+        Row(
+            modifier = Modifier
+                .background(colors.surface)
+                .defaultMinSize(minHeight = 44.dp)
+                .padding(horizontal = space.s3, vertical = space.s2),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            columns.forEach { col ->
+                val isSorted = sortColumn == col.key && sortDirection != MbSortDirection.None
+                val sortIcon = when {
+                    !isSorted -> R.drawable.ic_arrow_up_down
+                    sortDirection == MbSortDirection.Ascending -> R.drawable.ic_arrow_up
+                    else -> R.drawable.ic_arrow_down
+                }
+                Row(
+                    modifier = Modifier
+                        .width(col.width)
+                        .then(
+                            if (col.sortable && onSort != null) {
+                                Modifier.clickable(role = Role.Button) { onSort(col.key) }
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .padding(horizontal = space.s2, vertical = space.s1),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = if (col.numeric) Arrangement.End else Arrangement.Start,
+                ) {
+                    BasicText(
+                        text = col.label,
+                        style = type.caption.copy(color = if (isSorted) colors.fg else colors.fg2),
+                    )
+                    if (col.sortable) {
+                        Spacer(Modifier.width(4.dp))
+                        Icon(
+                            painter = painterResource(sortIcon),
+                            contentDescription = null,
+                            tint = if (isSorted) colors.fg else colors.stone,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                }
+            }
+        }
+        rows.forEach { row ->
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(space.hair)
+                    .background(colors.line),
+            )
+            Row(
+                modifier = Modifier
+                    .background(colors.bg)
+                    .defaultMinSize(minHeight = 44.dp)
+                    .padding(horizontal = space.s3, vertical = space.s2),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                columns.forEachIndexed { i, col ->
+                    val cell = row.getOrElse(i) { "" }
+                    BasicText(
+                        text = cell,
+                        style = type.body.copy(
+                            color = colors.fg,
+                            textAlign = if (col.numeric) TextAlign.End else TextAlign.Start,
+                            fontFeatureSettings = if (col.numeric) "tnum" else null,
+                        ),
+                        modifier = Modifier
+                            .width(col.width)
+                            .padding(horizontal = space.s2),
+                    )
+                }
+            }
+        }
+    }
+}

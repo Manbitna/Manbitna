@@ -14,7 +14,7 @@
       "name": "Design system and brand",
       "phase": "Build",
       "pilot": true,
-      "note": "Web done; Android screens wait for the SDK"
+      "note": "Web and Android components, parity checker, Paparazzi and Playwright suites done; manual TalkBack, Arabic review and founder snapshot republish left"
     },
     {
       "num": "002",

@@ -13,7 +13,7 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: tokens <check [--previous FILE] | derive | build | verify | budget> [--root DIR]";
+const USAGE: &str = "usage: tokens <check [--previous FILE] | derive | build | verify | budget | parity> [--root DIR]";
 
 struct Args {
     command: String,
@@ -111,6 +111,18 @@ fn run() -> Result<bool, String> {
                 Ok(true)
             } else {
                 println!("\ntokens budget: {over} figures OVER budget");
+                Ok(false)
+            }
+        }
+        "parity" => {
+            let report = tokens::parity::check_parity(&root)?;
+            print!("{}", report.render());
+            let missing = report.failures().len();
+            if missing == 0 {
+                println!("\ntokens parity: all {} contract components present on web and Android", report.rows.len());
+                Ok(true)
+            } else {
+                println!("\ntokens parity: {missing} of {} components have parity gaps", report.rows.len());
                 Ok(false)
             }
         }
