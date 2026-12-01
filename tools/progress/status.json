@@ -30,7 +30,7 @@
       "name": "Staff, groups and weekly timetable",
       "phase": "Build",
       "pilot": true,
-      "note": "All six stories built on the web; polish and staging measurements left"
+      "note": "Web and local polish done (budget suite, i18n check, V1–V26 green); staging CPU, Arabic review and Android wait"
     },
     {
       "num": "004",
