@@ -39,6 +39,11 @@ instructions in `.claude/skills/speckit-*/SKILL.md`.
   `APP_CALLABLE_FUNCTIONS` allowlist test in the same change.
 - Money is integer amounts in a ledger; teacher pay is independent of tuition.
 - Fictional data only in the repo, tests, demos and screenshots. No secrets in the repo.
+- A feature that adds school data adds its demo data in `tools/seed/src/demo/` in the same change;
+  the template coverage test (`tests/access/tests/demo_template.rs`) enforces it. A feature that adds
+  a way to send something out of the product (an email, a push, an alert) gives the demo build its own
+  implementation of that port, which stores the message in the demo mailbox; no demo build wires a
+  real sender (`crates/app/tests/demo_mailbox.rs`).
 - Stack: Rust on Cloudflare Workers (web pages rendered server-side: Askama + htmx), Postgres
   on Neon, native Android app (Kotlin, Jetpack Compose); iOS deferred.
 - All infrastructure is code: OpenTofu in `infra/`, applied from CI. Never change anything by

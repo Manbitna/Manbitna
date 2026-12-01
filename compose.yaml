@@ -1,0 +1,55 @@
+# The local demo (feature 010 US3; research R10): the demo school on any computer with Docker, with one command.
+#
+#   docker compose up --build        # first time about 8 minutes, then about a minute
+#   open http://localhost:8787       # pick a role
+#   docker compose down              # every start is fresh: there is no volume
+#
+# MANBITNA_PORT changes the port (`MANBITNA_PORT=8788 docker compose up`). Nothing needs the internet once
+# the images are built.
+
+name: manbitna-demo
+
+services:
+  # A throwaway PostgreSQL. Trust authentication, because it is reachable only from the app, over the
+  # internal network below: it publishes no port, and its data lives in memory (no volume), so every
+  # start begins from an empty database.
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      # Over TCP on purpose: during its first start the image runs a temporary server that listens only
+      # on its socket, and the app must not start before the real one.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    networks:
+      - internal
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL_OWNER: postgres://postgres@db:5432/postgres?sslmode=disable
+      # The app runs as the unprivileged role every deployment uses; it can reach one school at a time.
+      DATABASE_URL_APP: postgres://manbitna_app@db:5432/postgres?sslmode=disable
+      DB_HOST: db
+      DB_PORT: "5432"
+      MANBITNA_PORT: ${MANBITNA_PORT:-8787}
+    ports:
+      # The same port inside and outside, so the links the demo writes (the invitations in its mailbox)
+      # point where the browser can reach them.
+      - "${MANBITNA_PORT:-8787}:${MANBITNA_PORT:-8787}"
+    networks:
+      - internal
+      - default
+
+networks:
+  # No route out: the database can talk only to the app.
+  internal:
+    internal: true

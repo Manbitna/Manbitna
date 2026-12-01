@@ -24,6 +24,7 @@ use tower_service::Service;
 use worker::{Context, Env, HttpRequest, MessageBatch, ScheduleContext, ScheduledEvent, event};
 
 mod adapters;
+#[cfg(not(feature = "demo"))]
 mod consumer;
 mod limits;
 mod queue;
@@ -94,7 +95,17 @@ async fn queue(
     if batch.queue().ends_with(queue::QUEUE_SUFFIX) {
         return queue::handle(batch, env).await;
     }
-    consumer::handle(batch, env).await
+    #[cfg(not(feature = "demo"))]
+    {
+        consumer::handle(batch, env).await
+    }
+    // A demo deployment has no email queue (feature 010 FR-012): nothing to consume.
+    #[cfg(feature = "demo")]
+    {
+        let _ = env;
+        worker::console_error!("a demo deployment has no email queue; ignoring a batch of {} message(s)", batch.messages().map_or(0, |m| m.len()));
+        Ok(())
+    }
 }
 
 #[event(scheduled)]

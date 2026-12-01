@@ -297,6 +297,34 @@ struct IndexPage {
     max_rows_help: String,
     type_error: String,
     size_error: String,
+    /// What a demo offers instead of an upload (feature 010); empty in the product.
+    samples: SampleOffer,
+}
+
+/// The sample rosters a demo offers on the start page, and the file names its island accepts (feature
+/// 010 FR-013). Empty, and so invisible, in every other build.
+#[derive(Default)]
+pub struct SampleOffer {
+    pub title: String,
+    pub intro: String,
+    /// `(file name, label)` of each one-click choice.
+    pub choices: Vec<(String, String)>,
+    pub only_files: String,
+    pub err_only_files: String,
+    pub action: String,
+}
+
+fn sample_offer(tr: Translator, base: &str) -> SampleOffer {
+    #[cfg(feature = "demo")]
+    {
+        let o = crate::demo::samples::offer(tr);
+        SampleOffer { title: o.title, intro: o.intro, choices: o.choices, only_files: o.only_files, err_only_files: o.err_only_files, action: format!("{base}/sample") }
+    }
+    #[cfg(not(feature = "demo"))]
+    {
+        let _ = (tr, base);
+        SampleOffer::default()
+    }
 }
 
 #[derive(Template)]
@@ -378,6 +406,7 @@ async fn index(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>) -> 
         max_rows_help: tr.t_args("import-file-help", &Args::new().num("max", domain::import::MAX_ROWS as i64)),
         type_error: tr.t("import-file-type-error"),
         size_error: tr.t("import-file-size-error"),
+        samples: sample_offer(tr, &import_path(&req)),
     };
     Ok(no_store(render(StatusCode::OK, &page, &headers)?))
 }

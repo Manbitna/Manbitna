@@ -184,6 +184,11 @@ pub async fn start(req: &Request<'_>, input: &BatchIn, now_ms: u64) -> Result<Ba
     if name.is_empty() || name.chars().count() > 200 {
         return Err(invalid("file_name", "validation-required"));
     }
+    // A demo imports only its sample rosters (feature 010 FR-013).
+    #[cfg(feature = "demo")]
+    if !crate::demo::samples::allows_batch(name) {
+        return Err(invalid("file_name", "demo-import-only-samples"));
+    }
     let source = input.source_format.as_deref().unwrap_or_default();
     if !matches!(source, "csv" | "xlsx") {
         return Err(invalid("source_format", "validation-choice-invalid"));
@@ -216,6 +221,11 @@ pub async fn stage(req: &Request<'_>, batch_id: Uuid, chunk_index: i64, chunk: &
         return Err(invalid("rows", "validation-required"));
     }
     let chunk_ctx = db::imports::chunk_context(&req.tx, batch_id).await?;
+    // ...and only the rows of those samples, whatever the batch is called (feature 010 FR-013).
+    #[cfg(feature = "demo")]
+    if !crate::demo::samples::allows_batch(&chunk_ctx.batch.file_name) || !crate::demo::samples::allows_chunk(rows) {
+        return Err(invalid("rows", "demo-import-only-samples"));
+    }
     let format = DateFormat::parse(&chunk_ctx.batch.date_format).unwrap_or(DateFormat::Auto);
     let today = chunk_ctx.today;
     let ctx = Context {

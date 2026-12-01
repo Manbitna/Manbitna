@@ -3,7 +3,7 @@
    desktop and as a menu for phones; the stylesheet shows one of them. The start-over dialog is the
    native <dialog> of component #35, opened by the invoker attributes, with the persona and the
    language carried as hidden fields so the fresh copy opens as the same role. #}
-{% macro actions(uid, label, go_label, start_over, options, persona, lang) %}
+{% macro actions(uid, label, go_label, start_over, mailbox, options, persona, lang) %}
 <form class="demo-strip-role" method="post" action="/demo/role">
   <input type="hidden" name="lang" value="{{ lang }}">
   <label class="visually-hidden" for="demo-role-{{ uid }}">{{ label }}</label>
@@ -12,14 +12,21 @@
   </select>
   <button type="submit" class="btn" data-variant="secondary" data-size="small" data-testid="demo-role-go-{{ uid }}"><span class="btn-label">{{ go_label }}</span></button>
 </form>
+<a class="btn" data-variant="secondary" data-size="small" href="/demo/mailbox" data-testid="demo-mailbox-{{ uid }}"><span class="btn-label">{{ mailbox }}</span></a>
 <button type="button" class="btn" data-variant="secondary" data-size="small" command="show-modal" commandfor="demo-start-over" aria-haspopup="dialog" data-testid="demo-start-over-{{ uid }}"><span class="btn-label">{{ start_over }}</span></button>
 {% endmacro %}
 <div class="demo-strip" data-testid="demo-bar" role="region" aria-label="{{ label }}">
   <p class="demo-strip-text t-small"><span class="demo-strip-label">{{ label }}</span><span class="demo-strip-warning">{{ warning }}</span></p>
-  <div class="demo-strip-actions">{% call actions("bar", role_label, go_label, start_over, options, persona, lang) %}{% endcall %}</div>
+  <div class="demo-strip-actions">{% call actions("bar", role_label, go_label, start_over, mailbox_label, options, persona, lang) %}{% endcall %}</div>
+  {% if !tries.is_empty() %}
+  <details class="demo-strip-try" data-testid="demo-bar-try">
+    <summary>{{ try_label }}</summary>
+    <ul class="demo-strip-try-list">{% for t in tries %}<li><a href="{{ t.href }}" data-testid="demo-try-link">{{ t.title }}</a></li>{% endfor %}</ul>
+  </details>
+  {% endif %}
   <details class="demo-strip-menu">
     <summary>{{ menu_label }}</summary>
-    <div class="demo-strip-menu-body">{% call actions("menu", role_label, go_label, start_over, options, persona, lang) %}{% endcall %}</div>
+    <div class="demo-strip-menu-body">{% call actions("menu", role_label, go_label, start_over, mailbox_label, options, persona, lang) %}{% endcall %}</div>
   </details>
   <dialog class="dialog" id="demo-start-over" aria-labelledby="demo-start-over-title" aria-describedby="demo-start-over-body">
     <form class="dialog-form" method="post" action="/demo/start-over">

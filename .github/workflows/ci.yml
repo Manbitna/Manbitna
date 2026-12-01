@@ -199,7 +199,7 @@ jobs:
       - name: cargo test with the demo feature (no database, so the database suites skip)
         env:
           DATABASE_URL_OWNER: ""
-        run: cargo test -p app --features demo --lib --test demo
+        run: cargo test -p app --features demo --lib --test demo --test demo_mailbox
 
       - name: migrate up --demo twice (the second run changes nothing), then seed the template twice
         run: |
@@ -214,8 +214,57 @@ jobs:
           MANBITNA_TEST_DEMO: "1"
         run: |
           # The product's own sign-in suites (us1...) cannot pass in a demo build, which closes sign-in.
-          cargo test -p app --features demo --lib --test demo
+          cargo test -p app --features demo --lib --test demo --test demo_mailbox
           cargo test -p access-tests
+
+  # Feature 010 (T032): the one-command demo. Builds the image, starts the compose stack (the database
+  # and the app), and follows a role pick to a home page with the demo bar, as a visitor would. The
+  # first build is about 8 minutes.
+  demo-compose:
+    name: demo with docker compose
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: build the image and start the demo (waits for the database and the app to be healthy)
+        run: docker compose up -d --build --wait --wait-timeout 1200
+
+      - name: the app does not run as root
+        run: |
+          uid=$(docker compose exec -T app id -u)
+          test "$uid" != "0" || { echo "the demo runs as root"; exit 1; }
+
+      - name: the entrance answers, and a role pick lands on a home page with the demo bar
+        run: |
+          set -euo pipefail
+          base=http://localhost:8787
+          curl -fsS "$base/" | grep -q 'data-testid="persona-director"'
+          reply=$(curl -sS -i -X POST -H 'Sec-Fetch-Site: same-origin' --data 'persona=director&lang=en' "$base/demo/enter")
+          printf '%s\n' "$reply" | head -1 | grep -q ' 303 '
+          location=$(printf '%s\n' "$reply" | awk 'tolower($1)=="location:" {print $2}' | tr -d '\r')
+          cookies=$(printf '%s\n' "$reply" | awk 'tolower($1)=="set-cookie:" {split($2, a, ";"); printf "%s; ", a[1]}')
+          test -n "$location" && test -n "$cookies"
+          code=$(curl -sS -o home.html -w '%{http_code}' -H "Cookie: $cookies" "$base$location")
+          test "$code" = 200 || { echo "the home page answered $code"; exit 1; }
+          grep -q 'data-testid="demo-bar"' home.html
+
+      - name: the demo mailbox is open, and nothing in the stack can send mail
+        run: |
+          set -euo pipefail
+          base=http://localhost:8787
+          reply=$(curl -sS -i -X POST -H 'Sec-Fetch-Site: same-origin' --data 'persona=director&lang=en' "$base/demo/enter")
+          cookies=$(printf '%s\n' "$reply" | awk 'tolower($1)=="set-cookie:" {split($2, a, ";"); printf "%s; ", a[1]}')
+          curl -fsS -H "Cookie: $cookies" "$base/demo/mailbox" | grep -q 'data-testid="demo-mailbox-empty"'
+          # No provider secret or queue exists in the compose file.
+          ! grep -qi 'EMAIL_API_KEY\|RESEND\|SMTP' compose.yaml
+
+      - name: logs, when something failed
+        if: failure()
+        run: docker compose logs
+
+      - name: stop and remove everything (the demo keeps no volume)
+        if: always()
+        run: docker compose down -v
 
   stylelint:
     name: stylelint

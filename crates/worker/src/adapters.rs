@@ -18,6 +18,7 @@ use worker::{
 // HTTP: the Resend adapter's client
 
 /// `HttpClient` over the runtime's `fetch`.
+#[cfg_attr(feature = "demo", allow(dead_code))]
 pub struct FetchClient;
 
 impl HttpClient for FetchClient {
