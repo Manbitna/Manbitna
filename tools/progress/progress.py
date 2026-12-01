@@ -12,20 +12,44 @@ TASK = re.compile(r'^\s*- \[([ xX])\] (T\d+)(.*)$')
 ANDROID = re.compile(r'pending SDK|android/|\bAndroid\b|Kotlin|Compose test', re.I)
 WAITING = re.compile(r'on staging|founder|appointed person|Arabic-speaking staff|pending 001 T009|Cloudflare account|real school', re.I)
 
+def count(text):
+    c = dict(done=0, build=0, android=0, waiting=0)
+    for line in text.splitlines():
+        m = TASK.match(line)
+        if not m: continue
+        if m.group(1) in 'xX': c['done'] += 1
+        elif ANDROID.search(line): c['android'] += 1
+        elif WAITING.search(line): c['waiting'] += 1
+        else: c['build'] += 1
+    c['total'] = sum(c.values())
+    return c
+
 feats = []
 for f in status['features']:
     path = REPO / 'specs' / f['dir'] / 'tasks.md'
-    c = dict(done=0, build=0, android=0, waiting=0)
-    if path.exists():
-        for line in path.read_text().splitlines():
-            m = TASK.match(line)
-            if not m: continue
-            if m.group(1) in 'xX': c['done'] += 1
-            elif ANDROID.search(line): c['android'] += 1
-            elif WAITING.search(line): c['waiting'] += 1
-            else: c['build'] += 1
-    c['total'] = sum(c.values())
-    feats.append({**f, **c})
+    feats.append({**f, **count(path.read_text() if path.exists() else '')})
+
+# History from git: after every commit that changed a task list, the done and planned task counts of
+# every feature (the last point is the working tree, "now").
+import subprocess
+def git(*args):
+    return subprocess.run(['git', '-C', str(REPO), *args], capture_output=True, text=True).stdout
+history = []
+for line in reversed(git('log', '--format=%H %cI', '--', 'specs/*/tasks.md').split('\n')):
+    if not line.strip(): continue
+    sha, when = line.split()
+    per = {}
+    for f in status['features']:
+        text = git('show', f"{sha}:specs/{f['dir']}/tasks.md")
+        c = count(text)
+        per[f['num']] = (c['done'], c['total'])
+    history.append((datetime.datetime.fromisoformat(when), per))
+now_dt = datetime.datetime.now(datetime.timezone.utc)
+history.append((now_dt, {f['num']: (f['done'], f['total']) for f in feats}))
+day_ago = now_dt - datetime.timedelta(hours=24)
+base = next((per for when, per in reversed(history) if when <= day_ago), history[0][1] if history else {})
+for f in feats:
+    f['delta'] = f['done'] - base.get(f['num'], (0, 0))[0]
 
 def pct(n, t): return 0 if not t else round(100 * n / t)
 pilot = [f for f in feats if f['pilot'] and f['total']]
@@ -50,8 +74,9 @@ def phase(f):
 
 rows = []
 for f in feats:
-    counts = (f'<span class="num">{pct(f["done"], f["total"])}%</span><span class="sub">{f["done"]}/{f["total"]}</span>'
-              if f['total'] else '<span class="num dim">—</span><span class="sub">not planned</span>')
+    delta = f'<span class="delta">+{f["delta"]} in 24 h</span>' if f.get('delta', 0) > 0 else '<span class="delta dim"></span>'
+    counts = (f'{delta}<span class="num">{pct(f["done"], f["total"])}%</span><span class="sub">{f["done"]}/{f["total"]}</span>'
+              if f['total'] else '<span class="delta dim"></span><span class="num dim">—</span><span class="sub">not planned</span>')
     rows.append(f'''<li class="feat">
   <div class="fhead"><span class="fnum">{e(f["num"])}</span><span class="fname">{e(f["name"])}</span>{counts}</div>
   {bar(f)}
@@ -59,7 +84,41 @@ for f in feats:
 </li>''')
 
 def items(lst): return ''.join(f'<li>{e(x)}</li>' for x in lst)
+
+def chart():
+    """Done and planned tasks of every feature over time, as an inline SVG drawn to scale."""
+    if len(history) < 2:
+        return ''
+    pts = [(when, sum(d for d, _ in per.values()), sum(t for _, t in per.values())) for when, per in history]
+    t0, t1 = pts[0][0], pts[-1][0]
+    span = max((t1 - t0).total_seconds(), 1)
+    top = max(t for _, _, t in pts)
+    top = max(50, -(-top // 50) * 50)
+    W, H, L, R, T, B = 640, 200, 44, 12, 12, 28
+    x = lambda w: L + (W - L - R) * (w - t0).total_seconds() / span
+    y = lambda v: T + (H - T - B) * (1 - v / top)
+    def step(series):
+        d = f"M{x(pts[0][0]):.1f},{y(series[0]):.1f}"
+        for i in range(1, len(pts)):
+            d += f" H{x(pts[i][0]):.1f} V{y(series[i]):.1f}"
+        return d
+    done = [v for _, v, _ in pts]
+    plan = [v for _, _, v in pts]
+    area = step(done) + f" V{y(0):.1f} H{x(t0):.1f} Z"
+    grid = ''.join(f'<line x1="{L}" x2="{W-R}" y1="{y(v):.1f}" y2="{y(v):.1f}" class="g"/><text x="{L-6}" y="{y(v)+4:.1f}" class="yl">{v}</text>'
+                   for v in (0, top // 2, top))
+    fmt = lambda w: w.strftime('%-d %b %H:%M')
+    xl = (f'<text x="{L}" y="{H-8}" class="xl" text-anchor="start">{fmt(t0)}</text>'
+          f'<text x="{W-R}" y="{H-8}" class="xl" text-anchor="end">now</text>')
+    end = f'<circle cx="{x(t1):.1f}" cy="{y(done[-1]):.1f}" r="3.5" class="dot"/>'
+    label = f"Tasks done went from {done[0]} to {done[-1]} between {fmt(t0)} and now; planned tasks from {plan[0]} to {plan[-1]}."
+    return (f'<section class="card chart" aria-label="Progress over time"><h2>Tasks done over time, all features</h2>'
+            f'<svg viewBox="0 0 {W} {H}" role="img" aria-label="{e(label)}">{grid}'
+            f'<path d="{area}" class="area"/><path d="{step(done)}" class="done"/><path d="{step(plan)}" class="plan"/>{end}{xl}</svg>'
+            f'<ul class="legend"><li style="--c:var(--done)">Done {done[-1]}</li><li style="--c:var(--muted)">Planned {plan[-1]} (dashed)</li></ul></section>')
 web_pct = pct(P['done'], web_total)
+A = {k: sum(f[k] for f in feats) for k in ('done', 'total')}
+A_delta = f"+{sum(f.get('delta', 0) for f in feats)}"
 all_pct = pct(P['done'], P['total'])
 out = f'''<title>Manbitna Progress</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -101,7 +160,16 @@ h1 {{ font-size: 1.6rem; }} h2 {{ font-size: 1.05rem; }}
 .legend li::before {{ content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-inline-end: 6px; vertical-align: -1px; background: var(--c); }}
 .feats {{ list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }}
 .feat {{ display: grid; gap: 8px; padding: 14px 0; border-bottom: 1px solid var(--line); }}
-.fhead {{ display: grid; grid-template-columns: 2.6rem 1fr auto auto; gap: 10px; align-items: baseline; }}
+.fhead {{ display: grid; grid-template-columns: 2.6rem 1fr auto auto auto; gap: 10px; align-items: baseline; }}
+.delta {{ color: var(--done); font-size: .8rem; font-weight: 600; font-variant-numeric: tabular-nums; }}
+.chart svg {{ width: 100%; height: auto; display: block; }}
+.chart .g {{ stroke: var(--line); stroke-width: 1; }}
+.chart .yl, .chart .xl {{ fill: var(--muted); font: 11px var(--body); }}
+.chart .yl {{ text-anchor: end; }}
+.chart .area {{ fill: var(--done); opacity: .14; stroke: none; }}
+.chart .done {{ fill: none; stroke: var(--done); stroke-width: 2.25; }}
+.chart .plan {{ fill: none; stroke: var(--muted); stroke-width: 1.25; stroke-dasharray: 4 4; }}
+.chart .dot {{ fill: var(--done); }}
 .fnum {{ font: 500 .85rem var(--mono); color: var(--muted); }}
 .fname {{ font-weight: 600; min-width: 0; }}
 .num {{ font: 600 1rem var(--display); font-variant-numeric: tabular-nums; }} .num.dim {{ color: var(--muted); }}
@@ -117,7 +185,7 @@ h1 {{ font-size: 1.6rem; }} h2 {{ font-size: 1.05rem; }}
 .card ul {{ margin: 0; padding-inline-start: 18px; display: grid; gap: 6px; }}
 .card.ask {{ border-color: var(--waiting); }}
 footer {{ color: var(--muted); font-size: .8rem; }}
-@media (max-width: 520px) {{ .fhead {{ grid-template-columns: 2.2rem 1fr auto; }} .sub {{ display: none; }} }}
+@media (max-width: 520px) {{ .fhead {{ grid-template-columns: 2.2rem 1fr auto auto; }} .sub {{ display: none; }} }}
 </style>
 <div class="wrap">
   <header class="top"><h1>Manbitna progress</h1><span class="stamp">Updated {now}</span></header>
@@ -130,8 +198,10 @@ footer {{ color: var(--muted); font-size: .8rem; }}
       <li style="--c:var(--done)">Done {P["done"]}</li><li style="--c:var(--build)">To build {P["build"]}</li>
       <li style="--c:var(--android)">Android app {P["android"]}</li><li style="--c:var(--waiting)">Waiting on accounts or people {P["waiting"]}</li>
     </ul>
-    <span class="stamp">All planned tasks, Android included: {all_pct}% done. Not counted yet: features {", ".join(unplanned)} have a finished spec but no task list.</span>
+    <span class="stamp">Every feature with a task list, the demo school included: {A["done"]} of {A["total"]} tasks done ({pct(A["done"], A["total"])}%), {A_delta} in the last 24 hours.</span>
+    <span class="stamp">All planned pilot tasks, Android included: {all_pct}% done. Not counted yet: features {", ".join(unplanned)} have a finished spec but no task list.</span>
   </section>
+  {chart()}
   <section aria-label="Features"><ul class="feats">{"".join(rows)}</ul></section>
   <div class="cols">
     <section class="card"><h2>Now</h2><ul>{items(status["now"])}</ul></section>
