@@ -36,9 +36,9 @@
       "num": "004",
       "dir": "004-attendance-and-cover",
       "name": "Attendance and teacher cover",
-      "phase": "Tasks",
+      "phase": "Build",
       "pilot": true,
-      "note": "Planned and checked; building starts after 003"
+      "note": "Setup and foundation being built (absence, cover, registers)"
     },
     {
       "num": "005",
@@ -70,7 +70,7 @@
       "name": "Demo school",
       "phase": "Build",
       "pilot": false,
-      "note": "Entrance, one copy per visitor, start over and erasure built and merged; final checks running; Docker command next"
+      "note": "First build on main (entrance, copies, start over, erasure); Docker command, mailbox and realism being built"
     },
     {
       "num": "008",
@@ -82,14 +82,14 @@
     }
   ],
   "now": [
-    "Final checks on the demo school's first build, then main",
-    "Next: the one-command Docker demo (010 story 3) and the demo mailbox (story 4)",
-    "You: delete the temporary Cloudflare token and its secret, then set INFRA_READY = true"
+    "Demo school (010): the one-command Docker demo, the demo mailbox, a living school on any date, things to try",
+    "004 attendance and cover: setup and foundation",
+    "You: delete the temporary Cloudflare token and its secret, set INFRA_READY = true, then run infra for staging"
   ],
   "recent": [
+    "Demo school (010) first build on main: 960 server tests, 132 demo tests, 28 demo browser tests pass",
     "Infrastructure bootstrapped: state bucket, CI token and secrets; state locking verified",
     "Found and fixed: regenerating the demo template would have cancelled sessions in every visitor's copy",
-    "Demo school (010): entrance, one copy per visitor, start over, erasure after 7 days",
     "Role menu on every page: side bar on desktop, tab bar on phones (001 FR-012)",
     "003: one-off changes, holidays and each person's own timetable (stories 5 and 6)"
   ],
