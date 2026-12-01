@@ -10,6 +10,7 @@ use axum::Router;
 
 use crate::Config;
 
+pub mod attendance;
 pub mod calendar;
 pub mod changes;
 pub mod groups;
@@ -18,9 +19,10 @@ pub mod staff;
 pub mod timetable;
 pub mod today;
 
-/// The routes of the office pages, mounted by [`super::routes`].
+/// The routes of the office pages, mounted by [`super::routes`]. `attendance` is feature 004's.
 pub fn routes() -> Router<Config> {
     Router::new()
+        .merge(attendance::routes())
         .merge(calendar::routes())
         .merge(staff::routes())
         .merge(groups::routes())

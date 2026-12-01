@@ -13,7 +13,7 @@ obvious from the code.
 |---|---|
 | `bootstrap/` | Applied once from a laptop: the R2 bucket `manbitna-tofu-state` and the scoped CI API token. Local state, encrypted, committed. |
 | `modules/neon/` | Neon project (EU), root branch named after the environment, database `manbitna`, roles `manbitna_owner` and `manbitna_app`. |
-| `modules/cloudflare/` | Zone and registrar settings and DNS (production only), R2 buckets, the email and timetable queues (each with a dead-letter queue), Hyperdrive (query caching off), `OTP_PEPPER`, and the deploy outputs. |
+| `modules/cloudflare/` | Zone and registrar settings and DNS (production only), R2 buckets, the email, timetable and events queues (each with a dead-letter queue), Hyperdrive (query caching off), `OTP_PEPPER`, and the deploy outputs. |
 | `modules/github/` | Repository settings (production only), the GitHub Actions environment, its variables and secrets. |
 | `envs/staging/`, `envs/production/` | One root per environment, each with its own state key, encryption and the same modules. |
 | `.opentofu-version` | The OpenTofu version CI installs. |
@@ -88,6 +88,12 @@ tofu -chdir=infra/envs/staging init && tofu -chdir=infra/envs/staging plan
   one `cloudflare_registrar_domain` being created with those three values and nothing else about the
   domain. If it looks wrong, set `manage_registrar = false` in `envs/production`, apply the rest, and set the
   three options once in the dashboard (then say so in the commit: this is the one allowed manual setting).
+
+- **Queues.** The email, timetable and events queues, and each one's dead-letter queue, are managed by OpenTofu
+  (`modules/cloudflare`) and never created by hand; `tools/deploy/render-wrangler.sh` renders them into the
+  Worker's bindings, and the deploy job stops when the rendered `wrangler.jsonc` lacks `EVENTS_QUEUE`
+  (feature 004). The events queue has a producer binding only until feature 005 adds its consumer, and no
+  cron trigger is added for it: its sweep is a row of the Worker's dispatch table.
 
 ### Worker domain ordering
 

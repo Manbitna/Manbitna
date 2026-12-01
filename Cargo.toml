@@ -16,6 +16,7 @@ members = [
     "tools/seed",
     "tests/access",
     "tests/arch",
+    "spikes/register-budget",
 ]
 
 [workspace.package]

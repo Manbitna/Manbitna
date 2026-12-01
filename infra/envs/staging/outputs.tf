@@ -21,6 +21,18 @@ output "timetable_dlq" {
   value       = module.cloudflare.deploy.timetable_dlq
 }
 
+# Feature 004 (research R12, R19): the events queue of the attendance outbox and its dead-letter queue. 004
+# produces; feature 005 adds the consumer. Names only, no secret.
+output "events_queue" {
+  description = "EVENTS_QUEUE: one message is at most 25 outbox ids of one school (feature 004 produces, 005 consumes)."
+  value       = module.cloudflare.deploy.events_queue
+}
+
+output "events_dlq" {
+  description = "Dead-letter queue of EVENTS_QUEUE, named by feature 005's consumer settings."
+  value       = module.cloudflare.deploy.events_dlq
+}
+
 output "worker_secrets" {
   description = "Worker secrets, pushed with `wrangler secret bulk`."
   value = {

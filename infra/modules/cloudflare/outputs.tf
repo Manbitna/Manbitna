@@ -15,6 +15,9 @@ output "deploy" {
     timetable_queue    = cloudflare_queue.timetable.queue_name
     timetable_dlq      = cloudflare_queue.timetable_dlq.queue_name
     timetable_consumer = var.timetable_consumer
+    # Feature 004: the events queue is produced here and consumed by feature 005 (no consumer settings yet).
+    events_queue = cloudflare_queue.events.queue_name
+    events_dlq   = cloudflare_queue.events_dlq.queue_name
     # The custom domain is created by `wrangler deploy` from this hostname: the Worker script must
     # exist before a custom domain can point at it (infra/README.md, "Worker domain ordering").
     worker_hostname = local.worker_hostname

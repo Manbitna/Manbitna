@@ -101,6 +101,20 @@ jobs:
             echo "tests/access/tests/budget.rs does not exist yet: skipped."
           fi
 
+      # Feature 004 (T008): teacher absence, cover and attendance. The fixtures are loaded on top of the 001 to 003
+      # ones (`--with-attendance` is idempotent, and adds no pupils, groups or staff of its own); the filters select
+      # the test functions whose names start with `attendance_`, `absence_` or `cover_` (cargo matches function
+      # names, not file names).
+      - name: attendance suites (004 T008)
+        env:
+          MANBITNA_REQUIRE_DB: "1"
+        run: |
+          cargo run -q -p seed -- fixtures --with-attendance
+          cargo test -p access-tests -- attendance_ cover_ absence_
+          cargo test -p domain -- attendance_ absence_ cover_
+          # The budget spike (T003, research R16): fails above 5 round trips or 5 ms of client CPU.
+          cargo run -q -p register-budget --release
+
       - name: tokens check (an id, once published, never disappears)
         env:
           BEFORE: ${{ github.event.before }}
@@ -319,6 +333,21 @@ jobs:
           else
             echo "tests/e2e/timetable does not exist yet: skipped."
           fi
+      # Feature 004 (T008): the register offline in the phone project and in WebKit with an iPhone (the offline spec runs
+      # in those two projects only), the other attendance specs, and the JavaScript budget (the register island, the
+      # service worker and the call island). Skipped until the specs exist.
+      - name: Run the attendance suites (004 T008)
+        run: |
+          if ls tests/e2e/attendance-*.spec.ts >/dev/null 2>&1; then
+            npx playwright test tests/e2e/attendance-*.spec.ts --project desktop --project phone --project webkit
+          else
+            echo "tests/e2e/attendance-*.spec.ts do not exist yet: skipped."
+          fi
+          if [ -f tests/e2e/budget.spec.ts ]; then
+            npx playwright test tests/e2e/budget.spec.ts
+          else
+            echo "tests/e2e/budget.spec.ts does not exist yet: skipped."
+          fi
       - name: Run the demo school suite (feature 010 T014; its own devserver, built with --features demo)
         env:
           MANBITNA_E2E_DEMO: "1"
@@ -342,3 +371,13 @@ jobs:
         name: Verify Paparazzi screenshots
         working-directory: android
         run: ./gradlew :app:verifyPaparazziDebug
+      # Feature 004 (T008): the unit tests of the attendance, absence, cover, followup and family packages. The
+      # instrumented offline test (airplane mode) runs only where an emulator exists, not on this runner.
+      - if: steps.android.outputs.present == 'true'
+        name: Android unit tests of feature 004
+        working-directory: android
+        run: |
+          ./gradlew :app:testDebugUnitTest \
+            --tests 'com.manbitna.app.attendance.*' --tests 'com.manbitna.app.absence.*' \
+            --tests 'com.manbitna.app.cover.*' --tests 'com.manbitna.app.followup.*' \
+            --tests 'com.manbitna.app.family.*'

@@ -98,6 +98,24 @@ resource "cloudflare_queue" "timetable_dlq" {
   queue_name = "${local.name_prefix}-timetable-dlq"
 }
 
+# Binding name in the Worker: EVENTS_QUEUE (feature 004, research R12, R18, R19). The transactional outbox of
+# teacher absence, cover and attendance announces its events here, in messages of at most 25 outbox ids of
+# one school. 004 only PRODUCES: feature 005 adds the consumer that resolves the recipients and delivers, and
+# reuses this queue and binding. 004 adds no cron trigger: the outbox sweep is a row of the dispatch table
+# behind the single `*/10 * * * *` schedule.
+resource "cloudflare_queue" "events" {
+  account_id = var.account_id
+  queue_name = "${local.name_prefix}-events"
+}
+
+# Dead-letter queue of EVENTS_QUEUE: a message that used up its retries lands here instead of vanishing. It is
+# declared with the queue so that 005 only has to name it in the consumer settings it renders; the outbox
+# keeps every event either way, and the sweep re-enqueues what was never processed.
+resource "cloudflare_queue" "events_dlq" {
+  account_id = var.account_id
+  queue_name = "${local.name_prefix}-events-dlq"
+}
+
 # ---------------------------------------------------------------------------------------------
 # Hyperdrive: the Worker's only way to the database
 # ---------------------------------------------------------------------------------------------

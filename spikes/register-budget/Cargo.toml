@@ -1,0 +1,16 @@
+[package]
+name = "register-budget"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+description = "Feature 004 T003: the budget spike (research R16, quickstart V31). Not shipped."
+
+[dependencies]
+access-tests = { path = "../../tests/access" }
+db = { path = "../../crates/db" }
+seed = { path = "../../tools/seed" }
+tokio = { version = "1", features = ["macros", "rt"] }
+tokio-postgres = { version = "0.7", features = ["with-uuid-1", "with-serde_json-1", "with-chrono-0_4"] }
+chrono = { version = "0.4", default-features = false }
+serde_json = "1"
+uuid = "1"

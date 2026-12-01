@@ -22,7 +22,16 @@ use uuid::Uuid;
 
 /// Uuid columns whose value names no row: a request id, and the key a slot hands its sessions.
 /// They are mapped like every uuid, so they must not equal the template's either.
-const IDENTITIES: [(&str, &str); 3] = [("audit_events", "request_id"), ("timetable_slots", "slot_key"), ("sessions", "slot_key")];
+const IDENTITIES: [(&str, &str); 8] = [
+    ("audit_events", "request_id"),
+    ("timetable_slots", "slot_key"),
+    ("sessions", "slot_key"),
+    ("register_syncs", "batch_id"),
+    ("registers", "submitted_batch_id"),
+    ("attendance_marks", "batch_id"),
+    ("attendance_corrections", "batch_id"),
+    ("attendance_corrections", "op_id"),
+];
 
 async fn ready() -> Option<TestDb> {
     let mut db = TestDb::start_demo().await?;
@@ -201,8 +210,11 @@ async fn dates_move_by_exactly_the_week_shift_and_times_do_not() {
         let days = shift * 7;
         let mut checked = 0;
         for (table, _) in plan(&db.owner, false).await {
-            if table == "student_number_counters" {
-                continue; // no id to align by, and no date
+            // Tables with no `id` column to align the template's row with its copy by: the counter has no date;
+            // feature 004's settings (one row, keyed by the school) and receipts (keyed by `batch_id`) have only
+            // `updated_at` and `received_at`, which the generic copy moves like every timestamp.
+            if ["student_number_counters", "attendance_settings", "register_syncs"].contains(&table.as_str()) {
+                continue;
             }
             let key = |alias: &str| format!("{alias}.id");
             for column in columns(&db.owner, &table, &["date"]).await {

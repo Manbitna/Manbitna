@@ -24,6 +24,11 @@
 //! remainder window by window. A dev trigger stands in for the dispatch table's daily tick and sends the
 //! catch-up every `MANBITNA_CATCH_UP_MINUTES` minutes (default 1440; `0` turns it off).
 //!
+//! Attendance events (feature 004) run here too: the transactional outbox is announced on an in-process stand-in
+//! for `EVENTS_QUEUE` (`InProcessEvents`), whose consumer only acknowledges the rows (feature 005 delivers them),
+//! and a dev timer stands in for the dispatch table's every-tick `outbox_sweep` every `MANBITNA_SWEEP_MINUTES`
+//! minutes (default 10; `0` turns it off).
+//!
 //! `/dev/outbox` (devserver only, never in the app router) lists the emails the dev mailer has
 //! "sent", as JSON, so the end-to-end tests can read an invitation link or a sign-in code.
 //!
@@ -54,7 +59,7 @@ use std::sync::Arc;
 use app::Config;
 use app::design::SnapshotAssets;
 use app::http::{BoxFuture, Db, Holder, Lease, Source};
-use app::jobs::{TimetableJobs, TimetableMessage, TimetableQueue};
+use app::jobs::{EventsJobs, EventsMessage, EventsQueue, TimetableJobs, TimetableMessage, TimetableQueue};
 use app::mail::QueueError;
 #[cfg(not(feature = "demo"))]
 use app::mail::{
@@ -205,6 +210,50 @@ impl TimetableJobs for InProcessTimetable {
             Ok(())
         })
     }
+}
+
+/// `EVENTS_QUEUE` without Cloudflare: each message is consumed on a background task of this process by
+/// `app::jobs::acknowledge_events`, which marks the rows processed and delivers nothing (the consumer is feature
+/// 005's). Local development therefore never piles up unprocessed rows.
+struct InProcessEvents(Db);
+
+impl EventsJobs for InProcessEvents {
+    fn send<'a>(&'a self, messages: &'a [EventsMessage]) -> BoxFuture<'a, Result<(), QueueError>> {
+        Box::pin(async move {
+            for message in messages {
+                let (db, message) = (self.0.clone(), message.clone());
+                tokio::spawn(async move {
+                    let now_ms = Config::default().now_ms;
+                    if let Err(e) = app::jobs::acknowledge_events(&db, &message, now_ms()).await {
+                        eprintln!("devserver: events.acknowledge failed: {e}");
+                    }
+                });
+            }
+            Ok(())
+        })
+    }
+}
+
+/// The dev trigger of the `outbox_sweep` job: the Worker runs it on every tick of its one cron trigger; here a
+/// timer runs the same job body.
+fn spawn_outbox_sweep(db: Db, queue: EventsQueue) {
+    let minutes = std::env::var("MANBITNA_SWEEP_MINUTES").ok().and_then(|v| v.trim().parse::<u64>().ok()).unwrap_or(10);
+    if minutes == 0 {
+        return;
+    }
+    tokio::spawn(async move {
+        let mut timer = tokio::time::interval(std::time::Duration::from_secs(minutes * 60));
+        timer.tick().await; // the first tick is immediate: skip it, the database was just seeded
+        loop {
+            timer.tick().await;
+            let now_ms = Config::default().now_ms;
+            match app::jobs::outbox_sweep(&db, queue.as_ref(), now_ms()).await {
+                Ok(done) if done.resent > 0 => println!("devserver: outbox_sweep re-enqueued {} row(s)", done.resent),
+                Ok(_) => {}
+                Err(e) => eprintln!("devserver: outbox_sweep failed: {e}"),
+            }
+        }
+    });
 }
 
 /// A queue for a devserver that has no database: nothing can be generated, so nothing is kept.
@@ -506,6 +555,14 @@ async fn serve(root: &Path) -> Result<(), String> {
         }
         None => Arc::new(NoTimetable),
     };
+    let events: EventsQueue = match &db {
+        Some(db) => {
+            let queue: EventsQueue = Arc::new(InProcessEvents(db.clone()));
+            spawn_outbox_sweep(db.clone(), queue.clone());
+            queue
+        }
+        None => Arc::new(app::jobs::UnavailableEvents),
+    };
     // Where this run's messages go: the dev mailer prints them (and `/dev/outbox` lists them); a demo
     // build has no dev mailer, its messages go to the demo mailbox (feature 010 FR-012).
     #[cfg(feature = "demo")]
@@ -538,7 +595,8 @@ async fn serve(root: &Path) -> Result<(), String> {
     let mut router = router
         .fallback_service(ServeDir::new(root.join("static")))
         .layer(axum::Extension(services))
-        .layer(axum::Extension(timetable));
+        .layer(axum::Extension(timetable))
+        .layer(axum::Extension(events));
     match db {
         Some(db) => router = router.layer(axum::Extension(db)),
         None => println!("devserver: DATABASE_URL_APP is not set; running without a database"),

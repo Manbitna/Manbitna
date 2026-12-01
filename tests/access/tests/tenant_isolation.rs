@@ -90,6 +90,7 @@ async fn every_table_is_tenant_scoped_or_unreachable() {
             .iter()
             .chain(TIMETABLE_TABLES.iter())
             .chain(access_tests::imports::IMPORT_TABLES.iter())
+            .chain(access_tests::attendance::ATTENDANCE_TABLES.iter())
             .chain(demo_tenant.iter())
             .find(|(t, _)| t == table);
         let global = GLOBAL_TABLES.contains(&table.as_str()) || demo_global.contains(&table.as_str());
@@ -126,7 +127,12 @@ async fn every_table_is_tenant_scoped_or_unreachable() {
             assert!(flags.get::<_, bool>(0), "global table `{table}` should have RLS enabled (no policy) as a second wall");
         }
     }
-    for (table, _) in TENANT_TABLES.iter().chain(TIMETABLE_TABLES.iter()).chain(access_tests::imports::IMPORT_TABLES.iter()) {
+    for (table, _) in TENANT_TABLES
+        .iter()
+        .chain(TIMETABLE_TABLES.iter())
+        .chain(access_tests::imports::IMPORT_TABLES.iter())
+        .chain(access_tests::attendance::ATTENDANCE_TABLES.iter())
+    {
         assert!(tables.iter().any(|t| t == table), "tenant table `{table}` is missing");
     }
 }

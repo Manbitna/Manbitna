@@ -5,7 +5,7 @@ use std::cell::OnceCell;
 use std::sync::Arc;
 
 use app::http::{BoxFuture, Db};
-use app::jobs::TimetableQueue;
+use app::jobs::{EventsQueue, TimetableQueue};
 #[cfg(not(feature = "demo"))]
 use app::mail::{DEFAULT_FROM, DevMailer, InvitationSender, Mailer, Quota, ResendMailer};
 use app::services::{Services, Settings};
@@ -68,6 +68,11 @@ pub fn db(env: &Env) -> worker::Result<Db> {
 /// The producer side of `TIMETABLE_QUEUE`, which publish and the daily catch-up send through.
 pub fn timetable_queue(env: &Env) -> worker::Result<TimetableQueue> {
     Ok(Arc::new(crate::queue::TimetableProducer::new(env.queue(crate::queue::BINDING)?)))
+}
+
+/// The producer side of `EVENTS_QUEUE` (feature 004): the events of the outbox, after commit and from the sweep.
+pub fn events_queue(env: &Env) -> worker::Result<EventsQueue> {
+    Ok(Arc::new(crate::events::EventsProducer::new(env.queue(crate::events::BINDING)?)))
 }
 
 /// The mailer: `EMAIL_API_KEY=dev` prints to the Worker's console, anything else is a Resend key.

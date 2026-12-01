@@ -76,6 +76,16 @@ jobs:
       - name: Render wrangler.jsonc
         run: tools/deploy/render-wrangler.sh "$RUNNER_TEMP/outputs.json" > wrangler.jsonc
 
+      # Feature 004 (T002): the attendance outbox announces its events on EVENTS_QUEUE, a queue OpenTofu owns
+      # (infra/modules/cloudflare). A deploy whose rendered config lacks the producer binding would ship a Worker
+      # that cannot announce them, so it stops here.
+      - name: The rendered wrangler.jsonc binds EVENTS_QUEUE
+        run: |
+          grep -q '"binding": "EVENTS_QUEUE"' wrangler.jsonc || {
+            echo "wrangler.jsonc lacks the EVENTS_QUEUE producer binding: the events queue comes from infra/modules/cloudflare (deploy output events_queue)" >&2
+            exit 1
+          }
+
       - name: Build the Worker (worker-build)
         if: steps.code.outputs.worker == 'true'
         run: |

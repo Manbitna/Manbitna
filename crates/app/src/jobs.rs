@@ -20,7 +20,7 @@ use chrono::Days;
 use db::context::{active_school_ids, begin_job};
 use db::usage::{self, record_usage};
 use serde::{Deserialize, Serialize};
-use uuid::Uuid;
+pub use uuid::Uuid;
 
 use crate::http::{BoxFuture, Db, uuid_v7};
 use crate::mail::{
@@ -438,4 +438,167 @@ pub async fn materialise_all(db: &Db, message: TimetableMessage, now_ms: u64) ->
         current = done.follow_up;
     }
     Ok(windows)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Feature 004: the events queue (research R12, R19)
+
+/// One message of `EVENTS_QUEUE` (queue `<prefix>-events`): `{school_id, outbox_ids[<= 25]}`, the schema
+/// shared with feature 005, whose consumer resolves the recipients at delivery. Ids only; one school per
+/// message.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EventsMessage {
+    pub school_id: Uuid,
+    pub outbox_ids: Vec<Uuid>,
+}
+
+impl EventsMessage {
+    /// The messages that announce `ids` of one school: chunks of at most
+    /// [`domain::events::MESSAGE_MAX_IDS`].
+    pub fn for_ids(school_id: Uuid, ids: &[Uuid]) -> Vec<EventsMessage> {
+        domain::events::chunks(ids).map(|chunk| EventsMessage { school_id, outbox_ids: chunk.to_vec() }).collect()
+    }
+}
+
+/// The producer side of `EVENTS_QUEUE`: sends messages in one batch. 004 only produces; feature 005 adds the
+/// consumer.
+pub trait EventsJobs: Send + Sync {
+    fn send<'a>(&'a self, messages: &'a [EventsMessage]) -> BoxFuture<'a, Result<(), QueueError>>;
+}
+
+/// The handle jobs and handlers receive: the Worker's binding, the devserver's in-process stand-in, or a
+/// recording queue in tests.
+pub type EventsQueue = std::sync::Arc<dyn EventsJobs>;
+
+/// A queue that keeps what was sent, batch by batch (tests).
+#[derive(Clone, Default)]
+pub struct MemoryEventsQueue(std::sync::Arc<std::sync::Mutex<Vec<Vec<EventsMessage>>>>);
+
+impl MemoryEventsQueue {
+    /// The batches sent so far.
+    pub fn batches(&self) -> Vec<Vec<EventsMessage>> {
+        self.0.lock().map(|b| b.clone()).unwrap_or_default()
+    }
+
+    /// Every message sent so far, in order.
+    pub fn messages(&self) -> Vec<EventsMessage> {
+        self.batches().into_iter().flatten().collect()
+    }
+}
+
+impl EventsJobs for MemoryEventsQueue {
+    fn send<'a>(&'a self, messages: &'a [EventsMessage]) -> BoxFuture<'a, Result<(), QueueError>> {
+        Box::pin(async move {
+            self.0.lock().map_err(|_| QueueError("poisoned".into()))?.push(messages.to_vec());
+            Ok(())
+        })
+    }
+}
+
+/// A queue that is not there: every send fails, so the rows stay in the outbox for the sweep. The Worker uses
+/// it when the binding is missing, and the devserver when it has no database.
+pub struct UnavailableEvents;
+
+impl EventsJobs for UnavailableEvents {
+    fn send<'a>(&'a self, _messages: &'a [EventsMessage]) -> BoxFuture<'a, Result<(), QueueError>> {
+        Box::pin(async { Err(QueueError("EVENTS_QUEUE is not available".into())) })
+    }
+}
+
+/// After the commit that wrote the outbox rows `ids`: puts them on the queue (chunks of 25, one batch) and
+/// records the time on the rows. A failed send is not the change's failure: the committed rows stay and the
+/// sweep re-enqueues them. Returns how many messages were sent.
+pub async fn enqueue_events(
+    db: &Db,
+    queue: &dyn EventsJobs,
+    school_id: Uuid,
+    ids: &[Uuid],
+    now_ms: u64,
+) -> Result<usize, JobError> {
+    let messages = EventsMessage::for_ids(school_id, ids);
+    if messages.is_empty() {
+        return Ok(0);
+    }
+    queue.send(&messages).await.map_err(|e| JobError(e.to_string()))?;
+    let mut conn = db.lease().await?;
+    let job = begin_job(&mut conn, school_id, uuid_v7(now_ms)).await?;
+    db::outbox::mark_enqueued(&job.tx, ids, instant(now_ms)).await?;
+    job.commit().await?;
+    Ok(messages.len())
+}
+
+/// The stand-in consumer of one `EVENTS_QUEUE` message, for the devserver and the tests: marks the rows it
+/// names processed, in a `begin_job(school_id)` transaction of that school, and delivers nothing. Feature 005
+/// replaces it with the real consumer, which resolves the recipients (inbox, push) at delivery. Returns how
+/// many rows changed.
+pub async fn acknowledge_events(db: &Db, message: &EventsMessage, now_ms: u64) -> Result<u64, JobError> {
+    let mut conn = db.lease().await?;
+    let job = begin_job(&mut conn, message.school_id, uuid_v7(now_ms)).await?;
+    let changed = db::outbox::mark_processed(&job.tx, &message.outbox_ids, instant(now_ms)).await?;
+    job.commit().await?;
+    Ok(changed)
+}
+
+/// A Unix-millisecond clock reading as an instant.
+fn instant(now_ms: u64) -> chrono::DateTime<chrono::Utc> {
+    chrono::DateTime::from_timestamp_millis(i64::try_from(now_ms).unwrap_or(0)).unwrap_or_default()
+}
+
+/// How many schools one tick of the sweep handles (research R19: within the Worker's subrequests). The pilot
+/// has fewer; a larger roll-out moves the sweep to a queue fan-out.
+pub const SWEEP_SCHOOLS_PER_TICK: usize = 10;
+
+/// How many outbox rows one pass of one school re-enqueues at most: eight messages of 25.
+pub const SWEEP_ROWS_PER_SCHOOL: i64 = 200;
+
+/// What a sweep tick did.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct SweepSummary {
+    pub schools: usize,
+    pub resent: usize,
+    pub messages: usize,
+    /// Unprocessed rows that used up their attempts (logged once per tick).
+    pub exhausted: i64,
+}
+
+/// The schools of this tick: at most [`SWEEP_SCHOOLS_PER_TICK`], taken from `schools` in rotation, so a
+/// roll-out of more schools than that still reaches every school over a few ticks.
+pub fn sweep_schools(schools: &[Uuid], now_ms: u64) -> Vec<Uuid> {
+    if schools.len() <= SWEEP_SCHOOLS_PER_TICK {
+        return schools.to_vec();
+    }
+    let tick = usize::try_from(now_ms / (10 * 60_000)).unwrap_or(0);
+    let start = (tick * SWEEP_SCHOOLS_PER_TICK) % schools.len();
+    (0..SWEEP_SCHOOLS_PER_TICK).map(|i| schools[(start + i) % schools.len()]).collect()
+}
+
+/// Every tick (`outbox_sweep`, research R19): in each of the tick's schools, entered through
+/// `app.begin_job(school_id)`, re-enqueues the outbox rows that were never processed and have waited 2 minutes
+/// times 2 to the power of their attempts, at most 6 times each (`db::outbox::scan`), counts the attempt on
+/// each, and reports the rows left beyond help. Sends before it records, so a crash in between repeats a
+/// message (the consumer is idempotent) and never loses one. An idle school costs one query.
+pub async fn outbox_sweep(db: &Db, queue: &dyn EventsJobs, now_ms: u64) -> Result<SweepSummary, JobError> {
+    let now = instant(now_ms);
+    let mut conn = db.lease().await?;
+    let schools = active_school_ids(&*conn).await?;
+    let mut summary = SweepSummary::default();
+    for school in sweep_schools(&schools, now_ms) {
+        let job = begin_job(&mut conn, school, uuid_v7(now_ms)).await?;
+        let scan = db::outbox::scan(&job.tx, now, SWEEP_ROWS_PER_SCHOOL).await?;
+        job.commit().await?;
+        summary.schools += 1;
+        summary.exhausted += scan.exhausted;
+        if scan.due.is_empty() {
+            continue;
+        }
+        let ids: Vec<Uuid> = scan.due.iter().map(|r| r.id).collect();
+        let messages = EventsMessage::for_ids(school, &ids);
+        queue.send(&messages).await.map_err(|e| JobError(e.to_string()))?;
+        let job = begin_job(&mut conn, school, uuid_v7(now_ms)).await?;
+        db::outbox::mark_resent(&job.tx, &ids, now).await?;
+        job.commit().await?;
+        summary.resent += ids.len();
+        summary.messages += messages.len();
+    }
+    Ok(summary)
 }
