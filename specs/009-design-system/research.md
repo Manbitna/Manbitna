@@ -220,6 +220,9 @@ Printing in dark mode wastes toner and is hard to read.
   compares, and the manual `visual-baselines` workflow regenerates them. Other machines render
   system fonts differently, so local runs skip pixel comparisons (`VISUAL` unset) but still run
   every behaviour assertion.
+- **App pages are not pixel-tested.** Pages with live data (dates, generated numbers, names
+  entered by a test) change from run to run, so their specs assert structure, text and behaviour;
+  pixel baselines exist only for the static `/design` reference.
 
 **Rationale**: covers SC-002, SC-004, SC-005 and SC-006 automatically where possible. Three
 palettes (typical, darkest, lightest second colour) catch the extremes without testing all 8 ×

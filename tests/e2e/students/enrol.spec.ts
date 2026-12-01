@@ -65,7 +65,8 @@ test('the form in Sidr: Arabic and RTL, the search first, digits of the school, 
     expect(Math.abs(a!.x - b!.x)).toBeLessThan(2);
     expect(b!.y).toBeGreaterThan(a!.y);
   }
-  await expect(page).toHaveScreenshot(`enrol-form-sidr-${info.project.name}.png`, { fullPage: true });
+  // Pixel baselines cover only the static /design reference (009 research R8): app pages show
+  // live data (today's date, generated numbers), so this spec asserts structure and behaviour.
 });
 
 test('the form in Nour: Arabic-Indic digits, and no number field without contact_visibility', async ({ page }, info) => {
@@ -77,7 +78,8 @@ test('the form in Nour: Arabic-Indic digits, and no number field without contact
   await expect(page.locator('#g0_phone')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText('رقم الهاتف');
   await noHorizontalScroll(page);
-  await expect(page).toHaveScreenshot(`enrol-form-nour-${info.project.name}.png`, { fullPage: true });
+  // Pixel baselines cover only the static /design reference (009 research R8): app pages show
+  // live data (today's date, generated numbers), so this spec asserts structure and behaviour.
 });
 
 test('V1 and V2: a name with diacritics survives the round trip and the record shows the guardians in order', async ({ page }, info) => {
@@ -109,7 +111,8 @@ test('V1 and V2: a name with diacritics survives the round trip and the record s
   await expect(page.locator('body')).not.toContainText('0555');
   await expect(page.locator('body')).not.toContainText('٠٥٥٥');
   await noHorizontalScroll(page);
-  await expect(page).toHaveScreenshot(`record-guardians-${info.project.name}.png`, { fullPage: true });
+  // Pixel baselines cover only the static /design reference (009 research R8): app pages show
+  // live data (today's date, generated numbers), so this spec asserts structure and behaviour.
 });
 
 test('V18: a third نور الدين asks for the confirmation, and nothing is saved before it', async ({ page }) => {
