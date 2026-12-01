@@ -44,13 +44,19 @@ fn tree(name: &str) -> PathBuf {
     write(&root, "static/js/big.js", "var a = 1;\n");
     // The product pages that load an island (feature 003): the app layout, the editor and its island.
     write(&root, budget::APP_LAYOUT, "{% extends \"layouts/base.html\" %}{% block head %}<script src=\"/js/ui.js\" defer></script>{% endblock %}");
-    write(&root, budget::PRODUCT_PAGES[0].1, "{% extends \"layouts/app.html\" %}{% block page_head %}<script src=\"/js/timetable-grid.js\" defer></script>{% endblock %}");
+    // Every product page with an island: the timetable editor loads its grid, the others no script of
+    // their own (their real islands are measured in the repository's own tree).
+    for (_, page) in budget::PRODUCT_PAGES {
+        let island = if page.ends_with("timetable_editor.html") { "<script src=\"/js/timetable-grid.js\" defer></script>" } else { "" };
+        write(&root, page, &format!("{{% extends \"layouts/app.html\" %}}{{% block page_head %}}{island}{{% endblock %}}"));
+    }
     write(&root, "static/js/ui.js", "var u = 1;\n");
     write(&root, budget::GRID_ISLAND, "var g = 1;\n");
     root
 }
 
 fn write(root: &Path, rel: &str, text: &str) {
+    std::fs::create_dir_all(root.join(rel).parent().unwrap()).unwrap();
     std::fs::write(root.join(rel), text).unwrap();
 }
 
@@ -78,7 +84,7 @@ fn a_small_tree_is_within_every_budget() {
     assert_eq!(pages, ["/design", "/design/components/date"]);
     // The product pages that load an island are measured too, with the app layout's scripts, and the island alone.
     let product: Vec<&str> = report.lines.iter().filter(|l| l.group.starts_with("Page JS (product")).map(|l| l.name.as_str()).collect();
-    assert_eq!(product.len(), 2, "{product:?}");
+    assert_eq!(product.len(), budget::PRODUCT_PAGES.len() + 1, "{product:?}");
     let editor = report.lines.iter().find(|l| l.name.contains("(the editor)")).unwrap();
     assert!(editor.note.contains("ui.js") && editor.note.contains("timetable-grid.js"), "{}", editor.note);
     let date = report.lines.iter().find(|l| l.name == "/design/components/date").unwrap();
