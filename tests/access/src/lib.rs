@@ -294,8 +294,102 @@ impl TestDb {
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_or(0, |d| d.subsec_nanos())
         );
+        let template_var = if demo { "MANBITNA_TEST_DEMO_TEMPLATE" } else { "MANBITNA_TEST_TEMPLATE" };
+        let template = std::env::var(template_var).ok().filter(|v| {
+            !v.is_empty()
+                && v.len() <= 63
+                && v.as_bytes()[0].is_ascii_lowercase()
+                && v.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+        });
+
         let admin = migrate::connect_config(&admin_config).await?;
-        admin.batch_execute(&format!("CREATE DATABASE {name}")).await?;
+        if let Some(ref tpl) = template {
+            // Serialize template creation and cloning across threads and test binaries
+            // (PostgreSQL rejects concurrent CREATE DATABASE ... TEMPLATE reads with 55006).
+            admin.execute("SELECT pg_advisory_lock(728391042)", &[]).await?;
+            let exists = admin
+                .query_opt("SELECT 1 FROM pg_database WHERE datname = $1", &[tpl])
+                .await?
+                .is_some();
+            if !exists {
+                let setup: migrate::Result<()> = async {
+                    admin.batch_execute(&format!("CREATE DATABASE {tpl}")).await?;
+                    let mut tpl_config = admin_config.clone();
+                    tpl_config.dbname(tpl);
+                    let mut tpl_owner = migrate::connect_config(&tpl_config).await?;
+                    let migrations = migrate::load_set(&migrate::default_dir(), demo)?;
+                    migrate::up(&mut tpl_owner, &migrations).await?;
+                    seed::fixtures(&mut tpl_owner).await?;
+                    drop(tpl_owner);
+                    // Wait briefly for tpl_owner's TCP backend to vanish before cloning.
+                    for _ in 0..20 {
+                        let n: i64 = admin
+                            .query_one(
+                                "SELECT count(*) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()",
+                                &[tpl],
+                            )
+                            .await
+                            .map_or(1, |r| r.get(0));
+                        if n == 0 {
+                            break;
+                        }
+                        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+                    }
+                    Ok(())
+                }
+                .await;
+                if let Err(e) = setup {
+                    let _ = admin
+                        .execute(
+                            "SELECT pg_terminate_backend(pid) FROM pg_stat_activity \
+                              WHERE datname = $1 AND usename = current_user AND pid <> pg_backend_pid()",
+                            &[tpl],
+                        )
+                        .await;
+                    let _ = admin.batch_execute(&format!("DROP DATABASE IF EXISTS {tpl}")).await;
+                    let _ = admin.execute("SELECT pg_advisory_unlock(728391042)", &[]).await;
+                    return Err(e);
+                }
+            }
+            let mut last_err = None;
+            for _ in 0..20 {
+                match admin.batch_execute(&format!("CREATE DATABASE {name} TEMPLATE {tpl}")).await {
+                    Ok(()) => {
+                        last_err = None;
+                        break;
+                    }
+                    Err(e) if e.code().is_some_and(|c| c.code() == "55006") => {
+                        last_err = Some(e);
+                        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+                    }
+                    Err(e) => {
+                        last_err = Some(e);
+                        break;
+                    }
+                }
+            }
+            let _ = admin.execute("SELECT pg_advisory_unlock(728391042)", &[]).await;
+            if let Some(e) = last_err {
+                return Err(e.into());
+            }
+            // CREATE DATABASE ... TEMPLATE resets database-level ACLs (pg_database.datacl), so
+            // mirror any TEMPORARY revocation present on the template without masking migration regressions.
+            let acl = admin
+                .query_one(
+                    "SELECT NOT has_database_privilege('public', $1, 'TEMP'), \
+                            NOT has_database_privilege('manbitna_app', $1, 'TEMP')",
+                    &[tpl],
+                )
+                .await?;
+            if acl.get::<_, bool>(0) {
+                admin.batch_execute(&format!("REVOKE TEMPORARY ON DATABASE {name} FROM PUBLIC")).await?;
+            }
+            if acl.get::<_, bool>(1) {
+                admin.batch_execute(&format!("REVOKE TEMPORARY ON DATABASE {name} FROM manbitna_app")).await?;
+            }
+        } else {
+            admin.batch_execute(&format!("CREATE DATABASE {name}")).await?;
+        }
         drop(admin);
 
         let mut owner_config = admin_config.clone();
@@ -323,9 +417,11 @@ impl TestDb {
         };
 
         let mut owner = migrate::connect_config(&owner_config).await?;
-        let migrations = migrate::load_set(&migrate::default_dir(), demo)?;
-        migrate::up(&mut owner, &migrations).await?;
-        seed::fixtures(&mut owner).await?;
+        if template.is_none() {
+            let migrations = migrate::load_set(&migrate::default_dir(), demo)?;
+            migrate::up(&mut owner, &migrations).await?;
+            seed::fixtures(&mut owner).await?;
+        }
         Ok(TestDb {
             owner,
             demo,
@@ -346,7 +442,7 @@ impl TestDb {
         migrate::connect_config(&self.app_config).await.expect("manbitna_app connection")
     }
 
-    /// Connection config for `manbitna_app` (used by the budget suite's wire-level round-trip counter).
+    /// Connection config for `manbitna_app` (used by budget suites' wire-level round-trip counters).
     pub fn app_config(&self) -> &Config {
         &self.app_config
     }
@@ -386,14 +482,12 @@ impl Drop for TestDb {
                 return;
             };
             runtime.block_on(async {
-                // FORCE would need the right to end other roles' sessions, so retry briefly instead.
                 let Ok(admin) = migrate::connect_config(&config).await else {
                     return;
                 };
-                let mut last = String::new();
-                for _ in 0..50 {
-                    // End the owner role's own sessions on it (the harness's connection among them);
-                    // the app role's close when their tests finish.
+                // Terminate owner sessions and poll briefly until app connections close, avoiding
+                // PostgreSQL's 5-second internal stall per failed DROP DATABASE attempt.
+                for _ in 0..40 {
                     let _ = admin
                         .execute(
                             "SELECT pg_terminate_backend(pid) FROM pg_stat_activity \
@@ -401,13 +495,39 @@ impl Drop for TestDb {
                             &[&name],
                         )
                         .await;
-                    match admin.batch_execute(&format!("DROP DATABASE IF EXISTS {name}")).await {
-                        Ok(()) => return,
-                        Err(e) => last = e.to_string(),
+                    let remaining: i64 = admin
+                        .query_one(
+                            "SELECT count(*) FROM pg_stat_activity \
+                              WHERE datname = $1 AND pid <> pg_backend_pid()",
+                            &[&name],
+                        )
+                        .await
+                        .map_or(1, |r| r.get(0));
+                    if remaining == 0 {
+                        break;
                     }
-                    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
                 }
-                say(&format!("access-tests: could not drop {name}: {last}"));
+                let mut last = None;
+                for _ in 0..3 {
+                    match admin.batch_execute(&format!("DROP DATABASE IF EXISTS {name}")).await {
+                        Ok(()) => {
+                            last = None;
+                            break;
+                        }
+                        Err(e) if e.code().is_some_and(|c| c.code() == "55006") => {
+                            last = Some(e);
+                            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                        }
+                        Err(e) => {
+                            last = Some(e);
+                            break;
+                        }
+                    }
+                }
+                if let Some(e) = last {
+                    say(&format!("access-tests: could not drop {name}: {e}"));
+                }
             });
         })
         .join();
