@@ -33,6 +33,7 @@ use uuid::Uuid;
 
 use crate::Result;
 
+pub mod attendance;
 pub mod families;
 pub mod groups;
 pub mod names;
@@ -43,7 +44,7 @@ pub mod school;
 pub mod timetable;
 
 /// The template's version: bumped when the content changes (`demo_template.version`, research R9).
-pub const VERSION: i32 = 1;
+pub const VERSION: i32 = 2;
 
 /// A date from a year, month and day known to be valid.
 pub const fn day(y: i32, m: u32, d: u32) -> NaiveDate {
@@ -282,6 +283,8 @@ pub struct Rows {
     pub publication: Uuid,
     pub changes_publication: Uuid,
     pub audit: Vec<Audit>,
+    /// Feature 004: the absences, cover, registers and their follow-up (`attendance`).
+    pub attendance: attendance::Data,
     /// (key, membership id, sort).
     pub personas: Vec<(&'static str, Uuid, i16)>,
     /// A pending invitation: (id, membership, email, token).
@@ -324,6 +327,8 @@ pub fn build() -> Rows {
     groups::build(&mut rows, &mut ids);
     timetable::build(&mut rows, &mut ids);
     personas::build(&mut rows, &mut ids);
+    // Feature 004: after the personas, whose memberships it uses.
+    attendance::build(&mut rows, &mut ids);
     rows
 }
 
@@ -440,6 +445,8 @@ async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     groups::write(tx, r).await?;
     timetable::write(tx, r).await?;
     personas::write(tx, r).await?;
+    // Feature 004: the registers need the sessions the timetable materialised, and the template's system context.
+    attendance::write(tx, r).await?;
     write_audit(tx, r).await?;
 
     tx.execute(

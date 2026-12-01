@@ -7,7 +7,12 @@ use db::context::begin_request;
 use seed::ids;
 
 async fn assert_all_empty(client: &impl tokio_postgres::GenericClient, what: &str) {
-    for (table, _) in TENANT_TABLES.into_iter().chain(TIMETABLE_TABLES).chain(access_tests::imports::IMPORT_TABLES) {
+    for (table, _) in TENANT_TABLES
+        .into_iter()
+        .chain(TIMETABLE_TABLES)
+        .chain(access_tests::imports::IMPORT_TABLES)
+        .chain(access_tests::attendance::ATTENDANCE_TABLES)
+    {
         let n: i64 = client
             .query_one(&format!("SELECT count(*) FROM {table}"), &[])
             .await

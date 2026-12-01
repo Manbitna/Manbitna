@@ -36,8 +36,8 @@ jq -e '.deploy.value' >/dev/null <<<"$outputs" || {
 }
 
 # The queues the Worker needs are all in `deploy`; a missing name would render a binding to nothing.
-jq -e '.deploy.value | (.email_queue and .email_dlq and .timetable_queue and .timetable_dlq and .timetable_consumer)' >/dev/null <<<"$outputs" || {
-  echo "render-wrangler.sh: the deploy output lacks an email or timetable queue (infra/modules/cloudflare/outputs.tf)" >&2
+jq -e '.deploy.value | (.email_queue and .email_dlq and .timetable_queue and .timetable_dlq and .timetable_consumer and .events_queue and .events_dlq)' >/dev/null <<<"$outputs" || {
+  echo "render-wrangler.sh: the deploy output lacks an email, timetable or events queue (infra/modules/cloudflare/outputs.tf)" >&2
   exit 1
 }
 
@@ -61,7 +61,8 @@ jq --arg main "$worker_main" --arg assets "$assets_dir" '
       queues: {
         producers: [
           { binding: "EMAIL_QUEUE", queue: $d.email_queue },
-          { binding: "TIMETABLE_QUEUE", queue: $d.timetable_queue }
+          { binding: "TIMETABLE_QUEUE", queue: $d.timetable_queue },
+          { binding: "EVENTS_QUEUE", queue: $d.events_queue }
         ],
         consumers: [
           {

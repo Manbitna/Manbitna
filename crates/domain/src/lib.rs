@@ -4,10 +4,16 @@
 //! and family rules ([`students`]), phone numbers ([`phone`]), the spreadsheet import rules
 //! ([`import`]) and the ports to other features ([`ports`]). Feature 003 adds the calendar rules
 //! ([`calendar`]) and the staff, group and timetable rules ([`staff`], [`groups`], [`timetable`]).
+//! Feature 004 adds the attendance, absence and cover rules ([`attendance`], [`absence`], [`cover`]) and the
+//! events it emits to 005 ([`events`]).
 //! Date ranges across the project are half-open `[starts_on, ends_on)`.
 
+pub mod absence;
+pub mod attendance;
 pub mod auth;
 pub mod calendar;
+pub mod cover;
+pub mod events;
 pub mod groups;
 pub mod import;
 pub mod logo;

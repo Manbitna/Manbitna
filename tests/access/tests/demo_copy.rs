@@ -201,8 +201,11 @@ async fn dates_move_by_exactly_the_week_shift_and_times_do_not() {
         let days = shift * 7;
         let mut checked = 0;
         for (table, _) in plan(&db.owner, false).await {
-            if table == "student_number_counters" {
-                continue; // no id to align by, and no date
+            // Tables with no `id` column to align the template's row with its copy by: the counter has no date;
+            // feature 004's settings (one row, keyed by the school) and receipts (keyed by `batch_id`) have only
+            // `updated_at` and `received_at`, which the generic copy moves like every timestamp.
+            if ["student_number_counters", "attendance_settings", "register_syncs"].contains(&table.as_str()) {
+                continue;
             }
             let key = |alias: &str| format!("{alias}.id");
             for column in columns(&db.owner, &table, &["date"]).await {

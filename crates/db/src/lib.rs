@@ -23,6 +23,11 @@
 //!   [`timetable`], [`sessions`], [`changes`] and `relationships::teacher` (the teacher side of
 //!   `domain::RelationshipProvider`).
 //!
+//! - Feature 004, teacher absence, cover and student attendance: [`attendance_settings`] (settings, mode
+//!   periods, the cover coordinator), [`outbox`] (the transactional outbox of the events 005 delivers),
+//!   `relationships::cover` (the cover coordinator, register access and cover reach) and the skeletons
+//!   [`registers`], [`absences`], [`cover`] and [`contact`] that the user stories fill.
+//!
 //! - Feature 010, the demo school: [`demo`] (feature `demo` only: copy, enter, start over, erase and the
 //!   mailbox, calls to functions that exist only in demo databases).
 //!
@@ -30,13 +35,17 @@
 //! The crate builds natively and for `wasm32-unknown-unknown`; it generates no randomness, so ids
 //! (UUIDv7) come from the caller.
 
+pub mod absences;
 pub mod account;
+pub mod attendance_settings;
 pub mod audit;
 pub mod audit_trail;
 pub mod auth;
 pub mod calendar;
 pub mod changes;
+pub mod contact;
 pub mod context;
+pub mod cover;
 #[cfg(feature = "demo")]
 pub mod demo;
 pub mod groups;
@@ -48,7 +57,9 @@ pub mod links;
 pub mod memberships;
 pub mod numbers;
 pub mod operator;
+pub mod outbox;
 pub mod persons;
+pub mod registers;
 pub mod relationships;
 pub mod search;
 pub mod sessions;

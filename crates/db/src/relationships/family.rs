@@ -96,13 +96,37 @@ impl<C: GenericClient> RelationshipProvider for Family<'_, C> {
         rows.ok().and_then(|r| r.first().map(|row| row.get::<_, bool>(0))).unwrap_or(false)
     }
 
-    // The teacher side (feature 003, `super::teacher`): assignment reach at the date asked.
+    // The teacher side (feature 003, `super::teacher`): assignment reach at the date asked, and (feature
+    // 004, `super::cover`) the cover reach of a substitute: the covered session's roster for its date only.
     async fn teacher_reaches_group(&self, person_id: Uuid, group_id: Uuid, on: NaiveDate) -> bool {
         super::teacher::reaches_group(self.tx, person_id, group_id, on).await
+            || super::cover::covers_group(self.tx, person_id, group_id, on).await
     }
 
     async fn teacher_reaches_student(&self, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> bool {
         super::teacher::reaches_student(self.tx, person_id, student_id, on).await
+            || super::cover::covers_student(self.tx, person_id, student_id, on).await
+    }
+
+    // Feature 004 (`super::cover`).
+    async fn is_cover_coordinator(&self, membership_id: Uuid, on: NaiveDate) -> bool {
+        super::cover::is_cover_coordinator(self.tx, membership_id, on).await
+    }
+
+    async fn can_write_register(&self, membership_id: Uuid, session_id: Uuid, _on: NaiveDate) -> bool {
+        super::cover::register_access(self.tx, membership_id, session_id, None).await.is_ok_and(|a| a.can_write())
+    }
+
+    async fn can_read_register(&self, membership_id: Uuid, session_id: Uuid, _on: NaiveDate) -> bool {
+        super::cover::register_access(self.tx, membership_id, session_id, None).await.is_ok_and(|a| a.can_read())
+    }
+
+    async fn can_convert_to_excused(&self, membership_id: Uuid, role: domain::Role, session_id: Uuid, on: NaiveDate) -> bool {
+        if !super::cover::excuse_role_listed(self.tx, role.as_str()).await {
+            return false;
+        }
+        // The setting lets an administrator convert; a teacher must also hold the register.
+        role != domain::Role::Teacher || self.can_write_register(membership_id, session_id, on).await
     }
 }
 

@@ -20,6 +20,7 @@ use crate::http::{Problem, ProblemCode, Surface, translator_for};
 pub mod account;
 pub mod areas;
 pub mod admin;
+pub mod attendance_ui;
 pub mod auth;
 pub mod context;
 pub mod family;

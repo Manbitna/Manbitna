@@ -66,8 +66,14 @@ export default defineConfig({
         { name: 'demo-phone', testMatch: /demo\/.*\.spec\.ts/, use: { ...devices['Pixel 7'] } },
       ]
     : [
-        { name: 'desktop', testIgnore: [/next-session\.spec\.ts/, /\/demo\//], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 } } },
+        // The offline register spec of 004 (research R5) runs on the phone and in WebKit only: it sets the browser offline
+        // and the register is a phone journey, so the desktop project leaves it out.
+        { name: 'desktop', testIgnore: [/next-session\.spec\.ts/, /attendance-offline\.spec\.ts/, /\/demo\//], use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 } } },
         { name: 'phone', testIgnore: [/next-session\.spec\.ts/, /\/demo\//], use: { ...devices['Pixel 7'] } },
+        // Safari for iPhone (feature 004 T008, research R5): the same offline spec in WebKit with an iPhone, which has no
+        // Background Sync, so a queued register waits for the page or the installed app to be opened again. It runs that spec
+        // and nothing else, so no other suite needs the WebKit browser.
+        { name: 'webkit', testMatch: /attendance-offline\.spec\.ts/, use: { ...devices['iPhone 14'] } },
         // The low-end Android on slow 4G of 003 SC-005 (the throttling itself is set by the spec, through the DevTools
         // protocol, which only Chromium has): it runs the teacher's next-session spec and nothing else.
         { name: 'slow-4g', testMatch: /next-session\.spec\.ts/, use: { ...devices['Pixel 7'] } },

@@ -173,7 +173,10 @@ pub mod actions {
 /// Feature 003 adds `calendar_exception.discarded` (the web dialog and the API both ask for a reason),
 /// `group.archived`, `group_enrolment.transferred`, `group_enrolment.capacity_overridden` and `timetable.withdrawn`; its other
 /// actions that need a reason end with `.ended`, which the suffix rule already covers.
-const REASON_REQUIRED: [&str; 10] = [
+///
+/// Feature 004 adds `absence.withdrawn`, `cover.changed` and `register.submitted_late`; its
+/// `cover_coordinator.ended` and `attendance.corrected` are covered by the suffix rule.
+const REASON_REQUIRED: [&str; 13] = [
     actions::STUDENT_STATUS_CHANGED,
     actions::GUARDIAN_LINK_CHANGED,
     actions::CONTACT_NUMBER_CHANGED,
@@ -184,6 +187,9 @@ const REASON_REQUIRED: [&str; 10] = [
     crate::groups::actions::CAPACITY_OVERRIDDEN,
     crate::timetable::actions::WITHDRAWN,
     crate::changes::actions::EXCEPTION_WITHDRAWN,
+    crate::absences::actions::WITHDRAWN,
+    crate::cover::actions::CHANGED,
+    crate::registers::actions::SUBMITTED_LATE,
 ];
 
 /// A phone number for the audit trail: the last four digits, `…1234`. The audit trail is read by

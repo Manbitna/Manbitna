@@ -65,13 +65,14 @@ async fn run() -> seed::Result<()> {
     match args.next().as_deref() {
         Some("fixtures") => {}
         Some("demo-template") => return demo_template(args).await,
-        _ => return Err("usage: seed fixtures [--skip scheduling] | seed demo-template [--erase-copies]".into()),
+        _ => return Err("usage: seed fixtures [--skip scheduling] [--with-attendance] | seed demo-template [--erase-copies]".into()),
     }
     let mut options = seed::Options { timetable: true, ..seed::Options::default() };
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--skip" => options.skip.push(args.next().ok_or("--skip needs a step group name (scheduling)")?),
-            other => return Err(format!("unknown argument `{other}`\nusage: seed fixtures [--skip scheduling]").into()),
+            "--with-attendance" => options.attendance = true,
+            other => return Err(format!("unknown argument `{other}`\nusage: seed fixtures [--skip scheduling] [--with-attendance]").into()),
         }
     }
     let url = std::env::var("DATABASE_URL_OWNER")
@@ -79,6 +80,9 @@ async fn run() -> seed::Result<()> {
     options.app_url = Some(std::env::var("DATABASE_URL_APP").unwrap_or_else(|_| app_url_from(&url)));
     let mut client = migrate::connect(&url).await?;
     if seed::fixtures_with(&mut client, &options).await? {
+        if options.attendance {
+            println!("seed: loaded the 004 fixtures: the cover coordinators, the people who sign in for the attendance scenarios and the settings (sidr: daily, release on submission, window 1; nour: per session, office release, window 0)");
+        }
         println!("seed: loaded the fixture schools sidr and nour");
         println!("seed: loaded the 002 fixtures: 32 active students at sidr, 12 at nour (fictional; see tools/seed/src/students.rs)");
         if options.skip.iter().any(|s| s == seed::scheduling::STEP) {

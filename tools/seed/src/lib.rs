@@ -19,6 +19,7 @@
 //! The rows are written as `manbitna_owner`. Row-level security is forced on the owner too, so each
 //! school's transaction sets that school's context first, as the application would.
 
+pub mod attendance;
 pub mod demo;
 pub mod scheduling;
 pub mod students;
@@ -138,6 +139,11 @@ pub struct Options {
     /// the URL is derived from the owner's (same host, port and database, user `manbitna_app`, no
     /// password), which suits CI, the devserver and the local demo.
     pub app_url: Option<String>,
+    /// Also load the 004 fixtures (`seed fixtures --with-attendance`, feature 004 T039 to T041): the cover
+    /// coordinator, the people who sign in for the attendance scenarios and the per-school settings. Needs the
+    /// 003 scheduling step. Off by default, so the other suites see the 001 to 003 fixtures unchanged, and
+    /// idempotent: it also applies to a database whose fixtures are already loaded.
+    pub attendance: bool,
 }
 
 impl Options {
@@ -152,7 +158,7 @@ pub async fn fixtures(client: &mut Client) -> Result<bool> {
 }
 
 /// Loads the fixtures except the step groups in `options.skip`. Returns false when they were
-/// already there.
+/// already there (the 004 step, when asked for, is applied either way and counts on its own).
 pub async fn fixtures_with(client: &mut Client, options: &Options) -> Result<bool> {
     let present = client
         .query_one(
@@ -161,9 +167,22 @@ pub async fn fixtures_with(client: &mut Client, options: &Options) -> Result<boo
         )
         .await?
         .get::<_, bool>(0);
-    if present {
-        return Ok(false);
+    let mut changed = false;
+    if !present {
+        load_base(client, options).await?;
+        changed = true;
     }
+    if options.attendance {
+        if options.skips(scheduling::STEP) {
+            return Err("--with-attendance needs the 003 scheduling fixtures: do not skip them".into());
+        }
+        changed |= attendance::load(client).await?;
+    }
+    Ok(changed)
+}
+
+/// The 001, 002 and 003 fixtures, into an empty database.
+async fn load_base(client: &mut Client, options: &Options) -> Result<()> {
 
     let tx = client.transaction().await?;
     accounts(&tx).await?;
@@ -256,7 +275,7 @@ pub async fn fixtures_with(client: &mut Client, options: &Options) -> Result<boo
     if !options.skips(scheduling::STEP) {
         scheduling::load(client, options.timetable, options.app_url.as_deref()).await?;
     }
-    Ok(true)
+    Ok(())
 }
 
 async fn accounts(tx: &Transaction<'_>) -> Result<()> {

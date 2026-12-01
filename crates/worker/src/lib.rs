@@ -11,6 +11,9 @@
 //! - **scheduled**: the one `*/10 * * * *` cron, dispatching jobs from the table in [`schedule`]
 //!   (research R16).
 //!
+//! Feature 004 adds the producer of `EVENTS_QUEUE` ([`events`]) and the every-tick job `outbox_sweep`; it has no
+//! consumer (feature 005 adds it) and no cron trigger of its own.
+//!
 //! Build with `cargo build -p worker@0.1.0 --target wasm32-unknown-unknown --release`, or bundle
 //! with `worker-build --release` from this directory (`wrangler.dev.jsonc` runs `worker-build
 //! --dev`). The package is `worker`, like the SDK it depends on, so `-p worker` alone is ambiguous
@@ -25,6 +28,7 @@ use worker::{Context, Env, HttpRequest, MessageBatch, ScheduleContext, Scheduled
 
 mod adapters;
 mod consumer;
+mod events;
 mod limits;
 mod queue;
 mod runtime;
@@ -57,6 +61,12 @@ async fn fetch(
             req.extensions_mut().insert(queue);
         }
         Err(e) => worker::console_error!("timetable queue unavailable: {e}"),
+    }
+    match runtime::events_queue(&env) {
+        Ok(queue) => {
+            req.extensions_mut().insert(queue);
+        }
+        Err(e) => worker::console_error!("events queue unavailable: {e}"),
     }
     match runtime::services(&env, ctx) {
         Ok(services) => {
@@ -114,10 +124,17 @@ async fn scheduled(event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
             return;
         }
     };
+    // A missing events binding must not stop the other jobs: the sweep then reports the failure itself and the
+    // rows stay in the outbox.
+    let events = runtime::events_queue(&env).unwrap_or_else(|e| {
+        worker::console_error!("scheduled: no events queue binding: {e}");
+        std::sync::Arc::new(app::jobs::UnavailableEvents)
+    });
     let ctx = schedule::JobContext {
         db,
         now_ms: scheduled_ms,
         timetable,
+        events,
     };
     for (name, result) in schedule::run_jobs(&schedule::JOBS, &ctx, scheduled_ms).await {
         match result {

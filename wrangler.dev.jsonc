@@ -26,7 +26,9 @@
   "queues": {
     "producers": [
       { "binding": "EMAIL_QUEUE", "queue": "manbitna-dev-email" },
-      { "binding": "TIMETABLE_QUEUE", "queue": "manbitna-dev-timetable" }
+      { "binding": "TIMETABLE_QUEUE", "queue": "manbitna-dev-timetable" },
+      // Feature 004: producer only. Feature 005 adds the consumer (and its dead-letter queue).
+      { "binding": "EVENTS_QUEUE", "queue": "manbitna-dev-events" }
     ],
     "consumers": [
       {

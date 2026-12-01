@@ -10,7 +10,7 @@
 //! which run when. It is free of Workers calls, so the table is tested natively too.
 
 use app::http::{BoxFuture, Db};
-use app::jobs::{self, JobError, TimetableQueue, UsageSource};
+use app::jobs::{self, EventsQueue, JobError, TimetableQueue, UsageSource};
 
 /// When a job runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,6 +28,8 @@ pub struct JobContext {
     pub now_ms: u64,
     /// The producer side of `TIMETABLE_QUEUE`, for the daily catch-up (feature 003).
     pub timetable: TimetableQueue,
+    /// The producer side of `EVENTS_QUEUE`, for the outbox sweep (feature 004).
+    pub events: EventsQueue,
 }
 
 /// A job's result: a short line for the log (counts, never personal data), or the failure.
@@ -45,9 +47,9 @@ pub struct Job {
 
 /// The table. 001 registers three daily jobs, 002 adds `import_purge` (the 7-day purge of spreadsheet
 /// imports) and 003 the daily timetable catch-up (no cron trigger of its own: it runs in the 02:00 UTC
-/// tick); 004's outbox sweep will add an every-tick row. A demo build (feature 010) adds
+/// tick) and 004 the every-tick `outbox_sweep` (no cron trigger of its own either). A demo build (feature 010) adds
 /// `demo.erase_expired` on every tick: no cron trigger is added, the one `*/10 * * * *` trigger runs it.
-pub const JOB_COUNT: usize = 5 + cfg!(feature = "demo") as usize;
+pub const JOB_COUNT: usize = 6 + cfg!(feature = "demo") as usize;
 
 pub static JOBS: [Job; JOB_COUNT] = [
     Job {
@@ -74,6 +76,11 @@ pub static JOBS: [Job; JOB_COUNT] = [
         name: "timetable.catch_up",
         cadence: Cadence::Daily,
         run: timetable_catch_up,
+    },
+    Job {
+        name: "outbox_sweep",
+        cadence: Cadence::EveryTick,
+        run: outbox_sweep,
     },
     #[cfg(feature = "demo")]
     Job {
@@ -165,6 +172,19 @@ fn timetable_catch_up(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
     })
 }
 
+// Feature 004
+
+/// Every tick: re-enqueues the attendance outbox rows that were never processed (2 minutes times 2 to the
+/// power of the attempts, at most 6 attempts each), for at most 10 schools, each entered through
+/// `app.begin_job(school_id)`. An idle school costs one query. Counts only in the log (research R19).
+fn outbox_sweep(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
+    Box::pin(async move {
+        let done = jobs::outbox_sweep(&ctx.db, ctx.events.as_ref(), ctx.now_ms).await?;
+        let beyond = if done.exhausted > 0 { format!(", {} rows beyond their attempts", done.exhausted) } else { String::new() };
+        Ok(format!("swept {} schools, re-enqueued {} rows in {} messages{beyond}", done.schools, done.resent, done.messages))
+    })
+}
+
 // Feature 010
 
 /// Every tick, demo builds only: erases up to 5 copies idle for 7 days and prunes the address counts
@@ -235,6 +255,7 @@ mod tests {
             ("usage_daily", Cadence::Daily),
             ("import_purge", Cadence::Daily),
             ("timetable.catch_up", Cadence::Daily),
+            ("outbox_sweep", Cadence::EveryTick),
         ];
         // Feature 010: the demo build adds its cleanup, and only it (no cron trigger of its own).
         if cfg!(feature = "demo") {
@@ -245,6 +266,9 @@ mod tests {
         assert_eq!(due(&JOBS, at(3, 0)).count(), every_tick, "no daily job on an ordinary tick");
         assert_eq!(due(&JOBS, at(2, 0)).count(), expected.len());
         assert!(due(&JOBS, at(2, 0)).any(|j| j.name == "import_purge"), "the purge runs in the 02:00 UTC tick");
+        // Feature 004: the sweep runs on every tick, in the table, with no trigger of its own.
+        assert!(due(&JOBS, at(3, 0)).any(|j| j.name == "outbox_sweep"), "the sweep runs on every tick");
+        assert!(due(&JOBS, at(2, 0)).any(|j| j.name == "outbox_sweep"));
     }
 
     #[test]
@@ -266,7 +290,12 @@ mod tests {
         ];
         // No job here touches the database, so a handle that cannot connect is enough.
         let db = Db::single(|| Box::pin(async { Err(db::Error::Data("unused".into())) }));
-        let ctx = JobContext { db, now_ms: at(5, 30), timetable: std::sync::Arc::new(jobs::MemoryTimetableQueue::default()) };
+        let ctx = JobContext {
+            db,
+            now_ms: at(5, 30),
+            timetable: std::sync::Arc::new(jobs::MemoryTimetableQueue::default()),
+            events: std::sync::Arc::new(jobs::MemoryEventsQueue::default()),
+        };
         let results = run_jobs(&table, &ctx, at(5, 30)).await;
         assert_eq!(results.len(), 2);
         assert!(results[0].1.is_err());

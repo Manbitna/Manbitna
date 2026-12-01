@@ -101,7 +101,7 @@ pub async fn create_grant_with(
     let is_coordinator = if grant_route(&actor, &request, false).is_ok() {
         false
     } else {
-        coordinator.is_cover_coordinator(req.actor.person_id, today(now_ms)).await
+        coordinator.is_cover_coordinator(req.actor.membership_id, today(now_ms)).await
     };
     let route = grant_route(&actor, &request, is_coordinator).map_err(|_| GrantFailure::Refused(GrantRefusal::Forbidden))?;
     db::grants::create(

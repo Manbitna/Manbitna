@@ -39,12 +39,14 @@ use crate::ui::{Detail, HeaderAction};
 use crate::web::home::{Section, section_views};
 use crate::web::{no_store, render};
 
+pub mod attendance;
 pub mod schedule;
 
 pub fn routes() -> Router<Config> {
     Router::new()
         .route("/s/{slug}/{role}/child/{student_id}", get(child))
         .merge(schedule::routes())
+        .merge(attendance::routes())
         .route("/s/{slug}/{role}/profile", get(student_profile))
 }
 

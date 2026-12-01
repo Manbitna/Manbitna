@@ -30,6 +30,7 @@ async fn a_session_of_one_copy_reads_nothing_of_another_in_any_tenant_table() {
         .iter()
         .chain(TIMETABLE_TABLES.iter())
         .chain(access_tests::imports::IMPORT_TABLES.iter())
+        .chain(access_tests::attendance::ATTENDANCE_TABLES.iter())
         .chain(DEMO_TENANT_TABLES.iter())
         .copied()
         .collect();

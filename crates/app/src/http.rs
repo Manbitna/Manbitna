@@ -347,6 +347,27 @@ pub enum ProblemCode {
     TimetableOverlap,
     EnrolmentOverlap,
     PublicationBlocked,
+    // Feature 004 (contracts/openapi.yaml, schema `Problem`). `rate_limited` and 003's `session_has_marks`
+    // are the ones above.
+    BatchIdReused,
+    SessionCancelled,
+    SessionInFuture,
+    NoRegisterForSession,
+    RegisterSubmitted,
+    RegisterNotSubmitted,
+    RosterIncomplete,
+    CorrectionWindowClosed,
+    CoverAccessEnded,
+    MarkChanged,
+    AbsenceOverlaps,
+    AbsenceStatusInvalid,
+    LateReasonRequired,
+    ReasonRequired,
+    CoverConflict,
+    SubstituteUnavailable,
+    OverrideReasonRequired,
+    GuardianLinkEnded,
+    OutcomeAlreadyRecorded,
 }
 
 impl ProblemCode {
@@ -370,6 +391,30 @@ impl ProblemCode {
         ProblemCode::TimetableOverlap,
         ProblemCode::EnrolmentOverlap,
         ProblemCode::PublicationBlocked,
+    ];
+
+    /// The codes feature 004 adds: stable machine codes with a Fluent title each. `rate_limited` (the reminder
+    /// limit) and `session_has_marks` (a cancel refused by the register) are the generic and 003's.
+    pub const FEATURE_004: [ProblemCode; 19] = [
+        ProblemCode::BatchIdReused,
+        ProblemCode::SessionCancelled,
+        ProblemCode::SessionInFuture,
+        ProblemCode::NoRegisterForSession,
+        ProblemCode::RegisterSubmitted,
+        ProblemCode::RegisterNotSubmitted,
+        ProblemCode::RosterIncomplete,
+        ProblemCode::CorrectionWindowClosed,
+        ProblemCode::CoverAccessEnded,
+        ProblemCode::MarkChanged,
+        ProblemCode::AbsenceOverlaps,
+        ProblemCode::AbsenceStatusInvalid,
+        ProblemCode::LateReasonRequired,
+        ProblemCode::ReasonRequired,
+        ProblemCode::CoverConflict,
+        ProblemCode::SubstituteUnavailable,
+        ProblemCode::OverrideReasonRequired,
+        ProblemCode::GuardianLinkEnded,
+        ProblemCode::OutcomeAlreadyRecorded,
     ];
 
     /// The `code` of the JSON body.
@@ -407,6 +452,25 @@ impl ProblemCode {
             ProblemCode::TimetableOverlap => "timetable_overlap",
             ProblemCode::EnrolmentOverlap => "enrolment_overlap",
             ProblemCode::PublicationBlocked => "publication_blocked",
+            ProblemCode::BatchIdReused => "batch_id_reused",
+            ProblemCode::SessionCancelled => "session_cancelled",
+            ProblemCode::SessionInFuture => "session_in_future",
+            ProblemCode::NoRegisterForSession => "no_register_for_session",
+            ProblemCode::RegisterSubmitted => "register_submitted",
+            ProblemCode::RegisterNotSubmitted => "register_not_submitted",
+            ProblemCode::RosterIncomplete => "roster_incomplete",
+            ProblemCode::CorrectionWindowClosed => "correction_window_closed",
+            ProblemCode::CoverAccessEnded => "cover_access_ended",
+            ProblemCode::MarkChanged => "mark_changed",
+            ProblemCode::AbsenceOverlaps => "absence_overlaps",
+            ProblemCode::AbsenceStatusInvalid => "absence_status_invalid",
+            ProblemCode::LateReasonRequired => "late_reason_required",
+            ProblemCode::ReasonRequired => "reason_required",
+            ProblemCode::CoverConflict => "cover_conflict",
+            ProblemCode::SubstituteUnavailable => "substitute_unavailable",
+            ProblemCode::OverrideReasonRequired => "override_reason_required",
+            ProblemCode::GuardianLinkEnded => "guardian_link_ended",
+            ProblemCode::OutcomeAlreadyRecorded => "outcome_already_recorded",
         }
     }
 
@@ -444,6 +508,25 @@ impl ProblemCode {
             ProblemCode::TimetableOverlap => StatusCode::CONFLICT,
             ProblemCode::EnrolmentOverlap => StatusCode::CONFLICT,
             ProblemCode::PublicationBlocked => StatusCode::UNPROCESSABLE_ENTITY,
+            ProblemCode::BatchIdReused => StatusCode::UNPROCESSABLE_ENTITY,
+            ProblemCode::SessionCancelled => StatusCode::CONFLICT,
+            ProblemCode::SessionInFuture => StatusCode::UNPROCESSABLE_ENTITY,
+            ProblemCode::NoRegisterForSession => StatusCode::NOT_FOUND,
+            ProblemCode::RegisterSubmitted => StatusCode::CONFLICT,
+            ProblemCode::RegisterNotSubmitted => StatusCode::CONFLICT,
+            ProblemCode::RosterIncomplete => StatusCode::UNPROCESSABLE_ENTITY,
+            ProblemCode::CorrectionWindowClosed => StatusCode::LOCKED,
+            ProblemCode::CoverAccessEnded => StatusCode::FORBIDDEN,
+            ProblemCode::MarkChanged => StatusCode::CONFLICT,
+            ProblemCode::AbsenceOverlaps => StatusCode::CONFLICT,
+            ProblemCode::AbsenceStatusInvalid => StatusCode::CONFLICT,
+            ProblemCode::LateReasonRequired => StatusCode::UNPROCESSABLE_ENTITY,
+            ProblemCode::ReasonRequired => StatusCode::UNPROCESSABLE_ENTITY,
+            ProblemCode::CoverConflict => StatusCode::CONFLICT,
+            ProblemCode::SubstituteUnavailable => StatusCode::UNPROCESSABLE_ENTITY,
+            ProblemCode::OverrideReasonRequired => StatusCode::UNPROCESSABLE_ENTITY,
+            ProblemCode::GuardianLinkEnded => StatusCode::CONFLICT,
+            ProblemCode::OutcomeAlreadyRecorded => StatusCode::CONFLICT,
         }
     }
 
@@ -482,6 +565,25 @@ impl ProblemCode {
             ProblemCode::TimetableOverlap => "problem-timetable-overlap",
             ProblemCode::EnrolmentOverlap => "problem-enrolment-overlap",
             ProblemCode::PublicationBlocked => "problem-publication-blocked",
+            ProblemCode::BatchIdReused => "problem-batch-id-reused",
+            ProblemCode::SessionCancelled => "problem-session-cancelled",
+            ProblemCode::SessionInFuture => "problem-session-in-future",
+            ProblemCode::NoRegisterForSession => "problem-no-register-for-session",
+            ProblemCode::RegisterSubmitted => "problem-register-submitted",
+            ProblemCode::RegisterNotSubmitted => "problem-register-not-submitted",
+            ProblemCode::RosterIncomplete => "problem-roster-incomplete",
+            ProblemCode::CorrectionWindowClosed => "problem-correction-window-closed",
+            ProblemCode::CoverAccessEnded => "problem-cover-access-ended",
+            ProblemCode::MarkChanged => "problem-mark-changed",
+            ProblemCode::AbsenceOverlaps => "problem-absence-overlaps",
+            ProblemCode::AbsenceStatusInvalid => "problem-absence-status-invalid",
+            ProblemCode::LateReasonRequired => "problem-late-reason-required",
+            ProblemCode::ReasonRequired => "problem-reason-required",
+            ProblemCode::CoverConflict => "problem-cover-conflict",
+            ProblemCode::SubstituteUnavailable => "problem-substitute-unavailable",
+            ProblemCode::OverrideReasonRequired => "problem-override-reason-required",
+            ProblemCode::GuardianLinkEnded => "problem-guardian-link-ended",
+            ProblemCode::OutcomeAlreadyRecorded => "problem-outcome-already-recorded",
         }
     }
 
@@ -496,7 +598,9 @@ impl ProblemCode {
             ProblemCode::RateLimited => ("rate-limited-title", "rate-limited-body"),
             ProblemCode::Internal => ("server-error-title", "server-error-body"),
             // A refusal of the timetable: its own title over a shared hint, never the generic error.
-            code if ProblemCode::FEATURE_003.contains(&code) => (code.title_key(), "problem-page-body"),
+            code if ProblemCode::FEATURE_003.contains(&code) || ProblemCode::FEATURE_004.contains(&code) => {
+                (code.title_key(), "problem-page-body")
+            }
             _ => ("server-error-title", "server-error-body"),
         }
     }
@@ -520,6 +624,11 @@ pub struct Problem {
     pub clashes: Vec<serde_json::Value>,
     /// For `capacity_exceeded`: whether repeating the call with a reason is allowed.
     pub can_override: bool,
+    /// Feature 004: the extra properties of a refusal, merged into the JSON body: `existing_absence_id` with
+    /// `absence_overlaps`, `current_decision` with `cover_conflict`, `anchor_session_id` with
+    /// `no_register_for_session`, `register` with `register_submitted`, `missing` and `roster` with
+    /// `roster_incomplete` (openapi `Problem`). Never overrides a standard property.
+    pub details: serde_json::Map<String, serde_json::Value>,
 }
 
 impl Problem {
@@ -534,6 +643,7 @@ impl Problem {
             retry_after: None,
             clashes: Vec::new(),
             can_override: false,
+            details: serde_json::Map::new(),
         }
     }
 
@@ -571,6 +681,11 @@ impl Problem {
         }
         if self.can_override {
             body["can_override"] = true.into();
+        }
+        for (key, value) in &self.details {
+            if body.get(key).is_none() {
+                body[key.as_str()] = value.clone();
+            }
         }
         body
     }
@@ -856,6 +971,7 @@ mod tests {
         ]
         .into_iter()
         .chain(ProblemCode::FEATURE_003)
+        .chain(ProblemCode::FEATURE_004)
         {
             assert_ne!(tr.t(code.title_key()), code.title_key(), "{code:?}");
             let (t, b) = code.page_keys();
@@ -906,4 +1022,51 @@ mod tests {
         assert_eq!(p.body()["can_override"], true);
         assert!(p.body().get("clashes").is_none());
     }
+
+    #[test]
+    fn the_004_codes_have_stable_names_statuses_titles_in_every_language_and_extras() {
+        let expected = [
+            (ProblemCode::BatchIdReused, "batch_id_reused", 422),
+            (ProblemCode::SessionCancelled, "session_cancelled", 409),
+            (ProblemCode::SessionInFuture, "session_in_future", 422),
+            (ProblemCode::NoRegisterForSession, "no_register_for_session", 404),
+            (ProblemCode::RegisterSubmitted, "register_submitted", 409),
+            (ProblemCode::RegisterNotSubmitted, "register_not_submitted", 409),
+            (ProblemCode::RosterIncomplete, "roster_incomplete", 422),
+            (ProblemCode::CorrectionWindowClosed, "correction_window_closed", 423),
+            (ProblemCode::CoverAccessEnded, "cover_access_ended", 403),
+            (ProblemCode::MarkChanged, "mark_changed", 409),
+            (ProblemCode::AbsenceOverlaps, "absence_overlaps", 409),
+            (ProblemCode::AbsenceStatusInvalid, "absence_status_invalid", 409),
+            (ProblemCode::LateReasonRequired, "late_reason_required", 422),
+            (ProblemCode::ReasonRequired, "reason_required", 422),
+            (ProblemCode::CoverConflict, "cover_conflict", 409),
+            (ProblemCode::SubstituteUnavailable, "substitute_unavailable", 422),
+            (ProblemCode::OverrideReasonRequired, "override_reason_required", 422),
+            (ProblemCode::GuardianLinkEnded, "guardian_link_ended", 409),
+            (ProblemCode::OutcomeAlreadyRecorded, "outcome_already_recorded", 409),
+        ];
+        assert_eq!(expected.len(), ProblemCode::FEATURE_004.len());
+        for (code, name, status) in expected {
+            assert!(ProblemCode::FEATURE_004.contains(&code), "{code:?}");
+            assert_eq!(code.as_str(), name);
+            assert_eq!(code.status().as_u16(), status, "{name}");
+            // A title in each language, and the shared page body for the web.
+            for lang in [Lang::Ar, Lang::Fr, Lang::En] {
+                let tr = Translator::new(lang, DigitSystem::Latn);
+                assert_ne!(tr.t(code.title_key()), code.title_key(), "{name} in {lang:?}");
+            }
+            assert_eq!(code.page_keys(), (code.title_key(), "problem-page-body"), "{name}");
+        }
+        // The extra properties ride along but never replace a standard one.
+        let tr = Translator::new(Lang::Ar, DigitSystem::Latn);
+        let mut p = Problem::new(ProblemCode::AbsenceOverlaps, Surface::Api, tr);
+        p.details.insert("existing_absence_id".into(), serde_json::json!("0193-existing"));
+        p.details.insert("status".into(), serde_json::json!(1));
+        let body = p.body();
+        assert_eq!(body["existing_absence_id"], "0193-existing");
+        assert_eq!(body["status"], 409, "a detail never overrides a standard property");
+        assert!(Problem::new(ProblemCode::NotFound, Surface::Api, tr).body().get("existing_absence_id").is_none());
+    }
+
 }

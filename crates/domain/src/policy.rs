@@ -57,6 +57,8 @@ pub enum Resource {
     /// A staff member's record (feature 003), named by the person it belongs to: the own-record
     /// rule compares it with the actor's person and needs no database fact.
     Staff { school_id: Uuid, person_id: Uuid },
+    /// A session, whose register feature 004 acts on (named by the session, the key of its register).
+    Session { school_id: Uuid, session_id: Uuid },
 }
 
 impl Resource {
@@ -66,7 +68,8 @@ impl Resource {
             Resource::School(s)
             | Resource::Student { school_id: s, .. }
             | Resource::Group { school_id: s, .. }
-            | Resource::Staff { school_id: s, .. } => Some(s),
+            | Resource::Staff { school_id: s, .. }
+            | Resource::Session { school_id: s, .. } => Some(s),
         }
     }
 }
@@ -191,6 +194,47 @@ pub enum Action {
     /// A student's schedule (resource: Student): the office, the guardian linked to the child and
     /// the student themselves.
     ViewChildSchedule,
+
+    // Teacher absence, cover and student attendance (feature 004, research R7, R10). "Office" is the
+    // director and the administrator; the cover coordinator is a teacher-role membership designated in
+    // the settings, who gets the cover desk and nothing else.
+    /// Open the roster of a session (resource: Session): the office, the teacher of record (planned or
+    /// substitute) and a teacher with a teaching assignment to the group, who may read but not write.
+    OpenRoster,
+    /// Take, change and submit a register (resource: Session): the office, and the teacher of record
+    /// while the correction window is open (or the substitute who submitted it, until it closes).
+    WriteRegister,
+    /// Correct a mark of a submitted register, with a reason (resource: Session): the teacher of record
+    /// inside the window; the office at any time.
+    CorrectMark,
+    /// Change `absent` to `excused` by correction (resource: Session): the director always, the other
+    /// roles only when `excuse_conversion_roles` lists them (FR-025).
+    ConvertToExcused,
+    /// Submit a register after its correction window, with a reason (resource: Session). Office only.
+    SubmitLate,
+    /// Release a register to families (resource: Session). Office only.
+    ReleaseRegister,
+    /// Remind the teacher of record of an outstanding register (resource: Session). Office only.
+    RemindTeacher,
+    /// Report an absence, or enter one on a teacher's behalf (resource: School): teachers and the office.
+    ReportAbsence,
+    /// Confirm a reported absence (resource: School): the cover desk.
+    ConfirmAbsence,
+    /// Amend a confirmed absence, with a reason (resource: School): the office, not the coordinator.
+    AmendAbsence,
+    /// See the absences and the sessions they affect (resource: School): the cover desk.
+    CoverDesk,
+    /// Decide cover for an affected session (resource: School): the cover desk.
+    DecideCover,
+    /// A child's attendance (resource: Student): the office, the guardian linked to the child by a
+    /// current link, the pupil themselves, and a teacher who reaches the pupil. Only released marks reach
+    /// a family: the data layer narrows the rows.
+    ViewChildAttendance,
+    /// Start a call to a guardian from an absence entry (resource: Student): the office, with
+    /// `contact_visibility`.
+    StartContactAttempt,
+    /// The attendance settings and the cover coordinator (resource: School): the office.
+    ManageAttendanceSettings,
 }
 
 impl Action {
@@ -277,6 +321,17 @@ pub enum RelationshipCheck {
     StudentOwnsRecord { person_id: Uuid, student_id: Uuid },
     TeacherReachesGroup { person_id: Uuid, group_id: Uuid },
     TeacherReachesStudent { person_id: Uuid, student_id: Uuid },
+    /// The membership may write the register of the session now (feature 004): it is the teacher of
+    /// record while the correction window is open, or the person who submitted it, until the window closes.
+    RegisterWriter { membership_id: Uuid, session_id: Uuid },
+    /// The membership may read the register of the session: a writer, or a teacher with a teaching
+    /// assignment to its group.
+    RegisterReader { membership_id: Uuid, session_id: Uuid },
+    /// The membership is the cover coordinator now.
+    CoverCoordinator { membership_id: Uuid },
+    /// The role may convert `absent` to `excused` in this school (the setting), and, for a teacher, is a
+    /// writer of this register.
+    ExcuseConversion { membership_id: Uuid, session_id: Uuid, role: Role },
 }
 
 impl RelationshipCheck {
@@ -296,6 +351,12 @@ impl RelationshipCheck {
             }
             Self::TeacherReachesStudent { person_id, student_id } => {
                 p.teacher_reaches_student(person_id, student_id, on).await
+            }
+            Self::RegisterWriter { membership_id, session_id } => p.can_write_register(membership_id, session_id, on).await,
+            Self::RegisterReader { membership_id, session_id } => p.can_read_register(membership_id, session_id, on).await,
+            Self::CoverCoordinator { membership_id } => p.is_cover_coordinator(membership_id, on).await,
+            Self::ExcuseConversion { membership_id, session_id, role } => {
+                p.can_convert_to_excused(membership_id, role, session_id, on).await
             }
         }
     }
@@ -364,8 +425,25 @@ pub trait RelationshipProvider {
     async fn teacher_reaches_student(&self, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> bool {
         false
     }
-    /// Whether the person coordinates cover on `on`.
-    async fn is_cover_coordinator(&self, person_id: Uuid, on: NaiveDate) -> bool {
+    /// Whether the membership is the cover coordinator on `on` (feature 004, research R10). The
+    /// designation belongs to one membership, so a person who is also a guardian gets nothing in that role.
+    async fn is_cover_coordinator(&self, membership_id: Uuid, on: NaiveDate) -> bool {
+        false
+    }
+    /// Whether the membership may write the register of a session (feature 004, research R7): it is the
+    /// teacher of record (the planned teacher, or the substitute while the assignment is active) while
+    /// the correction window is open, or the person who submitted the register, until the window closes.
+    async fn can_write_register(&self, membership_id: Uuid, session_id: Uuid, on: NaiveDate) -> bool {
+        false
+    }
+    /// Whether the membership may read the register of a session: a writer, or a teacher with a current
+    /// teaching assignment to its group.
+    async fn can_read_register(&self, membership_id: Uuid, session_id: Uuid, on: NaiveDate) -> bool {
+        false
+    }
+    /// Whether `role` may convert `absent` to `excused` here: the role is in the school's
+    /// `excuse_conversion_roles`, and a teacher is also a writer of this register.
+    async fn can_convert_to_excused(&self, membership_id: Uuid, role: Role, session_id: Uuid, on: NaiveDate) -> bool {
         false
     }
 }
@@ -559,6 +637,51 @@ fn can_member(m: &Member, action: Action, resource: &Resource) -> Decision {
             Role::Guardian => guardian_view(m, *student_id),
             Role::Student => student_own(m, *student_id),
             Role::Teacher | Role::FinanceOfficer => Deny(DenyReason::RoleNotAllowed),
+        },
+
+        // Feature 004: teacher absence, cover and student attendance (research R7, R10).
+        (OpenRoster, Resource::Session { session_id, .. }) => match role {
+            Role::Director | Role::Administrator => Allow,
+            Role::Teacher => Decision::Defer(RelationshipCheck::RegisterReader { membership_id: m.membership_id, session_id: *session_id }),
+            Role::Student | Role::Guardian | Role::FinanceOfficer => Deny(DenyReason::RoleNotAllowed),
+        },
+        (WriteRegister | CorrectMark, Resource::Session { session_id, .. }) => match role {
+            Role::Director | Role::Administrator => Allow,
+            // A teacher with a teaching assignment but not of record reads, never writes.
+            Role::Teacher => Decision::Defer(RelationshipCheck::RegisterWriter { membership_id: m.membership_id, session_id: *session_id }),
+            Role::Student | Role::Guardian | Role::FinanceOfficer => Deny(DenyReason::RoleNotAllowed),
+        },
+        (ConvertToExcused, Resource::Session { session_id, .. }) => match role {
+            // The director is always allowed (FR-025).
+            Role::Director => Allow,
+            Role::Administrator | Role::Teacher => Decision::Defer(RelationshipCheck::ExcuseConversion {
+                membership_id: m.membership_id,
+                session_id: *session_id,
+                role,
+            }),
+            Role::Student | Role::Guardian | Role::FinanceOfficer => Deny(DenyReason::RoleNotAllowed),
+        },
+        (SubmitLate | ReleaseRegister | RemindTeacher, Resource::Session { .. }) => role_only(role.is_office()),
+        (ReportAbsence, Resource::School(_)) => role_only(role.is_office() || role == Role::Teacher),
+        // The cover desk is the director, an administrator or the coordinator, who is a teacher-role
+        // membership and gets the desk and nothing else.
+        (ConfirmAbsence | CoverDesk | DecideCover, Resource::School(_)) => match role {
+            Role::Director | Role::Administrator => Allow,
+            Role::Teacher => Decision::Defer(RelationshipCheck::CoverCoordinator { membership_id: m.membership_id }),
+            Role::Student | Role::Guardian | Role::FinanceOfficer => Deny(DenyReason::RoleNotAllowed),
+        },
+        (AmendAbsence | ManageAttendanceSettings, Resource::School(_)) => role_only(role.is_office()),
+        (ViewChildAttendance, Resource::Student { student_id, .. }) => match role {
+            Role::Director | Role::Administrator => Allow,
+            // In the teacher's own context a pupil is in reach only through a teaching assignment or cover.
+            Role::Teacher => teacher_reach(m, *student_id),
+            Role::Guardian => guardian_view(m, *student_id),
+            Role::Student => student_own(m, *student_id),
+            Role::FinanceOfficer => Deny(DenyReason::RoleNotAllowed),
+        },
+        (StartContactAttempt, Resource::Student { .. }) => match role {
+            Role::Director | Role::Administrator => need(Permission::ContactVisibility),
+            Role::Teacher | Role::Student | Role::Guardian | Role::FinanceOfficer => Deny(DenyReason::RoleNotAllowed),
         },
 
         // Console actions and mismatched resource kinds.

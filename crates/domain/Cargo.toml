@@ -10,3 +10,6 @@ arabic = { path = "../arabic" }
 design = { path = "../design" }
 uuid = { version = "1", default-features = false }
 chrono = { version = "0.4", default-features = false }
+# Feature 004: due times and the correction window are wall-clock times of the school turned into instants.
+# The build keeps only the zones a school can choose (`CHRONO_TZ_TIMEZONE_FILTER`, .cargo/config.toml).
+chrono-tz = { version = "0.10", default-features = false, features = ["filter-by-regex"] }

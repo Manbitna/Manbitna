@@ -634,6 +634,7 @@ version = "0.1.0"
 dependencies = [
  "arabic",
  "chrono",
+ "chrono-tz",
  "design",
  "uuid",
 ]

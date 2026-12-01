@@ -6,6 +6,8 @@
 //! - [`students`]: the student and family records of feature 002.
 //! - [`calendar`], [`staff`], [`groups`], [`timetable`], [`changes`] and [`schedule`]: staff, groups
 //!   and the weekly timetable of feature 003.
+//! - [`registers`], [`absences`], [`cover`] and [`attendance`]: teacher absence, cover and student
+//!   attendance of feature 004.
 //!
 //! Errors are RFC 9457 problem details (`crate::http::Problem` with `Surface::Api`); the titles are
 //! localised from `Accept-Language`, and `code` is the stable part.
@@ -20,13 +22,17 @@ use serde_json::{Value, json};
 use crate::Config;
 use crate::http::{Problem, ProblemCode, Surface, translator_for};
 
+pub mod absences;
 pub mod admin;
+pub mod attendance;
 pub mod auth;
 pub mod calendar;
 pub mod changes;
 pub mod context;
+pub mod cover;
 pub mod family;
 pub mod groups;
+pub mod registers;
 pub mod schedule;
 pub mod staff;
 pub mod students;
@@ -46,6 +52,10 @@ pub fn routes() -> Router<Config> {
         .merge(timetable::routes())
         .merge(changes::routes())
         .merge(schedule::routes())
+        .merge(registers::routes())
+        .merge(absences::routes())
+        .merge(cover::routes())
+        .merge(attendance::routes())
 }
 
 /// A JSON answer.
