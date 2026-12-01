@@ -8,7 +8,7 @@
 //! on the date given: a link is current on D when `starts_on <= D AND (ends_on IS NULL OR D < ends_on)`.
 
 use access_tests::family::date;
-use access_tests::reach::{give_reach, today};
+use access_tests::reach::{clear_fixture_reach, give_reach, today};
 use access_tests::TestDb;
 use db::relationships::{Family, guardian_children, payers_of};
 use domain::RelationshipProvider;
@@ -134,6 +134,7 @@ async fn the_other_school_is_never_reached() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn amina_in_her_teacher_context_has_no_reach_to_her_daughter_and_in_her_guardian_context_only_her() {
     let Some(db) = TestDb::start().await else { return };
+    clear_fixture_reach(&db.owner, ids::SIDR).await;
     let on = today(&db.owner).await;
     // Another teacher teaches سلمى's group; Amina teaches a different one.
     give_reach(&db.owner, ids::SIDR, ids::MEMBERSHIP_SIDR_DIRECTOR, sids::MEMBERSHIP_SIDR_TEACHER2, &[sids::STUDENT_SALMA]).await;
@@ -181,6 +182,7 @@ async fn charges_follow_the_payer_flag_and_can_see_charges_and_nothing_else() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_withdrawn_child_stays_with_the_guardian_as_history_and_a_student_owns_only_their_own_record() {
     let Some(db) = TestDb::start().await else { return };
+    clear_fixture_reach(&db.owner, ids::SIDR).await;
     let on = today(&db.owner).await;
     db.owner.execute("UPDATE students SET status = 'withdrawn' WHERE id = $1", &[&sids::STUDENT_LEILA]).await.unwrap();
     // The link stands: the guardian still reaches the child, shown with the status, so the history is readable.

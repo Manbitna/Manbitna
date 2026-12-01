@@ -41,7 +41,7 @@ async fn run() -> seed::Result<()> {
         if options.skip.iter().any(|s| s == seed::scheduling::STEP) {
             println!("seed: skipped the 003 step group `scheduling`");
         } else {
-            println!("seed: loaded the 003 calendar fixtures (years, terms, programmes, rooms, a draft holiday) and the staff directory (7 staff members at sidr and 1 at nour, with availability and a phone number each)");
+            println!("seed: loaded the 003 calendar fixtures (years, terms, programmes, rooms, a draft holiday) and the staff directory (7 staff members at sidr and 1 at nour, with availability and a phone number each), then the groups (5 at sidr with the second teacher's stint, 2 at nour), their teaching assignments and memberships from today");
         }
         println!("seed: pending invitation links (fictional; the origin is the devserver's):");
         println!("  http://localhost:8787/i/{}  (Salma, teacher, Sidr)", seed::ids::INVITATION_TOKEN_SIDR);

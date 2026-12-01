@@ -4,6 +4,9 @@
 //! [`give_reach`] writes, as the owner, what 003's function reads: a staff stint for the teacher's
 //! person, a group in the school's first term, the teacher's assignment to it and one enrolment
 //! per student. Nothing else is touched, so a teacher who is given no reach reaches nobody.
+//!
+//! The fixtures (003 T064) give teachers real assignments, so a test that reasons about exactly the reach
+//! it gives calls [`clear_fixture_reach`] first.
 
 use seed::scheduling::calendar::ids as cal;
 use tokio_postgres::Client;
@@ -61,4 +64,17 @@ pub async fn give_reach(owner: &Client, school: Uuid, created_by: Uuid, teacher:
             .expect("insert enrolment");
     }
     group
+}
+
+/// Ends every open teaching assignment of the school, from its own start (an empty period kept for
+/// history, as `app.end_staff` does for one that has not started), so that no teacher reaches anyone
+/// until the test gives them reach with [`give_reach`]. The fixture groups and memberships stay.
+pub async fn clear_fixture_reach(owner: &Client, school: Uuid) {
+    owner
+        .execute(
+            "UPDATE teaching_assignments SET ends_on = starts_on, ended_reason = 'test' WHERE school_id = $1 AND ends_on IS NULL",
+            &[&school],
+        )
+        .await
+        .expect("clear the fixture assignments");
 }

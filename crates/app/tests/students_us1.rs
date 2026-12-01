@@ -646,6 +646,7 @@ async fn the_api_enrols_reads_corrects_and_asks_for_confirmations_like_the_web()
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_api_refuses_other_roles_hides_other_schools_and_never_shows_contact_without_the_grant() {
     let Some(site) = site().await else { return };
+    access_tests::reach::clear_fixture_reach(&site.db.owner, ids::SIDR).await;
     let teacher = site.token_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
     let create = json!({"name_ar": "طالب", "sex": "male", "date_of_birth": "2014-01-01", "status": "enrolled"});
     let r = site.api(Method::POST, &format!("/api/v1/m/{}/students", ids::MEMBERSHIP_SIDR_AMINA_TEACHER), &teacher, Some(create)).await;

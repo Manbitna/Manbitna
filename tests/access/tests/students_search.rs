@@ -6,7 +6,7 @@
 //! The statements run as the application does: a `manbitna_app` connection and
 //! `app.begin_request` for a fixture membership.
 
-use access_tests::reach::{give_reach, today};
+use access_tests::reach::{clear_fixture_reach, give_reach, today};
 use access_tests::TestDb;
 use db::search::{Attention, Cursor, MatchedVia, Page, Scope, StudentHit, StudentSearch, students};
 use domain::students::StudentStatus;
@@ -152,6 +152,7 @@ async fn two_unrelated_guardians_who_share_a_number_each_find_their_own_child_an
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_teacher_finds_only_the_students_in_reach_and_nothing_else_by_any_query() {
     let Some(db) = TestDb::start().await else { return };
+    clear_fixture_reach(&db.owner, ids::SIDR).await;
     let teacher = sids::MEMBERSHIP_SIDR_TEACHER2;
     let mohamed = student_named(&db, "مُحَمَّد أَمِين").await;
     let iman = student_named(&db, "إِيمَان").await;
@@ -194,6 +195,7 @@ async fn a_teacher_finds_only_the_students_in_reach_and_nothing_else_by_any_quer
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn amina_as_a_teacher_has_no_reach_to_her_daughter_and_as_a_guardian_reaches_no_directory() {
     let Some(db) = TestDb::start().await else { return };
+    clear_fixture_reach(&db.owner, ids::SIDR).await;
     // She teaches other children; سلمى is in a group another teacher teaches.
     let mohamed = student_named(&db, "مُحَمَّد أَمِين").await;
     give_reach(&db.owner, ids::SIDR, ids::MEMBERSHIP_SIDR_DIRECTOR, ids::MEMBERSHIP_SIDR_AMINA_TEACHER, &[mohamed]).await;

@@ -1,0 +1,142 @@
+{% extends "layouts/app.html" %}
+{# One group (feature 003 US3 T059; web-routes.md "Groups and rosters"; FR-008 to FR-010): the facts (#30),
+   the change form and the archive dialog (#35, reason required), the teachers with their dates and the
+   form that assigns one from a date, the roster as of a chosen date (the date field swaps only the roster
+   over htmx; without JavaScript it is a plain GET), the form that adds a student from a date (a student
+   search in plain GET, #17; over the capacity the page comes back with a warning banner #33 and a required
+   reason), and the membership history with an end form and a transfer link per open membership. Every
+   change takes effect from a date that is today or later. A refused form shows its message next to its
+   field (#40). No phone number is ever here: a roster is names only. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/date.html" as dates %}
+{% import "components/actions.html" as actions %}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
+{% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
+
+<section class="stack" aria-labelledby="facts-h" data-testid="group-facts">
+  <h2 class="t-heading" id="facts-h">{{ title }}{% if archived %} {{ content::status("neutral", tr.t("groups-archived-chip")) }}{% endif %}</h2>
+  {{ content::details(facts) }}
+  {% if manage && !archived %}
+  <details class="sched-edit"{% if !change.e("label").is_empty() || !change.e("capacity").is_empty() %} open{% endif %}>
+    <summary class="t-small">{{ tr.t("groups-change") }}</summary>
+    <form method="post" action="{{ change.action }}" class="stack" novalidate>
+      {% call inputs::field(change.name("label"), tr.t("groups-field-label"), "text", change.v("label"), "", change.e("label"), true) %}{% endcall %}
+      {% call inputs::field(change.name("capacity"), tr.t("groups-field-capacity"), "text", change.v("capacity"), tr.t("groups-capacity-help"), change.e("capacity"), false, false, false, "", "numeric", "off") %}{% endcall %}
+      {% call actions::button(tr.t("action-save"), "primary", "submit") %}{% endcall %}
+    </form>
+  </details>
+  {{ fb::dialog_open("archive-dialog", tr.t("groups-archive")) }}
+  <dialog class="dialog" id="archive-dialog" aria-labelledby="archive-dialog-title" aria-describedby="archive-dialog-body"{% if !archive.e("reason").is_empty() %} open{% endif %}>
+    <form class="dialog-form" method="post" action="{{ archive.action }}" novalidate>
+      <h2 class="dialog-title t-title" id="archive-dialog-title">{{ tr.t("groups-archive-title") }}</h2>
+      <p class="dialog-body t-body" id="archive-dialog-body">{{ tr.t("groups-archive-body") }}</p>
+      <div class="dialog-reason">
+        <label class="dialog-reason-label t-caption" for="{{ archive.name("reason") }}">{{ tr.t("field-reason-required") }}</label>
+        <textarea class="dialog-reason-input" id="{{ archive.name("reason") }}" name="{{ archive.name("reason") }}" rows="3" required minlength="3" dir="auto" data-reason aria-describedby="archive-dialog-hint">{{ archive.v("reason") }}</textarea>
+        <p class="dialog-reason-hint t-small" id="archive-dialog-hint">{{ tr.t("sched-reason-hint") }}</p>
+        {% if !archive.e("reason").is_empty() %}{% call inputs::field_message("archive-reason-error", "error", archive.e("reason")) %}{% endcall %}{% endif %}
+      </div>
+      <div class="dialog-actions">
+        <button type="submit" class="btn" data-variant="secondary" formmethod="dialog" formnovalidate value="cancel">{{ tr.t("action-cancel") }}</button>
+        <button type="submit" class="btn" data-variant="danger" data-fill="true" data-confirm>{{ tr.t("groups-archive") }}</button>
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
+</section>
+
+<section class="stack" aria-labelledby="teachers-h" data-testid="group-teachers">
+  <h2 class="t-heading" id="teachers-h">{{ tr.t("groups-teachers-section") }}</h2>
+  {% if teachers.is_empty() %}{{ fb::empty(tr.t("sched-empty-assignments"), "", "", "", "users") }}{% endif %}
+  <ul class="sched-rows">
+    {% for t in teachers %}
+    <li class="sched-row" data-testid="teacher-row" data-state="{% if t.open %}open{% else %}ended{% endif %}">
+      <div class="sched-row-main"><span class="row-primary sched-range">{{ t.text }}</span></div>
+      {% if let Some(end) = t.end %}
+      <details class="sched-edit"{% if !end.e("effective_on").is_empty() || !end.e("reason").is_empty() %} open{% endif %}>
+        <summary class="t-small">{{ tr.t("groups-assignment-end") }}</summary>
+        <form method="post" action="{{ end.action }}" class="stack" novalidate>
+          {% call dates::date(end.name("effective_on"), tr.t("groups-end-from"), date_cfg, end.v("effective_on"), false, "", tr.t("groups-end-from-help"), end.e("effective_on"), true) %}{% endcall %}
+          {% call inputs::field(end.name("reason"), tr.t("field-reason-required"), "text", end.v("reason"), tr.t("sched-reason-hint"), end.e("reason"), true) %}{% endcall %}
+          {% call actions::button(tr.t("groups-assignment-end"), "danger", "submit") %}{% endcall %}
+        </form>
+      </details>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% if manage && !archived %}
+  <details class="sched-edit"{% if !assign.e("staff_id").is_empty() || !assign.e("starts_on").is_empty() %} open{% endif %}>
+    <summary class="t-small">{{ tr.t("groups-assign-title") }}</summary>
+    <form method="post" action="{{ assign.action }}" class="stack" novalidate data-testid="assign-form">
+      {% call inputs::select(assign.name("staff_id"), tr.t("groups-assign-staff"), staff_choices, assign.v("staff_id"), "", assign.e("staff_id"), true) %}{% endcall %}
+      {% call dates::date(assign.name("starts_on"), tr.t("groups-assign-from"), date_cfg, assign.v("starts_on"), false, "", "", assign.e("starts_on"), true) %}{% endcall %}
+      {% call actions::button(tr.t("groups-assign-button"), "primary", "submit") %}{% endcall %}
+    </form>
+  </details>
+  {% endif %}
+</section>
+
+<section class="stack" aria-labelledby="roster-h" data-testid="group-roster">
+  <h2 class="t-heading" id="roster-h">{{ tr.t("groups-roster-title") }}</h2>
+  <form method="get" action="{{ roster_action }}" class="stack" hx-get="{{ roster_action }}" hx-target="#roster" hx-swap="outerHTML" hx-trigger="change, input changed delay:250ms" data-testid="roster-date-form">
+    {% call dates::date("on", tr.t("groups-roster-on"), date_cfg, on) %}{% endcall %}
+    {% call actions::button(tr.t("groups-roster-show"), "secondary", "submit") %}{% endcall %}
+  </form>
+  {% include "office/groups/_roster.html" %}
+</section>
+
+{% if manage && !archived %}
+<section class="stack" aria-labelledby="add-h" data-testid="group-add">
+  <h2 class="t-heading" id="add-h">{{ tr.t("groups-add-student-title") }}</h2>
+  <form method="get" action="{{ picker_action }}" class="stack picker" role="search">
+    {{ inputs::search("pq", tr.t("groups-student-search"), "", "", pq, "") }}
+    {% call actions::button(tr.t("action-search"), "secondary", "submit") %}{% endcall %}
+  </form>
+  {% if let Some(text) = over %}{{ fb::banner("warning", text) }}{% endif %}
+  <form method="post" action="{{ add.action }}" class="stack" novalidate data-testid="add-form">
+    {% call inputs::select(add.name("student_id"), tr.t("groups-student-field"), student_choices, add.v("student_id"), "", add.e("student_id"), true) %}{% endcall %}
+    {% if !more_note.is_empty() %}<p class="t-small person-hint">{{ more_note }}</p>{% endif %}
+    {% call dates::date(add.name("starts_on"), tr.t("groups-add-from"), date_cfg, add.v("starts_on"), false, "", "", add.e("starts_on"), true) %}{% endcall %}
+    {% if over.is_some() || !add.e("capacity_override_reason").is_empty() %}
+    {% call inputs::field(add.name("capacity_override_reason"), tr.t("groups-override-reason"), "text", add.v("capacity_override_reason"), tr.t("sched-reason-hint"), add.e("capacity_override_reason"), true) %}{% endcall %}
+    {% endif %}
+    {% call actions::button(tr.t("groups-add-button"), "primary", "submit") %}{% endcall %}
+  </form>
+</section>
+{% endif %}
+
+<section class="stack" aria-labelledby="history-h" data-testid="group-history">
+  <h2 class="t-heading" id="history-h">{{ tr.t("groups-history-title") }}</h2>
+  {% if history.is_empty() %}{{ fb::empty(tr.t("sched-empty-history"), "", "", "", "users") }}{% endif %}
+  <ul class="sched-rows">
+    {% for h in history %}
+    <li class="sched-row" data-testid="history-row">
+      <div class="sched-row-main">
+        <span class="row-primary sched-range">{{ h.text }}</span>
+        {% if h.transfer_note %}<span class="row-secondary">{{ tr.t("groups-membership-transferred") }}</span>{% endif %}
+        {% if !h.reason.is_empty() %}<span class="row-secondary">{{ tr.t("groups-membership-reason") }}: {{ h.reason }}</span>{% endif %}
+        {% if !h.override_reason.is_empty() %}<span class="row-secondary">{{ tr.t("groups-membership-override") }}: {{ h.override_reason }}</span>{% endif %}
+      </div>
+      {% if !h.transfer_href.is_empty() %}<a class="link" href="{{ h.transfer_href }}">{{ tr.t("groups-transfer") }}</a>{% endif %}
+      {% if let Some(end) = h.end %}
+      <details class="sched-edit"{% if !end.e("effective_on").is_empty() || !end.e("reason").is_empty() %} open{% endif %}>
+        <summary class="t-small">{{ tr.t("groups-membership-end") }}</summary>
+        <form method="post" action="{{ end.action }}" class="stack" novalidate>
+          {% call dates::date(end.name("effective_on"), tr.t("groups-end-from"), date_cfg, end.v("effective_on"), false, "", tr.t("groups-end-from-help"), end.e("effective_on"), true) %}{% endcall %}
+          {% call inputs::field(end.name("reason"), tr.t("field-reason-required"), "text", end.v("reason"), tr.t("sched-reason-hint"), end.e("reason"), true) %}{% endcall %}
+          {% call actions::button(tr.t("groups-membership-end"), "danger", "submit") %}{% endcall %}
+        </form>
+      </details>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

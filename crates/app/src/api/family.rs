@@ -107,7 +107,7 @@ async fn children(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, 
 
 /// openapi `ChildProfile` of a record the policy let the caller see: the date of birth and sex when
 /// the policy allows them, the relationship for a guardian, and the groups from feature 003.
-async fn profile_json(record: &db::students::Record, birth_sex: bool, relationship: Option<&str>) -> db::Result<Value> {
+async fn profile_json(req: &db::context::Request<'_>, record: &db::students::Record, birth_sex: bool, relationship: Option<&str>) -> db::Result<Value> {
     let mut out = json!({
         "student_id": record.student_id,
         "name_ar": record.name_ar,
@@ -122,7 +122,7 @@ async fn profile_json(record: &db::students::Record, birth_sex: bool, relationsh
     if let Some(r) = relationship {
         out["relationship"] = json!(r);
     }
-    out["groups"] = crate::api::students::students::groups_json(record.student_id).await?;
+    out["groups"] = crate::api::students::students::groups_json(req, record.student_id).await?;
     Ok(out)
 }
 
@@ -142,7 +142,7 @@ async fn child(auth: Auth, Extension(db): Extension<Db>, Path(params): Path<Hash
         Err(crate::family::Refusal::NotFound) => return Err(auth.problem(ProblemCode::NotFound)),
     };
     let relationship = child.relationship.as_ref().map(|c| c.relationship.as_str());
-    let body = profile_json(&child.record, child.birth_sex, relationship).await.map_err(|e| auth.internal(e))?;
+    let body = profile_json(&req, &child.record, child.birth_sex, relationship).await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &body))
 }
 
@@ -156,6 +156,6 @@ async fn own_profile(auth: Auth, Extension(db): Extension<Db>) -> Result<Respons
     let Some(own) = crate::family::load_own(&req).await.map_err(|e| auth.internal(e))? else {
         return Err(auth.problem(ProblemCode::NotFound));
     };
-    let body = profile_json(&own.record, own.birth_sex, None).await.map_err(|e| auth.internal(e))?;
+    let body = profile_json(&req, &own.record, own.birth_sex, None).await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &body))
 }

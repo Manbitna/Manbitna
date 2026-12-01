@@ -156,7 +156,7 @@ test('rows below 600 px: list rows, a full-width tap target and no table', async
   await expect(rows(page).first().locator('.row-secondary')).toContainText(/S26-\d{3}/);
 });
 
-test('the empty state names the query and gives a hint; a teacher with no group sees her own', async ({ page, browser, baseURL }) => {
+test('the empty state names the query and gives a hint; a teacher sees only the students of her group', async ({ page, browser, baseURL }) => {
   await page.context().addCookies(desk);
   await page.goto(`${SIDR}?q=${encodeURIComponent('لا أحد بهذا الاسم')}`);
   await expect(rows(page)).toHaveCount(0);
@@ -167,14 +167,16 @@ test('the empty state names the query and gives a hint; a teacher with no group 
   await context.addCookies(teacher);
   const t = await context.newPage();
   await t.goto('/s/sidr/teacher/students');
-  await expect(rows(t)).toHaveCount(0);
-  await expect(t.locator('#student-list .empty')).toContainText('لا طلاب في مجموعاتك بعد');
+  // The second teacher teaches «الثانية ب» (003's group fixtures): its twelve students, and nobody else.
+  await expect(rows(t)).toHaveCount(12);
+  await expect(t.locator('#student-list')).toContainText('سلمى بوزيد');
+  await expect(t.locator('#student-list')).not.toContainText('مُحَمَّد أَمِين');
   await expect(t.locator('#attention')).toHaveCount(0); // work lists are the office's
   await expect(t.getByRole('link', { name: 'تسجيل طالب' })).toHaveCount(0);
   // A student's record outside her reach is the Arabic 403 with no data.
-  await t.goto(`${SIDR}/01930000-0000-7000-8000-000000090041`.replace('administrator', 'teacher'));
+  await t.goto(`${SIDR}/01930000-0000-7000-8000-000000091019`.replace('administrator', 'teacher'));
   await expect(t.locator('[data-page="forbidden"]')).toBeVisible();
-  await expect(t.locator('body')).not.toContainText('أمين بن علي');
+  await expect(t.locator('body')).not.toContainText('مُحَمَّد أَمِين');
   await context.close();
 });
 
