@@ -10,6 +10,9 @@
     <string name="nav_account">حسابي</string>
     <string name="nav_switch_context">تبديل المدرسة أو الدور</string>
     <string name="nav_administration">إدارة المدرسة</string>
+    <string name="nav_label">التنقل الرئيس</string>
+    <string name="nav_more">المزيد</string>
+    <string name="nav_more_title">المزيد من الصفحات</string>
     <string name="language_direction_note">اتجاه الصفحة من اليمين إلى اليسار</string>
     <string name="action_send">إرسال</string>
     <string name="action_save">حفظ</string>

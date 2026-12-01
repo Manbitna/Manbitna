@@ -10,6 +10,9 @@
     <string name="nav_account">My account</string>
     <string name="nav_switch_context">Switch school or role</string>
     <string name="nav_administration">School administration</string>
+    <string name="nav_label">Main navigation</string>
+    <string name="nav_more">More</string>
+    <string name="nav_more_title">More pages</string>
     <string name="language_direction_note">The page reads from right to left</string>
     <string name="action_send">Send</string>
     <string name="action_save">Save</string>

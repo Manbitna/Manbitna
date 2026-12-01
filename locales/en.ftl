@@ -15,6 +15,9 @@ nav-home = Home
 nav-account = My account
 nav-switch-context = Switch school or role
 nav-administration = School administration
+nav-label = Main navigation
+nav-more = More
+nav-more-title = More pages
 language-direction-note = The page reads from right to left
 
 ## Common actions

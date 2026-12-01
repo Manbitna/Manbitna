@@ -35,6 +35,16 @@
     background: none;
   }
 
+  /* The signed-in shell prints as the page alone: no navigation column. */
+  .app-shell {
+    display: block;
+  }
+
+  .app-main {
+    min-block-size: 0;
+    padding-block-end: 0;
+  }
+
   /* Not part of the document. */
   .skip-link,
   .ref-header,

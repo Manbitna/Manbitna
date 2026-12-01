@@ -79,7 +79,7 @@ pub fn date_cfg(actor: &Actor, tr: Translator) -> DateCfg {
 pub async fn chrome(req: &Request<'_>, auth: &Auth, title: &str) -> Result<(Translator, Layout, Shell), Problem> {
     let tr = translator_for_actor(&req.actor);
     let memberships = db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
-    Ok((tr, layout_for_actor(&req.actor, tr, title), Shell::new(&req.actor, tr, &memberships)))
+    Ok((tr, layout_for_actor(&req.actor, tr, title), Shell::new(&req.actor, tr, &memberships).at(&auth.path)))
 }
 
 /// A date for people: digits in the school's style.

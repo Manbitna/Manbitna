@@ -68,11 +68,12 @@
 
 {# Bottom tab bar #19: phone widths only (hidden from 600 px, where the side navigation takes
    over). 3 to 5 destinations; `items` is a list of ui::NavItem. A badge is announced with its
-   item through `badge_label`. #}
+   item through `badge_label`. An item whose `href` is `#id` opens the sheet `id` (the bar's "more":
+   with JavaScript as a modal, without it through the sheet's :target). #}
 {% macro bottom_bar(label, items) %}
 <nav class="bottom-bar" aria-label="{{ label }}">
   {% for i in items %}
-  <a class="bar-item" href="{{ i.href }}"{% if i.current %} aria-current="page"{% endif %}{% if !i.badge_label.is_empty() %} aria-label="{{ i.badge_label }}"{% endif %}>
+  <a class="bar-item" href="{{ i.href }}"{% if i.href.starts_with("#") %} data-sheet-open="{{ i.href.trim_start_matches("#") }}"{% endif %}{% if i.current %} aria-current="page"{% endif %}{% if !i.badge_label.is_empty() %} aria-label="{{ i.badge_label }}"{% endif %}>
     <span class="bar-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-{{ i.icon }}"/></svg>{% if !i.badge.is_empty() %}<span class="badge" aria-hidden="true">{{ i.badge }}</span>{% endif %}</span>
     <span class="bar-label t-caption">{{ i.label }}</span>
   </a>
@@ -82,10 +83,12 @@
 
 {# Side navigation #20: tablets and desktop (from 600 px), 248 px wide at the start edge, on the
    surface colour. Compact school header at the top, items in 44 px rows, then `footer_items`
-   (account, help) and the small Manbitna endorsement. #}
-{% macro side_nav(label, school, switch_target, switch_label, items, footer_items, endorsement, logo_url="") %}
+   (account, help) and the small Manbitna endorsement. `with_header=false` leaves the school header
+   out when the page already shows one. #}
+{% macro side_nav(label, school, switch_target, switch_label, items, footer_items, endorsement, logo_url="", with_header=true) %}
 <nav class="side-nav" aria-label="{{ label }}">
-  {{ school_header(school, "", switch_target, switch_label, "compact", logo_url) }}
+  {#- The signed-in shell passes with_header=false: its own header (school, role and person) is beside the navigation, and the switcher opens from that one. -#}
+  {% if with_header %}{{ school_header(school, "", switch_target, switch_label, "compact", logo_url) }}{% endif %}
   <ul class="side-items">
     {% for i in items %}
     <li><a class="side-item" href="{{ i.href }}"{% if i.current %} aria-current="page"{% endif %}{% if !i.badge_label.is_empty() %} aria-label="{{ i.badge_label }}"{% endif %}>

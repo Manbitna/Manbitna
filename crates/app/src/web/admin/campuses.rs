@@ -99,7 +99,7 @@ async fn respond(req: &Request<'_>, auth: &Auth, view: View, status: StatusCode)
     let page = CampusesPage {
         layout: layout_for_actor(actor, tr, tr.t("campuses-title")),
         tr,
-        shell: Shell::new(actor, tr, &memberships),
+        shell: Shell::new(actor, tr, &memberships).at(&auth.path),
         title: tr.t("campuses-title"),
         no_actions: Vec::new(),
         tabs_label: tr.t("admin-title"),

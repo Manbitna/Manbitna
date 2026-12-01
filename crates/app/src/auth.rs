@@ -134,6 +134,8 @@ pub struct Auth {
     pub target: Target,
     pub request_id: Uuid,
     pub surface: Surface,
+    /// The path of the request, for the page to mark its entry in the navigation.
+    pub path: String,
     /// From `Accept-Language`, for errors raised before the actor (and so the person's language)
     /// is known.
     pub translator: Translator,
@@ -182,6 +184,7 @@ impl<S: Send + Sync> FromRequestParts<S> for Auth {
             target,
             request_id,
             surface,
+            path: parts.uri.path().to_string(),
             translator,
         })
     }

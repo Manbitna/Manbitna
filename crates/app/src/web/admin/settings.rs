@@ -347,7 +347,7 @@ fn build(req: &Request<'_>, memberships: &[db::context::MembershipChoice], now_m
     SettingsPage {
         layout: layout_for_actor(actor, tr, tr.t("settings-title")),
         tr,
-        shell: Shell::new(actor, tr, memberships),
+        shell: Shell::new(actor, tr, memberships).at(&format!("/s/{}/{}/admin/settings", actor.school.slug, actor.role.as_str())),
         title: tr.t("settings-title"),
         no_actions: Vec::new(),
         tabs_label: tr.t("admin-title"),
