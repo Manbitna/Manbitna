@@ -19,6 +19,10 @@
     z-index: var(--mb-z-header);
   }
 
+  .ref-header > * {
+    min-inline-size: 0;
+  }
+
   .ref-nav {
     display: flex;
     flex-wrap: wrap;
@@ -56,7 +60,10 @@
     max-inline-size: 100%;
   }
 
+  /* Percentage width makes a select a compressible control: its minimum width no longer depends on
+     the widest option's text, so the header fits a 206 px view whatever the platform's fonts. */
   .ref-switches select {
+    inline-size: 100%;
     min-block-size: var(--mb-control);
     padding-inline: var(--mb-space-3);
     background-color: var(--mb-bg);
