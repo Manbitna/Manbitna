@@ -268,6 +268,16 @@
     overflow: hidden;
   }
 
+  /* htmx request indicators: the library's own inline styles are off (CSP), so they live here. */
+  .htmx-indicator {
+    opacity: 0;
+  }
+
+  .htmx-request .htmx-indicator,
+  .htmx-request.htmx-indicator {
+    opacity: 1;
+  }
+
   .visually-hidden {
     position: absolute;
     inline-size: 1px;

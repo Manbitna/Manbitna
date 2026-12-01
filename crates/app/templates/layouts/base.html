@@ -6,6 +6,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"selfRequestsOnly":true,"historyCacheSize":0}'>
 <title>{{ layout.title }}</title>
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -32,6 +33,7 @@
 <link rel="stylesheet" href="/css/base.css">
 <link rel="stylesheet" href="/css/components.css">
 <link rel="stylesheet" href="/css/print.css" media="print">
+<script src="/js/htmx.min.js" defer></script>
 {% block head %}{% endblock %}
 <script type="speculationrules" nonce="{{ layout.nonce }}">
 {"prefetch":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}
