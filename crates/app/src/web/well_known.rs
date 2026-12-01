@@ -1,6 +1,7 @@
 //! Android App Links verification (feature 001 T049; contracts/web-routes.md `/.well-known/assetlinks.json`).
 //!
-//! Serves the Digital Asset Links JSON tying `https://manbitna.com/i/*` to `com.manbitna.app`.
+//! Serves the Digital Asset Links JSON for the app's verified invitation and inbox paths
+//! (001 T049 and 005 T030).
 //! SHA-256 signing-certificate fingerprints come from `ANDROID_APP_CERT_SHA256` (comma-separated
 //! colon-hex strings). When unset, returns `[]` so no placeholder fingerprint is ever published.
 

@@ -27,7 +27,8 @@
     "producers": [
       { "binding": "EMAIL_QUEUE", "queue": "manbitna-dev-email" },
       { "binding": "TIMETABLE_QUEUE", "queue": "manbitna-dev-timetable" },
-      // Feature 004: producer only. Feature 005 adds the consumer (and its dead-letter queue).
+      // Keep the Events consumer disabled until the 004 attendance projector is integrated.
+      // The native devserver consumes inbox jobs with fictional transports or the demo mailbox.
       { "binding": "EVENTS_QUEUE", "queue": "manbitna-dev-events" }
     ],
     "consumers": [

@@ -1,0 +1,12 @@
+{% extends "layouts/base.html" %}
+{% block content %}
+<div class="page page-reading auth stack">
+  <h1 class="t-title">{{ tr.t("inbox-alert-open") }}</h1>
+  <p>{{ tr.t("inbox-link-account") }}</p>
+  {% if demo %}
+  <a class="btn" href="/demo/mailbox">{{ tr.t("demo-mailbox-title") }}</a>
+  {% else %}
+  <a class="btn btn-primary" href="/account/sign-out">{{ tr.t("action-sign-out") }}</a>
+  {% endif %}
+</div>
+{% endblock %}

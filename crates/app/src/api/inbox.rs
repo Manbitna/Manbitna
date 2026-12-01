@@ -1,0 +1,1215 @@
+//! Feature 005's role-scoped inbox contract.
+
+use std::collections::HashMap;
+
+use axum::body::Bytes;
+use axum::extract::{Path, Query};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::Response;
+use axum::routing::{get, post};
+use axum::{Extension, Router};
+use db::inbox::{self, AudienceOptions, Draft, Notice, NoticeView, ReceiptEvent};
+use domain::inbox::{Content, Flags, GroupRecipients, Selection};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use uuid::Uuid;
+
+use crate::inbox::{attribution, delivery, problem};
+use crate::jobs::EventsQueue;
+use crate::page::translator_for_actor;
+use crate::{
+    Config,
+    api::{read_json, reply},
+    auth::Auth,
+    http::{Db, Problem, ProblemCode},
+};
+
+pub fn routes() -> Router<Config> {
+    Router::new()
+        .route("/api/v1/inbox/links/{locator}", get(link))
+        .route(
+            "/api/v1/m/{membershipId}/inbox/preferences",
+            get(preferences),
+        )
+        .route(
+            "/api/v1/m/{membershipId}/inbox/preferences/email",
+            axum::routing::put(email_preference),
+        )
+        .route(
+            "/api/v1/m/{membershipId}/inbox/devices",
+            post(register_device),
+        )
+        .route(
+            "/api/v1/m/{membershipId}/inbox/devices/{registrationId}",
+            axum::routing::delete(revoke_device),
+        )
+        .route(
+            "/api/v1/m/{membershipId}/inbox/notices/{noticeId}/reminders",
+            post(remind),
+        )
+        .route(
+            "/api/v1/m/{membershipId}/inbox/settings",
+            get(get_settings).put(set_settings),
+        )
+        .route(
+            "/api/v1/m/{membershipId}/inbox/notices/{noticeId}/history",
+            get(history),
+        )
+        .route(
+            "/api/v1/m/{membershipId}/inbox/notices/{noticeId}/corrections",
+            post(correct),
+        )
+        .route(
+            "/api/v1/m/{membershipId}/inbox/notices/{noticeId}/archive",
+            post(archive),
+        )
+        .route(
+            "/api/v1/m/{membershipId}/inbox/notices/{noticeId}/recipients",
+            get(recipients),
+        )
+        .route(
+            "/api/v1/m/{membershipId}/inbox/threads",
+            get(threads).post(start_thread),
+        )
+        .route(
+            "/api/v1/m/{membershipId}/inbox/threads/{threadId}",
+            get(thread),
+        )
+        .route(
+            "/api/v1/m/{membershipId}/inbox/threads/{threadId}/messages",
+            post(send_thread),
+        )
+        .route(
+            "/api/v1/m/{membershipId}/inbox/threads/{threadId}/assignment",
+            axum::routing::put(assign_thread),
+        )
+        .route(
+            "/api/v1/m/{membershipId}/inbox/threads/{threadId}/resolve",
+            post(resolve_thread),
+        )
+        .route(
+            "/api/v1/m/{membershipId}/inbox/threads/{threadId}/reviews",
+            post(review_thread),
+        )
+        .route("/api/v1/m/{membershipId}/inbox/options", get(options))
+        .route(
+            "/api/v1/m/{membershipId}/inbox/drafts",
+            get(list_drafts).post(create),
+        )
+        .route(
+            "/api/v1/m/{membershipId}/inbox/drafts/{draftId}",
+            get(draft).put(save),
+        )
+        .route(
+            "/api/v1/m/{membershipId}/inbox/drafts/{draftId}/preview",
+            post(preview),
+        )
+        .route(
+            "/api/v1/m/{membershipId}/inbox/drafts/{draftId}/publish",
+            post(publish),
+        )
+        .route("/api/v1/m/{membershipId}/inbox/notices", get(list))
+        .route(
+            "/api/v1/m/{membershipId}/inbox/notices/{noticeId}",
+            get(notice),
+        )
+        .route(
+            "/api/v1/m/{membershipId}/inbox/notices/{noticeId}/opened",
+            post(opened),
+        )
+        .route(
+            "/api/v1/m/{membershipId}/inbox/notices/{noticeId}/acknowledgements",
+            post(acknowledge),
+        )
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct SelectionInput {
+    mode: String,
+    #[serde(default)]
+    group_ids: Vec<Uuid>,
+    #[serde(default)]
+    staff_membership_ids: Vec<Uuid>,
+    group_recipients: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct FlagsInput {
+    important: bool,
+    request_acknowledgement: bool,
+    pin_until: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ContentInput {
+    body: String,
+    selection: SelectionInput,
+    flags: FlagsInput,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct Edit {
+    expected_revision: i32,
+    content: ContentInput,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct Publish {
+    draft_revision: i32,
+    audience_digest: String,
+}
+
+impl ContentInput {
+    fn parse(self, auth: &Auth) -> Result<Content, Problem> {
+        let invalid = || auth.problem(ProblemCode::ValidationFailed);
+        let s = self.selection;
+        let wrong_groups = !s.group_ids.is_empty() || s.group_recipients.is_some();
+        let wrong_staff = !s.staff_membership_ids.is_empty();
+        let selection = match s.mode.as_str() {
+            "all_staff" if !wrong_groups && !wrong_staff => Selection::AllStaff,
+            "teachers_only" if !wrong_groups && !wrong_staff => Selection::TeachersOnly,
+            "all_guardians" if !wrong_groups && !wrong_staff => Selection::AllGuardians,
+            "selected_staff" if !wrong_groups => Selection::SelectedStaff(s.staff_membership_ids),
+            "groups" if !wrong_staff => Selection::Groups {
+                ids: s.group_ids,
+                recipients: s
+                    .group_recipients
+                    .as_deref()
+                    .map(|value| GroupRecipients::parse(value).ok_or_else(invalid))
+                    .transpose()?,
+            },
+            _ => return Err(invalid()),
+        };
+        let pin_until = self
+            .flags
+            .pin_until
+            .as_deref()
+            .map(|d| domain::calendar::parse_date(d).map_err(|_| invalid()))
+            .transpose()?;
+        Ok(Content {
+            body: self.body,
+            selection,
+            flags: Flags {
+                important: self.flags.important,
+                request_acknowledgement: self.flags.request_acknowledgement,
+                pin_until,
+            },
+        })
+    }
+}
+
+fn flags_json(flags: &Flags) -> Value {
+    json!({ "important": flags.important, "requestAcknowledgement": flags.request_acknowledgement,
+        "pinUntil": flags.pin_until.map(|d| d.to_string()) })
+}
+
+fn draft_json(d: &Draft) -> Value {
+    let c = &d.content;
+    json!({ "id": d.id, "revision": d.revision, "content": {
+        "body": c.body, "selection": { "mode": c.selection.mode(), "groupIds": c.selection.group_ids(),
+            "staffMembershipIds": c.selection.staff_ids(), "groupRecipients": c.selection.group_recipients().map(GroupRecipients::as_str) },
+        "flags": flags_json(&c.flags)
+    } })
+}
+
+fn notice_json(n: &Notice, tr: i18n::Translator) -> Value {
+    json!({ "id": n.reference.id, "sequence": n.reference.sequence,
+        "publishedAt": n.published_at.to_rfc3339(), "summary": n.body.chars().take(160).collect::<String>(),
+        "attribution": { "kind": n.attribution_kind, "label": attribution(n, tr) },
+        "flags": flags_json(&n.flags), "classLabels": n.class_labels, "state": n.state,
+        "archived": n.archived, "pinned": n.pinned, "correctedAt": n.corrected_at.map(|t| t.to_rfc3339()), "lastRemindedAt": n.last_reminded_at.map(|t| t.to_rfc3339())
+    })
+}
+
+fn id(params: &HashMap<String, String>, name: &str, auth: &Auth) -> Result<Uuid, Problem> {
+    params
+        .get(name)
+        .and_then(|v| Uuid::parse_str(v).ok())
+        .ok_or_else(|| auth.problem(ProblemCode::NotFound))
+}
+
+fn command(headers: &HeaderMap, auth: &Auth) -> Result<Uuid, Problem> {
+    headers
+        .get("idempotency-key")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| Uuid::parse_str(v).ok())
+        .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))
+}
+
+fn query_uuid(
+    query: &HashMap<String, String>,
+    name: &str,
+    auth: &Auth,
+) -> Result<Option<Uuid>, Problem> {
+    query
+        .get(name)
+        .map(|v| Uuid::parse_str(v).map_err(|_| auth.problem(ProblemCode::ValidationFailed)))
+        .transpose()
+}
+
+fn page(query: &HashMap<String, String>, auth: &Auth) -> Result<(Option<Uuid>, i64), Problem> {
+    let cursor = query_uuid(query, "cursor", auth)?;
+    let limit = query
+        .get("limit")
+        .map(|v| {
+            v.parse::<i64>()
+                .ok()
+                .filter(|n| (1..=50).contains(n))
+                .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))
+        })
+        .transpose()?
+        .unwrap_or(25);
+    Ok((cursor, limit))
+}
+
+async fn options(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    let (cursor, limit) = page(&q, &auth)?;
+    let kind = q.get("kind").map_or("groups", String::as_str);
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if kind == "families" {
+        let group = query_uuid(&q, "groupId", &auth)?;
+        let rows = inbox::family_options(&req, group, cursor, limit + 1)
+            .await
+            .map_err(|e| problem(&auth, e))?;
+        let next = (rows.len() > limit as usize).then(|| rows[limit as usize - 1].cursor);
+        let families: Vec<_> = rows
+            .iter()
+            .take(limit as usize)
+            .map(|row| {
+                json!({
+                    "child": {"id": row.child.id, "label": row.child.label},
+                    "guardian": {"id": row.guardian.id, "label": row.guardian.label},
+                })
+            })
+            .collect();
+        let name = req.actor.school.name_ar.clone();
+        req.commit().await.map_err(|e| auth.internal(e))?;
+        return Ok(reply(
+            StatusCode::OK,
+            &json!({
+                "schoolName": name, "groups": [], "staff": [], "families": families, "nextCursor": next,
+            }),
+        ));
+    }
+    let staff = match kind {
+        "groups" => false,
+        "staff" => true,
+        _ => return Err(auth.problem(ProblemCode::ValidationFailed)),
+    };
+    let result = inbox::options(&req, staff, cursor, limit + 1)
+        .await
+        .map_err(|e| problem(&auth, e))?;
+    let mut groups = vec![];
+    let mut staff = vec![];
+    let next = match result {
+        AudienceOptions::Groups(rows) => {
+            groups = rows
+                .iter()
+                .take(limit as usize)
+                .map(|r| json!({"id": r.id, "label": r.label}))
+                .collect();
+            (rows.len() > limit as usize).then(|| rows[limit as usize - 1].id)
+        }
+        AudienceOptions::Staff(rows) => {
+            staff = rows
+                .iter()
+                .take(limit as usize)
+                .map(|r| {
+                    json!({"membershipId": r.membership_id,
+                "personId": r.person_id, "role": r.role, "label": r.label})
+                })
+                .collect();
+            (rows.len() > limit as usize).then(|| rows[limit as usize - 1].membership_id)
+        }
+    };
+    let name = req.actor.school.name_ar.clone();
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(
+        StatusCode::OK,
+        &json!({"schoolName": name, "groups": groups, "staff": staff, "families": [], "nextCursor": next}),
+    ))
+}
+
+async fn list_drafts(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    let (cursor, limit) = page(&q, &auth)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let rows = inbox::list_drafts(&req, cursor, limit + 1)
+        .await
+        .map_err(|e| problem(&auth, e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    let next = (rows.len() > limit as usize).then(|| rows[limit as usize - 1].id);
+    Ok(reply(
+        StatusCode::OK,
+        &json!({"items": rows.iter().take(limit as usize).map(draft_json).collect::<Vec<_>>(), "nextCursor": next}),
+    ))
+}
+
+async fn create(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let input: ContentInput = read_json(&headers, &body)?;
+    let key = command(&headers, &auth)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let draft = inbox::create_draft(&req, key, &input.parse(&auth)?)
+        .await
+        .map_err(|e| problem(&auth, e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::CREATED, &draft_json(&draft)))
+}
+
+async fn draft(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(p): Path<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let draft = inbox::get_draft(&req, id(&p, "draftId", &auth)?)
+        .await
+        .map_err(|e| problem(&auth, e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &draft_json(&draft)))
+}
+
+async fn save(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(p): Path<HashMap<String, String>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let edit: Edit = read_json(&headers, &body)?;
+    let key = command(&headers, &auth)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let draft = inbox::save_draft(
+        &req,
+        id(&p, "draftId", &auth)?,
+        edit.expected_revision,
+        key,
+        &edit.content.parse(&auth)?,
+    )
+    .await
+    .map_err(|e| problem(&auth, e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &draft_json(&draft)))
+}
+
+async fn preview(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(p): Path<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let p = inbox::preview(&req, id(&p, "draftId", &auth)?)
+        .await
+        .map_err(|e| problem(&auth, e))?;
+    let name = req.actor.school.name_ar.clone();
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(
+        StatusCode::OK,
+        &json!({"schoolName": name, "classLabels": p.class_labels, "recipientCount": p.recipient_count,
+        "draftRevision": p.draft_revision, "audienceDigest": p.audience_digest }),
+    ))
+}
+
+async fn publish(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    queue: Option<Extension<EventsQueue>>,
+    Path(p): Path<HashMap<String, String>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let input: Publish = read_json(&headers, &body)?;
+    let key = command(&headers, &auth)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let n = inbox::publish(
+        &req,
+        id(&p, "draftId", &auth)?,
+        input.draft_revision,
+        &input.audience_digest,
+        key,
+    )
+    .await
+    .map_err(|e| problem(&auth, e))?;
+    let intent = inbox::dispatch::intent_for_revision(&req, n.id, n.sequence)
+        .await
+        .map_err(|e| auth.internal(e))?;
+    let school = req.actor.school_id;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    delivery::announce(queue.as_ref().map(|q| &q.0), school, intent).await;
+    Ok(reply(
+        StatusCode::CREATED,
+        &json!({"id": n.id, "sequence": n.sequence}),
+    ))
+}
+
+async fn list(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    let (cursor, limit) = page(&q, &auth)?;
+    let child = query_uuid(&q, "childId", &auth)?;
+    let view = match q.get("view").map(String::as_str) {
+        None | Some("received") => NoticeView::Received,
+        Some("sent") => NoticeView::Sent,
+        Some("archived") => NoticeView::Archived,
+        _ => return Err(auth.problem(ProblemCode::ValidationFailed)),
+    };
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let tr = translator_for_actor(&req.actor);
+    let list = inbox::list_notices(&req, view, child, cursor, limit)
+        .await
+        .map_err(|e| problem(&auth, e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(
+        StatusCode::OK,
+        &json!({"items": list.items.iter().map(|item| notice_json(item, tr)).collect::<Vec<_>>(),
+        "nextCursor": list.next_cursor, "unreadCount": list.unread_count}),
+    ))
+}
+
+async fn notice(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(p): Path<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let tr = translator_for_actor(&req.actor);
+    let n = inbox::get_notice(&req, id(&p, "noticeId", &auth)?)
+        .await
+        .map_err(|e| problem(&auth, e))?
+        .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let children: Vec<_> = if n.is_recipient && !n.archived {
+        inbox::question_children(&req)
+            .await
+            .map_err(|e| problem(&auth, e))?
+            .into_iter()
+            .filter(|c| n.children.contains(&c.id))
+            .map(|c| json!({"id": c.id, "label": c.label}))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let staff_reply = n.is_recipient
+        && !n.archived
+        && n.attribution_kind == "office"
+        && !matches!(
+            req.actor.role,
+            domain::Role::Guardian | domain::Role::Student
+        );
+    let office = req.actor.role.is_office();
+    let can_view_status = office || (req.actor.role == domain::Role::Teacher && n.is_sender);
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(
+        StatusCode::OK,
+        &json!({
+            "item": notice_json(&n, tr), "body": n.body,
+            "canOpen": n.is_recipient && !n.archived && n.state == "not_opened",
+            "canAcknowledge": n.is_recipient && !n.archived && n.flags.request_acknowledgement && n.state == "opened",
+            "canViewStatus": can_view_status,
+            "canCorrect": !n.archived && n.can_correct,
+            "canArchive": !n.archived && office,
+            "replyChildren": children, "canReplyToOfficeWithoutChild": staff_reply,
+        }),
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReceiptInput {
+    sequence: i32,
+}
+
+async fn receipt(
+    auth: Auth,
+    db: Db,
+    p: HashMap<String, String>,
+    headers: HeaderMap,
+    body: Bytes,
+    event: ReceiptEvent,
+) -> Result<Response, Problem> {
+    let input: ReceiptInput = read_json(&headers, &body)?;
+    let key = command(&headers, &auth)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let state = inbox::record_receipt(&req, id(&p, "noticeId", &auth)?, input.sequence, key, event)
+        .await
+        .map_err(|e| problem(&auth, e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(
+        StatusCode::OK,
+        &json!({"sequence": input.sequence, "state": state.as_str()}),
+    ))
+}
+
+async fn opened(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(p): Path<HashMap<String, String>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    receipt(auth, db, p, headers, body, ReceiptEvent::Opened).await
+}
+
+async fn acknowledge(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(p): Path<HashMap<String, String>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    receipt(auth, db, p, headers, body, ReceiptEvent::Acknowledged).await
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ThreadInput {
+    kind: String,
+    notice_id: Option<Uuid>,
+    child_id: Option<Uuid>,
+    guardian_id: Option<Uuid>,
+    body: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MessageInput {
+    body: String,
+}
+
+fn thread_json(t: &inbox::ThreadSummary) -> Value {
+    json!({ "id": t.id, "label": t.label, "state": if t.unassigned { "unassigned" } else if t.resolved { "resolved" } else { "open" },
+        "updatedAt": t.updated_at.to_rfc3339(), "canReply": t.can_reply, "canAssign": t.can_assign, "canResolve": t.can_resolve })
+}
+
+async fn threads(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    let (cursor, limit) = page(&q, &auth)?;
+    let view = inbox::ThreadView::parse(q.get("view").map_or("mine", String::as_str))
+        .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let mut rows = inbox::list_thread_view(&req, view, cursor, limit + 1)
+        .await
+        .map_err(|e| problem(&auth, e))?;
+    if view == inbox::ThreadView::Handover {
+        let label = translator_for_actor(&req.actor).t("inbox-office-enquiry");
+        for row in &mut rows {
+            row.label = label.clone();
+        }
+    }
+    let mut body = json!({
+        "items": rows.iter().take(limit as usize).map(thread_json).collect::<Vec<_>>(),
+        "nextCursor": (rows.len() > limit as usize).then(|| rows[limit as usize - 1].id),
+    });
+    if view == inbox::ThreadView::Mine && cursor.is_none() {
+        let children = inbox::question_children(&req)
+            .await
+            .map_err(|e| problem(&auth, e))?;
+        body["questionChildren"] = json!(children
+            .iter()
+            .map(|child| json!({"id": child.id, "label": child.label}))
+            .collect::<Vec<_>>());
+    }
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &body))
+}
+
+async fn thread(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(p): Path<HashMap<String, String>>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    let (cursor, limit) = page(&q, &auth)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let detail = inbox::get_thread(&req, id(&p, "threadId", &auth)?, cursor, limit)
+        .await
+        .map_err(|e| problem(&auth, e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(thread_reply(&detail))
+}
+
+fn thread_reply(detail: &inbox::ThreadDetail) -> Response {
+    let entries: Vec<_> = detail
+        .entries
+        .iter()
+        .map(|e| {
+            json!({"kind": e.kind, "at": e.at.to_rfc3339(),
+        "actor": e.actor, "text": e.text})
+        })
+        .collect();
+    reply(
+        StatusCode::OK,
+        &json!({ "thread": thread_json(&detail.thread), "items": entries, "nextCursor": detail.next_cursor }),
+    )
+}
+
+async fn start_thread(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let input: ThreadInput = read_json(&headers, &body)?;
+    let target = match (
+        input.kind.as_str(),
+        input.notice_id,
+        input.child_id,
+        input.guardian_id,
+    ) {
+        ("notice_reply", Some(notice), child, None) => {
+            inbox::NewThread::NoticeReply { notice, child }
+        }
+        ("office_enquiry", None, Some(child), None) => inbox::NewThread::OfficeEnquiry { child },
+        ("teacher_contact", None, Some(child), Some(guardian)) => {
+            inbox::NewThread::TeacherContact { child, guardian }
+        }
+        _ => return Err(auth.problem(ProblemCode::ValidationFailed)),
+    };
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let id = inbox::start_thread(&req, target, &input.body, command(&headers, &auth)?)
+        .await
+        .map_err(|e| problem(&auth, e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::CREATED, &json!({ "id": id })))
+}
+
+async fn send_thread(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(p): Path<HashMap<String, String>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let input: MessageInput = read_json(&headers, &body)?;
+    let id = id(&p, "threadId", &auth)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    inbox::send_thread_message(&req, id, &input.body, command(&headers, &auth)?)
+        .await
+        .map_err(|e| problem(&auth, e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::CREATED, &json!({ "id": id })))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct AssignmentInput {
+    membership_id: Uuid,
+}
+
+async fn assign_thread(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(p): Path<HashMap<String, String>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let input: AssignmentInput = read_json(&headers, &body)?;
+    thread_change(
+        auth,
+        db,
+        p,
+        headers,
+        inbox::ThreadAction::Assign(input.membership_id),
+    )
+    .await
+}
+
+async fn resolve_thread(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(p): Path<HashMap<String, String>>,
+    headers: HeaderMap,
+) -> Result<Response, Problem> {
+    thread_change(auth, db, p, headers, inbox::ThreadAction::Resolve).await
+}
+
+async fn thread_change(
+    auth: Auth,
+    db: Db,
+    p: HashMap<String, String>,
+    headers: HeaderMap,
+    action: inbox::ThreadAction,
+) -> Result<Response, Problem> {
+    let id = id(&p, "threadId", &auth)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    inbox::change_thread(&req, id, action, command(&headers, &auth)?)
+        .await
+        .map_err(|e| problem(&auth, e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &json!({"id": id})))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReviewInput {
+    reason: String,
+    cursor: Option<Uuid>,
+}
+
+async fn review_thread(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(p): Path<HashMap<String, String>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let id = id(&p, "threadId", &auth)?;
+    let input: ReviewInput = read_json(&headers, &body)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let detail = inbox::review_thread(
+        &req,
+        id,
+        input.cursor,
+        &input.reason,
+        command(&headers, &auth)?,
+    )
+    .await
+    .map_err(|e| problem(&auth, e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(thread_reply(&detail))
+}
+
+async fn recipients(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(p): Path<HashMap<String, String>>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    let (cursor, limit) = page(&q, &auth)?;
+    let notice = id(&p, "noticeId", &auth)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let rows = inbox::recipient_status(&req, notice, cursor, limit + 1)
+        .await
+        .map_err(|e| problem(&auth, e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    let next = (rows.len() > limit as usize).then(|| rows[limit as usize - 1].id);
+    let items: Vec<_> = rows
+        .iter()
+        .take(limit as usize)
+        .map(|p| {
+            json!({"id": p.id, "label": p.label,
+        "role": p.role, "state": p.state, "active": p.active, "canCall": false, "callChildren": []})
+        })
+        .collect();
+    Ok(reply(
+        StatusCode::OK,
+        &json!({"items": items, "nextCursor": next}),
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct CorrectionInput {
+    sequence: i32,
+    kind: String,
+    body: String,
+    reason: String,
+    fresh_acknowledgement: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ArchiveInput {
+    sequence: i32,
+    reason: String,
+}
+
+async fn correct(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    queue: Option<Extension<EventsQueue>>,
+    Path(p): Path<HashMap<String, String>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let n: CorrectionInput = read_json(&headers, &body)?;
+    let significant = match n.kind.as_str() {
+        "significant_correction" => true,
+        "minor_correction" => false,
+        _ => return Err(auth.problem(ProblemCode::ValidationFailed)),
+    };
+    let id = id(&p, "noticeId", &auth)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let outcome = inbox::change_notice(
+        &req,
+        id,
+        n.sequence,
+        command(&headers, &auth)?,
+        &n.reason,
+        inbox::Change::Correct {
+            body: &n.body,
+            significant,
+            fresh_acknowledgement: n.fresh_acknowledgement,
+        },
+    )
+    .await
+    .map_err(|e| problem(&auth, e))?;
+    let intent = inbox::dispatch::intent_for_revision(&req, id, outcome.sequence)
+        .await
+        .map_err(|e| auth.internal(e))?;
+    let school = req.actor.school_id;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    delivery::announce(queue.as_ref().map(|q| &q.0), school, intent).await;
+    Ok(reply(
+        StatusCode::CREATED,
+        &json!({ "id": outcome.id, "sequence": outcome.sequence }),
+    ))
+}
+
+async fn archive(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(p): Path<HashMap<String, String>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let n: ArchiveInput = read_json(&headers, &body)?;
+    let id = id(&p, "noticeId", &auth)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let outcome = inbox::change_notice(
+        &req,
+        id,
+        n.sequence,
+        command(&headers, &auth)?,
+        &n.reason,
+        inbox::Change::Archive,
+    )
+    .await
+    .map_err(|e| problem(&auth, e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(
+        StatusCode::OK,
+        &json!({ "id": outcome.id, "sequence": outcome.sequence }),
+    ))
+}
+
+async fn history(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(p): Path<HashMap<String, String>>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    let cursor = q
+        .get("cursor")
+        .map(|v| {
+            v.parse::<i32>()
+                .ok()
+                .filter(|n| *n > 0)
+                .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))
+        })
+        .transpose()?;
+    let limit = q
+        .get("limit")
+        .map(|v| {
+            v.parse::<i64>()
+                .ok()
+                .filter(|n| (1..=50).contains(n))
+                .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))
+        })
+        .transpose()?
+        .unwrap_or(25);
+    let id = id(&p, "noticeId", &auth)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let versions = inbox::history(&req, id, cursor, limit + 1)
+        .await
+        .map_err(|e| problem(&auth, e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    let more = (versions.len() > limit as usize)
+        .then(|| versions[limit as usize - 1].sequence.to_string());
+    let items: Vec<_> = versions
+        .iter()
+        .take(limit as usize)
+        .map(|v| {
+            json!({"sequence": v.sequence, "kind": v.kind,
+        "body": v.body, "at": v.at.to_rfc3339()})
+        })
+        .collect();
+    Ok(reply(
+        StatusCode::OK,
+        &json!({ "items": items, "nextCursor": more }),
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct AgeBand {
+    minimum_years: i32,
+    maximum_years: i32,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct SettingsInput {
+    office_primary: Option<Uuid>,
+    office_backup: Option<Uuid>,
+    urgent_primary: Option<Uuid>,
+    urgent_backup: Option<Uuid>,
+    student_question_ages: Vec<AgeBand>,
+    sender_corrections: bool,
+}
+
+fn json_settings(s: &inbox::Settings) -> Value {
+    let ages: Vec<_> = s
+        .student_question_ages
+        .iter()
+        .map(|(first, last)| json!({"minimumYears": first, "maximumYears": last}))
+        .collect();
+    json!({"officePrimary": s.office_primary, "officeBackup": s.office_backup,
+        "urgentPrimary": s.urgent_primary, "urgentBackup": s.urgent_backup, "studentQuestionAges": ages,
+        "senderCorrections": s.sender_corrections})
+}
+
+async fn get_settings(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let settings = inbox::get_settings(&req)
+        .await
+        .map_err(|e| problem(&auth, e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &json_settings(&settings)))
+}
+
+async fn set_settings(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let input: SettingsInput = read_json(&headers, &body)?;
+    let options = inbox::Settings {
+        office_primary: input.office_primary,
+        office_backup: input.office_backup,
+        urgent_primary: input.urgent_primary,
+        urgent_backup: input.urgent_backup,
+        student_question_ages: input
+            .student_question_ages
+            .into_iter()
+            .map(|b| (b.minimum_years, b.maximum_years))
+            .collect(),
+        sender_corrections: input.sender_corrections,
+    };
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let settings = inbox::set_settings(&req, &options, command(&headers, &auth)?)
+        .await
+        .map_err(|e| problem(&auth, e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &json_settings(&settings)))
+}
+
+async fn remind(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    queue: Option<Extension<EventsQueue>>,
+    Path(p): Path<HashMap<String, String>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let input: ReceiptInput = read_json(&headers, &body)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let reminder = inbox::remind(
+        &req,
+        id(&p, "noticeId", &auth)?,
+        input.sequence,
+        command(&headers, &auth)?,
+    )
+    .await
+    .map_err(|e| problem(&auth, e))?;
+    let school = req.actor.school_id;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    delivery::announce(queue.as_ref().map(|q| &q.0), school, reminder.intent_id).await;
+    Ok(reply(
+        StatusCode::CREATED,
+        &json!({"id": reminder.id, "targetCount": reminder.target_count}),
+    ))
+}
+
+async fn link(
+    Extension(db): Extension<Db>,
+    Path(locator): Path<String>,
+    request: axum::extract::Request,
+) -> Result<Response, Problem> {
+    let (parts, _) = request.into_parts();
+    let (auth, recipient) = delivery::link_auth(&parts, &locator)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let notice = inbox::dispatch::linked_notice(&req, recipient)
+        .await
+        .map_err(|e| auth.internal(e))?
+        .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let membership = req.actor.membership_id;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(
+        StatusCode::OK,
+        &json!({"membershipId": membership, "noticeId": notice}),
+    ))
+}
+
+async fn preferences(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    public_key: Option<Extension<delivery::WebPushPublicKey>>,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let prefs = inbox::dispatch::preferences(&req)
+        .await
+        .map_err(|e| auth.internal(e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(
+        StatusCode::OK,
+        &json!({
+            "emailEnabled": prefs.email_enabled, "pushRegistered": !prefs.registrations.is_empty(),
+            "webPushPublicKey": public_key.map(|key| key.0.0), "demo": cfg!(feature = "demo"),
+        }),
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EmailPreference {
+    enabled: bool,
+}
+
+async fn email_preference(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let input: EmailPreference = read_json(&headers, &body)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    inbox::dispatch::set_email(&req, input.enabled, command(&headers, &auth)?)
+        .await
+        .map_err(|e| problem(&auth, e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(axum::response::IntoResponse::into_response((
+        StatusCode::NO_CONTENT,
+        [(axum::http::header::CACHE_CONTROL, "no-store")],
+    )))
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+enum DeviceInput {
+    Fcm {
+        token: String,
+    },
+    WebPush {
+        endpoint: String,
+        p256dh: String,
+        auth: String,
+    },
+    Demo,
+}
+
+impl DeviceInput {
+    fn validated(&self) -> Option<inbox::dispatch::Device<'_>> {
+        use inbox::dispatch::Device;
+        match self {
+            Self::Demo if cfg!(feature = "demo") => Some(Device::Demo),
+            Self::Fcm { token } if !cfg!(feature = "demo") && delivery::valid_fcm_token(token) => {
+                Some(Device::Fcm(token))
+            }
+            Self::WebPush {
+                endpoint,
+                p256dh,
+                auth,
+            } if !cfg!(feature = "demo") && delivery::valid_web_push(endpoint, p256dh, auth) => {
+                Some(Device::WebPush {
+                    endpoint,
+                    p256dh,
+                    auth,
+                })
+            }
+            _ => None,
+        }
+    }
+}
+
+async fn register_device(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let input: DeviceInput = read_json(&headers, &body)?;
+    let device = input
+        .validated()
+        .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let registration = inbox::dispatch::register(&req, device, command(&headers, &auth)?)
+        .await
+        .map_err(|e| problem(&auth, e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(
+        StatusCode::CREATED,
+        &json!({"registrationId": registration}),
+    ))
+}
+
+async fn revoke_device(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(p): Path<HashMap<String, String>>,
+    headers: HeaderMap,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    inbox::dispatch::revoke(
+        &req,
+        id(&p, "registrationId", &auth)?,
+        command(&headers, &auth)?,
+    )
+    .await
+    .map_err(|e| problem(&auth, e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(axum::response::IntoResponse::into_response((
+        StatusCode::NO_CONTENT,
+        [(axum::http::header::CACHE_CONTROL, "no-store")],
+    )))
+}

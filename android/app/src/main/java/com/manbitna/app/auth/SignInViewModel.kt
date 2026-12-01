@@ -80,6 +80,7 @@ class SignInViewModel(
             it.copy(
                 step = SignInStep.Invitation,
                 invitationToken = token,
+                signedInMemberships = null,
                 errorTitle = null,
                 errorCode = null,
                 fieldErrors = emptyMap(),
@@ -147,13 +148,9 @@ class SignInViewModel(
             runCatching { api.acceptInvitation(token, deviceLabel) }
                 .onSuccess { session ->
                     store.saveToken(session.token)
-                    if (session.memberships.size == 1) {
-                        store.saveActiveMembershipId(session.memberships.first().membershipId)
-                    } else {
-                        store.saveActiveMembershipId(null)
-                    }
+                    store.saveActiveMembershipId(session.invitedMembershipId ?: session.memberships.singleOrNull()?.membershipId)
                     _state.update {
-                        it.copy(loading = false, signedInMemberships = session.memberships)
+                        it.copy(loading = false, invitationToken = null, signedInMemberships = session.memberships)
                     }
                 }
                 .onFailure(::handleError)

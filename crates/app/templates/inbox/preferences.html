@@ -1,0 +1,38 @@
+{% extends "layouts/app.html" %}
+{% import "components/navigation.html" as nav %}
+{% block page %}
+{{ nav::page_header(tr.t("inbox-alert-preferences"), no_actions, back, tr.t("action-back")) }}
+<section class="stack">
+  <form method="post" action="{{ back }}/preferences/email" class="cluster">
+    <input type="hidden" name="command" value="{{ command }}">
+    {% if email_enabled %}
+    <button class="btn btn-ghost" type="submit" name="enabled" value="false">{{ tr.t("inbox-email-disable") }}</button>
+    {% else %}
+    <button class="btn btn-ghost" type="submit" name="enabled" value="true">{{ tr.t("inbox-email-enable") }}</button>
+    {% endif %}
+  </form>
+  {% if registrations.is_empty() %}
+    {% if demo %}
+    <form method="post" action="{{ back }}/preferences/push">
+      <input type="hidden" name="command" value="{{ command }}">
+      <input type="hidden" name="kind" value="demo">
+      <button class="btn btn-ghost" type="submit">{{ tr.t("inbox-push-enable") }}</button>
+    </form>
+    {% else if let Some(key) = public_key %}
+    <form method="post" action="{{ back }}/preferences/push" data-inbox-push="{{ key }}">
+      <input type="hidden" name="command" value="{{ command }}">
+      <button class="btn btn-ghost" type="submit" disabled>{{ tr.t("inbox-push-enable") }}</button>
+      <p role="status" hidden>{{ tr.t("inbox-push-unavailable") }}</p>
+    </form>
+    <script defer src="/js/inbox-push.js"></script>
+    {% endif %}
+  {% else %}
+    {% for registration in registrations %}
+    <form method="post" action="{{ back }}/preferences/push/{{ registration }}">
+      <input type="hidden" name="command" value="{{ command }}">
+      <button class="btn btn-ghost" type="submit">{{ tr.t("inbox-push-disable") }}</button>
+    </form>
+    {% endfor %}
+  {% endif %}
+</section>
+{% endblock %}

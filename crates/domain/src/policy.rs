@@ -79,6 +79,7 @@ impl Resource {
 pub enum Action {
     // Homes (resource: School). The home of a role needs that active role.
     ViewHome(Role),
+    ViewInbox,
     // Family and student homes (resource: Student).
     ViewChild,
     ViewChildCharges,
@@ -513,6 +514,7 @@ fn can_member(m: &Member, action: Action, resource: &Resource) -> Decision {
 
     match (action, resource) {
         (ViewHome(r), Resource::School(_)) => role_only(role == r),
+        (ViewInbox, Resource::School(_)) => Allow,
 
         (a, Resource::School(_)) if a.is_admin() => {
             if !role.is_office() {

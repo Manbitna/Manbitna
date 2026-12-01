@@ -116,6 +116,17 @@ resource "cloudflare_queue" "events_dlq" {
   queue_name = "${local.name_prefix}-events-dlq"
 }
 
+# The deploy renderer uses these limits for the existing Events queue and its DLQ.
+locals {
+  events_consumer = {
+    enabled         = var.events_consumer_enabled
+    max_batch_size  = 1
+    max_concurrency = 1
+    max_retries     = 5
+  }
+}
+
+
 # ---------------------------------------------------------------------------------------------
 # Hyperdrive: the Worker's only way to the database
 # ---------------------------------------------------------------------------------------------

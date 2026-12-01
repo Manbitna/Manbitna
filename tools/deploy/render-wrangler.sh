@@ -79,7 +79,13 @@ jq --arg main "$worker_main" --arg assets "$assets_dir" '
             max_retries: $d.timetable_consumer.max_retries,
             dead_letter_queue: $d.timetable_dlq
           }
-        ]
+        ] + (if $d.events_consumer.enabled then [{
+          queue: $d.events_queue,
+          max_batch_size: $d.events_consumer.max_batch_size,
+          max_concurrency: $d.events_consumer.max_concurrency,
+          max_retries: $d.events_consumer.max_retries,
+          dead_letter_queue: $d.events_dlq
+        }] else [] end)
       },
       triggers: { crons: $d.cron_schedules },
       assets: { directory: $assets },

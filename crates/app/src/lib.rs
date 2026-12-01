@@ -49,6 +49,7 @@ pub mod demo;
 pub mod design;
 pub mod design_forms;
 pub mod http;
+pub mod inbox;
 pub mod jobs;
 pub mod layout;
 pub mod lifecycle;

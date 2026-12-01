@@ -1,9 +1,11 @@
 package com.manbitna.api
 
+import com.manbitna.api.inbox.InboxApi
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
@@ -17,7 +19,9 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.URLBuilder
 import io.ktor.http.contentType
+import io.ktor.http.encodedPath
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
@@ -103,9 +107,21 @@ class KtorManbitnaApi(
     private val base = baseUrl.trimEnd('/')
 
     private val client = HttpClient(engine) {
+        install(HttpTimeout)
         install(ContentNegotiation) {
             json(manbitnaJson)
         }
+    }
+
+    val inbox = InboxApi(base, client, tokenProvider, languageProvider)
+
+    fun close() = client.close()
+
+    suspend fun schoolLogo(path: String): ByteArray? {
+        if (!path.matches(Regex("/logos/[0-9a-f-]{36}-[0-9a-f]{16}\\.(png|webp|svg)"))) return null
+        val url = URLBuilder(base).apply { encodedPath = path }.build()
+        val response = client.get(url)
+        return if (response.status.isSuccess()) response.body() else null
     }
 
     private suspend fun HttpRequestBuilder.applyHeaders(authenticated: Boolean) {

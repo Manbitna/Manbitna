@@ -52,6 +52,7 @@ pub mod groups;
 pub mod grants;
 pub mod guardians;
 pub mod imports;
+pub mod inbox;
 pub mod invitations;
 pub mod links;
 pub mod memberships;

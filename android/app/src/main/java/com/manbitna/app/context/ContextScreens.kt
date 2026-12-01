@@ -22,6 +22,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -57,6 +58,7 @@ fun SchoolRoleTopBar(
     onSwitchContext: () -> Unit,
     onOpenAccount: () -> Unit,
     onBack: (() -> Unit)? = null,
+    logo: (@Composable () -> Unit)? = null,
 ) {
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(
@@ -74,20 +76,24 @@ fun SchoolRoleTopBar(
             }
         },
         title = {
-            Column {
-                Text(
-                    text = context.school.nameAr,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = roleLabel(context.role),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            Row(horizontalArrangement = Arrangement.spacedBy(MbTokens.Space.s2),
+                verticalAlignment = Alignment.CenterVertically) {
+                logo?.invoke()
+                Column {
+                    Text(
+                        text = context.school.nameAr,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = roleLabel(context.role),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         },
         actions = {

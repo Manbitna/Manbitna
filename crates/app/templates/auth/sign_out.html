@@ -2,6 +2,7 @@
 {# Sign-out confirmation (feature 001 T043). The context switcher's link is a GET; signing out is a
    POST, so the link lands here and the button does it. #}
 {% import "components/actions.html" as actions %}
+{% block head %}<script src="/js/inbox-draft.js" defer></script>{% endblock %}
 {% block content %}
 <div class="page page-reading auth stack" data-page="sign-out">
   <h1 class="t-title">{{ tr.t("action-sign-out") }}</h1>

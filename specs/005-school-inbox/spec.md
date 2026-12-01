@@ -42,7 +42,8 @@ label.
 2. **Given** the teacher is assigned to groups A and B only, **When** choosing an audience,
    **Then** no other groups are offered.
 3. **Given** the preview shows 41 unique recipients, **When** published, **Then** exactly those 41
-   recipients are saved as the audience at send time.
+   recipients are saved as the audience at send time. If the audience changes after preview,
+   publishing stops and the sender must confirm an updated preview.
 4. **Given** the notice is a room change, **When** sent, **Then** the timetable is not changed;
    changing the timetable remains a separate, authorised action (feature 003).
 
@@ -73,6 +74,10 @@ the notice is still in the inbox.
    **Then** they see no replies and no contact details.
 4. **Given** a guardian with two children, **When** they filter the inbox by one child, **Then** only
    notices concerning that child (and school-wide notices) appear.
+5. **Given** a recipient has no active push destination and has opted in to email for this school
+   role, **When** a new notice arrives, **Then** their verified sign-in address receives a generic
+   prompt and a link that requires sign-in. Without consent or a verified address, the inbox still
+   receives the notice.
 
 ---
 
@@ -114,7 +119,9 @@ remind; verify only the 4 others receive the reminder.
 1. **Given** 6 of 10 recipients acknowledged, **When** the teacher sends a reminder, **Then** only
    the 4 others receive it.
 2. **Given** an urgent notice is unacknowledged by a guardian, **When** the office opens that
-   recipient, **Then** it can call the registered guardian in one more tap.
+   recipient with the contact permission, **Then** it can call the registered guardian in one more
+   tap. A follow-up assignee without that permission sees the status only, and the designated
+   backup can call if they hold the permission.
 
 ---
 
@@ -171,6 +178,8 @@ group B; verify only the first sees it.
 
 1. **Given** student questions are disabled for an age group, **When** a student of that group opens
    a notice, **Then** no reply action is offered.
+2. **Given** a student is within an enabled age group, **When** they start an office enquiry about
+   themselves or reply to a notice, **Then** it reaches only the designated staff.
 
 ---
 
@@ -199,9 +208,11 @@ group B; verify only the first sees it.
   staff, all authorised guardians, or selected groups of families and/or students.
 - **FR-002**: A class teacher MUST be able to address one or more of their currently assigned
   groups, choosing students, authorised guardians or both, and to contact one linked family
-  privately.
+  privately. Feature 004's explicit, time-limited cover announcement grant permits group notices
+  for its named group while current.
 - **FR-003**: Composition MUST support Arabic text with correct RTL and mixed-direction content;
-  drafts MUST be saved.
+  drafts MUST be saved. If connectivity drops mid-edit, the same signed-in editor MUST be
+  able to resume their pending draft after closing the app.
 - **FR-004**: Before publishing, the sender MUST see the school, the selected class labels and the
   unique recipient count.
 - **FR-005**: System MUST deduplicate recipients so a guardian linked through several selected
@@ -237,9 +248,12 @@ group B; verify only the first sees it.
 **Tracking and follow-up**
 
 - **FR-018**: Senders MUST see per notice: not opened, opened, acknowledged, and sent history.
-- **FR-019**: Senders MUST be able to remind outstanding recipients only.
+- **FR-019**: Senders MUST be able to remind outstanding recipients only. A reminder appears on
+  their existing notice in the inbox while it remains outstanding, including with alerts off.
 - **FR-020**: For urgent notices, the office MUST be able to call the registered guardian from the
-  recipient status view; the call is recorded as a contact event distinct from acknowledgement.
+  recipient status view under feature 002's separate contact permission. An urgent notice is
+  marked important and requests acknowledgement. The call is recorded as a contact event distinct
+  from acknowledgement.
 - **FR-021**: By default the office inbox and the follow-up of urgent unacknowledged notices MUST
   be assigned to the school's administrator, with the director as backup; the school can change
   these assignments in its settings.
@@ -258,6 +272,38 @@ group B; verify only the first sees it.
 - **FR-025**: The app MUST open in the inviting school's branded workspace (name, logo, palette,
   typeface; see feature 001 FR-004).
 
+**Outbound channels and demo**
+
+- **FR-026**: The product MUST offer optional email for newly published notices, reminders and
+  significant corrections when the recipient has no active push destination in that school role.
+  Email is off by default. It requires the recipient's opt-in and verified sign-in address.
+  Each email contains the school name, a generic prompt and a link requiring sign-in, with no
+  notice text or personal details. Consent and access are checked again at dispatch.
+- **FR-027**: Every push or email the demo would send MUST appear in that visitor's own demo
+  mailbox under its channel. Demo builds MUST use mailbox-backed implementations for both
+  channels and MUST send neither externally (feature 010 FR-012).
+- **FR-028**: Feature 005 MUST deliver the inbox items and discreet push promised by feature 004
+  for its absence, cover, register reminder and released attendance events. The audience MUST be
+  re-resolved from current relationships and attendance preferences at delivery. Optional email
+  in FR-026 is for school notices and their follow-ups.
+
+### Access Boundaries
+
+- Each school role has a separate inbox. Saved recipients are deduplicated by person and role.
+  An eligible guardian without an app or account still belongs to the saved audience. An inbox
+  becomes available once that person has an active guardian membership and a current link.
+- A family or student must still have a current qualifying relationship to the saved child or
+  student at each read. A new child link or group membership cannot add a recipient to a sent
+  notice. Ended memberships and expired substitutes lose their associated access.
+- A private thread requires active participation, an active office assignment, or the recorded
+  director or administrator review in FR-014. A family participant's qualifying child link
+  must remain current. A teacher participant with an active teacher role can read their own past
+  threads after a group assignment ends. Opening another person's thread for review grants no
+  right to reply or see contacts.
+- Senders and authorised office staff can see recipient status within their current reach.
+  Selecting an audience exposes counts and class labels only. Support access never substitutes
+  for participation or the recorded school-office review.
+
 ### Key Entities
 
 - **Notice**: a message from the school office or a teacher, with body, sender, flags (important,
@@ -272,6 +318,10 @@ group B; verify only the first sees it.
 - **Message**: one post in a thread.
 - **Reminder**: a follow-up sent to outstanding recipients of a notice.
 - **Device registration**: a recipient's permission and target for push notifications.
+- **Draft recovery**: a transient pending edit keeps the draft recoverable for its author on
+  the same device and signed-in school role.
+- **Email preference**: the recipient's consent for their school role, using the existing verified
+  account address. Device targets and consent are stored solely to deliver and control alerts.
 
 ## Success Criteria *(mandatory)*
 
@@ -286,13 +336,23 @@ group B; verify only the first sees it.
   contact detail in the agreed checks.
 - **SC-005**: A teacher composes and sends a two-group notice in under 2 minutes on a phone.
 - **SC-006**: Reminders reach only outstanding recipients in 100% of checks.
+- **SC-007**: Both demo channels produce the expected in-copy mailbox entry per logical dispatch
+  across a replay, with zero external sends and zero entries visible in another visitor's copy.
+
+Automated acceptance covers two schools, unrelated children, a sibling under another payer,
+expired substitutes, dual-role context, immutable corrections and their audit records, RTL
+rendering, and both demo channels. An Arabic-speaking school user reviews the notification,
+error and inbox copy before release.
 
 ## Assumptions
 
 - Notices are text; attachments (images, PDFs) are out of scope for the first release.
-- SMS is a later option; the pilot uses in-app inbox, push and phone calls.
+- SMS is a later option. The pilot uses the in-app inbox, push, opt-in email fallback and office
+  phone calls.
 - Moderated class discussions are deferred until teachers identify a need; personal matters stay in
   private threads.
 - One downloadable Manbitna parent app serves all schools; the invitation opens the right branded
   workspace (feature 001).
 - Default policy: students cannot start questions; schools can enable it per age group.
+- Feature 004 supplies attendance and cover events and contact attempts. Feature 010 supplies
+  the isolated demo copies and their mailbox.

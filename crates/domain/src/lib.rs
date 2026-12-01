@@ -15,6 +15,7 @@ pub mod calendar;
 pub mod cover;
 pub mod events;
 pub mod groups;
+pub mod inbox;
 pub mod import;
 pub mod logo;
 pub mod phone;

@@ -135,3 +135,9 @@ variable "timetable_consumer" {
     error_message = "TIMETABLE_QUEUE needs max_batch_size 1, max_concurrency 1 and max_retries above 3."
   }
 }
+
+variable "events_consumer_enabled" {
+  description = "Enable the shared attendance and inbox Events consumer after the 004 projector cutover."
+  type        = bool
+  default     = false
+}

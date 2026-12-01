@@ -1,0 +1,53 @@
+{% extends "layouts/app.html" %}
+{% import "components/navigation.html" as nav %}
+{% import "components/content.html" as content %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back, tr.t("action-back")) }}
+<article class="stack" data-testid="inbox-notice">
+  <p class="t-small"><bdi>{{ author }}</bdi> · {{ when }}</p>
+  {% if let Some(at) = corrected %}<p>{{ content::badge(tr.t("inbox-significant-correction"), "") }} · {{ at }}</p>{% endif %}
+  {% if let Some(at) = reminded %}<p>{{ content::badge(tr.t("inbox-reminded"), "") }} · {{ at }}</p>{% endif %}
+  {% if notice.archived %}<p>{{ content::badge(tr.t("inbox-archived"), "") }}</p>{% endif %}
+  {% if notice.flags.important %}<p>{{ content::badge(tr.t("inbox-important"), "") }}</p>{% endif %}
+  {% if !notice.class_labels.is_empty() %}
+  <ul class="cluster">{% for label in notice.class_labels %}<li><bdi>{{ label }}</bdi></li>{% endfor %}</ul>
+  {% endif %}
+  <div dir="auto" class="inbox-message-body">{{ notice.body }}</div>
+  {% if notice.is_recipient && !notice.archived %}
+    {% if notice.state == "not_opened" %}
+      <form method="post" action="{{ action }}/opened">
+        <input type="hidden" name="command" value="{{ command }}">
+        <input type="hidden" name="revision" value="{{ notice.reference.sequence }}">
+        <button class="btn btn-primary" type="submit">{{ tr.t("inbox-mark-opened") }}</button>
+      </form>
+    {% else if notice.flags.request_acknowledgement && notice.state == "opened" %}
+      <form method="post" action="{{ action }}/acknowledgements">
+        <input type="hidden" name="command" value="{{ command }}">
+        <input type="hidden" name="revision" value="{{ notice.reference.sequence }}">
+        <button class="btn btn-primary" type="submit">{{ tr.t("inbox-acknowledge") }}</button>
+      </form>
+    {% else if notice.state == "acknowledged" %}
+      <p role="status">{{ tr.t("inbox-acknowledged") }}</p>
+    {% endif %}
+  {% endif %}
+  <a class="btn btn-ghost" href="{{ action }}/history">{{ tr.t("inbox-history") }}</a>
+  {% if notice.is_sender %}
+    <a class="btn btn-ghost" href="{{ action }}/recipients">{{ tr.t("inbox-recipient-status") }}</a>
+  {% endif %}
+  {% if !reply_children.is_empty() || staff_reply %}
+    <form method="post" action="{{ back }}/threads" class="stack">
+      <input type="hidden" name="command" value="{{ command }}">
+      <input type="hidden" name="notice" value="{{ notice.reference.id }}">
+      {% if !reply_children.is_empty() %}
+        <label for="notice-reply-child">{{ tr.t("inbox-filter-child") }}</label>
+        <select name="child" id="notice-reply-child" required>
+          {% for child in reply_children %}<option value="{{ child.value }}">{{ child.label }}</option>{% endfor %}
+        </select>
+      {% endif %}
+      <label for="notice-reply">{{ tr.t("inbox-private-reply") }}</label>
+      <textarea name="body" id="notice-reply" dir="auto" rows="4" required></textarea>
+      <button class="btn btn-ghost" type="submit">{{ tr.t("inbox-send") }}</button>
+    </form>
+  {% endif %}
+</article>
+{% endblock %}

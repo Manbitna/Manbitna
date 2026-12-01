@@ -269,6 +269,7 @@ impl BudgetHarness {
         let services = Services {
             settings: Settings { app_origin: "http://localhost:8787".into(), otp_pepper: "budget-test".into() },
             mailer: Arc::new(NoMail),
+            inbox: None,
             invitations: InvitationSender::new(Arc::new(NoQueue), Quota::default()),
             logos: Arc::new(NoLogos),
             code_limiter: Arc::new(NoLimiter),

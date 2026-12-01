@@ -25,6 +25,7 @@ pub mod auth;
 pub mod context;
 pub mod family;
 pub mod home;
+pub mod inbox;
 pub mod invitations;
 pub mod office;
 pub mod ops;
@@ -46,6 +47,7 @@ pub fn routes() -> Router<Config> {
         .merge(logos::routes())
         .merge(well_known::routes())
         .merge(home::routes())
+        .merge(inbox::routes())
         .merge(admin::routes())
         .merge(students::routes())
         .merge(office::routes())

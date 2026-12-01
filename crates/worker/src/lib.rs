@@ -31,6 +31,8 @@ mod adapters;
 mod consumer;
 mod events;
 mod limits;
+#[cfg(not(feature = "demo"))]
+mod push;
 mod queue;
 mod runtime;
 pub mod schedule;
@@ -70,6 +72,13 @@ async fn fetch(
         }
         Err(e) => worker::console_error!("events queue unavailable: {e}"),
     }
+    #[cfg(not(feature = "demo"))]
+    if let Ok(key) = runtime::setting(&env, "INBOX_VAPID_PUBLIC_KEY")
+        && key.len() == 87
+    {
+        req.extensions_mut()
+            .insert(app::inbox::delivery::WebPushPublicKey(key));
+    }
     match runtime::services(&env, ctx) {
         Ok(services) => {
             req.extensions_mut().insert(services);
@@ -107,6 +116,9 @@ async fn queue(
     if batch.queue().ends_with(queue::QUEUE_SUFFIX) {
         return queue::handle(batch, env).await;
     }
+    if batch.queue().ends_with(events::QUEUE_SUFFIX) {
+        return events::handle(batch, env).await;
+    }
     #[cfg(not(feature = "demo"))]
     {
         consumer::handle(batch, env).await
@@ -115,7 +127,10 @@ async fn queue(
     #[cfg(feature = "demo")]
     {
         let _ = env;
-        worker::console_error!("a demo deployment has no email queue; ignoring a batch of {} message(s)", batch.messages().map_or(0, |m| m.len()));
+        worker::console_error!(
+            "a demo deployment has no email queue; ignoring a batch of {} message(s)",
+            batch.messages().map_or(0, |m| m.len())
+        );
         Ok(())
     }
 }

@@ -4,21 +4,21 @@
 use std::cell::OnceCell;
 use std::sync::Arc;
 
+use app::Config;
 use app::http::{BoxFuture, Db};
 use app::jobs::{EventsQueue, TimetableQueue, UsageSource};
 #[cfg(not(feature = "demo"))]
 use app::mail::{DEFAULT_FROM, DevMailer, InvitationSender, Mailer, Quota, ResendMailer};
 use app::services::{Services, Settings};
 use app::web::well_known::AssetLinks;
-use app::Config;
 use axum::Router;
 use db::tokio_postgres::{self, Client, NoTls};
 use worker::send::SendFuture;
 use worker::{Env, Hyperdrive};
 
-use crate::adapters::{FetchClient, R2Logos};
 #[cfg(not(feature = "demo"))]
 use crate::adapters::QueueProducer;
+use crate::adapters::{FetchClient, R2Logos};
 use crate::limits::BindingLimiter;
 use crate::usage::{AnalyticsConfig, CloudflareUsage};
 
@@ -29,7 +29,7 @@ pub fn now_ms() -> u64 {
 
 /// A secret or variable by name. `.dev.vars` entries and deployed secrets are both strings on
 /// `env`; a missing one is an error naming it, never its value.
-fn setting(env: &Env, name: &str) -> worker::Result<String> {
+pub(crate) fn setting(env: &Env, name: &str) -> worker::Result<String> {
     env.secret(name)
         .map(|s| s.to_string())
         .or_else(|_| env.var(name).map(|v| v.to_string()))
@@ -62,19 +62,25 @@ async fn connect(hyperdrive: Hyperdrive) -> db::Result<Client> {
 /// it, so pages that need no database cost no connection.
 pub fn db(env: &Env) -> worker::Result<Db> {
     let hyperdrive = env.hyperdrive("DB")?;
-    Ok(Db::single(move || -> BoxFuture<'static, db::Result<Client>> {
-        Box::pin(SendFuture::new(connect(hyperdrive)))
-    }))
+    Ok(Db::single(
+        move || -> BoxFuture<'static, db::Result<Client>> {
+            Box::pin(SendFuture::new(connect(hyperdrive)))
+        },
+    ))
 }
 
 /// The producer side of `TIMETABLE_QUEUE`, which publish and the daily catch-up send through.
 pub fn timetable_queue(env: &Env) -> worker::Result<TimetableQueue> {
-    Ok(Arc::new(crate::queue::TimetableProducer::new(env.queue(crate::queue::BINDING)?)))
+    Ok(Arc::new(crate::queue::TimetableProducer::new(
+        env.queue(crate::queue::BINDING)?,
+    )))
 }
 
 /// The producer side of `EVENTS_QUEUE` (feature 004): the events of the outbox, after commit and from the sweep.
 pub fn events_queue(env: &Env) -> worker::Result<EventsQueue> {
-    Ok(Arc::new(crate::events::EventsProducer::new(env.queue(crate::events::BINDING)?)))
+    Ok(Arc::new(crate::events::EventsProducer::new(
+        env.queue(crate::events::BINDING)?,
+    )))
 }
 
 /// The mailer: `EMAIL_API_KEY=dev` prints to the Worker's console, anything else is a Resend key.
@@ -83,7 +89,9 @@ pub fn events_queue(env: &Env) -> worker::Result<EventsQueue> {
 pub fn mailer(env: &Env) -> worker::Result<Arc<dyn Mailer>> {
     let key = setting(env, "EMAIL_API_KEY")?;
     if key == "dev" {
-        return Ok(Arc::new(DevMailer::new(|line| worker::console_log!("{}", line))));
+        return Ok(Arc::new(DevMailer::new(|line| {
+            worker::console_log!("{}", line)
+        })));
     }
     Ok(Arc::new(ResendMailer::new(
         Arc::new(FetchClient),
@@ -97,7 +105,11 @@ pub fn mailer(env: &Env) -> worker::Result<Arc<dyn Mailer>> {
 pub fn demo_settings(env: &Env) -> app::demo::Settings {
     let defaults = app::demo::Settings::default();
     let number = |name: &str, default: i32| {
-        setting(env, name).ok().and_then(|v| v.trim().parse::<i32>().ok()).filter(|v| *v > 0).unwrap_or(default)
+        setting(env, name)
+            .ok()
+            .and_then(|v| v.trim().parse::<i32>().ok())
+            .filter(|v| *v > 0)
+            .unwrap_or(default)
     };
     app::demo::Settings {
         max_copies: number("DEMO_MAX_COPIES", defaults.max_copies),
@@ -110,13 +122,11 @@ pub fn demo_settings(env: &Env) -> app::demo::Settings {
 /// through a connection of its own, because a request holds its own while it queues an invitation.
 #[cfg(feature = "demo")]
 pub fn services(env: &Env, ctx: Arc<worker::Context>) -> worker::Result<Services> {
-    let (mailer, invitations) = app::demo::mailer::outbound(db(env)?, now_ms);
+    let (mailer, invitations, inbox) = app::demo::mailer::outbound(db(env)?, now_ms);
     Ok(Services {
-        settings: Settings {
-            app_origin: setting(env, "APP_ORIGIN")?,
-            otp_pepper: setting(env, "OTP_PEPPER")?,
-        },
+        settings: settings(env)?,
         mailer,
+        inbox: Some(inbox),
         invitations,
         logos: Arc::new(R2Logos::new(env.bucket("LOGOS")?)),
         code_limiter: Arc::new(BindingLimiter::new(env.rate_limiter("CODE_LIMITER")?)),
@@ -128,11 +138,9 @@ pub fn services(env: &Env, ctx: Arc<worker::Context>) -> worker::Result<Services
 #[cfg(not(feature = "demo"))]
 pub fn services(env: &Env, ctx: Arc<worker::Context>) -> worker::Result<Services> {
     Ok(Services {
-        settings: Settings {
-            app_origin: setting(env, "APP_ORIGIN")?,
-            otp_pepper: setting(env, "OTP_PEPPER")?,
-        },
+        settings: settings(env)?,
         mailer: mailer(env)?,
+        inbox: None,
         invitations: InvitationSender::new(
             Arc::new(QueueProducer::new(env.queue("EMAIL_QUEUE")?)),
             Quota::default(),
@@ -199,4 +207,25 @@ pub async fn demo_guard(db: &Db) -> Result<(), String> {
 /// The router, built once per isolate: the environment does not change while it lives.
 pub fn router(env: &Env) -> Router {
     ROUTER.with(|cell| cell.get_or_init(|| app::router(config(env))).clone())
+}
+
+pub fn settings(env: &Env) -> worker::Result<Settings> {
+    Ok(Settings {
+        app_origin: setting(env, "APP_ORIGIN")?,
+        otp_pepper: setting(env, "OTP_PEPPER")?,
+    })
+}
+
+#[cfg(feature = "demo")]
+pub fn inbox_outbound(env: &Env) -> worker::Result<app::inbox::delivery::Outbound> {
+    let (_, _, inbox) = app::demo::mailer::outbound(db(env)?, now_ms);
+    Ok(inbox)
+}
+
+#[cfg(not(feature = "demo"))]
+pub fn inbox_outbound(env: &Env) -> worker::Result<app::inbox::delivery::Outbound> {
+    Ok(app::inbox::delivery::Outbound {
+        push: Arc::new(crate::push::Providers::from_env(env)),
+        email: Arc::new(app::inbox::delivery::MailTransport(mailer(env)?)),
+    })
 }

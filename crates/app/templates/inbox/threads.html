@@ -1,0 +1,68 @@
+{% extends "layouts/app.html" %}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back, tr.t("action-back")) }}
+{% if office %}
+<nav class="cluster" aria-label="{{ title }}">
+  <a class="btn btn-ghost" href="{{ action }}">{{ tr.t("inbox-threads") }}</a>
+  <a class="btn btn-ghost" href="{{ action }}?view=office">{{ tr.t("inbox-office-queue") }}</a>
+  <a class="btn btn-ghost" href="{{ action }}?view=handover">{{ tr.t("inbox-handover") }}</a>
+</nav>
+{% endif %}
+{% if teacher %}
+<a class="btn btn-ghost" href="{{ action }}?contact=1">{{ tr.t("inbox-contact-guardian") }}</a>
+{% endif %}
+{% if !families.is_empty() %}
+<form method="post" action="{{ action }}" class="stack">
+  <input type="hidden" name="command" value="{{ command }}">
+  <label for="contact-family">{{ tr.t("inbox-family") }}</label>
+  <select name="family" id="contact-family" required>
+    {% for family in families %}<option value="{{ family.value }}" dir="auto">{{ family.label }}</option>{% endfor %}
+  </select>
+  <label for="contact-message">{{ tr.t("inbox-post") }}</label>
+  <textarea name="body" id="contact-message" rows="4" dir="auto" required></textarea>
+  <button class="btn btn-primary" type="submit">{{ tr.t("inbox-send") }}</button>
+</form>
+{% endif %}
+{% if let Some(href) = families_next %}<a class="btn btn-ghost" href="{{ href }}">{{ tr.t("inbox-more") }}</a>{% endif %}
+{% if !children.is_empty() %}
+<form method="post" action="{{ action }}" class="stack">
+  <h2 class="t-heading">{{ tr.t("inbox-office-enquiry") }}</h2>
+  <input type="hidden" name="command" value="{{ command }}">
+  <label for="enquiry-child">{{ tr.t("inbox-filter-child") }}</label>
+  <select name="child" id="enquiry-child" required>
+    {% for child in children %}<option value="{{ child.value }}"><bdi>{{ child.label }}</bdi></option>{% endfor %}
+  </select>
+  <label for="enquiry-message">{{ tr.t("inbox-post") }}</label>
+  <textarea name="body" id="enquiry-message" rows="4" dir="auto" required></textarea>
+  <button class="btn btn-primary" type="submit">{{ tr.t("inbox-send") }}</button>
+</form>
+{% endif %}
+{% if rows.is_empty() %}
+{{ fb::empty(tr.t("inbox-no-threads"), "", "", "", "message-circle") }}
+{% else %}
+<ul class="sched-rows">
+  {% for row in rows %}
+  <li class="sched-row">
+    <div class="sched-row-main">
+      {% if handover %}
+      <span class="row-primary">{{ row.label }}</span>
+      {% else %}
+      <a href="{{ row.href }}" class="link row-primary"><bdi>{{ row.label }}</bdi></a>
+      {% endif %}
+      <span class="row-secondary">{{ row.when }}{% if row.resolved %} · {{ tr.t("inbox-thread-resolved") }}{% endif %}</span>
+    </div>
+    {% if handover %}
+    <form method="post" action="{{ row.href }}/assignment">
+      <input type="hidden" name="command" value="{{ row.claim }}">
+      <input type="hidden" name="assignee" value="{{ membership }}">
+      <button class="btn btn-ghost" type="submit">{{ tr.t("inbox-claim-thread") }}</button>
+    </form>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if let Some(href) = next %}<a class="btn btn-ghost" href="{{ href }}">{{ tr.t("inbox-more") }}</a>{% endif %}
+{% endblock %}

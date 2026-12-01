@@ -6,7 +6,7 @@
 
 use access_tests::{
     ACTIVE_MEMBERSHIPS, DEMO_GLOBAL_TABLES, DEMO_TENANT_TABLES, GLOBAL_TABLES, TENANT_TABLES, TIMETABLE_TABLES, TestDb,
-    new_id, sqlstate,
+    inbox::INBOX_TABLES, new_id, sqlstate,
 };
 use seed::ids;
 
@@ -91,13 +91,14 @@ async fn every_table_is_tenant_scoped_or_unreachable() {
             .chain(TIMETABLE_TABLES.iter())
             .chain(access_tests::imports::IMPORT_TABLES.iter())
             .chain(access_tests::attendance::ATTENDANCE_TABLES.iter())
+            .chain(INBOX_TABLES.iter())
             .chain(demo_tenant.iter())
             .find(|(t, _)| t == table);
         let global = GLOBAL_TABLES.contains(&table.as_str()) || demo_global.contains(&table.as_str());
         assert!(
             tenant.is_some() ^ global,
             "table `{table}` is neither a listed tenant table nor a listed global table: \
-             add it to access_tests::TENANT_TABLES (with FORCE ROW LEVEL SECURITY) or GLOBAL_TABLES"
+             add it to the relevant tenant inventory (with FORCE ROW LEVEL SECURITY) or GLOBAL_TABLES"
         );
         let flags = db
             .owner
@@ -132,6 +133,7 @@ async fn every_table_is_tenant_scoped_or_unreachable() {
         .chain(TIMETABLE_TABLES.iter())
         .chain(access_tests::imports::IMPORT_TABLES.iter())
         .chain(access_tests::attendance::ATTENDANCE_TABLES.iter())
+        .chain(INBOX_TABLES.iter())
     {
         assert!(tables.iter().any(|t| t == table), "tenant table `{table}` is missing");
     }

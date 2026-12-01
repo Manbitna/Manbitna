@@ -1,11 +1,14 @@
 package com.manbitna.app
 
+import android.app.NotificationManager
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
@@ -14,13 +17,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.manbitna.api.KtorManbitnaApi
 import com.manbitna.api.Person
 import com.manbitna.api.PersonMembership
@@ -41,20 +49,29 @@ import com.manbitna.app.auth.extractInvitationToken
 import com.manbitna.app.context.ContextChooserScreen
 import com.manbitna.app.context.ContextViewModel
 import com.manbitna.app.context.SchoolRoleTopBar
+import com.manbitna.app.context.SchoolLogo
 import com.manbitna.app.home.AdminDestination
 import com.manbitna.app.home.StaffRoleHomeScreen
 import com.manbitna.app.home.family.GuardianHomeScreen
 import com.manbitna.app.home.family.StudentHomeScreen
+import com.manbitna.app.inbox.DraftRecovery
+import com.manbitna.app.inbox.InboxButton
+import com.manbitna.app.inbox.InboxLinkGate
+import com.manbitna.app.inbox.InboxScreen
+import com.manbitna.app.inbox.inboxLocatorFromUri
+import com.manbitna.app.inbox.refreshInboxPush
 import com.manbitna.app.ui.theme.MbAppearance
 import com.manbitna.app.ui.theme.MbTheme
 import com.manbitna.app.ui.theme.MbTokens
 import com.manbitna.app.ui.theme.MbTypefaceId
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 
 private sealed interface ActiveScreen {
     data object Home : ActiveScreen
     data object Account : ActiveScreen
+    data class Inbox(val noticeId: String? = null) : ActiveScreen
     data class Admin(val destination: AdminDestination) : ActiveScreen
     data class MembershipManage(val person: Person, val membership: PersonMembership) : ActiveScreen
 }
@@ -68,17 +85,19 @@ private sealed interface ActiveScreen {
  */
 class MainActivity : AppCompatActivity() {
     private val pendingInvitationToken = MutableStateFlow<String?>(null)
+    private val pendingInboxLocator = MutableStateFlow<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        extractInvitationToken(intent?.data)?.let { pendingInvitationToken.value = it }
+        openLink(intent)
 
         val store = AndroidSessionStore(applicationContext)
         val api = KtorManbitnaApi(
             baseUrl = BuildConfig.API_BASE_URL,
             engine = OkHttp.create(),
             tokenProvider = { store.readToken() },
+            languageProvider = { AppCompatDelegate.getApplicationLocales()[0]?.language ?: "ar" },
         )
 
         setContent {
@@ -86,14 +105,31 @@ class MainActivity : AppCompatActivity() {
                 api = api,
                 store = store,
                 invitationTokens = pendingInvitationToken,
+                inboxLocators = pendingInboxLocator,
                 onConsumeInvitation = { pendingInvitationToken.value = null },
+                onConsumeInboxLink = {
+                    pendingInboxLocator.value = null
+                    intent?.data = null
+                },
             )
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        extractInvitationToken(intent.data)?.let { pendingInvitationToken.value = it }
+        setIntent(intent)
+        openLink(intent)
+    }
+
+    private fun openLink(intent: Intent?) {
+        val uri = intent?.data ?: return
+        val locator = inboxLocatorFromUri(uri.toString(), BuildConfig.API_BASE_URL)
+        if (locator != null) {
+            pendingInboxLocator.value = locator
+        } else if (uri.scheme == "https" && uri.host in setOf("manbitna.com", "staging.manbitna.com") &&
+            uri.path?.startsWith("/i/") == true) {
+            extractInvitationToken(uri)?.let { pendingInvitationToken.value = it }
+        }
     }
 }
 
@@ -102,7 +138,9 @@ private fun ManbitnaAppRoot(
     api: KtorManbitnaApi,
     store: AndroidSessionStore,
     invitationTokens: MutableStateFlow<String?>,
+    inboxLocators: MutableStateFlow<String?>,
     onConsumeInvitation: () -> Unit,
+    onConsumeInboxLink: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val contextVm = remember { ContextViewModel(api, store, scope) }
@@ -110,7 +148,11 @@ private fun ManbitnaAppRoot(
     val appState by contextVm.state.collectAsState()
     val signInState by signInVm.state.collectAsState()
     val incomingInvite by invitationTokens.collectAsState()
-    var screen by remember(appState.activeContext?.membershipId) { mutableStateOf<ActiveScreen>(ActiveScreen.Home) }
+    val locator by inboxLocators.collectAsState()
+    val token by store.tokenFlow.collectAsState(initial = null)
+    val androidContext = LocalContext.current.applicationContext
+    var pendingTarget by remember(locator, token) { mutableStateOf<Pair<String, String>?>(null) }
+    var screen by remember(appState.activeContext?.membershipId, token) { mutableStateOf<ActiveScreen>(ActiveScreen.Home) }
 
     LaunchedEffect(Unit) { contextVm.bootstrap() }
 
@@ -127,6 +169,26 @@ private fun ManbitnaAppRoot(
     }
 
     val activeContext = appState.activeContext
+    LaunchedEffect(pendingTarget, activeContext?.membershipId, appState.loading) {
+        val (membership, notice) = pendingTarget ?: return@LaunchedEffect
+        if (!appState.loading && activeContext?.membershipId == membership) {
+            screen = ActiveScreen.Inbox(notice)
+            pendingTarget = null
+            onConsumeInboxLink()
+        }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        scope.launch { store.readToken()?.let { refreshInboxPush(androidContext, api.inbox, it) } }
+    }
+    var previousToken by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(token) {
+        val ended = previousToken?.takeUnless { it == token }
+        if (ended != null) {
+            androidContext.getSystemService(NotificationManager::class.java).cancelAll()
+            runCatching { DraftRecovery.clearSession(androidContext, ended) }
+        }
+        previousToken = token
+    }
     val typefaceId = MbTypefaceId.entries.firstOrNull { it.id == activeContext?.school?.typeface }
         ?: MbTokens.defaultTypeface
     val layoutDirection = if (appState.effectiveLanguage == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr
@@ -145,6 +207,22 @@ private fun ManbitnaAppRoot(
             }
             !appState.authenticated || signInState.invitationToken != null && signInState.signedInMemberships == null -> {
                 SignInFlow(signInVm)
+            }
+            locator != null && token != null -> {
+                val link = requireNotNull(locator)
+                val session = requireNotNull(token)
+                key(link, session) {
+                    InboxLinkGate(
+                        api = remember(session) { api.inbox.withSession(session) },
+                        locator = link,
+                        onOpen = { membership, notice ->
+                            pendingTarget = membership to notice
+                            if (activeContext?.membershipId != membership) contextVm.switchContext(membership)
+                        },
+                        onSignOut = { contextVm.signOut(allDevices = false) },
+                        onDismiss = onConsumeInboxLink,
+                    )
+                }
             }
             appState.showChooser || activeContext == null -> {
                 ContextChooserScreen(
@@ -165,7 +243,8 @@ private fun ManbitnaAppRoot(
                             hasMultipleMemberships = appState.memberships.size > 1,
                             onSwitchContext = contextVm::openChooser,
                             onOpenAccount = { screen = ActiveScreen.Account },
-                            onBack = if (screen == ActiveScreen.Home) null else {
+                            logo = { SchoolLogo(api, activeContext.school) },
+                            onBack = if (screen == ActiveScreen.Home || screen is ActiveScreen.Inbox) null else {
                                 {
                                     screen = when (screen) {
                                         is ActiveScreen.MembershipManage -> ActiveScreen.Admin(AdminDestination.People)
@@ -178,15 +257,28 @@ private fun ManbitnaAppRoot(
                 ) { padding ->
                     val mod = Modifier.padding(padding)
                     when (val current = screen) {
-                        ActiveScreen.Home -> when (activeContext.role) {
-                            "guardian" -> GuardianHomeScreen(api, activeContext, mod)
-                            "student" -> StudentHomeScreen(api, activeContext, mod)
-                            else -> StaffRoleHomeScreen(
-                                api = api,
-                                context = activeContext,
-                                onOpenAdmin = { dest -> screen = ActiveScreen.Admin(dest) },
-                                modifier = mod,
-                            )
+                        ActiveScreen.Home -> Column(mod.fillMaxSize()) {
+                            if (activeContext.role != "operator") {
+                                Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                                    InboxButton(R.string.inbox_title) { screen = ActiveScreen.Inbox() }
+                                }
+                            }
+                            Box(Modifier.weight(1f)) {
+                                when (activeContext.role) {
+                                    "guardian" -> GuardianHomeScreen(api, activeContext, Modifier)
+                                    "student" -> StudentHomeScreen(api, activeContext, Modifier)
+                                    else -> StaffRoleHomeScreen(
+                                        api = api,
+                                        context = activeContext,
+                                        onOpenAdmin = { dest -> screen = ActiveScreen.Admin(dest) },
+                                    )
+                                }
+                            }
+                        }
+                        is ActiveScreen.Inbox -> {
+                            token?.let { session ->
+                                InboxScreen(api, activeContext, session, current.noticeId, { screen = ActiveScreen.Home }, mod)
+                            }
                         }
                         ActiveScreen.Account -> {
                             val me = appState.me

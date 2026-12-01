@@ -70,6 +70,7 @@ async fn site() -> Option<Site> {
     let services = Services {
         settings: Settings { app_origin: "http://localhost:8787".into(), otp_pepper: "test-pepper".into() },
         mailer: Arc::new(DevMailer::new(|_| {})),
+        inbox: None,
         invitations: InvitationSender::new(Arc::new(NoMail), Quota::default()),
         logos: Arc::new(MemoryLogoStore::default()),
         code_limiter: Arc::new(Unlimited),

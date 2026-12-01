@@ -69,6 +69,7 @@ async fn site_with(code_limiter: Arc<dyn RateLimiter>) -> Option<Site> {
     let services = Services {
         settings: Settings { app_origin: "http://localhost:8787".into(), otp_pepper: "test-pepper".into() },
         mailer: Arc::new(mailer.clone()),
+        inbox: None,
         invitations: InvitationSender::new(Arc::new(InlineQueue(mailer.clone())), Quota::default()),
         logos: Arc::new(MemoryLogoStore::default()),
         code_limiter,
@@ -741,6 +742,7 @@ async fn the_api_creates_a_person_invites_revokes_and_resends() {
         .await;
     assert_eq!(salma.status, StatusCode::OK);
     assert_eq!(salma.json()["memberships"][0]["role"], "teacher");
+    assert_eq!(salma.json()["invited_membership_id"], salma.json()["memberships"][0]["membership_id"]);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

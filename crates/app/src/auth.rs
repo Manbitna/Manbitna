@@ -68,6 +68,15 @@ impl Token {
         URL_SAFE_NO_PAD.encode(self.0)
     }
 
+    /// Draft recovery uses a separate key for each school membership and browser session.
+    pub(crate) fn inbox_draft_key(&self, membership: Uuid) -> String {
+        let mut digest = Sha256::new();
+        digest.update(b"manbitna/inbox/draft-recovery/v1");
+        digest.update(membership.as_bytes());
+        digest.update(self.0);
+        URL_SAFE_NO_PAD.encode(digest.finalize())
+    }
+
     /// SHA-256 of the 32 token bytes: the value stored in `auth_sessions.token_hash` and
     /// `invitations.token_hash`.
     pub fn hash(&self) -> [u8; 32] {

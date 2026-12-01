@@ -183,9 +183,11 @@ fn timetable_catch_up(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
 /// `app.begin_job(school_id)`. An idle school costs one query. Counts only in the log (research R19).
 fn outbox_sweep(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
     Box::pin(async move {
+        let inbox = app::inbox::delivery::sweep(&ctx.db, ctx.events.as_ref(), ctx.now_ms).await;
         let done = jobs::outbox_sweep(&ctx.db, ctx.events.as_ref(), ctx.now_ms).await?;
+        let inbox = inbox?;
         let beyond = if done.exhausted > 0 { format!(", {} rows beyond their attempts", done.exhausted) } else { String::new() };
-        Ok(format!("swept {} schools, re-enqueued {} rows in {} messages{beyond}", done.schools, done.resent, done.messages))
+        Ok(format!("swept {} schools, re-enqueued {} rows in {} messages and queued {inbox} inbox jobs{beyond}", done.schools, done.resent, done.messages))
     })
 }
 
