@@ -279,7 +279,9 @@ a dated entry from today, and any money effect is entered explicitly in feature 
 - A session is **editable** only if all hold: `status` is `scheduled` or `changed`;
   `locked_at IS NULL`; its start (`session_date + start_time`) is later than now in school
   time. One-off changes and withdrawals touch only editable sessions. (The cancel
-  exception in R5 applies.)
+  exception in R5 applies.) A session the office cancelled (`cancelled`, reason `office`), not
+  locked and not started, also accepts one change: its restore to `scheduled` (US5, recorded
+  2026-12-01 from the implementation).
 - A session is **reconcilable** (the guard of R4) if it is editable, or if it is `cancelled` with reason
   `holiday` or `closure`, is not locked and has not started. This is what lets a withdrawn exception
   restore its sessions to `scheduled`; a session cancelled by the office (`office`) or by an absence
