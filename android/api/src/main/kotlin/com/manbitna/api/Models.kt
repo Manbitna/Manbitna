@@ -1,0 +1,343 @@
+package com.manbitna.api
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+
+/** RFC 9457 problem details returned by the Manbitna API. */
+@Serializable
+data class Problem(
+    val type: String = "about:blank",
+    val title: String,
+    val status: Int,
+    val code: String,
+    @SerialName("attempts_left") val attemptsLeft: Int? = null,
+    val errors: Map<String, String> = emptyMap(),
+)
+
+/** Exception carrying the server's localised problem details. */
+class ProblemException(val problem: Problem) : Exception(problem.title)
+
+@Serializable
+data class CodeRequest(val email: String)
+
+@Serializable
+data class CodeRequestAccepted(
+    @SerialName("resend_after_seconds") val resendAfterSeconds: Int,
+)
+
+@Serializable
+data class CodeVerify(
+    val email: String,
+    val code: String,
+    @SerialName("device_label") val deviceLabel: String,
+)
+
+@Serializable
+data class InvitationAccept(
+    val token: String,
+    @SerialName("device_label") val deviceLabel: String,
+)
+
+@Serializable
+data class PaletteColours(
+    val main: String,
+    @SerialName("main_pressed") val mainPressed: String,
+    @SerialName("main_tint") val mainTint: String,
+    @SerialName("main_text") val mainText: String,
+    val second: String,
+    @SerialName("second_ui") val secondUi: String,
+)
+
+@Serializable
+data class PaletteDto(
+    val id: String,
+    @SerialName("name_ar") val nameAr: String,
+    @SerialName("name_en") val nameEn: String,
+    val status: String,
+    val light: PaletteColours,
+    val dark: PaletteColours,
+)
+
+@Serializable
+data class BrandingCatalog(
+    val palettes: List<PaletteDto>,
+    val typefaces: List<String>,
+)
+
+@Serializable
+data class SchoolIdentity(
+    @SerialName("school_id") val schoolId: String,
+    val slug: String,
+    @SerialName("name_ar") val nameAr: String,
+    @SerialName("name_latin") val nameLatin: String? = null,
+    @SerialName("logo_url") val logoUrl: String? = null,
+    val palette: PaletteDto,
+    val typeface: String,
+)
+
+@Serializable
+data class MembershipSummary(
+    @SerialName("membership_id") val membershipId: String,
+    val role: String,
+    @SerialName("person_name") val personName: String,
+    val school: SchoolIdentity,
+)
+
+@Serializable
+data class SessionResponse(
+    val token: String,
+    @SerialName("expires_at") val expiresAt: String,
+    val memberships: List<MembershipSummary>,
+)
+
+@Serializable
+data class Me(
+    val email: String,
+    @SerialName("preferred_language") val preferredLanguage: String? = null,
+    val appearance: String = "system",
+    val memberships: List<MembershipSummary> = emptyList(),
+)
+
+@Serializable
+data class PreferencesUpdate(
+    @SerialName("preferred_language") val preferredLanguage: String? = null,
+    val appearance: String? = null,
+)
+
+@Serializable
+data class DisplaySettings(
+    val timezone: String,
+    val currency: String,
+    @SerialName("digit_system") val digitSystem: String,
+    @SerialName("month_names") val monthNames: String,
+    @SerialName("calendar_display") val calendarDisplay: String,
+    @SerialName("weekend_days") val weekendDays: List<Int>,
+    val language: String,
+    @SerialName("phone_region") val phoneRegion: String = "DZ",
+)
+
+@Serializable
+data class MembershipContext(
+    @SerialName("membership_id") val membershipId: String,
+    val role: String,
+    @SerialName("person_name") val personName: String,
+    val school: SchoolIdentity,
+    val settings: DisplaySettings,
+    val permissions: List<String>,
+    @SerialName("office_web_url") val officeWebUrl: String,
+)
+
+@Serializable
+data class EmptyState(val key: String)
+
+@Serializable
+data class HomeSection(
+    val id: String,
+    val items: List<JsonObject> = emptyList(),
+    @SerialName("empty_state") val emptyState: EmptyState? = null,
+)
+
+@Serializable
+data class Home(
+    val role: String,
+    val sections: List<HomeSection>,
+)
+
+@Serializable
+data class ChildSummary(
+    @SerialName("student_id") val studentId: String,
+    val name: String,
+    @SerialName("is_payer") val isPayer: Boolean = false,
+    val status: String = "",
+)
+
+@Serializable
+data class SchoolSettings(
+    @SerialName("school_id") val schoolId: String,
+    val slug: String,
+    @SerialName("name_ar") val nameAr: String,
+    @SerialName("name_latin") val nameLatin: String? = null,
+    @SerialName("logo_url") val logoUrl: String? = null,
+    val palette: PaletteDto,
+    val typeface: String,
+    val timezone: String,
+    val currency: String,
+    @SerialName("digit_system") val digitSystem: String,
+    @SerialName("month_names") val monthNames: String,
+    @SerialName("calendar_display") val calendarDisplay: String,
+    @SerialName("weekend_days") val weekendDays: List<Int>,
+    val language: String = "ar",
+    @SerialName("default_language") val defaultLanguage: String = "ar",
+    @SerialName("phone_region") val phoneRegion: String = "DZ",
+    @SerialName("attendance_mode") val attendanceMode: String,
+    @SerialName("enabled_languages") val enabledLanguages: List<String>,
+    @SerialName("contact_phone") val contactPhone: String? = null,
+    @SerialName("contact_email") val contactEmail: String? = null,
+    @SerialName("contact_address") val contactAddress: String? = null,
+)
+
+@Serializable
+data class SettingsUpdate(
+    @SerialName("name_ar") val nameAr: String? = null,
+    @SerialName("name_latin") val nameLatin: String? = null,
+    @SerialName("palette_id") val paletteId: String? = null,
+    val typeface: String? = null,
+    val timezone: String? = null,
+    val currency: String? = null,
+    @SerialName("weekend_days") val weekendDays: List<Int>? = null,
+    @SerialName("digit_system") val digitSystem: String? = null,
+    @SerialName("month_names") val monthNames: String? = null,
+    @SerialName("calendar_display") val calendarDisplay: String? = null,
+    @SerialName("attendance_mode") val attendanceMode: String? = null,
+    @SerialName("phone_region") val phoneRegion: String? = null,
+    @SerialName("default_language") val defaultLanguage: String? = null,
+    @SerialName("enabled_languages") val enabledLanguages: List<String>? = null,
+    @SerialName("contact_phone") val contactPhone: String? = null,
+    @SerialName("contact_email") val contactEmail: String? = null,
+    @SerialName("contact_address") val contactAddress: String? = null,
+)
+
+@Serializable
+data class Campus(
+    @SerialName("campus_id") val campusId: String,
+    val name: String,
+    @SerialName("archived_at") val archivedAt: String? = null,
+)
+
+@Serializable
+data class CampusCreate(val name: String)
+
+@Serializable
+data class Grant(
+    @SerialName("grant_id") val grantId: String,
+    @SerialName("membership_id") val membershipId: String,
+    val permission: String,
+    val reason: String? = null,
+    @SerialName("granted_by_name") val grantedByName: String? = null,
+    @SerialName("granted_at") val grantedAt: String,
+    @SerialName("ends_at") val endsAt: String? = null,
+    @SerialName("revoked_at") val revokedAt: String? = null,
+    @SerialName("revoked_reason") val revokedReason: String? = null,
+    val state: String? = null,
+)
+
+@Serializable
+data class GrantsPage(val items: List<Grant>)
+
+@Serializable
+data class GrantScope(@SerialName("group_id") val groupId: String)
+
+@Serializable
+data class GrantCreate(
+    @SerialName("membership_id") val membershipId: String,
+    val permission: String,
+    val reason: String,
+    @SerialName("ends_at") val endsAt: String? = null,
+    val scope: GrantScope? = null,
+)
+
+@Serializable
+data class PersonMembership(
+    @SerialName("membership_id") val membershipId: String,
+    val role: String,
+    val status: String,
+    @SerialName("starts_on") val startsOn: String? = null,
+    @SerialName("ends_on") val endsOn: String? = null,
+    val grants: List<Grant> = emptyList(),
+)
+
+@Serializable
+data class Person(
+    @SerialName("person_id") val personId: String,
+    @SerialName("name_ar") val nameAr: String? = null,
+    @SerialName("name_latin") val nameLatin: String? = null,
+    val email: String? = null,
+    val memberships: List<PersonMembership> = emptyList(),
+) {
+    val displayName: String get() = nameAr?.takeIf { it.isNotBlank() } ?: nameLatin.orEmpty()
+}
+
+@Serializable
+data class PersonCreate(
+    @SerialName("name_ar") val nameAr: String? = null,
+    @SerialName("name_latin") val nameLatin: String? = null,
+    val email: String? = null,
+)
+
+@Serializable
+data class EmailUpdate(val email: String?)
+
+@Serializable
+data class PeoplePage(
+    val items: List<Person>,
+    @SerialName("next_cursor") val nextCursor: String? = null,
+)
+
+@Serializable
+data class Invitation(
+    @SerialName("invitation_id") val invitationId: String,
+    @SerialName("membership_id") val membershipId: String,
+    val email: String,
+    val role: String,
+    val status: String,
+    @SerialName("expires_at") val expiresAt: String,
+    @SerialName("queued_until") val queuedUntil: String? = null,
+)
+
+@Serializable
+data class InvitationCreate(
+    @SerialName("person_id") val personId: String,
+    val role: String,
+    val grants: List<String> = emptyList(),
+    @SerialName("starts_on") val startsOn: String? = null,
+    @SerialName("ends_on") val endsOn: String? = null,
+)
+
+@Serializable
+data class ReasonBody(val reason: String)
+
+@Serializable
+data class EndMembership(
+    @SerialName("ends_on") val endsOn: String,
+    val reason: String,
+)
+
+@Serializable
+data class AuditEvent(
+    @SerialName("occurred_at") val occurredAt: String,
+    @SerialName("actor_kind") val actorKind: String,
+    @SerialName("actor_name") val actorName: String? = null,
+    val action: String,
+    @SerialName("entity_type") val entityType: String,
+    @SerialName("entity_id") val entityId: String? = null,
+    val reason: String? = null,
+    val changes: Map<String, JsonElement> = emptyMap(),
+)
+
+@Serializable
+data class AuditPage(
+    val items: List<AuditEvent>,
+    @SerialName("next_cursor") val nextCursor: String? = null,
+)
+
+@Serializable
+data class SupportGrant(
+    @SerialName("support_grant_id") val supportGrantId: String,
+    @SerialName("operator_name") val operatorName: String,
+    val purpose: String,
+    @SerialName("starts_at") val startsAt: String,
+    @SerialName("ends_at") val endsAt: String,
+    val status: String,
+    val accesses: Int = 0,
+    @SerialName("last_access_at") val lastAccessAt: String? = null,
+)
+
+@Serializable
+data class SupportGrantCreate(
+    @SerialName("operator_email") val operatorEmail: String,
+    val purpose: String,
+    @SerialName("starts_at") val startsAt: String,
+    @SerialName("ends_at") val endsAt: String,
+)

@@ -5,20 +5,22 @@ use std::cell::OnceCell;
 use std::sync::Arc;
 
 use app::http::{BoxFuture, Db};
-use app::jobs::{EventsQueue, TimetableQueue};
+use app::jobs::{EventsQueue, TimetableQueue, UsageSource};
 #[cfg(not(feature = "demo"))]
 use app::mail::{DEFAULT_FROM, DevMailer, InvitationSender, Mailer, Quota, ResendMailer};
 use app::services::{Services, Settings};
+use app::web::well_known::AssetLinks;
 use app::Config;
 use axum::Router;
 use db::tokio_postgres::{self, Client, NoTls};
 use worker::send::SendFuture;
 use worker::{Env, Hyperdrive};
 
+use crate::adapters::{FetchClient, R2Logos};
 #[cfg(not(feature = "demo"))]
-use crate::adapters::{FetchClient, QueueProducer};
-use crate::adapters::R2Logos;
+use crate::adapters::QueueProducer;
 use crate::limits::BindingLimiter;
+use crate::usage::{AnalyticsConfig, CloudflareUsage};
 
 /// Unix milliseconds from the platform clock (`Date.now()`).
 pub fn now_ms() -> u64 {
@@ -139,6 +141,29 @@ pub fn services(env: &Env, ctx: Arc<worker::Context>) -> worker::Result<Services
         code_limiter: Arc::new(BindingLimiter::new(env.rate_limiter("CODE_LIMITER")?)),
         background: Arc::new(crate::adapters::WaitUntil::new(ctx)),
     })
+}
+
+/// Android App Links fingerprints (`ANDROID_APP_CERT_SHA256`, comma-separated). Empty when unset.
+pub fn asset_links(env: &Env) -> AssetLinks {
+    setting(env, "ANDROID_APP_CERT_SHA256")
+        .map(|raw| AssetLinks::from_csv(&raw))
+        .unwrap_or_default()
+}
+
+/// Daily usage source (`CLOUDFLARE_ANALYTICS_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`). Returns a no-op
+/// source when those credentials are not provisioned yet (feature 001 T084).
+pub fn usage_source(env: &Env) -> Arc<dyn UsageSource> {
+    let config = match (setting(env, "CLOUDFLARE_ANALYTICS_TOKEN"), setting(env, "CLOUDFLARE_ACCOUNT_ID")) {
+        (Ok(api_token), Ok(account_id)) if !api_token.trim().is_empty() && !account_id.trim().is_empty() => {
+            Some(AnalyticsConfig {
+                api_token,
+                account_id,
+                worker_name: setting(env, "WORKER_NAME").ok().filter(|v| !v.trim().is_empty()),
+            })
+        }
+        _ => None,
+    };
+    Arc::new(CloudflareUsage::new(Arc::new(FetchClient), config))
 }
 
 /// The router configuration. `/design` is served outside production: `ENVIRONMENT` is `staging`

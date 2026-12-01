@@ -34,6 +34,7 @@ mod limits;
 mod queue;
 mod runtime;
 pub mod schedule;
+pub mod usage;
 
 #[event(start)]
 fn start() {
@@ -75,6 +76,7 @@ async fn fetch(
         }
         Err(e) => worker::console_error!("services unavailable: {e}"),
     }
+    req.extensions_mut().insert(runtime::asset_links(&env));
     // The demo's limits, and its startup guard once per isolate (feature 010 research R1, R8).
     #[cfg(feature = "demo")]
     {
@@ -146,6 +148,7 @@ async fn scheduled(event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
         now_ms: scheduled_ms,
         timetable,
         events,
+        usage: runtime::usage_source(&env),
     };
     for (name, result) in schedule::run_jobs(&schedule::JOBS, &ctx, scheduled_ms).await {
         match result {

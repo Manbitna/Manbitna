@@ -23,6 +23,14 @@ crash.log
 # Cargo build output
 /target
 
+# Android / Gradle build output
+android/.gradle/
+android/build/
+android/*/build/
+android/local.properties
+android/.idea/
+*.iml
+
 # Development tooling
 node_modules/
 test-results/
