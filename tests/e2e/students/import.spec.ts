@@ -221,10 +221,14 @@ test('V10 in Nour: Arabic-Indic digits, and no phone field because the administr
 /** A CSV of `count` fictional students with unique names and birth dates, one guardian each. */
 function roster(stamp: string, count: number): Buffer {
   const lines = ['الاسم الكامل,تاريخ الميلاد,الجنس,اسم الولي'];
+  // The desktop and phone projects run this case at the same time in the same school: a different birth
+  // year per project (the stamp's first digit) keeps one run's rows from being the other's possible
+  // duplicates (same date of birth and compatible names), which the preview would otherwise flag.
+  const year = 2011 + Number(stamp[0]);
   for (let i = 1; i <= count; i++) {
     const month = 1 + ((i - 1) % 12);
     const day = 1 + Math.floor((i - 1) / 12);
-    lines.push(`استيراد اختبار ${stamp} ${i},2012-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')},ذكر,ولي اختبار ${stamp} ${i}`);
+    lines.push(`استيراد اختبار ${stamp} ${i},${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')},ذكر,ولي اختبار ${stamp} ${i}`);
   }
   return Buffer.from('﻿' + lines.join('\r\n') + '\r\n', 'utf8');
 }
