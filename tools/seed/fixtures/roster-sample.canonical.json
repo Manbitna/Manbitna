@@ -1,0 +1,232 @@
+{
+ "header": [
+  "الاسم الكامل",
+  "الاسم اللاتيني",
+  "تاريخ الميلاد",
+  "الجنس",
+  "الرقم المدرسي",
+  "اسم الولي",
+  "صلة القرابة",
+  "هاتف الولي",
+  "اسم الولي الثاني",
+  "صلة القرابة الثانية",
+  "هاتف الولي الثاني"
+ ],
+ "mapping": {
+  "0": "s.name_ar",
+  "1": "s.name_latin",
+  "2": "s.date_of_birth",
+  "3": "s.sex",
+  "4": "s.school_number",
+  "5": "g1.name_ar",
+  "6": "g1.relationship",
+  "7": "g1.phone",
+  "8": "g2.name_ar",
+  "9": "g2.relationship",
+  "10": "g2.phone"
+ },
+ "rows": [
+  {
+   "row_no": 2,
+   "student": {
+    "name_ar": "ياسين العلوي",
+    "name_latin": "Yassine Alaoui",
+    "date_of_birth": "2014-05-12",
+    "sex": "ذكر"
+   },
+   "guardians": [
+    {
+     "name_ar": "سعاد العلوي",
+     "relationship": "أم",
+     "phone": "+213555800001"
+    }
+   ]
+  },
+  {
+   "row_no": 3,
+   "student": {
+    "name_ar": "ليلى العلوي",
+    "name_latin": "Leila Alaoui",
+    "date_of_birth": "2016-09-03",
+    "sex": "أنثى"
+   },
+   "guardians": [
+    {
+     "name_ar": "سعاد العلوي",
+     "relationship": "أم",
+     "phone": "+213555800001"
+    }
+   ]
+  },
+  {
+   "row_no": 4,
+   "student": {
+    "name_ar": "كريم بوزيد",
+    "name_latin": "Karim Bouzid",
+    "date_of_birth": "2013-02-28",
+    "sex": "ذكر"
+   },
+   "guardians": [
+    {
+     "name_ar": "أحمد بوزيد",
+     "relationship": "أب",
+     "phone": "+213555800002"
+    }
+   ]
+  },
+  {
+   "row_no": 5,
+   "student": {
+    "name_ar": "هاجر مرابط",
+    "name_latin": "Hajar Merabet",
+    "date_of_birth": "2015-11-20",
+    "sex": "أنثى"
+   },
+   "guardians": [
+    {
+     "name_ar": "فاطمة مرابط",
+     "relationship": "أم",
+     "phone": "+213555800003"
+    },
+    {
+     "name_ar": "محمد مرابط",
+     "relationship": "أب",
+     "phone": "+213555800004"
+    }
+   ]
+  },
+  {
+   "row_no": 6,
+   "student": {
+    "name_ar": "كريم بوزيد",
+    "name_latin": "Karim Bouzid",
+    "date_of_birth": "2013-02-28",
+    "sex": "ذكر"
+   },
+   "guardians": [
+    {
+     "name_ar": "أحمد بوزيد",
+     "relationship": "أب",
+     "phone": "+213555800002"
+    }
+   ]
+  },
+  {
+   "row_no": 7,
+   "student": {
+    "name_ar": "سلمى حداد",
+    "name_latin": "Salma Haddad",
+    "date_of_birth": "31/02/2014",
+    "sex": "أنثى"
+   },
+   "guardians": [
+    {
+     "name_ar": "نادية حداد",
+     "relationship": "أم",
+     "phone": "+213555800005"
+    }
+   ]
+  },
+  {
+   "row_no": 8,
+   "student": {
+    "name_ar": "عمر قاسمي",
+    "name_latin": "Omar Kasmi",
+    "date_of_birth": "04/05/2015",
+    "sex": "ذكر"
+   },
+   "guardians": [
+    {
+     "name_ar": "رشيدة قاسمي",
+     "relationship": "أم",
+     "phone": "+213555800006"
+    }
+   ]
+  },
+  {
+   "row_no": 9,
+   "student": {
+    "name_ar": "نور الدين صالح",
+    "name_latin": "Nour Eddine Salah",
+    "date_of_birth": "2012-07-07",
+    "sex": "ذكر",
+    "school_number": "S-101"
+   },
+   "guardians": [
+    {
+     "name_ar": "صالح بن عمر",
+     "relationship": "أب",
+     "phone": "+213555800007"
+    }
+   ]
+  },
+  {
+   "row_no": 10,
+   "student": {
+    "name_ar": "أمينة دحماني",
+    "name_latin": "Amina Dahmani",
+    "date_of_birth": "2014-12-01",
+    "sex": "أنثى"
+   },
+   "guardians": [
+    {
+     "name_ar": "زهرة دحماني",
+     "relationship": "أم",
+     "phone": "0555800008"
+    }
+   ]
+  },
+  {
+   "row_no": 11,
+   "student": {
+    "name_ar": "رياض زروقي",
+    "name_latin": "Riad Zerrouki",
+    "date_of_birth": "2013-06-15",
+    "sex": "ذكر"
+   },
+   "guardians": [
+    {
+     "name_ar": "ليلى زروقي",
+     "relationship": "أم",
+     "phone": "+213555800009"
+    },
+    {
+     "name_ar": "عبد الحق زروقي",
+     "relationship": "أب",
+     "phone": "+213555800010"
+    }
+   ]
+  },
+  {
+   "row_no": 12,
+   "student": {
+    "name_ar": "إيمان سلطاني",
+    "name_latin": "Imane Soltani",
+    "date_of_birth": "2015-03-30",
+    "sex": "أنثى"
+   },
+   "guardians": [
+    {
+     "name_ar": "حورية سلطاني",
+     "relationship": "أم"
+    }
+   ]
+  },
+  {
+   "row_no": 13,
+   "student": {
+    "name_ar": "يوسف بلقاسم",
+    "name_latin": "Youcef \"Yuyu\" Belkacem",
+    "date_of_birth": "2014-01-09",
+    "sex": "ذكر"
+   },
+   "guardians": [
+    {
+     "name_ar": "بلقاسم عيسى",
+     "relationship": "أب",
+     "phone": "+213555800011"
+    }
+   ]
+  }
+ ]
+}

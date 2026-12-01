@@ -55,6 +55,11 @@ pub enum Code {
     EffectiveDatePast,
     LinkOverlap,
     SelfLinkInvalid,
+    // The import (US3).
+    ImportOpenExists,
+    ImportTooLarge,
+    ImportUnresolved,
+    ImportInvalidState,
 }
 
 impl Code {
@@ -70,6 +75,10 @@ impl Code {
             Code::EffectiveDatePast => "effective_date_in_past",
             Code::LinkOverlap => "link_overlap",
             Code::SelfLinkInvalid => "self_link_invalid",
+            Code::ImportOpenExists => "import_open_exists",
+            Code::ImportTooLarge => "import_too_large",
+            Code::ImportUnresolved => "import_unresolved",
+            Code::ImportInvalidState => "import_invalid_state",
         }
     }
 
@@ -77,7 +86,12 @@ impl Code {
     /// person must correct.
     pub fn status(self) -> StatusCode {
         match self {
-            Code::PossibleDuplicate | Code::PhoneInUse | Code::LinkOverlap => StatusCode::CONFLICT,
+            Code::PossibleDuplicate
+            | Code::PhoneInUse
+            | Code::LinkOverlap
+            | Code::ImportOpenExists
+            | Code::ImportUnresolved
+            | Code::ImportInvalidState => StatusCode::CONFLICT,
             _ => StatusCode::UNPROCESSABLE_ENTITY,
         }
     }
@@ -95,6 +109,10 @@ impl Code {
             Code::EffectiveDatePast => "problem-effective-date-in-past",
             Code::LinkOverlap => "problem-link-overlap",
             Code::SelfLinkInvalid => "problem-self-link-invalid",
+            Code::ImportOpenExists => "problem-import-open-exists",
+            Code::ImportTooLarge => "problem-import-too-large",
+            Code::ImportUnresolved => "problem-import-unresolved",
+            Code::ImportInvalidState => "problem-import-invalid-state",
         }
     }
 

@@ -1,0 +1,8 @@
+{# The issues and the proposal of one row of the import preview (feature 002 T082). Each issue has a
+   mark as well as a sentence, so the severity never rests on colour alone. Variables: `r`. #}
+{% if !r.issues.is_empty() || !r.proposals.is_empty() %}
+<ul class="preview-issues">
+  {% for i in r.issues %}<li data-severity="{% if i.error %}error{% else %}warning{% endif %}"><svg class="icon icon-sm" aria-hidden="true" focusable="false"><use href="#i-{% if i.error %}x{% else %}clock{% endif %}"/></svg> {{ i.text }}</li>{% endfor %}
+  {% for p in r.proposals %}<li>{{ p }}</li>{% endfor %}
+</ul>
+{% endif %}

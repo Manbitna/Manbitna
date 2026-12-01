@@ -1,0 +1,25 @@
+{# The decision of one row of the import preview (feature 002 T082): a small form per row, so it works
+   without JavaScript (static/js/ui.js submits a changed `data-filter-form` when htmx is not on the page;
+   with htmx the form's own trigger redraws the rows and the summary). Flagged rows start with no
+   decision; a row with an error cannot be created, only skipped. Variables: `tr`, `r` (RowView), `rows`
+   (RowsView), `suffix` (keeps the ids of the table and of the list rows apart). #}
+{% import "components/actions.html" as actions %}
+<form method="post" action="{{ rows.decisions_href }}" class="import-decision" data-filter-form
+      hx-post="{{ rows.decisions_href }}" hx-trigger="change" hx-target="#import-rows" hx-swap="outerHTML">
+  <input type="hidden" name="row_no" value="{{ r.row_no }}">
+  <input type="hidden" name="filter" value="{{ rows.filter }}">
+  <input type="hidden" name="cursor" value="{{ rows.cursor }}">
+  <span class="field-wrap select-wrap">
+    <select class="field-input" id="decision-{{ r.row_no }}{{ suffix }}" name="decision" aria-label="{{ r.decision_label }}">
+      {% if r.status == "needs_review" %}
+      <option value=""{% if r.decision.is_empty() %} selected{% endif %}>{{ tr.t("import-decision-none") }}</option>
+      <option value="create"{% if r.decision == "create" %} selected{% endif %}{% if !r.can_create %} disabled{% endif %}>{{ tr.t("import-decision-create") }}</option>
+      {% else %}
+      <option value="create"{% if r.decision != "skip" %} selected{% endif %}>{{ tr.t("import-decision-default") }}</option>
+      {% endif %}
+      <option value="skip"{% if r.decision == "skip" %} selected{% endif %}>{{ tr.t("import-decision-skip") }}</option>
+    </select>
+    <span class="select-chevron" aria-hidden="true">{% call actions::sym("chevron-down", "md") %}{% endcall %}</span>
+  </span>
+  <noscript><button type="submit" class="btn" data-variant="secondary" data-size="sm">{{ tr.t("action-save") }}</button></noscript>
+</form>

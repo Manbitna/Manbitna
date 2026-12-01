@@ -143,6 +143,21 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         // The student directory and the call sheet (feature 002 US2).
         .str("relationship", "الأم")
         .str("q", "أمين")
+        // The spreadsheet import (feature 002 US3).
+        .str("file", "roster.csv")
+        .num("slot", 1)
+        .num("row", 2)
+        .num("max", 2000)
+        .num("n", 12)
+        .num("done", 5)
+        .num("total", 12)
+        .num("ready", 8)
+        .num("review", 3)
+        .num("error", 1)
+        .num("create", 9)
+        .num("skip", 3)
+        .num("students", 9)
+        .num("guardians", 10)
         .gender(Gender::Female);
     for lang in Lang::ALL {
         for id in Catalog::message_ids(lang) {

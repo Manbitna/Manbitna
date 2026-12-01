@@ -1,0 +1,59 @@
+{% extends "layouts/app.html" %}
+{# One import batch (feature 002 T082; web-routes.md "Import"; FR-013, FR-014, FR-015; US3). By its status:
+   `uploading` (the upload was interrupted: cancel and start again), `analysed` (the preview: counts,
+   the filter, the rows with a decision for each flagged one, the confirm dialog with the counts),
+   `applying` (the progress and «متابعة»; the island repeats `apply` until the batch is completed, and
+   it is safe to leave and resume), `completed` (the counts and the outcome of every row) and
+   `cancelled`. The preview works without JavaScript: a decision is a small form per row, and with
+   htmx it redraws the rows and the summary. Components #13 segmented, #31 table (list rows below
+   600 px), #24 chip, #33 banner, #35 dialog. #}
+{% import "components/content.html" as content %}
+{% import "components/choices.html" as choices %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% block page_head %}<script src="/js/import.js" defer></script>{% endblock %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
+<p>{{ content::status("neutral", status_word) }}</p>
+
+<div class="stack" data-import data-base="{{ base }}"
+     data-msg-apply="{{ text.apply }}" data-msg-analyse="{{ text.analyse }}"
+     data-err-open="{{ text.err_open }}" data-err-large="{{ text.err_large }}"
+     data-err-unreadable="{{ text.err_unreadable }}" data-err-failed="{{ text.err_failed }}">
+  {% if status == "uploading" %}
+  {{ fb::banner("warning", tr.t("import-uploading-note")) }}
+  {% call fb::dialog_open("import-cancel", tr.t("import-cancel-open")) %}{% endcall %}
+  {% call fb::dialog("import-cancel", tr.t("import-cancel-title"), tr.t("import-cancel-body"), tr.t("import-cancel-yes"), tr.t("action-back"), cancel_action, false, "", "", true) %}{% endcall %}
+  {% else if status == "analysed" %}
+  <section class="stack" aria-labelledby="preview-h">
+    <h2 class="t-heading" id="preview-h">{{ tr.t("import-preview-title") }}</h2>
+    <p class="t-small">{{ tr.t("import-preview-hint") }}</p>
+    {% if let Some(summary) = summary %}{% let oob = false %}{% include "students/_import_summary.html" %}{% endif %}
+    <form method="get" action="{{ batch_href }}" class="stack" data-filter-form
+          hx-get="{{ batch_href }}/rows" hx-trigger="change" hx-target="#import-rows" hx-swap="outerHTML">
+      {{ choices::segmented("filter", tr.t("import-filter-label"), filters, filter) }}
+      <noscript><button type="submit" class="btn" data-variant="secondary">{{ tr.t("action-search") }}</button></noscript>
+    </form>
+    {% if let Some(rows) = rows %}{% include "students/_import_rows.html" %}{% endif %}
+  </section>
+  {% else if status == "applying" %}
+  {{ fb::banner("info", tr.t("import-applying-note")) }}
+  <progress data-import-bar value="{{ applied }}" max="{{ expected }}"></progress>
+  <p class="t-small" role="status" data-import-status></p>
+  <p class="fmsg" data-kind="error" role="alert" data-import-error hidden></p>
+  <button type="button" class="btn" data-variant="primary" data-import-apply data-url="{{ apply_url }}" data-auto="1"><span class="btn-label">{{ tr.t("import-resume") }}</span></button>
+  {% else if status == "completed" %}
+  <section class="stack" aria-labelledby="done-h">
+    <h2 class="t-heading" id="done-h">{{ tr.t("import-done-title") }}</h2>
+    <dl class="details" aria-label="{{ tr.t("import-done-title") }}">
+      {% for c in counts %}<div class="details-row"><dt class="details-label t-small">{{ c.0 }}</dt><dd class="details-value">{{ c.1 }}</dd></div>{% endfor %}
+    </dl>
+    {% if purged %}<p class="t-small">{{ tr.t("import-purged-note") }}</p>{% endif %}
+    {% if let Some(rows) = rows %}{% include "students/_import_rows.html" %}{% endif %}
+  </section>
+  {% else %}
+  {{ fb::banner("info", tr.t("import-cancelled-note")) }}
+  {% endif %}
+</div>
+{% endblock %}

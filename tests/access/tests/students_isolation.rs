@@ -267,3 +267,97 @@ async fn composite_foreign_keys_keep_family_rows_inside_their_school() {
         assert_eq!(sqlstate(&err).as_deref(), Some("23503"), "{statement}: {err}");
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// The import tables (feature 002 T077)
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn staged_import_payload_of_one_school_is_invisible_to_the_other() {
+    use access_tests::imports::{IMPORT_TABLES, seed_batch};
+    let Some(db) = TestDb::start().await else { return };
+    let (sidr_batch, _) = seed_batch(&db.owner, ids::SIDR, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let (nour_batch, _) = seed_batch(&db.owner, ids::NOUR, ids::MEMBERSHIP_NOUR_DIRECTOR).await;
+
+    for (who, membership, school, other_batch) in [
+        ("Sidr director", ids::MEMBERSHIP_SIDR_DIRECTOR, ids::SIDR, nour_batch),
+        ("Nour director", ids::MEMBERSHIP_NOUR_DIRECTOR, ids::NOUR, sidr_batch),
+    ] {
+        let mut app = db.app().await;
+        let request = db.act_as(&mut app, membership).await;
+        for (table, key) in IMPORT_TABLES {
+            let own: i64 = db.owner.query_one(&format!("SELECT count(*) FROM {table} WHERE {key} = $1"), &[&school]).await.unwrap().get(0);
+            let row = request.tx.query_one(&format!("SELECT count(*), count(*) FILTER (WHERE {key} <> $1) FROM {table}"), &[&school]).await.unwrap();
+            let (seen, foreign): (i64, i64) = (row.get(0), row.get(1));
+            assert_eq!((seen, foreign), (own, 0), "{who} sees the other school's rows in `{table}`");
+            assert!(own > 0, "no `{table}` row of school {school}");
+        }
+        // The other school's staged payload, asked for by id, is not there; the db functions do not find its batch.
+        let by_id = request.tx.query("SELECT input, student_name_key, guardian_phones FROM import_rows WHERE batch_id = $1", &[&other_batch]).await.unwrap();
+        assert!(by_id.is_empty(), "{who} reads the other school's payload");
+        let batch = db::imports::get(&request.tx, other_batch).await.unwrap();
+        assert!(batch.is_none());
+    }
+
+    // Writes into another school fail the policy or touch nothing.
+    let mut app = db.app().await;
+    let request = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let touched = request.tx.execute("UPDATE import_rows SET input = NULL WHERE school_id = $1", &[&ids::NOUR]).await.unwrap();
+    assert_eq!(touched, 0);
+    let touched = request.tx.execute("UPDATE import_batches SET status = 'cancelled' WHERE school_id = $1", &[&ids::NOUR]).await.unwrap();
+    assert_eq!(touched, 0);
+    drop(request);
+    let mut app = db.app().await;
+    let request = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let err = request
+        .tx
+        .execute(
+            "INSERT INTO import_batches (id, school_id, file_name, source_format, date_format, rows_expected, created_by) \
+             VALUES ($1, $2, 'x.csv', 'csv', 'auto', 1, $3)",
+            &[&new_id(), &ids::NOUR, &ids::MEMBERSHIP_NOUR_DIRECTOR],
+        )
+        .await
+        .expect_err("a batch of another school");
+    assert_eq!(sqlstate(&err).as_deref(), Some("42501"), "{err}");
+    // Nothing of Nour's changed.
+    let status: String = db.owner.query_one("SELECT status::text FROM import_batches WHERE id = $1", &[&nour_batch]).await.unwrap().get(0);
+    assert_eq!(status, "uploading");
+    let payload: i64 = db.owner.query_one("SELECT count(*) FROM import_rows WHERE batch_id = $1 AND input IS NOT NULL", &[&nour_batch]).await.unwrap().get(0);
+    assert_eq!(payload, 1);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn composite_foreign_keys_keep_import_rows_inside_their_school() {
+    use access_tests::imports::seed_batch;
+    let Some(db) = TestDb::start().await else { return };
+    let (_, nour) = seed_both_schools(&db.owner).await;
+    let (sidr_batch, _) = seed_batch(&db.owner, ids::SIDR, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let owner = db.owner_connection().await;
+    // A Nour row under a Sidr batch.
+    let err = owner
+        .execute(
+            "INSERT INTO import_rows (school_id, batch_id, row_no, chunk_index) VALUES ($1, $2, 9, 0)",
+            &[&ids::NOUR, &sidr_batch],
+        )
+        .await
+        .expect_err("a row of another school's batch");
+    assert_eq!(sqlstate(&err).as_deref(), Some("23503"), "{err}");
+    // A Sidr row pointing at a Nour student (the key is deferred, so the statement is its own transaction here).
+    let err = owner
+        .execute(
+            "INSERT INTO import_rows (school_id, batch_id, row_no, chunk_index, student_id) VALUES ($1, $2, 9, 0, $3)",
+            &[&ids::SIDR, &sidr_batch, &nour.student],
+        )
+        .await
+        .expect_err("a row pointing at another school's student");
+    assert_eq!(sqlstate(&err).as_deref(), Some("23503"), "{err}");
+    // A batch created by a membership of another school.
+    let err = owner
+        .execute(
+            "INSERT INTO import_batches (id, school_id, file_name, source_format, date_format, rows_expected, created_by, status) \
+             VALUES ($1, $2, 'x.csv', 'csv', 'auto', 1, $3, 'cancelled')",
+            &[&new_id(), &ids::SIDR, &ids::MEMBERSHIP_NOUR_DIRECTOR],
+        )
+        .await
+        .expect_err("a batch created by another school's membership");
+    assert_eq!(sqlstate(&err).as_deref(), Some("23503"), "{err}");
+}

@@ -122,3 +122,51 @@ async fn the_context_does_not_outlive_its_transaction_for_family_data() {
     }
     assert_all_empty(&app, "after ROLLBACK on a reused connection").await;
 }
+
+// ---------------------------------------------------------------------------------------------
+// The import tables and functions (feature 002 T077)
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn no_context_means_no_staged_import_rows_and_the_import_functions_refuse() {
+    use access_tests::imports::{IMPORT_TABLES, seed_batch};
+    let Some(db) = TestDb::start().await else { return };
+    let (batch, _) = seed_batch(&db.owner, ids::SIDR, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    seed_batch(&db.owner, ids::NOUR, ids::MEMBERSHIP_NOUR_DIRECTOR).await;
+    let mut app = db.app().await;
+    for (table, _) in IMPORT_TABLES {
+        let n: i64 = app.query_one(&format!("SELECT count(*) FROM {table}"), &[]).await.unwrap().get(0);
+        assert_eq!(n, 0, "`{table}` returned {n} row(s) with no context");
+    }
+    // The context is the transaction's, never a setting: forged settings give nothing either.
+    {
+        let tx = app.transaction().await.unwrap();
+        for (name, v) in [("app.school_id", ids::SIDR.to_string()), ("app.role", "director".to_string()), ("app.actor_kind", "user".to_string())] {
+            tx.execute("SELECT set_config($1, $2, true)", &[&name, &v]).await.unwrap();
+        }
+        for (table, _) in IMPORT_TABLES {
+            let n: i64 = tx.query_one(&format!("SELECT count(*) FROM {table}"), &[]).await.unwrap().get(0);
+            assert_eq!(n, 0, "`{table}` with forged settings");
+        }
+    }
+    // The set-based functions need a context: analyse and apply refuse, nothing is read or written.
+    for statement in ["SELECT * FROM app.analyse_import($1)", "SELECT * FROM app.apply_import_chunk($1, 50)"] {
+        let tx = app.transaction().await.unwrap();
+        let err = tx.query(statement, &[&batch]).await.expect_err(statement);
+        assert_eq!(sqlstate(&err).as_deref(), Some("55000"), "{statement}: {err}");
+    }
+    // Nothing can be written without a context.
+    let tx = app.transaction().await.unwrap();
+    let err = tx
+        .execute(
+            "INSERT INTO import_batches (id, school_id, file_name, source_format, date_format, rows_expected, created_by) \
+             VALUES ($1, $2, 'x.csv', 'csv', 'auto', 1, $3)",
+            &[&new_id(), &ids::SIDR, &ids::MEMBERSHIP_SIDR_DIRECTOR],
+        )
+        .await
+        .expect_err("a batch without a context");
+    assert_eq!(sqlstate(&err).as_deref(), Some("42501"), "{err}");
+    drop(tx);
+    // The batch of the owner's seed is intact.
+    let payload: i64 = db.owner.query_one("SELECT count(*) FROM import_rows WHERE batch_id = $1 AND input IS NOT NULL", &[&batch]).await.unwrap().get(0);
+    assert_eq!(payload, 1);
+}

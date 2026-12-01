@@ -178,6 +178,22 @@ pub async fn release_quota_holds(db: &Db, now_ms: u64) -> Result<u64, JobError> 
     Ok(cleared)
 }
 
+/// Daily (feature 002 T083; research R10): in every active school, cancels the import batches left
+/// unconfirmed for 7 days and erases the payload and the derived keys of ended batches
+/// (`app.purge_stale_imports`, at most 50 batches per school and run). The job does only this small
+/// bounded purge, never an import. Returns how many batches it handled.
+pub async fn purge_stale_imports(db: &Db, now_ms: u64) -> Result<u64, JobError> {
+    let mut conn = db.lease().await?;
+    let schools = active_school_ids(&*conn).await?;
+    let mut handled = 0;
+    for school in schools {
+        let job = begin_job(&mut conn, school, uuid_v7(now_ms)).await?;
+        handled += u64::try_from(db::imports::purge_stale(&job.tx).await?).unwrap_or(0);
+        job.commit().await?;
+    }
+    Ok(handled)
+}
+
 /// Daily: removes sign-in codes older than 24 hours (`app.purge_sign_in_codes`, no school
 /// needed). Returns how many were removed.
 pub async fn purge_sign_in_codes(db: &Db) -> Result<u64, JobError> {

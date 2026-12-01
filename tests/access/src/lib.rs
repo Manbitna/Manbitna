@@ -27,6 +27,7 @@ use uuid::Uuid;
 pub use seed;
 
 pub mod family;
+pub mod imports;
 pub mod timetable;
 pub mod fake_reach;
 pub mod reach;
@@ -124,9 +125,11 @@ pub const GLOBAL_TABLES: [&str; 6] = [
 /// call as the invoker. Anything else (the private helpers, `app.start_session` above all) is
 /// owner-only. A feature that adds a function for the app role adds it here, in the same change as
 /// its `GRANT EXECUTE`; a new function that is not granted must `REVOKE EXECUTE ... FROM PUBLIC`.
-pub const APP_CALLABLE_FUNCTIONS: [&str; 40] = [
+pub const APP_CALLABLE_FUNCTIONS: [&str; 43] = [
     "accept_invitation",
     "active_school_ids",
+    "analyse_import",
+    "apply_import_chunk",
     "begin_job",
     "begin_operator_console",
     "begin_operator_request",
@@ -150,6 +153,7 @@ pub const APP_CALLABLE_FUNCTIONS: [&str; 40] = [
     "next_teaching_day",
     "operator_schools",
     "purge_sign_in_codes",
+    "purge_stale_imports",
     "record_usage",
     "request_sign_in_code",
     "reveal_contact_number",

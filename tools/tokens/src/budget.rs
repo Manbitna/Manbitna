@@ -44,6 +44,14 @@ pub const FONT_DIR: &str = "static/fonts";
 pub const SPRITE: &str = "static/icons.svg";
 pub const PAGES_DIR: &str = "crates/app/templates/design";
 pub const BASE_LAYOUT: &str = "crates/app/templates/layouts/base.html";
+/// The signed-in shell, which adds `ui.js` and `forms.js` to every product page.
+pub const APP_LAYOUT: &str = "crates/app/templates/layouts/app.html";
+/// Product pages that load an island of their own, measured like the `/design` pages (base layout,
+/// app layout, the page's own scripts): feature 002's import pages carry `import.js` beside htmx.
+pub const PRODUCT_PAGES: [(&str, &str); 2] = [
+    ("/students/import", "crates/app/templates/students/import_index.html"),
+    ("/students/import/{batchId}", "crates/app/templates/students/import_batch.html"),
+];
 
 /// One measured figure against its limit.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -309,6 +317,35 @@ pub fn measure(root: &Path) -> Result<Report, String> {
             limit: Some(PAGE_JS_GZIP_MAX),
             how: "gzip",
             note: if names.is_empty() { "no script".into() } else { names.join(", ") },
+        });
+    }
+    let app_html = read(root, APP_LAYOUT).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
+    let (app_srcs, app_inline) = scripts_of(&app_html);
+    for (route, rel) in PRODUCT_PAGES.into_iter().filter(|_| root.join(APP_LAYOUT).exists()) {
+        let html = read(root, rel).map(|b| String::from_utf8_lossy(&b).into_owned())?;
+        let (mut srcs, mut inline) = scripts_of(&html);
+        srcs.splice(0..0, base_srcs.iter().chain(&app_srcs).cloned());
+        inline.splice(0..0, base_inline.iter().chain(&app_inline).cloned());
+        let mut bytes = 0;
+        let mut names = Vec::new();
+        for src in &srcs {
+            let rel = script_path(src)?;
+            let g = gzip_len(&read(root, &rel)?)?;
+            bytes += g;
+            names.push(format!("{} {}", rel.rsplit('/').next().unwrap_or(&rel), kb(g)));
+        }
+        for body in &inline {
+            let g = gzip_len(body.as_bytes())?;
+            bytes += g;
+            names.push(format!("inline {}", kb(g)));
+        }
+        lines.push(Line {
+            group: "Page JS (product pages with an island)",
+            name: route.to_string(),
+            bytes,
+            limit: Some(PAGE_JS_GZIP_MAX),
+            how: "gzip",
+            note: names.join(", "),
         });
     }
     Ok(Report { lines })
