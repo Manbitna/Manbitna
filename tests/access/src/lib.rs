@@ -336,6 +336,12 @@ impl TestDb {
         })
     }
 
+    /// The `manbitna_app` connection configuration for this test database (used by budget tests
+    /// that count PostgreSQL wire statements through a local proxy).
+    pub fn app_config(&self) -> Config {
+        self.app_config.clone()
+    }
+
     /// A new connection as the owner.
     pub async fn owner_connection(&self) -> Client {
         migrate::connect_config(&self.owner_config).await.expect("owner connection")
@@ -344,6 +350,11 @@ impl TestDb {
     /// A new connection as `manbitna_app`, with no school context.
     pub async fn app(&self) -> Client {
         migrate::connect_config(&self.app_config).await.expect("manbitna_app connection")
+    }
+
+    /// Connection config for `manbitna_app` (used by the budget suite's wire-level round-trip counter).
+    pub fn app_config(&self) -> &Config {
+        &self.app_config
     }
 
     /// Starts a session for the membership's account (as the owner) and runs

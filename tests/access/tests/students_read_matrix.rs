@@ -89,15 +89,19 @@ async fn the_matrix_rows_for_the_six_roles() {
     assert!(is_defer(can(&student_role, Action::ViewStudentBirthSex, &s), |c| matches!(c, RelationshipCheck::StudentOwnsRecord { .. })));
 
     // Guardian name, relationship, priority: office, finance (payers, with tuition), a teacher in reach, the linked guardian; not a student.
+    assert_eq!(can(&director, Action::ViewGuardianNames, &s), Decision::Allow);
     assert_eq!(can(&administrator, Action::ViewGuardianNames, &s), Decision::Allow);
     assert_eq!(can(&finance, Action::ViewGuardianNames, &s), Decision::Allow);
+    assert_eq!(can(&finance_no_tuition, Action::ViewGuardianNames, &s), Decision::Deny(DenyReason::MissingGrant(Permission::Tuition)));
     assert!(is_defer(can(&teacher, Action::ViewGuardianNames, &s), |c| matches!(c, RelationshipCheck::TeacherReachesStudent { .. })));
+    assert!(is_defer(can(&guardian, Action::ViewGuardianNames, &s), |c| matches!(c, RelationshipCheck::GuardianCanViewChild { .. })));
     assert_eq!(can(&student_role, Action::ViewGuardianNames, &s), denied);
 
-    // Link flags: the office, and finance with tuition; never a teacher, a guardian or a student.
+    // Link flags: the office, and finance with tuition; never finance without tuition, a teacher, a guardian or a student.
     assert_eq!(can(&director, Action::ViewLinkFlags, &s), Decision::Allow);
     assert_eq!(can(&administrator, Action::ViewLinkFlags, &s), Decision::Allow);
     assert_eq!(can(&finance, Action::ViewLinkFlags, &s), Decision::Allow);
+    assert_eq!(can(&finance_no_tuition, Action::ViewLinkFlags, &s), Decision::Deny(DenyReason::MissingGrant(Permission::Tuition)));
     for (who, a) in [("teacher", &teacher), ("guardian", &guardian), ("student", &student_role)] {
         assert_eq!(can(a, Action::ViewLinkFlags, &s), denied, "flags: {who}");
     }
@@ -231,4 +235,81 @@ async fn reads_write_no_audit_event_and_a_teacher_with_the_grant_but_no_reach_fi
     }
     let after: i64 = db.owner.query_one("SELECT count(*) FROM audit_events", &[]).await.unwrap().get(0);
     assert_eq!(before, after, "no read writes an audit event (research R6)");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn finance_officer_sees_student_identity_and_payers_only_and_same_school_vs_foreign_ids_return_403_vs_404() {
+    let Some(db) = TestDb::start().await else { return };
+    clear_fixture_reach(&db.owner, ids::SIDR).await;
+
+    // Create a real finance_officer membership in Sidr with the `tuition` grant (no `contact_visibility`).
+    let person = access_tests::new_id();
+    let account = access_tests::new_id();
+    let membership = access_tests::new_id();
+    db::persons::insert_person(
+        &db.owner,
+        ids::SIDR,
+        &db::persons::NewPerson { id: person, name_ar: Some("مسؤول المالية"), name_latin: Some("Finance Officer"), email: Some("finance@sidr.example.test") },
+    )
+    .await
+    .unwrap();
+    db.owner.execute("INSERT INTO accounts (id, email) VALUES ($1, 'finance@sidr.example.test')", &[&account]).await.unwrap();
+    db.owner
+        .execute(
+            "INSERT INTO memberships (id, school_id, person_id, account_id, role, status, starts_on, created_by) \
+             VALUES ($1, $2, $3, $4, 'finance_officer', 'active', DATE '2025-09-01', $5)",
+            &[&membership, &ids::SIDR, &person, &account, &ids::MEMBERSHIP_SIDR_DIRECTOR],
+        )
+        .await
+        .unwrap();
+    db.owner
+        .execute(
+            "INSERT INTO permission_grants (id, school_id, membership_id, permission, granted_by, reason) \
+             VALUES (app.uuid_v7(), $1, $2, 'tuition', $3, 'test')",
+            &[&ids::SIDR, &membership, &ids::MEMBERSHIP_SIDR_DIRECTOR],
+        )
+        .await
+        .unwrap();
+
+    // With `tuition`: sees Amine's name/number/status and Karim (payer) only — never Fatima (non-payer),
+    // never date of birth/sex, and never contact data.
+    {
+        let mut conn = db.app().await;
+        let req = db.act_as(&mut conn, membership).await;
+        let loaded = app::students::load(&req, sids::STUDENT_AMINE).await.unwrap().expect("finance officer with tuition loads student");
+        assert!(!loaded.perms.birth_sex, "FR-020: finance officer sees no date of birth or sex");
+        assert!(loaded.perms.flags, "FR-020: finance officer sees payer/charge flags");
+        assert!(!loaded.perms.contact, "FR-020: contact needs contact_visibility");
+        assert!(!loaded.perms.write, "finance officer cannot write student records");
+        let gids: Vec<Uuid> = loaded.guardians.iter().map(|g| g.guardian_id).collect();
+        assert_eq!(gids, [sids::GUARDIAN_KARIM], "FR-020: finance officer sees payers only (Karim, not Fatima)");
+        assert!(loaded.guardians.iter().all(|g| g.contact.is_none()));
+        // Another school's student and an unknown UUID both answer NotFound (404), never Forbidden (403).
+        assert_eq!(app::students::load(&req, sids::STUDENT_NOUR_FIRST).await.unwrap().err(), Some(app::students::LoadError::NotFound));
+        assert_eq!(app::students::load(&req, Uuid::from_u128(999_999)).await.unwrap().err(), Some(app::students::LoadError::NotFound));
+    }
+
+    // Revoking `tuition` immediately closes both the record and the directory (403).
+    db.owner
+        .execute(
+            "UPDATE permission_grants SET revoked_at = now(), revoked_by = $2, revoked_reason = 'test' \
+              WHERE membership_id = $1 AND permission = 'tuition'",
+            &[&membership, &ids::MEMBERSHIP_SIDR_DIRECTOR],
+        )
+        .await
+        .unwrap();
+    {
+        let mut conn = db.app().await;
+        let req = db.act_as(&mut conn, membership).await;
+        assert_eq!(app::students::load(&req, sids::STUDENT_AMINE).await.unwrap().err(), Some(app::students::LoadError::Forbidden));
+        assert!(app::students::directory(&req, &app::students::DirectoryQuery::default()).await.unwrap().is_none());
+    }
+
+    // Teacher outside reach: same-school student answers Forbidden (403); other-school student answers NotFound (404).
+    {
+        let mut conn = db.app().await;
+        let req = db.act_as(&mut conn, sids::MEMBERSHIP_SIDR_TEACHER2).await;
+        assert_eq!(app::students::load(&req, sids::STUDENT_AMINE).await.unwrap().err(), Some(app::students::LoadError::Forbidden));
+        assert_eq!(app::students::load(&req, sids::STUDENT_NOUR_FIRST).await.unwrap().err(), Some(app::students::LoadError::NotFound));
+    }
 }

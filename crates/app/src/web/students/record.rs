@@ -599,12 +599,7 @@ async fn record(auth: Auth, headers: HeaderMap, db: Db, student_id: Uuid, tab: &
     let edit_href = if loaded.perms.write { format!("{record_href}/edit") } else { String::new() };
     let add_href = if loaded.perms.write { format!("{record_href}/guardians/add") } else { String::new() };
     let overview = overview_view(tr, &loaded, edit_href);
-    let scheduled = if loaded.perms.write {
-        db::relationships::scheduled_changes(&req.tx, Some(student_id), None, loaded.today).await.map_err(|e| auth.internal(e))?
-    } else {
-        Vec::new()
-    };
-    let guardians = guardians_view(tr, &loaded, add_href, &actor.school.phone_region, &RowContext { actor, fmt: &fmt, scheduled: &scheduled });
+    let guardians = guardians_view(tr, &loaded, add_href, &actor.school.phone_region, &RowContext { actor, fmt: &fmt, scheduled: &loaded.scheduled });
     let can_groups = crate::page::may(actor, Action::ViewGroups);
     let can_history = matches!(actor.role, domain::Role::Director | domain::Role::Administrator | domain::Role::Teacher);
     // A tab the caller may not open falls back to the overview.

@@ -296,13 +296,15 @@ pub fn scheduled_json(c: &db::relationships::ScheduledLinkChange) -> Value {
 
 /// openapi `StudentSummary` plus the fields of `StudentDetail`.
 pub async fn detail_json(req: &db::context::Request<'_>, loaded: &Loaded, warnings: &[&str]) -> db::Result<Value> {
+    let groups = groups_json(req, loaded.record.student_id).await?;
+    Ok(detail_json_with_groups(req, loaded, warnings, groups))
+}
+
+/// Same as [`detail_json`] when the caller already knows the groups (e.g. `[]` for a newly enrolled student).
+pub fn detail_json_with_groups(req: &db::context::Request<'_>, loaded: &Loaded, warnings: &[&str], groups: Value) -> Value {
     let r = &loaded.record;
     let region = req.actor.school.phone_region.as_str();
-    let scheduled = if loaded.perms.flags && loaded.perms.write {
-        db::relationships::scheduled_changes(&req.tx, Some(r.student_id), None, loaded.today).await?
-    } else {
-        Vec::new()
-    };
+    let scheduled = &loaded.scheduled;
     let mut out = json!({
         "student_id": r.student_id,
         "person_id": r.person_id,
@@ -312,7 +314,7 @@ pub async fn detail_json(req: &db::context::Request<'_>, loaded: &Loaded, warnin
         "status": r.status.as_str(),
         "adult_learner": r.adult_learner,
         "status_since": r.status_since.to_string(),
-        "guardians": loaded.guardians.iter().map(|g| link_json(g, &loaded.perms, region, &scheduled)).collect::<Vec<_>>(),
+        "guardians": loaded.guardians.iter().map(|g| link_json(g, &loaded.perms, region, scheduled)).collect::<Vec<_>>(),
         "permissions": {
             "can_edit": loaded.perms.write,
             "can_view_contacts": loaded.perms.contact,
@@ -337,11 +339,11 @@ pub async fn detail_json(req: &db::context::Request<'_>, loaded: &Loaded, warnin
             None => json!({ "membership_id": null, "status": "none" }),
         };
     }
-    out["groups"] = groups_json(req, r.student_id).await?;
+    out["groups"] = groups;
     if !warnings.is_empty() {
         out["warnings"] = json!(warnings);
     }
-    Ok(out)
+    out
 }
 
 /// The groups of a student (openapi `GroupEnrolmentSummary`), from feature 003 through the port.
@@ -501,7 +503,7 @@ async fn create(auth: Auth, State(config): State<Config>, Extension(db): Extensi
     match crate::students::enrol(&req, &input, (config.now_ms)()).await.map_err(|e| auth.internal(e))? {
         EnrolOutcome::Created { enrolled, warnings } => {
             let loaded = crate::students::load(&req, enrolled.student_id).await.map_err(|e| auth.internal(e))?.map_err(|e| refusal(&auth, e))?;
-            let body = detail_json(&req, &loaded, &warnings).await.map_err(|e| auth.internal(e))?;
+            let body = detail_json_with_groups(&req, &loaded, &warnings, json!([]));
             req.commit().await.map_err(|e| auth.internal(e))?;
             Ok(reply(StatusCode::CREATED, &body))
         }

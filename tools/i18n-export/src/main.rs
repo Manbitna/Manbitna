@@ -475,4 +475,32 @@ mod tests {
         arabic_categories(&all[0].1, &mut errors);
         assert!(errors.is_empty(), "{errors:#?}");
     }
+
+    #[test]
+    fn students_guardians_and_import_keys_exist_in_all_locales() {
+        let root = repo_root();
+        let mut errors = Vec::new();
+        let mut exported = BTreeMap::new();
+        for (lang, _) in TARGETS {
+            let src = std::fs::read_to_string(root.join("locales").join(format!("{lang}.ftl"))).unwrap();
+            exported.insert(lang, convert(&src, lang, &mut errors));
+        }
+        assert!(errors.is_empty(), "{errors:#?}");
+        let ar = &exported["ar"].variables;
+        let fr = &exported["fr"].variables;
+        let en = &exported["en"].variables;
+        for prefix in ["students-", "guardians-", "import-"] {
+            let ar_keys: Vec<&String> = ar.keys().filter(|k| k.starts_with(prefix)).collect();
+            assert!(!ar_keys.is_empty(), "expected `{prefix}*` keys in locales/ar.ftl");
+            for key in ar_keys {
+                assert_eq!(fr.get(key), ar.get(key), "fr.ftl key `{key}` missing or mismatched");
+                assert_eq!(en.get(key), ar.get(key), "en.ftl key `{key}` missing or mismatched");
+            }
+            for (lang, vars) in [("fr", fr), ("en", en)] {
+                for key in vars.keys().filter(|k| k.starts_with(prefix)) {
+                    assert!(ar.contains_key(key), "{lang}.ftl has `{key}` which is missing from ar.ftl");
+                }
+            }
+        }
+    }
 }

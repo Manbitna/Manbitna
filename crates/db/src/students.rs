@@ -23,9 +23,9 @@ use tokio_postgres::GenericClient;
 use tokio_postgres::types::Type;
 use uuid::Uuid;
 
-use crate::audit::{AuditEvent, actions, audit, audit_many, redact_number};
+use crate::audit::{AuditEvent, actions, audit, audit_many, redact_number, validate_many};
 use crate::context::Actor;
-use crate::guardians::{DeskVerification, GuardianSource, LinkSettings, PhoneMatch, ResolveError, Resolved, like_pattern, phone_matches, resolve};
+use crate::guardians::{DeskVerification, GuardianSource, LinkSettings, PhoneMatch, Resolved, like_pattern};
 use crate::{Error, Result};
 
 /// The reason written on the first status row and on the links of an enrolment.
@@ -302,68 +302,243 @@ pub async fn enrol(
         return Err(EnrolError::GuardianRequired);
     }
 
-    // The school ID: an entered one must be free; an empty one is generated below.
-    if let Some(number) = student.school_number {
-        let taken = tx
-            .query_typed(
-                "SELECT 1 FROM public.students WHERE school_id = (SELECT app.current_school_id()) AND school_number = $1",
-                &[(&number, Type::TEXT)],
-            )
-            .await?;
-        if !taken.is_empty() {
-            return Err(EnrolError::SchoolNumberTaken);
+    // Collect every lookup input so school ID, duplicates, existing guardians/persons, emails and
+    // shared phones are checked in one precheck statement (plan.md Performance Goals: enrol = 6).
+    let key = students::duplicate_name_key(student.name_ar, student.name_latin);
+    let mut existing_guardian_ids: Vec<Uuid> = Vec::new();
+    let mut existing_person_ids: Vec<Uuid> = Vec::new();
+    let mut new_emails: Vec<String> = Vec::new();
+    let mut candidate_phones: Vec<String> = Vec::new();
+    for slot in guardians {
+        match &slot.source {
+            GuardianSource::Existing { guardian_id } => existing_guardian_ids.push(*guardian_id),
+            GuardianSource::Person { person_id, phone_e164, .. } => {
+                existing_person_ids.push(*person_id);
+                if let Some(p) = phone_e164 {
+                    candidate_phones.push((*p).to_string());
+                }
+            }
+            GuardianSource::New { email, phone_e164, .. } => {
+                if let Some(e) = email.map(str::trim).filter(|v| !v.is_empty()) {
+                    new_emails.push(e.to_lowercase());
+                }
+                if let Some(p) = phone_e164 {
+                    candidate_phones.push((*p).to_string());
+                }
+            }
         }
     }
 
-    // Who the guardians are, and what is advisory about them.
+    let pre = tx
+        .query_typed(
+            "SELECT \
+                ($1::text IS NOT NULL AND EXISTS ( \
+                    SELECT 1 FROM public.students WHERE school_id = (SELECT app.current_school_id()) AND school_number = $1)), \
+                coalesce(( \
+                    SELECT jsonb_agg(jsonb_build_object( \
+                        'student_id', s.id, 'person_id', s.person_id, 'school_number', s.school_number, \
+                        'name_ar', p.name_ar, 'name_latin', p.name_latin, 'status', s.status::text, \
+                        'date_of_birth', s.date_of_birth, 'exact', (p.name_search = $2) \
+                    ) ORDER BY (p.name_search = $2) DESC, s.school_number, s.id) \
+                    FROM ( \
+                        SELECT s.id, s.person_id, s.school_number, p.name_ar, p.name_latin, s.status, s.date_of_birth, p.name_search \
+                          FROM public.students s \
+                          JOIN public.persons p ON p.school_id = s.school_id AND p.id = s.person_id \
+                         WHERE s.school_id = (SELECT app.current_school_id()) AND s.date_of_birth = $3 \
+                           AND (p.name_search = $2 OR similarity(p.name_search, $2) >= 0.6) \
+                         ORDER BY (p.name_search = $2) DESC, s.school_number, s.id \
+                         LIMIT 20 \
+                    ) s JOIN public.persons p ON p.id = s.person_id \
+                ), '[]'::jsonb), \
+                coalesce(( \
+                    SELECT jsonb_agg(jsonb_build_object( \
+                        'guardian_id', g.id, 'person_id', g.person_id, 'lang', g.contact_language::text, \
+                        'name_ar', p.name_ar, 'name_latin', p.name_latin \
+                    )) \
+                    FROM public.guardians g \
+                    JOIN public.persons p ON p.school_id = g.school_id AND p.id = g.person_id \
+                    WHERE g.school_id = (SELECT app.current_school_id()) AND g.id = ANY($4::uuid[]) \
+                ), '[]'::jsonb), \
+                coalesce(( \
+                    SELECT jsonb_agg(jsonb_build_object( \
+                        'person_id', p.id, 'name_ar', p.name_ar, 'name_latin', p.name_latin, \
+                        'guardian_id', g.id, 'lang', g.contact_language::text, \
+                        'has_number', EXISTS ( \
+                            SELECT 1 FROM public.contact_numbers n \
+                             WHERE n.school_id = p.school_id AND n.person_id = p.id AND n.ends_on IS NULL) \
+                    )) \
+                    FROM public.persons p \
+                    LEFT JOIN public.guardians g ON g.school_id = p.school_id AND g.person_id = p.id \
+                    WHERE p.school_id = (SELECT app.current_school_id()) AND p.id = ANY($5::uuid[]) AND p.archived_at IS NULL \
+                ), '[]'::jsonb), \
+                coalesce(( \
+                    SELECT array_agg(lower(p.email::text)) \
+                    FROM public.persons p \
+                    WHERE p.school_id = (SELECT app.current_school_id()) AND lower(p.email::text) = ANY($6::text[]) \
+                ), ARRAY[]::text[]), \
+                CASE WHEN $8 THEN '[]'::jsonb ELSE coalesce(( \
+                    SELECT jsonb_agg(jsonb_build_object( \
+                        'number_e164', n.number_e164, 'guardian_id', g.id, 'person_id', g.person_id, \
+                        'name_ar', p.name_ar, 'name_latin', p.name_latin, 'identity_verified', (g.identity_verified_at IS NOT NULL) \
+                    ) ORDER BY p.name_search, g.id) \
+                    FROM public.contact_numbers n \
+                    JOIN public.guardians g ON g.school_id = n.school_id AND g.person_id = n.person_id \
+                    JOIN public.persons p ON p.school_id = g.school_id AND p.id = g.person_id \
+                    WHERE n.school_id = (SELECT app.current_school_id()) AND n.number_e164 = ANY($7::text[]) AND n.ends_on IS NULL \
+                ), '[]'::jsonb) END",
+            &[
+                (&student.school_number, Type::TEXT),
+                (&key, Type::TEXT),
+                (&student.date_of_birth, Type::DATE),
+                (&existing_guardian_ids, Type::UUID_ARRAY),
+                (&existing_person_ids, Type::UUID_ARRAY),
+                (&new_emails, Type::TEXT_ARRAY),
+                (&candidate_phones, Type::TEXT_ARRAY),
+                (&confirmations.shared_phone, Type::BOOL),
+            ],
+        )
+        .await?;
+    let pre = &pre[0];
+    if pre.try_get::<_, bool>(0)? {
+        return Err(EnrolError::SchoolNumberTaken);
+    }
+
+    let existing_guardians_val: Value = pre.try_get(2)?;
+    let existing_people_val: Value = pre.try_get(3)?;
+    let mut taken_emails: Vec<String> = pre.try_get(4)?;
+    let phone_matches_val: Value = pre.try_get(5)?;
+
     let mut warnings: Vec<&'static str> = Vec::new();
-    let mut taken_emails: Vec<String> = Vec::new();
     let mut resolved: Vec<Resolved> = Vec::with_capacity(guardians.len());
+    let mut person_has_number: Vec<bool> = Vec::with_capacity(guardians.len());
     for slot in guardians {
-        match resolve(tx, &slot.source, &mut taken_emails, new_id).await? {
-            Ok(r) => {
-                if resolved.iter().any(|x| x.guardian_id == r.guardian_id) {
+        match &slot.source {
+            GuardianSource::Existing { guardian_id } => {
+                let Some(item) = existing_guardians_val
+                    .as_array()
+                    .and_then(|arr| arr.iter().find(|v| opt_uuid(v, "guardian_id") == Some(*guardian_id)))
+                else {
+                    return Err(EnrolError::NoSuchGuardian);
+                };
+                if resolved.iter().any(|x| x.guardian_id == *guardian_id) {
                     return Err(EnrolError::GuardianTwice);
                 }
-                if r.email_dropped && !warnings.contains(&"email_in_use") {
+                resolved.push(Resolved {
+                    guardian_id: *guardian_id,
+                    person_id: req_uuid(item, "person_id")?,
+                    new_guardian: false,
+                    new_person: false,
+                    contact_language: opt_str(item, "lang").as_deref().and_then(ContactLanguage::parse).unwrap_or(ContactLanguage::Ar),
+                    name_ar: opt_str(item, "name_ar"),
+                    name_latin: opt_str(item, "name_latin"),
+                    email: None,
+                    email_dropped: false,
+                    phone_e164: None,
+                });
+                person_has_number.push(false);
+            }
+            GuardianSource::Person { person_id, contact_language, phone_e164 } => {
+                let Some(item) = existing_people_val
+                    .as_array()
+                    .and_then(|arr| arr.iter().find(|v| opt_uuid(v, "person_id") == Some(*person_id)))
+                else {
+                    return Err(EnrolError::NoSuchPerson);
+                };
+                let existing_g = opt_uuid(item, "guardian_id");
+                let guardian_id = existing_g.unwrap_or_else(&mut *new_id);
+                if resolved.iter().any(|x| x.guardian_id == guardian_id) {
+                    return Err(EnrolError::GuardianTwice);
+                }
+                let language = opt_str(item, "lang").as_deref().and_then(ContactLanguage::parse).unwrap_or(*contact_language);
+                resolved.push(Resolved {
+                    guardian_id,
+                    person_id: *person_id,
+                    new_guardian: existing_g.is_none(),
+                    new_person: false,
+                    contact_language: language,
+                    name_ar: opt_str(item, "name_ar"),
+                    name_latin: opt_str(item, "name_latin"),
+                    email: None,
+                    email_dropped: false,
+                    phone_e164: phone_e164.map(str::to_string),
+                });
+                person_has_number.push(item.get("has_number").and_then(Value::as_bool).unwrap_or(false));
+            }
+            GuardianSource::New { name_ar, name_latin, email, contact_language, phone_e164 } => {
+                let mut email_val = email.map(str::trim).filter(|v| !v.is_empty()).map(str::to_lowercase);
+                let mut dropped = false;
+                if let Some(addr) = &email_val {
+                    if taken_emails.contains(addr) {
+                        email_val = None;
+                        dropped = true;
+                    } else {
+                        taken_emails.push(addr.clone());
+                    }
+                }
+                if dropped && !warnings.contains(&"email_in_use") {
                     warnings.push("email_in_use");
                 }
-                resolved.push(r);
+                resolved.push(Resolved {
+                    guardian_id: new_id(),
+                    person_id: new_id(),
+                    new_guardian: true,
+                    new_person: true,
+                    contact_language: *contact_language,
+                    name_ar: name_ar.map(str::trim).filter(|v| !v.is_empty()).map(str::to_string),
+                    name_latin: name_latin.map(str::trim).filter(|v| !v.is_empty()).map(str::to_string),
+                    email: email_val,
+                    email_dropped: dropped,
+                    phone_e164: phone_e164.map(str::to_string),
+                });
+                person_has_number.push(false);
             }
-            Err(ResolveError::NoSuchGuardian) => return Err(EnrolError::NoSuchGuardian),
-            Err(ResolveError::NoSuchPerson) => return Err(EnrolError::NoSuchPerson),
         }
     }
 
-    let key = students::duplicate_name_key(student.name_ar, student.name_latin);
-    let mut findings = Findings { duplicates: find_duplicates(tx, &key, student.date_of_birth, None).await?, ..Findings::default() };
-    let matched_all: Vec<StudentMatch> = findings.duplicates.clone();
+    let dup_val: Value = pre.try_get(1)?;
+    let mut matched_all: Vec<StudentMatch> = Vec::new();
+    for item in dup_val.as_array().into_iter().flatten() {
+        let status_s = opt_str(item, "status").unwrap_or_default();
+        matched_all.push(StudentMatch {
+            student_id: req_uuid(item, "student_id")?,
+            person_id: req_uuid(item, "person_id")?,
+            school_number: opt_str(item, "school_number").unwrap_or_default(),
+            name_ar: opt_str(item, "name_ar"),
+            name_latin: opt_str(item, "name_latin"),
+            status: StudentStatus::parse(&status_s).ok_or_else(|| Error::Data(format!("unknown status `{status_s}`")))?,
+            date_of_birth: req_date(item, "date_of_birth")?,
+            basis: if item.get("exact").and_then(Value::as_bool) == Some(true) { "name_dob" } else { "similar_name_dob" },
+        });
+    }
+    let mut findings = Findings { duplicates: matched_all.clone(), ..Findings::default() };
     findings.duplicates.retain(|m| !confirmations.is_distinct(m.student_id));
-    // A number is registered only to a person with no current number (a person who already has one
-    // keeps it: changing a number is its own operation).
+
     let mut numbers: Vec<(Uuid, Uuid, String, Option<String>)> = Vec::new(); // id, person, number, document
-    for (slot, r) in guardians.iter().zip(&resolved) {
+    for ((slot, r), has_current) in guardians.iter().zip(&resolved).zip(person_has_number) {
         let Some(number) = r.phone_e164.as_deref() else { continue };
-        if !r.new_person {
-            let current = tx
-                .query_typed(
-                    "SELECT 1 FROM public.contact_numbers WHERE school_id = (SELECT app.current_school_id()) \
-                        AND person_id = $1 AND ends_on IS NULL",
-                    &[(&r.person_id, Type::UUID)],
-                )
-                .await?;
-            if !current.is_empty() {
-                if !warnings.contains(&"phone_unchanged") {
-                    warnings.push("phone_unchanged");
-                }
-                continue;
+        if !r.new_person && has_current {
+            if !warnings.contains(&"phone_unchanged") {
+                warnings.push("phone_unchanged");
             }
+            continue;
         }
         if !confirmations.shared_phone {
-            for m in phone_matches(tx, number, Some(r.person_id)).await? {
-                if !findings.phones.iter().any(|p| p.guardian_id == m.guardian_id) {
-                    findings.phones.push(m);
+            for item in phone_matches_val.as_array().into_iter().flatten() {
+                if opt_str(item, "number_e164").as_deref() != Some(number) {
+                    continue;
                 }
+                let gid = req_uuid(item, "guardian_id")?;
+                let pid = req_uuid(item, "person_id")?;
+                if pid == r.person_id || findings.phones.iter().any(|p| p.guardian_id == gid) {
+                    continue;
+                }
+                findings.phones.push(PhoneMatch {
+                    guardian_id: gid,
+                    person_id: pid,
+                    identity_verified: item.get("identity_verified").and_then(Value::as_bool).unwrap_or(false),
+                    name_ar: opt_str(item, "name_ar"),
+                    name_latin: opt_str(item, "name_latin"),
+                });
             }
         }
         numbers.push((new_id(), r.person_id, number.to_string(), opt_doc(&slot.verification)));
@@ -374,13 +549,6 @@ pub async fn enrol(
 
     let student_id = new_id();
     let student_person = new_id();
-    let school_number = match student.school_number {
-        Some(n) => n.to_string(),
-        None => {
-            let rows = tx.query_typed("SELECT app.next_school_number($1)", &[(&school_id, Type::UUID)]).await?;
-            rows[0].try_get::<_, String>(0)?
-        }
-    };
 
     // Persons: the student, then the guardians that are new people.
     let mut p_ids = vec![student_person];
@@ -486,127 +654,11 @@ pub async fn enrol(
     let sex = student.sex.as_str();
     let status = student.status.as_str();
 
-    let inserted = tx
-        .query_typed(
-            "WITH \
-             persons_in AS ( \
-               INSERT INTO public.persons (id, school_id, name_ar, name_latin, name_search, email) \
-               SELECT p.id, $1, p.name_ar, p.name_latin, p.name_search, p.email::citext \
-                 FROM unnest($2::uuid[], $3::text[], $4::text[], $5::text[], $6::text[]) AS p(id, name_ar, name_latin, name_search, email) \
-               RETURNING id), \
-             student_in AS ( \
-               INSERT INTO public.students (id, school_id, person_id, school_number, sex, date_of_birth, adult_learner, status, status_since, created_by) \
-               VALUES ($7, $1, $8, $9, $10::text::sex_kind, $11, $12, $13::text::student_status, $14, $15) \
-               RETURNING id), \
-             guardians_in AS ( \
-               INSERT INTO public.guardians (id, school_id, person_id, contact_language, identity_verified_at, identity_verified_by, \
-                                             identity_verification_document, created_by) \
-               SELECT g.id, $1, g.person_id, g.lang::text::contact_language, \
-                      CASE WHEN g.doc IS NULL THEN NULL ELSE now() END, CASE WHEN g.doc IS NULL THEN NULL ELSE $15 END, \
-                      g.doc::text::verification_document, $15 \
-                 FROM unnest($16::uuid[], $17::uuid[], $18::text[], $19::text[]) AS g(id, person_id, lang, doc) \
-               RETURNING id), \
-             numbers_in AS ( \
-               INSERT INTO public.contact_numbers (id, school_id, person_id, number_e164, starts_on, verified_at, verified_by, \
-                                                   verification_document, created_by) \
-               SELECT n.id, $1, n.person_id, n.number, $14, CASE WHEN n.doc IS NULL THEN NULL ELSE now() END, \
-                      CASE WHEN n.doc IS NULL THEN NULL ELSE $15 END, n.doc::text::verification_document, $15 \
-                 FROM unnest($20::uuid[], $21::uuid[], $22::text[], $23::text[]) AS n(id, person_id, number, doc) \
-               RETURNING id), \
-             links_in AS ( \
-               INSERT INTO public.guardian_links (id, school_id, guardian_id, student_id, relationship, priority, receives_attendance, \
-                                                  can_see_charges, is_payer, starts_on, reason, verified_at, verified_by, \
-                                                  verification_document, created_by) \
-               SELECT l.id, $1, l.guardian_id, $7, l.relationship::text::guardian_relationship, l.priority, l.att, l.charges, l.payer, \
-                      l.starts_on, $24, CASE WHEN l.doc IS NULL THEN NULL ELSE now() END, CASE WHEN l.doc IS NULL THEN NULL ELSE $15 END, \
-                      l.doc::text::verification_document, $15 \
-                 FROM unnest($25::uuid[], $26::uuid[], $27::text[], $28::int2[], $29::bool[], $30::bool[], $31::bool[], $32::date[], $33::text[]) \
-                      AS l(id, guardian_id, relationship, priority, att, charges, payer, starts_on, doc) \
-               RETURNING id), \
-             status_in AS ( \
-               INSERT INTO public.student_status_changes (id, school_id, student_id, from_status, to_status, effective_on, reason, changed_by) \
-               VALUES ($34, $1, $7, NULL, $13::text::student_status, $14, $24, $15) \
-               RETURNING id), \
-             pairs_in AS ( \
-               INSERT INTO public.duplicate_candidates (id, school_id, student_a_id, student_b_id, basis, detected_via, status, reason, resolved_by) \
-               SELECT d.id, $1, d.a, d.b, d.basis, 'enrolment', 'distinct', $35, $15 \
-                 FROM unnest($36::uuid[], $37::uuid[], $38::uuid[], $39::text[]) AS d(id, a, b, basis) \
-               RETURNING id) \
-             SELECT (SELECT count(*) FROM persons_in), (SELECT count(*) FROM student_in), (SELECT count(*) FROM guardians_in), \
-                    (SELECT count(*) FROM numbers_in), (SELECT count(*) FROM links_in), (SELECT count(*) FROM status_in), \
-                    (SELECT count(*) FROM pairs_in)",
-            &[
-                (&school_id, Type::UUID),
-                (&p_ids, Type::UUID_ARRAY),
-                (&p_ar, Type::TEXT_ARRAY),
-                (&p_latin, Type::TEXT_ARRAY),
-                (&p_search, Type::TEXT_ARRAY),
-                (&p_email, Type::TEXT_ARRAY),
-                (&student_id, Type::UUID),
-                (&student_person, Type::UUID),
-                (&school_number, Type::TEXT),
-                (&sex, Type::TEXT),
-                (&student.date_of_birth, Type::DATE),
-                (&adult, Type::BOOL),
-                (&status, Type::TEXT),
-                (&student.enrolled_on, Type::DATE),
-                (&actor_membership, Type::UUID),
-                (&g_ids, Type::UUID_ARRAY),
-                (&g_people, Type::UUID_ARRAY),
-                (&g_lang, Type::TEXT_ARRAY),
-                (&g_doc, Type::TEXT_ARRAY),
-                (&n_ids, Type::UUID_ARRAY),
-                (&n_people, Type::UUID_ARRAY),
-                (&n_numbers, Type::TEXT_ARRAY),
-                (&n_docs, Type::TEXT_ARRAY),
-                (&REASON_ENROLMENT, Type::TEXT),
-                (&l_ids, Type::UUID_ARRAY),
-                (&l_guardians, Type::UUID_ARRAY),
-                (&l_rel, Type::TEXT_ARRAY),
-                (&l_prio, Type::INT2_ARRAY),
-                (&l_att, Type::BOOL_ARRAY),
-                (&l_charges, Type::BOOL_ARRAY),
-                (&l_payer, Type::BOOL_ARRAY),
-                (&l_starts, Type::DATE_ARRAY),
-                (&l_doc, Type::TEXT_ARRAY),
-                (&status_row, Type::UUID),
-                (&REASON_CONFIRMED_DISTINCT_AT_ENROLMENT, Type::TEXT),
-                (&d_ids, Type::UUID_ARRAY),
-                (&d_a, Type::UUID_ARRAY),
-                (&d_b, Type::UUID_ARRAY),
-                (&d_basis, Type::TEXT_ARRAY),
-            ],
-        )
-        .await;
-    if let Err(e) = &inserted
-        && is_school_number_conflict(e)
-    {
-        return Err(EnrolError::SchoolNumberTaken);
-    }
-    inserted?;
-
-    // Guardians that already existed and were verified at the desk now: stamp their identity once.
+    // Prepare and validate all audit events before running the single insert+audit CTE.
     let mut events: Vec<AuditEvent> = Vec::new();
-    for (guardian_id, document) in &stamp_existing {
-        let stamped = tx
-            .execute_typed(
-                "UPDATE public.guardians SET identity_verified_at = now(), identity_verified_by = $2, \
-                        identity_verification_document = $3::text::verification_document \
-                  WHERE id = $1 AND identity_verified_at IS NULL",
-                &[(guardian_id, Type::UUID), (&actor_membership, Type::UUID), (document, Type::TEXT)],
-            )
-            .await?;
-        if stamped == 1 {
-            events.push(
-                AuditEvent::new(actions::GUARDIAN_VERIFIED, "guardian", *guardian_id).change("document", Value::Null, json!(document)),
-            );
-        }
-    }
-
-    // The audit trail, in the same transaction: no number or email in clear text.
     events.push(
         AuditEvent::new(actions::STUDENT_CREATED, "student", student_id)
-            .change("school_number", Value::Null, json!(school_number))
+            .change("school_number", Value::Null, json!(student.school_number.unwrap_or("")))
             .change("status", Value::Null, json!(status))
             .change("adult_learner", Value::Null, json!(adult)),
     );
@@ -657,7 +709,148 @@ pub async fn enrol(
                 .change("student_b_id", Value::Null, json!(d_b[i].to_string())),
         );
     }
-    audit_many(tx, actor, request_id, &events).await?;
+    validate_many(&events)?;
+
+    let se_ids: Vec<Uuid> = stamp_existing.iter().map(|(id, _)| *id).collect();
+    let se_docs: Vec<&str> = stamp_existing.iter().map(|(_, doc)| doc.as_str()).collect();
+    let a_actions: Vec<&str> = events.iter().map(|e| e.action.as_str()).collect();
+    let a_types: Vec<&str> = events.iter().map(|e| e.entity_type.as_str()).collect();
+    let a_ids: Vec<Uuid> = events.iter().map(|e| e.entity_id).collect();
+    let a_reasons: Vec<Option<&str>> = events.iter().map(|e| e.reason.as_deref()).collect();
+    let a_changes: Vec<&Value> = events.iter().map(|e| &e.changes).collect();
+
+    let inserted = tx
+        .query_typed(
+            "WITH \
+             school_no AS ( \
+               SELECT coalesce($9::text, app.next_school_number($1)) AS n), \
+             persons_in AS ( \
+               INSERT INTO public.persons (id, school_id, name_ar, name_latin, name_search, email) \
+               SELECT p.id, $1, p.name_ar, p.name_latin, p.name_search, p.email::citext \
+                 FROM unnest($2::uuid[], $3::text[], $4::text[], $5::text[], $6::text[]) AS p(id, name_ar, name_latin, name_search, email) \
+               RETURNING id), \
+             student_in AS ( \
+               INSERT INTO public.students (id, school_id, person_id, school_number, sex, date_of_birth, adult_learner, status, status_since, created_by) \
+               SELECT $7, $1, $8, (SELECT n FROM school_no), $10::text::sex_kind, $11, $12, $13::text::student_status, $14, $15 \
+               RETURNING id), \
+             guardians_in AS ( \
+               INSERT INTO public.guardians (id, school_id, person_id, contact_language, identity_verified_at, identity_verified_by, \
+                                             identity_verification_document, created_by) \
+               SELECT g.id, $1, g.person_id, g.lang::text::contact_language, \
+                      CASE WHEN g.doc IS NULL THEN NULL ELSE now() END, CASE WHEN g.doc IS NULL THEN NULL ELSE $15 END, \
+                      g.doc::text::verification_document, $15 \
+                 FROM unnest($16::uuid[], $17::uuid[], $18::text[], $19::text[]) AS g(id, person_id, lang, doc) \
+               RETURNING id), \
+             stamped_existing AS ( \
+               UPDATE public.guardians g \
+                  SET identity_verified_at = now(), identity_verified_by = $15, \
+                      identity_verification_document = s.doc::text::verification_document \
+                 FROM unnest($40::uuid[], $41::text[]) AS s(id, doc) \
+                WHERE g.id = s.id AND g.identity_verified_at IS NULL \
+                RETURNING g.id, s.doc), \
+             numbers_in AS ( \
+               INSERT INTO public.contact_numbers (id, school_id, person_id, number_e164, starts_on, verified_at, verified_by, \
+                                                   verification_document, created_by) \
+               SELECT n.id, $1, n.person_id, n.number, $14, CASE WHEN n.doc IS NULL THEN NULL ELSE now() END, \
+                      CASE WHEN n.doc IS NULL THEN NULL ELSE $15 END, n.doc::text::verification_document, $15 \
+                 FROM unnest($20::uuid[], $21::uuid[], $22::text[], $23::text[]) AS n(id, person_id, number, doc) \
+               RETURNING id), \
+             links_in AS ( \
+               INSERT INTO public.guardian_links (id, school_id, guardian_id, student_id, relationship, priority, receives_attendance, \
+                                                  can_see_charges, is_payer, starts_on, reason, verified_at, verified_by, \
+                                                  verification_document, created_by) \
+               SELECT l.id, $1, l.guardian_id, $7, l.relationship::text::guardian_relationship, l.priority, l.att, l.charges, l.payer, \
+                      l.starts_on, $24, CASE WHEN l.doc IS NULL THEN NULL ELSE now() END, CASE WHEN l.doc IS NULL THEN NULL ELSE $15 END, \
+                      l.doc::text::verification_document, $15 \
+                 FROM unnest($25::uuid[], $26::uuid[], $27::text[], $28::int2[], $29::bool[], $30::bool[], $31::bool[], $32::date[], $33::text[]) \
+                      AS l(id, guardian_id, relationship, priority, att, charges, payer, starts_on, doc) \
+               RETURNING id), \
+             status_in AS ( \
+               INSERT INTO public.student_status_changes (id, school_id, student_id, from_status, to_status, effective_on, reason, changed_by) \
+               VALUES ($34, $1, $7, NULL, $13::text::student_status, $14, $24, $15) \
+               RETURNING id), \
+             pairs_in AS ( \
+               INSERT INTO public.duplicate_candidates (id, school_id, student_a_id, student_b_id, basis, detected_via, status, reason, resolved_by) \
+               SELECT d.id, $1, d.a, d.b, d.basis, 'enrolment', 'distinct', $35, $15 \
+                 FROM unnest($36::uuid[], $37::uuid[], $38::uuid[], $39::text[]) AS d(id, a, b, basis) \
+               RETURNING id), \
+             audit_in AS ( \
+               INSERT INTO public.audit_events (school_id, actor_kind, actor_account_id, actor_membership_id, \
+                                                action, entity_type, entity_id, reason, changes, request_id) \
+               SELECT $1, 'user'::actor_kind, $42, $15, e.action, e.entity_type, e.entity_id, e.reason, \
+                      CASE WHEN e.action = 'student.created' \
+                           THEN jsonb_set(e.changes, '{school_number}', jsonb_build_array(NULL, to_jsonb((SELECT n FROM school_no)))) \
+                           ELSE e.changes END, \
+                      $43 \
+                 FROM unnest($44::text[], $45::text[], $46::uuid[], $47::text[], $48::jsonb[]) \
+                      AS e(action, entity_type, entity_id, reason, changes) \
+               UNION ALL \
+               SELECT $1, 'user'::actor_kind, $42, $15, 'guardian.verified', 'guardian', se.id, NULL, \
+                      jsonb_build_object('document', jsonb_build_array(NULL, to_jsonb(se.doc))), $43 \
+                 FROM stamped_existing se \
+               RETURNING id) \
+             SELECT (SELECT n FROM school_no), (SELECT count(*) FROM persons_in), (SELECT count(*) FROM student_in), \
+                    (SELECT count(*) FROM guardians_in), (SELECT count(*) FROM numbers_in), (SELECT count(*) FROM links_in), \
+                    (SELECT count(*) FROM status_in), (SELECT count(*) FROM pairs_in), (SELECT count(*) FROM audit_in)",
+            &[
+                (&school_id, Type::UUID),
+                (&p_ids, Type::UUID_ARRAY),
+                (&p_ar, Type::TEXT_ARRAY),
+                (&p_latin, Type::TEXT_ARRAY),
+                (&p_search, Type::TEXT_ARRAY),
+                (&p_email, Type::TEXT_ARRAY),
+                (&student_id, Type::UUID),
+                (&student_person, Type::UUID),
+                (&student.school_number, Type::TEXT),
+                (&sex, Type::TEXT),
+                (&student.date_of_birth, Type::DATE),
+                (&adult, Type::BOOL),
+                (&status, Type::TEXT),
+                (&student.enrolled_on, Type::DATE),
+                (&actor_membership, Type::UUID),
+                (&g_ids, Type::UUID_ARRAY),
+                (&g_people, Type::UUID_ARRAY),
+                (&g_lang, Type::TEXT_ARRAY),
+                (&g_doc, Type::TEXT_ARRAY),
+                (&n_ids, Type::UUID_ARRAY),
+                (&n_people, Type::UUID_ARRAY),
+                (&n_numbers, Type::TEXT_ARRAY),
+                (&n_docs, Type::TEXT_ARRAY),
+                (&REASON_ENROLMENT, Type::TEXT),
+                (&l_ids, Type::UUID_ARRAY),
+                (&l_guardians, Type::UUID_ARRAY),
+                (&l_rel, Type::TEXT_ARRAY),
+                (&l_prio, Type::INT2_ARRAY),
+                (&l_att, Type::BOOL_ARRAY),
+                (&l_charges, Type::BOOL_ARRAY),
+                (&l_payer, Type::BOOL_ARRAY),
+                (&l_starts, Type::DATE_ARRAY),
+                (&l_doc, Type::TEXT_ARRAY),
+                (&status_row, Type::UUID),
+                (&REASON_CONFIRMED_DISTINCT_AT_ENROLMENT, Type::TEXT),
+                (&d_ids, Type::UUID_ARRAY),
+                (&d_a, Type::UUID_ARRAY),
+                (&d_b, Type::UUID_ARRAY),
+                (&d_basis, Type::TEXT_ARRAY),
+                (&se_ids, Type::UUID_ARRAY),
+                (&se_docs, Type::TEXT_ARRAY),
+                (&actor.account_id, Type::UUID),
+                (&request_id, Type::UUID),
+                (&a_actions, Type::TEXT_ARRAY),
+                (&a_types, Type::TEXT_ARRAY),
+                (&a_ids, Type::UUID_ARRAY),
+                (&a_reasons, Type::TEXT_ARRAY),
+                (&a_changes, Type::JSONB_ARRAY),
+            ],
+        )
+        .await;
+    if let Err(e) = &inserted
+        && is_school_number_conflict(e)
+    {
+        return Err(EnrolError::SchoolNumberTaken);
+    }
+    let rows = inserted?;
+    let school_number: String = rows[0].try_get(0)?;
 
     Ok(Enrolled { student_id, person_id: student_person, school_number, links: links_out, warnings })
 }
@@ -689,6 +882,238 @@ pub struct Record {
     pub status_since: NaiveDate,
     pub created_at: DateTime<Utc>,
     pub account: Option<AccountState>,
+}
+
+/// The student record with its current guardians, scheduled link changes and (for a teacher)
+/// reach flag, loaded in one statement so `GET /students/{id}` stays within its statement budget.
+#[derive(Clone, Debug)]
+pub struct RecordBundle {
+    pub record: Record,
+    pub guardians: Vec<crate::relationships::GuardianLinkView>,
+    pub scheduled: Vec<crate::relationships::ScheduledLinkChange>,
+    pub teacher_in_reach: bool,
+}
+
+fn opt_str(v: &Value, key: &str) -> Option<String> {
+    v.get(key).and_then(Value::as_str).map(str::to_string)
+}
+
+fn req_uuid(v: &Value, key: &str) -> Result<Uuid> {
+    v.get(key)
+        .and_then(Value::as_str)
+        .and_then(|s| Uuid::parse_str(s).ok())
+        .ok_or_else(|| Error::Data(format!("missing uuid `{key}`")))
+}
+
+fn opt_uuid(v: &Value, key: &str) -> Option<Uuid> {
+    v.get(key).and_then(Value::as_str).and_then(|s| Uuid::parse_str(s).ok())
+}
+
+fn req_date(v: &Value, key: &str) -> Result<NaiveDate> {
+    v.get(key)
+        .and_then(Value::as_str)
+        .and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok())
+        .ok_or_else(|| Error::Data(format!("missing date `{key}`")))
+}
+
+fn opt_date(v: &Value, key: &str) -> Option<NaiveDate> {
+    v.get(key).and_then(Value::as_str).and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok())
+}
+
+fn opt_ts(v: &Value, key: &str) -> Option<DateTime<Utc>> {
+    v.get(key).and_then(Value::as_str).and_then(|s| DateTime::parse_from_rfc3339(s).ok()).map(|d| d.with_timezone(&Utc))
+}
+
+fn stamp_from_json(v: &Value, at: &str, doc: &str, ar: &str, lat: &str) -> Option<crate::relationships::DeskStamp> {
+    Some(crate::relationships::DeskStamp {
+        verified_at: opt_ts(v, at)?,
+        document: opt_str(v, doc)?,
+        verified_by_name_ar: opt_str(v, ar),
+        verified_by_name_latin: opt_str(v, lat),
+    })
+}
+
+/// Loads a student's record, current guardians (with `app.reveal_contact_number` for holders of
+/// `contact_visibility`), scheduled link changes and teacher reach in one SQL statement.
+pub async fn get_bundle(
+    tx: &impl GenericClient,
+    student_id: Uuid,
+    on: NaiveDate,
+    include_guardians: bool,
+    include_scheduled: bool,
+    check_reach: bool,
+) -> Result<Option<RecordBundle>> {
+    let rows = tx
+        .query_typed(
+            "SELECT s.id, s.person_id, s.school_number, p.name_ar, p.name_latin, s.sex::text, s.date_of_birth, \
+                    s.adult_learner, s.status::text, s.status_since, s.created_at, m.id, m.status::text, \
+                    CASE WHEN $3 THEN coalesce(( \
+                        SELECT jsonb_agg(jsonb_build_object( \
+                            'link_id', l.id, 'guardian_id', g.id, 'person_id', g.person_id, \
+                            'name_ar', gp.name_ar, 'name_latin', gp.name_latin, 'relationship', l.relationship::text, \
+                            'priority', l.priority, 'receives_attendance', l.receives_attendance, \
+                            'can_see_charges', l.can_see_charges, 'is_payer', l.is_payer, 'starts_on', l.starts_on, \
+                            'may_contact', c.may_contact, 'email', gp.email::text, 'language', g.contact_language::text, \
+                            'number_id', n.contact_number_id, 'number_e164', n.number_e164, 'number_verified_at', n.verified_at, \
+                            'link_verified_at', l.verified_at, 'link_doc', l.verification_document::text, \
+                            'link_v_ar', lv.name_ar, 'link_v_lat', lv.name_latin, \
+                            'id_verified_at', g.identity_verified_at, 'id_doc', g.identity_verification_document::text, \
+                            'id_v_ar', gv.name_ar, 'id_v_lat', gv.name_latin \
+                        ) ORDER BY l.priority, l.starts_on, l.id) \
+                        FROM public.guardian_links l \
+                        JOIN public.guardians g ON g.school_id = l.school_id AND g.id = l.guardian_id \
+                        JOIN public.persons gp ON gp.school_id = g.school_id AND gp.id = g.person_id \
+                        CROSS JOIN LATERAL (SELECT \
+                            (SELECT app.current_actor_kind()) = 'user' \
+                            AND (SELECT app.current_actor_role()) NOT IN ('student', 'guardian') \
+                            AND 'contact_visibility' = ANY (coalesce((SELECT app.current_permissions()), ARRAY[]::text[])) \
+                            AS may_contact) c \
+                        LEFT JOIN LATERAL app.reveal_contact_number(g.person_id, $2) n ON true \
+                        LEFT JOIN LATERAL (SELECT vp.name_ar, vp.name_latin FROM public.memberships vm \
+                            JOIN public.persons vp ON vp.school_id = vm.school_id AND vp.id = vm.person_id \
+                            WHERE vm.school_id = l.school_id AND vm.id = l.verified_by) lv ON true \
+                        LEFT JOIN LATERAL (SELECT vp.name_ar, vp.name_latin FROM public.memberships vm \
+                            JOIN public.persons vp ON vp.school_id = vm.school_id AND vp.id = vm.person_id \
+                            WHERE vm.school_id = g.school_id AND vm.id = g.identity_verified_by) gv ON true \
+                        WHERE l.school_id = s.school_id AND l.student_id = s.id \
+                          AND l.starts_on <= $2 AND (l.ends_on IS NULL OR $2 < l.ends_on) \
+                    ), '[]'::jsonb) ELSE '[]'::jsonb END, \
+                    CASE WHEN $4 THEN coalesce(( \
+                        SELECT jsonb_agg(jsonb_build_object( \
+                            'guardian_id', l.guardian_id, 'student_id', l.student_id, \
+                            'pending_starts_on', px.starts_on, 'pending_rel', px.relationship::text, \
+                            'pending_prio', px.priority, 'pending_att', px.receives_attendance, \
+                            'pending_charges', px.can_see_charges, 'pending_payer', px.is_payer, \
+                            'cur_rel', l.relationship::text, 'cur_prio', l.priority, \
+                            'cur_att', l.receives_attendance, 'cur_charges', l.can_see_charges, \
+                            'cur_payer', l.is_payer, 'cur_ends_on', l.ends_on \
+                        ) ORDER BY l.student_id, l.guardian_id) \
+                        FROM public.guardian_links l \
+                        LEFT JOIN LATERAL ( \
+                            SELECT x.* FROM public.guardian_links x \
+                            WHERE x.school_id = l.school_id AND x.guardian_id = l.guardian_id AND x.student_id = l.student_id \
+                              AND x.starts_on > $2 AND (x.ends_on IS NULL OR x.ends_on > x.starts_on) \
+                            ORDER BY x.starts_on, x.id LIMIT 1) px ON true \
+                        WHERE l.school_id = s.school_id AND l.student_id = s.id \
+                          AND l.starts_on <= $2 AND (l.ends_on IS NULL OR $2 < l.ends_on) \
+                          AND (px.id IS NOT NULL OR l.ends_on IS NOT NULL) \
+                    ), '[]'::jsonb) ELSE '[]'::jsonb END, \
+                    ($5 AND EXISTS (SELECT 1 FROM app.student_ids_in_reach((SELECT app.current_membership_id()), $2) r WHERE r = s.id)) \
+               FROM public.students s \
+               JOIN public.persons p ON p.school_id = s.school_id AND p.id = s.person_id \
+               LEFT JOIN LATERAL ( \
+                    SELECT m.id, m.status FROM public.memberships m \
+                     WHERE m.school_id = s.school_id AND m.person_id = s.person_id AND m.role = 'student' \
+                     ORDER BY (m.status = 'ended'), m.created_at DESC LIMIT 1) m ON true \
+              WHERE s.school_id = (SELECT app.current_school_id()) AND s.id = $1",
+            &[
+                (&student_id, Type::UUID),
+                (&on, Type::DATE),
+                (&include_guardians, Type::BOOL),
+                (&include_scheduled, Type::BOOL),
+                (&check_reach, Type::BOOL),
+            ],
+        )
+        .await?;
+    let Some(r) = rows.first() else { return Ok(None) };
+    let sex: String = r.try_get(5)?;
+    let status: String = r.try_get(8)?;
+    let membership: Option<Uuid> = r.try_get(11)?;
+    let record = Record {
+        student_id: r.try_get(0)?,
+        person_id: r.try_get(1)?,
+        school_number: r.try_get(2)?,
+        name_ar: r.try_get(3)?,
+        name_latin: r.try_get(4)?,
+        sex: Sex::parse(&sex).ok_or_else(|| Error::Data(format!("unknown sex `{sex}`")))?,
+        date_of_birth: r.try_get(6)?,
+        adult_learner: r.try_get(7)?,
+        status: StudentStatus::parse(&status).ok_or_else(|| Error::Data(format!("unknown status `{status}`")))?,
+        status_since: r.try_get(9)?,
+        created_at: r.try_get(10)?,
+        account: match membership {
+            Some(membership_id) => Some(AccountState { membership_id, status: r.try_get(12)? }),
+            None => None,
+        },
+    };
+    let guardians_val: Value = r.try_get(13)?;
+    let mut guardians = Vec::new();
+    for item in guardians_val.as_array().into_iter().flatten() {
+        let may_contact = item.get("may_contact").and_then(Value::as_bool) == Some(true);
+        let contact = if may_contact {
+            let number = opt_uuid(item, "number_id").map(|contact_number_id| crate::numbers::RevealedNumber {
+                contact_number_id,
+                number_e164: opt_str(item, "number_e164").unwrap_or_default(),
+                verified_at: opt_ts(item, "number_verified_at"),
+            });
+            Some(crate::relationships::GuardianContact {
+                number,
+                email: opt_str(item, "email"),
+                language: opt_str(item, "language").unwrap_or_else(|| "ar".into()),
+            })
+        } else {
+            None
+        };
+        guardians.push(crate::relationships::GuardianLinkView {
+            link_id: req_uuid(item, "link_id")?,
+            guardian_id: req_uuid(item, "guardian_id")?,
+            person_id: req_uuid(item, "person_id")?,
+            name_ar: opt_str(item, "name_ar"),
+            name_latin: opt_str(item, "name_latin"),
+            relationship: opt_str(item, "relationship").unwrap_or_default(),
+            priority: item.get("priority").and_then(Value::as_i64).unwrap_or(1) as i16,
+            receives_attendance: item.get("receives_attendance").and_then(Value::as_bool).unwrap_or(false),
+            can_see_charges: item.get("can_see_charges").and_then(Value::as_bool).unwrap_or(false),
+            is_payer: item.get("is_payer").and_then(Value::as_bool).unwrap_or(false),
+            starts_on: req_date(item, "starts_on")?,
+            link_verification: stamp_from_json(item, "link_verified_at", "link_doc", "link_v_ar", "link_v_lat"),
+            identity_verification: stamp_from_json(item, "id_verified_at", "id_doc", "id_v_ar", "id_v_lat"),
+            contact,
+        });
+    }
+    let scheduled_val: Value = r.try_get(14)?;
+    let mut scheduled = Vec::new();
+    for item in scheduled_val.as_array().into_iter().flatten() {
+        let guardian_id = req_uuid(item, "guardian_id")?;
+        let sid = req_uuid(item, "student_id")?;
+        if let Some(effective_on) = opt_date(item, "pending_starts_on") {
+            let cur_rel = opt_str(item, "cur_rel").unwrap_or_default();
+            let pending_rel = opt_str(item, "pending_rel").filter(|v| *v != cur_rel);
+            let cur_prio = item.get("cur_prio").and_then(Value::as_i64).unwrap_or(1) as i16;
+            let pending_prio = item.get("pending_prio").and_then(Value::as_i64).map(|v| v as i16).filter(|v| *v != cur_prio);
+            let cur_att = item.get("cur_att").and_then(Value::as_bool).unwrap_or(false);
+            let pending_att = item.get("pending_att").and_then(Value::as_bool).filter(|v| *v != cur_att);
+            let cur_charges = item.get("cur_charges").and_then(Value::as_bool).unwrap_or(false);
+            let pending_charges = item.get("pending_charges").and_then(Value::as_bool).filter(|v| *v != cur_charges);
+            let cur_payer = item.get("cur_payer").and_then(Value::as_bool).unwrap_or(false);
+            let pending_payer = item.get("pending_payer").and_then(Value::as_bool).filter(|v| *v != cur_payer);
+            scheduled.push(crate::relationships::ScheduledLinkChange {
+                guardian_id,
+                student_id: sid,
+                effective_on,
+                ends: false,
+                relationship: pending_rel,
+                priority: pending_prio,
+                receives_attendance: pending_att,
+                can_see_charges: pending_charges,
+                is_payer: pending_payer,
+            });
+        } else if let Some(effective_on) = opt_date(item, "cur_ends_on") {
+            scheduled.push(crate::relationships::ScheduledLinkChange {
+                guardian_id,
+                student_id: sid,
+                effective_on,
+                ends: true,
+                relationship: None,
+                priority: None,
+                receives_attendance: None,
+                can_see_charges: None,
+                is_payer: None,
+            });
+        }
+    }
+    let teacher_in_reach: bool = r.try_get(15)?;
+    Ok(Some(RecordBundle { record, guardians, scheduled, teacher_in_reach }))
 }
 
 /// The student row with the person's names. `None` for an unknown id and for another school's

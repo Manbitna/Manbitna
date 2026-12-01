@@ -17,6 +17,7 @@ dependencies = [
  "seed",
  "serde_json",
  "sha2 0.10.9",
+ "tokens",
  "tokio",
  "tokio-postgres",
  "tower",

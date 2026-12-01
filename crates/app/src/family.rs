@@ -57,26 +57,60 @@ pub struct Child {
     pub attendance: bool,
     /// The relationship word's key and whether the link is the payer's.
     pub relationship: Option<LinkedChild>,
+    /// The child's group enrolments as `GroupEnrolmentSummary` JSON, read in the same statement.
+    pub groups: serde_json::Value,
     pub today: NaiveDate,
 }
 
-/// Loads the child page: the policy first, then the record. Nothing of an unlinked child is read.
+/// Link facts read once by `db::relationships::child_profile`, so `domain::can_with` decides every
+/// permission without extra round trips.
+struct ChildLinkSnapshot {
+    person_id: Uuid,
+    student_id: Uuid,
+    can_see_charges: bool,
+    receives_attendance: bool,
+}
+
+impl RelationshipProvider for ChildLinkSnapshot {
+    async fn guardian_can_view_child(&self, person_id: Uuid, student_id: Uuid, _on: NaiveDate) -> bool {
+        person_id == self.person_id && student_id == self.student_id
+    }
+    async fn guardian_can_see_charges(&self, person_id: Uuid, student_id: Uuid, _on: NaiveDate) -> bool {
+        person_id == self.person_id && student_id == self.student_id && self.can_see_charges
+    }
+    async fn guardian_receives_attendance(&self, person_id: Uuid, student_id: Uuid, _on: NaiveDate) -> bool {
+        person_id == self.person_id && student_id == self.student_id && self.receives_attendance
+    }
+}
+
+/// Loads the child page in one SQL statement: the link predicate and the child data together.
+/// Nothing of an unlinked child is returned (403).
 pub async fn load_child(req: &Request<'_>, student_id: Uuid) -> db::Result<Result<Child, Refusal>> {
-    let today = crate::students::today(req).await?;
-    if !allows(req, Action::ViewChild, student_id, today).await {
+    if req.actor.role != Role::Guardian {
         return Ok(Err(Refusal::Forbidden));
     }
-    let Some(record) = db::students::get(&req.tx, student_id).await? else {
-        return Ok(Err(Refusal::NotFound));
+    let today = crate::students::today(req).await?;
+    let Some(row) = db::relationships::child_profile(&req.tx, req.actor.person_id, student_id, today).await? else {
+        return Ok(Err(Refusal::Forbidden));
     };
-    let provider = Relationships::new(&req.tx);
-    let link = children(req, today).await?.into_iter().find(|c| c.student_id == student_id);
+    let snapshot = ChildLinkSnapshot {
+        person_id: req.actor.person_id,
+        student_id,
+        can_see_charges: row.link.is_payer || row.can_see_charges,
+        receives_attendance: row.receives_attendance,
+    };
+    let actor = domain::Actor::Member(member(&req.actor));
+    let resource = Resource::Student { school_id: req.actor.school_id, student_id };
+    if domain::can_with(&actor, Action::ViewChild, &resource, &snapshot, today).await != Decision::Allow {
+        return Ok(Err(Refusal::Forbidden));
+    }
     Ok(Ok(Child {
-        birth_sex: allows(req, Action::ViewStudentBirthSex, student_id, today).await,
-        statement: allows(req, Action::ViewChildCharges, student_id, today).await,
-        attendance: provider.guardian_receives_attendance(req.actor.person_id, student_id, today).await,
-        relationship: link,
-        record,
+        birth_sex: domain::can_with(&actor, Action::ViewStudentBirthSex, &resource, &snapshot, today).await == Decision::Allow,
+        statement: domain::can_with(&actor, Action::ViewChildCharges, &resource, &snapshot, today).await == Decision::Allow,
+        attendance: row.receives_attendance,
+        relationship: Some(row.link),
+        record: row.record,
+        groups: row.groups,
         today,
     }))
 }

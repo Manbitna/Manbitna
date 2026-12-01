@@ -206,6 +206,7 @@ mod tests {
             name_ar: "مدرسة".into(),
             name_latin: None,
             timezone: zone.into(),
+            today: NaiveDate::from_ymd_opt(2026, 9, 1).unwrap(),
             currency: "DZD".into(),
             currency_minor_units: 2,
             weekend_days: vec![5, 6],
