@@ -161,6 +161,14 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         .num("skip", 3)
         .num("students", 9)
         .num("guardians", 10)
+        // One-off changes and personal timetables (feature 003 US5, US6).
+        .str("note", "غياب المعلّم")
+        .str("label", "عطلة الشتاء")
+        .str("usual", "القاعة ١")
+        .num("scheduled", 12)
+        .num("changed", 1)
+        .num("cancelled", 3)
+        .str("room", "القاعة ٣")
         // The weekly timetable (feature 003 US4).
         .str("day", "الأحد")
         .str("teacher", "أمينة")
