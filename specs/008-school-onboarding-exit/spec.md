@@ -181,7 +181,9 @@ removes access after the window.
 **Demo workspaces**
 
 - **FR-004**: Operators MUST be able to create a demo workspace branded for a prospect, filled with
-  fictional data, resettable, with an expiry date.
+  fictional data, resettable, with an expiry date. It is a copy of feature 010's demo school with the
+  prospect's name and logo and a longer life (010 defines the demo school, copies and the demo
+  mailbox).
 - **FR-005**: Demo workspaces MUST be isolated from real schools and MUST NOT accept imports of
   real data.
 

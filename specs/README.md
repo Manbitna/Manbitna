@@ -18,6 +18,7 @@ These feature specs are the source of truth for what Manbitna does. They were co
 | 007 | [Teacher pay and month-end close](007-teacher-pay-month-close/spec.md) | Teacher pay; cover allowances; month-end output | 003, 004, 006 | 0 |
 | 008 | [School onboarding, demo, subscription and exit](008-school-onboarding-exit/spec.md) | A product other schools can buy; sales demo; ready for school two | all | 0 |
 | 009 | [Design system and brand](009-design-system/spec.md) | Brand, school palettes and typefaces, components for web and Android (added 2026-11-30, not in the original brief) | 001 | 0 |
+| 010 | [Demo school](010-demo-school/spec.md) | A fictional school anyone can try in one click, each visitor in their own copy; locally with one command and at a demo address (added 2026-12-01, founder request) | 001–003, then each feature adds its data | 0 |
 
 **Founding-school pilot** = 001–007, built on the 009 design system (its foundations and core components come first). **Ready for school two** = 008 plus the second-school checks
 in every feature's success criteria.
