@@ -17,6 +17,12 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  # The runner's disk is about 14 GB free: test binaries without full debug info and without
+  # incremental caches keep the target directory a fraction of its size (line numbers stay in
+  # panics and backtraces).
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  CARGO_PROFILE_TEST_DEBUG: line-tables-only
   # Throwaway database of the job (a service container on the runner; trust authentication, no
   # passwords, fictional fixture data only). The access suite creates a fresh database per test.
   DATABASE_URL_OWNER: postgres://manbitna_owner@localhost:5432/manbitna?sslmode=disable
@@ -38,6 +44,11 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
+      - name: free disk space (preinstalled SDKs this job never uses)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0 # tokens check compares with the catalog of the commit before the push
