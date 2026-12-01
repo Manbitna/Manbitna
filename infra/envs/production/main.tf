@@ -53,6 +53,23 @@ module "neon" {
   branch_name  = "main"
 }
 
+# The email records already exist (written by Resend's "Auto configure"); they are adopted, not created
+# twice. Ids from the infra-diagnose workflow (2026-12-01). A no-op once they are in the state.
+locals {
+  email_dns_record_ids = {
+    dkim  = "9c930f1cf94011a6a651f002c218e2fd"
+    send  = "c718fadbfe81f3bd5227f73ac4f6ce7a"
+    rsend = "7a3454945a11d856302e33c9bdeb774d"
+    dmarc = "fd27809d984edc580aaaab3cb28ca1d5"
+  }
+}
+
+import {
+  for_each = local.email_dns_record_ids
+  to       = module.cloudflare.cloudflare_dns_record.extra[each.key]
+  id       = "${var.cloudflare_zone_id}/${each.value}"
+}
+
 module "cloudflare" {
   source = "../../modules/cloudflare"
 

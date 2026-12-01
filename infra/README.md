@@ -204,26 +204,21 @@ apply).
 
 ### 4. Resend: domain verification and API key
 
-No provider exists for Resend; its DNS records go into OpenTofu.
+No provider exists for Resend; its DNS records are declared in OpenTofu.
 
-1. In Resend, Domains, Add Domain: `manbitna.com`. Choose the EU region if offered (data stays in the EU).
-2. Resend shows the records (SPF TXT, DKIM TXT or CNAME, a return-path MX, and optionally DMARC). Copy them
-   into `infra/envs/production/email.auto.tfvars` (create the file, commit it; the values are public DNS data):
+**Done (2026-12-01).** The domain `manbitna.com` was added in Resend (EU) and its records were written by
+Resend's "Auto configure" into the zone: DKIM (`resend._domainkey`, TXT), the sending records (`send` and
+`rsend`, CNAMEs) and a DMARC policy (`_dmarc`, `p=reject`, already present). Receiving is off (001 R5). The
+records are declared in `infra/envs/production/email.auto.tfvars` and adopted by the `import` blocks in
+`infra/envs/production/main.tf`, with ids listed by the `infra-diagnose` workflow. The first production
+apply imports them; nothing is created twice.
 
-   ```hcl
-   email_dns_records = {
-     dkim = { type = "TXT", name = "resend._domainkey", content = "<value from Resend>" }
-     spf  = { type = "TXT", name = "send", content = "<value from Resend>" }
-     mx   = { type = "MX", name = "send", content = "<value from Resend>", priority = 10 }
-     dmarc = { type = "TXT", name = "_dmarc", content = "v=DMARC1; p=none;" }
-   }
-   ```
+**Changing them later.** Edit `email.auto.tfvars`, never the dashboard or Resend's "Auto configure". If
+Resend asks for new records, add them there and apply production.
 
-   Use the names and values exactly as Resend shows them (relative to `manbitna.com`).
-3. Apply production (plan, read, apply). Back in Resend, press Verify. DNS can take minutes.
-4. Create an API key in Resend (sending access, restricted to `manbitna.com`) and store it as the secret
-   `EMAIL_API_KEY`. Re-run the `infra` workflow for staging and production so the Worker gets it.
-5. Tighten DMARC (`p=quarantine`) once sending works, as a code change.
+**API key.** In Resend, API Keys, create a key with "Sending access" restricted to `manbitna.com`. Store it
+as the repository secret `EMAIL_API_KEY` (until then it is `unset` and no email leaves). Then run the `infra`
+workflow for staging and for production, so each Worker receives it.
 
 ### 5. Google Play Console listing
 
