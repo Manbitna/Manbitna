@@ -6,7 +6,7 @@
       "name": "School workspace, sign-in and roles",
       "phase": "Build",
       "pilot": true,
-      "note": "Web done, role menu included; staging checks wait for the accounts"
+      "note": "Web done, role menu included; infrastructure bootstrapped (state bucket, CI token); staging next"
     },
     {
       "num": "009",
@@ -70,7 +70,7 @@
       "name": "Demo school",
       "phase": "Build",
       "pilot": false,
-      "note": "Entrance, one copy per visitor, start over and erasure built; merging and checking now"
+      "note": "Entrance, one copy per visitor, start over and erasure built and merged; final checks running; Docker command next"
     },
     {
       "num": "008",
@@ -82,23 +82,24 @@
     }
   ],
   "now": [
-    "Merging and checking the demo school's first build (010 stories 1 and 2)",
-    "You: re-run infra-bootstrap (the permission fix is on main)"
+    "Final checks on the demo school's first build, then main",
+    "Next: the one-command Docker demo (010 story 3) and the demo mailbox (story 4)",
+    "You: delete the temporary Cloudflare token and its secret, then set INFRA_READY = true"
   ],
   "recent": [
-    "Infra bootstrap: first run stopped on an unknown permission name; fixed",
+    "Infrastructure bootstrapped: state bucket, CI token and secrets; state locking verified",
+    "Found and fixed: regenerating the demo template would have cancelled sessions in every visitor's copy",
+    "Demo school (010): entrance, one copy per visitor, start over, erasure after 7 days",
     "Role menu on every page: side bar on desktop, tab bar on phones (001 FR-012)",
-    "003: one-off changes, holidays and each person's own timetable (stories 5 and 6)",
-    "Decided: no inbound mail for now; Resend sends from no-reply@manbitna.com",
-    "One-click infra bootstrap workflow, so no laptop tools are needed"
+    "003: one-off changes, holidays and each person's own timetable (stories 5 and 6)"
   ],
   "waiting_on_you": [
-    "Re-run infra-bootstrap, then delete the temporary Cloudflare token and set INFRA_READY",
+    "Delete the temporary Cloudflare token and the CLOUDFLARE_BOOTSTRAP_TOKEN secret, then set the variable INFRA_READY = true",
+    "Paste the list of 'permission groups that could carry the registrar settings' from the bootstrap run's summary",
     "Check manbitna.com's auto-renew, transfer lock and privacy are on (Cloudflare dashboard)",
     "Resend's DNS records for manbitna.com (paste them here; they are public)",
     "Network access to the Android SDK (dl.google.com) for the Android app",
     "Manbitna's own typeface, before the final logo files",
-    "Search: should أ إ آ ا all match each other (hamza)?",
-    "Back-dating in the timetable and groups: allowed or not?"
+    "Search: should أ إ آ ا all match each other (hamza)? Back-dating in timetable and groups: allowed?"
   ]
 }
