@@ -17,6 +17,18 @@ impl Form {
         )
     }
 
+    /// The fields whose names start with `prefix`, renamed without it. A page with several forms of
+    /// one kind gives each form's fields a prefix of their own (`year-new_label`), so the ids on the
+    /// page stay unique; the handler reads its form back under the plain names.
+    pub fn scoped(&self, prefix: &str) -> Form {
+        Form(
+            self.0
+                .iter()
+                .filter_map(|(k, v)| k.strip_prefix(prefix).map(|name| (name.to_string(), v.clone())))
+                .collect(),
+        )
+    }
+
     /// The first value of `name`.
     pub fn get(&self, name: &str) -> Option<&str> {
         self.0.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str())
@@ -61,6 +73,17 @@ mod tests {
         assert_eq!(form.optional("blank"), None);
         assert_eq!(form.optional("missing"), None);
         assert_eq!(form.get("missing"), None);
+    }
+
+    #[test]
+    fn a_scoped_form_keeps_only_its_own_fields_under_their_plain_names() {
+        let form = Form::parse(b"year-new_label=2026&year-new_starts_on=2026-09-01&year-7_label=other&label=bare");
+        let new = form.scoped("year-new_");
+        assert_eq!(new.get("label"), Some("2026"));
+        assert_eq!(new.get("starts_on"), Some("2026-09-01"));
+        assert_eq!(new.get("year-7_label"), None);
+        assert_eq!(form.scoped("year-7_").text("label"), "other");
+        assert_eq!(form.scoped("nothing_").get("label"), None);
     }
 
     #[test]

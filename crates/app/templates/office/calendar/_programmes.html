@@ -1,0 +1,33 @@
+{# Programmes (feature 003 US1; FR-002): a name and the days it teaches. None ticked means the
+   school's default days (every day except the weekend); an explicit set may include weekend days.
+   A disabled programme is marked and takes no new groups. #}
+{% import "components/feedback.html" as fb %}
+{% import "components/content.html" as content %}
+{% import "office/calendar/_forms.html" as forms %}
+<section class="stack" aria-labelledby="programmes-h">
+  <h2 class="t-heading" id="programmes-h">{{ tr.t("calendar-tab-programmes") }}</h2>
+  {% if programmes.is_empty() %}{{ fb::empty(tr.t("sched-empty-programmes"), "", "", "", "book-open") }}{% endif %}
+  <ul class="sched-rows">
+    {% for p in programmes %}
+    <li class="sched-row" data-testid="programme" data-enabled="{% if p.enabled %}true{% else %}false{% endif %}">
+      <div class="sched-row-main">
+        <span class="row-primary">{{ p.name }}</span>
+        <span class="row-secondary" data-testid="programme-days">{{ p.days }}{% if p.default_days %} · {{ tr.t("calendar-programme-default") }}{% endif %}</span>
+      </div>
+      {% if !p.enabled %}{{ content::status("neutral", tr.t("calendar-programme-disabled")) }}{% endif %}
+      {% if manage %}
+      <details class="sched-edit"{% if p.edit.open %} open{% endif %}>
+        <summary class="t-small">{{ tr.t("action-edit") }}</summary>
+        {% call forms::programme_form(p.edit, tr, day_options, tr.t("action-save"), true) %}{% endcall %}
+      </details>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% if manage %}
+  <section class="stack" aria-labelledby="programme-add-h">
+    <h3 class="t-title" id="programme-add-h">{{ tr.t("calendar-programme-add") }}</h3>
+    {% call forms::programme_form(new_programme, tr, day_options, tr.t("action-add"), false) %}{% endcall %}
+  </section>
+  {% endif %}
+</section>

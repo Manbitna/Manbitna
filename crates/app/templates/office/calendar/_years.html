@@ -1,0 +1,49 @@
+{# Academic years and their terms (feature 003 US1; FR-001). A year is a card with its range, its
+   terms as rows, an edit disclosure and a form to add a term; a form that was refused is open. #}
+{% import "components/feedback.html" as fb %}
+{% import "office/calendar/_forms.html" as forms %}
+<section class="stack" aria-labelledby="years-h">
+  <h2 class="t-heading" id="years-h">{{ tr.t("calendar-tab-years") }}</h2>
+  {% if years.is_empty() %}{{ fb::empty(tr.t("sched-empty-years"), "", "", "", "calendar-days") }}{% endif %}
+  {% for y in years %}
+  <article class="sched-item stack" data-testid="year">
+    <header class="sched-head">
+      <h3 class="t-title">{{ y.label }}</h3>
+      <p class="t-small sched-range">{{ y.range }}</p>
+    </header>
+    {% if manage %}
+    <details class="sched-edit"{% if y.edit.open %} open{% endif %}>
+      <summary class="t-small">{{ tr.t("action-edit") }}</summary>
+      {% call forms::range_form(y.edit, date_cfg, tr, tr.t("action-save")) %}{% endcall %}
+    </details>
+    {% endif %}
+    <h4 class="t-caption">{{ tr.t("calendar-terms") }}</h4>
+    {% if y.terms.is_empty() %}<p class="t-small">{{ tr.t("sched-empty-terms") }}</p>{% endif %}
+    <ul class="sched-rows">
+      {% for t in y.terms %}
+      <li class="sched-row" data-testid="term">
+        <div class="sched-row-main"><span class="row-primary">{{ t.label }}</span><span class="row-secondary sched-range">{{ t.range }}</span></div>
+        {% if manage %}
+        <details class="sched-edit"{% if t.edit.open %} open{% endif %}>
+          <summary class="t-small">{{ tr.t("action-edit") }}</summary>
+          {% call forms::range_form(t.edit, date_cfg, tr, tr.t("action-save")) %}{% endcall %}
+        </details>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% if manage %}
+    <details class="sched-edit"{% if y.add_term.open %} open{% endif %}>
+      <summary class="t-small">{{ tr.t("calendar-term-add") }}</summary>
+      {% call forms::range_form(y.add_term, date_cfg, tr, tr.t("action-add")) %}{% endcall %}
+    </details>
+    {% endif %}
+  </article>
+  {% endfor %}
+  {% if manage %}
+  <section class="stack" aria-labelledby="year-add-h">
+    <h3 class="t-title" id="year-add-h">{{ tr.t("calendar-year-add") }}</h3>
+    {% call forms::range_form(new_year, date_cfg, tr, tr.t("action-add")) %}{% endcall %}
+  </section>
+  {% endif %}
+</section>

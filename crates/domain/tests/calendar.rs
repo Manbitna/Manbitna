@@ -211,3 +211,47 @@ fn iso_weekdays_match_the_database_numbers() {
     assert_eq!(iso_weekday(d(2026, 12, 6)), 7);
     assert_eq!(iso_weekday(d(2026, 12, 7)), 1);
 }
+
+// ---------------------------------------------------------------------------------------------
+// Input rules of the calendar forms (US1)
+
+#[test]
+fn a_label_is_trimmed_collapsed_and_bounded() {
+    assert_eq!(label("  2026/2027 "), Ok("2026/2027".to_string()));
+    assert_eq!(label("الفصل   الأول"), Ok("الفصل الأول".to_string()));
+    assert_eq!(label("   "), Err("validation-required"));
+    assert_eq!(label(&"ا".repeat(LABEL_MAX)), Ok("ا".repeat(LABEL_MAX)));
+    assert_eq!(label(&"ا".repeat(LABEL_MAX + 1)), Err("validation-too-long"));
+}
+
+#[test]
+fn a_date_is_read_as_iso_and_blank_or_nonsense_is_refused() {
+    assert_eq!(parse_date("2027-03-10"), Ok(d(2027, 3, 10)));
+    assert_eq!(parse_date(" 2027-03-10 "), Ok(d(2027, 3, 10)));
+    assert_eq!(parse_date(""), Err("validation-required"));
+    assert_eq!(parse_date("10/03/2027"), Err("calendar-error-date-invalid"));
+    assert_eq!(parse_date("2027-02-30"), Err("calendar-error-date-invalid"));
+}
+
+#[test]
+fn a_range_covers_at_least_one_day_and_nests_inside_another() {
+    assert_eq!(check_range(d(2027, 3, 10), d(2027, 3, 15)), Ok(()));
+    assert_eq!(check_range(d(2027, 3, 10), d(2027, 3, 11)), Ok(()), "one day");
+    assert_eq!(check_range(d(2027, 3, 10), d(2027, 3, 10)), Err("calendar-error-range-order"));
+    assert_eq!(check_range(d(2027, 3, 10), d(2027, 3, 1)), Err("calendar-error-range-order"));
+    let (year_from, year_to) = (d(2026, 9, 1), d(2027, 7, 1));
+    assert!(range_inside(d(2026, 9, 1), d(2026, 12, 20), year_from, year_to));
+    assert!(range_inside(d(2027, 1, 5), year_to, year_from, year_to), "touching the end is inside");
+    assert!(!range_inside(d(2026, 8, 31), d(2026, 12, 20), year_from, year_to));
+    assert!(!range_inside(d(2027, 1, 5), d(2027, 7, 2), year_from, year_to));
+}
+
+#[test]
+fn programme_days_none_ticked_is_the_school_default() {
+    assert_eq!(parse_teaching_days(&[]), Ok(None));
+    assert_eq!(parse_teaching_days(&["6", "1"]), Ok(Some(vec![1, 6])));
+    assert_eq!(parse_teaching_days(&["3", "3", "6"]), Ok(Some(vec![3, 6])));
+    for bad in [["0"], ["8"], ["x"], [""]] {
+        assert_eq!(parse_teaching_days(&bad), Err("calendar-error-days-invalid"), "{bad:?}");
+    }
+}

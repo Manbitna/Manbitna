@@ -1,0 +1,55 @@
+{# Form bodies shared by the calendar tabs (feature 003 US1). `f` is a
+   `web::office::calendar::FormState`: its fields are named `{prefix}_{field}`, so the ids of the
+   page stay unique. `cfg` is the date picker's `ui_forms::DateCfg`. Dates are asked as the first
+   and the last covered day ("حتى"); the handler stores the exclusive end. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/choices.html" as choices %}
+{% import "components/actions.html" as actions %}
+{% import "components/date.html" as dates %}
+
+{# A label and a range: a year, a term. #}
+{% macro range_form(f, cfg, tr, submit) %}
+<form method="post" action="{{ f.action }}" class="stack" novalidate>
+  {% call inputs::field(f.name("label"), tr.t("calendar-label"), "text", f.v("label"), "", f.e("label"), true) %}{% endcall %}
+  {% call dates::date(f.name("starts_on"), tr.t("calendar-first-day"), cfg, f.v("starts_on"), false, "", "", f.e("starts_on"), true) %}{% endcall %}
+  {% call dates::date(f.name("ends_on"), tr.t("calendar-last-day"), cfg, f.v("ends_on"), false, "", "", f.e("ends_on"), true) %}{% endcall %}
+  {% call actions::button(submit, "primary", "submit") %}{% endcall %}
+</form>
+{% endmacro %}
+
+{# A holiday or a closure. #}
+{% macro exception_form(f, cfg, tr, kinds, programmes, submit) %}
+<form method="post" action="{{ f.action }}" class="stack" novalidate>
+  {% call inputs::select(f.name("kind"), tr.t("calendar-exception-kind"), kinds, f.v("kind"), "", f.e("kind"), true) %}{% endcall %}
+  {% call inputs::field(f.name("label"), tr.t("calendar-label"), "text", f.v("label"), "", f.e("label"), true) %}{% endcall %}
+  {% call dates::date(f.name("starts_on"), tr.t("calendar-first-day"), cfg, f.v("starts_on"), false, "", "", f.e("starts_on"), true) %}{% endcall %}
+  {% call dates::date(f.name("ends_on"), tr.t("calendar-last-day"), cfg, f.v("ends_on"), false, "", "", f.e("ends_on"), true) %}{% endcall %}
+  {% call inputs::select(f.name("programme_id"), tr.t("calendar-exception-programme"), programmes, f.v("programme_id"), "", f.e("programme_id")) %}{% endcall %}
+  {% call actions::button(submit, "primary", "submit") %}{% endcall %}
+</form>
+{% endmacro %}
+
+{# A programme: a name, its teaching days (none ticked: the school's default days) and, when it
+   exists, whether it is enabled. #}
+{% macro programme_form(f, tr, days, submit, existing) %}
+<form method="post" action="{{ f.action }}" class="stack" novalidate>
+  {% call inputs::field(f.name("name"), tr.t("calendar-programme-name"), "text", f.v("name"), "", f.e("name"), true) %}{% endcall %}
+  <fieldset class="sched-days">
+    <legend class="field-label">{{ tr.t("calendar-programme-days") }}</legend>
+    <p class="t-small">{{ tr.t("calendar-programme-days-help") }}</p>
+    {% for d in days %}{% call choices::checkbox(f.name("days"), d.label, f.has("days", d.value), false, false, "", d.value, "") %}{% endcall %}{% endfor %}
+    {% if !f.e("days").is_empty() %}{% call inputs::field_message(f.name("days_err"), "error", f.e("days")) %}{% endcall %}{% endif %}
+  </fieldset>
+  {% if existing %}{% call choices::checkbox(f.name("enabled"), tr.t("calendar-programme-enabled"), f.on("enabled"), false, false, "", "1", tr.t("calendar-programme-enabled-help")) %}{% endcall %}{% endif %}
+  {% call actions::button(submit, "primary", "submit") %}{% endcall %}
+</form>
+{% endmacro %}
+
+{# A room: a name and, when the school has campuses, its campus. #}
+{% macro room_form(f, tr, campuses, has_campuses, submit) %}
+<form method="post" action="{{ f.action }}" class="stack" novalidate>
+  {% call inputs::field(f.name("name"), tr.t("calendar-room-name"), "text", f.v("name"), "", f.e("name"), true) %}{% endcall %}
+  {% if has_campuses %}{% call inputs::select(f.name("campus_id"), tr.t("calendar-room-campus"), campuses, f.v("campus_id"), "", f.e("campus_id")) %}{% endcall %}{% endif %}
+  {% call actions::button(submit, "primary", "submit") %}{% endcall %}
+</form>
+{% endmacro %}

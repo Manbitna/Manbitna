@@ -19,6 +19,7 @@
 //! The rows are written as `manbitna_owner`. Row-level security is forced on the owner too, so each
 //! school's transaction sets that school's context first, as the application would.
 
+pub mod scheduling;
 pub mod students;
 
 use base64::Engine as _;
@@ -124,8 +125,26 @@ struct MembershipRow {
     status: &'static str,
 }
 
+/// Which step groups to leave out. `skip` names them as `--skip` does (`scheduling`).
+#[derive(Clone, Debug, Default)]
+pub struct Options {
+    pub skip: Vec<String>,
+}
+
+impl Options {
+    fn skips(&self, step: &str) -> bool {
+        self.skip.iter().any(|s| s == step)
+    }
+}
+
 /// Loads the fixtures. Returns false when they were already there.
 pub async fn fixtures(client: &mut Client) -> Result<bool> {
+    fixtures_with(client, &Options::default()).await
+}
+
+/// Loads the fixtures except the step groups in `options.skip`. Returns false when they were
+/// already there.
+pub async fn fixtures_with(client: &mut Client, options: &Options) -> Result<bool> {
     let present = client
         .query_one(
             "SELECT EXISTS (SELECT FROM public.schools WHERE slug = 'sidr')",
@@ -224,6 +243,10 @@ pub async fn fixtures(client: &mut Client) -> Result<bool> {
 
     // Feature 002: the students and families of both schools.
     students::load(client).await?;
+    // Feature 003: the calendar, and later staff, groups and the timetable.
+    if !options.skips(scheduling::STEP) {
+        scheduling::load(client).await?;
+    }
     Ok(true)
 }
 

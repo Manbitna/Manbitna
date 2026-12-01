@@ -33,6 +33,7 @@ pub mod account;
 pub mod api;
 pub mod assets;
 pub mod auth;
+pub mod calendar;
 pub mod code;
 pub mod family;
 pub mod forms;

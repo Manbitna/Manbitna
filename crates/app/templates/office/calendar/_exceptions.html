@@ -1,0 +1,38 @@
+{# Holidays and closures, as drafts (feature 003 US1; FR-001, FR-014). A draft is marked مسودة and can
+   be changed or discarded (with a reason, 009 #35). Publishing it is the drafts-to-publish page's
+   (US5), so no publish button is here. #}
+{% import "components/feedback.html" as fb %}
+{% import "components/content.html" as content %}
+{% import "components/actions.html" as actions %}
+{% import "office/calendar/_forms.html" as forms %}
+<section class="stack" aria-labelledby="exceptions-h">
+  <h2 class="t-heading" id="exceptions-h">{{ tr.t("calendar-tab-exceptions") }}</h2>
+  <p class="t-small">{{ tr.t("calendar-exceptions-help") }}</p>
+  {% if exceptions.is_empty() %}{{ fb::empty(tr.t("sched-empty-exceptions"), "", "", "", "calendar-days") }}{% endif %}
+  <ul class="sched-rows">
+    {% for e in exceptions %}
+    <li class="sched-row" data-testid="exception" data-status="{% if e.draft %}draft{% else %}published{% endif %}">
+      <div class="sched-row-main">
+        <span class="row-primary">{{ e.label }}</span>
+        <span class="row-secondary sched-range">{{ e.range }}</span>
+        <span class="row-secondary">{{ e.kind }} · {{ e.programme }}</span>
+      </div>
+      {% if e.draft %}{{ content::status("neutral", e.status_label) }}{% else %}{{ content::status("present", e.status_label) }}{% endif %}
+      {% if let Some(edit) = e.edit %}
+      <details class="sched-edit"{% if edit.open %} open{% endif %}>
+        <summary class="t-small">{{ tr.t("action-edit") }}</summary>
+        {% call forms::exception_form(edit, date_cfg, tr, kinds, programme_choices, tr.t("action-save")) %}{% endcall %}
+        {{ fb::dialog_open(e.discard_id, tr.t("calendar-exception-discard")) }}
+        {{ fb::dialog(e.discard_id, tr.t("calendar-exception-discard-title"), tr.t("calendar-exception-discard-body"), tr.t("calendar-exception-discard"), tr.t("action-cancel"), e.discard_action, true, tr.t("field-reason-required"), tr.t("sched-reason-hint"), true) }}
+      </details>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% if manage %}
+  <section class="stack" aria-labelledby="exception-add-h">
+    <h3 class="t-title" id="exception-add-h">{{ tr.t("calendar-exception-add") }}</h3>
+    {% call forms::exception_form(new_exception, date_cfg, tr, kinds, programme_choices, tr.t("calendar-exception-draft")) %}{% endcall %}
+  </section>
+  {% endif %}
+</section>

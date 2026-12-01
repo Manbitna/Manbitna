@@ -328,9 +328,50 @@ pub enum ProblemCode {
     FileTooLarge,
     NotFound,
     Internal,
+    // Feature 003 (contracts/openapi.yaml, schema `Problem`).
+    EffectiveDateInPast,
+    SlotClash,
+    TeacherNotAssigned,
+    OutsideTeachingDays,
+    StaleRevision,
+    TimetableStale,
+    CapacityExceeded,
+    GroupInUse,
+    SessionNotEditable,
+    SessionHasMarks,
+    TermHasTaughtSessions,
+    TeacherInactive,
+    DraftExists,
+    NotADraft,
+    TimetableStarted,
+    TimetableOverlap,
+    EnrolmentOverlap,
+    PublicationBlocked,
 }
 
 impl ProblemCode {
+    /// The codes feature 003 adds: stable machine codes with a Fluent title each.
+    pub const FEATURE_003: [ProblemCode; 18] = [
+        ProblemCode::EffectiveDateInPast,
+        ProblemCode::SlotClash,
+        ProblemCode::TeacherNotAssigned,
+        ProblemCode::OutsideTeachingDays,
+        ProblemCode::StaleRevision,
+        ProblemCode::TimetableStale,
+        ProblemCode::CapacityExceeded,
+        ProblemCode::GroupInUse,
+        ProblemCode::SessionNotEditable,
+        ProblemCode::SessionHasMarks,
+        ProblemCode::TermHasTaughtSessions,
+        ProblemCode::TeacherInactive,
+        ProblemCode::DraftExists,
+        ProblemCode::NotADraft,
+        ProblemCode::TimetableStarted,
+        ProblemCode::TimetableOverlap,
+        ProblemCode::EnrolmentOverlap,
+        ProblemCode::PublicationBlocked,
+    ];
+
     /// The `code` of the JSON body.
     pub fn as_str(self) -> &'static str {
         match self {
@@ -348,6 +389,24 @@ impl ProblemCode {
             ProblemCode::FileTooLarge => "file_too_large",
             ProblemCode::NotFound => "not_found",
             ProblemCode::Internal => "internal_error",
+            ProblemCode::EffectiveDateInPast => "effective_date_in_past",
+            ProblemCode::SlotClash => "slot_clash",
+            ProblemCode::TeacherNotAssigned => "teacher_not_assigned",
+            ProblemCode::OutsideTeachingDays => "outside_teaching_days",
+            ProblemCode::StaleRevision => "stale_revision",
+            ProblemCode::TimetableStale => "timetable_stale",
+            ProblemCode::CapacityExceeded => "capacity_exceeded",
+            ProblemCode::GroupInUse => "group_in_use",
+            ProblemCode::SessionNotEditable => "session_not_editable",
+            ProblemCode::SessionHasMarks => "session_has_marks",
+            ProblemCode::TermHasTaughtSessions => "term_has_taught_sessions",
+            ProblemCode::TeacherInactive => "teacher_inactive",
+            ProblemCode::DraftExists => "draft_exists",
+            ProblemCode::NotADraft => "not_a_draft",
+            ProblemCode::TimetableStarted => "timetable_started",
+            ProblemCode::TimetableOverlap => "timetable_overlap",
+            ProblemCode::EnrolmentOverlap => "enrolment_overlap",
+            ProblemCode::PublicationBlocked => "publication_blocked",
         }
     }
 
@@ -367,6 +426,24 @@ impl ProblemCode {
             ProblemCode::FileTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             ProblemCode::NotFound => StatusCode::NOT_FOUND,
             ProblemCode::Internal => StatusCode::INTERNAL_SERVER_ERROR,
+            ProblemCode::EffectiveDateInPast => StatusCode::UNPROCESSABLE_ENTITY,
+            ProblemCode::SlotClash => StatusCode::CONFLICT,
+            ProblemCode::TeacherNotAssigned => StatusCode::CONFLICT,
+            ProblemCode::OutsideTeachingDays => StatusCode::CONFLICT,
+            ProblemCode::StaleRevision => StatusCode::CONFLICT,
+            ProblemCode::TimetableStale => StatusCode::CONFLICT,
+            ProblemCode::CapacityExceeded => StatusCode::CONFLICT,
+            ProblemCode::GroupInUse => StatusCode::CONFLICT,
+            ProblemCode::SessionNotEditable => StatusCode::CONFLICT,
+            ProblemCode::SessionHasMarks => StatusCode::CONFLICT,
+            ProblemCode::TermHasTaughtSessions => StatusCode::CONFLICT,
+            ProblemCode::TeacherInactive => StatusCode::CONFLICT,
+            ProblemCode::DraftExists => StatusCode::CONFLICT,
+            ProblemCode::NotADraft => StatusCode::CONFLICT,
+            ProblemCode::TimetableStarted => StatusCode::CONFLICT,
+            ProblemCode::TimetableOverlap => StatusCode::CONFLICT,
+            ProblemCode::EnrolmentOverlap => StatusCode::CONFLICT,
+            ProblemCode::PublicationBlocked => StatusCode::UNPROCESSABLE_ENTITY,
         }
     }
 
@@ -387,6 +464,24 @@ impl ProblemCode {
             ProblemCode::FileTooLarge => "problem-file-too-large",
             ProblemCode::NotFound => "not-found-title",
             ProblemCode::Internal => "server-error-title",
+            ProblemCode::EffectiveDateInPast => "problem-effective-date-in-past",
+            ProblemCode::SlotClash => "problem-slot-clash",
+            ProblemCode::TeacherNotAssigned => "problem-teacher-not-assigned",
+            ProblemCode::OutsideTeachingDays => "problem-outside-teaching-days",
+            ProblemCode::StaleRevision => "problem-stale-revision",
+            ProblemCode::TimetableStale => "problem-timetable-stale",
+            ProblemCode::CapacityExceeded => "problem-capacity-exceeded",
+            ProblemCode::GroupInUse => "problem-group-in-use",
+            ProblemCode::SessionNotEditable => "problem-session-not-editable",
+            ProblemCode::SessionHasMarks => "problem-session-has-marks",
+            ProblemCode::TermHasTaughtSessions => "problem-term-has-taught-sessions",
+            ProblemCode::TeacherInactive => "problem-teacher-inactive",
+            ProblemCode::DraftExists => "problem-draft-exists",
+            ProblemCode::NotADraft => "problem-not-a-draft",
+            ProblemCode::TimetableStarted => "problem-timetable-started",
+            ProblemCode::TimetableOverlap => "problem-timetable-overlap",
+            ProblemCode::EnrolmentOverlap => "problem-enrolment-overlap",
+            ProblemCode::PublicationBlocked => "problem-publication-blocked",
         }
     }
 
@@ -399,6 +494,9 @@ impl ProblemCode {
             }
             ProblemCode::InvitationUnavailable => ("invitation-gone-title", "invitation-gone-body"),
             ProblemCode::RateLimited => ("rate-limited-title", "rate-limited-body"),
+            ProblemCode::Internal => ("server-error-title", "server-error-body"),
+            // A refusal of the timetable: its own title over a shared hint, never the generic error.
+            code if ProblemCode::FEATURE_003.contains(&code) => (code.title_key(), "problem-page-body"),
             _ => ("server-error-title", "server-error-body"),
         }
     }
@@ -418,6 +516,10 @@ pub struct Problem {
     pub errors: BTreeMap<String, String>,
     /// For `rate_limited`: seconds to wait.
     pub retry_after: Option<u32>,
+    /// For `slot_clash`: what is already booked (openapi `Clash` objects).
+    pub clashes: Vec<serde_json::Value>,
+    /// For `capacity_exceeded`: whether repeating the call with a reason is allowed.
+    pub can_override: bool,
 }
 
 impl Problem {
@@ -430,6 +532,8 @@ impl Problem {
             size: None,
             errors: BTreeMap::new(),
             retry_after: None,
+            clashes: Vec::new(),
+            can_override: false,
         }
     }
 
@@ -461,6 +565,12 @@ impl Problem {
         }
         if !self.errors.is_empty() {
             body["errors"] = serde_json::json!(self.errors);
+        }
+        if !self.clashes.is_empty() {
+            body["clashes"] = serde_json::json!(self.clashes);
+        }
+        if self.can_override {
+            body["can_override"] = true.into();
         }
         body
     }
@@ -740,7 +850,10 @@ mod tests {
             ProblemCode::LastManager,
             ProblemCode::NotFound,
             ProblemCode::Internal,
-        ] {
+        ]
+        .into_iter()
+        .chain(ProblemCode::FEATURE_003)
+        {
             assert_ne!(tr.t(code.title_key()), code.title_key(), "{code:?}");
             let (t, b) = code.page_keys();
             assert_ne!(tr.t(t), t);
@@ -749,5 +862,45 @@ mod tests {
         let mut p = Problem::new(ProblemCode::FileTooLarge, Surface::Api, tr);
         p.size = Some("512 KB".into());
         assert!(p.title().contains("512 KB"));
+    }
+
+    #[test]
+    fn the_003_codes_have_stable_names_statuses_and_extras() {
+        let tr = Translator::new(Lang::Ar, DigitSystem::Latn);
+        let expected = [
+            (ProblemCode::EffectiveDateInPast, "effective_date_in_past", 422),
+            (ProblemCode::SlotClash, "slot_clash", 409),
+            (ProblemCode::TeacherNotAssigned, "teacher_not_assigned", 409),
+            (ProblemCode::OutsideTeachingDays, "outside_teaching_days", 409),
+            (ProblemCode::StaleRevision, "stale_revision", 409),
+            (ProblemCode::TimetableStale, "timetable_stale", 409),
+            (ProblemCode::CapacityExceeded, "capacity_exceeded", 409),
+            (ProblemCode::GroupInUse, "group_in_use", 409),
+            (ProblemCode::SessionNotEditable, "session_not_editable", 409),
+            (ProblemCode::SessionHasMarks, "session_has_marks", 409),
+            (ProblemCode::TermHasTaughtSessions, "term_has_taught_sessions", 409),
+            (ProblemCode::TeacherInactive, "teacher_inactive", 409),
+            (ProblemCode::DraftExists, "draft_exists", 409),
+            (ProblemCode::NotADraft, "not_a_draft", 409),
+            (ProblemCode::TimetableStarted, "timetable_started", 409),
+            (ProblemCode::TimetableOverlap, "timetable_overlap", 409),
+            (ProblemCode::EnrolmentOverlap, "enrolment_overlap", 409),
+            (ProblemCode::PublicationBlocked, "publication_blocked", 422),
+        ];
+        assert_eq!(expected.len(), ProblemCode::FEATURE_003.len());
+        for (code, name, status) in expected {
+            assert!(ProblemCode::FEATURE_003.contains(&code), "{code:?}");
+            assert_eq!(code.as_str(), name);
+            assert_eq!(code.status().as_u16(), status, "{name}");
+        }
+        // A clash names what is booked; a capacity refusal says it can be overridden.
+        let mut p = Problem::new(ProblemCode::SlotClash, Surface::Api, tr);
+        p.clashes.push(serde_json::json!({"resource": "room", "weekday": 7, "start_time": "08:00", "end_time": "09:00"}));
+        assert_eq!(p.body()["clashes"][0]["resource"], "room");
+        assert!(p.body().get("can_override").is_none());
+        let mut p = Problem::new(ProblemCode::CapacityExceeded, Surface::Api, tr);
+        p.can_override = true;
+        assert_eq!(p.body()["can_override"], true);
+        assert!(p.body().get("clashes").is_none());
     }
 }

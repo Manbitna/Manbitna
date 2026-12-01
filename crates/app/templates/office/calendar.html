@@ -1,0 +1,21 @@
+{% extends "layouts/app.html" %}
+{# The calendar and structure of the school (feature 003 US1 T029; web-routes.md "Calendar and
+   structure"; FR-001 to FR-003). Four tabs (009 #18): academic years with their terms, holidays and
+   closures (drafts marked مسودة), programmes with their teaching days, and rooms. Each tab is its own
+   fragment in `office/calendar/`. Forms work without JavaScript; a form that was refused is shown
+   open with the message next to the field (009 #40 through the field components). Date fields are
+   009 #9, text fields #4, selects #8, checkboxes #10, the reason dialog #35, banners #33. #}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{{ nav::tabs(tr.t("calendar-tabs-label"), tabs) }}
+{% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
+{% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
+{% if tab == "years" %}{% include "office/calendar/_years.html" %}
+{% else if tab == "exceptions" %}{% include "office/calendar/_exceptions.html" %}
+{% else if tab == "programmes" %}{% include "office/calendar/_programmes.html" %}
+{% else %}{% include "office/calendar/_rooms.html" %}
+{% endif %}
+{% endblock %}

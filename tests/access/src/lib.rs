@@ -27,12 +27,13 @@ use uuid::Uuid;
 pub use seed;
 
 pub mod family;
+pub mod timetable;
 pub mod fake_reach;
 
 /// Tenant tables and the column that holds the school (`schools` is the tenant root). The fixtures
 /// of `tools/seed` hold rows of both schools in every one of them, feature 002's tables included
 /// (T027), so the isolation suites mean something for each.
-pub const TENANT_TABLES: [(&str, &str); 15] = [
+pub const TENANT_TABLES: [(&str, &str); 20] = [
     ("schools", "id"),
     ("campuses", "school_id"),
     ("persons", "school_id"),
@@ -48,18 +49,20 @@ pub const TENANT_TABLES: [(&str, &str); 15] = [
     ("guardian_links", "school_id"),
     ("student_status_changes", "school_id"),
     ("duplicate_candidates", "school_id"),
-];
-
-/// The tenant tables of feature 003 (calendar, staff, groups and the weekly timetable), not yet in
-/// [`TENANT_TABLES`]: the isolation suites that need seeded rows in both schools take them in when the
-/// 003 seed lands (T034, T049, T064, T090); the structural suites (RLS on, nothing without a
-/// context) chain this list now.
-pub const TIMETABLE_TABLES: [(&str, &str); 15] = [
+    // Feature 003: the calendar tables, which `seed::scheduling::calendar` fills in both schools.
     ("academic_years", "school_id"),
     ("terms", "school_id"),
     ("programmes", "school_id"),
     ("calendar_exceptions", "school_id"),
     ("rooms", "school_id"),
+];
+
+/// The tenant tables of feature 003 that the fixtures do not fill yet (staff, groups, the timetable
+/// and sessions), not yet in [`TENANT_TABLES`]: the isolation suite writes its own rows into both
+/// schools ([`timetable::seed_both_schools`]), and each table moves into [`TENANT_TABLES`] when its
+/// user story's seed task lands (T049 staff, T064 groups, T090 timetable). The calendar tables
+/// already moved with T034. The structural suites (RLS on, nothing without a context) chain this list.
+pub const TIMETABLE_TABLES: [(&str, &str); 10] = [
     ("staff", "school_id"),
     ("staff_availability", "school_id"),
     ("groups", "school_id"),
@@ -70,6 +73,25 @@ pub const TIMETABLE_TABLES: [(&str, &str); 15] = [
     ("sessions", "school_id"),
     ("timetable_publications", "school_id"),
     ("session_changes", "school_id"),
+];
+
+/// Every tenant table of feature 003, seeded or not.
+pub const ALL_003_TABLES: [&str; 15] = [
+    "academic_years",
+    "terms",
+    "programmes",
+    "calendar_exceptions",
+    "rooms",
+    "staff",
+    "staff_availability",
+    "groups",
+    "teaching_assignments",
+    "group_enrolments",
+    "timetables",
+    "timetable_slots",
+    "sessions",
+    "timetable_publications",
+    "session_changes",
 ];
 
 /// The tenant tables of feature 002 (student and family records), a subset of [`TENANT_TABLES`]

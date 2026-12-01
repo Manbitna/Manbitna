@@ -3549,6 +3549,78 @@ body:has(.bottom-bar) .toast-region {
 }
 }
 
+/* --- components/office.css --- */
+@layer components {
+/* Office pages of staff, groups and the weekly timetable (feature 003): the calendar tabs' cards,
+   rows and edit disclosures. 009 tokens only; logical properties so RTL is the default. The pages
+   compose these with the 009 components (tabs #18, status chip #24, fields, dialog #35). */
+
+.sched-item {
+  padding: var(--mb-space-4);
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-panel);
+}
+
+.sched-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--mb-space-2);
+}
+
+.sched-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mb-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sched-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-3);
+  padding-block: var(--mb-space-2);
+  padding-inline: var(--mb-space-3);
+  border-block-end: var(--mb-hair) solid var(--mb-line);
+}
+
+.sched-row-main {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-direction: column;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Dates and times keep their digit order inside Arabic text. */
+.sched-range {
+  unicode-bidi: isolate;
+}
+
+.sched-edit {
+  flex: 1 1 100%;
+}
+
+.sched-edit > summary {
+  min-block-size: var(--mb-target);
+  color: var(--mb-main-text);
+  cursor: pointer;
+}
+
+.sched-days {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mb-space-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+}
+
 /* --- components/pages.css --- */
 @layer components {
 /* Pages of feature 001 (T041 to T046): sign-in, the invitation landing, the signed-in shell, the

@@ -130,3 +130,62 @@ pub fn week_order(weekend_days: &[i16], programme_taught_days: &[i16]) -> Vec<i1
         .filter(|d| !weekend_days.contains(d) || programme_taught_days.contains(d))
         .collect()
 }
+
+// ---------------------------------------------------------------------------------------------
+// Input rules of the calendar forms (feature 003 US1; FR-001 to FR-003). Each returns the Fluent
+// message id of the refusal, as `settings::campus_name` does, so the web pages and the API word
+// the same refusal the same way.
+
+/// The longest label or name of a year, term, programme, room or exception, in characters.
+pub const LABEL_MAX: usize = 120;
+
+/// A label or name: trimmed, inner spaces collapsed, not blank, at most [`LABEL_MAX`] characters.
+pub fn label(raw: &str) -> Result<String, &'static str> {
+    let text = raw.split_whitespace().collect::<Vec<_>>().join(" ");
+    if text.is_empty() {
+        Err("validation-required")
+    } else if text.chars().count() > LABEL_MAX {
+        Err("validation-too-long")
+    } else {
+        Ok(text)
+    }
+}
+
+/// A date typed as `YYYY-MM-DD` (what `<input type="date">` and the API send). Blank is
+/// `validation-required`.
+pub fn parse_date(raw: &str) -> Result<NaiveDate, &'static str> {
+    let raw = raw.trim();
+    if raw.is_empty() {
+        return Err("validation-required");
+    }
+    NaiveDate::parse_from_str(raw, "%Y-%m-%d").map_err(|_| "calendar-error-date-invalid")
+}
+
+/// A stored range `[starts_on, ends_on)` must cover at least one day.
+pub fn check_range(starts_on: NaiveDate, ends_on: NaiveDate) -> Result<(), &'static str> {
+    if is_nonempty_range(starts_on, ends_on) { Ok(()) } else { Err("calendar-error-range-order") }
+}
+
+/// Whether the range `[starts_on, ends_on)` lies inside `[outer_starts, outer_ends)`.
+pub fn range_inside(starts_on: NaiveDate, ends_on: NaiveDate, outer_starts: NaiveDate, outer_ends: NaiveDate) -> bool {
+    outer_starts <= starts_on && ends_on <= outer_ends
+}
+
+/// The teaching days a programme form sends: none ticked means the school default (`None`);
+/// otherwise ISO weekdays 1 to 7, without repeats, sorted. Anything else is refused.
+pub fn parse_teaching_days(values: &[&str]) -> Result<Option<Vec<i16>>, &'static str> {
+    if values.is_empty() {
+        return Ok(None);
+    }
+    let mut days = Vec::with_capacity(values.len());
+    for value in values {
+        let day: i16 = value.trim().parse().map_err(|_| "calendar-error-days-invalid")?;
+        if !valid_day(day) {
+            return Err("calendar-error-days-invalid");
+        }
+        days.push(day);
+    }
+    days.sort_unstable();
+    days.dedup();
+    Ok(Some(days))
+}

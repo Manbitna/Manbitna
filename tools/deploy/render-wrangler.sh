@@ -35,6 +35,12 @@ jq -e '.deploy.value' >/dev/null <<<"$outputs" || {
   exit 1
 }
 
+# The queues the Worker needs are all in `deploy`; a missing name would render a binding to nothing.
+jq -e '.deploy.value | (.email_queue and .email_dlq and .timetable_queue and .timetable_dlq and .timetable_consumer)' >/dev/null <<<"$outputs" || {
+  echo "render-wrangler.sh: the deploy output lacks an email or timetable queue (infra/modules/cloudflare/outputs.tf)" >&2
+  exit 1
+}
+
 echo "// Rendered from OpenTofu outputs by tools/deploy/render-wrangler.sh. Do not edit, do not commit."
 jq --arg main "$worker_main" --arg assets "$assets_dir" '
   .deploy.value as $d

@@ -17,7 +17,8 @@ migrate = { path = "../migrate" }
 db = { path = "../../crates/db" }
 arabic = { path = "../../crates/arabic" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time"] }
-tokio-postgres = { version = "0.7", features = ["with-uuid-1"] }
+tokio-postgres = { version = "0.7", features = ["with-uuid-1", "with-chrono-0_4"] }
 uuid = "1"
+chrono = { version = "0.4", default-features = false }
 base64 = "0.22"
 sha2 = "0.10"

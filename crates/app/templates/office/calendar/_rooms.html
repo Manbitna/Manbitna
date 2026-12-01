@@ -1,0 +1,34 @@
+{# Rooms (feature 003 US1; FR-003), per campus where the school has campuses. An archived room is
+   marked and is not offered for new slots; sessions that used it keep it. #}
+{% import "components/feedback.html" as fb %}
+{% import "components/content.html" as content %}
+{% import "components/actions.html" as actions %}
+{% import "office/calendar/_forms.html" as forms %}
+<section class="stack" aria-labelledby="rooms-h">
+  <h2 class="t-heading" id="rooms-h">{{ tr.t("calendar-tab-rooms") }}</h2>
+  {% if rooms.is_empty() %}{{ fb::empty(tr.t("sched-empty-rooms"), "", "", "", "school") }}{% endif %}
+  <ul class="sched-rows">
+    {% for r in rooms %}
+    <li class="sched-row" data-testid="room" data-state="{% if r.archived %}archived{% else %}active{% endif %}">
+      <div class="sched-row-main">
+        <span class="row-primary">{{ r.name }}</span>
+        {% if !r.campus.is_empty() %}<span class="row-secondary">{{ r.campus }}</span>{% endif %}
+      </div>
+      {% if r.archived %}{{ content::status("neutral", tr.t("calendar-room-archived")) }}{% endif %}
+      {% if let Some(edit) = r.edit %}
+      <details class="sched-edit"{% if edit.open %} open{% endif %}>
+        <summary class="t-small">{{ tr.t("action-edit") }}</summary>
+        {% call forms::room_form(edit, tr, campus_choices, has_campuses, tr.t("action-save")) %}{% endcall %}
+        <form method="post" action="{{ r.archive_action }}">{% call actions::button(tr.t("action-archive"), "secondary", "submit") %}{% endcall %}</form>
+      </details>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% if manage %}
+  <section class="stack" aria-labelledby="room-add-h">
+    <h3 class="t-title" id="room-add-h">{{ tr.t("calendar-room-add") }}</h3>
+    {% call forms::room_form(new_room, tr, campus_choices, has_campuses, tr.t("action-add")) %}{% endcall %}
+  </section>
+  {% endif %}
+</section>
