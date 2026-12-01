@@ -15,7 +15,7 @@ test.describe('004 US1: teacher absences and attendance settings', () => {
 
   test('Amina reports, overlap is refused in Arabic, coordinator confirms, director sees settings & RTL', async ({ browser, baseURL }, testInfo) => {
     const url = baseURL ?? 'http://localhost:8787';
-    const dayOffset = testInfo.project.name === 'phone' ? 15 : 12;
+    const dayOffset = (testInfo.project.name === 'phone' ? 20 : 12) + testInfo.retry * 2;
     const aminaCookies = await sessionCookies(browser, url, AMINA);
     const coordCookies = await sessionCookies(browser, url, COORDINATOR);
     const dirCookies = await sessionCookies(browser, url, DIRECTOR);
@@ -40,8 +40,8 @@ test.describe('004 US1: teacher absences and attendance settings', () => {
 
     // Overlap error in Arabic (V3).
     await amina.goto('/s/sidr/teacher/absences/new');
-    await amina.fill('#starts_at', isoLocal(12, '08:00'));
-    await amina.fill('#ends_at', isoLocal(12, '10:30'));
+    await amina.fill('#starts_at', isoLocal(dayOffset, '08:00'));
+    await amina.fill('#ends_at', isoLocal(dayOffset, '10:30'));
     await amina.getByTestId('submit-absence-btn').click();
     await expect(amina.locator('.banner')).toContainText('تتداخل');
 
