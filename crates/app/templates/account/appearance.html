@@ -1,0 +1,7 @@
+{# The appearance setting (feature 009 T073, FR-019, research R7): light, dark, or follow the device.
+   Included by the account page inside its preferences form, which posts to POST /account/preferences.
+   The saved value becomes `data-theme` on every page (absent for `system`). Variables:
+   `appearance_legend`, `appearances` (Vec<Choice>), `appearance`, `appearance_error`. Component
+   #11 radio group. #}
+{% import "components/choices.html" as appearance_choices %}
+{% call appearance_choices::radio_group("appearance", appearance_legend, appearances, appearance, appearance_error) %}{% endcall %}

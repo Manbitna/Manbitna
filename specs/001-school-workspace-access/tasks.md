@@ -208,14 +208,14 @@ once 002 adds guardian links.
 
 ### Tests for User Story 4 ⚠️
 
-- [ ] T064 [P] [US4] Access tests `tests/access/tests/context.rs`: Amina's teacher context sees only her groups and her guardian context only her child; Yusuf's two schools never mix (V8, V9)
-- [ ] T065 [P] [US4] Playwright `tests/e2e/auth/context-switch.spec.ts`: switching from the header takes at most two taps (SC-004) and changes the header, navigation, counts and search results
+- [x] T064 [P] [US4] Access tests `tests/access/tests/context.rs`: Amina's teacher context sees only her groups and her guardian context only her child; Yusuf's two schools never mix (V8, V9)
+- [x] T065 [P] [US4] Playwright `tests/e2e/auth/context-switch.spec.ts`: switching from the header takes at most two taps (SC-004) and changes the header, navigation, counts and search results
 
 ### Implementation for User Story 4
 
-- [ ] T066 [US4] `/choose` page and the header context switcher (009 #16, #17) in `crates/app/src/web/context.rs` and `crates/app/templates/context/choose.html`
-- [ ] T067 [US4] API `GET /me` backed by `app.my_memberships` in `crates/app/src/api/context.rs`
-- [ ] T068 [US4] Android context switcher with persistence of the active membership in `android/app/src/main/java/com/manbitna/app/context/`
+- [x] T066 [US4] `/choose` page and the header context switcher (009 #16, #17) in `crates/app/src/web/context.rs` and `crates/app/templates/context/choose.html`
+- [x] T067 [US4] API `GET /me` backed by `app.my_memberships` in `crates/app/src/api/context.rs` (and `app.my_account`, migration 0013, for the email, language and appearance, which need no membership)
+- [ ] T068 [US4] Android context switcher with persistence of the active membership in `android/app/src/main/java/com/manbitna/app/context/` (pending SDK)
 
 **Checkpoint**: multi-role and multi-school people switch cleanly on both clients.
 
@@ -229,19 +229,19 @@ once 002 adds guardian links.
 
 ### Tests for User Story 5 ⚠️
 
-- [ ] T069 [P] [US5] Access tests `tests/access/tests/revocation.rs` (data-model.md `Membership.status`, `Membership.ends_on`, `Membership.ended_reason`, `Session.revoked_at`):
+- [x] T069 [P] [US5] Access tests `tests/access/tests/revocation.rs` (data-model.md `Membership.status`, `Membership.ends_on`, `Membership.ended_reason`, `Session.revoked_at`):
   - an ended membership is refused on the next request;
   - other memberships keep working;
   - the last manager cannot be removed;
   - each end writes one `membership.ended` audit event with actor, time and reason (data-model.md `Audit event.action`, `Audit event.reason`).
-- [ ] T070 [P] [US5] Playwright `tests/e2e/admin/revocation.spec.ts`: the end-role dialog requires a reason (009 #35); the last-manager refusal shows its Arabic message (V10, V11)
+- [x] T070 [P] [US5] Playwright `tests/e2e/admin/revocation.spec.ts`: the end-role dialog requires a reason (009 #35); the last-manager refusal shows its Arabic message (V10, V11)
 
 ### Implementation for User Story 5
 
-- [ ] T071 [US5] End membership (web + API `POST /admin/memberships/{id}/end`), mapping the trigger error to problem `last_manager`, with the `membership.ended` audit entry, in `crates/app/src/web/admin/memberships.rs` and `crates/app/src/api/admin/memberships.rs`
-- [ ] T072 [US5] End all sessions of a person (`POST /admin/memberships/{id}/end-sessions`, `app.revoke_sessions`, audited), plus the account page with sign-out-all and the language preference (`POST /account/preferences`, API `PATCH /me` for `preferred_language`; data-model.md `Account.preferred_language`), in `crates/app/src/web/account.rs`, `crates/app/src/api/context.rs` and `crates/app/templates/account/sessions.html`
-- [ ] T073 [US5] Audit trail page and API (`GET /admin/audit` with filters; data-model.md `Audit event.action`, `Audit event.reason`, `Audit event.changes`) in `crates/app/src/web/admin/audit.rs` and `crates/app/src/api/admin/audit.rs`
-- [ ] T074 [US5] Android end-role, end-sessions, account (sign-out-all, language preference) and audit screens in `android/app/src/main/java/com/manbitna/app/admin/memberships/` and `android/app/src/main/java/com/manbitna/app/admin/audit/`
+- [x] T071 [US5] End membership (web + API `POST /admin/memberships/{id}/end`), mapping the trigger error to problem `last_manager`, with the `membership.ended` audit entry, in `crates/app/src/web/admin/memberships.rs` and `crates/app/src/api/admin/memberships.rs`
+- [x] T072 [US5] End all sessions of a person (`POST /admin/memberships/{id}/end-sessions`, `app.revoke_sessions`, audited), plus the account page with sign-out-all and the language preference (`POST /account/preferences`, API `PATCH /me` for `preferred_language`; data-model.md `Account.preferred_language`), in `crates/app/src/web/account.rs`, `crates/app/src/api/context.rs` and `crates/app/templates/account/sessions.html`
+- [x] T073 [US5] Audit trail page and API (`GET /admin/audit` with filters; data-model.md `Audit event.action`, `Audit event.reason`, `Audit event.changes`) in `crates/app/src/web/admin/audit.rs` and `crates/app/src/api/admin/audit.rs`
+- [ ] T074 [US5] Android end-role, end-sessions, account (sign-out-all, language preference) and audit screens in `android/app/src/main/java/com/manbitna/app/admin/memberships/` and `android/app/src/main/java/com/manbitna/app/admin/audit/` (pending SDK)
 
 **Checkpoint**: revocation takes effect on the next request, everywhere, with an audit trail.
 

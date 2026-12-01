@@ -116,6 +116,19 @@ pub struct InvitationView {
     pub reason_label: String,
 }
 
+/// A button that opens a dialog asking for a reason (components #1 and #35): ending a role (T071)
+/// or a person's sessions (T072).
+pub struct ActionDialog {
+    pub dialog_id: String,
+    pub open_label: String,
+    pub title: String,
+    pub body: String,
+    pub confirm: String,
+    pub action: String,
+    pub cancel_label: String,
+    pub reason_label: String,
+}
+
 pub struct MembershipView {
     pub id: Uuid,
     pub kind: &'static str,
@@ -124,6 +137,8 @@ pub struct MembershipView {
     pub window: String,
     pub grants: String,
     pub invitation: Option<InvitationView>,
+    pub end_role: Option<ActionDialog>,
+    pub end_sessions: Option<ActionDialog>,
 }
 
 pub struct PersonView {
@@ -216,21 +231,36 @@ fn notice_key(value: &str) -> Option<&'static str> {
         "invite-revoked" => Some("invite-revoked"),
         "invite-resent" => Some("invite-resent"),
         "saved-notice" => Some("saved-notice"),
+        // Ending a role and ending sessions (T071, T072) redirect here too.
+        "membership-ended" => Some("membership-ended"),
+        "sessions-ended" => Some("end-sessions-done"),
         _ => None,
     }
 }
 
-fn people_path(actor: &Actor) -> String {
+pub(crate) fn people_path(actor: &Actor) -> String {
     format!("/s/{}/{}/admin/people", actor.school.slug, actor.role.as_str())
 }
 
-fn back_with_notice(actor: &Actor, notice: &str) -> Response {
+pub(crate) fn back_with_notice(actor: &Actor, notice: &str) -> Response {
     see_other(&format!("{}?notice={notice}", people_path(actor)))
+}
+
+/// The people page again with a problem banner and the given status (ending a role refused: the
+/// last manager, a bad reason). Used by `crate::web::admin::memberships`.
+pub(crate) async fn page_with_problem(
+    req: &Request<'_>,
+    auth: &Auth,
+    problem: String,
+    status: StatusCode,
+) -> Result<Response, Problem> {
+    let state = State_ { problem: Some(problem), ..State_::default() };
+    page_response(req, auth, &state, false, status).await
 }
 
 /// A school's weekdays, month names and digits for the date picker (ISO weekdays 1 to 7 become
 /// JavaScript's 0 to 6, Sunday first).
-fn date_cfg(actor: &Actor, tr: Translator) -> DateCfg {
+pub(crate) fn date_cfg(actor: &Actor, tr: Translator) -> DateCfg {
     let s = &actor.school;
     let weekend: Vec<i16> = s.weekend_days.iter().map(|d| d % 7).collect();
     let first_day = weekend
@@ -324,6 +354,28 @@ fn membership_view(actor: &Actor, tr: Translator, person_id: Uuid, m: &PersonMem
             reason_label: tr.t("field-reason-required"),
         }
     });
+    let can_end = m.status == "active" && may(actor, Action::ManageMemberships);
+    let admin = format!("/s/{}/{}/admin/memberships/{}", actor.school.slug, actor.role.as_str(), m.membership_id);
+    let end_role = can_end.then(|| ActionDialog {
+        dialog_id: format!("end-{}", m.membership_id),
+        open_label: tr.t("membership-end-title"),
+        title: tr.t("membership-end-title"),
+        body: tr.t("membership-end-warning"),
+        confirm: tr.t("membership-end-submit"),
+        action: format!("{admin}/end"),
+        cancel_label: tr.t("action-cancel"),
+        reason_label: tr.t("membership-end-reason-label"),
+    });
+    let end_sessions = (can_end && may(actor, Action::EndSessions)).then(|| ActionDialog {
+        dialog_id: format!("sessions-{}", m.membership_id),
+        open_label: tr.t("end-sessions-action"),
+        title: tr.t("end-sessions-action"),
+        body: tr.t("end-sessions-confirm"),
+        confirm: tr.t("end-sessions-action"),
+        action: format!("{admin}/end-sessions"),
+        cancel_label: tr.t("action-cancel"),
+        reason_label: tr.t("field-reason-required"),
+    });
     MembershipView {
         id: m.membership_id,
         kind: status_kind(&m.status),
@@ -336,6 +388,8 @@ fn membership_view(actor: &Actor, tr: Translator, person_id: Uuid, m: &PersonMem
         window,
         grants,
         invitation,
+        end_role,
+        end_sessions,
     }
 }
 
@@ -424,7 +478,16 @@ async fn build(
         tr,
         shell: Shell::new(actor, tr, &memberships),
         title: tr.t("people-title"),
-        no_actions: Vec::new(),
+        // The audit trail is one tap away from the people (T073).
+        no_actions: if may(actor, Action::ViewAudit) {
+            vec![HeaderAction {
+                icon: "clipboard-check".into(),
+                label: tr.t("admin-nav-audit"),
+                href: format!("/s/{}/{}/admin/audit", actor.school.slug, actor.role.as_str()),
+            }]
+        } else {
+            Vec::new()
+        },
         notice: state.notice.map(|k| tr.t(k)),
         problem: state.problem.clone(),
         close_label: tr.t("action-close"),

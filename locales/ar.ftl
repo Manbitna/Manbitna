@@ -572,3 +572,28 @@ invite-ends-help = اليوم الأول الذي لا يشغل فيه الشخ�
 validation-email-taken = هذا البريد مستخدم لشخص آخر في المدرسة.
 validation-role-exists = لدى هذا الشخص هذا الدور أو دعوة إليه بالفعل.
 validation-window-invalid = يجب أن يكون تاريخ الانتهاء بعد تاريخ البداية.
+
+## Context switching, ending roles, account and audit: additions of user stories 4 and 5
+
+account-session-client-web = متصفّح الويب
+account-session-client-android = تطبيق أندرويد
+validation-language-unavailable = هذه اللغة غير متاحة في مدارسك. اختر لغة من القائمة.
+validation-appearance-invalid = اختر مظهرًا من القائمة: حسب الجهاز أو فاتح أو داكن.
+validation-end-date-invalid = لا يجوز أن يكون تاريخ الانتهاء في المستقبل أو قبل بداية الدور.
+membership-end-not-active = لا يمكن إنهاء هذا الدور لأنه ليس نشِطًا.
+audit-filter-submit = تصفية
+audit-filter-clear = مسح التصفية
+audit-person-any = كل الأشخاص
+audit-action-any = كل الإجراءات
+audit-actor-unknown = غير معروف
+audit-action-invitation-created = إنشاء دعوة
+audit-action-invitation-resent = إعادة إرسال دعوة
+audit-action-invitation-accepted = قبول دعوة
+audit-action-sessions-revoked = إنهاء جلسات
+audit-action-person-updated = تعديل بيانات شخص
+audit-field-status = الحالة
+audit-field-ends-on = تاريخ الانتهاء
+audit-field-role = الدور
+audit-field-revoked-sessions = الجلسات المنتهية
+audit-change-set = { $name }: { $to }
+audit-change-from-to = { $name }: من { $from } إلى { $to }

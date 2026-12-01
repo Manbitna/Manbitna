@@ -5,8 +5,13 @@ use axum::Router;
 
 use crate::Config;
 
+pub mod audit;
+pub mod memberships;
 pub mod people;
 
 pub fn routes() -> Router<Config> {
-    Router::new().merge(people::routes())
+    Router::new()
+        .merge(people::routes())
+        .merge(memberships::routes())
+        .merge(audit::routes())
 }

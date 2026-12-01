@@ -205,13 +205,13 @@ suites green; RTL details correct.
 
 ### Tests for User Story 4 ⚠️
 
-- [ ] T070 [P] [US4] Playwright `tests/e2e/design/appearance.spec.ts`: with the device dark and the account `system`, dark tokens and data-model.md `Palette.dark.main` apply; with the account `light`, light tokens apply; `layl` dark buttons meet thresholds (D11)
-- [ ] T071 [P] [US4] Android unit test `android/app/src/test/java/com/manbitna/app/ui/theme/AppearanceTest.kt`: `MbTheme` picks dark or light from the device and the override
+- [x] T070 [P] [US4] Playwright `tests/e2e/design/appearance.spec.ts`: with the device dark and the account `system`, dark tokens and data-model.md `Palette.dark.main` apply; with the account `light`, light tokens apply; `layl` dark buttons meet thresholds (D11)
+- [ ] T071 [P] [US4] Android unit test `android/app/src/test/java/com/manbitna/app/ui/theme/AppearanceTest.kt`: `MbTheme` picks dark or light from the device and the override (pending SDK)
 
 ### Implementation for User Story 4
 
-- [ ] T072 [US4] Migration `migrations/NNNN_account_appearance.sql` (the next free number) adding data-model.md `accounts.appearance` (`system` | `light` | `dark`, default `system`) and exposing it through 001's `app.begin_request` actor
-- [ ] T073 [US4] Appearance setting on the web account page (`crates/app/templates/account/appearance.html`, posting to `POST /account/preferences`; sets `data-theme`) and in the Android account screen (`android/.../account/AppearanceSetting.kt`, through `PATCH /me` of 001 `contracts/openapi.yaml`), saved to data-model.md `accounts.appearance`
+- [x] T072 [US4] Migration `migrations/NNNN_account_appearance.sql` (the next free number) adding data-model.md `accounts.appearance` (`system` | `light` | `dark`, default `system`) and exposing it through 001's `app.begin_request` actor (the column is in 001's `0003` and the actor already carries it since `0007`; `0013_account_preferences.sql` adds the functions that read and change it without a school context)
+- [ ] T073 [US4] Appearance setting on the web account page (`crates/app/templates/account/appearance.html`, posting to `POST /account/preferences`; sets `data-theme`) and in the Android account screen (`android/.../account/AppearanceSetting.kt`, through `PATCH /me` of 001 `contracts/openapi.yaml`), saved to data-model.md `accounts.appearance` (web half done; the Android half is pending SDK, so the task stays open)
 
 **Checkpoint**: dark mode works on both clients with every palette.
 

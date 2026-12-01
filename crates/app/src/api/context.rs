@@ -3,24 +3,36 @@
 //! Both start with `app.begin_request` for the membership in the URL: the session must belong to
 //! that membership's account, and the membership must be active, or the answer is 403 and nothing
 //! is read.
+//!
+//! `GET /me` (feature 001 T067) lists the account and its usable memberships across schools (the
+//! context switcher, backed by `app.my_memberships`); `PATCH /me` (T072; feature 009 T073) changes
+//! the person's own language and appearance with the rules of the web form
+//! (`crate::account::Preferences`). Neither names a membership: the bearer token is the proof.
 
-use axum::http::StatusCode;
+use axum::body::Bytes;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use axum::routing::get;
 use axum::{Extension, Router};
+use db::account::{Account, PreferencesError};
+use db::context::MembershipChoice;
+use serde::{Deserialize, Deserializer};
 use serde_json::{Value, json};
 
 use crate::Config;
-use crate::api::{reply, logo_url, palette_json};
+use crate::account::{Preferences, Session};
+use crate::api::auth::membership_summary;
+use crate::api::{logo_url, palette_json, read_json, reply};
 use crate::auth::Auth;
 use crate::homes::sections;
-use crate::http::{Db, Problem};
+use crate::http::{Db, Problem, ProblemCode};
 use crate::page::{display_name, home_path};
 use crate::services::Services;
 use db::context::Actor;
 
 pub fn routes() -> Router<Config> {
     Router::new()
+        .route("/api/v1/me", get(me).patch(update_me))
         .route("/api/v1/m/{membershipId}/context", get(context))
         .route("/api/v1/m/{membershipId}/home", get(home))
 }
@@ -85,4 +97,74 @@ async fn home(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Prob
     let body = home_json(&request.actor);
     request.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &body))
+}
+
+/// openapi `Me`: the account and its usable memberships across schools.
+pub fn me_json(account: &Account, memberships: &[MembershipChoice]) -> Value {
+    json!({
+        "email": account.email,
+        "preferred_language": account.preferred_language,
+        "appearance": account.appearance,
+        "memberships": memberships.iter().filter_map(membership_summary).collect::<Vec<_>>(),
+    })
+}
+
+async fn me(session: Session, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+    let conn = db.lease().await.map_err(|e| session.internal(e))?;
+    let hash = session.token.hash();
+    let Some(account) = db::account::my_account(&*conn, &hash).await.map_err(|e| session.internal(e))? else {
+        return Err(session.problem(ProblemCode::Unauthenticated));
+    };
+    let memberships = db::context::my_memberships(&*conn, &hash).await.map_err(|e| session.internal(e))?;
+    Ok(reply(StatusCode::OK, &me_json(&account, &memberships)))
+}
+
+/// A field that is present, even as `null`, is `Some`; an absent one stays `None`.
+fn present<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Option<String>>, D::Error> {
+    Ok(Some(Option::<String>::deserialize(deserializer)?))
+}
+
+/// openapi `PreferencesUpdate`: only the fields sent are changed; a `null` language returns to the
+/// school's default.
+#[derive(Deserialize, Default)]
+struct PreferencesBody {
+    #[serde(default, deserialize_with = "present")]
+    preferred_language: Option<Option<String>>,
+    #[serde(default)]
+    appearance: Option<String>,
+}
+
+async fn update_me(
+    session: Session,
+    headers: HeaderMap,
+    Extension(db): Extension<Db>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let request: PreferencesBody = read_json(&headers, &body)?;
+    let preferences = Preferences { language: request.preferred_language, appearance: request.appearance };
+    let refuse = |fields: &[(&str, &str)]| {
+        let mut problem = session.problem(ProblemCode::ValidationFailed);
+        for (field, key) in fields {
+            problem.errors.insert((*field).to_string(), session.translator.t(key));
+        }
+        problem
+    };
+    if let Err(errors) = preferences.validate() {
+        return Err(refuse(&errors));
+    }
+    let conn = db.lease().await.map_err(|e| session.internal(e))?;
+    let hash = session.token.hash();
+    let updated = match db::account::update_preferences(&*conn, &hash, &preferences.to_update()).await {
+        Ok(Some(account)) => account,
+        Ok(None) => return Err(session.problem(ProblemCode::Unauthenticated)),
+        Err(PreferencesError::Language) => {
+            return Err(refuse(&[("preferred_language", "validation-language-unavailable")]));
+        }
+        Err(PreferencesError::Appearance) => {
+            return Err(refuse(&[("appearance", "validation-appearance-invalid")]));
+        }
+        Err(PreferencesError::Db(e)) => return Err(session.internal(e)),
+    };
+    let memberships = db::context::my_memberships(&*conn, &hash).await.map_err(|e| session.internal(e))?;
+    Ok(reply(StatusCode::OK, &me_json(&updated, &memberships)))
 }

@@ -536,3 +536,28 @@ invite-ends-help = The first day the person no longer holds this role.
 validation-email-taken = This address already belongs to another person of the school.
 validation-role-exists = This person already holds this role or has an invitation to it.
 validation-window-invalid = The end date must be after the start date.
+
+## Context switching, ending roles, account and audit: additions of user stories 4 and 5
+
+account-session-client-web = Web browser
+account-session-client-android = Android app
+validation-language-unavailable = This language is not available in your schools. Choose one from the list.
+validation-appearance-invalid = Choose an appearance from the list: follow the device, light or dark.
+validation-end-date-invalid = The end date cannot be in the future or before the role began.
+membership-end-not-active = This role cannot be ended because it is not active.
+audit-filter-submit = Filter
+audit-filter-clear = Clear filter
+audit-person-any = Everyone
+audit-action-any = All actions
+audit-actor-unknown = Unknown
+audit-action-invitation-created = Invitation created
+audit-action-invitation-resent = Invitation sent again
+audit-action-invitation-accepted = Invitation accepted
+audit-action-sessions-revoked = Sessions ended
+audit-action-person-updated = Person updated
+audit-field-status = Status
+audit-field-ends-on = End date
+audit-field-role = Role
+audit-field-revoked-sessions = Sessions ended
+audit-change-set = { $name }: { $to }
+audit-change-from-to = { $name }: from { $from } to { $to }

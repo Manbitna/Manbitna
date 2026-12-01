@@ -92,7 +92,7 @@ Every function below also exists in the Android app via `openapi.yaml` `/m/{memb
 | `POST /s/{slug}/{role}/admin/people/{personId}/email` | Add, correct or remove a person's email before inviting them | FR-008, FR-009 |
 | `POST /s/{slug}/{role}/admin/invitations` | Invite a person with a role, initial grants and, optionally, a membership window (`starts_on`, `ends_on` exclusive; feature 004's external substitutes); queued when the email quota is used | FR-006, FR-007 |
 | `POST /s/{slug}/{role}/admin/invitations/{id}/revoke` · `/resend` | Revoke, or send a new link (the old one stops working) | FR-007 |
-| `POST /s/{slug}/{role}/admin/memberships/{id}/end` | End a role with a date and reason; refused if it would leave no `manage_roles` holder | FR-018, FR-019 |
+| `POST /s/{slug}/{role}/admin/memberships/{id}/end` | End a role with a reason and, optionally, an `ends_on` date (default today; never later than today, never before the role began); refused with 409 and the Arabic explanation if it would leave no `manage_roles` holder | FR-018, FR-019 |
 | `POST /s/{slug}/{role}/admin/memberships/{id}/end-sessions` | End all sessions of that person in this school | FR-010 |
 | `POST /s/{slug}/{role}/admin/grants` · `/grants/{id}/revoke` | Grant or revoke sensitive permissions, with a reason | FR-017 |
 | `GET /s/{slug}/{role}/admin/audit` | Audit trail: filters by person, action and date | FR-020 |

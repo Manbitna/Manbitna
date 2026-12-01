@@ -1,0 +1,30 @@
+{% extends "layouts/app.html" %}
+{# The audit trail (feature 001 T073, FR-020; web-routes.md "School administration"). A plain GET form
+   (it works without JavaScript) filters by person, action and date; the rows are the data table
+   #31, which becomes a list on phones. Components #8 select, #9 date, #1 button, #31 table. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/date.html" as dates %}
+{% import "components/content.html" as content %}
+{% import "components/navigation.html" as nav %}
+{% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
+{% block page %}
+{{ nav::page_header(title, no_actions) }}
+
+<section class="stack" aria-label="{{ title }}">
+  <form method="get" action="{{ action_path }}" class="stack" data-testid="audit-filters" novalidate>
+    {% call inputs::select("person_id", person_label, people, person) %}{% endcall %}
+    {% call inputs::select("action", action_label, actions, action) %}{% endcall %}
+    {% call dates::date("from", from_label, date_cfg, from, false, "", "", from_error) %}{% endcall %}
+    {% call dates::date("to", to_label, date_cfg, to, false, "", "", to_error) %}{% endcall %}
+    {% call actions::button(filter_label, "primary", "submit") %}{% endcall %}
+    <a class="btn" data-variant="quiet" href="{{ clear_href }}">{{ clear_label }}</a>
+  </form>
+</section>
+
+<section class="stack" aria-labelledby="audit-h" data-testid="audit-rows">
+  <h2 class="t-heading visually-hidden" id="audit-h">{{ title }}</h2>
+  {{ content::table(caption, columns, rows, empty_text) }}
+  {% if let Some(href) = next_href %}<a class="btn" data-variant="secondary" href="{{ href }}">{{ next_label }}</a>{% endif %}
+</section>
+{% endblock %}

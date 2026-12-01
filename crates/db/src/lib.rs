@@ -6,6 +6,9 @@
 //!   it and it is safe under Hyperdrive's transaction pooling (research R2).
 //! - [`audit`]: `audit()` and `audit_many()` write the audit trail in the same transaction.
 //! - [`persons`]: persons with their normalised search column.
+//! - [`audit_trail`]: the filtered read of the audit trail (T073).
+//! - [`account`]: the caller's own account, preferences and live sessions (T067, T072).
+//! - [`memberships`]: ending a role and ending a person's sessions (T071, T072).
 //! - [`auth`]: single sign-out and the daily sign-in code purge.
 //! - [`invitations`]: delivery bookkeeping (queued hold, `sent_at`) of invitation emails.
 //! - [`usage`]: daily free-tier usage (operator or system transactions only).
@@ -18,13 +21,16 @@
 //! The crate builds natively and for `wasm32-unknown-unknown`; it generates no randomness, so ids
 //! (UUIDv7) come from the caller.
 
+pub mod account;
 pub mod audit;
+pub mod audit_trail;
 pub mod auth;
 pub mod context;
 pub mod guardians;
 pub mod imports;
 pub mod invitations;
 pub mod links;
+pub mod memberships;
 pub mod numbers;
 pub mod persons;
 pub mod relationships;

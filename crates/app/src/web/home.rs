@@ -26,14 +26,6 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .route("/s/{slug}/{role}/", get(home))
         .route("/s/{slug}/{role}", get(with_slash))
-        // Until the context chooser (T066) and the account page (T072) exist, these answer the
-        // Arabic 404 page. Remove them when those tasks add the real routes.
-        .route("/choose", get(not_yet))
-        .route("/account", get(not_yet))
-}
-
-async fn not_yet(headers: axum::http::HeaderMap) -> Problem {
-    crate::web::problem(ProblemCode::NotFound, &headers)
 }
 
 async fn with_slash(axum::extract::Path((slug, role)): axum::extract::Path<(String, String)>) -> Response {

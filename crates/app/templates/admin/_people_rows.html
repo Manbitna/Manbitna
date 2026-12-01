@@ -40,6 +40,15 @@
       {% if i.can_revoke %}{{ fb::dialog(i.dialog_id, i.revoke_title, i.revoke_body, i.revoke_confirm, i.cancel_label, i.revoke_action, true, i.reason_label, "", true) }}{% endif %}
       {% endif %}
       {% endif %}
+      {# Ending a role and ending a person's sessions (feature 001 T071, T072): each asks for a reason. #}
+      {% if m.end_role.is_some() || m.end_sessions.is_some() %}
+      <span class="person-actions">
+        {% if let Some(d) = m.end_role %}{{ fb::dialog_open(d.dialog_id, d.open_label, "quiet") }}{% endif %}
+        {% if let Some(d) = m.end_sessions %}{{ fb::dialog_open(d.dialog_id, d.open_label, "quiet") }}{% endif %}
+      </span>
+      {% if let Some(d) = m.end_role %}{{ fb::dialog(d.dialog_id, d.title, d.body, d.confirm, d.cancel_label, d.action, true, d.reason_label, "", true) }}{% endif %}
+      {% if let Some(d) = m.end_sessions %}{{ fb::dialog(d.dialog_id, d.title, d.body, d.confirm, d.cancel_label, d.action, true, d.reason_label, "", true) }}{% endif %}
+      {% endif %}
     </li>
     {% endfor %}
   </ul>

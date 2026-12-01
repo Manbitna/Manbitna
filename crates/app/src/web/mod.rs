@@ -16,8 +16,10 @@ use axum::response::{Html, IntoResponse, Response};
 use crate::Config;
 use crate::http::{Problem, ProblemCode, Surface, translator_for};
 
+pub mod account;
 pub mod admin;
 pub mod auth;
+pub mod context;
 pub mod home;
 pub mod invitations;
 pub mod students;
@@ -26,6 +28,8 @@ pub mod students;
 pub fn routes() -> Router<Config> {
     Router::new()
         .merge(auth::routes())
+        .merge(context::routes())
+        .merge(account::routes())
         .merge(invitations::routes())
         .merge(home::routes())
         .merge(admin::routes())

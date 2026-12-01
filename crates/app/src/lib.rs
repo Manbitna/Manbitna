@@ -29,6 +29,7 @@
 use axum::Router;
 use axum::middleware::from_fn_with_state;
 
+pub mod account;
 pub mod api;
 pub mod assets;
 pub mod auth;
@@ -43,6 +44,7 @@ pub mod http;
 pub mod jobs;
 pub mod layout;
 pub mod mail;
+pub mod memberships;
 pub mod services;
 pub mod ui;
 pub mod ui_forms;

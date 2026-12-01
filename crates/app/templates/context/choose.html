@@ -1,0 +1,27 @@
+{% extends "layouts/base.html" %}
+{# The context chooser (feature 001 T066, US4, FR-014; components #16 and #17): every usable
+   membership of the account as "school · role · person". Choosing a row follows its link; the
+   context is the URL. Account and sign-out come last, then the small Manbitna endorsement. #}
+{% block content %}
+<div class="page page-reading auth stack" data-page="choose">
+  <h1 class="t-title">{{ title }}</h1>
+  {% if memberships.is_empty() %}
+  <p class="t-body">{{ empty }}</p>
+  {% else %}
+  <p class="t-body">{{ intro }}</p>
+  <ul class="switch-list" data-testid="contexts">
+    {% for m in memberships %}
+    <li><a class="switch-row" href="{{ m.href }}">
+      <span class="school-mark" aria-hidden="true"><svg class="icon icon-lg"><use href="#i-book-open"/></svg></span>
+      <span class="switch-text"><span class="switch-school">{{ m.school }}</span><span class="switch-role">{{ m.role }} · {{ m.person }}</span></span>
+    </a></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <ul class="switch-links">
+    <li><a class="switch-link" href="{{ account_href }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-user"/></svg>{{ account_label }}</a></li>
+    <li><a class="switch-link" href="{{ signout_href }}"><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-log-out"/></svg>{{ signout_label }}</a></li>
+  </ul>
+  <p class="switch-endorse t-caption">{{ endorsement }}</p>
+</div>
+{% endblock %}

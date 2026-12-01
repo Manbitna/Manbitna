@@ -153,8 +153,7 @@ impl Shell {
                 current_label: tr.t("context-current"),
                 memberships: rows,
                 account_label: tr.t("nav-account"),
-                // The account page is T072: no link until it exists.
-                account_href: String::new(),
+                account_href: "/account".to_string(),
                 signout_label: tr.t("action-sign-out"),
                 signout_href: "/account/sign-out".to_string(),
                 endorsement: tr.t("provider-endorsement"),
