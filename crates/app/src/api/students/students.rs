@@ -1,0 +1,406 @@
+//! Students, API (feature 002 T042; contracts/openapi.yaml `/m/{membershipId}/students…`): enrol a
+//! student with their guardians, read the record, correct it. The same rules and the same audit
+//! trail as the web pages: both call `crate::students`.
+//!
+//! An advisory finding answers `409` with `needs` and `matches` and writes nothing; the client
+//! resends the same body with `confirmations` (research R14). The `contact` object of a guardian
+//! is present only for a caller holding `contact_visibility`: the key is absent, never `null`.
+
+use std::collections::HashMap;
+
+use axum::body::Bytes;
+use axum::extract::{Path, State};
+use axum::http::StatusCode;
+use axum::http::header::{self, HeaderValue};
+use axum::response::{IntoResponse, Response};
+use axum::routing::get;
+use axum::{Extension, Router};
+use db::context::Actor;
+use db::students::Findings;
+use domain::Action;
+use domain::ports::EnrolmentPort;
+use i18n::Translator;
+use serde::Deserialize;
+use serde_json::{Map, Value, json};
+use uuid::Uuid;
+
+use crate::Config;
+use crate::api::{read_json, reply, validation};
+use crate::auth::Auth;
+use crate::http::{Db, Problem, ProblemCode};
+use crate::page::{may, translator_for_actor};
+use crate::students::{Code, CorrectOutcome, CorrectionInput, EnrolInput, EnrolOutcome, GuardianInput, LoadError, Loaded, Perms};
+
+pub fn routes() -> Router<Config> {
+    let base = "/api/v1/m/{membershipId}/students";
+    Router::new().route(base, axum::routing::post(create)).route(&format!("{base}/{{studentId}}"), get(read).patch(patch))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Request bodies
+
+#[derive(Debug, Default, Deserialize)]
+pub struct ApiLink {
+    pub relationship: Option<String>,
+    pub priority: Option<i16>,
+    pub receives_attendance: Option<bool>,
+    pub can_see_charges: Option<bool>,
+    pub is_payer: Option<bool>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct ApiNewGuardian {
+    pub name_ar: Option<String>,
+    pub name_latin: Option<String>,
+    pub person_id: Option<Uuid>,
+    pub phone: Option<String>,
+    pub email: Option<String>,
+    pub contact_language: Option<String>,
+}
+
+/// `GuardianAttach`. `verification_document` is an addition to the contract: the desk check the
+/// web form has (the kind of document seen), so both surfaces can stamp at enrolment.
+#[derive(Debug, Default, Deserialize)]
+pub struct ApiAttach {
+    pub guardian_id: Option<Uuid>,
+    pub new_guardian: Option<ApiNewGuardian>,
+    pub link: Option<ApiLink>,
+    pub starts_on: Option<String>,
+    pub verification_document: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct ApiConfirmations {
+    pub distinct_from: Option<Vec<Uuid>>,
+    pub shared_phone: Option<bool>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct ApiStudentCreate {
+    pub name_ar: Option<String>,
+    pub name_latin: Option<String>,
+    pub sex: Option<String>,
+    pub date_of_birth: Option<String>,
+    pub school_number: Option<String>,
+    pub adult_learner: Option<bool>,
+    pub status: Option<String>,
+    pub enrolled_on: Option<String>,
+    pub guardians: Option<Vec<ApiAttach>>,
+    pub confirmations: Option<ApiConfirmations>,
+}
+
+/// A `GuardianAttach` as the shared input of `crate::students`.
+pub fn attach_input(a: &ApiAttach) -> GuardianInput {
+    let link = a.link.as_ref();
+    let new = a.new_guardian.as_ref();
+    GuardianInput {
+        guardian_id: a.guardian_id,
+        person_id: new.and_then(|n| n.person_id),
+        name_ar: new.and_then(|n| n.name_ar.clone()).unwrap_or_default(),
+        name_latin: new.and_then(|n| n.name_latin.clone()).unwrap_or_default(),
+        email: new.and_then(|n| n.email.clone()).unwrap_or_default(),
+        phone: new.and_then(|n| n.phone.clone()).unwrap_or_default(),
+        language: new.and_then(|n| n.contact_language.clone()).unwrap_or_default(),
+        relationship: link.and_then(|l| l.relationship.clone()).unwrap_or_default(),
+        priority: link.and_then(|l| l.priority),
+        receives_attendance: link.and_then(|l| l.receives_attendance).unwrap_or(true),
+        can_see_charges: link.and_then(|l| l.can_see_charges).unwrap_or(false),
+        is_payer: link.and_then(|l| l.is_payer).unwrap_or(false),
+        verification: a.verification_document.clone().unwrap_or_default(),
+        starts_on: a.starts_on.clone().unwrap_or_default(),
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Answers
+
+fn problem_body(tr: Translator, code: Code, status: StatusCode) -> Value {
+    json!({ "type": "about:blank", "title": tr.t(code.title_key()), "status": status.as_u16(), "code": code.as_str() })
+}
+
+fn problem_response(status: StatusCode, body: &Value) -> Response {
+    let mut response = (status, body.to_string()).into_response();
+    response.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static("application/problem+json"));
+    response
+}
+
+/// A refusal with a stable `code` of this contract.
+pub fn coded(tr: Translator, code: Code) -> Response {
+    problem_response(code.status(), &problem_body(tr, code, code.status()))
+}
+
+/// `ConflictMatch` objects for the findings of an enrolment (`matches` of the 409).
+pub fn matches_json(findings: &Findings, actor: &Actor) -> Vec<Value> {
+    let mut out = Vec::new();
+    for m in &findings.duplicates {
+        out.push(json!({
+            "kind": "student",
+            "basis": m.basis,
+            "student": {
+                "student_id": m.student_id,
+                "person_id": m.person_id,
+                "school_number": m.school_number,
+                "name_ar": m.name_ar,
+                "name_latin": m.name_latin,
+                "status": m.status.as_str(),
+                "date_of_birth": m.date_of_birth.to_string(),
+            },
+        }));
+    }
+    for m in &findings.phones {
+        out.push(json!({
+            "kind": "guardian",
+            "basis": "phone",
+            "guardian": {
+                "guardian_id": m.guardian_id,
+                "person_id": m.person_id,
+                "name_ar": m.name_ar,
+                "name_latin": m.name_latin,
+                "identity_verified": m.identity_verified,
+            },
+        }));
+    }
+    let _ = actor;
+    out
+}
+
+/// The `409` of an advisory finding: `needs` and `matches`, nothing written.
+pub fn conflict_response(tr: Translator, findings: &Findings, actor: &Actor) -> Response {
+    let code = Code::of_findings(findings);
+    let mut body = problem_body(tr, code, StatusCode::CONFLICT);
+    body["needs"] = json!(findings.needs());
+    body["matches"] = json!(matches_json(findings, actor));
+    problem_response(StatusCode::CONFLICT, &body)
+}
+
+/// A `validation_failed` problem with a message per field path.
+pub fn invalid(auth: &Auth, tr: Translator, errors: &crate::students::Errors) -> Problem {
+    let mut p = validation(&axum::http::HeaderMap::new(), &[]);
+    p.surface = auth.surface;
+    p.translator = tr;
+    for (path, key) in errors {
+        p.errors.insert(path.clone(), tr.t(key));
+    }
+    p
+}
+
+// ---------------------------------------------------------------------------------------------
+// openapi `StudentDetail`
+
+fn contact_json(g: &db::relationships::GuardianLinkView, region: &str) -> Option<Value> {
+    let c = g.contact.as_ref()?;
+    let mut out = Map::new();
+    if let Some(n) = &c.number {
+        out.insert("phone_e164".into(), json!(n.number_e164));
+        out.insert("phone_display".into(), json!(domain::phone::display(&n.number_e164, region)));
+        out.insert("phone_verified_at".into(), json!(n.verified_at.map(|t| t.to_rfc3339())));
+    }
+    out.insert("phone_verified".into(), json!(c.number.as_ref().is_some_and(|n| n.verified_at.is_some())));
+    out.insert("email".into(), json!(c.email));
+    out.insert("contact_language".into(), json!(c.language));
+    Some(Value::Object(out))
+}
+
+/// openapi `GuardianLinkView`, narrowed for the caller: flags and verification for the office
+/// (a finance officer gets `is_payer` and `can_see_charges` only), names and relationship for a
+/// teacher, `contact` only when the policy allowed it.
+pub fn link_json(g: &db::relationships::GuardianLinkView, perms: &Perms, region: &str) -> Value {
+    let mut out = json!({
+        "link_id": g.link_id,
+        "guardian_id": g.guardian_id,
+        "person_id": g.person_id,
+        "name_ar": g.name_ar,
+        "name_latin": g.name_latin,
+        "relationship": g.relationship,
+        "priority": g.priority,
+        "starts_on": g.starts_on.to_string(),
+    });
+    if perms.flags {
+        if perms.role == domain::Role::FinanceOfficer {
+            out["flags"] = json!({ "can_see_charges": g.can_see_charges, "is_payer": g.is_payer });
+        } else {
+            out["flags"] = json!({
+                "receives_attendance": g.receives_attendance,
+                "can_see_charges": g.can_see_charges,
+                "is_payer": g.is_payer,
+            });
+        }
+    }
+    if perms.flags && perms.write {
+        out["verification"] = match &g.link_verification {
+            Some(s) => json!({
+                "verified": true,
+                "verified_at": s.verified_at.to_rfc3339(),
+                "document": s.document,
+                "verified_by_name": crate::page::display_name(s.verified_by_name_ar.as_deref(), s.verified_by_name_latin.as_deref()),
+            }),
+            None => json!({ "verified": false }),
+        };
+    }
+    if let Some(contact) = contact_json(g, region) {
+        out["contact"] = contact;
+    }
+    out
+}
+
+/// openapi `StudentSummary` plus the fields of `StudentDetail`.
+pub async fn detail_json(req: &db::context::Request<'_>, loaded: &Loaded, warnings: &[&str]) -> db::Result<Value> {
+    let r = &loaded.record;
+    let region = req.actor.school.phone_region.as_str();
+    let mut out = json!({
+        "student_id": r.student_id,
+        "person_id": r.person_id,
+        "school_number": r.school_number,
+        "name_ar": r.name_ar,
+        "name_latin": r.name_latin,
+        "status": r.status.as_str(),
+        "adult_learner": r.adult_learner,
+        "status_since": r.status_since.to_string(),
+        "guardians": loaded.guardians.iter().map(|g| link_json(g, &loaded.perms, region)).collect::<Vec<_>>(),
+        "permissions": {
+            "can_edit": loaded.perms.write,
+            "can_view_contacts": loaded.perms.contact,
+            "can_verify": loaded.perms.write,
+            "can_call": loaded.perms.contact,
+        },
+    });
+    if loaded.perms.birth_sex {
+        out["date_of_birth"] = json!(r.date_of_birth.to_string());
+        out["sex"] = json!(r.sex.as_str());
+    }
+    if let Some(first) = loaded.guardians.first() {
+        out["primary_guardian"] = json!({
+            "guardian_id": first.guardian_id,
+            "name": crate::page::display_name(first.name_ar.as_deref(), first.name_latin.as_deref()),
+            "relationship": first.relationship,
+        });
+    }
+    if loaded.perms.write {
+        out["account"] = match &r.account {
+            Some(a) => json!({ "membership_id": a.membership_id, "status": a.status }),
+            None => json!({ "membership_id": null, "status": "none" }),
+        };
+    }
+    // The groups come from feature 003 through the port: none until it exists.
+    let groups = crate::Enrolments::default().list_for_student(r.student_id).await.map_err(|e| db::Error::Data(e.to_string()))?;
+    out["groups"] = json!(
+        groups
+            .iter()
+            .map(|g| json!({
+                "id": g.id,
+                "group_id": g.group_id,
+                "group_label": g.group_label,
+                "programme_name": g.programme_name,
+                "starts_on": g.starts_on.to_string(),
+                "ends_on": g.ends_on.map(|d| d.to_string()),
+                "ended_reason": g.ended_reason,
+            }))
+            .collect::<Vec<_>>()
+    );
+    if !warnings.is_empty() {
+        out["warnings"] = json!(warnings);
+    }
+    Ok(out)
+}
+
+fn refusal(auth: &Auth, e: LoadError) -> Problem {
+    auth.problem(match e {
+        LoadError::NotFound => ProblemCode::NotFound,
+        LoadError::Forbidden => ProblemCode::Forbidden,
+    })
+}
+
+pub fn student_id_of(auth: &Auth, params: &HashMap<String, String>) -> Result<Uuid, Problem> {
+    params.get("studentId").and_then(|p| Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Handlers
+
+async fn read(auth: Auth, Extension(db): Extension<Db>, Path(params): Path<HashMap<String, String>>) -> Result<Response, Problem> {
+    let student_id = student_id_of(&auth, &params)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let loaded = crate::students::load(&req, student_id).await.map_err(|e| auth.internal(e))?.map_err(|e| refusal(&auth, e))?;
+    let body = detail_json(&req, &loaded, &[]).await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &body))
+}
+
+async fn create(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, headers: axum::http::HeaderMap, body: Bytes) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if !may(&req.actor, Action::WriteStudents) {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let tr = translator_for_actor(&req.actor);
+    let b: ApiStudentCreate = read_json(&headers, &body)?;
+    let confirmations = b.confirmations.unwrap_or_default();
+    let input = EnrolInput {
+        name_ar: b.name_ar.unwrap_or_default(),
+        name_latin: b.name_latin.unwrap_or_default(),
+        sex: b.sex.unwrap_or_default(),
+        date_of_birth: b.date_of_birth.unwrap_or_default(),
+        school_number: b.school_number.unwrap_or_default(),
+        adult_learner: b.adult_learner.unwrap_or(false),
+        status: b.status.unwrap_or_default(),
+        enrolled_on: b.enrolled_on.unwrap_or_default(),
+        guardians: b.guardians.unwrap_or_default().iter().map(attach_input).collect(),
+        distinct_from: confirmations.distinct_from.unwrap_or_default(),
+        all_distinct: false,
+        shared_phone: confirmations.shared_phone.unwrap_or(false),
+    };
+    match crate::students::enrol(&req, &input, (config.now_ms)()).await.map_err(|e| auth.internal(e))? {
+        EnrolOutcome::Created { enrolled, warnings } => {
+            let loaded = crate::students::load(&req, enrolled.student_id).await.map_err(|e| auth.internal(e))?.map_err(|e| refusal(&auth, e))?;
+            let body = detail_json(&req, &loaded, &warnings).await.map_err(|e| auth.internal(e))?;
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            Ok(reply(StatusCode::CREATED, &body))
+        }
+        EnrolOutcome::Forbidden => Err(auth.problem(ProblemCode::Forbidden)),
+        EnrolOutcome::Invalid(errors) => Err(invalid(&auth, tr, &errors)),
+        EnrolOutcome::Problem(code) => Ok(coded(tr, code)),
+        EnrolOutcome::Conflict(findings) => Ok(conflict_response(tr, &findings, &req.actor)),
+    }
+}
+
+/// `PATCH`: only the fields sent change; `null` clears the Latin name.
+async fn patch(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    Path(params): Path<HashMap<String, String>>,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let student_id = student_id_of(&auth, &params)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if !may(&req.actor, Action::WriteStudents) {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let tr = translator_for_actor(&req.actor);
+    let fields: Map<String, Value> = read_json(&headers, &body)?;
+    let text = |key: &str| -> Option<String> {
+        fields.get(key).map(|v| v.as_str().map(str::to_string).unwrap_or_default())
+    };
+    let input = CorrectionInput {
+        name_ar: text("name_ar"),
+        name_latin: text("name_latin"),
+        sex: text("sex"),
+        date_of_birth: text("date_of_birth"),
+        school_number: text("school_number"),
+        adult_learner: fields.get("adult_learner").and_then(Value::as_bool),
+        reason: text("reason").unwrap_or_default(),
+    };
+    match crate::students::correct(&req, student_id, &input, (config.now_ms)()).await.map_err(|e| auth.internal(e))? {
+        CorrectOutcome::Saved { warnings, .. } => {
+            let loaded = crate::students::load(&req, student_id).await.map_err(|e| auth.internal(e))?.map_err(|e| refusal(&auth, e))?;
+            let body = detail_json(&req, &loaded, &warnings).await.map_err(|e| auth.internal(e))?;
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            Ok(reply(StatusCode::OK, &body))
+        }
+        CorrectOutcome::NotFound => Err(auth.problem(ProblemCode::NotFound)),
+        CorrectOutcome::Invalid(errors) => Err(invalid(&auth, tr, &errors)),
+        CorrectOutcome::Problem(code) => Ok(coded(tr, code)),
+    }
+}

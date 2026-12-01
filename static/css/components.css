@@ -3873,4 +3873,42 @@ body:has(.bottom-bar) .toast-region {
 .verified-chip[data-verified="true"] .verified-chip-icon {
   color: var(--mb-present);
 }
+
+/* ---- Forms of the enrolment and add-guardian pages (feature 002 T038, T041) ---- */
+.student-form {
+  max-inline-size: 40rem;
+}
+
+/* One guardian section: a bordered group so the three sections read as three, on a phone too. */
+.guardian-fields {
+  margin: 0;
+  padding-block: var(--mb-space-4);
+  padding-inline: var(--mb-space-4);
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-control);
+  min-inline-size: 0;
+}
+
+.guardian-fields > legend {
+  padding-inline: var(--mb-space-2);
+}
+
+.guardian-note {
+  color: var(--mb-fg2);
+}
+
+/* A link flag as a mark and a word: on or off is never shown by colour alone. */
+.guardian-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mb-space-1);
+}
+
+.guardian-flag[data-on="false"] {
+  color: var(--mb-fg2);
+}
+
+.student-header-meta {
+  padding-inline: var(--mb-gutter);
+}
 }

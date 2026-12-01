@@ -591,6 +591,84 @@ validation-email-taken = Cette adresse est déjà celle d'une autre personne de 
 validation-role-exists = Cette personne a déjà ce rôle ou une invitation pour celui-ci.
 validation-window-invalid = La date de fin doit être postérieure à la date de début.
 
+## Élèves et familles (fonctionnalité 002, récit 1) : inscription, fiche et responsables
+
+students-new-title = Inscrire un élève
+students-edit-title = Modifier les informations de l'élève
+students-tabs-label = Sections de la fiche de l'élève
+students-tab-overview = Vue d'ensemble
+students-tab-guardians = Responsables
+students-search-before-add = Chercher avant d'ajouter
+students-search-label = Chercher par nom ou numéro scolaire
+students-search-none = Aucun résultat. Poursuivez avec l'inscription du nouvel élève.
+students-search-students = Élèves inscrits
+students-search-people = Responsables et personnes de l'école
+students-section-student = Informations de l'élève
+students-section-guardians = Responsables
+students-field-sex = Sexe
+students-field-dob = Date de naissance
+students-field-school-number = Numéro scolaire
+students-school-number-help = Laissez vide pour en générer un automatiquement.
+students-field-adult = Élève adulte
+students-adult-help = L'élève adulte est son propre contact et son propre payeur ; il n'a pas besoin de responsable.
+students-field-status = Statut d'inscription
+students-submit-enrol = Inscrire l'élève
+students-submit-save = Enregistrer les modifications
+students-created = L'élève est inscrit.
+students-detail-school-number = Numéro scolaire
+students-detail-name = Nom
+students-detail-latin = Nom en lettres latines
+students-detail-sex = Sexe
+students-detail-dob = Date de naissance
+students-detail-status = Statut
+students-detail-account = Compte de connexion
+students-account-none = Aucun compte
+students-status-since = Depuis le { $date }
+students-edit-action = Modifier les informations
+students-reason-help = Indiquez le motif. Il est obligatoire si vous changez autre chose que le nom.
+students-conflict-duplicate = Un élève porte le même nom ou un nom très proche, avec la même date de naissance :
+students-conflict-phone = Ce numéro est déjà enregistré pour un autre responsable :
+students-conflict-hint = Rien n'est encore enregistré. Confirmez puis renvoyez.
+students-confirm-distinct = Ce ne sont pas la même personne
+students-confirm-phone = Je confirme que ce numéro est partagé par plusieurs responsables
+students-warning-dob = L'âge de l'élève est inhabituel. Vérifiez la date de naissance.
+students-warning-email = L'adresse du responsable appartient à une autre personne de l'école ; elle n'a pas été enregistrée.
+students-warning-phone = Le responsable a déjà un numéro enregistré ; il n'a pas été modifié.
+students-validation-dob = La date de naissance doit se situer entre 1930 et aujourd'hui.
+students-validation-number = Le numéro scolaire compte de 1 à 20 caractères : chiffres, lettres latines, point, tiret, barre oblique ou tiret bas.
+guardians-section-n = Responsable { $number }
+guardians-section-hint = Laissez vides les sections dont vous n'avez pas besoin.
+guardians-add-title = Ajouter un responsable
+guardians-add-action = Ajouter un responsable
+guardians-add-submit = Ajouter
+guardians-added = Le responsable est ajouté.
+guardians-empty = Aucun responsable n'est lié à cet élève.
+guardians-field-relationship = Lien de parenté
+guardians-field-phone = Numéro de téléphone
+guardians-phone-help = Au format local ou international.
+guardians-field-language = Langue des messages
+guardians-flags-label = Options du lien
+guardians-flag-attendance = Reçoit les avis de présence
+guardians-flag-charges = Voit les frais
+guardians-flag-payer = Payeur
+guardians-flag-yes = Oui
+guardians-flag-no = Non
+guardians-verify = J'ai vérifié l'identité au bureau
+guardians-verify-document = Document consulté
+guardians-verified-by = { $document }, par { $name }
+guardians-existing-note = Responsable déjà enregistré : { $name }
+guardians-person-note = Personne déjà enregistrée dans l'école : { $name }
+guardians-register-child = Inscrire un élève pour ce responsable
+guardians-use-for-student = L'ajouter à cet élève
+guardians-same-person = Est-ce la même personne ?
+guardians-search-label = Chercher un responsable ou une personne de l'école
+guardians-search-none = Personne sous ce nom. Saisissez le responsable comme une nouvelle personne.
+guardians-priority-label = Priorité d'appel { $number }
+guardians-children-count =
+    { $count ->
+        [one] { $count } élève
+       *[other] { $count } élèves
+    }
 ## Context switching, ending roles, account and audit: additions of user stories 4 and 5
 
 account-session-client-web = Navigateur web

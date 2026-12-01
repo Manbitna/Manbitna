@@ -19,6 +19,8 @@
 //! The rows are written as `manbitna_owner`. Row-level security is forced on the owner too, so each
 //! school's transaction sets that school's context first, as the application would.
 
+pub mod students;
+
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use sha2::{Digest, Sha256};
@@ -219,6 +221,9 @@ pub async fn fixtures(client: &mut Client) -> Result<bool> {
     )
     .await?;
     tx.commit().await?;
+
+    // Feature 002: the students and families of both schools.
+    students::load(client).await?;
     Ok(true)
 }
 

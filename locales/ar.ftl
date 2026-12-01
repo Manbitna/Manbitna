@@ -627,6 +627,88 @@ validation-email-taken = هذا البريد مستخدم لشخص آخر في �
 validation-role-exists = لدى هذا الشخص هذا الدور أو دعوة إليه بالفعل.
 validation-window-invalid = يجب أن يكون تاريخ الانتهاء بعد تاريخ البداية.
 
+## Students and families (feature 002, user story 1): enrolment, the record and the guardians
+
+students-new-title = تسجيل طالب
+students-edit-title = تعديل بيانات الطالب
+students-tabs-label = أقسام سجل الطالب
+students-tab-overview = نظرة عامة
+students-tab-guardians = أولياء الأمور
+students-search-before-add = ابحث قبل الإضافة
+students-search-label = ابحث بالاسم أو الرقم المدرسي
+students-search-none = لا نتائج مطابقة. تابع بتسجيل الطالب الجديد.
+students-search-students = طلاب مسجّلون
+students-search-people = أولياء أمور وأشخاص في المدرسة
+students-section-student = بيانات الطالب
+students-section-guardians = أولياء الأمور
+students-field-sex = الجنس
+students-field-dob = تاريخ الميلاد
+students-field-school-number = الرقم المدرسي
+students-school-number-help = اتركه فارغًا ليُولَّد تلقائيًا.
+students-field-adult = طالب بالغ
+students-adult-help = الطالب البالغ هو جهة الاتصال والدافع لنفسه، ولا يحتاج إلى وليّ أمر.
+students-field-status = حالة التسجيل
+students-submit-enrol = تسجيل الطالب
+students-submit-save = حفظ التعديلات
+students-created = تم تسجيل الطالب.
+students-detail-school-number = الرقم المدرسي
+students-detail-name = الاسم
+students-detail-latin = الاسم بالحروف اللاتينية
+students-detail-sex = الجنس
+students-detail-dob = تاريخ الميلاد
+students-detail-status = الحالة
+students-detail-account = حساب الدخول
+students-account-none = لا يوجد حساب
+students-status-since = منذ { $date }
+students-edit-action = تعديل البيانات
+students-reason-help = اكتب سبب التعديل. وهو مطلوب إذا غيّرت غير الاسم.
+students-conflict-duplicate = يوجد طالب بالاسم نفسه أو باسم قريب جدًا وتاريخ الميلاد نفسه:
+students-conflict-phone = هذا الرقم مسجّل لوليّ أمر آخر:
+students-conflict-hint = لم يُحفظ شيء بعد. أكّد ثم أعد الإرسال.
+students-confirm-distinct = ليسا الشخص نفسه
+students-confirm-phone = أؤكد أن هذا الرقم يشترك فيه أكثر من وليّ أمر
+students-warning-dob = عمر الطالب غير معتاد. راجع تاريخ الميلاد.
+students-warning-email = بريد وليّ الأمر مستخدم لشخص آخر في المدرسة، فلم يُحفظ.
+students-warning-phone = لوليّ الأمر رقم مسجّل أصلًا، فلم يُغيَّر.
+students-validation-dob = يجب أن يكون تاريخ الميلاد بين عام 1930 واليوم.
+students-validation-number = الرقم المدرسي من حرف إلى عشرين حرفًا: أرقام أو حروف لاتينية أو نقطة أو شرطة أو خط مائل.
+guardians-section-n = وليّ الأمر { $number }
+guardians-section-hint = اترك الأقسام التي لا تحتاجها فارغة.
+guardians-add-title = إضافة وليّ أمر
+guardians-add-action = إضافة وليّ أمر
+guardians-add-submit = إضافة
+guardians-added = تمت إضافة وليّ الأمر.
+guardians-empty = لا يوجد وليّ أمر مرتبط بهذا الطالب.
+guardians-field-relationship = الصلة
+guardians-field-phone = رقم الهاتف
+guardians-phone-help = بالصيغة المحلية أو الدولية.
+guardians-field-language = لغة المراسلة
+guardians-flags-label = خيارات الارتباط
+guardians-flag-attendance = يستلم إشعارات الحضور
+guardians-flag-charges = يرى الرسوم
+guardians-flag-payer = الدافع
+guardians-flag-yes = نعم
+guardians-flag-no = لا
+guardians-verify = تحقّقتُ من الهوية في المكتب
+guardians-verify-document = الوثيقة التي اطّلعتُ عليها
+guardians-verified-by = { $document }، بواسطة { $name }
+guardians-existing-note = وليّ أمر مسجّل: { $name }
+guardians-person-note = شخص مسجّل في المدرسة: { $name }
+guardians-register-child = تسجيل طالب لهذا الولي
+guardians-use-for-student = إضافته إلى هذا الطالب
+guardians-same-person = هل هي نفس الشخص؟
+guardians-search-label = ابحث عن وليّ أمر أو شخص في المدرسة
+guardians-search-none = لا أحد بهذا الاسم. أدخل وليّ الأمر كشخص جديد.
+guardians-priority-label = أولوية الاتصال { $number }
+guardians-children-count =
+    { $count ->
+        [zero] لا طلاب
+        [one] طالب واحد
+        [two] طالبان
+        [few] { $count } طلاب
+        [many] { $count } طالبًا
+       *[other] { $count } طالب
+    }
 ## Context switching, ending roles, account and audit: additions of user stories 4 and 5
 
 account-session-client-web = متصفّح الويب

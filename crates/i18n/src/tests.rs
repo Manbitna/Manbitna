@@ -130,6 +130,9 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         .str("size", "512 KB")
         .str("from", "2026-01-10")
         .str("to", "2026-01-24")
+        .str("date", "2026-11-30")
+        .str("document", "بطاقة الهوية")
+        .num("number", 2)
         .gender(Gender::Female);
     for lang in Lang::ALL {
         for id in Catalog::message_ids(lang) {

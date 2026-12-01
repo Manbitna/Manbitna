@@ -1,0 +1,26 @@
+{% extends "layouts/app.html" %}
+{# Edit a student's identity fields (feature 002 T040; web-routes.md; FR-003). The reason box is
+   always present: it is required when a field other than a name changes (audited as
+   `student.updated`). Components #4 text field, #5 text area, #9 date, #10 checkbox, #11 radio
+   group, #33 banner. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/choices.html" as choices %}
+{% import "components/date.html" as dates %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
+<form method="post" action="{{ action }}" class="stack student-form" novalidate>
+  {% call inputs::field("name_ar", tr.t("field-name-ar"), "text", form.name_ar, "", errors.get("name_ar")) %}{% endcall %}
+  {% call inputs::field("name_latin", tr.t("field-name-latin"), "ltr", form.name_latin, "", errors.get("name_latin")) %}{% endcall %}
+  {% call choices::radio_group("sex", tr.t("students-field-sex"), sexes, form.sex, errors.get("sex")) %}{% endcall %}
+  {% call dates::date("date_of_birth", tr.t("students-field-dob"), date_cfg, form.date_of_birth, false, "", "", errors.get("date_of_birth")) %}{% endcall %}
+  {% call inputs::field("school_number", tr.t("students-field-school-number"), "ltr", form.school_number, "", errors.get("school_number"), false, false, false, "", "", "off", true) %}{% endcall %}
+  {% call choices::checkbox("adult_learner", tr.t("students-field-adult"), form.adult_learner, false, false, "", "1", tr.t("students-adult-help")) %}{% endcall %}
+  {% call inputs::textarea("reason", tr.t("field-reason"), 500, form.reason, tr.t("students-reason-help"), errors.get("reason")) %}{% endcall %}
+  {% call actions::button(tr.t("students-submit-save"), "primary", "submit") %}{% endcall %}
+</form>
+{% endblock %}

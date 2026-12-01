@@ -561,6 +561,24 @@ async fn a_missing_email_can_be_added_before_the_invitation_and_resend_replaces_
     assert_eq!(window, ("2027-01-10".to_string(), Some("2027-01-24".to_string())));
 }
 
+/// Every person of the school, page after page.
+async fn all_people(site: &Site, base: &str, token: &str) -> Vec<Value> {
+    let mut items = Vec::new();
+    let mut cursor: Option<String> = None;
+    loop {
+        let uri = match &cursor {
+            Some(c) => format!("{base}?cursor={c}"),
+            None => base.to_string(),
+        };
+        let page = site.api(Method::GET, &uri, token, None).await.json();
+        items.extend(page["items"].as_array().unwrap().iter().cloned());
+        match page["next_cursor"].as_str() {
+            Some(next) => cursor = Some(next.to_string()),
+            None => return items,
+        }
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_guardians_email_needs_contact_visibility_and_other_schools_stay_out_of_view() {
     let Some(site) = site().await else { return };
@@ -575,10 +593,11 @@ async fn a_guardians_email_needs_contact_visibility_and_other_schools_stay_out_o
     // The director: Amina holds a guardian membership, and the director has contact_visibility.
     let director = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let base = format!("/api/v1/m/{}/admin/people", ids::MEMBERSHIP_SIDR_DIRECTOR);
-    let list = site.api(Method::GET, &base, &director, None).await.json();
-    let names: Vec<&str> = list["items"].as_array().unwrap().iter().map(|p| p["name_latin"].as_str().unwrap()).collect();
+    // The students and guardians of feature 002 fill several pages: read them all.
+    let list = all_people(&site, &base, &director).await;
+    let names: Vec<&str> = list.iter().filter_map(|p| p["name_latin"].as_str()).collect();
     assert!(names.contains(&"Amina Bouzid") && !names.contains(&"Karim Haddad") && !names.contains(&"Huda Mansour"));
-    let amina = list["items"].as_array().unwrap().iter().find(|p| p["name_latin"] == "Amina Bouzid").unwrap();
+    let amina = list.iter().find(|p| p["name_latin"] == "Amina Bouzid").unwrap();
     assert_eq!(amina["email"], "amina@example.test");
     assert_eq!(amina["memberships"].as_array().unwrap().len(), 2);
 
@@ -588,10 +607,10 @@ async fn a_guardians_email_needs_contact_visibility_and_other_schools_stay_out_o
         .execute("UPDATE permission_grants SET revoked_at = now(), revoked_reason = 'test' WHERE membership_id = $1 AND permission = 'contact_visibility'", &[&ids::MEMBERSHIP_SIDR_DIRECTOR])
         .await
         .unwrap();
-    let list = site.api(Method::GET, &base, &director, None).await.json();
-    let amina = list["items"].as_array().unwrap().iter().find(|p| p["name_latin"] == "Amina Bouzid").unwrap();
+    let list = all_people(&site, &base, &director).await;
+    let amina = list.iter().find(|p| p["name_latin"] == "Amina Bouzid").unwrap();
     assert!(amina.get("email").is_none(), "{amina}");
-    let yusuf = list["items"].as_array().unwrap().iter().find(|p| p["name_latin"] == "Yusuf Mourad").unwrap();
+    let yusuf = list.iter().find(|p| p["name_latin"] == "Yusuf Mourad").unwrap();
     assert!(yusuf.get("email").is_some());
 }
 

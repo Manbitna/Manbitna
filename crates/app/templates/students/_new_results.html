@@ -1,0 +1,27 @@
+{# "Search before you add" results (feature 002 T038; web-routes.md): students (an archived one is
+   listed too, so a returning student is found first) and the people who could be a guardian.
+   Also served alone as the htmx fragment of the search box. Variables: `tr`, `hits`
+   (Option<SearchHits>). Components #22 list row, #37 empty state. #}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+{% if let Some(h) = hits %}
+{% if h.students.is_empty() && h.people.is_empty() %}
+{{ fb::empty(tr.t("students-search-none")) }}
+{% endif %}
+{% if !h.students.is_empty() %}
+<section class="stack" aria-label="{{ tr.t("students-search-students") }}">
+  {{ content::section_header(tr.t("students-search-students")) }}
+  <ul class="rows">
+    {% for s in h.students %}{{ content::row(s.name, s.secondary, s.href, "", s.name, "", "neutral", s.status, true) }}{% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% if !h.people.is_empty() %}
+<section class="stack" aria-label="{{ tr.t("students-search-people") }}">
+  {{ content::section_header(tr.t("students-search-people")) }}
+  <ul class="rows">
+    {% for p in h.people %}{{ content::row(p.name, p.secondary, p.href, "", p.name, "", "", "", true) }}{% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endif %}

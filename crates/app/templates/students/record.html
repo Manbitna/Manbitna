@@ -1,0 +1,25 @@
+{% extends "layouts/app.html" %}
+{# The student record (feature 002 T039; web-routes.md "Directory and student record"; US1, FR-005).
+   Page header (#21) with the name, the school ID and the status chip, tabs (#18) نظرة عامة and
+   أولياء الأمور; `?tab=` switches (htmx reloads only the panel, a plain link reloads the page).
+   What each role sees is decided by the access policy before the template runs: a field the
+   caller may not see is not in the view at all. Components #18 tabs, #21 page header, #24 status
+   chip, #30 details list, #33 banner. #}
+{% import "components/navigation.html" as nav %}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+{% import "components/actions.html" as actions %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
+{% for w in warnings %}{{ fb::banner("warning", w) }}{% endfor %}
+<div class="student-header-meta">
+  <bdi class="student-id">{{ school_number }}</bdi>
+  {{ content::status("neutral", status_label) }}
+  {% if !since.is_empty() %}<span>{{ since }}</span>{% endif %}
+</div>
+{{ nav::tabs(tabs_label, tabs, "record-panel") }}
+<div id="record-panel" role="tabpanel" class="stack">
+  {% if tab == "guardians" %}{% include "students/_tab_guardians.html" %}{% else %}{% include "students/_tab_overview.html" %}{% endif %}
+</div>
+{% endblock %}

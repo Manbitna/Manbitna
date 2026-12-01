@@ -41,7 +41,9 @@ use crate::ui::HeaderAction;
 use crate::ui_forms::{Choice, DateCfg};
 use crate::web::{no_store, render, see_other};
 
-const PAGE_SIZE: i64 = 30;
+/// A school of 002 has hundreds of students and guardians among its people; the invitation form lists
+/// the people of the page, so the page holds enough for a pilot school's staff to be on it.
+const PAGE_SIZE: i64 = 100;
 
 pub fn routes() -> Router<Config> {
     let base = "/s/{slug}/{role}/admin";

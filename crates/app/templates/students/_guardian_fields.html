@@ -1,0 +1,32 @@
+{# One guardian section of the enrolment form and of the add-guardian page (feature 002 T038, T041;
+   web-routes.md "Directory and student record" and "Guardian links"). Variable `g` is a
+   `web::students::common::GuardianBlock`; its field names are `g{i}_…`. A guardian who was chosen
+   (an existing guardian or a person of the school) shows a note instead of the name fields. The
+   phone field exists only for someone who holds `contact_visibility` (`g.with_phone`): the markup
+   is not emitted otherwise. Components #4 text field, #8 select, #10 checkbox, #11 radio group. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/choices.html" as choices %}
+<fieldset class="stack guardian-fields" data-guardian="{{ g.index }}">
+  <legend class="t-heading">{{ g.title }}</legend>
+  {% if !g.guardian_id.is_empty() %}<input type="hidden" name="{{ g.f("guardian_id") }}" value="{{ g.guardian_id }}">{% endif %}
+  {% if !g.person_id.is_empty() %}<input type="hidden" name="{{ g.f("person_id") }}" value="{{ g.person_id }}">{% endif %}
+  {% if g.note.is_empty() %}
+  {% call inputs::field(g.f("name_ar"), tr.t("field-name-ar"), "text", g.name_ar, "", g.err("name_ar")) %}{% endcall %}
+  {% call inputs::field(g.f("name_latin"), tr.t("field-name-latin"), "ltr", g.name_latin, "", g.err("name_latin")) %}{% endcall %}
+  {% call inputs::field(g.f("email"), tr.t("field-email"), "ltr", g.email, "", g.err("email"), false, false, false, "", "email", "off") %}{% endcall %}
+  {% else %}
+  <p class="t-body guardian-note">{{ g.note }}</p>
+  {% endif %}
+  {% if g.guardian_id.is_empty() %}
+  {% if g.with_phone %}{% call inputs::field(g.f("phone"), tr.t("guardians-field-phone"), "ltr", g.phone, tr.t("guardians-phone-help"), g.err("phone"), false, false, false, "", "tel", "off") %}{% endcall %}{% endif %}
+  {% call inputs::select(g.f("language"), tr.t("guardians-field-language"), &g.languages, g.language, "", g.err("language")) %}{% endcall %}
+  {% endif %}
+  {% call inputs::select(g.f("relationship"), tr.t("guardians-field-relationship"), &g.relationships, g.relationship, "", g.err("relationship")) %}{% endcall %}
+  <div class="stack guardian-flags-field" role="group" aria-label="{{ tr.t("guardians-flags-label") }}">
+    {% call choices::checkbox(g.f("attendance"), tr.t("guardians-flag-attendance"), g.receives_attendance, false, false, "", "1", "") %}{% endcall %}
+    {% call choices::checkbox(g.f("charges"), tr.t("guardians-flag-charges"), g.can_see_charges, false, false, "", "1", "") %}{% endcall %}
+    {% call choices::checkbox(g.f("payer"), tr.t("guardians-flag-payer"), g.is_payer, false, false, "", "1", "") %}{% endcall %}
+  </div>
+  {% call choices::checkbox(g.f("verify"), tr.t("guardians-verify"), g.verify, false, false, "", "1", "") %}{% endcall %}
+  {% call choices::radio_group(g.f("document"), tr.t("guardians-verify-document"), &g.documents, g.document, g.err("verification")) %}{% endcall %}
+</fieldset>

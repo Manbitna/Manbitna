@@ -32,41 +32,10 @@ fn member(request: &Request<'_>) -> domain::Actor {
     })
 }
 
-/// Makes Amina a guardian row of Sidr, linked to one new child, and returns that child. The student
+/// Amina's child: the fixtures of `tools/seed` make her the guardian of سلمى at Sidr. The student
 /// of `seed_family` stays unlinked to her.
-async fn amina_has_a_child(db: &TestDb, school_creator: Uuid) -> Uuid {
-    let (child_person, child, guardian) = (new_id(), new_id(), new_id());
-    db::persons::insert_person(
-        &db.owner,
-        ids::SIDR,
-        &db::persons::NewPerson { id: child_person, name_ar: Some("سلمى بوزيد"), name_latin: Some("Salma Bouzid"), email: None },
-    )
-    .await
-    .unwrap();
-    db.owner
-        .execute(
-            "INSERT INTO students (id, school_id, person_id, school_number, sex, date_of_birth, status, status_since, created_by) \
-             VALUES ($1, $2, $3, '2001', 'female', DATE '2016-04-05', 'enrolled', DATE '2025-09-01', $4)",
-            &[&child, &ids::SIDR, &child_person, &school_creator],
-        )
-        .await
-        .unwrap();
-    db.owner
-        .execute(
-            "INSERT INTO guardians (id, school_id, person_id, created_by) VALUES ($1, $2, $3, $4)",
-            &[&guardian, &ids::SIDR, &ids::PERSON_SIDR_AMINA, &school_creator],
-        )
-        .await
-        .unwrap();
-    db.owner
-        .execute(
-            "INSERT INTO guardian_links (id, school_id, guardian_id, student_id, relationship, priority, is_payer, starts_on, reason, created_by) \
-             VALUES ($1, $2, $3, $4, 'mother', 1, true, DATE '2025-09-01', 'تسجيل', $5)",
-            &[&new_id(), &ids::SIDR, &guardian, &child, &school_creator],
-        )
-        .await
-        .unwrap();
-    child
+async fn amina_has_a_child(_db: &TestDb, _school_creator: Uuid) -> Uuid {
+    seed::students::ids::STUDENT_SALMA
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

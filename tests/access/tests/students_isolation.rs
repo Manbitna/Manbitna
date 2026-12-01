@@ -52,7 +52,14 @@ async fn every_student_table_holds_rows_of_both_schools_and_each_actor_sees_only
         }
         // The view over the status history follows the same wall.
         let periods: i64 = request.tx.query_one("SELECT count(*) FROM student_enrolment_periods", &[]).await.unwrap().get(0);
-        assert_eq!(periods, 2, "{who}: the enrolment periods of the two seeded students");
+        let own_periods: i64 = db
+            .owner
+            .query_one("SELECT count(*) FROM student_enrolment_periods WHERE school_id = $1", &[&school])
+            .await
+            .unwrap()
+            .get(0);
+        assert!(own_periods >= 2);
+        assert_eq!(periods, own_periods, "{who}: the enrolment periods of its own school, all of them");
         let foreign: i64 = request
             .tx
             .query_one("SELECT count(*) FROM student_enrolment_periods WHERE school_id <> $1", &[&school])

@@ -1,0 +1,65 @@
+{% extends "layouts/app.html" %}
+{# Enrol a student (feature 002 T038; web-routes.md "Directory and student record"; FR-001, FR-005,
+   US1). Starts with "ابحث قبل الإضافة" (a GET search that works without JavaScript), then one form:
+   the student, up to three guardian sections, and the conflict banner (009 #33) with its boxes
+   (009 #10) when the server found an advisory finding: nothing is saved on that first submit.
+   Plain forms; the search box also serves the htmx fragment `_new_results.html`.
+   Components #4 text field, #7 search, #9 date, #10 checkbox, #11 radio group, #33 banner. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/choices.html" as choices %}
+{% import "components/date.html" as dates %}
+{% import "components/feedback.html" as fb %}
+{% import "components/content.html" as content %}
+{% import "components/navigation.html" as nav %}
+{% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
+
+<section class="stack" aria-labelledby="search-h">
+  <h2 class="t-heading" id="search-h">{{ tr.t("students-search-before-add") }}</h2>
+  <form method="get" action="{{ search_action }}" class="stack">
+    {{ inputs::search("q", tr.t("students-search-label"), "#search-results", search_action, q, tr.t("action-close")) }}
+    {% call actions::button(tr.t("action-search"), "secondary", "submit") %}{% endcall %}
+  </form>
+  <div id="search-results">{% include "students/_new_results.html" %}</div>
+</section>
+
+<form method="post" action="{{ action }}" class="stack student-form" novalidate>
+  {% if let Some(c) = conflict %}
+  <section class="stack" role="alert" aria-label="{{ tr.t("students-conflict-hint") }}">
+    {% if !c.duplicates.is_empty() %}
+    {{ fb::banner("warning", tr.t("students-conflict-duplicate")) }}
+    <ul class="rows">{% for m in c.duplicates %}{{ content::row(m.primary, m.secondary, m.href, "", m.primary, "", "", "", true) }}{% endfor %}</ul>
+    {% call choices::checkbox("confirm_distinct", tr.t("students-confirm-distinct"), false, false, false, "", "1", "") %}{% endcall %}
+    {% endif %}
+    {% if !c.phones.is_empty() %}
+    {{ fb::banner("warning", tr.t("students-conflict-phone")) }}
+    <ul class="rows">{% for m in c.phones %}{{ content::row(m.primary, "", "", "", m.primary, "", "", "") }}{% endfor %}</ul>
+    {% call choices::checkbox("confirm_phone", tr.t("students-confirm-phone"), false, false, false, "", "1", "") %}{% endcall %}
+    {% endif %}
+    <p class="t-small">{{ tr.t("students-conflict-hint") }}</p>
+  </section>
+  {% endif %}
+
+  <section class="stack" aria-labelledby="student-h">
+    <h2 class="t-heading" id="student-h">{{ tr.t("students-section-student") }}</h2>
+    {% call inputs::field("name_ar", tr.t("field-name-ar"), "text", form.name_ar, "", errors.get("name_ar")) %}{% endcall %}
+    {% call inputs::field("name_latin", tr.t("field-name-latin"), "ltr", form.name_latin, "", errors.get("name_latin")) %}{% endcall %}
+    {% call choices::radio_group("sex", tr.t("students-field-sex"), sexes, form.sex, errors.get("sex")) %}{% endcall %}
+    {% call dates::date("date_of_birth", tr.t("students-field-dob"), date_cfg, form.date_of_birth, false, "", "", errors.get("date_of_birth")) %}{% endcall %}
+    {% call inputs::field("school_number", tr.t("students-field-school-number"), "ltr", form.school_number, tr.t("students-school-number-help"), errors.get("school_number"), false, false, false, "", "", "off", true) %}{% endcall %}
+    {% call choices::checkbox("adult_learner", tr.t("students-field-adult"), form.adult_learner, false, false, "", "1", tr.t("students-adult-help")) %}{% endcall %}
+    {% call choices::radio_group("status", tr.t("students-field-status"), statuses, form.status, errors.get("status")) %}{% endcall %}
+  </section>
+
+  <section class="stack" aria-labelledby="guardians-h">
+    <h2 class="t-heading" id="guardians-h">{{ tr.t("students-section-guardians") }}</h2>
+    <p class="t-small">{{ tr.t("guardians-section-hint") }}</p>
+    {% for g in guardians %}{% include "students/_guardian_fields.html" %}{% endfor %}
+  </section>
+
+  {% call actions::button(tr.t("students-submit-enrol"), "primary", "submit") %}{% endcall %}
+</form>
+{% endblock %}

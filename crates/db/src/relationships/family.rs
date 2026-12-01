@@ -23,7 +23,7 @@
 //! The trait methods answer `false` when the database refuses: the caller is denied, never
 //! admitted by an error.
 
-use chrono::NaiveDate;
+use chrono::{DateTime, NaiveDate, Utc};
 use domain::RelationshipProvider;
 use tokio_postgres::GenericClient;
 use tokio_postgres::types::Type;
@@ -165,7 +165,22 @@ pub struct GuardianLinkView {
     pub can_see_charges: bool,
     pub is_payer: bool,
     pub starts_on: NaiveDate,
+    /// The desk check of the relationship and payer role (data-model.md Guardian link): when, which
+    /// kind of document and who. Office data, like the flags.
+    pub link_verification: Option<DeskStamp>,
+    /// The desk check of the guardian's own identity (data-model.md Guardian).
+    pub identity_verification: Option<DeskStamp>,
     pub contact: Option<GuardianContact>,
+}
+
+/// A desk verification: when, the kind of document seen (never its number) and who checked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DeskStamp {
+    pub verified_at: DateTime<Utc>,
+    /// `id_card` or `family_booklet`.
+    pub document: String,
+    pub verified_by_name_ar: Option<String>,
+    pub verified_by_name_latin: Option<String>,
 }
 
 /// The guardians linked to a student on `on`, in priority order (ties by link start, then id).
@@ -179,7 +194,9 @@ pub async fn guardians_of(tx: &impl GenericClient, student_id: Uuid, on: NaiveDa
         "SELECT l.id, g.id, g.person_id, p.name_ar, p.name_latin, l.relationship::text, l.priority, \
                 l.receives_attendance, l.can_see_charges, l.is_payer, l.starts_on, \
                 c.may_contact, p.email::text, g.contact_language::text, \
-                n.contact_number_id, n.number_e164, n.verified_at \
+                n.contact_number_id, n.number_e164, n.verified_at, \
+                l.verified_at, l.verification_document::text, lv.name_ar, lv.name_latin, \
+                g.identity_verified_at, g.identity_verification_document::text, gv.name_ar, gv.name_latin \
            FROM public.guardian_links l \
            JOIN public.guardians g ON g.school_id = l.school_id AND g.id = l.guardian_id \
            JOIN public.persons p ON p.school_id = g.school_id AND p.id = g.person_id \
@@ -189,6 +206,12 @@ pub async fn guardians_of(tx: &impl GenericClient, student_id: Uuid, on: NaiveDa
                 AND 'contact_visibility' = ANY (coalesce((SELECT app.current_permissions()), ARRAY[]::text[])) \
                 AS may_contact) c \
            LEFT JOIN LATERAL app.reveal_contact_number(g.person_id, $2) n ON true \
+           LEFT JOIN LATERAL (SELECT vp.name_ar, vp.name_latin FROM public.memberships vm \
+                                JOIN public.persons vp ON vp.school_id = vm.school_id AND vp.id = vm.person_id \
+                               WHERE vm.school_id = l.school_id AND vm.id = l.verified_by) lv ON true \
+           LEFT JOIN LATERAL (SELECT vp.name_ar, vp.name_latin FROM public.memberships vm \
+                                JOIN public.persons vp ON vp.school_id = vm.school_id AND vp.id = vm.person_id \
+                               WHERE vm.school_id = g.school_id AND vm.id = g.identity_verified_by) gv ON true \
           WHERE l.school_id = (SELECT app.current_school_id()) AND l.student_id = $1 AND {} \
           ORDER BY l.priority, l.starts_on, l.id",
         current_on!("$2")
@@ -223,10 +246,16 @@ pub async fn guardians_of(tx: &impl GenericClient, student_id: Uuid, on: NaiveDa
                 can_see_charges: r.try_get(8)?,
                 is_payer: r.try_get(9)?,
                 starts_on: r.try_get(10)?,
+                link_verification: desk_stamp(r.try_get(17)?, r.try_get(18)?, r.try_get(19)?, r.try_get(20)?),
+                identity_verification: desk_stamp(r.try_get(21)?, r.try_get(22)?, r.try_get(23)?, r.try_get(24)?),
                 contact,
             })
         })
         .collect()
+}
+
+fn desk_stamp(at: Option<DateTime<Utc>>, document: Option<String>, name_ar: Option<String>, name_latin: Option<String>) -> Option<DeskStamp> {
+    Some(DeskStamp { verified_at: at?, document: document?, verified_by_name_ar: name_ar, verified_by_name_latin: name_latin })
 }
 
 /// The persons accountable for a student's charges on `on`: the guardians whose current link has

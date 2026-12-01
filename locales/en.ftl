@@ -591,6 +591,84 @@ validation-email-taken = This address already belongs to another person of the s
 validation-role-exists = This person already holds this role or has an invitation to it.
 validation-window-invalid = The end date must be after the start date.
 
+## Students and families (feature 002, user story 1): enrolment, the record and the guardians
+
+students-new-title = Enrol a student
+students-edit-title = Edit the student's details
+students-tabs-label = Sections of the student record
+students-tab-overview = Overview
+students-tab-guardians = Guardians
+students-search-before-add = Search before adding
+students-search-label = Search by name or school ID
+students-search-none = No match. Go on with enrolling the new student.
+students-search-students = Enrolled students
+students-search-people = Guardians and people of the school
+students-section-student = Student details
+students-section-guardians = Guardians
+students-field-sex = Sex
+students-field-dob = Date of birth
+students-field-school-number = School ID
+students-school-number-help = Leave empty to generate one.
+students-field-adult = Adult learner
+students-adult-help = An adult learner is their own contact and payer and needs no guardian.
+students-field-status = Enrolment status
+students-submit-enrol = Enrol the student
+students-submit-save = Save changes
+students-created = The student is enrolled.
+students-detail-school-number = School ID
+students-detail-name = Name
+students-detail-latin = Name in Latin letters
+students-detail-sex = Sex
+students-detail-dob = Date of birth
+students-detail-status = Status
+students-detail-account = Sign-in account
+students-account-none = No account
+students-status-since = Since { $date }
+students-edit-action = Edit details
+students-reason-help = Say why. A reason is required if you change anything other than the name.
+students-conflict-duplicate = A student has the same or a very similar name and the same date of birth:
+students-conflict-phone = This number is already registered to another guardian:
+students-conflict-hint = Nothing is saved yet. Confirm, then submit again.
+students-confirm-distinct = They are not the same person
+students-confirm-phone = I confirm that several guardians share this number
+students-warning-dob = The student's age is unusual. Check the date of birth.
+students-warning-email = The guardian's email belongs to another person of the school, so it was not saved.
+students-warning-phone = The guardian already has a registered number, so it was not changed.
+students-validation-dob = The date of birth must be between 1930 and today.
+students-validation-number = The school ID has 1 to 20 characters: digits, Latin letters, dot, dash, slash or underscore.
+guardians-section-n = Guardian { $number }
+guardians-section-hint = Leave the sections you do not need empty.
+guardians-add-title = Add a guardian
+guardians-add-action = Add a guardian
+guardians-add-submit = Add
+guardians-added = The guardian is added.
+guardians-empty = No guardian is linked to this student.
+guardians-field-relationship = Relationship
+guardians-field-phone = Phone number
+guardians-phone-help = In local or international format.
+guardians-field-language = Language of messages
+guardians-flags-label = Link options
+guardians-flag-attendance = Receives attendance notices
+guardians-flag-charges = Sees the charges
+guardians-flag-payer = Payer
+guardians-flag-yes = Yes
+guardians-flag-no = No
+guardians-verify = I checked the identity at the desk
+guardians-verify-document = Document seen
+guardians-verified-by = { $document }, by { $name }
+guardians-existing-note = Registered guardian: { $name }
+guardians-person-note = Person already registered in the school: { $name }
+guardians-register-child = Enrol a student for this guardian
+guardians-use-for-student = Add to this student
+guardians-same-person = Is this the same person?
+guardians-search-label = Search for a guardian or a person of the school
+guardians-search-none = Nobody under this name. Enter the guardian as a new person.
+guardians-priority-label = Call priority { $number }
+guardians-children-count =
+    { $count ->
+        [one] { $count } student
+       *[other] { $count } students
+    }
 ## Context switching, ending roles, account and audit: additions of user stories 4 and 5
 
 account-session-client-web = Web browser

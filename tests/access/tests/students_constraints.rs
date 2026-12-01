@@ -292,7 +292,13 @@ async fn the_status_history_is_append_only() {
     let mut app = db.app().await;
     let request = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let n: i64 = request.tx.query_one("SELECT count(*) FROM student_status_changes", &[]).await.unwrap().get(0);
-    assert_eq!(n, 2);
+    let own: i64 = db
+        .owner
+        .query_one("SELECT count(*) FROM student_status_changes WHERE school_id = $1", &[&ids::SIDR])
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(n, own, "the app role reads its own school's rows");
     drop(request);
     for statement in ["UPDATE student_status_changes SET reason = 'تعديل'", "DELETE FROM student_status_changes"] {
         let mut app = db.app().await;
@@ -302,7 +308,8 @@ async fn the_status_history_is_append_only() {
     }
     // The rows are untouched, and the shape of a row is checked.
     let n: i64 = db.owner.query_one("SELECT count(*) FROM student_status_changes WHERE reason = 'enrolment'", &[]).await.unwrap().get(0);
-    assert_eq!(n, 2);
+    let all: i64 = db.owner.query_one("SELECT count(*) FROM student_status_changes", &[]).await.unwrap().get(0);
+    assert_eq!(n, all, "every row is still the one that was written");
     let mut owner = db.owner_connection().await;
     let mut tx = owner.transaction().await.unwrap();
     for (from, to, reason, what) in [

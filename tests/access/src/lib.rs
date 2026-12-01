@@ -29,8 +29,10 @@ pub use seed;
 pub mod family;
 pub mod fake_reach;
 
-/// Tenant tables and the column that holds the school (`schools` is the tenant root).
-pub const TENANT_TABLES: [(&str, &str); 8] = [
+/// Tenant tables and the column that holds the school (`schools` is the tenant root). The fixtures
+/// of `tools/seed` hold rows of both schools in every one of them, feature 002's tables included
+/// (T027), so the isolation suites mean something for each.
+pub const TENANT_TABLES: [(&str, &str); 15] = [
     ("schools", "id"),
     ("campuses", "school_id"),
     ("persons", "school_id"),
@@ -39,12 +41,18 @@ pub const TENANT_TABLES: [(&str, &str); 8] = [
     ("permission_grants", "school_id"),
     ("support_grants", "school_id"),
     ("audit_events", "school_id"),
+    ("students", "school_id"),
+    ("student_number_counters", "school_id"),
+    ("guardians", "school_id"),
+    ("contact_numbers", "school_id"),
+    ("guardian_links", "school_id"),
+    ("student_status_changes", "school_id"),
+    ("duplicate_candidates", "school_id"),
 ];
 
-/// The tenant tables of feature 002 (student and family records) and the column that holds the
-/// school. They are listed apart from [`TENANT_TABLES`] because the 001 fixtures hold no row in
-/// them: the 002 suites add rows of both schools with [`family::seed_family`] before they look.
-/// Import tables are added by the import migration (002 T077).
+/// The tenant tables of feature 002 (student and family records), a subset of [`TENANT_TABLES`]
+/// for the suites that look only at them. Import tables are added by the import migration (002
+/// T077), here and in [`TENANT_TABLES`].
 pub const STUDENT_TABLES: [(&str, &str); 7] = [
     ("students", "school_id"),
     ("student_number_counters", "school_id"),

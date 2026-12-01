@@ -49,6 +49,7 @@ pub mod multipart;
 pub mod render;
 pub mod school;
 pub mod services;
+pub mod students;
 pub mod ui;
 pub mod ui_forms;
 pub mod web;

@@ -154,3 +154,25 @@ pub async fn change_number(
     audit(tx, actor, request_id, &event).await?;
     Ok(outcome)
 }
+
+/// Stamps a number as verified at the desk: who, when and the kind of document seen, never the
+/// document number (research R4). Only a holder of `contact_visibility` may stamp a number; the
+/// caller checks with `domain::policy` (`ChangeContactNumber`) before it gets here. Returns false
+/// when no such current number exists in the school.
+pub async fn stamp_verified(
+    tx: &impl GenericClient,
+    contact_number_id: Uuid,
+    membership_id: Uuid,
+    document: domain::students::VerificationDocument,
+) -> Result<bool> {
+    let doc = document.as_str();
+    let done = tx
+        .execute_typed(
+            "UPDATE public.contact_numbers SET verified_at = now(), verified_by = $2, \
+                    verification_document = $3::text::verification_document \
+              WHERE id = $1 AND ends_on IS NULL",
+            &[(&contact_number_id, Type::UUID), (&membership_id, Type::UUID), (&doc, Type::TEXT)],
+        )
+        .await?;
+    Ok(done == 1)
+}

@@ -1,0 +1,39 @@
+{% extends "layouts/app.html" %}
+{# Add a guardian to a student (feature 002 T041; web-routes.md "Guardian links"; US1-2, FR-006).
+   A page here, the bottom sheet of the contract on a phone: search the existing guardians and the
+   people of the school ("هل هي نفس الشخص؟" for a teacher who is also a parent), or enter a new
+   guardian; relationship, priority and the three flags. The search is a plain GET and also serves
+   the htmx fragment `_new_results.html`. Components #4 text field, #7 search, #8 select, #10
+   checkbox, #11 radio group, #33 banner. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/choices.html" as choices %}
+{% import "components/feedback.html" as fb %}
+{% import "components/content.html" as content %}
+{% import "components/navigation.html" as nav %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), student_name) }}
+{% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
+
+<section class="stack" aria-labelledby="gsearch-h">
+  <h2 class="t-heading" id="gsearch-h">{{ tr.t("guardians-search-label") }}</h2>
+  <form method="get" action="{{ add_action }}" class="stack">
+    {{ inputs::search("q", tr.t("guardians-search-label"), "#search-results", add_action, q, tr.t("action-close")) }}
+    {% call actions::button(tr.t("action-search"), "secondary", "submit") %}{% endcall %}
+  </form>
+  <div id="search-results">{% include "students/_new_results.html" %}</div>
+</section>
+
+<form method="post" action="{{ action }}" class="stack student-form" novalidate>
+  {% if let Some(c) = conflict %}
+  <section class="stack" role="alert">
+    {{ fb::banner("warning", tr.t("students-conflict-phone")) }}
+    <ul class="rows">{% for m in c.phones %}{{ content::row(m.primary, "", "", "", m.primary, "", "", "") }}{% endfor %}</ul>
+    {% call choices::checkbox("confirm_phone", tr.t("students-confirm-phone"), false, false, false, "", "1", "") %}{% endcall %}
+    <p class="t-small">{{ tr.t("students-conflict-hint") }}</p>
+  </section>
+  {% endif %}
+  {% for g in guardians %}{% include "students/_guardian_fields.html" %}{% endfor %}
+  {% call actions::button(tr.t("guardians-add-submit"), "primary", "submit") %}{% endcall %}
+</form>
+{% endblock %}

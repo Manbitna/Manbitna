@@ -103,7 +103,8 @@ async fn the_context_does_not_outlive_its_transaction_for_family_data() {
     {
         let request = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
         let n: i64 = request.tx.query_one("SELECT count(*) FROM guardian_links", &[]).await.unwrap().get(0);
-        assert_eq!(n, 1);
+        let own: i64 = db.owner.query_one("SELECT count(*) FROM guardian_links WHERE school_id = $1", &[&ids::SIDR]).await.unwrap().get(0);
+        assert_eq!(n, own, "the context shows this school's links");
         let shown = request
             .tx
             .query("SELECT * FROM app.reveal_contact_number($1, $2)", &[&sidr.guardian_person, &date(2026, 11, 30)])

@@ -1,0 +1,33 @@
+{# The guardians tab of the student record (feature 002 T039): the current guardians in contact
+   priority order, each with the relationship and, for the office, the three link flags as a word
+   and a mark (never colour alone) and the desk verification. The contact fields and the call
+   action are added by T058; no number or email is in this markup. Variables: `tr`, `guardians`
+   (GuardiansView). #}
+{% import "components/feedback.html" as fb %}
+{% if guardians.rows.is_empty() %}
+{{ fb::empty(tr.t("guardians-empty")) }}
+{% else %}
+<ul class="guardian-rows" aria-label="{{ tr.t("students-tab-guardians") }}">
+  {% for g in guardians.rows %}
+  <li class="guardian-row" id="guardian-{{ g.id }}" data-guardian="{{ g.id }}">
+    <span class="guardian-priority" role="img" aria-label="{{ g.priority_label }}">{{ g.priority }}</span>
+    <div class="guardian-row-main">
+      <div class="guardian-row-name">{{ g.name }}</div>
+      <div class="guardian-row-detail">
+        <span>{{ g.relationship }}</span>
+        {% if guardians.show_verified %}<span class="verified-chip" data-verified="{{ g.verified }}">{% if g.verified %}<svg class="icon verified-chip-icon" aria-hidden="true"><use href="#i-check"/></svg>{% endif %}{{ g.verified_label }}</span>{% endif %}
+      </div>
+      {% if !g.verified_by.is_empty() %}<div class="guardian-row-detail">{{ g.verified_by }}</div>{% endif %}
+      {% if guardians.show_flags %}
+      <ul class="guardian-flags" aria-label="{{ tr.t("guardians-flags-label") }}">
+        {% for f in g.flags %}<li class="guardian-flag" data-on="{{ f.on }}"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-{% if f.on %}check{% else %}x{% endif %}"/></svg> {{ f.label }}: {{ f.word }}</li>{% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if !guardians.add_href.is_empty() %}
+<p><a class="btn" data-variant="secondary" href="{{ guardians.add_href }}">{{ tr.t("guardians-add-action") }}</a></p>
+{% endif %}

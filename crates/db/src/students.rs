@@ -1,5 +1,990 @@
-//! Students (feature 002; data-model.md Student): create with guardians in one statement, the
-//! record query, identity edits and the duplicate and shared-phone pre-checks.
+//! Students (feature 002; data-model.md Student): enrolment with guardians in one statement, the
+//! duplicate and shared-phone pre-checks, the record query, identity corrections and the
+//! "search before you add" lookup.
 //!
-//! Written by the tasks of User Story 1 (T035). The module exists so the crate layout of
-//! plan.md is in place.
+//! The rules live in `domain::students`; this module runs them against the database inside the
+//! request's transaction and writes the audit trail with the change. Nothing is hard-deleted: a
+//! mistake is a new row, and the history of status and links stays (constitution IV).
+//!
+//! **Enrolment** ([`enrol`]) first looks (a student of the same date of birth and a similar name,
+//! a number already registered to another guardian, a school ID already taken) and answers
+//! [`EnrolError::Conflict`] before anything is written; the caller resubmits with the matching
+//! [`Confirmations`]. The inserts are then one `WITH` statement: persons, student, guardians,
+//! numbers, links, the first status row and the reviewed duplicate pairs, so the enrolment commits
+//! or rolls back as one.
+//!
+//! No phone number is ever read here. The numbers written are those the caller was allowed to type
+//! (`contact_visibility`); they are audited as their last four digits.
+
+use chrono::{DateTime, NaiveDate, Utc};
+use domain::students::{self, ContactLanguage, Sex, StudentStatus};
+use serde_json::{Value, json};
+use tokio_postgres::GenericClient;
+use tokio_postgres::types::Type;
+use uuid::Uuid;
+
+use crate::audit::{AuditEvent, actions, audit_many, redact_number};
+use crate::context::Actor;
+use crate::guardians::{DeskVerification, GuardianSource, LinkSettings, PhoneMatch, ResolveError, Resolved, like_pattern, phone_matches, resolve};
+use crate::{Error, Result};
+
+/// The reason written on the first status row and on the links of an enrolment.
+pub const REASON_ENROLMENT: &str = "enrolment";
+/// The fixed reason of a pair confirmed as two people at enrolment (shown localised).
+pub const REASON_CONFIRMED_DISTINCT_AT_ENROLMENT: &str = "confirmed_distinct_at_enrolment";
+
+/// The school-local date of the request: the date every "today" of a rule is computed from.
+pub async fn school_today(tx: &impl GenericClient, timezone: &str) -> Result<NaiveDate> {
+    let rows = tx.query_typed("SELECT (now() AT TIME ZONE $1)::date", &[(&timezone, Type::TEXT)]).await?;
+    Ok(rows[0].try_get(0)?)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Duplicates (research R7)
+
+/// Another student that may be the same person: the same date of birth and the same name key, or
+/// a similar one (`similarity >= 0.6`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StudentMatch {
+    pub student_id: Uuid,
+    pub person_id: Uuid,
+    pub school_number: String,
+    pub name_ar: Option<String>,
+    pub name_latin: Option<String>,
+    pub status: StudentStatus,
+    pub date_of_birth: NaiveDate,
+    /// `name_dob` (the same name) or `similar_name_dob`.
+    pub basis: &'static str,
+}
+
+/// The students of the school with `date_of_birth` and a name equal or similar to `key`
+/// (`domain::students::duplicate_name_key`). The date of birth narrows the set to a handful, so no
+/// index on the name is needed. Pairs already reviewed with `except` are left out.
+pub async fn find_duplicates(tx: &impl GenericClient, key: &str, date_of_birth: NaiveDate, except: Option<Uuid>) -> Result<Vec<StudentMatch>> {
+    let rows = tx
+        .query_typed(
+            "SELECT s.id, s.school_number, p.name_ar, p.name_latin, s.status::text, s.date_of_birth, p.name_search = $1, s.person_id \
+               FROM public.students s \
+               JOIN public.persons p ON p.school_id = s.school_id AND p.id = s.person_id \
+              WHERE s.school_id = (SELECT app.current_school_id()) AND s.date_of_birth = $2 \
+                AND ($3::uuid IS NULL OR s.id <> $3) \
+                AND (p.name_search = $1 OR similarity(p.name_search, $1) >= 0.6) \
+                AND ($3::uuid IS NULL OR NOT EXISTS ( \
+                        SELECT 1 FROM public.duplicate_candidates d \
+                         WHERE d.school_id = s.school_id \
+                           AND d.student_a_id = least(s.id, $3) AND d.student_b_id = greatest(s.id, $3))) \
+              ORDER BY (p.name_search = $1) DESC, s.school_number, s.id \
+              LIMIT 20",
+            &[(&key, Type::TEXT), (&date_of_birth, Type::DATE), (&except, Type::UUID)],
+        )
+        .await?;
+    rows.iter()
+        .map(|r| {
+            let status: String = r.try_get(4)?;
+            let exact: bool = r.try_get(6)?;
+            Ok(StudentMatch {
+                student_id: r.try_get(0)?,
+                person_id: r.try_get(7)?,
+                school_number: r.try_get(1)?,
+                name_ar: r.try_get(2)?,
+                name_latin: r.try_get(3)?,
+                status: StudentStatus::parse(&status).ok_or_else(|| Error::Data(format!("unknown status `{status}`")))?,
+                date_of_birth: r.try_get(5)?,
+                basis: if exact { "name_dob" } else { "similar_name_dob" },
+            })
+        })
+        .collect()
+}
+
+/// A student as "search before you add" lists them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StudentBrief {
+    pub student_id: Uuid,
+    pub school_number: String,
+    pub name_ar: Option<String>,
+    pub name_latin: Option<String>,
+    pub status: StudentStatus,
+    pub date_of_birth: NaiveDate,
+}
+
+/// Students (archived ones included, so a returning student is found) whose name contains `q`
+/// after normalising both with `crates/arabic`, or whose school ID is `q`. At most `limit`.
+pub async fn search_brief(tx: &impl GenericClient, q: &str, limit: i64) -> Result<Vec<StudentBrief>> {
+    let key = arabic::normalise(q);
+    if key.is_empty() {
+        return Ok(Vec::new());
+    }
+    let pattern = like_pattern(&key);
+    let rows = tx
+        .query_typed(
+            "SELECT s.id, s.school_number, p.name_ar, p.name_latin, s.status::text, s.date_of_birth \
+               FROM public.students s \
+               JOIN public.persons p ON p.school_id = s.school_id AND p.id = s.person_id \
+              WHERE s.school_id = (SELECT app.current_school_id()) \
+                AND (p.name_search LIKE $1 OR s.school_number = $2) \
+              ORDER BY (s.status IN ('withdrawn', 'graduated')), p.name_search, s.id \
+              LIMIT $3",
+            &[(&pattern, Type::TEXT), (&key, Type::TEXT), (&limit, Type::INT8)],
+        )
+        .await?;
+    rows.iter()
+        .map(|r| {
+            let status: String = r.try_get(4)?;
+            Ok(StudentBrief {
+                student_id: r.try_get(0)?,
+                school_number: r.try_get(1)?,
+                name_ar: r.try_get(2)?,
+                name_latin: r.try_get(3)?,
+                status: StudentStatus::parse(&status).ok_or_else(|| Error::Data(format!("unknown status `{status}`")))?,
+                date_of_birth: r.try_get(5)?,
+            })
+        })
+        .collect()
+}
+
+// ---------------------------------------------------------------------------------------------
+// Enrolment
+
+/// What the caller confirmed after a conflict (`Confirmations`).
+#[derive(Clone, Debug, Default)]
+pub struct Confirmations {
+    /// Existing students the office confirms are different people.
+    pub distinct_from: Vec<Uuid>,
+    /// The form's single box: every match found now is a different person.
+    pub all_distinct: bool,
+    /// The office accepts a number that is also registered to another guardian.
+    pub shared_phone: bool,
+}
+
+/// The advisory findings of an enrolment that the caller has not confirmed (`needs` and
+/// `matches` of the 409).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Findings {
+    pub duplicates: Vec<StudentMatch>,
+    pub phones: Vec<PhoneMatch>,
+}
+
+impl Confirmations {
+    /// Whether the office confirmed that the student `id` is a different person.
+    pub fn is_distinct(&self, id: Uuid) -> bool {
+        self.all_distinct || self.distinct_from.contains(&id)
+    }
+}
+
+impl Findings {
+    pub fn is_empty(&self) -> bool {
+        self.duplicates.is_empty() && self.phones.is_empty()
+    }
+
+    /// The `confirmations` fields the client must set.
+    pub fn needs(&self) -> Vec<&'static str> {
+        let mut needs = Vec::new();
+        if !self.duplicates.is_empty() {
+            needs.push("distinct_from");
+        }
+        if !self.phones.is_empty() {
+            needs.push("shared_phone");
+        }
+        needs
+    }
+}
+
+/// The student to create.
+#[derive(Clone, Debug)]
+pub struct NewStudent<'a> {
+    pub name_ar: Option<&'a str>,
+    pub name_latin: Option<&'a str>,
+    /// Checked and digit-folded (`domain::students::check_school_number`); `None` generates one.
+    pub school_number: Option<&'a str>,
+    pub sex: Sex,
+    pub date_of_birth: NaiveDate,
+    pub adult_learner: bool,
+    /// `applicant` or `enrolled`.
+    pub status: StudentStatus,
+    /// The date of the first status row (not in the future).
+    pub enrolled_on: NaiveDate,
+}
+
+/// A guardian to create or link at enrolment.
+#[derive(Clone, Debug)]
+pub struct NewGuardian<'a> {
+    pub source: GuardianSource<'a>,
+    pub link: LinkSettings,
+    pub starts_on: NaiveDate,
+    /// Verified at the desk: stamps the guardian's identity and the link, and the number when one
+    /// is registered with it.
+    pub verification: Option<DeskVerification>,
+}
+
+/// One link written by [`enrol`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EnrolledLink {
+    pub link_id: Uuid,
+    pub guardian_id: Uuid,
+    pub person_id: Uuid,
+    pub new_guardian: bool,
+}
+
+/// What [`enrol`] wrote.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Enrolled {
+    pub student_id: Uuid,
+    pub person_id: Uuid,
+    pub school_number: String,
+    pub links: Vec<EnrolledLink>,
+    /// Advisory codes for `StudentDetail.warnings`: `email_in_use`, `phone_unchanged`.
+    pub warnings: Vec<&'static str>,
+}
+
+/// Why an enrolment wrote nothing.
+#[derive(Debug)]
+pub enum EnrolError {
+    /// Advisory findings that need a confirmation (409).
+    Conflict(Findings),
+    /// The school ID is used by another student (`school_number_taken`).
+    SchoolNumberTaken,
+    /// An enrolled minor needs a guardian (`guardian_required`).
+    GuardianRequired,
+    /// A guardian or person that does not exist in this school.
+    NoSuchGuardian,
+    NoSuchPerson,
+    /// The same guardian twice in one enrolment.
+    GuardianTwice,
+    Db(Error),
+}
+
+impl From<Error> for EnrolError {
+    fn from(e: Error) -> Self {
+        EnrolError::Db(e)
+    }
+}
+
+impl From<tokio_postgres::Error> for EnrolError {
+    fn from(e: tokio_postgres::Error) -> Self {
+        EnrolError::Db(Error::Postgres(e))
+    }
+}
+
+/// Whether a database error is the school-ID unique constraint (two enrolments racing).
+pub fn is_school_number_conflict(e: &tokio_postgres::Error) -> bool {
+    e.as_db_error().is_some_and(|d| {
+        d.code() == &tokio_postgres::error::SqlState::UNIQUE_VIOLATION && d.constraint().is_some_and(|c| c.contains("school_number"))
+    })
+}
+
+fn opt_doc(v: &Option<DeskVerification>) -> Option<String> {
+    v.as_ref().map(|d| d.document.as_str().to_string())
+}
+
+/// Creates a student with their guardians, in the request's transaction.
+///
+/// Order of events: the rules that need no query (guardian required), then the queries that can
+/// refuse (school ID, duplicates, shared numbers), then the one `WITH` statement, then the audit.
+/// An adult learner gets their own guardian row and a `self` link first (research R12), payer,
+/// receiving attendance and priority 1.
+pub async fn enrol(
+    tx: &impl GenericClient,
+    actor: &Actor,
+    request_id: Uuid,
+    student: &NewStudent<'_>,
+    guardians: &[NewGuardian<'_>],
+    confirmations: &Confirmations,
+    new_id: &mut impl FnMut() -> Uuid,
+) -> std::result::Result<Enrolled, EnrolError> {
+    let school_id = actor.school_id;
+    let actor_membership = actor.membership_id;
+    let adult = student.adult_learner;
+    if students::guardian_required(student.status, adult, guardians.len()) {
+        return Err(EnrolError::GuardianRequired);
+    }
+
+    // The school ID: an entered one must be free; an empty one is generated below.
+    if let Some(number) = student.school_number {
+        let taken = tx
+            .query_typed(
+                "SELECT 1 FROM public.students WHERE school_id = (SELECT app.current_school_id()) AND school_number = $1",
+                &[(&number, Type::TEXT)],
+            )
+            .await?;
+        if !taken.is_empty() {
+            return Err(EnrolError::SchoolNumberTaken);
+        }
+    }
+
+    // Who the guardians are, and what is advisory about them.
+    let mut warnings: Vec<&'static str> = Vec::new();
+    let mut taken_emails: Vec<String> = Vec::new();
+    let mut resolved: Vec<Resolved> = Vec::with_capacity(guardians.len());
+    for slot in guardians {
+        match resolve(tx, &slot.source, &mut taken_emails, new_id).await? {
+            Ok(r) => {
+                if resolved.iter().any(|x| x.guardian_id == r.guardian_id) {
+                    return Err(EnrolError::GuardianTwice);
+                }
+                if r.email_dropped && !warnings.contains(&"email_in_use") {
+                    warnings.push("email_in_use");
+                }
+                resolved.push(r);
+            }
+            Err(ResolveError::NoSuchGuardian) => return Err(EnrolError::NoSuchGuardian),
+            Err(ResolveError::NoSuchPerson) => return Err(EnrolError::NoSuchPerson),
+        }
+    }
+
+    let key = students::duplicate_name_key(student.name_ar, student.name_latin);
+    let mut findings = Findings { duplicates: find_duplicates(tx, &key, student.date_of_birth, None).await?, ..Findings::default() };
+    let matched_all: Vec<StudentMatch> = findings.duplicates.clone();
+    findings.duplicates.retain(|m| !confirmations.is_distinct(m.student_id));
+    // A number is registered only to a person with no current number (a person who already has one
+    // keeps it: changing a number is its own operation).
+    let mut numbers: Vec<(Uuid, Uuid, String, Option<String>)> = Vec::new(); // id, person, number, document
+    for (slot, r) in guardians.iter().zip(&resolved) {
+        let Some(number) = r.phone_e164.as_deref() else { continue };
+        if !r.new_person {
+            let current = tx
+                .query_typed(
+                    "SELECT 1 FROM public.contact_numbers WHERE school_id = (SELECT app.current_school_id()) \
+                        AND person_id = $1 AND ends_on IS NULL",
+                    &[(&r.person_id, Type::UUID)],
+                )
+                .await?;
+            if !current.is_empty() {
+                if !warnings.contains(&"phone_unchanged") {
+                    warnings.push("phone_unchanged");
+                }
+                continue;
+            }
+        }
+        if !confirmations.shared_phone {
+            for m in phone_matches(tx, number, Some(r.person_id)).await? {
+                if !findings.phones.iter().any(|p| p.guardian_id == m.guardian_id) {
+                    findings.phones.push(m);
+                }
+            }
+        }
+        numbers.push((new_id(), r.person_id, number.to_string(), opt_doc(&slot.verification)));
+    }
+    if !findings.is_empty() {
+        return Err(EnrolError::Conflict(findings));
+    }
+
+    let student_id = new_id();
+    let student_person = new_id();
+    let school_number = match student.school_number {
+        Some(n) => n.to_string(),
+        None => {
+            let rows = tx.query_typed("SELECT app.next_school_number($1)", &[(&school_id, Type::UUID)]).await?;
+            rows[0].try_get::<_, String>(0)?
+        }
+    };
+
+    // Persons: the student, then the guardians that are new people.
+    let mut p_ids = vec![student_person];
+    let mut p_ar = vec![student.name_ar.map(str::to_string)];
+    let mut p_latin = vec![student.name_latin.map(str::to_string)];
+    let mut p_search = vec![key.clone()];
+    let mut p_email: Vec<Option<String>> = vec![None];
+    // Guardians: the new guardian rows.
+    let mut g_ids: Vec<Uuid> = Vec::new();
+    let mut g_people: Vec<Uuid> = Vec::new();
+    let mut g_lang: Vec<String> = Vec::new();
+    let mut g_doc: Vec<Option<String>> = Vec::new();
+    // Links: the adult learner's own first.
+    let mut l_ids: Vec<Uuid> = Vec::new();
+    let mut l_guardians: Vec<Uuid> = Vec::new();
+    let mut l_rel: Vec<String> = Vec::new();
+    let mut l_prio: Vec<i16> = Vec::new();
+    let mut l_att: Vec<bool> = Vec::new();
+    let mut l_charges: Vec<bool> = Vec::new();
+    let mut l_payer: Vec<bool> = Vec::new();
+    let mut l_starts: Vec<NaiveDate> = Vec::new();
+    let mut l_doc: Vec<Option<String>> = Vec::new();
+
+    let mut links_out: Vec<EnrolledLink> = Vec::new();
+    // The order of the links: by the priority asked for (then the order given), the learner's own first.
+    let mut order: Vec<usize> = (0..guardians.len()).collect();
+    order.sort_by_key(|i| (guardians[*i].link.priority.unwrap_or(i16::MAX), *i));
+
+    if adult {
+        let own_guardian = new_id();
+        g_ids.push(own_guardian);
+        g_people.push(student_person);
+        g_lang.push(ContactLanguage::Ar.as_str().to_string());
+        g_doc.push(None);
+        let link_id = new_id();
+        l_ids.push(link_id);
+        l_guardians.push(own_guardian);
+        l_rel.push("self".to_string());
+        l_prio.push(1);
+        l_att.push(true);
+        l_charges.push(true);
+        l_payer.push(true);
+        l_starts.push(student.enrolled_on);
+        l_doc.push(None);
+        links_out.push(EnrolledLink { link_id, guardian_id: own_guardian, person_id: student_person, new_guardian: true });
+    }
+    for i in order {
+        let slot = &guardians[i];
+        let r = &resolved[i];
+        if r.new_person {
+            p_ids.push(r.person_id);
+            p_ar.push(r.name_ar.clone());
+            p_latin.push(r.name_latin.clone());
+            p_search.push(crate::persons::name_search(r.name_ar.as_deref(), r.name_latin.as_deref()));
+            p_email.push(r.email.clone());
+        }
+        if r.new_guardian {
+            g_ids.push(r.guardian_id);
+            g_people.push(r.person_id);
+            g_lang.push(r.contact_language.as_str().to_string());
+            g_doc.push(opt_doc(&slot.verification));
+        }
+        let link_id = new_id();
+        l_ids.push(link_id);
+        l_guardians.push(r.guardian_id);
+        l_rel.push(slot.link.relationship.as_str().to_string());
+        l_prio.push(i16::try_from(l_ids.len()).unwrap_or(i16::MAX));
+        l_att.push(slot.link.receives_attendance);
+        l_charges.push(slot.link.can_see_charges);
+        l_payer.push(slot.link.is_payer);
+        l_starts.push(slot.starts_on);
+        l_doc.push(opt_doc(&slot.verification));
+        links_out.push(EnrolledLink { link_id, guardian_id: r.guardian_id, person_id: r.person_id, new_guardian: r.new_guardian });
+    }
+    // Guardians that already existed and are verified now: stamp their identity once, below.
+    let stamp_existing: Vec<(Uuid, String)> = guardians
+        .iter()
+        .zip(&resolved)
+        .filter(|(_, r)| !r.new_guardian)
+        .filter_map(|(slot, r)| slot.verification.map(|v| (r.guardian_id, v.document.as_str().to_string())))
+        .collect();
+
+    // The reviewed pairs: one `distinct` row per confirmed match.
+    let mut d_ids: Vec<Uuid> = Vec::new();
+    let mut d_a: Vec<Uuid> = Vec::new();
+    let mut d_b: Vec<Uuid> = Vec::new();
+    let mut d_basis: Vec<String> = Vec::new();
+    for m in &matched_all {
+        if confirmations.is_distinct(m.student_id) {
+            let (a, b) = students::ordered_pair(student_id, m.student_id);
+            d_ids.push(new_id());
+            d_a.push(a);
+            d_b.push(b);
+            d_basis.push(m.basis.to_string());
+        }
+    }
+
+    let n_ids: Vec<Uuid> = numbers.iter().map(|n| n.0).collect();
+    let n_people: Vec<Uuid> = numbers.iter().map(|n| n.1).collect();
+    let n_numbers: Vec<String> = numbers.iter().map(|n| n.2.clone()).collect();
+    let n_docs: Vec<Option<String>> = numbers.iter().map(|n| n.3.clone()).collect();
+    let status_row = new_id();
+    let sex = student.sex.as_str();
+    let status = student.status.as_str();
+
+    let inserted = tx
+        .query_typed(
+            "WITH \
+             persons_in AS ( \
+               INSERT INTO public.persons (id, school_id, name_ar, name_latin, name_search, email) \
+               SELECT p.id, $1, p.name_ar, p.name_latin, p.name_search, p.email::citext \
+                 FROM unnest($2::uuid[], $3::text[], $4::text[], $5::text[], $6::text[]) AS p(id, name_ar, name_latin, name_search, email) \
+               RETURNING id), \
+             student_in AS ( \
+               INSERT INTO public.students (id, school_id, person_id, school_number, sex, date_of_birth, adult_learner, status, status_since, created_by) \
+               VALUES ($7, $1, $8, $9, $10::text::sex_kind, $11, $12, $13::text::student_status, $14, $15) \
+               RETURNING id), \
+             guardians_in AS ( \
+               INSERT INTO public.guardians (id, school_id, person_id, contact_language, identity_verified_at, identity_verified_by, \
+                                             identity_verification_document, created_by) \
+               SELECT g.id, $1, g.person_id, g.lang::text::contact_language, \
+                      CASE WHEN g.doc IS NULL THEN NULL ELSE now() END, CASE WHEN g.doc IS NULL THEN NULL ELSE $15 END, \
+                      g.doc::text::verification_document, $15 \
+                 FROM unnest($16::uuid[], $17::uuid[], $18::text[], $19::text[]) AS g(id, person_id, lang, doc) \
+               RETURNING id), \
+             numbers_in AS ( \
+               INSERT INTO public.contact_numbers (id, school_id, person_id, number_e164, starts_on, verified_at, verified_by, \
+                                                   verification_document, created_by) \
+               SELECT n.id, $1, n.person_id, n.number, $14, CASE WHEN n.doc IS NULL THEN NULL ELSE now() END, \
+                      CASE WHEN n.doc IS NULL THEN NULL ELSE $15 END, n.doc::text::verification_document, $15 \
+                 FROM unnest($20::uuid[], $21::uuid[], $22::text[], $23::text[]) AS n(id, person_id, number, doc) \
+               RETURNING id), \
+             links_in AS ( \
+               INSERT INTO public.guardian_links (id, school_id, guardian_id, student_id, relationship, priority, receives_attendance, \
+                                                  can_see_charges, is_payer, starts_on, reason, verified_at, verified_by, \
+                                                  verification_document, created_by) \
+               SELECT l.id, $1, l.guardian_id, $7, l.relationship::text::guardian_relationship, l.priority, l.att, l.charges, l.payer, \
+                      l.starts_on, $24, CASE WHEN l.doc IS NULL THEN NULL ELSE now() END, CASE WHEN l.doc IS NULL THEN NULL ELSE $15 END, \
+                      l.doc::text::verification_document, $15 \
+                 FROM unnest($25::uuid[], $26::uuid[], $27::text[], $28::int2[], $29::bool[], $30::bool[], $31::bool[], $32::date[], $33::text[]) \
+                      AS l(id, guardian_id, relationship, priority, att, charges, payer, starts_on, doc) \
+               RETURNING id), \
+             status_in AS ( \
+               INSERT INTO public.student_status_changes (id, school_id, student_id, from_status, to_status, effective_on, reason, changed_by) \
+               VALUES ($34, $1, $7, NULL, $13::text::student_status, $14, $24, $15) \
+               RETURNING id), \
+             pairs_in AS ( \
+               INSERT INTO public.duplicate_candidates (id, school_id, student_a_id, student_b_id, basis, detected_via, status, reason, resolved_by) \
+               SELECT d.id, $1, d.a, d.b, d.basis, 'enrolment', 'distinct', $35, $15 \
+                 FROM unnest($36::uuid[], $37::uuid[], $38::uuid[], $39::text[]) AS d(id, a, b, basis) \
+               RETURNING id) \
+             SELECT (SELECT count(*) FROM persons_in), (SELECT count(*) FROM student_in), (SELECT count(*) FROM guardians_in), \
+                    (SELECT count(*) FROM numbers_in), (SELECT count(*) FROM links_in), (SELECT count(*) FROM status_in), \
+                    (SELECT count(*) FROM pairs_in)",
+            &[
+                (&school_id, Type::UUID),
+                (&p_ids, Type::UUID_ARRAY),
+                (&p_ar, Type::TEXT_ARRAY),
+                (&p_latin, Type::TEXT_ARRAY),
+                (&p_search, Type::TEXT_ARRAY),
+                (&p_email, Type::TEXT_ARRAY),
+                (&student_id, Type::UUID),
+                (&student_person, Type::UUID),
+                (&school_number, Type::TEXT),
+                (&sex, Type::TEXT),
+                (&student.date_of_birth, Type::DATE),
+                (&adult, Type::BOOL),
+                (&status, Type::TEXT),
+                (&student.enrolled_on, Type::DATE),
+                (&actor_membership, Type::UUID),
+                (&g_ids, Type::UUID_ARRAY),
+                (&g_people, Type::UUID_ARRAY),
+                (&g_lang, Type::TEXT_ARRAY),
+                (&g_doc, Type::TEXT_ARRAY),
+                (&n_ids, Type::UUID_ARRAY),
+                (&n_people, Type::UUID_ARRAY),
+                (&n_numbers, Type::TEXT_ARRAY),
+                (&n_docs, Type::TEXT_ARRAY),
+                (&REASON_ENROLMENT, Type::TEXT),
+                (&l_ids, Type::UUID_ARRAY),
+                (&l_guardians, Type::UUID_ARRAY),
+                (&l_rel, Type::TEXT_ARRAY),
+                (&l_prio, Type::INT2_ARRAY),
+                (&l_att, Type::BOOL_ARRAY),
+                (&l_charges, Type::BOOL_ARRAY),
+                (&l_payer, Type::BOOL_ARRAY),
+                (&l_starts, Type::DATE_ARRAY),
+                (&l_doc, Type::TEXT_ARRAY),
+                (&status_row, Type::UUID),
+                (&REASON_CONFIRMED_DISTINCT_AT_ENROLMENT, Type::TEXT),
+                (&d_ids, Type::UUID_ARRAY),
+                (&d_a, Type::UUID_ARRAY),
+                (&d_b, Type::UUID_ARRAY),
+                (&d_basis, Type::TEXT_ARRAY),
+            ],
+        )
+        .await;
+    if let Err(e) = &inserted
+        && is_school_number_conflict(e)
+    {
+        return Err(EnrolError::SchoolNumberTaken);
+    }
+    inserted?;
+
+    // Guardians that already existed and were verified at the desk now: stamp their identity once.
+    let mut events: Vec<AuditEvent> = Vec::new();
+    for (guardian_id, document) in &stamp_existing {
+        let stamped = tx
+            .execute_typed(
+                "UPDATE public.guardians SET identity_verified_at = now(), identity_verified_by = $2, \
+                        identity_verification_document = $3::text::verification_document \
+                  WHERE id = $1 AND identity_verified_at IS NULL",
+                &[(guardian_id, Type::UUID), (&actor_membership, Type::UUID), (document, Type::TEXT)],
+            )
+            .await?;
+        if stamped == 1 {
+            events.push(
+                AuditEvent::new(actions::GUARDIAN_VERIFIED, "guardian", *guardian_id).change("document", Value::Null, json!(document)),
+            );
+        }
+    }
+
+    // The audit trail, in the same transaction: no number or email in clear text.
+    events.push(
+        AuditEvent::new(actions::STUDENT_CREATED, "student", student_id)
+            .change("school_number", Value::Null, json!(school_number))
+            .change("status", Value::Null, json!(status))
+            .change("adult_learner", Value::Null, json!(adult)),
+    );
+    for (i, g) in g_ids.iter().enumerate() {
+        let is_own = adult && i == 0;
+        let r = resolved.iter().find(|r| r.guardian_id == *g);
+        let mut e = AuditEvent::new(actions::GUARDIAN_CREATED, "guardian", *g)
+            .change("contact_language", Value::Null, json!(g_lang[i]))
+            .change("student_id", Value::Null, json!(student_id.to_string()));
+        if let Some(r) = r {
+            e = e.change("has_email", Value::Null, json!(r.email.is_some()));
+        } else if is_own {
+            e = e.change("self", Value::Null, json!(true));
+        }
+        events.push(e);
+        if g_doc[i].is_some() {
+            events.push(
+                AuditEvent::new(actions::GUARDIAN_VERIFIED, "guardian", *g).change("document", Value::Null, json!(g_doc[i])),
+            );
+        }
+    }
+    for (i, l) in l_ids.iter().enumerate() {
+        events.push(
+            AuditEvent::new(actions::GUARDIAN_LINK_CREATED, "guardian_link", *l)
+                .change("student_id", Value::Null, json!(student_id.to_string()))
+                .change("guardian_id", Value::Null, json!(l_guardians[i].to_string()))
+                .change("relationship", Value::Null, json!(l_rel[i]))
+                .change("priority", Value::Null, json!(l_prio[i]))
+                .change("receives_attendance", Value::Null, json!(l_att[i]))
+                .change("can_see_charges", Value::Null, json!(l_charges[i]))
+                .change("is_payer", Value::Null, json!(l_payer[i]))
+                .change("starts_on", Value::Null, json!(l_starts[i].to_string())),
+        );
+    }
+    for (i, n) in n_ids.iter().enumerate() {
+        events.push(AuditEvent::new(actions::CONTACT_NUMBER_ADDED, "contact_number", *n).change(
+            "number",
+            Value::Null,
+            json!(redact_number(&n_numbers[i])),
+        ));
+    }
+    for (i, d) in d_ids.iter().enumerate() {
+        events.push(
+            AuditEvent::new(actions::DUPLICATE_RESOLVED, "duplicate_candidate", *d)
+                .reason(REASON_CONFIRMED_DISTINCT_AT_ENROLMENT)
+                .change("status", Value::Null, json!("distinct"))
+                .change("student_a_id", Value::Null, json!(d_a[i].to_string()))
+                .change("student_b_id", Value::Null, json!(d_b[i].to_string())),
+        );
+    }
+    audit_many(tx, actor, request_id, &events).await?;
+
+    Ok(Enrolled { student_id, person_id: student_person, school_number, links: links_out, warnings })
+}
+
+// ---------------------------------------------------------------------------------------------
+// The record
+
+/// The account state of a student's own sign-in (`AccountState`): the student's membership, if any.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AccountState {
+    pub membership_id: Uuid,
+    /// `invited`, `active` or `ended`.
+    pub status: String,
+}
+
+/// A student as the record shows them. The fields a role may not see (date of birth, sex) are
+/// narrowed by the caller with `domain::policy`.
+#[derive(Clone, Debug)]
+pub struct Record {
+    pub student_id: Uuid,
+    pub person_id: Uuid,
+    pub school_number: String,
+    pub name_ar: Option<String>,
+    pub name_latin: Option<String>,
+    pub sex: Sex,
+    pub date_of_birth: NaiveDate,
+    pub adult_learner: bool,
+    pub status: StudentStatus,
+    pub status_since: NaiveDate,
+    pub created_at: DateTime<Utc>,
+    pub account: Option<AccountState>,
+}
+
+/// The student row with the person's names. `None` for an unknown id and for another school's
+/// (row-level security), which the caller answers 404.
+pub async fn get(tx: &impl GenericClient, student_id: Uuid) -> Result<Option<Record>> {
+    let rows = tx
+        .query_typed(
+            "SELECT s.id, s.person_id, s.school_number, p.name_ar, p.name_latin, s.sex::text, s.date_of_birth, \
+                    s.adult_learner, s.status::text, s.status_since, s.created_at, m.id, m.status::text \
+               FROM public.students s \
+               JOIN public.persons p ON p.school_id = s.school_id AND p.id = s.person_id \
+               LEFT JOIN LATERAL ( \
+                    SELECT m.id, m.status FROM public.memberships m \
+                     WHERE m.school_id = s.school_id AND m.person_id = s.person_id AND m.role = 'student' \
+                     ORDER BY (m.status = 'ended'), m.created_at DESC LIMIT 1) m ON true \
+              WHERE s.school_id = (SELECT app.current_school_id()) AND s.id = $1",
+            &[(&student_id, Type::UUID)],
+        )
+        .await?;
+    let Some(r) = rows.first() else { return Ok(None) };
+    let sex: String = r.try_get(5)?;
+    let status: String = r.try_get(8)?;
+    let membership: Option<Uuid> = r.try_get(11)?;
+    Ok(Some(Record {
+        student_id: r.try_get(0)?,
+        person_id: r.try_get(1)?,
+        school_number: r.try_get(2)?,
+        name_ar: r.try_get(3)?,
+        name_latin: r.try_get(4)?,
+        sex: Sex::parse(&sex).ok_or_else(|| Error::Data(format!("unknown sex `{sex}`")))?,
+        date_of_birth: r.try_get(6)?,
+        adult_learner: r.try_get(7)?,
+        status: StudentStatus::parse(&status).ok_or_else(|| Error::Data(format!("unknown status `{status}`")))?,
+        status_since: r.try_get(9)?,
+        created_at: r.try_get(10)?,
+        account: match membership {
+            Some(membership_id) => Some(AccountState { membership_id, status: r.try_get(12)? }),
+            None => None,
+        },
+    }))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Corrections
+
+/// The fields of a correction. `None` leaves a field as it is; for the names, `Some(None)` clears
+/// the Latin name (the name rule is checked on the result).
+#[derive(Clone, Debug, Default)]
+pub struct Changes {
+    pub name_ar: Option<Option<String>>,
+    pub name_latin: Option<Option<String>>,
+    pub sex: Option<Sex>,
+    pub date_of_birth: Option<NaiveDate>,
+    /// Checked and digit-folded; an empty value is not a change.
+    pub school_number: Option<String>,
+    pub adult_learner: Option<bool>,
+}
+
+/// Why a correction was refused.
+#[derive(Debug)]
+pub enum UpdateError {
+    NotFound,
+    /// The name rule fails on the result.
+    NameMissing,
+    SchoolNumberTaken,
+    /// A field other than a name changes and no reason of at least 3 characters was given.
+    ReasonRequired,
+    Db(Error),
+}
+
+impl From<Error> for UpdateError {
+    fn from(e: Error) -> Self {
+        UpdateError::Db(e)
+    }
+}
+
+impl From<tokio_postgres::Error> for UpdateError {
+    fn from(e: tokio_postgres::Error) -> Self {
+        UpdateError::Db(Error::Postgres(e))
+    }
+}
+
+/// What a correction changed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Updated {
+    /// The fields that actually changed (`name_ar`, `name_latin`, `sex`, `date_of_birth`, ...).
+    pub changed: Vec<&'static str>,
+}
+
+/// Corrects the identity fields of a student, in the request's transaction, and audits it
+/// (`student.updated`, with the reason; the reason is required when a field other than a name
+/// changes). Names go through `persons` so `name_search` stays in step. Setting `adult_learner`
+/// gives the learner their own guardian and `self` link when they have none (research R12).
+pub async fn update(
+    tx: &impl GenericClient,
+    actor: &Actor,
+    request_id: Uuid,
+    student_id: Uuid,
+    changes: &Changes,
+    reason: Option<&str>,
+    new_id: &mut impl FnMut() -> Uuid,
+) -> std::result::Result<Updated, UpdateError> {
+    // Locked, so two corrections of one student do not interleave.
+    let rows = tx
+        .query_typed(
+            "SELECT 1 FROM public.students WHERE school_id = (SELECT app.current_school_id()) AND id = $1 FOR UPDATE",
+            &[(&student_id, Type::UUID)],
+        )
+        .await?;
+    if rows.is_empty() {
+        return Err(UpdateError::NotFound);
+    }
+    let Some(current) = get(tx, student_id).await? else { return Err(UpdateError::NotFound) };
+
+    let mut event = AuditEvent::new(actions::STUDENT_UPDATED, "student", student_id);
+    let mut changed: Vec<&'static str> = Vec::new();
+
+    let new_ar = changes.name_ar.clone().unwrap_or_else(|| current.name_ar.clone());
+    let new_latin = changes.name_latin.clone().unwrap_or_else(|| current.name_latin.clone());
+    let (new_ar, new_latin) = students::check_name(new_ar.as_deref(), new_latin.as_deref()).map_err(|_| UpdateError::NameMissing)?;
+    if new_ar != current.name_ar {
+        changed.push("name_ar");
+        event = event.change("name_ar", json!(current.name_ar), json!(new_ar));
+    }
+    if new_latin != current.name_latin {
+        changed.push("name_latin");
+        event = event.change("name_latin", json!(current.name_latin), json!(new_latin));
+    }
+    if let Some(sex) = changes.sex.filter(|s| *s != current.sex) {
+        changed.push("sex");
+        event = event.change("sex", json!(current.sex.as_str()), json!(sex.as_str()));
+    }
+    if let Some(dob) = changes.date_of_birth.filter(|d| *d != current.date_of_birth) {
+        changed.push("date_of_birth");
+        event = event.change("date_of_birth", json!(current.date_of_birth.to_string()), json!(dob.to_string()));
+    }
+    if let Some(number) = changes.school_number.as_deref().filter(|n| *n != current.school_number) {
+        let taken = tx
+            .query_typed(
+                "SELECT 1 FROM public.students WHERE school_id = (SELECT app.current_school_id()) AND school_number = $1 AND id <> $2",
+                &[(&number, Type::TEXT), (&student_id, Type::UUID)],
+            )
+            .await?;
+        if !taken.is_empty() {
+            return Err(UpdateError::SchoolNumberTaken);
+        }
+        changed.push("school_number");
+        event = event.change("school_number", json!(current.school_number), json!(number));
+    }
+    let adult_change = changes.adult_learner.filter(|a| *a != current.adult_learner);
+    if let Some(adult) = adult_change {
+        changed.push("adult_learner");
+        event = event.change("adult_learner", json!(current.adult_learner), json!(adult));
+    }
+    if changed.is_empty() {
+        return Ok(Updated { changed });
+    }
+
+    let more_than_a_name = changed.iter().any(|f| *f != "name_ar" && *f != "name_latin");
+    let reason = reason.map(str::trim).filter(|r| !r.is_empty());
+    if more_than_a_name && reason.is_none_or(|r| r.chars().count() < 3) {
+        return Err(UpdateError::ReasonRequired);
+    }
+    if let Some(reason) = reason {
+        event = event.reason(reason);
+    }
+
+    if changed.contains(&"name_ar") || changed.contains(&"name_latin") {
+        crate::persons::update_person_names(tx, current.person_id, new_ar.as_deref(), new_latin.as_deref()).await?;
+    }
+    let sex = changes.sex.unwrap_or(current.sex).as_str();
+    let dob = changes.date_of_birth.unwrap_or(current.date_of_birth);
+    let number = changes.school_number.clone().unwrap_or_else(|| current.school_number.clone());
+    let adult = changes.adult_learner.unwrap_or(current.adult_learner);
+    let done = tx
+        .execute_typed(
+            "UPDATE public.students SET sex = $2::text::sex_kind, date_of_birth = $3, school_number = $4, adult_learner = $5, \
+                    updated_at = now() WHERE id = $1",
+            &[(&student_id, Type::UUID), (&sex, Type::TEXT), (&dob, Type::DATE), (&number, Type::TEXT), (&adult, Type::BOOL)],
+        )
+        .await;
+    match done {
+        Ok(_) => {}
+        Err(e) if is_school_number_conflict(&e) => return Err(UpdateError::SchoolNumberTaken),
+        Err(e) => return Err(e.into()),
+    }
+
+    let mut events = vec![event];
+    if adult_change == Some(true) {
+        events.extend(ensure_self_link(tx, actor, student_id, current.person_id, new_id).await?);
+    }
+    audit_many(tx, actor, request_id, &events).await?;
+    Ok(Updated { changed })
+}
+
+/// Gives an adult learner their own guardian row and a `self` link when they have none (research
+/// R12). The link starts today as the first of the learner's current links, so the others follow.
+async fn ensure_self_link(
+    tx: &impl GenericClient,
+    actor: &Actor,
+    student_id: Uuid,
+    person_id: Uuid,
+    new_id: &mut impl FnMut() -> Uuid,
+) -> Result<Vec<AuditEvent>> {
+    let existing = tx
+        .query_typed(
+            "SELECT g.id, EXISTS (SELECT 1 FROM public.guardian_links l WHERE l.school_id = g.school_id AND l.guardian_id = g.id \
+                                   AND l.student_id = $2 AND l.ends_on IS NULL) \
+               FROM public.guardians g WHERE g.school_id = (SELECT app.current_school_id()) AND g.person_id = $1",
+            &[(&person_id, Type::UUID), (&student_id, Type::UUID)],
+        )
+        .await?;
+    let mut events = Vec::new();
+    let guardian_id = match existing.first() {
+        Some(row) => {
+            if row.try_get::<_, bool>(1)? {
+                return Ok(events);
+            }
+            row.try_get::<_, Uuid>(0)?
+        }
+        None => {
+            let id = new_id();
+            tx.execute_typed(
+                "INSERT INTO public.guardians (id, school_id, person_id, created_by) VALUES ($1, $2, $3, $4)",
+                &[(&id, Type::UUID), (&actor.school_id, Type::UUID), (&person_id, Type::UUID), (&actor.membership_id, Type::UUID)],
+            )
+            .await?;
+            events.push(AuditEvent::new(actions::GUARDIAN_CREATED, "guardian", id).change("self", Value::Null, json!(true)));
+            id
+        }
+    };
+    let link_id = new_id();
+    tx.execute_typed(
+        "INSERT INTO public.guardian_links (id, school_id, guardian_id, student_id, relationship, priority, receives_attendance, \
+                can_see_charges, is_payer, starts_on, reason, created_by) \
+         SELECT $1, $2, $3, $4, 'self', 1, true, true, true, (now() AT TIME ZONE sc.timezone)::date, 'adult_learner', $5 \
+           FROM public.schools sc WHERE sc.id = $2",
+        &[
+            (&link_id, Type::UUID),
+            (&actor.school_id, Type::UUID),
+            (&guardian_id, Type::UUID),
+            (&student_id, Type::UUID),
+            (&actor.membership_id, Type::UUID),
+        ],
+    )
+    .await?;
+    events.push(
+        AuditEvent::new(actions::GUARDIAN_LINK_CREATED, "guardian_link", link_id)
+            .change("student_id", Value::Null, json!(student_id.to_string()))
+            .change("guardian_id", Value::Null, json!(guardian_id.to_string()))
+            .change("relationship", Value::Null, json!("self"))
+            .change("priority", Value::Null, json!(1)),
+    );
+    Ok(events)
+}
+
+/// How many current links a student has on `on` (the guardian-required rule's input).
+pub async fn current_guardian_count(tx: &impl GenericClient, student_id: Uuid, on: NaiveDate) -> Result<usize> {
+    let rows = tx
+        .query_typed(
+            "SELECT count(*) FROM public.guardian_links l \
+              WHERE l.school_id = (SELECT app.current_school_id()) AND l.student_id = $1 \
+                AND l.starts_on <= $2 AND (l.ends_on IS NULL OR $2 < l.ends_on)",
+            &[(&student_id, Type::UUID), (&on, Type::DATE)],
+        )
+        .await?;
+    let n: i64 = rows[0].try_get(0)?;
+    Ok(usize::try_from(n).unwrap_or(0))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn findings_name_the_confirmations_they_need() {
+        let mut f = Findings::default();
+        assert!(f.is_empty());
+        assert!(f.needs().is_empty());
+        f.phones.push(PhoneMatch { guardian_id: Uuid::nil(), person_id: Uuid::nil(), identity_verified: false, name_ar: None, name_latin: None });
+        assert_eq!(f.needs(), ["shared_phone"]);
+        f.duplicates.push(StudentMatch {
+            student_id: Uuid::nil(),
+            person_id: Uuid::nil(),
+            school_number: "1".into(),
+            name_ar: None,
+            name_latin: None,
+            status: StudentStatus::Enrolled,
+            date_of_birth: NaiveDate::from_ymd_opt(2015, 3, 2).unwrap(),
+            basis: "name_dob",
+        });
+        assert_eq!(f.needs(), ["distinct_from", "shared_phone"]);
+    }
+
+    #[test]
+    fn an_unused_document_stays_none() {
+        assert_eq!(opt_doc(&None), None);
+        assert_eq!(
+            opt_doc(&Some(DeskVerification { document: domain::students::VerificationDocument::FamilyBooklet })),
+            Some("family_booklet".to_string())
+        );
+    }
+}
