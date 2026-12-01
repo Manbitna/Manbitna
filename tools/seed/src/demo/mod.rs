@@ -36,6 +36,7 @@ use crate::Result;
 pub mod attendance;
 pub mod families;
 pub mod groups;
+pub mod inbox;
 pub mod names;
 pub mod people;
 pub mod personas;
@@ -44,7 +45,7 @@ pub mod school;
 pub mod timetable;
 
 /// The template's version: bumped when the content changes (`demo_template.version`, research R9).
-pub const VERSION: i32 = 2;
+pub const VERSION: i32 = 4;
 
 /// A date from a year, month and day known to be valid.
 pub const fn day(y: i32, m: u32, d: u32) -> NaiveDate {
@@ -285,6 +286,7 @@ pub struct Rows {
     pub audit: Vec<Audit>,
     /// Feature 004: the absences, cover, registers and their follow-up (`attendance`).
     pub attendance: attendance::Data,
+    pub inbox: inbox::Data,
     /// (key, membership id, sort).
     pub personas: Vec<(&'static str, Uuid, i16)>,
     /// A pending invitation: (id, membership, email, token).
@@ -329,6 +331,7 @@ pub fn build() -> Rows {
     personas::build(&mut rows, &mut ids);
     // Feature 004: after the personas, whose memberships it uses.
     attendance::build(&mut rows, &mut ids);
+    rows.inbox = inbox::build(&mut ids);
     rows
 }
 
@@ -447,6 +450,7 @@ async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     personas::write(tx, r).await?;
     // Feature 004: the registers need the sessions the timetable materialised, and the template's system context.
     attendance::write(tx, r).await?;
+    inbox::write(tx, r).await?;
     write_audit(tx, r).await?;
 
     tx.execute(

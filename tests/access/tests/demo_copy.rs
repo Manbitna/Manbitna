@@ -22,7 +22,7 @@ use uuid::Uuid;
 
 /// Uuid columns whose value names no row: a request id, and the key a slot hands its sessions.
 /// They are mapped like every uuid, so they must not equal the template's either.
-const IDENTITIES: [(&str, &str); 8] = [
+const IDENTITIES: [(&str, &str); 9] = [
     ("audit_events", "request_id"),
     ("timetable_slots", "slot_key"),
     ("sessions", "slot_key"),
@@ -31,6 +31,7 @@ const IDENTITIES: [(&str, &str); 8] = [
     ("attendance_marks", "batch_id"),
     ("attendance_corrections", "batch_id"),
     ("attendance_corrections", "op_id"),
+    ("inbox_command_receipts", "command_key"),
 ];
 
 async fn ready() -> Option<TestDb> {

@@ -93,6 +93,7 @@ impl Background for Inline {
 pub struct Services {
     pub settings: Settings,
     pub mailer: Arc<dyn Mailer>,
+    pub inbox: Option<crate::inbox::delivery::Outbound>,
     pub invitations: InvitationSender,
     pub logos: Arc<dyn LogoStore>,
     pub code_limiter: Arc<dyn RateLimiter>,
@@ -106,8 +107,13 @@ impl Services {
     /// adds a port (005's push, 004's alerts) does not compile until it is listed here, and the
     /// demo test then fails until a demo implementation is wired for it.
     pub fn outbound(&self) -> Vec<(&'static str, bool)> {
-        let Services { settings: _, mailer, invitations, logos: _, code_limiter: _, background: _ } = self;
-        vec![("mailer", mailer.is_demo()), ("invitation queue", invitations.queue().is_demo())]
+        let Services { settings: _, mailer, inbox, invitations, logos: _, code_limiter: _, background: _ } = self;
+        vec![
+            ("mailer", mailer.is_demo()),
+            ("invitation queue", invitations.queue().is_demo()),
+            ("inbox push", inbox.as_ref().is_some_and(|ports| ports.push.is_demo())),
+            ("inbox email", inbox.as_ref().is_some_and(|ports| ports.email.is_demo())),
+        ]
     }
 }
 

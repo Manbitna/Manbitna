@@ -18,6 +18,12 @@
     {% call actions::button(tr.t("invitation-accept"), "primary", "submit", "", "wide") %}{% endcall %}
   </form>
   <p class="t-small">{{ tr.t("invitation-accept-note") }}</p>
+  <details data-inbox-install>
+    <summary>{{ tr.t("inbox-install") }}</summary>
+    <p>{{ tr.t("inbox-install-browser") }}</p>
+    <button class="btn" type="button" hidden>{{ tr.t("inbox-install") }}</button>
+  </details>
+  <script defer src="/js/inbox-push.js"></script>
   {% else %}
   {% call fb::banner("info", unavailable) %}{% endcall %}
   <a class="btn" data-variant="secondary" href="/">{{ home_label }}</a>

@@ -217,7 +217,8 @@ async fn code_submit(
         .map_err(internal)?;
     if !rows.is_empty() {
         let cookie = session_cookie(&token, SESSION_COOKIE_MAX_AGE_SECONDS);
-        return Ok(no_store(see_other_with_cookie(&landing(&rows), &cookie)));
+        let path = super::inbox::resume_link(&headers).unwrap_or_else(|| landing(&rows));
+        return Ok(no_store(see_other_with_cookie(&path, &cookie)));
     }
 
     // The code did not work: say why, as far as the database knows.

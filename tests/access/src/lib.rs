@@ -31,6 +31,7 @@ pub use seed;
 
 pub mod attendance;
 pub mod demo;
+pub mod inbox;
 pub mod family;
 pub mod imports;
 pub mod timetable;
@@ -131,7 +132,7 @@ pub const GLOBAL_TABLES: [&str; 6] = [
 /// call as the invoker. Anything else (the private helpers, `app.start_session` above all) is
 /// owner-only. A feature that adds a function for the app role adds it here, in the same change as
 /// its `GRANT EXECUTE`; a new function that is not granted must `REVOKE EXECUTE ... FROM PUBLIC`.
-pub const APP_CALLABLE_FUNCTIONS: [&str; 50] = [
+pub const APP_CALLABLE_FUNCTIONS: [&str; 56] = [
     "accept_invitation",
     "active_school_ids",
     "affected_sessions",
@@ -142,6 +143,7 @@ pub const APP_CALLABLE_FUNCTIONS: [&str; 50] = [
     "begin_operator_request",
     "begin_request",
     "can_manage_school",
+    "confirm_non_otp_mail",
     "correction_window_end",
     "current_account_id",
     "current_actor_kind",
@@ -155,6 +157,8 @@ pub const APP_CALLABLE_FUNCTIONS: [&str; 50] = [
     "expected_registers",
     "guardian_student_ids",
     "in_maintenance",
+    "inbox_delivery_account",
+    "inbox_delivery_session",
     "invitation_preview",
     "lock_session",
     "mode_on",
@@ -163,12 +167,15 @@ pub const APP_CALLABLE_FUNCTIONS: [&str; 50] = [
     "my_sessions",
     "next_school_number",
     "next_teaching_day",
+    "non_otp_mail_used",
     "operator_schools",
+    "prune_non_otp_mail",
     "purge_register_syncs",
     "purge_sign_in_codes",
     "purge_stale_imports",
     "record_usage",
     "request_sign_in_code",
+    "reserve_non_otp_mail",
     "reveal_contact_number",
     "revoke_sessions",
     "sign_in_code_status",
@@ -188,14 +195,16 @@ pub const APP_CALLABLE_FUNCTIONS: [&str; 50] = [
 /// database migrated with `--demo` (feature 010, data-model.md "Functions"). A product database has
 /// none of them. A demo function for the app role is listed here in the same change as its
 /// `GRANT EXECUTE` in `migrations/demo/`.
-pub const DEMO_APP_CALLABLE_FUNCTIONS: [&str; 8] = [
+pub const DEMO_APP_CALLABLE_FUNCTIONS: [&str; 10] = [
     "demo_check_database",
     "demo_counts",
     "demo_enter",
     "demo_erase_expired",
+    "demo_inbox_copies",
     "demo_new_copy",
     "demo_personas",
     "demo_start_over",
+    "demo_store_inbox_message",
     "demo_store_message",
 ];
 

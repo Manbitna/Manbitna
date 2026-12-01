@@ -1,0 +1,50 @@
+{% extends "layouts/app.html" %}
+{% import "components/navigation.html" as nav %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back, tr.t("action-back")) }}
+{% if let Some(name) = label %}<h2 class="t-heading"><bdi>{{ name }}</bdi></h2>{% endif %}
+{% if !entries.is_empty() %}
+<ul class="stack" data-testid="inbox-thread-entries">
+  {% for entry in entries %}
+  <li class="stack">
+    <p class="t-small"><bdi>{{ entry.actor }}</bdi> · {{ entry.when }} · {{ entry.label }}</p>
+    {% if let Some(text) = entry.text %}<div class="inbox-message-body" dir="auto">{{ text }}</div>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if let Some(href) = next %}<a class="btn btn-ghost" href="{{ href }}">{{ tr.t("inbox-more") }}</a>{% endif %}
+{% if review && (requested_review || review_cursor.is_some()) %}
+<form method="post" action="{{ action }}/reviews" class="stack">
+  <input type="hidden" name="command" value="{{ command }}">
+  {% if let Some(cursor) = review_cursor %}<input type="hidden" name="cursor" value="{{ cursor }}">{% endif %}
+  <label for="thread-reason">{{ tr.t("inbox-review-reason") }}</label>
+  <textarea name="reason" id="thread-reason" dir="auto" rows="3" required></textarea>
+  <button class="btn btn-primary" type="submit">{{ tr.t("inbox-review") }}</button>
+</form>
+{% endif %}
+{% if can_reply %}
+<form method="post" action="{{ action }}/messages" class="stack">
+  <input type="hidden" name="command" value="{{ command }}">
+  <label for="thread-message">{{ tr.t("inbox-post") }}</label>
+  <textarea name="body" id="thread-message" dir="auto" rows="4" required></textarea>
+  <button class="btn btn-primary" type="submit">{{ tr.t("inbox-send") }}</button>
+</form>
+{% endif %}
+{% if !staff.is_empty() %}
+<form method="post" action="{{ action }}/assignment" class="cluster">
+  <input type="hidden" name="command" value="{{ command }}">
+  <label for="thread-assignee">{{ tr.t("inbox-assignee") }}</label>
+  <select name="assignee" id="thread-assignee" required>
+    {% for person in staff %}<option value="{{ person.value }}">{{ person.label }}</option>{% endfor %}
+  </select>
+  <button class="btn btn-ghost" type="submit">{{ tr.t("inbox-assign") }}</button>
+</form>
+{% endif %}
+{% if can_resolve %}
+<form method="post" action="{{ action }}/resolve">
+  <input type="hidden" name="command" value="{{ command }}">
+  <button class="btn btn-ghost" type="submit">{{ tr.t("inbox-resolve") }}</button>
+</form>
+{% endif %}
+{% endblock %}

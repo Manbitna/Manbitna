@@ -62,6 +62,12 @@ async fn uncovered(client: &impl GenericClient, tables: &BTreeSet<String>) -> Ve
 async fn every_tenant_table_holds_template_rows_except_the_commented_allow_list() {
     let Some(mut db) = TestDb::start_demo().await else { return };
     db.write_template().await;
+    let pending: i64 = db.owner.query_one(
+        "SELECT (SELECT count(*) FROM inbox_alert_intents WHERE school_id = $1 AND NOT complete)
+           + (SELECT count(*) FROM inbox_dispatches WHERE school_id = $1 AND state IN ('pending', 'leased'))
+           + (SELECT count(*) FROM demo_mailbox WHERE school_id = $1)", &[&TEMPLATE],
+    ).await.unwrap().get(0);
+    assert_eq!(pending, 0, "seeded inbox notices must never enqueue alerts");
 
     // The tables to check: the catalog's, so a table nobody listed is checked too...
     let mut tables = tables_with_school(&db.owner).await;

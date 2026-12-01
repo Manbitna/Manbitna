@@ -251,3 +251,31 @@ change in place without a code change.
 - **State passphrase**: OpenTofu supports a `fallback` method during a key change; follow the OpenTofu
   state encryption migration guide, then update `TOFU_STATE_PASSPHRASE`.
 - **A leaked secret**: rotate it at the provider first, then update the GitHub secret.
+
+### School inbox delivery
+
+The Events producer and dead-letter queue already belong to OpenTofu. The renderer emits a
+single-message consumer with one concurrent invocation when the environment's
+`events_consumer_enabled` is set. Keep it disabled until the attendance projector can handle every
+legacy event. Apply the pending 004 migrations before the 005 migration range on shared databases.
+Run the projector cutover and recovery exercises in the 005 quickstart before enabling the
+consumer. Failed inbox dispatches remain in the database with lease and retry state. The scheduled
+outbox sweep recovers work when a publish could commit but the queue was unavailable.
+
+The deploy job reads the following optional GitHub environment values. Use separate staging and
+production credentials. Only the deploy job passes these values into the Worker.
+
+| GitHub setting | Value |
+|---|---|
+| Variable `INBOX_FCM_PROJECT` | Firebase project identifier |
+| Secret `INBOX_FCM_CLIENT_EMAIL` | Dedicated Firebase messaging sender account |
+| Secret `INBOX_FCM_PRIVATE_KEY` | Its PEM PKCS#8 key |
+| Secret `INBOX_VAPID_JWK` | VAPID signing key as a P-256 JWK including `d` |
+| Variable `INBOX_VAPID_PUBLIC_KEY` | Matching raw uncompressed P-256 public key, base64url without padding |
+| Variable `INBOX_VAPID_SUBJECT` | Operational HTTPS or mailto contact for VAPID |
+
+A demo build uses its mailbox for both channels and requires none of these values or a Resend
+credential. The demo devserver consumes inbox jobs in process. Register only fictional staging
+devices while the platform data-handling decision is pending. The 005 rollout review must cover
+Firebase setup, who can issue and rotate credentials, provider regions, retention and deletion
+before any pilot data is used.

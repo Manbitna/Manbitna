@@ -368,6 +368,10 @@ pub enum ProblemCode {
     OverrideReasonRequired,
     GuardianLinkEnded,
     OutcomeAlreadyRecorded,
+    InboxRevisionConflict,
+    InboxAudienceChanged,
+    InboxKeyReused,
+    InboxAcknowledgementUnavailable,
 }
 
 impl ProblemCode {
@@ -471,6 +475,10 @@ impl ProblemCode {
             ProblemCode::OverrideReasonRequired => "override_reason_required",
             ProblemCode::GuardianLinkEnded => "guardian_link_ended",
             ProblemCode::OutcomeAlreadyRecorded => "outcome_already_recorded",
+            ProblemCode::InboxRevisionConflict => "revision_conflict",
+            ProblemCode::InboxAudienceChanged => "audience_changed",
+            ProblemCode::InboxKeyReused => "idempotency_key_reused",
+            ProblemCode::InboxAcknowledgementUnavailable => "acknowledgement_unavailable",
         }
     }
 
@@ -527,6 +535,8 @@ impl ProblemCode {
             ProblemCode::OverrideReasonRequired => StatusCode::UNPROCESSABLE_ENTITY,
             ProblemCode::GuardianLinkEnded => StatusCode::CONFLICT,
             ProblemCode::OutcomeAlreadyRecorded => StatusCode::CONFLICT,
+            ProblemCode::InboxRevisionConflict | ProblemCode::InboxAudienceChanged | ProblemCode::InboxKeyReused
+            | ProblemCode::InboxAcknowledgementUnavailable => StatusCode::CONFLICT,
         }
     }
 
@@ -584,6 +594,10 @@ impl ProblemCode {
             ProblemCode::OverrideReasonRequired => "problem-override-reason-required",
             ProblemCode::GuardianLinkEnded => "problem-guardian-link-ended",
             ProblemCode::OutcomeAlreadyRecorded => "problem-outcome-already-recorded",
+            ProblemCode::InboxRevisionConflict => "problem-inbox-revision",
+            ProblemCode::InboxAudienceChanged => "problem-inbox-audience",
+            ProblemCode::InboxKeyReused => "problem-inbox-key-reused",
+            ProblemCode::InboxAcknowledgementUnavailable => "problem-inbox-acknowledgement-unavailable",
         }
     }
 
@@ -598,7 +612,9 @@ impl ProblemCode {
             ProblemCode::RateLimited => ("rate-limited-title", "rate-limited-body"),
             ProblemCode::Internal => ("server-error-title", "server-error-body"),
             // A refusal of the timetable: its own title over a shared hint, never the generic error.
-            code if ProblemCode::FEATURE_003.contains(&code) || ProblemCode::FEATURE_004.contains(&code) => {
+            code if ProblemCode::FEATURE_003.contains(&code) || ProblemCode::FEATURE_004.contains(&code)
+                || matches!(code, ProblemCode::InboxRevisionConflict | ProblemCode::InboxAudienceChanged
+                    | ProblemCode::InboxKeyReused | ProblemCode::InboxAcknowledgementUnavailable) => {
                 (code.title_key(), "problem-page-body")
             }
             _ => ("server-error-title", "server-error-body"),
@@ -718,7 +734,8 @@ impl IntoResponse for Problem {
         if self.surface == Surface::Web && self.code == ProblemCode::Unauthenticated {
             return (
                 StatusCode::SEE_OTHER,
-                [(header::LOCATION, HeaderValue::from_static("/sign-in"))],
+                [(header::LOCATION, HeaderValue::from_static("/sign-in")),
+                 (header::CACHE_CONTROL, HeaderValue::from_static("no-store"))],
             )
                 .into_response();
         }
@@ -733,6 +750,7 @@ impl IntoResponse for Problem {
             }
             Surface::Web => self.page().unwrap_or_else(|_| status.into_response()),
         };
+        response.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
         if let Some(seconds) = self.retry_after
             && let Ok(v) = HeaderValue::from_str(&seconds.to_string())
         {

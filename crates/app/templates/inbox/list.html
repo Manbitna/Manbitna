@@ -1,0 +1,55 @@
+{% extends "layouts/app.html" %}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% import "components/content.html" as content %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back, tr.t("action-back")) }}
+<nav class="cluster" aria-label="{{ title }}">
+  <a class="btn btn-ghost" href="{{ base }}">{{ tr.t("inbox-received") }}</a>
+  {% if can_compose %}
+  <a class="btn btn-ghost" href="{{ base }}?view=sent">{{ tr.t("inbox-sent") }}</a>
+  <a class="btn btn-primary" href="{{ base }}/drafts">{{ tr.t("inbox-drafts") }}</a>
+  {% endif %}
+  {% if can_manage %}<a class="btn btn-ghost" href="{{ base }}/settings">{{ tr.t("inbox-settings") }}</a>{% endif %}
+  <a class="btn btn-ghost" href="{{ base }}/preferences">{{ tr.t("inbox-alert-preferences") }}</a>
+  <a class="btn btn-ghost" href="{{ base }}/threads">{{ tr.t("inbox-threads") }}</a>
+  <a class="btn btn-ghost" href="{{ base }}?view=archived">{{ tr.t("inbox-archive") }}</a>
+</nav>
+{% if !children.is_empty() %}
+<form method="get" action="{{ base }}" class="cluster">
+  <label for="inbox-child">{{ tr.t("inbox-filter-child") }}</label>
+  <select name="childId" id="inbox-child">
+    <option value="">{{ tr.t("inbox-all-children") }}</option>
+    {% for child in children %}<option value="{{ child.value }}"{% if child.checked %} selected{% endif %}>{{ child.label }}</option>{% endfor %}
+  </select>
+  <button class="btn btn-ghost" type="submit">{{ tr.t("inbox-filter") }}</button>
+</form>
+{% endif %}
+<p class="t-small">{{ unread }}</p>
+{% if rows.is_empty() %}
+{{ fb::empty(tr.t("inbox-no-notices"), "", "", "", "inbox") }}
+{% else %}
+<ul class="sched-rows" data-testid="inbox-notices">
+  {% for row in rows %}
+  <li class="sched-row">
+    <div class="sched-row-main">
+      {% if let Some((command, revision)) = row.opening %}
+      <form method="post" action="{{ row.href }}/opened">
+        <input type="hidden" name="command" value="{{ command }}">
+        <input type="hidden" name="revision" value="{{ revision }}">
+        <button class="btn btn-ghost row-primary" type="submit"><bdi>{{ row.label }}</bdi></button>
+      </form>
+      {% else %}
+      <a class="row-primary link" href="{{ row.href }}"><bdi>{{ row.label }}</bdi></a>
+      {% endif %}
+      <span class="row-secondary"><bdi>{{ row.by }}</bdi> · {{ row.when }}</span>
+    </div>
+    {% if row.reminded %}{{ content::badge(tr.t("inbox-reminded"), "") }}{% endif %}
+    {% if row.pinned %}{{ content::badge(tr.t("inbox-pinned"), "") }}{% endif %}
+    {% if row.important %}{{ content::badge(tr.t("inbox-important"), "") }}{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if let Some(href) = next %}<a class="btn btn-ghost" href="{{ href }}">{{ tr.t("inbox-more") }}</a>{% endif %}
+{% endblock %}

@@ -1,0 +1,1 @@
+importScripts("/sw/push.js");

@@ -57,7 +57,7 @@ struct RowView {
 
 struct LineView {
     text: String,
-    /// Set for a line that is only a link (the invitation's), shown as one.
+    /// Set for an invitation or inbox link on its own line.
     href: Option<String>,
 }
 
@@ -127,7 +127,9 @@ fn message_view(tr: Translator, zone: &str, m: &MailboxMessage) -> MessageView {
         .lines()
         .map(|line| {
             let text = line.trim_end().to_string();
-            let is_link = (text.starts_with("https://") || text.starts_with("http://")) && !text.contains(char::is_whitespace);
+            let inbox = text.strip_prefix("/inbox/open/").is_some_and(|locator| crate::inbox::delivery::decode_locator(locator).is_some());
+            let absolute = (text.starts_with("https://") || text.starts_with("http://")) && !text.contains(char::is_whitespace);
+            let is_link = inbox || absolute;
             LineView { href: is_link.then(|| text.clone()), text }
         })
         .collect();

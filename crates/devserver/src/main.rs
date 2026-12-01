@@ -215,7 +215,7 @@ impl TimetableJobs for InProcessTimetable {
 /// `EVENTS_QUEUE` without Cloudflare: each message is consumed on a background task of this process by
 /// `app::jobs::acknowledge_events`, which marks the rows processed and delivers nothing (the consumer is feature
 /// 005's). Local development therefore never piles up unprocessed rows.
-struct InProcessEvents(Db);
+struct InProcessEvents(Db, Services);
 
 impl EventsJobs for InProcessEvents {
     fn send<'a>(&'a self, messages: &'a [EventsMessage]) -> BoxFuture<'a, Result<(), QueueError>> {
@@ -232,11 +232,33 @@ impl EventsJobs for InProcessEvents {
             Ok(())
         })
     }
+    fn send_inbox<'a>(&'a self, messages: &'a [app::inbox::delivery::Work]) -> BoxFuture<'a, Result<(), QueueError>> {
+        Box::pin(async move {
+            use app::inbox::delivery;
+            let Some(ports) = self.1.inbox.clone() else {
+                return Err(QueueError("inbox transports unavailable".into()));
+            };
+            let db = self.0.clone();
+            let settings = self.1.settings.clone();
+            let mut work: std::collections::VecDeque<_> = messages.iter().cloned().collect();
+            tokio::spawn(async move {
+                while let Some(message) = work.pop_front() {
+                    let now_ms = Config::default().now_ms;
+                    match delivery::process(&db, &ports, &settings, message, now_ms()).await {
+                        Ok(next) => work.extend(next),
+                        Err(_) => eprintln!("devserver: inbox job failed"),
+                    }
+                }
+            });
+            Ok(())
+        })
+    }
+
 }
 
 /// The dev trigger of the `outbox_sweep` job: the Worker runs it on every tick of its one cron trigger; here a
 /// timer runs the same job body.
-fn spawn_outbox_sweep(db: Db, queue: EventsQueue) {
+fn spawn_outbox_sweep(db: Db, queue: EventsQueue, inbox_active: bool) {
     let minutes = std::env::var("MANBITNA_SWEEP_MINUTES").ok().and_then(|v| v.trim().parse::<u64>().ok()).unwrap_or(10);
     if minutes == 0 {
         return;
@@ -251,6 +273,9 @@ fn spawn_outbox_sweep(db: Db, queue: EventsQueue) {
                 Ok(done) if done.resent > 0 => println!("devserver: outbox_sweep re-enqueued {} row(s)", done.resent),
                 Ok(_) => {}
                 Err(e) => eprintln!("devserver: outbox_sweep failed: {e}"),
+            }
+            if inbox_active && app::inbox::delivery::sweep(&db, queue.as_ref(), now_ms()).await.is_err() {
+                eprintln!("devserver: inbox sweep failed");
             }
         }
     });
@@ -417,14 +442,28 @@ fn services(port: &str, db: Db, logos: PathBuf) -> Services {
     });
     // The services of a demo build send nothing: every message goes to the copy's demo mailbox
     // (feature 010 FR-012). `app::demo::mailer::outbound` is the one place its senders are chosen.
-    let (mailer, invitations) = app::demo::mailer::outbound(db, Config::default().now_ms);
+    let (mailer, invitations, inbox) = app::demo::mailer::outbound(db, Config::default().now_ms);
     Services {
         settings: Settings { app_origin: format!("http://localhost:{port}"), otp_pepper: pepper },
         mailer,
+        inbox: Some(inbox),
         invitations,
         logos: Arc::new(DirLogoStore(logos)),
         code_limiter: code_limiter(),
         background: Arc::new(app::services::Inline),
+    }
+}
+
+#[cfg(not(feature = "demo"))]
+struct DevPush;
+
+#[cfg(not(feature = "demo"))]
+impl app::inbox::delivery::Push for DevPush {
+    fn send<'a>(&'a self, _: &'a app::inbox::delivery::PushAlert<'_>) -> BoxFuture<'a, Result<(), app::mail::MailError>> {
+        Box::pin(async {
+            println!("devserver: simulated inbox push");
+            Ok(())
+        })
     }
 }
 
@@ -442,6 +481,10 @@ fn services(port: &str, mailer: DevMailer, logos: PathBuf) -> Services {
             otp_pepper: pepper,
         },
         mailer: Arc::new(mailer.clone()),
+        inbox: Some(app::inbox::delivery::Outbound {
+            push: Arc::new(DevPush),
+            email: Arc::new(app::inbox::delivery::MailTransport(Arc::new(mailer.clone()))),
+        }),
         invitations: InvitationSender::new(Arc::new(InlineQueue(mailer)), Quota::default()),
         logos: Arc::new(DirLogoStore(logos)),
         code_limiter: code_limiter(),
@@ -555,14 +598,6 @@ async fn serve(root: &Path) -> Result<(), String> {
         }
         None => Arc::new(NoTimetable),
     };
-    let events: EventsQueue = match &db {
-        Some(db) => {
-            let queue: EventsQueue = Arc::new(InProcessEvents(db.clone()));
-            spawn_outbox_sweep(db.clone(), queue.clone());
-            queue
-        }
-        None => Arc::new(app::jobs::UnavailableEvents),
-    };
     // Where this run's messages go: the dev mailer prints them (and `/dev/outbox` lists them); a demo
     // build has no dev mailer, its messages go to the demo mailbox (feature 010 FR-012).
     #[cfg(feature = "demo")]
@@ -573,6 +608,14 @@ async fn serve(root: &Path) -> Result<(), String> {
     );
     #[cfg(not(feature = "demo"))]
     let services = services(&port, mailer, logo_dir(root, &port));
+    let events: EventsQueue = match &db {
+        Some(db) => {
+            let queue: EventsQueue = Arc::new(InProcessEvents(db.clone(), services.clone()));
+            spawn_outbox_sweep(db.clone(), queue.clone(), services.inbox.is_some());
+            queue
+        }
+        None => Arc::new(app::jobs::UnavailableEvents),
+    };
     let router = app::router(config);
     #[cfg(not(feature = "demo"))]
     let router = router.route(

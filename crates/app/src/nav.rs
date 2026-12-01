@@ -61,6 +61,7 @@ struct Def {
 /// Every page that has an entry, in the order of the navigation. Pages not listed here do not
 /// exist yet.
 const DEFS: &[Def] = &[
+    Def { id: "inbox", label: "inbox-title", icon: "inbox", path: "inbox", also: &[], action: Action::ViewInbox, hide_from: &[] },
     Def { id: "today", label: "today-title", icon: "sun", path: "office/today", also: &["office/sessions", "office/changes"], action: Action::ViewSchedule, hide_from: &[Role::Teacher] },
     Def { id: "my-week", label: "schedule-teacher-title", icon: "calendar-days", path: "schedule", also: &[], action: Action::ViewOwnSchedule, hide_from: &[] },
     Def { id: "my-week", label: "schedule-family-title", icon: "calendar-days", path: "schedule", also: &[], action: Action::ViewHome(Role::Student), hide_from: &[] },
@@ -265,12 +266,12 @@ mod tests {
         // FR-012: each role has its own navigation.
         assert_eq!(
             ids(Role::Director, &[], &[]),
-            ["home", "today", "students", "staff", "groups", "timetable", "calendar"]
+            ["home", "inbox", "today", "students", "staff", "groups", "timetable", "calendar"]
         );
         let admin = [Permission::ManageRoles];
         assert_eq!(
             ids(Role::Director, &admin, &[]),
-            ["home", "today", "students", "staff", "groups", "timetable", "calendar", "people", "settings"]
+            ["home", "inbox", "today", "students", "staff", "groups", "timetable", "calendar", "people", "settings"]
         );
         // An administrator needs `manage_roles` for the administration pages, like the director.
         assert_eq!(ids(Role::Administrator, &[], &[]), ids(Role::Director, &[], &[]));
@@ -305,7 +306,7 @@ mod tests {
             for office in ["students", "staff", "groups", "timetable", "calendar", "people", "settings", "tuition", "pay"] {
                 assert!(!got.contains(&office.to_string()), "{office} for a teacher with {grants:?}");
             }
-            assert_eq!(got, ["home", "my-week", "my-record", "my-groups"]);
+            assert_eq!(got, ["home", "inbox", "my-week", "my-record", "my-groups"]);
         }
         let hrefs: Vec<String> = items(&member(Role::Teacher, &[]), "sidr", &[]).into_iter().map(|e| e.href).collect();
         assert!(hrefs.iter().all(|h| !h.contains("/office/") && !h.contains("/admin/")), "{hrefs:?}");
@@ -315,23 +316,23 @@ mod tests {
     fn a_guardian_gets_their_children_only() {
         // FR-012, FR-015: only the linked children, each a page of its own.
         let kids = [child(1, "ليلى"), child(2, "عمر")];
-        assert_eq!(ids(Role::Guardian, &Permission::ALL, &kids), ["home", format!("child-{}", Uuid::from_u128(1)).as_str(), format!("child-{}", Uuid::from_u128(2)).as_str()]);
+        assert_eq!(ids(Role::Guardian, &Permission::ALL, &kids), ["home", format!("child-{}", Uuid::from_u128(1)).as_str(), format!("child-{}", Uuid::from_u128(2)).as_str(), "inbox"]);
         let list = items(&member(Role::Guardian, &[]), "sidr", &kids);
         assert_eq!(list[1].href, format!("/s/sidr/guardian/child/{}", Uuid::from_u128(1)));
         assert_eq!(list[1].label, Label::Text("ليلى".to_string()));
-        assert_eq!(ids(Role::Guardian, &[], &[]), ["home"], "nobody linked: only the home");
+        assert_eq!(ids(Role::Guardian, &[], &[]), ["home", "inbox"], "no child pages when nobody is linked");
     }
 
     #[test]
     fn a_student_gets_the_home_and_their_own_record() {
-        assert_eq!(ids(Role::Student, &Permission::ALL, &[]), ["home", "my-week", "profile"]);
+        assert_eq!(ids(Role::Student, &Permission::ALL, &[]), ["home", "inbox", "my-week", "profile"]);
     }
 
     #[test]
     fn a_finance_officer_sees_what_their_grants_open() {
-        assert_eq!(ids(Role::FinanceOfficer, &[], &[]), ["home"]);
-        assert_eq!(ids(Role::FinanceOfficer, &[Permission::Tuition], &[]), ["home", "students", "tuition"]);
-        assert_eq!(ids(Role::FinanceOfficer, &[Permission::SalaryVisibility], &[]), ["home", "pay"]);
+        assert_eq!(ids(Role::FinanceOfficer, &[], &[]), ["home", "inbox"]);
+        assert_eq!(ids(Role::FinanceOfficer, &[Permission::Tuition], &[]), ["home", "inbox", "students", "tuition"]);
+        assert_eq!(ids(Role::FinanceOfficer, &[Permission::SalaryVisibility], &[]), ["home", "inbox", "pay"]);
     }
 
     #[test]
@@ -375,17 +376,17 @@ mod tests {
         let mut list = items(&member(Role::Director, &[Permission::ManageRoles]), "sidr", &[]);
         mark(&mut list, "/s/sidr/director/admin/settings");
         let v = view(&list, tr).unwrap();
-        assert_eq!(v.side.len(), 9);
+        assert_eq!(v.side.len(), 10);
         assert_eq!(v.bar.len(), BAR_MAX);
         assert_eq!(v.bar[BAR_MAX - 1].label, tr.t("nav-more"));
         assert!(v.bar[BAR_MAX - 1].current, "the current page is under المزيد");
-        assert_eq!(v.more.as_ref().unwrap().items.len(), 9 - (BAR_MAX - 1));
+        assert_eq!(v.more.as_ref().unwrap().items.len(), 10 - (BAR_MAX - 1));
         // Few entries: no folding.
         let teacher = items(&member(Role::Teacher, &[]), "sidr", &[]);
         let v = view(&teacher, tr).unwrap();
-        assert_eq!(v.bar.len(), 4);
+        assert_eq!(v.bar.len(), 5);
         assert!(v.more.is_none());
-        // Only a home: nothing to navigate.
-        assert!(view(&items(&member(Role::FinanceOfficer, &[]), "sidr", &[]), tr).is_none());
+        // Finance roles also have an inbox for staff notices.
+        assert_eq!(view(&items(&member(Role::FinanceOfficer, &[]), "sidr", &[]), tr).unwrap().bar.len(), 2);
     }
 }

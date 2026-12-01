@@ -33,6 +33,7 @@ use crate::http::{Db, Problem, ProblemCode};
 pub mod api;
 pub mod bar;
 pub mod entrance;
+mod inbox_delivery;
 pub mod mailbox;
 pub mod mailer;
 pub mod samples;

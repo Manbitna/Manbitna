@@ -48,6 +48,9 @@ module "cloudflare" {
   zone_name        = var.zone_name
   worker_subdomain = "staging"
 
+  # Enable when feature 004's audience projectors and cutover are ready.
+  events_consumer_enabled = false
+
   hyperdrive_origin = {
     host     = module.neon.host
     database = module.neon.database_name

@@ -1,0 +1,37 @@
+{% extends "layouts/app.html" %}
+{% import "components/navigation.html" as nav %}
+{% block page %}
+{{ nav::page_header(title, no_actions, action, tr.t("action-back")) }}
+<ul class="stack">
+  {% for item in items %}
+  <li class="stack">
+    <p class="t-small">{{ item.label }} · {{ item.when }}</p>
+    {% if let Some(text) = item.body %}<div class="inbox-message-body" dir="auto">{{ text }}</div>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% if let Some(href) = next %}<a class="btn btn-ghost" href="{{ href }}">{{ tr.t("inbox-more") }}</a>{% endif %}
+{% if can_correct %}
+<form method="post" action="{{ action }}/corrections" class="stack">
+  <h2 class="t-heading">{{ tr.t("inbox-correct") }}</h2>
+  <input type="hidden" name="command" value="{{ command }}">
+  <input type="hidden" name="revision" value="{{ revision }}">
+  <label for="correction-body">{{ tr.t("inbox-body") }}</label>
+  <textarea name="body" id="correction-body" rows="6" dir="auto" required>{{ body }}</textarea>
+  <label for="correction-reason">{{ tr.t("inbox-change-reason") }}</label>
+  <input name="reason" id="correction-reason" dir="auto" required>
+  <label><input name="significant" type="checkbox"> {{ tr.t("inbox-significant-correction") }}</label>
+  <label><input name="fresh_acknowledgement" type="checkbox"> {{ tr.t("inbox-fresh-ack") }}</label>
+  <button class="btn btn-primary" type="submit">{{ tr.t("inbox-correct") }}</button>
+</form>
+{% endif %}
+{% if can_archive %}
+<form method="post" action="{{ action }}/archive" class="stack">
+  <input type="hidden" name="command" value="{{ command }}">
+  <input type="hidden" name="revision" value="{{ revision }}">
+  <label for="archive-reason">{{ tr.t("inbox-change-reason") }}</label>
+  <input name="reason" id="archive-reason" dir="auto" required>
+  <button class="btn btn-ghost" type="submit">{{ tr.t("inbox-archive-notice") }}</button>
+</form>
+{% endif %}
+{% endblock %}

@@ -302,3 +302,41 @@ async fn the_daily_usage_job_records_yesterdays_figures_as_a_system_job() {
     let bad = Figures(vec![("page_views", 1)]);
     assert!(jobs::record_daily_usage(&db, &bad, now).await.is_err());
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn inbox_and_invitation_reservations_compete_for_one_non_otp_slot() {
+    use access_tests::new_id;
+    use db::context::begin_job;
+    use db::usage::{self as usage_db, MailKind};
+
+    let Some(test_db) = TestDb::start().await else { return };
+    let day = jobs::quota_date(now_ms());
+    let quota = Quota { daily_limit: 2, reserved_for_codes: 1 };
+    let capacity = quota.daily_limit - quota.reserved_for_codes;
+    let first = new_id();
+    let second = new_id();
+    let (mut a, mut b) = (test_db.app().await, test_db.app().await);
+    let (one, two) = tokio::join!(
+        async {
+            let job = begin_job(&mut a, ids::SIDR, new_id()).await.unwrap();
+            let held = usage_db::reserve_mail(&job.tx, day, MailKind::Inbox, first, capacity).await.unwrap();
+            job.commit().await.unwrap();
+            held
+        },
+        async {
+            let job = begin_job(&mut b, ids::NOUR, new_id()).await.unwrap();
+            let held = usage_db::reserve_mail(&job.tx, day, MailKind::Invitation, second, capacity).await.unwrap();
+            job.commit().await.unwrap();
+            held
+        },
+    );
+    assert_ne!(one, two);
+    let (winner, key) = if one { (MailKind::Inbox, first) } else { (MailKind::Invitation, second) };
+    let job = begin_job(&mut a, ids::SIDR, new_id()).await.unwrap();
+    assert!(usage_db::reserve_mail(&job.tx, day, winner, key, capacity).await.unwrap());
+    usage_db::confirm_mail(&job.tx, day, winner, key).await.unwrap();
+    usage_db::confirm_mail(&job.tx, day, winner, key).await.unwrap();
+    assert!(!usage_db::reserve_mail(&job.tx, day, MailKind::Inbox, new_id(), capacity).await.unwrap());
+    job.commit().await.unwrap();
+    assert_eq!(usage(&test_db, "emails_sent").await, vec![(day, 1)]);
+}
