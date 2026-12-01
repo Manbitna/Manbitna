@@ -335,7 +335,8 @@ the action can be done.
 - A copy lives 7 days after its last use; "start over" is always available. These defaults suit
   both our testers and a prospect who shows the demo to colleagues over a few days.
 - Roles offered on the entrance page are fixed personas of the template; a visitor cannot create
-  accounts by email in a demo (invitations land in the demo mailbox and can be opened from there).
+  accounts by email in a demo (invitations land in the demo mailbox and can be read there; accepting
+  one is not available in the demo, so no account is ever made from a typed address).
 - The Android app reaches the demo when a build is pointed at a demo deployment; its role picker and
   demo bar come with the Android work (pending the SDK).
 - Anonymous counts are enough to run the demo; no analytics or tracking of visitors is collected.

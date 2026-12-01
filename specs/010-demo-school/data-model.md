@@ -146,6 +146,7 @@ their data as it holds a real school's.
   - **`date`, `timestamptz`, `daterange`, `tstzrange`:** `+ week_shift * 7 days`. `time` and
     `timerange` are unchanged.
   - **`accounts.email`:** `persona.<n>.<copy-short-id>@demo.manbitna.invalid`.
+  - **`schools.slug`:** `demo-<copy-short-id>` (8 lowercase hex characters of the copy's id), so each copy has its own addresses.
   - **Labels:** `academic_years.label` is recomputed from the moved dates (`2028/2029`).
 - **Week shift:** `week_shift = (school_week_start(today) - anchor_week) / 7`, where
   `school_week_start` is the school's first teaching day on or before today. Friday and Saturday
