@@ -1,0 +1,28 @@
+{% extends "layouts/app.html" %}
+{# The staff directory (feature 003 US2 T044; web-routes.md "Staff"; FR-004, FR-006, FR-007). Search with
+   Arabic normalisation (009 #17; the htmx fragment is `office/staff/_rows.html`), a filter for the kind
+   (#8) and for the date a stint is active on (#9), and one row per staff member (#22): name, kind and
+   title, dates, the person's system roles and the groups taught today. There is no phone number and no
+   pay field in a row, by design: the number is on the record, behind `contact_visibility`. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/date.html" as dates %}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
+{% block page %}
+{{ nav::page_header(title, actions, back_href, tr.t("action-back")) }}
+{% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
+<section class="stack" aria-labelledby="staff-h">
+  <h2 class="t-heading visually-hidden" id="staff-h">{{ title }}</h2>
+  <form method="get" action="{{ search_action }}" class="stack" role="search" hx-get="{{ search_action }}" hx-target="#staff-rows" hx-trigger="input changed delay:250ms, change">
+    {{ inputs::search("q", tr.t("staff-search-label"), "", "", q, tr.t("action-close")) }}
+    {% call inputs::select("kind", tr.t("staff-filter-kind"), kinds, kind) %}{% endcall %}
+    {% call dates::date("on", tr.t("staff-filter-on"), date_cfg, on) %}{% endcall %}
+    {% call actions::button(tr.t("action-search"), "secondary", "submit") %}{% endcall %}
+  </form>
+  <ul class="sched-rows" id="staff-rows">
+    {% include "office/staff/_rows.html" %}
+  </ul>
+</section>
+{% endblock %}

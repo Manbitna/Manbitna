@@ -53,6 +53,7 @@ pub mod ops;
 pub mod render;
 pub mod school;
 pub mod services;
+pub mod staff;
 pub mod students;
 pub mod support;
 pub mod ui;

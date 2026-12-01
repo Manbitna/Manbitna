@@ -8,7 +8,9 @@ use axum::Router;
 
 use crate::Config;
 
+pub mod me;
+
 /// The routes of the teacher pages, mounted by [`super::routes`].
 pub fn routes() -> Router<Config> {
-    Router::new()
+    Router::new().merge(me::routes())
 }

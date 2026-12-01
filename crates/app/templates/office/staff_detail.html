@@ -1,0 +1,105 @@
+{% extends "layouts/app.html" %}
+{# One staff record (feature 003 US2 T044; web-routes.md "Staff"; FR-004, FR-005, FR-007): the facts
+   (#30), the change form, the end dialog (#35, with the last day and a required reason), the
+   assignments, the weekly availability grid (#4 time fields, #8) and the phone number block.
+   The phone number block, `data-testid="staff-phone"`, is emitted ONLY for someone who may see numbers
+   on this record (a holder of `contact_visibility`, or the person themselves); without it nothing of
+   the number, not even its label, is in the page. There is no pay field. Forms work without
+   JavaScript; the messages of a refused form are next to its fields (#40). #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/date.html" as dates %}
+{% import "components/actions.html" as actions %}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
+{% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
+
+<section class="stack" aria-labelledby="facts-h" data-testid="staff-facts">
+  <h2 class="t-heading" id="facts-h">{{ title }}</h2>
+  {{ content::details(facts) }}
+  {% if manage %}
+  <details class="sched-edit"{% if !change.e("title").is_empty() || !change.e("kind").is_empty() %} open{% endif %}>
+    <summary class="t-small">{{ tr.t("staff-change") }}</summary>
+    <form method="post" action="{{ change.action }}" class="stack" novalidate>
+      {% call inputs::field(change.name("title"), tr.t("staff-title-label"), "text", change.v("title"), "", change.e("title")) %}{% endcall %}
+      {% call inputs::select(change.name("kind"), tr.t("staff-kind-label"), kinds, change.v("kind"), "", change.e("kind"), true) %}{% endcall %}
+      {% call actions::button(tr.t("action-save"), "primary", "submit") %}{% endcall %}
+    </form>
+  </details>
+  {% if !ended %}
+  {{ fb::dialog_open("end-dialog", tr.t("staff-end")) }}
+  <dialog class="dialog" id="end-dialog" aria-labelledby="end-dialog-title" aria-describedby="end-dialog-body"{% if !end.e("ends_on").is_empty() || !end.e("reason").is_empty() %} open{% endif %}>
+    <form class="dialog-form" method="post" action="{{ end.action }}" novalidate>
+      <h2 class="dialog-title t-title" id="end-dialog-title">{{ tr.t("staff-end-title") }}</h2>
+      <p class="dialog-body t-body" id="end-dialog-body">{{ tr.t("staff-end-body") }}</p>
+      {% call dates::date(end.name("ends_on"), tr.t("staff-end-date"), date_cfg, end.v("ends_on"), false, "", "", end.e("ends_on"), true) %}{% endcall %}
+      <div class="dialog-reason">
+        <label class="dialog-reason-label t-caption" for="{{ end.name("reason") }}">{{ tr.t("field-reason-required") }}</label>
+        <textarea class="dialog-reason-input" id="{{ end.name("reason") }}" name="{{ end.name("reason") }}" rows="3" required minlength="3" dir="auto" data-reason aria-describedby="end-dialog-hint">{{ end.v("reason") }}</textarea>
+        <p class="dialog-reason-hint t-small" id="end-dialog-hint">{{ tr.t("sched-reason-hint") }}</p>
+        {% if !end.e("reason").is_empty() %}{% call inputs::field_message("end-reason-error", "error", end.e("reason")) %}{% endcall %}{% endif %}
+      </div>
+      <div class="dialog-actions">
+        <button type="submit" class="btn" data-variant="secondary" formmethod="dialog" formnovalidate value="cancel">{{ tr.t("action-cancel") }}</button>
+        <button type="submit" class="btn" data-variant="danger" data-fill="true" data-confirm>{{ tr.t("staff-end") }}</button>
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
+  {% endif %}
+</section>
+
+<section class="stack" aria-labelledby="assignments-h" data-testid="staff-assignments">
+  <h2 class="t-heading" id="assignments-h">{{ tr.t("staff-assignments") }}</h2>
+  {% if assignments.is_empty() %}{{ fb::empty(tr.t("sched-empty-assignments"), "", "", "", "users") }}{% endif %}
+  <ul class="sched-rows">
+    {% for a in assignments %}<li class="sched-row"><div class="sched-row-main"><span class="row-primary">{{ a.text }}</span></div></li>{% endfor %}
+  </ul>
+</section>
+
+<section class="stack" aria-labelledby="availability-h" data-testid="staff-availability">
+  <h2 class="t-heading" id="availability-h">{{ tr.t("staff-availability") }}</h2>
+  <p class="t-small">{{ tr.t("staff-availability-help") }}</p>
+  {% if manage %}
+  <form method="post" action="{{ availability_action }}" class="stack" novalidate>
+    {% if !availability_error.is_empty() %}{% call inputs::field_message("availability-error", "error", availability_error) %}{% endcall %}{% endif %}
+    <ul class="sched-rows">
+      {% for w in windows %}
+      <li class="sched-row" data-testid="availability-row">
+        {% call inputs::select(w.day_name, tr.t("staff-availability-day"), day_choices, w.day) %}{% endcall %}
+        {% call inputs::field(w.from_name, tr.t("staff-availability-from"), "time", w.from) %}{% endcall %}
+        {% call inputs::field(w.to_name, tr.t("staff-availability-to"), "time", w.to) %}{% endcall %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% call actions::button(tr.t("staff-availability-save"), "primary", "submit") %}{% endcall %}
+  </form>
+  {% else %}
+  {% if window_lines.is_empty() %}<p class="t-body">{{ tr.t("staff-availability-none") }}</p>{% endif %}
+  <ul class="sched-rows">{% for line in window_lines %}<li class="sched-row"><span class="row-primary">{{ line }}</span></li>{% endfor %}</ul>
+  {% endif %}
+</section>
+
+{% if let Some(c) = contact %}
+<section class="stack" aria-labelledby="contact-h" data-testid="staff-phone">
+  <h2 class="t-heading" id="contact-h">{{ tr.t("staff-contact") }}</h2>
+  {% if c.has_number %}
+  <p class="t-body"><bdi class="ltr" dir="ltr" data-testid="staff-phone-number">{{ c.display }}</bdi>
+    {% if c.verified %}{{ content::status("present", tr.t("staff-contact-verified")) }}{% else %}{{ content::status("neutral", tr.t("staff-contact-unverified")) }}{% endif %}</p>
+  {% else %}
+  <p class="t-body">{{ tr.t("staff-contact-none") }}</p>
+  {% endif %}
+  {% if let Some(cf) = contact_form %}
+  <form method="post" action="{{ cf.form.action }}" class="stack" novalidate>
+    {% call inputs::field(cf.form.name("phone"), tr.t("staff-contact-field"), "ltr", cf.form.v("phone"), tr.t("staff-contact-help"), cf.form.e("phone"), true, false, false, "", "tel", "off") %}{% endcall %}
+    {% if cf.asks_reason %}{% call inputs::field(cf.form.name("reason"), tr.t("staff-contact-reason"), "text", cf.form.v("reason"), "", cf.form.e("reason")) %}{% endcall %}{% endif %}
+    {% call actions::button(tr.t("staff-contact-save"), "primary", "submit") %}{% endcall %}
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

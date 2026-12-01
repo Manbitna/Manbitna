@@ -1,11 +1,391 @@
-//! JSON API of feature 003, staff (contracts/openapi.yaml). Routes are added by the tasks of the user
-//! stories; until then the module has none.
+//! JSON API of feature 003, staff (T045; contracts/openapi.yaml `/m/{membershipId}/staff`,
+//! `/staff/{staffId}` and its `end`, `availability` and `contact`, and `/my/staff`). The same rules and
+//! the same audit trail as the web pages: both call `crate::staff`.
+//!
+//! Dates are school-local `YYYY-MM-DD`; `ends_on` is the exclusive end. The directory and every write
+//! are the office's (`ViewStaffDirectory`, `ManageStaff`); one record is the office's or the person's
+//! own (`ViewStaffRecord`); a teacher never reads a colleague's record. **The phone number is a
+//! `contact` object that is present only when the policy and the database both allow it** (a holder of
+//! `contact_visibility`, or the person themselves); otherwise the key is absent, never null. No list
+//! response carries a number and no response carries a pay field (FR-005, FR-007).
+//!
+//! `GET /staff/free` (staff free at a time) belongs to the timetable story (T080, T086): it reads the
+//! schedule, so it is served with it.
 
-use axum::Router;
+use std::collections::HashMap;
+
+use axum::body::Bytes;
+use axum::extract::{Path, Query, State};
+use axum::http::StatusCode;
+use axum::http::header::{self, HeaderValue};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post, put};
+use axum::{Extension, Router};
+use db::context::{Actor, Request};
+use db::staff::directory::StaffRow;
+use domain::Action;
+use domain::staff::Window;
+use i18n::Translator;
+use serde_json::{Map, Value, json};
+use uuid::Uuid;
 
 use crate::Config;
+use crate::api::{read_json, reply};
+use crate::auth::Auth;
+use crate::calendar::Refused;
+use crate::http::{Db, Problem, ProblemCode, Surface, uuid_v7};
+use crate::page::{may, translator_for_actor};
+use crate::staff::{self, Detail, EndForm, LoadError, StaffForm, UpdateForm, WindowInput};
 
-/// The routes of this group, mounted by [`super::routes`].
 pub fn routes() -> Router<Config> {
+    let m = "/api/v1/m/{membershipId}";
     Router::new()
+        .route(&format!("{m}/staff"), get(list).post(create))
+        .route(&format!("{m}/my/staff"), get(mine))
+        .route(&format!("{m}/staff/{{staffId}}"), get(one).patch(change))
+        .route(&format!("{m}/staff/{{staffId}}/end"), post(end))
+        .route(&format!("{m}/staff/{{staffId}}/availability"), put(replace_availability))
+        .route(&format!("{m}/staff/{{staffId}}/contact"), put(set_contact))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Shapes
+
+fn date(d: chrono::NaiveDate) -> Value {
+    json!(d.to_string())
+}
+
+fn opt_date(d: Option<chrono::NaiveDate>) -> Value {
+    d.map_or(Value::Null, date)
+}
+
+/// A directory row: no phone number and no pay field, by design (FR-005, FR-007).
+fn summary_json(row: &StaffRow, groups: Option<&[db::staff::GroupRef]>) -> Value {
+    let mut body = json!({
+        "id": row.id, "person_id": row.person_id, "name": row.name(), "kind": row.kind, "title": row.title,
+        "starts_on": date(row.starts_on), "ends_on": opt_date(row.ends_on),
+        "has_account": row.has_account, "roles": row.roles,
+    });
+    if let (Some(groups), Value::Object(map)) = (groups, &mut body) {
+        map.insert("current_groups".into(), Value::Array(groups.iter().map(|g| json!({ "id": g.id, "label": g.label })).collect()));
+    }
+    body
+}
+
+fn window_json(w: &Window) -> Value {
+    json!({ "weekday": w.weekday, "start_time": w.start.format("%H:%M").to_string(), "end_time": w.end.format("%H:%M").to_string() })
+}
+
+fn detail_json(detail: &Detail, actor: &Actor) -> Value {
+    let row = &detail.row;
+    let mut sorted = detail.availability.clone();
+    sorted.sort_by_key(|w| (w.weekday, w.start));
+    let mut body = json!({
+        "id": row.id, "person_id": row.person_id, "name": row.name(), "kind": row.kind, "title": row.title,
+        "starts_on": date(row.starts_on), "ends_on": opt_date(row.ends_on), "ended_reason": row.ended_reason,
+        "has_account": row.has_account, "roles": row.roles,
+        "assignments": detail.assignments.iter().map(|a| json!({
+            "id": a.id, "group_id": a.group_id, "group_label": a.group_label, "staff_id": a.staff_id,
+            "staff_name": a.staff_name, "starts_on": date(a.starts_on), "ends_on": opt_date(a.ends_on),
+            "ended_reason": a.ended_reason,
+        })).collect::<Vec<_>>(),
+        "availability": sorted.iter().map(window_json).collect::<Vec<_>>(),
+    });
+    // The key is absent, never null, when the caller may not see it or the person has no number.
+    if let (Some(c), Value::Object(map)) = (&detail.contact, &mut body) {
+        map.insert("contact".into(), contact_json(&c.number_e164, c.verified, actor));
+    }
+    body
+}
+
+fn contact_json(e164: &str, verified: bool, actor: &Actor) -> Value {
+    json!({
+        "phone_e164": e164,
+        "phone_display": domain::phone::display(e164, &actor.school.phone_region),
+        "phone_verified": verified,
+    })
+}
+
+// ---------------------------------------------------------------------------------------------
+// Plumbing
+
+/// A refusal as the contract's problem: `validation_failed` with a message per field, or the code.
+fn problem_of(refused: Refused, tr: Translator, auth: &Auth) -> Problem {
+    match refused {
+        Refused::NotFound => Problem::new(ProblemCode::NotFound, Surface::Api, tr),
+        Refused::Internal(cause) => auth.internal(cause),
+        Refused::Invalid(errors) => {
+            let mut p = Problem::new(ProblemCode::ValidationFailed, Surface::Api, tr);
+            for (field, key) in errors {
+                p.errors.insert(field.to_string(), tr.t(key));
+            }
+            p
+        }
+        Refused::Code { code, field } => {
+            let mut p = Problem::new(code, Surface::Api, tr);
+            if let Some(field) = field {
+                p.errors.insert(field.to_string(), tr.t(code.title_key()));
+            }
+            p
+        }
+    }
+}
+
+fn allow(auth: &Auth, req: &Request<'_>, action: Action) -> Result<(), Problem> {
+    if may(&req.actor, action) { Ok(()) } else { Err(auth.problem(ProblemCode::Forbidden)) }
+}
+
+fn staff_id(params: &HashMap<String, String>, auth: &Auth) -> Result<Uuid, Problem> {
+    params.get("staffId").and_then(|p| Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))
+}
+
+fn load_problem(e: LoadError, auth: &Auth) -> Problem {
+    match e {
+        LoadError::NotFound => auth.problem(ProblemCode::NotFound),
+        LoadError::Forbidden => auth.problem(ProblemCode::Forbidden),
+        LoadError::Db(e) => auth.internal(e),
+    }
+}
+
+macro_rules! begin {
+    ($auth:ident, $db:ident, $conn:ident, $req:ident, $action:expr) => {
+        let mut $conn = $db.lease().await.map_err(|e| $auth.internal(e))?;
+        let $req = $auth.begin(&mut $conn).await?;
+        allow(&$auth, &$req, $action)?;
+    };
+}
+
+/// The detail of a record after a write, in the same transaction.
+async fn detail_after(req: &Request<'_>, auth: &Auth, id: Uuid) -> Result<Value, Problem> {
+    let detail = staff::load_detail(req, id).await.map_err(|e| load_problem(e, auth))?;
+    Ok(detail_json(&detail, &req.actor))
+}
+
+/// A body field that is a string, or absent.
+fn text(body: &Map<String, Value>, key: &str) -> Option<String> {
+    body.get(key).and_then(Value::as_str).map(str::to_string)
+}
+
+fn object(headers: &axum::http::HeaderMap, body: &[u8]) -> Result<Map<String, Value>, Problem> {
+    match read_json::<Value>(headers, body)? {
+        Value::Object(map) => Ok(map),
+        _ => Err(crate::api::problem(ProblemCode::ValidationFailed, headers)),
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Reading
+
+async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req, Action::ViewStaffDirectory);
+    let offset: i64 = query.get("cursor").and_then(|c| c.parse().ok()).filter(|o| *o >= 0).unwrap_or(0);
+    let kind = query.get("kind").cloned().filter(|k| !k.is_empty());
+    if let Some(kind) = &kind
+        && domain::staff::StaffKind::parse(kind).is_none()
+    {
+        return Err(crate::api::validation(&axum::http::HeaderMap::new(), &[("kind", translator_for_actor(&req.actor).t("validation-choice-invalid"))]));
+    }
+    let active_on = match query.get("active_on").filter(|d| !d.is_empty()) {
+        None => None,
+        Some(d) => Some(domain::calendar::parse_date(d).map_err(|key| {
+            let mut p = auth.problem(ProblemCode::ValidationFailed);
+            p.errors.insert("active_on".into(), translator_for_actor(&req.actor).t(key));
+            p
+        })?),
+    };
+    let rows = staff::list(
+        &req,
+        &db::staff::Query {
+            q: query.get("q").cloned().filter(|q| !q.trim().is_empty()),
+            kind,
+            active_on,
+            limit: staff::PAGE_SIZE + 1,
+            offset,
+        },
+    )
+    .await
+    .map_err(|e| auth.internal(e))?;
+    let more = rows.len() as i64 > staff::PAGE_SIZE;
+    let items: Vec<Value> = rows.iter().take(staff::PAGE_SIZE as usize).map(|(row, groups)| summary_json(row, Some(groups))).collect();
+    let next = more.then(|| (offset + staff::PAGE_SIZE).to_string());
+    Ok(reply(StatusCode::OK, &json!({ "items": items, "next_cursor": next })))
+}
+
+async fn one(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+    let id = staff_id(&params, &auth)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    // The office reads any record, anyone else only their own (decided per record, research R8).
+    let body = detail_after(&req, &auth, id).await?;
+    Ok(reply(StatusCode::OK, &body))
+}
+
+async fn mine(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let detail = staff::load_own(&req).await.map_err(|e| load_problem(e, &auth))?;
+    Ok(reply(StatusCode::OK, &detail_json(&detail, &req.actor)))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Writing
+
+async fn create(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let input = object(&headers, &body)?;
+    begin!(auth, db, conn, req, Action::ManageStaff);
+    let person = input.get("person").and_then(Value::as_object);
+    let from_person = |key: &str| person.and_then(|p| p.get(key)).and_then(Value::as_str).unwrap_or_default().to_string();
+    let form = StaffForm {
+        person_id: text(&input, "person_id").unwrap_or_default(),
+        name_ar: from_person("name_ar"),
+        name_latin: from_person("name_latin"),
+        email: from_person("email"),
+        kind: text(&input, "kind").unwrap_or_default(),
+        title: text(&input, "title").unwrap_or_default(),
+        starts_on: text(&input, "starts_on").unwrap_or_default(),
+        ends_on: text(&input, "ends_on").unwrap_or_default(),
+    };
+    let tr = translator_for_actor(&req.actor);
+    let id = uuid_v7((config.now_ms)());
+    match staff::create(&req, (config.now_ms)(), id, &form).await {
+        Ok(_) => {
+            let body = detail_after(&req, &auth, id).await?;
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            Ok(reply(StatusCode::CREATED, &body))
+        }
+        Err(refused) => Err(problem_of(refused, tr, &auth)),
+    }
+}
+
+async fn change(
+    auth: Auth,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let id = staff_id(&params, &auth)?;
+    let input = object(&headers, &body)?;
+    begin!(auth, db, conn, req, Action::ManageStaff);
+    let form = UpdateForm {
+        title: input.get("title").map(|v| v.as_str().unwrap_or_default().to_string()),
+        kind: text(&input, "kind"),
+        starts_on: text(&input, "starts_on"),
+        // `null` makes the stint open; a date is the exclusive end.
+        ends_on: input.get("ends_on").map(|v| v.as_str().unwrap_or_default().to_string()),
+    };
+    let tr = translator_for_actor(&req.actor);
+    match staff::update(&req, id, &form).await {
+        Ok(_) => {
+            let body = detail_after(&req, &auth, id).await?;
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            Ok(reply(StatusCode::OK, &body))
+        }
+        Err(refused) => Err(problem_of(refused, tr, &auth)),
+    }
+}
+
+async fn end(
+    auth: Auth,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let id = staff_id(&params, &auth)?;
+    let input = object(&headers, &body)?;
+    begin!(auth, db, conn, req, Action::ManageStaff);
+    let form = EndForm { ends_on: text(&input, "effective_on").unwrap_or_default(), reason: text(&input, "reason").unwrap_or_default() };
+    let tr = translator_for_actor(&req.actor);
+    match staff::end(&req, id, &form).await {
+        Ok(ended) => {
+            let staff = detail_after(&req, &auth, id).await?;
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            Ok(reply(
+                StatusCode::OK,
+                &json!({
+                    "staff": staff,
+                    "assignments_ended": ended.assignments_ended,
+                    "future_sessions_needing_teacher": ended.future_sessions_needing_teacher,
+                }),
+            ))
+        }
+        Err(refused) => Err(problem_of(refused, tr, &auth)),
+    }
+}
+
+async fn replace_availability(
+    auth: Auth,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let id = staff_id(&params, &auth)?;
+    let input = object(&headers, &body)?;
+    begin!(auth, db, conn, req, Action::ManageStaff);
+    let rows: Vec<WindowInput> = input
+        .get("windows")
+        .and_then(Value::as_array)
+        .ok_or_else(|| crate::api::problem(ProblemCode::ValidationFailed, &headers))?
+        .iter()
+        .map(|w| WindowInput {
+            weekday: w.get("weekday").map(|d| d.to_string()).unwrap_or_default(),
+            start: w.get("start_time").and_then(Value::as_str).unwrap_or_default().to_string(),
+            end: w.get("end_time").and_then(Value::as_str).unwrap_or_default().to_string(),
+        })
+        .collect();
+    let tr = translator_for_actor(&req.actor);
+    match staff::replace_availability(&req, id, &rows).await {
+        Ok(windows) => {
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            Ok(reply(StatusCode::OK, &Value::Array(windows.iter().map(window_json).collect())))
+        }
+        Err(refused) => Err(problem_of(refused, tr, &auth)),
+    }
+}
+
+/// `phone_invalid` of feature 002: the same code and title as the guardian numbers.
+fn phone_invalid(tr: Translator) -> Response {
+    let body = json!({
+        "type": "about:blank", "title": tr.t("problem-phone-invalid"),
+        "status": StatusCode::UNPROCESSABLE_ENTITY.as_u16(), "code": "phone_invalid",
+    });
+    let mut response = (StatusCode::UNPROCESSABLE_ENTITY, body.to_string()).into_response();
+    response.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static("application/problem+json"));
+    response
+}
+
+async fn set_contact(
+    auth: Auth,
+    State(config): State<Config>,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let id = staff_id(&params, &auth)?;
+    let input = object(&headers, &body)?;
+    begin!(auth, db, conn, req, Action::ManageStaff);
+    // Someone who cannot see numbers must not type them (`contact_visibility`).
+    allow(&auth, &req, Action::ChangeContactNumber)?;
+    let tr = translator_for_actor(&req.actor);
+    let Some(e164) = staff::phone_e164(&req.actor, &text(&input, "phone").unwrap_or_default()) else {
+        return Ok(phone_invalid(tr));
+    };
+    let reason = text(&input, "reason").unwrap_or_default();
+    match staff::set_contact(&req, id, &e164, &reason, uuid_v7((config.now_ms)())).await {
+        Ok(contact) => {
+            let body = contact_json(&contact.number_e164, contact.verified, &req.actor);
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            Ok(reply(StatusCode::OK, &body))
+        }
+        Err(refused) => Err(problem_of(refused, tr, &auth)),
+    }
 }

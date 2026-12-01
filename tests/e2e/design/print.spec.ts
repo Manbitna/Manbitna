@@ -16,7 +16,17 @@ async function printed(page: Page, url: string) {
   await page.evaluate(() => document.fonts.ready);
   // The device is dark; print must still come out light.
   await page.emulateMedia({ media: 'print', colorScheme: 'dark' });
-  // Print media can need other faces or weights: wait again so pagination is final.
+  // print.css is linked with media="print", so the browser fetches it at low priority; a real print
+  // waits for it, but page.pdf() may not. Wait until its rules are in, then for any print faces.
+  await page.waitForFunction(() =>
+    Array.from(document.styleSheets).some((s) => {
+      try {
+        return !!s.href && s.href.endsWith('/css/print.css') && s.cssRules.length > 0;
+      } catch {
+        return false;
+      }
+    }),
+  );
   await page.evaluate(() => document.fonts.ready);
 }
 

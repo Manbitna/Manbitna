@@ -11,8 +11,9 @@ use axum::Router;
 use crate::Config;
 
 pub mod calendar;
+pub mod staff;
 
 /// The routes of the office pages, mounted by [`super::routes`].
 pub fn routes() -> Router<Config> {
-    Router::new().merge(calendar::routes())
+    Router::new().merge(calendar::routes()).merge(staff::routes())
 }

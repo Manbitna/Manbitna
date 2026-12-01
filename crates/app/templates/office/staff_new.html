@@ -1,0 +1,39 @@
+{% extends "layouts/app.html" %}
+{# Add a staff member (feature 003 US2 T044; web-routes.md "Staff"; FR-004, FR-006). The person is an
+   existing one of the school, found with a plain GET search (009 #17, no JavaScript needed), or a new
+   one typed here. Kind (#8), title (#4), first day and last day (#9: the page asks for the last covered
+   day and the handler stores the exclusive end). Occasional and external staff need a last day. A form
+   that was refused shows its message next to the field (#40). #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/date.html" as dates %}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
+<section class="stack" aria-labelledby="person-h">
+  <h2 class="t-heading" id="person-h">{{ tr.t("staff-person-section") }}</h2>
+  <form method="get" action="{{ picker_action }}" class="stack picker" role="search">
+    {{ inputs::search("pq", tr.t("staff-person-search-label"), "", "", pq, "") }}
+    {% call actions::button(tr.t("action-search"), "secondary", "submit") %}{% endcall %}
+  </form>
+</section>
+<section class="stack" aria-labelledby="add-h">
+  <h2 class="t-heading" id="add-h">{{ title }}</h2>
+  <form method="post" action="{{ form.action }}" class="stack" novalidate>
+    <p class="t-small">{{ tr.t("staff-person-new-help") }}</p>
+    {% call inputs::select(form.name("person_id"), tr.t("staff-person-existing"), people, form.v("person_id"), "", form.e("person_id")) %}{% endcall %}
+    {% if !more_note.is_empty() %}<p class="t-small person-hint">{{ more_note }}</p>{% endif %}
+    {% call inputs::field(form.name("name_ar"), tr.t("field-name-ar"), "text", form.v("name_ar"), "", form.e("name_ar")) %}{% endcall %}
+    {% call inputs::field(form.name("name_latin"), tr.t("field-name-latin"), "text", form.v("name_latin"), "", form.e("name_latin")) %}{% endcall %}
+    {% call inputs::field(form.name("email"), tr.t("field-email"), "ltr", form.v("email"), "", form.e("email"), false, false, false, "", "email", "off") %}{% endcall %}
+    {% call inputs::select(form.name("kind"), tr.t("staff-kind-label"), kinds, form.v("kind"), "", form.e("kind"), true) %}{% endcall %}
+    {% call inputs::field(form.name("title"), tr.t("staff-title-label"), "text", form.v("title"), "", form.e("title")) %}{% endcall %}
+    {% call dates::date(form.name("starts_on"), tr.t("staff-starts-label"), date_cfg, form.v("starts_on"), false, "", "", form.e("starts_on"), true) %}{% endcall %}
+    {% call dates::date(form.name("ends_on"), tr.t("staff-ends-label"), date_cfg, form.v("ends_on"), false, "", tr.t("staff-ends-help"), form.e("ends_on")) %}{% endcall %}
+    {% call actions::button(tr.t("action-add"), "primary", "submit") %}{% endcall %}
+  </form>
+</section>
+{% endblock %}

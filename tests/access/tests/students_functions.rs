@@ -157,11 +157,11 @@ async fn the_person_reads_their_own_number_and_a_guardian_role_never_reads_anyon
     let Some(db) = TestDb::start().await else { return };
     let f = sidr_family(&db).await;
     let on = date(2026, 11, 30);
-    // Amina's own number.
+    // Amina's own number: the staff fixtures (003 T049) already give her one; this test sets its own.
     db.owner
         .execute(
-            "INSERT INTO contact_numbers (id, school_id, person_id, number_e164, starts_on, created_by) VALUES ($1, $2, $3, '+213555445566', $4, $5)",
-            &[&new_id(), &ids::SIDR, &ids::PERSON_SIDR_AMINA, &period_start(), &f.created_by],
+            "UPDATE contact_numbers SET number_e164 = '+213555445566' WHERE person_id = $1 AND ends_on IS NULL",
+            &[&ids::PERSON_SIDR_AMINA],
         )
         .await
         .unwrap();
@@ -173,8 +173,8 @@ async fn the_person_reads_their_own_number_and_a_guardian_role_never_reads_anyon
     assert!(reveals(&db, ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN, f.guardian_person, on).await.is_empty());
     grant_contact(&db, ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN).await;
     assert!(reveals(&db, ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN, f.guardian_person, on).await.is_empty(), "a guardian role with a grant");
-    // A person with no number has none to reveal.
-    assert!(reveals(&db, ids::MEMBERSHIP_SIDR_DIRECTOR, ids::PERSON_SIDR_YUSUF, on).await.is_empty());
+    // A person with no number has none to reveal (Salma has no staff stint, so no fixture number).
+    assert!(reveals(&db, ids::MEMBERSHIP_SIDR_DIRECTOR, ids::PERSON_SIDR_SALMA, on).await.is_empty());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

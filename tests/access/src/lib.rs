@@ -33,7 +33,7 @@ pub mod fake_reach;
 /// Tenant tables and the column that holds the school (`schools` is the tenant root). The fixtures
 /// of `tools/seed` hold rows of both schools in every one of them, feature 002's tables included
 /// (T027), so the isolation suites mean something for each.
-pub const TENANT_TABLES: [(&str, &str); 20] = [
+pub const TENANT_TABLES: [(&str, &str); 22] = [
     ("schools", "id"),
     ("campuses", "school_id"),
     ("persons", "school_id"),
@@ -55,16 +55,17 @@ pub const TENANT_TABLES: [(&str, &str); 20] = [
     ("programmes", "school_id"),
     ("calendar_exceptions", "school_id"),
     ("rooms", "school_id"),
+    // The staff directory (T049): `seed::scheduling::staff` fills both schools.
+    ("staff", "school_id"),
+    ("staff_availability", "school_id"),
 ];
 
-/// The tenant tables of feature 003 that the fixtures do not fill yet (staff, groups, the timetable
+/// The tenant tables of feature 003 that the fixtures do not fill yet (groups, the timetable
 /// and sessions), not yet in [`TENANT_TABLES`]: the isolation suite writes its own rows into both
 /// schools ([`timetable::seed_both_schools`]), and each table moves into [`TENANT_TABLES`] when its
 /// user story's seed task lands (T049 staff, T064 groups, T090 timetable). The calendar tables
 /// already moved with T034. The structural suites (RLS on, nothing without a context) chain this list.
-pub const TIMETABLE_TABLES: [(&str, &str); 10] = [
-    ("staff", "school_id"),
-    ("staff_availability", "school_id"),
+pub const TIMETABLE_TABLES: [(&str, &str); 8] = [
     ("groups", "school_id"),
     ("teaching_assignments", "school_id"),
     ("group_enrolments", "school_id"),

@@ -1,0 +1,18 @@
+{# The directory rows (feature 003 US2 T044), also served alone as the htmx fragment of the search box.
+   Variables: `tr`, `rows` (`StaffRowView`). Components #22 list row, #37 empty state. No phone number
+   and no pay field is ever in a row. #}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+{% if rows.is_empty() %}<li class="sched-empty">{{ fb::empty(tr.t("sched-empty-staff"), "", "", "", "users") }}</li>{% endif %}
+{% for s in rows %}
+<li class="sched-row" data-testid="staff-row" data-state="{{ s.state }}">
+  <div class="sched-row-main">
+    <a class="row-primary link" href="{{ s.href }}">{{ s.name }}</a>
+    <span class="row-secondary">{{ s.kind }}{% if !s.title.is_empty() %} · {{ s.title }}{% endif %}</span>
+    <span class="row-secondary sched-range">{{ s.dates }}</span>
+    <span class="row-secondary">{{ tr.t("staff-roles-label") }}: {{ s.roles }}</span>
+    {% if !s.groups.is_empty() %}<span class="row-secondary">{{ tr.t("staff-groups-label") }}: {{ s.groups }}</span>{% endif %}
+  </div>
+  {% if !s.chip_kind.is_empty() %}{{ content::status(s.chip_kind, s.chip_label) }}{% endif %}
+</li>
+{% endfor %}

@@ -1,7 +1,7 @@
 //! Rows of the 003 tables that the fixtures do not fill yet, for the 003 access suites (feature 003
 //! T016). The calendar rows come from `seed::scheduling::calendar`; [`seed_both_schools`] adds, as the
-//! owner (row-level security has an owner policy), one staff member with availability, a group with
-//! its teaching assignment and one enrolled student, a draft timetable with one slot, a taught and a
+//! owner (row-level security has an owner policy), a group with
+//! its teaching assignment (the staff member is the one the staff fixtures seed) and one enrolled student, a draft timetable with one slot, a taught and a
 //! scheduled session, a changes publication and a draft session change, in **both** schools. Everything
 //! is invented.
 
@@ -37,10 +37,16 @@ pub async fn seed_both_schools(owner: &Client) -> (SchoolRows, SchoolRows) {
 }
 
 async fn seed_school(owner: &Client, school: Uuid, created_by: Uuid, person: Uuid, programme: Uuid, term: Uuid, room: Uuid) -> SchoolRows {
+    // The staff directory fixtures (T049) already hold the person's stint, with its availability.
+    let staff: Uuid = owner
+        .query_one("SELECT id FROM staff WHERE school_id = $1 AND person_id = $2", &[&school, &person])
+        .await
+        .expect("the 003 staff fixtures hold this person")
+        .get(0);
     let r = SchoolRows {
         school,
         created_by,
-        staff: new_id(),
+        staff,
         group: new_id(),
         room,
         timetable: new_id(),
@@ -55,15 +61,6 @@ async fn seed_school(owner: &Client, school: Uuid, created_by: Uuid, person: Uui
     };
     let publication = new_id();
     let statements: Vec<(&str, Vec<&(dyn tokio_postgres::types::ToSql + Sync)>)> = vec![
-        (
-            "INSERT INTO staff (id, school_id, person_id, kind, starts_on, created_by) VALUES ($1, $2, $3, 'regular', current_date - 30, $4)",
-            vec![&r.staff, &school, &person, &created_by],
-        ),
-        (
-            "INSERT INTO staff_availability (id, school_id, staff_id, weekday, start_time, end_time, created_by) \
-             VALUES (app.uuid_v7(), $1, $2, 1, '08:00', '12:00', $3)",
-            vec![&school, &r.staff, &created_by],
-        ),
         (
             "INSERT INTO groups (id, school_id, programme_id, term_id, label, capacity, created_by) VALUES ($1, $2, $3, $4, 'مجموعة الاختبار', 25, $5)",
             vec![&r.group, &school, &programme, &term, &created_by],

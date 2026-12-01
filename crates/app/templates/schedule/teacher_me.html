@@ -1,0 +1,38 @@
+{% extends "layouts/app.html" %}
+{# The teacher's own staff record (feature 003 US2 T044; web-routes.md "Teacher pages"; FR-004, FR-021):
+   the facts (#30), the assignments, the weekly availability and, since the record is the teacher's own,
+   the phone number. Read only. No colleague's record, no directory, no pay field. #}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+<p class="t-small">{{ tr.t("staff-me-help") }}</p>
+<section class="stack" aria-labelledby="facts-h" data-testid="staff-facts">
+  <h2 class="t-heading" id="facts-h">{{ title }}</h2>
+  {{ content::details(facts) }}
+</section>
+<section class="stack" aria-labelledby="assignments-h" data-testid="staff-assignments">
+  <h2 class="t-heading" id="assignments-h">{{ tr.t("staff-assignments") }}</h2>
+  {% if assignments.is_empty() %}{{ fb::empty(tr.t("sched-empty-assignments"), "", "", "", "users") }}{% endif %}
+  <ul class="sched-rows">
+    {% for a in assignments %}<li class="sched-row"><div class="sched-row-main"><span class="row-primary">{{ a.text }}</span></div></li>{% endfor %}
+  </ul>
+</section>
+<section class="stack" aria-labelledby="availability-h" data-testid="staff-availability">
+  <h2 class="t-heading" id="availability-h">{{ tr.t("staff-availability") }}</h2>
+  {% if window_lines.is_empty() %}<p class="t-body">{{ tr.t("staff-availability-none") }}</p>{% endif %}
+  <ul class="sched-rows">{% for line in window_lines %}<li class="sched-row"><span class="row-primary">{{ line }}</span></li>{% endfor %}</ul>
+</section>
+{% if let Some(c) = contact %}
+<section class="stack" aria-labelledby="contact-h" data-testid="staff-phone">
+  <h2 class="t-heading" id="contact-h">{{ tr.t("staff-contact") }}</h2>
+  {% if c.has_number %}
+  <p class="t-body"><bdi class="ltr" dir="ltr" data-testid="staff-phone-number">{{ c.display }}</bdi>
+    {% if c.verified %}{{ content::status("present", tr.t("staff-contact-verified")) }}{% else %}{{ content::status("neutral", tr.t("staff-contact-unverified")) }}{% endif %}</p>
+  {% else %}
+  <p class="t-body">{{ tr.t("staff-contact-none") }}</p>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}
