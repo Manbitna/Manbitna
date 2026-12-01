@@ -1,0 +1,937 @@
+package com.manbitna.app.api
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+/**
+ * Contract interface for all feature 003 endpoints (`/api/v1/m/{membershipId}/...`).
+ * ViewModels depend only on this interface; server errors throw [ProblemException].
+ */
+interface SchedulingApi {
+    // US1: Calendar
+    suspend fun listAcademicYears(): List<AcademicYear>
+    suspend fun createAcademicYear(label: String, startsOn: String, endsOn: String): AcademicYear
+    suspend fun createTerm(yearId: String, label: String, startsOn: String, endsOn: String): Term
+    suspend fun listProgrammes(includeDisabled: Boolean = true): List<Programme>
+    suspend fun createProgramme(name: String, teachingDays: List<Int>?): Programme
+    suspend fun updateProgramme(id: String, name: String?, teachingDays: List<Int>?, enabled: Boolean?): Programme
+    suspend fun listRooms(includeArchived: Boolean = false): List<Room>
+    suspend fun createRoom(name: String, campusId: String? = null): Room
+    suspend fun archiveRoom(id: String): Room
+    suspend fun listCalendarExceptions(status: String? = null): List<CalendarException>
+    suspend fun draftCalendarException(kind: String, label: String, startsOn: String, endsOn: String, programmeId: String?): CalendarException
+    suspend fun withdrawCalendarException(id: String, reason: String): CalendarException
+
+    // US2: Staff
+    suspend fun listStaff(q: String? = null, kind: String? = null): List<StaffSummary>
+    suspend fun getStaff(id: String): StaffDetail
+    suspend fun getMyStaff(): StaffDetail
+    suspend fun createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?): StaffDetail
+    suspend fun endStaff(id: String, effectiveOn: String, reason: String): StaffEndResult
+    suspend fun replaceAvailability(id: String, windows: List<AvailabilityWindow>): List<AvailabilityWindow>
+    suspend fun setStaffContact(id: String, phone: String, reason: String): StaffContact
+
+    // US3: Groups & Enrolments
+    suspend fun listGroups(q: String? = null, includeArchived: Boolean = false): List<GroupSummary>
+    suspend fun getGroup(id: String): GroupSummary
+    suspend fun createGroup(programmeId: String, termId: String, label: String, capacity: Int?): GroupSummary
+    suspend fun listGroupTeachers(groupId: String): List<TeachingAssignment>
+    suspend fun assignTeacher(groupId: String, staffId: String, startsOn: String): TeachingAssignment
+    suspend fun endAssignment(assignmentId: String, effectiveOn: String, reason: String): TeachingAssignment
+    suspend fun listGroupEnrolments(groupId: String, includeEnded: Boolean = true): List<GroupEnrolment>
+    suspend fun getGroupRoster(groupId: String, on: String? = null): GroupRoster
+    suspend fun addStudentToGroup(groupId: String, studentId: String, startsOn: String, capacityOverrideReason: String? = null): GroupEnrolment
+    suspend fun endEnrolment(enrolmentId: String, effectiveOn: String, reason: String): GroupEnrolment
+    suspend fun transferStudent(
+        studentId: String,
+        fromGroupId: String,
+        toGroupId: String,
+        effectiveOn: String,
+        reason: String,
+        capacityOverrideReason: String? = null,
+    ): GroupEnrolment
+
+    // US4: Timetables
+    suspend fun listTimetables(): List<TimetableSummary>
+    suspend fun getTimetable(id: String): TimetableDetail
+    suspend fun createTimetable(kind: String, label: String, effectiveFrom: String, effectiveTo: String?, cloneFromId: String?): TimetableSummary
+    suspend fun discardTimetable(id: String): TimetableSummary
+    suspend fun withdrawTimetable(id: String, reason: String): TimetableSummary
+    suspend fun addSlot(
+        timetableId: String,
+        groupId: String,
+        weekday: Int,
+        startTime: String,
+        endTime: String,
+        teacherId: String?,
+        roomId: String?,
+    ): SavedSlot
+    suspend fun updateSlot(
+        slotId: String,
+        revision: Int,
+        weekday: Int?,
+        startTime: String?,
+        endTime: String?,
+        teacherId: String?,
+        roomId: String?,
+    ): SavedSlot
+    suspend fun removeSlot(slotId: String, revision: Int)
+    suspend fun checkTimetable(id: String): TimetableCheck
+    suspend fun previewTimetablePublish(id: String, replacesId: String? = null): PublishPreview
+    suspend fun publishTimetable(id: String, replacesId: String?, confirmWithdrawnOneOffs: Boolean = false): Publication
+    suspend fun getPublication(id: String): Publication
+
+    // US5: Changes
+    suspend fun listSessions(from: String, to: String, groupId: String? = null): List<SessionView>
+    suspend fun listSessionChanges(status: String? = null): List<SessionChange>
+    suspend fun draftSessionChange(
+        kind: String,
+        sessionId: String?,
+        reason: String,
+        roomId: String? = null,
+        startTime: String? = null,
+        endTime: String? = null,
+        teacherId: String? = null,
+        groupId: String? = null,
+        sessionDate: String? = null,
+    ): SessionChange
+    suspend fun discardSessionChange(id: String): SessionChange
+    suspend fun previewChangesPublish(sessionChangeIds: List<String>, calendarExceptionIds: List<String>): ChangesPreview
+    suspend fun publishChanges(sessionChangeIds: List<String>, calendarExceptionIds: List<String>): ChangesPreview
+
+    // US6: Schedules & Today
+    suspend fun getMySessions(from: String, to: String): List<SessionView>
+    suspend fun getStudentSessions(studentId: String, from: String, to: String): List<SessionView>
+    suspend fun getOfficeToday(date: String? = null): OfficeToday
+}
+
+/**
+ * Stdlib [HttpURLConnection] + `org.json` client for `/api/v1/m/{membershipId}/...`.
+ * Zero extra Gradle dependencies (ponytail: swap to Ktor if streaming/caching needs grow).
+ */
+class HttpSchedulingApi(
+    private val baseUrl: String,
+    private val membershipId: String,
+    private val bearerToken: String,
+) : SchedulingApi {
+
+    private fun prefix(): String = "${baseUrl.trimEnd('/')}/api/v1/m/$membershipId"
+
+    private suspend fun request(method: String, path: String, body: JSONObject? = null): String =
+        withContext(Dispatchers.IO) {
+            val conn = (URL("${prefix()}$path").openConnection() as HttpURLConnection).apply {
+                requestMethod = method
+                connectTimeout = 10_000
+                readTimeout = 15_000
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("Authorization", "Bearer $bearerToken")
+                if (body != null) {
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                }
+            }
+            try {
+                if (body != null) {
+                    conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                }
+                val code = conn.responseCode
+                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                if (code !in 200..299) {
+                    throw ProblemException(parseProblem(code, text))
+                }
+                text
+            } finally {
+                conn.disconnect()
+            }
+        }
+
+    // ── US1 ──
+    override suspend fun listAcademicYears(): List<AcademicYear> =
+        JSONArray(request("GET", "/academic-years")).mapObjects(::parseAcademicYear)
+
+    override suspend fun createAcademicYear(label: String, startsOn: String, endsOn: String): AcademicYear =
+        parseAcademicYear(
+            JSONObject(
+                request(
+                    "POST",
+                    "/academic-years",
+                    JSONObject().put("label", label).put("starts_on", startsOn).put("ends_on", endsOn),
+                ),
+            ),
+        )
+
+    override suspend fun createTerm(yearId: String, label: String, startsOn: String, endsOn: String): Term =
+        parseTerm(
+            JSONObject(
+                request(
+                    "POST",
+                    "/academic-years/$yearId/terms",
+                    JSONObject().put("label", label).put("starts_on", startsOn).put("ends_on", endsOn),
+                ),
+            ),
+        )
+
+    override suspend fun listProgrammes(includeDisabled: Boolean): List<Programme> =
+        JSONArray(request("GET", "/programmes?include_disabled=$includeDisabled")).mapObjects(::parseProgramme)
+
+    override suspend fun createProgramme(name: String, teachingDays: List<Int>?): Programme =
+        parseProgramme(
+            JSONObject(
+                request(
+                    "POST",
+                    "/programmes",
+                    JSONObject().put("name", name).apply {
+                        if (teachingDays != null) put("teaching_days", JSONArray(teachingDays))
+                    },
+                ),
+            ),
+        )
+
+    override suspend fun updateProgramme(id: String, name: String?, teachingDays: List<Int>?, enabled: Boolean?): Programme =
+        parseProgramme(
+            JSONObject(
+                request(
+                    "PATCH",
+                    "/programmes/$id",
+                    JSONObject().apply {
+                        if (name != null) put("name", name)
+                        if (teachingDays != null) put("teaching_days", JSONArray(teachingDays))
+                        if (enabled != null) put("enabled", enabled)
+                    },
+                ),
+            ),
+        )
+
+    override suspend fun listRooms(includeArchived: Boolean): List<Room> =
+        JSONArray(request("GET", "/rooms?include_archived=$includeArchived")).mapObjects(::parseRoom)
+
+    override suspend fun createRoom(name: String, campusId: String?): Room =
+        parseRoom(
+            JSONObject(
+                request(
+                    "POST",
+                    "/rooms",
+                    JSONObject().put("name", name).apply { if (campusId != null) put("campus_id", campusId) },
+                ),
+            ),
+        )
+
+    override suspend fun archiveRoom(id: String): Room =
+        parseRoom(JSONObject(request("POST", "/rooms/$id/archive", JSONObject())))
+
+    override suspend fun listCalendarExceptions(status: String?): List<CalendarException> {
+        val qs = if (status.isNullOrEmpty()) "" else "?status=${enc(status)}"
+        return JSONArray(request("GET", "/calendar-exceptions$qs")).mapObjects(::parseException)
+    }
+
+    override suspend fun draftCalendarException(
+        kind: String,
+        label: String,
+        startsOn: String,
+        endsOn: String,
+        programmeId: String?,
+    ): CalendarException = parseException(
+        JSONObject(
+            request(
+                "POST",
+                "/calendar-exceptions",
+                JSONObject()
+                    .put("kind", kind)
+                    .put("label", label)
+                    .put("starts_on", startsOn)
+                    .put("ends_on", endsOn)
+                    .apply { if (!programmeId.isNullOrEmpty()) put("programme_id", programmeId) },
+            ),
+        ),
+    )
+
+    override suspend fun withdrawCalendarException(id: String, reason: String): CalendarException =
+        parseException(JSONObject(request("POST", "/calendar-exceptions/$id/withdraw", JSONObject().put("reason", reason))))
+
+    // ── US2 ──
+    override suspend fun listStaff(q: String?, kind: String?): List<StaffSummary> {
+        val params = buildList {
+            if (!q.isNullOrBlank()) add("q=${enc(q)}")
+            if (!kind.isNullOrBlank()) add("kind=${enc(kind)}")
+        }.joinToString("&")
+        val qs = if (params.isEmpty()) "" else "?$params"
+        return JSONObject(request("GET", "/staff$qs")).getJSONArray("items").mapObjects(::parseStaffSummary)
+    }
+
+    override suspend fun getStaff(id: String): StaffDetail =
+        parseStaffDetail(JSONObject(request("GET", "/staff/$id")))
+
+    override suspend fun getMyStaff(): StaffDetail =
+        parseStaffDetail(JSONObject(request("GET", "/my/staff")))
+
+    override suspend fun createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?): StaffDetail =
+        parseStaffDetail(
+            JSONObject(
+                request(
+                    "POST",
+                    "/staff",
+                    JSONObject()
+                        .put("person", JSONObject().put("name_ar", nameAr))
+                        .put("kind", kind)
+                        .put("starts_on", startsOn)
+                        .apply {
+                            if (!title.isNullOrBlank()) put("title", title)
+                            if (!endsOn.isNullOrBlank()) put("ends_on", endsOn)
+                        },
+                ),
+            ),
+        )
+
+    override suspend fun endStaff(id: String, effectiveOn: String, reason: String): StaffEndResult {
+        val obj = JSONObject(request("POST", "/staff/$id/end", JSONObject().put("effective_on", effectiveOn).put("reason", reason)))
+        return StaffEndResult(
+            staff = parseStaffDetail(obj.getJSONObject("staff")),
+            assignmentsEnded = obj.optInt("assignments_ended"),
+            futureSessionsNeedingTeacher = obj.optInt("future_sessions_needing_teacher"),
+        )
+    }
+
+    override suspend fun replaceAvailability(id: String, windows: List<AvailabilityWindow>): List<AvailabilityWindow> {
+        val arr = JSONArray().apply {
+            windows.forEach { w ->
+                put(JSONObject().put("weekday", w.weekday).put("start_time", w.startTime).put("end_time", w.endTime))
+            }
+        }
+        return JSONArray(request("PUT", "/staff/$id/availability", JSONObject().put("windows", arr))).mapObjects(::parseWindow)
+    }
+
+    override suspend fun setStaffContact(id: String, phone: String, reason: String): StaffContact =
+        parseContact(JSONObject(request("PUT", "/staff/$id/contact", JSONObject().put("phone", phone).put("reason", reason))))
+
+    // ── US3 ──
+    override suspend fun listGroups(q: String?, includeArchived: Boolean): List<GroupSummary> {
+        val params = buildList {
+            if (!q.isNullOrBlank()) add("q=${enc(q)}")
+            if (includeArchived) add("include_archived=true")
+        }.joinToString("&")
+        val qs = if (params.isEmpty()) "" else "?$params"
+        return JSONObject(request("GET", "/groups$qs")).getJSONArray("items").mapObjects(::parseGroupSummary)
+    }
+
+    override suspend fun getGroup(id: String): GroupSummary =
+        parseGroupSummary(JSONObject(request("GET", "/groups/$id")))
+
+    override suspend fun createGroup(programmeId: String, termId: String, label: String, capacity: Int?): GroupSummary =
+        parseGroupSummary(
+            JSONObject(
+                request(
+                    "POST",
+                    "/groups",
+                    JSONObject()
+                        .put("programme_id", programmeId)
+                        .put("term_id", termId)
+                        .put("label", label)
+                        .apply { if (capacity != null) put("capacity", capacity) },
+                ),
+            ),
+        )
+
+    override suspend fun listGroupTeachers(groupId: String): List<TeachingAssignment> =
+        JSONArray(request("GET", "/groups/$groupId/teachers")).mapObjects(::parseAssignment)
+
+    override suspend fun assignTeacher(groupId: String, staffId: String, startsOn: String): TeachingAssignment =
+        parseAssignment(JSONObject(request("POST", "/groups/$groupId/teachers", JSONObject().put("staff_id", staffId).put("starts_on", startsOn))))
+
+    override suspend fun endAssignment(assignmentId: String, effectiveOn: String, reason: String): TeachingAssignment =
+        parseAssignment(JSONObject(request("POST", "/teaching-assignments/$assignmentId/end", JSONObject().put("effective_on", effectiveOn).put("reason", reason))))
+
+    override suspend fun listGroupEnrolments(groupId: String, includeEnded: Boolean): List<GroupEnrolment> =
+        JSONArray(request("GET", "/groups/$groupId/enrolments?include_ended=$includeEnded")).mapObjects(::parseEnrolment)
+
+    override suspend fun getGroupRoster(groupId: String, on: String?): GroupRoster {
+        val qs = if (on.isNullOrBlank()) "" else "?on=${enc(on)}"
+        val obj = JSONObject(request("GET", "/groups/$groupId/roster$qs"))
+        return GroupRoster(
+            groupId = obj.getString("group_id"),
+            on = obj.getString("on"),
+            entries = obj.getJSONArray("entries").mapObjects { RosterEntry(it.getString("student_id"), it.getString("name")) },
+        )
+    }
+
+    override suspend fun addStudentToGroup(
+        groupId: String,
+        studentId: String,
+        startsOn: String,
+        capacityOverrideReason: String?,
+    ): GroupEnrolment = parseEnrolment(
+        JSONObject(
+            request(
+                "POST",
+                "/groups/$groupId/enrolments",
+                JSONObject()
+                    .put("student_id", studentId)
+                    .put("starts_on", startsOn)
+                    .apply { if (!capacityOverrideReason.isNullOrBlank()) put("capacity_override_reason", capacityOverrideReason) },
+            ),
+        ),
+    )
+
+    override suspend fun endEnrolment(enrolmentId: String, effectiveOn: String, reason: String): GroupEnrolment =
+        parseEnrolment(JSONObject(request("POST", "/group-enrolments/$enrolmentId/end", JSONObject().put("effective_on", effectiveOn).put("reason", reason))))
+
+    override suspend fun transferStudent(
+        studentId: String,
+        fromGroupId: String,
+        toGroupId: String,
+        effectiveOn: String,
+        reason: String,
+        capacityOverrideReason: String?,
+    ): GroupEnrolment = parseEnrolment(
+        JSONObject(
+            request(
+                "POST",
+                "/group-enrolments/transfer",
+                JSONObject()
+                    .put("student_id", studentId)
+                    .put("from_group_id", fromGroupId)
+                    .put("to_group_id", toGroupId)
+                    .put("effective_on", effectiveOn)
+                    .put("reason", reason)
+                    .apply { if (!capacityOverrideReason.isNullOrBlank()) put("capacity_override_reason", capacityOverrideReason) },
+            ),
+        ),
+    )
+
+    // ── US4 ──
+    override suspend fun listTimetables(): List<TimetableSummary> =
+        JSONArray(request("GET", "/timetables")).mapObjects(::parseTimetableSummary)
+
+    override suspend fun getTimetable(id: String): TimetableDetail {
+        val obj = JSONObject(request("GET", "/timetables/$id"))
+        return TimetableDetail(
+            summary = parseTimetableSummary(obj),
+            slots = obj.getJSONArray("slots").mapObjects(::parseSlot),
+            weekOrder = obj.getJSONArray("week_order").toIntList(),
+        )
+    }
+
+    override suspend fun createTimetable(
+        kind: String,
+        label: String,
+        effectiveFrom: String,
+        effectiveTo: String?,
+        cloneFromId: String?,
+    ): TimetableSummary = parseTimetableSummary(
+        JSONObject(
+            request(
+                "POST",
+                "/timetables",
+                JSONObject()
+                    .put("kind", kind)
+                    .put("label", label)
+                    .put("effective_from", effectiveFrom)
+                    .apply {
+                        if (!effectiveTo.isNullOrBlank()) put("effective_to", effectiveTo)
+                        if (!cloneFromId.isNullOrBlank()) put("clone_from_id", cloneFromId)
+                    },
+            ),
+        ),
+    )
+
+    override suspend fun discardTimetable(id: String): TimetableSummary =
+        parseTimetableSummary(JSONObject(request("POST", "/timetables/$id/discard", JSONObject())))
+
+    override suspend fun withdrawTimetable(id: String, reason: String): TimetableSummary =
+        parseTimetableSummary(JSONObject(request("POST", "/timetables/$id/withdraw", JSONObject().put("reason", reason))))
+
+    override suspend fun addSlot(
+        timetableId: String,
+        groupId: String,
+        weekday: Int,
+        startTime: String,
+        endTime: String,
+        teacherId: String?,
+        roomId: String?,
+    ): SavedSlot {
+        val obj = JSONObject(
+            request(
+                "POST",
+                "/timetables/$timetableId/slots",
+                JSONObject()
+                    .put("group_id", groupId)
+                    .put("weekday", weekday)
+                    .put("start_time", startTime)
+                    .put("end_time", endTime)
+                    .apply {
+                        if (!teacherId.isNullOrBlank()) put("teacher_id", teacherId)
+                        if (!roomId.isNullOrBlank()) put("room_id", roomId)
+                    },
+            ),
+        )
+        return SavedSlot(parseSlot(obj.getJSONObject("slot")), obj.getJSONArray("warnings").mapObjects(::parseWarning))
+    }
+
+    override suspend fun updateSlot(
+        slotId: String,
+        revision: Int,
+        weekday: Int?,
+        startTime: String?,
+        endTime: String?,
+        teacherId: String?,
+        roomId: String?,
+    ): SavedSlot {
+        val obj = JSONObject(
+            request(
+                "PATCH",
+                "/timetable-slots/$slotId",
+                JSONObject().put("revision", revision).apply {
+                    if (weekday != null) put("weekday", weekday)
+                    if (startTime != null) put("start_time", startTime)
+                    if (endTime != null) put("end_time", endTime)
+                    if (teacherId != null) put("teacher_id", teacherId.ifBlank { JSONObject.NULL })
+                    if (roomId != null) put("room_id", roomId.ifBlank { JSONObject.NULL })
+                },
+            ),
+        )
+        return SavedSlot(parseSlot(obj.getJSONObject("slot")), obj.getJSONArray("warnings").mapObjects(::parseWarning))
+    }
+
+    override suspend fun removeSlot(slotId: String, revision: Int) {
+        request("POST", "/timetable-slots/$slotId/remove", JSONObject().put("revision", revision))
+    }
+
+    override suspend fun checkTimetable(id: String): TimetableCheck {
+        val obj = JSONObject(request("GET", "/timetables/$id/check"))
+        return TimetableCheck(
+            blocking = obj.getJSONArray("blocking").mapObjects(::parseClash),
+            warnings = obj.getJSONArray("warnings").mapObjects(::parseWarning),
+        )
+    }
+
+    override suspend fun previewTimetablePublish(id: String, replacesId: String?): PublishPreview {
+        val body = JSONObject().apply { if (replacesId != null) put("replaces_id", replacesId) }
+        return parsePublishPreview(JSONObject(request("POST", "/timetables/$id/publish-preview", body)))
+    }
+
+    override suspend fun publishTimetable(id: String, replacesId: String?, confirmWithdrawnOneOffs: Boolean): Publication {
+        val body = JSONObject()
+            .put("replaces_id", replacesId ?: JSONObject.NULL)
+            .put("confirm_withdrawn_one_offs", confirmWithdrawnOneOffs)
+        return parsePublication(JSONObject(request("POST", "/timetables/$id/publish", body)))
+    }
+
+    override suspend fun getPublication(id: String): Publication =
+        parsePublication(JSONObject(request("GET", "/publications/$id")))
+
+    // ── US5 ──
+    override suspend fun listSessions(from: String, to: String, groupId: String?): List<SessionView> {
+        val extra = if (groupId.isNullOrBlank()) "" else "&group_id=${enc(groupId)}"
+        return JSONArray(request("GET", "/sessions?from=${enc(from)}&to=${enc(to)}$extra")).mapObjects(::parseSessionView)
+    }
+
+    override suspend fun listSessionChanges(status: String?): List<SessionChange> {
+        val qs = if (status.isNullOrBlank()) "" else "?status=${enc(status)}"
+        return JSONObject(request("GET", "/session-changes$qs")).getJSONArray("items").mapObjects(::parseSessionChange)
+    }
+
+    override suspend fun draftSessionChange(
+        kind: String,
+        sessionId: String?,
+        reason: String,
+        roomId: String?,
+        startTime: String?,
+        endTime: String?,
+        teacherId: String?,
+        groupId: String?,
+        sessionDate: String?,
+    ): SessionChange = parseSessionChange(
+        JSONObject(
+            request(
+                "POST",
+                "/session-changes",
+                JSONObject().put("kind", kind).put("reason", reason).apply {
+                    if (!sessionId.isNullOrBlank()) put("session_id", sessionId)
+                    if (roomId != null) put("room_id", roomId.ifBlank { JSONObject.NULL })
+                    if (!startTime.isNullOrBlank()) put("start_time", startTime)
+                    if (!endTime.isNullOrBlank()) put("end_time", endTime)
+                    if (teacherId != null) put("teacher_id", teacherId.ifBlank { JSONObject.NULL })
+                    if (!groupId.isNullOrBlank()) put("group_id", groupId)
+                    if (!sessionDate.isNullOrBlank()) put("session_date", sessionDate)
+                },
+            ),
+        ),
+    )
+
+    override suspend fun discardSessionChange(id: String): SessionChange =
+        parseSessionChange(JSONObject(request("POST", "/session-changes/$id/discard", JSONObject())))
+
+    override suspend fun previewChangesPublish(sessionChangeIds: List<String>, calendarExceptionIds: List<String>): ChangesPreview =
+        parseChangesPreview(
+            JSONObject(
+                request(
+                    "POST",
+                    "/changes/publish-preview",
+                    JSONObject()
+                        .put("session_change_ids", JSONArray(sessionChangeIds))
+                        .put("calendar_exception_ids", JSONArray(calendarExceptionIds)),
+                ),
+            ),
+        )
+
+    override suspend fun publishChanges(sessionChangeIds: List<String>, calendarExceptionIds: List<String>): ChangesPreview =
+        parseChangesPreview(
+            JSONObject(
+                request(
+                    "POST",
+                    "/changes/publish",
+                    JSONObject()
+                        .put("session_change_ids", JSONArray(sessionChangeIds))
+                        .put("calendar_exception_ids", JSONArray(calendarExceptionIds)),
+                ),
+            ),
+        )
+
+    // ── US6 ──
+    override suspend fun getMySessions(from: String, to: String): List<SessionView> =
+        JSONArray(request("GET", "/my/sessions?from=${enc(from)}&to=${enc(to)}")).mapObjects(::parseSessionView)
+
+    override suspend fun getStudentSessions(studentId: String, from: String, to: String): List<SessionView> =
+        JSONArray(request("GET", "/students/$studentId/sessions?from=${enc(from)}&to=${enc(to)}")).mapObjects(::parseSessionView)
+
+    override suspend fun getOfficeToday(date: String?): OfficeToday {
+        val qs = if (date.isNullOrBlank()) "" else "?date=${enc(date)}"
+        val obj = JSONObject(request("GET", "/today$qs"))
+        val countsObj = obj.optJSONObject("counts")
+        return OfficeToday(
+            date = obj.getString("date"),
+            isTeachingDay = obj.optBoolean("is_teaching_day", true),
+            closure = obj.optJSONObject("closure")?.let(::parseException),
+            groups = obj.getJSONArray("groups").mapObjects { g ->
+                TodayGroup(
+                    group = parseGroupRef(g.getJSONObject("group")),
+                    sessions = g.getJSONArray("sessions").mapObjects(::parseSessionView),
+                )
+            },
+            needsTeacher = obj.getJSONArray("needs_teacher").mapObjects(::parseSessionView),
+            counts = TodayCounts(
+                scheduled = countsObj?.optInt("scheduled") ?: 0,
+                changed = countsObj?.optInt("changed") ?: 0,
+                cancelled = countsObj?.optInt("cancelled") ?: 0,
+            ),
+        )
+    }
+
+    private fun enc(value: String): String = URLEncoder.encode(value, "UTF-8")
+}
+
+// ── JSON parsers ─────────────────────────────────────────────────────────────
+
+internal fun parseProblem(status: Int, body: String): ApiProblem = try {
+    val o = JSONObject(body)
+    val errors = buildMap {
+        val errObj = o.optJSONObject("errors")
+        if (errObj != null) {
+            val keys = errObj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                put(k, errObj.optString(k))
+            }
+        }
+    }
+    val clashes = o.optJSONArray("clashes")?.mapObjects(::parseClash).orEmpty()
+    ApiProblem(
+        status = o.optInt("status", status),
+        code = o.optString("code", "http_$status"),
+        title = o.optString("title", body.ifBlank { "HTTP $status" }),
+        detail = o.optNullableString("detail"),
+        errors = errors,
+        clashes = clashes,
+        canOverride = o.optBoolean("can_override", false),
+    )
+} catch (_: Throwable) {
+    ApiProblem(status = status, code = "http_$status", title = body.ifBlank { "HTTP $status" })
+}
+
+private fun JSONObject.optNullableString(key: String): String? =
+    if (isNull(key) || !has(key)) null else optString(key)
+
+private fun <T> JSONArray.mapObjects(transform: (JSONObject) -> T): List<T> =
+    List(length()) { i -> transform(getJSONObject(i)) }
+
+private fun JSONArray.toIntList(): List<Int> = List(length()) { i -> getInt(i) }
+private fun JSONArray.toStringList(): List<String> = List(length()) { i -> getString(i) }
+
+private fun parseNamedRef(o: JSONObject) = NamedRef(o.getString("id"), o.optString("name"))
+private fun parseGroupRef(o: JSONObject) = GroupRef(o.getString("id"), o.optString("label"))
+
+private fun parseTerm(o: JSONObject) = Term(
+    id = o.getString("id"),
+    academicYearId = o.getString("academic_year_id"),
+    label = o.getString("label"),
+    startsOn = o.getString("starts_on"),
+    endsOn = o.getString("ends_on"),
+)
+
+private fun parseAcademicYear(o: JSONObject) = AcademicYear(
+    id = o.getString("id"),
+    label = o.getString("label"),
+    startsOn = o.getString("starts_on"),
+    endsOn = o.getString("ends_on"),
+    terms = o.optJSONArray("terms")?.mapObjects(::parseTerm).orEmpty(),
+)
+
+private fun parseProgramme(o: JSONObject) = Programme(
+    id = o.getString("id"),
+    name = o.getString("name"),
+    teachingDays = if (o.isNull("teaching_days")) null else o.optJSONArray("teaching_days")?.toIntList(),
+    effectiveTeachingDays = o.optJSONArray("effective_teaching_days")?.toIntList().orEmpty(),
+    enabled = o.optBoolean("enabled", true),
+)
+
+private fun parseRoom(o: JSONObject) = Room(
+    id = o.getString("id"),
+    name = o.getString("name"),
+    campusId = o.optNullableString("campus_id"),
+    archived = o.optBoolean("archived", false),
+)
+
+private fun parseException(o: JSONObject) = CalendarException(
+    id = o.getString("id"),
+    kind = o.getString("kind"),
+    label = o.getString("label"),
+    startsOn = o.getString("starts_on"),
+    endsOn = o.getString("ends_on"),
+    programmeId = o.optNullableString("programme_id"),
+    status = o.getString("status"),
+    publicationId = o.optNullableString("publication_id"),
+)
+
+private fun parseWindow(o: JSONObject) = AvailabilityWindow(
+    weekday = o.getInt("weekday"),
+    startTime = o.getString("start_time"),
+    endTime = o.getString("end_time"),
+)
+
+private fun parseContact(o: JSONObject) = StaffContact(
+    phoneE164 = o.getString("phone_e164"),
+    phoneDisplay = o.getString("phone_display"),
+    phoneVerified = o.optBoolean("phone_verified", false),
+)
+
+private fun parseStaffSummary(o: JSONObject) = StaffSummary(
+    id = o.getString("id"),
+    personId = o.getString("person_id"),
+    name = o.getString("name"),
+    kind = o.getString("kind"),
+    title = o.optNullableString("title"),
+    startsOn = o.getString("starts_on"),
+    endsOn = o.optNullableString("ends_on"),
+    hasAccount = o.optBoolean("has_account", false),
+    roles = o.optJSONArray("roles")?.toStringList().orEmpty(),
+    currentGroups = o.optJSONArray("current_groups")?.mapObjects(::parseGroupRef).orEmpty(),
+)
+
+private fun parseAssignment(o: JSONObject) = TeachingAssignment(
+    id = o.getString("id"),
+    groupId = o.getString("group_id"),
+    groupLabel = o.getString("group_label"),
+    staffId = o.getString("staff_id"),
+    staffName = o.getString("staff_name"),
+    startsOn = o.getString("starts_on"),
+    endsOn = o.optNullableString("ends_on"),
+    endedReason = o.optNullableString("ended_reason"),
+)
+
+private fun parseStaffDetail(o: JSONObject) = StaffDetail(
+    id = o.getString("id"),
+    personId = o.getString("person_id"),
+    name = o.getString("name"),
+    kind = o.getString("kind"),
+    title = o.optNullableString("title"),
+    startsOn = o.getString("starts_on"),
+    endsOn = o.optNullableString("ends_on"),
+    endedReason = o.optNullableString("ended_reason"),
+    hasAccount = o.optBoolean("has_account", false),
+    roles = o.optJSONArray("roles")?.toStringList().orEmpty(),
+    assignments = o.optJSONArray("assignments")?.mapObjects(::parseAssignment).orEmpty(),
+    availability = o.optJSONArray("availability")?.mapObjects(::parseWindow).orEmpty(),
+    contact = if (o.has("contact") && !o.isNull("contact")) parseContact(o.getJSONObject("contact")) else null,
+)
+
+private fun parseGroupSummary(o: JSONObject) = GroupSummary(
+    id = o.getString("id"),
+    programmeId = o.getString("programme_id"),
+    programmeName = o.getString("programme_name"),
+    termId = o.getString("term_id"),
+    termLabel = o.getString("term_label"),
+    label = o.getString("label"),
+    capacity = if (o.isNull("capacity") || !o.has("capacity")) null else o.getInt("capacity"),
+    studentCount = o.optInt("student_count"),
+    archived = o.optBoolean("archived", false),
+    teachers = o.optJSONArray("teachers")?.mapObjects(::parseNamedRef).orEmpty(),
+)
+
+private fun parseEnrolment(o: JSONObject) = GroupEnrolment(
+    id = o.getString("id"),
+    groupId = o.getString("group_id"),
+    groupLabel = o.getString("group_label"),
+    programmeName = o.getString("programme_name"),
+    studentId = o.getString("student_id"),
+    studentName = o.getString("student_name"),
+    startsOn = o.getString("starts_on"),
+    endsOn = o.optNullableString("ends_on"),
+    endedReason = o.optNullableString("ended_reason"),
+    transferredFromId = o.optNullableString("transferred_from_id"),
+    capacityOverrideReason = o.optNullableString("capacity_override_reason"),
+)
+
+private fun parseTimetableSummary(o: JSONObject) = TimetableSummary(
+    id = o.getString("id"),
+    kind = o.getString("kind"),
+    label = o.getString("label"),
+    status = o.getString("status"),
+    effectiveFrom = o.getString("effective_from"),
+    effectiveTo = o.optNullableString("effective_to"),
+    basedOnId = o.optNullableString("based_on_id"),
+    slotCount = o.optInt("slot_count"),
+    publishedAt = o.optNullableString("published_at"),
+    publicationId = o.optNullableString("publication_id"),
+)
+
+private fun parseSlot(o: JSONObject) = TimetableSlot(
+    id = o.getString("id"),
+    slotKey = o.getString("slot_key"),
+    timetableId = o.getString("timetable_id"),
+    groupId = o.getString("group_id"),
+    groupLabel = o.getString("group_label"),
+    weekday = o.getInt("weekday"),
+    startTime = o.getString("start_time"),
+    endTime = o.getString("end_time"),
+    teacherId = o.optNullableString("teacher_id"),
+    teacherName = o.optNullableString("teacher_name"),
+    roomId = o.optNullableString("room_id"),
+    roomName = o.optNullableString("room_name"),
+    revision = o.optInt("revision", 1),
+)
+
+private fun parseWarning(o: JSONObject) = TimetableWarning(
+    code = o.getString("code"),
+    message = o.getString("message"),
+    slotIds = o.optJSONArray("slot_ids")?.toStringList().orEmpty(),
+    studentCount = if (o.has("student_count") && !o.isNull("student_count")) o.getInt("student_count") else null,
+)
+
+private fun parseClash(o: JSONObject) = TimetableClash(
+    resource = o.optString("resource"),
+    resourceId = o.optNullableString("resource_id"),
+    resourceName = o.optNullableString("resource_name"),
+    slotId = o.optNullableString("slot_id"),
+    sessionId = o.optNullableString("session_id"),
+    groupLabel = o.optString("group_label"),
+    weekday = o.optInt("weekday"),
+    date = o.optNullableString("date"),
+    startTime = o.optString("start_time"),
+    endTime = o.optString("end_time"),
+    code = o.optNullableString("code"),
+)
+
+private fun parseSessionCounts(o: JSONObject?) = SessionCounts(
+    toCreate = o?.optInt("to_create") ?: 0,
+    toUpdate = o?.optInt("to_update") ?: 0,
+    toWithdraw = o?.optInt("to_withdraw") ?: 0,
+    toCancel = o?.optInt("to_cancel") ?: 0,
+    keptOneOffs = o?.optInt("kept_one_offs") ?: 0,
+    orphanedOneOffs = o?.optInt("orphaned_one_offs") ?: 0,
+)
+
+private fun parsePublishPreview(o: JSONObject) = PublishPreview(
+    timetableId = o.getString("timetable_id"),
+    replacesId = o.optNullableString("replaces_id"),
+    effectiveFrom = o.getString("effective_from"),
+    effectiveTo = o.optNullableString("effective_to"),
+    slotChanges = o.optJSONArray("slot_changes")?.mapObjects { c ->
+        SlotDiffRow(
+            kind = c.getString("kind"),
+            slotKey = c.getString("slot_key"),
+            groupId = c.getString("group_id"),
+            groupLabel = c.getString("group_label"),
+            before = c.optJSONObject("before")?.let(::parseSlot),
+            after = c.optJSONObject("after")?.let(::parseSlot),
+        )
+    }.orEmpty(),
+    teachers = o.optJSONArray("teachers")?.mapObjects(::parseNamedRef).orEmpty(),
+    groups = o.optJSONArray("groups")?.mapObjects(::parseGroupRef).orEmpty(),
+    studentCount = o.optInt("student_count"),
+    guardianCount = o.optInt("guardian_count"),
+    sessions = parseSessionCounts(o.optJSONObject("sessions")),
+    blocking = o.optJSONArray("blocking")?.mapObjects(::parseClash).orEmpty(),
+    warnings = o.optJSONArray("warnings")?.mapObjects(::parseWarning).orEmpty(),
+)
+
+private fun parsePublication(o: JSONObject) = Publication(
+    id = o.getString("id"),
+    kind = o.getString("kind"),
+    timetableId = o.optNullableString("timetable_id"),
+    timetableLabel = o.optNullableString("timetable_label"),
+    publishedByName = o.optString("published_by_name"),
+    publishedAt = o.optString("published_at"),
+    affectedFrom = o.getString("affected_from"),
+    affectedTo = o.getString("affected_to"),
+    materialisedUntil = o.optNullableString("materialised_until"),
+    materialisedAt = o.optNullableString("materialised_at"),
+)
+
+private fun parseSessionChange(o: JSONObject) = SessionChange(
+    id = o.getString("id"),
+    kind = o.getString("kind"),
+    status = o.getString("status"),
+    reason = o.getString("reason"),
+    session = o.optJSONObject("session")?.let { s ->
+        SessionChangeSession(
+            id = s.getString("id"),
+            group = parseGroupRef(s.getJSONObject("group")),
+            sessionDate = s.optNullableString("session_date"),
+        )
+    },
+    publicationId = o.optNullableString("publication_id"),
+    createdByName = o.optString("created_by_name"),
+    createdAt = o.optString("created_at"),
+)
+
+private fun parseChangesPreview(o: JSONObject) = ChangesPreview(
+    publication = o.optJSONObject("publication")?.let(::parsePublication),
+    sessionChanges = o.optJSONArray("session_changes")?.mapObjects(::parseSessionChange).orEmpty(),
+    calendarExceptions = o.optJSONArray("calendar_exceptions")?.mapObjects(::parseException).orEmpty(),
+    teachers = o.optJSONArray("teachers")?.mapObjects(::parseNamedRef).orEmpty(),
+    groups = o.optJSONArray("groups")?.mapObjects(::parseGroupRef).orEmpty(),
+    studentCount = o.optInt("student_count"),
+    guardianCount = o.optInt("guardian_count"),
+    sessions = parseSessionCounts(o.optJSONObject("sessions")),
+    affectedFrom = o.optString("affected_from"),
+    affectedTo = o.optString("affected_to"),
+)
+
+private fun parseSessionView(o: JSONObject) = SessionView(
+    id = o.getString("id"),
+    group = parseGroupRef(o.getJSONObject("group")),
+    sessionDate = o.getString("session_date"),
+    startTime = o.getString("start_time"),
+    endTime = o.getString("end_time"),
+    status = o.getString("status"),
+    cancelReason = o.optNullableString("cancel_reason"),
+    cancelNote = o.optNullableString("cancel_note"),
+    room = o.optJSONObject("room")?.let(::parseNamedRef),
+    teacher = o.optJSONObject("teacher")?.let(::parseNamedRef),
+    extra = o.optBoolean("extra", false),
+    changes = o.optJSONArray("changes")?.mapObjects { c ->
+        SessionChangeMark(
+            field = c.getString("field"),
+            usualRoom = c.optNullableString("usual_room"),
+            usualStartTime = c.optNullableString("usual_start_time"),
+            usualEndTime = c.optNullableString("usual_end_time"),
+            usualTeacher = c.optNullableString("usual_teacher"),
+        )
+    }.orEmpty(),
+    needsTeacher = o.optString("needs_teacher", "none"),
+)

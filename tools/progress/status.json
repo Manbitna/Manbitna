@@ -30,7 +30,7 @@
       "name": "Staff, groups and weekly timetable",
       "phase": "Build",
       "pilot": true,
-      "note": "Web and local polish done (budget suite, i18n check, V1–V26 green); staging CPU, Arabic review and Android wait"
+      "note": "Web, Android screens/tests (47/47, 1.2 MB APK) and local polish done (budget suite, i18n audit, V1–V26); staging CPU, live device walk and Arabic staff review wait"
     },
     {
       "num": "004",

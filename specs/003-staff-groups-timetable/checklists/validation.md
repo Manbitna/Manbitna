@@ -43,7 +43,7 @@
 | V24 | Reconcile idempotence & catch-up | PASS | `access-tests --test reconcile`, `--test timetable_jobs`, `--test desired_sessions_diff` (1/1) |
 | V25 | Query, row and JS budgets | PASS | `access-tests --test budget` (2/2, normal + `MANBITNA_TEST_DEMO=1`): 14-day reconcile on 200-slot fixture = 300 rows & 4 round trips (≤ 300 / ≤ 5); hot reads = 4 round trips & within R14 row caps; editor JS = 24.3 KB gzip (≤ 30 KB), `timetable-grid.js` = 2.3 KB gzip (≤ 4 KB) |
 | V26 | Concurrent editors & stale revision | PASS | `access-tests --test timetable_constraints`, `--test reconcile` |
-| V27 | Android parity (device/emulator) | PENDING | Blocked on Android SDK & Android screen tasks (T025, T032, T039, T047, T054, T062, T073, T088, T094, T103, T109, T117, T122) |
+| V27 | Android parity (device/emulator) | PARTIAL (JVM/APK PASS; device walk PENDING) | All 12 Android build/test tasks (T025, T032, T039, T047, T054, T062, T073, T088, T094, T103, T109, T117) implemented and verified (`./gradlew testDebugUnitTest`: 47/47 pass incl. ViewModel + Robolectric Compose UI tests; `compileDebugAndroidTestKotlin` pass; `assembleRelease` pass at 1.2 MB ≤ 15 MB; phone editor has 5-minute steps with no drag/resize and tablets ≥ 600 dp render read-only `MbWeekGrid`). Live device/emulator walkthrough (T122) awaits a connected Android device or emulator. |
 | V28 | Arabic-speaking staff review | PENDING | Blocked on human Arabic-speaking staff review across web & Android (T121) |
 
 ## Re-confirmed Constitution Check
@@ -59,4 +59,4 @@
 | VII. Phone-first | Playwright `phone` project (Pixel 7) passes every 003 flow; `slow-4g` next-session renders in 459 ms. | ✅ |
 | VIII. Pilot-first simplicity | No new runtime dependency added; `tests/access` reuses workspace `tokens` crate for JS budget measurement. | ✅ |
 | Technology constraints & budgets | Local query, row and JS budgets pass in `tests/access/tests/budget.rs` and `tokens budget`; staging Worker CPU ≤ 5 ms measurement (T120) still pending staging run. | ⚠️ Local pass; T120 pending |
-| Android parity | OpenAPI contract and endpoints implemented and tested; Android screens and V27 walk wait on Android SDK (T122). | ⚠️ Pending SDK |
+| Android parity | OpenAPI endpoints and all 6 Android packages (`calendar`, `staff`, `groups`, `timetable`, `changes`, `schedule`) + read-only tablet `MbWeekGrid` implemented and verified on JVM/Robolectric (47/47 tests, 1.2 MB release APK); live device/emulator walk (T122) awaits a connected device/emulator. | ⚠️ Built & unit/UI-tested; T122 device walk pending |
