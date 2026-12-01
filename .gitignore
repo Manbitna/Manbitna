@@ -27,3 +27,4 @@ crash.log
 node_modules/
 test-results/
 playwright-report/
+tools/progress/manbitna-progress.html

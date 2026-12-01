@@ -1,0 +1,104 @@
+{
+  "features": [
+    {
+      "num": "001",
+      "dir": "001-school-workspace-access",
+      "name": "School workspace, sign-in and roles",
+      "phase": "Build",
+      "pilot": true,
+      "note": "Web done, role menu included; staging checks wait for the accounts"
+    },
+    {
+      "num": "009",
+      "dir": "009-design-system",
+      "name": "Design system and brand",
+      "phase": "Build",
+      "pilot": true,
+      "note": "Web done; Android screens wait for the SDK"
+    },
+    {
+      "num": "002",
+      "dir": "002-student-family-records",
+      "name": "Students and families",
+      "phase": "Build",
+      "pilot": true,
+      "note": "All five stories built on the web; polish left"
+    },
+    {
+      "num": "003",
+      "dir": "003-staff-groups-timetable",
+      "name": "Staff, groups and weekly timetable",
+      "phase": "Build",
+      "pilot": true,
+      "note": "All six stories built on the web; polish and staging measurements left"
+    },
+    {
+      "num": "004",
+      "dir": "004-attendance-and-cover",
+      "name": "Attendance and teacher cover",
+      "phase": "Tasks",
+      "pilot": true,
+      "note": "Planned and checked; building starts after 003"
+    },
+    {
+      "num": "005",
+      "dir": "005-school-inbox",
+      "name": "School inbox and notices",
+      "phase": "Spec",
+      "pilot": true,
+      "note": "Spec and answers done; plan next"
+    },
+    {
+      "num": "006",
+      "dir": "006-family-tuition",
+      "name": "Family tuition and receipts",
+      "phase": "Spec",
+      "pilot": true,
+      "note": "Spec and answers done; plan next"
+    },
+    {
+      "num": "007",
+      "dir": "007-teacher-pay-month-close",
+      "name": "Teacher pay and month-end",
+      "phase": "Spec",
+      "pilot": true,
+      "note": "Spec and answers done; plan next"
+    },
+    {
+      "num": "010",
+      "dir": "010-demo-school",
+      "name": "Demo school",
+      "phase": "Build",
+      "pilot": false,
+      "note": "Entrance, one copy per visitor, start over and erasure built; merging and checking now"
+    },
+    {
+      "num": "008",
+      "dir": "008-school-onboarding-exit",
+      "name": "Onboarding a second school, sales demo, exit",
+      "phase": "Spec",
+      "pilot": false,
+      "note": "After the pilot"
+    }
+  ],
+  "now": [
+    "Merging and checking the demo school's first build (010 stories 1 and 2)",
+    "You: re-run infra-bootstrap (the permission fix is on main)"
+  ],
+  "recent": [
+    "Infra bootstrap: first run stopped on an unknown permission name; fixed",
+    "Role menu on every page: side bar on desktop, tab bar on phones (001 FR-012)",
+    "003: one-off changes, holidays and each person's own timetable (stories 5 and 6)",
+    "Decided: no inbound mail for now; Resend sends from no-reply@manbitna.com",
+    "One-click infra bootstrap workflow, so no laptop tools are needed"
+  ],
+  "waiting_on_you": [
+    "Re-run infra-bootstrap, then delete the temporary Cloudflare token and set INFRA_READY",
+    "Check manbitna.com's auto-renew, transfer lock and privacy are on (Cloudflare dashboard)",
+    "Resend's DNS records for manbitna.com (paste them here; they are public)",
+    "Network access to the Android SDK (dl.google.com) for the Android app",
+    "Manbitna's own typeface, before the final logo files",
+    "Search: should أ إ آ ا all match each other (hamza)?",
+    "Back-dating in the timetable and groups: allowed or not?"
+  ]
+}
