@@ -151,6 +151,7 @@ pub async fn guardian_home(auth: &Auth, req: Request<'_>) -> Result<Response, Pr
     req.commit().await.map_err(|e| auth.internal(e))?;
 
     let tr = translator_for_actor(&actor);
+    let nav_children = nav_children(&linked);
     let children = linked
         .iter()
         .map(|c| {
@@ -169,7 +170,7 @@ pub async fn guardian_home(auth: &Auth, req: Request<'_>) -> Result<Response, Pr
     let page = GuardianHome {
         layout: layout_for_actor(&actor, tr, tr.t("home-title")),
         tr,
-        shell: Shell::new(&actor, tr, &memberships),
+        shell: Shell::new(&actor, tr, &memberships).with_children(&actor, &nav_children).at(&auth.path),
         title: tr.t("home-title"),
         actions: Vec::new(),
         children_title: tr.t("section-child-chooser"),
@@ -177,6 +178,14 @@ pub async fn guardian_home(auth: &Auth, req: Request<'_>) -> Result<Response, Pr
         children,
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+}
+
+/// The linked children as the navigation lists them.
+fn nav_children(linked: &[db::relationships::LinkedChild]) -> Vec<crate::nav::Child> {
+    linked
+        .iter()
+        .map(|c| crate::nav::Child { student_id: c.student_id, name: display_name(c.name_ar.as_deref(), c.name_latin.as_deref()) })
+        .collect()
 }
 
 /// The details list of a student record, for the family pages.
@@ -236,7 +245,7 @@ pub async fn student_home(auth: &Auth, req: Request<'_>) -> Result<Response, Pro
     let page = StudentHome {
         layout: layout_for_actor(&actor, tr, tr.t("home-title")),
         tr,
-        shell: Shell::new(&actor, tr, &memberships),
+        shell: Shell::new(&actor, tr, &memberships).at(&auth.path),
         title: tr.t("home-title"),
         actions: Vec::new(),
         record_title: tr.t("student-record-title"),
@@ -267,6 +276,9 @@ async fn child(
         Err(Refusal::NotFound) => return Err(auth.problem(ProblemCode::NotFound)),
     };
     let actor = req.actor.clone();
+    // The guardian's navigation lists every linked child, not only this one.
+    let today = crate::students::today(&req).await.map_err(|e| auth.internal(e))?;
+    let linked = crate::family::children(&req, today).await.map_err(|e| auth.internal(e))?;
     let memberships =
         db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
     req.commit().await.map_err(|e| auth.internal(e))?;
@@ -282,7 +294,7 @@ async fn child(
     let page = ChildPage {
         layout: layout_for_actor(&actor, tr, &name),
         tr,
-        shell: Shell::new(&actor, tr, &memberships),
+        shell: Shell::new(&actor, tr, &memberships).with_children(&actor, &nav_children(&linked)).at(&auth.path),
         title: name,
         actions: Vec::new(),
         back_href: home_path(&actor.school.slug, actor.role),
@@ -346,7 +358,7 @@ async fn student_profile(auth: Auth, Extension(db): Extension<Db>) -> Result<Res
     let page = StudentProfilePage {
         layout: layout_for_actor(&actor, tr, &name),
         tr,
-        shell: Shell::new(&actor, tr, &memberships),
+        shell: Shell::new(&actor, tr, &memberships).at(&auth.path),
         title: name,
         actions: Vec::new(),
         back_href: home_path(&actor.school.slug, actor.role),

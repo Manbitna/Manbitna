@@ -159,7 +159,7 @@ async fn home(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Prob
     let queue: Vec<QueueRow> = queued.iter().map(|h| row_of(h, tr, &actor, true)).collect();
     let queue_href = if queued.is_empty() { String::new() } else { format!("/s/{}/{}/students", actor.school.slug, actor.role.as_str()) };
     let headers = axum::http::HeaderMap::new();
-    let shell = Shell::new(&actor, tr, &memberships);
+    let shell = Shell::new(&actor, tr, &memberships).at(&auth.path);
     let layout = layout_for_actor(&actor, tr, tr.t("home-title"));
     let mut sections = section_views(&sections(actor.role, &actor.permissions), tr);
     fill_schedule(&mut sections, &schedule_home, &actor, tr);

@@ -228,7 +228,7 @@ async fn build(req: &Request<'_>, auth: &Auth, shown: &Shown) -> Result<GrantsPa
 
     Ok(GrantsPage {
         layout: layout_for_actor(actor, tr, tr.t("grants-title")),
-        shell: Shell::new(actor, tr, &memberships),
+        shell: Shell::new(actor, tr, &memberships).at(&auth.path),
         title: tr.t("grants-title"),
         no_actions: Vec::new(),
         admin_nav_label: tr.t("admin-nav-label"),

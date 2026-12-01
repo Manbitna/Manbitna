@@ -76,6 +76,29 @@ empty state; features 002–007 fill them.
 | `GET /s/{slug}/guardian/child/{studentId}` | Guardian | The child's profile (feature 002's profile partial), attendance, notices and (payer) statement; 403 if not linked |
 | `GET /s/{slug}/finance_officer/` | Finance officer | Due instalments · receipts · open pay records (each hidden without its grant) |
 
+## Navigation (FR-012)
+
+Every signed-in page (the role homes, administration, students, staff, groups, timetable, calendar,
+the teacher, student and family pages, the sensitive areas) shows the same navigation for the
+active membership, built from one list (`app::nav`): the side navigation from 600 px at the start
+edge, and the bottom tab bar on phones. Both are server-rendered and work without JavaScript. The
+page being shown is marked `aria-current="page"`. The phone bar has at most 5 entries; with more,
+the fifth is "المزيد" and opens a sheet that lists the rest.
+
+An entry exists only when the access policy lets the membership open that page (the same `Action`
+the page checks), and only for a page that exists:
+
+| Role | Entries, in order |
+|---|---|
+| Director, administrator | home · students · staff · groups · timetable · calendar · tuition and teacher pay (with their grants) · people and school settings (with `manage_roles`) |
+| Teacher | home · my details (`/me`) · my groups |
+| Guardian | home · one entry per linked child |
+| Student | home · my details (`/profile`) |
+| Finance officer | home · students and tuition (with `tuition`) · teacher pay (with `salary_visibility`) |
+
+A role with only a home (a finance officer with no grant) has no navigation. Contact visibility
+never hides an entry: the staff page opens without it and hides the numbers itself.
+
 ## School administration (director, or administrator with `manage_roles`)
 
 Every function below also exists in the Android app via `openapi.yaml` `/m/{membershipId}/admin/*`

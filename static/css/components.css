@@ -3317,6 +3317,12 @@ body:has(.bottom-bar) .toast-region {
   outline-offset: -2px;
 }
 
+/* The "more" sheet of the bottom bar marks the current page like the bar does. */
+.switch-link[aria-current="page"] {
+  background-color: var(--mb-main-tint);
+  font-weight: 600;
+}
+
 .switch-endorse {
   padding-block: var(--mb-space-4);
   padding-inline: var(--mb-space-4);
@@ -3657,11 +3663,28 @@ body:has(.bottom-bar) .toast-region {
   gap: var(--mb-space-2);
 }
 
-/* ---- Signed-in shell ---- */
-.app-shell {
+/* ---- Signed-in shell ----
+   .app-shell holds the navigation (side bar from 600 px, bottom tab bar below; navigation.css
+   lays them out) and .app-main, the header, the page and the footer. */
+.app-main {
   display: flex;
   flex-direction: column;
   min-block-size: 100dvh;
+  min-inline-size: 0;
+}
+
+/* The bottom tab bar is fixed: the last row of a page must clear it and the safe area. */
+@media (max-width: 599px) {
+  .app-main[data-nav] {
+    padding-block-end: calc(56px + var(--mb-hair) + env(safe-area-inset-bottom));
+  }
+}
+
+/* The side navigation already ends with the endorsement. */
+@media (min-width: 600px) {
+  .app-main[data-nav] .app-footer {
+    display: none;
+  }
 }
 
 .app-page {

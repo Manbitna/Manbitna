@@ -1,17 +1,21 @@
 {% extends "layouts/base.html" %}
 {# The signed-in shell (feature 001 T045, FR-013): the school header with the active role and
    person, which opens the context switcher, then the page, then the small Manbitna endorsement.
-   Child templates fill `page` (and, if they need scripts or styles, `page_head`). Variables:
-   `layout` (base) and `shell` (crate::page::Shell). #}
+   Since the FR-012 fix the navigation (side bar, phone tab bar) sits beside it: one include, and
+   everything else is inside `app-main`. Child templates fill `page` (and, if they need scripts or
+   styles, `page_head`). Variables: `layout` (base) and `shell` (crate::page::Shell). #}
 {% import "components/navigation.html" as nav %}
 {% block head %}<script src="/js/ui.js" defer></script><script src="/js/forms.js" defer></script>{% block page_head %}{% endblock %}{% endblock %}
 {% block content %}
 <div class="app-shell">
-  {{ nav::school_header(shell.school, shell.person_line, shell.switcher.id, shell.switch_label, "full", shell.logo_url) }}
-  {{ nav::context_switcher(shell.switcher) }}
-  <div class="page stack app-page">
-    {% block page %}{% endblock %}
+  {% include "layouts/_app_nav.html" %}
+  <div class="app-main"{% if shell.nav.is_some() %} data-nav="true"{% endif %}>
+    {{ nav::school_header(shell.school, shell.person_line, shell.switcher.id, shell.switch_label, "full", shell.logo_url) }}
+    {{ nav::context_switcher(shell.switcher) }}
+    <div class="page stack app-page">
+      {% block page %}{% endblock %}
+    </div>
+    <p class="app-footer t-small">{{ shell.endorsement }}</p>
   </div>
-  <p class="app-footer t-small">{{ shell.endorsement }}</p>
 </div>
 {% endblock %}

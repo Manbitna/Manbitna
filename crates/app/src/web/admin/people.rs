@@ -560,7 +560,7 @@ async fn build(
     let page = PeoplePage {
         layout: layout_for_actor(actor, tr, tr.t("people-title")),
         tr,
-        shell: Shell::new(actor, tr, &memberships),
+        shell: Shell::new(actor, tr, &memberships).at(&auth.path),
         title: tr.t("people-title"),
         // The audit trail is one tap away from the people (T073).
         no_actions: if may(actor, Action::ViewAudit) {

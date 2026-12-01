@@ -13,6 +13,7 @@ use i18n::{Lang, Translator};
 
 use crate::http::request_nonce;
 use crate::layout::Layout;
+use crate::nav::{self, NavView};
 use crate::ui::{Membership, Switcher};
 
 /// The language and digits of a signed-in person: their own language preference, else the
@@ -115,6 +116,10 @@ pub struct Shell {
     /// The school settings page; empty unless the role may change them (director, or administrator
     /// with `manage_roles`).
     pub settings_href: String,
+    /// The side navigation and the phone tab bar (FR-012); `None` when the role has only a home.
+    pub nav: Option<NavView>,
+    entries: Vec<nav::Entry>,
+    tr: Translator,
 }
 
 /// The path of a school's logo, empty when it has none.
@@ -157,7 +162,11 @@ impl Shell {
         } else {
             String::new()
         };
+        let entries = nav::items(&member(actor), &actor.school.slug, &[]);
         Shell {
+            nav: nav::view(&entries, tr),
+            entries,
+            tr,
             school,
             logo_url: logo_path(actor.school.logo_object_key.as_deref()),
             person_line: format!("{role_name} · {person}"),
@@ -179,6 +188,28 @@ impl Shell {
             admin_href,
             settings_href,
         }
+    }
+}
+
+impl Shell {
+    /// Marks the navigation entry of the page at `path` (the request's path).
+    #[must_use]
+    pub fn at(mut self, path: &str) -> Shell {
+        nav::mark(&mut self.entries, path);
+        self.nav = nav::view(&self.entries, self.tr);
+        self
+    }
+
+    /// Adds a guardian's children to the navigation (the pages of a guardian are their children's).
+    #[must_use]
+    pub fn with_children(mut self, actor: &Actor, children: &[nav::Child]) -> Shell {
+        let current = self.entries.iter().find(|e| e.current).map(|e| e.href.clone());
+        self.entries = nav::items(&member(actor), &actor.school.slug, children);
+        if let Some(href) = current {
+            nav::mark(&mut self.entries, &href);
+        }
+        self.nav = nav::view(&self.entries, self.tr);
+        self
     }
 }
 

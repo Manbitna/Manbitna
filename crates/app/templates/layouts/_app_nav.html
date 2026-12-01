@@ -1,0 +1,25 @@
+{# The navigation of the signed-in shell (feature 001, FR-012), from one list (crate::nav): the side
+   navigation #20 from 600 px, the bottom tab bar #19 on phones and, when the bar folds entries into
+   "المزيد", the sheet that lists the rest. Server-rendered; the sheet opens through its :target
+   without JavaScript. Included once by layouts/app.html. Variable: `shell`. #}
+{% import "components/navigation.html" as nav %}
+{% if let Some(n) = shell.nav %}
+{{ nav::side_nav(n.label, shell.school, shell.switcher.id, shell.switch_label, &n.side, &n.foot, shell.endorsement, shell.logo_url, false) }}
+{{ nav::bottom_bar(n.label, &n.bar) }}
+{% if let Some(m) = n.more %}
+<dialog class="sheet more-sheet" id="{{ m.id }}" aria-labelledby="{{ m.id }}-title">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-head">
+    <h2 class="sheet-title t-heading" id="{{ m.id }}-title">{{ m.title }}</h2>
+    <a class="sheet-close" href="#" data-sheet-close aria-label="{{ m.close_label }}"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-x"/></svg></a>
+  </div>
+  <div class="sheet-body">
+    <ul class="switch-links">
+      {% for i in m.items.iter() %}
+      <li><a class="switch-link" href="{{ i.href }}"{% if i.current %} aria-current="page"{% endif %}><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ i.icon }}"/></svg>{{ i.label }}</a></li>
+      {% endfor %}
+    </ul>
+  </div>
+</dialog>
+{% endif %}
+{% endif %}

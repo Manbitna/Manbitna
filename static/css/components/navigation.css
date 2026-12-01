@@ -169,6 +169,12 @@
   outline-offset: -2px;
 }
 
+/* The "more" sheet of the bottom bar marks the current page like the bar does. */
+.switch-link[aria-current="page"] {
+  background-color: var(--mb-main-tint);
+  font-weight: 600;
+}
+
 .switch-endorse {
   padding-block: var(--mb-space-4);
   padding-inline: var(--mb-space-4);

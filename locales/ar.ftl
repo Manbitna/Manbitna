@@ -23,6 +23,9 @@ nav-home = الرئيسية
 nav-account = حسابي
 nav-switch-context = تبديل المدرسة أو الدور
 nav-administration = إدارة المدرسة
+nav-label = التنقل الرئيس
+nav-more = المزيد
+nav-more-title = المزيد من الصفحات
 language-direction-note = اتجاه الصفحة من اليمين إلى اليسار
 
 ## Common actions

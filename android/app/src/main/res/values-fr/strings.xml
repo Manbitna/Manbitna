@@ -10,6 +10,9 @@
     <string name="nav_account">Mon compte</string>
     <string name="nav_switch_context">Changer d\'école ou de rôle</string>
     <string name="nav_administration">Administration de l\'école</string>
+    <string name="nav_label">Navigation principale</string>
+    <string name="nav_more">Plus</string>
+    <string name="nav_more_title">Autres pages</string>
     <string name="language_direction_note">La page s\'affiche de droite à gauche</string>
     <string name="action_send">Envoyer</string>
     <string name="action_save">Enregistrer</string>

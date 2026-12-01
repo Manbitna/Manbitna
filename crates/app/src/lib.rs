@@ -54,6 +54,7 @@ pub mod links;
 pub mod mail;
 pub mod memberships;
 pub mod multipart;
+pub mod nav;
 pub mod ops;
 pub mod render;
 pub mod schedule;
