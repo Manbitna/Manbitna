@@ -6,7 +6,7 @@
       "name": "School workspace, sign-in and roles",
       "phase": "Build",
       "pilot": true,
-      "note": "Web done, role menu included; staging live at staging.manbitna.com; production next"
+      "note": "Web done; staging and production live (manbitna.com)"
     },
     {
       "num": "009",
@@ -38,7 +38,7 @@
       "name": "Attendance and teacher cover",
       "phase": "Build",
       "pilot": true,
-      "note": "Setup and foundation being finished (resumed after an interruption)"
+      "note": "Setup and foundation built (tables, cover rules, events queue, demo data); user stories next"
     },
     {
       "num": "005",
@@ -82,20 +82,17 @@
     }
   ],
   "now": [
-    "004 attendance and cover: setup and foundation (last agent of this session)",
-    "Production: plan read, waiting for your approval",
-    "Next sessions: started by you, one job each"
+    "Staging is re-applying for 004's events queue",
+    "Next sessions: started by you, one job each (docs/SESSIONS.md)"
   ],
   "recent": [
-    "Demo school (010): one-command Docker demo, demo mailbox, living school on any date, things to try",
+    "Production is live: manbitna.com (empty, ready for the first school)",
+    "004 setup and foundation on main",
+    "Demo school (010): one-command Docker demo, demo mailbox, living school on any date",
     "Staging is live: staging.manbitna.com",
-    "Resend's DNS records declared as code and adopted; no duplicates",
-    "Security fix: the app's database role is now created by SQL, so it can never bypass the per-school filtering",
-    "Infrastructure bootstrapped; state locking verified"
+    "Security fix: the app's database role can never bypass the per-school filtering"
   ],
   "waiting_on_you": [
-    "Approve production (infra, production, apply) or reply 'approve'",
-    "Resend API key (sending access, manbitna.com) as the EMAIL_API_KEY secret",
     "Before any real student data: the Law 18-07 data-transfer decision (002 T121)",
     "Paste the list of 'permission groups that could carry the registrar settings' from the bootstrap run's summary",
     "Network access to the Android SDK (dl.google.com) for the Android app",
