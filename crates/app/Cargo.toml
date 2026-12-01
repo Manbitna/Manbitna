@@ -5,6 +5,11 @@ edition.workspace = true
 publish.workspace = true
 description = "Manbitna web application: axum Router, Askama templates, request context and mail layer (no Workers or tokio dependency)."
 
+[features]
+# Feature 010 (research R1): the demo school's entrance, role picker, demo bar and API. Builds without it
+# contain no demo route, template or call; staging and production never enable it.
+demo = ["db/demo"]
+
 [dependencies]
 design = { path = "../design" }
 arabic = { path = "../arabic" }

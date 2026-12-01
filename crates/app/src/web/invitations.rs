@@ -41,6 +41,10 @@ struct InvitationPage {
     intro: String,
     name_line: String,
     accept_action: String,
+    /// Why the invitation cannot be accepted here; empty in the product. A demo build says that
+    /// accepting is closed there (feature 010: no account is created from a typed address).
+    unavailable: String,
+    home_label: String,
 }
 
 fn gone(headers: &HeaderMap) -> Problem {
@@ -84,6 +88,8 @@ async fn landing(
         school_latin: preview.school_name_latin,
         logo_url: preview.logo_object_key.as_deref().map(|k| crate::page::logo_path(Some(k))),
         accept_action: format!("/i/{}", token.encode()),
+        unavailable: if cfg!(feature = "demo") { tr.t("demo-invitation-notice") } else { String::new() },
+        home_label: if cfg!(feature = "demo") { tr.t("demo-invitation-home") } else { String::new() },
     };
     Ok(no_store(render(StatusCode::OK, &page, &headers)?))
 }

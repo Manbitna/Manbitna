@@ -1,7 +1,10 @@
 //! `seed fixtures`: loads the fictional fixture schools (feature 001 T014).
+//! `seed demo-template`: writes the demo school's template (feature 010 T010; a database migrated with
+//! `migrate up --demo`).
 //!
 //! ```text
 //! DATABASE_URL_OWNER=postgres://manbitna_owner@localhost/manbitna cargo run -p seed -- fixtures
+//! DATABASE_URL_OWNER=postgres://manbitna_owner@localhost/manbitna cargo run -p seed -- demo-template [--erase-copies]
 //! ```
 //!
 //! Fictional data only. Never point this at a database that holds real school data.
@@ -13,17 +16,56 @@ async fn main() -> ExitCode {
     match run().await {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("seed: {e}");
+            eprintln!("seed: {}", describe(&*e));
             ExitCode::from(1)
         }
     }
+}
+
+/// The server's message, detail and position for a database error, which `Display` of it hides.
+fn describe(e: &(dyn std::error::Error + 'static)) -> String {
+    match e.downcast_ref::<tokio_postgres::Error>().and_then(|e| e.as_db_error()) {
+        Some(db) => {
+            let mut s = format!("{} ({})", db.message(), db.code().code());
+            if let Some(detail) = db.detail() {
+                s.push_str(&format!(": {detail}"));
+            }
+            if let Some(wher) = db.where_() {
+                s.push_str(&format!(" [{wher}]"));
+            }
+            s
+        }
+        None => e.to_string(),
+    }
+}
+
+async fn demo_template(args: impl Iterator<Item = String>) -> seed::Result<()> {
+    let mut options = seed::demo::Options::default();
+    for arg in args {
+        match arg.as_str() {
+            "--erase-copies" => options.erase_copies = true,
+            other => return Err(format!("unknown argument `{other}`\nusage: seed demo-template [--erase-copies]").into()),
+        }
+    }
+    let url = std::env::var("DATABASE_URL_OWNER")
+        .map_err(|_| "DATABASE_URL_OWNER is not set (a postgres:// URL of the owner role)")?;
+    let mut client = migrate::connect(&url).await?;
+    match seed::demo::demo_template(&mut client, &options).await? {
+        seed::demo::Outcome::Written(v) => println!("seed: wrote the demo template, version {v}"),
+        seed::demo::Outcome::Rewritten { from, to } => {
+            println!("seed: rewrote the demo template, version {from} to {to} (copies already made are left alone)");
+        }
+        seed::demo::Outcome::Unchanged(v) => println!("seed: the demo template is already at version {v}; nothing changed"),
+    }
+    Ok(())
 }
 
 async fn run() -> seed::Result<()> {
     let mut args = std::env::args().skip(1);
     match args.next().as_deref() {
         Some("fixtures") => {}
-        _ => return Err("usage: seed fixtures [--skip scheduling]".into()),
+        Some("demo-template") => return demo_template(args).await,
+        _ => return Err("usage: seed fixtures [--skip scheduling] | seed demo-template [--erase-copies]".into()),
     }
     let mut options = seed::Options { timetable: true, ..seed::Options::default() };
     while let Some(arg) = args.next() {

@@ -45,8 +45,11 @@ pub struct Job {
 
 /// The table. 001 registers three daily jobs, 002 adds `import_purge` (the 7-day purge of spreadsheet
 /// imports) and 003 the daily timetable catch-up (no cron trigger of its own: it runs in the 02:00 UTC
-/// tick); 004's outbox sweep will add an every-tick row.
-pub static JOBS: [Job; 5] = [
+/// tick); 004's outbox sweep will add an every-tick row. A demo build (feature 010) adds
+/// `demo.erase_expired` on every tick: no cron trigger is added, the one `*/10 * * * *` trigger runs it.
+pub const JOB_COUNT: usize = 5 + cfg!(feature = "demo") as usize;
+
+pub static JOBS: [Job; JOB_COUNT] = [
     Job {
         name: "email_quota_release",
         cadence: Cadence::Daily,
@@ -71,6 +74,12 @@ pub static JOBS: [Job; 5] = [
         name: "timetable.catch_up",
         cadence: Cadence::Daily,
         run: timetable_catch_up,
+    },
+    #[cfg(feature = "demo")]
+    Job {
+        name: "demo.erase_expired",
+        cadence: Cadence::EveryTick,
+        run: demo_erase_expired,
     },
 ];
 
@@ -156,6 +165,18 @@ fn timetable_catch_up(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
     })
 }
 
+// Feature 010
+
+/// Every tick, demo builds only: erases up to 5 copies idle for 7 days and prunes the address counts
+/// (`app.demo_erase_expired`). Counts only in the log.
+#[cfg(feature = "demo")]
+fn demo_erase_expired(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
+    Box::pin(async move {
+        let erased = jobs::demo_erase_expired(&ctx.db).await?;
+        Ok(format!("erased {erased} demo copies"))
+    })
+}
+
 /// The day's free-tier figures the Worker can supply (research R14). The request, query and queue
 /// counts come from the Cloudflare analytics API and the email count from the provider; both need
 /// credentials that the deploy does not provision yet (no such secret in `.dev.vars.example`).
@@ -208,18 +229,21 @@ mod tests {
     #[test]
     fn the_table_registers_the_daily_jobs_and_adds_no_cron_trigger() {
         let names: Vec<_> = JOBS.iter().map(|j| (j.name, j.cadence)).collect();
-        assert_eq!(
-            names,
-            vec![
-                ("email_quota_release", Cadence::Daily),
-                ("sign_in_code_purge", Cadence::Daily),
-                ("usage_daily", Cadence::Daily),
-                ("import_purge", Cadence::Daily),
-                ("timetable.catch_up", Cadence::Daily),
-            ]
-        );
-        assert_eq!(due(&JOBS, at(3, 0)).count(), 0, "no daily job on an ordinary tick");
-        assert_eq!(due(&JOBS, at(2, 0)).count(), 5);
+        let mut expected = vec![
+            ("email_quota_release", Cadence::Daily),
+            ("sign_in_code_purge", Cadence::Daily),
+            ("usage_daily", Cadence::Daily),
+            ("import_purge", Cadence::Daily),
+            ("timetable.catch_up", Cadence::Daily),
+        ];
+        // Feature 010: the demo build adds its cleanup, and only it (no cron trigger of its own).
+        if cfg!(feature = "demo") {
+            expected.push(("demo.erase_expired", Cadence::EveryTick));
+        }
+        assert_eq!(names, expected);
+        let every_tick = expected.iter().filter(|(_, c)| *c == Cadence::EveryTick).count();
+        assert_eq!(due(&JOBS, at(3, 0)).count(), every_tick, "no daily job on an ordinary tick");
+        assert_eq!(due(&JOBS, at(2, 0)).count(), expected.len());
         assert!(due(&JOBS, at(2, 0)).any(|j| j.name == "import_purge"), "the purge runs in the 02:00 UTC tick");
     }
 

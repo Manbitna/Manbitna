@@ -19,6 +19,7 @@
 //! The rows are written as `manbitna_owner`. Row-level security is forced on the owner too, so each
 //! school's transaction sets that school's context first, as the application would.
 
+pub mod demo;
 pub mod scheduling;
 pub mod students;
 

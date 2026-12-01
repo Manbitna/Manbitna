@@ -10,6 +10,7 @@
 <div class="app-shell">
   {% include "layouts/_app_nav.html" %}
   <div class="app-main"{% if shell.nav.is_some() %} data-nav="true"{% endif %}>
+    {{ layout.banner|safe }}
     {{ nav::school_header(shell.school, shell.person_line, shell.switcher.id, shell.switch_label, "full", shell.logo_url) }}
     {{ nav::context_switcher(shell.switcher) }}
     <div class="page stack app-page">

@@ -133,6 +133,92 @@ jobs:
             echo "tools/tokens/src/budget.rs does not exist yet: skipped."
           fi
 
+  # Feature 010 (T004): the demo school. Built, tested and run against a database migrated with
+  # `--demo`, apart from the product legs above, which never see the feature. The deploy workflow's
+  # staging and production jobs must never turn it on.
+  demo:
+    name: demo school
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: free disk space (preinstalled SDKs this job never uses)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: the deploy workflow never builds or migrates the demo (research R1)
+        run: |
+          python3 - <<'PY'
+          import re, sys
+          text = open('.github/workflows/deploy.yml').read()
+          # Split into top-level jobs; only a job named `demo` may mention the demo feature or folder.
+          head, _, body = text.partition('\njobs:\n')
+          jobs = re.split(r'\n(?=  [A-Za-z0-9_-]+:\n)', body)
+          bad = []
+          for job in jobs:
+              name = job.strip().split(':', 1)[0]
+              if name != 'demo' and re.search(r'--features[ =]+[^\n]*\bdemo\b|migrate[^\n]* --demo|seed[^\n]* demo-template', job):
+                  bad.append(name)
+          if re.search(r'--features[ =]+[^\n]*\bdemo\b|migrate[^\n]* --demo', head):
+              bad.append('(header)')
+          if bad:
+              sys.exit('the deploy workflow turns on the demo in: ' + ', '.join(bad) + ' (only a job named `demo` may)')
+          print('deploy.yml: no staging or production job uses the demo')
+          PY
+
+      - name: database roles (what OpenTofu creates on Neon; 0001 leaves existing roles alone)
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE manbitna_owner LOGIN CREATEDB;
+          CREATE ROLE manbitna_app LOGIN;
+          CREATE DATABASE manbitna OWNER manbitna_owner;
+          SQL
+
+      - name: build the demo devserver and the demo Worker (wasm)
+        run: |
+          cargo build -p app -p devserver --features demo
+          cargo build -p app -p db -p worker@0.1.0 --features app/demo,db/demo,worker/demo --target wasm32-unknown-unknown
+
+      - name: cargo test with the demo feature (no database, so the database suites skip)
+        env:
+          DATABASE_URL_OWNER: ""
+        run: cargo test -p app --features demo --lib --test demo
+
+      - name: migrate up --demo twice (the second run changes nothing), then seed the template twice
+        run: |
+          cargo run -q -p migrate -- up --demo
+          cargo run -q -p migrate -- up --demo | tee /dev/stderr | grep -q "nothing to apply"
+          cargo run -q -p seed -- demo-template
+          cargo run -q -p seed -- demo-template | tee /dev/stderr | grep -q "nothing changed"
+
+      - name: app tests and the access suite against a database migrated with --demo
+        env:
+          MANBITNA_REQUIRE_DB: "1"
+          MANBITNA_TEST_DEMO: "1"
+        run: |
+          # The product's own sign-in suites (us1...) cannot pass in a demo build, which closes sign-in.
+          cargo test -p app --features demo --lib --test demo
+          cargo test -p access-tests
+
   stylelint:
     name: stylelint
     runs-on: ubuntu-latest
@@ -184,6 +270,10 @@ jobs:
           else
             echo "tests/e2e/timetable does not exist yet: skipped."
           fi
+      - name: Run the demo school suite (feature 010 T014; its own devserver, built with --features demo)
+        env:
+          MANBITNA_E2E_DEMO: "1"
+        run: npx playwright test --project demo --project demo-phone
 
   paparazzi:
     name: paparazzi

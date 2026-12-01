@@ -59,9 +59,12 @@ impl HttpClient for FetchClient {
 // ---------------------------------------------------------------------------------------------
 // Queue: EMAIL_QUEUE producer
 
-/// `EmailQueue` over the `EMAIL_QUEUE` producer binding.
+/// `EmailQueue` over the `EMAIL_QUEUE` producer binding. The demo deployment has no email queue
+/// (feature 010 FR-012), so a demo build never makes one.
+#[cfg_attr(feature = "demo", allow(dead_code))]
 pub struct QueueProducer(Queue);
 
+#[cfg_attr(feature = "demo", allow(dead_code))]
 impl QueueProducer {
     pub fn new(queue: Queue) -> Self {
         QueueProducer(queue)

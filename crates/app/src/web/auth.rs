@@ -37,10 +37,21 @@ use crate::services::Services;
 use crate::web::{client_key, device_label, no_store, problem, render, see_other, see_other_with_cookie};
 
 pub fn routes() -> Router<Config> {
-    Router::new()
+    let router = Router::new();
+    // The product has no front page: the address of a school's site leads to the sign-in. A demo
+    // build answers `/` with its entrance instead (feature 010).
+    #[cfg(not(feature = "demo"))]
+    let router = router.route("/", get(root));
+    router
         .route("/sign-in", get(sign_in_page).post(sign_in_submit))
         .route("/sign-in/code", get(code_page).post(code_submit))
         .route("/account/sign-out", get(sign_out_page).post(sign_out))
+}
+
+/// `GET /`: to the sign-in page.
+#[cfg(not(feature = "demo"))]
+async fn root() -> Response {
+    see_other("/sign-in")
 }
 
 #[derive(Template)]

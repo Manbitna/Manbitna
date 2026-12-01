@@ -5,6 +5,10 @@ edition.workspace = true
 publish.workspace = true
 description = "Native binary: the app Router plus static/ on localhost:8787, and the design snapshot command."
 
+[features]
+# Feature 010: serve the demo school (`MANBITNA_DEMO=1 cargo run -p devserver --features demo`).
+demo = ["app/demo", "db/demo"]
+
 [dependencies]
 app = { path = "../app" }
 db = { path = "../db" }

@@ -207,6 +207,20 @@ pub async fn purge_sign_in_codes(db: &Db) -> Result<u64, JobError> {
     Ok(db::auth::purge_sign_in_codes(&*conn).await?)
 }
 
+/// How many copies one tick of the demo's cleanup erases (feature 010 research R8): 5 copies is about
+/// 10 subrequests, far under the Worker's 50, and up to 720 erasures a day.
+#[cfg(feature = "demo")]
+pub const DEMO_ERASE_PER_TICK: i32 = 5;
+
+/// The demo's cleanup, `demo.erase_expired` (feature 010 T029; FR-010, FR-016): erases up to
+/// [`DEMO_ERASE_PER_TICK`] copies idle for 7 days and prunes the address counts and salts older than a
+/// day, in one call. Returns the number erased. Demo builds only.
+#[cfg(feature = "demo")]
+pub async fn demo_erase_expired(db: &Db) -> Result<i32, JobError> {
+    let conn = db.lease().await?;
+    Ok(db::demo::erase_expired(&*conn, DEMO_ERASE_PER_TICK).await?)
+}
+
 /// Where the day's free-tier figures come from (research R14): the Cloudflare analytics and the
 /// email provider. The Worker supplies the source; the figures are absolute for the day.
 pub trait UsageSource: Send + Sync {

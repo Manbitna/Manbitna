@@ -64,6 +64,20 @@ async fn fetch(
         }
         Err(e) => worker::console_error!("services unavailable: {e}"),
     }
+    // The demo's limits, and its startup guard once per isolate (feature 010 research R1, R8).
+    #[cfg(feature = "demo")]
+    {
+        req.extensions_mut().insert(runtime::demo_settings(&env));
+        if let Some(db) = req.extensions().get::<app::http::Db>().cloned()
+            && let Err(e) = runtime::demo_guard(&db).await
+        {
+            worker::console_error!("demo startup guard: {e}");
+            return Ok(axum::http::Response::builder()
+                .status(503)
+                .body(axum::body::Body::from("demo unavailable"))
+                .expect("a static response"));
+        }
+    }
     let mut router = runtime::router(&env);
     match router.call(req).await {
         Ok(response) => Ok(response),

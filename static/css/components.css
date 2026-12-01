@@ -1646,6 +1646,144 @@ th[aria-sort="descending"] .th-sort {
 }
 }
 
+/* --- components/demo.css --- */
+@layer components {
+/* The demo school (feature 010): the entrance's role list and the demo bar above the school header. */
+.demo-langs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.demo-lang {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--mb-target);
+  padding-inline: var(--mb-space-3);
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-pill);
+  color: var(--mb-fg);
+  text-decoration: none;
+}
+
+.demo-lang[aria-current="true"] {
+  background-color: var(--mb-main-tint);
+  border-color: var(--mb-main);
+  color: var(--mb-main-text);
+}
+
+.demo-personas {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-panel);
+  overflow: hidden;
+}
+
+.demo-persona-form {
+  display: flex;
+  margin: 0;
+}
+
+.demo-persona-main {
+  inline-size: 100%;
+  background: none;
+  border: 0;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.demo-persona-main:active {
+  background-color: var(--mb-surface);
+}
+
+.demo-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mb-space-2) var(--mb-space-4);
+  padding: var(--mb-space-2) var(--mb-space-4);
+  background-color: var(--mb-surface);
+  border-block-end: var(--mb-hair) solid var(--mb-line);
+  border-inline-start: 4px solid var(--mb-late);
+}
+
+.demo-strip-text {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-wrap: wrap;
+  gap: var(--mb-space-1) var(--mb-space-3);
+  margin: 0;
+}
+
+.demo-strip-label {
+  font-weight: var(--mb-body-strong-weight);
+}
+
+.demo-strip-warning {
+  color: var(--mb-fg2);
+}
+
+.demo-strip-actions,
+.demo-strip-menu-body,
+.demo-strip-role {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-2) var(--mb-space-3);
+  margin: 0;
+}
+
+.demo-strip-select {
+  min-block-size: var(--mb-target);
+  padding-inline: var(--mb-space-2);
+  background-color: var(--mb-raised);
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-control);
+  color: var(--mb-fg);
+  font: inherit;
+}
+
+.demo-strip-menu {
+  display: none;
+  flex: 1 1 100%;
+}
+
+.demo-strip-menu > summary {
+  min-block-size: var(--mb-target);
+  color: var(--mb-main-text);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .demo-persona-main:hover {
+    background-color: var(--mb-surface);
+  }
+}
+
+@media (max-width: 599px) {
+  .demo-strip-actions {
+    display: none;
+  }
+
+  .demo-strip-menu {
+    display: block;
+  }
+}
+
+@media print {
+  .demo-strip {
+    display: none;
+  }
+}
+}
+
 /* --- components/document.css --- */
 @layer components {
 /* Printable document #32 (feature 009 T079): the layout of a receipt or statement, as a paper

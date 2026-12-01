@@ -5,6 +5,7 @@
    typeface (FR-004), and shows its logo when it has one. #}
 {% import "components/actions.html" as actions %}
 {% import "components/brand.html" as brand %}
+{% import "components/feedback.html" as fb %}
 {% block content %}
 <div class="page page-reading auth stack" data-page="invitation">
   <div class="auth-mark">{% if let Some(url) = logo_url %}{{ brand::mark("logo", 48, "", url) }}{% else %}{{ brand::mark("school", 48) }}{% endif %}</div>
@@ -12,9 +13,14 @@
   <p class="t-body-strong auth-school">{{ school_name }}{% if let Some(latin) = school_latin %} <bdi class="ltr t-small">{{ latin }}</bdi>{% endif %}</p>
   <p class="t-body">{{ intro }}</p>
   <p class="t-body">{{ name_line }}</p>
+  {% if unavailable.is_empty() %}
   <form method="post" action="{{ accept_action }}" class="stack">
     {% call actions::button(tr.t("invitation-accept"), "primary", "submit", "", "wide") %}{% endcall %}
   </form>
   <p class="t-small">{{ tr.t("invitation-accept-note") }}</p>
+  {% else %}
+  {% call fb::banner("info", unavailable) %}{% endcall %}
+  <a class="btn" data-variant="secondary" href="/">{{ home_label }}</a>
+  {% endif %}
 </div>
 {% endblock %}

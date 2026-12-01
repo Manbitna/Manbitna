@@ -737,6 +737,9 @@ pub async fn secure(State(config): State<Config>, mut request: Request, next: Ne
     set(headers, header::X_FRAME_OPTIONS, "DENY");
     set(headers, header::X_CONTENT_TYPE_OPTIONS, "nosniff");
     set(headers, HeaderName::from_static("x-request-id"), &request_id.to_string());
+    // A demo build is never indexed (feature 010 FR-015).
+    #[cfg(feature = "demo")]
+    set(headers, HeaderName::from_static("x-robots-tag"), "noindex, nofollow");
     response
 }
 

@@ -1,0 +1,37 @@
+{% extends "layouts/base.html" %}
+{# The entrance of the demo school (feature 010 T015; contracts/web-routes.md): the name and what this
+   is, the warning not to type real data (banner #33), the language switch and the personas as list
+   rows (#22). A persona is a button in a form, so the pick works without JavaScript; the notice is a
+   banner. Every string is a Fluent message (constitution I). #}
+{% import "components/feedback.html" as fb %}
+{% import "components/content.html" as content %}
+{% block content %}
+<div class="page page-reading auth stack demo-entrance" data-page="demo-entrance">
+  <h1 class="t-title">{{ title }}</h1>
+  <p class="t-body">{{ intro }}</p>
+  {% call fb::banner("warning", warning) %}{% endcall %}
+  {% if let Some(n) = notice %}{% call fb::banner(n.kind, n.text) %}{% endcall %}{% endif %}
+  {% if !continue_text.is_empty() %}{% call fb::banner("success", continue_text) %}{% endcall %}{% endif %}
+  <nav aria-label="{{ lang_label }}">
+    <ul class="demo-langs" data-testid="languages">
+      {% for l in langs %}<li><a class="demo-lang" href="{{ l.href }}" lang="{{ l.code }}" hreflang="{{ l.code }}"{% if l.current %} aria-current="true"{% endif %}>{{ l.label }}</a></li>{% endfor %}
+    </ul>
+  </nav>
+  <h2 class="t-heading">{{ pick }}</h2>
+  <ul class="demo-personas rows" data-testid="personas" aria-label="{{ roles_label }}">
+    {% for p in personas %}
+    <li class="row" data-lead="true">
+      <form class="demo-persona-form" method="post" action="/demo/enter">
+        <input type="hidden" name="persona" value="{{ p.key }}">
+        <input type="hidden" name="lang" value="{{ lang_code }}">
+        <button type="submit" class="row-main demo-persona-main" data-testid="persona-{{ p.key }}">
+          {% call content::avatar(p.name, 40) %}{% endcall %}
+          <span class="row-text"><span class="row-primary">{{ p.label }}</span><span class="row-secondary">{{ p.name }} · {{ p.line }}</span></span>
+          <span class="row-trail"><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-chevron-left"/></svg></span>
+        </button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}

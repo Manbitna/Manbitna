@@ -20,8 +20,13 @@ their data as it holds a real school's.
   - 008's deletion after the export window, later.
 - `app.in_maintenance(school_id) boolean` is `STABLE`, revoked from PUBLIC and used inside the
   trigger functions. It is true only within the transaction that opened the window, for that school.
-- Rows of finished transactions are ignored, because the xid no longer matches the current one. A
-  daily job removes them, as it does for 001's request context.
+- Rows of finished transactions are ignored, because the xid no longer matches the current one.
+  `app.begin_school_maintenance` sweeps them (rows of transactions no longer in progress) each time it
+  opens a window, exactly as `app.set_request_context` does for 001's request context, so the table
+  holds about one row per window in flight. (001 has no daily job for its context; none is needed here.)
+- `app.in_maintenance` is also granted to `manbitna_app`, because the guard triggers run as the
+  invoker and call it; it is in `APP_CALLABLE_FUNCTIONS`. It answers only for the caller's own
+  transaction, and the caller cannot write the mark.
 - **Trigger changes:** each guard and append-only trigger function starts with
   `IF app.in_maintenance(<row>.school_id) THEN RETURN <row>; END IF;`. That covers `audit_events`,
   `student_status_changes`, `calendar_exceptions`, `groups`, `teaching_assignments`, `timetables`,
@@ -99,9 +104,9 @@ their data as it holds a real school's.
 
 | Field | Type | Rules |
 |---|---|---|
-| address_hash | bytea | HMAC-SHA-256(daily salt, network address) |
+| address_hash | bytea | SHA-256(daily salt ‖ network address): a salted hash, equal in effect to the HMAC of research R8 (the salt is secret and the hash is never an authenticator), without needing `pgcrypto` |
 | hour | timestamptz | Truncated to the hour; `PRIMARY KEY (address_hash, hour)` |
-| copies | smallint | New copies in that hour; at most 10 (R8) |
+| copies | integer | New copies in that hour; the limit is 10 by default (R8) and a deployment may change it |
 
 - `demo_salt (day date PK, salt bytea)`: one random salt per day.
 - Rows older than 24 hours, of both tables, are deleted by the cleanup (FR-016).
@@ -111,7 +116,7 @@ their data as it holds a real school's.
 | Field | Type | Rules |
 |---|---|---|
 | day | date | PK |
-| created, erased, busy | integer | Copies created, erased, refused as busy |
+| created, erased, busy, limited | integer | Copies created, erased, refused as busy, refused by the per-address limit |
 
 - Anonymous counts only; shown on the operator console of the demo deployment.
 
@@ -120,16 +125,25 @@ their data as it holds a real school's.
 | Function | Kind | Who calls it | Does |
 |---|---|---|---|
 | `app.demo_map(salt bytea, id uuid) uuid` | `IMMUTABLE`, internal | the copy | A deterministic UUID (version 8) from SHA-256(salt ‖ id) |
-| `app.demo_new_copy(visit_hash bytea, address bytea, today date)` | `SECURITY DEFINER`; `manbitna_app` | entrance | Applies the per-address limit and the capacity (erasing the least recently used idle copy, or answering `demo_busy`). Opens the maintenance window, copies the template (R2) with the week shift (R3), records the visit, and returns the copy's id |
-| `app.demo_enter(visit_hash bytea, persona text, session_hash bytea, client client_kind)` | `SECURITY DEFINER`; `manbitna_app` | entrance, role change | Creates an `auth_sessions` row for the persona's account in the visit's copy and revokes the visit's previous session. Returns the membership and the copy's slug and role path. Answers `demo_copy_ended` when the copy is gone |
+| `app.demo_new_copy(visit_hash bytea, address bytea, today date, max_copies int = 150, per_hour int = 10)` | `SECURITY DEFINER`; `manbitna_app` | entrance | Applies the per-address limit and the capacity (erasing the least recently used idle copy, or answering `busy`). Opens the maintenance window, copies the template (R2) with the week shift (R3), records the visit, and returns `(status, school_id)`: the refusals `busy` and `rate_limited` are answers and not errors, so that their counts are kept. The capacity and the limit are parameters because the deployment chooses them (`DEMO_MAX_COPIES`, `DEMO_COPIES_PER_HOUR`) |
+| `app.demo_enter(visit_hash bytea, persona text, session_hash bytea, client client_kind, device_label text = NULL)` | `SECURITY DEFINER`; `manbitna_app` | entrance, role change | Creates an `auth_sessions` row for the persona's account in the visit's copy and revokes every earlier session of the copy's accounts ("demo role change"). Returns `(status, membership_id, school_id, school_slug, role)`; `status` is `ok`, `copy_ended` (the copy is gone) or `unknown_persona` |
 | `app.demo_erase_copy(school_id uuid)` | `SECURITY DEFINER`; internal | start over, cleanup, capacity | Opens the window and deletes the copy's rows in reverse foreign-key order. Then deletes its accounts, sessions, visits and the school row |
-| `app.demo_start_over(visit_hash bytea, address bytea, today date)` | `SECURITY DEFINER`; `manbitna_app` | start over | Erases the visit's copy and makes a new one (limits apply) |
+| `app.demo_start_over(visit_hash bytea, address bytea, today date, per_hour int = 10)` | `SECURITY DEFINER`; `manbitna_app` | start over | Checks the address limit first (a refused start over keeps the copy), then erases the visit's copy and makes a new one for the same visit. Returns `(status, school_id)` with `ok`, `rate_limited` or `copy_ended` |
 | `app.demo_store_message(kind, recipient, subject, body)` | `SECURITY DEFINER`; `manbitna_app` | `DemoMailer` | Inserts into the current request's school mailbox (`app.current_school_id()`) |
-| `app.demo_erase_expired(max integer)` | `SECURITY DEFINER`; `manbitna_app` | cron tick | Erases up to `max` copies idle for 7 days, prunes counts and salts older than a day, and returns the number erased |
-| `app.demo_personas()` | `STABLE SECURITY DEFINER`; `manbitna_app` | entrance | The template's personas: key, sort, display name and role, for the entrance page |
-| `app.demo_counts(from date, to date)` | `SECURITY DEFINER`; operator only | operator console | `demo_daily` rows and the number of live copies |
+| `app.demo_erase_expired(max integer)` | `SECURITY DEFINER`; `manbitna_app` | cron tick | Erases up to `max` copies idle for 7 days (one call, one transaction), prunes counts and salts older than a day, and returns the number erased |
+| `app.demo_personas(visit_hash bytea = NULL)` | `STABLE SECURITY DEFINER`; `manbitna_app` | entrance | The template's personas: key, sort, display name and role, for the entrance page, and whether the visit's copy is still there (`has_copy`) |
+| `app.demo_counts(from date, to date)` | `SECURITY DEFINER`; `manbitna_app`, but it requires the operator console's context | operator console | `demo_daily` rows and the number of live copies |
 | `app.demo_check_database()` | `STABLE SECURITY DEFINER`; `manbitna_app` | startup | True only when every school is the template or a copy (R1, startup guard) |
 
+- **Private helpers** (no grant to any role): `app.demo_make_copy` (the copy without the limits),
+  `app.demo_erase_school` (any school: a copy or the template), `app.demo_copy_plan(erase)` (the tables with
+  a `school_id` in foreign-key order, and the columns a cycle is broken at), `app.demo_copy_excluded()`
+  (import batches and rows, support grants and the demo platform tables), `app.demo_week_start`,
+  `app.demo_last_use`, `app.demo_day_salt`, `app.demo_count`, `app.demo_map` and `app.demo_map_json`.
+- **Deferred checks run inside the copy.** A constraint trigger written as an invoker function
+  (`check_self_link`) would run at commit as the caller, read the copy's rows under row-level security with
+  no request context, and find nothing. `app.demo_make_copy` ends with `SET CONSTRAINTS ALL IMMEDIATE`, so
+  every deferred check runs as the definer, while the copy is complete.
 - **Allowlist:** every function granted to `manbitna_app` above is listed in
   `DEMO_APP_CALLABLE_FUNCTIONS` (an access-suite allowlist test). `APP_CALLABLE_FUNCTIONS` (product)
   is unchanged.
@@ -137,7 +151,11 @@ their data as it holds a real school's.
 ## Copy rules (research R2, R3)
 
 - **Tables:** every table with a `school_id` column, in foreign-key order from `pg_constraint`, is
-  copied with `school_id` replaced, and so is `accounts` for the template's memberships. Never
+  copied with `school_id` replaced, and so is `accounts` for the template's memberships (and the actors
+  of its audit events). The copy's own school id is `app.demo_map(salt, template id)`, so a uuid that
+  names the school (an audit event's entity) maps like every other uuid. One CHECK orders two uuids
+  (`duplicate_candidates`: `student_a_id < student_b_id`), so that pair is put back in order after
+  mapping; a later table with such a rule fails the copy test until it is special-cased the same way. Never
   copied: `auth_sessions`, sign-in codes, usage, the request context, the maintenance table, the
   demo platform tables, import batches and rows, and outbox or queue tables.
 - **Values:**
