@@ -36,6 +36,8 @@ struct InvitationPage {
     tr: Translator,
     school_name: String,
     school_latin: Option<String>,
+    /// The school's logo, when it has one (FR-004).
+    logo_url: Option<String>,
     intro: String,
     name_line: String,
     accept_action: String,
@@ -80,6 +82,7 @@ async fn landing(
         name_line: tr.t_args("invitation-name", &Args::new().str("name", person)),
         school_name: preview.school_name_ar,
         school_latin: preview.school_name_latin,
+        logo_url: preview.logo_object_key.as_deref().map(|k| crate::page::logo_path(Some(k))),
         accept_action: format!("/i/{}", token.encode()),
     };
     Ok(no_store(render(StatusCode::OK, &page, &headers)?))

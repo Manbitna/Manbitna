@@ -8,9 +8,10 @@
 {# School header #16. variant: full (home screens) | compact (inner screens, side navigation).
    The name and the person line are one button that opens the context switcher (#17), whose
    <dialog> has the id `switch_target`. `switch_label` is the accessible name of that button. #}
-{% macro school_header(school, person, switch_target, switch_label, variant="full") %}
+{% macro school_header(school, person, switch_target, switch_label, variant="full", logo_url="") %}
 <header class="school-header" data-variant="{{ variant }}">
-  <span class="school-mark" aria-hidden="true"><svg class="icon icon-lg"><use href="#i-book-open"/></svg></span>
+  {#- The school's own logo when it has one (the name beside it says whose it is, so the image is decorative), else the book icon in the school's colours. -#}
+  <span class="school-mark" aria-hidden="true">{% if !logo_url.is_empty() %}<img class="mark-logo" src="{{ logo_url }}" alt="" width="40" height="40" decoding="async">{% else %}<svg class="icon icon-lg"><use href="#i-book-open"/></svg>{% endif %}</span>
   <button type="button" class="school-trigger" command="show-modal" commandfor="{{ switch_target }}" aria-haspopup="dialog" aria-label="{{ switch_label }}">
     <span class="school-id">
       <span class="school-name">{{ school }}</span>
@@ -80,9 +81,9 @@
 {# Side navigation #20: tablets and desktop (from 600 px), 248 px wide at the start edge, on the
    surface colour. Compact school header at the top, items in 44 px rows, then `footer_items`
    (account, help) and the small Manbitna endorsement. #}
-{% macro side_nav(label, school, switch_target, switch_label, items, footer_items, endorsement) %}
+{% macro side_nav(label, school, switch_target, switch_label, items, footer_items, endorsement, logo_url="") %}
 <nav class="side-nav" aria-label="{{ label }}">
-  {{ school_header(school, "", switch_target, switch_label, "compact") }}
+  {{ school_header(school, "", switch_target, switch_label, "compact", logo_url) }}
   <ul class="side-items">
     {% for i in items %}
     <li><a class="side-item" href="{{ i.href }}"{% if i.current %} aria-current="page"{% endif %}{% if !i.badge_label.is_empty() %} aria-label="{{ i.badge_label }}"{% endif %}>

@@ -2,12 +2,12 @@
 {# Invitation landing (feature 001 T042, FR-006, FR-007): the school, the role and the invited name,
    and one button to accept. Opening the link changes nothing; only the button does, so a link
    preview or a prefetch never uses the invitation. The page wears the school's palette and
-   typeface (FR-004). #}
+   typeface (FR-004), and shows its logo when it has one. #}
 {% import "components/actions.html" as actions %}
 {% import "components/brand.html" as brand %}
 {% block content %}
 <div class="page page-reading auth stack" data-page="invitation">
-  <div class="auth-mark">{{ brand::mark("school", 48) }}</div>
+  <div class="auth-mark">{% if let Some(url) = logo_url %}{{ brand::mark("logo", 48, "", url) }}{% else %}{{ brand::mark("school", 48) }}{% endif %}</div>
   <h1 class="t-title">{{ tr.t("invitation-title") }}</h1>
   <p class="t-body-strong auth-school">{{ school_name }}{% if let Some(latin) = school_latin %} <bdi class="ltr t-small">{{ latin }}</bdi>{% endif %}</p>
   <p class="t-body">{{ intro }}</p>

@@ -1058,6 +1058,10 @@ components:
         phone_region:
           type: string
           pattern: '^[A-Z]{2}$'
+        default_language:
+          type: string
+          enum: [ar, fr, en]
+          description: Must be one of `enabled_languages`.
         enabled_languages:
           type: array
           items:

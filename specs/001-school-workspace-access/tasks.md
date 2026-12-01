@@ -157,22 +157,22 @@ digits, languages, attendance mode) applied everywhere.
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T051 [P] [US2] Access tests `tests/access/tests/settings.rs` (FR-003):
+- [x] T051 [P] [US2] Access tests `tests/access/tests/settings.rs` (FR-003):
   - only catalog values accepted for data-model.md `School.palette_id` and `School.typeface`;
   - a valid IANA zone for `School.timezone`;
   - 0–3 days for `School.weekend_days`;
   - `School.enabled_languages` contains `School.default_language`;
   - every change audited.
-- [ ] T052 [P] [US2] Playwright `tests/e2e/school/settings.spec.ts`: Sidr versus Nour digits, months, weekend, palette and typeface; a long school name stays legible beside the logo (V6, V7)
-- [ ] T053 [P] [US2] Android test `android/app/src/test/java/com/manbitna/app/admin/settings/SettingsViewModelTest.kt` (only catalog choices are offered)
+- [x] T052 [P] [US2] Playwright `tests/e2e/school/settings.spec.ts`: Sidr versus Nour digits, months, weekend, palette and typeface; a long school name stays legible beside the logo (V6, V7)
+- [ ] T053 [P] [US2] Android test `android/app/src/test/java/com/manbitna/app/admin/settings/SettingsViewModelTest.kt` (only catalog choices are offered) (pending SDK)
 
 ### Implementation for User Story 2
 
-- [ ] T054 [US2] Settings validation in `crates/domain/src/settings.rs`, using `crates/design` for catalog checks (data-model.md `School.palette_id`, `School.typeface`)
-- [ ] T055 [US2] Web settings page with the branding picker (009 #15), logo upload to R2 (≤ 512 KB PNG/SVG/WebP; data-model.md `School.logo_object_key`) and campuses, in `crates/app/src/web/admin/settings.rs` and `crates/app/templates/admin/settings.html`
-- [ ] T056 [US2] Settings API in `crates/app/src/api/admin/settings.rs`: `GET /branding/catalog`, `GET`/`PATCH /admin/settings`, `PUT /admin/settings/logo`, campuses (data-model.md `Campus.name`)
-- [ ] T057 [US2] Apply the school settings in rendering: the layout sets `data-palette`/`data-typeface`; Askama filters for digits, month names, calendar display and the school timezone (`chrono-tz` filtered to the supported zones), in `crates/app/src/render.rs`
-- [ ] T058 [US2] Android settings, campuses and logo screens (Photo Picker), with theme switching from the context palette and typeface, in `android/app/src/main/java/com/manbitna/app/admin/settings/`
+- [x] T054 [US2] Settings validation in `crates/domain/src/settings.rs`, using `crates/design` for catalog checks (data-model.md `School.palette_id`, `School.typeface`)
+- [x] T055 [US2] Web settings page with the branding picker (009 #15), logo upload to R2 (≤ 512 KB PNG/SVG/WebP; data-model.md `School.logo_object_key`) and campuses, in `crates/app/src/web/admin/settings.rs` and `crates/app/templates/admin/settings.html`
+- [x] T056 [US2] Settings API in `crates/app/src/api/admin/settings.rs`: `GET /branding/catalog`, `GET`/`PATCH /admin/settings`, `PUT /admin/settings/logo`, campuses (data-model.md `Campus.name`)
+- [x] T057 [US2] Apply the school settings in rendering: the layout sets `data-palette`/`data-typeface`; Askama filters for digits, month names, calendar display and the school timezone (`chrono-tz` filtered to the supported zones), in `crates/app/src/render.rs`
+- [ ] T058 [US2] Android settings, campuses and logo screens (Photo Picker), with theme switching from the context palette and typeface, in `android/app/src/main/java/com/manbitna/app/admin/settings/` (pending SDK)
 
 **Checkpoint**: both fixture schools look and format differently on both clients.
 

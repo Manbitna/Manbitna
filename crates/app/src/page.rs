@@ -101,6 +101,8 @@ pub fn may(actor: &Actor, action: Action) -> bool {
 #[derive(Clone, Debug)]
 pub struct Shell {
     pub school: String,
+    /// The school's logo (`/logos/{key}`); empty shows the Manbitna icon in the school's palette.
+    pub logo_url: String,
     /// "role · person", shown under the school name.
     pub person_line: String,
     pub switch_label: String,
@@ -110,6 +112,14 @@ pub struct Shell {
     pub admin_label: String,
     /// Where the school administration starts; empty when the role has none.
     pub admin_href: String,
+    /// The school settings page; empty unless the role may change them (director, or administrator
+    /// with `manage_roles`).
+    pub settings_href: String,
+}
+
+/// The path of a school's logo, empty when it has none.
+pub fn logo_path(key: Option<&str>) -> String {
+    key.map_or_else(String::new, |k| format!("/logos/{k}"))
 }
 
 /// The URL of a role's home.
@@ -142,8 +152,14 @@ impl Shell {
         } else {
             String::new()
         };
+        let settings_href = if may(actor, Action::ManageSettings) {
+            format!("/s/{}/{}/admin/settings", actor.school.slug, actor.role.as_str())
+        } else {
+            String::new()
+        };
         Shell {
             school,
+            logo_url: logo_path(actor.school.logo_object_key.as_deref()),
             person_line: format!("{role_name} · {person}"),
             switch_label: tr.t("nav-switch-context"),
             switcher: Switcher {
@@ -161,6 +177,7 @@ impl Shell {
             endorsement: tr.t("provider-endorsement"),
             admin_label: tr.t("nav-administration"),
             admin_href,
+            settings_href,
         }
     }
 }

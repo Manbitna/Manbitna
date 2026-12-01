@@ -134,6 +134,8 @@ pub struct InvitationPreview {
     pub role: String,
     pub person_name_ar: Option<String>,
     pub person_name_latin: Option<String>,
+    /// The school's logo (`/logos/{key}`), if it has one.
+    pub logo_object_key: Option<String>,
 }
 
 /// `app.invitation_preview`: `None` when the link is unknown, used, expired or revoked.
@@ -160,6 +162,7 @@ pub async fn invitation_preview(
                 role: r.try_get("role")?,
                 person_name_ar: r.try_get("person_name_ar")?,
                 person_name_latin: r.try_get("person_name_latin")?,
+                logo_object_key: r.try_get("logo_object_key")?,
             })
         })
         .transpose()

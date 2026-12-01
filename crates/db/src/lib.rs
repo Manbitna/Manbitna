@@ -9,6 +9,7 @@
 //! - [`audit_trail`]: the filtered read of the audit trail (T073).
 //! - [`account`]: the caller's own account, preferences and live sessions (T067, T072).
 //! - [`memberships`]: ending a role and ending a person's sessions (T071, T072).
+//! - [`settings`]: the school's settings, logo and campuses, audited (feature 001 US2).
 //! - [`auth`]: single sign-out and the daily sign-in code purge.
 //! - [`invitations`]: delivery bookkeeping (queued hold, `sent_at`) of invitation emails.
 //! - [`usage`]: daily free-tier usage (operator or system transactions only).
@@ -35,6 +36,7 @@ pub mod numbers;
 pub mod persons;
 pub mod relationships;
 pub mod search;
+pub mod settings;
 pub mod status;
 pub mod students;
 pub mod usage;

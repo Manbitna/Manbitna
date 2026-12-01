@@ -619,7 +619,10 @@ pub async fn secure(State(config): State<Config>, mut request: Request, next: Ne
     let mut response = inner.await;
 
     let headers = response.headers_mut();
-    set(headers, header::CONTENT_SECURITY_POLICY, &content_security_policy(&nonce));
+    // A handler that serves untrusted bytes (a school's logo) sets a stricter policy of its own.
+    if !headers.contains_key(header::CONTENT_SECURITY_POLICY) {
+        set(headers, header::CONTENT_SECURITY_POLICY, &content_security_policy(&nonce));
+    }
     set(headers, header::REFERRER_POLICY, "same-origin");
     set(headers, header::X_FRAME_OPTIONS, "DENY");
     set(headers, header::X_CONTENT_TYPE_OPTIONS, "nosniff");

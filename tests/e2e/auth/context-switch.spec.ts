@@ -7,6 +7,7 @@
 // database; the sign-in codes are read from the dev mailer. Fictional data only.
 import { test, expect, type Page } from '@playwright/test';
 import { AMINA, YUSUF, needsDatabase, sessionCookies } from './support';
+import { portOf, withLock } from '../locks';
 
 needsDatabase(test.skip);
 
@@ -63,42 +64,45 @@ test('Amina signs in to a chooser with her two contexts and switches teacher to 
 });
 
 test('Yusuf switches school in two taps and nothing of the other school stays', async ({ browser, baseURL }, info) => {
-  const context = await browser.newContext({ ...info.project.use, baseURL, storageState: undefined });
-  await context.addCookies(await sessionCookies(browser, baseURL!, YUSUF));
-  const page = await context.newPage();
+  // Nour's name is read below; the settings spec renames Nour under this lock (feature 001 V7).
+  await withLock(portOf(baseURL), 'nour-settings', async () => {
+    const context = await browser.newContext({ ...info.project.use, baseURL, storageState: undefined });
+    await context.addCookies(await sessionCookies(browser, baseURL!, YUSUF));
+    const page = await context.newPage();
 
-  // V9: administrator at Sidr. His account prefers French, so the pages are French, left to right.
-  await page.goto('/s/sidr/administrator/');
-  await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
-  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
-  await expect(page.locator('.school-person')).toContainText('Responsable administratif');
-  await expect(page.locator('html')).toHaveAttribute('data-palette', 'sidr');
-  await expect(page.locator('.school-name')).toHaveText('مدرسة السدر');
-  const adminSections = await page.locator('.home-section').count();
-  expect(adminSections).toBe(5); // enrolment queue, timetable, cover desk, registers due, office inbox
-  await expect(page.locator('[data-section="enrolment_queue"]')).toBeVisible();
+    // V9: administrator at Sidr. His account prefers French, so the pages are French, left to right.
+    await page.goto('/s/sidr/administrator/');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+    await expect(page.locator('.school-person')).toContainText('Responsable administratif');
+    await expect(page.locator('html')).toHaveAttribute('data-palette', 'sidr');
+    await expect(page.locator('.school-name')).toHaveText('مدرسة السدر');
+    const adminSections = await page.locator('.home-section').count();
+    expect(adminSections).toBe(5); // enrolment queue, timetable, cover desk, registers due, office inbox
+    await expect(page.locator('[data-section="enrolment_queue"]')).toBeVisible();
 
-  // Two taps to Nour, where he is a teacher.
-  const taps = await switchTo(page, '/s/nour/teacher/');
-  expect(taps).toBeLessThanOrEqual(2);
-  await expect(page.locator('html')).toHaveAttribute('data-palette', 'nour');
-  await expect(page.locator('html')).toHaveAttribute('data-typeface', 'rubik');
-  await expect(page.locator('.school-name')).toHaveText('مدرسة النور');
-  await expect(page.locator('.school-person')).toContainText('Enseignant');
-  // The counts and the navigation are the teacher's, not the administrator's.
-  expect(await page.locator('.home-section').count()).toBe(3); // next session, registers due, notices
-  await expect(page.locator('[data-section="enrolment_queue"]')).toHaveCount(0);
-  await expect(page.locator('.app-page')).not.toContainText('مدرسة السدر'); // the page itself; the switcher rightly lists both
-  // The switcher still offers the way back, and marks where he is.
-  await page.locator('.school-trigger').click();
-  await expect(page.locator('dialog.context-switcher a.switch-row[aria-current="true"]')).toHaveAttribute('href', '/s/nour/teacher/');
-  await expect(page.locator('dialog.context-switcher a.switch-row[href="/s/sidr/administrator/"]')).toBeVisible();
+    // Two taps to Nour, where he is a teacher.
+    const taps = await switchTo(page, '/s/nour/teacher/');
+    expect(taps).toBeLessThanOrEqual(2);
+    await expect(page.locator('html')).toHaveAttribute('data-palette', 'nour');
+    await expect(page.locator('html')).toHaveAttribute('data-typeface', 'rubik');
+    await expect(page.locator('.school-name')).toHaveText('مدرسة النور');
+    await expect(page.locator('.school-person')).toContainText('Enseignant');
+    // The counts and the navigation are the teacher's, not the administrator's.
+    expect(await page.locator('.home-section').count()).toBe(3); // next session, registers due, notices
+    await expect(page.locator('[data-section="enrolment_queue"]')).toHaveCount(0);
+    await expect(page.locator('.app-page')).not.toContainText('مدرسة السدر'); // the page itself; the switcher rightly lists both
+    // The switcher still offers the way back, and marks where he is.
+    await page.locator('.school-trigger').click();
+    await expect(page.locator('dialog.context-switcher a.switch-row[aria-current="true"]')).toHaveAttribute('href', '/s/nour/teacher/');
+    await expect(page.locator('dialog.context-switcher a.switch-row[href="/s/sidr/administrator/"]')).toBeVisible();
 
-  // Direct links to the other school's pages in the wrong role are refused with no data.
-  const refused = await page.goto('/s/sidr/teacher/');
-  expect(refused?.status()).toBe(403);
-  await expect(page.locator('body')).not.toContainText('Prochaine séance');
-  const noOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
-  expect(noOverflow, 'no horizontal scroll').toBe(true);
-  await context.close();
+    // Direct links to the other school's pages in the wrong role are refused with no data.
+    const refused = await page.goto('/s/sidr/teacher/');
+    expect(refused?.status()).toBe(403);
+    await expect(page.locator('body')).not.toContainText('Prochaine séance');
+    const noOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+    expect(noOverflow, 'no horizontal scroll').toBe(true);
+    await context.close();
+  });
 });

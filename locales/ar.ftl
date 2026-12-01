@@ -423,6 +423,60 @@ campus-name-label = اسم الفرع
 campus-added = تمت إضافة الفرع.
 campus-archived = تمت أرشفة الفرع.
 
+## Administration: school settings, logo and campuses (feature 001 US2)
+
+settings-section-contacts = بيانات التواصل
+settings-section-branding = الشكل
+setting-phone-region = بلد أرقام الهاتف
+setting-phone-region-hint = رمز البلد من حرفين كبيرين، مثل DZ أو FR.
+setting-currency-hint = رمز العملة من ثلاثة أحرف كبيرة، مثل DZD.
+setting-weekend-days-hint = اختر ثلاثة أيام على الأكثر.
+settings-weekend-none = لا يوجد
+settings-preview-title = هكذا تظهر التواريخ والأوقات
+settings-preview-date = تاريخ اليوم
+settings-preview-time = الساعة الآن في منطقة المدرسة
+settings-preview-offset = الفرق عن التوقيت العالمي
+settings-preview-weekend = نهاية الأسبوع
+logo-choose = اختيار صورة
+logo-empty = لم تُختر صورة
+logo-current = الشعار الحالي
+logo-none = لا يوجد شعار. تظهر أيقونة منبتنا بألوان المدرسة.
+logo-alt = شعار { $school }
+logo-saved = تم حفظ الشعار.
+logo-removed = تمت إزالة الشعار.
+logo-remove = إزالة الشعار
+logo-type-error = الملف ليس صورة PNG أو SVG أو WebP.
+logo-size-error = الملف أكبر من 512 كيلوبايت. اختر صورة أصغر.
+logo-unsafe-svg = ملف SVG يحتوي على عناصر غير مسموحة، مثل نصوص برمجية أو أنماط أو روابط. صدّره كملف SVG بسيط أو استخدم PNG.
+logo-size-label = 512 كيلوبايت
+logo-required = اختر صورة أولًا.
+branding-preview-label = معاينة
+branding-preview-button = تأكيد الاطّلاع
+branding-preview-notice = إعلان جديد من الإدارة
+campus-archived-badge = مؤرشف
+campus-name-taken = يوجد فرع نشط بهذا الاسم.
+audit-action-campus-created = إضافة فرع
+audit-action-campus-archived = أرشفة فرع
+validation-too-long = النص أطول من المسموح.
+validation-timezone-unsupported = هذه المنطقة الزمنية غير متاحة. اختر من القائمة.
+validation-currency-invalid = أدخل رمز العملة من ثلاثة أحرف كبيرة، مثل DZD.
+validation-weekend-days = اختر ثلاثة أيام على الأكثر، دون تكرار.
+validation-choice-invalid = هذا الخيار غير متاح. اختر من القائمة.
+validation-phone-region-invalid = أدخل رمز البلد من حرفين كبيرين، مثل DZ.
+validation-contact-phone-invalid = أدخل رقم هاتف صحيحًا.
+month-1 = يناير
+month-2 = فبراير
+month-3 = مارس
+month-4 = أبريل
+month-5 = مايو
+month-6 = يونيو
+month-7 = يوليو
+month-8 = أغسطس
+month-9 = سبتمبر
+month-10 = أكتوبر
+month-11 = نوفمبر
+month-12 = ديسمبر
+
 ## Validation messages
 
 validation-required = هذا الحقل مطلوب.

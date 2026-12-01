@@ -1,0 +1,111 @@
+{% extends "layouts/app.html" %}
+{# School settings (feature 001 T055, FR-003 to FR-005; web-routes.md "School administration").
+   Director, or administrator with manage_roles. Plain forms that work without JavaScript:
+     1. the logo (a multipart form: component #41 file picker),
+     2. the branding picker (#15: palette and typeface from the curated catalog),
+     3. the settings form (identity, contacts, calendar basics, languages, attendance mode).
+   The last block shows how dates and times now appear, with the school's own filters
+   (crate::render), so a change is visible at once. Components #4 text field, #8 select, #10
+   checkbox, #11 radio group, #1 button, #18 tabs, #33 banner, #41 file picker. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/choices.html" as choices %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% import "components/branding.html" as brandpick %}
+{% import "components/brand.html" as brand %}
+{% block page_head %}<script src="/js/branding.js" defer></script>{% endblock %}
+{% block page %}
+{{ nav::page_header(title, no_actions) }}
+{{ nav::tabs(tabs_label, tabs) }}
+{% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", close_label) }}{% endif %}
+{% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
+
+<section class="stack" aria-labelledby="logo-h" id="logo-section">
+  <h2 class="t-heading" id="logo-h">{{ logo_title }}</h2>
+  <div class="logo-current">
+    {% if !logo_url.is_empty() %}
+    <img class="logo-preview" src="{{ logo_url }}" alt="{{ logo_alt }}" width="96" height="96" data-testid="logo-preview">
+    {% else %}
+    <span class="logo-preview logo-none" data-testid="logo-none">{{ brand::mark("school", 64) }}</span>
+    <p class="t-small logo-note">{{ logo_none }}</p>
+    {% endif %}
+  </div>
+  <form method="post" action="{{ logo_action }}" enctype="multipart/form-data" class="stack" novalidate>
+    {% call inputs::file_picker("logo", logo_label, logo_accept, logo_choose, logo_empty, logo_help, logo_max_bytes, logo_type_error, logo_size_error, logo_error, false, false, "", "", digits_style) %}{% endcall %}
+    {% call actions::button(logo_upload_label, "primary", "submit") %}{% endcall %}
+  </form>
+  {% if !logo_url.is_empty() %}
+  <form method="post" action="{{ logo_remove_action }}">
+    {% call actions::button(logo_remove_label, "secondary", "submit") %}{% endcall %}
+  </form>
+  {% endif %}
+</section>
+
+<section class="stack" aria-labelledby="branding-h" id="branding">
+  <h2 class="t-heading" id="branding-h">{{ branding_title }}</h2>
+  {{ brandpick::branding_picker(branding) }}
+</section>
+
+<form method="post" action="{{ settings_action }}" class="stack settings-form" novalidate id="settings-form">
+  <input type="hidden" name="section" value="main">
+
+  <section class="stack" aria-labelledby="identity-h">
+    <h2 class="t-heading" id="identity-h">{{ identity_title }}</h2>
+    {% call inputs::field("name_ar", name_ar_label, "text", values.name_ar, "", errors.of("name_ar"), true) %}{% endcall %}
+    {% call inputs::field("name_latin", name_latin_label, "ltr", values.name_latin, "", errors.of("name_latin")) %}{% endcall %}
+  </section>
+
+  <section class="stack" aria-labelledby="contacts-h">
+    <h2 class="t-heading" id="contacts-h">{{ contacts_title }}</h2>
+    {% call inputs::field("contact_phone", phone_label, "ltr", values.contact_phone, "", errors.of("contact_phone"), false, false, false, "", "tel", "tel") %}{% endcall %}
+    {% call inputs::field("contact_email", email_label, "ltr", values.contact_email, "", errors.of("contact_email"), false, false, false, "", "email", "email") %}{% endcall %}
+    {% call inputs::field("contact_address", address_label, "text", values.contact_address, "", errors.of("contact_address")) %}{% endcall %}
+  </section>
+
+  <section class="stack" aria-labelledby="calendar-h">
+    <h2 class="t-heading" id="calendar-h">{{ calendar_title }}</h2>
+    {% call inputs::select("timezone", timezone_label, timezones, values.timezone, "", errors.of("timezone"), true) %}{% endcall %}
+    {% call inputs::field("currency", currency_label, "ltr", values.currency, currency_help, errors.of("currency"), true) %}{% endcall %}
+    {% call inputs::field("phone_region", region_label, "ltr", values.phone_region, region_help, errors.of("phone_region"), true) %}{% endcall %}
+    <fieldset class="stack settings-weekend"{% if !errors.of("weekend_days").is_empty() %} data-invalid="true"{% endif %}>
+      <legend class="field-label">{{ weekend_label }}</legend>
+      <p class="t-small settings-hint">{{ weekend_help }}</p>
+      {% for d in weekend %}{% call choices::checkbox("weekend_days", d.label, d.checked, false, false, "", d.value) %}{% endcall %}{% endfor %}
+      {% if !errors.of("weekend_days").is_empty() %}{% call inputs::field_message("weekend_days-error", "error", errors.of("weekend_days")) %}{% endcall %}{% endif %}
+    </fieldset>
+    {% call choices::radio_group("digit_system", digits_label, digit_options, values.digit_system, errors.of("digit_system")) %}{% endcall %}
+    {% call choices::radio_group("month_names", months_label, month_options, values.month_names, errors.of("month_names")) %}{% endcall %}
+    {% call choices::radio_group("calendar_display", calendar_label, calendar_options, values.calendar_display, errors.of("calendar_display")) %}{% endcall %}
+  </section>
+
+  <section class="stack" aria-labelledby="languages-h">
+    <h2 class="t-heading" id="languages-h">{{ languages_title }}</h2>
+    {% call inputs::select("default_language", default_language_label, language_options, values.default_language, "", errors.of("default_language"), true) %}{% endcall %}
+    <fieldset class="stack"{% if !errors.of("enabled_languages").is_empty() %} data-invalid="true"{% endif %}>
+      <legend class="field-label">{{ enabled_label }}</legend>
+      {% for l in enabled %}{% call choices::checkbox("enabled_languages", l.label, l.checked, false, false, "", l.value) %}{% endcall %}{% endfor %}
+      {% if !errors.of("enabled_languages").is_empty() %}{% call inputs::field_message("enabled_languages-error", "error", errors.of("enabled_languages")) %}{% endcall %}{% endif %}
+    </fieldset>
+  </section>
+
+  <section class="stack" aria-labelledby="attendance-h">
+    <h2 class="t-heading" id="attendance-h">{{ attendance_title }}</h2>
+    {% call choices::radio_group("attendance_mode", attendance_label, attendance_options, values.attendance_mode, errors.of("attendance_mode")) %}{% endcall %}
+  </section>
+
+  {% call actions::button(save_label, "primary", "submit") %}{% endcall %}
+</form>
+
+<section class="stack settings-preview" aria-labelledby="preview-h" id="preview" data-testid="settings-preview">
+  <h2 class="t-heading" id="preview-h">{{ preview_title }}</h2>
+  <dl class="details">
+    <div class="details-row"><dt class="details-label t-small">{{ preview_date }}</dt><dd class="details-value" data-testid="preview-date">{{ today|school_date(fmt) }}</dd></div>
+    <div class="details-row"><dt class="details-label t-small">{{ preview_time }}</dt><dd class="details-value" data-testid="preview-time">{{ now|school_time(fmt) }}</dd></div>
+    <div class="details-row"><dt class="details-label t-small">{{ preview_offset }}</dt><dd class="details-value" data-testid="preview-offset"><bdi class="ltr">{{ offset }}</bdi></dd></div>
+    <div class="details-row"><dt class="details-label t-small">{{ preview_weekend }}</dt><dd class="details-value" data-testid="preview-weekend">{{ weekend_names }}</dd></div>
+    <div class="details-row"><dt class="details-label t-small">{{ months_label }}</dt><dd class="details-value" data-testid="preview-months">{{ 1|month_name(fmt) }} · {{ 8|month_name(fmt) }} · {{ 12|month_name(fmt) }}</dd></div>
+    <div class="details-row"><dt class="details-label t-small">{{ digits_label }}</dt><dd class="details-value" data-testid="preview-digits">{{ "0123456789"|digits(fmt) }}</dd></div>
+  </dl>
+</section>
+{% endblock %}

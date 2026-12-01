@@ -5,10 +5,8 @@
 // invitation link are read from /dev/outbox, like the person would read their email. Fictional data
 // only. Without DATABASE_URL_OWNER the suite skips, unless MANBITNA_REQUIRE_DB=1 (CI), which makes a
 // missing database a failure.
-import { mkdirSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { test, expect, type APIRequestContext, type Cookie } from '@playwright/test';
+import { sessionCookies } from './support';
 
 const haveDb = !!process.env.DATABASE_URL_OWNER;
 if (!haveDb && process.env.MANBITNA_REQUIRE_DB === '1') {
@@ -37,40 +35,11 @@ async function mailTo(request: APIRequestContext, to: string, match: RegExp): Pr
 
 let directorCookies: Cookie[] = [];
 
-// The projects run in parallel workers and share one director address, so their sign-ins take
-// turns: the code to read is the last one mailed, and it must be this worker's own.
-async function withSignInLock<T>(port: string, body: () => Promise<T>): Promise<T> {
-  const lock = join(tmpdir(), `manbitna-e2e-signin-${port}.lock`);
-  for (;;) {
-    try {
-      mkdirSync(lock);
-      break;
-    } catch {
-      await new Promise((r) => setTimeout(r, 200));
-    }
-  }
-  try {
-    return await body();
-  } finally {
-    rmSync(lock, { recursive: true, force: true });
-  }
-}
 
+// The director's session comes from the shared cache of ./support.ts (one sign-in per run: codes are
+// limited per address, and other specs sign the same director in).
 test.beforeAll(async ({ browser, baseURL }) => {
-  await withSignInLock(new URL(baseURL!).port, async () => {
-  const context = await browser.newContext({ baseURL });
-  const page = await context.newPage();
-  await page.goto('/sign-in');
-  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  await page.fill('#email', DIRECTOR);
-  await page.getByRole('button', { name: 'إرسال الرمز' }).click();
-  await expect(page).toHaveURL(/\/sign-in\/code\?email=/);
-  const [, code] = await mailTo(context.request, DIRECTOR, /\b(\d{6})\b/);
-  await page.fill('#code', code); // six digits submit the form
-  await page.waitForURL('**/s/sidr/director/');
-  directorCookies = await context.cookies();
-  await context.close();
-  });
+  directorCookies = await sessionCookies(browser, baseURL!, DIRECTOR);
 });
 
 test.beforeEach(async ({ page }) => {

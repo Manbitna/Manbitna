@@ -1,0 +1,101 @@
+/* School identity (feature 001 T055, T057): the school's logo in the header, the invitation page and
+   the settings page, the campus rows and the settings form. 009 tokens only; logical properties so
+   RTL is the default and nothing is mirrored by hand. The pages compose these with the 009
+   components (school header #16, file picker #41, branding picker #15, text field #4, tabs #18);
+   these classes add only what those do not cover. */
+
+/* ---- The logo in the school header (#16) and the invitation page ----
+   A logo of any shape fits its square without being cut or stretched; the school mark box keeps its
+   size, so a long school name beside it wraps in its own column and never runs under the logo. */
+.school-mark .mark-logo {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+}
+
+.school-header[data-variant="compact"] .school-mark .mark-logo {
+  inline-size: 32px;
+  block-size: 32px;
+}
+
+.auth-mark .mark-logo {
+  inline-size: 48px;
+  block-size: 48px;
+}
+
+/* ---- Settings page ---- */
+.logo-current {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-4);
+}
+
+.logo-preview {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 96px;
+  block-size: 96px;
+  object-fit: contain;
+  background-color: var(--mb-surface);
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-control);
+}
+
+.logo-none {
+  color: var(--mb-main);
+}
+
+.logo-note,
+.settings-hint {
+  min-inline-size: 0;
+  color: var(--mb-fg2);
+}
+
+/* A group of checkboxes (weekend days, languages) reads as one block under its legend. */
+.settings-weekend,
+.settings-form fieldset {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* ---- Campus rows ---- */
+.campuses {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block-start: var(--mb-hair) solid var(--mb-line);
+}
+
+.campus {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mb-space-3);
+  min-block-size: var(--mb-target);
+  padding-block: var(--mb-space-3);
+  border-block-end: var(--mb-hair) solid var(--mb-line);
+}
+
+.campus-name {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+  color: var(--mb-fg);
+  font-size: var(--mb-body-strong-size);
+  line-height: var(--mb-body-strong-line);
+  font-weight: var(--mb-body-strong-weight);
+  overflow-wrap: anywhere;
+}
+
+.campus[data-state="archived"] .campus-name {
+  color: var(--mb-fg2);
+  font-weight: 400;
+}
+
+.campus-badge {
+  color: var(--mb-fg2);
+}

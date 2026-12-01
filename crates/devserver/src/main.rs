@@ -12,8 +12,9 @@
 //! it, nothing needs a database and `/design` is served as before.
 //!
 //! `Extension<app::services::Services>` is always present, with local stand-ins: emails print to
-//! this console (the dev mailer; invitations skip the queue and the daily quota), logos stay in
-//! memory, and sign-in codes are not rate limited. `OTP_PEPPER` comes from the environment; without
+//! this console (the dev mailer; invitations skip the queue and the daily quota), logos are files in
+//! a local directory (`target/devserver-logos/<port>`, emptied on a fresh database; `MANBITNA_LOGO_DIR`
+//! overrides it), and sign-in codes are not rate limited. `OTP_PEPPER` comes from the environment; without
 //! it a random one lives for this run.
 //!
 //! `/dev/outbox` (devserver only, never in the app router) lists the emails the dev mailer has
@@ -41,7 +42,7 @@ use app::mail::{
     DevMailer, EmailQueue, InvitationSender, Mailer, QueueError, QueuedInvitation, Quota,
     render_invitation,
 };
-use app::services::{MemoryLogoStore, Services, Settings, Unlimited};
+use app::services::{LogoStore, Services, Settings, StoreError, StoredObject, Unlimited};
 use base64::Engine as _;
 use tower_http::services::ServeDir;
 
@@ -136,7 +137,72 @@ impl EmailQueue for InlineQueue {
     }
 }
 
-fn services(port: &str, mailer: DevMailer) -> Services {
+/// School logos as files in a local directory: the devserver's stand-in for the Worker's R2 bucket
+/// (`LogoStore`). The key is the file name; the content type is the extension's. Only keys made of
+/// letters, digits, `.`, `-` and `_` are stored or read, so no key can leave the directory.
+struct DirLogoStore(PathBuf);
+
+impl DirLogoStore {
+    fn path(&self, key: &str) -> Result<PathBuf, StoreError> {
+        let plain = !key.is_empty()
+            && key.len() <= 120
+            && !key.starts_with('.')
+            && key.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'));
+        if plain { Ok(self.0.join(key)) } else { Err(StoreError(format!("not a plain object key: {key}"))) }
+    }
+}
+
+fn content_type_of(key: &str) -> &'static str {
+    match key.rsplit('.').next() {
+        Some("png") => "image/png",
+        Some("svg") => "image/svg+xml",
+        Some("webp") => "image/webp",
+        _ => "application/octet-stream",
+    }
+}
+
+impl LogoStore for DirLogoStore {
+    fn put<'a>(&'a self, key: &'a str, bytes: Vec<u8>, _content_type: &'a str) -> BoxFuture<'a, Result<(), StoreError>> {
+        Box::pin(async move {
+            let path = self.path(key)?;
+            std::fs::create_dir_all(&self.0).map_err(|e| StoreError(e.to_string()))?;
+            std::fs::write(path, bytes).map_err(|e| StoreError(e.to_string()))
+        })
+    }
+
+    fn get<'a>(&'a self, key: &'a str) -> BoxFuture<'a, Result<Option<StoredObject>, StoreError>> {
+        Box::pin(async move {
+            match std::fs::read(self.path(key)?) {
+                Ok(bytes) => Ok(Some(StoredObject { bytes, content_type: content_type_of(key).to_string() })),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+                Err(e) => Err(StoreError(e.to_string())),
+            }
+        })
+    }
+
+    fn delete<'a>(&'a self, key: &'a str) -> BoxFuture<'a, Result<(), StoreError>> {
+        Box::pin(async move {
+            match std::fs::remove_file(self.path(key)?) {
+                Ok(()) => Ok(()),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                Err(e) => Err(StoreError(e.to_string())),
+            }
+        })
+    }
+}
+
+/// The directory of this run's logos. A fresh database starts with no logos, because its rows
+/// point at none.
+fn logo_dir(root: &Path, port: &str) -> PathBuf {
+    let dir = std::env::var_os("MANBITNA_LOGO_DIR")
+        .map_or_else(|| root.join("target/devserver-logos").join(port), PathBuf::from);
+    if std::env::var("MANBITNA_FRESH_DATABASE").is_ok_and(|v| v == "1") {
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    dir
+}
+
+fn services(port: &str, mailer: DevMailer, logos: PathBuf) -> Services {
     let pepper = std::env::var("OTP_PEPPER").unwrap_or_else(|_| {
         app::http::random_bytes::<16>()
             .iter()
@@ -150,7 +216,7 @@ fn services(port: &str, mailer: DevMailer) -> Services {
         },
         mailer: Arc::new(mailer.clone()),
         invitations: InvitationSender::new(Arc::new(InlineQueue(mailer)), Quota::default()),
-        logos: Arc::new(MemoryLogoStore::default()),
+        logos: Arc::new(DirLogoStore(logos)),
         code_limiter: Arc::new(Unlimited),
         background: Arc::new(app::services::Inline),
     }
@@ -251,7 +317,7 @@ async fn serve(root: &Path) -> Result<(), String> {
             }),
         )
         .fallback_service(ServeDir::new(root.join("static")))
-        .layer(axum::Extension(services(&port, mailer)));
+        .layer(axum::Extension(services(&port, mailer, logo_dir(root, &port))));
     match connect_pool(&port).await? {
         Some(pool) => router = router.layer(axum::Extension(Db::new(PoolSource(pool)))),
         None => println!("devserver: DATABASE_URL_APP is not set; running without a database"),

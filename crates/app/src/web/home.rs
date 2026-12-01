@@ -107,15 +107,21 @@ async fn home(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Prob
     let sections = section_views(&sections(actor.role, &actor.permissions), tr);
     let title = tr.t("home-title");
     let no_access = tr.t("home-no-access");
-    let actions = if shell.admin_href.is_empty() {
-        Vec::new()
-    } else {
-        vec![HeaderAction {
+    let mut actions = Vec::new();
+    if !shell.admin_href.is_empty() {
+        actions.push(HeaderAction {
             icon: "settings".into(),
             label: shell.admin_label.clone(),
             href: shell.admin_href.clone(),
-        }]
-    };
+        });
+    }
+    if !shell.settings_href.is_empty() {
+        actions.push(HeaderAction {
+            icon: "school".into(),
+            label: tr.t("settings-title"),
+            href: shell.settings_href.clone(),
+        });
+    }
     let response = match actor.role {
         Role::Director => render(
             StatusCode::OK,

@@ -3,3 +3,10 @@
 # variable replaces this value, so a build that sets RUSTFLAGS must repeat the flag.
 [target.wasm32-unknown-unknown]
 rustflags = ["--cfg", "getrandom_backend=\"wasm_js\""]
+
+# Time zones (feature 001 T057, research R10): chrono-tz is compiled with only the zones a school can
+# choose. Keep this in step with `domain::settings::SUPPORTED_TIMEZONES`; a test in `crates/app` fails
+# when a supported zone is missing here or a zone outside the list is compiled in. `[env]` reaches
+# chrono-tz's build script on every target, native and wasm32.
+[env]
+CHRONO_TZ_TIMEZONE_FILTER = "^(Africa/(Algiers|Cairo|Casablanca|Khartoum|Nouakchott|Tripoli|Tunis)|Asia/(Amman|Baghdad|Bahrain|Beirut|Damascus|Dubai|Gaza|Kuwait|Muscat|Qatar|Riyadh)|Europe/(Berlin|Brussels|Istanbul|London|Madrid|Paris|Rome)|America/(New_York|Toronto))$"

@@ -399,6 +399,60 @@ campus-name-label = Nom du site
 campus-added = Le site a été ajouté.
 campus-archived = Le site a été archivé.
 
+## Administration: school settings, logo and campuses (feature 001 US2)
+
+settings-section-contacts = Coordonnées
+settings-section-branding = Apparence
+setting-phone-region = Pays des numéros de téléphone
+setting-phone-region-hint = Code pays de deux lettres majuscules, par exemple DZ ou FR.
+setting-currency-hint = Code de la devise en trois lettres majuscules, par exemple DZD.
+setting-weekend-days-hint = Choisissez trois jours au plus.
+settings-weekend-none = Aucun
+settings-preview-title = Aperçu des dates et des heures
+settings-preview-date = Date du jour
+settings-preview-time = Heure actuelle dans le fuseau de l'école
+settings-preview-offset = Décalage avec UTC
+settings-preview-weekend = Week-end
+logo-choose = Choisir une image
+logo-empty = Aucune image choisie
+logo-current = Logo actuel
+logo-none = Aucun logo. L'icône Manbitna s'affiche aux couleurs de l'école.
+logo-alt = Logo de { $school }
+logo-saved = Logo enregistré.
+logo-removed = Logo supprimé.
+logo-remove = Supprimer le logo
+logo-type-error = Ce fichier n'est pas une image PNG, SVG ou WebP.
+logo-size-error = Le fichier dépasse 512 Ko. Choisissez une image plus légère.
+logo-unsafe-svg = Ce SVG contient des éléments non autorisés (scripts, styles, liens). Exportez un SVG simple ou utilisez un PNG.
+logo-size-label = 512 Ko
+logo-required = Choisissez d'abord une image.
+branding-preview-label = Aperçu
+branding-preview-button = Confirmer la lecture
+branding-preview-notice = Nouvelle annonce de la direction
+campus-archived-badge = Archivé
+campus-name-taken = Un site actif porte déjà ce nom.
+audit-action-campus-created = Ajout d'un site
+audit-action-campus-archived = Archivage d'un site
+validation-too-long = Le texte est trop long.
+validation-timezone-unsupported = Ce fuseau horaire n'est pas disponible. Choisissez dans la liste.
+validation-currency-invalid = Saisissez le code de la devise en trois lettres majuscules, par exemple DZD.
+validation-weekend-days = Choisissez trois jours au plus, sans doublon.
+validation-choice-invalid = Ce choix n'est pas disponible. Choisissez dans la liste.
+validation-phone-region-invalid = Saisissez le code pays de deux lettres majuscules, par exemple DZ.
+validation-contact-phone-invalid = Saisissez un numéro de téléphone valide.
+month-1 = janvier
+month-2 = février
+month-3 = mars
+month-4 = avril
+month-5 = mai
+month-6 = juin
+month-7 = juillet
+month-8 = août
+month-9 = septembre
+month-10 = octobre
+month-11 = novembre
+month-12 = décembre
+
 ## Validation messages
 
 validation-required = Ce champ est obligatoire.

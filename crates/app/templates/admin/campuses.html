@@ -1,0 +1,40 @@
+{% extends "layouts/app.html" %}
+{# Campuses (feature 001 T055, FR-002; web-routes.md "School administration"): the school's
+   campuses, active first, a form to add one and a button to archive one. A campus is a place of
+   the same school, never a separate workspace. Components #4 text field, #1 button, #24 status
+   chip, #18 tabs, #33 banner. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% block page %}
+{{ nav::page_header(title, no_actions) }}
+{{ nav::tabs(tabs_label, tabs) }}
+{% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", close_label) }}{% endif %}
+{% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
+
+<section class="stack" aria-labelledby="campuses-h">
+  <h2 class="t-heading" id="campuses-h">{{ title }}</h2>
+  {% if campuses.is_empty() %}
+  <p class="t-body">{{ empty_text }}</p>
+  {% else %}
+  <ul class="campuses" data-testid="campus-list">
+    {% for c in campuses %}
+    <li class="campus" data-state="{% if c.archived %}archived{% else %}active{% endif %}">
+      <span class="campus-name">{{ c.name }}</span>
+      {% if c.archived %}<span class="campus-badge t-small">{{ archived_label }}</span>
+      {% else %}<form method="post" action="{{ c.archive_action }}">{% call actions::button(archive_label, "secondary", "submit", "", "default") %}{% endcall %}</form>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+
+<section class="stack" aria-labelledby="add-campus-h">
+  <h2 class="t-heading" id="add-campus-h">{{ add_title }}</h2>
+  <form method="post" action="{{ add_action }}" class="stack" novalidate>
+    {% call inputs::field("name", name_label, "text", name_value, "", name_error, true) %}{% endcall %}
+    {% call actions::button(add_label, "primary", "submit") %}{% endcall %}
+  </form>
+</section>
+{% endblock %}

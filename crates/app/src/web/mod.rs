@@ -22,6 +22,7 @@ pub mod auth;
 pub mod context;
 pub mod home;
 pub mod invitations;
+pub mod logos;
 pub mod students;
 
 /// The routes of every page of feature 001.
@@ -31,6 +32,7 @@ pub fn routes() -> Router<Config> {
         .merge(context::routes())
         .merge(account::routes())
         .merge(invitations::routes())
+        .merge(logos::routes())
         .merge(home::routes())
         .merge(admin::routes())
         .merge(students::routes())

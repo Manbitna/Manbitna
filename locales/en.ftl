@@ -399,6 +399,60 @@ campus-name-label = Campus name
 campus-added = The campus was added.
 campus-archived = The campus was archived.
 
+## Administration: school settings, logo and campuses (feature 001 US2)
+
+settings-section-contacts = Contact details
+settings-section-branding = Appearance
+setting-phone-region = Country of phone numbers
+setting-phone-region-hint = Two capital letters, for example DZ or FR.
+setting-currency-hint = Three capital letters, for example DZD.
+setting-weekend-days-hint = Choose at most three days.
+settings-weekend-none = None
+settings-preview-title = How dates and times appear
+settings-preview-date = Today's date
+settings-preview-time = The time now in the school's zone
+settings-preview-offset = Offset from UTC
+settings-preview-weekend = Weekend
+logo-choose = Choose an image
+logo-empty = No image chosen
+logo-current = Current logo
+logo-none = No logo. The Manbitna icon is shown in the school's colours.
+logo-alt = Logo of { $school }
+logo-saved = Logo saved.
+logo-removed = Logo removed.
+logo-remove = Remove the logo
+logo-type-error = This file is not a PNG, SVG or WebP image.
+logo-size-error = The file is larger than 512 KB. Choose a smaller image.
+logo-unsafe-svg = This SVG contains elements that are not allowed, such as scripts, styles or links. Export a plain SVG or use a PNG.
+logo-size-label = 512 KB
+logo-required = Choose an image first.
+branding-preview-label = Preview
+branding-preview-button = Confirm reading
+branding-preview-notice = New announcement from the office
+campus-archived-badge = Archived
+campus-name-taken = An active campus already has this name.
+audit-action-campus-created = Campus added
+audit-action-campus-archived = Campus archived
+validation-too-long = The text is too long.
+validation-timezone-unsupported = This time zone is not available. Choose from the list.
+validation-currency-invalid = Enter the currency code in three capital letters, for example DZD.
+validation-weekend-days = Choose at most three days, without repeats.
+validation-choice-invalid = This choice is not available. Choose from the list.
+validation-phone-region-invalid = Enter the country code in two capital letters, for example DZ.
+validation-contact-phone-invalid = Enter a valid phone number.
+month-1 = January
+month-2 = February
+month-3 = March
+month-4 = April
+month-5 = May
+month-6 = June
+month-7 = July
+month-8 = August
+month-9 = September
+month-10 = October
+month-11 = November
+month-12 = December
+
 ## Validation messages
 
 validation-required = This field is required.
