@@ -176,16 +176,16 @@ limits and capacity.
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T032 [P] [US3] CI job `demo-compose` in `.github/workflows/ci.yml`: build the image, `docker compose up -d`, wait for `/` to answer, post a role pick with curl and follow it to a 200 home page, then `docker compose down`
+- [x] T032 [P] [US3] CI job `demo-compose` in `.github/workflows/ci.yml`: build the image, `docker compose up -d`, wait for `/` to answer, post a role pick with curl and follow it to a 200 home page, then `docker compose down`
 
 ### Implementation for User Story 3
 
-- [ ] T033 [US3] `Dockerfile` (research R10):
+- [x] T033 [US3] `Dockerfile` (research R10):
   - build stage `rust:1-bookworm` with BuildKit cache mounts, building `devserver --features demo`, `migrate` and `seed` in release mode;
   - runtime stage `debian:bookworm-slim` with the binaries, `static/`, `migrations/` and `locales/`, running as a non-root user.
-- [ ] T034 [US3] `tools/demo/entrypoint.sh`: wait for the database, then `migrate up --demo`, `seed demo-template` and `devserver` on `0.0.0.0:8787`. Print the address. Exit with a clear message when the port is taken.
-- [ ] T035 [US3] `compose.yaml`: `postgres:17` with trust authentication on the internal network only and no volume, plus the app built from the `Dockerfile`, published on `${MANBITNA_PORT:-8787}`. A health check gates the app on the database.
-- [ ] T036 [US3] `.dockerignore`, which excludes `target/`, `node_modules/`, `.claude/`, `android/`, `docs/` and `demo/`. Add the "Try the demo" section to `README.md`: `docker compose up --build`, the address, stop and start, offline use.
+- [x] T034 [US3] `tools/demo/entrypoint.sh`: wait for the database, then `migrate up --demo`, `seed demo-template` and `devserver` on `0.0.0.0:8787`. Print the address. Exit with a clear message when the port is taken.
+- [x] T035 [US3] `compose.yaml`: `postgres:17` with trust authentication on the internal network only and no volume, plus the app built from the `Dockerfile`, published on `${MANBITNA_PORT:-8787}`. A health check gates the app on the database.
+- [x] T036 [US3] `.dockerignore`, which excludes `target/`, `node_modules/`, `.claude/`, `android/`, `docs/` and `demo/`. Add the "Try the demo" section to `README.md`: `docker compose up --build`, the address, stop and start, offline use.
 
 **Checkpoint**: One command on any computer with Docker gives the demo.
 
@@ -199,17 +199,17 @@ limits and capacity.
 
 ### Tests for User Story 4 ⚠️
 
-- [ ] T037 [P] [US4] `crates/app/tests/demo_mailbox.rs`:
+- [x] T037 [P] [US4] `crates/app/tests/demo_mailbox.rs`:
   - an invitation in a copy is stored in `demo_mailbox` with recipient, kind, subject and body, and nothing reaches the email queue;
   - the mailbox lists only the copy's messages, newest first;
   - a demo build wires no outbound sender. The test enumerates the `Mailer` and any later outbound port, and fails when one is not the demo implementation (research R6).
-- [ ] T038 [P] [US4] Playwright `tests/e2e/demo/mailbox.spec.ts` (V10): invite a teacher, open the mailbox, read the invitation in the sheet and as a page without JavaScript
+- [x] T038 [P] [US4] Playwright `tests/e2e/demo/mailbox.spec.ts` (V10): invite a teacher, open the mailbox, read the invitation in the sheet and as a page without JavaScript
 
 ### Implementation for User Story 4
 
-- [ ] T039 [US4] `DemoMailer` in `crates/app/src/demo/mailer.rs` implementing `crates/app/src/mail.rs` `Mailer` through `app.demo_store_message` (data-model.md `Demo mailbox message.kind`, `Demo mailbox message.recipient`), wired in demo builds of the Worker and the devserver in place of the queue and dev mailers
-- [ ] T040 [US4] Mailbox pages `GET /demo/mailbox` and `GET /demo/mailbox/{id}` in `crates/app/src/demo/mailbox.rs` with `crates/app/templates/demo/mailbox.html` and `_message.html` (009 #22, #36 sheet, #37 empty state), and `GET /demo/mailbox` in `crates/app/src/demo/api.rs`
-- [ ] T041 [US4] Fluent strings for the mailbox and message kinds in `locales/*.ftl`; re-run `tools/i18n-export`
+- [x] T039 [US4] `DemoMailer` in `crates/app/src/demo/mailer.rs` implementing `crates/app/src/mail.rs` `Mailer` through `app.demo_store_message` (data-model.md `Demo mailbox message.kind`, `Demo mailbox message.recipient`), wired in demo builds of the Worker and the devserver in place of the queue and dev mailers
+- [x] T040 [US4] Mailbox pages `GET /demo/mailbox` and `GET /demo/mailbox/{id}` in `crates/app/src/demo/mailbox.rs` with `crates/app/templates/demo/mailbox.html` and `_message.html` (009 #22, #36 sheet, #37 empty state), and `GET /demo/mailbox` in `crates/app/src/demo/api.rs`
+- [x] T041 [US4] Fluent strings for the mailbox and message kinds in `locales/*.ftl`; re-run `tools/i18n-export`
 
 ---
 
@@ -222,14 +222,14 @@ and the template covers every shipped feature.
 
 ### Tests for User Story 5 ⚠️
 
-- [ ] T042 [P] [US5] `tests/access/tests/demo_dates.rs` (FR-011, V11): copies made with `today` on a Sunday, a Thursday, a Friday, a date in August and a date two years ahead each have a term containing that week, sessions on its teaching days, no session on the weekend, the academic year label recomputed, and the anchor week's weekday alignment kept
-- [ ] T043 [P] [US5] Template coverage test `tests/access/tests/demo_template.rs` (FR-014, V15): after `seed demo-template`, every table of the seed's `TENANT_TABLES` holds template rows, except the commented allow-list of data-model.md; it also checks that the template holds the content counts of data-model.md "Template content"
-- [ ] T044 [P] [US5] Import in a demo (FR-013, V16) in `crates/app/tests/demo.rs`: any uploaded file is refused, and the sample rosters (`tools/seed/fixtures/roster-sample*`) are offered and import into the copy
+- [x] T042 [P] [US5] `tests/access/tests/demo_dates.rs` (FR-011, V11): copies made with `today` on a Sunday, a Thursday, a Friday, a date in August and a date two years ahead each have a term containing that week, sessions on its teaching days, no session on the weekend, the academic year label recomputed, and the anchor week's weekday alignment kept
+- [x] T043 [P] [US5] Template coverage test `tests/access/tests/demo_template.rs` (FR-014, V15): after `seed demo-template`, every table of the seed's `TENANT_TABLES` holds template rows, except the commented allow-list of data-model.md; it also checks that the template holds the content counts of data-model.md "Template content"
+- [x] T044 [P] [US5] Import in a demo (FR-013, V16) in `crates/app/tests/demo.rs`: any uploaded file is refused, and the sample rosters (`tools/seed/fixtures/roster-sample*`) are offered and import into the copy
 
 ### Implementation for User Story 5
 
-- [ ] T045 [US5] In demo builds, the import start page (002 `crates/app/src/web/students/import.rs`) offers the sample rosters as one-click choices and refuses other files, server-side and in the island, with a Fluent message
-- [ ] T046 [US5] Add the rule to `AGENTS.md`: "A feature that adds school data adds its demo data in `tools/seed/src/demo/` in the same change; the template coverage test enforces it." Also add a line to `.specify/templates/tasks-template.md`'s Polish phase example.
+- [x] T045 [US5] In demo builds, the import start page (002 `crates/app/src/web/students/import.rs`) offers the sample rosters as one-click choices and refuses other files, server-side and in the island, with a Fluent message
+- [x] T046 [US5] Add the rule to `AGENTS.md`: "A feature that adds school data adds its demo data in `tools/seed/src/demo/` in the same change; the template coverage test enforces it." Also add a line to `.specify/templates/tasks-template.md`'s Polish phase example.
 
 ---
 
@@ -239,19 +239,19 @@ and the template covers every shipped feature.
 
 **Independent Test**: quickstart V17.
 
-- [ ] T047 [P] [US6] Test in `crates/app/tests/demo.rs`: for each persona, every suggestion's path answers 200 for that persona in a fresh copy
-- [ ] T048 [US6] `crates/app/src/demo/try_list.rs` and its rendering on the entrance and in the bar's menu: suggestions for the shipped features only (002 enrol, import, transfer; 003 groups, timetable), with Fluent titles in ar, fr and en
+- [x] T047 [P] [US6] Test in `crates/app/tests/demo.rs`: for each persona, every suggestion's path answers 200 for that persona in a fresh copy
+- [x] T048 [US6] `crates/app/src/demo/try_list.rs` and its rendering on the entrance and in the bar's menu: suggestions for the shipped features only (002 enrol, import, transfer; 003 groups, timetable), with Fluent titles in ar, fr and en
 
 ---
 
 ## Phase 9: Polish & Cross-Cutting Concerns
 
 - [ ] T049 [P] Web demo environment `infra/envs/demo/` (research R11): Neon project, Worker `manbitna-demo` with the custom domain `demo.manbitna.com`, Hyperdrive and the timetable queue. It has no email queue and no email secret. Add the `demo` job to `.github/workflows/deploy.yml`: build with `--features demo`, `migrate up --demo`, `seed demo-template`. Gate it on `INFRA_READY`. Record it in `infra/README.md`.
-- [ ] T050 [P] Operator console of the demo deployment: the daily counts and live copies through `app.demo_counts` on `/ops/usage`, in demo builds only (FR-016)
+- [x] T050 [P] Operator console of the demo deployment: the daily counts and live copies through `app.demo_counts` on `/ops/usage`, in demo builds only (FR-016)
 - [ ] T051 Run quickstart V12 on the demo environment once it exists (copy time, Worker CPU, subrequests) and record it in `specs/010-demo-school/checklists/validation.md`. **Pending the founder's accounts**.
 - [ ] T052 Run quickstart V1–V17 locally (V12 excepted) and record the results in `specs/010-demo-school/checklists/validation.md`
 - [ ] T053 The founder's director and two staff members review the demo school for realism (SC-009) and their notes become template changes
-- [ ] T054 Update `specs/README.md` (010 status) and the README's "Try the demo" section
+- [x] T054 Update `specs/README.md` (010 status) and the README's "Try the demo" section
 
 ---
 
