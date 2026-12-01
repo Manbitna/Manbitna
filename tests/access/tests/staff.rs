@@ -453,8 +453,13 @@ async fn the_directory_searches_arabic_without_diacritics_filters_and_shows_role
     assert!(all.iter().position(|r| r.name() == "هند الراشدي").unwrap() < all.len());
 
     // Current groups, for a list.
-    let groups = directory::current_groups(&request.tx, &[staff_ids::STAFF_SIDR_AMINA], today).await.unwrap();
-    assert!(groups.is_empty(), "the groups story seeds the assignments");
+    let groups = directory::current_groups(&request.tx, &[staff_ids::STAFF_SIDR_AMINA, staff_ids::STAFF_SIDR_HIND], today).await.unwrap();
+    let mut amina: Vec<&str> = groups[&staff_ids::STAFF_SIDR_AMINA].iter().map(|g| g.label.as_str()).collect();
+    amina.sort_unstable();
+    let mut expected = ["الأولى أ", "الثالثة أ"];
+    expected.sort_unstable();
+    assert_eq!(amina, expected, "Amina teaches the first and the third group today (the group fixtures, T064)");
+    assert!(!groups.contains_key(&staff_ids::STAFF_SIDR_HIND), "Hind has no assignment");
     // Another school's staff are not in this school's directory.
     assert!(all.iter().all(|r| r.name() != "يوسف مراد" || r.kind == "occasional"), "Nour's Yusuf (regular) is not listed at Sidr");
 }

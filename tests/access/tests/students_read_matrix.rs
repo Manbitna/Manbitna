@@ -9,7 +9,7 @@
 //! the HTTP answers carry (the absent `contact` key, 403 and 404 pages, no number in any HTML) is
 //! checked over the router in `crates/app/tests/students_us2.rs`, where the app layer exists.
 
-use access_tests::reach::{give_reach, today};
+use access_tests::reach::{clear_fixture_reach, give_reach, today};
 use access_tests::TestDb;
 use db::context::Actor as ContextActor;
 use db::search::{Scope, StudentSearch};
@@ -192,6 +192,7 @@ async fn the_contact_object_leaves_the_database_only_for_the_grant_and_a_person_
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn reads_write_no_audit_event_and_a_teacher_with_the_grant_but_no_reach_finds_nothing() {
     let Some(db) = TestDb::start().await else { return };
+    clear_fixture_reach(&db.owner, ids::SIDR).await;
     let on = today(&db.owner).await;
     let before: i64 = db.owner.query_one("SELECT count(*) FROM audit_events", &[]).await.unwrap().get(0);
     let teacher = sids::MEMBERSHIP_SIDR_TEACHER2;

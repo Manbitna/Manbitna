@@ -23,8 +23,8 @@
 //! Handlers decide with `domain::can_with(actor, action, resource, &provider, today)`. The two
 //! type aliases below are the one place that says which implementation the application uses:
 //! [`Relationships`] is the family side of `domain::RelationshipProvider` (feature 002; features
-//! 003 and 004 add the teacher and cover sides to the same type), and [`Enrolments`] is the port
-//! to group enrolments, a no-op until feature 003 replaces it.
+//! 003 adds the teacher side to the same type, 004 the cover side), and [`Enrolments`] is the port
+//! to group enrolments (feature 003's `db::groups`).
 
 use axum::Router;
 use axum::middleware::from_fn_with_state;
@@ -38,6 +38,7 @@ pub mod code;
 pub mod family;
 pub mod forms;
 pub mod grants;
+pub mod groups;
 pub mod homes;
 pub mod page;
 pub mod people;
@@ -64,9 +65,11 @@ pub mod web;
 /// `Relationships::new(&request.tx)`.
 pub type Relationships<'a, C> = db::relationships::Family<'a, C>;
 
-/// The port to group enrolments (`domain::ports::EnrolmentPort`). Feature 002 never writes
-/// `group_enrolments`: until 003 exists a student has none, and ending them is a no-op.
-pub type Enrolments = domain::ports::NoEnrolments;
+/// The port to group enrolments (`domain::ports::EnrolmentPort`), over the request's transaction:
+/// `Enrolments::new(&request)`. Feature 002 never writes `group_enrolments`: its withdrawal calls
+/// `end_enrolments_for_student` and its record reads `list_for_student` through this port, and 003's
+/// `db::groups` is the only writer.
+pub type Enrolments<'r, 'c> = db::groups::Enrolments<'r, 'c>;
 
 /// Runtime configuration of the router.
 #[derive(Clone, Copy, Debug)]

@@ -65,11 +65,11 @@ pub struct FormView {
     pub prefix: String,
     pub action: String,
     values: BTreeMap<String, String>,
-    errors: BTreeMap<String, String>,
+    pub(crate) errors: BTreeMap<String, String>,
 }
 
 impl FormView {
-    fn new(prefix: &str, action: String, defaults: &[(&str, String)]) -> FormView {
+    pub(crate) fn new(prefix: &str, action: String, defaults: &[(&str, String)]) -> FormView {
         FormView {
             prefix: prefix.to_string(),
             action,
@@ -92,7 +92,7 @@ impl FormView {
     }
 
     /// What the person typed over the saved values, when this is the form that was refused.
-    fn overlay(mut self, typed: Option<&Typed>) -> FormView {
+    pub(crate) fn overlay(mut self, typed: Option<&Typed>) -> FormView {
         let Some(typed) = typed.filter(|t| t.key == self.prefix) else { return self };
         let keys: Vec<String> = self.values.keys().cloned().collect();
         for key in keys {
@@ -104,10 +104,10 @@ impl FormView {
 }
 
 /// A refused submission: which form, what it held (under plain field names) and the messages.
-struct Typed {
-    key: String,
-    form: Form,
-    errors: BTreeMap<String, String>,
+pub(crate) struct Typed {
+    pub(crate) key: String,
+    pub(crate) form: Form,
+    pub(crate) errors: BTreeMap<String, String>,
 }
 
 fn office(actor: &Actor) -> String {

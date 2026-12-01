@@ -1,0 +1,24 @@
+{% extends "layouts/app.html" %}
+{# The teacher's groups (feature 003 US3 T059; web-routes.md "Teacher pages"; FR-008, FR-021): the groups
+   with a teaching assignment covering today, one row (#22) each with the programme, the term and the
+   roster size. Nothing of a group the teacher does not teach is ever here. #}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+<section class="stack" aria-labelledby="my-groups-h" data-testid="teacher-groups">
+  <h2 class="t-heading visually-hidden" id="my-groups-h">{{ title }}</h2>
+  {% if rows.is_empty() %}{{ fb::empty(tr.t("groups-teacher-empty"), "", "", "", "users") }}{% endif %}
+  <ul class="sched-rows">
+    {% for g in rows %}
+    <li class="sched-row" data-testid="teacher-group-row">
+      <div class="sched-row-main">
+        <a class="row-primary link" href="{{ g.href }}">{{ g.label }}</a>
+        <span class="row-secondary">{{ g.detail }}</span>
+        <span class="row-secondary">{{ g.count }}</span>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

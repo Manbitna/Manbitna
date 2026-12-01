@@ -1,0 +1,35 @@
+{% extends "layouts/app.html" %}
+{# Move a student to another group from a date (feature 003 US3 T059; web-routes.md "Groups and rosters";
+   FR-009). The page names the student and the group they leave, says what stays in the old group (every
+   roster, session and register before the date), and asks for the new group (#8), the first day in it
+   (#9, today or later) and a reason (#4). The old membership ends on that day and the new one starts on
+   it, in one step; the student's other groups are untouched. Over the new group's capacity the page
+   comes back with a warning banner (#33) and a required reason. A refused form shows its message next to
+   the field (#40). #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/date.html" as dates %}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
+<section class="stack" aria-labelledby="transfer-h" data-testid="transfer">
+  <h2 class="t-heading" id="transfer-h">{{ student_name }}</h2>
+  <p class="t-body" data-testid="transfer-from">{{ tr.t("groups-transfer-from") }}: {{ from_label }}</p>
+  <p class="t-small" data-testid="transfer-stays">{{ stays }}</p>
+  {% if let Some(text) = over %}{{ fb::banner("warning", text) }}{% endif %}
+  <form method="post" action="{{ form.action }}" class="stack" novalidate>
+    <input type="hidden" name="student_id" value="{{ form.v("student_id") }}">
+    <input type="hidden" name="from_group_id" value="{{ form.v("from_group_id") }}">
+    {% call inputs::select("to_group_id", tr.t("groups-transfer-to"), to_groups, form.v("to_group_id"), "", form.e("to_group_id"), true) %}{% endcall %}
+    {% call dates::date("effective_on", tr.t("groups-transfer-date"), date_cfg, form.v("effective_on"), false, "", tr.t("groups-transfer-date-help"), form.e("effective_on"), true) %}{% endcall %}
+    {% call inputs::field("reason", tr.t("field-reason-required"), "text", form.v("reason"), tr.t("sched-reason-hint"), form.e("reason"), true) %}{% endcall %}
+    {% if over.is_some() || !form.e("capacity_override_reason").is_empty() %}
+    {% call inputs::field("capacity_override_reason", tr.t("groups-override-reason"), "text", form.v("capacity_override_reason"), "", form.e("capacity_override_reason"), true) %}{% endcall %}
+    {% endif %}
+    {% call actions::button(tr.t("groups-transfer-button"), "primary", "submit") %}{% endcall %}
+  </form>
+</section>
+{% endblock %}

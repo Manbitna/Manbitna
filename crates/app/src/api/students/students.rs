@@ -284,7 +284,7 @@ pub async fn detail_json(req: &db::context::Request<'_>, loaded: &Loaded, warnin
             None => json!({ "membership_id": null, "status": "none" }),
         };
     }
-    out["groups"] = groups_json(r.student_id).await?;
+    out["groups"] = groups_json(req, r.student_id).await?;
     if !warnings.is_empty() {
         out["warnings"] = json!(warnings);
     }
@@ -292,8 +292,8 @@ pub async fn detail_json(req: &db::context::Request<'_>, loaded: &Loaded, warnin
 }
 
 /// The groups of a student (openapi `GroupEnrolmentSummary`), from feature 003 through the port.
-pub async fn groups_json(student_id: Uuid) -> db::Result<Value> {
-    let groups = crate::Enrolments::default().list_for_student(student_id).await.map_err(|e| db::Error::Data(e.to_string()))?;
+pub async fn groups_json(req: &db::context::Request<'_>, student_id: Uuid) -> db::Result<Value> {
+    let groups = crate::Enrolments::new(req).list_for_student(student_id).await.map_err(|e| db::Error::Data(e.to_string()))?;
     Ok(json!(
         groups
             .iter()

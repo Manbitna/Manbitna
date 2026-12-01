@@ -265,10 +265,15 @@ async fn show(
         return Ok(no_store(response));
     }
     let r = &loaded.record;
-    let tabs = vec![
+    let mut tabs = vec![
         Tab { label: tr.t("students-tab-overview"), href: format!("{record_href}?tab=overview"), selected: tab == "overview", badge: String::new() },
         Tab { label: tr.t("students-tab-guardians"), href: format!("{record_href}?tab=guardians"), selected: tab == "guardians", badge: String::new() },
     ];
+    // The group history is feature 003's page (`office/students/{id}/groups`), for the office.
+    if crate::page::may(actor, domain::Action::ViewGroups) {
+        let href = format!("/s/{}/{}/office/students/{}/groups", actor.school.slug, actor.role.as_str(), r.student_id);
+        tabs.push(Tab { label: tr.t("students-tab-groups"), href, selected: false, badge: String::new() });
+    }
     let page = RecordPage {
         layout,
         tr,

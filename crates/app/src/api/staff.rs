@@ -110,7 +110,7 @@ fn contact_json(e164: &str, verified: bool, actor: &Actor) -> Value {
 // Plumbing
 
 /// A refusal as the contract's problem: `validation_failed` with a message per field, or the code.
-fn problem_of(refused: Refused, tr: Translator, auth: &Auth) -> Problem {
+pub(crate) fn problem_of(refused: Refused, tr: Translator, auth: &Auth) -> Problem {
     match refused {
         Refused::NotFound => Problem::new(ProblemCode::NotFound, Surface::Api, tr),
         Refused::Internal(cause) => auth.internal(cause),
@@ -131,7 +131,7 @@ fn problem_of(refused: Refused, tr: Translator, auth: &Auth) -> Problem {
     }
 }
 
-fn allow(auth: &Auth, req: &Request<'_>, action: Action) -> Result<(), Problem> {
+pub(crate) fn allow(auth: &Auth, req: &Request<'_>, action: Action) -> Result<(), Problem> {
     if may(&req.actor, action) { Ok(()) } else { Err(auth.problem(ProblemCode::Forbidden)) }
 }
 
@@ -162,11 +162,11 @@ async fn detail_after(req: &Request<'_>, auth: &Auth, id: Uuid) -> Result<Value,
 }
 
 /// A body field that is a string, or absent.
-fn text(body: &Map<String, Value>, key: &str) -> Option<String> {
+pub(crate) fn text(body: &Map<String, Value>, key: &str) -> Option<String> {
     body.get(key).and_then(Value::as_str).map(str::to_string)
 }
 
-fn object(headers: &axum::http::HeaderMap, body: &[u8]) -> Result<Map<String, Value>, Problem> {
+pub(crate) fn object(headers: &axum::http::HeaderMap, body: &[u8]) -> Result<Map<String, Value>, Problem> {
     match read_json::<Value>(headers, body)? {
         Value::Object(map) => Ok(map),
         _ => Err(crate::api::problem(ProblemCode::ValidationFailed, headers)),

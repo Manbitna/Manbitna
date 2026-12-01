@@ -55,8 +55,9 @@ pub trait EnrolmentPort {
     ) -> Result<(), PortError>;
 }
 
-/// The enrolment port until feature 003 exists: a student has no enrolments, and ending them is
-/// a no-op.
+/// A no-op enrolment port: a student has no enrolments, and ending them does nothing. The application
+/// no longer uses it (`app::Enrolments` is 003's `db::groups::Enrolments`); it stays for tests of the
+/// callers that need a port with nothing behind it.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct NoEnrolments;
 

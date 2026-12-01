@@ -9,6 +9,7 @@
 //! | `guardian_can_see_charges` | such a link is the payer's **or** has `can_see_charges` |
 //! | `guardian_receives_attendance` | such a link has `receives_attendance` |
 //! | `student_owns_record` | the student's own person |
+//! | `teacher_reaches_group`, `teacher_reaches_student` | feature 003's teaching-assignment reach, in `super::teacher` |
 //!
 //! The data queries [`guardian_children`], [`guardians_of`] and [`payers_of`] are not trait
 //! methods: they belong to the db layer, and 003, 004, 005 and 006 call them through the re-export
@@ -93,6 +94,15 @@ impl<C: GenericClient> RelationshipProvider for Family<'_, C> {
             )
             .await;
         rows.ok().and_then(|r| r.first().map(|row| row.get::<_, bool>(0))).unwrap_or(false)
+    }
+
+    // The teacher side (feature 003, `super::teacher`): assignment reach at the date asked.
+    async fn teacher_reaches_group(&self, person_id: Uuid, group_id: Uuid, on: NaiveDate) -> bool {
+        super::teacher::reaches_group(self.tx, person_id, group_id, on).await
+    }
+
+    async fn teacher_reaches_student(&self, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> bool {
+        super::teacher::reaches_student(self.tx, person_id, student_id, on).await
     }
 }
 

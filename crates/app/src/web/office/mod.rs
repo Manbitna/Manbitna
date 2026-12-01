@@ -3,17 +3,18 @@
 //! the staff directory, groups and rosters, the timetable editor and the one-off changes.
 //!
 //! The submodules `calendar`, `staff`, `groups`, `timetable` and `changes` are declared here by the
-//! tasks of their user stories, each with its templates in `crates/app/templates/office/`. Until
-//! then the module has no routes.
+//! tasks of their user stories, each with its templates in `crates/app/templates/office/`; `calendar`
+//! (US1), `staff` (US2) and `groups` (US3) exist, `timetable` and `changes` follow with their stories.
 
 use axum::Router;
 
 use crate::Config;
 
 pub mod calendar;
+pub mod groups;
 pub mod staff;
 
 /// The routes of the office pages, mounted by [`super::routes`].
 pub fn routes() -> Router<Config> {
-    Router::new().merge(calendar::routes()).merge(staff::routes())
+    Router::new().merge(calendar::routes()).merge(staff::routes()).merge(groups::routes())
 }

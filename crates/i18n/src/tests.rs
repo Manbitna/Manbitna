@@ -143,6 +143,9 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         // The student directory and the call sheet (feature 002 US2).
         .str("relationship", "الأم")
         .str("q", "أمين")
+        // Groups and memberships (feature 003 US3).
+        .num("capacity", 10)
+        .str("group", "الأولى أ")
         .gender(Gender::Female);
     for lang in Lang::ALL {
         for id in Catalog::message_ids(lang) {

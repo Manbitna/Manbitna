@@ -5,7 +5,7 @@
 //!
 //! The database suites skip without `DATABASE_URL_OWNER` unless `MANBITNA_REQUIRE_DB=1`.
 
-use access_tests::reach::give_reach;
+use access_tests::reach::{clear_fixture_reach, give_reach};
 
 use std::sync::Arc;
 
@@ -337,6 +337,7 @@ async fn a_number_finds_the_children_for_the_grant_and_a_filter_lists_archived_a
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_teacher_lists_only_the_students_in_reach_and_the_roles_without_a_directory_are_refused() {
     let Some(site) = site().await else { return };
+    clear_fixture_reach(&site.db.owner, ids::SIDR).await;
     let teacher = site.cookie_for(sids::MEMBERSHIP_SIDR_TEACHER2).await;
     // No assignment yet: an empty directory in Arabic, and no work lists for the office.
     let empty = site.get(SIDR_TEACHER, &teacher).await;
@@ -465,6 +466,7 @@ async fn without_contact_visibility_the_record_has_no_number_no_email_and_no_cal
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_teachers_contact_data_needs_the_grant_and_the_reach_and_the_record_is_refused_outside_it() {
     let Some(site) = site().await else { return };
+    clear_fixture_reach(&site.db.owner, ids::SIDR).await;
     let teacher_id = sids::MEMBERSHIP_SIDR_TEACHER2;
     let teacher = site.cookie_for(teacher_id).await;
     let record = format!("{SIDR_TEACHER}/{}", sids::STUDENT_AMINE);
@@ -569,6 +571,7 @@ async fn the_api_searches_pages_and_never_returns_a_number_or_a_null_contact() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_api_record_has_no_contact_key_without_the_grant_and_a_teacher_needs_reach() {
     let Some(site) = site().await else { return };
+    clear_fixture_reach(&site.db.owner, ids::SIDR).await;
     let yusuf_m = plain_admin(&site).await;
     let get = |m: Uuid, s: Uuid| format!("/api/v1/m/{m}/students/{s}");
     let yusuf = site.token_for(yusuf_m).await;

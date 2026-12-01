@@ -1,0 +1,23 @@
+{% extends "layouts/app.html" %}
+{# The roster of one of the teacher's groups, as of today (feature 003 US3 T059; web-routes.md "Teacher
+   pages"; FR-008, FR-021): names only, no number, no guardian. Reach is asked of the database on every
+   request, so an assignment that ended removes this page the same day. #}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+<section class="stack" aria-labelledby="facts-h">
+  <h2 class="t-heading visually-hidden" id="facts-h">{{ title }}</h2>
+  {{ content::details(facts) }}
+</section>
+<section class="stack" aria-labelledby="roster-h" data-testid="teacher-roster">
+  <h2 class="t-heading" id="roster-h">{{ tr.t("groups-roster-title") }}</h2>
+  <p class="t-small" data-testid="roster-count">{{ count }}</p>
+  <p class="t-small">{{ tr.t("groups-teacher-roster-help") }}</p>
+  {% if names.is_empty() %}{{ fb::empty(tr.t("sched-empty-roster"), "", "", "", "users") }}{% endif %}
+  <ul class="sched-rows">
+    {% for n in names %}<li class="sched-row" data-testid="roster-row"><span class="row-primary">{{ n }}</span></li>{% endfor %}
+  </ul>
+</section>
+{% endblock %}
