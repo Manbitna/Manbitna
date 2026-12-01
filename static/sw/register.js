@@ -8,8 +8,8 @@ self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(SHELL_CACHE).then((c) => c.addAll(SHELL_URLS).catch(() => {})).then(() => self.skipWaiting()));
 });
 
-self.addEventListener('activate', (e) => {
-  e.waitUntil(evictExpired().then(() => self.clients.claim()));
+self.addEventListener('activate', () => {
+  evictExpired().catch(() => {});
 });
 
 async function evictExpired() {
