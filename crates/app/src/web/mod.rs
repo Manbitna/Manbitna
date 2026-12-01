@@ -31,6 +31,7 @@ pub mod ops;
 pub mod logos;
 pub mod students;
 pub mod teacher;
+pub mod well_known;
 
 /// The routes of every page of feature 001.
 pub fn routes() -> Router<Config> {
@@ -43,6 +44,7 @@ pub fn routes() -> Router<Config> {
         .merge(invitations::routes())
         .merge(ops::routes())
         .merge(logos::routes())
+        .merge(well_known::routes())
         .merge(home::routes())
         .merge(admin::routes())
         .merge(students::routes())

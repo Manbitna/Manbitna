@@ -117,7 +117,7 @@ test('the status page refuses a future date and a missing reason with a message'
   await expect(page.locator('.student-header-meta')).toContainText('مسجَّلة');
 });
 
-test('the Groups tab lists the memberships through 003 with its transfer link', async ({ page }) => {
+test('the Groups tab lists the memberships through 003 with its transfer link', async ({ page }, info) => {
   await page.context().addCookies(desk);
   await page.goto(`${BASE}/${AMINE}`);
   await page.getByRole('tab', { name: 'المجموعات' }).click();
@@ -127,8 +127,9 @@ test('the Groups tab lists the memberships through 003 with its transfer link', 
   await expect(page.locator('[data-testid="groups-full-link"]')).toBeVisible();
   await noHorizontalScroll(page);
   // A student with no group gets the empty state.
-  const stamp = `${Date.now() % 100000}`;
-  const record = await enrol(page, `لجين بلا مجموعة ${stamp}`, '2013-10-10');
+  const isPhone = info.project.name === 'phone';
+  const stamp = `${isPhone ? 'هاتف' : 'سطح'}${Date.now() % 100000}`;
+  const record = await enrol(page, `لجين بلا مجموعة ${stamp}`, isPhone ? '2013-10-11' : '2013-10-10');
   await page.goto(`${record}?tab=groups`);
   await expect(page.locator('main')).toContainText('لم يُضف هذا الطالب إلى أي مجموعة بعد');
 });
