@@ -336,6 +336,12 @@ impl TestDb {
         })
     }
 
+    /// The `manbitna_app` connection configuration for this test database (used by budget tests
+    /// that count PostgreSQL wire statements through a local proxy).
+    pub fn app_config(&self) -> Config {
+        self.app_config.clone()
+    }
+
     /// A new connection as the owner.
     pub async fn owner_connection(&self) -> Client {
         migrate::connect_config(&self.owner_config).await.expect("owner connection")

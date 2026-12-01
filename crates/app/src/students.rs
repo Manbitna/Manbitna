@@ -219,9 +219,9 @@ fn blank_to_none(text: &str) -> Option<&str> {
     Some(text.trim()).filter(|t| !t.is_empty())
 }
 
-/// The school-local date of the request.
+/// The school-local date of the request, read once by `app.begin_request`.
 pub async fn today(req: &Request<'_>) -> db::Result<NaiveDate> {
-    db::students::school_today(&req.tx, &req.actor.school.timezone).await
+    Ok(req.actor.school.today)
 }
 
 /// A guardian section checked and turned into what `db` takes. `Err` carries field messages.
@@ -649,6 +649,7 @@ pub struct Perms {
 pub struct Loaded {
     pub record: Record,
     pub guardians: Vec<GuardianLinkView>,
+    pub scheduled: Vec<db::relationships::ScheduledLinkChange>,
     pub perms: Perms,
     pub today: NaiveDate,
 }
@@ -662,6 +663,20 @@ pub enum LoadError {
     Forbidden,
 }
 
+/// Reach fact read once inside `db::students::get_bundle` so `domain::can_with` evaluates every
+/// field tier without extra database round trips.
+struct ReachSnapshot {
+    person_id: Uuid,
+    student_id: Uuid,
+    in_reach: bool,
+}
+
+impl domain::RelationshipProvider for ReachSnapshot {
+    async fn teacher_reaches_student(&self, person_id: Uuid, student_id: Uuid, _on: NaiveDate) -> bool {
+        self.in_reach && person_id == self.person_id && student_id == self.student_id
+    }
+}
+
 /// Loads a student for the caller: 404 for an unknown or another school's id, 403 outside reach,
 /// and the fields the matrix allows. Reads only (no audit event, research R6).
 pub async fn load(req: &Request<'_>, student_id: Uuid) -> db::Result<Result<Loaded, LoadError>> {
@@ -672,10 +687,20 @@ pub async fn load(req: &Request<'_>, student_id: Uuid) -> db::Result<Result<Load
         return Ok(Err(LoadError::Forbidden));
     }
     let today = today(req).await?;
-    let Some(record) = db::students::get(&req.tx, student_id).await? else {
+    let write = may(actor, Action::WriteStudents);
+    let Some(bundle) = db::students::get_bundle(
+        &req.tx,
+        student_id,
+        today,
+        true,
+        write,
+        actor.role == Role::Teacher,
+    )
+    .await?
+    else {
         return Ok(Err(LoadError::NotFound));
     };
-    let provider = ReachProvider::new(&req.tx);
+    let provider = ReachSnapshot { person_id: actor.person_id, student_id, in_reach: bundle.teacher_in_reach };
     let subject = domain::Actor::Member(member(actor));
     let resource = Resource::Student { school_id: actor.school_id, student_id };
     let can = |action: Action| {
@@ -688,7 +713,7 @@ pub async fn load(req: &Request<'_>, student_id: Uuid) -> db::Result<Result<Load
         return Ok(Err(LoadError::Forbidden));
     }
     let perms = Perms {
-        write: may(actor, Action::WriteStudents),
+        write,
         birth_sex: can(Action::ViewStudentBirthSex).await,
         guardian_names: can(Action::ViewGuardianNames).await,
         flags: can(Action::ViewLinkFlags).await,
@@ -696,11 +721,7 @@ pub async fn load(req: &Request<'_>, student_id: Uuid) -> db::Result<Result<Load
         change_number: may(actor, Action::ChangeContactNumber),
         role: actor.role,
     };
-    let mut guardians = if perms.guardian_names {
-        db::relationships::guardians_of(&req.tx, student_id, today).await?
-    } else {
-        Vec::new()
-    };
+    let mut guardians = if perms.guardian_names { bundle.guardians } else { Vec::new() };
     // A finance officer sees the payers only; nobody sees contact data without the policy's yes.
     if actor.role == Role::FinanceOfficer {
         guardians.retain(|g| g.is_payer);
@@ -710,7 +731,8 @@ pub async fn load(req: &Request<'_>, student_id: Uuid) -> db::Result<Result<Load
             g.contact = None;
         }
     }
-    Ok(Ok(Loaded { record, guardians, perms, today }))
+    let scheduled = if perms.flags && perms.write { bundle.scheduled } else { Vec::new() };
+    Ok(Ok(Loaded { record: bundle.record, guardians, scheduled, perms, today }))
 }
 
 /// The relationships of a staff request: the family side of 002 and a teacher's reach through

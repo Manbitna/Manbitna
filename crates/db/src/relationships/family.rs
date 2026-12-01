@@ -466,6 +466,86 @@ pub async fn guardian_links_of(tx: &impl GenericClient, guardian_id: Uuid, on: N
         .collect()
 }
 
+/// One linked child's profile read in a single SQL statement (plan.md Performance Goals: child
+/// profile = 4 statements including BEGIN, begin_request and COMMIT). Returns `None` unless the
+/// guardian person has a link to the student current on `on`.
+#[derive(Clone, Debug)]
+pub struct ChildProfileRow {
+    pub record: crate::students::Record,
+    pub link: LinkedChild,
+    pub can_see_charges: bool,
+    pub receives_attendance: bool,
+    pub groups: serde_json::Value,
+}
+
+/// Reads the child's record, the guardian's current link flags and the child's group enrolments in
+/// one statement, guarded by the active guardian link on `on`.
+pub async fn child_profile(tx: &impl GenericClient, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> Result<Option<ChildProfileRow>> {
+    let sql = format!(
+        "SELECT s.id, s.person_id, s.school_number, p.name_ar, p.name_latin, s.sex::text, s.date_of_birth, \
+                s.adult_learner, s.status::text, s.status_since, s.created_at, \
+                l.relationship::text, l.is_payer, l.can_see_charges, l.receives_attendance, \
+                coalesce(( \
+                    SELECT jsonb_agg(jsonb_build_object( \
+                        'id', e.id, 'group_id', e.group_id, 'group_label', gr.label, \
+                        'programme_name', pr.name, 'starts_on', e.starts_on, \
+                        'ends_on', e.ends_on, 'ended_reason', e.ended_reason \
+                    ) ORDER BY e.starts_on DESC, gr.label, e.id) \
+                    FROM public.group_enrolments e \
+                    JOIN public.groups gr ON gr.school_id = e.school_id AND gr.id = e.group_id \
+                    JOIN public.programmes pr ON pr.school_id = gr.school_id AND pr.id = gr.programme_id \
+                    WHERE e.school_id = s.school_id AND e.student_id = s.id \
+                ), '[]'::jsonb) \
+           FROM public.guardian_links l \
+           JOIN public.guardians g ON g.school_id = l.school_id AND g.id = l.guardian_id \
+           JOIN public.students s ON s.school_id = l.school_id AND s.id = l.student_id \
+           JOIN public.persons p ON p.school_id = s.school_id AND p.id = s.person_id \
+          WHERE l.school_id = (SELECT app.current_school_id()) \
+            AND g.person_id = $1 AND l.student_id = $2 AND {} \
+          ORDER BY l.priority, l.starts_on, l.id LIMIT 1",
+        current_on!("$3")
+    );
+    let rows = tx.query_typed(&sql, &[(&person_id, Type::UUID), (&student_id, Type::UUID), (&on, Type::DATE)]).await?;
+    let Some(r) = rows.first() else { return Ok(None) };
+    let sex_text: String = r.try_get(5)?;
+    let status_text: String = r.try_get(8)?;
+    let sex = domain::students::Sex::parse(&sex_text).ok_or_else(|| crate::Error::Data(format!("unknown sex `{sex_text}`")))?;
+    let status = domain::students::StudentStatus::parse(&status_text).ok_or_else(|| crate::Error::Data(format!("unknown status `{status_text}`")))?;
+    let name_ar: Option<String> = r.try_get(3)?;
+    let name_latin: Option<String> = r.try_get(4)?;
+    let is_payer: bool = r.try_get(12)?;
+    let record = crate::students::Record {
+        student_id: r.try_get(0)?,
+        person_id: r.try_get(1)?,
+        school_number: r.try_get(2)?,
+        name_ar: name_ar.clone(),
+        name_latin: name_latin.clone(),
+        sex,
+        date_of_birth: r.try_get(6)?,
+        adult_learner: r.try_get(7)?,
+        status,
+        status_since: r.try_get(9)?,
+        created_at: r.try_get(10)?,
+        account: None,
+    };
+    let link = LinkedChild {
+        student_id: record.student_id,
+        name_ar,
+        name_latin,
+        status: status_text,
+        sex,
+        relationship: r.try_get(11)?,
+        is_payer,
+    };
+    Ok(Some(ChildProfileRow {
+        record,
+        link,
+        can_see_charges: r.try_get(13)?,
+        receives_attendance: r.try_get(14)?,
+        groups: r.try_get(15)?,
+    }))
+}
+
 /// The student record that belongs to a person, for a student's own home (feature 001 T060). The
 /// caller still asks the policy (`student_owns_record`) before it shows anything. `None` for a
 /// person who has no student record in the school.

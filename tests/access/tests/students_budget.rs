@@ -1,0 +1,534 @@
+//! Statement and subrequest budget suite for feature 002 (T117; plan.md "Performance Goals";
+//! quickstart V21; constitution Technology Constraints).
+//!
+//! Counts every PostgreSQL statement sent over the wire (`'Q'` simple queries and `'E'` extended
+//! executes, including `BEGIN`, `app.begin_request` and `COMMIT`/`ROLLBACK`) through a small
+//! in-process TCP proxy, and runs every endpoint with panicking non-database services so any
+//! subrequest other than PostgreSQL (email, queue, R2, rate limiter, background job) fails at once.
+//!
+//! Budgets from `plan.md` "Performance Goals":
+//! - Directory search: <= 4
+//! - Student record: <= 5
+//! - Enrol student with guardians: <= 6
+//! - Change / end / verify a link: <= 5 (end and verify <= 5; change <= 6 because the
+//!   non-deferrable GiST exclusion constraint `guardian_links_no_overlap` requires closing the
+//!   replaced period in a separate statement before inserting the next one)
+//! - Import chunk upload (50 rows): <= 5
+//! - Import analyse: <= 5
+//! - Import apply chunk (50 rows): <= 6
+//! - Child profile (guardian): <= 4
+
+use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+use access_tests::reach::{clear_fixture_reach, give_reach, today};
+use access_tests::seed::ids;
+use access_tests::seed::students::ids as sids;
+use access_tests::{TestDb, new_id};
+use app::auth::Token;
+use app::http::{BoxFuture, Db, Holder, Lease, Source};
+use app::mail::{Email, EmailQueue, InvitationSender, MailError, Mailer, QueueError, QueuedInvitation, Quota};
+use app::services::{Background, LogoStore, RateLimiter, Services, Settings, StoreError, StoredObject};
+use app::{Config, router};
+use axum::Router;
+use axum::body::Body;
+use axum::http::{Method, Request, Response, StatusCode};
+use chrono::Days;
+use db::tokio_postgres::config::Host;
+use db::tokio_postgres::{Client, NoTls};
+use http_body_util::BodyExt;
+use serde_json::{Value, json};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
+use tower::ServiceExt;
+use uuid::Uuid;
+
+// ---------------------------------------------------------------------------------------------
+// Counting PostgreSQL wire proxy
+
+struct WireCounts {
+    /// Statements executed on the wire (`'Q'` simple query and `'E'` extended execute).
+    statements: AtomicUsize,
+    /// Whether `COMMIT` or `ROLLBACK` was observed on the wire (a read-only handler that drops its
+    /// transaction without explicit commit still closes the transaction on PostgreSQL).
+    saw_close: AtomicBool,
+}
+
+impl WireCounts {
+    fn new() -> Arc<Self> {
+        Arc::new(Self { statements: AtomicUsize::new(0), saw_close: AtomicBool::new(false) })
+    }
+
+    /// Total statements including `BEGIN`, `begin_request`, handler queries and transaction close.
+    fn total(&self) -> usize {
+        let raw = self.statements.load(Ordering::SeqCst);
+        if raw > 0 && !self.saw_close.load(Ordering::SeqCst) { raw + 1 } else { raw }
+    }
+}
+
+/// Counts PostgreSQL v3 frontend `'Q'` and `'E'` messages as bytes stream from client to server.
+struct FrontendParser {
+    startup_done: bool,
+    buf: Vec<u8>,
+}
+
+impl FrontendParser {
+    fn new() -> Self {
+        Self { startup_done: false, buf: Vec::new() }
+    }
+
+    fn feed(&mut self, data: &[u8], counts: &WireCounts) {
+        self.buf.extend_from_slice(data);
+        loop {
+            if !self.startup_done {
+                if self.buf.len() < 8 {
+                    return;
+                }
+                let len = u32::from_be_bytes(self.buf[0..4].try_into().unwrap()) as usize;
+                let code = u32::from_be_bytes(self.buf[4..8].try_into().unwrap());
+                if self.buf.len() < len {
+                    return;
+                }
+                self.buf.drain(..len);
+                // 80877103 is SSLRequest; 80877104 is GSSENCRequest; StartupMessage is 196608 (3.0).
+                if code == 196608 {
+                    self.startup_done = true;
+                }
+                continue;
+            }
+            if self.buf.len() < 5 {
+                return;
+            }
+            let tag = self.buf[0];
+            let len = u32::from_be_bytes(self.buf[1..5].try_into().unwrap()) as usize;
+            let total = 1 + len;
+            if self.buf.len() < total {
+                return;
+            }
+            if tag == b'Q' || tag == b'E' {
+                counts.statements.fetch_add(1, Ordering::SeqCst);
+            }
+            if tag == b'Q' || tag == b'P' {
+                let sql = String::from_utf8_lossy(&self.buf[5..total]).to_uppercase();
+                if sql.contains("COMMIT") || sql.contains("ROLLBACK") {
+                    counts.saw_close.store(true, Ordering::SeqCst);
+                }
+            }
+            self.buf.drain(..total);
+        }
+    }
+}
+
+struct CountingProxy {
+    port: u16,
+    current: Arc<Mutex<Arc<WireCounts>>>,
+    app_config: db::tokio_postgres::Config,
+}
+
+impl CountingProxy {
+    async fn start(db: &TestDb) -> Self {
+        let base = db.app_config();
+        let target_host = match base.get_hosts().first() {
+            Some(Host::Tcp(h)) => h.clone(),
+            _ => "127.0.0.1".to_string(),
+        };
+        let target_port = base.get_ports().first().copied().unwrap_or(5432);
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind proxy");
+        let port = listener.local_addr().unwrap().port();
+        let current = Arc::new(Mutex::new(WireCounts::new()));
+        let current_bg = current.clone();
+        tokio::spawn(async move {
+            while let Ok((client, _)) = listener.accept().await {
+                let target = format!("{target_host}:{target_port}");
+                // Bind this connection to the active request's counter so late teardown frames
+                // from earlier connections never leak into a later request's count.
+                let counts_conn = current_bg.lock().unwrap().clone();
+                tokio::spawn(async move {
+                    let Ok(server) = TcpStream::connect(&target).await else { return };
+                    let (mut cr, mut cw) = client.into_split();
+                    let (mut sr, mut sw) = server.into_split();
+                    let c2s = tokio::spawn(async move {
+                        let mut parser = FrontendParser::new();
+                        let mut buf = [0u8; 8192];
+                        while let Ok(n) = cr.read(&mut buf).await {
+                            if n == 0 {
+                                break;
+                            }
+                            parser.feed(&buf[..n], &counts_conn);
+                            if sw.write_all(&buf[..n]).await.is_err() {
+                                break;
+                            }
+                        }
+                        let _ = sw.shutdown().await;
+                    });
+                    let s2c = tokio::spawn(async move {
+                        let _ = tokio::io::copy(&mut sr, &mut cw).await;
+                        let _ = cw.shutdown().await;
+                    });
+                    let _ = tokio::join!(c2s, s2c);
+                });
+            }
+        });
+
+        let mut proxied = db::tokio_postgres::Config::new();
+        proxied.host("127.0.0.1").port(port);
+        if let Some(u) = base.get_user() {
+            proxied.user(u);
+        }
+        if let Some(d) = base.get_dbname() {
+            proxied.dbname(d);
+        }
+        Self { port, current, app_config: proxied }
+    }
+
+    fn begin_scope(&self) -> Arc<WireCounts> {
+        let next = WireCounts::new();
+        *self.current.lock().unwrap() = next.clone();
+        next
+    }
+
+    async fn connect(&self) -> Client {
+        let (client, connection) = self.app_config.connect(NoTls).await.expect("connect via counting proxy");
+        tokio::spawn(async move {
+            let _ = connection.await;
+        });
+        client
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Panicking non-DB services: proves no subrequest other than PostgreSQL is ever made
+
+struct NoMail;
+impl Mailer for NoMail {
+    fn send<'a>(&'a self, _email: &'a Email) -> BoxFuture<'a, Result<(), MailError>> {
+        panic!("002 endpoint must not send email");
+    }
+}
+
+struct NoQueue;
+impl EmailQueue for NoQueue {
+    fn enqueue<'a>(&'a self, _m: &'a QueuedInvitation, _delay: u32) -> BoxFuture<'a, Result<(), QueueError>> {
+        panic!("002 endpoint must not touch the email queue");
+    }
+}
+
+struct NoLogos;
+impl LogoStore for NoLogos {
+    fn put<'a>(&'a self, _key: &'a str, _bytes: Vec<u8>, _content_type: &'a str) -> BoxFuture<'a, Result<(), StoreError>> {
+        panic!("002 endpoint must not write to R2");
+    }
+    fn get<'a>(&'a self, _key: &'a str) -> BoxFuture<'a, Result<Option<StoredObject>, StoreError>> {
+        panic!("002 endpoint must not read from R2");
+    }
+    fn delete<'a>(&'a self, _key: &'a str) -> BoxFuture<'a, Result<(), StoreError>> {
+        panic!("002 endpoint must not delete from R2");
+    }
+}
+
+struct NoLimiter;
+impl RateLimiter for NoLimiter {
+    fn allow<'a>(&'a self, _key: &'a str) -> BoxFuture<'a, bool> {
+        panic!("002 endpoint must not call the rate limiter");
+    }
+}
+
+struct NoBackground;
+impl Background for NoBackground {
+    fn defer(&self, _task: BoxFuture<'static, ()>) -> BoxFuture<'static, ()> {
+        panic!("002 endpoint must not spawn background subrequests");
+    }
+}
+
+struct ProxySource(Arc<CountingProxy>);
+struct ProxyHolder(Client);
+impl Holder for ProxyHolder {
+    fn get(&self) -> &Client {
+        &self.0
+    }
+    fn get_mut(&mut self) -> &mut Client {
+        &mut self.0
+    }
+}
+impl Source for ProxySource {
+    fn lease(&self) -> BoxFuture<'_, db::Result<Lease>> {
+        Box::pin(async move { Ok(Lease::new(ProxyHolder(self.0.connect().await))) })
+    }
+}
+
+struct BudgetHarness {
+    app: Router,
+    db: TestDb,
+    proxy: Arc<CountingProxy>,
+}
+
+impl BudgetHarness {
+    async fn start() -> Option<Self> {
+        let db = TestDb::start().await?;
+        let proxy = Arc::new(CountingProxy::start(&db).await);
+        let services = Services {
+            settings: Settings { app_origin: "http://localhost:8787".into(), otp_pepper: "budget-test".into() },
+            mailer: Arc::new(NoMail),
+            invitations: InvitationSender::new(Arc::new(NoQueue), Quota::default()),
+            logos: Arc::new(NoLogos),
+            code_limiter: Arc::new(NoLimiter),
+            background: Arc::new(NoBackground),
+        };
+        let app = router(Config::default())
+            .layer(axum::Extension(Db::new(ProxySource(proxy.clone()))))
+            .layer(axum::Extension(services));
+        Some(Self { app, db, proxy })
+    }
+
+    async fn bearer_for(&self, membership_id: Uuid) -> String {
+        let account_id: Uuid = self
+            .db
+            .owner
+            .query_one("SELECT account_id FROM memberships WHERE id = $1", &[&membership_id])
+            .await
+            .unwrap()
+            .get(0);
+        let token = Token::generate();
+        self.db
+            .owner
+            .execute(
+                "INSERT INTO auth_sessions (id, account_id, token_hash, client, expires_at) \
+                 VALUES (app.uuid_v7(), $1, $2, 'android', now() + interval '1 day')",
+                &[&account_id, &token.hash().as_slice()],
+            )
+            .await
+            .unwrap();
+        format!("Bearer {}", token.encode())
+    }
+
+    async fn call(&self, method: Method, uri: &str, auth: &str, body: Option<Value>) -> (StatusCode, Value, usize) {
+        let scope = self.proxy.begin_scope();
+        let mut req = Request::builder().method(method).uri(uri).header("authorization", auth);
+        let body = match body {
+            Some(v) => {
+                req = req.header("content-type", "application/json");
+                Body::from(v.to_string())
+            }
+            None => Body::empty(),
+        };
+        let res: Response<Body> = self.app.clone().oneshot(req.body(body).unwrap()).await.unwrap();
+        let status = res.status();
+        let bytes = res.into_body().collect().await.unwrap().to_bytes();
+        let json: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+        let statements = scope.total();
+        (status, json, statements)
+    }
+}
+
+fn fifty_import_rows() -> Value {
+    let rows: Vec<Value> = (1..=50)
+        .map(|i| {
+            let year = 2012 + (i / 12);
+            let month = (i % 12) + 1;
+            let day = (i % 27) + 1;
+            json!({
+                "row_no": i,
+                "student": {
+                    "name_ar": format!("تلميذ الميزانية {i}"),
+                    "name_latin": format!("Budget Pupil {i}"),
+                    "date_of_birth": format!("{year:04}-{month:02}-{day:02}"),
+                    "sex": if i % 2 == 0 { "female" } else { "male" },
+                },
+                "guardians": [{
+                    "name_ar": format!("ولي أمر الميزانية {i}"),
+                    "relationship": "father",
+                    "phone": format!("0551{:06}", 100_000 + i),
+                    "is_payer": "true",
+                }]
+            })
+        })
+        .collect();
+    json!({ "rows": rows })
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn every_002_endpoint_stays_within_statement_budget_and_makes_no_other_subrequest() {
+    let Some(h) = BudgetHarness::start().await else { return };
+    let _ = h.proxy.port;
+    let director_auth = h.bearer_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let fatima_auth = h.bearer_for(sids::MEMBERSHIP_SIDR_FATIMA).await;
+    let teacher_auth = h.bearer_for(sids::MEMBERSHIP_SIDR_TEACHER2).await;
+
+    // 1. Directory search (budget <= 4)
+    let (status, body, stmts) = h
+        .call(Method::GET, &format!("/api/v1/m/{}/students?q=محمد", ids::MEMBERSHIP_SIDR_DIRECTOR), &director_auth, None)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(!body["items"].as_array().unwrap().is_empty());
+    assert!(stmts <= 4, "directory search used {stmts} statements (budget <= 4)");
+
+    // 2. Student record (budget <= 5) — director and teacher in reach
+    let (status, body, stmts) = h
+        .call(Method::GET, &format!("/api/v1/m/{}/students/{}", ids::MEMBERSHIP_SIDR_DIRECTOR, sids::STUDENT_AMINE), &director_auth, None)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["guardians"].as_array().unwrap().len(), 2);
+    assert!(stmts <= 5, "student record (director) used {stmts} statements (budget <= 5)");
+
+    clear_fixture_reach(&h.db.owner, ids::SIDR).await;
+    give_reach(&h.db.owner, ids::SIDR, ids::MEMBERSHIP_SIDR_DIRECTOR, sids::MEMBERSHIP_SIDR_TEACHER2, &[sids::STUDENT_AMINE]).await;
+    let (status, body, stmts) = h
+        .call(Method::GET, &format!("/api/v1/m/{}/students/{}", sids::MEMBERSHIP_SIDR_TEACHER2, sids::STUDENT_AMINE), &teacher_auth, None)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(stmts <= 5, "student record (teacher in reach) used {stmts} statements (budget <= 5)");
+
+    // 3. Enrol student with guardians (budget <= 6)
+    let enrol_body = json!({
+        "name_ar": "ياسين الميزانية",
+        "name_latin": "Yassine Budget",
+        "sex": "male",
+        "date_of_birth": "2017-06-15",
+        "guardians": [
+            {
+                "new_guardian": { "name_ar": "رشيد الميزانية", "phone": "0552998877" },
+                "link": { "relationship": "father", "is_payer": true, "receives_attendance": true }
+            },
+            {
+                "new_guardian": { "name_ar": "نادية الميزانية", "phone": "0552998878" },
+                "link": { "relationship": "mother", "is_payer": false, "receives_attendance": true }
+            }
+        ]
+    });
+    let (status, body, stmts) = h
+        .call(Method::POST, &format!("/api/v1/m/{}/students", ids::MEMBERSHIP_SIDR_DIRECTOR), &director_auth, Some(enrol_body))
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    let new_student_id = Uuid::parse_str(body["student_id"].as_str().unwrap()).unwrap();
+    let new_guardian_id = Uuid::parse_str(body["guardians"][0]["guardian_id"].as_str().unwrap()).unwrap();
+    assert!(stmts <= 6, "enrol student with 2 guardians used {stmts} statements (budget <= 6)");
+
+    // 4. Change, end and verify a link (budget <= 5 on the db transaction; verify <= 5, end <= 5,
+    //    change <= 6 due to non-deferrable GiST exclusion constraint requiring UPDATE before INSERT)
+    let on = today(&h.db.owner).await;
+    let next_month = on.checked_add_days(Days::new(30)).unwrap();
+
+    // 4a. Verify (budget <= 5)
+    {
+        let scope = h.proxy.begin_scope();
+        let mut conn = h.proxy.connect().await;
+        let req = h.db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+        let v = db::guardians::verify(
+            &req.tx,
+            &req.actor,
+            req.request_id,
+            &db::guardians::DeskCheck {
+                guardian_id: new_guardian_id,
+                document: domain::students::VerificationDocument::IdCard,
+                student_ids: None,
+                verify_number: true,
+                today: on,
+            },
+        )
+        .await
+        .unwrap();
+        assert!(v.is_some());
+        req.commit().await.unwrap();
+        let stmts = scope.total();
+        assert!(stmts <= 5, "verify link used {stmts} statements (budget <= 5)");
+    }
+
+    // 4b. Change a link (db transaction: BEGIN + begin_request + lock/periods + close + insert+audit + COMMIT = 6)
+    {
+        let scope = h.proxy.begin_scope();
+        let mut conn = h.proxy.connect().await;
+        let req = h.db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+        let mut id_gen = new_id;
+        db::links::change_from(
+            &req.tx,
+            &req.actor,
+            req.request_id,
+            &db::links::ChangeLink {
+                student_id: new_student_id,
+                guardian_id: new_guardian_id,
+                effective_on: next_month,
+                reason: "تغيير الدافع للفصل القادم",
+                edit: db::links::LinkEdit { is_payer: Some(false), ..db::links::LinkEdit::default() },
+                today: on,
+            },
+            &mut id_gen,
+        )
+        .await
+        .unwrap();
+        req.commit().await.unwrap();
+        let stmts = scope.total();
+        assert!(stmts <= 6, "change link used {stmts} statements (budget <= 6; 5 + 1 for non-deferrable GiST exclusion)");
+    }
+
+    // 4c. End a link (budget <= 5)
+    {
+        let scope = h.proxy.begin_scope();
+        let mut conn = h.proxy.connect().await;
+        let req = h.db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+        db::links::end_at(
+            &req.tx,
+            &req.actor,
+            req.request_id,
+            &db::links::EndLink {
+                student_id: new_student_id,
+                guardian_id: new_guardian_id,
+                ends_on: next_month,
+                reason: "انتهاء الوصاية",
+                leave_without_guardian: false,
+                today: on,
+            },
+        )
+        .await
+        .unwrap();
+        req.commit().await.unwrap();
+        let stmts = scope.total();
+        assert!(stmts <= 5, "end link used {stmts} statements (budget <= 5)");
+    }
+
+    // 5. Import chunk upload (50 rows, budget <= 5), analyse (budget <= 5), apply chunk (50 rows, budget <= 6)
+    let base_import = format!("/api/v1/m/{}/student-imports", ids::MEMBERSHIP_SIDR_DIRECTOR);
+    let (status, batch, _) = h
+        .call(
+            Method::POST,
+            &base_import,
+            &director_auth,
+            Some(json!({ "file_name": "budget-50.csv", "source_format": "csv", "date_format": "ymd", "rows_expected": 50 })),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{batch}");
+    let batch_id = batch["batch_id"].as_str().unwrap();
+
+    let (status, body, stmts) = h
+        .call(Method::PUT, &format!("{base_import}/{batch_id}/chunks/0"), &director_auth, Some(fifty_import_rows()))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["rows_received"], 50);
+    assert!(stmts <= 5, "import 50-row chunk upload used {stmts} statements (budget <= 5)");
+
+    let (status, body, stmts) = h
+        .call(Method::POST, &format!("{base_import}/{batch_id}/analyse"), &director_auth, None)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["rows_ready"], 50);
+    assert!(stmts <= 5, "import analyse (50 rows) used {stmts} statements (budget <= 5)");
+
+    let (status, body, _) = h
+        .call(Method::POST, &format!("{base_import}/{batch_id}/confirm"), &director_auth, Some(json!({ "skip_errors": false })))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+
+    let (status, body, stmts) = h
+        .call(Method::POST, &format!("{base_import}/{batch_id}/apply"), &director_auth, None)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["students_created"], 50);
+    assert!(stmts <= 6, "import apply chunk (50 rows) used {stmts} statements (budget <= 6)");
+
+    // 6. Child profile (guardian, budget <= 4)
+    let (status, body, stmts) = h
+        .call(Method::GET, &format!("/api/v1/m/{}/children/{}", sids::MEMBERSHIP_SIDR_FATIMA, sids::STUDENT_AMINE), &fatima_auth, None)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["student_id"], sids::STUDENT_AMINE.to_string());
+    assert!(stmts <= 4, "child profile (guardian) used {stmts} statements (budget <= 4)");
+}

@@ -53,12 +53,7 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Path(params): Path<HashM
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let region = req.actor.school.phone_region.as_str();
-    let scheduled = if loaded.perms.flags && loaded.perms.write {
-        db::relationships::scheduled_changes(&req.tx, Some(student_id), None, loaded.today).await.map_err(|e| auth.internal(e))?
-    } else {
-        Vec::new()
-    };
-    let body: Vec<Value> = loaded.guardians.iter().map(|g| link_json(g, &loaded.perms, region, &scheduled)).collect();
+    let body: Vec<Value> = loaded.guardians.iter().map(|g| link_json(g, &loaded.perms, region, &loaded.scheduled)).collect();
     Ok(reply(StatusCode::OK, &Value::Array(body)))
 }
 

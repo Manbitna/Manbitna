@@ -58,7 +58,8 @@ pub async fn current(tx: &impl GenericClient) -> Result<SchoolContext> {
             "SELECT slug, status::text, name_ar, name_latin, timezone, currency::text, currency_minor_units, \
                     weekend_days, digit_system::text, month_names::text, calendar_display::text, \
                     default_language, enabled_languages, attendance_mode::text, phone_region::text, \
-                    palette_id, typeface, logo_object_key, contact_phone, contact_email, contact_address \
+                    palette_id, typeface, logo_object_key, contact_phone, contact_email, contact_address, \
+                    (now() AT TIME ZONE timezone)::date \
                FROM schools",
             &[],
         )
@@ -70,6 +71,7 @@ pub async fn current(tx: &impl GenericClient) -> Result<SchoolContext> {
         name_ar: r.try_get(2)?,
         name_latin: r.try_get(3)?,
         timezone: r.try_get(4)?,
+        today: r.try_get(21)?,
         currency: r.try_get(5)?,
         currency_minor_units: r.try_get(6)?,
         weekend_days: r.try_get(7)?,

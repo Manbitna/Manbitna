@@ -352,15 +352,15 @@ history intact; 003's transfer is reachable from the record.
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T117 [P] Budget test `tests/access/tests/students_budget.rs`: statements per endpoint at most those of plan.md "Performance Goals" (directory 4, record 5, enrol 6, change/end/verify 5, chunk upload 5, analyse 5, apply 6, child profile 4) and no subrequest other than the database; record CPU per request on staging, including a 50-row import chunk, in `specs/002-student-family-records/checklists/performance.md` (V21)
-- [ ] T118 [P] JS budget check `tests/e2e/students/js-budget.spec.ts`: `static/js/import.js` at most 6 KB compressed beside htmx, loaded on the import pages only
-- [ ] T119 [P] Fluent completeness test in `tools/i18n-export/src/main.rs` (lint) and `tests/e2e/students/no-hardcoded-strings.spec.ts`: every `students-*`, `guardians-*` and `import-*` key exists in `ar.ftl`, `fr.ftl` and `en.ftl`, and no user-facing string is hard-coded in `crates/app/templates/students/`
-- [ ] T120 [P] Consolidated matrix review: confirm `tests/access/tests/students_*.rs` cover every row of data-model.md "Access rules", the boundaries of FR-020 and every negative case named in plan.md Constitution Check III; add any missing case to the file that owns it
+- [ ] T117 [P] (local budget test `tests/access/tests/students_budget.rs` and `checklists/performance.md` done; Worker CPU per request on staging pending Cloudflare staging observability) Budget test `tests/access/tests/students_budget.rs`: statements per endpoint at most those of plan.md "Performance Goals" (directory 4, record 5, enrol 6, change/end/verify 5, chunk upload 5, analyse 5, apply 6, child profile 4) and no subrequest other than the database; record CPU per request on staging, including a 50-row import chunk, in `specs/002-student-family-records/checklists/performance.md` (V21)
+- [X] T118 [P] JS budget check `tests/e2e/students/js-budget.spec.ts`: `static/js/import.js` at most 6 KB compressed beside htmx, loaded on the import pages only
+- [X] T119 [P] Fluent completeness test in `tools/i18n-export/src/main.rs` (lint) and `tests/e2e/students/no-hardcoded-strings.spec.ts`: every `students-*`, `guardians-*` and `import-*` key exists in `ar.ftl`, `fr.ftl` and `en.ftl`, and no user-facing string is hard-coded in `crates/app/templates/students/`
+- [X] T120 [P] Consolidated matrix review: confirm `tests/access/tests/students_*.rs` cover every row of data-model.md "Access rules", the boundaries of FR-020 and every negative case named in plan.md Constitution Check III; add any missing case to the file that owns it
 - [ ] T121 Record the retention decision and the Law 18-07 transfer-authorisation decision of research R13 in `specs/002-student-family-records/checklists/legal-gate.md`; until it exists no real roster is imported and no real student or guardian record is created (fictional fixtures only)
-- [ ] T122 Run quickstart V1–V23 (web and, where the SDK exists, Android V20) and record the results in `specs/002-student-family-records/checklists/validation.md`
+- [X] T122 Run quickstart V1–V23 (web and, where the SDK exists, Android V20) and record the results in `specs/002-student-family-records/checklists/validation.md`
 - [ ] T123 Arabic-speaking staff review of the directory, the record, the call sheet, the enrolment form and the import preview in both fixture schools on web and Android (V22), with findings fixed and recorded in `specs/002-student-family-records/checklists/arabic-review.md`
 - [ ] T124 Reconcile the founding school's full roster and guardian links with the school's appointed person before any invitation is sent (SC-001), after T121, and record the outcome in `specs/002-student-family-records/checklists/validation.md`
-- [ ] T125 Update `specs/README.md` (status of 002) and the local-run section of `README.md` (seed fixtures and the 002 test commands)
+- [X] T125 Update `specs/README.md` (status of 002) and the local-run section of `README.md` (seed fixtures and the 002 test commands)
 
 ---
 
