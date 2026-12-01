@@ -1,0 +1,41 @@
+{% extends "layouts/app.html" %}
+{# The sessions of a period (feature 003 US5 T100; web-routes.md "One-off changes"; FR-014): a day or week list with
+   its status chips (مجدولة · معدّلة · ملغاة), filters by group, teacher, room and status, and a "تعديل" link on each
+   session that can still change. A holiday or closure is a banner on its day. The link to the drafts waiting to
+   be published carries their count (#25). Office only. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/date.html" as dates %}
+{% import "components/actions.html" as actions %}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% import "schedule/_session_row.html" as sr %}
+{% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
+{% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
+
+<p class="stack" data-testid="changes-links">
+  <a class="link" data-testid="drafts-link" href="{{ changes_href }}">{{ tr.t("changes-drafts-link") }}{% if drafts_count > 0 %} <span data-testid="drafts-count">{{ content::badge(drafts_count_text, drafts_count_label) }}</span>{% endif %}</a>
+  <a class="link" data-testid="new-session-link" href="{{ new_href }}">{{ tr.t("changes-new-session") }}</a>
+</p>
+
+<section class="stack" aria-labelledby="sess-filter-h" data-testid="sessions-filter">
+  <h2 class="t-heading visually-hidden" id="sess-filter-h">{{ tr.t("sessions-filter") }}</h2>
+  <form method="get" action="{{ action }}" class="stack" novalidate>
+    {% call dates::date("from", tr.t("sessions-field-from"), date_cfg, from_value, true, to_value, tr.t("sessions-field-to-help"), "", false) %}{% endcall %}
+    {% call inputs::select("group", tr.t("sessions-field-group"), groups, group_value) %}{% endcall %}
+    {% call inputs::select("teacher", tr.t("sessions-field-teacher"), teachers, teacher_value) %}{% endcall %}
+    {% call inputs::select("room", tr.t("sessions-field-room"), rooms, room_value) %}{% endcall %}
+    {% call inputs::select("status", tr.t("sessions-field-status"), statuses, status_value) %}{% endcall %}
+    {% call actions::button(tr.t("sessions-filter-apply"), "secondary", "submit") %}{% endcall %}
+  </form>
+</section>
+
+<section class="stack" aria-labelledby="sess-list-h" data-testid="sessions-list">
+  <h2 class="t-heading visually-hidden" id="sess-list-h">{{ title }}</h2>
+  {% if days.is_empty() %}{{ fb::empty(tr.t("sched-empty-sessions"), "", "", "", "calendar") }}{% endif %}
+  {% call sr::days(days, tr.t("changes-change-session")) %}{% endcall %}
+</section>
+{% endblock %}

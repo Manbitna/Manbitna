@@ -1,0 +1,59 @@
+{% extends "layouts/app.html" %}
+{# Drafts to publish (feature 003 US5 T100; web-routes.md "One-off changes"; FR-013, FR-014): the drafted session
+   changes and the drafted holidays and closures, each with a checkbox, a discard action, and "معاينة ونشر" for the
+   ones ticked. Any mix is published together as one publication, on its own, without a timetable. Office only. #}
+{% import "components/actions.html" as actions %}
+{% import "components/choices.html" as choices %}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
+{% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
+
+{% if empty %}
+{{ fb::empty(tr.t("sched-empty-changes"), "", tr.t("changes-new-session"), new_href, "calendar") }}
+{% else %}
+<form method="get" action="{{ preview_action }}" class="stack" data-testid="changes-form">
+  {% if !changes.is_empty() %}
+  <section class="stack" aria-labelledby="chg-list-h" data-testid="session-changes">
+    <h2 class="t-heading" id="chg-list-h">{{ tr.t("changes-section-sessions") }}</h2>
+    <ul class="sched-rows">
+      {% for c in changes %}
+      <li class="sched-row" data-testid="change-row" data-kind="{{ c.kind }}">
+        {% call choices::checkbox("session_change_ids", c.label, false, false, false, "", c.id) %}{% endcall %}
+        <div class="sched-row-main">
+          <span class="row-secondary">{{ c.summary }}</span>
+          <span class="row-secondary">{{ c.reason }}</span>
+        </div>
+        {{ content::status("neutral", c.kind_label) }}
+        <button type="submit" class="btn" data-variant="secondary" formmethod="post" formaction="{{ c.discard_action }}" formnovalidate data-testid="change-discard">{{ tr.t("changes-discard") }}</button>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+  {% if !exceptions.is_empty() %}
+  <section class="stack" aria-labelledby="chg-exc-h" data-testid="exception-drafts">
+    <h2 class="t-heading" id="chg-exc-h">{{ tr.t("changes-section-exceptions") }}</h2>
+    <ul class="sched-rows">
+      {% for e in exceptions %}
+      <li class="sched-row" data-testid="exception-draft-row">
+        {% call choices::checkbox("calendar_exception_ids", e.label, false, false, false, "", e.id) %}{% endcall %}
+        <div class="sched-row-main">
+          <span class="row-secondary sched-range">{{ e.range }}</span>
+          <span class="row-secondary">{{ e.kind }} · {{ e.programme }}</span>
+        </div>
+        {{ content::status("neutral", e.status_label) }}
+      </li>
+      {% endfor %}
+    </ul>
+    <p><a class="link" href="{{ calendar_href }}">{{ tr.t("changes-exceptions-edit") }}</a></p>
+  </section>
+  {% endif %}
+  {% if can_publish %}{% call actions::button(tr.t("changes-preview-action"), "primary", "submit") %}{% endcall %}{% endif %}
+</form>
+{% endif %}
+<p><a class="link" href="{{ publications_href }}">{{ tr.t("publication-title") }}</a></p>
+{% endblock %}

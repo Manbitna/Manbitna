@@ -89,6 +89,8 @@ impl From<Refusal> for Failed {
             Refusal::UnknownReference(field) => one(field, "validation-choice-invalid"),
             Refusal::GroupArchived => one("group_id", "groups-error-archived"),
             Refusal::GroupTermOutside => one("group_id", "timetable-error-group-term"),
+            Refusal::SessionNotEditable => code(ProblemCode::SessionNotEditable, None),
+            Refusal::SessionHasMarks => code(ProblemCode::SessionHasMarks, None),
             Refusal::Db(e) => Failed::Refused(Refused::Internal(e.to_string())),
         }
     }

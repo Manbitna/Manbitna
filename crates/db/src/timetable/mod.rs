@@ -32,6 +32,7 @@ pub mod check;
 pub mod clone;
 pub mod free;
 pub mod preview;
+pub mod reads;
 pub mod publish;
 pub mod reconcile;
 pub mod slots;
@@ -94,6 +95,11 @@ pub enum Refusal {
     GroupArchived,
     /// The group's term does not overlap the version's dates.
     GroupTermOutside,
+    /// The session is taught, locked, started (for a room, time or teacher change) or no longer in the
+    /// status the change needs (`session_not_editable`, research R7).
+    SessionNotEditable,
+    /// The session has register marks (`session_has_marks`): it cannot be cancelled.
+    SessionHasMarks,
     /// The database failed.
     Db(Error),
 }

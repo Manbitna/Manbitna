@@ -11,7 +11,7 @@ use axum::response::Response;
 use axum::routing::get;
 use axum::{Extension, Router};
 use domain::Role;
-use i18n::Translator;
+use i18n::{Args, Translator};
 
 use crate::Config;
 use crate::auth::Auth;
@@ -20,7 +20,8 @@ use crate::http::{Db, Problem, ProblemCode};
 use crate::layout::Layout;
 use crate::page::{Shell, layout_for_actor, translator_for_actor};
 use crate::ui::HeaderAction;
-use crate::web::students::directory::{Row, row_of};
+use crate::web::students::directory::{Row as QueueRow, row_of};
+use crate::schedule::{self, Home, Row};
 use crate::web::{no_store, render, see_other};
 
 pub fn routes() -> Router<Config> {
@@ -39,6 +40,15 @@ pub struct Section {
     pub title: String,
     pub empty: String,
     pub icon: &'static str,
+    /// Filled by feature 003 (T115) for `next_session`, `todays_groups`, `timetable` and `todays_classes`:
+    /// a banner, summary lines, the featured session (the teacher's next) and the rows.
+    pub has_content: bool,
+    pub banner: Option<String>,
+    pub lines: Vec<String>,
+    pub featured: Option<Row>,
+    pub rows: Vec<Row>,
+    pub link_label: String,
+    pub link_href: String,
 }
 
 fn icon_of(id: &str) -> &'static str {
@@ -67,6 +77,13 @@ pub fn section_views(defs: &[SectionDef], tr: Translator) -> Vec<Section> {
             title: tr.t(d.title_key),
             empty: tr.t(d.empty_key),
             icon: icon_of(d.id),
+            has_content: false,
+            banner: None,
+            lines: Vec::new(),
+            featured: None,
+            rows: Vec::new(),
+            link_label: String::new(),
+            link_href: String::new(),
         })
         .collect()
 }
@@ -108,7 +125,7 @@ macro_rules! home_page {
             areas: Vec<AreaView>,
             no_access: String,
             /// The enrolment queue of an office home (feature 002 T061): empty for any other role.
-            queue: Vec<Row>,
+            queue: Vec<QueueRow>,
             /// Where the queue's heading goes (the directory); empty when there is none.
             queue_href: String,
         }
@@ -134,15 +151,18 @@ async fn home(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Prob
         .map_err(|e| auth.internal(e))?;
     // The enrolment queue (feature 002 T061): applicants and students needing attention, at most 20.
     let queued = crate::students::enrolment_queue(&request).await.map_err(|e| auth.internal(e))?;
+    // What the schedule adds to the home (feature 003 T115): the next session, today's groups, the timetable.
+    let schedule_home = schedule::home_data(&request).await.map_err(|e| auth.internal(e))?;
     request.commit().await.map_err(|e| auth.internal(e))?;
 
     let tr = translator_for_actor(&actor);
-    let queue: Vec<Row> = queued.iter().map(|h| row_of(h, tr, &actor, true)).collect();
+    let queue: Vec<QueueRow> = queued.iter().map(|h| row_of(h, tr, &actor, true)).collect();
     let queue_href = if queued.is_empty() { String::new() } else { format!("/s/{}/{}/students", actor.school.slug, actor.role.as_str()) };
     let headers = axum::http::HeaderMap::new();
     let shell = Shell::new(&actor, tr, &memberships);
     let layout = layout_for_actor(&actor, tr, tr.t("home-title"));
-    let sections = section_views(&sections(actor.role, &actor.permissions), tr);
+    let mut sections = section_views(&sections(actor.role, &actor.permissions), tr);
+    fill_schedule(&mut sections, &schedule_home, &actor, tr);
     let title = tr.t("home-title");
     let areas = area_views(&actor, tr);
     let no_access = tr.t("home-no-access");
@@ -193,4 +213,71 @@ async fn home(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Prob
         Role::Student | Role::Guardian => Err(auth.problem(ProblemCode::Internal)),
     }?;
     Ok(no_store(response))
+}
+
+/// Fills the schedule sections of a home (feature 003 T115): `next_session` (teacher), `todays_groups` (director),
+/// `timetable` (administrator) and `todays_classes` (student). The other sections are left as they are.
+pub fn fill_schedule(sections: &mut [Section], home: &Home, actor: &db::context::Actor, tr: Translator) {
+    let fmt = crate::render::SchoolFormat::new(&actor.school, tr);
+    let root = format!("/s/{}/{}", actor.school.slug, actor.role.as_str());
+    let office = format!("{root}/office");
+    for section in sections.iter_mut() {
+        match (section.id, home) {
+            ("next_session", Home::Teacher(views)) if !views.is_empty() => {
+                let rows: Vec<Row> = views.iter().map(|v| schedule::row(v, tr, &fmt, "")).collect();
+                let next = views.iter().position(|v| v.status != "cancelled");
+                section.has_content = true;
+                if let Some(i) = next {
+                    let when = fmt.date(views[i].date);
+                    section.lines.push(tr.t_args("schedule-next-on", &Args::new().str("date", when)));
+                    section.featured = Some(rows[i].clone());
+                    section.rows = rows.into_iter().enumerate().filter(|(j, _)| *j != i && views[*j].date == views[i].date).map(|(_, r)| r).collect();
+                } else {
+                    section.rows = rows;
+                }
+                section.link_label = tr.t("schedule-week-link");
+                section.link_href = format!("{root}/schedule");
+            }
+            ("next_session", Home::Teacher(_)) => {
+                section.link_label = tr.t("schedule-week-link");
+                section.link_href = format!("{root}/schedule");
+            }
+            ("todays_classes", Home::Student { sessions, holiday }) => {
+                section.banner = holiday.as_ref().map(|(k, l)| schedule::holiday_banner(tr, k, l));
+                section.rows = sessions.iter().map(|v| schedule::row(v, tr, &fmt, "")).collect();
+                section.has_content = section.banner.is_some() || !section.rows.is_empty();
+                section.link_label = tr.t("schedule-week-link");
+                section.link_href = format!("{root}/schedule");
+            }
+            ("todays_groups", Home::Office { today, .. }) => {
+                section.banner = today.closure.as_ref().map(|(k, l)| schedule::holiday_banner(tr, k, l));
+                let count = |n: usize| fmt.digits(&n.to_string());
+                if !today.groups.is_empty() {
+                    section.lines.push(tr.t_args("today-groups-count", &Args::new().str("count", count(today.groups.len()))));
+                }
+                if !today.needs_teacher.is_empty() {
+                    section.lines.push(tr.t_args("today-needs-count", &Args::new().str("count", count(today.needs_teacher.len()))));
+                }
+                section.rows = today.groups.iter().flat_map(|(_, _, views)| views.iter()).map(|v| schedule::row(v, tr, &fmt, &format!("{office}/sessions/{}/change", v.id))).collect();
+                section.has_content = section.banner.is_some() || !section.rows.is_empty();
+                section.link_label = tr.t("today-title");
+                section.link_href = format!("{office}/today");
+            }
+            ("timetable", Home::Office { today, drafts, .. }) => {
+                let count = |n: i64| fmt.digits(&n.to_string());
+                section.has_content = true;
+                section.banner = today.closure.as_ref().map(|(k, l)| schedule::holiday_banner(tr, k, l));
+                section.lines.push(tr.t_args("today-counts", &Args::new().str("scheduled", count(today.scheduled)).str("changed", count(today.changed)).str("cancelled", count(today.cancelled))));
+                if !today.needs_teacher.is_empty() {
+                    section.lines.push(tr.t_args("today-needs-count", &Args::new().str("count", count(today.needs_teacher.len() as i64))));
+                }
+                if *drafts > 0 {
+                    section.lines.push(tr.t_args("changes-drafts-waiting", &Args::new().str("count", count(*drafts))));
+                }
+                section.link_label = tr.t("timetable-title");
+                section.link_href = format!("{office}/timetables");
+            }
+            _ => {}
+        }
+    }
 }

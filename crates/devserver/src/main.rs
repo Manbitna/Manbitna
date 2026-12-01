@@ -347,7 +347,7 @@ async fn fresh_database(port: &str) -> Result<String, String> {
     let mut owner = migrate::connect_config(&owner_config).await.map_err(|e| e.to_string())?;
     let migrations = migrate::load(&migrate::default_dir()).map_err(|e| e.to_string())?;
     migrate::up(&mut owner, &migrations).await.map_err(|e| e.to_string())?;
-    seed::fixtures(&mut owner).await.map_err(|e| e.to_string())?;
+    seed::fixtures_with(&mut owner, &seed::Options { timetable: true, ..seed::Options::default() }).await.map_err(|e| e.to_string())?;
     let host = admin_config
         .get_hosts()
         .iter()

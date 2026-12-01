@@ -77,6 +77,28 @@ pub async fn home_json(req: &Request<'_>) -> db::Result<Value> {
             }
         }
     }
+    // The schedule sections of feature 003 (T115): the teacher's next sessions, a student's classes today and the
+    // office's groups today. Items are openapi `SessionView`s.
+    {
+        use crate::schedule::{Home, session_json};
+        let (section, items): (&str, Vec<Value>) = match crate::schedule::home_data(req).await? {
+            Home::Teacher(views) => ("next_session", views.iter().map(session_json).collect()),
+            Home::Student { sessions, .. } => ("todays_classes", sessions.iter().map(session_json).collect()),
+            Home::Office { today, .. } => (
+                "todays_groups",
+                today.groups.iter().flat_map(|(_, _, views)| views.iter()).map(session_json).collect(),
+            ),
+            Home::Nothing => ("", Vec::new()),
+        };
+        if !items.is_empty()
+            && let Some(sections) = body.get_mut("sections").and_then(Value::as_array_mut)
+        {
+            for s in sections.iter_mut().filter(|s| s["id"] == section) {
+                s["items"] = Value::Array(items.clone());
+                s.as_object_mut().map(|o| o.remove("empty_state"));
+            }
+        }
+    }
     if req.actor.role == Role::Guardian {
         let today = crate::students::today(req).await?;
         let linked = crate::family::children(req, today).await?;

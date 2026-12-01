@@ -184,7 +184,7 @@ pub(crate) fn publication_json(p: &PublicationRow) -> Value {
 // Plumbing
 
 /// A refusal as the contract's problem.
-fn problem_of_failed(failed: Failed, tr: Translator, auth: &Auth) -> Problem {
+pub(crate) fn problem_of_failed(failed: Failed, tr: Translator, auth: &Auth) -> Problem {
     match failed {
         Failed::Refused(r) => problem_of(r, tr, auth),
         Failed::Clash(rows) => {
@@ -205,7 +205,7 @@ fn problem_of_failed(failed: Failed, tr: Translator, auth: &Auth) -> Problem {
     }
 }
 
-fn path_id(params: &HashMap<String, String>, key: &str, auth: &Auth) -> Result<Uuid, Problem> {
+pub(crate) fn path_id(params: &HashMap<String, String>, key: &str, auth: &Auth) -> Result<Uuid, Problem> {
     params.get(key).and_then(|p| Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))
 }
 

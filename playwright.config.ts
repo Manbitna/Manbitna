@@ -32,7 +32,10 @@ export default defineConfig({
     timeout: 600_000,
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 } } },
-    { name: 'phone', use: { ...devices['Pixel 7'] } },
+    { name: 'desktop', testIgnore: /next-session\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 } } },
+    { name: 'phone', testIgnore: /next-session\.spec\.ts/, use: { ...devices['Pixel 7'] } },
+    // The low-end Android on slow 4G of 003 SC-005 (the throttling itself is set by the spec, through the DevTools
+    // protocol, which only Chromium has): it runs the teacher's next-session spec and nothing else.
+    { name: 'slow-4g', testMatch: /next-session\.spec\.ts/, use: { ...devices['Pixel 7'] } },
   ],
 });

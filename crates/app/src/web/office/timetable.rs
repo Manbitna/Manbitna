@@ -157,6 +157,7 @@ fn notice_text(tr: Translator, query: &HashMap<String, String>) -> Option<String
         "slot-removed" => "timetable-notice-slot-removed",
         "published" => "timetable-notice-published",
         "withdrawn" => "timetable-notice-withdrawn",
+        "changes-published" => "changes-notice-published",
         _ => return None,
     };
     Some(tr.t(key))

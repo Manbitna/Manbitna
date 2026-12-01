@@ -1,0 +1,124 @@
+//! The teacher's own timetable and the student's week, web (feature 003 US6 T112, T113, T115; contracts/web-routes.md
+//! "Teacher pages", "Student and guardian pages"; FR-018, FR-019).
+//!
+//! `GET /s/{slug}/teacher/schedule?week=` is the teacher's week: only their own sessions, read through
+//! `app.session_teacher_of_record` (so cover appears with no change once feature 004 replaces it), changed and
+//! cancelled ones marked. `GET /s/{slug}/student/schedule?week=` is the student's own week (`crate::web::family::
+//! schedule`). The teacher's **home** shows the next session first; that section is filled by `web::home`
+//! (`schedule::home_data`), which is the same read. The route carries `{role}` like every web route; the role
+//! decides which week it is, and any other role is a 404.
+
+use std::collections::HashMap;
+
+use askama::Template;
+use axum::extract::{Path, Query};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::Response;
+use axum::routing::get;
+use axum::{Extension, Router};
+use domain::{Action, Role};
+use i18n::{Args, Translator};
+
+use crate::Config;
+use crate::auth::Auth;
+use crate::http::{Db, Problem, ProblemCode};
+use crate::layout::Layout;
+use crate::page::Shell;
+use crate::render::SchoolFormat;
+use crate::schedule::{self, Day};
+use crate::ui::HeaderAction;
+use crate::web::students::common::{allow, chrome, home_path};
+use crate::web::{no_store, render};
+
+pub fn routes() -> Router<Config> {
+    Router::new().route("/s/{slug}/{role}/schedule", get(week))
+}
+
+/// The week page of any of the three roles that have one.
+#[derive(Template)]
+#[template(path = "schedule/week.html")]
+#[allow(dead_code)]
+pub struct WeekPage {
+    pub layout: Layout,
+    pub tr: Translator,
+    pub shell: Shell,
+    pub title: String,
+    pub subtitle: String,
+    pub no_actions: Vec<HeaderAction>,
+    pub back_href: String,
+    pub week_label: String,
+    pub prev_href: String,
+    pub next_href: String,
+    pub empty_text: String,
+    pub days: Vec<Day>,
+}
+
+/// The pieces of a week page that do not depend on whose week it is.
+pub struct Window {
+    pub from: chrono::NaiveDate,
+    pub to: chrono::NaiveDate,
+    pub today: chrono::NaiveDate,
+    pub label: String,
+    pub prev: String,
+    pub next: String,
+}
+
+/// The week a request names: `?week=` (any date in it) or this one, on the school's first teaching day, with
+/// the links to the weeks around it (`base` is the page's own path).
+pub fn window(actor: &db::context::Actor, tr: Translator, today: chrono::NaiveDate, week: Option<&str>, base: &str) -> Window {
+    let fmt = SchoolFormat::new(&actor.school, tr);
+    let start = schedule::week_start(&actor.school.weekend_days);
+    let (from, to) = schedule::week_window(week, today, start);
+    let last = to - chrono::Duration::days(1);
+    Window {
+        from,
+        to,
+        today,
+        label: tr.t_args("schedule-week-label", &Args::new().str("from", fmt.date(from)).str("to", fmt.date(last))),
+        prev: format!("{base}?week={}", from - chrono::Duration::days(7)),
+        next: format!("{base}?week={}", to),
+    }
+}
+
+async fn week(
+    auth: Auth,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    match params.get("role").and_then(|r| Role::parse(r)) {
+        Some(Role::Teacher) => teacher_week(auth, db, query).await,
+        Some(Role::Student) => crate::web::family::schedule::student_week(auth, db, query).await,
+        _ => Err(auth.problem(ProblemCode::NotFound)),
+    }
+}
+
+async fn teacher_week(auth: Auth, db: Db, query: HashMap<String, String>) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    allow(&auth, &req.actor, Action::ViewOwnSchedule)?;
+    let actor = &req.actor;
+    let title = crate::page::translator_for_actor(actor).t("schedule-teacher-title");
+    let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
+    let fmt = SchoolFormat::new(&actor.school, tr);
+    let today = db::timetable::today(&req).await.map_err(|e| auth.internal(e))?;
+    let base = format!("/s/{}/{}/schedule", actor.school.slug, actor.role.as_str());
+    let w = window(actor, tr, today, query.get("week").map(String::as_str), &base);
+    let views = db::timetable::reads::teacher_sessions(&req.tx, actor.person_id, w.from, w.to).await.map_err(|e| auth.internal(e))?;
+    let days = schedule::days(&views, w.from, w.to, w.today, tr, &fmt, |_| String::new());
+    let page = WeekPage {
+        layout,
+        tr,
+        shell,
+        title: tr.t("schedule-teacher-title"),
+        subtitle: String::new(),
+        no_actions: Vec::new(),
+        back_href: home_path(actor),
+        week_label: w.label,
+        prev_href: w.prev,
+        next_href: w.next,
+        empty_text: tr.t("schedule-teacher-empty"),
+        days,
+    };
+    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+}

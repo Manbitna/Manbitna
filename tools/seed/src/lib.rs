@@ -129,6 +129,9 @@ struct MembershipRow {
 #[derive(Clone, Debug, Default)]
 pub struct Options {
     pub skip: Vec<String>,
+    /// Also publish the school timetables (003 T090), with their sessions. Off by default: the access suites
+    /// build their own timetables on an empty one; `seed fixtures` and the devserver turn it on.
+    pub timetable: bool,
 }
 
 impl Options {
@@ -245,7 +248,7 @@ pub async fn fixtures_with(client: &mut Client, options: &Options) -> Result<boo
     students::load(client).await?;
     // Feature 003: the calendar, and later staff, groups and the timetable.
     if !options.skips(scheduling::STEP) {
-        scheduling::load(client).await?;
+        scheduling::load(client, options.timetable).await?;
     }
     Ok(true)
 }

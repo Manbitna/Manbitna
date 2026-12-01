@@ -5,13 +5,20 @@
    the rows of the enrolment queue, filled for the administrator and the director only. #}
 {% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
+{% import "schedule/_session_row.html" as sr %}
 {% for s in sections %}
 <section class="home-section" data-section="{{ s.id }}" aria-label="{{ s.title }}">
   {% if s.id == "enrolment_queue" && !queue.is_empty() %}
   {{ content::section_header(s.title, "", tr.t("students-directory-title"), queue_href) }}
   {% include "homes/_queue_rows.html" %}
+  {% else if s.has_content %}
+  {{ content::section_header(s.title, "", s.link_label, s.link_href) }}
+  {% if let Some(b) = s.banner %}<div data-testid="holiday-banner">{{ fb::banner("info", b) }}</div>{% endif %}
+  {% for l in s.lines %}<p class="t-small" data-testid="section-line">{{ l }}</p>{% endfor %}
+  {% if let Some(f) = s.featured %}<ul class="sched-rows" data-testid="next-session">{% call sr::row(f, "", true) %}{% endcall %}</ul>{% endif %}
+  {% if !s.rows.is_empty() %}<ul class="sched-rows" data-testid="section-rows">{% for r in s.rows %}{% call sr::row(r, tr.t("changes-change-session"), true) %}{% endcall %}{% endfor %}</ul>{% endif %}
   {% else %}
-  {{ content::section_header(s.title, "", "", "") }}
+  {{ content::section_header(s.title, "", s.link_label, s.link_href) }}
   {{ fb::empty(s.empty, "", "", "", s.icon) }}
   {% endif %}
 </section>

@@ -1,6 +1,6 @@
 {# Holidays and closures, as drafts (feature 003 US1; FR-001, FR-014). A draft is marked مسودة and can
    be changed or discarded (with a reason, 009 #35). Publishing it is the drafts-to-publish page's
-   (US5), so no publish button is here. #}
+   (US5), so no publish button is here; a published one can be withdrawn with a reason. #}
 {% import "components/feedback.html" as fb %}
 {% import "components/content.html" as content %}
 {% import "components/actions.html" as actions %}
@@ -24,6 +24,13 @@
         {% call forms::exception_form(edit, date_cfg, tr, kinds, programme_choices, tr.t("action-save")) %}{% endcall %}
         {{ fb::dialog_open(e.discard_id, tr.t("calendar-exception-discard")) }}
         {{ fb::dialog(e.discard_id, tr.t("calendar-exception-discard-title"), tr.t("calendar-exception-discard-body"), tr.t("calendar-exception-discard"), tr.t("action-cancel"), e.discard_action, true, tr.t("field-reason-required"), tr.t("sched-reason-hint"), true) }}
+      </details>
+      {% endif %}
+      {% if e.withdrawable %}
+      <details class="sched-edit">
+        <summary class="t-small">{{ tr.t("changes-exception-withdraw") }}</summary>
+        {{ fb::dialog_open(e.withdraw_id, tr.t("changes-exception-withdraw")) }}
+        {{ fb::dialog(e.withdraw_id, tr.t("changes-exception-withdraw-title"), tr.t("changes-exception-withdraw-body"), tr.t("changes-exception-withdraw"), tr.t("action-cancel"), e.withdraw_action, true, tr.t("field-reason-required"), tr.t("sched-reason-hint"), true) }}
       </details>
       {% endif %}
     </li>
