@@ -194,7 +194,9 @@ jobs:
       - name: build the demo devserver and the demo Worker (wasm)
         run: |
           cargo build -p app -p devserver --features demo
-          cargo build -p app -p db -p worker@0.1.0 --features app/demo,db/demo,worker/demo --target wasm32-unknown-unknown
+          cargo build -p app -p db --features app/demo,db/demo --target wasm32-unknown-unknown
+          # On its own: `worker/demo` in a list would name the Cloudflare SDK crate, which is also called worker.
+          cargo build -p worker@0.1.0 --features demo --target wasm32-unknown-unknown
 
       - name: cargo test with the demo feature (no database, so the database suites skip)
         env:
