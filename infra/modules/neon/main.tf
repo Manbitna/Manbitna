@@ -9,6 +9,10 @@ resource "neon_project" "this" {
 
   store_password = "yes"
 
+  # Point-in-time restore window. The free plan allows at most 6 hours (21600 s); the provider's
+  # default of 24 hours is refused there (first staging apply, 2026-12-01).
+  history_retention_seconds = var.history_retention_seconds
+
   branch {
     name          = var.branch_name
     database_name = var.database_name

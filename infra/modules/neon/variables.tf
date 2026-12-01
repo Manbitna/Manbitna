@@ -43,3 +43,9 @@ variable "app_role" {
   type        = string
   default     = "manbitna_app"
 }
+
+variable "history_retention_seconds" {
+  description = "Point-in-time restore window in seconds. Neon Free allows at most 21600 (6 hours)."
+  type        = number
+  default     = 21600
+}
