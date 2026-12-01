@@ -70,7 +70,14 @@ tofu -chdir=infra/envs/staging init && tofu -chdir=infra/envs/staging plan
   hostname (`staging.manbitna.com`) inside that zone.
 - **Provider `cloudflare/cloudflare` `~> 5.27.0`.** `cloudflare_registrar_domain` was removed in 5.28.0,
   with no replacement, so the pin stays on 5.27.x until the registrar settings have another home.
-- **Registrar settings.** The resource does not support import. Its first apply updates the existing
+- **Registrar settings: off for now.** The first bootstrap (2026-12-01) showed that no account-token
+  permission group is named "Registrar Domains Write", so the CI token has no registrar permission and
+  `manage_registrar` is `false` in production. Cloudflare Registrar's defaults are the wanted values
+  (auto-renew on, transfer lock on, privacy on); check them once in the dashboard (Domain Registration,
+  Manage Domains). The bootstrap's summary lists the permission names that might fit
+  (`registrar_permission_candidates`); once one is chosen, add it to `account_permissions`, re-run
+  `infra-bootstrap` (the token is updated in place) and set `manage_registrar = true`.
+- **Registrar settings, when managed.** The resource does not support import. Its first apply updates the existing
   registration to auto-renew on, transfer lock on, privacy on. Read the production plan first: it must show
   one `cloudflare_registrar_domain` being created with those three values and nothing else about the
   domain. If it looks wrong, set `manage_registrar = false` in `envs/production`, apply the rest, and set the
@@ -161,7 +168,7 @@ encrypted state and the lock files to main. Then delete the temporary token and 
 8. Generate the lock files for `envs/staging` and `envs/production` (see "Lock files") and commit them.
 
 The CI token's permission names (account: Workers Scripts Write, Workers R2 Storage Write, Queues Write,
-Hyperdrive Write, Account Settings Read, Registrar Domains Write; zone: Zone Read, Zone Write, Zone Settings
+Hyperdrive Write, Account Settings Read; zone: Zone Read, Zone Write, Zone Settings
 Write, DNS Write, Workers Routes Write) are looked up by name at plan time. If Cloudflare renamed one, the
 bootstrap plan fails naming it: adjust `account_permissions` or `zone_permissions` in `bootstrap/main.tf`.
 

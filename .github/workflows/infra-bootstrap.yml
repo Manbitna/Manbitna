@@ -82,6 +82,16 @@ jobs:
           tofu init
           tofu apply -auto-approve
 
+      - name: Permission names for the registrar settings (not secret)
+        working-directory: infra/bootstrap
+        run: |
+          {
+            echo "Account permission groups that could carry the registrar settings:"
+            echo '```'
+            tofu output -json registrar_permission_candidates
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Store the CI token and the R2 keys as repository secrets
         working-directory: infra/bootstrap
         env:

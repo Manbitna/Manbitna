@@ -71,7 +71,9 @@ variable "account_permissions" {
     "Queues Write",
     "Hyperdrive Write",
     "Account Settings Read",
-    "Registrar Domains Write",
+    # No registrar permission yet: "Registrar Domains Write" does not exist for account tokens (first
+    # bootstrap, 2026-12-01). The output `registrar_permission_candidates` lists the names that might
+    # fit; production keeps manage_registrar = false until one is chosen (infra/README.md).
   ]
 }
 
@@ -120,11 +122,22 @@ resource "cloudflare_account_token" "ci" {
   account_id = var.cloudflare_account_id
   name       = "manbitna-ci"
 
+  lifecycle {
+    precondition {
+      condition     = length(setsubtract(var.account_permissions, keys(local.account_groups))) == 0
+      error_message = "Unknown account permission groups: ${join(", ", tolist(setsubtract(var.account_permissions, keys(local.account_groups))))}. See the output names or the dashboard's token editor."
+    }
+    precondition {
+      condition     = length(setsubtract(var.zone_permissions, keys(local.zone_groups))) == 0
+      error_message = "Unknown zone permission groups: ${join(", ", tolist(setsubtract(var.zone_permissions, keys(local.zone_groups))))}."
+    }
+  }
+
   policies = [
     {
       effect = "allow"
       permission_groups = [
-        for n in sort(tolist(var.account_permissions)) : { id = local.account_groups[n] }
+        for n in sort(tolist(var.account_permissions)) : { id = try(local.account_groups[n], "unknown") }
       ]
       resources = jsonencode({
         "${local.account_scope}.${var.cloudflare_account_id}" = "*"
@@ -133,7 +146,7 @@ resource "cloudflare_account_token" "ci" {
     {
       effect = "allow"
       permission_groups = [
-        for n in sort(tolist(var.zone_permissions)) : { id = local.zone_groups[n] }
+        for n in sort(tolist(var.zone_permissions)) : { id = try(local.zone_groups[n], "unknown") }
       ]
       resources = jsonencode({
         "${local.account_scope}.${var.cloudflare_account_id}" = {
@@ -144,6 +157,11 @@ resource "cloudflare_account_token" "ci" {
   ]
 
   expires_on = var.ci_token_expires_on
+}
+
+# Permission group names (not secret) that could carry the registrar settings, to pick the right one.
+output "registrar_permission_candidates" {
+  value = sort([for n in keys(local.account_groups) : n if can(regex("(?i)regist|domain", n))])
 }
 
 output "state_bucket" {

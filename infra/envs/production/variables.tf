@@ -14,9 +14,9 @@ variable "zone_name" {
 }
 
 variable "manage_registrar" {
-  description = "Manage the registrar settings (auto-renew, transfer lock, privacy). Set to false to skip them, for example while the first plan is being reviewed."
+  description = "Manage the registrar settings (auto-renew, transfer lock, privacy). Off until the CI token has a registrar permission (infra/bootstrap: no account-token permission group of that name exists)."
   type        = bool
-  default     = true
+  default     = false
 }
 
 variable "email_dns_records" {
