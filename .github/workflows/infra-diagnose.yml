@@ -64,3 +64,18 @@ jobs:
           SELECT pg_has_role('manbitna_owner', 'manbitna_app', 'USAGE') AS owner_uses_app,
                  pg_has_role('manbitna_app', 'neon_superuser', 'MEMBER') AS app_member_of_neon_superuser;
           SQL
+
+  dns:
+    name: email DNS records of the zone (ids, public values)
+    runs-on: ubuntu-latest
+    steps:
+      - name: The records made outside OpenTofu, to import them (infra/README.md, Resend)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID }}
+        run: |
+          for name in resend._domainkey.manbitna.com send.manbitna.com rsend.manbitna.com _dmarc.manbitna.com; do
+            curl -sS -f -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              "https://api.cloudflare.com/client/v4/zones/$ZONE_ID/dns_records?name=$name" |
+              jq -r '.result[] | [.id, .type, .name, .content, .ttl, .proxied] | @tsv'
+          done
