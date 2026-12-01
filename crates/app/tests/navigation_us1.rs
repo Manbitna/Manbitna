@@ -265,7 +265,7 @@ async fn the_items_of_each_role_and_the_current_page() {
     let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let home = site.get("/s/sidr/director/", &director).await;
     let side = nav_html(&home.body, "side-nav");
-    for page in ["students", "office/staff", "office/groups", "office/timetables", "office/calendar", "admin/people", "admin/settings"] {
+    for page in ["office/today", "students", "office/staff", "office/groups", "office/timetables", "office/calendar", "admin/people", "admin/settings"] {
         assert!(side.contains(&format!(r#"href="/s/sidr/director/{page}""#)), "director: {page} in {side}");
     }
     assert!(side.contains(r#"aria-current="page""#) && side.contains(r#"href="/s/sidr/director/" aria-current="page""#), "the home is the current page of the home");
@@ -275,11 +275,11 @@ async fn the_items_of_each_role_and_the_current_page() {
     assert!(side.contains(r#"href="/s/sidr/director/office/staff" aria-current="page""#));
     assert!(nav_html(&staff.body, "bottom-bar").contains(r#"aria-current="page""#) || nav_html(&staff.body, "bottom-bar").contains("المزيد"));
 
-    // A teacher: home, their record, their groups, and not one office address.
+    // A teacher: home, their week, their record, their groups, and not one office address.
     let teacher = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
     let home = site.get("/s/sidr/teacher/", &teacher).await;
     let teacher_side = ids_of(&home.body);
-    assert_eq!(teacher_side, ["/s/sidr/teacher/", "/s/sidr/teacher/groups", "/s/sidr/teacher/me"]);
+    assert_eq!(teacher_side, ["/s/sidr/teacher/", "/s/sidr/teacher/groups", "/s/sidr/teacher/me", "/s/sidr/teacher/schedule"]);
 
     // A guardian: the children they are linked to, and nobody else's.
     let fatima = site.cookie_for(sids::MEMBERSHIP_SIDR_FATIMA).await;

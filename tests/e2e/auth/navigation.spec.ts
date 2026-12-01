@@ -127,9 +127,9 @@ test('the teacher: only their own pages, current page marked, a click reaches th
   await expect(shown).toBeVisible();
   await expect(hidden).toBeHidden();
 
-  // Home, my details, my groups: nothing of the office.
+  // Home, my week, my details, my groups: nothing of the office.
   const hrefs = await shown.locator('a[href^="/s/"]').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
-  expect(hrefs).toEqual(['/s/sidr/teacher/', '/s/sidr/teacher/me', '/s/sidr/teacher/groups']);
+  expect(hrefs).toEqual(['/s/sidr/teacher/', '/s/sidr/teacher/schedule', '/s/sidr/teacher/me', '/s/sidr/teacher/groups']);
   await expect(shown.locator('[aria-current="page"]')).toHaveAttribute('href', '/s/sidr/teacher/');
 
   await shown.getByRole('link', { name: 'مجموعاتي' }).click();
