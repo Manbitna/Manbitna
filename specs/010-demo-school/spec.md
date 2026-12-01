@@ -28,6 +28,10 @@ mailbox shows what would have been sent), and stays within the free-tier budgets
   real product never has this entrance. (Founder decision 2026-12-01.)
 - Q: Who is the demo for? → A: Our own testing and also schools that might buy Manbitna, so each
   visitor's changes must not disturb other visitors. (Founder decision 2026-12-01.)
+- Q: Should the demo be a school inside production, reached at its own subdomain? → A: No. The demo is
+  its own environment at demo.manbitna.com (its own app and database, like staging); inside it each
+  visitor's copy is an ordinary school. Per-school subdomains are not part of the product (001 R6).
+  (Founder decision 2026-12-01.)
 
 ## Relation to other features
 
