@@ -242,7 +242,7 @@ test('V11 and V12: confirm, apply in chunks, close the tab halfway and resume fr
     await cancelOpenBatch(page, NOUR);
     await page.goto(NOUR);
     await chooseFile(page, { name: 'nour-roster.csv', mimeType: 'text/csv', buffer: roster(stamp, 60) });
-    await expect(page.locator('[data-import-status]')).toContainText('60');
+    await expect(page.locator('[data-import-status]')).toContainText('٦٠');
     await page.locator('[data-import-start]').click();
     await page.waitForURL(/\/students\/import\/[0-9a-f-]{36}$/);
     const batchUrl = page.url();
