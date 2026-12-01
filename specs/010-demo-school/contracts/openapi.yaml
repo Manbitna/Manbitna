@@ -1,0 +1,211 @@
+openapi: 3.1.0
+info:
+  title: Manbitna API — 010 Demo school
+  version: 0.1.0
+  description: |
+    Demo-only operations for the Android app. They exist only in builds with the `demo` feature
+    (research R1); every other build answers 404. After `POST /demo/enter` the app uses the session
+    token exactly as after 001's code sign-in, and all product endpoints behave as in the product.
+
+    - The visit token identifies the visitor's copy (the web uses the `mb_demo` cookie). The app
+      stores it like the session token and sends it as `X-Demo-Visit`.
+    - Errors use RFC 9457 problem details as in 001; demo codes: `demo_busy`, `demo_rate_limited`,
+      `demo_copy_ended`, `demo_unknown_persona`.
+servers:
+  - url: https://demo.manbitna.com/api/v1
+  - url: http://localhost:8787/api/v1
+    description: local demo (docker compose) or devserver --features demo
+tags:
+  - name: demo
+paths:
+  /demo/personas:
+    get:
+      tags: [demo]
+      security: []
+      summary: The roles a visitor can enter as (FR-004)
+      responses:
+        '200':
+          description: Personas in entrance order, with "things to try" for each.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [personas, has_copy]
+                properties:
+                  has_copy:
+                    type: boolean
+                    description: True when `X-Demo-Visit` names a live copy.
+                  personas:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Persona'
+  /demo/enter:
+    post:
+      tags: [demo]
+      security: []
+      summary: Enter as a persona, creating the visitor's copy on a first visit (FR-005, FR-007)
+      parameters:
+        - $ref: '#/components/parameters/DemoVisit'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [persona]
+              properties:
+                persona:
+                  $ref: '#/components/schemas/PersonaKey'
+      responses:
+        '200':
+          description: Signed in as the persona in the visitor's copy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemoSession'
+        '409':
+          description: '`demo_copy_ended` (the copy named by the visit is gone; call again without `X-Demo-Visit`).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '../../001-school-workspace-access/contracts/openapi.yaml#/components/schemas/Problem'
+        '429':
+          description: '`demo_rate_limited` (10 new copies an hour per address) or `demo_busy` (capacity reached).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '../../001-school-workspace-access/contracts/openapi.yaml#/components/schemas/Problem'
+  /demo/role:
+    post:
+      tags: [demo]
+      summary: Change to another persona of the same copy (US1-2)
+      parameters:
+        - $ref: '#/components/parameters/DemoVisit'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [persona]
+              properties:
+                persona:
+                  $ref: '#/components/schemas/PersonaKey'
+      responses:
+        '200':
+          description: The new session; the previous one is revoked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemoSession'
+  /demo/start-over:
+    post:
+      tags: [demo]
+      summary: Erase the visitor's copy and make a fresh one (FR-009)
+      parameters:
+        - $ref: '#/components/parameters/DemoVisit'
+      responses:
+        '200':
+          description: Signed in to the fresh copy as the same persona.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemoSession'
+  /demo/mailbox:
+    get:
+      tags: [demo]
+      summary: Messages the copy would have sent, newest first (FR-012)
+      parameters:
+        - name: cursor
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: One page of 50 messages.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [messages]
+                properties:
+                  messages:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MailboxMessage'
+                  next_cursor:
+                    type: [string, 'null']
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  parameters:
+    DemoVisit:
+      name: X-Demo-Visit
+      in: header
+      required: false
+      description: The visit token from a previous `DemoSession`; absent on a first visit.
+      schema:
+        type: string
+  schemas:
+    PersonaKey:
+      type: string
+      enum: [director, administrator, finance_officer, teacher, guardian, student, adult_learner]
+    Persona:
+      type: object
+      required: [key, name, role, description, try]
+      properties:
+        key:
+          $ref: '#/components/schemas/PersonaKey'
+        name:
+          type: string
+          description: The fictional person's display name in the request language.
+        role:
+          type: string
+        description:
+          type: string
+          description: One line on what this role does and sees.
+        try:
+          type: array
+          description: Things to try (US6), each with a localised title and the product path it opens.
+          items:
+            type: object
+            required: [title, path]
+            properties:
+              title:
+                type: string
+              path:
+                type: string
+    DemoSession:
+      type: object
+      required: [session_token, visit_token, membership_id, persona]
+      properties:
+        session_token:
+          type: string
+          description: Used as `Authorization: Bearer` exactly like 001's session token.
+        visit_token:
+          type: string
+        membership_id:
+          type: string
+          format: uuid
+        persona:
+          $ref: '#/components/schemas/PersonaKey'
+    MailboxMessage:
+      type: object
+      required: [id, kind, recipient, subject, body, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        recipient:
+          type: string
+        subject:
+          type: string
+        body:
+          type: string
+        created_at:
+          type: string
+          format: date-time
