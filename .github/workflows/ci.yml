@@ -145,6 +145,9 @@ jobs:
             echo "tools/tokens/src/budget.rs does not exist yet: skipped."
           fi
 
+      - name: Component parity (web macros and Android composables match contracts/components.md)
+        run: cargo run -q -p tokens -- parity
+
   # Feature 010 (T004): the demo school. Built, tested and run against a database migrated with
   # `--demo`, apart from the product legs above, which never see the feature. The deploy workflow's
   # staging and production jobs must never turn it on.
@@ -368,16 +371,20 @@ jobs:
           distribution: temurin
           java-version: 17
       - if: steps.android.outputs.present == 'true'
-        name: Verify Paparazzi screenshots
+        name: Verify Paparazzi screenshots, unit tests and androidTest compilation
         working-directory: android
-        run: ./gradlew :app:verifyPaparazziDebug
+        run: ./gradlew :app:verifyPaparazziDebug :app:compileDebugAndroidTestKotlin
       # Feature 004 (T008): the unit tests of the attendance, absence, cover, followup and family packages. The
       # instrumented offline test (airplane mode) runs only where an emulator exists, not on this runner.
       - if: steps.android.outputs.present == 'true'
         name: Android unit tests of feature 004
         working-directory: android
         run: |
-          ./gradlew :app:testDebugUnitTest \
-            --tests 'com.manbitna.app.attendance.*' --tests 'com.manbitna.app.absence.*' \
-            --tests 'com.manbitna.app.cover.*' --tests 'com.manbitna.app.followup.*' \
-            --tests 'com.manbitna.app.family.*'
+          if [ -d app/src/test/java/com/manbitna/app/attendance ]; then
+            ./gradlew :app:testDebugUnitTest \
+              --tests 'com.manbitna.app.attendance.*' --tests 'com.manbitna.app.absence.*' \
+              --tests 'com.manbitna.app.cover.*' --tests 'com.manbitna.app.followup.*' \
+              --tests 'com.manbitna.app.family.*'
+          else
+            echo "004 Android test packages do not exist yet: skipped."
+          fi

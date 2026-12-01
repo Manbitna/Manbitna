@@ -1,0 +1,636 @@
+package com.manbitna.app.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import com.manbitna.app.R
+import com.manbitna.app.ui.theme.LocalMbColors
+import com.manbitna.app.ui.theme.LocalMbSpacing
+import com.manbitna.app.ui.theme.LocalMbType
+import com.manbitna.app.ui.theme.MbTokens
+
+/** Converts Arabic-Indic (٠-٩) and Extended Arabic-Indic (۰-۹) digits to ASCII 0-9 (FR-021). */
+fun normalizeArabicDigits(input: String): String = buildString(input.length) {
+    for (ch in input) {
+        when (ch) {
+            in '\u0660'..'\u0669' -> append(('0'.code + (ch.code - '\u0660'.code)).toChar())
+            in '\u06F0'..'\u06F9' -> append(('0'.code + (ch.code - '\u06F0'.code)).toChar())
+            else -> append(ch)
+        }
+    }
+}
+
+enum class MbFieldKind {
+    Text,
+    Ltr,
+    Number,
+    Amount,
+    Time,
+}
+
+/** #40 Field message · رسالة الحقل (help or error with cross shape). */
+@Composable
+fun MbFieldMessage(
+    text: String,
+    modifier: Modifier = Modifier,
+    isError: Boolean = false,
+) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics {
+                if (isError) liveRegion = LiveRegionMode.Polite
+            },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (isError) {
+            Icon(
+                painter = painterResource(R.drawable.ic_x),
+                contentDescription = null,
+                tint = colors.absent,
+                modifier = Modifier.size(14.dp),
+            )
+        }
+        BasicText(
+            text = text,
+            style = type.small.copy(color = if (isError) colors.absent else colors.fg2),
+        )
+    }
+}
+
+/** #4 Text field · حقل نصي. */
+@Composable
+fun MbTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    kind: MbFieldKind = MbFieldKind.Text,
+    help: String? = null,
+    error: String? = null,
+    currencySuffix: String? = null,
+    enabled: Boolean = true,
+    readOnly: Boolean = false,
+    required: Boolean = false,
+) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(MbTokens.Radius.control)
+
+    val isLtr = kind == MbFieldKind.Ltr || kind == MbFieldKind.Number || kind == MbFieldKind.Amount || kind == MbFieldKind.Time
+    val hasError = !error.isNullOrEmpty()
+
+    val borderWidth = if (hasError || focused) 2.dp else space.hair
+    val borderColor = when {
+        readOnly -> colors.surface
+        hasError -> colors.absent
+        focused -> colors.main
+        else -> colors.stone
+    }
+    val bgColor = if (!enabled || readOnly) colors.surface else colors.bg
+
+    val keyboardType = when (kind) {
+        MbFieldKind.Number, MbFieldKind.Amount -> KeyboardType.Number
+        MbFieldKind.Ltr -> KeyboardType.Email
+        MbFieldKind.Time -> KeyboardType.Ascii
+        MbFieldKind.Text -> KeyboardType.Text
+    }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(space.s1),
+    ) {
+        BasicText(
+            text = if (required) "$label *" else label,
+            style = type.caption.copy(color = colors.fg),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = space.control)
+                .clip(shape)
+                .background(bgColor)
+                .border(borderWidth, borderColor, shape)
+                .padding(horizontal = space.s3, vertical = space.s2),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(space.s2),
+        ) {
+            val fieldDir = if (isLtr) LayoutDirection.Ltr else LocalLayoutDirection.current
+            CompositionLocalProvider(LocalLayoutDirection provides fieldDir) {
+                BasicTextField(
+                    value = value,
+                    onValueChange = { raw ->
+                        val next = when (kind) {
+                            MbFieldKind.Number, MbFieldKind.Amount -> normalizeArabicDigits(raw)
+                            MbFieldKind.Time -> normalizeArabicDigits(raw).filter { it.isDigit() || it == ':' }.take(5)
+                            else -> raw
+                        }
+                        onValueChange(next)
+                    },
+                    enabled = enabled,
+                    readOnly = readOnly,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                    textStyle = (if (kind == MbFieldKind.Time) type.mono else type.body).copy(
+                        color = if (enabled) colors.fg else colors.stone,
+                        fontFeatureSettings = if (kind == MbFieldKind.Amount || kind == MbFieldKind.Time) "tnum" else null,
+                        textDirection = if (isLtr) TextDirection.Ltr else TextDirection.Content,
+                    ),
+                    cursorBrush = SolidColor(colors.main),
+                    modifier = Modifier
+                        .weight(1f)
+                        .onFocusChanged { focused = it.isFocused }
+                        .semantics {
+                            contentDescription = label
+                            if (hasError) this.error(error!!)
+                        },
+                )
+            }
+            if (kind == MbFieldKind.Amount && !currencySuffix.isNullOrEmpty()) {
+                BasicText(
+                    text = currencySuffix,
+                    style = type.small.copy(color = colors.fg2),
+                )
+            }
+        }
+        if (hasError) {
+            MbFieldMessage(text = error!!, isError = true)
+        } else if (!help.isNullOrEmpty()) {
+            MbFieldMessage(text = help, isError = false)
+        }
+    }
+}
+
+/** #5 Text area · نص متعدد الأسطر. Grows 3..8 lines, counter shown from 80% of maxChars. */
+@Composable
+fun MbTextArea(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    maxChars: Int? = null,
+    help: String? = null,
+    error: String? = null,
+    enabled: Boolean = true,
+    required: Boolean = false,
+) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(MbTokens.Radius.control)
+    val hasError = !error.isNullOrEmpty()
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(space.s1),
+    ) {
+        BasicText(
+            text = if (required) "$label *" else label,
+            style = type.caption.copy(color = colors.fg),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 96.dp, max = 240.dp)
+                .clip(shape)
+                .background(if (enabled) colors.bg else colors.surface)
+                .border(
+                    width = if (hasError || focused) 2.dp else space.hair,
+                    color = when {
+                        hasError -> colors.absent
+                        focused -> colors.main
+                        else -> colors.stone
+                    },
+                    shape = shape,
+                )
+                .padding(space.s3),
+        ) {
+            BasicTextField(
+                value = value,
+                onValueChange = { next ->
+                    if (maxChars == null || next.length <= maxChars) onValueChange(next)
+                },
+                enabled = enabled,
+                minLines = 3,
+                maxLines = 8,
+                textStyle = type.body.copy(
+                    color = if (enabled) colors.fg else colors.stone,
+                    textDirection = TextDirection.Content,
+                ),
+                cursorBrush = SolidColor(colors.main),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { focused = it.isFocused }
+                    .semantics {
+                        contentDescription = label
+                        if (hasError) this.error(error!!)
+                    },
+            )
+        }
+        val showCounter = maxChars != null && value.length * 10 >= maxChars * 8
+        if (showCounter) {
+            BasicText(
+                text = "${value.length} / $maxChars",
+                style = type.caption.copy(
+                    color = if (value.length >= maxChars!!) colors.absent else colors.fg2,
+                    fontFeatureSettings = "tnum",
+                ),
+            )
+        }
+        if (hasError) {
+            MbFieldMessage(text = error!!, isError = true)
+        } else if (!help.isNullOrEmpty()) {
+            MbFieldMessage(text = help, isError = false)
+        }
+    }
+}
+
+/**
+ * #6 One-time code input · رمز الدخول.
+ * One logical field drawn as 6 LTR boxes (42×50 dp), converting Arabic-Indic digits to ASCII.
+ */
+@Composable
+fun MbCodeInput(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String = "رمز الدخول المكوّن من 6 أرقام",
+    error: String? = null,
+    locked: Boolean = false,
+    resendLabel: String? = null,
+    onResend: (() -> Unit)? = null,
+) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+    var focused by remember { mutableStateOf(false) }
+    val digits = normalizeArabicDigits(value).filter { it.isDigit() }.take(6)
+    val hasError = !error.isNullOrEmpty()
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(space.s2),
+    ) {
+        BasicText(text = label, style = type.caption.copy(color = colors.fg))
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(space.s2),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    repeat(6) { index ->
+                        val ch = digits.getOrNull(index)?.toString() ?: ""
+                        val isCurrent = focused && !locked && index == digits.length.coerceAtMost(5)
+                        val boxShape = RoundedCornerShape(MbTokens.Radius.control)
+                        val borderColor = when {
+                            locked -> colors.line
+                            hasError -> colors.absent
+                            isCurrent -> colors.main
+                            else -> colors.stone
+                        }
+                        val borderW = if (isCurrent || hasError) 2.dp else space.hair
+                        Box(
+                            modifier = Modifier
+                                .size(width = 42.dp, height = 50.dp)
+                                .clip(boxShape)
+                                .background(if (locked) colors.surface else colors.bg)
+                                .border(borderW, borderColor, boxShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            BasicText(
+                                text = ch,
+                                style = type.title.copy(
+                                    color = if (locked) colors.stone else colors.fg,
+                                    fontFeatureSettings = "tnum",
+                                ),
+                            )
+                        }
+                    }
+                }
+                // Single invisible input overlay keeps natural typing, paste and autofill.
+                BasicTextField(
+                    value = digits,
+                    onValueChange = { raw ->
+                        val cleaned = normalizeArabicDigits(raw).filter { it.isDigit() }.take(6)
+                        onValueChange(cleaned)
+                    },
+                    enabled = !locked,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier
+                        .matchParentSize()
+                        .alpha(0.01f)
+                        .onFocusChanged { focused = it.isFocused }
+                        .semantics {
+                            contentDescription = label
+                            if (hasError) this.error(error!!)
+                        },
+                )
+            }
+        }
+        if (hasError) {
+            MbFieldMessage(text = error!!, isError = true)
+        }
+        if (!resendLabel.isNullOrEmpty() && onResend != null) {
+            MbLink(text = resendLabel, onClick = onResend, enabled = !locked)
+        }
+    }
+}
+
+/** #7 Search field · بحث. */
+@Composable
+fun MbSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    loading: Boolean = false,
+    clearLabel: String = "مسح البحث",
+) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(MbTokens.Radius.control)
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(space.s1),
+    ) {
+        BasicText(text = label, style = type.caption.copy(color = colors.fg))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = space.control)
+                .clip(shape)
+                .background(colors.bg)
+                .border(if (focused) 2.dp else space.hair, if (focused) colors.main else colors.stone, shape)
+                .padding(start = space.s3, end = space.s1),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(space.s2),
+        ) {
+            if (loading) {
+                MbSpinner(size = MbTokens.Size.iconMd, color = colors.main)
+            } else {
+                Icon(
+                    painter = painterResource(R.drawable.ic_search),
+                    contentDescription = null,
+                    tint = colors.fg2,
+                    modifier = Modifier.size(MbTokens.Size.iconMd),
+                )
+            }
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                textStyle = type.body.copy(color = colors.fg),
+                cursorBrush = SolidColor(colors.main),
+                modifier = Modifier
+                    .weight(1f)
+                    .onFocusChanged { focused = it.isFocused }
+                    .semantics { contentDescription = label },
+            )
+            if (query.isNotEmpty()) {
+                MbIconButton(
+                    icon = R.drawable.ic_x,
+                    contentDescription = clearLabel,
+                    onClick = { onQueryChange("") },
+                )
+            }
+        }
+    }
+}
+
+/** #8 Select · قائمة اختيار. Opens MbBottomSheet with search when options > 10. */
+@Composable
+fun MbSelect(
+    options: List<MbOption>,
+    selectedId: String?,
+    onSelect: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    placeholder: String = "اختر",
+    error: String? = null,
+    enabled: Boolean = true,
+) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+    var open by remember { mutableStateOf(false) }
+    var search by remember { mutableStateOf("") }
+    val shape = RoundedCornerShape(MbTokens.Radius.control)
+    val selectedOption = options.firstOrNull { it.id == selectedId }
+    val hasError = !error.isNullOrEmpty()
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(space.s1),
+    ) {
+        BasicText(text = label, style = type.caption.copy(color = colors.fg))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = space.control)
+                .clip(shape)
+                .background(if (enabled) colors.bg else colors.surface)
+                .border(
+                    width = if (hasError || open) 2.dp else space.hair,
+                    color = when {
+                        hasError -> colors.absent
+                        open -> colors.main
+                        else -> colors.stone
+                    },
+                    shape = shape,
+                )
+                .clickable(enabled = enabled, role = Role.DropdownList) { open = true }
+                .semantics {
+                    contentDescription = "$label: ${selectedOption?.label ?: placeholder}"
+                    if (hasError) this.error(error!!)
+                }
+                .padding(horizontal = space.s3, vertical = space.s2),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            BasicText(
+                text = selectedOption?.label ?: placeholder,
+                style = type.body.copy(
+                    color = when {
+                        !enabled -> colors.stone
+                        selectedOption == null -> colors.fg2
+                        else -> colors.fg
+                    },
+                ),
+                modifier = Modifier.weight(1f),
+            )
+            Icon(
+                painter = painterResource(R.drawable.ic_chevron_down),
+                contentDescription = null,
+                tint = if (enabled) colors.fg2 else colors.stone,
+                modifier = Modifier.size(MbTokens.Size.iconMd),
+            )
+        }
+        if (hasError) {
+            MbFieldMessage(text = error!!, isError = true)
+        }
+    }
+
+    if (open) {
+        MbBottomSheet(
+            onDismiss = {
+                open = false
+                search = ""
+            },
+            title = label,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(space.s2)) {
+                if (options.size > 10) {
+                    MbSearchField(
+                        query = search,
+                        onQueryChange = { search = it },
+                        label = "بحث في الخيارات",
+                        modifier = Modifier.padding(horizontal = space.s4),
+                    )
+                }
+                val filtered = if (search.isBlank()) {
+                    options
+                } else {
+                    options.filter { it.label.contains(search.trim(), ignoreCase = true) }
+                }
+                filtered.forEach { option ->
+                    MbListRow(
+                        primary = option.label,
+                        secondary = option.detail,
+                        selected = option.id == selectedId,
+                        enabled = option.enabled,
+                        trailing = if (option.id == selectedId) {
+                            {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_check),
+                                    contentDescription = "محدد",
+                                    tint = colors.mainText,
+                                    modifier = Modifier.size(MbTokens.Size.iconMd),
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        onClick = {
+                            onSelect(option.id)
+                            open = false
+                            search = ""
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+data class MbPickedFile(
+    val name: String,
+    val sizeLabel: String,
+)
+
+/**
+ * #41 File picker · اختيار ملف (009 T086).
+ * Caller wires `onPick` to ActivityResultContracts.OpenDocument or PickVisualMedia.
+ */
+@Composable
+fun MbFilePicker(
+    label: String,
+    onPick: () -> Unit,
+    modifier: Modifier = Modifier,
+    pickedFile: MbPickedFile? = null,
+    buttonLabel: String = "اختيار ملف",
+    help: String? = null,
+    error: String? = null,
+    enabled: Boolean = true,
+) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+    val hasError = !error.isNullOrEmpty()
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(space.s2),
+    ) {
+        BasicText(text = label, style = type.caption.copy(color = colors.fg))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(space.s3),
+        ) {
+            MbButton(
+                text = buttonLabel,
+                onClick = onPick,
+                variant = MbButtonVariant.Secondary,
+                icon = R.drawable.ic_upload,
+                enabled = enabled,
+            )
+            if (pickedFile != null) {
+                Column(modifier = Modifier.weight(1f)) {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        BasicText(
+                            text = pickedFile.name,
+                            style = type.bodyStrong.copy(color = colors.fg),
+                        )
+                    }
+                    BasicText(
+                        text = pickedFile.sizeLabel,
+                        style = type.caption.copy(color = colors.fg2, fontFeatureSettings = "tnum"),
+                    )
+                }
+            }
+        }
+        if (hasError) {
+            MbFieldMessage(text = error!!, isError = true)
+        } else if (!help.isNullOrEmpty()) {
+            MbFieldMessage(text = help, isError = false)
+        }
+    }
+}
