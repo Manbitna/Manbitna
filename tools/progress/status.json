@@ -6,7 +6,7 @@
       "name": "School workspace, sign-in and roles",
       "phase": "Build",
       "pilot": true,
-      "note": "Web done, role menu included; infrastructure bootstrapped (state bucket, CI token); staging next"
+      "note": "Web done, role menu included; staging live at staging.manbitna.com; production next"
     },
     {
       "num": "009",
@@ -38,7 +38,7 @@
       "name": "Attendance and teacher cover",
       "phase": "Build",
       "pilot": true,
-      "note": "Setup and foundation being built (absence, cover, registers)"
+      "note": "Setup and foundation being finished (resumed after an interruption)"
     },
     {
       "num": "005",
@@ -70,7 +70,7 @@
       "name": "Demo school",
       "phase": "Build",
       "pilot": false,
-      "note": "First build on main (entrance, copies, start over, erasure); Docker command, mailbox and realism being built"
+      "note": "First build on main; Docker command, mailbox and realism being finished (resumed after an interruption)"
     },
     {
       "num": "008",
@@ -82,22 +82,21 @@
     }
   ],
   "now": [
-    "Demo school (010): the one-command Docker demo, the demo mailbox, a living school on any date, things to try",
-    "004 attendance and cover: setup and foundation",
-    "You: delete the temporary Cloudflare token and its secret, set INFRA_READY = true, then run infra for staging"
+    "004 attendance and cover: setup and foundation (last agent of this session)",
+    "Demo school (010): one-command Docker demo, demo mailbox, realism, things to try (last agent of this session)",
+    "Next sessions: started by you, one job each (see the session guide)"
   ],
   "recent": [
-    "Demo school (010) first build on main: 960 server tests, 132 demo tests, 28 demo browser tests pass",
+    "Staging is live: staging.manbitna.com (Arabic sign-in page answers)",
+    "Security fix: the app's database role is now created by SQL, so it can never bypass the per-school filtering",
     "Infrastructure bootstrapped: state bucket, CI token and secrets; state locking verified",
-    "Found and fixed: regenerating the demo template would have cancelled sessions in every visitor's copy",
-    "Role menu on every page: side bar on desktop, tab bar on phones (001 FR-012)",
-    "003: one-off changes, holidays and each person's own timetable (stories 5 and 6)"
+    "Demo school (010) first build on main",
+    "Role menu on every page: side bar on desktop, tab bar on phones (001 FR-012)"
   ],
   "waiting_on_you": [
-    "Delete the temporary Cloudflare token and the CLOUDFLARE_BOOTSTRAP_TOKEN secret, then set the variable INFRA_READY = true",
+    "Resend's DNS records for manbitna.com (paste them here; they are public), then production",
     "Paste the list of 'permission groups that could carry the registrar settings' from the bootstrap run's summary",
     "Check manbitna.com's auto-renew, transfer lock and privacy are on (Cloudflare dashboard)",
-    "Resend's DNS records for manbitna.com (paste them here; they are public)",
     "Network access to the Android SDK (dl.google.com) for the Android app",
     "Manbitna's own typeface, before the final logo files",
     "Search: should أ إ آ ا all match each other (hamza)? Back-dating in timetable and groups: allowed?"
