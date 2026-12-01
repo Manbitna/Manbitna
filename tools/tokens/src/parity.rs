@@ -1,0 +1,235 @@
+//! Component parity checklist generator (feature 009 T044, quickstart D5).
+//!
+//! Reads every numbered component (`### N. Name`) in `specs/009-design-system/contracts/components.md`
+//! and verifies that both its web Askama macro(s) under `crates/app/templates/components/` and its
+//! Android composable(s) under `android/app/src/main/java/com/manbitna/app/ui/components/` exist.
+
+use std::collections::BTreeSet;
+use std::path::Path;
+
+pub const CONTRACT_PATH: &str = "specs/009-design-system/contracts/components.md";
+pub const WEB_DIR: &str = "crates/app/templates/components";
+pub const ANDROID_DIR: &str = "android/app/src/main/java/com/manbitna/app/ui/components";
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ComponentSpec {
+    pub id: u32,
+    pub name: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct ParityRow {
+    pub id: u32,
+    pub name: String,
+    pub web_expected: Vec<&'static str>,
+    pub web_missing: Vec<&'static str>,
+    pub android_expected: Vec<&'static str>,
+    pub android_missing: Vec<&'static str>,
+    pub unmapped: bool,
+}
+
+impl ParityRow {
+    pub fn ok(&self) -> bool {
+        !self.unmapped && self.web_missing.is_empty() && self.android_missing.is_empty()
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct ParityReport {
+    pub rows: Vec<ParityRow>,
+}
+
+impl ParityReport {
+    pub fn failures(&self) -> Vec<&ParityRow> {
+        self.rows.iter().filter(|r| !r.ok()).collect()
+    }
+
+    pub fn render(&self) -> String {
+        let mut out = String::from(" #  Component                              Web        Android\n");
+        out.push_str("--- -------------------------------------- ---------- ----------\n");
+        for r in &self.rows {
+            let web_status = if r.unmapped {
+                "UNMAPPED"
+            } else if r.web_missing.is_empty() {
+                "OK"
+            } else {
+                "MISSING"
+            };
+            let android_status = if r.unmapped {
+                "UNMAPPED"
+            } else if r.android_missing.is_empty() {
+                "OK"
+            } else {
+                "MISSING"
+            };
+            out.push_str(&format!("{:>2}. {:<38} {:<10} {:<10}\n", r.id, r.name, web_status, android_status));
+            if !r.web_missing.is_empty() {
+                out.push_str(&format!("      missing web macro(s): {}\n", r.web_missing.join(", ")));
+            }
+            if !r.android_missing.is_empty() {
+                out.push_str(&format!("      missing Android symbol(s): {}\n", r.android_missing.join(", ")));
+            }
+        }
+        out
+    }
+}
+
+/// Expected web Askama macro names and Android composable/object names for each component id in
+/// `contracts/components.md`.
+fn expected_symbols(id: u32) -> Option<(&'static [&'static str], &'static [&'static str])> {
+    Some(match id {
+        1 => (&["button"], &["MbButton"]),
+        2 => (&["icon_button"], &["MbIconButton"]),
+        3 => (&["link"], &["MbLink"]),
+        4 => (&["field"], &["MbTextField"]),
+        5 => (&["textarea"], &["MbTextArea"]),
+        6 => (&["code_input"], &["MbCodeInput"]),
+        7 => (&["search"], &["MbSearchField"]),
+        8 => (&["select"], &["MbSelect"]),
+        9 => (&["date"], &["MbDatePicker"]),
+        10 => (&["checkbox"], &["MbCheckbox"]),
+        11 => (&["radio_group"], &["MbRadioGroup"]),
+        12 => (&["switch"], &["MbSwitch"]),
+        13 => (&["segmented"], &["MbSegmented"]),
+        14 => (&["attendance"], &["MbAttendanceControl"]),
+        15 => (&["branding_picker"], &["MbBrandingPicker"]),
+        16 => (&["school_header"], &["MbSchoolHeader"]),
+        17 => (&["context_switcher"], &["MbContextSwitcher"]),
+        18 => (&["tabs"], &["MbTabs"]),
+        19 => (&["bottom_bar"], &["MbBottomBar"]),
+        20 => (&["side_nav"], &["MbNavigationRail"]),
+        21 => (&["page_header"], &["MbTopBar"]),
+        22 => (&["row"], &["MbListRow"]),
+        23 => (&["section_header"], &["MbSectionHeader"]),
+        24 => (&["status"], &["MbStatusChip"]),
+        25 => (&["badge"], &["MbBadge"]),
+        26 => (&["avatar"], &["MbAvatar"]),
+        27 => (&["mark"], &["MbMark"]),
+        28 => (&["notice_item", "notice"], &["MbNoticeItem", "MbNotice"]),
+        29 => (&["thread", "composer"], &["MbThread", "MbComposer"]),
+        30 => (&["details"], &["MbDetails"]),
+        31 => (&["table"], &["MbTable"]),
+        32 => (&["document"], &["PrintDocument"]),
+        33 => (&["banner"], &["MbBanner"]),
+        34 => (&["toast_region"], &["MbToastHost"]),
+        35 => (&["dialog"], &["MbDialog"]),
+        36 => (&["sheet"], &["MbBottomSheet"]),
+        37 => (&["empty"], &["MbEmptyState"]),
+        38 => (&["skeleton", "spinner"], &["MbSkeleton", "MbSpinner"]),
+        39 => (&["sync_state"], &["MbSyncIndicator"]),
+        40 => (&["field_message"], &["MbFieldMessage"]),
+        41 => (&["file_picker"], &["MbFilePicker"]),
+        _ => return None,
+    })
+}
+
+/// Parses `### N. Name · الاسم` headings from `contracts/components.md`.
+pub fn parse_contract_components(markdown: &str) -> Vec<ComponentSpec> {
+    let mut out = Vec::new();
+    for line in markdown.lines() {
+        let Some(rest) = line.strip_prefix("### ") else { continue };
+        let Some((num, tail)) = rest.split_once(". ") else { continue };
+        let Ok(id) = num.trim().parse::<u32>() else { continue };
+        let name = tail.split('·').next().unwrap_or(tail).trim().to_string();
+        out.push(ComponentSpec { id, name });
+    }
+    out
+}
+
+/// Extracts `{% macro <name>(` identifiers from all `.html` files in `dir`.
+pub fn scan_web_macros(dir: &Path) -> Result<BTreeSet<String>, String> {
+    let mut found = BTreeSet::new();
+    if !dir.is_dir() {
+        return Ok(found);
+    }
+    for entry in std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))? {
+        let path = entry.map_err(|e| e.to_string())?.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("html") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let mut slice = text.as_str();
+        while let Some(pos) = slice.find("{% macro ") {
+            slice = &slice[pos + "{% macro ".len()..];
+            let name: String = slice
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                .collect();
+            if !name.is_empty() {
+                found.insert(name);
+            }
+        }
+    }
+    Ok(found)
+}
+
+/// Extracts `fun <Name>(` and `object <Name>` identifiers from all `.kt` files in `dir`.
+pub fn scan_android_symbols(dir: &Path) -> Result<BTreeSet<String>, String> {
+    let mut found = BTreeSet::new();
+    if !dir.is_dir() {
+        return Ok(found);
+    }
+    for entry in std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))? {
+        let path = entry.map_err(|e| e.to_string())?.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("kt") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        for line in text.lines() {
+            let trimmed = line.trim_start();
+            for prefix in ["fun ", "object "] {
+                if let Some(rest) = trimmed.strip_prefix(prefix) {
+                    let name: String = rest
+                        .chars()
+                        .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                        .collect();
+                    if !name.is_empty() {
+                        found.insert(name);
+                    }
+                }
+            }
+        }
+    }
+    Ok(found)
+}
+
+pub fn check_parity(root: &Path) -> Result<ParityReport, String> {
+    let contract_path = root.join(CONTRACT_PATH);
+    let contract = std::fs::read_to_string(&contract_path)
+        .map_err(|e| format!("{}: {e}", contract_path.display()))?;
+    let specs = parse_contract_components(&contract);
+    if specs.is_empty() {
+        return Err(format!("no numbered components found in {}", contract_path.display()));
+    }
+    let web = scan_web_macros(&root.join(WEB_DIR))?;
+    let android = scan_android_symbols(&root.join(ANDROID_DIR))?;
+
+    let mut rows = Vec::with_capacity(specs.len());
+    for spec in specs {
+        match expected_symbols(spec.id) {
+            None => rows.push(ParityRow {
+                id: spec.id,
+                name: spec.name,
+                web_expected: vec![],
+                web_missing: vec![],
+                android_expected: vec![],
+                android_missing: vec![],
+                unmapped: true,
+            }),
+            Some((w, a)) => {
+                let web_missing = w.iter().copied().filter(|m| !web.contains(*m)).collect();
+                let android_missing = a.iter().copied().filter(|c| !android.contains(*c)).collect();
+                rows.push(ParityRow {
+                    id: spec.id,
+                    name: spec.name,
+                    web_expected: w.to_vec(),
+                    web_missing,
+                    android_expected: a.to_vec(),
+                    android_missing,
+                    unmapped: false,
+                });
+            }
+        }
+    }
+    Ok(ParityReport { rows })
+}

@@ -2,9 +2,9 @@
 // (feature 001 T048; research R11).
 
 plugins {
-    kotlin("jvm")
-    kotlin("plugin.serialization")
-    id("org.openapi.generator")
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.openapi.generator)
 }
 
 java {
@@ -44,15 +44,15 @@ openApiGenerate {
 }
 
 dependencies {
-    api("io.ktor:ktor-client-core:3.0.3")
-    api("io.ktor:ktor-client-content-negotiation:3.0.3")
-    api("io.ktor:ktor-serialization-kotlinx-json:3.0.3")
-    api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
-    api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
+    api(libs.ktor.client.core)
+    api(libs.ktor.client.content.negotiation)
+    api(libs.ktor.serialization.kotlinx.json)
+    api(libs.kotlinx.serialization.json)
+    api(libs.kotlinx.coroutines.core)
 
     testImplementation(kotlin("test"))
-    testImplementation("io.ktor:ktor-client-mock:3.0.3")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+    testImplementation(libs.ktor.client.mock)
+    testImplementation(libs.kotlinx.coroutines.test)
 }
 
 tasks.named("compileKotlin") {

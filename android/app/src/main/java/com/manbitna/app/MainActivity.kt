@@ -3,6 +3,7 @@ package com.manbitna.app
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +20,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.LayoutDirection
 import com.manbitna.api.KtorManbitnaApi
 import com.manbitna.api.Person
 import com.manbitna.api.PersonMembership
@@ -43,7 +45,10 @@ import com.manbitna.app.home.AdminDestination
 import com.manbitna.app.home.StaffRoleHomeScreen
 import com.manbitna.app.home.family.GuardianHomeScreen
 import com.manbitna.app.home.family.StudentHomeScreen
+import com.manbitna.app.ui.theme.MbAppearance
 import com.manbitna.app.ui.theme.MbTheme
+import com.manbitna.app.ui.theme.MbTokens
+import com.manbitna.app.ui.theme.MbTypefaceId
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -58,7 +63,7 @@ private sealed interface ActiveScreen {
  * Single-activity Compose entry point for Manbitna Android (feature 001; research R11).
  *
  * Handles invitation App Links (`https://manbitna.com/i/{token}`), applies the active school's
- * palette and typeface from the catalog (or ink outside any school), and switches contexts
+ * palette and typeface from the 009 catalog (or ink outside any school), and switches contexts
  * explicitly across roles and schools.
  */
 class MainActivity : AppCompatActivity() {
@@ -66,6 +71,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         extractInvitationToken(intent?.data)?.let { pendingInvitationToken.value = it }
 
         val store = AndroidSessionStore(applicationContext)
@@ -76,7 +82,7 @@ class MainActivity : AppCompatActivity() {
         )
 
         setContent {
-            ManbitnaApp(
+            ManbitnaAppRoot(
                 api = api,
                 store = store,
                 invitationTokens = pendingInvitationToken,
@@ -92,7 +98,7 @@ class MainActivity : AppCompatActivity() {
 }
 
 @Composable
-private fun ManbitnaApp(
+private fun ManbitnaAppRoot(
     api: KtorManbitnaApi,
     store: AndroidSessionStore,
     invitationTokens: MutableStateFlow<String?>,
@@ -121,12 +127,15 @@ private fun ManbitnaApp(
     }
 
     val activeContext = appState.activeContext
+    val typefaceId = MbTypefaceId.entries.firstOrNull { it.id == activeContext?.school?.typeface }
+        ?: MbTokens.defaultTypeface
+    val layoutDirection = if (appState.effectiveLanguage == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr
 
     MbTheme(
-        paletteDto = activeContext?.school?.palette,
-        typefaceId = activeContext?.school?.typeface,
-        appearance = appState.appearance,
-        language = appState.effectiveLanguage,
+        paletteId = activeContext?.school?.palette?.id,
+        typefaceId = typefaceId,
+        appearance = MbAppearance.fromApi(appState.appearance),
+        layoutDirection = layoutDirection,
     ) {
         when {
             appState.loading && !appState.authenticated -> {
