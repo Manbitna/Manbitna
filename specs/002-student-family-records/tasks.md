@@ -265,11 +265,11 @@ number and verify at the desk; access follows the current links; a readable hist
 
 ### Fixtures for User Story 4
 
-- [ ] T087 [US4] Extend `tools/seed/src/students.rs` with the link fixtures 004 relies on: كريم's link to أمين with `receives_attendance` off, and one former guardian whose link ended last month (quickstart "Fixture additions")
+- [x] T087 [US4] Extend `tools/seed/src/students.rs` with the link fixtures 004 relies on: كريم's link to أمين with `receives_attendance` off, and one former guardian whose link ended last month (quickstart "Fixture additions")
 
 ### Tests for User Story 4 ⚠️
 
-- [ ] T088 [P] [US4] Access tests `tests/access/tests/students_links.rs`:
+- [x] T088 [P] [US4] Access tests `tests/access/tests/students_links.rs`:
   - a change from a future date ends the current period and inserts the next; a pending future period is replaced; a period changed on the day it began is kept as an empty period; a past date answers `effective_date_in_past` (V14; data-model.md `Guardian link.starts_on`, `Guardian link.ends_on`, `Guardian link.reason`, `Guardian link.ended_reason`, `Guardian link.ended_by`);
   - `payers_of(أمين, today)` is كريم and `payers_of(أمين, that date)` is فاطمة (data-model.md `Guardian link.is_payer`);
   - the flags are independent: attendance off while still payer (data-model.md `Guardian link.receives_attendance`, `Guardian link.can_see_charges`);
@@ -278,8 +278,8 @@ number and verify at the desk; access follows the current links; a readable hist
   - ending the last current link of an enrolled minor answers 409 `last_guardian` until `confirmations.leave_without_guardian`, and the child appears under `no_guardian`;
   - a reason of fewer than 3 characters is refused;
   - each change, end and reorder writes `guardian_link.changed`, `guardian_link.ended` or `guardian_link.reordered` with actor, time and reason (V19).
-- [ ] T089 [P] [US4] Access-follows-links tests `tests/access/tests/students_link_access.rs` (V13): a link ended today removes the child from that guardian's chooser and profile on the very next request (half-open boundary), a link starting tomorrow gives nothing today, earlier charges stay with the earlier payer, and the history shows who, when and why (data-model.md `Guardian link.ends_on`)
-- [ ] T090 [P] [US4] Number and verification tests `tests/access/tests/students_numbers.rs` (V15):
+- [x] T089 [P] [US4] Access-follows-links tests `tests/access/tests/students_link_access.rs` (V13): a link ended today removes the child from that guardian's chooser and profile on the very next request (half-open boundary), a link starting tomorrow gives nothing today, earlier charges stay with the earlier payer, and the history shows who, when and why (data-model.md `Guardian link.ends_on`)
+- [x] T090 [P] [US4] Number and verification tests `tests/access/tests/students_numbers.rs` (V15):
   - changing a number keeps the old row in history and starts the new one unverified (data-model.md `Contact number.ends_on`, `Contact number.ended_reason`, `Contact number.verified_at`);
   - a number corrected on the day it was entered leaves one empty row in the history;
   - desk verification stamps who, when and the document kind for the identity, the number and the chosen links, and writes one audit event; an administrator without `contact_visibility` can stamp identity and links but a request to stamp the number answers 403 (data-model.md `Contact number.verified_by`, `Contact number.verification_document`, `Guardian.identity_verified_at`, `Guardian link.verified_by`);
@@ -287,22 +287,22 @@ number and verify at the desk; access follows the current links; a readable hist
   - changing or verifying needs `contact_visibility`;
   - `contact_number.added` and `contact_number.changed` show only the last four digits;
   - no endpoint accepts a document number.
-- [ ] T091 [P] [US4] History tests `tests/access/tests/students_history.rs`: the history endpoint lists status changes, link periods, number changes and verifications newest first, paged by cursor, equals the underlying rows, and omits the flags and numbers for a teacher (FR-019)
-- [ ] T092 [P] [US4] Playwright `tests/e2e/students/links.spec.ts`: the change dialog (009 #35) with the effect line «من 1 سبتمبر: الأم دافعة», the end dialog and its last-guardian warning, the number and verify dialogs, and RTL screenshots in both schools (V13–V15)
-- [ ] T093 [P] [US4] Android unit tests `android/app/src/test/java/com/manbitna/app/students/LinkSheetsViewModelTest.kt` and `android/app/src/test/java/com/manbitna/app/guardians/NumberSheetViewModelTest.kt`
+- [x] T091 [P] [US4] History tests `tests/access/tests/students_history.rs`: the history endpoint lists status changes, link periods, number changes and verifications newest first, paged by cursor, equals the underlying rows, and omits the flags and numbers for a teacher (FR-019)
+- [x] T092 [P] [US4] Playwright `tests/e2e/students/links.spec.ts`: the change dialog (009 #35) with the effect line «من 1 سبتمبر: الأم دافعة», the end dialog and its last-guardian warning, the number and verify dialogs, and RTL screenshots in both schools (V13–V15)
+- [ ] T093 [P] [US4] (pending SDK) Android unit tests `android/app/src/test/java/com/manbitna/app/students/LinkSheetsViewModelTest.kt` and `android/app/src/test/java/com/manbitna/app/guardians/NumberSheetViewModelTest.kt`
 
 ### Implementation for User Story 4
 
-- [ ] T094 [US4] Extend `crates/db/src/links.rs` with `change_from`, `end_at` and `reorder` (one statement then audit; research R2), copying the verification stamp per rule, closing a period replaced on its first day as an empty period, and answering `last_guardian` until `confirmations.leave_without_guardian` (the `no_guardian` attention flag is T055's)
-- [ ] T095 [US4] Extend `crates/db/src/numbers.rs` and `crates/db/src/guardians.rs`: change number with the shared-phone check, and `verify` stamping identity, the chosen links and, only for a caller holding `contact_visibility`, the current number in one statement (research R4), plus guardian correction (name, language, email)
-- [ ] T096 [US4] Implement the history query in `crates/db/src/students.rs`: status changes, link periods, number changes and verifications (and groups from `EnrolmentPort::list_for_student`), newest first with a cursor
-- [ ] T097 [US4] Web link operations in `crates/app/src/web/students/links.rs` with `crates/app/templates/students/_link_change_dialog.html` and `_link_end_dialog.html`: `POST …/students/{studentId}/guardians/{guardianId}/change` (date picker 009 #9 not before today, reason, the effect line), `…/end` and `…/guardians/reorder` (up and down buttons)
-- [ ] T098 [US4] Guardian record in `crates/app/src/web/students/guardians.rs` with `crates/app/templates/students/guardian_record.html`: details (009 #30), children with relationship and flags, the number and its history, the shared-number notice, the link to 001's invitation page; `GET`/`POST …/guardians/{guardianId}`, `POST …/number` and `POST …/verify` (radio 009 #11 for the document kind, ticks for what it covers; the number tick appears only with `contact_visibility`)
-- [ ] T099 [US4] History tab `GET …/students/{studentId}/history` in `crates/app/src/web/students/record.rs` with `crates/app/templates/students/_tab_history.html`
-- [ ] T100 [US4] API operations `POST /students/{studentId}/guardians/{guardianId}/change`, `…/end`, `POST /students/{studentId}/guardians/reorder`, `GET /guardians/{guardianId}`, `PATCH /guardians/{guardianId}`, `POST …/number`, `POST …/verify` and `GET /students/{studentId}/history` in `crates/app/src/api/students/links.rs`, `crates/app/src/api/students/guardians.rs` and `crates/app/src/api/students/students.rs`
-- [ ] T101 [US4] Audit calls for every write of this story (`guardian_link.*`, `contact_number.*`, `guardian.verified`, `guardian.updated`) through `crates/db/src/audit.rs`, making T088 and T090 pass
-- [ ] T102 [US4] Fluent strings for link changes, the effect line, number change, verification, history events and problem messages in `locales/ar.ftl`, `locales/fr.ftl`, `locales/en.ftl`; re-run `cargo run -p i18n-export`
-- [ ] T103 [US4] Android link sheets `android/app/src/main/java/com/manbitna/app/students/LinkSheets.kt` (change, end, reorder), history tab `android/app/src/main/java/com/manbitna/app/students/HistoryTab.kt`, and guardian screens `android/app/src/main/java/com/manbitna/app/guardians/GuardianRecordScreen.kt`, `NumberSheet.kt` and `VerifySheet.kt`
+- [x] T094 [US4] Extend `crates/db/src/links.rs` with `change_from`, `end_at` and `reorder` (one statement then audit; research R2), copying the verification stamp per rule, closing a period replaced on its first day as an empty period, and answering `last_guardian` until `confirmations.leave_without_guardian` (the `no_guardian` attention flag is T055's)
+- [x] T095 [US4] Extend `crates/db/src/numbers.rs` and `crates/db/src/guardians.rs`: change number with the shared-phone check, and `verify` stamping identity, the chosen links and, only for a caller holding `contact_visibility`, the current number in one statement (research R4), plus guardian correction (name, language, email)
+- [x] T096 [US4] Implement the history query in `crates/db/src/students.rs`: status changes, link periods, number changes and verifications (and groups from `EnrolmentPort::list_for_student`), newest first with a cursor
+- [x] T097 [US4] Web link operations in `crates/app/src/web/students/links.rs` with `crates/app/templates/students/_link_change_dialog.html` and `_link_end_dialog.html`: `POST …/students/{studentId}/guardians/{guardianId}/change` (date picker 009 #9 not before today, reason, the effect line), `…/end` and `…/guardians/reorder` (up and down buttons)
+- [x] T098 [US4] Guardian record in `crates/app/src/web/students/guardians.rs` with `crates/app/templates/students/guardian_record.html`: details (009 #30), children with relationship and flags, the number and its history, the shared-number notice, the link to 001's invitation page; `GET`/`POST …/guardians/{guardianId}`, `POST …/number` and `POST …/verify` (radio 009 #11 for the document kind, ticks for what it covers; the number tick appears only with `contact_visibility`)
+- [x] T099 [US4] History tab `GET …/students/{studentId}/history` in `crates/app/src/web/students/record.rs` with `crates/app/templates/students/_tab_history.html`
+- [x] T100 [US4] API operations `POST /students/{studentId}/guardians/{guardianId}/change`, `…/end`, `POST /students/{studentId}/guardians/reorder`, `GET /guardians/{guardianId}`, `PATCH /guardians/{guardianId}`, `POST …/number`, `POST …/verify` and `GET /students/{studentId}/history` in `crates/app/src/api/students/links.rs`, `crates/app/src/api/students/guardians.rs` and `crates/app/src/api/students/students.rs`
+- [x] T101 [US4] Audit calls for every write of this story (`guardian_link.*`, `contact_number.*`, `guardian.verified`, `guardian.updated`) through `crates/db/src/audit.rs`, making T088 and T090 pass
+- [x] T102 [US4] Fluent strings for link changes, the effect line, number change, verification, history events and problem messages in `locales/ar.ftl`, `locales/fr.ftl`, `locales/en.ftl`; re-run `cargo run -p i18n-export`
+- [ ] T103 [US4] (pending SDK) Android link sheets `android/app/src/main/java/com/manbitna/app/students/LinkSheets.kt` (change, end, reorder), history tab `android/app/src/main/java/com/manbitna/app/students/HistoryTab.kt`, and guardian screens `android/app/src/main/java/com/manbitna/app/guardians/GuardianRecordScreen.kt`, `NumberSheet.kt` and `VerifySheet.kt`
 
 **Checkpoint**: a link ends, a payer changes from a date and a number is verified, with history and
 effect on access visible on both clients.
@@ -319,31 +319,31 @@ Groups tab; reviewed duplicates are resolved without a merge.
 
 ### Fixtures for User Story 5
 
-- [ ] T104 [US5] Extend `tools/seed/src/students.rs` with the withdrawn student `هدى` and her status history, and an applicant without a guardian (quickstart "Fixture additions"); the duplicate pair is the unreviewed `نور الدين` pair already seeded by T027
+- [x] T104 [US5] Extend `tools/seed/src/students.rs` with the withdrawn student `هدى` and her status history, and an applicant without a guardian (quickstart "Fixture additions"); the duplicate pair is the unreviewed `نور الدين` pair already seeded by T027
 
 ### Tests for User Story 5 ⚠️
 
-- [ ] T105 [P] [US5] Access tests `tests/access/tests/students_lifecycle.rs` (V16):
+- [x] T105 [P] [US5] Access tests `tests/access/tests/students_lifecycle.rs` (V16):
   - every arrow of the state diagram works and any other answers `invalid_status_transition`; a future date or a date before the previous change answers `status_date_invalid` (data-model.md `Student status change.to_status`, `Student status change.effective_on`, `Student status change.reason`, `Student.status_since`);
   - a withdrawal calls `EnrolmentPort::end_enrolments_for_student` in the same transaction (checked with a recording fake) and writes no `group_enrolments` row;
   - an archived student is absent from the default directory and current work lists but present under the archived filter, and the guardian still reads their history but nothing current (data-model.md `Student.status`);
   - re-enrolment reuses the record, school ID and guardians, needs a guardian unless adult, and the history lists both changes and a new enrolment period (data-model.md `Student.school_number`, `Student.adult_learner`);
   - a student in two groups at once (a recording fake of the port) shows both on the Groups tab and remains one `students` row (FR-004);
   - `student.status_changed` carries actor and reason; a mistaken change is corrected by a new row.
-- [ ] T106 [P] [US5] Duplicate review tests `tests/access/tests/students_duplicates.rs` (V18): the seeded `نور الدين` pair is listed, and unreviewed pairs are computed and exclude reviewed ones; "ليسا الشخص نفسه" stores `distinct` and stops the flag; "نسخة مكررة" archives the extra record through a status change with the reason «duplicate» and stores `duplicate_archived` (data-model.md `Duplicate candidate.status`, `Duplicate candidate.basis`, `Duplicate candidate.reason`, `Duplicate candidate.resolved_by`); `duplicate.resolved` is audited; no merge exists
-- [ ] T107 [P] [US5] Architecture test `tests/arch/tests/no_group_enrolments_write.rs`: no SQL or Rust of 002 inserts, updates or deletes `group_enrolments` (plan "Ports 002 calls")
-- [ ] T108 [P] [US5] Playwright `tests/e2e/students/lifecycle.spec.ts`: the status dialog (009 #35) with date and reason, search-before-add finds an archived student and offers «إعادة تسجيل», the Groups tab, the duplicates page, and RTL screenshots (V16, V18)
-- [ ] T109 [P] [US5] Android unit tests `android/app/src/test/java/com/manbitna/app/students/StatusSheetViewModelTest.kt` and `android/app/src/test/java/com/manbitna/app/students/DuplicatesViewModelTest.kt`
+- [x] T106 [P] [US5] Duplicate review tests `tests/access/tests/students_duplicates.rs` (V18): the seeded `نور الدين` pair is listed, and unreviewed pairs are computed and exclude reviewed ones; "ليسا الشخص نفسه" stores `distinct` and stops the flag; "نسخة مكررة" archives the extra record through a status change with the reason «duplicate» and stores `duplicate_archived` (data-model.md `Duplicate candidate.status`, `Duplicate candidate.basis`, `Duplicate candidate.reason`, `Duplicate candidate.resolved_by`); `duplicate.resolved` is audited; no merge exists
+- [x] T107 [P] [US5] Architecture test `tests/arch/tests/no_group_enrolments_write.rs`: no SQL or Rust of 002 inserts, updates or deletes `group_enrolments` (plan "Ports 002 calls")
+- [x] T108 [P] [US5] Playwright `tests/e2e/students/lifecycle.spec.ts`: the status dialog (009 #35) with date and reason, search-before-add finds an archived student and offers «إعادة تسجيل», the Groups tab, the duplicates page, and RTL screenshots (V16, V18)
+- [ ] T109 [P] [US5] (pending SDK) Android unit tests `android/app/src/test/java/com/manbitna/app/students/StatusSheetViewModelTest.kt` and `android/app/src/test/java/com/manbitna/app/students/DuplicatesViewModelTest.kt`
 
 ### Implementation for User Story 5
 
-- [ ] T110 [US5] Status change endpoints: web `POST …/students/{studentId}/status` in `crates/app/src/web/students/record.rs` (returns the record header and guardians panel fragments) and API `POST /students/{studentId}/status` in `crates/app/src/api/students/students.rs`, calling `db::status::change_status` (T037) and, for a withdrawal, `EnrolmentPort::end_enrolments_for_student` in the same transaction; audit `student.status_changed` through `crates/db/src/audit.rs`
-- [ ] T111 [US5] Archive and re-enrol behaviour in `crates/db/src/search.rs` and `crates/db/src/students.rs`: the status filter (current, archived, all), the enrolment periods from the view `student_enrolment_periods`, and re-enrolment on the same `students` row
-- [ ] T112 [US5] Groups tab `crates/app/templates/students/_tab_groups.html` fed by `EnrolmentPort::list_for_student`, with the transfer action linking to 003's `…/office/enrolments/transfer` (002 writes no membership); the enrolment form's «إعادة تسجيل» action for archived hits in `crates/app/templates/students/new.html`
-- [ ] T113 [US5] Duplicates review in `crates/app/src/web/students/duplicates.rs` with `crates/app/templates/students/duplicates.html`: `GET …/students/duplicates` (pairs side by side) and `POST …/students/duplicates/resolve`
-- [ ] T114 [US5] API operations `GET /student-duplicates` and `POST /student-duplicates/resolve` in `crates/app/src/api/students/duplicates.rs`, and the duplicates repository functions in `crates/db/src/students.rs` (computed pairs; `distinct` and `duplicate_archived` rows)
-- [ ] T115 [US5] Fluent strings for status changes, archived and re-enrol wording gendered by sex, the Groups tab and duplicates in `locales/ar.ftl`, `locales/fr.ftl`, `locales/en.ftl`; re-run `cargo run -p i18n-export`
-- [ ] T116 [US5] Android `android/app/src/main/java/com/manbitna/app/students/StatusSheet.kt` (activate, withdraw, graduate, re-enrol), the Groups tab in `android/app/src/main/java/com/manbitna/app/students/StudentRecordScreen.kt`, and `android/app/src/main/java/com/manbitna/app/students/DuplicatesScreen.kt`
+- [x] T110 [US5] Status change endpoints: web `POST …/students/{studentId}/status` in `crates/app/src/web/students/record.rs` (returns the record header and guardians panel fragments) and API `POST /students/{studentId}/status` in `crates/app/src/api/students/students.rs`, calling `db::status::change_status` (T037) and, for a withdrawal, `EnrolmentPort::end_enrolments_for_student` in the same transaction; audit `student.status_changed` through `crates/db/src/audit.rs`
+- [x] T111 [US5] Archive and re-enrol behaviour in `crates/db/src/search.rs` and `crates/db/src/students.rs`: the status filter (current, archived, all), the enrolment periods from the view `student_enrolment_periods`, and re-enrolment on the same `students` row
+- [x] T112 [US5] Groups tab `crates/app/templates/students/_tab_groups.html` fed by `EnrolmentPort::list_for_student`, with the transfer action linking to 003's `…/office/enrolments/transfer` (002 writes no membership); the enrolment form's «إعادة تسجيل» action for archived hits in `crates/app/templates/students/new.html`
+- [x] T113 [US5] Duplicates review in `crates/app/src/web/students/duplicates.rs` with `crates/app/templates/students/duplicates.html`: `GET …/students/duplicates` (pairs side by side) and `POST …/students/duplicates/resolve`
+- [x] T114 [US5] API operations `GET /student-duplicates` and `POST /student-duplicates/resolve` in `crates/app/src/api/students/duplicates.rs`, and the duplicates repository functions in `crates/db/src/students.rs` (computed pairs; `distinct` and `duplicate_archived` rows)
+- [x] T115 [US5] Fluent strings for status changes, archived and re-enrol wording gendered by sex, the Groups tab and duplicates in `locales/ar.ftl`, `locales/fr.ftl`, `locales/en.ftl`; re-run `cargo run -p i18n-export`
+- [ ] T116 [US5] (pending SDK) Android `android/app/src/main/java/com/manbitna/app/students/StatusSheet.kt` (activate, withdraw, graduate, re-enrol), the Groups tab in `android/app/src/main/java/com/manbitna/app/students/StudentRecordScreen.kt`, and `android/app/src/main/java/com/manbitna/app/students/DuplicatesScreen.kt`
 
 **Checkpoint**: a student is withdrawn, archived and re-enrolled on the same record with the full
 history intact; 003's transfer is reachable from the record.

@@ -12,7 +12,7 @@
 <section class="stack" aria-label="{{ tr.t("students-search-students") }}">
   {{ content::section_header(tr.t("students-search-students")) }}
   <ul class="rows">
-    {% for s in h.students %}{{ content::row(s.name, s.secondary, s.href, "", s.name, "", "neutral", s.status, true) }}{% endfor %}
+    {% for s in h.students %}{{ content::row(s.name, s.secondary, s.href, "", s.name, "", "neutral", s.status, true, false, false, s.action_label, s.action_href, "refresh-cw") }}{% endfor %}
   </ul>
 </section>
 {% endif %}

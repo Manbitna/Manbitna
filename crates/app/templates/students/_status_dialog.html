@@ -1,0 +1,15 @@
+{# The status dialog (feature 002 T110; 009 #35): activate, withdraw, graduate or re-enrol, with the
+   effective date and the required reason. A native <dialog> opened by a button of the record
+   header; the confirm button stays disabled until the reason has 3 characters (static/js/ui.js).
+   Posts to `…/students/{id}/status`; a refusal is shown by the standalone page `status_op.html`.
+   Variables: `tr`, `d` (StatusDialog). #}
+<dialog class="dialog" id="{{ d.dialog_id }}" aria-labelledby="{{ d.dialog_id }}-title" data-testid="status-dialog" data-status="{{ d.to }}">
+  <form class="dialog-form" method="post" action="{{ d.action }}">
+    <h2 class="dialog-title t-title" id="{{ d.dialog_id }}-title">{{ d.title }}</h2>
+    {% include "students/_status_fields.html" %}
+    <div class="dialog-actions">
+      <button type="submit" class="btn" data-variant="secondary" formmethod="dialog" formnovalidate value="cancel">{{ tr.t("action-cancel") }}</button>
+      <button type="submit" class="btn" data-variant="{% if d.danger %}danger{% else %}primary{% endif %}"{% if d.danger %} data-fill="true"{% endif %} data-confirm>{{ d.confirm }}</button>
+    </div>
+  </form>
+</dialog>

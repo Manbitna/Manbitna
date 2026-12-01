@@ -196,7 +196,10 @@ test('V6 the director fills an Arabic group and a Qur\'an circle, transfers next
       await expect(page.locator('[data-testid=student-group-row]', { hasText: arabicB })).toContainText('من');
       await expect(page.locator('[data-testid=student-group-row]', { hasText: quran })).toBeVisible();
       await page.goto(`/s/sidr/director/students/${studentId}`);
-      await expect(page.locator(`[role=tablist] a[href="/s/sidr/director/office/students/${studentId}/groups"]`)).toContainText('المجموعات');
+      // The record's Groups tab (002 US5) lists the memberships through the port and links to this page.
+      await expect(page.locator(`[role=tablist] a[href$="/students/${studentId}?tab=groups"]`)).toContainText('المجموعات');
+      await page.goto(`/s/sidr/director/students/${studentId}?tab=groups`);
+      await expect(page.locator(`a[href="/s/sidr/director/office/students/${studentId}/groups"]`)).toBeVisible();
 
       // Over-fill: a group of capacity 1. The second add is refused with a warning and asks for a reason.
       const s = await createGroup(page, { label: small, programme: ARABIC, capacity: '1' });

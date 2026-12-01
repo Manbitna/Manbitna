@@ -200,7 +200,7 @@ async fn an_enrolled_minor_needs_a_guardian_but_an_adult_learner_gets_their_own(
         async move {
             let mut conn = db.app().await;
             let request = db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
-            let r = db::status::change_status(&request.tx, &request.actor, request.request_id, id, StudentStatus::Enrolled, today(), "activation", today(), new_id()).await;
+            let r = db::status::change_status(&request.tx, &domain::ports::NoEnrolments, &request.actor, request.request_id, id, StudentStatus::Enrolled, today(), "activation", today(), new_id()).await;
             if r.is_ok() {
                 request.commit().await.unwrap();
             }

@@ -73,6 +73,17 @@ pub mod ids {
 
     /// A Nour guardian whose registered number equals Fatima's at Sidr (quickstart V17).
     pub const GUARDIAN_NOUR_SHARED_NUMBER: Uuid = id(0x51);
+    /// 002 US4 fixture: a former guardian of أمين (his grandmother), whose link ended last month.
+    pub const GUARDIAN_FORMER: Uuid = id(0x35);
+    pub const PERSON_FORMER: Uuid = id(0x36);
+    /// 002 US5 fixtures: `هدى`, withdrawn with her status history, and her mother.
+    pub const STUDENT_HUDA: Uuid = id(0x71);
+    pub const PERSON_HUDA: Uuid = id(0x72);
+    pub const GUARDIAN_HUDA_MOTHER: Uuid = id(0x73);
+    pub const PERSON_HUDA_MOTHER: Uuid = id(0x74);
+    /// An applicant with no guardian (activation is refused until one is linked).
+    pub const STUDENT_APPLICANT: Uuid = id(0x75);
+    pub const PERSON_APPLICANT: Uuid = id(0x76);
     /// The first of Nour's twelve students.
     pub const STUDENT_NOUR_FIRST: Uuid = id(0x61);
     pub const PERSON_NOUR_FIRST: Uuid = id(0x62);
@@ -112,6 +123,8 @@ struct Student {
     sex: &'static str,
     dob: String,
     adult: bool,
+    /// The status the first status row gives: `enrolled`, or `applicant`.
+    status: &'static str,
 }
 
 struct Guardian {
@@ -182,8 +195,15 @@ impl Batch {
         self.person(person, Some(ar), latin, None);
         self.count += 1;
         let number = format!("{}-{:03}", self.prefix, self.count);
-        self.students.push(Student { id: student, person, number, sex, dob: dob.to_string(), adult });
+        self.students.push(Student { id: student, person, number, sex, dob: dob.to_string(), adult, status: "enrolled" });
         (student, person)
+    }
+
+    /// Makes a student an applicant: the first status row says `applicant` and nothing follows.
+    fn applicant(&mut self, student: Uuid) {
+        if let Some(s) = self.students.iter_mut().find(|s| s.id == student) {
+            s.status = "applicant";
+        }
     }
 
     /// A guardian with a registered number (a new person, unless `person` is given).
@@ -278,7 +298,8 @@ async fn sidr(tx: &Transaction<'_>) -> Result<()> {
     let (amine, _) = b.student(Some((ids::STUDENT_AMINE, ids::PERSON_AMINE)), "أمين بن علي", Some("Amine Benali"), "male", "2015-03-02", false);
     let (leila, _) = b.student(Some((ids::STUDENT_LEILA, ids::PERSON_LEILA)), "ليلى سعدي", Some("Leila Saadi"), "female", "2018-06-14", false);
     b.link(ids::GUARDIAN_FATIMA, amine, "mother", 1, true, false, false);
-    b.link(ids::GUARDIAN_KARIM, amine, "father", 2, true, false, true);
+    // كريم does not receive attendance notices but stays the payer: the flags are independent (US4, 004 V24).
+    b.link(ids::GUARDIAN_KARIM, amine, "father", 2, false, false, true);
     b.link(ids::GUARDIAN_FATIMA, leila, "mother", 1, true, false, true);
 
     // سلمى, Amina's daughter: Amina is a teacher and, with her second membership, a guardian.
@@ -334,7 +355,34 @@ async fn sidr(tx: &Transaction<'_>) -> Result<()> {
     b.link(hakim, filler_students[0], "uncle", 2, false, false, false);
     b.link(samia, filler_students[4], "aunt", 2, false, false, false);
 
+    // US4: a former guardian of أمين: his grandmother, whose link ended last month.
+    let former = b.guardian(Some((ids::GUARDIAN_FORMER, ids::PERSON_FORMER)), "خديجة بن علي", Some("Khadija Benali"), None);
+    b.link(former, amine, "grandmother", 3, true, false, false);
+
+    // US5: `هدى`, withdrawn (her status history is written after the batch) and her mother, who
+    // still reads her history; and an applicant with no guardian.
+    let (huda, _) = b.student(Some((ids::STUDENT_HUDA, ids::PERSON_HUDA)), "هدى مرزوقي", Some("Hoda Merzouki"), "female", "2012-05-21", false);
+    let huda_mother = b.guardian(Some((ids::GUARDIAN_HUDA_MOTHER, ids::PERSON_HUDA_MOTHER)), "نصيرة مرزوقي", Some("Nasira Merzouki"), Some("+213555303030"));
+    b.link(huda_mother, huda, "mother", 1, true, false, true);
+    let (applicant, _) = b.student(Some((ids::STUDENT_APPLICANT, ids::PERSON_APPLICANT)), "نجوى بن سالم", Some("Najwa Bensalem"), "female", "2015-10-12", false);
+    b.applicant(applicant);
+
     write(tx, base::SIDR, created_by, &b, "2025-09-01").await?;
+
+    // The former guardian's link ended last month; هدى withdrew at the end of last school year.
+    tx.execute(
+        "UPDATE public.guardian_links SET ends_on = current_date - 30, ended_reason = 'انتهت الوصاية', ended_by = $3 \
+          WHERE guardian_id = $1 AND student_id = $2",
+        &[&ids::GUARDIAN_FORMER, &ids::STUDENT_AMINE, &created_by],
+    )
+    .await?;
+    tx.execute("UPDATE public.students SET status = 'withdrawn', status_since = DATE '2026-06-30' WHERE id = $1", &[&ids::STUDENT_HUDA]).await?;
+    tx.execute(
+        "INSERT INTO public.student_status_changes (id, school_id, student_id, from_status, to_status, effective_on, reason, changed_by) \
+         VALUES ($1, $2, $3, 'enrolled', 'withdrawn', DATE '2026-06-30', 'انتقلت الأسرة إلى مدينة أخرى', $4)",
+        &[&ids::generated(0x8f00), &base::SIDR, &ids::STUDENT_HUDA, &created_by],
+    )
+    .await?;
 
     // The accounts of Benali: فاطمة and كريم sign in as guardians (quickstart V9).
     for (account, email) in [(ids::ACCOUNT_FATIMA, FATIMA_EMAIL), (ids::ACCOUNT_KARIM, KARIM_EMAIL)] {
@@ -479,19 +527,20 @@ async fn write(tx: &Transaction<'_>, school: Uuid, created_by: Uuid, b: &Batch, 
     let s_sex: Vec<&str> = b.students.iter().map(|s| s.sex).collect();
     let s_dob: Vec<&str> = b.students.iter().map(|s| s.dob.as_str()).collect();
     let s_adult: Vec<bool> = b.students.iter().map(|s| s.adult).collect();
+    let s_status: Vec<&str> = b.students.iter().map(|s| s.status).collect();
     tx.execute(
         "INSERT INTO public.students (id, school_id, person_id, school_number, sex, date_of_birth, adult_learner, status, status_since, created_by) \
-         SELECT s.id, $1, s.person, s.number, s.sex::text::sex_kind, s.dob::text::date, s.adult, 'enrolled', $8::text::date, $7 \
-           FROM unnest($2::uuid[], $3::uuid[], $4::text[], $5::text[], $6::text[], $9::bool[]) AS s(id, person, number, sex, dob, adult)",
-        &[&school, &s_ids, &s_people, &s_numbers, &s_sex, &s_dob, &created_by, &enrolled_on, &s_adult],
+         SELECT s.id, $1, s.person, s.number, s.sex::text::sex_kind, s.dob::text::date, s.adult, s.status::text::student_status, $8::text::date, $7 \
+           FROM unnest($2::uuid[], $3::uuid[], $4::text[], $5::text[], $6::text[], $9::bool[], $10::text[]) AS s(id, person, number, sex, dob, adult, status)",
+        &[&school, &s_ids, &s_people, &s_numbers, &s_sex, &s_dob, &created_by, &enrolled_on, &s_adult, &s_status],
     )
     .await?;
     let change_ids: Vec<Uuid> = (0..b.students.len()).map(|i| ids::generated(0x8000 + u128::from(school == base::NOUR) * 0x400 + i as u128)).collect();
     tx.execute(
         "INSERT INTO public.student_status_changes (id, school_id, student_id, from_status, to_status, effective_on, reason, changed_by) \
-         SELECT c.id, $1, c.student, NULL, 'enrolled', $4::text::date, 'enrolment', $3 \
-           FROM unnest($2::uuid[], $5::uuid[]) AS c(student, id)",
-        &[&school, &s_ids, &created_by, &enrolled_on, &change_ids],
+         SELECT c.id, $1, c.student, NULL, c.status::text::student_status, $4::text::date, 'enrolment', $3 \
+           FROM unnest($2::uuid[], $5::uuid[], $6::text[]) AS c(student, id, status)",
+        &[&school, &s_ids, &created_by, &enrolled_on, &change_ids, &s_status],
     )
     .await?;
 
@@ -577,6 +626,11 @@ mod tests {
             ids::STUDENT_NOUR_DIN_2,
             ids::GUARDIAN_NOUR_SHARED_NUMBER,
             ids::STUDENT_NOUR_FIRST,
+            ids::GUARDIAN_FORMER,
+            ids::STUDENT_HUDA,
+            ids::GUARDIAN_HUDA_MOTHER,
+            ids::PERSON_HUDA_MOTHER,
+            ids::STUDENT_APPLICANT,
         ];
         let mut sorted = named.to_vec();
         sorted.sort();
@@ -587,7 +641,8 @@ mod tests {
 
     #[test]
     fn sidr_has_thirty_two_students() {
-        // 2 Benali children, سلمى, عمر, the two `نور الدين`, the 20 sample names and 6 fillers.
+        // 2 Benali children, سلمى, عمر, the two `نور الدين`, the 20 sample names and 6 fillers: the
+        // active ones. هدى (withdrawn) and the applicant make 34 records in all.
         assert_eq!(2 + 1 + 1 + 2 + SAMPLE.len() + 6, 32);
     }
 }

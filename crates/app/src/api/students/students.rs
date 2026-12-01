@@ -36,7 +36,11 @@ use crate::students::{
 
 pub fn routes() -> Router<Config> {
     let base = "/api/v1/m/{membershipId}/students";
-    Router::new().route(base, get(list).post(create)).route(&format!("{base}/{{studentId}}"), get(read).patch(patch))
+    Router::new()
+        .route(base, get(list).post(create))
+        .route(&format!("{base}/{{studentId}}"), get(read).patch(patch))
+        .route(&format!("{base}/{{studentId}}/status"), axum::routing::post(status))
+        .route(&format!("{base}/{{studentId}}/history"), get(history))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -176,6 +180,14 @@ pub fn conflict_response(tr: Translator, findings: &Findings, actor: &Actor) -> 
     problem_response(StatusCode::CONFLICT, &body)
 }
 
+/// The `409` of a refusal that a confirmation can lift: `needs` names the `confirmations` field.
+pub fn needs_response(tr: Translator, code: Code, needs: &[&str]) -> Response {
+    let mut body = problem_body(tr, code, StatusCode::CONFLICT);
+    body["needs"] = json!(needs);
+    body["matches"] = json!([]);
+    problem_response(StatusCode::CONFLICT, &body)
+}
+
 /// A `validation_failed` problem with a message per field path.
 pub fn invalid(auth: &Auth, tr: Translator, errors: &crate::students::Errors) -> Problem {
     let mut p = validation(&axum::http::HeaderMap::new(), &[]);
@@ -207,7 +219,7 @@ fn contact_json(g: &db::relationships::GuardianLinkView, region: &str) -> Option
 /// openapi `GuardianLinkView`, narrowed for the caller: flags and verification for the office
 /// (a finance officer gets `is_payer` and `can_see_charges` only), names and relationship for a
 /// teacher, `contact` only when the policy allowed it.
-pub fn link_json(g: &db::relationships::GuardianLinkView, perms: &Perms, region: &str) -> Value {
+pub fn link_json(g: &db::relationships::GuardianLinkView, perms: &Perms, region: &str, scheduled: &[db::relationships::ScheduledLinkChange]) -> Value {
     let mut out = json!({
         "link_id": g.link_id,
         "guardian_id": g.guardian_id,
@@ -240,8 +252,44 @@ pub fn link_json(g: &db::relationships::GuardianLinkView, perms: &Perms, region:
             None => json!({ "verified": false }),
         };
     }
+    if perms.flags
+        && perms.write
+        && let Some(change) = scheduled.iter().find(|c| c.guardian_id == g.guardian_id)
+    {
+        out["scheduled_change"] = scheduled_json(change);
+    }
     if let Some(contact) = contact_json(g, region) {
         out["contact"] = contact;
+    }
+    out
+}
+
+/// openapi `ScheduledChange`: the date, and either `ends` or the fields the next period changes
+/// (`flags` holds only the flags that change).
+pub fn scheduled_json(c: &db::relationships::ScheduledLinkChange) -> Value {
+    let mut out = json!({ "effective_on": c.effective_on.to_string() });
+    if c.ends {
+        out["ends"] = json!(true);
+        return out;
+    }
+    if let Some(r) = &c.relationship {
+        out["relationship"] = json!(r);
+    }
+    if let Some(p) = c.priority {
+        out["priority"] = json!(p);
+    }
+    let mut flags = Map::new();
+    if let Some(v) = c.receives_attendance {
+        flags.insert("receives_attendance".into(), json!(v));
+    }
+    if let Some(v) = c.can_see_charges {
+        flags.insert("can_see_charges".into(), json!(v));
+    }
+    if let Some(v) = c.is_payer {
+        flags.insert("is_payer".into(), json!(v));
+    }
+    if !flags.is_empty() {
+        out["flags"] = Value::Object(flags);
     }
     out
 }
@@ -250,6 +298,11 @@ pub fn link_json(g: &db::relationships::GuardianLinkView, perms: &Perms, region:
 pub async fn detail_json(req: &db::context::Request<'_>, loaded: &Loaded, warnings: &[&str]) -> db::Result<Value> {
     let r = &loaded.record;
     let region = req.actor.school.phone_region.as_str();
+    let scheduled = if loaded.perms.flags && loaded.perms.write {
+        db::relationships::scheduled_changes(&req.tx, Some(r.student_id), None, loaded.today).await?
+    } else {
+        Vec::new()
+    };
     let mut out = json!({
         "student_id": r.student_id,
         "person_id": r.person_id,
@@ -259,7 +312,7 @@ pub async fn detail_json(req: &db::context::Request<'_>, loaded: &Loaded, warnin
         "status": r.status.as_str(),
         "adult_learner": r.adult_learner,
         "status_since": r.status_since.to_string(),
-        "guardians": loaded.guardians.iter().map(|g| link_json(g, &loaded.perms, region)).collect::<Vec<_>>(),
+        "guardians": loaded.guardians.iter().map(|g| link_json(g, &loaded.perms, region, &scheduled)).collect::<Vec<_>>(),
         "permissions": {
             "can_edit": loaded.perms.write,
             "can_view_contacts": loaded.perms.contact,
@@ -499,4 +552,93 @@ async fn patch(
         CorrectOutcome::Invalid(errors) => Err(invalid(&auth, tr, &errors)),
         CorrectOutcome::Problem(code) => Ok(coded(tr, code)),
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Status and history (user story 5; T110)
+
+#[derive(Debug, Default, Deserialize)]
+pub struct ApiStatus {
+    pub to: Option<String>,
+    pub effective_on: Option<String>,
+    pub reason: Option<String>,
+}
+
+/// `POST /students/{studentId}/status`: activate, withdraw, graduate or re-enrol (FR-017, FR-018).
+/// A move to an archived status ends the open group enrolments through feature 003's port in the same
+/// transaction.
+async fn status(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    Path(params): Path<HashMap<String, String>>,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let student_id = student_id_of(&auth, &params)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if !may(&req.actor, Action::WriteStudents) {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let tr = translator_for_actor(&req.actor);
+    let b: ApiStatus = read_json(&headers, &body)?;
+    let input = crate::lifecycle::StatusInput { to: b.to.unwrap_or_default(), effective_on: b.effective_on.unwrap_or_default(), reason: b.reason.unwrap_or_default() };
+    match crate::lifecycle::change_status(&req, student_id, &input, (config.now_ms)()).await.map_err(|e| auth.internal(e))? {
+        crate::lifecycle::StatusOutcome::Changed(_) => {
+            let loaded = crate::students::load(&req, student_id).await.map_err(|e| auth.internal(e))?.map_err(|e| refusal(&auth, e))?;
+            let body = detail_json(&req, &loaded, &[]).await.map_err(|e| auth.internal(e))?;
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            Ok(reply(StatusCode::OK, &body))
+        }
+        crate::lifecycle::StatusOutcome::NotFound => Err(auth.problem(ProblemCode::NotFound)),
+        crate::lifecycle::StatusOutcome::Invalid(errors) => Err(invalid(&auth, tr, &errors)),
+        crate::lifecycle::StatusOutcome::Problem(code) => Ok(coded(tr, code)),
+    }
+}
+
+/// openapi `HistoryEvent`: one line of the history. Phone numbers are masked in `details`; the link
+/// flags are in `details` for the office only.
+pub fn history_event_json(tr: Translator, e: &db::students::HistoryEvent, sex: domain::students::Sex) -> Value {
+    json!({
+        "kind": e.kind,
+        "occurred_at": e.occurred_at.to_rfc3339(),
+        "effective_on": e.effective_on.map(|d| d.to_string()),
+        "actor_name": Some(crate::lifecycle::actor_name(e)).filter(|n| !n.is_empty()),
+        "action": e.action,
+        "summary": crate::lifecycle::summary(tr, e, sex),
+        "reason": e.reason,
+        "details": e.details,
+    })
+}
+
+/// `GET /students/{studentId}/history?cursor=&limit=`: status changes, link periods, number changes,
+/// desk checks and group memberships, newest first (FR-019). A teacher gets no flags and no numbers.
+/// `enrolment_periods` (an addition to the contract) lists each stay of the student, newest first.
+async fn history(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(params): Path<HashMap<String, String>>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    let student_id = student_id_of(&auth, &params)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let tr = translator_for_actor(&req.actor);
+    let cursor = match query.get("cursor").filter(|c| !c.is_empty()) {
+        Some(c) => Some(db::students::HistoryCursor::decode(c).ok_or_else(|| bad(&auth, tr, "cursor"))?),
+        None => None,
+    };
+    let limit = limit_of(&query).ok_or_else(|| bad(&auth, tr, "limit"))?;
+    let (_, view) = crate::lifecycle::history(&req, student_id, cursor.as_ref(), limit).await.map_err(|e| auth.internal(e))?.map_err(|e| refusal(&auth, e))?;
+    let body = json!({
+        "items": view.items.iter().map(|e| history_event_json(tr, e, view.sex)).collect::<Vec<_>>(),
+        "next_cursor": view.next.map(|c| c.encode()),
+        "enrolment_periods": view.periods.iter().map(|p| json!({
+            "started_on": p.started_on.to_string(),
+            "ended_on": p.ended_on.map(|d| d.to_string()),
+            "end_status": p.end_status.map(|s| s.as_str()),
+        })).collect::<Vec<_>>(),
+    });
+    Ok(reply(StatusCode::OK, &body))
 }

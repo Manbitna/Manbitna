@@ -14,6 +14,7 @@ use crate::Config;
 pub mod call;
 pub mod common;
 pub mod directory;
+pub mod duplicates;
 pub mod enrol;
 pub mod guardians;
 pub mod import;
@@ -24,6 +25,7 @@ pub mod record;
 pub fn routes() -> Router<Config> {
     Router::new()
         .merge(directory::routes())
+        .merge(duplicates::routes())
         .merge(guardians::routes())
         .merge(enrol::routes())
         .merge(record::routes())

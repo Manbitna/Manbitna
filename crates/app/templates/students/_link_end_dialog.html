@@ -1,0 +1,14 @@
+{# The end dialog of one guardian's link (feature 002 T097; 009 #35, destructive fill): a native
+   <dialog> with the end date and the required reason. Posts to `…/guardians/{id}/end`. When this is
+   the last current guardian of an enrolled minor the server answers 409 and the standalone page
+   `link_op.html` asks for the confirmation. Variables: `tr`, `f` (EndFormView). #}
+<dialog class="dialog" id="{{ f.dialog_id }}" aria-labelledby="{{ f.dialog_id }}-title" data-testid="link-end-dialog">
+  <form class="dialog-form" method="post" action="{{ f.action }}">
+    <h2 class="dialog-title t-title" id="{{ f.dialog_id }}-title">{{ f.title }}</h2>
+    {% include "students/_link_end_fields.html" %}
+    <div class="dialog-actions">
+      <button type="submit" class="btn" data-variant="secondary" formmethod="dialog" formnovalidate value="cancel">{{ tr.t("action-cancel") }}</button>
+      <button type="submit" class="btn" data-variant="danger" data-fill="true" data-confirm>{{ tr.t("links-end-confirm") }}</button>
+    </div>
+  </form>
+</dialog>

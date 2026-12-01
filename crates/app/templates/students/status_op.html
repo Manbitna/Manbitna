@@ -1,0 +1,17 @@
+{% extends "layouts/app.html" %}
+{# A status change as a page (feature 002 T110): the no-JavaScript path to the status dialog and
+   where a refusal is shown (an arrow the diagram lacks, a date after today or before the previous
+   change, an activation with no guardian). Variables: `tr`, `title`, `back_href`, `problem`, `d`
+   (StatusDialog). #}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
+<form method="post" action="{{ d.action }}" class="stack student-form" novalidate>
+  {% include "students/_status_fields.html" %}
+  {% call actions::button(d.confirm, "primary", "submit") %}{% endcall %}
+</form>
+{% endblock %}

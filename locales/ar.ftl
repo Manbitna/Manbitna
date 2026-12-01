@@ -1402,3 +1402,232 @@ publication-by = نشره { $name } في { $when }
 publication-progress-pending = جارٍ توليد الحصص…
 publication-progress-until = جارٍ توليد الحصص… اكتمل التوليد حتى { $date }
 publication-progress-done = اكتمل توليد الحصص.
+## 002 US4 and US5: links over time, the guardian record, status, history, duplicates
+
+links-change-action = تعديل
+links-end-action = إنهاء
+links-change-title = تعديل ارتباط { $name }
+links-end-title = إنهاء ارتباط { $name }
+links-change-page-title = تعديل ارتباط وليّ أمر بالطالب { $name }
+links-end-page-title = إنهاء ارتباط وليّ أمر بالطالب { $name }
+links-change-confirm = حفظ التعديل
+links-end-confirm = إنهاء الارتباط
+links-field-relationship = الصلة
+links-field-effective-on = يسري من
+links-effective-help = اليوم أو تاريخ لاحق. لا يُغيَّر الماضي.
+links-field-ends-on = أول يوم لا يسري فيه الارتباط
+links-ends-help = اليوم أو تاريخ لاحق. يفقد وليّ الأمر الاطّلاع على الطالب من هذا اليوم.
+links-last-guardian-warning = هذا آخر وليّ أمر حالي لطالب مسجَّل. بعد الإنهاء يظهر الطالب في قائمة «بلا وليّ أمر».
+links-last-guardian-confirm = أؤكد إنهاء الارتباط وبقاء الطالب بلا وليّ أمر
+links-last-guardian-banner = هذا آخر وليّ أمر حالي للطالب. أكّد المتابعة لإنهاء الارتباط.
+links-order-mismatch = يجب ذكر كل أولياء الأمور الحاليين مرة واحدة.
+links-priority-today = يسري تغيير ترتيب الاتصال من اليوم فقط.
+links-move-up = تقديم في ترتيب الاتصال
+links-move-down = تأخير في ترتيب الاتصال
+links-changed = تم تعديل الارتباط.
+links-changed-scheduled = تمت جدولة التعديل. يظهر تاريخ سريانه تحت وليّ الأمر.
+links-ended = تم إنهاء الارتباط.
+links-reordered = تم حفظ ترتيب الاتصال.
+links-effect-from = من { $date }: { $effect }
+links-effect-ends = ينتهي الارتباط في { $date }
+links-effect-relationship = الصلة: { $who }
+links-effect-payer-on =
+    { $gender ->
+        [female] { $who } دافعة
+       *[male] { $who } دافع
+    }
+links-effect-payer-off =
+    { $gender ->
+        [female] { $who } غير دافعة
+       *[male] { $who } غير دافع
+    }
+links-effect-attendance-on =
+    { $gender ->
+        [female] { $who } تستلم إشعارات الحضور
+       *[male] { $who } يستلم إشعارات الحضور
+    }
+links-effect-attendance-off =
+    { $gender ->
+        [female] { $who } لا تستلم إشعارات الحضور
+       *[male] { $who } لا يستلم إشعارات الحضور
+    }
+links-effect-charges-on =
+    { $gender ->
+        [female] { $who } ترى الرسوم
+       *[male] { $who } يرى الرسوم
+    }
+links-effect-charges-off =
+    { $gender ->
+        [female] { $who } لا ترى الرسوم
+       *[male] { $who } لا يرى الرسوم
+    }
+links-effect-priority =
+    { $gender ->
+        [female] ترتيب الاتصال بـ{ $who }: { $priority }
+       *[male] ترتيب الاتصال بـ{ $who }: { $priority }
+    }
+
+problem-link-ended = انتهى هذا الارتباط أو لم يعد فيه فترة مفتوحة.
+problem-nothing-to-change = لم يتغيّر أي شيء: القيم المرسلة هي القيم الحالية نفسها.
+problem-email-in-use = هذا البريد الإلكتروني مسجّل لشخص آخر في المدرسة.
+problem-duplicate-reviewed = سبقت مراجعة هذا الزوج من الطلاب.
+
+guardians-section-details = البيانات
+guardians-section-children = الأبناء
+guardians-section-number = رقم الهاتف
+guardians-section-verify = التحقّق في المكتب
+guardians-section-correct = تصحيح البيانات
+guardians-detail-language = لغة التواصل
+guardians-detail-email = البريد الإلكتروني
+guardians-detail-none = غير مسجَّل
+guardians-field-email = البريد الإلكتروني
+guardians-invitation-link = دعوة الحساب وإدارته
+guardians-no-children = لا يرتبط وليّ الأمر بأي طالب حاليًا.
+guardians-saved = تم حفظ البيانات.
+guardians-number-change = تغيير الرقم
+guardians-number-change-confirm = حفظ الرقم الجديد
+guardians-number-changed = تم تغيير الرقم. الرقم الجديد غير موثّق حتى يتحقّق منه المكتب.
+guardians-number-unchanged = هذا هو الرقم المسجَّل نفسه: لم يُكتب شيء.
+guardians-number-unverified-help = يبقى الرقم القديم في السجل، ويبدأ الجديد غير موثّق.
+guardians-number-history = أرقام سابقة وحالية
+guardians-number-open = { $number } منذ { $from }
+guardians-number-range = { $number } من { $from } حتى { $to }
+guardians-number-empty = { $number }: صُحّح في اليوم نفسه ({ $from })
+guardians-number-conflict = هذا الرقم مسجَّل لوليّ أمر آخر. يبقى لكل منهما ارتباطاته وصلاحياته.
+guardians-number-confirm-shared = أؤكد أن الرقم مشترك بين أسرتين
+guardians-shared-notice = يشترك في هذا الرقم وليّ أمر آخر:
+guardians-verify-open = تسجيل تحقّق في المكتب
+guardians-verify-covers = يشمل هذا التحقّق:
+guardians-verify-identity = هوية وليّ الأمر
+guardians-verify-link = الصلة ودور الدفع
+guardians-verify-number = رقم الهاتف الحالي
+guardians-verify-confirm = تسجيل التحقّق
+guardians-verified = تم تسجيل التحقّق: الجهة التي تحقّقت ونوع الوثيقة والوقت. لا يُسجَّل رقم الوثيقة.
+guardians-correct-open = تعديل الاسم واللغة والبريد
+
+status-activate = تفعيل التسجيل
+status-decline = رفض الطلب
+status-withdraw = تسجيل الانسحاب
+status-graduate = تسجيل التخرّج
+status-reenrol = إعادة تسجيل
+status-activate-title =
+    { $gender ->
+        [female] تفعيل تسجيل الطالبة { $name }
+       *[male] تفعيل تسجيل الطالب { $name }
+    }
+status-decline-title =
+    { $gender ->
+        [female] رفض طلب الطالبة { $name }
+       *[male] رفض طلب الطالب { $name }
+    }
+status-withdraw-title =
+    { $gender ->
+        [female] انسحاب الطالبة { $name }
+       *[male] انسحاب الطالب { $name }
+    }
+status-graduate-title =
+    { $gender ->
+        [female] تخرّج الطالبة { $name }
+       *[male] تخرّج الطالب { $name }
+    }
+status-reenrol-title =
+    { $gender ->
+        [female] إعادة تسجيل الطالبة { $name }
+       *[male] إعادة تسجيل الطالب { $name }
+    }
+status-activate-body =
+    { $gender ->
+        [female] يلزم وليّ أمر حالي، إلا إذا كانت الطالبة بالغة.
+       *[male] يلزم وليّ أمر حالي، إلا إذا كان الطالب بالغًا.
+    }
+status-decline-body =
+    { $gender ->
+        [female] تُؤرشف الطالبة ويبقى سجلها محفوظًا.
+       *[male] يُؤرشف الطالب ويبقى سجله محفوظًا.
+    }
+status-withdraw-body =
+    { $gender ->
+        [female] تُنهى عضويات المجموعات المفتوحة، وتغادر الطالبة القوائم الحالية. تبقى السجلات والإشعارات والإيصالات السابقة كما هي.
+       *[male] تُنهى عضويات المجموعات المفتوحة، ويغادر الطالب القوائم الحالية. تبقى السجلات والإشعارات والإيصالات السابقة كما هي.
+    }
+status-graduate-body =
+    { $gender ->
+        [female] تُنهى عضويات المجموعات المفتوحة، وتُؤرشف الطالبة مع بقاء سجلها.
+       *[male] تُنهى عضويات المجموعات المفتوحة، ويُؤرشف الطالب مع بقاء سجله.
+    }
+status-reenrol-body =
+    { $gender ->
+        [female] يُستعمل السجل نفسه والرقم المدرسي وأولياء الأمور أنفسهم. يلزم وليّ أمر حالي، إلا إذا كانت الطالبة بالغة.
+       *[male] يُستعمل السجل نفسه والرقم المدرسي وأولياء الأمور أنفسهم. يلزم وليّ أمر حالي، إلا إذا كان الطالب بالغًا.
+    }
+status-activate-confirm = تفعيل التسجيل
+status-decline-confirm = رفض الطلب
+status-withdraw-confirm = تأكيد الانسحاب
+status-graduate-confirm = تأكيد التخرّج
+status-reenrol-confirm = تأكيد إعادة التسجيل
+status-field-effective-on = تاريخ السريان
+status-effective-help = اليوم أو تاريخ سابق، ولا يسبق آخر تغيير للحالة.
+status-changed = تم تغيير الحالة.
+students-reenrol-action =
+    { $gender ->
+        [female] إعادة تسجيل الطالبة
+       *[male] إعادة تسجيل الطالب
+    }
+students-tab-history = السجل
+students-adult-chip = متعلّم بالغ
+
+history-empty = لا توجد أحداث بعد.
+history-more = المزيد
+history-reason = السبب
+history-periods-title = فترات التسجيل
+history-period-open = مسجَّل منذ { $from }
+history-period-ended = فترة تسجيل من { $from } إلى { $to } ({ $status })
+history-student-created =
+    { $gender ->
+        [female] سُجّلت الطالبة بحالة { $status }
+       *[male] سُجّل الطالب بحالة { $status }
+    }
+history-status-changed =
+    { $gender ->
+        [female] تغيّرت حالة الطالبة من { $from } إلى { $to }
+       *[male] تغيّرت حالة الطالب من { $from } إلى { $to }
+    }
+history-link-created = أُضيف { $name } وليّ أمر ({ $relationship })
+history-link-changed = بدأت فترة جديدة لارتباط { $name } ({ $relationship }) { $flags }
+history-link-reordered = صار ترتيب الاتصال بـ{ $name }: { $priority }
+history-link-ended = انتهى ارتباط { $name } ({ $relationship })
+history-number-added = أُضيف رقم هاتف لـ{ $name } ينتهي بـ{ $number }
+history-number-changed = تغيّر رقم هاتف { $name } إلى رقم ينتهي بـ{ $number }
+history-verified = تحقّق المكتب من { $covers } لـ{ $name } على وثيقة: { $document }
+history-covers-identity = الهوية
+history-covers-relationship = الصلة ودور الدفع
+history-covers-number = الرقم
+history-group-joined =
+    { $gender ->
+        [female] انضمّت إلى المجموعة { $group }
+       *[male] انضمّ إلى المجموعة { $group }
+    }
+history-group-left =
+    { $gender ->
+        [female] غادرت المجموعة { $group }
+       *[male] غادر المجموعة { $group }
+    }
+reason-enrolment = تسجيل
+reason-import = استيراد
+reason-added = إضافة وليّ أمر
+reason-reorder = تغيير ترتيب الاتصال
+reason-duplicate = نسخة مكررة
+reason-adult-learner = متعلّم بالغ
+reason-confirmed-distinct-at-enrolment = أُكّد عند التسجيل أنهما شخصان مختلفان
+
+duplicates-title = التكرارات المحتملة
+duplicates-intro = أزواج من الطلاب بتاريخ الميلاد نفسه وبأسماء متطابقة أو متقاربة لم يراجعها أحد. المراجعة استشارية: لا يوجد دمج، ولا يُغيَّر أي سجل قديم.
+duplicates-empty = لا توجد أزواج بانتظار المراجعة.
+duplicates-basis-same = الاسم نفسه وتاريخ الميلاد نفسه
+duplicates-basis-similar = اسمان متقاربان وتاريخ الميلاد نفسه
+duplicates-distinct = ليسا الشخص نفسه
+duplicates-archive-first = السجل الأول نسخة مكررة
+duplicates-archive-second = السجل الثاني نسخة مكررة
+duplicates-resolved = تم تسجيل المراجعة.
+
+students-groups-full = سجل المجموعات الكامل

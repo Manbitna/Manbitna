@@ -1362,3 +1362,232 @@ publication-by = Published by { $name } on { $when }
 publication-progress-pending = Generating the sessions…
 publication-progress-until = Generating the sessions… done up to { $date }
 publication-progress-done = Session generation is finished.
+## 002 US4 and US5: links over time, the guardian record, status, history, duplicates
+
+links-change-action = Change
+links-end-action = End
+links-change-title = Change the link of { $name }
+links-end-title = End the link of { $name }
+links-change-page-title = Change a guardian’s link to the student { $name }
+links-end-page-title = End a guardian’s link to the student { $name }
+links-change-confirm = Save the change
+links-end-confirm = End the link
+links-field-relationship = Relationship
+links-field-effective-on = Takes effect on
+links-effective-help = Today or later. The past does not change.
+links-field-ends-on = First day the link no longer applies
+links-ends-help = Today or later. The guardian loses access to the student from this day.
+links-last-guardian-warning = This is the last current guardian of an enrolled student. After the link ends the student appears in the “No guardian” list.
+links-last-guardian-confirm = I confirm: the link ends and the student is left without a guardian
+links-last-guardian-banner = This is the student’s last current guardian. Confirm to end the link.
+links-order-mismatch = List every current guardian exactly once.
+links-priority-today = A new place in the contact order applies from today only.
+links-move-up = Move up in the contact order
+links-move-down = Move down in the contact order
+links-changed = The link was changed.
+links-changed-scheduled = The change is scheduled. Its effective date shows under the guardian.
+links-ended = The link has ended.
+links-reordered = The contact order is saved.
+links-effect-from = From { $date }: { $effect }
+links-effect-ends = The link ends on { $date }
+links-effect-relationship = Relationship: { $who }
+links-effect-payer-on =
+    { $gender ->
+        [female] { $who } is the payer
+       *[male] { $who } is the payer
+    }
+links-effect-payer-off =
+    { $gender ->
+        [female] { $who } is not the payer
+       *[male] { $who } is not the payer
+    }
+links-effect-attendance-on =
+    { $gender ->
+        [female] { $who } receives attendance notices
+       *[male] { $who } receives attendance notices
+    }
+links-effect-attendance-off =
+    { $gender ->
+        [female] { $who } no longer receives attendance notices
+       *[male] { $who } no longer receives attendance notices
+    }
+links-effect-charges-on =
+    { $gender ->
+        [female] { $who } sees the charges
+       *[male] { $who } sees the charges
+    }
+links-effect-charges-off =
+    { $gender ->
+        [female] { $who } does not see the charges
+       *[male] { $who } does not see the charges
+    }
+links-effect-priority =
+    { $gender ->
+        [female] Contact order of { $who }: { $priority }
+       *[male] Contact order of { $who }: { $priority }
+    }
+
+problem-link-ended = This link has ended or has no open period.
+problem-nothing-to-change = Nothing changes: the values sent are the ones already in force.
+problem-email-in-use = This email address belongs to another person of the school.
+problem-duplicate-reviewed = This pair of students has already been reviewed.
+
+guardians-section-details = Details
+guardians-section-children = Children
+guardians-section-number = Phone number
+guardians-section-verify = Desk verification
+guardians-section-correct = Correct the details
+guardians-detail-language = Contact language
+guardians-detail-email = Email
+guardians-detail-none = Not recorded
+guardians-field-email = Email
+guardians-invitation-link = Invitation and account
+guardians-no-children = This guardian is not linked to any student right now.
+guardians-saved = The details are saved.
+guardians-number-change = Change the number
+guardians-number-change-confirm = Save the new number
+guardians-number-changed = The number is changed. The new number is unverified until the desk checks it.
+guardians-number-unchanged = This is already the registered number: nothing was written.
+guardians-number-unverified-help = The old number stays in the history; the new one starts unverified.
+guardians-number-history = Past and current numbers
+guardians-number-open = { $number } since { $from }
+guardians-number-range = { $number } from { $from } to { $to }
+guardians-number-empty = { $number }: corrected the same day ({ $from })
+guardians-number-conflict = This number is already registered to another guardian. Each keeps their own links and access.
+guardians-number-confirm-shared = I confirm that this number is shared between two families
+guardians-shared-notice = Another guardian shares this number:
+guardians-verify-open = Record a desk verification
+guardians-verify-covers = This check covers:
+guardians-verify-identity = The guardian’s identity
+guardians-verify-link = The relationship and payer role
+guardians-verify-number = The current phone number
+guardians-verify-confirm = Record the verification
+guardians-verified = Verification recorded: who, when and which kind of document. The document number is never stored.
+guardians-correct-open = Change the name, language and email
+
+status-activate = Activate enrolment
+status-decline = Decline the application
+status-withdraw = Record the withdrawal
+status-graduate = Record graduation
+status-reenrol = Re-enrol
+status-activate-title =
+    { $gender ->
+        [female] Activate the enrolment of { $name }
+       *[male] Activate the enrolment of { $name }
+    }
+status-decline-title =
+    { $gender ->
+        [female] Decline the application of { $name }
+       *[male] Decline the application of { $name }
+    }
+status-withdraw-title =
+    { $gender ->
+        [female] Withdrawal of { $name }
+       *[male] Withdrawal of { $name }
+    }
+status-graduate-title =
+    { $gender ->
+        [female] Graduation of { $name }
+       *[male] Graduation of { $name }
+    }
+status-reenrol-title =
+    { $gender ->
+        [female] Re-enrol { $name }
+       *[male] Re-enrol { $name }
+    }
+status-activate-body =
+    { $gender ->
+        [female] A current guardian is needed, unless the student is an adult.
+       *[male] A current guardian is needed, unless the student is an adult.
+    }
+status-decline-body =
+    { $gender ->
+        [female] The student is archived and the record is kept.
+       *[male] The student is archived and the record is kept.
+    }
+status-withdraw-body =
+    { $gender ->
+        [female] Open group memberships end and the student leaves the current rosters. Past registers, notices and receipts stay as they are.
+       *[male] Open group memberships end and the student leaves the current rosters. Past registers, notices and receipts stay as they are.
+    }
+status-graduate-body =
+    { $gender ->
+        [female] Open group memberships end; the student is archived and the record stays.
+       *[male] Open group memberships end; the student is archived and the record stays.
+    }
+status-reenrol-body =
+    { $gender ->
+        [female] The same record, school ID and guardians are used. A current guardian is needed, unless the student is an adult.
+       *[male] The same record, school ID and guardians are used. A current guardian is needed, unless the student is an adult.
+    }
+status-activate-confirm = Activate enrolment
+status-decline-confirm = Decline the application
+status-withdraw-confirm = Confirm the withdrawal
+status-graduate-confirm = Confirm graduation
+status-reenrol-confirm = Confirm re-enrolment
+status-field-effective-on = Effective date
+status-effective-help = Today or earlier, and not before the previous status change.
+status-changed = The status is changed.
+students-reenrol-action =
+    { $gender ->
+        [female] Re-enrol the student
+       *[male] Re-enrol the student
+    }
+students-tab-history = History
+students-adult-chip = Adult learner
+
+history-empty = No events yet.
+history-more = More
+history-reason = Reason
+history-periods-title = Enrolment periods
+history-period-open = Enrolled since { $from }
+history-period-ended = Enrolment period from { $from } to { $to } ({ $status })
+history-student-created =
+    { $gender ->
+        [female] Student recorded with the status { $status }
+       *[male] Student recorded with the status { $status }
+    }
+history-status-changed =
+    { $gender ->
+        [female] Student status changed from { $from } to { $to }
+       *[male] Student status changed from { $from } to { $to }
+    }
+history-link-created = { $name } added as a guardian ({ $relationship })
+history-link-changed = New period of the link of { $name } ({ $relationship }) { $flags }
+history-link-reordered = Contact order of { $name }: { $priority }
+history-link-ended = Link of { $name } ended ({ $relationship })
+history-number-added = Phone number added for { $name }, ending in { $number }
+history-number-changed = Phone number of { $name } changed to one ending in { $number }
+history-verified = The desk verified { $covers } of { $name } on a document: { $document }
+history-covers-identity = the identity
+history-covers-relationship = the relationship and payer role
+history-covers-number = the number
+history-group-joined =
+    { $gender ->
+        [female] Joined the group { $group }
+       *[male] Joined the group { $group }
+    }
+history-group-left =
+    { $gender ->
+        [female] Left the group { $group }
+       *[male] Left the group { $group }
+    }
+reason-enrolment = Enrolment
+reason-import = Import
+reason-added = Guardian added
+reason-reorder = Contact order changed
+reason-duplicate = Duplicate
+reason-adult-learner = Adult learner
+reason-confirmed-distinct-at-enrolment = Confirmed at enrolment: two different people
+
+duplicates-title = Possible duplicates
+duplicates-intro = Pairs of students with the same date of birth and identical or similar names that nobody has reviewed. The review is advisory: there is no merge and no earlier record is changed.
+duplicates-empty = No pairs are waiting for review.
+duplicates-basis-same = Same name and same date of birth
+duplicates-basis-similar = Similar names and same date of birth
+duplicates-distinct = They are not the same person
+duplicates-archive-first = The first record is a duplicate
+duplicates-archive-second = The second record is a duplicate
+duplicates-resolved = The review is recorded.
+
+students-groups-full = Full group history

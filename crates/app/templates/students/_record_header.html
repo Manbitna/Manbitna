@@ -1,0 +1,20 @@
+{# The record header (feature 002 T039, T110): the school ID, the status chip with its date and, for
+   the office, the buttons that open the status dialogs (activate, withdraw, graduate, re-enrol).
+   `id="record-header"` is the target of the htmx status change, which returns this fragment with the
+   guardians panel. Variables: `tr`, `header` (web::students::record::HeaderView). #}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+<div id="record-header" class="student-header-block">
+  <div class="student-header-meta">
+    <bdi class="student-id">{{ header.school_number }}</bdi>
+    {{ content::status("neutral", header.status_label) }}
+    {% if !header.since.is_empty() %}<span>{{ header.since }}</span>{% endif %}
+    {% if header.adult %}<span class="verified-chip" data-verified="false">{{ tr.t("students-adult-chip") }}</span>{% endif %}
+  </div>
+  {% if !header.actions.is_empty() %}
+  <div class="student-header-actions" data-testid="status-actions">
+    {% for a in header.actions %}{{ fb::dialog_open(a.dialog_id, a.label, a.variant) }}{% endfor %}
+  </div>
+  {% for d in header.dialogs %}{% include "students/_status_dialog.html" %}{% endfor %}
+  {% endif %}
+</div>

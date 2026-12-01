@@ -307,7 +307,13 @@ async fn the_status_history_is_append_only() {
         assert_eq!(sqlstate(&err).as_deref(), Some("42501"), "{statement}: {err}");
     }
     // The rows are untouched, and the shape of a row is checked.
-    let n: i64 = db.owner.query_one("SELECT count(*) FROM student_status_changes WHERE reason = 'enrolment'", &[]).await.unwrap().get(0);
+    // The fixtures write the first row of every student (`enrolment`) and the withdrawal of `هدى` (US5).
+    let n: i64 = db
+        .owner
+        .query_one("SELECT count(*) FROM student_status_changes WHERE reason IN ('enrolment', 'انتقلت الأسرة إلى مدينة أخرى')", &[])
+        .await
+        .unwrap()
+        .get(0);
     let all: i64 = db.owner.query_one("SELECT count(*) FROM student_status_changes", &[]).await.unwrap().get(0);
     assert_eq!(n, all, "every row is still the one that was written");
     let mut owner = db.owner_connection().await;

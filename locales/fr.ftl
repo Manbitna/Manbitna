@@ -1362,3 +1362,232 @@ publication-by = Publié par { $name } le { $when }
 publication-progress-pending = Génération des séances en cours…
 publication-progress-until = Génération des séances en cours… faite jusqu'au { $date }
 publication-progress-done = La génération des séances est terminée.
+## 002 US4 et US5 : liens dans le temps, fiche du responsable, statut, historique, doublons
+
+links-change-action = Modifier
+links-end-action = Terminer
+links-change-title = Modifier le lien de { $name }
+links-end-title = Terminer le lien de { $name }
+links-change-page-title = Modifier le lien d’un responsable avec l’élève { $name }
+links-end-page-title = Terminer le lien d’un responsable avec l’élève { $name }
+links-change-confirm = Enregistrer la modification
+links-end-confirm = Terminer le lien
+links-field-relationship = Lien de parenté
+links-field-effective-on = Prend effet le
+links-effective-help = Aujourd’hui ou plus tard. Le passé ne change pas.
+links-field-ends-on = Premier jour où le lien ne s’applique plus
+links-ends-help = Aujourd’hui ou plus tard. Le responsable perd l’accès à l’élève dès ce jour.
+links-last-guardian-warning = C’est le dernier responsable actuel d’un élève inscrit. Après la fin du lien, l’élève apparaît dans la liste « Sans responsable ».
+links-last-guardian-confirm = Je confirme : le lien se termine et l’élève reste sans responsable
+links-last-guardian-banner = C’est le dernier responsable actuel de l’élève. Confirmez pour terminer le lien.
+links-order-mismatch = Indiquez chaque responsable actuel une seule fois.
+links-priority-today = Un changement d’ordre d’appel ne prend effet qu’à partir d’aujourd’hui.
+links-move-up = Monter dans l’ordre d’appel
+links-move-down = Descendre dans l’ordre d’appel
+links-changed = Le lien a été modifié.
+links-changed-scheduled = La modification est programmée. Sa date d’effet apparaît sous le responsable.
+links-ended = Le lien est terminé.
+links-reordered = L’ordre d’appel est enregistré.
+links-effect-from = À partir du { $date } : { $effect }
+links-effect-ends = Le lien se termine le { $date }
+links-effect-relationship = Lien : { $who }
+links-effect-payer-on =
+    { $gender ->
+        [female] { $who } : payeuse
+       *[male] { $who } : payeur
+    }
+links-effect-payer-off =
+    { $gender ->
+        [female] { $who } : non payeuse
+       *[male] { $who } : non payeur
+    }
+links-effect-attendance-on =
+    { $gender ->
+        [female] { $who } : reçoit les avis de présence
+       *[male] { $who } : reçoit les avis de présence
+    }
+links-effect-attendance-off =
+    { $gender ->
+        [female] { $who } : ne reçoit plus les avis de présence
+       *[male] { $who } : ne reçoit plus les avis de présence
+    }
+links-effect-charges-on =
+    { $gender ->
+        [female] { $who } : voit les frais
+       *[male] { $who } : voit les frais
+    }
+links-effect-charges-off =
+    { $gender ->
+        [female] { $who } : ne voit pas les frais
+       *[male] { $who } : ne voit pas les frais
+    }
+links-effect-priority =
+    { $gender ->
+        [female] Ordre d’appel de { $who } : { $priority }
+       *[male] Ordre d’appel de { $who } : { $priority }
+    }
+
+problem-link-ended = Ce lien est terminé ou n’a plus de période ouverte.
+problem-nothing-to-change = Rien ne change : les valeurs envoyées sont déjà celles en vigueur.
+problem-email-in-use = Cette adresse e-mail est déjà celle d’une autre personne de l’école.
+problem-duplicate-reviewed = Cette paire d’élèves a déjà été examinée.
+
+guardians-section-details = Informations
+guardians-section-children = Enfants
+guardians-section-number = Numéro de téléphone
+guardians-section-verify = Vérification au bureau
+guardians-section-correct = Corriger les informations
+guardians-detail-language = Langue de contact
+guardians-detail-email = E-mail
+guardians-detail-none = Non renseigné
+guardians-field-email = E-mail
+guardians-invitation-link = Invitation et compte
+guardians-no-children = Ce responsable n’est lié à aucun élève actuellement.
+guardians-saved = Les informations sont enregistrées.
+guardians-number-change = Changer le numéro
+guardians-number-change-confirm = Enregistrer le nouveau numéro
+guardians-number-changed = Le numéro est changé. Le nouveau numéro n’est pas vérifié tant que le bureau ne l’a pas contrôlé.
+guardians-number-unchanged = C’est déjà le numéro enregistré : rien n’a été écrit.
+guardians-number-unverified-help = L’ancien numéro reste dans l’historique ; le nouveau n’est pas vérifié.
+guardians-number-history = Numéros passés et actuel
+guardians-number-open = { $number } depuis le { $from }
+guardians-number-range = { $number } du { $from } au { $to }
+guardians-number-empty = { $number } : corrigé le jour même ({ $from })
+guardians-number-conflict = Ce numéro est déjà celui d’un autre responsable. Chacun garde ses liens et ses accès.
+guardians-number-confirm-shared = Je confirme que ce numéro est partagé entre deux familles
+guardians-shared-notice = Un autre responsable partage ce numéro :
+guardians-verify-open = Enregistrer une vérification au bureau
+guardians-verify-covers = Cette vérification couvre :
+guardians-verify-identity = L’identité du responsable
+guardians-verify-link = Le lien et le rôle de payeur
+guardians-verify-number = Le numéro de téléphone actuel
+guardians-verify-confirm = Enregistrer la vérification
+guardians-verified = Vérification enregistrée : qui, quand et quel type de document. Le numéro du document n’est jamais enregistré.
+guardians-correct-open = Modifier le nom, la langue et l’e-mail
+
+status-activate = Activer l’inscription
+status-decline = Refuser la demande
+status-withdraw = Enregistrer le départ
+status-graduate = Enregistrer la fin d’études
+status-reenrol = Réinscrire
+status-activate-title =
+    { $gender ->
+        [female] Activer l’inscription de l’élève { $name }
+       *[male] Activer l’inscription de l’élève { $name }
+    }
+status-decline-title =
+    { $gender ->
+        [female] Refuser la demande de l’élève { $name }
+       *[male] Refuser la demande de l’élève { $name }
+    }
+status-withdraw-title =
+    { $gender ->
+        [female] Départ de l’élève { $name }
+       *[male] Départ de l’élève { $name }
+    }
+status-graduate-title =
+    { $gender ->
+        [female] Fin d’études de l’élève { $name }
+       *[male] Fin d’études de l’élève { $name }
+    }
+status-reenrol-title =
+    { $gender ->
+        [female] Réinscrire l’élève { $name }
+       *[male] Réinscrire l’élève { $name }
+    }
+status-activate-body =
+    { $gender ->
+        [female] Un responsable actuel est nécessaire, sauf si l’élève est adulte.
+       *[male] Un responsable actuel est nécessaire, sauf si l’élève est adulte.
+    }
+status-decline-body =
+    { $gender ->
+        [female] L’élève est archivée et son dossier est conservé.
+       *[male] L’élève est archivé et son dossier est conservé.
+    }
+status-withdraw-body =
+    { $gender ->
+        [female] Les appartenances ouvertes aux groupes se terminent et l’élève quitte les listes actuelles. Les registres, avis et reçus passés restent tels quels.
+       *[male] Les appartenances ouvertes aux groupes se terminent et l’élève quitte les listes actuelles. Les registres, avis et reçus passés restent tels quels.
+    }
+status-graduate-body =
+    { $gender ->
+        [female] Les appartenances ouvertes aux groupes se terminent ; l’élève est archivée et son dossier reste.
+       *[male] Les appartenances ouvertes aux groupes se terminent ; l’élève est archivé et son dossier reste.
+    }
+status-reenrol-body =
+    { $gender ->
+        [female] Le même dossier, le même numéro d’élève et les mêmes responsables sont utilisés. Un responsable actuel est nécessaire, sauf si l’élève est adulte.
+       *[male] Le même dossier, le même numéro d’élève et les mêmes responsables sont utilisés. Un responsable actuel est nécessaire, sauf si l’élève est adulte.
+    }
+status-activate-confirm = Activer l’inscription
+status-decline-confirm = Refuser la demande
+status-withdraw-confirm = Confirmer le départ
+status-graduate-confirm = Confirmer la fin d’études
+status-reenrol-confirm = Confirmer la réinscription
+status-field-effective-on = Date d’effet
+status-effective-help = Aujourd’hui ou plus tôt, et pas avant le dernier changement de statut.
+status-changed = Le statut est changé.
+students-reenrol-action =
+    { $gender ->
+        [female] Réinscrire l’élève
+       *[male] Réinscrire l’élève
+    }
+students-tab-history = Historique
+students-adult-chip = Apprenant adulte
+
+history-empty = Aucun événement pour l’instant.
+history-more = Plus
+history-reason = Motif
+history-periods-title = Périodes d’inscription
+history-period-open = Inscrit depuis le { $from }
+history-period-ended = Période d’inscription du { $from } au { $to } ({ $status })
+history-student-created =
+    { $gender ->
+        [female] Élève enregistrée avec le statut { $status }
+       *[male] Élève enregistré avec le statut { $status }
+    }
+history-status-changed =
+    { $gender ->
+        [female] Statut de l’élève changé de { $from } à { $to }
+       *[male] Statut de l’élève changé de { $from } à { $to }
+    }
+history-link-created = { $name } ajouté comme responsable ({ $relationship })
+history-link-changed = Nouvelle période du lien de { $name } ({ $relationship }) { $flags }
+history-link-reordered = Ordre d’appel de { $name } : { $priority }
+history-link-ended = Lien de { $name } terminé ({ $relationship })
+history-number-added = Numéro ajouté pour { $name }, se terminant par { $number }
+history-number-changed = Numéro de { $name } changé pour un numéro se terminant par { $number }
+history-verified = Le bureau a vérifié { $covers } de { $name } sur document : { $document }
+history-covers-identity = l’identité
+history-covers-relationship = le lien et le rôle de payeur
+history-covers-number = le numéro
+history-group-joined =
+    { $gender ->
+        [female] Entrée dans le groupe { $group }
+       *[male] Entré dans le groupe { $group }
+    }
+history-group-left =
+    { $gender ->
+        [female] Sortie du groupe { $group }
+       *[male] Sorti du groupe { $group }
+    }
+reason-enrolment = Inscription
+reason-import = Import
+reason-added = Ajout d’un responsable
+reason-reorder = Changement de l’ordre d’appel
+reason-duplicate = Doublon
+reason-adult-learner = Apprenant adulte
+reason-confirmed-distinct-at-enrolment = Confirmé à l’inscription : deux personnes différentes
+
+duplicates-title = Doublons possibles
+duplicates-intro = Paires d’élèves de même date de naissance et de noms identiques ou proches, que personne n’a examinées. L’examen est consultatif : il n’y a pas de fusion et aucun ancien dossier n’est modifié.
+duplicates-empty = Aucune paire en attente d’examen.
+duplicates-basis-same = Même nom et même date de naissance
+duplicates-basis-similar = Noms proches et même date de naissance
+duplicates-distinct = Ce ne sont pas la même personne
+duplicates-archive-first = Le premier dossier est un doublon
+duplicates-archive-second = Le second dossier est un doublon
+duplicates-resolved = L’examen est enregistré.
+
+students-groups-full = Historique complet des groupes

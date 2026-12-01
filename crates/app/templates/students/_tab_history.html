@@ -1,0 +1,28 @@
+{# The history tab of the student record (feature 002 T099; US4, US5, FR-019): the enrolment
+   periods, then status changes, link periods, number changes, desk checks and group memberships,
+   newest first, with who and why. A teacher gets no flags, no numbers and no verifications. Paged by
+   cursor: "المزيد" loads the next page. Variables: `tr`, `history`
+   (web::students::record::HistoryTabView). Components #22 list row, #37 empty state. #}
+{% import "components/feedback.html" as fb %}
+<section class="stack" aria-labelledby="record-history-h" data-testid="student-history">
+  <h2 class="t-heading visually-hidden" id="record-history-h">{{ tr.t("students-tab-history") }}</h2>
+  {% if !history.periods.is_empty() %}
+  <div class="stack" data-testid="enrolment-periods">
+    <h3 class="t-caption">{{ tr.t("history-periods-title") }}</h3>
+    <ul class="history-list">
+      {% for p in history.periods %}<li class="history-item" data-testid="enrolment-period">{{ p }}</li>{% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+  {% if history.items.is_empty() %}{{ fb::empty(tr.t("history-empty")) }}{% endif %}
+  <ol class="history-list" data-testid="history-events">
+    {% for e in history.items %}
+    <li class="history-item" data-kind="{{ e.kind }}" data-action="{{ e.action }}">
+      <span class="history-text">{{ e.text }}</span>
+      <span class="history-meta">{{ e.when }}{% if !e.actor.is_empty() %} · {{ e.actor }}{% endif %}</span>
+      {% if !e.reason.is_empty() %}<span class="history-meta">{{ tr.t("history-reason") }}: {{ e.reason }}</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  {% if let Some(href) = history.next_href %}<p><a class="btn" data-variant="secondary" href="{{ href }}" data-testid="history-more">{{ tr.t("history-more") }}</a></p>{% endif %}
+</section>

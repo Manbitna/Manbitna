@@ -194,3 +194,157 @@ async fn the_audit_trail_names_actor_and_reason_and_never_holds_a_number() {
         }
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// User story 4 (T090; quickstart V15): the shared-phone check, the desk verification and the rules
+// about who may stamp what.
+
+use db::audit::actions as audit_actions;
+use db::guardians::{DeskCheck, phone_matches};
+use domain::students::VerificationDocument;
+use domain::{Action, Actor, Decision, Member, Permission, Resource, Role, can};
+
+async fn desk_check(db: &TestDb, membership: Uuid, check: &DeskCheck<'_>) -> Option<db::guardians::Verified> {
+    let mut conn = db.app().await;
+    let request = db.act_as(&mut conn, membership).await;
+    let done = db::guardians::verify(&request.tx, &request.actor, request.request_id, check).await.unwrap();
+    request.commit().await.unwrap();
+    done
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_desk_check_stamps_identity_number_and_the_chosen_links_with_one_event() {
+    let Some(db) = TestDb::start().await else { return };
+    let today = date(2026, 11, 30);
+    let fatima = seed::students::ids::GUARDIAN_FATIMA;
+    let amine = seed::students::ids::STUDENT_AMINE;
+    let leila = seed::students::ids::STUDENT_LEILA;
+    let director = ids::MEMBERSHIP_SIDR_DIRECTOR;
+
+    // Nothing is verified in the fixtures. The desk sees the family booklet and ticks identity, the
+    // number and the link to أمين only.
+    let done = desk_check(
+        &db,
+        director,
+        &DeskCheck { guardian_id: fatima, document: VerificationDocument::FamilyBooklet, student_ids: Some(&[amine]), verify_number: true, today },
+    )
+    .await
+    .expect("the guardian exists");
+    assert_eq!((done.links, done.number), (1, true));
+
+    // Who, when and the kind of document, for the three things, and nothing for the link not ticked.
+    let identity = db
+        .owner
+        .query_one("SELECT identity_verified_by, identity_verified_at IS NOT NULL, identity_verification_document::text FROM guardians WHERE id = $1", &[&fatima])
+        .await
+        .unwrap();
+    assert_eq!((identity.get::<_, Option<Uuid>>(0), identity.get::<_, bool>(1), identity.get::<_, Option<String>>(2).as_deref()), (Some(director), true, Some("family_booklet")));
+    let number = db
+        .owner
+        .query_one(
+            "SELECT n.verified_by, n.verified_at IS NOT NULL, n.verification_document::text FROM contact_numbers n JOIN guardians g ON g.person_id = n.person_id \
+              WHERE g.id = $1 AND n.ends_on IS NULL",
+            &[&fatima],
+        )
+        .await
+        .unwrap();
+    assert_eq!((number.get::<_, Option<Uuid>>(0), number.get::<_, bool>(1), number.get::<_, Option<String>>(2).as_deref()), (Some(director), true, Some("family_booklet")));
+    let stamped = |student: Uuid| {
+        let owner = &db.owner;
+        async move {
+            owner
+                .query_one("SELECT verified_by, verification_document::text FROM guardian_links WHERE guardian_id = $1 AND student_id = $2 AND ends_on IS NULL", &[&fatima, &student])
+                .await
+                .unwrap()
+        }
+    };
+    let amine_link = stamped(amine).await;
+    assert_eq!((amine_link.get::<_, Option<Uuid>>(0), amine_link.get::<_, Option<String>>(1).as_deref()), (Some(director), Some("family_booklet")));
+    let leila_link = stamped(leila).await;
+    assert_eq!(leila_link.get::<_, Option<Uuid>>(0), None, "the link that was not ticked is not stamped");
+
+    // One audit event, with the kind of document and no number.
+    let events = db
+        .owner
+        .query("SELECT actor_membership_id, changes::text FROM audit_events WHERE action = $1 AND entity_id = $2", &[&audit_actions::GUARDIAN_VERIFIED, &fatima])
+        .await
+        .unwrap();
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].get::<_, Option<Uuid>>(0), Some(director));
+    let text: String = events[0].get(1);
+    assert!(text.contains("family_booklet") && !text.contains("555112233") && !text.contains("+213"), "{text}");
+
+    // An unknown guardian is no guardian of this school.
+    assert!(desk_check(&db, director, &DeskCheck { guardian_id: Uuid::from_u128(5), document: VerificationDocument::IdCard, student_ids: None, verify_number: true, today }).await.is_none());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_administrator_without_contact_visibility_stamps_identity_and_links_but_not_the_number() {
+    let Some(db) = TestDb::start().await else { return };
+    let today = date(2026, 11, 30);
+    let fatima = seed::students::ids::GUARDIAN_FATIMA;
+    // The default administrator holds no `contact_visibility`: the policy lets her verify identity,
+    // relationship and payer role, and refuses the number (the pages and the API answer 403).
+    let yusuf = ids::MEMBERSHIP_SIDR_YUSUF;
+    let member = |grants: &[Permission]| Actor::Member(Member { school_id: ids::SIDR, membership_id: yusuf, person_id: Uuid::from_u128(8), role: Role::Administrator, grants: grants.to_vec() });
+    let school = Resource::School(ids::SIDR);
+    assert_eq!(can(&member(&[]), Action::VerifyDeskIdentity, &school), Decision::Allow);
+    assert!(matches!(can(&member(&[]), Action::ChangeContactNumber, &school), Decision::Deny(_)), "the number needs the grant");
+    assert_eq!(can(&member(&[Permission::ContactVisibility]), Action::ChangeContactNumber, &school), Decision::Allow);
+
+    // The app then asks for the stamp without the number: identity and links are stamped, the number is not.
+    let done = desk_check(&db, yusuf, &DeskCheck { guardian_id: fatima, document: VerificationDocument::IdCard, student_ids: None, verify_number: false, today }).await.unwrap();
+    assert_eq!((done.links, done.number), (2, false));
+    let number_stamp: bool = db
+        .owner
+        .query_one(
+            "SELECT n.verified_at IS NOT NULL FROM contact_numbers n JOIN guardians g ON g.person_id = n.person_id WHERE g.id = $1 AND n.ends_on IS NULL",
+            &[&fatima],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert!(!number_stamp, "a number stays unverified until someone with contact_visibility stamps it");
+    let identity: bool = db.owner.query_one("SELECT identity_verified_at IS NOT NULL FROM guardians WHERE id = $1", &[&fatima]).await.unwrap().get(0);
+    assert!(identity);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_shared_number_is_found_before_it_is_confirmed_and_never_by_the_guardian_it_belongs_to() {
+    let Some(db) = TestDb::start().await else { return };
+    let mut conn = db.app().await;
+    let request = db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    // The two unrelated guardians of the fixtures share one family number.
+    let shared = seed::students::SHARED_FAMILY_NUMBER_E164;
+    let all = phone_matches(&request.tx, shared, None).await.unwrap();
+    assert_eq!(all.len(), 2);
+    // Entering it for one of them finds only the other (the guardian is not their own conflict).
+    let holder = all[0].person_id;
+    let others = phone_matches(&request.tx, shared, Some(holder)).await.unwrap();
+    assert_eq!(others.len(), 1);
+    assert_ne!(others[0].person_id, holder);
+    // A number nobody has is free.
+    assert!(phone_matches(&request.tx, "+213555999000", None).await.unwrap().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn no_column_holds_a_document_number() {
+    let Some(db) = TestDb::start().await else { return };
+    // The desk records the kind of document (an enum of two values), never its number: no column of the
+    // three tables that carry a verification stamp is anything but the stamp itself.
+    let rows = db
+        .owner
+        .query(
+            "SELECT table_name, column_name, udt_name FROM information_schema.columns \
+              WHERE table_schema = 'public' AND table_name IN ('guardians', 'guardian_links', 'contact_numbers') \
+                AND (column_name ILIKE '%document%' OR column_name ILIKE '%id_number%' OR column_name ILIKE '%card%' OR column_name ILIKE '%booklet%')",
+            &[],
+        )
+        .await
+        .unwrap();
+    assert!(!rows.is_empty());
+    for r in &rows {
+        let (table, column, udt): (String, String, String) = (r.get(0), r.get(1), r.get(2));
+        assert!(column.ends_with("verification_document") && udt == "verification_document", "{table}.{column} ({udt}) must be the document kind enum");
+    }
+}

@@ -1,0 +1,17 @@
+{# The fields of a status change (feature 002 T110; web-routes.md "Directory and student record";
+   US5, FR-017, FR-018): the status to move to (hidden), the effective date (009 #9, today or earlier
+   and not before the previous change) and the required reason. Included by the dialog
+   (`_status_dialog.html`) and by the standalone page (`status_op.html`) that shows a refusal.
+   Variables: `tr`, `d` (web::students::record::StatusDialog). Ids carry `d.uid`. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/date.html" as dates %}
+<div class="stack status-fields">
+  <input type="hidden" name="to" value="{{ d.to }}">
+  {% if !d.body.is_empty() %}<p class="t-body">{{ d.body }}</p>{% endif %}
+  {% call dates::date("effective_on", tr.t("status-field-effective-on"), d.date_cfg, d.effective_on, false, "", tr.t("status-effective-help"), d.errors.get("effective_on"), true, false, d.uid) %}{% endcall %}
+  <div class="field" data-kind="textarea"{% if !d.errors.get("reason").is_empty() %} data-invalid="true"{% endif %}>
+    <label class="field-label" for="{{ d.uid }}reason">{{ tr.t("field-reason") }}</label>
+    <textarea class="field-input dialog-reason-input" id="{{ d.uid }}reason" name="reason" rows="3" required minlength="3" dir="auto" data-reason>{{ d.reason }}</textarea>
+    {% if !d.errors.get("reason").is_empty() %}{% call inputs::field_message(d.uid ~ "reason-error", "error", d.errors.get("reason")) %}{% endcall %}{% endif %}
+  </div>
+</div>

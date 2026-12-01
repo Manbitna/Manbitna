@@ -1,0 +1,50 @@
+{% extends "layouts/app.html" %}
+{# The duplicate review page (feature 002 T113; web-routes.md "Duplicates"; US5, FR-014, V18): the
+   pairs of students of one date of birth and a similar name that nobody has reviewed, side by side
+   (name, date of birth, school ID, status, the guardians' names). Each pair has a reason box and
+   three buttons: "ليسا الشخص نفسه" (stores `distinct` and stops the flag) and, for each side,
+   "نسخة مكررة" (archives that record through a status change with the reason "duplicate"). There is
+   no merge. Components #22 list row, #24 chip, #33 banner, #37 empty state. #}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
+{% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
+<p class="t-body">{{ tr.t("duplicates-intro") }}</p>
+{% if pairs.is_empty() %}{{ fb::empty(tr.t("duplicates-empty"), "", "", "", "users") }}{% endif %}
+<div class="stack" data-testid="duplicate-pairs">
+  {% for p in pairs %}
+  <form method="post" action="{{ action }}" class="duplicate-pair stack" data-testid="duplicate-pair" novalidate>
+    <input type="hidden" name="student_a_id" value="{{ p.a.id }}">
+    <input type="hidden" name="student_b_id" value="{{ p.b.id }}">
+    <p class="t-caption">{{ p.basis }}</p>
+    <div class="duplicate-sides">
+      {% let sides = [&p.a, &p.b] %}
+      {% for s in sides %}
+      <section class="duplicate-side" aria-label="{{ s.name }}">
+        <h2 class="t-heading"><a class="link" href="{{ s.href }}">{{ s.name }}</a></h2>
+        <dl class="details">
+          <div class="details-row"><dt class="details-label t-small">{{ tr.t("students-detail-school-number") }}</dt><dd class="details-value"><bdi class="ltr">{{ s.school_number }}</bdi></dd></div>
+          <div class="details-row"><dt class="details-label t-small">{{ tr.t("students-detail-dob") }}</dt><dd class="details-value">{{ s.dob }}</dd></div>
+          <div class="details-row"><dt class="details-label t-small">{{ tr.t("students-detail-status") }}</dt><dd class="details-value">{{ s.status }}</dd></div>
+          <div class="details-row"><dt class="details-label t-small">{{ tr.t("students-tab-guardians") }}</dt><dd class="details-value">{% if s.guardians.is_empty() %}{{ tr.t("guardians-empty") }}{% else %}{% for g in s.guardians %}{{ g }}{% if !loop.last %}<br>{% endif %}{% endfor %}{% endif %}</dd></div>
+        </dl>
+      </section>
+      {% endfor %}
+    </div>
+    <div class="field" data-kind="textarea"{% if !p.error.is_empty() %} data-invalid="true"{% endif %}>
+      <label class="field-label" for="reason-{{ p.a.id }}">{{ tr.t("field-reason") }}</label>
+      <textarea class="field-input" id="reason-{{ p.a.id }}" name="reason" rows="2" required minlength="3" dir="auto">{{ p.reason }}</textarea>
+      {% if !p.error.is_empty() %}<p class="fmsg" data-kind="error"><span>{{ p.error }}</span></p>{% endif %}
+    </div>
+    <div class="duplicate-actions">
+      <button type="submit" class="btn" data-variant="primary" name="action" value="distinct">{{ tr.t("duplicates-distinct") }}</button>
+      <button type="submit" class="btn" data-variant="secondary" name="action" value="archive_a">{{ tr.t("duplicates-archive-first") }}</button>
+      <button type="submit" class="btn" data-variant="secondary" name="action" value="archive_b">{{ tr.t("duplicates-archive-second") }}</button>
+    </div>
+  </form>
+  {% endfor %}
+</div>
+{% if let Some(href) = next_href %}<p><a class="btn" data-variant="secondary" href="{{ href }}">{{ tr.t("history-more") }}</a></p>{% endif %}
+{% endblock %}

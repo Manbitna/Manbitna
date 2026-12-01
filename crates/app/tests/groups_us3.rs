@@ -527,8 +527,8 @@ async fn the_office_pages_list_create_fill_over_capacity_and_transfer_with_forms
     let memberships: i64 = site.db.owner.query_one("SELECT count(*) FROM group_enrolments WHERE student_id = $1", &[&free[0]]).await.unwrap().get(0);
     assert_eq!(history.body.matches(r#"data-testid="student-group-row""#).count() as i64, memberships, "one row per membership, ended ones included");
     assert!(history.body.contains("حلقة المساء") && history.body.contains("حلقة القرآن") && history.body.contains("نقل إلى الحلقة الكبرى"));
-    // The student record links to it.
-    let record = site.get(&format!("/s/sidr/director/students/{}", free[0]), &cookie).await;
+    // The student record's Groups tab (002 US5, through the port) links to it.
+    let record = site.get(&format!("/s/sidr/director/students/{}?tab=groups", free[0]), &cookie).await;
     assert!(record.body.contains(&format!("/s/sidr/director/office/students/{}/groups", free[0])));
 
     // Assign a teacher and end the membership of the last student from a date, through the forms.

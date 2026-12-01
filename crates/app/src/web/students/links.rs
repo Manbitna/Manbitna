@@ -3,7 +3,8 @@
 //! `GET …/students/{studentId}/guardians/add` searches the existing guardians and the people of the
 //! school (a teacher who is also a parent is reused, not duplicated) and shows one guardian
 //! section; `?q=` with `HX-Request` returns the candidate rows alone. `POST …/guardians` adds the
-//! link in one transaction. The change, end and reorder operations are user story 4's.
+//! link in one transaction. User story 4 adds the change and end of a link from a date (a dialog on
+//! the record, and a page for the no-JavaScript path and for a refusal) and the reorder buttons.
 //!
 //! Director and administrator only (`Action::WriteStudents`); a number needs `contact_visibility`.
 
@@ -18,12 +19,12 @@ use axum::routing::get;
 use axum::{Extension, Router};
 use db::context::Request;
 use domain::Action;
-use i18n::Translator;
+use i18n::{Args, Translator};
 use uuid::Uuid;
 
 use super::common::{
-    ConflictView, FormErrors, GuardianBlock, allow, block_of, chosen_note, chrome, code_text, conflict_view, empty_block, read_guardian,
-    record_path,
+    ConflictView, FormErrors, GuardianBlock, allow, block_of, chosen_note, chrome, code_text, conflict_view, date_cfg, empty_block, read_guardian,
+    record_path, relationship_choices,
 };
 use super::enrol::{HitPerson, SearchHits};
 use crate::Config;
@@ -32,13 +33,20 @@ use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode};
 use crate::layout::Layout;
 use crate::page::{Shell, display_name};
+use crate::links::{ChangeInput, ChangeOutcome, EndOutcome, ReorderOutcome};
 use crate::students::{AddOutcome, Code, GuardianInput, student_name};
 use crate::ui::HeaderAction;
+use crate::ui_forms::{Choice, DateCfg};
 use crate::web::{no_store, render, see_other};
 
 pub fn routes() -> Router<Config> {
     let base = "/s/{slug}/{role}/students/{student_id}/guardians";
-    Router::new().route(&format!("{base}/add"), get(add_form)).route(base, axum::routing::post(add_save))
+    Router::new()
+        .route(&format!("{base}/add"), get(add_form))
+        .route(base, axum::routing::post(add_save))
+        .route(&format!("{base}/reorder"), axum::routing::post(reorder_save))
+        .route(&format!("{base}/{{guardian_id}}/change"), get(change_form_page).post(change_save))
+        .route(&format!("{base}/{{guardian_id}}/end"), get(end_form_page).post(end_save))
 }
 
 #[derive(Template)]
@@ -227,5 +235,299 @@ async fn add_save(
             let page = build(&req, &auth, student_id, "", None, block(), Some(view), None).await?;
             Ok(no_store(render(Code::PhoneInUse.status(), &page, &HeaderMap::new())?))
         }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Change, end and reorder (user story 4; T097)
+
+/// The change form of one guardian's link: shown in a dialog on the record and as a page when the
+/// server refused a change.
+#[derive(Clone, Debug)]
+pub struct ChangeFormView {
+    pub uid: String,
+    pub dialog_id: String,
+    pub action: String,
+    pub title: String,
+    pub relationships: Vec<Choice>,
+    pub relationship: String,
+    pub attendance: bool,
+    pub charges: bool,
+    pub payer: bool,
+    pub effective_on: String,
+    pub reason: String,
+    pub errors: FormErrors,
+    pub date_cfg: DateCfg,
+}
+
+/// The end form of one guardian's link.
+#[derive(Clone, Debug)]
+pub struct EndFormView {
+    pub uid: String,
+    pub dialog_id: String,
+    pub action: String,
+    pub title: String,
+    pub ends_on: String,
+    pub reason: String,
+    /// The last current guardian of an enrolled minor: the confirmation box is shown.
+    pub last_guardian: bool,
+    pub confirmed: bool,
+    pub errors: FormErrors,
+    pub date_cfg: DateCfg,
+}
+
+/// The change form of a current link, pre-filled with what is in force and today's date.
+pub fn change_form(tr: Translator, actor: &db::context::Actor, student_id: Uuid, g: &db::relationships::GuardianLinkView, today: chrono::NaiveDate) -> ChangeFormView {
+    let name = display_name(g.name_ar.as_deref(), g.name_latin.as_deref());
+    let id = g.guardian_id.simple().to_string();
+    ChangeFormView {
+        uid: format!("lc-{id}-"),
+        dialog_id: format!("link-change-{id}"),
+        action: format!("{}/guardians/{}/change", record_path(actor, student_id), g.guardian_id),
+        title: tr.t_args("links-change-title", &Args::new().str("name", name)),
+        relationships: relationship_choices(tr).into_iter().filter(|c| !c.value.is_empty()).collect(),
+        relationship: g.relationship.clone(),
+        attendance: g.receives_attendance,
+        charges: g.can_see_charges,
+        payer: g.is_payer,
+        effective_on: today.to_string(),
+        reason: String::new(),
+        errors: FormErrors::default(),
+        date_cfg: date_cfg(actor, tr),
+    }
+}
+
+/// The end form of a current link.
+pub fn end_form(tr: Translator, actor: &db::context::Actor, student_id: Uuid, g: &db::relationships::GuardianLinkView, today: chrono::NaiveDate) -> EndFormView {
+    let name = display_name(g.name_ar.as_deref(), g.name_latin.as_deref());
+    let id = g.guardian_id.simple().to_string();
+    EndFormView {
+        uid: format!("le-{id}-"),
+        dialog_id: format!("link-end-{id}"),
+        action: format!("{}/guardians/{}/end", record_path(actor, student_id), g.guardian_id),
+        title: tr.t_args("links-end-title", &Args::new().str("name", name)),
+        ends_on: today.to_string(),
+        reason: String::new(),
+        last_guardian: false,
+        confirmed: false,
+        errors: FormErrors::default(),
+        date_cfg: date_cfg(actor, tr),
+    }
+}
+
+#[derive(Template)]
+#[template(path = "students/link_op.html")]
+#[allow(dead_code)]
+struct LinkOpPage {
+    layout: Layout,
+    tr: Translator,
+    shell: Shell,
+    title: String,
+    no_actions: Vec<HeaderAction>,
+    back_href: String,
+    problem: Option<String>,
+    warning: Option<String>,
+    kind: &'static str,
+    change: Option<ChangeFormView>,
+    end: Option<EndFormView>,
+}
+
+fn guardian_id_of(auth: &Auth, params: &HashMap<String, String>) -> Result<Uuid, Problem> {
+    params.get("guardian_id").and_then(|p| Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))
+}
+
+/// The current link of a guardian to a student, for the form of a change or an end: 404 when the
+/// student, or a current link, is not there.
+async fn current_link(req: &Request<'_>, auth: &Auth, student_id: Uuid, guardian_id: Uuid) -> Result<(String, db::relationships::GuardianLinkView, chrono::NaiveDate), Problem> {
+    let today = crate::students::today(req).await.map_err(|e| auth.internal(e))?;
+    let Some(record) = db::students::get(&req.tx, student_id).await.map_err(|e| auth.internal(e))? else {
+        return Err(auth.problem(ProblemCode::NotFound));
+    };
+    let links = db::relationships::guardians_of(&req.tx, student_id, today).await.map_err(|e| auth.internal(e))?;
+    let Some(link) = links.into_iter().find(|l| l.guardian_id == guardian_id) else {
+        return Err(auth.problem(ProblemCode::NotFound));
+    };
+    Ok((student_name(record.name_ar.as_deref(), record.name_latin.as_deref()), link, today))
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn op_page(
+    req: &Request<'_>,
+    auth: &Auth,
+    student_id: Uuid,
+    title_key: &str,
+    student: &str,
+    kind: &'static str,
+    change: Option<ChangeFormView>,
+    end: Option<EndFormView>,
+    problem: Option<String>,
+    warning: Option<String>,
+) -> Result<LinkOpPage, Problem> {
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let title = tr.t_args(title_key, &Args::new().str("name", student.to_string()));
+    let (tr, layout, shell) = chrome(req, auth, &title).await?;
+    Ok(LinkOpPage {
+        layout,
+        tr,
+        shell,
+        title,
+        no_actions: Vec::new(),
+        back_href: format!("{}?tab=guardians", record_path(&req.actor, student_id)),
+        problem,
+        warning,
+        kind,
+        change,
+        end,
+    })
+}
+
+async fn change_form_page(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>, Path(params): Path<HashMap<String, String>>) -> Result<Response, Problem> {
+    let student_id = student_id_of(&auth, &params)?;
+    let guardian_id = guardian_id_of(&auth, &params)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    allow(&auth, &req.actor, Action::WriteStudents)?;
+    let (student, link, today) = current_link(&req, &auth, student_id, guardian_id).await?;
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let form = change_form(tr, &req.actor, student_id, &link, today);
+    let page = op_page(&req, &auth, student_id, "links-change-page-title", &student, "change", Some(form), None, None, None).await?;
+    Ok(no_store(render(StatusCode::OK, &page, &headers)?))
+}
+
+async fn change_save(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    Path(params): Path<HashMap<String, String>>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let student_id = student_id_of(&auth, &params)?;
+    let guardian_id = guardian_id_of(&auth, &params)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    allow(&auth, &req.actor, Action::WriteStudents)?;
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let f = Form::parse(&body);
+    let input = ChangeInput {
+        relationship: f.text("relationship"),
+        priority: None,
+        receives_attendance: Some(f.get("attendance").is_some()),
+        can_see_charges: Some(f.get("charges").is_some()),
+        is_payer: Some(f.get("payer").is_some()),
+        effective_on: f.text("effective_on"),
+        reason: f.text("reason"),
+    };
+    let outcome = crate::links::change_link(&req, student_id, guardian_id, &input, (config.now_ms)()).await.map_err(|e| auth.internal(e))?;
+    let refuse = |errors: FormErrors, problem: Option<String>, status: StatusCode| {
+        let (req, auth, input, f) = (&req, &auth, &input, &f);
+        async move {
+            let (student, link, today) = current_link(req, auth, student_id, guardian_id).await?;
+            let mut form = change_form(tr, &req.actor, student_id, &link, today);
+            form.relationship = if input.relationship.is_empty() { form.relationship } else { input.relationship.clone() };
+            form.attendance = f.get("attendance").is_some();
+            form.charges = f.get("charges").is_some();
+            form.payer = f.get("payer").is_some();
+            form.effective_on = input.effective_on.clone();
+            form.reason = input.reason.clone();
+            form.errors = errors;
+            let page = op_page(req, auth, student_id, "links-change-page-title", &student, "change", Some(form), None, problem, None).await?;
+            Ok::<Response, Problem>(no_store(render(status, &page, &HeaderMap::new())?))
+        }
+    };
+    match outcome {
+        ChangeOutcome::Changed { change } => {
+            let actor = req.actor.clone();
+            let today = crate::students::today(&req).await.map_err(|e| auth.internal(e))?;
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            let notice = if change.starts_on > today { "links-changed-scheduled" } else { "links-changed" };
+            Ok(see_other(&format!("{}?tab=guardians&notice={notice}", record_path(&actor, student_id))))
+        }
+        ChangeOutcome::NotFound => Err(auth.problem(ProblemCode::NotFound)),
+        ChangeOutcome::Invalid(errors) => refuse(FormErrors::from_errors(&errors, tr), None, StatusCode::UNPROCESSABLE_ENTITY).await,
+        ChangeOutcome::Problem(code) => refuse(FormErrors::default(), Some(code_text(code, tr)), code.status()).await,
+    }
+}
+
+async fn end_form_page(auth: Auth, headers: HeaderMap, Extension(db): Extension<Db>, Path(params): Path<HashMap<String, String>>) -> Result<Response, Problem> {
+    let student_id = student_id_of(&auth, &params)?;
+    let guardian_id = guardian_id_of(&auth, &params)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    allow(&auth, &req.actor, Action::WriteStudents)?;
+    let (student, link, today) = current_link(&req, &auth, student_id, guardian_id).await?;
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let form = end_form(tr, &req.actor, student_id, &link, today);
+    let page = op_page(&req, &auth, student_id, "links-end-page-title", &student, "end", None, Some(form), None, None).await?;
+    Ok(no_store(render(StatusCode::OK, &page, &headers)?))
+}
+
+async fn end_save(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(params): Path<HashMap<String, String>>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let student_id = student_id_of(&auth, &params)?;
+    let guardian_id = guardian_id_of(&auth, &params)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    allow(&auth, &req.actor, Action::WriteStudents)?;
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let f = Form::parse(&body);
+    let ends_on = f.text("ends_on");
+    let reason = f.text("reason");
+    let confirmed = f.get("leave_without_guardian").is_some();
+    let outcome = crate::links::end_link(&req, student_id, guardian_id, &ends_on, &reason, confirmed).await.map_err(|e| auth.internal(e))?;
+    let refuse = |errors: FormErrors, problem: Option<String>, last: bool, status: StatusCode| {
+        let (req, auth, ends_on, reason) = (&req, &auth, &ends_on, &reason);
+        async move {
+            let (student, link, today) = current_link(req, auth, student_id, guardian_id).await?;
+            let mut form = end_form(tr, &req.actor, student_id, &link, today);
+            form.ends_on = ends_on.clone();
+            form.reason = reason.clone();
+            form.errors = errors;
+            form.last_guardian = last;
+            form.confirmed = confirmed;
+            let warning = last.then(|| tr.t("links-last-guardian-banner"));
+            let page = op_page(req, auth, student_id, "links-end-page-title", &student, "end", None, Some(form), problem, warning).await?;
+            Ok::<Response, Problem>(no_store(render(status, &page, &HeaderMap::new())?))
+        }
+    };
+    match outcome {
+        EndOutcome::Ended(_) => {
+            let actor = req.actor.clone();
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            Ok(see_other(&format!("{}?tab=guardians&notice=links-ended", record_path(&actor, student_id))))
+        }
+        EndOutcome::NotFound => Err(auth.problem(ProblemCode::NotFound)),
+        EndOutcome::Invalid(errors) => refuse(FormErrors::from_errors(&errors, tr), None, false, StatusCode::UNPROCESSABLE_ENTITY).await,
+        EndOutcome::Problem(code) => refuse(FormErrors::default(), Some(code_text(code, tr)), false, code.status()).await,
+        EndOutcome::LastGuardian => refuse(FormErrors::default(), None, true, StatusCode::CONFLICT).await,
+    }
+}
+
+/// `POST …/guardians/reorder`: the full order as repeated `guardian_id` fields, first to be called
+/// first (the up and down buttons of the guardians tab post it).
+async fn reorder_save(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    Path(params): Path<HashMap<String, String>>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let student_id = student_id_of(&auth, &params)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    allow(&auth, &req.actor, Action::WriteStudents)?;
+    let f = Form::parse(&body);
+    let ids: Vec<Uuid> = f.all("guardian_id").iter().filter_map(|v| Uuid::parse_str(v).ok()).collect();
+    match crate::links::reorder_links(&req, student_id, &ids, (config.now_ms)()).await.map_err(|e| auth.internal(e))? {
+        ReorderOutcome::Reordered { .. } => {
+            let actor = req.actor.clone();
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            Ok(see_other(&format!("{}?tab=guardians&notice=links-reordered", record_path(&actor, student_id))))
+        }
+        ReorderOutcome::NotFound => Err(auth.problem(ProblemCode::NotFound)),
+        ReorderOutcome::Invalid(_) => Err(auth.problem(ProblemCode::ValidationFailed)),
     }
 }

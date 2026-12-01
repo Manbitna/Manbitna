@@ -1,0 +1,14 @@
+{# The change dialog of one guardian's link (feature 002 T097; 009 #35): a native <dialog> opened by
+   the row's "تعديل" button, holding the change fields. The confirm button stays disabled until the
+   reason has 3 characters (static/js/ui.js). The form posts to `…/guardians/{id}/change`; a refusal
+   is shown by the standalone page `link_op.html`. Variables: `tr`, `f` (ChangeFormView). #}
+<dialog class="dialog" id="{{ f.dialog_id }}" aria-labelledby="{{ f.dialog_id }}-title" data-testid="link-change-dialog">
+  <form class="dialog-form" method="post" action="{{ f.action }}">
+    <h2 class="dialog-title t-title" id="{{ f.dialog_id }}-title">{{ f.title }}</h2>
+    {% include "students/_link_change_fields.html" %}
+    <div class="dialog-actions">
+      <button type="submit" class="btn" data-variant="secondary" formmethod="dialog" formnovalidate value="cancel">{{ tr.t("action-cancel") }}</button>
+      <button type="submit" class="btn" data-variant="primary" data-confirm>{{ tr.t("links-change-confirm") }}</button>
+    </div>
+  </form>
+</dialog>

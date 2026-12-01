@@ -167,6 +167,13 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         .str("when", "2026-12-01 09:30")
         .str("kept", "2")
         .str("orphaned", "1")
+        // Links over time, status, history and duplicates (feature 002 US4, US5).
+        .str("effect", "الأم دافعة")
+        .str("who", "الأم")
+        .num("priority", 2)
+        .str("status", "منسحبة")
+        .str("flags", "الدافع: نعم")
+        .str("covers", "الهوية")
         .gender(Gender::Female);
     for lang in Lang::ALL {
         for id in Catalog::message_ids(lang) {

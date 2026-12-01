@@ -400,6 +400,51 @@ pub fn end_period(current: &Period, effective_on: NaiveDate, today: NaiveDate) -
     plan(current, effective_on, today, false)
 }
 
+/// One stored period of a link, with its id, as [`replace_from`] needs it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StoredPeriod {
+    pub id: Uuid,
+    pub starts_on: NaiveDate,
+    /// Exclusive; `None` while open.
+    pub ends_on: Option<NaiveDate>,
+}
+
+/// What a change or an end from a date writes across **all** the periods of one guardian and one
+/// student (a scheduled change leaves a pending period after the current one).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Replacement {
+    /// The period whose values the next period starts from: the one in force on the date, else the
+    /// earliest pending one.
+    pub base: Uuid,
+    /// Periods to close, each at the date given: the one in force on the date ends there, and a
+    /// pending one is replaced by closing it at its own start (an empty period, kept in the history).
+    pub close: Vec<(Uuid, NaiveDate)>,
+    /// A change inserts the next period from this date (the effective date); an end inserts none.
+    pub next_starts_on: Option<NaiveDate>,
+}
+
+/// *Change* or *end* from `effective_on >= today` (research R2, generalising [`change_period`] and
+/// [`end_period`] to a link that already has a pending period): every non-empty period that has not
+/// ended by the date is touched. A period that began before the date ends on it; one that begins on
+/// or after it is replaced (closed at its own start). A change then inserts the next period from the
+/// date, so the new values apply from the date whatever was scheduled before.
+pub fn replace_from(periods: &[StoredPeriod], effective_on: NaiveDate, today: NaiveDate, change: bool) -> Result<Replacement, LinkError> {
+    if effective_on < today {
+        return Err(LinkError::EffectiveDateInPast);
+    }
+    let mut affected: Vec<&StoredPeriod> = periods
+        .iter()
+        .filter(|p| !(Period { starts_on: p.starts_on, ends_on: p.ends_on }).is_empty() && p.ends_on.is_none_or(|end| end > effective_on))
+        .collect();
+    if affected.is_empty() {
+        return Err(LinkError::NotOpen);
+    }
+    affected.sort_by_key(|p| (p.starts_on, p.id));
+    let base = affected.iter().rev().find(|p| p.starts_on <= effective_on).unwrap_or(&affected[0]).id;
+    let close = affected.iter().map(|p| (p.id, effective_on.max(p.starts_on))).collect();
+    Ok(Replacement { base, close, next_starts_on: change.then_some(effective_on) })
+}
+
 /// A current link as the priority rules see it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Ranked {
@@ -608,6 +653,42 @@ mod tests {
         let plan = end_period(&open, today, today).unwrap();
         assert_eq!(plan, PeriodPlan { close_ends_on: today, next_starts_on: None, closes_empty: false });
         assert_eq!(end_period(&open, d(2026, 11, 29), today), Err(LinkError::EffectiveDateInPast));
+    }
+
+    #[test]
+    fn a_change_or_an_end_reaches_a_pending_period_too() {
+        let today = d(2026, 11, 30);
+        let id = |n: u128| Uuid::from_u128(n);
+        let current = StoredPeriod { id: id(1), starts_on: d(2026, 9, 1), ends_on: Some(d(2027, 9, 1)) };
+        let pending = StoredPeriod { id: id(2), starts_on: d(2027, 9, 1), ends_on: None };
+        // From a date after the pending start: the pending one is the one in force and ends there.
+        let r = replace_from(&[current, pending], d(2027, 10, 1), today, true).unwrap();
+        assert_eq!(r.base, id(2));
+        assert_eq!(r.close, vec![(id(2), d(2027, 10, 1))]);
+        assert_eq!(r.next_starts_on, Some(d(2027, 10, 1)));
+        // From the day the pending one starts: it is replaced as an empty period.
+        let r = replace_from(&[current, pending], d(2027, 9, 1), today, true).unwrap();
+        assert_eq!(r.base, id(2));
+        assert_eq!(r.close, vec![(id(2), d(2027, 9, 1))]);
+        // From a date before it: the current one ends there, the pending one is emptied, the new
+        // period starts from the date with the values in force on it.
+        let r = replace_from(&[current, pending], d(2027, 1, 1), today, true).unwrap();
+        assert_eq!(r.base, id(1));
+        assert_eq!(r.close, vec![(id(1), d(2027, 1, 1)), (id(2), d(2027, 9, 1))]);
+        assert_eq!(r.next_starts_on, Some(d(2027, 1, 1)));
+        // An end from today ends the current one and cancels the pending one.
+        let r = replace_from(&[current, pending], today, today, false).unwrap();
+        assert_eq!(r.close, vec![(id(1), today), (id(2), d(2027, 9, 1))]);
+        assert_eq!(r.next_starts_on, None);
+        // Empty and ended periods are never touched; nothing left is not open.
+        let empty = StoredPeriod { id: id(3), starts_on: d(2026, 9, 1), ends_on: Some(d(2026, 9, 1)) };
+        let ended = StoredPeriod { id: id(4), starts_on: d(2026, 1, 1), ends_on: Some(d(2026, 9, 1)) };
+        assert_eq!(replace_from(&[empty, ended], today, today, true), Err(LinkError::NotOpen));
+        assert_eq!(replace_from(&[current], d(2026, 11, 29), today, true), Err(LinkError::EffectiveDateInPast));
+        // A period that began today and is changed today is closed as an empty one.
+        let began_today = StoredPeriod { id: id(5), starts_on: today, ends_on: None };
+        let r = replace_from(&[began_today], today, today, true).unwrap();
+        assert_eq!(r.close, vec![(id(5), today)]);
     }
 
     #[test]

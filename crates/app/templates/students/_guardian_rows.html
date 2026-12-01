@@ -12,7 +12,7 @@
   <li class="row" data-guardian="{{ r.id }}">
     <div class="row-main">
       <span class="row-text">
-        <span class="row-primary">{{ r.name }}</span>
+        <a class="row-primary link" href="{{ r.href }}">{{ r.name }}</a>
         <span class="row-secondary">{{ r.children }} · {{ r.verified_label }}</span>
         {% if !r.number.is_empty() %}<span class="row-secondary"><bdi class="student-number" dir="ltr">{{ r.number }}</bdi> · {{ r.number_verified_label }}</span>{% endif %}
       </span>

@@ -296,6 +296,152 @@ pub async fn payers_of(tx: &impl GenericClient, student_id: Uuid, on: NaiveDate)
     Ok(people)
 }
 
+/// A change already scheduled for a current link (`ScheduledChange`): the next period, as what
+/// differs from the current one, or the end of the link. Office data, like the flags.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ScheduledLinkChange {
+    pub guardian_id: Uuid,
+    pub student_id: Uuid,
+    /// The first day the next period applies, or the first day the link no longer applies.
+    pub effective_on: NaiveDate,
+    /// The scheduled change is an end.
+    pub ends: bool,
+    pub relationship: Option<String>,
+    pub priority: Option<i16>,
+    pub receives_attendance: Option<bool>,
+    pub can_see_charges: Option<bool>,
+    pub is_payer: Option<bool>,
+}
+
+/// The changes scheduled after today for the current links of one student (`student_id`) or one
+/// guardian (`guardian_id`), at most one per link: the earliest pending period, compared with the
+/// period in force, else the end date of the period in force. An empty period is never pending.
+pub async fn scheduled_changes(
+    tx: &impl GenericClient,
+    student_id: Option<Uuid>,
+    guardian_id: Option<Uuid>,
+    on: NaiveDate,
+) -> Result<Vec<ScheduledLinkChange>> {
+    let sql = format!(
+        "SELECT l.guardian_id, l.student_id, \
+                p.starts_on, p.relationship::text, p.priority, p.receives_attendance, p.can_see_charges, p.is_payer, \
+                l.relationship::text, l.priority, l.receives_attendance, l.can_see_charges, l.is_payer, l.ends_on \
+           FROM public.guardian_links l \
+           LEFT JOIN LATERAL ( \
+                SELECT x.* FROM public.guardian_links x \
+                 WHERE x.school_id = l.school_id AND x.guardian_id = l.guardian_id AND x.student_id = l.student_id \
+                   AND x.starts_on > $3 AND (x.ends_on IS NULL OR x.ends_on > x.starts_on) \
+                 ORDER BY x.starts_on, x.id LIMIT 1) p ON true \
+          WHERE l.school_id = (SELECT app.current_school_id()) AND {} \
+            AND ($1::uuid IS NULL OR l.student_id = $1) AND ($2::uuid IS NULL OR l.guardian_id = $2) \
+            AND (p.id IS NOT NULL OR l.ends_on IS NOT NULL) \
+          ORDER BY l.student_id, l.guardian_id",
+        current_on!("$3")
+    );
+    let rows = tx.query_typed(&sql, &[(&student_id, Type::UUID), (&guardian_id, Type::UUID), (&on, Type::DATE)]).await?;
+    rows.iter()
+        .map(|r| {
+            let pending: Option<NaiveDate> = r.try_get(2)?;
+            let guardian_id: Uuid = r.try_get(0)?;
+            let student_id: Uuid = r.try_get(1)?;
+            match pending {
+                Some(effective_on) => {
+                    let differs = |new: Option<String>, old: String| new.filter(|n| *n != old);
+                    let relationship = differs(r.try_get(3)?, r.try_get(8)?);
+                    let priority: i16 = r.try_get(4)?;
+                    let attendance: bool = r.try_get(5)?;
+                    let charges: bool = r.try_get(6)?;
+                    let payer: bool = r.try_get(7)?;
+                    Ok(ScheduledLinkChange {
+                        guardian_id,
+                        student_id,
+                        effective_on,
+                        ends: false,
+                        relationship,
+                        priority: Some(priority).filter(|p| *p != r.get::<_, i16>(9)),
+                        receives_attendance: Some(attendance).filter(|a| *a != r.get::<_, bool>(10)),
+                        can_see_charges: Some(charges).filter(|c| *c != r.get::<_, bool>(11)),
+                        is_payer: Some(payer).filter(|p| *p != r.get::<_, bool>(12)),
+                    })
+                }
+                None => Ok(ScheduledLinkChange {
+                    guardian_id,
+                    student_id,
+                    effective_on: r.try_get(13)?,
+                    ends: true,
+                    relationship: None,
+                    priority: None,
+                    receives_attendance: None,
+                    can_see_charges: None,
+                    is_payer: None,
+                }),
+            }
+        })
+        .collect()
+}
+
+/// One child of a guardian on the guardian's record (`GuardianChild`): the student with the current
+/// link's relationship, number and flags. Archived students are included.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuardianChildLink {
+    pub student_id: Uuid,
+    pub person_id: Uuid,
+    pub school_number: String,
+    pub name_ar: Option<String>,
+    pub name_latin: Option<String>,
+    pub status: String,
+    /// The child's sex: the words of a status agree with it (FR-002).
+    pub sex: domain::students::Sex,
+    pub link_id: Uuid,
+    pub relationship: String,
+    pub priority: i16,
+    pub receives_attendance: bool,
+    pub can_see_charges: bool,
+    pub is_payer: bool,
+    pub starts_on: NaiveDate,
+    pub link_verification: Option<DeskStamp>,
+}
+
+/// The students a guardian is linked to on `on`, with each current link: the guardian record's list.
+pub async fn guardian_links_of(tx: &impl GenericClient, guardian_id: Uuid, on: NaiveDate) -> Result<Vec<GuardianChildLink>> {
+    let sql = format!(
+        "SELECT s.id, s.school_number, p.name_ar, p.name_latin, s.status::text, s.sex::text, \
+                l.id, l.relationship::text, l.priority, l.receives_attendance, l.can_see_charges, l.is_payer, l.starts_on, \
+                l.verified_at, l.verification_document::text, vp.name_ar, vp.name_latin, s.person_id \
+           FROM public.guardian_links l \
+           JOIN public.students s ON s.school_id = l.school_id AND s.id = l.student_id \
+           JOIN public.persons p ON p.school_id = s.school_id AND p.id = s.person_id \
+           LEFT JOIN public.memberships vm ON vm.school_id = l.school_id AND vm.id = l.verified_by \
+           LEFT JOIN public.persons vp ON vp.school_id = vm.school_id AND vp.id = vm.person_id \
+          WHERE l.school_id = (SELECT app.current_school_id()) AND l.guardian_id = $1 AND {} \
+          ORDER BY (s.status IN ('withdrawn', 'graduated')), l.starts_on, p.name_search, s.id",
+        current_on!("$2")
+    );
+    let rows = tx.query_typed(&sql, &[(&guardian_id, Type::UUID), (&on, Type::DATE)]).await?;
+    rows.iter()
+        .map(|r| {
+            let sex: String = r.try_get(5)?;
+            Ok(GuardianChildLink {
+                student_id: r.try_get(0)?,
+                person_id: r.try_get(17)?,
+                school_number: r.try_get(1)?,
+                name_ar: r.try_get(2)?,
+                name_latin: r.try_get(3)?,
+                status: r.try_get(4)?,
+                sex: domain::students::Sex::parse(&sex).ok_or_else(|| crate::Error::Data(format!("unknown sex `{sex}`")))?,
+                link_id: r.try_get(6)?,
+                relationship: r.try_get(7)?,
+                priority: r.try_get(8)?,
+                receives_attendance: r.try_get(9)?,
+                can_see_charges: r.try_get(10)?,
+                is_payer: r.try_get(11)?,
+                starts_on: r.try_get(12)?,
+                link_verification: desk_stamp(r.try_get(13)?, r.try_get(14)?, r.try_get(15)?, r.try_get(16)?),
+            })
+        })
+        .collect()
+}
+
 /// The student record that belongs to a person, for a student's own home (feature 001 T060). The
 /// caller still asks the policy (`student_owns_record`) before it shows anything. `None` for a
 /// person who has no student record in the school.
