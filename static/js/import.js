@@ -294,6 +294,15 @@
         $('[data-import-mapping]').hidden = true;
         file = input.files && input.files[0];
         if (!file) return;
+        // A page may restrict the files it takes (the demo takes only its sample rosters); the
+        // server refuses any other file too.
+        const only = root.dataset.onlyFiles;
+        if (only && !only.split('|').includes(file.name)) {
+          const el = $('[data-import-error]');
+          el.textContent = root.dataset.errOnlyFiles || '';
+          el.hidden = false;
+          return;
+        }
         try {
           data = await readFile(file);
           if (!data.rows.length) throw new Error('empty');

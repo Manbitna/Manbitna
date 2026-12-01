@@ -6,6 +6,7 @@
 //! - `POST /api/v1/demo/enter`: `{persona}`; makes the copy on a first visit (no `X-Demo-Visit`) and
 //!   returns a session token to use as `Authorization: Bearer`, exactly like 001's code sign-in.
 //! - `POST /api/v1/demo/role`: another persona of the same copy; the previous session is revoked.
+//! - `GET /api/v1/demo/mailbox`: the copy's demo mailbox (see [`super::mailbox`]).
 //! - `POST /api/v1/demo/start-over`: erases the copy and makes a fresh one as the same persona (the
 //!   body's `persona`, else the persona of the presented session).
 //!
@@ -39,6 +40,7 @@ pub fn routes() -> Router<Config> {
         .route("/api/v1/demo/enter", post(enter))
         .route("/api/v1/demo/role", post(role))
         .route("/api/v1/demo/start-over", post(start_over))
+        .route("/api/v1/demo/mailbox", get(super::mailbox::api))
 }
 
 fn internal(headers: &HeaderMap) -> Problem {
@@ -84,8 +86,10 @@ async fn personas(headers: HeaderMap, Extension(db): Extension<Db>) -> Result<Re
                 "name": name,
                 "role": Role::parse(&p.role).map_or_else(String::new, |r| tr.t(r.message_key())),
                 "description": tr.t(&format!("demo-persona-{}-line", p.key)),
-                // "Things to try" arrive with user story 6.
-                "try": [],
+                "try": super::try_list::for_persona(&p.key)
+                    .iter()
+                    .map(|s| json!({ "title": super::try_list::title(tr, s), "path": super::try_list::template_path(&p.key, s) }))
+                    .collect::<Vec<_>>(),
             })
         })
         .collect();

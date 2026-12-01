@@ -13,6 +13,32 @@ Work in this repository follows [GitHub Spec Kit](https://github.com/github/spec
 - [Constitution](.specify/memory/constitution.md): the project-wide rules every feature follows
 - [Technical direction](docs/Technical-Brainstorm.md): chosen stack, free-tier budget and main risks
 
+## Try the demo
+
+The demo school is a fictional Algerian school anyone can try: pick a role (the director, the
+administrator, a teacher, a guardian, a student...) and work in it. Every visitor has their own
+copy, which nobody else sees and which is erased after 7 days without use. Nothing is ever sent: the
+messages the school would send (an invitation, for example) appear in the demo mailbox. It needs only
+Docker with Compose v2, no Rust and no PostgreSQL:
+
+```bash
+docker compose up --build     # first time about 8 minutes, then about a minute
+# open http://localhost:8787 and pick a role
+docker compose down           # every start is fresh: the demo keeps nothing
+```
+
+- **Another port:** `MANBITNA_PORT=8788 docker compose up` (the same port is used inside and
+  outside, so the links in the demo mailbox work). If `8787` is taken, Docker says so; use another.
+- **Stop and start:** Ctrl+C stops it; `docker compose up` again gives a fresh school. Nothing is kept
+  in a volume.
+- **Offline:** once the images are built, fonts, htmx and icons are served from the repository, so the
+  demo works with no network. Build the images once while online.
+- **From source, without Docker:** `MANBITNA_DEMO=1 MANBITNA_FRESH_DATABASE=1
+  DATABASE_URL_OWNER=postgres://postgres@localhost:5432/postgres cargo run -p devserver --features demo`.
+- **Imports** in the demo accept only the sample rosters it offers; any other file is refused.
+
+The details are in [specs/010-demo-school](specs/010-demo-school/spec.md).
+
 ## Run it locally
 
 Rust (stable, with the `wasm32-unknown-unknown` target), Node 22 and a PostgreSQL 17 server are

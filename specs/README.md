@@ -20,6 +20,15 @@ These feature specs are the source of truth for what Manbitna does. They were co
 | 009 | [Design system and brand](009-design-system/spec.md) | Brand, school palettes and typefaces, components for web and Android (added 2026-11-30, not in the original brief) | 001 | 0 |
 | 010 | [Demo school](010-demo-school/spec.md) | A fictional school anyone can try in one click, each visitor in their own copy; locally with one command and at a demo address (added 2026-12-01, founder request) | 001–003, then each feature adds its data | 0 |
 
+**010 status (2026-12-01).** Built: the entrance, copies per visitor, role change, start over and
+erasure (US1, US2); the one-command local demo, `docker compose up` (US3); the demo mailbox (US4);
+dates that fit any day of the visit, the template coverage check and sample-only imports (US5);
+things to try (US6); and the anonymous counts on the operator console. Pending: the Android screens
+(T022, waiting for the SDK), the web demo environment and its deploy job (T049, waiting for the
+founder's accounts), its budget check (T051), the local validation record (T052) and the
+founder's review of the data (T053). Each later feature adds its demo data in `tools/seed/src/demo/`
+in its own change (see [AGENTS.md](../AGENTS.md)); a test fails until it does.
+
 **Founding-school pilot** = 001–007, built on the 009 design system (its foundations and core components come first). **Ready for school two** = 008 plus the second-school checks
 in every feature's success criteria.
 

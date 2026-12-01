@@ -33,5 +33,15 @@
     </li>
     {% endfor %}
   </ul>
+  <section class="stack" aria-labelledby="demo-try-h" data-testid="demo-try">
+    <h2 class="t-heading" id="demo-try-h">{{ try_title }}</h2>
+    <p class="t-small">{{ try_intro }}</p>
+    {% for p in personas %}
+    <details class="demo-try" data-testid="demo-try-{{ p.key }}">
+      <summary class="t-body-strong">{{ p.label }}</summary>
+      <ul class="demo-try-list">{% for t in p.tries %}<li class="t-body">{{ t }}</li>{% endfor %}</ul>
+    </details>
+    {% endfor %}
+  </section>
 </div>
 {% endblock %}

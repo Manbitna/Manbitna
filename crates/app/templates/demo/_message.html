@@ -1,0 +1,14 @@
+{# One demo mailbox message (feature 010 T040): the sheet's content and the body of the message page.
+   The details list (#30) then the text as the recipient would read it; a line that is only a link is
+   a link, which leads to the invitation page of the demo (it can be read, not accepted). #}
+<article class="stack demo-message" data-testid="demo-message">
+  <h3 class="t-heading" data-testid="demo-message-subject">{{ message.subject }}</h3>
+  <dl class="details">
+    <div class="details-row"><dt class="details-label t-small">{{ message.to_label }}</dt><dd class="details-value"><bdi class="ltr" data-testid="demo-message-to">{{ message.to }}</bdi></dd></div>
+    <div class="details-row"><dt class="details-label t-small">{{ message.kind_label }}</dt><dd class="details-value">{{ message.kind }}</dd></div>
+    <div class="details-row"><dt class="details-label t-small">{{ message.time_label }}</dt><dd class="details-value"><bdi class="ltr">{{ message.time }}</bdi></dd></div>
+  </dl>
+  <div class="demo-message-body t-body" data-testid="demo-message-body">
+    {% for line in message.lines %}{% if let Some(href) = line.href %}<p><a href="{{ href }}" data-testid="demo-message-link"><bdi class="ltr">{{ line.text }}</bdi></a></p>{% else if !line.text.is_empty() %}<p>{{ line.text }}</p>{% endif %}{% endfor %}
+  </div>
+</article>

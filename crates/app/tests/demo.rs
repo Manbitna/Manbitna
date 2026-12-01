@@ -603,3 +603,183 @@ async fn a_demo_build_refuses_a_database_that_holds_a_school_that_is_not_the_dem
         .unwrap();
     assert!(app::demo::check_database(&handle).await.is_err());
 }
+
+// ---------------------------------------------------------------------------------------------
+// V16: imports take only the sample rosters (T044; FR-013)
+
+impl Site {
+    /// A JSON request of the island, as the browser sends it.
+    async fn island(&self, method: Method, uri: &str, browser: &Browser, body: Option<Value>) -> Reply {
+        let req = Request::builder()
+            .method(method)
+            .uri(uri)
+            .header("content-type", "application/json")
+            .header("sec-fetch-site", "same-origin")
+            .header("cookie", browser.cookies())
+            .body(body.map_or_else(Body::empty, |v| Body::from(v.to_string())))
+            .unwrap();
+        self.send(req).await
+    }
+}
+
+/// The first row of the sample roster, as the island uploads it.
+fn sample_row() -> Value {
+    json!({
+        "row_no": 2,
+        "student": { "name_ar": "ياسين العلوي", "name_latin": "Yassine Alaoui", "date_of_birth": "2014-05-12", "sex": "ذكر" },
+        "guardians": [{ "name_ar": "سعاد العلوي", "relationship": "أم", "phone": "+213555800001" }]
+    })
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_import_offers_the_sample_rosters_and_refuses_any_other_file() {
+    let Some(site) = site_with(Settings { max_copies: 150, copies_per_hour: 1000 }).await else { return };
+    let (browser, reply) = site.pick("administrator", "198.51.100.50").await;
+    let slug = slug_of(&reply.location());
+    let base = format!("/s/{slug}/administrator/students/import");
+
+    // The start page offers the samples as one-click choices and tells the island which files it takes.
+    let page = site.get(&base, &browser).await;
+    assert_eq!(page.status, StatusCode::OK);
+    assert!(page.body.contains("data-testid=\"import-samples\""));
+    for file in ["roster-sample.csv", "roster-sample.xlsx"] {
+        assert!(page.body.contains(&format!("data-testid=\"import-sample-{file}\"")), "{file}");
+    }
+    assert!(page.body.contains("data-only-files=\"roster-sample.csv|roster-sample.xlsx|roster-sample-semicolon.csv|roster-sample-windows-1256.csv\""));
+
+    // Any other file is refused by the server, the island's own check apart.
+    let batch = |name: &str| json!({ "file_name": name, "source_format": "csv", "date_format": "auto", "rows_expected": 1 });
+    let own = site.island(Method::POST, &format!("{base}/batches"), &browser, Some(batch("my-students.csv"))).await;
+    assert!(own.status.is_client_error(), "a file of one's own: {} {}", own.status, own.body);
+
+    // Renaming is no way round: a batch called like a sample takes only that sample's rows.
+    let started = site.island(Method::POST, &format!("{base}/batches"), &browser, Some(batch("roster-sample.csv"))).await;
+    assert_eq!(started.status, StatusCode::CREATED, "{}", started.body);
+    let id = started.json()["batch_id"].as_str().unwrap().to_string();
+    let mut other = sample_row();
+    other["student"]["name_ar"] = json!("اسم حقيقي");
+    let refused = site.island(Method::PUT, &format!("{base}/{id}/chunks/0"), &browser, Some(json!({ "rows": [other] }))).await;
+    assert!(refused.status.is_client_error(), "{} {}", refused.status, refused.body);
+    let accepted = site.island(Method::PUT, &format!("{base}/{id}/chunks/0"), &browser, Some(json!({ "rows": [sample_row()] }))).await;
+    assert_eq!(accepted.status, StatusCode::OK, "{}", accepted.body);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_sample_roster_imports_into_the_copy_with_one_click() {
+    let Some(site) = site_with(Settings { max_copies: 150, copies_per_hour: 1000 }).await else { return };
+    let (mut browser, reply) = site.pick("administrator", "198.51.100.51").await;
+    let slug = slug_of(&reply.location());
+    let base = format!("/s/{slug}/administrator/students/import");
+    let students = || async { site.db.owner.query_one("SELECT count(*) FROM students s JOIN schools c ON c.id = s.school_id WHERE c.slug = $1", &[&slug]).await.unwrap().get::<_, i64>(0) };
+    let before = students().await;
+
+    let started = site.post(&format!("{base}/sample"), &mut browser, "sample=roster-sample.csv").await;
+    assert_eq!(started.status, StatusCode::SEE_OTHER, "{}", started.body);
+    let batch = started.location();
+    assert!(batch.starts_with(&format!("{base}/")), "{batch}");
+    let preview = site.get(&batch, &browser).await;
+    assert_eq!(preview.status, StatusCode::OK);
+    assert!(preview.body.contains("roster-sample.csv") && preview.body.contains("ياسين العلوي"), "the preview lists the sample's rows");
+
+    // Rows the import flags (a family the copy already knows) need a decision before it applies.
+    let flagged = site
+        .db
+        .owner
+        .query("SELECT r.row_no, r.status::text FROM import_rows r JOIN schools s ON s.id = r.school_id WHERE s.slug = $1 AND r.status = 'needs_review'", &[&slug])
+        .await
+        .unwrap();
+    for row in flagged {
+        let no: i32 = row.get(0);
+        let decision = "skip"; // the point is that the rest of the roster imports
+        let decided = site.post(&format!("{batch}/decisions"), &mut browser, &format!("row_no={no}&decision={decision}")).await;
+        assert_eq!(decided.status, StatusCode::SEE_OTHER, "row {no}: {}", decided.status);
+    }
+
+    // Confirm and apply, as the page does.
+    let confirmed = site.post(&format!("{batch}/confirm?skip_errors=1"), &mut browser, "").await;
+    assert_eq!(confirmed.status, StatusCode::SEE_OTHER, "{}", confirmed.body);
+    for _ in 0..10 {
+        let step = site.island(Method::POST, &format!("{batch}/apply"), &browser, None).await;
+        assert_eq!(step.status, StatusCode::OK, "{}", step.body);
+        if step.json()["status"] != "applying" {
+            break;
+        }
+    }
+    assert!(students().await > before, "the sample students are in the copy");
+
+    // A name that is not a sample, posted to the one-click, is refused.
+    let unknown = site.post(&format!("{base}/sample"), &mut browser, "sample=my-students.csv").await;
+    assert!(unknown.status.is_client_error(), "{}", unknown.status);
+}
+
+// ---------------------------------------------------------------------------------------------
+// V17: things to try (T047; US6)
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn every_suggestion_answers_200_for_its_persona_in_a_fresh_copy() {
+    use app::demo::try_list;
+    let Some(site) = site_with(Settings { max_copies: 150, copies_per_hour: 1000 }).await else { return };
+    for persona in PERSONAS {
+        let (browser, reply) = site.pick(persona, "198.51.100.60").await;
+        let home = reply.location();
+        let slug = slug_of(&home);
+        let role = try_list::role_of(persona).expect("a persona has a role");
+        let suggestions = try_list::for_persona(persona);
+        assert!(!suggestions.is_empty(), "{persona}");
+        let home_page = site.get(&home, &browser).await;
+        assert_eq!(home_page.status, StatusCode::OK, "{persona}");
+        for suggestion in suggestions {
+            let href = try_list::href(&slug, role, suggestion);
+            let page = site.get(&href, &browser).await;
+            assert_eq!(page.status, StatusCode::OK, "{persona}: {} -> {href}", suggestion.id);
+            // The demo bar's menu links to the same page.
+            assert!(home_page.body.contains(&format!("href=\"{href}\"")), "{persona}: the bar does not link {href}");
+        }
+    }
+
+    // The entrance lists the titles for every persona, and the API lists them with their paths.
+    let entrance = site.get("/?lang=en", &Browser::default()).await;
+    assert!(entrance.body.contains("data-testid=\"demo-try\"") && entrance.body.contains("Enrol a student with two guardians"));
+    for persona in PERSONAS {
+        assert!(entrance.body.contains(&format!("data-testid=\"demo-try-{persona}\"")), "{persona}");
+    }
+    let api = site.api(Method::GET, "/api/v1/demo/personas", None, None, None, "198.51.100.61").await;
+    let personas = api.json();
+    let director = personas["personas"].as_array().unwrap().iter().find(|p| p["key"] == "director").unwrap();
+    assert!(director["try"].as_array().unwrap().iter().any(|t| t["path"] == "/s/{slug}/director/students/new" && !t["title"].as_str().unwrap().is_empty()));
+}
+
+// ---------------------------------------------------------------------------------------------
+// FR-016: the operator console shows anonymous counts only (T050)
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_operator_console_of_a_demo_shows_the_anonymous_counts() {
+    let Some(site) = site_with(Settings { max_copies: 150, copies_per_hour: 2 }).await else { return };
+    // Two copies from one address, then a third that the address limit refuses.
+    site.pick("director", "198.51.100.70").await;
+    site.pick("teacher", "198.51.100.70").await;
+    let (_refused, reply) = site.pick("guardian", "198.51.100.70").await;
+    assert_eq!(reply.status, StatusCode::TOO_MANY_REQUESTS);
+
+    let token = Token::generate();
+    site.db
+        .owner
+        .execute(
+            "INSERT INTO auth_sessions (id, account_id, token_hash, client, expires_at) VALUES (app.uuid_v7(), $1, $2, 'web', now() + interval '30 days')",
+            &[&access_tests::seed::ids::ACCOUNT_OPERATOR, &token.hash().to_vec()],
+        )
+        .await
+        .unwrap();
+    let operator = Browser { session: Some(token.encode()), visit: None };
+    let usage = site.get("/ops/usage", &operator).await;
+    assert_eq!(usage.status, StatusCode::OK);
+    assert!(usage.body.contains("data-testid=\"demo-usage\""), "the demo's counts are on the usage page");
+    assert!(usage.body.contains("النسخ الحية: 2"), "two live copies");
+    // The day's row: 2 created, 0 erased, 0 busy, 1 refused by the address limit.
+    let today = site.db.owner.query_one("SELECT day::text FROM demo_daily", &[]).await.unwrap().get::<_, String>(0);
+    let after_day = usage.body.split(&format!("<bdi class=\"ltr\">{today}</bdi>")).nth(1).expect("today's row");
+    let numbers: Vec<&str> = after_day.split("<bdi class=\"ltr\">").skip(1).take(4).filter_map(|c| c.split("</bdi>").next()).collect();
+    assert_eq!(numbers, ["2", "0", "0", "1"], "{numbers:?}");
+    // Nothing about a visitor: no address, hashed or not.
+    assert!(!usage.body.contains("198.51.100.70"));
+}

@@ -68,6 +68,13 @@ impl std::error::Error for MailError {}
 /// Sends one email.
 pub trait Mailer: Send + Sync {
     fn send<'a>(&'a self, email: &'a Email) -> BoxFuture<'a, Result<(), MailError>>;
+
+    /// Whether this is the demo mailbox, which delivers nothing (feature 010 R6). The test that no
+    /// demo build wires a real sender reads it.
+    #[cfg(feature = "demo")]
+    fn is_demo(&self) -> bool {
+        false
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -546,6 +553,12 @@ pub trait EmailQueue: Send + Sync {
         message: &'a QueuedInvitation,
         delay_secs: u32,
     ) -> BoxFuture<'a, Result<(), QueueError>>;
+
+    /// Whether this is the demo mailbox, which delivers nothing (feature 010 R6).
+    #[cfg(feature = "demo")]
+    fn is_demo(&self) -> bool {
+        false
+    }
 }
 
 /// What happened to a submitted invitation.
@@ -570,6 +583,12 @@ pub struct InvitationSender {
 impl InvitationSender {
     pub fn new(queue: Arc<dyn EmailQueue>, quota: Quota) -> Self {
         InvitationSender { queue, quota }
+    }
+
+    /// The queue invitations go to (feature 010's test that a demo build sends nothing reads it).
+    #[cfg(feature = "demo")]
+    pub fn queue(&self) -> &dyn EmailQueue {
+        &*self.queue
     }
 
     /// Queues `invitation`. `sent_today` is the count of the day's queued sends so far

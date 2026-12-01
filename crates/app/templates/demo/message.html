@@ -1,0 +1,9 @@
+{% extends "layouts/app.html" %}
+{# One message of the demo mailbox as a page (feature 010 T040): what a row opens without JavaScript. #}
+{% import "components/navigation.html" as nav %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, back_label) }}
+<section class="stack" data-page="demo-message">
+  {% include "demo/_message.html" %}
+</section>
+{% endblock %}

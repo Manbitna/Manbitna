@@ -15,7 +15,12 @@ use askama::Template;
 use db::context::Actor;
 use i18n::Translator;
 
-use super::{PERSONAS, persona_of_email};
+use super::{PERSONAS, persona_of_email, try_list};
+
+struct TryView {
+    title: String,
+    href: String,
+}
 
 struct OptionView {
     key: &'static str,
@@ -32,11 +37,14 @@ struct Bar {
     go_label: String,
     menu_label: String,
     start_over: String,
+    mailbox_label: String,
     dialog_title: String,
     dialog_body: String,
     dialog_confirm: String,
     dialog_cancel: String,
     options: Vec<OptionView>,
+    try_label: String,
+    tries: Vec<TryView>,
     persona: String,
     lang: &'static str,
 }
@@ -51,6 +59,7 @@ pub fn html(actor: &Actor, tr: Translator) -> String {
         go_label: tr.t("demo-bar-role-go"),
         menu_label: tr.t("demo-bar-menu"),
         start_over: tr.t("demo-bar-start-over"),
+        mailbox_label: tr.t("demo-bar-mailbox"),
         dialog_title: tr.t("demo-start-over-title"),
         dialog_body: tr.t("demo-start-over-body"),
         dialog_confirm: tr.t("demo-start-over-confirm"),
@@ -59,6 +68,15 @@ pub fn html(actor: &Actor, tr: Translator) -> String {
             .iter()
             .map(|key| OptionView { key, label: tr.t(&format!("demo-persona-{key}")), selected: Some(*key) == persona })
             .collect(),
+        try_label: tr.t("demo-try-bar"),
+        tries: persona
+            .map(|key| {
+                try_list::for_persona(key)
+                    .iter()
+                    .map(|s| TryView { title: try_list::title(tr, s), href: try_list::href(&actor.school.slug, actor.role, s) })
+                    .collect()
+            })
+            .unwrap_or_default(),
         persona: persona.unwrap_or_default().to_string(),
         lang: tr.lang.code(),
     };

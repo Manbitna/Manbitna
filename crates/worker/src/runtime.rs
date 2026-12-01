@@ -6,9 +6,8 @@ use std::sync::Arc;
 
 use app::http::{BoxFuture, Db};
 use app::jobs::TimetableQueue;
-use app::mail::{
-    DEFAULT_FROM, DevMailer, InvitationSender, Mailer, Quota, ResendMailer,
-};
+#[cfg(not(feature = "demo"))]
+use app::mail::{DEFAULT_FROM, DevMailer, InvitationSender, Mailer, Quota, ResendMailer};
 use app::services::{Services, Settings};
 use app::Config;
 use axum::Router;
@@ -17,8 +16,8 @@ use worker::send::SendFuture;
 use worker::{Env, Hyperdrive};
 
 #[cfg(not(feature = "demo"))]
-use crate::adapters::QueueProducer;
-use crate::adapters::{FetchClient, R2Logos};
+use crate::adapters::{FetchClient, QueueProducer};
+use crate::adapters::R2Logos;
 use crate::limits::BindingLimiter;
 
 /// Unix milliseconds from the platform clock (`Date.now()`).
@@ -72,6 +71,8 @@ pub fn timetable_queue(env: &Env) -> worker::Result<TimetableQueue> {
 }
 
 /// The mailer: `EMAIL_API_KEY=dev` prints to the Worker's console, anything else is a Resend key.
+/// A demo build has no mailer secret and no such function: its senders are the demo mailbox's.
+#[cfg(not(feature = "demo"))]
 pub fn mailer(env: &Env) -> worker::Result<Arc<dyn Mailer>> {
     let key = setting(env, "EMAIL_API_KEY")?;
     if key == "dev" {
@@ -82,27 +83,6 @@ pub fn mailer(env: &Env) -> worker::Result<Arc<dyn Mailer>> {
         key,
         DEFAULT_FROM,
     )))
-}
-
-/// The demo deployment sends nothing (feature 010 FR-012, research R6): it has no email queue and no
-/// email secret. Invitations and codes are rendered and printed to the Worker's console by the dev
-/// mailer; the demo mailbox (user story 4) replaces this with the copy's own mailbox.
-#[cfg(feature = "demo")]
-struct ConsoleQueue(DevMailer);
-
-#[cfg(feature = "demo")]
-impl app::mail::EmailQueue for ConsoleQueue {
-    fn enqueue<'a>(
-        &'a self,
-        message: &'a app::mail::QueuedInvitation,
-        _delay_secs: u32,
-    ) -> BoxFuture<'a, Result<(), app::mail::QueueError>> {
-        Box::pin(async move {
-            let email = app::mail::render_invitation(&message.to, &message.content, Some(message.invitation_id.to_string()))
-                .map_err(|e| app::mail::QueueError(e.to_string()))?;
-            self.0.send(&email).await.map_err(|e| app::mail::QueueError(e.to_string()))
-        })
-    }
 }
 
 /// The demo's limits from the Worker's variables (`DEMO_MAX_COPIES`, `DEMO_COPIES_PER_HOUR`).
@@ -118,18 +98,19 @@ pub fn demo_settings(env: &Env) -> app::demo::Settings {
     }
 }
 
-/// Everything handlers need besides the database. A demo build has no email queue or provider
-/// secret: its mailer is the console one (feature 010).
+/// Everything handlers need besides the database. A demo build has no email queue and no provider
+/// secret (feature 010 FR-012, research R6): what it would send is stored in the copy's demo mailbox
+/// through a connection of its own, because a request holds its own while it queues an invitation.
 #[cfg(feature = "demo")]
 pub fn services(env: &Env, ctx: Arc<worker::Context>) -> worker::Result<Services> {
-    let mailer = DevMailer::new(|line| worker::console_log!("{}", line));
+    let (mailer, invitations) = app::demo::mailer::outbound(db(env)?, now_ms);
     Ok(Services {
         settings: Settings {
             app_origin: setting(env, "APP_ORIGIN")?,
             otp_pepper: setting(env, "OTP_PEPPER")?,
         },
-        mailer: Arc::new(mailer.clone()),
-        invitations: InvitationSender::new(Arc::new(ConsoleQueue(mailer)), Quota::default()),
+        mailer,
+        invitations,
         logos: Arc::new(R2Logos::new(env.bucket("LOGOS")?)),
         code_limiter: Arc::new(BindingLimiter::new(env.rate_limiter("CODE_LIMITER")?)),
         background: Arc::new(crate::adapters::WaitUntil::new(ctx)),

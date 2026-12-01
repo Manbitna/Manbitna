@@ -33,6 +33,10 @@ use crate::http::{Db, Problem, ProblemCode};
 pub mod api;
 pub mod bar;
 pub mod entrance;
+pub mod mailbox;
+pub mod mailer;
+pub mod samples;
+pub mod try_list;
 
 /// The personas in entrance order (`demo_personas.key`); the position plus one is `demo_personas.sort`
 /// and the `<n>` of the persona's account address `persona.<n>.<copy>@demo.manbitna.invalid`.
@@ -134,6 +138,9 @@ pub fn routes() -> Router<Config> {
         .route("/demo/enter", post(entrance::enter))
         .route("/demo/role", post(entrance::role))
         .route("/demo/start-over", post(entrance::start_over))
+        .route("/demo/mailbox", get(mailbox::page))
+        .route("/demo/mailbox/{id}", get(mailbox::message))
+        .route("/s/{slug}/{role}/students/import/sample", post(samples::import_sample))
         .merge(api::routes())
 }
 

@@ -1,0 +1,28 @@
+{% extends "layouts/app.html" %}
+{# The demo mailbox (feature 010 T040; contracts/web-routes.md): what the school would have sent,
+   newest first. List rows (#22); a row is a link to the message's page and, with htmx, opens the
+   message in the sheet (#36), so it works without JavaScript; the empty state is #37. #}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% block page %}
+{{ nav::page_header(title, no_actions) }}
+<section class="stack" data-page="demo-mailbox" aria-labelledby="demo-mailbox-h">
+  <h2 class="t-heading visually-hidden" id="demo-mailbox-h">{{ title }}</h2>
+  <p class="t-body">{{ intro }}</p>
+  {% if rows.is_empty() %}
+  <div data-testid="demo-mailbox-empty">{{ fb::empty(empty_text, empty_detail, "", "", "mail") }}</div>
+  {% else %}
+  <ul class="rows" data-testid="demo-mailbox-rows">
+    {% for r in rows %}
+    <li class="row">
+      <a class="row-main" href="{{ r.href }}" hx-get="{{ r.href }}" hx-target="#demo-message-sheet-body" hx-swap="innerHTML" data-sheet-open="demo-message-sheet" data-testid="demo-mailbox-row">
+        <span class="row-text"><span class="row-primary">{{ r.subject }}</span><span class="row-secondary">{{ r.detail }}</span></span>
+        <span class="row-trail"><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-chevron-left"/></svg></span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% call fb::sheet("demo-message-sheet", sheet_title, close_label) %}<div id="demo-message-sheet-body"></div>{% endcall %}
+{% endblock %}

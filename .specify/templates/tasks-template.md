@@ -157,6 +157,7 @@ Examples of foundational tasks (adjust based on your project):
 - [ ] TXXX [P] Additional unit tests (if requested) in tests/unit/
 - [ ] TXXX Security hardening
 - [ ] TXXX Run quickstart.md validation
+- [ ] TXXX If the feature adds school data (a tenant table), add its demo data in `tools/seed/src/demo/` in the same change; the template coverage test (010 FR-014, `tests/access/tests/demo_template.rs`) fails until it does. If it adds a way to send something out (an email, a push, an alert), give the demo build its own implementation of that port that stores the message in the demo mailbox (010 FR-012)
 
 ---
 

@@ -12,7 +12,7 @@ use arch_tests::{repo_root, scan_except};
 /// Where `sex` may appear: the definition of the column, the rules and the queries of the student
 /// form, the pages and endpoints of the student form, the fixtures and the tests. 003's group
 /// filter adds its own file here.
-const ALLOWED: [&str; 19] = [
+const ALLOWED: [&str; 20] = [
     "migrations/",
     "crates/domain/src/students.rs",
     "crates/db/src/students.rs",
@@ -37,6 +37,9 @@ const ALLOWED: [&str; 19] = [
     // The spreadsheet import reads and stores the student form's sex column like enrolment does (002 US3,
     // FR-002): checked, normalised and written as the student's sex, never filtered or sorted by.
     "crates/app/src/imports.rs",
+    // The demo's sample-only import compares an uploaded row with the sample's row, field by field, equal
+    // or not (010 FR-013); the value is never worded, filtered or sorted by.
+    "crates/app/src/demo/samples.rs",
     "crates/db/src/imports.rs",
     "crates/domain/src/import.rs",
     // The history sentences and the effect line of a scheduled link change word the student's status

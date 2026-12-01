@@ -124,7 +124,19 @@ ops_page!(PeoplePage, "ops/people.html", {
 });
 ops_page!(UsagePage, "ops/usage.html", {
     intro: String, alerts: Vec<String>, caption: String, columns: Vec<Column>, rows: Vec<TableRow>, empty_text: String,
+    demo: Option<DemoUsage>,
 });
+
+/// The anonymous counts of a demo deployment (feature 010 FR-016): live copies, and copies created,
+/// erased and refused per day. `None` in every build without the demo.
+pub struct DemoUsage {
+    pub title: String,
+    pub live: String,
+    pub caption: String,
+    pub columns: Vec<Column>,
+    pub rows: Vec<TableRow>,
+    pub empty_text: String,
+}
 
 pub struct SchoolRow {
     pub name: String,
@@ -319,9 +331,15 @@ async fn usage_page(
         return Err(refused(&session, &conn).await);
     };
     let figures = db::usage::usage_summary(&console.tx, from, to).await.map_err(|e| session.internal(e))?;
+    #[cfg(feature = "demo")]
+    let demo_counts = db::demo::counts(&console.tx, from, to).await.map_err(|e| session.internal(e))?;
     console.commit().await.map_err(|e| session.internal(e))?;
 
     let tr = session.translator;
+    #[cfg(feature = "demo")]
+    let demo = Some(demo_usage(tr, &demo_counts));
+    #[cfg(not(feature = "demo"))]
+    let demo = None;
     let num = |n: i64| localise_digits(&n.to_string(), tr.digits);
     let gauges = gauges(&figures);
     let alerts = gauges
@@ -374,8 +392,47 @@ async fn usage_page(
         ],
         rows: rows,
         empty_text: tr.t("ops-usage-none"),
+        demo: demo,
     });
     Ok(no_store(render(StatusCode::OK, &page, &axum::http::HeaderMap::new())?))
+}
+
+/// The demo's anonymous counts as the operator reads them: how many copies are alive now, and the
+/// day-by-day creations, erasures and refusals (busy, and the per-address limit). Nothing about a visitor.
+#[cfg(feature = "demo")]
+fn demo_usage(tr: Translator, counts: &[db::demo::DailyCount]) -> DemoUsage {
+    let num = |n: i64| localise_digits(&n.to_string(), tr.digits);
+    let live = counts.first().map_or(0, |c| c.live_copies);
+    let cell = |n: i32| Cell { text: num(i64::from(n)), ltr: true };
+    let rows = counts
+        .iter()
+        .rev()
+        .map(|c| TableRow {
+            cells: vec![
+                Cell { text: localise_digits(&c.day.to_string(), tr.digits), ltr: true },
+                cell(c.created),
+                cell(c.erased),
+                cell(c.busy),
+                cell(c.limited),
+            ],
+            ..TableRow::default()
+        })
+        .collect();
+    let column = |key: &str| Column { label: tr.t(key), ..Column::default() };
+    DemoUsage {
+        title: tr.t("ops-demo-title"),
+        live: tr.t_args("ops-demo-live", &Args::new().str("count", num(live))),
+        caption: tr.t("ops-demo-title"),
+        columns: vec![
+            column("ops-usage-col-day"),
+            column("ops-demo-col-created"),
+            column("ops-demo-col-erased"),
+            column("ops-demo-col-busy"),
+            column("ops-demo-col-limited"),
+        ],
+        rows,
+        empty_text: tr.t("ops-demo-none"),
+    }
 }
 
 /// Ends this session; the cookie is cleared whether or not it was still live.

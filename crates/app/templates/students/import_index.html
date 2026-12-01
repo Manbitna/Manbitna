@@ -22,8 +22,17 @@
      data-msg-read="{{ text.read }}" data-msg-upload="{{ text.upload }}" data-msg-analyse="{{ text.analyse }}"
      data-err-open="{{ text.err_open }}" data-err-large="{{ text.err_large }}"
      data-err-unreadable="{{ text.err_unreadable }}" data-err-failed="{{ text.err_failed }}"
-     data-digits-style="{{ text.digits }}">
+     data-digits-style="{{ text.digits }}"{% if !samples.only_files.is_empty() %} data-only-files="{{ samples.only_files }}" data-err-only-files="{{ samples.err_only_files }}"{% endif %}>
   {% if open.is_none() %}
+  {% if !samples.choices.is_empty() %}
+  <section class="stack" aria-labelledby="samples-h" data-testid="import-samples">
+    <h2 class="t-heading" id="samples-h">{{ samples.title }}</h2>
+    <p class="t-body">{{ samples.intro }}</p>
+    <form method="post" action="{{ samples.action }}" class="stack">
+      {% for c in samples.choices %}<button type="submit" class="btn" data-variant="primary" name="sample" value="{{ c.0 }}" data-testid="import-sample-{{ c.0 }}"><span class="btn-label">{{ c.1 }}</span></button>{% endfor %}
+    </form>
+  </section>
+  {% endif %}
   <section class="stack" aria-labelledby="file-h">
     <h2 class="t-heading" id="file-h">{{ tr.t("import-file-label") }}</h2>
     {% if !with_phone %}{{ fb::banner("info", tr.t("import-phone-ignored")) }}{% endif %}

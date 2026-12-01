@@ -27,7 +27,7 @@ use domain::Role;
 use domain::auth::SESSION_COOKIE_MAX_AGE_SECONDS;
 use i18n::{Lang, Translator};
 
-use super::{PERSONAS, PeerAddress, Settings, address, clear_visit_cookie, see_other_with_cookies, school_today, visit_cookie, visit_token};
+use super::{try_list, PERSONAS, PeerAddress, Settings, address, clear_visit_cookie, see_other_with_cookies, school_today, visit_cookie, visit_token};
 use crate::Config;
 use crate::auth::{Token, session_cookie};
 use crate::forms::Form;
@@ -87,6 +87,8 @@ struct PersonaView {
     label: String,
     name: String,
     line: String,
+    /// Things to try (US6): titles only, because the pages of a copy do not exist before a role is picked.
+    tries: Vec<String>,
 }
 
 struct LangLink {
@@ -105,6 +107,8 @@ struct EntrancePage {
     warning: String,
     pick: String,
     roles_label: String,
+    try_title: String,
+    try_intro: String,
     continue_text: String,
     notice: Option<NoticeView>,
     personas: Vec<PersonaView>,
@@ -134,6 +138,7 @@ fn views(personas: &[Persona], tr: Translator) -> Vec<PersonaView> {
                 label: tr.t(&format!("demo-persona-{}", p.key)),
                 name,
                 line: tr.t(&format!("demo-persona-{}-line", p.key)),
+                tries: try_list::for_persona(&p.key).iter().map(|s| try_list::title(tr, s)).collect(),
             }
         })
         .collect()
@@ -160,6 +165,8 @@ fn entrance(
         warning: tr.t("demo-entrance-warning"),
         pick: tr.t("demo-entrance-pick"),
         roles_label: tr.t("demo-entrance-roles"),
+        try_title: tr.t("demo-try-title"),
+        try_intro: tr.t("demo-try-intro"),
         continue_text: if has_copy { tr.t("demo-entrance-continue") } else { String::new() },
         notice: notice.map(|n| NoticeView { kind: n.kind(), text: tr.t(n.message()) }),
         personas: views(personas, tr),

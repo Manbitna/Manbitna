@@ -102,6 +102,40 @@
   font: inherit;
 }
 
+.demo-strip-try {
+  flex: 1 1 100%;
+}
+
+.demo-strip-try > summary {
+  min-block-size: var(--mb-target);
+  color: var(--mb-main-text);
+  cursor: pointer;
+}
+
+.demo-strip-try-list,
+.demo-try-list {
+  margin: 0;
+  padding-block: var(--mb-space-2);
+  padding-inline-start: var(--mb-space-5);
+}
+
+.demo-strip-try-list a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--mb-target);
+  color: var(--mb-main-text);
+}
+
+.demo-try > summary {
+  min-block-size: var(--mb-target);
+  cursor: pointer;
+}
+
+.demo-message-body p {
+  margin-block: 0 var(--mb-space-2);
+  overflow-wrap: anywhere;
+}
+
 .demo-strip-menu {
   display: none;
   flex: 1 1 100%;

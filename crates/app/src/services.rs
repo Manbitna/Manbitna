@@ -99,6 +99,18 @@ pub struct Services {
     pub background: Arc<dyn Background>,
 }
 
+#[cfg(feature = "demo")]
+impl Services {
+    /// Every port of the services that can send something out of the process, with whether it is the
+    /// demo's (feature 010 R6, FR-012). The destructuring names every field, so a later feature that
+    /// adds a port (005's push, 004's alerts) does not compile until it is listed here, and the
+    /// demo test then fails until a demo implementation is wired for it.
+    pub fn outbound(&self) -> Vec<(&'static str, bool)> {
+        let Services { settings: _, mailer, invitations, logos: _, code_limiter: _, background: _ } = self;
+        vec![("mailer", mailer.is_demo()), ("invitation queue", invitations.queue().is_demo())]
+    }
+}
+
 /// Logos kept in memory (devserver and tests).
 #[derive(Clone, Default)]
 pub struct MemoryLogoStore(Arc<Mutex<HashMap<String, StoredObject>>>);

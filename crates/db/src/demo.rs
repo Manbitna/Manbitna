@@ -7,7 +7,7 @@
 //! handler can answer each in its own words. None of these functions needs a request context: the
 //! visit cookie, hashed, is the proof, as the token is for a sign-in (`db::auth`).
 
-use chrono::NaiveDate;
+use chrono::{DateTime, NaiveDate, Utc};
 use tokio_postgres::GenericClient;
 use tokio_postgres::types::Type;
 use uuid::Uuid;
@@ -280,4 +280,54 @@ pub async fn counts(client: &impl GenericClient, from: NaiveDate, to: NaiveDate)
 pub async fn check_database(client: &impl GenericClient) -> crate::Result<bool> {
     let rows = client.query_typed("SELECT app.demo_check_database()", &[]).await?;
     Ok(rows[0].try_get(0)?)
+}
+
+/// One message of a copy's demo mailbox (`demo_mailbox`): what the school would have sent.
+#[derive(Clone, Debug)]
+pub struct MailboxMessage {
+    pub id: Uuid,
+    pub kind: String,
+    pub recipient: String,
+    pub subject: String,
+    pub body: String,
+    pub created_at: DateTime<Utc>,
+}
+
+impl MailboxMessage {
+    fn from_row(r: &tokio_postgres::Row) -> crate::Result<MailboxMessage> {
+        Ok(MailboxMessage {
+            id: r.try_get(0)?,
+            kind: r.try_get(1)?,
+            recipient: r.try_get(2)?,
+            subject: r.try_get(3)?,
+            body: r.try_get(4)?,
+            created_at: r.try_get(5)?,
+        })
+    }
+}
+
+/// The most messages the mailbox page lists.
+pub const MAILBOX_LIMIT: i64 = 50;
+
+/// The mailbox of the request's school (row-level security keeps it to that school), newest first.
+pub async fn mailbox(client: &impl GenericClient) -> crate::Result<Vec<MailboxMessage>> {
+    let rows = client
+        .query_typed(
+            "SELECT id, kind, recipient, subject, body, created_at FROM demo_mailbox \
+              ORDER BY created_at DESC, id DESC LIMIT $1",
+            &[(&MAILBOX_LIMIT, Type::INT8)],
+        )
+        .await?;
+    rows.iter().map(MailboxMessage::from_row).collect()
+}
+
+/// One message of the request's school's mailbox; `None` for an id of another school or none at all.
+pub async fn mailbox_message(client: &impl GenericClient, id: Uuid) -> crate::Result<Option<MailboxMessage>> {
+    let rows = client
+        .query_typed(
+            "SELECT id, kind, recipient, subject, body, created_at FROM demo_mailbox WHERE id = $1",
+            &[(&id, Type::UUID)],
+        )
+        .await?;
+    rows.first().map(MailboxMessage::from_row).transpose()
 }

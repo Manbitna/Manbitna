@@ -9,4 +9,11 @@
 <section class="stack" data-testid="usage">
   {{ content::table(caption, columns, rows, empty_text) }}
 </section>
+{% if let Some(d) = demo %}
+<section class="stack" aria-labelledby="demo-usage-h" data-testid="demo-usage">
+  <h2 class="t-heading" id="demo-usage-h">{{ d.title }}</h2>
+  <p class="t-body" data-testid="demo-live">{{ d.live }}</p>
+  {{ content::table(d.caption, &d.columns, &d.rows, d.empty_text) }}
+</section>
+{% endif %}
 {% endblock %}

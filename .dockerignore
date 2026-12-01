@@ -1,0 +1,18 @@
+# Keeps the build context small (feature 010 T036). The image needs the workspace's sources, static/,
+# migrations/, locales/, specs/ (a schema the design crate embeds) and tools/, nothing else.
+target/
+node_modules/
+.git/
+.claude/
+android/
+docs/
+demo/
+brand/
+design/
+infra/
+playwright-report/
+test-results/
+**/*.tfstate
+.env
+.env.*
+.dev.vars

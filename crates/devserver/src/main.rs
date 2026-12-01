@@ -55,9 +55,10 @@ use app::Config;
 use app::design::SnapshotAssets;
 use app::http::{BoxFuture, Db, Holder, Lease, Source};
 use app::jobs::{TimetableJobs, TimetableMessage, TimetableQueue};
+use app::mail::QueueError;
+#[cfg(not(feature = "demo"))]
 use app::mail::{
-    DevMailer, EmailQueue, InvitationSender, Mailer, QueueError, QueuedInvitation, Quota,
-    render_invitation,
+    DevMailer, EmailQueue, InvitationSender, Mailer, QueuedInvitation, Quota, render_invitation,
 };
 use app::services::{
     LogoStore, MemoryRateLimiter, RateLimiter, Services, Settings, StoreError, StoredObject, Unlimited,
@@ -157,9 +158,12 @@ impl Source for PoolSource {
     }
 }
 
-/// Sends invitations at once through the dev mailer: no queue, no quota.
+/// Sends invitations at once through the dev mailer: no queue, no quota. A demo build has no dev mailer:
+/// its invitations go to the demo mailbox (`app::demo::mailer`).
+#[cfg(not(feature = "demo"))]
 struct InlineQueue(DevMailer);
 
+#[cfg(not(feature = "demo"))]
 impl EmailQueue for InlineQueue {
     fn enqueue<'a>(
         &'a self,
@@ -357,6 +361,25 @@ fn code_limiter() -> Arc<dyn RateLimiter> {
     }
 }
 
+#[cfg(feature = "demo")]
+fn services(port: &str, db: Db, logos: PathBuf) -> Services {
+    let pepper = std::env::var("OTP_PEPPER").unwrap_or_else(|_| {
+        app::http::random_bytes::<16>().iter().map(|b| format!("{b:02x}")).collect()
+    });
+    // The services of a demo build send nothing: every message goes to the copy's demo mailbox
+    // (feature 010 FR-012). `app::demo::mailer::outbound` is the one place its senders are chosen.
+    let (mailer, invitations) = app::demo::mailer::outbound(db, Config::default().now_ms);
+    Services {
+        settings: Settings { app_origin: format!("http://localhost:{port}"), otp_pepper: pepper },
+        mailer,
+        invitations,
+        logos: Arc::new(DirLogoStore(logos)),
+        code_limiter: code_limiter(),
+        background: Arc::new(app::services::Inline),
+    }
+}
+
+#[cfg(not(feature = "demo"))]
 fn services(port: &str, mailer: DevMailer, logos: PathBuf) -> Services {
     let pepper = std::env::var("OTP_PEPPER").unwrap_or_else(|_| {
         app::http::random_bytes::<16>()
@@ -462,7 +485,9 @@ async fn serve(root: &Path) -> Result<(), String> {
         ..Config::default()
     };
     let port = std::env::var("MANBITNA_PORT").unwrap_or_else(|_| DEFAULT_PORT.to_string());
+    #[cfg(not(feature = "demo"))]
     let mailer = DevMailer::stdout();
+    #[cfg(not(feature = "demo"))]
     let outbox = mailer.clone();
     let demo = demo_mode()?;
     let pool = connect_pool(&port).await?;
@@ -481,26 +506,38 @@ async fn serve(root: &Path) -> Result<(), String> {
         }
         None => Arc::new(NoTimetable),
     };
-    let mut router = app::router(config)
-        .route(
-            "/dev/outbox",
-            axum::routing::get(move || {
-                let outbox = outbox.clone();
-                async move {
-                    let list: Vec<serde_json::Value> = outbox
-                        .outbox()
-                        .iter()
-                        .map(|e| serde_json::json!({ "to": e.to, "subject": e.subject, "text": e.text }))
-                        .collect();
-                    (
-                        [("content-type", "application/json"), ("cache-control", "no-store")],
-                        serde_json::Value::Array(list).to_string(),
-                    )
-                }
-            }),
-        )
+    // Where this run's messages go: the dev mailer prints them (and `/dev/outbox` lists them); a demo
+    // build has no dev mailer, its messages go to the demo mailbox (feature 010 FR-012).
+    #[cfg(feature = "demo")]
+    let services = services(
+        &port,
+        db.clone().ok_or_else(|| "the demo school needs a database: set DATABASE_URL_APP, or MANBITNA_FRESH_DATABASE=1 with DATABASE_URL_OWNER".to_string())?,
+        logo_dir(root, &port),
+    );
+    #[cfg(not(feature = "demo"))]
+    let services = services(&port, mailer, logo_dir(root, &port));
+    let router = app::router(config);
+    #[cfg(not(feature = "demo"))]
+    let router = router.route(
+        "/dev/outbox",
+        axum::routing::get(move || {
+            let outbox = outbox.clone();
+            async move {
+                let list: Vec<serde_json::Value> = outbox
+                    .outbox()
+                    .iter()
+                    .map(|e| serde_json::json!({ "to": e.to, "subject": e.subject, "text": e.text }))
+                    .collect();
+                (
+                    [("content-type", "application/json"), ("cache-control", "no-store")],
+                    serde_json::Value::Array(list).to_string(),
+                )
+            }
+        }),
+    );
+    let mut router = router
         .fallback_service(ServeDir::new(root.join("static")))
-        .layer(axum::Extension(services(&port, mailer, logo_dir(root, &port))))
+        .layer(axum::Extension(services))
         .layer(axum::Extension(timetable));
     match db {
         Some(db) => router = router.layer(axum::Extension(db)),
