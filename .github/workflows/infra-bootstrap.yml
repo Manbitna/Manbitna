@@ -66,6 +66,15 @@ jobs:
             *\"*|*\\*) echo "::error::TOFU_STATE_PASSPHRASE must not contain quotes or backslashes: use openssl rand -hex 32"; exit 1 ;;
           esac
 
+      - name: Check that TOFU_GITHUB_TOKEN may write this repository's Actions secrets
+        env:
+          GH_TOKEN: ${{ secrets.TOFU_GITHUB_TOKEN }}
+        run: |
+          if ! gh api "repos/$GITHUB_REPOSITORY/actions/secrets/public-key" --silent; then
+            echo "::error::TOFU_GITHUB_TOKEN cannot read this repository's Actions secrets. Give the fine-grained token the repository permission 'Secrets: Read and write' (resource owner Manbitna, repository Manbitna/Manbitna), and approve it in the organisation's settings if approval is required. Nothing was created."
+            exit 1
+          fi
+
       - name: State encryption key
         env:
           PASSPHRASE: ${{ secrets.TOFU_STATE_PASSPHRASE }}
@@ -80,7 +89,25 @@ jobs:
         working-directory: infra/bootstrap
         run: |
           tofu init
+          # A run that created the bucket but lost its state (the state is committed below, right after
+          # the apply) adopts the bucket instead of failing on "already exists".
+          if [ ! -f terraform.tfstate ]; then
+            if tofu import cloudflare_r2_bucket.state "$TF_VAR_cloudflare_account_id/manbitna-tofu-state/default" >/dev/null 2>&1; then
+              echo "Adopted the existing state bucket." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
           tofu apply -auto-approve
+
+      - name: Commit the encrypted bootstrap state at once
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add infra/bootstrap/terraform.tfstate
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(001): encrypted bootstrap state (T002)"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
 
       - name: Permission names for the registrar settings (not secret)
         working-directory: infra/bootstrap
@@ -130,14 +157,13 @@ jobs:
 
       - name: Commit the encrypted bootstrap state and the lock files
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add infra/bootstrap/terraform.tfstate infra/bootstrap/.terraform.lock.hcl \
             infra/envs/staging/.terraform.lock.hcl infra/envs/production/.terraform.lock.hcl
           if git diff --cached --quiet; then
             echo "Nothing new to commit." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          git commit -m "chore(001): bootstrap state and provider lock files (T002)"
+          git commit -m "chore(001): provider lock files (T002)"
+          git pull --rebase origin main
           git push origin HEAD:main
           echo "Committed the encrypted bootstrap state and the lock files to main." >> "$GITHUB_STEP_SUMMARY"
