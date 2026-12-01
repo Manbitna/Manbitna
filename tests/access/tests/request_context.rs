@@ -384,7 +384,13 @@ async fn the_app_role_executes_exactly_the_listed_functions() {
         .unwrap();
     let mut names: Vec<String> = rows.iter().map(|r| r.get(0)).collect();
     names.dedup();
-    let allowed: Vec<String> = access_tests::APP_CALLABLE_FUNCTIONS.iter().map(|s| s.to_string()).collect();
+    // In a demo database (feature 010) the app role also executes the demo functions of
+    // DEMO_APP_CALLABLE_FUNCTIONS (tests/access/tests/demo_functions.rs checks that list on its own).
+    let mut allowed: Vec<String> = access_tests::APP_CALLABLE_FUNCTIONS.iter().map(|s| s.to_string()).collect();
+    if db.is_demo() {
+        allowed.extend(access_tests::DEMO_APP_CALLABLE_FUNCTIONS.iter().map(|s| s.to_string()));
+        allowed.sort();
+    }
     let unexpected: Vec<&String> = names.iter().filter(|n| !allowed.contains(n)).collect();
     let missing: Vec<&String> = allowed.iter().filter(|n| !names.contains(n)).collect();
     assert!(

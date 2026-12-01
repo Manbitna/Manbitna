@@ -40,6 +40,11 @@ pub fn layout_for_actor(actor: &Actor, tr: Translator, title: impl Into<String>)
         "dark" => Some("dark"),
         _ => None,
     };
+    // A demo build shows its bar on every signed-in page; the product has no such code.
+    #[cfg(feature = "demo")]
+    {
+        layout.banner = crate::demo::bar::html(actor, tr);
+    }
     layout
 }
 

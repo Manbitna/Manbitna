@@ -4,7 +4,10 @@
 //! writes into another school fail, and `manbitna_app` can neither bypass row-level security nor
 //! become a role that can.
 
-use access_tests::{ACTIVE_MEMBERSHIPS, GLOBAL_TABLES, TENANT_TABLES, TIMETABLE_TABLES, TestDb, new_id, sqlstate};
+use access_tests::{
+    ACTIVE_MEMBERSHIPS, DEMO_GLOBAL_TABLES, DEMO_TENANT_TABLES, GLOBAL_TABLES, TENANT_TABLES, TIMETABLE_TABLES, TestDb,
+    new_id, sqlstate,
+};
 use seed::ids;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -79,9 +82,17 @@ async fn every_table_is_tenant_scoped_or_unreachable() {
         .map(|r| r.get(0))
         .collect();
 
+    // A demo database (feature 010) has the demo migration's tables too.
+    let demo_tenant: &[(&str, &str)] = if db.is_demo() { &DEMO_TENANT_TABLES } else { &[] };
+    let demo_global: &[&str] = if db.is_demo() { &DEMO_GLOBAL_TABLES } else { &[] };
     for table in &tables {
-        let tenant = TENANT_TABLES.iter().chain(TIMETABLE_TABLES.iter()).chain(access_tests::imports::IMPORT_TABLES.iter()).find(|(t, _)| t == table);
-        let global = GLOBAL_TABLES.contains(&table.as_str());
+        let tenant = TENANT_TABLES
+            .iter()
+            .chain(TIMETABLE_TABLES.iter())
+            .chain(access_tests::imports::IMPORT_TABLES.iter())
+            .chain(demo_tenant.iter())
+            .find(|(t, _)| t == table);
+        let global = GLOBAL_TABLES.contains(&table.as_str()) || demo_global.contains(&table.as_str());
         assert!(
             tenant.is_some() ^ global,
             "table `{table}` is neither a listed tenant table nor a listed global table: \

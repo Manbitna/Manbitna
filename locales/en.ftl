@@ -1591,3 +1591,43 @@ duplicates-archive-second = The second record is a duplicate
 duplicates-resolved = The review is recorded.
 
 students-groups-full = Full group history
+
+## Demo school (feature 010): the entrance, the demo bar and the demo's refusals
+
+demo-title = Demo school
+demo-entrance-title = Try the Manbitna school
+demo-entrance-intro = This is a fictional demo school. Pick a role and work in it as if you belonged there: every visitor has their own copy, which nobody else sees.
+demo-entrance-warning = Do not type real personal data. Everything here is invented, and your copy is erased after 7 days without use.
+demo-entrance-pick = Pick a role
+demo-entrance-continue = You have a copy of the school. Pick a role to continue where you left off.
+demo-entrance-ended = Your copy of the demo school has ended. Pick a role to start a new one.
+demo-entrance-busy = The demo school is very busy right now. Try again in a moment.
+demo-entrance-limited = You started a lot of copies within an hour. Try again in a moment.
+demo-entrance-unknown = That role is not available. Pick a role from the list.
+demo-entrance-language = Language
+demo-entrance-roles = Roles
+demo-persona-director = The director
+demo-persona-administrator = The administrator
+demo-persona-finance_officer = The finance officer
+demo-persona-teacher = The teacher
+demo-persona-guardian = The guardian
+demo-persona-student = The student
+demo-persona-adult_learner = The adult learner
+demo-persona-director-line = Runs the school: calendar, staff, groups, the timetable and everyone's access.
+demo-persona-administrator-line = Enrols students, imports rosters, organises groups and follows the families.
+demo-persona-finance_officer-line = Sees only what concerns finance, never the students' records.
+demo-persona-teacher-line = Sees only her three groups, her timetable and her students.
+demo-persona-guardian-line = Sees her two children: their timetable and records, and nobody else's.
+demo-persona-student-line = Sees only his own timetable, groups and record.
+demo-persona-adult_learner-line = An adult learner who is their own guardian: sees their timetable and record.
+demo-bar-label = Demo school
+demo-bar-warning = Do not type real data
+demo-bar-role = Change role
+demo-bar-role-go = Go
+demo-bar-menu = Demo school menu
+demo-bar-start-over = Start over
+demo-start-over-title = Start over?
+demo-start-over-body = Your current copy is erased with all its changes, and a new copy of the school is made with the same role.
+demo-start-over-confirm = Start over
+demo-invitation-notice = Accepting invitations is not available in the demo school. Pick a role from the home page to try it.
+demo-invitation-home = Back to the demo school

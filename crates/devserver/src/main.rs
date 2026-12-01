@@ -33,6 +33,15 @@
 //! schools and connects as `manbitna_app`: a clean, seeded database for each run. The seeded
 //! invitation links are printed.
 //!
+//! The demo school (feature 010): built with `--features demo` and started with `MANBITNA_DEMO=1`, the
+//! server serves the demo entrance at `/`. With `MANBITNA_FRESH_DATABASE=1` the fresh database is a
+//! demo one: `migrate up --demo` and `seed demo-template` instead of the test fixtures. A demo server
+//! refuses a database that holds a school that is neither the template nor a copy, runs the cleanup
+//! (`app.demo_erase_expired`) on a timer standing in for the cron tick (`MANBITNA_DEMO_CLEANUP_SECONDS`,
+//! default 600), and takes its limits from `MANBITNA_DEMO_MAX_COPIES` (150) and
+//! `MANBITNA_DEMO_COPIES_PER_HOUR` (10). `MANBITNA_BIND` sets the listen address (`0.0.0.0` inside a
+//! container; the port stays `MANBITNA_PORT`).
+//!
 //! Static files are served at the site root (`/css/tokens.css`, `/fonts/…`, `/icons.svg`), the
 //! same URLs Workers Static Assets serves from `static/` in production. Run it from the
 //! repository root, or set `MANBITNA_ROOT`.
@@ -58,6 +67,31 @@ use tower_http::services::ServeDir;
 
 /// Default listen address; `MANBITNA_PORT` overrides the port (parallel checkouts, tests).
 const DEFAULT_PORT: &str = "8787";
+
+/// Whether this run serves the demo school (`MANBITNA_DEMO=1`). Without the `demo` feature a request
+/// for it is an error rather than being ignored: a plain devserver must never pretend to be the demo.
+fn demo_mode() -> Result<bool, String> {
+    let asked = std::env::var("MANBITNA_DEMO").is_ok_and(|v| v == "1");
+    if cfg!(feature = "demo") {
+        if !asked {
+            return Err("this devserver was built with the demo feature: set MANBITNA_DEMO=1 to serve the demo school".into());
+        }
+        Ok(true)
+    } else if asked {
+        Err("MANBITNA_DEMO=1 needs a devserver built with --features demo".into())
+    } else {
+        Ok(false)
+    }
+}
+
+/// The address to listen on: `MANBITNA_BIND` (a host, or host:port), else the loopback.
+fn listen_address(port: &str) -> String {
+    match std::env::var("MANBITNA_BIND").ok().filter(|v| !v.trim().is_empty()) {
+        Some(bind) if bind.contains(':') && !bind.starts_with('[') && bind.matches(':').count() == 1 => bind,
+        Some(bind) => format!("{bind}:{port}"),
+        None => format!("127.0.0.1:{port}"),
+    }
+}
 
 fn repo_root() -> PathBuf {
     if let Some(root) = std::env::var_os("MANBITNA_ROOT") {
@@ -193,6 +227,53 @@ fn spawn_catch_up(db: Db, queue: TimetableQueue) {
             match app::jobs::timetable_catch_up(&db, queue.as_ref()).await {
                 Ok(sent) => println!("devserver: timetable.catch_up queued {sent} message(s)"),
                 Err(e) => eprintln!("devserver: timetable.catch_up failed: {e}"),
+            }
+        }
+    });
+}
+
+/// The demo's limits from the environment (feature 010; research R8).
+#[cfg(feature = "demo")]
+fn demo_settings() -> app::demo::Settings {
+    let number = |name: &str, default: i32| {
+        std::env::var(name).ok().and_then(|v| v.trim().parse::<i32>().ok()).filter(|v| *v > 0).unwrap_or(default)
+    };
+    let defaults = app::demo::Settings::default();
+    app::demo::Settings {
+        max_copies: number("MANBITNA_DEMO_MAX_COPIES", defaults.max_copies),
+        copies_per_hour: number("MANBITNA_DEMO_COPIES_PER_HOUR", defaults.copies_per_hour),
+    }
+}
+
+/// Puts the connection's address in the request, for the per-address limit: the devserver has no
+/// `CF-Connecting-IP`.
+#[cfg(feature = "demo")]
+async fn demo_peer(
+    axum::extract::ConnectInfo(peer): axum::extract::ConnectInfo<std::net::SocketAddr>,
+    mut request: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    request.extensions_mut().insert(app::demo::PeerAddress(peer.ip().to_string()));
+    next.run(request).await
+}
+
+/// The dev timer of the cleanup job `demo.erase_expired`: the Worker runs it every cron tick (10
+/// minutes); here a timer runs the same call (research R8).
+#[cfg(feature = "demo")]
+fn spawn_demo_cleanup(db: Db) {
+    let seconds = std::env::var("MANBITNA_DEMO_CLEANUP_SECONDS").ok().and_then(|v| v.trim().parse::<u64>().ok()).unwrap_or(600);
+    if seconds == 0 {
+        return;
+    }
+    tokio::spawn(async move {
+        let mut timer = tokio::time::interval(std::time::Duration::from_secs(seconds));
+        timer.tick().await;
+        loop {
+            timer.tick().await;
+            match app::jobs::demo_erase_expired(&db).await {
+                Ok(erased) if erased > 0 => println!("devserver: demo.erase_expired erased {erased} copies"),
+                Ok(_) => {}
+                Err(e) => eprintln!("devserver: demo.erase_expired failed: {e}"),
             }
         }
     });
@@ -345,9 +426,14 @@ async fn fresh_database(port: &str) -> Result<String, String> {
     let mut owner_config = admin_config.clone();
     owner_config.dbname(&name);
     let mut owner = migrate::connect_config(&owner_config).await.map_err(|e| e.to_string())?;
-    let migrations = migrate::load(&migrate::default_dir()).map_err(|e| e.to_string())?;
+    let demo = demo_mode()?;
+    let migrations = migrate::load_set(&migrate::default_dir(), demo).map_err(|e| e.to_string())?;
     migrate::up(&mut owner, &migrations).await.map_err(|e| e.to_string())?;
-    seed::fixtures(&mut owner).await.map_err(|e| e.to_string())?;
+    if demo {
+        seed::demo::demo_template(&mut owner, &seed::demo::Options::default()).await.map_err(|e| e.to_string())?;
+    } else {
+        seed::fixtures(&mut owner).await.map_err(|e| e.to_string())?;
+    }
     let host = admin_config
         .get_hosts()
         .iter()
@@ -357,10 +443,14 @@ async fn fresh_database(port: &str) -> Result<String, String> {
         })
         .unwrap_or_else(|| "localhost".to_string());
     let db_port = admin_config.get_ports().first().copied().unwrap_or(5432);
-    println!("devserver: fresh database {name} migrated and seeded");
-    println!("devserver: seeded invitation links (fictional):");
-    println!("  http://localhost:{port}/i/{}  (Salma, teacher, Sidr)", seed::ids::INVITATION_TOKEN_SIDR);
-    println!("  http://localhost:{port}/i/{}  (Huda, administrator, Nour)", seed::ids::INVITATION_TOKEN_NOUR);
+    if demo {
+        println!("devserver: fresh database {name} migrated with the demo set and the demo template written");
+    } else {
+        println!("devserver: fresh database {name} migrated and seeded");
+        println!("devserver: seeded invitation links (fictional):");
+        println!("  http://localhost:{port}/i/{}  (Salma, teacher, Sidr)", seed::ids::INVITATION_TOKEN_SIDR);
+        println!("  http://localhost:{port}/i/{}  (Huda, administrator, Nour)", seed::ids::INVITATION_TOKEN_NOUR);
+    }
     Ok(format!("postgres://manbitna_app@{host}:{db_port}/{name}"))
 }
 
@@ -372,8 +462,15 @@ async fn serve(root: &Path) -> Result<(), String> {
     let port = std::env::var("MANBITNA_PORT").unwrap_or_else(|_| DEFAULT_PORT.to_string());
     let mailer = DevMailer::stdout();
     let outbox = mailer.clone();
+    let demo = demo_mode()?;
     let pool = connect_pool(&port).await?;
     let db = pool.map(|pool| Db::new(PoolSource(pool)));
+    #[cfg(feature = "demo")]
+    if let Some(db) = &db {
+        // A demo build refuses a database that holds a school that is neither the template nor a copy.
+        app::demo::check_database(db).await?;
+        spawn_demo_cleanup(db.clone());
+    }
     let timetable: TimetableQueue = match &db {
         Some(db) => {
             let queue: TimetableQueue = Arc::new(InProcessTimetable(db.clone()));
@@ -407,12 +504,22 @@ async fn serve(root: &Path) -> Result<(), String> {
         Some(db) => router = router.layer(axum::Extension(db)),
         None => println!("devserver: DATABASE_URL_APP is not set; running without a database"),
     }
-    let addr = format!("127.0.0.1:{port}");
+    #[cfg(feature = "demo")]
+    {
+        router = router
+            .layer(axum::Extension(demo_settings()))
+            .layer(axum::middleware::from_fn(demo_peer));
+    }
+    let addr = listen_address(&port);
     let listener = tokio::net::TcpListener::bind(&addr)
         .await
-        .map_err(|e| format!("{addr}: {e}"))?;
-    println!("devserver: http://localhost:{port}  (design reference: http://localhost:{port}/design)");
-    axum::serve(listener, router)
+        .map_err(|e| format!("{addr}: {e} (is another server using the port? set MANBITNA_PORT)"))?;
+    if demo {
+        println!("devserver: the demo school is at http://localhost:{port}  (pick a role; every visitor has their own copy)");
+    } else {
+        println!("devserver: http://localhost:{port}  (design reference: http://localhost:{port}/design)");
+    }
+    axum::serve(listener, router.into_make_service_with_connect_info::<std::net::SocketAddr>())
         .await
         .map_err(|e| e.to_string())
 }

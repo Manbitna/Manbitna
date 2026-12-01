@@ -43,6 +43,8 @@ pub mod homes;
 pub mod imports;
 pub mod page;
 pub mod people;
+#[cfg(feature = "demo")]
+pub mod demo;
 pub mod design;
 pub mod design_forms;
 pub mod http;
@@ -124,6 +126,12 @@ pub fn router(config: Config) -> Router {
         app = app.merge(design::routes());
     }
     app = app.merge(web::routes()).merge(api::routes());
+    // The demo school (feature 010): its routes and the closing of sign-in and invitation acceptance,
+    // compiled only with the `demo` feature. Inside `secure`, so even a redirect carries the headers.
+    #[cfg(feature = "demo")]
+    {
+        app = app.merge(demo::routes()).layer(axum::middleware::from_fn(demo::intercept));
+    }
     app.layer(from_fn_with_state(config, http::secure))
         .with_state(config)
 }

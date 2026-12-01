@@ -7,6 +7,9 @@
 //!
 //! - `DATABASE_URL_OWNER` unset: the suites print a skip message and pass, unless
 //! - `MANBITNA_REQUIRE_DB=1` is set (CI does): then a missing database fails the suite.
+//! - `MANBITNA_TEST_DEMO=1` migrates every database with `--demo` too (feature 010: the CI demo leg runs
+//!   the whole suite against a demo database); [`TestDb::start_demo`] always does, and
+//!   [`TestDb::write_template`] writes the demo template into it.
 //! - `DATABASE_URL_APP` (optional) names the `manbitna_app` login. Without it the harness uses the
 //!   owner URL's server with the user `manbitna_app` and no password.
 //!
@@ -26,6 +29,7 @@ use uuid::Uuid;
 
 pub use seed;
 
+pub mod demo;
 pub mod family;
 pub mod imports;
 pub mod timetable;
@@ -126,7 +130,7 @@ pub const GLOBAL_TABLES: [&str; 6] = [
 /// call as the invoker. Anything else (the private helpers, `app.start_session` above all) is
 /// owner-only. A feature that adds a function for the app role adds it here, in the same change as
 /// its `GRANT EXECUTE`; a new function that is not granted must `REVOKE EXECUTE ... FROM PUBLIC`.
-pub const APP_CALLABLE_FUNCTIONS: [&str; 44] = [
+pub const APP_CALLABLE_FUNCTIONS: [&str; 45] = [
     "accept_invitation",
     "active_school_ids",
     "analyse_import",
@@ -146,6 +150,7 @@ pub const APP_CALLABLE_FUNCTIONS: [&str; 44] = [
     "desired_sessions",
     "end_staff",
     "guardian_student_ids",
+    "in_maintenance",
     "invitation_preview",
     "lock_session",
     "my_account",
@@ -173,6 +178,28 @@ pub const APP_CALLABLE_FUNCTIONS: [&str; 44] = [
     "verify_sign_in_code",
 ];
 
+/// The functions of schema `app` that `manbitna_app` may execute besides [`APP_CALLABLE_FUNCTIONS`] in a
+/// database migrated with `--demo` (feature 010, data-model.md "Functions"). A product database has
+/// none of them. A demo function for the app role is listed here in the same change as its
+/// `GRANT EXECUTE` in `migrations/demo/`.
+pub const DEMO_APP_CALLABLE_FUNCTIONS: [&str; 8] = [
+    "demo_check_database",
+    "demo_counts",
+    "demo_enter",
+    "demo_erase_expired",
+    "demo_new_copy",
+    "demo_personas",
+    "demo_start_over",
+    "demo_store_message",
+];
+
+/// The tenant tables of the demo migration (row-level security forced, like every tenant table).
+pub const DEMO_TENANT_TABLES: [(&str, &str); 2] = [("demo_personas", "school_id"), ("demo_mailbox", "school_id")];
+
+/// The platform tables of the demo migration: no privilege reaches them from `manbitna_app`.
+pub const DEMO_GLOBAL_TABLES: [&str; 6] =
+    ["demo_template", "demo_copies", "demo_visits", "demo_entry_counts", "demo_salt", "demo_daily"];
+
 /// Fixture memberships that can sign in, with their school.
 pub const ACTIVE_MEMBERSHIPS: [(&str, Uuid, Uuid); 6] = [
     ("Sidr director", ids::MEMBERSHIP_SIDR_DIRECTOR, ids::SIDR),
@@ -195,6 +222,7 @@ pub fn say(message: &str) {
 pub struct TestDb {
     /// A connection as the owner (the harness's own, for set-up and checks).
     pub owner: Client,
+    demo: bool,
     admin_config: Config,
     owner_config: Config,
     app_config: Config,
@@ -212,10 +240,45 @@ impl TestDb {
             say("access-tests: SKIPPED, DATABASE_URL_OWNER is not set (set it to run against PostgreSQL; MANBITNA_REQUIRE_DB=1 makes this a failure)");
             return None;
         };
-        Some(Self::create(&url).await.unwrap_or_else(|e| panic!("access-tests: cannot prepare the test database: {e}")))
+        let demo = std::env::var("MANBITNA_TEST_DEMO").is_ok_and(|v| v == "1");
+        Some(Self::create(&url, demo).await.unwrap_or_else(|e| panic!("access-tests: cannot prepare the test database: {e}")))
     }
 
-    async fn create(url: &str) -> migrate::Result<TestDb> {
+    /// A database that is never migrated with `--demo`, whatever `MANBITNA_TEST_DEMO` says: for the
+    /// tests that prove the demo is absent from a product database (feature 010).
+    pub async fn start_product() -> Option<TestDb> {
+        let url = std::env::var("DATABASE_URL_OWNER").ok().filter(|v| !v.is_empty())?;
+        Some(Self::create(&url, false).await.unwrap_or_else(|e| panic!("access-tests: cannot prepare the test database: {e}")))
+    }
+
+    /// A database migrated with `--demo` as well (feature 010), loaded with the fixtures like any other.
+    /// The demo template is not written: call [`TestDb::write_template`] when a test needs it.
+    pub async fn start_demo() -> Option<TestDb> {
+        let require = std::env::var("MANBITNA_REQUIRE_DB").is_ok_and(|v| v == "1");
+        let Some(url) = std::env::var("DATABASE_URL_OWNER").ok().filter(|v| !v.is_empty()) else {
+            if require {
+                panic!("DATABASE_URL_OWNER is not set, and MANBITNA_REQUIRE_DB=1 makes a missing database a failure");
+            }
+            say("access-tests: SKIPPED, DATABASE_URL_OWNER is not set (set it to run against PostgreSQL; MANBITNA_REQUIRE_DB=1 makes this a failure)");
+            return None;
+        };
+        Some(Self::create(&url, true).await.unwrap_or_else(|e| panic!("access-tests: cannot prepare the demo test database: {e}")))
+    }
+
+    /// Whether this database was migrated with `--demo`.
+    pub fn is_demo(&self) -> bool {
+        self.demo
+    }
+
+    /// Writes the demo template (`seed demo-template`) into a demo database.
+    pub async fn write_template(&mut self) {
+        assert!(self.demo, "the demo template needs a database migrated with --demo");
+        seed::demo::demo_template(&mut self.owner, &seed::demo::Options::default())
+            .await
+            .unwrap_or_else(|e| panic!("access-tests: cannot write the demo template: {e}"));
+    }
+
+    async fn create(url: &str, demo: bool) -> migrate::Result<TestDb> {
         let admin_config: Config = url.parse()?;
         let name = format!(
             "mb_access_{}_{}_{}",
@@ -254,11 +317,12 @@ impl TestDb {
         };
 
         let mut owner = migrate::connect_config(&owner_config).await?;
-        let migrations = migrate::load(&migrate::default_dir())?;
+        let migrations = migrate::load_set(&migrate::default_dir(), demo)?;
         migrate::up(&mut owner, &migrations).await?;
         seed::fixtures(&mut owner).await?;
         Ok(TestDb {
             owner,
+            demo,
             admin_config,
             owner_config,
             app_config,

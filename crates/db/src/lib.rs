@@ -23,6 +23,9 @@
 //!   [`timetable`], [`sessions`], [`changes`] and `relationships::teacher` (the teacher side of
 //!   `domain::RelationshipProvider`).
 //!
+//! - Feature 010, the demo school: [`demo`] (feature `demo` only: copy, enter, start over, erase and the
+//!   mailbox, calls to functions that exist only in demo databases).
+//!
 //! All statements use `query_typed` (unnamed, parameter types declared): no Prepare round trip.
 //! The crate builds natively and for `wasm32-unknown-unknown`; it generates no randomness, so ids
 //! (UUIDv7) come from the caller.
@@ -34,6 +37,8 @@ pub mod auth;
 pub mod calendar;
 pub mod changes;
 pub mod context;
+#[cfg(feature = "demo")]
+pub mod demo;
 pub mod groups;
 pub mod grants;
 pub mod guardians;

@@ -11,6 +11,10 @@ description = "Cloudflare Workers entry of Manbitna (feature 001 T030): fetch ha
 name = "manbitna_worker"
 crate-type = ["cdylib", "rlib"]
 
+[features]
+# Feature 010: the demo deployment's Worker (`--features demo`): the demo routes and the cleanup job.
+demo = ["app/demo", "db/demo"]
+
 [dependencies]
 app = { path = "../app" }
 db = { path = "../db" }

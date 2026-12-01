@@ -1631,3 +1631,43 @@ duplicates-archive-second = السجل الثاني نسخة مكررة
 duplicates-resolved = تم تسجيل المراجعة.
 
 students-groups-full = سجل المجموعات الكامل
+
+## Demo school (feature 010): the entrance, the demo bar and the demo's refusals
+
+demo-title = مدرسة تجريبية
+demo-entrance-title = جرّب مدرسة منبتنا
+demo-entrance-intro = هذه مدرسة تجريبية متخيَّلة. اختر دورًا لتعمل فيها كما لو كنت من أهلها، ولكل زائر نسخته الخاصة التي لا يراها غيره.
+demo-entrance-warning = لا تُدخل بيانات شخصية حقيقية. كل ما هنا من نسج الخيال، وتُمحى نسختك بعد 7 أيام من عدم الاستعمال.
+demo-entrance-pick = اختر دورًا
+demo-entrance-continue = لديك نسخة من المدرسة. اختر دورًا لتتابع من حيث توقفت.
+demo-entrance-ended = انتهت نسختك من المدرسة التجريبية. اختر دورًا لتبدأ نسخة جديدة.
+demo-entrance-busy = المدرسة التجريبية مزدحمة الآن. حاول مرة أخرى بعد قليل.
+demo-entrance-limited = بدأت نسخًا كثيرة في ساعة واحدة. حاول مرة أخرى بعد قليل.
+demo-entrance-unknown = هذا الدور غير متاح. اختر دورًا من القائمة.
+demo-entrance-language = اللغة
+demo-entrance-roles = الأدوار
+demo-persona-director = المديرة
+demo-persona-administrator = الإداري
+demo-persona-finance_officer = مسؤولة المالية
+demo-persona-teacher = المعلّمة
+demo-persona-guardian = ولية الأمر
+demo-persona-student = التلميذ
+demo-persona-adult_learner = المتعلّم البالغ
+demo-persona-director-line = تدير المدرسة: التقويم والموظفون والمجموعات والجدول وصلاحيات الجميع.
+demo-persona-administrator-line = تسجّل التلاميذ وتستورد القوائم وتنظّم المجموعات وتتابع الأسر.
+demo-persona-finance_officer-line = تطّلع على ما يخصّ المالية وحدها، ولا ترى سجلات التلاميذ.
+demo-persona-teacher-line = ترى مجموعاتها الثلاث وجدولها وتلاميذها فقط.
+demo-persona-guardian-line = ترى طفليها: جدولهما وسجلاتهما، ولا ترى غيرهما.
+demo-persona-student-line = يرى جدوله ومجموعاته وسجلّه الخاص فقط.
+demo-persona-adult_learner-line = متعلّم بالغ هو وليّ أمر نفسه: يرى جدوله وسجلّه.
+demo-bar-label = مدرسة تجريبية
+demo-bar-warning = لا تُدخل بيانات حقيقية
+demo-bar-role = تغيير الدور
+demo-bar-role-go = انتقل
+demo-bar-menu = قائمة المدرسة التجريبية
+demo-bar-start-over = ابدأ من جديد
+demo-start-over-title = البدء من جديد؟
+demo-start-over-body = تُمحى نسختك الحالية بكل تغييراتها، وتُنشأ نسخة جديدة من المدرسة بدورك نفسه.
+demo-start-over-confirm = ابدأ من جديد
+demo-invitation-notice = قبول الدعوات غير متاح في المدرسة التجريبية. اختر دورًا من الصفحة الرئيسية للتجربة.
+demo-invitation-home = العودة إلى المدرسة التجريبية

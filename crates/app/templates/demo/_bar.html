@@ -1,0 +1,36 @@
+{# The demo bar (feature 010 T017): a band above the school header of every signed-in page of a demo
+   build. The words are Fluent messages (constitution I). The actions are written twice, as a row for
+   desktop and as a menu for phones; the stylesheet shows one of them. The start-over dialog is the
+   native <dialog> of component #35, opened by the invoker attributes, with the persona and the
+   language carried as hidden fields so the fresh copy opens as the same role. #}
+{% macro actions(uid, label, go_label, start_over, options, persona, lang) %}
+<form class="demo-strip-role" method="post" action="/demo/role">
+  <input type="hidden" name="lang" value="{{ lang }}">
+  <label class="visually-hidden" for="demo-role-{{ uid }}">{{ label }}</label>
+  <select class="demo-strip-select" id="demo-role-{{ uid }}" name="persona" data-testid="demo-role-{{ uid }}">
+    {%- for o in options %}<option value="{{ o.key }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor -%}
+  </select>
+  <button type="submit" class="btn" data-variant="secondary" data-size="small" data-testid="demo-role-go-{{ uid }}"><span class="btn-label">{{ go_label }}</span></button>
+</form>
+<button type="button" class="btn" data-variant="secondary" data-size="small" command="show-modal" commandfor="demo-start-over" aria-haspopup="dialog" data-testid="demo-start-over-{{ uid }}"><span class="btn-label">{{ start_over }}</span></button>
+{% endmacro %}
+<div class="demo-strip" data-testid="demo-bar" role="region" aria-label="{{ label }}">
+  <p class="demo-strip-text t-small"><span class="demo-strip-label">{{ label }}</span><span class="demo-strip-warning">{{ warning }}</span></p>
+  <div class="demo-strip-actions">{% call actions("bar", role_label, go_label, start_over, options, persona, lang) %}{% endcall %}</div>
+  <details class="demo-strip-menu">
+    <summary>{{ menu_label }}</summary>
+    <div class="demo-strip-menu-body">{% call actions("menu", role_label, go_label, start_over, options, persona, lang) %}{% endcall %}</div>
+  </details>
+  <dialog class="dialog" id="demo-start-over" aria-labelledby="demo-start-over-title" aria-describedby="demo-start-over-body">
+    <form class="dialog-form" method="post" action="/demo/start-over">
+      <input type="hidden" name="persona" value="{{ persona }}">
+      <input type="hidden" name="lang" value="{{ lang }}">
+      <h2 class="dialog-title t-title" id="demo-start-over-title">{{ dialog_title }}</h2>
+      <p class="dialog-body t-body" id="demo-start-over-body">{{ dialog_body }}</p>
+      <div class="dialog-actions">
+        <button type="submit" class="btn" data-variant="secondary" formmethod="dialog" formnovalidate value="cancel">{{ dialog_cancel }}</button>
+        <button type="submit" class="btn" data-variant="primary" data-confirm data-testid="demo-start-over-confirm">{{ dialog_confirm }}</button>
+      </div>
+    </form>
+  </dialog>
+</div>

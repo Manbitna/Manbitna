@@ -5,7 +5,9 @@
 //! ```
 //!
 //! Connects as the owner role (a direct connection, never Hyperdrive) and applies the files of
-//! `migrations/` in order. `--dir <path>` points at another directory.
+//! `migrations/` in order. `--dir <path>` points at another directory. `--demo` also applies
+//! `migrations/demo/` after them (feature 010: only demo databases receive it); without it that
+//! folder is never read.
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -25,17 +27,19 @@ async fn run() -> migrate::Result<()> {
     let mut args = std::env::args().skip(1);
     let mut command = None;
     let mut dir = migrate::default_dir();
+    let mut demo = false;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--dir" => dir = PathBuf::from(args.next().ok_or("--dir needs a path")?),
+            "--demo" => demo = true,
             "up" | "status" => command = Some(arg),
-            other => return Err(format!("unknown argument `{other}`\nusage: migrate [--dir <path>] up|status").into()),
+            other => return Err(format!("unknown argument `{other}`\nusage: migrate [--dir <path>] [--demo] up|status").into()),
         }
     }
-    let command = command.ok_or("usage: migrate [--dir <path>] up|status")?;
+    let command = command.ok_or("usage: migrate [--dir <path>] [--demo] up|status")?;
     let url = std::env::var("DATABASE_URL_OWNER")
         .map_err(|_| "DATABASE_URL_OWNER is not set (a postgres:// URL of the owner role)")?;
-    let migrations = migrate::load(&dir)?;
+    let migrations = migrate::load_set(&dir, demo)?;
     let mut client = migrate::connect(&url).await?;
     match command.as_str() {
         "up" => {

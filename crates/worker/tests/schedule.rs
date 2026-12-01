@@ -1,3 +1,4 @@
+#![cfg_attr(feature = "demo", allow(unused_imports, dead_code))]
 //! The real dispatch table against PostgreSQL (feature 001 T030, research R16): the daily jobs
 //! run in the 02:00 UTC tick and only there. Skips without `DATABASE_URL_OWNER` unless
 //! `MANBITNA_REQUIRE_DB=1`.
@@ -30,6 +31,9 @@ impl Source for TestSource {
 
 const DAY: u64 = 24 * 60 * 60 * 1000;
 
+// A demo build (feature 010) adds an every-tick cleanup that needs a demo database, so an ordinary tick
+// is not empty there; the product table is what this test covers.
+#[cfg(not(feature = "demo"))]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn daily_jobs_run_in_the_0200_tick_and_only_there() {
     let Some(test_db) = TestDb::start().await else { return };

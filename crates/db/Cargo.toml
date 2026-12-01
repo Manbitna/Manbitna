@@ -5,6 +5,10 @@ edition.workspace = true
 publish.workspace = true
 description = "Database access for Manbitna (feature 001): request context, audit trail and persons over tokio-postgres. Builds for wasm32-unknown-unknown (Cloudflare Workers) and natively."
 
+[features]
+# Feature 010 (research R1): the demo school's calls (`db::demo`). Absent from staging and production builds.
+demo = []
+
 [dependencies]
 arabic = { path = "../arabic" }
 domain = { path = "../domain" }

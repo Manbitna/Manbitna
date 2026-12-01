@@ -1,0 +1,93 @@
+//! The staff of the template (data-model.md "Template content": Staff): twelve people, each with
+//! weekly availability and a registered number: the director, an administrator, a finance officer, an
+//! office assistant and eight teachers, one of them external and one occasional.
+//!
+//! The order of `Rows::staff` is part of the contract with `groups` and `personas`: the constants of
+//! this module name the positions.
+
+use tokio_postgres::Transaction;
+
+use super::{Ids, Number, Person, Rows, SCHOOL, StaffRow, TERM_1, day};
+use crate::Result;
+
+pub const DIRECTOR: usize = 0;
+pub const ADMINISTRATOR: usize = 1;
+pub const FINANCE_OFFICER: usize = 2;
+pub const OFFICE_ASSISTANT: usize = 3;
+/// The first teacher: the teacher persona, with three groups.
+pub const TEACHER_1: usize = 4;
+/// Teachers are `TEACHER_1..TEACHER_1 + 8`.
+pub const TEACHERS: usize = 8;
+
+struct Spec {
+    ar: &'static str,
+    latin: &'static str,
+    title: &'static str,
+    kind: &'static str,
+    /// Weekdays (ISO), from, to.
+    window: (&'static [i16], &'static str, &'static str),
+}
+
+const WEEK: &[i16] = &[7, 1, 2, 3, 4];
+
+const SPECS: [Spec; 12] = [
+    Spec { ar: "نبيلة حداد", latin: "Nabila Haddad", title: "المديرة", kind: "regular", window: (WEEK, "08:00", "16:00") },
+    Spec { ar: "سمير بوشامة", latin: "Samir Bouchama", title: "إداري", kind: "regular", window: (WEEK, "08:00", "16:00") },
+    Spec { ar: "حورية خليفي", latin: "Houria Khelifi", title: "مسؤولة المالية", kind: "regular", window: (WEEK, "08:30", "15:30") },
+    Spec { ar: "منى لعمري", latin: "Mouna Laamri", title: "مساعدة المكتب", kind: "regular", window: (WEEK, "08:00", "16:00") },
+    Spec { ar: "أمينة بوزيد", latin: "Amina Bouzid", title: "معلّمة العربية", kind: "regular", window: (WEEK, "08:00", "16:00") },
+    Spec { ar: "خالد بن صالح", latin: "Khaled Bensalah", title: "معلّم الصباح", kind: "regular", window: (WEEK, "08:00", "12:30") },
+    Spec { ar: "هند راشدي", latin: "Hind Rachidi", title: "معلّمة الحساب", kind: "regular", window: (WEEK, "08:00", "13:00") },
+    Spec { ar: "سعيد قدّور", latin: "Said Guedour", title: "معلّم العلوم", kind: "regular", window: (WEEK, "08:00", "13:00") },
+    Spec { ar: "نادية حمدي", latin: "Nadia Hamdi", title: "معلّمة اللغة العربية", kind: "regular", window: (&[7, 2, 4], "13:00", "17:00") },
+    Spec { ar: "يوسف مراد", latin: "Youssef Mourad", title: "معلّم التربية البدنية", kind: "regular", window: (&[1, 3], "08:00", "12:00") },
+    Spec { ar: "رشيد زيتوني", latin: "Rachid Zitouni", title: "معلّم حلقة القرآن", kind: "occasional", window: (&[1, 3], "13:00", "16:30") },
+    Spec { ar: "رشيدة العمراني", latin: "Rachida Amrani", title: "معلّمة بديلة", kind: "external", window: (WEEK, "08:00", "12:00") },
+];
+
+/// The reason written when a stint has a planned end.
+pub const FIXED_TERM_REASON: &str = "مدة محددة عند الإضافة";
+
+pub fn build(r: &mut Rows, ids: &mut Ids) {
+    for (i, spec) in SPECS.iter().enumerate() {
+        let person = Person { id: ids.id(), name_ar: spec.ar.to_string(), name_latin: spec.latin.to_string() };
+        let (starts_on, ends_on) = match spec.kind {
+            "occasional" => (TERM_1.0, Some(day(2027, 6, 27))),
+            "external" => (TERM_1.0, Some(day(2027, 3, 28))),
+            _ => (day(2026, 8, 15), None),
+        };
+        r.staff.push(StaffRow {
+            id: ids.id(),
+            person: person.id,
+            kind: spec.kind,
+            title: spec.title,
+            starts_on,
+            ends_on,
+            windows: spec.window.0.iter().map(|d| (*d, spec.window.1, spec.window.2)).collect(),
+        });
+        // Fictional mobile numbers in a run that belongs to no one: +213 555 01 00 NN.
+        r.numbers.push(Number { person: person.id, e164: format!("+2135550100{:02}", i + 1), verified: i % 3 != 2 });
+        r.persons.push(person);
+    }
+}
+
+pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
+    for s in &r.staff {
+        let reason: Option<&str> = s.ends_on.map(|_| FIXED_TERM_REASON);
+        tx.execute(
+            "INSERT INTO public.staff (id, school_id, person_id, kind, title, starts_on, ends_on, ended_reason, created_by) \
+             VALUES ($1, $2, $3, $4::text::public.staff_kind, $5, $6, $7, $8, $9)",
+            &[&s.id, &SCHOOL, &s.person, &s.kind, &s.title, &s.starts_on, &s.ends_on, &reason, &r.director],
+        )
+        .await?;
+        for (weekday, from, to) in &s.windows {
+            tx.execute(
+                "INSERT INTO public.staff_availability (id, school_id, staff_id, weekday, start_time, end_time, created_by) \
+                 VALUES (app.uuid_v7(), $1, $2, $3, $4::text::time, $5::text::time, $6)",
+                &[&SCHOOL, &s.id, weekday, from, to, &r.director],
+            )
+            .await?;
+        }
+    }
+    Ok(())
+}

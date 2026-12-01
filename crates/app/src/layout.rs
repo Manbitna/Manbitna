@@ -23,6 +23,13 @@ pub struct Layout {
     pub nonce: String,
     /// Accessible name of the skip link (from the translation layer).
     pub skip_label: String,
+    /// Ask search engines not to index the page (`<meta name="robots" content="noindex">`). True
+    /// in demo builds, which must never be indexed (feature 010 FR-015); false in the product.
+    pub noindex: bool,
+    /// HTML printed above the school header of a signed-in page, already escaped by whoever built it.
+    /// Empty in the product; a demo build puts its demo bar here (feature 010), so the shell has one
+    /// hook and no demo code of its own.
+    pub banner: String,
 }
 
 impl Layout {
@@ -37,6 +44,8 @@ impl Layout {
             theme: None,
             nonce,
             skip_label: skip_label.into(),
+            noindex: cfg!(feature = "demo"),
+            banner: String::new(),
         }
     }
 

@@ -4,6 +4,45 @@ import { defineConfig, devices } from '@playwright/test';
 // MANBITNA_PORT moves the devserver and the tests together (default 8787), for parallel checkouts.
 const port = process.env.MANBITNA_PORT ?? '8787';
 
+// Feature 010 (T014): the demo school has its own devserver, built with `--features demo` and started
+// with MANBITNA_DEMO=1, so its suites run on their own:
+//
+//   MANBITNA_E2E_DEMO=1 MANBITNA_PORT=8857 npx playwright test --project demo --project demo-phone
+//
+// A demo run starts only the demo server, and a product run (the default) never builds the demo
+// feature nor runs `tests/e2e/demo`. Both devservers write the same binary, so they are never started
+// together. The demo suites create their own copies (every browser context picks a role and gets one),
+// so they share no fixture people; the devserver lifts the per-address limit for them, because every
+// test comes from one address.
+const demoRun = process.env.MANBITNA_E2E_DEMO === '1';
+
+const productServer = {
+  command: 'cargo run -q -p devserver',
+  url: `http://localhost:${port}/design`,
+  reuseExistingServer: !process.env.CI,
+  // With DATABASE_URL_OWNER the devserver makes a fresh, seeded database for the run (the auth
+  // suites need one); without it the design suite still runs and the auth suites skip.
+  // The suites ask for codes from one address, so the devserver's per-IP limit (10 a minute by
+  // default, like the Worker binding) is off here; crates/app/tests/us1.rs covers the limit.
+  env: process.env.DATABASE_URL_OWNER ? { MANBITNA_FRESH_DATABASE: '1', MANBITNA_CODE_LIMIT: '0' } : { MANBITNA_CODE_LIMIT: '0' },
+  timeout: 600_000,
+};
+
+const demoServer = {
+  command: 'cargo run -q -p devserver --features demo',
+  url: `http://localhost:${port}/`,
+  reuseExistingServer: !process.env.CI,
+  env: {
+    MANBITNA_DEMO: '1',
+    MANBITNA_FRESH_DATABASE: '1',
+    MANBITNA_CODE_LIMIT: '0',
+    MANBITNA_DEMO_COPIES_PER_HOUR: '100000',
+    // The cleanup tick is the Worker's job; the suites erase on purpose when they need to.
+    MANBITNA_DEMO_CLEANUP_SECONDS: '0',
+  },
+  timeout: 600_000,
+};
+
 export default defineConfig({
   testDir: 'tests/e2e',
   fullyParallel: true,
@@ -20,19 +59,14 @@ export default defineConfig({
     trace: 'off',
     locale: 'ar-DZ',
   },
-  webServer: {
-    command: 'cargo run -q -p devserver',
-    url: `http://localhost:${port}/design`,
-    reuseExistingServer: !process.env.CI,
-    // With DATABASE_URL_OWNER the devserver makes a fresh, seeded database for the run (the auth
-    // suites need one); without it the design suite still runs and the auth suites skip.
-    // The suites ask for codes from one address, so the devserver's per-IP limit (10 a minute by
-    // default, like the Worker binding) is off here; crates/app/tests/us1.rs covers the limit.
-    env: process.env.DATABASE_URL_OWNER ? { MANBITNA_FRESH_DATABASE: '1', MANBITNA_CODE_LIMIT: '0' } : { MANBITNA_CODE_LIMIT: '0' },
-    timeout: 600_000,
-  },
-  projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 } } },
-    { name: 'phone', use: { ...devices['Pixel 7'] } },
-  ],
+  webServer: demoRun ? demoServer : productServer,
+  projects: demoRun
+    ? [
+        { name: 'demo', testMatch: /demo\/.*\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 } } },
+        { name: 'demo-phone', testMatch: /demo\/.*\.spec\.ts/, use: { ...devices['Pixel 7'] } },
+      ]
+    : [
+        { name: 'desktop', testIgnore: /\/demo\//, use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 } } },
+        { name: 'phone', testIgnore: /\/demo\//, use: { ...devices['Pixel 7'] } },
+      ],
 });
