@@ -1,0 +1,5 @@
+{# The htmx answer of a status change (feature 002 T110; web-routes.md "htmx fragments"): the record
+   header (the new status chip and the buttons the new status offers) and, out of band, the guardians
+   panel. Variables: `tr`, `header` (HeaderView), `guardians` (GuardiansView). #}
+{% include "students/_record_header.html" %}
+<div id="record-panel" role="tabpanel" class="stack" hx-swap-oob="true">{% include "students/_tab_guardians.html" %}</div>

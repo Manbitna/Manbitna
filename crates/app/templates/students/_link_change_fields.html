@@ -1,0 +1,21 @@
+{# The fields of a change of a guardian link from a date (feature 002 T097; web-routes.md
+   "Guardian links"; US4, FR-007): relationship, the three flags, the effective date (009 #9, not
+   before today: the server refuses a past date) and the required reason. Included by the dialog
+   (`_link_change_dialog.html`) and by the standalone page (`link_op.html`) that shows a refusal.
+   Variables: `tr`, `f` (web::students::links::ChangeFormView). Ids carry `f.uid` so the dialogs of
+   several guardians on one page never share an id. Components #8 select, #9 date, #10 checkbox. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/choices.html" as choices %}
+{% import "components/date.html" as dates %}
+<div class="stack link-fields">
+  {% call inputs::select("relationship", tr.t("links-field-relationship"), &f.relationships, f.relationship, "", f.errors.get("relationship"), false, false, f.uid) %}{% endcall %}
+  {% call choices::checkbox("attendance", tr.t("guardians-flag-attendance"), f.attendance) %}{% endcall %}
+  {% call choices::checkbox("charges", tr.t("guardians-flag-charges"), f.charges) %}{% endcall %}
+  {% call choices::checkbox("payer", tr.t("guardians-flag-payer"), f.payer) %}{% endcall %}
+  {% call dates::date("effective_on", tr.t("links-field-effective-on"), f.date_cfg, f.effective_on, false, "", tr.t("links-effective-help"), f.errors.get("effective_on"), true, false, f.uid) %}{% endcall %}
+  <div class="field" data-kind="textarea"{% if !f.errors.get("reason").is_empty() %} data-invalid="true"{% endif %}>
+    <label class="field-label" for="{{ f.uid }}reason">{{ tr.t("field-reason") }}</label>
+    <textarea class="field-input dialog-reason-input" id="{{ f.uid }}reason" name="reason" rows="3" required minlength="3" dir="auto" data-reason>{{ f.reason }}</textarea>
+    {% if !f.errors.get("reason").is_empty() %}{% call inputs::field_message(f.uid ~ "reason-error", "error", f.errors.get("reason")) %}{% endcall %}{% endif %}
+  </div>
+</div>

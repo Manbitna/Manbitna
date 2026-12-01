@@ -23,7 +23,7 @@ use tokio_postgres::GenericClient;
 use tokio_postgres::types::Type;
 use uuid::Uuid;
 
-use crate::audit::{AuditEvent, actions, audit_many, redact_number};
+use crate::audit::{AuditEvent, actions, audit, audit_many, redact_number};
 use crate::context::Actor;
 use crate::guardians::{DeskVerification, GuardianSource, LinkSettings, PhoneMatch, ResolveError, Resolved, like_pattern, phone_matches, resolve};
 use crate::{Error, Result};
@@ -104,6 +104,8 @@ pub struct StudentBrief {
     pub name_ar: Option<String>,
     pub name_latin: Option<String>,
     pub status: StudentStatus,
+    /// The words of the status and of "re-enrol" agree with it (FR-002).
+    pub sex: Sex,
     pub date_of_birth: NaiveDate,
 }
 
@@ -117,7 +119,7 @@ pub async fn search_brief(tx: &impl GenericClient, q: &str, limit: i64) -> Resul
     let pattern = like_pattern(&key);
     let rows = tx
         .query_typed(
-            "SELECT s.id, s.school_number, p.name_ar, p.name_latin, s.status::text, s.date_of_birth \
+            "SELECT s.id, s.school_number, p.name_ar, p.name_latin, s.status::text, s.date_of_birth, s.sex::text \
                FROM public.students s \
                JOIN public.persons p ON p.school_id = s.school_id AND p.id = s.person_id \
               WHERE s.school_id = (SELECT app.current_school_id()) \
@@ -130,12 +132,14 @@ pub async fn search_brief(tx: &impl GenericClient, q: &str, limit: i64) -> Resul
     rows.iter()
         .map(|r| {
             let status: String = r.try_get(4)?;
+            let sex: String = r.try_get(6)?;
             Ok(StudentBrief {
                 student_id: r.try_get(0)?,
                 school_number: r.try_get(1)?,
                 name_ar: r.try_get(2)?,
                 name_latin: r.try_get(3)?,
                 status: StudentStatus::parse(&status).ok_or_else(|| Error::Data(format!("unknown status `{status}`")))?,
+                sex: Sex::parse(&sex).ok_or_else(|| Error::Data(format!("unknown sex `{sex}`")))?,
                 date_of_birth: r.try_get(5)?,
             })
         })
@@ -953,6 +957,509 @@ pub async fn current_guardian_count(tx: &impl GenericClient, student_id: Uuid, o
         .await?;
     let n: i64 = rows[0].try_get(0)?;
     Ok(usize::try_from(n).unwrap_or(0))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Enrolment periods and history (user stories 4 and 5; FR-017 to FR-019)
+
+/// One enrolment period of a student (the view `student_enrolment_periods`): from a change to
+/// `enrolled` to the next change away from it. A returning student has one per stay, on one record.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EnrolmentPeriod {
+    pub started_on: NaiveDate,
+    pub ended_on: Option<NaiveDate>,
+    /// `withdrawn` or `graduated` once the period has ended.
+    pub end_status: Option<StudentStatus>,
+}
+
+/// The enrolment periods of a student, newest first.
+pub async fn enrolment_periods(tx: &impl GenericClient, student_id: Uuid) -> Result<Vec<EnrolmentPeriod>> {
+    let rows = tx
+        .query_typed(
+            "SELECT started_on, ended_on, end_status::text FROM public.student_enrolment_periods \
+              WHERE school_id = (SELECT app.current_school_id()) AND student_id = $1 ORDER BY started_on DESC, ended_on DESC NULLS FIRST",
+            &[(&student_id, Type::UUID)],
+        )
+        .await?;
+    rows.iter()
+        .map(|r| {
+            let end: Option<String> = r.try_get(2)?;
+            Ok(EnrolmentPeriod {
+                started_on: r.try_get(0)?,
+                ended_on: r.try_get(1)?,
+                end_status: match end {
+                    Some(text) => Some(StudentStatus::parse(&text).ok_or_else(|| Error::Data(format!("unknown status `{text}`")))?),
+                    None => None,
+                },
+            })
+        })
+        .collect()
+}
+
+/// One event of a student's history (`HistoryEvent`), read from the rows themselves, not from the
+/// audit trail: status changes, link periods and their ends, number changes and desk checks.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HistoryEvent {
+    pub id: Uuid,
+    /// `status`, `link`, `number` or `verification`.
+    pub kind: String,
+    pub occurred_at: DateTime<Utc>,
+    pub effective_on: Option<NaiveDate>,
+    pub actor_name_ar: Option<String>,
+    pub actor_name_latin: Option<String>,
+    /// The audit action the event corresponds to, e.g. `guardian_link.changed`.
+    pub action: String,
+    pub reason: Option<String>,
+    /// Structured values. Phone numbers are masked to their last four digits; the link flags are
+    /// present only when the caller is the office.
+    pub details: serde_json::Value,
+}
+
+/// Where the next page of the history starts: the time and id of the last event, newest first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HistoryCursor {
+    pub at: DateTime<Utc>,
+    pub id: Uuid,
+}
+
+impl HistoryCursor {
+    /// An opaque URL-safe text: `micros.id`.
+    pub fn encode(&self) -> String {
+        format!("{}.{}", self.at.timestamp_micros(), self.id.simple())
+    }
+
+    /// `None` for anything this module did not write.
+    pub fn decode(text: &str) -> Option<HistoryCursor> {
+        let (micros, id) = text.split_once('.')?;
+        let at = DateTime::<Utc>::from_timestamp_micros(micros.parse().ok()?)?;
+        Some(HistoryCursor { at, id: Uuid::parse_str(id).ok()? })
+    }
+}
+
+impl HistoryEvent {
+    pub fn cursor(&self) -> HistoryCursor {
+        HistoryCursor { at: self.occurred_at, id: self.id }
+    }
+}
+
+/// What the caller may see of the history: the office sees everything; a teacher sees the status
+/// changes and, for each guardian link, the guardian, the relationship and the priority, and never
+/// a flag, a number or a verification (FR-019, the access matrix).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HistoryScope {
+    Office,
+    Teacher,
+}
+
+/// One page of the history, newest first.
+#[derive(Clone, Debug, Default)]
+pub struct HistoryPage {
+    pub items: Vec<HistoryEvent>,
+    pub next: Option<HistoryCursor>,
+}
+
+/// The history of a student: status changes, link periods (a period starting, and a link ending),
+/// number changes and desk verifications, newest first, `limit` at a time after `cursor`.
+pub async fn history(
+    tx: &impl GenericClient,
+    student_id: Uuid,
+    scope: HistoryScope,
+    cursor: Option<&HistoryCursor>,
+    limit: i64,
+) -> Result<HistoryPage> {
+    let office = scope == HistoryScope::Office;
+    let (cursor_at, cursor_id) = match cursor {
+        Some(c) => (Some(c.at), Some(c.id)),
+        None => (None, None),
+    };
+    let rows = tx
+        .query_typed(
+            "WITH linked AS ( \
+                SELECT DISTINCT l.guardian_id FROM public.guardian_links l \
+                 WHERE l.school_id = (SELECT app.current_school_id()) AND l.student_id = $1), \
+              ev AS ( \
+                SELECT c.id, 'status'::text AS kind, c.created_at AS ts, c.effective_on AS eff, c.changed_by AS actor, \
+                       CASE WHEN c.from_status IS NULL THEN 'student.created' ELSE 'student.status_changed' END AS action, \
+                       c.reason AS reason, \
+                       jsonb_build_object('from', c.from_status::text, 'to', c.to_status::text) AS details \
+                  FROM public.student_status_changes c \
+                 WHERE c.school_id = (SELECT app.current_school_id()) AND c.student_id = $1 \
+                UNION ALL \
+                SELECT l.id, 'link', l.created_at, l.starts_on, l.created_by, \
+                       CASE WHEN l.reason IN ('enrolment', 'import', 'added', 'adult_learner') THEN 'guardian_link.created' \
+                            WHEN l.reason = 'reorder' THEN 'guardian_link.reordered' ELSE 'guardian_link.changed' END, \
+                       l.reason, \
+                       jsonb_build_object('guardian_id', l.guardian_id, 'guardian_name_ar', p.name_ar, 'guardian_name_latin', p.name_latin, \
+                                          'relationship', l.relationship::text, 'priority', l.priority) \
+                       || CASE WHEN $2 THEN jsonb_build_object('receives_attendance', l.receives_attendance, \
+                                          'can_see_charges', l.can_see_charges, 'is_payer', l.is_payer, 'ends_on', l.ends_on) \
+                               ELSE '{}'::jsonb END \
+                  FROM public.guardian_links l \
+                  JOIN public.guardians g ON g.school_id = l.school_id AND g.id = l.guardian_id \
+                  JOIN public.persons p ON p.school_id = g.school_id AND p.id = g.person_id \
+                 WHERE l.school_id = (SELECT app.current_school_id()) AND l.student_id = $1 \
+                UNION ALL \
+                SELECT md5(l.id::text || ':end')::uuid, 'link', \
+                       coalesce((SELECT max(a.occurred_at) FROM public.audit_events a \
+                                  WHERE a.school_id = l.school_id AND a.entity_type = 'guardian_link' AND a.entity_id = l.id \
+                                    AND a.action = 'guardian_link.ended'), l.ends_on::timestamptz), \
+                       l.ends_on, l.ended_by, 'guardian_link.ended', l.ended_reason, \
+                       jsonb_build_object('guardian_id', l.guardian_id, 'guardian_name_ar', p.name_ar, 'guardian_name_latin', p.name_latin, \
+                                          'relationship', l.relationship::text, 'priority', l.priority) \
+                  FROM public.guardian_links l \
+                  JOIN public.guardians g ON g.school_id = l.school_id AND g.id = l.guardian_id \
+                  JOIN public.persons p ON p.school_id = g.school_id AND p.id = g.person_id \
+                 WHERE l.school_id = (SELECT app.current_school_id()) AND l.student_id = $1 \
+                   AND l.ends_on IS NOT NULL AND l.ends_on > l.starts_on \
+                   AND NOT EXISTS (SELECT 1 FROM public.guardian_links n \
+                                    WHERE n.school_id = l.school_id AND n.guardian_id = l.guardian_id AND n.student_id = l.student_id \
+                                      AND n.id <> l.id AND n.starts_on = l.ends_on AND n.created_at >= l.created_at) \
+                UNION ALL \
+                SELECT n.id, 'number', n.created_at, n.starts_on, n.created_by, \
+                       CASE WHEN EXISTS (SELECT 1 FROM public.contact_numbers o WHERE o.school_id = n.school_id AND o.person_id = n.person_id \
+                                            AND o.id <> n.id AND (o.starts_on, o.created_at) < (n.starts_on, n.created_at)) \
+                            THEN 'contact_number.changed' ELSE 'contact_number.added' END, \
+                       (SELECT o.ended_reason FROM public.contact_numbers o WHERE o.school_id = n.school_id AND o.person_id = n.person_id \
+                           AND o.id <> n.id AND o.ends_on = n.starts_on ORDER BY o.created_at DESC LIMIT 1), \
+                       jsonb_build_object('guardian_id', g.id, 'guardian_name_ar', p.name_ar, 'guardian_name_latin', p.name_latin, \
+                                          'number', '…' || right(n.number_e164, 4), 'verified', n.verified_at IS NOT NULL) \
+                  FROM public.contact_numbers n \
+                  JOIN public.guardians g ON g.school_id = n.school_id AND g.person_id = n.person_id AND g.id IN (SELECT guardian_id FROM linked) \
+                  JOIN public.persons p ON p.school_id = g.school_id AND p.id = g.person_id \
+                 WHERE n.school_id = (SELECT app.current_school_id()) AND $2 \
+                UNION ALL \
+                SELECT md5(v.guardian_id::text || ':' || v.ts::text || ':' || v.actor::text)::uuid, 'verification', v.ts, NULL::date, v.actor, \
+                       'guardian.verified', NULL::text, \
+                       jsonb_build_object('guardian_id', v.guardian_id, 'guardian_name_ar', p.name_ar, 'guardian_name_latin', p.name_latin, \
+                                          'document', v.doc, 'covers', v.covers) \
+                  FROM ( \
+                    SELECT s.guardian_id, s.ts, s.actor, s.doc, jsonb_agg(DISTINCT s.subject ORDER BY s.subject) AS covers \
+                      FROM ( \
+                        SELECT g.id AS guardian_id, g.identity_verified_at AS ts, g.identity_verified_by AS actor, \
+                               g.identity_verification_document::text AS doc, 'identity' AS subject \
+                          FROM public.guardians g WHERE g.id IN (SELECT guardian_id FROM linked) AND g.identity_verified_at IS NOT NULL \
+                        UNION ALL \
+                        SELECT l.guardian_id, l.verified_at, l.verified_by, l.verification_document::text, 'relationship' \
+                          FROM public.guardian_links l WHERE l.student_id = $1 AND l.verified_at IS NOT NULL \
+                        UNION ALL \
+                        SELECT g.id, n.verified_at, n.verified_by, n.verification_document::text, 'number' \
+                          FROM public.contact_numbers n JOIN public.guardians g ON g.school_id = n.school_id AND g.person_id = n.person_id \
+                         WHERE g.id IN (SELECT guardian_id FROM linked) AND n.verified_at IS NOT NULL) s \
+                     GROUP BY s.guardian_id, s.ts, s.actor, s.doc) v \
+                  JOIN public.guardians g ON g.id = v.guardian_id \
+                  JOIN public.persons p ON p.school_id = g.school_id AND p.id = g.person_id \
+                 WHERE $2) \
+             SELECT ev.id, ev.kind, ev.ts, ev.eff, ap.name_ar, ap.name_latin, ev.action, ev.reason, ev.details \
+               FROM ev \
+               LEFT JOIN public.memberships am ON am.school_id = (SELECT app.current_school_id()) AND am.id = ev.actor \
+               LEFT JOIN public.persons ap ON ap.school_id = am.school_id AND ap.id = am.person_id \
+              WHERE ($3::timestamptz IS NULL OR (ev.ts, ev.id) < ($3, $4)) \
+              ORDER BY ev.ts DESC, ev.id DESC LIMIT $5",
+            &[
+                (&student_id, Type::UUID),
+                (&office, Type::BOOL),
+                (&cursor_at, Type::TIMESTAMPTZ),
+                (&cursor_id, Type::UUID),
+                (&(limit + 1), Type::INT8),
+            ],
+        )
+        .await?;
+    let mut items: Vec<HistoryEvent> = rows
+        .iter()
+        .map(|r| {
+            Ok(HistoryEvent {
+                id: r.try_get(0)?,
+                kind: r.try_get(1)?,
+                occurred_at: r.try_get(2)?,
+                effective_on: r.try_get(3)?,
+                actor_name_ar: r.try_get(4)?,
+                actor_name_latin: r.try_get(5)?,
+                action: r.try_get(6)?,
+                reason: r.try_get(7)?,
+                details: r.try_get(8)?,
+            })
+        })
+        .collect::<Result<_>>()?;
+    let next = if i64::try_from(items.len()).unwrap_or(i64::MAX) > limit {
+        items.truncate(usize::try_from(limit).unwrap_or(0));
+        items.last().map(HistoryEvent::cursor)
+    } else {
+        None
+    };
+    Ok(HistoryPage { items, next })
+}
+
+// ---------------------------------------------------------------------------------------------
+// Duplicate review (user story 5; research R7)
+
+/// One side of a possible duplicate, as the review page shows it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DuplicateSide {
+    pub student_id: Uuid,
+    pub school_number: String,
+    pub name_ar: Option<String>,
+    pub name_latin: Option<String>,
+    pub status: StudentStatus,
+    pub sex: Sex,
+    pub date_of_birth: NaiveDate,
+    /// The current guardians' names in priority order, with the relationship.
+    pub guardians: Vec<(Option<String>, Option<String>, String)>,
+}
+
+/// A pair of students of one date of birth and a name equal or similar, not yet reviewed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DuplicatePair {
+    pub a: DuplicateSide,
+    pub b: DuplicateSide,
+    /// `name_dob` or `similar_name_dob`.
+    pub basis: &'static str,
+}
+
+/// One page of unreviewed pairs and where the next starts (the ids of the last pair).
+#[derive(Clone, Debug, Default)]
+pub struct DuplicatePage {
+    pub items: Vec<DuplicatePair>,
+    pub next: Option<(Uuid, Uuid)>,
+}
+
+/// Computes the pairs not yet reviewed (`distinct` or `duplicate_archived` pairs are left out), in
+/// the order of the ids, `limit` at a time after `after`. At least one of the two must be current
+/// (an applicant or enrolled): two archived records are not work. Nothing is stored.
+pub async fn duplicate_pairs(tx: &impl GenericClient, after: Option<(Uuid, Uuid)>, limit: i64, on: NaiveDate) -> Result<DuplicatePage> {
+    let (after_a, after_b) = match after {
+        Some((a, b)) => (Some(a), Some(b)),
+        None => (None, None),
+    };
+    let rows = tx
+        .query_typed(
+            "SELECT a.id, b.id, pa.name_search = pb.name_search \
+               FROM public.students a \
+               JOIN public.students b ON b.school_id = a.school_id AND b.id > a.id AND b.date_of_birth = a.date_of_birth \
+               JOIN public.persons pa ON pa.school_id = a.school_id AND pa.id = a.person_id \
+               JOIN public.persons pb ON pb.school_id = b.school_id AND pb.id = b.person_id \
+              WHERE a.school_id = (SELECT app.current_school_id()) \
+                AND (pa.name_search = pb.name_search OR similarity(pa.name_search, pb.name_search) >= 0.6) \
+                AND (a.status IN ('applicant', 'enrolled') OR b.status IN ('applicant', 'enrolled')) \
+                AND NOT EXISTS (SELECT 1 FROM public.duplicate_candidates d \
+                                 WHERE d.school_id = a.school_id AND d.student_a_id = a.id AND d.student_b_id = b.id) \
+                AND ($1::uuid IS NULL OR (a.id, b.id) > ($1, $2)) \
+              ORDER BY a.id, b.id LIMIT $3",
+            &[(&after_a, Type::UUID), (&after_b, Type::UUID), (&(limit + 1), Type::INT8)],
+        )
+        .await?;
+    let mut pairs: Vec<(Uuid, Uuid, bool)> = rows.iter().map(|r| Ok((r.try_get(0)?, r.try_get(1)?, r.try_get(2)?))).collect::<Result<_>>()?;
+    let next = if i64::try_from(pairs.len()).unwrap_or(i64::MAX) > limit {
+        pairs.truncate(usize::try_from(limit).unwrap_or(0));
+        pairs.last().map(|(a, b, _)| (*a, *b))
+    } else {
+        None
+    };
+    let ids: Vec<Uuid> = pairs.iter().flat_map(|(a, b, _)| [*a, *b]).collect();
+    let sides = sides_of(tx, &ids, on).await?;
+    let take = |id: Uuid| sides.iter().find(|s| s.student_id == id).cloned().ok_or_else(|| Error::Data("a student of a pair vanished".into()));
+    let items = pairs
+        .iter()
+        .map(|(a, b, exact)| Ok(DuplicatePair { a: take(*a)?, b: take(*b)?, basis: if *exact { "name_dob" } else { "similar_name_dob" } }))
+        .collect::<Result<_>>()?;
+    Ok(DuplicatePage { items, next })
+}
+
+async fn sides_of(tx: &impl GenericClient, ids: &[Uuid], on: NaiveDate) -> Result<Vec<DuplicateSide>> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let rows = tx
+        .query_typed(
+            "SELECT s.id, s.school_number, p.name_ar, p.name_latin, s.status::text, s.sex::text, s.date_of_birth \
+               FROM public.students s JOIN public.persons p ON p.school_id = s.school_id AND p.id = s.person_id \
+              WHERE s.school_id = (SELECT app.current_school_id()) AND s.id = ANY ($1)",
+            &[(&ids, Type::UUID_ARRAY)],
+        )
+        .await?;
+    let mut sides: Vec<DuplicateSide> = rows
+        .iter()
+        .map(|r| {
+            let status: String = r.try_get(4)?;
+            let sex: String = r.try_get(5)?;
+            Ok(DuplicateSide {
+                student_id: r.try_get(0)?,
+                school_number: r.try_get(1)?,
+                name_ar: r.try_get(2)?,
+                name_latin: r.try_get(3)?,
+                status: StudentStatus::parse(&status).ok_or_else(|| Error::Data(format!("unknown status `{status}`")))?,
+                sex: Sex::parse(&sex).ok_or_else(|| Error::Data(format!("unknown sex `{sex}`")))?,
+                date_of_birth: r.try_get(6)?,
+                guardians: Vec::new(),
+            })
+        })
+        .collect::<Result<_>>()?;
+    let guardians = tx
+        .query_typed(
+            "SELECT l.student_id, p.name_ar, p.name_latin, l.relationship::text \
+               FROM public.guardian_links l \
+               JOIN public.guardians g ON g.school_id = l.school_id AND g.id = l.guardian_id \
+               JOIN public.persons p ON p.school_id = g.school_id AND p.id = g.person_id \
+              WHERE l.school_id = (SELECT app.current_school_id()) AND l.student_id = ANY ($1) \
+                AND l.starts_on <= $2 AND (l.ends_on IS NULL OR $2 < l.ends_on) \
+              ORDER BY l.priority, l.starts_on, l.id",
+            &[(&ids, Type::UUID_ARRAY), (&on, Type::DATE)],
+        )
+        .await?;
+    for r in &guardians {
+        let student: Uuid = r.try_get(0)?;
+        if let Some(side) = sides.iter_mut().find(|s| s.student_id == student) {
+            side.guardians.push((r.try_get(1)?, r.try_get(2)?, r.try_get(3)?));
+        }
+    }
+    Ok(sides)
+}
+
+/// How a pair was reviewed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Resolution {
+    /// "ليسا الشخص نفسه".
+    Distinct,
+    /// "نسخة مكررة": the extra record, `archive`, is archived through a status change with the
+    /// reason `duplicate`.
+    DuplicateArchived { archive: Uuid },
+}
+
+/// Why a review wrote nothing.
+#[derive(Debug)]
+pub enum DuplicateError {
+    /// A student of the pair is not in this school (404).
+    NotFound,
+    /// The same student twice, or `archive` is neither of the pair.
+    NotAPair,
+    /// The pair was reviewed already (409).
+    AlreadyReviewed,
+    ReasonRequired,
+    /// Archiving the extra record was refused by the status rules.
+    Status(crate::status::StatusFailure),
+    Db(Error),
+}
+
+impl From<Error> for DuplicateError {
+    fn from(e: Error) -> Self {
+        DuplicateError::Db(e)
+    }
+}
+
+impl From<tokio_postgres::Error> for DuplicateError {
+    fn from(e: tokio_postgres::Error) -> Self {
+        DuplicateError::Db(Error::Postgres(e))
+    }
+}
+
+/// The reason a duplicate is archived with, in the student's status history.
+pub const REASON_DUPLICATE: &str = "duplicate";
+
+/// Records a review of a pair, in the request's transaction (research R7): `distinct` stores the
+/// decision and stops the flag; `duplicate_archived` archives the extra record through a status
+/// change with the reason `duplicate` (an already archived one is left as it is) and stores the
+/// decision. There is no merge: nothing is rewritten. Audited as `duplicate.resolved`.
+#[allow(clippy::too_many_arguments)]
+pub async fn resolve_pair(
+    tx: &impl GenericClient,
+    enrolments: &impl domain::ports::EnrolmentPort,
+    actor: &Actor,
+    request_id: Uuid,
+    student_a: Uuid,
+    student_b: Uuid,
+    resolution: Resolution,
+    reason: &str,
+    today: NaiveDate,
+    new_id: &mut impl FnMut() -> Uuid,
+) -> std::result::Result<Uuid, DuplicateError> {
+    if student_a == student_b {
+        return Err(DuplicateError::NotAPair);
+    }
+    let reason = reason.trim();
+    if reason.chars().count() < 3 {
+        return Err(DuplicateError::ReasonRequired);
+    }
+    let (a, b) = students::ordered_pair(student_a, student_b);
+    if let Resolution::DuplicateArchived { archive } = resolution
+        && archive != a
+        && archive != b
+    {
+        return Err(DuplicateError::NotAPair);
+    }
+    let rows = tx
+        .query_typed(
+            "SELECT s.id, s.status::text, pa.name_search = pb.name_search, \
+                    EXISTS (SELECT 1 FROM public.duplicate_candidates d WHERE d.school_id = s.school_id AND d.student_a_id = $1 AND d.student_b_id = $2) \
+               FROM public.students s \
+               JOIN public.persons pa ON pa.school_id = s.school_id AND pa.id = (SELECT person_id FROM public.students WHERE id = $1) \
+               JOIN public.persons pb ON pb.school_id = s.school_id AND pb.id = (SELECT person_id FROM public.students WHERE id = $2) \
+              WHERE s.school_id = (SELECT app.current_school_id()) AND s.id IN ($1, $2) \
+              FOR UPDATE OF s",
+            &[(&a, Type::UUID), (&b, Type::UUID)],
+        )
+        .await?;
+    if rows.len() != 2 {
+        return Err(DuplicateError::NotFound);
+    }
+    if rows[0].try_get::<_, bool>(3)? {
+        return Err(DuplicateError::AlreadyReviewed);
+    }
+    let exact: bool = rows[0].try_get(2)?;
+    let basis = if exact { "name_dob" } else { "similar_name_dob" };
+
+    let (status_text, archived_id) = match resolution {
+        Resolution::Distinct => ("distinct", None),
+        Resolution::DuplicateArchived { archive } => {
+            let status: String = rows
+                .iter()
+                .find(|r| r.try_get::<_, Uuid>(0).is_ok_and(|id| id == archive))
+                .ok_or(DuplicateError::NotFound)?
+                .try_get(1)?;
+            let current = StudentStatus::parse(&status).ok_or_else(|| Error::Data(format!("unknown status `{status}`")))?;
+            if !current.is_archived() {
+                crate::status::change_status(
+                    tx,
+                    enrolments,
+                    actor,
+                    request_id,
+                    archive,
+                    StudentStatus::Withdrawn,
+                    today,
+                    REASON_DUPLICATE,
+                    today,
+                    new_id(),
+                )
+                .await
+                .map_err(DuplicateError::Status)?;
+            }
+            ("duplicate_archived", Some(archive))
+        }
+    };
+    let id = new_id();
+    tx.execute_typed(
+        "INSERT INTO public.duplicate_candidates (id, school_id, student_a_id, student_b_id, basis, detected_via, status, reason, resolved_by) \
+         VALUES ($1, $2, $3, $4, $5, 'scan', $6::text::duplicate_status, $7, $8)",
+        &[
+            (&id, Type::UUID),
+            (&actor.school_id, Type::UUID),
+            (&a, Type::UUID),
+            (&b, Type::UUID),
+            (&basis, Type::TEXT),
+            (&status_text, Type::TEXT),
+            (&reason, Type::TEXT),
+            (&actor.membership_id, Type::UUID),
+        ],
+    )
+    .await?;
+    let mut event = AuditEvent::new(actions::DUPLICATE_RESOLVED, "duplicate_candidate", id)
+        .reason(reason)
+        .change("student_a_id", Value::Null, json!(a.to_string()))
+        .change("student_b_id", Value::Null, json!(b.to_string()))
+        .change("resolution", Value::Null, json!(status_text));
+    if let Some(archived) = archived_id {
+        event = event.change("archived_student_id", Value::Null, json!(archived.to_string()));
+    }
+    audit(tx, actor, request_id, &event).await?;
+    Ok(id)
 }
 
 #[cfg(test)]

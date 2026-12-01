@@ -146,6 +146,13 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         // Groups and memberships (feature 003 US3).
         .num("capacity", 10)
         .str("group", "الأولى أ")
+        // Links over time, status, history and duplicates (feature 002 US4, US5).
+        .str("effect", "الأم دافعة")
+        .str("who", "الأم")
+        .num("priority", 2)
+        .str("status", "منسحبة")
+        .str("flags", "الدافع: نعم")
+        .str("covers", "الهوية")
         .gender(Gender::Female);
     for lang in Lang::ALL {
         for id in Catalog::message_ids(lang) {

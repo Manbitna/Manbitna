@@ -214,7 +214,8 @@ async fn paging_is_stable_over_the_three_sort_keys() {
     let director = ids::MEMBERSHIP_SIDR_DIRECTOR;
     let everyone = search(&db, director, "", 100, None, &[]).await;
     assert!(everyone.next.is_none());
-    assert_eq!(everyone.items.len(), 32, "Sidr has 32 current students");
+    // 32 enrolled students and the applicant of the lifecycle fixtures (002 US5); هدى is archived.
+    assert_eq!(everyone.items.len(), 33, "Sidr has 32 enrolled students and one applicant");
 
     for size in [7_i64, 25] {
         let mut collected = Vec::new();
@@ -236,9 +237,9 @@ async fn paging_is_stable_over_the_three_sort_keys() {
         }
         assert_eq!(collected, ids_of(&everyone.items), "page size {size}: the same order, no repeats, no gaps");
     }
-    // The default page size is 25, so 32 students take two pages; a limit above 100 is clamped.
+    // The default page size is 25, so 33 students take two pages; a limit above 100 is clamped.
     assert_eq!(search(&db, director, "", 25, None, &[]).await.items.len(), 25);
-    assert_eq!(search(&db, director, "", 10_000, None, &[]).await.items.len(), 32);
+    assert_eq!(search(&db, director, "", 10_000, None, &[]).await.items.len(), 33);
     // Two students with the same name (the two `نور الدين`) keep a stable order by id.
     let twins = search(&db, director, "نور الدين", 1, None, &[]).await;
     let second = search(&db, director, "نور الدين", 1, twins.next.as_ref(), &[]).await;
@@ -324,7 +325,10 @@ async fn the_attention_flags_name_what_the_office_has_to_do() {
     let mut conn = db.app().await;
     let req = db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let page = students(&req.tx, &StudentSearch { q: "", statuses: &[], attention: Some(Attention::NoGuardian), cursor: None, limit: 25, today: on, scope: Scope::School, through_guardians: true }).await.unwrap();
-    assert_eq!(ids_of(&page.items), [student]);
+    // The seeded applicant has no guardian either (002 US5 fixtures).
+    let flagged = ids_of(&page.items);
+    assert_eq!(flagged.len(), 2, "{flagged:?}");
+    assert!(flagged.contains(&student) && flagged.contains(&sids::STUDENT_APPLICANT));
     // The enrolment queue shows it too, and never more than twenty.
     let queue = db::search::queue(&req.tx, on).await.unwrap();
     assert!(queue.iter().any(|h| h.student_id == student) && queue.len() <= 20);

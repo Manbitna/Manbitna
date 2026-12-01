@@ -9,17 +9,14 @@
 {% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
 {% import "components/actions.html" as actions %}
+{% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 {% for w in warnings %}{{ fb::banner("warning", w) }}{% endfor %}
-<div class="student-header-meta">
-  <bdi class="student-id">{{ school_number }}</bdi>
-  {{ content::status("neutral", status_label) }}
-  {% if !since.is_empty() %}<span>{{ since }}</span>{% endif %}
-</div>
+{% include "students/_record_header.html" %}
 {{ nav::tabs(tabs_label, tabs, "record-panel") }}
 <div id="record-panel" role="tabpanel" class="stack">
-  {% if tab == "guardians" %}{% include "students/_tab_guardians.html" %}{% else %}{% include "students/_tab_overview.html" %}{% endif %}
+  {% if tab == "guardians" %}{% include "students/_tab_guardians.html" %}{% else if tab == "groups" %}{% include "students/_tab_groups.html" %}{% else if tab == "history" %}{% include "students/_tab_history.html" %}{% else %}{% include "students/_tab_overview.html" %}{% endif %}
 </div>
 {% endblock %}

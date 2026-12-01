@@ -270,10 +270,10 @@ async fn the_directory_is_arabic_and_rtl_pages_by_25_finds_by_every_spelling_and
         assert!(r.body.contains("إِيمَان") || r.body.contains("مُحَمَّد أَمِين"), "{query}: {}", r.body);
         no_number(&r.body, query);
     }
-    // The second page continues where the first stopped: 32 students in all.
+    // The second page continues where the first stopped: 33 students in all (32 enrolled and the seeded applicant).
     let next = page.body.split("href=\"").find(|h| h.starts_with("/s/sidr/director/students?q=")).unwrap().split('"').next().unwrap().replace("&#38;", "&");
     let second = site.get(&next, &director).await;
-    assert_eq!(rows(&second.body), 7, "{next}");
+    assert_eq!(rows(&second.body), 8, "{next}");
 
     // A guardian's name: the row says through whom.
     let by_guardian = site.get(&format!("{SIDR_DIRECTOR}?q={}", enc("فاطمة بن علي")), &director).await;
@@ -330,7 +330,8 @@ async fn a_number_finds_the_children_for_the_grant_and_a_filter_lists_archived_a
         .await
         .unwrap();
     let flagged = site.get(&format!("{SIDR_ADMIN}?attention=no_guardian"), &yusuf).await;
-    assert_eq!(rows(&flagged.body), 1);
+    // The seeded applicant has no guardian either (002 US5 fixtures).
+    assert_eq!(rows(&flagged.body), 2);
     assert!(flagged.body.contains("طالب بلا ولي") && flagged.body.contains("بلا وليّ أمر") && flagged.body.contains("بلا رقم") && flagged.body.contains("بلا دافع"));
 }
 
@@ -553,7 +554,7 @@ async fn the_api_searches_pages_and_never_returns_a_number_or_a_null_contact() {
     let mut unique = seen.clone();
     unique.sort();
     unique.dedup();
-    assert_eq!((seen.len(), unique.len()), (32, 32), "every student once");
+    assert_eq!((seen.len(), unique.len()), (33, 33), "every student once (32 enrolled and the seeded applicant)");
     let default = site.api(Method::GET, &base(yusuf_m), &yusuf, None).await;
     assert_eq!(default.json()["items"].as_array().unwrap().len(), 25);
     assert!(default.json()["next_cursor"].is_string());
@@ -562,10 +563,10 @@ async fn the_api_searches_pages_and_never_returns_a_number_or_a_null_contact() {
         let r = site.api(Method::GET, &format!("{}?{query}", base(yusuf_m)), &yusuf, None).await;
         assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY, "{query}: {}", r.body);
     }
-    // The statuses ask for archived students.
+    // The statuses ask for archived students: the seeded هدى (withdrawn) and the one graduated here.
     site.db.owner.execute("UPDATE students SET status = 'graduated' WHERE id = $1", &[&sids::STUDENT_LEILA]).await.unwrap();
     let archived = site.api(Method::GET, &format!("{}?status=withdrawn,graduated", base(yusuf_m)), &yusuf, None).await;
-    assert_eq!(archived.json()["items"].as_array().unwrap().len(), 1);
+    assert_eq!(archived.json()["items"].as_array().unwrap().len(), 2);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

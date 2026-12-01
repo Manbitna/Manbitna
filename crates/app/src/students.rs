@@ -55,6 +55,16 @@ pub enum Code {
     EffectiveDatePast,
     LinkOverlap,
     SelfLinkInvalid,
+    /// Ending the last current guardian of an enrolled minor (409; confirm `leave_without_guardian`).
+    LastGuardian,
+    /// Every period of the link has ended (409).
+    LinkEnded,
+    /// A change that changes nothing (422).
+    NothingToChange,
+    /// The email belongs to another person of the school (409).
+    EmailInUse,
+    /// The pair of students was reviewed already (409).
+    DuplicateReviewed,
 }
 
 impl Code {
@@ -70,6 +80,11 @@ impl Code {
             Code::EffectiveDatePast => "effective_date_in_past",
             Code::LinkOverlap => "link_overlap",
             Code::SelfLinkInvalid => "self_link_invalid",
+            Code::LastGuardian => "last_guardian",
+            Code::LinkEnded => "link_ended",
+            Code::NothingToChange => "nothing_to_change",
+            Code::EmailInUse => "email_in_use",
+            Code::DuplicateReviewed => "duplicate_already_reviewed",
         }
     }
 
@@ -77,7 +92,9 @@ impl Code {
     /// person must correct.
     pub fn status(self) -> StatusCode {
         match self {
-            Code::PossibleDuplicate | Code::PhoneInUse | Code::LinkOverlap => StatusCode::CONFLICT,
+            Code::PossibleDuplicate | Code::PhoneInUse | Code::LinkOverlap | Code::LastGuardian | Code::LinkEnded | Code::EmailInUse | Code::DuplicateReviewed => {
+                StatusCode::CONFLICT
+            }
             _ => StatusCode::UNPROCESSABLE_ENTITY,
         }
     }
@@ -95,6 +112,11 @@ impl Code {
             Code::EffectiveDatePast => "problem-effective-date-in-past",
             Code::LinkOverlap => "problem-link-overlap",
             Code::SelfLinkInvalid => "problem-self-link-invalid",
+            Code::LastGuardian => "problem-last-guardian",
+            Code::LinkEnded => "problem-link-ended",
+            Code::NothingToChange => "problem-nothing-to-change",
+            Code::EmailInUse => "problem-email-in-use",
+            Code::DuplicateReviewed => "problem-duplicate-reviewed",
         }
     }
 
@@ -905,6 +927,11 @@ mod tests {
             Code::EffectiveDatePast,
             Code::LinkOverlap,
             Code::SelfLinkInvalid,
+            Code::LastGuardian,
+            Code::LinkEnded,
+            Code::NothingToChange,
+            Code::EmailInUse,
+            Code::DuplicateReviewed,
         ] {
             assert_ne!(tr.t(code.title_key()), code.title_key(), "{code:?}");
         }

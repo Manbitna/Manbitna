@@ -41,10 +41,10 @@
 {# #5 Text area. Direction follows the content (dir="auto"), so a French reply reads left to right.
    Grows from 3 to 8 lines, then scrolls. With `max`, forms.js shows a counter at 80% of the limit
    (`digits`: latn | arab, the school's digit style). #}
-{% macro textarea(name, label, max=0, value="", help="", error="", required=false, disabled=false, digits="latn") %}
+{% macro textarea(name, label, max=0, value="", help="", error="", required=false, disabled=false, digits="latn", uid="") %}
 <div class="field" data-kind="textarea"{% if !error.is_empty() %} data-invalid="true"{% endif %}>
-  <label class="field-label" for="{{ name }}">{{ label }}{% if required %}<span class="req" aria-hidden="true"></span>{% endif %}</label>
-  <textarea class="field-input" id="{{ name }}" name="{{ name }}" rows="3" dir="auto"
+  <label class="field-label" for="{{ uid }}{{ name }}">{{ label }}{% if required %}<span class="req" aria-hidden="true"></span>{% endif %}</label>
+  <textarea class="field-input" id="{{ uid }}{{ name }}" name="{{ name }}" rows="3" dir="auto"
     {%- if max > 0 %} maxlength="{{ max }}" data-max="{{ max }}" data-digits-style="{{ digits }}"{% endif -%}
     {%- if required %} required{% endif -%}
     {%- if disabled %} disabled{% endif -%}
@@ -98,11 +98,11 @@
 
 {# #8 Select. A native <select> with the chevron drawn by CSS. `options` is a list of
    `ui_forms::Choice` (value, label, hint, disabled). On phones the platform opens its own sheet. #}
-{% macro select(name, label, options, value="", help="", error="", required=false, disabled=false) %}
+{% macro select(name, label, options, value="", help="", error="", required=false, disabled=false, uid="") %}
 <div class="field" data-kind="select"{% if !error.is_empty() %} data-invalid="true"{% endif %}>
-  <label class="field-label" for="{{ name }}">{{ label }}{% if required %}<span class="req" aria-hidden="true"></span>{% endif %}</label>
+  <label class="field-label" for="{{ uid }}{{ name }}">{{ label }}{% if required %}<span class="req" aria-hidden="true"></span>{% endif %}</label>
   <span class="field-wrap select-wrap">
-    <select class="field-input" id="{{ name }}" name="{{ name }}"
+    <select class="field-input" id="{{ uid }}{{ name }}" name="{{ name }}"
       {%- if required %} required{% endif -%}
       {%- if disabled %} disabled{% endif -%}
       {%- if !error.is_empty() %} aria-invalid="true"{% endif -%}

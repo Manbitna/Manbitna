@@ -1,0 +1,25 @@
+{# The groups tab of the student record (feature 002 T112; US5, FR-016, FR-019): the group
+   memberships feature 003 keeps, read through `EnrolmentPort::list_for_student`, current first and
+   then the history, each with the group, the programme and the dates. A student in two groups at
+   once has both rows. The transfer action of an open membership links to 003's page
+   (`…/office/enrolments/transfer`): 002 writes no membership. Variables: `tr`, `groups`
+   (web::students::record::GroupsView). Components #22 list row, #37 empty state. #}
+{% import "components/feedback.html" as fb %}
+<section class="stack" aria-labelledby="record-groups-h" data-testid="student-groups">
+  <h2 class="t-heading visually-hidden" id="record-groups-h">{{ tr.t("students-tab-groups") }}</h2>
+  {% if groups.rows.is_empty() %}{{ fb::empty(tr.t("groups-student-empty"), "", "", "", "users") }}{% endif %}
+  <ul class="sched-rows">
+    {% for r in groups.rows %}
+    <li class="sched-row" data-testid="student-group-row" data-open="{{ r.open }}">
+      <div class="sched-row-main">
+        <a class="row-primary link" href="{{ r.group_href }}">{{ r.group }}</a>
+        <span class="row-secondary">{{ r.programme }}</span>
+        <span class="row-secondary sched-range">{{ r.text }}</span>
+        {% if !r.reason.is_empty() %}<span class="row-secondary">{{ tr.t("groups-membership-reason") }}: {{ r.reason }}</span>{% endif %}
+      </div>
+      {% if !r.transfer_href.is_empty() %}<a class="link" href="{{ r.transfer_href }}" data-testid="transfer-link">{{ tr.t("groups-transfer") }}</a>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% if !groups.full_href.is_empty() %}<p><a class="link" href="{{ groups.full_href }}" data-testid="groups-full-link">{{ tr.t("students-groups-full") }}</a></p>{% endif %}
+</section>

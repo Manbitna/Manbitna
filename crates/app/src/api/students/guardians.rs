@@ -1,27 +1,38 @@
-//! Guardian search, API (feature 002 T063; openapi `GET /m/{membershipId}/guardians`): guardians by
+//! Guardian search, record, number and desk verification, API (feature 002 T063, T100; openapi
+//! `/m/{membershipId}/guardians…`). `GET /guardians/{guardianId}` and `PATCH` read and correct the
+//! guardian, `POST …/number` changes the registered number and `POST …/verify` records the desk check
+//! (US4). The search: guardians by
 //! name and, with `contact_visibility`, by the last digits of their number. Director and
 //! administrator only (403 otherwise). `phone_display` and `phone_verified` are present only for a
 //! holder of `contact_visibility`: the keys are absent, never `null`, without it.
 
 use std::collections::HashMap;
 
-use axum::extract::Query;
+use axum::body::Bytes;
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::Response;
 use axum::routing::get;
 use axum::{Extension, Router};
+use domain::Action;
+use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::students::limit_of;
+use super::students::{coded, conflict_response, invalid, limit_of};
 use crate::Config;
-use crate::api::reply;
+use crate::api::{read_json, reply};
 use crate::auth::Auth;
 use crate::http::{Db, Problem, ProblemCode};
-use crate::page::translator_for_actor;
-use crate::students::{GuardianPage, guardian_directory};
+use crate::page::{may, translator_for_actor};
+use crate::students::{Code, GuardianPage, guardian_directory};
 
 pub fn routes() -> Router<Config> {
-    Router::new().route("/api/v1/m/{membershipId}/guardians", get(list))
+    let base = "/api/v1/m/{membershipId}/guardians";
+    Router::new()
+        .route(base, get(list))
+        .route(&format!("{base}/{{guardianId}}"), get(read).patch(patch))
+        .route(&format!("{base}/{{guardianId}}/number"), axum::routing::post(number))
+        .route(&format!("{base}/{{guardianId}}/verify"), axum::routing::post(verify))
 }
 
 /// openapi `GuardianSummary`.
@@ -66,4 +77,263 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
         "next_cursor": next.map(|n| n.encode()),
     });
     Ok(reply(StatusCode::OK, &body))
+}
+
+// ---------------------------------------------------------------------------------------------
+// The guardian record, number and desk verification (user story 4; T100)
+
+#[derive(Debug, Default, Deserialize)]
+struct ApiGuardianUpdate {
+    name_ar: Option<String>,
+    name_latin: Option<Value>,
+    email: Option<Value>,
+    contact_language: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct ApiNumberChange {
+    phone: Option<String>,
+    reason: Option<String>,
+    confirmations: Option<ApiNumberConfirmations>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct ApiNumberConfirmations {
+    shared_phone: Option<bool>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct ApiVerify {
+    document: Option<String>,
+    verify_number: Option<bool>,
+    student_ids: Option<Vec<uuid::Uuid>>,
+}
+
+fn guardian_id_of(auth: &Auth, params: &HashMap<String, String>) -> Result<uuid::Uuid, Problem> {
+    params.get("guardianId").and_then(|p| uuid::Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))
+}
+
+fn stamp_json(s: &db::relationships::DeskStamp) -> Value {
+    json!({
+        "verified": true,
+        "verified_at": s.verified_at.to_rfc3339(),
+        "document": s.document,
+        "verified_by_name": crate::page::display_name(s.verified_by_name_ar.as_deref(), s.verified_by_name_latin.as_deref()),
+    })
+}
+
+/// openapi `GuardianDetail`: the guardian with their children (archived ones included). The contact,
+/// the number history and the guardians sharing the number are present only for a holder of
+/// `contact_visibility`: the keys are absent, never `null`.
+pub fn guardian_detail_json(g: &crate::links::GuardianLoaded, region: &str) -> Value {
+    let mut out = json!({
+        "guardian_id": g.row.guardian_id,
+        "person_id": g.row.person_id,
+        "name_ar": g.row.name_ar,
+        "name_latin": g.row.name_latin,
+        "children_count": g.children.len(),
+        "identity_verified": g.row.identity.is_some(),
+        "children": g.children.iter().map(|c| {
+            let mut child = json!({
+                "student": {
+                    "student_id": c.student_id,
+                    "person_id": c.person_id,
+                    "school_number": c.school_number,
+                    "name_ar": c.name_ar,
+                    "name_latin": c.name_latin,
+                    "status": c.status,
+                },
+                "link_id": c.link_id,
+                "relationship": c.relationship,
+                "priority": c.priority,
+                "starts_on": c.starts_on.to_string(),
+                "flags": {
+                    "receives_attendance": c.receives_attendance,
+                    "can_see_charges": c.can_see_charges,
+                    "is_payer": c.is_payer,
+                },
+                "verification": c.link_verification.as_ref().map_or_else(|| json!({ "verified": false }), stamp_json),
+            });
+            if let Some(change) = g.scheduled.iter().find(|s| s.student_id == c.student_id) {
+                child["scheduled_change"] = super::students::scheduled_json(change);
+            }
+            child
+        }).collect::<Vec<_>>(),
+        "account": match &g.row.account {
+            Some(a) => json!({ "membership_id": a.membership_id, "status": a.status }),
+            None => json!({ "membership_id": null, "status": "none" }),
+        },
+    });
+    if let Some(stamp) = &g.row.identity {
+        out["identity_verification"] = stamp_json(stamp);
+    }
+    if g.contact {
+        let mut contact = serde_json::Map::new();
+        if let Some(n) = &g.number {
+            contact.insert("phone_e164".into(), json!(n.number_e164));
+            contact.insert("phone_display".into(), json!(domain::phone::display(&n.number_e164, region)));
+            contact.insert("phone_verified_at".into(), json!(n.verified_at.map(|t| t.to_rfc3339())));
+            out["phone_display"] = json!(domain::phone::display(&n.number_e164, region));
+        }
+        let verified = g.number.as_ref().is_some_and(|n| n.verified_at.is_some());
+        contact.insert("phone_verified".into(), json!(verified));
+        out["phone_verified"] = json!(verified);
+        contact.insert("email".into(), json!(g.row.email));
+        contact.insert("contact_language".into(), json!(g.row.contact_language.as_str()));
+        out["contact"] = Value::Object(contact);
+        out["other_guardians_on_number"] = json!(g
+            .shared_with
+            .iter()
+            .map(|m| json!({
+                "guardian_id": m.guardian_id,
+                "name": crate::page::display_name(m.name_ar.as_deref(), m.name_latin.as_deref()),
+            }))
+            .collect::<Vec<_>>());
+        out["number_history"] = json!(g
+            .number_history
+            .iter()
+            .map(|n| json!({
+                "phone_masked": n.masked,
+                "starts_on": n.starts_on.to_string(),
+                "ends_on": n.ends_on.map(|d| d.to_string()),
+                "ended_reason": n.ended_reason,
+                "verified": n.verified,
+            }))
+            .collect::<Vec<_>>());
+    }
+    out
+}
+
+async fn detail_of(auth: &Auth, req: &db::context::Request<'_>, guardian_id: uuid::Uuid) -> Result<Value, Problem> {
+    let Some(loaded) = crate::links::load_guardian(req, guardian_id).await.map_err(|e| auth.internal(e))? else {
+        return Err(auth.problem(ProblemCode::NotFound));
+    };
+    Ok(guardian_detail_json(&loaded, req.actor.school.phone_region.as_str()))
+}
+
+/// `GET /guardians/{guardianId}`: director and administrator.
+async fn read(auth: Auth, Extension(db): Extension<Db>, Path(params): Path<HashMap<String, String>>) -> Result<Response, Problem> {
+    let guardian_id = guardian_id_of(&auth, &params)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if !may(&req.actor, Action::SearchGuardians) {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let body = detail_of(&auth, &req, guardian_id).await?;
+    Ok(reply(StatusCode::OK, &body))
+}
+
+/// `PATCH /guardians/{guardianId}`: correct the name, the language and the email (audited). The email
+/// needs `contact_visibility`.
+async fn patch(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(params): Path<HashMap<String, String>>,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let guardian_id = guardian_id_of(&auth, &params)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if !may(&req.actor, Action::WriteStudents) {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let tr = translator_for_actor(&req.actor);
+    let b: ApiGuardianUpdate = read_json(&headers, &body)?;
+    // `null` clears a Latin name or an email: any present key counts, whatever its value.
+    let text = |v: &Option<Value>| v.as_ref().map(|v| v.as_str().unwrap_or_default().to_string());
+    let input = crate::links::GuardianInput {
+        name_ar: b.name_ar,
+        name_latin: text(&b.name_latin),
+        email: text(&b.email),
+        contact_language: b.contact_language,
+    };
+    match crate::links::update_guardian(&req, guardian_id, &input).await.map_err(|e| auth.internal(e))? {
+        crate::links::GuardianUpdateOutcome::Saved(_) => {
+            let detail = detail_of(&auth, &req, guardian_id).await?;
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            Ok(reply(StatusCode::OK, &detail))
+        }
+        crate::links::GuardianUpdateOutcome::NotFound => Err(auth.problem(ProblemCode::NotFound)),
+        crate::links::GuardianUpdateOutcome::Forbidden => Err(auth.problem(ProblemCode::Forbidden)),
+        crate::links::GuardianUpdateOutcome::Invalid(errors) => Err(invalid(&auth, tr, &errors)),
+        crate::links::GuardianUpdateOutcome::Problem(code) => Ok(coded(tr, code)),
+    }
+}
+
+/// `POST /guardians/{guardianId}/number`: change the registered number (needs `contact_visibility`).
+/// The old number stays in the history and the new one is unverified. A number another guardian holds
+/// answers `409 phone_in_use` until `confirmations.shared_phone`.
+async fn number(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    Path(params): Path<HashMap<String, String>>,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let guardian_id = guardian_id_of(&auth, &params)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if !may(&req.actor, Action::WriteStudents) {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let tr = translator_for_actor(&req.actor);
+    let b: ApiNumberChange = read_json(&headers, &body)?;
+    let shared = b.confirmations.and_then(|c| c.shared_phone).unwrap_or(false);
+    let outcome = crate::links::change_number(&req, guardian_id, &b.phone.unwrap_or_default(), &b.reason.unwrap_or_default(), shared, (config.now_ms)())
+        .await
+        .map_err(|e| auth.internal(e))?;
+    use crate::links::NumberOutcome as N;
+    match outcome {
+        N::Changed | N::Unchanged => {
+            let detail = detail_of(&auth, &req, guardian_id).await?;
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            Ok(reply(StatusCode::OK, &detail))
+        }
+        N::Forbidden => Err(auth.problem(ProblemCode::Forbidden)),
+        N::NotFound => Err(auth.problem(ProblemCode::NotFound)),
+        N::Invalid(errors) => {
+            // An unparseable number is its own code, like the enrolment's.
+            if errors.iter().any(|(path, _)| path == "phone") {
+                return Ok(coded(tr, Code::PhoneInvalid));
+            }
+            Err(invalid(&auth, tr, &errors))
+        }
+        N::Conflict(matches) => {
+            let findings = db::students::Findings { duplicates: Vec::new(), phones: matches };
+            Ok(conflict_response(tr, &findings, &req.actor))
+        }
+    }
+}
+
+/// `POST /guardians/{guardianId}/verify`: one desk check. The guardian's identity and the chosen links
+/// (default every current link) are always stamped; the number only with `verify_number` for a holder
+/// of `contact_visibility` (asking for it without the grant answers 403). Never a document number.
+async fn verify(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Path(params): Path<HashMap<String, String>>,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let guardian_id = guardian_id_of(&auth, &params)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if !may(&req.actor, Action::VerifyDeskIdentity) {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let tr = translator_for_actor(&req.actor);
+    let b: ApiVerify = read_json(&headers, &body)?;
+    let input = crate::links::VerifyInput { document: b.document.unwrap_or_default(), verify_number: b.verify_number, student_ids: b.student_ids };
+    match crate::links::verify(&req, guardian_id, &input).await.map_err(|e| auth.internal(e))? {
+        crate::links::VerifyOutcome::Verified(_) => {
+            let detail = detail_of(&auth, &req, guardian_id).await?;
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            Ok(reply(StatusCode::OK, &detail))
+        }
+        crate::links::VerifyOutcome::NotFound => Err(auth.problem(ProblemCode::NotFound)),
+        crate::links::VerifyOutcome::Forbidden => Err(auth.problem(ProblemCode::Forbidden)),
+        crate::links::VerifyOutcome::Invalid(errors) => Err(invalid(&auth, tr, &errors)),
+    }
 }

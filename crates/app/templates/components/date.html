@@ -6,12 +6,12 @@
    `range` shows two fields (from, to) named `name` and `name_to`. #}
 {% import "components/inputs.html" as inputs %}
 
-{% macro date(name, label, cfg, value="", range=false, value_to="", help="", error="", required=false, disabled=false) %}
+{% macro date(name, label, cfg, value="", range=false, value_to="", help="", error="", required=false, disabled=false, uid="") %}
 <div class="date" data-date-picker data-range="{{ range }}" data-weekend="{{ cfg.weekend }}" data-first-day="{{ cfg.first_day }}" data-calendar="{{ cfg.calendar }}" data-locale="{{ cfg.month_locale }}" data-digits-style="{{ cfg.digits }}" data-label-open="{{ cfg.open_label }}" data-label-prev="{{ cfg.prev_label }}" data-label-next="{{ cfg.next_label }}" data-label-close="{{ cfg.close_label }}"{% if !error.is_empty() %} data-invalid="true"{% endif %}>
   <div class="date-fields">
     <div class="field" data-kind="date"{% if !error.is_empty() %} data-invalid="true"{% endif %}>
-      <label class="field-label" for="{{ name }}">{{ label }}{% if required %}<span class="req" aria-hidden="true"></span>{% endif %}</label>
-      <span class="field-wrap"><input class="field-input date-input" id="{{ name }}" name="{{ name }}" type="date" value="{{ value }}"
+      <label class="field-label" for="{{ uid }}{{ name }}">{{ label }}{% if required %}<span class="req" aria-hidden="true"></span>{% endif %}</label>
+      <span class="field-wrap"><input class="field-input date-input" id="{{ uid }}{{ name }}" name="{{ name }}" type="date" value="{{ value }}"
         {%- if required %} required{% endif -%}
         {%- if disabled %} disabled{% endif -%}
         {%- if !error.is_empty() %} aria-invalid="true"{% endif -%}

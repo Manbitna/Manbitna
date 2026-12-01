@@ -54,6 +54,9 @@ pub struct HitStudent {
     pub secondary: String,
     pub status: String,
     pub href: String,
+    /// "إعادة تسجيل" for an archived student (FR-018), or empty.
+    pub action_label: String,
+    pub action_href: String,
 }
 
 /// A person who could be a guardian: an existing guardian, or someone else of the school.
@@ -139,8 +142,14 @@ async fn search(req: &Request<'_>, tr: Translator, q: &str) -> db::Result<Option
             .map(|s| HitStudent {
                 name: crate::students::brief_name(s),
                 secondary: format!("{} · {}", arabic::digits::localise_digits(&s.school_number, tr.digits), super::common::day(s.date_of_birth, tr)),
-                status: status_word(tr, s.status, Sex::Male),
+                status: status_word(tr, s.status, s.sex),
                 href: record_path(actor, s.student_id),
+                action_label: if s.status.is_archived() {
+                    tr.t_args("students-reenrol-action", &i18n::Args::new().gender(if s.sex.is_female() { i18n::Gender::Female } else { i18n::Gender::Male }))
+                } else {
+                    String::new()
+                },
+                action_href: if s.status.is_archived() { format!("{}/status?to=enrolled", record_path(actor, s.student_id)) } else { String::new() },
             })
             .collect(),
         people: people

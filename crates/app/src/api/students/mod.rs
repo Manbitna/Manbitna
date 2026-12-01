@@ -9,6 +9,7 @@ use axum::Router;
 
 use crate::Config;
 
+pub mod duplicates;
 pub mod guardians;
 pub mod links;
 // The contract names the file `api/students/students.rs` (T042).
@@ -17,5 +18,5 @@ pub mod students;
 
 /// The routes of the student API, mounted by [`super::routes`].
 pub fn routes() -> Router<Config> {
-    Router::new().merge(students::routes()).merge(guardians::routes()).merge(links::routes())
+    Router::new().merge(students::routes()).merge(guardians::routes()).merge(links::routes()).merge(duplicates::routes())
 }

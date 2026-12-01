@@ -1,0 +1,29 @@
+{% extends "layouts/app.html" %}
+{# A change or an end of a guardian link as a page (feature 002 T097): the no-JavaScript path to the
+   dialogs of the record and where a refusal is shown (a past date, nothing to change, the last
+   guardian of an enrolled minor with its confirmation box). Variables: `tr`, `title`, `back_href`,
+   `problem`, `warning`, `kind` ("change" or "end"), `change` and `end` (one of them). #}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
+{% if let Some(text) = warning %}{{ fb::banner("warning", text) }}{% endif %}
+{% if kind == "change" %}
+{% if let Some(f) = change %}
+<form method="post" action="{{ f.action }}" class="stack student-form" novalidate>
+  {% include "students/_link_change_fields.html" %}
+  {% call actions::button(tr.t("links-change-confirm"), "primary", "submit") %}{% endcall %}
+</form>
+{% endif %}
+{% else %}
+{% if let Some(f) = end %}
+<form method="post" action="{{ f.action }}" class="stack student-form" novalidate>
+  {% include "students/_link_end_fields.html" %}
+  {% call actions::button(tr.t("links-end-confirm"), "danger", "submit") %}{% endcall %}
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,19 @@
+{# The fields of an end of a guardian link from a date (feature 002 T097; US4-1): the first day the
+   link no longer applies (009 #9, today or later), the required reason and, when the server
+   found this is the last current guardian of an enrolled minor, the confirmation box
+   (`leave_without_guardian`). Variables: `tr`, `f` (web::students::links::EndFormView). #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/choices.html" as choices %}
+{% import "components/date.html" as dates %}
+<div class="stack link-fields">
+  {% if f.last_guardian %}
+  <p class="t-body" data-testid="last-guardian-warning">{{ tr.t("links-last-guardian-warning") }}</p>
+  {% call choices::checkbox("leave_without_guardian", tr.t("links-last-guardian-confirm"), f.confirmed) %}{% endcall %}
+  {% endif %}
+  {% call dates::date("ends_on", tr.t("links-field-ends-on"), f.date_cfg, f.ends_on, false, "", tr.t("links-ends-help"), f.errors.get("ends_on"), true, false, f.uid) %}{% endcall %}
+  <div class="field" data-kind="textarea"{% if !f.errors.get("reason").is_empty() %} data-invalid="true"{% endif %}>
+    <label class="field-label" for="{{ f.uid }}reason">{{ tr.t("field-reason") }}</label>
+    <textarea class="field-input dialog-reason-input" id="{{ f.uid }}reason" name="reason" rows="3" required minlength="3" dir="auto" data-reason>{{ f.reason }}</textarea>
+    {% if !f.errors.get("reason").is_empty() %}{% call inputs::field_message(f.uid ~ "reason-error", "error", f.errors.get("reason")) %}{% endcall %}{% endif %}
+  </div>
+</div>

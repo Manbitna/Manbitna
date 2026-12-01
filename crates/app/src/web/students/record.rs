@@ -1,7 +1,8 @@
-//! The student record and its identity correction, web (feature 002 T039, T040; US1, FR-003).
+//! The student record and its identity correction, web (feature 002 T039, T040, T099, T110, T112;
+//! US1, US4, US5, FR-003, FR-017 to FR-019).
 //!
-//! `GET …/students/{studentId}` shows the header, the tabs نظرة عامة and أولياء الأمور (`?tab=`;
-//! with `HX-Request` only the panel is returned) and what the caller's role may see: the access
+//! `GET …/students/{studentId}` shows the header, the tabs نظرة عامة, أولياء الأمور, المجموعات and
+//! السجل (`?tab=`; with `HX-Request` only the panel is returned) and what the caller's role may see: the access
 //! policy (`crate::students::load`) answers 404 for an unknown or another school's id and 403
 //! outside the caller's reach, before any field is read. `GET`/`POST …/students/{studentId}/edit`
 //! corrects the identity fields (audited; a reason when more than a name changes).
@@ -28,20 +29,30 @@ use uuid::Uuid;
 
 use super::call::{CallSheet, call_sheet};
 use super::common::{FormErrors, allow, chrome, code_text, date_cfg, day, home_path, record_path, warning_texts};
+use super::links::{ChangeFormView, EndFormView, change_form, end_form};
 use crate::Config;
 use crate::auth::Auth;
 use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode};
 use crate::layout::Layout;
 use crate::page::{Shell, display_name};
+use crate::lifecycle::{self, StatusInput, StatusOutcome};
+use crate::render::SchoolFormat;
 use crate::students::{Code, CorrectOutcome, CorrectionInput, LoadError, Loaded, status_word, student_name};
 use crate::ui::{Detail, HeaderAction, Tab};
 use crate::ui_forms::{Choice, DateCfg};
+use db::students::HistoryCursor;
+use domain::ports::EnrolmentPort;
+use domain::students::StudentStatus;
 use crate::web::{no_store, render, see_other};
 
 pub fn routes() -> Router<Config> {
     let base = "/s/{slug}/{role}/students/{student_id}";
-    Router::new().route(base, get(show)).route(&format!("{base}/edit"), get(edit_form).post(edit_save))
+    Router::new()
+        .route(base, get(show))
+        .route(&format!("{base}/edit"), get(edit_form).post(edit_save))
+        .route(&format!("{base}/status"), get(status_form).post(status_save))
+        .route(&format!("{base}/history"), get(history_page))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -74,6 +85,23 @@ pub struct GuardianRow {
     pub call: Option<CallSheet>,
     /// The guardian has contact data for this caller but no registered number.
     pub no_number: bool,
+    /// The guardian's record (office only; empty otherwise).
+    pub record_href: String,
+    /// The change already scheduled, as a line ("من 1 سبتمبر: الأم دافعة"); empty when none.
+    pub scheduled: String,
+    /// The change and end dialogs, for a caller who may write.
+    pub change: Option<ChangeFormView>,
+    pub end: Option<EndFormView>,
+    /// The up and down buttons of the contact order.
+    pub up: Option<ReorderForm>,
+    pub down: Option<ReorderForm>,
+}
+
+/// A button that moves a guardian one place in the contact order: a form posting the whole order.
+pub struct ReorderForm {
+    pub action: String,
+    pub label: String,
+    pub ids: Vec<Uuid>,
 }
 
 pub struct GuardiansView {
@@ -97,14 +125,119 @@ struct RecordPage {
     back_href: String,
     notice: Option<String>,
     warnings: Vec<String>,
-    school_number: String,
-    status_label: String,
-    since: String,
+    header: HeaderView,
     tabs_label: String,
     tabs: Vec<Tab>,
     tab: String,
     overview: OverviewView,
     guardians: GuardiansView,
+    groups: GroupsView,
+    history: HistoryTabView,
+}
+
+/// A button of the record header that opens a status dialog.
+pub struct StatusAction {
+    pub dialog_id: String,
+    pub label: String,
+    pub variant: &'static str,
+}
+
+/// The status dialog (activate, withdraw, graduate, re-enrol) and the standalone page that shows a
+/// refusal.
+pub struct StatusDialog {
+    pub uid: String,
+    pub dialog_id: String,
+    pub action: String,
+    pub title: String,
+    pub body: String,
+    pub to: String,
+    pub confirm: String,
+    pub danger: bool,
+    pub effective_on: String,
+    pub reason: String,
+    pub errors: FormErrors,
+    pub date_cfg: DateCfg,
+}
+
+/// The record header: the school ID, the status with its date and, for the office, what the status
+/// can become.
+pub struct HeaderView {
+    pub school_number: String,
+    pub status_label: String,
+    pub since: String,
+    pub adult: bool,
+    pub actions: Vec<StatusAction>,
+    pub dialogs: Vec<StatusDialog>,
+}
+
+/// One membership on the groups tab.
+pub struct GroupRowView {
+    pub group: String,
+    pub group_href: String,
+    pub programme: String,
+    pub text: String,
+    pub reason: String,
+    pub open: bool,
+    pub transfer_href: String,
+}
+
+pub struct GroupsView {
+    pub rows: Vec<GroupRowView>,
+    /// Feature 003's page of the student's groups, with the transfer notes and reasons in full.
+    pub full_href: String,
+}
+
+/// One line of the history tab.
+pub struct HistoryItemView {
+    pub kind: String,
+    pub action: String,
+    pub text: String,
+    pub when: String,
+    pub actor: String,
+    pub reason: String,
+}
+
+pub struct HistoryTabView {
+    pub periods: Vec<String>,
+    pub items: Vec<HistoryItemView>,
+    pub next_href: Option<String>,
+}
+
+#[derive(Template)]
+#[template(path = "students/_tab_groups.html")]
+struct GroupsPanel {
+    tr: Translator,
+    groups: GroupsView,
+}
+
+#[derive(Template)]
+#[template(path = "students/_tab_history.html")]
+struct HistoryPanel {
+    tr: Translator,
+    history: HistoryTabView,
+}
+
+/// The htmx answer of a status change: the record header, and the guardians panel out of band.
+#[derive(Template)]
+#[template(path = "students/_status_fragment.html")]
+struct StatusFragment {
+    tr: Translator,
+    header: HeaderView,
+    guardians: GuardiansView,
+}
+
+#[derive(Template)]
+#[template(path = "students/status_op.html")]
+#[allow(dead_code)]
+struct StatusOpPage {
+    layout: Layout,
+    tr: Translator,
+    shell: Shell,
+    title: String,
+    no_actions: Vec<HeaderAction>,
+    back_href: String,
+    problem: Option<String>,
+    d: StatusDialog,
 }
 
 #[derive(Template)]
@@ -163,15 +296,32 @@ fn overview_view(tr: Translator, loaded: &Loaded, edit_href: String) -> Overview
     OverviewView { details, edit_href }
 }
 
-fn guardians_view(tr: Translator, loaded: &Loaded, add_href: String, region: &str) -> GuardiansView {
+/// What the guardian rows need beyond the loaded record: the actor (links and dialogs), the school's
+/// date format and the changes already scheduled.
+pub struct RowContext<'a> {
+    pub actor: &'a db::context::Actor,
+    pub fmt: &'a SchoolFormat,
+    pub scheduled: &'a [db::relationships::ScheduledLinkChange],
+}
+
+fn guardians_view(tr: Translator, loaded: &Loaded, add_href: String, region: &str, ctx: &RowContext<'_>) -> GuardiansView {
     let perms = &loaded.perms;
     let region = region.to_string();
+    let order: Vec<Uuid> = loaded.guardians.iter().map(|g| g.guardian_id).collect();
+    let student_id = loaded.record.student_id;
+    let reorder_action = format!("{}/guardians/reorder", record_path(ctx.actor, student_id));
+    let move_form = |from: usize, to: usize, label: &str| {
+        let mut ids = order.clone();
+        ids.swap(from, to);
+        ReorderForm { action: reorder_action.clone(), label: tr.t(label), ids }
+    };
     let office = perms.write || perms.role == domain::Role::Director;
     let yes_no = |on: bool| tr.t(if on { "guardians-flag-yes" } else { "guardians-flag-no" });
     let rows = loaded
         .guardians
         .iter()
-        .map(|g| {
+        .enumerate()
+        .map(|(i, g)| {
             let mut flags = Vec::new();
             if perms.flags {
                 if office {
@@ -191,7 +341,20 @@ fn guardians_view(tr: Translator, loaded: &Loaded, add_href: String, region: &st
             };
             let call = call_sheet(tr, loaded.record.sex, &region, g);
             let no_number = g.contact.as_ref().is_some_and(|c| c.number.is_none());
+            let scheduled = ctx
+                .scheduled
+                .iter()
+                .find(|c| c.guardian_id == g.guardian_id)
+                .map(|c| crate::links::effect_line(tr, ctx.fmt, c, &g.relationship, loaded.record.sex))
+                .unwrap_or_default();
+            let writable = perms.write && !loaded.record.status.is_archived();
             GuardianRow {
+                record_href: if perms.write { format!("/s/{}/{}/guardians/{}", ctx.actor.school.slug, ctx.actor.role.as_str(), g.guardian_id) } else { String::new() },
+                scheduled,
+                change: writable.then(|| change_form(tr, ctx.actor, student_id, g, loaded.today)),
+                end: writable.then(|| end_form(tr, ctx.actor, student_id, g, loaded.today)),
+                up: (writable && i > 0).then(|| move_form(i, i - 1, "links-move-up")),
+                down: (writable && i + 1 < order.len()).then(|| move_form(i, i + 1, "links-move-down")),
                 id: g.guardian_id,
                 priority: arabic::digits::localise_digits(&g.priority.to_string(), tr.digits),
                 priority_label: tr.t_args("guardians-priority-label", &Args::new().str("number", arabic::digits::localise_digits(&g.priority.to_string(), tr.digits))),
@@ -210,7 +373,12 @@ fn guardians_view(tr: Translator, loaded: &Loaded, add_href: String, region: &st
 }
 
 fn tab_of(query: &HashMap<String, String>) -> &'static str {
-    if query.get("tab").is_some_and(|t| t == "guardians") { "guardians" } else { "overview" }
+    match query.get("tab").map(String::as_str) {
+        Some("guardians") => "guardians",
+        Some("groups") => "groups",
+        Some("history") => "history",
+        _ => "overview",
+    }
 }
 
 fn notice_key(value: &str) -> Option<&'static str> {
@@ -218,6 +386,11 @@ fn notice_key(value: &str) -> Option<&'static str> {
         "students-created" => Some("students-created"),
         "saved-notice" => Some("saved-notice"),
         "guardians-added" => Some("guardians-added"),
+        "links-changed" => Some("links-changed"),
+        "links-changed-scheduled" => Some("links-changed-scheduled"),
+        "links-ended" => Some("links-ended"),
+        "links-reordered" => Some("links-reordered"),
+        "status-changed" => Some("status-changed"),
         _ => None,
     }
 }
@@ -244,35 +417,228 @@ async fn show(
     Query(query): Query<HashMap<String, String>>,
 ) -> Result<Response, Problem> {
     let student_id = student_id_of(&auth, &params)?;
+    let tab = tab_of(&query);
+    record(auth, headers, db, student_id, tab, query).await
+}
+
+/// `GET …/students/{studentId}/history`: the record on its history tab (T099).
+async fn history_page(
+    auth: Auth,
+    headers: HeaderMap,
+    Extension(db): Extension<Db>,
+    Path(params): Path<HashMap<String, String>>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    let student_id = student_id_of(&auth, &params)?;
+    record(auth, headers, db, student_id, "history", query).await
+}
+
+/// The button and the dialog of the move from the student's status to `to`.
+fn status_move(tr: Translator, actor: &db::context::Actor, loaded: &Loaded, to: StudentStatus) -> (StatusAction, StatusDialog) {
+    let r = &loaded.record;
+    // A re-enrolment or an activation is the one primary action; leaving is quiet.
+    let (variant, danger) = match to {
+        StudentStatus::Enrolled => ("primary", false),
+        StudentStatus::Withdrawn => ("secondary", true),
+        _ => ("secondary", false),
+    };
+    let (label_key, title_key, body_key, confirm_key) = status_keys(r.status, to);
+    let gender = if r.sex.is_female() { i18n::Gender::Female } else { i18n::Gender::Male };
+    let name = student_name(r.name_ar.as_deref(), r.name_latin.as_deref());
+    let args = i18n::Args::new().gender(gender).str("name", name);
+    let id = format!("status-{}", to.as_str());
+    let action = StatusAction { dialog_id: id.clone(), label: tr.t_args(label_key, &args), variant };
+    let dialog = StatusDialog {
+        uid: format!("st-{}-", to.as_str()),
+        dialog_id: id,
+        action: format!("{}/status", record_path(actor, r.student_id)),
+        title: tr.t_args(title_key, &args),
+        body: tr.t_args(body_key, &args),
+        to: to.as_str().to_string(),
+        confirm: tr.t_args(confirm_key, &args),
+        danger,
+        effective_on: loaded.today.to_string(),
+        reason: String::new(),
+        errors: FormErrors::default(),
+        date_cfg: date_cfg(actor, tr),
+    };
+    (action, dialog)
+}
+
+/// The header of a record: the status, its date and what it can become (office only).
+fn header_view(tr: Translator, actor: &db::context::Actor, loaded: &Loaded) -> HeaderView {
+    let r = &loaded.record;
+    let mut actions = Vec::new();
+    let mut dialogs = Vec::new();
+    if loaded.perms.write {
+        for to in lifecycle::next_statuses(r.status) {
+            let (action, dialog) = status_move(tr, actor, loaded, to);
+            actions.push(action);
+            dialogs.push(dialog);
+        }
+    }
+    HeaderView {
+        school_number: arabic::digits::localise_digits(&r.school_number, tr.digits),
+        status_label: status_word(tr, r.status, r.sex),
+        since: tr.t_args("students-status-since", &Args::new().str("date", day(r.status_since, tr))),
+        adult: r.adult_learner,
+        actions,
+        dialogs,
+    }
+}
+
+/// The Fluent keys of a move: the button, the dialog title, the dialog text and the confirm button.
+/// Each takes the student's gender and name.
+fn status_keys(from: StudentStatus, to: StudentStatus) -> (&'static str, &'static str, &'static str, &'static str) {
+    match (from, to) {
+        (StudentStatus::Applicant, StudentStatus::Enrolled) => ("status-activate", "status-activate-title", "status-activate-body", "status-activate-confirm"),
+        (_, StudentStatus::Enrolled) => ("status-reenrol", "status-reenrol-title", "status-reenrol-body", "status-reenrol-confirm"),
+        (StudentStatus::Applicant, StudentStatus::Withdrawn) => ("status-decline", "status-decline-title", "status-decline-body", "status-decline-confirm"),
+        (_, StudentStatus::Withdrawn) => ("status-withdraw", "status-withdraw-title", "status-withdraw-body", "status-withdraw-confirm"),
+        _ => ("status-graduate", "status-graduate-title", "status-graduate-body", "status-graduate-confirm"),
+    }
+}
+
+/// The memberships of the student, read through the port of feature 003 (002 writes none).
+async fn groups_view(req: &Request<'_>, tr: Translator, loaded: &Loaded, fmt: &SchoolFormat) -> db::Result<GroupsView> {
+    let actor = &req.actor;
+    let groups = crate::Enrolments::new(req).list_for_student(loaded.record.student_id).await.map_err(|e| db::Error::Data(e.to_string()))?;
+    let manage = crate::page::may(actor, Action::ManageEnrolments);
+    let office = format!("/s/{}/{}/office", actor.school.slug, actor.role.as_str());
+    let rows = groups
+        .iter()
+        .map(|g| {
+            let open = g.ends_on.is_none_or(|end| end > loaded.today);
+            let from = fmt.date(g.starts_on);
+            let args = Args::new().str("name", g.group_label.clone()).str("from", from);
+            let text = match g.ends_on {
+                None => tr.t_args("groups-membership-open", &args),
+                Some(end) => {
+                    let last = if end > g.starts_on { end.pred_opt().unwrap_or(end) } else { end };
+                    tr.t_args("groups-membership-range", &args.str("to", fmt.date(last)))
+                }
+            };
+            GroupRowView {
+                group: g.group_label.clone(),
+                group_href: format!("{office}/groups/{}", g.group_id),
+                programme: g.programme_name.clone(),
+                text,
+                reason: g.ended_reason.clone().filter(|_| g.ends_on.is_some()).unwrap_or_default(),
+                open,
+                transfer_href: if manage && open && !loaded.record.status.is_archived() {
+                    format!("{office}/enrolments/transfer?student={}&from={}", loaded.record.student_id, g.group_id)
+                } else {
+                    String::new()
+                },
+            }
+        })
+        .collect();
+    Ok(GroupsView { rows, full_href: format!("{office}/students/{}/groups", loaded.record.student_id) })
+}
+
+/// A page of the history, as the tab shows it.
+async fn history_view(
+    req: &Request<'_>,
+    auth: &Auth,
+    tr: Translator,
+    student_id: Uuid,
+    cursor: Option<HistoryCursor>,
+    fmt: &SchoolFormat,
+) -> Result<HistoryTabView, Problem> {
+    let (_, view) = lifecycle::history(req, student_id, cursor.as_ref(), None)
+        .await
+        .map_err(|e| auth.internal(e))?
+        .map_err(|e| refusal(auth, e))?;
+    let items = view
+        .items
+        .iter()
+        .map(|e| HistoryItemView {
+            kind: e.kind.clone(),
+            action: e.action.clone(),
+            text: lifecycle::summary(tr, e, view.sex),
+            when: e.effective_on.map_or_else(|| fmt.datetime(e.occurred_at), |d| fmt.date(d)),
+            actor: lifecycle::actor_name(e),
+            reason: e.reason.clone().map(|r| localised_reason(tr, &r)).unwrap_or_default(),
+        })
+        .collect();
+    let periods = view
+        .periods
+        .iter()
+        .map(|p| {
+            let from = fmt.date(p.started_on);
+            match (p.ended_on, p.end_status) {
+                (Some(to), Some(end)) => tr.t_args(
+                    "history-period-ended",
+                    &Args::new().str("from", from).str("to", fmt.date(to)).str("status", status_word(tr, end, view.sex)),
+                ),
+                _ => tr.t_args("history-period-open", &Args::new().str("from", from)),
+            }
+        })
+        .collect();
+    let base = format!("{}/history", record_path(&req.actor, student_id));
+    Ok(HistoryTabView { periods, items, next_href: view.next.map(|c| format!("{base}?cursor={}", c.encode())) })
+}
+
+/// The fixed reasons the server writes (`enrolment`, `import`, `added`, `reorder`, `duplicate`) are
+/// shown localised; anything else is the office's own words.
+fn localised_reason(tr: Translator, reason: &str) -> String {
+    match reason {
+        "enrolment" | "import" | "added" | "reorder" | "duplicate" | "adult_learner" | "confirmed_distinct_at_enrolment" => tr.t(&format!("reason-{}", reason.replace('_', "-"))),
+        other => other.to_string(),
+    }
+}
+
+async fn record(auth: Auth, headers: HeaderMap, db: Db, student_id: Uuid, tab: &'static str, query: HashMap<String, String>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let loaded = crate::students::load(&req, student_id).await.map_err(|e| auth.internal(e))?.map_err(|e| refusal(&auth, e))?;
     let actor = &req.actor;
     let (tr, layout, shell) = chrome(&req, &auth, &student_name(loaded.record.name_ar.as_deref(), loaded.record.name_latin.as_deref())).await?;
+    let fmt = SchoolFormat::new(&actor.school, tr);
     let record_href = record_path(actor, student_id);
     let edit_href = if loaded.perms.write { format!("{record_href}/edit") } else { String::new() };
     let add_href = if loaded.perms.write { format!("{record_href}/guardians/add") } else { String::new() };
     let overview = overview_view(tr, &loaded, edit_href);
-    let guardians = guardians_view(tr, &loaded, add_href, &actor.school.phone_region);
-    let tab = tab_of(&query);
+    let scheduled = if loaded.perms.write {
+        db::relationships::scheduled_changes(&req.tx, Some(student_id), None, loaded.today).await.map_err(|e| auth.internal(e))?
+    } else {
+        Vec::new()
+    };
+    let guardians = guardians_view(tr, &loaded, add_href, &actor.school.phone_region, &RowContext { actor, fmt: &fmt, scheduled: &scheduled });
+    let can_groups = crate::page::may(actor, Action::ViewGroups);
+    let can_history = matches!(actor.role, domain::Role::Director | domain::Role::Administrator | domain::Role::Teacher);
+    // A tab the caller may not open falls back to the overview.
+    let tab = match tab {
+        "groups" if !can_groups => "overview",
+        "history" if !can_history => "overview",
+        t => t,
+    };
+    let groups = if tab == "groups" { groups_view(&req, tr, &loaded, &fmt).await.map_err(|e| auth.internal(e))? } else { GroupsView { rows: Vec::new(), full_href: String::new() } };
+    let cursor = query.get("cursor").and_then(|c| HistoryCursor::decode(c));
+    let history = if tab == "history" {
+        history_view(&req, &auth, tr, student_id, cursor, &fmt).await?
+    } else {
+        HistoryTabView { periods: Vec::new(), items: Vec::new(), next_href: None }
+    };
 
     if headers.contains_key("hx-request") {
-        let response = if tab == "guardians" {
-            render(StatusCode::OK, &GuardiansPanel { tr, guardians }, &headers)?
-        } else {
-            render(StatusCode::OK, &OverviewPanel { tr, overview }, &headers)?
+        let response = match tab {
+            "guardians" => render(StatusCode::OK, &GuardiansPanel { tr, guardians }, &headers)?,
+            "groups" => render(StatusCode::OK, &GroupsPanel { tr, groups }, &headers)?,
+            "history" => render(StatusCode::OK, &HistoryPanel { tr, history }, &headers)?,
+            _ => render(StatusCode::OK, &OverviewPanel { tr, overview }, &headers)?,
         };
         return Ok(no_store(response));
     }
+    let header = header_view(tr, actor, &loaded);
     let r = &loaded.record;
-    let mut tabs = vec![
-        Tab { label: tr.t("students-tab-overview"), href: format!("{record_href}?tab=overview"), selected: tab == "overview", badge: String::new() },
-        Tab { label: tr.t("students-tab-guardians"), href: format!("{record_href}?tab=guardians"), selected: tab == "guardians", badge: String::new() },
-    ];
-    // The group history is feature 003's page (`office/students/{id}/groups`), for the office.
-    if crate::page::may(actor, domain::Action::ViewGroups) {
-        let href = format!("/s/{}/{}/office/students/{}/groups", actor.school.slug, actor.role.as_str(), r.student_id);
-        tabs.push(Tab { label: tr.t("students-tab-groups"), href, selected: false, badge: String::new() });
+    let tab_link = |key: &str, label: &str| Tab { label: tr.t(label), href: format!("{record_href}?tab={key}"), selected: tab == key, badge: String::new() };
+    let mut tabs = vec![tab_link("overview", "students-tab-overview"), tab_link("guardians", "students-tab-guardians")];
+    if can_groups {
+        tabs.push(tab_link("groups", "students-tab-groups"));
+    }
+    if can_history {
+        tabs.push(tab_link("history", "students-tab-history"));
     }
     let page = RecordPage {
         layout,
@@ -283,16 +649,136 @@ async fn show(
         back_href: home_path(actor),
         notice: query.get("notice").and_then(|n| notice_key(n)).map(|k| tr.t(k)),
         warnings: warning_texts(query.get("warn").map_or("", String::as_str), tr),
-        school_number: arabic::digits::localise_digits(&r.school_number, tr.digits),
-        status_label: status_word(tr, r.status, r.sex),
-        since: tr.t_args("students-status-since", &Args::new().str("date", day(r.status_since, tr))),
+        header,
         tabs_label: tr.t("students-tabs-label"),
         tabs,
         tab: tab.to_string(),
         overview,
         guardians,
+        groups,
+        history,
     };
     Ok(no_store(render(StatusCode::OK, &page, &headers)?))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Status (T110)
+
+fn status_dialog_of(d: &StatusDialog, input: &StatusInput, errors: FormErrors) -> StatusDialog {
+    StatusDialog {
+        uid: d.uid.clone(),
+        dialog_id: d.dialog_id.clone(),
+        action: d.action.clone(),
+        title: d.title.clone(),
+        body: d.body.clone(),
+        to: input.to.clone(),
+        confirm: d.confirm.clone(),
+        danger: d.danger,
+        effective_on: input.effective_on.clone(),
+        reason: input.reason.clone(),
+        errors,
+        date_cfg: d.date_cfg.clone(),
+    }
+}
+
+/// The dialog of the move to `to`, for the standalone page. `only_offered` limits it to the arrows the
+/// diagram has from the current status (the page that opens a dialog); a refused submission shows the
+/// dialog of the status that was asked for, so its message has a form to sit in.
+fn dialog_for(tr: Translator, actor: &db::context::Actor, loaded: &Loaded, to: &str, only_offered: bool) -> Option<StatusDialog> {
+    let target = StudentStatus::parse(to).filter(|s| *s != StudentStatus::Applicant)?;
+    if only_offered && !lifecycle::next_statuses(loaded.record.status).contains(&target) {
+        return None;
+    }
+    Some(status_move(tr, actor, loaded, target).1)
+}
+
+async fn status_page(
+    req: &Request<'_>,
+    auth: &Auth,
+    student_id: Uuid,
+    d: StatusDialog,
+    problem: Option<String>,
+) -> Result<StatusOpPage, Problem> {
+    let (tr, layout, shell) = chrome(req, auth, &d.title).await?;
+    Ok(StatusOpPage {
+        layout,
+        tr,
+        shell,
+        title: d.title.clone(),
+        no_actions: Vec::new(),
+        back_href: record_path(&req.actor, student_id),
+        problem,
+        d,
+    })
+}
+
+async fn status_form(
+    auth: Auth,
+    headers: HeaderMap,
+    Extension(db): Extension<Db>,
+    Path(params): Path<HashMap<String, String>>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    let student_id = student_id_of(&auth, &params)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    allow(&auth, &req.actor, Action::WriteStudents)?;
+    let loaded = crate::students::load(&req, student_id).await.map_err(|e| auth.internal(e))?.map_err(|e| refusal(&auth, e))?;
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let to = query.get("to").map_or("", String::as_str);
+    let Some(dialog) = dialog_for(tr, &req.actor, &loaded, to, true) else { return Err(auth.problem(ProblemCode::NotFound)) };
+    let page = status_page(&req, &auth, student_id, dialog, None).await?;
+    Ok(no_store(render(StatusCode::OK, &page, &headers)?))
+}
+
+async fn status_save(
+    auth: Auth,
+    State(config): State<Config>,
+    headers: HeaderMap,
+    Extension(db): Extension<Db>,
+    Path(params): Path<HashMap<String, String>>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let student_id = student_id_of(&auth, &params)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    allow(&auth, &req.actor, Action::WriteStudents)?;
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let f = Form::parse(&body);
+    let input = StatusInput { to: f.text("to"), effective_on: f.text("effective_on"), reason: f.text("reason") };
+    let outcome = lifecycle::change_status(&req, student_id, &input, (config.now_ms)()).await.map_err(|e| auth.internal(e))?;
+    let refuse = |errors: FormErrors, problem: Option<String>, status: StatusCode| {
+        let (req, auth, input) = (&req, &auth, &input);
+        async move {
+            let loaded = crate::students::load(req, student_id).await.map_err(|e| auth.internal(e))?.map_err(|e| refusal(auth, e))?;
+            let Some(dialog) = dialog_for(tr, &req.actor, &loaded, &input.to, false) else {
+                // Not a status the dialogs know (`applicant`, or nonsense).
+                return Err(auth.problem(ProblemCode::ValidationFailed));
+            };
+            let page = status_page(req, auth, student_id, status_dialog_of(&dialog, input, errors), problem).await?;
+            Ok::<Response, Problem>(no_store(render(status, &page, &HeaderMap::new())?))
+        }
+    };
+    match outcome {
+        StatusOutcome::Changed(_) => {
+            if headers.contains_key("hx-request") {
+                // The htmx answer: the header and, out of band, the guardians panel.
+                let loaded = crate::students::load(&req, student_id).await.map_err(|e| auth.internal(e))?.map_err(|e| refusal(&auth, e))?;
+                let fmt = SchoolFormat::new(&req.actor.school, tr);
+                let header = header_view(tr, &req.actor, &loaded);
+                let guardians = guardians_view(tr, &loaded, String::new(), &req.actor.school.phone_region, &RowContext { actor: &req.actor, fmt: &fmt, scheduled: &[] });
+                let response = render(StatusCode::OK, &StatusFragment { tr, header, guardians }, &headers)?;
+                req.commit().await.map_err(|e| auth.internal(e))?;
+                return Ok(no_store(response));
+            }
+            let actor = req.actor.clone();
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            Ok(see_other(&format!("{}?notice=status-changed", record_path(&actor, student_id))))
+        }
+        StatusOutcome::NotFound => Err(auth.problem(ProblemCode::NotFound)),
+        StatusOutcome::Invalid(errors) => refuse(FormErrors::from_errors(&errors, tr), None, StatusCode::UNPROCESSABLE_ENTITY).await,
+        StatusOutcome::Problem(code) => refuse(FormErrors::default(), Some(code_text(code, tr)), code.status()).await,
+    }
 }
 
 // ---------------------------------------------------------------------------------------------

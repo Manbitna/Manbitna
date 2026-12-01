@@ -1,10 +1,12 @@
-{# The guardians tab of the student record (feature 002 T039): the current guardians in contact
+{# The guardians tab of the student record (feature 002 T039, T097): the current guardians in contact
    priority order, each with the relationship and, for the office, the three link flags as a word
-   and a mark (never colour alone) and the desk verification. For a caller the access policy gave
-   contact data (`contact_visibility`, in reach) a row also has the call action, a link to the
-   guardian's call sheet (`_call_sheet.html`, a bottom sheet): two taps to the `tel:` link, with the
-   name and relationship shown first. Without that grant no number, no email and no call markup is
-   emitted. Variables: `tr`, `guardians` (GuardiansView). #}
+   and a mark (never colour alone), the desk verification and the change already scheduled ("من 1
+   سبتمبر: الأم دافعة"). For a caller the access policy gave contact data (`contact_visibility`, in
+   reach) a row also has the call action, a link to the guardian's call sheet (`_call_sheet.html`, a
+   bottom sheet): two taps to the `tel:` link, with the name and relationship shown first. Without
+   that grant no number, no email and no call markup is emitted. The office has, per row, the up and
+   down buttons of the contact order and the change and end dialogs (`_link_change_dialog.html`,
+   `_link_end_dialog.html`). Variables: `tr`, `guardians` (GuardiansView). #}
 {% import "components/feedback.html" as fb %}
 {% if guardians.rows.is_empty() %}
 {{ fb::empty(tr.t("guardians-empty")) }}
@@ -14,7 +16,7 @@
   <li class="guardian-row" id="guardian-{{ g.id }}" data-guardian="{{ g.id }}">
     <span class="guardian-priority" role="img" aria-label="{{ g.priority_label }}">{{ g.priority }}</span>
     <div class="guardian-row-main">
-      <div class="guardian-row-name">{{ g.name }}</div>
+      <div class="guardian-row-name">{% if !g.record_href.is_empty() %}<a class="link" href="{{ g.record_href }}">{{ g.name }}</a>{% else %}{{ g.name }}{% endif %}</div>
       <div class="guardian-row-detail">
         <span>{{ g.relationship }}</span>
         {% if guardians.show_verified %}<span class="verified-chip" data-verified="{{ g.verified }}">{% if g.verified %}<svg class="icon verified-chip-icon" aria-hidden="true"><use href="#i-check"/></svg>{% endif %}{{ g.verified_label }}</span>{% endif %}
@@ -25,13 +27,30 @@
         {% for f in g.flags %}<li class="guardian-flag" data-on="{{ f.on }}"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-{% if f.on %}check{% else %}x{% endif %}"/></svg> {{ f.label }}: {{ f.word }}</li>{% endfor %}
       </ul>
       {% endif %}
+      {% if !g.scheduled.is_empty() %}<div class="guardian-row-detail scheduled-change" data-testid="scheduled-change">{{ g.scheduled }}</div>{% endif %}
       {% if g.no_number %}<div class="guardian-row-detail">{{ tr.t("call-no-number") }}</div>{% endif %}
+      {% if g.change.is_some() || g.end.is_some() %}
+      <div class="guardian-row-actions">
+        {% if let Some(f) = g.change %}{{ fb::dialog_open(f.dialog_id, tr.t("links-change-action"), "quiet") }}{% endif %}
+        {% if let Some(f) = g.end %}{{ fb::dialog_open(f.dialog_id, tr.t("links-end-action"), "quiet") }}{% endif %}
+      </div>
+      {% endif %}
     </div>
+    {% if g.up.is_some() || g.down.is_some() %}
+    <div class="guardian-row-order">
+      {% if let Some(m) = g.up %}<form method="post" action="{{ m.action }}">{% for id in m.ids %}<input type="hidden" name="guardian_id" value="{{ id }}">{% endfor %}<button class="icon-btn" type="submit" aria-label="{{ m.label }}" data-testid="move-up"><svg class="icon icon-md" aria-hidden="true"><use href="#i-chevron-up"/></svg></button></form>{% endif %}
+      {% if let Some(m) = g.down %}<form method="post" action="{{ m.action }}">{% for id in m.ids %}<input type="hidden" name="guardian_id" value="{{ id }}">{% endfor %}<button class="icon-btn" type="submit" aria-label="{{ m.label }}" data-testid="move-down"><svg class="icon icon-md" aria-hidden="true"><use href="#i-chevron-down"/></svg></button></form>{% endif %}
+    </div>
+    {% endif %}
     {% if let Some(c) = g.call %}<a class="btn" data-variant="secondary" href="#{{ c.id }}" data-call-open="{{ c.id }}" aria-label="{{ c.open_aria }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-phone"/></svg><span class="btn-label">{{ c.call_label }}</span></a>{% endif %}
   </li>
   {% endfor %}
 </ul>
 {% for g in guardians.rows %}{% if let Some(c) = g.call %}{% include "students/_call_sheet.html" %}{% endif %}{% endfor %}
+{% for g in guardians.rows %}
+{% if let Some(f) = g.change %}{% include "students/_link_change_dialog.html" %}{% endif %}
+{% if let Some(f) = g.end %}{% include "students/_link_end_dialog.html" %}{% endif %}
+{% endfor %}
 {% endif %}
 {% if !guardians.add_href.is_empty() %}
 <p><a class="btn" data-variant="secondary" href="{{ guardians.add_href }}">{{ tr.t("guardians-add-action") }}</a></p>

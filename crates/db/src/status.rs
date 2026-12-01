@@ -5,10 +5,12 @@
 //! `student_status_changes` (actor, effective date, mandatory reason) and updates `students.status`
 //! and `status_since` in the same transaction, so the stored status is always the status today. A
 //! mistaken change is corrected by a new row, never by an edit. Ending a student's group
-//! enrolments on a withdrawal is feature 003's, through `domain::ports::EnrolmentPort`, called by
-//! the endpoint (T110) in the same transaction; this module writes no membership.
+//! enrolments on a withdrawal is feature 003's, through `domain::ports::EnrolmentPort`: the port the
+//! caller hands in is called in this transaction, after the status row and before the audit event, so
+//! the memberships end or the whole change rolls back. This module writes no membership.
 
 use chrono::NaiveDate;
+use domain::ports::{EnrolmentPort, PortError};
 use domain::students::{self, StatusError, StudentStatus};
 use serde_json::{Value, json};
 use tokio_postgres::GenericClient;
@@ -29,6 +31,8 @@ pub enum StatusFailure {
     Rule(StatusError),
     /// The reason is shorter than 3 characters.
     ReasonRequired,
+    /// The enrolment port failed: the transaction is unusable and the request answers an internal error.
+    Port(PortError),
     Db(Error),
 }
 
@@ -56,10 +60,12 @@ pub struct StatusChanged {
 /// Moves a student along the state diagram, in the request's transaction. `today` is the
 /// school-local date: a change may not be dated after it, nor before the previous change.
 /// Activating (an applicant, or re-enrolling) needs a current guardian link unless the student is
-/// an adult learner.
+/// an adult learner. Moving to an archived status (withdrawn or graduated) ends the student's open
+/// group enrolments through `enrolments`, in this transaction (research R9).
 #[allow(clippy::too_many_arguments)]
 pub async fn change_status(
     tx: &impl GenericClient,
+    enrolments: &impl EnrolmentPort,
     actor: &Actor,
     request_id: Uuid,
     student_id: Uuid,
@@ -117,6 +123,9 @@ pub async fn change_status(
         &[(&student_id, Type::UUID), (&to_text, Type::TEXT), (&effective_on, Type::DATE)],
     )
     .await?;
+    if to.is_archived() {
+        enrolments.end_enrolments_for_student(student_id, effective_on, reason).await.map_err(StatusFailure::Port)?;
+    }
     audit(
         tx,
         actor,

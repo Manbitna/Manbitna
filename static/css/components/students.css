@@ -87,7 +87,7 @@
 
 .guardian-row {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto 1fr auto auto;
   align-items: center;
   column-gap: var(--mb-space-3);
   min-block-size: var(--mb-target);
@@ -276,4 +276,131 @@ dialog.sheet:not([open]):target {
 
 .student-header-meta {
   padding-inline: var(--mb-gutter);
+}
+
+/* ---- Links over time, status, history and duplicates (feature 002 US4 and US5) ---- */
+.student-header-block {
+  display: grid;
+  gap: var(--mb-space-2);
+  padding-block-end: var(--mb-space-2);
+}
+
+.student-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2);
+  padding-inline: var(--mb-gutter);
+}
+
+/* The change already scheduled for a link ("من 1 سبتمبر: الأم دافعة"): a line of its own. */
+.scheduled-change {
+  color: var(--mb-fg);
+  font-weight: var(--mb-body-strong-weight);
+}
+
+.guardian-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-1);
+  margin-block-start: var(--mb-space-1);
+}
+
+/* Up and down buttons of the contact order: two small forms stacked. */
+.guardian-row-order {
+  display: grid;
+  gap: var(--mb-space-1);
+}
+
+.guardian-row-order form {
+  margin: 0;
+}
+
+/* The fields of the change, end and status dialogs and pages. */
+.link-fields,
+.status-fields {
+  display: grid;
+  gap: var(--mb-space-3);
+}
+
+.dialog-reason-input {
+  inline-size: 100%;
+  min-block-size: 5rem;
+}
+
+/* A form that opens in place on the guardian record (number, desk verification, correction). */
+.record-form {
+  display: grid;
+  gap: var(--mb-space-3);
+}
+
+.record-form > summary {
+  display: inline-flex;
+  inline-size: fit-content;
+  cursor: pointer;
+  list-style: none;
+}
+
+.record-form > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The history: one line per event, newest first, with who and why in secondary text. */
+.history-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-item {
+  display: grid;
+  gap: var(--mb-space-1);
+  padding-block: var(--mb-space-3);
+  padding-inline: var(--mb-space-4);
+  border-block-end: var(--mb-hair) solid var(--mb-line);
+  overflow-wrap: anywhere;
+}
+
+.history-item:last-child {
+  border-block-end: 0;
+}
+
+.history-text {
+  color: var(--mb-fg);
+}
+
+.history-meta {
+  color: var(--mb-fg2);
+  font-size: var(--mb-small-size);
+  line-height: var(--mb-small-line);
+}
+
+/* Duplicate review: two records side by side on a wide screen, stacked on a phone. */
+.duplicate-pair {
+  padding-block: var(--mb-space-4);
+  padding-inline: var(--mb-space-4);
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-control);
+}
+
+.duplicate-sides {
+  display: grid;
+  gap: var(--mb-space-4);
+}
+
+.duplicate-side {
+  min-inline-size: 0;
+}
+
+.duplicate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2);
+}
+
+@media (min-width: 600px) {
+  .duplicate-sides {
+    grid-template-columns: 1fr 1fr;
+  }
 }

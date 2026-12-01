@@ -12,7 +12,7 @@ use arch_tests::{repo_root, scan_except};
 /// Where `sex` may appear: the definition of the column, the rules and the queries of the student
 /// form, the pages and endpoints of the student form, the fixtures and the tests. 003's group
 /// filter adds its own file here.
-const ALLOWED: [&str; 14] = [
+const ALLOWED: [&str; 16] = [
     "migrations/",
     "crates/domain/src/students.rs",
     "crates/db/src/students.rs",
@@ -34,6 +34,10 @@ const ALLOWED: [&str; 14] = [
     // `ChildProfile.sex` of the family API: the linked guardian and the student read it (openapi
     // ChildProfile; the matrix gives sex to guardian and student, never to a teacher or finance).
     "crates/app/src/api/family.rs",
+    // The history sentences and the effect line of a scheduled link change word the student's status
+    // and relationship by the student's sex (002 US4 and US5, FR-002): no filter, sort or column.
+    "crates/app/src/lifecycle.rs",
+    "crates/app/src/links.rs",
 ];
 
 /// A line that names the `sex` column or a type or field called `Sex`/`sex`: the word on its own,

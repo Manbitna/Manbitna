@@ -196,6 +196,9 @@ async fn index(
     if can_enrol {
         actions.push(HeaderAction { icon: "user-plus".into(), label: tr.t("students-new-title"), href: format!("{action}/new") });
     }
+    if office {
+        actions.push(HeaderAction { icon: "users".into(), label: tr.t("duplicates-title"), href: format!("{action}/duplicates") });
+    }
     let statuses = vec![
         Choice::new("current", tr.t("students-filter-current")),
         Choice::new("archived", tr.t("students-filter-archived")),
