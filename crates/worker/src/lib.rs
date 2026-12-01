@@ -24,6 +24,7 @@ use worker::{Context, Env, HttpRequest, MessageBatch, ScheduleContext, Scheduled
 
 mod adapters;
 mod consumer;
+mod limits;
 mod runtime;
 pub mod schedule;
 

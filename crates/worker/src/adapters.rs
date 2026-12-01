@@ -1,5 +1,5 @@
 //! Adapters from the `app` ports to Cloudflare bindings: `fetch` for the email provider, the
-//! `EMAIL_QUEUE` producer, the `LOGOS` R2 bucket and the `CODE_LIMITER` rate limit.
+//! `EMAIL_QUEUE` producer and the `LOGOS` R2 bucket (the `CODE_LIMITER` rate limit is in `limits`).
 //!
 //! The SDK's JavaScript-backed futures are not `Send`; the ports are, because the `app` crate is
 //! shared with native code. A Workers isolate runs one thread, so each adapter wraps its future in
@@ -7,7 +7,7 @@
 
 use app::http::BoxFuture;
 use app::mail::{EmailQueue, HttpClient, HttpReply, QueueError, QueuedInvitation};
-use app::services::{LogoStore, RateLimiter, StoreError, StoredObject};
+use app::services::{LogoStore, StoreError, StoredObject};
 use worker::send::{SendFuture, SendWrapper};
 use worker::wasm_bindgen::JsValue;
 use worker::{
@@ -150,31 +150,6 @@ impl LogoStore for R2Logos {
     fn delete<'a>(&'a self, key: &'a str) -> BoxFuture<'a, Result<(), StoreError>> {
         Box::pin(SendFuture::new(async move {
             self.0.0.delete(key).await.map_err(store_error)
-        }))
-    }
-}
-
-// ---------------------------------------------------------------------------------------------
-// Rate limit: CODE_LIMITER
-
-/// `RateLimiter` over the `CODE_LIMITER` binding. A failure of the binding allows the request:
-/// the per-email limit in the database still applies (research R4).
-pub struct BindingLimiter(SendWrapper<worker::RateLimiter>);
-
-impl BindingLimiter {
-    pub fn new(limiter: worker::RateLimiter) -> Self {
-        BindingLimiter(SendWrapper(limiter))
-    }
-}
-
-impl RateLimiter for BindingLimiter {
-    fn allow<'a>(&'a self, key: &'a str) -> BoxFuture<'a, bool> {
-        Box::pin(SendFuture::new(async move {
-            self.0
-                .0
-                .limit(key.to_string())
-                .await
-                .map_or(true, |outcome| outcome.success)
         }))
     }
 }

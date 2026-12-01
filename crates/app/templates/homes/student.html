@@ -1,0 +1,17 @@
+{% extends "layouts/app.html" %}
+{# Student home (feature 001 T060, FR-016, US3): the student's own record, then today's classes,
+   notices and the student's own attendance (their empty states until 003 to 005 fill them). Nothing
+   about another student is ever on this page. Components #21 page header, #23 section header, #30
+   details list, #37 empty state. #}
+{% import "components/navigation.html" as nav %}
+{% import "components/content.html" as content %}
+{% block page %}
+{{ nav::page_header(title, actions, "", "", "", true) }}
+{% if !details.is_empty() %}
+<section class="home-section" data-section="my_record" aria-label="{{ record_title }}">
+  {{ content::section_header(record_title, "", "", "") }}
+  {{ content::details(details) }}
+</section>
+{% endif %}
+{% include "homes/_sections.html" %}
+{% endblock %}

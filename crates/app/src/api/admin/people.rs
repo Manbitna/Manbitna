@@ -117,6 +117,8 @@ async fn list(
         q: query.get("q").cloned(),
         role: query.get("role").and_then(|r| Role::parse(r)),
         status: query.get("status").filter(|s| ["invited", "active", "ended"].contains(&s.as_str())).cloned(),
+        // `show=staff|guardians|students|all`; without it, everyone (the contract's default).
+        audience: query.get("show").and_then(|s| db::persons::Audience::parse(s)).unwrap_or_default(),
         limit: PAGE_SIZE + 1,
         offset,
     };

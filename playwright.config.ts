@@ -26,7 +26,9 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     // With DATABASE_URL_OWNER the devserver makes a fresh, seeded database for the run (the auth
     // suites need one); without it the design suite still runs and the auth suites skip.
-    env: process.env.DATABASE_URL_OWNER ? { MANBITNA_FRESH_DATABASE: '1' } : {},
+    // The suites ask for codes from one address, so the devserver's per-IP limit (10 a minute by
+    // default, like the Worker binding) is off here; crates/app/tests/us1.rs covers the limit.
+    env: process.env.DATABASE_URL_OWNER ? { MANBITNA_FRESH_DATABASE: '1', MANBITNA_CODE_LIMIT: '0' } : { MANBITNA_CODE_LIMIT: '0' },
     timeout: 600_000,
   },
   projects: [

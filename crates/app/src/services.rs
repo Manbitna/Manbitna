@@ -139,7 +139,53 @@ impl LogoStore for MemoryLogoStore {
     }
 }
 
-/// A limiter that always allows (devserver).
+/// A fixed-window limiter kept in memory: the devserver's stand-in for the Worker's `CODE_LIMITER`
+/// binding (feature 001 T083). At most `limit` requests per key in each window of `period_ms`; the
+/// window of a key starts at its first request. Keys are client addresses, so the map is pruned of
+/// windows that have ended each time a new key is seen. The clock is injected, because `std::time`
+/// has none on `wasm32-unknown-unknown` and tests need to move it.
+#[derive(Clone)]
+pub struct MemoryRateLimiter {
+    limit: u32,
+    period_ms: u64,
+    now_ms: fn() -> u64,
+    windows: Arc<Mutex<HashMap<String, (u64, u32)>>>,
+}
+
+impl MemoryRateLimiter {
+    pub fn new(limit: u32, period_ms: u64, now_ms: fn() -> u64) -> Self {
+        MemoryRateLimiter { limit, period_ms, now_ms, windows: Arc::default() }
+    }
+
+    fn admit(&self, key: &str) -> bool {
+        let now = (self.now_ms)();
+        let Ok(mut windows) = self.windows.lock() else {
+            // A poisoned lock must not lock everybody out: the per-email limit in the database
+            // still applies (research R4), like a failure of the real binding.
+            return true;
+        };
+        if !windows.contains_key(key) {
+            windows.retain(|_, (start, _)| now.saturating_sub(*start) < self.period_ms);
+        }
+        let entry = windows.entry(key.to_string()).or_insert((now, 0));
+        if now.saturating_sub(entry.0) >= self.period_ms {
+            *entry = (now, 0);
+        }
+        if entry.1 >= self.limit {
+            return false;
+        }
+        entry.1 += 1;
+        true
+    }
+}
+
+impl RateLimiter for MemoryRateLimiter {
+    fn allow<'a>(&'a self, key: &'a str) -> BoxFuture<'a, bool> {
+        Box::pin(async move { self.admit(key) })
+    }
+}
+
+/// A limiter that always allows (tests, and the devserver when `MANBITNA_CODE_LIMIT=0`).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Unlimited;
 
@@ -152,6 +198,28 @@ impl RateLimiter for Unlimited {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static CLOCK: AtomicU64 = AtomicU64::new(0);
+    fn clock() -> u64 {
+        CLOCK.load(Ordering::SeqCst)
+    }
+
+    #[test]
+    fn the_memory_limiter_allows_a_limit_per_key_and_window() {
+        CLOCK.store(1_000, Ordering::SeqCst);
+        let limiter = MemoryRateLimiter::new(2, 60_000, clock);
+        assert!(limiter.admit("code:a"));
+        assert!(limiter.admit("code:a"));
+        assert!(!limiter.admit("code:a"), "the third request in the window is refused");
+        assert!(limiter.admit("code:b"), "another client has its own window");
+        CLOCK.store(61_000, Ordering::SeqCst);
+        assert!(limiter.admit("code:a"), "a new window starts after the period");
+        assert_eq!(limiter.windows.lock().unwrap().len(), 2);
+        CLOCK.store(200_000, Ordering::SeqCst);
+        assert!(limiter.admit("code:c"));
+        assert_eq!(limiter.windows.lock().unwrap().len(), 1, "ended windows are pruned");
+    }
 
     #[test]
     fn settings_never_print_the_pepper() {

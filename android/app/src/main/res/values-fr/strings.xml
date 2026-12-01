@@ -125,6 +125,8 @@
     <string name="empty_child_notices">Aucun avis.</string>
     <string name="section_child_statement">Relevé de compte</string>
     <string name="empty_child_statement">Aucun mouvement dans le relevé.</string>
+    <string name="family_profile_title">Informations</string>
+    <string name="student_record_title">Mon dossier</string>
     <string name="section_due_instalments">Échéances à payer</string>
     <string name="empty_due_instalments">Aucune échéance à payer.</string>
     <string name="section_receipts">Reçus</string>
@@ -188,6 +190,14 @@
     <string name="person_form_title">Nouvelle personne</string>
     <string name="person_created">La personne a été ajoutée.</string>
     <string name="person_email_needed_hint">Ajoutez une adresse e-mail pour que la personne puisse créer un compte.</string>
+    <string name="person_option_no_email">sans adresse e-mail</string>
+    <string name="person_pick_search_label">Rechercher la personne à inviter</string>
+    <string name="person_pick_more">D\'autres personnes correspondent. Précisez la recherche.</string>
+    <string name="people_filter_label">Afficher</string>
+    <string name="people_filter_staff">Personnel</string>
+    <string name="people_filter_guardians">Responsables</string>
+    <string name="people_filter_students">Élèves</string>
+    <string name="people_filter_all">Tout le monde</string>
     <string name="invitations_title">Invitations</string>
     <string name="invitations_empty">Aucune invitation.</string>
     <string name="invite_form_title">Inviter une personne</string>

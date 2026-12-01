@@ -99,3 +99,15 @@
   margin: 0;
   padding: 0;
 }
+
+/* ---- People filter and the invitation form's person picker ---- */
+.people-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2);
+}
+
+.picker {
+  border-block-end: var(--mb-hair) solid var(--mb-line);
+  padding-block-end: var(--mb-space-4);
+}

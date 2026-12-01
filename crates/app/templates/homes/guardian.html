@@ -1,0 +1,21 @@
+{% extends "layouts/app.html" %}
+{# Guardian home (feature 001 T060, FR-015, US3): the child chooser. Only the children the guardian
+   is linked to today are listed (the access policy decided, never a shared surname or phone); with
+   none, the Arabic empty state tells them to contact the office. Components #21 page header, #23
+   section header, #22 list row, #37 empty state. #}
+{% import "components/navigation.html" as nav %}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+{% block page %}
+{{ nav::page_header(title, actions, "", "", "", true) }}
+<section class="home-section" data-section="children" aria-label="{{ children_title }}">
+  {{ content::section_header(children_title, "", "", "") }}
+  {% if children.is_empty() %}
+  {{ fb::empty(empty, "", "", "", "users") }}
+  {% else %}
+  <ul class="rows">
+    {% for c in children %}{{ content::row(c.name, c.secondary, c.href, "", c.name, "", "neutral", c.status, true) }}{% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endblock %}

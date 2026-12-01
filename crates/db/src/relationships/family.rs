@@ -104,6 +104,8 @@ pub struct LinkedChild {
     pub name_latin: Option<String>,
     /// `applicant`, `enrolled`, `withdrawn` or `graduated`: a withdrawn child is shown as such.
     pub status: String,
+    /// The child's sex: the words of a status and a relationship agree with it (FR-002).
+    pub sex: domain::students::Sex,
     pub relationship: String,
     /// The current link's `is_payer`.
     pub is_payer: bool,
@@ -113,7 +115,7 @@ pub struct LinkedChild {
 /// child's name. Archived students are included: the guardian still reaches their history.
 pub async fn guardian_children(tx: &impl GenericClient, person_id: Uuid, on: NaiveDate) -> Result<Vec<LinkedChild>> {
     let sql = format!(
-        "SELECT s.id, p.name_ar, p.name_latin, s.status::text, l.relationship::text, l.is_payer \
+        "SELECT s.id, p.name_ar, p.name_latin, s.status::text, l.relationship::text, l.is_payer, s.sex::text \
            FROM public.guardian_links l \
            JOIN public.guardians g ON g.school_id = l.school_id AND g.id = l.guardian_id \
            JOIN public.students s ON s.school_id = l.school_id AND s.id = l.student_id \
@@ -132,6 +134,10 @@ pub async fn guardian_children(tx: &impl GenericClient, person_id: Uuid, on: Nai
                 status: r.try_get(3)?,
                 relationship: r.try_get(4)?,
                 is_payer: r.try_get(5)?,
+                sex: {
+                    let text: String = r.try_get(6)?;
+                    domain::students::Sex::parse(&text).ok_or_else(|| crate::Error::Data(format!("unknown sex `{text}`")))?
+                },
             })
         })
         .collect()
@@ -278,4 +284,19 @@ pub async fn payers_of(tx: &impl GenericClient, student_id: Uuid, on: NaiveDate)
         }
     }
     Ok(people)
+}
+
+/// The student record that belongs to a person, for a student's own home (feature 001 T060). The
+/// caller still asks the policy (`student_owns_record`) before it shows anything. `None` for a
+/// person who has no student record in the school.
+pub async fn student_of_person(tx: &impl GenericClient, person_id: Uuid) -> Result<Option<Uuid>> {
+    let rows = tx
+        .query_typed(
+            "SELECT s.id FROM public.students s \
+              WHERE s.school_id = (SELECT app.current_school_id()) AND s.person_id = $1 \
+              ORDER BY s.created_at, s.id LIMIT 1",
+            &[(&person_id, Type::UUID)],
+        )
+        .await?;
+    rows.first().map(|r| r.try_get(0)).transpose().map_err(Into::into)
 }

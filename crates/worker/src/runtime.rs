@@ -15,7 +15,8 @@ use db::tokio_postgres::{self, Client, NoTls};
 use worker::send::SendFuture;
 use worker::{Env, Hyperdrive};
 
-use crate::adapters::{BindingLimiter, FetchClient, QueueProducer, R2Logos};
+use crate::adapters::{FetchClient, QueueProducer, R2Logos};
+use crate::limits::BindingLimiter;
 
 /// Unix milliseconds from the platform clock (`Date.now()`).
 pub fn now_ms() -> u64 {

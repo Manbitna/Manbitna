@@ -22,6 +22,7 @@ pub mod areas;
 pub mod admin;
 pub mod auth;
 pub mod context;
+pub mod family;
 pub mod home;
 pub mod invitations;
 pub mod office;
@@ -35,6 +36,7 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .merge(auth::routes())
         .merge(context::routes())
+        .merge(family::routes())
         .merge(account::routes())
         .merge(areas::routes())
         .merge(invitations::routes())

@@ -34,6 +34,7 @@ pub mod api;
 pub mod assets;
 pub mod auth;
 pub mod code;
+pub mod family;
 pub mod forms;
 pub mod grants;
 pub mod homes;

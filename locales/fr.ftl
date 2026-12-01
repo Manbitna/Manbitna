@@ -164,6 +164,8 @@ section-child-notices = Avis
 empty-child-notices = Aucun avis.
 section-child-statement = Relevé de compte
 empty-child-statement = Aucun mouvement dans le relevé.
+family-profile-title = Informations
+student-record-title = Mon dossier
 
 section-due-instalments = Échéances à payer
 empty-due-instalments = Aucune échéance à payer.
@@ -244,6 +246,14 @@ people-add = Ajouter une personne
 person-form-title = Nouvelle personne
 person-created = La personne a été ajoutée.
 person-email-needed-hint = Ajoutez une adresse e-mail pour que la personne puisse créer un compte.
+person-option-no-email = sans adresse e-mail
+person-pick-search-label = Rechercher la personne à inviter
+person-pick-more = D'autres personnes correspondent. Précisez la recherche.
+people-filter-label = Afficher
+people-filter-staff = Personnel
+people-filter-guardians = Responsables
+people-filter-students = Élèves
+people-filter-all = Tout le monde
 
 ## Administration: invitations
 

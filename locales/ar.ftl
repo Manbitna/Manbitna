@@ -180,6 +180,8 @@ section-child-notices = الإشعارات
 empty-child-notices = لا توجد إشعارات.
 section-child-statement = كشف الحساب
 empty-child-statement = لا توجد حركات في كشف الحساب.
+family-profile-title = البيانات
+student-record-title = سجلّي
 
 section-due-instalments = الأقساط المستحقة
 empty-due-instalments = لا توجد أقساط مستحقة.
@@ -264,6 +266,14 @@ people-add = إضافة شخص
 person-form-title = شخص جديد
 person-created = تمت إضافة الشخص.
 person-email-needed-hint = أضف بريدًا إلكترونيًا ليتمكّن الشخص من إنشاء حساب.
+person-option-no-email = بلا بريد إلكتروني
+person-pick-search-label = ابحث عن الشخص المراد دعوته
+person-pick-more = يوجد أشخاص آخرون مطابقون. حدّد البحث أكثر.
+people-filter-label = عرض
+people-filter-staff = الموظفون
+people-filter-guardians = أولياء الأمور
+people-filter-students = الطلاب
+people-filter-all = الجميع
 
 ## Administration: invitations
 

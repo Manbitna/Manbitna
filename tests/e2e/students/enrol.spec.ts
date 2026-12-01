@@ -158,9 +158,6 @@ test('the submit works without JavaScript', async ({ browser, baseURL }, info) =
 async function axeViolations(page: Page) {
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-    // The school header of 001's shell (009 #16) names its button differently from its visible text:
-    // a finding about the shared header, reported to 001, not about these pages.
-    .disableRules(['label-content-name-mismatch'])
     .analyze();
   return results.violations.map((v) => `${v.id} (${v.impact}): ${v.help}\n   ` + v.nodes.slice(0, 6).map((n) => n.target.join(' ')).join('\n   '));
 }

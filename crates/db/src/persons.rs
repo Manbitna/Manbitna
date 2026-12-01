@@ -229,9 +229,51 @@ impl PersonEntry {
     }
 }
 
+/// Which people a list is about. A school of 002 has hundreds of students and guardians among its
+/// persons; the staff screens default to [`Audience::Staff`] so that they are not drowned by them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Audience {
+    /// Everyone not archived.
+    #[default]
+    All,
+    /// People who hold (or held) a director, administrator, teacher or finance officer membership,
+    /// and people with no account yet who are neither a student nor a guardian (the person just
+    /// added, waiting for an invitation).
+    Staff,
+    /// People who are a guardian (a guardian record or a guardian membership).
+    Guardians,
+    /// People who are a student (a student record or a student membership).
+    Students,
+}
+
+impl Audience {
+    /// The value of the `show` query parameter and of the SQL below.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Audience::All => "all",
+            Audience::Staff => "staff",
+            Audience::Guardians => "guardians",
+            Audience::Students => "students",
+        }
+    }
+
+    pub fn parse(text: &str) -> Option<Audience> {
+        match text {
+            "all" => Some(Audience::All),
+            "staff" => Some(Audience::Staff),
+            "guardians" => Some(Audience::Guardians),
+            "students" => Some(Audience::Students),
+            _ => None,
+        }
+    }
+
+    pub const ALL: [Audience; 4] = [Audience::Staff, Audience::Guardians, Audience::Students, Audience::All];
+}
+
 /// What to list.
 #[derive(Clone, Debug, Default)]
 pub struct PeopleQuery {
+    pub audience: Audience,
     /// Free text: matches Arabic names with or without diacritics, Latin names and emails.
     pub q: Option<String>,
     pub role: Option<Role>,
@@ -266,6 +308,7 @@ pub async fn list_people(tx: &impl GenericClient, query: &PeopleQuery) -> Result
     let pattern = query.q.as_deref().and_then(search_pattern);
     let role = query.role.map(Role::as_str);
     let status = query.status.as_deref();
+    let audience = query.audience.as_str();
     let rows = tx
         .query_typed(
             &format!(
@@ -276,6 +319,20 @@ pub async fn list_people(tx: &impl GenericClient, query: &PeopleQuery) -> Result
                           WHERE m.school_id = p.school_id AND m.person_id = p.id AND m.role = $2::text::role)) \
                     AND ($3::text IS NULL OR EXISTS (SELECT 1 FROM memberships m \
                           WHERE m.school_id = p.school_id AND m.person_id = p.id AND m.status = $3::text::membership_status)) \
+                    AND CASE $6::text \
+                          WHEN 'staff' THEN \
+                            EXISTS (SELECT 1 FROM memberships m WHERE m.school_id = p.school_id AND m.person_id = p.id \
+                                     AND m.role::text IN ('director', 'administrator', 'teacher', 'finance_officer')) \
+                            OR (NOT EXISTS (SELECT 1 FROM memberships m WHERE m.school_id = p.school_id AND m.person_id = p.id) \
+                                AND NOT EXISTS (SELECT 1 FROM guardians g WHERE g.school_id = p.school_id AND g.person_id = p.id) \
+                                AND NOT EXISTS (SELECT 1 FROM students s WHERE s.school_id = p.school_id AND s.person_id = p.id)) \
+                          WHEN 'guardians' THEN \
+                            EXISTS (SELECT 1 FROM guardians g WHERE g.school_id = p.school_id AND g.person_id = p.id) \
+                            OR EXISTS (SELECT 1 FROM memberships m WHERE m.school_id = p.school_id AND m.person_id = p.id AND m.role::text = 'guardian') \
+                          WHEN 'students' THEN \
+                            EXISTS (SELECT 1 FROM students s WHERE s.school_id = p.school_id AND s.person_id = p.id) \
+                            OR EXISTS (SELECT 1 FROM memberships m WHERE m.school_id = p.school_id AND m.person_id = p.id AND m.role::text = 'student') \
+                          ELSE true END \
                   ORDER BY p.name_search, p.id LIMIT $4 OFFSET $5"
             ),
             &[
@@ -284,6 +341,7 @@ pub async fn list_people(tx: &impl GenericClient, query: &PeopleQuery) -> Result
                 (&status, Type::TEXT),
                 (&query.limit, Type::INT8),
                 (&query.offset, Type::INT8),
+                (&audience, Type::TEXT),
             ],
         )
         .await?;

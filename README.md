@@ -13,6 +13,50 @@ Work in this repository follows [GitHub Spec Kit](https://github.com/github/spec
 - [Constitution](.specify/memory/constitution.md): the project-wide rules every feature follows
 - [Technical direction](docs/Technical-Brainstorm.md): chosen stack, free-tier budget and main risks
 
+## Run it locally
+
+Rust (stable, with the `wasm32-unknown-unknown` target), Node 22 and a PostgreSQL 17 server are
+needed. Everything uses fictional data; no secret is in the repository.
+
+**1. Devserver (native, quickest).** `cargo run -p devserver` serves the app and `static/` on
+`http://localhost:8787` (`MANBITNA_PORT` moves it). Without a database only `/design` works. With a
+throwaway PostgreSQL server it makes a fresh, seeded database for each run and prints the invitation
+links; emails and sign-in codes print to the console and are listed at `/dev/outbox`:
+
+```bash
+DATABASE_URL_OWNER=postgres://postgres@localhost:5432/postgres MANBITNA_FRESH_DATABASE=1 \
+  cargo run -p devserver
+```
+
+Sign-in codes are limited per client address in memory (`MANBITNA_CODE_LIMIT`, default 10 a minute,
+`0` for none).
+
+**2. Migrations and seed, on a database you keep.** Create a database, run the migrations as its
+owner, load the fixture schools (two schools, their people, the 002 families), then point the app
+role at it:
+
+```bash
+export DATABASE_URL_OWNER=postgres://manbitna_owner@localhost/manbitna
+cargo run -p migrate -- up        # `migrate status` lists what is applied
+cargo run -p seed -- fixtures     # fictional schools, staff, students and guardians
+DATABASE_URL_APP=postgres://manbitna_app@localhost/manbitna cargo run -p devserver
+```
+
+**3. As a Worker.** Copy `.dev.vars.example` to `.dev.vars`, then run
+`npx wrangler dev --config wrangler.dev.jsonc`; it builds the Worker (`worker-build --dev`) and uses
+Hyperdrive against the local database named in that file (`manbitna_dev`, role `manbitna_app`; create it with the two steps above) and the rate-limit binding `CODE_LIMITER`. The CI crates must
+also compile for Workers: `cargo build -p app -p design -p db -p domain -p arabic -p i18n -p worker@0.1.0 --target wasm32-unknown-unknown`.
+
+**Checks.** `MANBITNA_REQUIRE_DB=1 DATABASE_URL_OWNER=… cargo test --workspace`; `cargo clippy
+--workspace --all-targets`; `cargo run -p tokens -- verify`; `cargo run -p brand -- check`;
+`cargo run -p i18n-export -- --check`; `npx stylelint "static/css/**/*.css"`; and the end-to-end suite
+`npm ci && npx playwright install chromium && npx playwright test --trace off` (it starts the
+devserver; with `DATABASE_URL_OWNER` set the signed-in suites run too, `MANBITNA_PORT` picks the port).
+
+**Infrastructure** (Neon, Cloudflare, GitHub settings, deploys) is code in `infra/` and is applied
+from CI; the flow and the runbooks are in [infra/README.md](infra/README.md). Never change a
+provider's console by hand.
+
 ## Product brief (background)
 
 - [Editable product specification](docs/Manbitna-Product-Spec.md)

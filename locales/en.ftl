@@ -164,6 +164,8 @@ section-child-notices = Notices
 empty-child-notices = No notices.
 section-child-statement = Statement
 empty-child-statement = No entries in the statement.
+family-profile-title = Details
+student-record-title = My record
 
 section-due-instalments = Instalments due
 empty-due-instalments = No instalments due.
@@ -244,6 +246,14 @@ people-add = Add a person
 person-form-title = New person
 person-created = The person was added.
 person-email-needed-hint = Add an email address so the person can create an account.
+person-option-no-email = no email address
+person-pick-search-label = Find the person to invite
+person-pick-more = More people match. Narrow the search.
+people-filter-label = Show
+people-filter-staff = Staff
+people-filter-guardians = Guardians
+people-filter-students = Students
+people-filter-all = Everyone
 
 ## Administration: invitations
 

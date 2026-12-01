@@ -6,7 +6,7 @@
 // only. Without DATABASE_URL_OWNER the suite skips, unless MANBITNA_REQUIRE_DB=1 (CI), which makes a
 // missing database a failure.
 import { test, expect, type APIRequestContext, type Cookie } from '@playwright/test';
-import { sessionCookies } from './support';
+import { pickPerson, sessionCookies } from './support';
 
 const haveDb = !!process.env.DATABASE_URL_OWNER;
 if (!haveDb && process.env.MANBITNA_REQUIRE_DB === '1') {
@@ -53,7 +53,7 @@ async function invite(page: import('@playwright/test').Page, request: APIRequest
   await page.fill('#email', email);
   await page.getByRole('button', { name: 'إضافة شخص' }).click();
   await expect(page.locator('.banner')).toContainText('تمت إضافة الشخص');
-  await page.locator('#person_id').selectOption({ label: name });
+  await pickPerson(page, name);
   await page.locator('#role').selectOption('teacher');
   await page.getByRole('button', { name: 'إرسال الدعوة' }).click();
   await expect(page.locator('.banner')).toContainText('أُرسلت الدعوة');

@@ -21,7 +21,7 @@ use axum::{Extension, Router};
 use chrono::NaiveDate;
 use db::context::{Actor, Request};
 use db::invitations::InvitationState;
-use db::persons::{PeopleQuery, PersonEntry, PersonMembership};
+use db::persons::{Audience, PeopleQuery, PersonEntry, PersonMembership};
 use domain::{Action, Permission, Role};
 use i18n::{Args, Translator};
 use uuid::Uuid;
@@ -41,9 +41,10 @@ use crate::ui::HeaderAction;
 use crate::ui_forms::{Choice, DateCfg};
 use crate::web::{no_store, render, see_other};
 
-/// A school of 002 has hundreds of students and guardians among its people; the invitation form lists
-/// the people of the page, so the page holds enough for a pilot school's staff to be on it.
-const PAGE_SIZE: i64 = 100;
+/// People per page of the list, and people in the invitation form's picker. A school of 002 has
+/// hundreds of students and guardians among its people, so both default to the staff and the picker
+/// searches by name instead of listing everyone.
+const PAGE_SIZE: i64 = 30;
 
 pub fn routes() -> Router<Config> {
     let base = "/s/{slug}/{role}/admin";
@@ -88,7 +89,32 @@ pub struct GrantChoice {
     pub checked: bool,
 }
 
+/// A link of the list's filter (staff, guardians, students, everyone).
+pub struct FilterLink {
+    pub label: String,
+    pub href: String,
+    pub current: bool,
+}
+
+/// The search of the invitation form's person picker: a plain GET form that reloads the page with
+/// the matching people in the select (no JavaScript needed).
+pub struct PickerForm {
+    pub action: String,
+    pub q: String,
+    pub search_label: String,
+    pub submit_label: String,
+    pub show_label: String,
+    pub shows: Vec<Choice>,
+    pub show: String,
+    /// The list's own search and filter, carried so that a picker search does not reset the list.
+    pub keep_q: String,
+    pub keep_show: String,
+    /// "More people match: narrow the search", or empty.
+    pub more_note: String,
+}
+
 pub struct InviteForm {
+    pub picker: PickerForm,
     pub people: Vec<Choice>,
     pub roles: Vec<Choice>,
     pub grants: Vec<GrantChoice>,
@@ -174,6 +200,9 @@ struct PeoplePage {
     search_label: String,
     clear_label: String,
     q: String,
+    filter_label: String,
+    show: String,
+    filters: Vec<FilterLink>,
     people: Vec<PersonView>,
     empty_text: String,
     next_href: Option<String>,
@@ -209,6 +238,11 @@ struct PeopleRows {
 #[derive(Default)]
 struct State_ {
     q: String,
+    /// The audience of the list; `None` is the staff.
+    show: Option<Audience>,
+    /// The picker's search text and audience (`None` is the staff).
+    pq: String,
+    pshow: Option<Audience>,
     offset: i64,
     notice: Option<&'static str>,
     problem: Option<String>,
@@ -433,8 +467,11 @@ async fn build(
     let _ = fragment_only;
     let actor = &req.actor;
     let tr = translator_for_actor(actor);
+    let show = state.show.unwrap_or(Audience::Staff);
+    let pshow = state.pshow.unwrap_or(Audience::Staff);
     let query = PeopleQuery {
         q: Some(state.q.clone()).filter(|q| !q.trim().is_empty()),
+        audience: show,
         limit: PAGE_SIZE + 1,
         offset: state.offset,
         ..PeopleQuery::default()
@@ -447,14 +484,43 @@ async fn build(
         .map_err(|e| auth.internal(e))?;
 
     let people: Vec<PersonView> = entries.iter().map(|p| person_view(actor, tr, p)).collect();
-    // Anyone with an email who could still be invited to something is offered in the form.
+    // The invitation form's picker: the people matching its own search (name, with or without
+    // diacritics, Latin name or email), staff first by default. The person already chosen stays in
+    // the list when a refused form is shown again.
+    let mut candidates = db::persons::list_people(
+        &req.tx,
+        &PeopleQuery {
+            q: Some(state.pq.clone()).filter(|q| !q.trim().is_empty()),
+            audience: pshow,
+            limit: PAGE_SIZE + 1,
+            ..PeopleQuery::default()
+        },
+    )
+    .await
+    .map_err(|e| auth.internal(e))?;
+    let more_candidates = candidates.len() as i64 > PAGE_SIZE;
+    candidates.truncate(PAGE_SIZE as usize);
+    if let Ok(chosen) = Uuid::parse_str(&state.invite.person_id)
+        && !candidates.iter().any(|p| p.person_id == chosen)
+        && let Some(person) = db::persons::get_person(&req.tx, chosen).await.map_err(|e| auth.internal(e))?
+    {
+        candidates.insert(0, person);
+    }
     let mut person_options = vec![Choice::new("", tr.t("action-choose"))];
-    person_options.extend(entries.iter().map(|p| {
-        Choice::new(
-            p.person_id.to_string(),
-            display_name(p.name_ar.as_deref(), p.name_latin.as_deref()),
-        )
+    person_options.extend(candidates.iter().map(|p| {
+        let name = display_name(p.name_ar.as_deref(), p.name_latin.as_deref());
+        // The office is told here that a person without an email cannot have an account yet (FR-008).
+        let label = if p.email.is_none() {
+            format!("{name} ({})", tr.t("person-option-no-email"))
+        } else {
+            name
+        };
+        Choice::new(p.person_id.to_string(), label)
     }));
+    let audience_choices = |current: Audience| -> Vec<Choice> {
+        let _ = current;
+        Audience::ALL.iter().map(|a| Choice::new(a.as_str(), tr.t(&format!("people-filter-{}", a.as_str())))).collect()
+    };
     let selected: Vec<&str> = state.invite.grants.iter().map(String::as_str).collect();
     let grants = Permission::ALL
         .iter()
@@ -470,13 +536,25 @@ async fn build(
         })
         .collect();
     let base = people_path(actor);
-    let next_href = has_more.then(|| {
-        let mut href = format!("{base}?cursor={}", state.offset + PAGE_SIZE);
+    let list_href = |show: Audience, cursor: i64| {
+        let mut href = format!("{base}?show={}", show.as_str());
+        if cursor > 0 {
+            href.push_str(&format!("&cursor={cursor}"));
+        }
         if !state.q.trim().is_empty() {
             href.push_str(&format!("&q={}", crate::forms::url_encode(&state.q)));
         }
         href
-    });
+    };
+    let next_href = has_more.then(|| list_href(show, state.offset + PAGE_SIZE));
+    let filters: Vec<FilterLink> = Audience::ALL
+        .iter()
+        .map(|a| FilterLink {
+            label: tr.t(&format!("people-filter-{}", a.as_str())),
+            href: list_href(*a, 0),
+            current: *a == show,
+        })
+        .collect();
     let page = PeoplePage {
         layout: layout_for_actor(actor, tr, tr.t("people-title")),
         tr,
@@ -501,6 +579,9 @@ async fn build(
         search_label: tr.t("people-search-label"),
         clear_label: tr.t("action-close"),
         q: state.q.clone(),
+        filter_label: tr.t("people-filter-label"),
+        show: show.as_str().to_string(),
+        filters,
         empty_text: tr.t("people-empty"),
         people,
         next_href,
@@ -512,6 +593,18 @@ async fn build(
         email_label: tr.t("field-email"),
         add_label: tr.t("people-add"),
         invite: InviteForm {
+            picker: PickerForm {
+                action: format!("{base}#invite-h"),
+                q: state.pq.clone(),
+                search_label: tr.t("person-pick-search-label"),
+                submit_label: tr.t("action-search"),
+                show_label: tr.t("people-filter-label"),
+                shows: audience_choices(pshow),
+                show: pshow.as_str().to_string(),
+                keep_q: state.q.clone(),
+                keep_show: show.as_str().to_string(),
+                more_note: if more_candidates { tr.t("person-pick-more") } else { String::new() },
+            },
             people: person_options,
             roles: Role::ALL.iter().map(|r| Choice::new(r.as_str(), tr.t(r.message_key()))).collect(),
             grants,
@@ -570,6 +663,9 @@ async fn list(
     allow(&auth, &req.actor, Action::ViewPeople)?;
     let state = State_ {
         q: query.get("q").cloned().unwrap_or_default(),
+        show: query.get("show").and_then(|s| Audience::parse(s)),
+        pq: query.get("pq").cloned().unwrap_or_default(),
+        pshow: query.get("pshow").and_then(|s| Audience::parse(s)),
         offset: query.get("cursor").and_then(|c| c.parse::<i64>().ok()).unwrap_or(0).max(0),
         notice: query.get("notice").and_then(|n| notice_key(n)),
         ..State_::default()

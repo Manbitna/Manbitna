@@ -3,7 +3,7 @@
 //! `GET /s/{slug}/{role}/` shows the sections of the person's active role, each with its Arabic
 //! empty state until features 002 to 007 fill it. The request starts with `app.begin_request`: a
 //! person who does not hold that role in that school gets the 403 page and nothing of the home is
-//! read (quickstart V3). Student and guardian homes belong to US3 and answer 404 until then.
+//! read (quickstart V3). The student and guardian homes are US3 and are built by `web::family`.
 
 use askama::Template;
 use axum::http::StatusCode;
@@ -117,6 +117,12 @@ home_page!(FinanceHome, "homes/finance_officer.html");
 async fn home(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let request = auth.begin(&mut conn).await?;
+    // The family homes ask the relationship policy for their data (feature 001 T060).
+    match request.actor.role {
+        Role::Guardian => return crate::web::family::guardian_home(&auth, request).await,
+        Role::Student => return crate::web::family::student_home(&auth, request).await,
+        _ => {}
+    }
     let actor = request.actor.clone();
     let memberships = db::context::my_memberships(&request.tx, &auth.token.hash())
         .await
@@ -167,8 +173,8 @@ async fn home(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Prob
             &FinanceHome { layout, tr, shell, title, actions, sections, areas, no_access },
             &headers,
         ),
-        // The student and guardian homes are US3 (T060).
-        Role::Student | Role::Guardian => Err(auth.problem(ProblemCode::NotFound)),
+        // Answered above by `web::family`.
+        Role::Student | Role::Guardian => Err(auth.problem(ProblemCode::Internal)),
     }?;
     Ok(no_store(response))
 }

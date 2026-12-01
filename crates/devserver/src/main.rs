@@ -14,7 +14,8 @@
 //! `Extension<app::services::Services>` is always present, with local stand-ins: emails print to
 //! this console (the dev mailer; invitations skip the queue and the daily quota), logos are files in
 //! a local directory (`target/devserver-logos/<port>`, emptied on a fresh database; `MANBITNA_LOGO_DIR`
-//! overrides it), and sign-in codes are not rate limited. `OTP_PEPPER` comes from the environment; without
+//! overrides it), and sign-in codes are limited per client address in memory (`MANBITNA_CODE_LIMIT`
+//! requests per minute, default 10, `0` for none). `OTP_PEPPER` comes from the environment; without
 //! it a random one lives for this run.
 //!
 //! `/dev/outbox` (devserver only, never in the app router) lists the emails the dev mailer has
@@ -42,7 +43,9 @@ use app::mail::{
     DevMailer, EmailQueue, InvitationSender, Mailer, QueueError, QueuedInvitation, Quota,
     render_invitation,
 };
-use app::services::{LogoStore, Services, Settings, StoreError, StoredObject, Unlimited};
+use app::services::{
+    LogoStore, MemoryRateLimiter, RateLimiter, Services, Settings, StoreError, StoredObject, Unlimited,
+};
 use base64::Engine as _;
 use tower_http::services::ServeDir;
 
@@ -202,6 +205,19 @@ fn logo_dir(root: &Path, port: &str) -> PathBuf {
     dir
 }
 
+/// The per-IP limit on sign-in code requests (feature 001 T083), in memory like the Worker's
+/// `CODE_LIMITER` binding: `MANBITNA_CODE_LIMIT` requests per client per minute, 10 by default (the
+/// binding of `wrangler.dev.jsonc`); `0` turns it off, which the end-to-end suites use because they
+/// all come from one address.
+fn code_limiter() -> Arc<dyn RateLimiter> {
+    let limit = std::env::var("MANBITNA_CODE_LIMIT").ok().and_then(|v| v.trim().parse::<u32>().ok()).unwrap_or(10);
+    if limit == 0 {
+        Arc::new(Unlimited)
+    } else {
+        Arc::new(MemoryRateLimiter::new(limit, 60_000, Config::default().now_ms))
+    }
+}
+
 fn services(port: &str, mailer: DevMailer, logos: PathBuf) -> Services {
     let pepper = std::env::var("OTP_PEPPER").unwrap_or_else(|_| {
         app::http::random_bytes::<16>()
@@ -217,7 +233,7 @@ fn services(port: &str, mailer: DevMailer, logos: PathBuf) -> Services {
         mailer: Arc::new(mailer.clone()),
         invitations: InvitationSender::new(Arc::new(InlineQueue(mailer)), Quota::default()),
         logos: Arc::new(DirLogoStore(logos)),
-        code_limiter: Arc::new(Unlimited),
+        code_limiter: code_limiter(),
         background: Arc::new(app::services::Inline),
     }
 }

@@ -125,6 +125,8 @@
     <string name="empty_child_notices">No notices.</string>
     <string name="section_child_statement">Statement</string>
     <string name="empty_child_statement">No entries in the statement.</string>
+    <string name="family_profile_title">Details</string>
+    <string name="student_record_title">My record</string>
     <string name="section_due_instalments">Instalments due</string>
     <string name="empty_due_instalments">No instalments due.</string>
     <string name="section_receipts">Receipts</string>
@@ -188,6 +190,14 @@
     <string name="person_form_title">New person</string>
     <string name="person_created">The person was added.</string>
     <string name="person_email_needed_hint">Add an email address so the person can create an account.</string>
+    <string name="person_option_no_email">no email address</string>
+    <string name="person_pick_search_label">Find the person to invite</string>
+    <string name="person_pick_more">More people match. Narrow the search.</string>
+    <string name="people_filter_label">Show</string>
+    <string name="people_filter_staff">Staff</string>
+    <string name="people_filter_guardians">Guardians</string>
+    <string name="people_filter_students">Students</string>
+    <string name="people_filter_all">Everyone</string>
     <string name="invitations_title">Invitations</string>
     <string name="invitations_empty">No invitations.</string>
     <string name="invite_form_title">Invite a person</string>

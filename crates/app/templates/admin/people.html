@@ -18,7 +18,11 @@
 
 <section class="stack" aria-labelledby="people-h">
   <h2 class="t-heading" id="people-h">{{ title }}</h2>
+  <nav class="people-filter" aria-label="{{ filter_label }}">
+    {% for f in filters %}<a class="btn" data-variant="{% if f.current %}primary{% else %}secondary{% endif %}" href="{{ f.href }}"{% if f.current %} aria-current="true"{% endif %}>{{ f.label }}</a>{% endfor %}
+  </nav>
   <form method="get" action="{{ people_action }}" role="search">
+    <input type="hidden" name="show" value="{{ show }}">
     {{ inputs::search("q", search_label, "#people-list", people_action, q, clear_label) }}
   </form>
   <ul class="people" id="people-list">
@@ -40,8 +44,16 @@
 {% if !invite.people.is_empty() %}
 <section class="stack" aria-labelledby="invite-h">
   <h2 class="t-heading" id="invite-h">{{ invite_form_title }}</h2>
+  <form method="get" action="{{ invite.picker.action }}" class="stack picker" role="search">
+    <input type="hidden" name="q" value="{{ invite.picker.keep_q }}">
+    <input type="hidden" name="show" value="{{ invite.picker.keep_show }}">
+    {% call inputs::select("pshow", invite.picker.show_label, invite.picker.shows, invite.picker.show) %}{% endcall %}
+    {{ inputs::search("pq", invite.picker.search_label, "", "", invite.picker.q, "") }}
+    {% call actions::button(invite.picker.submit_label, "secondary", "submit") %}{% endcall %}
+  </form>
   <form method="post" action="{{ invitations_action }}" class="stack" novalidate>
     {% call inputs::select("person_id", person_label, invite.people, invite.person_id, "", invite.errors.person_id, true) %}{% endcall %}
+    {% if !invite.picker.more_note.is_empty() %}<p class="t-small person-hint">{{ invite.picker.more_note }}</p>{% endif %}
     {% call inputs::select("role", role_label, invite.roles, invite.role, "", invite.errors.role, true) %}{% endcall %}
     <fieldset class="stack invite-grants">
       <legend class="field-label">{{ grants_label }}</legend>

@@ -11,7 +11,7 @@ use access_tests::TestDb;
 use app::auth::Token;
 use app::http::{BoxFuture, Db, Holder, Lease, Source};
 use app::mail::{DevMailer, EmailQueue, InvitationSender, Mailer, QueueError, QueuedInvitation, Quota, render_invitation};
-use app::services::{Inline, MemoryLogoStore, Services, Settings, Unlimited};
+use app::services::{Inline, MemoryLogoStore, MemoryRateLimiter, RateLimiter, Services, Settings, Unlimited};
 use app::{Config, router};
 use axum::Router;
 use axum::body::Body;
@@ -60,6 +60,10 @@ struct Site {
 }
 
 async fn site() -> Option<Site> {
+    site_with(Arc::new(Unlimited)).await
+}
+
+async fn site_with(code_limiter: Arc<dyn RateLimiter>) -> Option<Site> {
     let db = Arc::new(TestDb::start().await?);
     let mailer = DevMailer::new(|_| {});
     let services = Services {
@@ -67,7 +71,7 @@ async fn site() -> Option<Site> {
         mailer: Arc::new(mailer.clone()),
         invitations: InvitationSender::new(Arc::new(InlineQueue(mailer.clone())), Quota::default()),
         logos: Arc::new(MemoryLogoStore::default()),
-        code_limiter: Arc::new(Unlimited),
+        code_limiter,
         background: Arc::new(Inline),
     };
     let app = router(Config::default())
@@ -180,6 +184,42 @@ fn enc(s: &str) -> String {
 
 // ---------------------------------------------------------------------------------------------
 // Sign-in (T041, T043)
+
+/// T083: code requests are limited per client address, before the database is asked, on web and API.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn code_requests_are_limited_per_client_address() {
+    let Some(site) = site_with(Arc::new(MemoryRateLimiter::new(2, 60_000, Config::default().now_ms))).await else {
+        return;
+    };
+    let from = |ip: &str, email: &str| {
+        Request::builder()
+            .method(Method::POST)
+            .uri("/sign-in")
+            .header("content-type", "application/x-www-form-urlencoded")
+            .header("sec-fetch-site", "same-origin")
+            .header("cf-connecting-ip", ip.to_string())
+            .body(Body::from(format!("email={}", enc(email))))
+            .unwrap()
+    };
+    for _ in 0..2 {
+        let r = site.send(from("203.0.113.7", "nobody@example.test")).await;
+        assert_eq!(r.status, StatusCode::SEE_OTHER);
+    }
+    let refused = site.send(from("203.0.113.7", "nobody@example.test")).await;
+    assert_eq!(refused.status, StatusCode::TOO_MANY_REQUESTS, "the third request of one client is refused");
+    assert!(!refused.header("retry-after").is_empty(), "with a Retry-After");
+    let other = site.send(from("203.0.113.8", "nobody@example.test")).await;
+    assert_eq!(other.status, StatusCode::SEE_OTHER, "another client is not affected");
+    // The API shares the limiter (the same key for the same client).
+    let api = Request::builder()
+        .method(Method::POST)
+        .uri("/api/v1/auth/code/request")
+        .header("content-type", "application/json")
+        .header("cf-connecting-ip", "203.0.113.7")
+        .body(Body::from(json!({"email": "nobody@example.test"}).to_string()))
+        .unwrap();
+    assert_eq!(site.send(api).await.status, StatusCode::TOO_MANY_REQUESTS);
+}
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_answer_to_a_code_request_is_the_same_for_known_and_unknown_addresses() {
@@ -431,9 +471,37 @@ async fn homes_follow_the_role_and_the_grants() {
     let r = site.get("/s/nour/teacher/", &nour).await;
     assert_eq!(r.status, StatusCode::OK);
     assert!(r.body.contains(r#"lang="fr""#) && r.body.contains(r#"data-palette="nour""#) && r.body.contains(r#"data-typeface="rubik""#));
-    // Student and guardian homes belong to US3.
+    // The guardian home (US3, T060): the child chooser lists Amina's daughter and no one else.
     let guardian = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN).await;
-    assert_eq!(site.get("/s/sidr/guardian/", &guardian).await.status, StatusCode::NOT_FOUND);
+    let chooser = site.get("/s/sidr/guardian/", &guardian).await;
+    assert_eq!(chooser.status, StatusCode::OK);
+    assert!(chooser.body.contains("سلمى بوزيد") && chooser.body.contains(r#"data-section="children""#));
+    assert!(!chooser.body.contains("أمين بن علي") && !chooser.body.contains("ليلى سعدي"));
+    let salma = "01930000-0000-7000-8000-000000090045";
+    let amine = "01930000-0000-7000-8000-000000090041";
+    let child = site.get(&format!("/s/sidr/guardian/child/{salma}"), &guardian).await;
+    assert_eq!(child.status, StatusCode::OK);
+    assert!(child.body.contains(r#"data-section="child-statement""#), "Amina is the payer");
+    // An unlinked child, an unknown one and a malformed id: 403, 403, 404; nothing of the child.
+    let refused = site.get(&format!("/s/sidr/guardian/child/{amine}"), &guardian).await;
+    assert_eq!(refused.status, StatusCode::FORBIDDEN);
+    assert!(!refused.body.contains("أمين"));
+    let unknown = site.get("/s/sidr/guardian/child/01930000-0000-7000-8000-0000000fffff", &guardian).await;
+    assert_eq!(unknown.status, StatusCode::FORBIDDEN);
+    assert_eq!(site.get("/s/sidr/guardian/child/not-an-id", &guardian).await.status, StatusCode::NOT_FOUND);
+    // The API lists the same children (T061), and a non-guardian membership is refused.
+    let token = site.token_for(ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN).await;
+    let api = site.api(Method::GET, &format!("/api/v1/m/{}/children", ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN), &token, None).await;
+    assert_eq!(api.status, StatusCode::OK);
+    let list = api.json();
+    assert_eq!(list.as_array().map(Vec::len), Some(1));
+    assert_eq!(list[0]["name"], "سلمى بوزيد");
+    assert_eq!(list[0]["student_id"], salma);
+    let home = site.api(Method::GET, &format!("/api/v1/m/{}/home", ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN), &token, None).await;
+    assert_eq!(home.json()["sections"][0]["items"][0]["student_id"], salma);
+    let teacher_token = site.token_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let denied = site.api(Method::GET, &format!("/api/v1/m/{}/children", ids::MEMBERSHIP_SIDR_AMINA_TEACHER), &teacher_token, None).await;
+    assert_eq!(denied.status, StatusCode::FORBIDDEN);
     // No session: sent to sign in.
     let r = site.get("/s/sidr/teacher/", "").await;
     assert_eq!((r.status, r.header("location").as_str()), (StatusCode::SEE_OTHER, "/sign-in"));

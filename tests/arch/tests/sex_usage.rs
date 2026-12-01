@@ -12,7 +12,7 @@ use arch_tests::{repo_root, scan_except};
 /// Where `sex` may appear: the definition of the column, the rules and the queries of the student
 /// form, the pages and endpoints of the student form, the fixtures and the tests. 003's group
 /// filter adds its own file here.
-const ALLOWED: [&str; 10] = [
+const ALLOWED: [&str; 12] = [
     "migrations/",
     "crates/domain/src/students.rs",
     "crates/db/src/students.rs",
@@ -25,6 +25,9 @@ const ALLOWED: [&str; 10] = [
     // The student's own record read by the gender of the wording: the status words are gendered
     // from the student's sex through Fluent (001 R10).
     "crates/i18n/",
+    // The family pages word a child's status and relationship by the child's sex (001 T060, FR-002).
+    "crates/app/src/web/family.rs",
+    "crates/db/src/relationships/family.rs",
 ];
 
 /// A line that names the `sex` column or a type or field called `Sex`/`sex`: the word on its own,

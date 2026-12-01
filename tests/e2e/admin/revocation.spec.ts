@@ -5,7 +5,7 @@
 // Runs against the devserver with a fresh seeded database; the invitation links are read from the dev
 // mailer. Fictional data only.
 import { test, expect } from '@playwright/test';
-import { DIRECTOR, inviteAndAccept, needsDatabase, personRow, sessionCookies } from '../auth/support';
+import { DIRECTOR, inviteAndAccept, needsDatabase, peopleFor, personRow, sessionCookies } from '../auth/support';
 
 needsDatabase(test.skip);
 
@@ -23,7 +23,7 @@ test('V10: the end-role dialog needs a reason, the role is refused on the next r
   await expect(person.page.locator('[data-section="next_session"]')).toBeVisible();
 
   await page.context().addCookies(director);
-  await page.goto('/s/sidr/director/admin/people');
+  await page.goto(peopleFor(person.name));
   const row = personRow(page, person.name).locator('.person-membership', { hasText: 'المعلّم' });
   await row.getByRole('button', { name: 'إنهاء الدور' }).click();
   const dialog = row.locator('dialog[id^="end-"]');
@@ -38,6 +38,7 @@ test('V10: the end-role dialog needs a reason, the role is refused on the next r
   await expect(confirm).toBeEnabled();
   await confirm.click();
   await expect(page.locator('.banner')).toContainText('انتهى الدور.');
+  await page.goto(peopleFor(person.name)); // the redirect lands on the first page of the list
   await expect(personRow(page, person.name).locator('.person-membership', { hasText: 'المعلّم' })).toContainText('منتهٍ');
 
   // The next request of the teacher is refused with the Arabic page and nothing of the home...
@@ -63,7 +64,7 @@ test('V10: the end-role dialog needs a reason, the role is refused on the next r
 
 test('V11: the last manager cannot be removed, and the page explains why in Arabic', async ({ browser, baseURL, page }) => {
   await page.context().addCookies(await sessionCookies(browser, baseURL!, DIRECTOR));
-  await page.goto('/s/sidr/director/admin/people');
+  await page.goto(peopleFor('ليلى بن علي'));
   const row = personRow(page, 'ليلى بن علي').locator('.person-membership', { hasText: 'مدير المدرسة' });
   await row.getByRole('button', { name: 'إنهاء الدور' }).click();
   const dialog = row.locator('dialog[id^="end-"]');
@@ -85,7 +86,7 @@ test('ending all sessions of a person signs them out on the next request', async
   expect((await person.page.goto('/s/sidr/teacher/'))?.status()).toBe(200);
 
   await page.context().addCookies(director);
-  await page.goto('/s/sidr/director/admin/people');
+  await page.goto(peopleFor(person.name));
   const row = personRow(page, person.name).locator('.person-membership', { hasText: 'المعلّم' });
   await row.getByRole('button', { name: 'إنهاء جلسات الشخص' }).click();
   const dialog = row.locator('dialog[id^="sessions-"]');

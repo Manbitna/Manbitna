@@ -94,7 +94,8 @@ async fn context(
 async fn home(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let request = auth.begin(&mut conn).await?;
-    let body = home_json(&request.actor);
+    // A guardian's `children` section lists the linked children (feature 001 T061).
+    let body = crate::api::family::home_json(&request).await.map_err(|e| auth.internal(e))?;
     request.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &body))
 }

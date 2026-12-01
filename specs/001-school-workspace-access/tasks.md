@@ -187,14 +187,14 @@ once 002 adds guardian links.
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T059 [P] [US3] Playwright `tests/e2e/family/homes.spec.ts`: a guardian lands on the child chooser, a student sees only their own space, and `/s/{slug}/guardian/child/{id}` returns 403 for an unlinked child
+- [x] T059 [P] [US3] Playwright `tests/e2e/family/homes.spec.ts`: a guardian lands on the child chooser, a student sees only their own space, and `/s/{slug}/guardian/child/{id}` returns 403 for an unlinked child
 
 ### Implementation for User Story 3
 
-- [ ] T060 [US3] Guardian and student homes in `crates/app/templates/homes/guardian.html`, `student.html` and `crates/app/src/web/family.rs`. The child page asks `domain::policy` through the `RelationshipProvider` trait in `crates/domain/src/policy.rs` (implemented by 002 to 004; `DenyAll` denies everything until then). Its seven methods are `guardian_can_view_child`, `guardian_can_see_charges`, `guardian_receives_attendance`, `student_owns_record`, `teacher_reaches_group`, `teacher_reaches_student` and `is_cover_coordinator`
-- [ ] T061 [US3] API `GET /m/{membershipId}/children` and the guardian/student home payloads in `crates/app/src/api/family.rs` (empty list until 002)
-- [ ] T062 [US3] Office notice for invitees without an email (data-model.md `Person.email` null), in `crates/app/templates/admin/people.html` and the Android people screen (US3 scenario 5)
-- [ ] T063 [US3] Android guardian (child chooser) and student homes in `android/app/src/main/java/com/manbitna/app/home/family/`
+- [x] T060 [US3] Guardian and student homes in `crates/app/templates/homes/guardian.html`, `student.html` and `crates/app/src/web/family.rs`. The child page asks `domain::policy` through the `RelationshipProvider` trait in `crates/domain/src/policy.rs` (implemented by 002 to 004; `DenyAll` denies everything until then). Its seven methods are `guardian_can_view_child`, `guardian_can_see_charges`, `guardian_receives_attendance`, `student_owns_record`, `teacher_reaches_group`, `teacher_reaches_student` and `is_cover_coordinator`
+- [x] T061 [US3] API `GET /m/{membershipId}/children` and the guardian/student home payloads in `crates/app/src/api/family.rs` (empty list until 002)
+- [x] T062 [US3] Office notice for invitees without an email (data-model.md `Person.email` null), in `crates/app/templates/admin/people.html` and the Android people screen (US3 scenario 5)
+- [ ] T063 [US3] Android guardian (child chooser) and student homes in `android/app/src/main/java/com/manbitna/app/home/family/` (pending SDK)
 
 **Checkpoint**: families and students reach their own spaces; unlinked access is refused.
 
@@ -300,14 +300,14 @@ announcements.
 
 ## Phase 10: Polish & Cross-Cutting Concerns
 
-- [ ] T083 [P] Per-IP rate limiting of code requests through the `CODE_LIMITER` binding in `crates/worker/src/limits.rs`
+- [x] T083 [P] Per-IP rate limiting of code requests through the `CODE_LIMITER` binding in `crates/worker/src/limits.rs`
 - [ ] T084 [P] `usage_daily` collection (cron) and the operator alert at 70% of any free limit in `crates/worker/src/usage.rs` and `crates/app/templates/ops/usage.html` (research R14). The cron job writes through `db::usage::record_usage` (`app.record_usage`) inside a `begin_job` transaction, and the console reads through `db::usage::usage_summary` (`app.usage_summary`); both work only in an operator or system transaction, because `usage_daily` has no grant to `manbitna_app`. The console's read needs an operator context: `begin_operator_request` requires a support grant for a school, so a platform-level operator entry (no school) is added here or in T080 before the page can read usage
   - Operator usage page done (`crates/app/src/web/ops.rs`, `crates/app/templates/ops/usage.html`, `crates/app/src/ops.rs`: latest figure per metric against its daily free limit, alert at 70%); the platform-level operator entry is `app.begin_operator_console` (migration 0014). Still open: the cron collection of the Cloudflare and email figures (`crates/worker/src/usage.rs`), which needs credentials the deploy does not provision yet.
-- [ ] T085 [P] Security-header and CSP test `tests/e2e/security/headers.spec.ts`
+- [x] T085 [P] Security-header and CSP test `tests/e2e/security/headers.spec.ts`
 - [ ] T086 Performance check: JS ≤ 30 KB per page (009 budget report) and Worker CPU ≤ 5 ms on the common requests measured on staging; results recorded in `specs/001-school-workspace-access/checklists/performance.md`
 - [ ] T087 Arabic-speaking staff review of every role home on web and Android (V18), with findings fixed and recorded in `specs/001-school-workspace-access/checklists/arabic-review.md`
 - [ ] T088 Run quickstart V1–V20 and record the results in `specs/001-school-workspace-access/checklists/validation.md`
-- [ ] T089 Update `README.md` with local run instructions (devserver, `wrangler dev --config wrangler.dev.jsonc`, migrations, seed) and a pointer to the infrastructure flow in `infra/README.md`
+- [x] T089 Update `README.md` with local run instructions (devserver, `wrangler dev --config wrangler.dev.jsonc`, migrations, seed) and a pointer to the infrastructure flow in `infra/README.md`
 - [x] T090 Harden the request context and complete the entry functions in `migrations/0008_request_context_and_auth_functions.sql` (research R2, R14, R16; data-model.md "Request context"):
   - the context lives in the owner-only `app.request_context` table keyed by the transaction id, written only by `app.begin_request`, `app.begin_job` and `app.begin_operator_request` (once per transaction); the readers (`app.current_school_id()` and the others, `app.can_manage_school()`) are `SECURITY DEFINER`, `STABLE`, and policies call them as `(SELECT app.current_school_id())`; no setting is read, so `set_config` by `manbitna_app` is inert; `TEMPORARY` is revoked on the database;
   - `EXECUTE` for `PUBLIC` is revoked on every function of schema `app` (0001's default privilege never worked; the private helpers, `app.start_session` included, were callable by `manbitna_app`);

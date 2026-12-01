@@ -133,6 +133,8 @@
     <string name="empty_child_notices">لا توجد إشعارات.</string>
     <string name="section_child_statement">كشف الحساب</string>
     <string name="empty_child_statement">لا توجد حركات في كشف الحساب.</string>
+    <string name="family_profile_title">البيانات</string>
+    <string name="student_record_title">سجلّي</string>
     <string name="section_due_instalments">الأقساط المستحقة</string>
     <string name="empty_due_instalments">لا توجد أقساط مستحقة.</string>
     <string name="section_receipts">الإيصالات</string>
@@ -200,6 +202,14 @@
     <string name="person_form_title">شخص جديد</string>
     <string name="person_created">تمت إضافة الشخص.</string>
     <string name="person_email_needed_hint">أضف بريدًا إلكترونيًا ليتمكّن الشخص من إنشاء حساب.</string>
+    <string name="person_option_no_email">بلا بريد إلكتروني</string>
+    <string name="person_pick_search_label">ابحث عن الشخص المراد دعوته</string>
+    <string name="person_pick_more">يوجد أشخاص آخرون مطابقون. حدّد البحث أكثر.</string>
+    <string name="people_filter_label">عرض</string>
+    <string name="people_filter_staff">الموظفون</string>
+    <string name="people_filter_guardians">أولياء الأمور</string>
+    <string name="people_filter_students">الطلاب</string>
+    <string name="people_filter_all">الجميع</string>
     <string name="invitations_title">الدعوات</string>
     <string name="invitations_empty">لا توجد دعوات.</string>
     <string name="invite_form_title">دعوة شخص</string>

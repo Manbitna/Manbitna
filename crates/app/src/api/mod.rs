@@ -25,6 +25,7 @@ pub mod auth;
 pub mod calendar;
 pub mod changes;
 pub mod context;
+pub mod family;
 pub mod groups;
 pub mod schedule;
 pub mod staff;
@@ -36,6 +37,7 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .merge(auth::routes())
         .merge(context::routes())
+        .merge(family::routes())
         .merge(admin::routes())
         .merge(students::routes())
         .merge(calendar::routes())

@@ -124,7 +124,7 @@ export async function inviteAndAccept(
 
   const links: string[] = [];
   for (const role of roles) {
-    await office.locator('#person_id').selectOption({ label: name });
+    await pickPerson(office, name);
     await office.locator('#role').selectOption(role);
     await office.getByRole('button', { name: 'إرسال الدعوة' }).click();
     await expect(office.locator('.banner')).toContainText('أُرسلت الدعوة');
@@ -142,6 +142,22 @@ export async function inviteAndAccept(
     await page.waitForURL(/\/s\/sidr\/[a-z_]+\/$/);
   }
   return { name, email, context, page };
+}
+
+/** The people page searched for `name` (a school has hundreds of people; the list shows 30 a page). */
+export function peopleFor(name: string): string {
+  return `/s/sidr/director/admin/people?q=${encodeURIComponent(name)}`;
+}
+
+/**
+ * Picks a person in the invitation form. The form's person picker is a search (a plain GET form, no
+ * JavaScript): search for the name, then choose the match in the list it returns.
+ */
+export async function pickPerson(page: Page, name: string, show = 'staff'): Promise<void> {
+  await page.locator('#pshow').selectOption(show);
+  await page.locator('#pq').fill(name);
+  await Promise.all([page.waitForURL(/[?&]pq=/), page.locator('form.picker').getByRole('button', { name: 'بحث' }).click()]);
+  await page.locator('#person_id').selectOption({ label: name });
 }
 
 /** The person's row on the people page, as the director sees it. */
