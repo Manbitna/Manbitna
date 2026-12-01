@@ -63,8 +63,12 @@ fn label(version: i32, name: &str) -> String {
     }
 }
 
-/// The `migrations/` directory of this repository (works from anywhere inside it).
+/// The `migrations/` directory of this repository (works from anywhere inside it, or from a
+/// prebuilt binary when `MANBITNA_ROOT` points to the repository root).
 pub fn default_dir() -> PathBuf {
+    if let Some(root) = std::env::var_os("MANBITNA_ROOT").filter(|v| !v.is_empty()) {
+        return PathBuf::from(root).join("migrations");
+    }
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../migrations")
 }
 

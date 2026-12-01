@@ -238,6 +238,9 @@ async fn main() {
         over |= f.trips > MAX_TRIPS || f.cpu_us > MAX_CPU_US;
     }
     println!("budget: at most {MAX_TRIPS} round trips (begin_request included, BEGIN and COMMIT pipelined) and {MAX_CPU_US} us of CPU");
+    // Drop TestDb on a blocking thread so this current_thread runtime keeps driving spawned
+    // tokio_postgres connection tasks to close their sockets cleanly (even before exit(1)).
+    let _ = tokio::task::spawn_blocking(move || drop(db)).await;
     if over {
         eprintln!("register-budget: a figure is over the budget");
         std::process::exit(1);

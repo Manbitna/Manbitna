@@ -14,11 +14,13 @@ WORKDIR /src
 
 # The workspace's release profile is tuned for the Cloudflare Worker (size, fat LTO, one codegen unit): right
 # for wasm, slow for a local binary. The demo builds for speed instead; nothing here ships to production.
+ARG CARGO_PROFILE_RELEASE_OPT_LEVEL=2
+ARG CARGO_PROFILE_RELEASE_STRIP=true
 ENV CARGO_INCREMENTAL=0 \
-    CARGO_PROFILE_RELEASE_OPT_LEVEL=2 \
+    CARGO_PROFILE_RELEASE_OPT_LEVEL=${CARGO_PROFILE_RELEASE_OPT_LEVEL} \
     CARGO_PROFILE_RELEASE_LTO=false \
     CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 \
-    CARGO_PROFILE_RELEASE_STRIP=true
+    CARGO_PROFILE_RELEASE_STRIP=${CARGO_PROFILE_RELEASE_STRIP}
 
 COPY . .
 

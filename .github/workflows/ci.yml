@@ -1,11 +1,9 @@
 name: ci
 
-# Main CI (feature 009 T008). Feature 001 T016 added the PostgreSQL 17 service, migrate, seed and the
-# access suite to the `rust` job; the Worker build and Android tests come with their own tasks.
-# Steps that need files which do not exist yet are skipped until those files appear:
-#   tests/e2e/design/ (Playwright), android/build.gradle.kts (Paparazzi), tools/tokens/src/budget.rs,
-#   and feature 003's tests/access/tests/timetable.rs, tests/access/tests/budget.rs and
-#   tests/e2e/timetable/.
+# Main CI (feature 009 T008, 001 T016, 003 T007, 004 T008, 010 T004/T014/T032).
+# Split into independent parallel jobs: Rust unit/tokens, Rust wasm, PostgreSQL access suites
+# (using tmpfs + template DBs), demo legs, prebuilt devserver artifacts -> sharded Playwright
+# runners, stylelint, and cached Gradle Paparazzi.
 
 on:
   push:
@@ -15,105 +13,38 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 env:
   CARGO_TERM_COLOR: always
-  # The runner's disk is about 14 GB free: test binaries without full debug info and without
-  # incremental caches keep the target directory a fraction of its size (line numbers stay in
-  # panics and backtraces).
+  # Test binaries without full debug info and without incremental caches keep the target directory
+  # small and cache uploads fast (line numbers stay in panics and backtraces).
   CARGO_INCREMENTAL: "0"
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
   CARGO_PROFILE_TEST_DEBUG: line-tables-only
   # Throwaway database of the job (a service container on the runner; trust authentication, no
-  # passwords, fictional fixture data only). The access suite creates a fresh database per test.
+  # passwords, fictional fixture data only). The access suite clones a template database per test.
   DATABASE_URL_OWNER: postgres://manbitna_owner@localhost:5432/manbitna?sslmode=disable
 
 jobs:
-  rust:
-    name: rust and design tokens
+  rust-unit:
+    name: rust unit tests and design tokens
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_HOST_AUTH_METHOD: trust
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     steps:
-      - name: free disk space (preinstalled SDKs this job never uses)
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
-          df -h /
-
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0 # tokens check compares with the catalog of the commit before the push
 
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: wasm32-unknown-unknown
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: database roles (what OpenTofu creates on Neon; 0001 leaves existing roles alone)
-        run: |
-          psql -h localhost -U postgres -v ON_ERROR_STOP=1 <<'SQL'
-          CREATE ROLE manbitna_owner LOGIN CREATEDB;
-          CREATE ROLE manbitna_app LOGIN;
-          CREATE DATABASE manbitna OWNER manbitna_owner;
-          SQL
-
-      - name: cargo test (the access suite skips without a database; it runs below)
+      - name: cargo test (non-DB workspace suites; access-tests runs in rust-access)
         env:
           DATABASE_URL_OWNER: ""
-        run: cargo test --workspace
-
-      - name: migrate up
-        run: cargo run -q -p migrate -- up
-
-      - name: migrate up again (a second run changes nothing)
-        run: cargo run -q -p migrate -- up | tee /dev/stderr | grep -q "nothing to apply"
-
-      - name: seed fixtures
-        run: cargo run -q -p seed -- fixtures
-
-      - name: access suite (tenant isolation, unset context, audit) against PostgreSQL 17
-        env:
-          MANBITNA_REQUIRE_DB: "1"
-        run: cargo test -p access-tests
-
-      - name: timetable suites (003 T007; each runs once its test file exists)
-        env:
-          MANBITNA_REQUIRE_DB: "1"
-        run: |
-          if [ -f tests/access/tests/timetable.rs ]; then
-            cargo test -p access-tests --test timetable
-          else
-            echo "tests/access/tests/timetable.rs does not exist yet: skipped."
-          fi
-          if [ -f tests/access/tests/budget.rs ]; then
-            cargo test -p access-tests --test budget
-          else
-            echo "tests/access/tests/budget.rs does not exist yet: skipped."
-          fi
-
-      # Feature 004 (T008): teacher absence, cover and attendance. The fixtures are loaded on top of the 001 to 003
-      # ones (`--with-attendance` is idempotent, and adds no pupils, groups or staff of its own); the filters select
-      # the test functions whose names start with `attendance_`, `absence_` or `cover_` (cargo matches function
-      # names, not file names).
-      - name: attendance suites (004 T008)
-        env:
-          MANBITNA_REQUIRE_DB: "1"
-        run: |
-          cargo run -q -p seed -- fixtures --with-attendance
-          cargo test -p access-tests -- attendance_ cover_ absence_
-          cargo test -p domain -- attendance_ absence_ cover_
-          # The budget spike (T003, research R16): fails above 5 round trips or 5 ms of client CPU.
-          cargo run -q -p register-budget --release
+        run: cargo test --workspace --exclude access-tests
 
       - name: tokens check (an id, once published, never disappears)
         env:
@@ -134,9 +65,6 @@ jobs:
       - name: brand check (exports, manifest and favicons match a fresh build)
         run: cargo run -q -p brand -- check
 
-      - name: wasm build (the Worker, app, design and the pure and database crates must compile for Workers)
-        run: cargo build -p app -p design -p db -p domain -p arabic -p i18n -p worker@0.1.0 --target wasm32-unknown-unknown
-
       - name: Budget report
         run: |
           if [ -f tools/tokens/src/budget.rs ]; then
@@ -148,11 +76,23 @@ jobs:
       - name: Component parity (web macros and Android composables match contracts/components.md)
         run: cargo run -q -p tokens -- parity
 
-  # Feature 010 (T004): the demo school. Built, tested and run against a database migrated with
-  # `--demo`, apart from the product legs above, which never see the feature. The deploy workflow's
-  # staging and production jobs must never turn it on.
-  demo:
-    name: demo school
+  rust-wasm:
+    name: rust wasm build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: wasm build (the Worker, app, design and the pure and database crates must compile for Workers)
+        run: cargo build -p app -p design -p db -p domain -p arabic -p i18n -p worker@0.1.0 --target wasm32-unknown-unknown
+
+  rust-access:
+    name: rust access and budget suites
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -162,23 +102,57 @@ jobs:
         ports:
           - 5432:5432
         options: >-
+          --tmpfs /var/lib/postgresql/data:rw,size=1g
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
     steps:
-      - name: free disk space (preinstalled SDKs this job never uses)
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
-          df -h /
-
       - uses: actions/checkout@v4
 
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: wasm32-unknown-unknown
 
       - uses: Swatinem/rust-cache@v2
+
+      - name: database roles and throwaway tuning
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 <<'SQL'
+          ALTER SYSTEM SET fsync = off;
+          ALTER SYSTEM SET synchronous_commit = off;
+          ALTER SYSTEM SET full_page_writes = off;
+          SELECT pg_reload_conf();
+          CREATE ROLE manbitna_owner LOGIN CREATEDB;
+          CREATE ROLE manbitna_app LOGIN;
+          CREATE DATABASE manbitna OWNER manbitna_owner;
+          SQL
+
+      - name: migrate up (idempotent) and seed fixtures
+        run: |
+          cargo run -q -p migrate -- up
+          cargo run -q -p migrate -- up | tee /dev/stderr | grep -q "nothing to apply"
+          cargo run -q -p seed -- fixtures
+          cargo run -q -p seed -- fixtures --with-attendance
+
+      - name: access, timetable, student and attendance suites against PostgreSQL 17
+        env:
+          MANBITNA_REQUIRE_DB: "1"
+          MANBITNA_TEST_TEMPLATE: mb_tpl_prod
+          MANBITNA_TEST_DEMO_TEMPLATE: mb_tpl_demo
+        run: cargo test -p access-tests
+
+      - name: register-budget spike (004 T003, research R16)
+        env:
+          MANBITNA_REQUIRE_DB: "1"
+          MANBITNA_TEST_TEMPLATE: mb_tpl_prod
+        run: cargo run -q -p register-budget --release
+
+  # Feature 010 (T004): the demo school, built and tested apart from the product legs above,
+  # which never see the feature. The deploy workflow's staging and production jobs must never turn it on.
+  demo-wasm:
+    name: demo wasm and deploy guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
 
       - name: the deploy workflow never builds or migrates the demo (research R1)
         run: |
@@ -200,45 +174,119 @@ jobs:
           print('deploy.yml: no staging or production job uses the demo')
           PY
 
-      - name: database roles (what OpenTofu creates on Neon; 0001 leaves existing roles alone)
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: build the demo Worker (wasm)
+        run: |
+          cargo build -p app -p db --features app/demo,db/demo --target wasm32-unknown-unknown
+          # On its own: `worker/demo` in a list would name the Cloudflare SDK crate, which is also called worker.
+          cargo build -p worker@0.1.0 --features demo --target wasm32-unknown-unknown
+
+  demo-app:
+    name: demo migrations and app tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --tmpfs /var/lib/postgresql/data:rw,size=1g
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: database roles and throwaway tuning
         run: |
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 <<'SQL'
+          ALTER SYSTEM SET fsync = off;
+          ALTER SYSTEM SET synchronous_commit = off;
+          ALTER SYSTEM SET full_page_writes = off;
+          SELECT pg_reload_conf();
           CREATE ROLE manbitna_owner LOGIN CREATEDB;
           CREATE ROLE manbitna_app LOGIN;
           CREATE DATABASE manbitna OWNER manbitna_owner;
           SQL
 
-      - name: build the demo devserver and the demo Worker (wasm)
-        run: |
-          cargo build -p app -p devserver --features demo
-          cargo build -p app -p db --features app/demo,db/demo --target wasm32-unknown-unknown
-          # On its own: `worker/demo` in a list would name the Cloudflare SDK crate, which is also called worker.
-          cargo build -p worker@0.1.0 --features demo --target wasm32-unknown-unknown
-
-      - name: cargo test with the demo feature (no database, so the database suites skip)
-        env:
-          DATABASE_URL_OWNER: ""
-        run: cargo test -p app --features demo --lib --test demo --test demo_mailbox
-
-      - name: migrate up --demo twice (the second run changes nothing), then seed the template twice
+      - name: migrate up --demo twice (idempotent), then seed demo-template twice
         run: |
           cargo run -q -p migrate -- up --demo
           cargo run -q -p migrate -- up --demo | tee /dev/stderr | grep -q "nothing to apply"
           cargo run -q -p seed -- demo-template
           cargo run -q -p seed -- demo-template | tee /dev/stderr | grep -q "nothing changed"
 
-      - name: app tests and the access suite against a database migrated with --demo
+      - name: app demo suites against a database migrated with --demo
         env:
           MANBITNA_REQUIRE_DB: "1"
           MANBITNA_TEST_DEMO: "1"
-        run: |
-          # The product's own sign-in suites (us1...) cannot pass in a demo build, which closes sign-in.
-          cargo test -p app --features demo --lib --test demo --test demo_mailbox
-          cargo test -p access-tests
+          MANBITNA_TEST_TEMPLATE: mb_tpl_prod
+          MANBITNA_TEST_DEMO_TEMPLATE: mb_tpl_demo
+        run: cargo test -p app --features demo --lib --test demo --test demo_mailbox
 
-  # Feature 010 (T032): the one-command demo. Builds the image, starts the compose stack (the database
-  # and the app), and follows a role pick to a home page with the demo bar, as a visitor would. The
-  # first build is about 8 minutes.
+      - name: app demo suites skip cleanly without a database
+        env:
+          DATABASE_URL_OWNER: ""
+        run: cargo test -p app --features demo --lib --test demo --test demo_mailbox
+
+  demo-access:
+    name: demo access suite
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --tmpfs /var/lib/postgresql/data:rw,size=1g
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: database roles and throwaway tuning
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 <<'SQL'
+          ALTER SYSTEM SET fsync = off;
+          ALTER SYSTEM SET synchronous_commit = off;
+          ALTER SYSTEM SET full_page_writes = off;
+          SELECT pg_reload_conf();
+          CREATE ROLE manbitna_owner LOGIN CREATEDB;
+          CREATE ROLE manbitna_app LOGIN;
+          CREATE DATABASE manbitna OWNER manbitna_owner;
+          SQL
+
+      - name: access suite against a database migrated with --demo
+        env:
+          MANBITNA_REQUIRE_DB: "1"
+          MANBITNA_TEST_DEMO: "1"
+          MANBITNA_TEST_TEMPLATE: mb_tpl_prod
+          MANBITNA_TEST_DEMO_TEMPLATE: mb_tpl_demo
+        run: cargo test -p access-tests
+
+  # Feature 010 (T032): the one-command demo. Builds the image (unoptimized in CI for speed;
+  # local `docker compose up --build` still defaults to opt-level=2), starts the compose stack,
+  # and follows a role pick to a home page with the demo bar.
   demo-compose:
     name: demo with docker compose
     runs-on: ubuntu-latest
@@ -246,7 +294,9 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: build the image and start the demo (waits for the database and the app to be healthy)
-        run: docker compose up -d --build --wait --wait-timeout 1200
+        run: |
+          docker compose build --build-arg CARGO_PROFILE_RELEASE_OPT_LEVEL=0 --build-arg CARGO_PROFILE_RELEASE_STRIP=false
+          docker compose up -d --no-build --wait --wait-timeout 1200
 
       - name: the app does not run as root
         run: |
@@ -296,21 +346,57 @@ jobs:
       - name: stylelint (logical properties only, no colour literals outside tokens.css)
         run: npx --yes stylelint@18.1.0 "static/css/**/*.css"
 
-  playwright-design:
-    name: playwright design suite
+  build-devserver:
+    name: build devserver (product)
+    # Match mcr.microsoft.com/playwright:v1.63.0-noble (Ubuntu 24.04) glibc.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: build devserver binary for Playwright shards
+        run: cargo build -p devserver
+      - uses: actions/upload-artifact@v4
+        with:
+          name: devserver
+          path: target/debug/devserver
+          retention-days: 1
+
+  build-devserver-demo:
+    name: build devserver (demo)
+    # Match mcr.microsoft.com/playwright:v1.63.0-noble (Ubuntu 24.04) glibc.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: build demo devserver binary for Playwright demo suite
+        run: cargo build -p app -p devserver --features demo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: devserver-demo
+          path: target/debug/devserver
+          retention-days: 1
+
+  playwright:
+    name: playwright (${{ matrix.shard }}/4)
+    needs: build-devserver
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     # Screenshots are compared only inside the official Playwright image, where the baselines are
     # made (workflow visual-baselines.yml), so system fonts and rendering never differ.
     container:
       image: mcr.microsoft.com/playwright:v1.63.0-noble
-    # A throwaway PostgreSQL 17 for the auth suites (001 T038): the devserver makes a fresh database
-    # on it, migrates and seeds it (MANBITNA_FRESH_DATABASE). Trust authentication, fictional data.
     services:
       postgres:
         image: postgres:17
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
         options: >-
+          --tmpfs /var/lib/postgresql/data:rw,size=512m
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
           --health-timeout 5s
@@ -319,42 +405,53 @@ jobs:
       VISUAL: "1"
       DATABASE_URL_OWNER: postgres://postgres@postgres:5432/postgres?sslmode=disable
       MANBITNA_REQUIRE_DB: "1"
+      MANBITNA_DEVSERVER_BIN: ./target/devserver
     steps:
       - uses: actions/checkout@v4
-      - name: C toolchain for Rust (not in the Playwright image)
-        run: apt-get update && apt-get install -y --no-install-recommends build-essential
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Run the e2e suite against the devserver
-        # From the repository root, so playwright.config.ts (baseURL, webServer, projects) applies.
+      - uses: actions/download-artifact@v4
+        with:
+          name: devserver
+          path: target
+      - name: Run Playwright e2e shard ${{ matrix.shard }}/4
         run: |
+          chmod +x target/devserver
           npm ci
-          npx playwright test
-      - name: Run the timetable suite (003 T007; skipped until tests/e2e/timetable exists)
-        run: |
-          if [ -d tests/e2e/timetable ]; then
-            npx playwright test tests/e2e/timetable
-          else
-            echo "tests/e2e/timetable does not exist yet: skipped."
-          fi
-      # Feature 004 (T008): the register offline in the phone project and in WebKit with an iPhone (the offline spec runs
-      # in those two projects only), the other attendance specs, and the JavaScript budget (the register island, the
-      # service worker and the call island). Skipped until the specs exist.
-      - name: Run the attendance suites (004 T008)
-        run: |
-          if ls tests/e2e/attendance-*.spec.ts >/dev/null 2>&1; then
-            npx playwright test tests/e2e/attendance-*.spec.ts --project desktop --project phone --project webkit
-          else
-            echo "tests/e2e/attendance-*.spec.ts do not exist yet: skipped."
-          fi
-          if [ -f tests/e2e/budget.spec.ts ]; then
-            npx playwright test tests/e2e/budget.spec.ts
-          else
-            echo "tests/e2e/budget.spec.ts does not exist yet: skipped."
-          fi
-      - name: Run the demo school suite (feature 010 T014; its own devserver, built with --features demo)
+          npx playwright test --shard=${{ matrix.shard }}/4
+
+  playwright-demo:
+    name: playwright demo suite
+    needs: build-devserver-demo
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble
+    services:
+      postgres:
+        image: postgres:17
         env:
-          MANBITNA_E2E_DEMO: "1"
-        run: npx playwright test --project demo --project demo-phone
+          POSTGRES_HOST_AUTH_METHOD: trust
+        options: >-
+          --tmpfs /var/lib/postgresql/data:rw,size=512m
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      VISUAL: "1"
+      DATABASE_URL_OWNER: postgres://postgres@postgres:5432/postgres?sslmode=disable
+      MANBITNA_REQUIRE_DB: "1"
+      MANBITNA_E2E_DEMO: "1"
+      MANBITNA_DEVSERVER_BIN: ./target/devserver
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: devserver-demo
+          path: target
+      - name: Run the demo school e2e suite (feature 010 T014)
+        run: |
+          chmod +x target/devserver
+          npm ci
+          npx playwright test --project demo --project demo-phone
 
   paparazzi:
     name: paparazzi
@@ -370,6 +467,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - if: steps.android.outputs.present == 'true'
+        uses: gradle/actions/setup-gradle@v4
       - if: steps.android.outputs.present == 'true'
         name: Verify Paparazzi screenshots, unit tests and androidTest compilation
         working-directory: android
