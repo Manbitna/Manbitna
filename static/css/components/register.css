@@ -1,0 +1,128 @@
+/* Feature 004: absence rows, cover desk, register controls, sticky submit bar (RTL logical). */
+
+.att-list,
+.att-row-main,
+.att-reg-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mb-space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.att-row,
+.att-sticky-bar,
+.att-row-actions,
+.att-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-2);
+}
+
+.att-row,
+.att-sticky-bar {
+  justify-content: space-between;
+  padding: var(--mb-space-3);
+  border-block-end: var(--mb-hair) solid var(--mb-line);
+}
+
+.att-row-main {
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+}
+
+.att-meta,
+.att-sync-indicator {
+  color: var(--mb-fg2);
+  font-size: var(--mb-small-size);
+}
+
+.att-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem var(--mb-space-2);
+  border-radius: 999px;
+  font-size: var(--mb-small-size);
+  font-weight: 600;
+  background: var(--mb-surface-2);
+}
+
+.att-chip--warn {
+  color: var(--mb-late);
+}
+
+.att-chip--ok {
+  color: var(--mb-present);
+}
+
+.att-chip--danger {
+  color: var(--mb-absent);
+}
+
+.att-sticky-bar {
+  position: sticky;
+  inset-block-end: 0;
+  background: var(--mb-bg);
+  border-block-start: var(--mb-hair) solid var(--mb-line);
+}
+
+.att-reg-controls {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--mb-space-1);
+}
+
+.att-reg-radio {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 44px;
+  padding-inline: var(--mb-space-2);
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-r-sm);
+  cursor: pointer;
+}
+
+.att-reg-radio input {
+  position: absolute;
+  opacity: 0;
+}
+
+.att-reg-radio:has(input:checked) {
+  border-color: var(--mb-main);
+  background: var(--mb-main-tint);
+  font-weight: 700;
+}
+
+.att-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--mb-space-3);
+}
+
+.att-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+.att-table th,
+.att-table td {
+  text-align: start;
+  padding: var(--mb-space-2) var(--mb-space-3);
+  border-block-end: var(--mb-hair) solid var(--mb-line);
+}
+
+@media (max-width: 48rem) {
+  .att-table-desktop {
+    display: none;
+  }
+}
+
+@media (min-width: 48.01rem) {
+  .att-list-mobile {
+    display: none;
+  }
+}

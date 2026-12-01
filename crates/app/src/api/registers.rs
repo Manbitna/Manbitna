@@ -1,13 +1,569 @@
-//! The register operations of feature 004's JSON API (contracts/openapi.yaml): `listMyRegisters`,
-//! `getRegister`, `syncRegister` (batches, idempotent, with the receipt) and `correctRegister`, under
-//! `/api/v1/m/{membershipId}/…`. The web island's sync endpoint is the same handler. A skeleton for now:
-//! User Story 3 adds the operations over `db::registers`.
+//! Register operations of feature 004's JSON API (T100, T117, T129; contracts/openapi.yaml):
+//! `listMyRegisters`, `getRegister`, `syncRegister`, `correctRegister`, `getRegisterHistory`,
+//! `releaseRegister`, `remindRegisterTeacher`, `listOutstandingRegisters`, `listAwaitingRelease`.
 
-use axum::Router;
+use std::collections::HashMap;
+
+use axum::body::Bytes;
+use axum::extract::{Path, Query, State};
+use axum::http::StatusCode;
+use axum::response::Response;
+use axum::routing::{get, post};
+use axum::{Extension, Router};
+use chrono::{DateTime, Duration, NaiveDate, Utc};
+use db::registers::{
+    self, AwaitingReleaseItem, CorrectionBatchInput, CorrectionHistoryItem, CorrectionOpInput,
+    CorrectionResult, MarkOpInput, MyRegisterItem, OutstandingItem, Refusal, RegisterSummary,
+    RegisterView, RosterEntry, SessionRefRow, SubmitInput, SyncBatchInput, SyncResult,
+};
+use domain::attendance::Mark;
+use domain::{Action, Resource};
+use i18n::Translator;
+use serde_json::{Value, json};
+use uuid::Uuid;
 
 use crate::Config;
+use crate::api::absences::{allow_action, now_utc, school_today};
+use crate::api::reply;
+use crate::api::staff::object;
+use crate::auth::Auth;
+use crate::http::{Db, Problem, ProblemCode, uuid_v7};
+use crate::page::translator_for_actor;
+use crate::web::attendance_ui::mark_label;
 
 /// The routes of the register operations, merged by [`super::routes`].
 pub fn routes() -> Router<Config> {
+    let m = "/api/v1/m/{membershipId}";
     Router::new()
+        .route(&format!("{m}/registers/mine"), get(list_mine))
+        .route(&format!("{m}/registers/outstanding"), get(list_outstanding))
+        .route(&format!("{m}/registers/awaiting-release"), get(list_awaiting_release))
+        .route(&format!("{m}/sessions/{{sessionId}}/register"), get(get_one))
+        .route(&format!("{m}/sessions/{{sessionId}}/register/sync"), post(sync_one))
+        .route(&format!("{m}/sessions/{{sessionId}}/register/corrections"), post(correct_one))
+        .route(&format!("{m}/sessions/{{sessionId}}/register/history"), get(get_history))
+        .route(&format!("{m}/sessions/{{sessionId}}/register/release"), post(release_one))
+        .route(&format!("{m}/sessions/{{sessionId}}/register/remind"), post(remind_one))
+}
+
+fn parse_uuid(params: &HashMap<String, String>, key: &str, auth: &Auth) -> Result<Uuid, Problem> {
+    params
+        .get(key)
+        .and_then(|s| Uuid::parse_str(s).ok())
+        .ok_or_else(|| auth.problem(ProblemCode::NotFound))
+}
+
+fn parse_dt(s: &str) -> Option<DateTime<Utc>> {
+    DateTime::parse_from_rfc3339(s).ok().map(|d| d.with_timezone(&Utc))
+}
+
+pub fn session_ref_json(s: &SessionRefRow) -> Value {
+    let room = s.room_id.map(|id| json!({ "id": id, "name": s.room_name.clone().unwrap_or_default() }));
+    json!({
+        "id": s.id,
+        "group": { "id": s.group_id, "label": s.group_label },
+        "session_date": s.session_date.to_string(),
+        "start_time": s.start_time.format("%H:%M").to_string(),
+        "end_time": s.end_time.format("%H:%M").to_string(),
+        "room": room,
+        "status": s.status,
+    })
+}
+
+pub fn roster_entry_json(e: &RosterEntry) -> Value {
+    json!({
+        "student_id": e.student_id,
+        "name": e.name,
+        "mark": e.mark,
+        "submitted_mark": e.submitted_mark,
+        "corrected": e.corrected,
+        "marked_at": e.marked_at.map(|t| t.to_rfc3339()),
+    })
+}
+
+pub fn summary_json(s: &RegisterSummary) -> Value {
+    json!({
+        "session_id": s.session_id,
+        "status": s.status,
+        "revision": s.revision,
+        "submitted_at": s.submitted_at.map(|t| t.to_rfc3339()),
+        "released_at": s.released_at.map(|t| t.to_rfc3339()),
+    })
+}
+
+pub fn labels_json(tr: &Translator, labels: &domain::attendance::MarkLabels) -> Value {
+    json!({
+        "present": mark_label(tr, labels, Mark::Present),
+        "absent": mark_label(tr, labels, Mark::Absent),
+        "late": mark_label(tr, labels, Mark::Late),
+        "excused": mark_label(tr, labels, Mark::Excused),
+    })
+}
+
+fn register_view_json(v: &RegisterView, tr: &Translator) -> Value {
+    json!({
+        "session": session_ref_json(&v.session),
+        "scope": v.scope.as_str(),
+        "status": v.status.as_str(),
+        "revision": v.revision,
+        "due_at": v.due_at.to_rfc3339(),
+        "overdue": v.overdue,
+        "teacher_of_record": {
+            "staff_id": v.teacher_of_record_id,
+            "name": v.teacher_of_record_name,
+            "source": v.teacher_of_record_source,
+        },
+        "labels": labels_json(tr, &v.labels),
+        "roster": v.roster.iter().map(roster_entry_json).collect::<Vec<_>>(),
+        "submitted_at": v.submitted_at.map(|t| t.to_rfc3339()),
+        "released_at": v.released_at.map(|t| t.to_rfc3339()),
+        "correction_window_ends_at": v.correction_window_ends_at.to_rfc3339(),
+        "can": {
+            "write": v.can.write,
+            "submit": v.can.submit,
+            "correct": v.can.correct,
+            "release": v.can.release,
+            "submit_late": v.can.submit_late,
+        },
+        "server_time": v.server_time.to_rfc3339(),
+    })
+}
+
+pub fn sync_result_json(r: &SyncResult) -> Value {
+    let mut obj = json!({
+        "register": summary_json(&r.register),
+        "applied": r.applied,
+        "rejected": r.rejected.iter().map(|x| json!({"op_id": x.op_id, "student_id": x.student_id, "reason": x.reason})).collect::<Vec<_>>(),
+        "conflicts": r.conflicts.iter().map(|c| json!({
+            "student_id": c.student_id,
+            "server_mark": c.server_mark,
+            "set_by_name": c.set_by_name,
+            "set_at": c.set_at.to_rfc3339(),
+        })).collect::<Vec<_>>(),
+        "received_at": r.received_at.to_rfc3339(),
+        "replayed": r.replayed,
+    });
+    if let (Some(roster), Value::Object(map)) = (&r.roster, &mut obj) {
+        map.insert("roster".into(), Value::Array(roster.iter().map(roster_entry_json).collect()));
+    }
+    obj
+}
+
+pub fn correction_result_json(r: &CorrectionResult) -> Value {
+    json!({
+        "register": summary_json(&r.register),
+        "applied": r.applied.iter().map(|a| json!({
+            "op_id": a.op_id,
+            "correction_id": a.correction_id,
+            "effective_mark": a.effective_mark,
+        })).collect::<Vec<_>>(),
+        "rejected": r.rejected.iter().map(|x| json!({
+            "op_id": x.op_id,
+            "reason": x.reason,
+            "current_mark": x.current_mark,
+        })).collect::<Vec<_>>(),
+        "received_at": r.received_at.to_rfc3339(),
+        "replayed": r.replayed,
+    })
+}
+
+pub fn correction_item_json(c: &CorrectionHistoryItem) -> Value {
+    json!({
+        "correction_id": c.correction_id,
+        "student": { "id": c.student_id, "name": c.student_name },
+        "submitted_mark": c.submitted_mark,
+        "from_mark": c.from_mark,
+        "to_mark": c.to_mark,
+        "reason": c.reason,
+        "corrected_by": c.corrected_by,
+        "corrected_at": c.corrected_at.to_rfc3339(),
+    })
+}
+
+fn my_item_json(i: &MyRegisterItem) -> Value {
+    json!({
+        "session": session_ref_json(&i.session),
+        "scope": i.scope.as_str(),
+        "status": i.status.as_str(),
+        "due_at": i.due_at.to_rfc3339(),
+        "cover": i.cover,
+        "roster_size": i.roster_size,
+        "can_write": i.can_write,
+    })
+}
+
+pub fn outstanding_item_json(i: &OutstandingItem) -> Value {
+    json!({
+        "session": session_ref_json(&i.session),
+        "scope": i.scope.as_str(),
+        "status": i.status.as_str(),
+        "due_at": i.due_at.to_rfc3339(),
+        "overdue": i.overdue,
+        "teacher": { "id": i.teacher_id, "name": i.teacher_name },
+        "cover": i.cover,
+        "last_reminded_at": i.last_reminded_at.map(|t| t.to_rfc3339()),
+    })
+}
+
+fn awaiting_item_json(i: &AwaitingReleaseItem) -> Value {
+    json!({
+        "session": session_ref_json(&i.session),
+        "scope": i.scope.as_str(),
+        "submitted_at": i.submitted_at.to_rfc3339(),
+        "counts": {
+            "present": i.present,
+            "absent": i.absent,
+            "late": i.late,
+            "excused": i.excused,
+        },
+    })
+}
+
+pub fn map_register_refusal(r: Refusal, auth: &Auth) -> Problem {
+    match r {
+        Refusal::NotFound => auth.problem(ProblemCode::NotFound),
+        Refusal::Forbidden => auth.problem(ProblemCode::Forbidden),
+        Refusal::CoverAccessEnded => auth.problem(ProblemCode::CoverAccessEnded),
+        Refusal::SessionCancelled => auth.problem(ProblemCode::SessionCancelled),
+        Refusal::SessionInFuture => auth.problem(ProblemCode::SessionInFuture),
+        Refusal::NoRegisterForSession(anchor) => {
+            let mut p = auth.problem(ProblemCode::NoRegisterForSession);
+            p.details.insert("anchor_session_id".into(), json!(anchor));
+            p
+        }
+        Refusal::RegisterSubmitted(summary) => {
+            let mut p = auth.problem(ProblemCode::RegisterSubmitted);
+            p.details.insert("register".into(), summary_json(&summary));
+            p
+        }
+        Refusal::RegisterNotSubmitted => auth.problem(ProblemCode::RegisterNotSubmitted),
+        Refusal::RosterIncomplete { missing, roster } => {
+            let mut p = auth.problem(ProblemCode::RosterIncomplete);
+            p.details.insert("missing".into(), json!(missing));
+            p.details.insert("roster".into(), Value::Array(roster.iter().map(roster_entry_json).collect()));
+            p
+        }
+        Refusal::BatchIdReused => auth.problem(ProblemCode::BatchIdReused),
+        Refusal::CorrectionWindowClosed => auth.problem(ProblemCode::CorrectionWindowClosed),
+        Refusal::ReasonRequired => auth.problem(ProblemCode::ReasonRequired),
+        Refusal::ValidationFailed => auth.problem(ProblemCode::ValidationFailed),
+        Refusal::RateLimited(first) => {
+            let mut p = auth.problem(ProblemCode::RateLimited);
+            p.details.insert("first_reminded_at".into(), json!(first.to_rfc3339()));
+            p
+        }
+        Refusal::Db(e) => auth.internal(e),
+    }
+}
+
+/// Parses a `SyncRequest` JSON object into [`SyncBatchInput`]. Shared with the web island endpoint.
+pub fn parse_sync_request(
+    session_id: Uuid,
+    input: &serde_json::Map<String, Value>,
+    config: &Config,
+    now: DateTime<Utc>,
+    auth: &Auth,
+) -> Result<SyncBatchInput, Problem> {
+    let batch_id = input
+        .get("batch_id")
+        .and_then(Value::as_str)
+        .and_then(|s| Uuid::parse_str(s).ok())
+        .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+    let ops_arr = input
+        .get("ops")
+        .and_then(Value::as_array)
+        .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+    let mut ops = Vec::with_capacity(ops_arr.len());
+    for item in ops_arr {
+        let obj = item.as_object().ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+        let op_id = obj.get("op_id").and_then(Value::as_str).and_then(|s| Uuid::parse_str(s).ok()).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+        let student_id = obj.get("student_id").and_then(Value::as_str).and_then(|s| Uuid::parse_str(s).ok()).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+        let mark = match obj.get("mark") {
+            Some(Value::Null) | None => None,
+            Some(Value::String(s)) => Some(Mark::parse(s).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?),
+            _ => return Err(auth.problem(ProblemCode::ValidationFailed)),
+        };
+        let marked_at = obj.get("marked_at").and_then(Value::as_str).and_then(parse_dt).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+        ops.push(MarkOpInput { op_id, student_id, mark, marked_at });
+    }
+    let submit = match input.get("submit") {
+        None | Some(Value::Null) => None,
+        Some(Value::Object(sub)) => {
+            let submitted_at = sub.get("submitted_at").and_then(Value::as_str).and_then(parse_dt).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+            let ids_arr = sub.get("student_ids").and_then(Value::as_array).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+            let mut student_ids = Vec::with_capacity(ids_arr.len());
+            for v in ids_arr {
+                student_ids.push(v.as_str().and_then(|s| Uuid::parse_str(s).ok()).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?);
+            }
+            let late_reason = sub.get("late_reason").and_then(Value::as_str).map(str::to_string);
+            Some(SubmitInput { submitted_at, student_ids, late_reason })
+        }
+        _ => return Err(auth.problem(ProblemCode::ValidationFailed)),
+    };
+    Ok(SyncBatchInput {
+        session_id,
+        batch_id,
+        new_register_id: uuid_v7((config.now_ms)()),
+        ops,
+        submit,
+        now,
+    })
+}
+
+/// Parses a `CorrectionRequest` JSON object into [`CorrectionBatchInput`]. Shared with web island.
+pub fn parse_correction_request(
+    session_id: Uuid,
+    input: &serde_json::Map<String, Value>,
+    now: DateTime<Utc>,
+    auth: &Auth,
+) -> Result<CorrectionBatchInput, Problem> {
+    let batch_id = input
+        .get("batch_id")
+        .and_then(Value::as_str)
+        .and_then(|s| Uuid::parse_str(s).ok())
+        .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+    let arr = input
+        .get("corrections")
+        .and_then(Value::as_array)
+        .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+    let mut corrections = Vec::with_capacity(arr.len());
+    for item in arr {
+        let obj = item.as_object().ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+        let op_id = obj.get("op_id").and_then(Value::as_str).and_then(|s| Uuid::parse_str(s).ok()).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+        let student_id = obj.get("student_id").and_then(Value::as_str).and_then(|s| Uuid::parse_str(s).ok()).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+        let from_mark = match obj.get("from_mark") {
+            Some(Value::Null) | None => None,
+            Some(Value::String(s)) => Some(Mark::parse(s).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?),
+            _ => return Err(auth.problem(ProblemCode::ValidationFailed)),
+        };
+        let to_mark = obj.get("to_mark").and_then(Value::as_str).and_then(Mark::parse).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+        let reason = obj.get("reason").and_then(Value::as_str).unwrap_or("").to_string();
+        let marked_at = obj.get("marked_at").and_then(Value::as_str).and_then(parse_dt).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+        corrections.push(CorrectionOpInput { op_id, student_id, from_mark, to_mark, reason, marked_at });
+    }
+    Ok(CorrectionBatchInput { session_id, batch_id, corrections, now })
+}
+
+async fn list_mine(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if req.actor.role != domain::Role::Teacher && !req.actor.role.is_office() {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let now = now_utc(&config);
+    let today = school_today(&req.actor, now);
+    let from = match query.get("from").filter(|s| !s.is_empty()) {
+        Some(s) => NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|_| auth.problem(ProblemCode::ValidationFailed))?,
+        None => today,
+    };
+    let to = match query.get("to").filter(|s| !s.is_empty()) {
+        Some(s) => NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|_| auth.problem(ProblemCode::ValidationFailed))?,
+        None => from + Duration::days(3),
+    };
+    if to <= from || (to - from).num_days() > 7 {
+        return Err(auth.problem(ProblemCode::ValidationFailed));
+    }
+    let items = registers::list_mine(&req.tx, req.actor.person_id, from, to, now)
+        .await
+        .map_err(|e| auth.internal(e))?;
+    let json_items: Vec<Value> = items.iter().map(my_item_json).collect();
+    Ok(reply(StatusCode::OK, &json!({ "from": from.to_string(), "to": to.to_string(), "items": json_items })))
+}
+
+async fn get_one(
+    auth: Auth,
+    State(config): State<Config>,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+) -> Result<Response, Problem> {
+    let session_id = parse_uuid(&params, "sessionId", &auth)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let now = now_utc(&config);
+    let tr = translator_for_actor(&req.actor);
+    let view = registers::get_register(&req.tx, req.actor.membership_id, req.actor.role, session_id, now)
+        .await
+        .map_err(|r| map_register_refusal(r, &auth))?;
+    Ok(reply(StatusCode::OK, &register_view_json(&view, &tr)))
+}
+
+async fn sync_one(
+    auth: Auth,
+    State(config): State<Config>,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let session_id = parse_uuid(&params, "sessionId", &auth)?;
+    let input = object(&headers, &body)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let now = now_utc(&config);
+    let batch = parse_sync_request(session_id, &input, &config, now, &auth)?;
+    let res = registers::sync_batch(&req, &batch)
+        .await
+        .map_err(|r| map_register_refusal(r, &auth))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &sync_result_json(&res)))
+}
+
+async fn correct_one(
+    auth: Auth,
+    State(config): State<Config>,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let session_id = parse_uuid(&params, "sessionId", &auth)?;
+    let input = object(&headers, &body)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let now = now_utc(&config);
+    let batch = parse_correction_request(session_id, &input, now, &auth)?;
+    let res = registers::correct_batch(&req, &batch)
+        .await
+        .map_err(|r| map_register_refusal(r, &auth))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &correction_result_json(&res)))
+}
+
+async fn get_history(
+    auth: Auth,
+    State(config): State<Config>,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+) -> Result<Response, Problem> {
+    let session_id = parse_uuid(&params, "sessionId", &auth)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let now = now_utc(&config);
+    let _ = registers::get_register(&req.tx, req.actor.membership_id, req.actor.role, session_id, now)
+        .await
+        .map_err(|r| map_register_refusal(r, &auth))?;
+    let items = registers::history(&req.tx, session_id).await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &Value::Array(items.iter().map(correction_item_json).collect())))
+}
+
+async fn release_one(
+    auth: Auth,
+    State(config): State<Config>,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+) -> Result<Response, Problem> {
+    let session_id = parse_uuid(&params, "sessionId", &auth)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let now = now_utc(&config);
+    let today = school_today(&req.actor, now);
+    if !allow_action(&req, Action::ReleaseRegister, &Resource::Session { school_id: req.actor.school_id, session_id }, today).await {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let summary = registers::release(&req, session_id, uuid_v7((config.now_ms)()), now)
+        .await
+        .map_err(|r| map_register_refusal(r, &auth))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &summary_json(&summary)))
+}
+
+async fn remind_one(
+    auth: Auth,
+    State(config): State<Config>,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+) -> Result<Response, Problem> {
+    let session_id = parse_uuid(&params, "sessionId", &auth)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let now = now_utc(&config);
+    let today = school_today(&req.actor, now);
+    if !allow_action(&req, Action::RemindTeacher, &Resource::Session { school_id: req.actor.school_id, session_id }, today).await {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let at = registers::remind(&req, session_id, uuid_v7((config.now_ms)()), now)
+        .await
+        .map_err(|r| map_register_refusal(r, &auth))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::ACCEPTED, &json!({ "reminded_at": at.to_rfc3339() })))
+}
+
+async fn list_outstanding(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if !req.actor.role.is_office() {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let now = now_utc(&config);
+    let today = school_today(&req.actor, now);
+    let from = match query.get("from").filter(|s| !s.is_empty()) {
+        Some(s) => NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|_| auth.problem(ProblemCode::ValidationFailed))?,
+        None => today,
+    };
+    let to = match query.get("to").filter(|s| !s.is_empty()) {
+        Some(s) => NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|_| auth.problem(ProblemCode::ValidationFailed))?,
+        None => from + Duration::days(1),
+    };
+    if to <= from || (to - from).num_days() > 92 {
+        return Err(auth.problem(ProblemCode::ValidationFailed));
+    }
+    let group_id = match query.get("group_id").filter(|s| !s.is_empty()) {
+        Some(s) => Some(Uuid::parse_str(s).map_err(|_| auth.problem(ProblemCode::ValidationFailed))?),
+        None => None,
+    };
+    let staff_id = match query.get("staff_id").filter(|s| !s.is_empty()) {
+        Some(s) => Some(Uuid::parse_str(s).map_err(|_| auth.problem(ProblemCode::ValidationFailed))?),
+        None => None,
+    };
+    let limit = query.get("limit").and_then(|s| s.parse::<i64>().ok()).unwrap_or(100);
+    let offset = query.get("cursor").and_then(|s| s.parse::<i64>().ok()).unwrap_or(0);
+    let page = registers::outstanding(&req.tx, from, to, group_id, staff_id, now, limit, offset)
+        .await
+        .map_err(|e| auth.internal(e))?;
+    let next = page.has_more.then(|| (offset + limit.clamp(1, 200)).to_string());
+    Ok(reply(
+        StatusCode::OK,
+        &json!({
+            "items": page.items.iter().map(outstanding_item_json).collect::<Vec<_>>(),
+            "totals": {
+                "expected": page.expected_total,
+                "submitted_on_time": page.submitted_on_time_total,
+            },
+            "next_cursor": next,
+        }),
+    ))
+}
+
+async fn list_awaiting_release(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if !req.actor.role.is_office() {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let from = match query.get("from").filter(|s| !s.is_empty()) {
+        Some(s) => Some(NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|_| auth.problem(ProblemCode::ValidationFailed))?),
+        None => None,
+    };
+    let to = match query.get("to").filter(|s| !s.is_empty()) {
+        Some(s) => Some(NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|_| auth.problem(ProblemCode::ValidationFailed))?),
+        None => None,
+    };
+    let items = registers::awaiting_release(&req.tx, from, to)
+        .await
+        .map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &Value::Array(items.iter().map(awaiting_item_json).collect())))
 }

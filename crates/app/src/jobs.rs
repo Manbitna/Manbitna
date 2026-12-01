@@ -263,6 +263,21 @@ pub fn job_id(now_ms: u64) -> Uuid {
     uuid_v7(now_ms)
 }
 
+/// Daily (02:00 UTC tick, feature 004 T097; research R19): purges `register_syncs` older than 30
+/// days, up to 2,000 per school, entering each active school through `app.begin_job`.
+pub async fn purge_register_syncs(db: &Db, now_ms: u64) -> Result<i64, JobError> {
+    let mut conn = db.lease().await?;
+    let schools = active_school_ids(&*conn).await?;
+    let mut total: i64 = 0;
+    for school in schools {
+        let job = begin_job(&mut conn, school, uuid_v7(now_ms)).await?;
+        let removed = db::registers::purge_register_syncs(&job.tx).await?;
+        job.commit().await?;
+        total += i64::from(removed);
+    }
+    Ok(total)
+}
+
 // ---------------------------------------------------------------------------------------------
 // Feature 003: session generation (research R4, R17)
 

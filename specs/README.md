@@ -31,6 +31,19 @@ automated polish checks (`students_budget.rs`, `js-budget.spec.ts`,
 waiting on 001 T009), staging Worker CPU measurements (T117), the retention and Law 18-07 legal
 gate (T121), Arabic-speaking staff review (T123) and founding-school roster reconciliation (T124).
 
+**004 status (2026-12-01).** Built on the web, API, database, Worker schedule and Android
+(Jetpack Compose + Room offline store + WorkManager sync): all seven user stories (teacher absence
+reporting/confirmation/amendment and cover coordinator, cover desk with eligibility ranking and
+external substitute invitations, offline-first attendance registers with LWW sync protocol and
+service worker, office outstanding registers and audited corrections, family attendance visibility
+and manual release queue, absent-pupil phone call sheet with separate contact attempts, and daily
+vs per-session modes), plus Phase 10 automated polish (`attendance_budget.rs`, `tokens budget` +
+`tests/e2e/budget.spec.ts`, `attendance-rtl.spec.ts`, `attendance-headers.spec.ts`,
+`checklists/performance.md`, `checklists/validation.md`, `checklists/arabic-review.md`). Pending:
+staging Worker CPU measurements (`checklists/performance.md`), Android device/emulator
+`connectedDebugAndroidTest` run and Playwright WebKit run (`checklists/validation.md`), and
+Arabic-speaking school-user review (`checklists/arabic-review.md`).
+
 **010 status (2026-12-01).** Built: the entrance, copies per visitor, role change, start over and
 erasure (US1, US2); the one-command local demo, `docker compose up` (US3); the demo mailbox (US4);
 dates that fit any day of the visit, the template coverage check and sample-only imports (US5);

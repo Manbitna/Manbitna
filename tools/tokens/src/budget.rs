@@ -37,6 +37,13 @@ pub const PAGE_JS_GZIP_MAX: u64 = 30 * KB;
 /// The week-grid island of the timetable editor (feature 003 research R10).
 pub const GRID_ISLAND_GZIP_MAX: u64 = 4 * KB;
 pub const GRID_ISLAND: &str = "static/js/timetable-grid.js";
+/// Feature 004 islands and service worker (plan.md Performance Goals, research R5, R13).
+pub const REGISTER_ISLAND: &str = "static/js/register.js";
+pub const REGISTER_ISLAND_GZIP_MAX: u64 = 6 * KB;
+pub const SW_REGISTER: &str = "static/sw/register.js";
+pub const SW_REGISTER_GZIP_MAX: u64 = 3 * KB;
+pub const CONTACT_ISLAND: &str = "static/js/contact.js";
+pub const CONTACT_ISLAND_GZIP_MAX: u64 = 512;
 
 /// The stylesheets every product page loads (the base layout links them in this order).
 pub const PRODUCT_CSS: [&str; 4] = [
@@ -53,10 +60,12 @@ pub const BASE_LAYOUT: &str = "crates/app/templates/layouts/base.html";
 pub const APP_LAYOUT: &str = "crates/app/templates/layouts/app.html";
 /// Product pages that load an island of their own, measured like the `/design` pages (base layout,
 /// app layout, the page's own scripts): feature 002's import pages carry `import.js`, 003's timetable editor `timetable-grid.js`.
-pub const PRODUCT_PAGES: [(&str, &str); 3] = [
+pub const PRODUCT_PAGES: [(&str, &str); 5] = [
     ("/students/import", "crates/app/templates/students/import_index.html"),
     ("/students/import/{batchId}", "crates/app/templates/students/import_batch.html"),
     ("/office/timetables/{id} (the editor)", "crates/app/templates/office/timetable_editor.html"),
+    ("/teacher/sessions/{id}/register (004)", "crates/app/templates/attendance/teacher/register.html"),
+    ("/attendance/absent (004)", "crates/app/templates/attendance/office/absent.html"),
 ];
 
 /// One measured figure against its limit.
@@ -362,6 +371,22 @@ pub fn measure(root: &Path) -> Result<Report, String> {
         how: "gzip",
         note: String::new(),
     });
+    for (rel, limit, label) in [
+        (REGISTER_ISLAND, REGISTER_ISLAND_GZIP_MAX, "004 register island"),
+        (SW_REGISTER, SW_REGISTER_GZIP_MAX, "004 service worker"),
+        (CONTACT_ISLAND, CONTACT_ISLAND_GZIP_MAX, "004 contact beacon"),
+    ] {
+        if root.join(rel).exists() {
+            lines.push(Line {
+                group: "Page JS (product pages with an island)",
+                name: format!("{rel} ({label})"),
+                bytes: gzip_len(&read(root, rel)?)?,
+                limit: Some(limit),
+                how: "gzip",
+                note: String::new(),
+            });
+        }
+    }
     Ok(Report { lines })
 }
 

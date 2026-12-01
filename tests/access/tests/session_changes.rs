@@ -20,7 +20,8 @@ use db::changes::exceptions;
 use db::changes::publish::{self as changes_publish, ChangeSet};
 use db::changes::{Kind, actions};
 use db::context::Request;
-use db::sessions::{CancelReason, NoRegisterMarks};
+use db::registers::RegisterMarks;
+use db::sessions::CancelReason;
 use db::timetable::slots::{self, SlotChange};
 use db::timetable::{Refusal, today};
 use domain::ports::{PortError, RegisterMarksPort};
@@ -98,10 +99,10 @@ async fn a_published_room_change_pins_only_the_room_and_a_later_regular_timetabl
 
     let mut app = db.app().await;
     let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
-    let drafted = drafts::create(&req, &NoRegisterMarks, &room(sid, Some(cal::SIDR_ROOM_3))).await.unwrap();
+    let drafted = drafts::create(&req, &RegisterMarks::new(&req.tx), &room(sid, Some(cal::SIDR_ROOM_3))).await.unwrap();
     assert_eq!(drafted.status, "draft");
     assert_eq!(state(&db, sid).await.0, "scheduled", "a draft touches no session");
-    let applied = publish_changes(&req, &NoRegisterMarks, &[drafted.id], &[]).await.unwrap();
+    let applied = publish_changes(&req, &RegisterMarks::new(&req.tx), &[drafted.id], &[]).await.unwrap();
     assert_eq!(applied.publication.kind, "changes");
     req.commit().await.unwrap();
 
@@ -154,8 +155,8 @@ async fn a_cancel_leaves_expected_attendance_is_never_resurrected_and_restore_cl
 
     let mut app = db.app().await;
     let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
-    let drafted = drafts::create(&req, &NoRegisterMarks, &change(Kind::Cancel, Some(sid), "المعلّمة في مهمة رسمية")).await.unwrap();
-    publish_changes(&req, &NoRegisterMarks, &[drafted.id], &[]).await.unwrap();
+    let drafted = drafts::create(&req, &RegisterMarks::new(&req.tx), &change(Kind::Cancel, Some(sid), "المعلّمة في مهمة رسمية")).await.unwrap();
+    publish_changes(&req, &RegisterMarks::new(&req.tx), &[drafted.id], &[]).await.unwrap();
     req.commit().await.unwrap();
     let (reason, note): (String, Option<String>) = {
         let r = db.owner.query_one("SELECT cancel_reason::text, cancel_note FROM sessions WHERE id = $1", &[&sid]).await.unwrap();
@@ -175,8 +176,8 @@ async fn a_cancel_leaves_expected_attendance_is_never_resurrected_and_restore_cl
     let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     assert!(matches!(db::sessions::reinstate(&req, sid, CancelReason::TeacherAbsence).await, Err(Refusal::SessionNotEditable)));
     assert!(matches!(db::sessions::reinstate(&req, other, CancelReason::Office).await, Err(Refusal::SessionNotEditable)), "a session that is not cancelled");
-    let restore = drafts::create(&req, &NoRegisterMarks, &change(Kind::Restore, Some(sid), "عادت المعلّمة")).await.unwrap();
-    publish_changes(&req, &NoRegisterMarks, &[restore.id], &[]).await.unwrap();
+    let restore = drafts::create(&req, &RegisterMarks::new(&req.tx), &change(Kind::Restore, Some(sid), "عادت المعلّمة")).await.unwrap();
+    publish_changes(&req, &RegisterMarks::new(&req.tx), &[restore.id], &[]).await.unwrap();
     req.commit().await.unwrap();
     assert_eq!(state(&db, sid).await.0, "scheduled");
     assert_eq!(expected(&db, day).await, before);
@@ -224,10 +225,10 @@ async fn a_reason_is_three_to_five_hundred_characters_and_a_field_change_needs_a
         .unwrap();
     let mut time = change(Kind::Time, Some(past), "تأخير الحصة");
     time.times = Some((t("09:00"), t("10:00")));
-    assert!(matches!(drafts::create(&req, &NoRegisterMarks, &time).await, Err(Refusal::SessionNotEditable)));
+    assert!(matches!(drafts::create(&req, &RegisterMarks::new(&req.tx), &time).await, Err(Refusal::SessionNotEditable)));
     // A cancel of a past session that was never taught is allowed (research R5).
-    let cancel = drafts::create(&req, &NoRegisterMarks, &change(Kind::Cancel, Some(past), "لم تعقد الحصة")).await.unwrap();
-    publish_changes(&req, &NoRegisterMarks, &[cancel.id], &[]).await.unwrap();
+    let cancel = drafts::create(&req, &RegisterMarks::new(&req.tx), &change(Kind::Cancel, Some(past), "لم تعقد الحصة")).await.unwrap();
+    publish_changes(&req, &RegisterMarks::new(&req.tx), &[cancel.id], &[]).await.unwrap();
     assert_eq!(state_in(&req, past).await, "cancelled");
 
     // A teacher change needs a staff member active on the session's date: Khaled's stint ends before it.
@@ -240,10 +241,10 @@ async fn a_reason_is_three_to_five_hundred_characters_and_a_field_change_needs_a
     let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let mut teacher = change(Kind::Teacher, Some(sid), "تكليف معلّم آخر");
     teacher.teacher_id = Some(Some(staff::STAFF_SIDR_KHALED));
-    assert!(matches!(drafts::create(&req, &NoRegisterMarks, &teacher).await, Err(Refusal::TeacherInactive)));
+    assert!(matches!(drafts::create(&req, &RegisterMarks::new(&req.tx), &teacher).await, Err(Refusal::TeacherInactive)));
     teacher.teacher_id = Some(Some(gid::STAFF_SIDR_HALA));
     // Hala teaches the second group at the same time: a draft is allowed, the clash is for the publish to catch.
-    drafts::create(&req, &NoRegisterMarks, &teacher).await.expect("an active teacher is accepted");
+    drafts::create(&req, &RegisterMarks::new(&req.tx), &teacher).await.expect("an active teacher is accepted");
 }
 
 async fn state_in(req: &Request<'_>, id: Uuid) -> String {
@@ -265,14 +266,14 @@ async fn a_clash_at_publish_is_caught_and_nothing_is_half_applied() {
     let mut app = db.app().await;
     let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     // A harmless change, and a time change that puts the third group in the first group's room, with the same teacher.
-    let harmless = drafts::create(&req, &NoRegisterMarks, &room(second, Some(cal::SIDR_ROOM_3))).await.unwrap();
+    let harmless = drafts::create(&req, &RegisterMarks::new(&req.tx), &room(second, Some(cal::SIDR_ROOM_3))).await.unwrap();
     let mut clash = change(Kind::Time, Some(third), "تقديم الحصة");
     clash.times = Some((t("08:30"), t("09:30")));
-    let clash = drafts::create(&req, &NoRegisterMarks, &clash).await.unwrap();
+    let clash = drafts::create(&req, &RegisterMarks::new(&req.tx), &clash).await.unwrap();
     req.commit().await.unwrap();
     let mut app = db.app().await;
     let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
-    let refused = publish_changes(&req, &NoRegisterMarks, &[harmless.id, clash.id], &[]).await;
+    let refused = publish_changes(&req, &RegisterMarks::new(&req.tx), &[harmless.id, clash.id], &[]).await;
     assert!(matches!(refused, Err(Refusal::SlotClash(_))), "{refused:?}");
     drop(req);
 
@@ -310,9 +311,9 @@ async fn a_taught_or_locked_session_is_refused_and_the_trigger_rejects_a_direct_
     req.tx.query_one("SELECT app.lock_session($1, true)", &[&taught]).await.unwrap();
     req.tx.query_one("SELECT app.lock_session($1, false)", &[&locked]).await.unwrap();
     for (id, what) in [(taught, "taught"), (locked, "locked")] {
-        assert!(matches!(drafts::create(&req, &NoRegisterMarks, &room(id, Some(cal::SIDR_ROOM_3))).await, Err(Refusal::SessionNotEditable)), "{what}: room");
-        assert!(matches!(drafts::create(&req, &NoRegisterMarks, &change(Kind::Cancel, Some(id), "إلغاء حصة")).await, Err(Refusal::SessionNotEditable)), "{what}: cancel");
-        assert!(matches!(db::sessions::cancel(&req, &NoRegisterMarks, id, CancelReason::Office, Some("سبب")).await, Err(Refusal::SessionNotEditable)), "{what}: db::sessions::cancel");
+        assert!(matches!(drafts::create(&req, &RegisterMarks::new(&req.tx), &room(id, Some(cal::SIDR_ROOM_3))).await, Err(Refusal::SessionNotEditable)), "{what}: room");
+        assert!(matches!(drafts::create(&req, &RegisterMarks::new(&req.tx), &change(Kind::Cancel, Some(id), "إلغاء حصة")).await, Err(Refusal::SessionNotEditable)), "{what}: cancel");
+        assert!(matches!(db::sessions::cancel(&req, &RegisterMarks::new(&req.tx), id, CancelReason::Office, Some("سبب")).await, Err(Refusal::SessionNotEditable)), "{what}: db::sessions::cancel");
     }
     // The database says the same to anyone, in SQL: a direct update of a taught session is rejected by the trigger.
     req.tx.batch_execute("SAVEPOINT direct").await.unwrap();
@@ -335,7 +336,7 @@ async fn the_stubbed_marks_port_says_no_and_a_fake_port_proves_the_refusal() {
     let mut app = db.app().await;
     let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     // Until 004 `session_has_marks` is never raised through the stub.
-    let ok = drafts::create(&req, &NoRegisterMarks, &change(Kind::Cancel, Some(sid), "إلغاء الحصة")).await.unwrap();
+    let ok = drafts::create(&req, &RegisterMarks::new(&req.tx), &change(Kind::Cancel, Some(sid), "إلغاء الحصة")).await.unwrap();
     // With a port that says the session has marks, the draft, the publish and `cancel` are refused.
     assert!(matches!(drafts::create(&req, &HasMarks, &change(Kind::Cancel, Some(sid), "إلغاء الحصة")).await, Err(Refusal::SessionHasMarks)));
     assert!(matches!(db::sessions::cancel(&req, &HasMarks, sid, CancelReason::Office, Some("سبب")).await, Err(Refusal::SessionHasMarks)));
@@ -371,10 +372,10 @@ async fn publishing_a_holiday_leaves_no_session_on_its_dates_and_withdrawing_it_
 
     let mut app = db.app().await;
     let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
-    let cancel = drafts::create(&req, &NoRegisterMarks, &change(Kind::Cancel, Some(office_cancelled), "المعلّمة مريضة")).await.unwrap();
-    publish_changes(&req, &NoRegisterMarks, &[cancel.id], &[]).await.unwrap();
+    let cancel = drafts::create(&req, &RegisterMarks::new(&req.tx), &change(Kind::Cancel, Some(office_cancelled), "المعلّمة مريضة")).await.unwrap();
+    publish_changes(&req, &RegisterMarks::new(&req.tx), &[cancel.id], &[]).await.unwrap();
     // The seeded draft holiday is published on its own, with a publication of kind `changes`.
-    let applied = publish_changes(&req, &NoRegisterMarks, &[], &[cal::SIDR_HOLIDAY_DRAFT]).await.unwrap();
+    let applied = publish_changes(&req, &RegisterMarks::new(&req.tx), &[], &[cal::SIDR_HOLIDAY_DRAFT]).await.unwrap();
     assert_eq!(applied.publication.kind, "changes");
     assert!(applied.sessions.cancelled > 0);
     let publication = applied.publication.id;
@@ -444,10 +445,10 @@ async fn each_publish_writes_one_changes_publication_and_an_audit_event_per_chan
     let b = session_id(&db, keys["third_sun"], day).await;
     let mut app = db.app().await;
     let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
-    let first = drafts::create(&req, &NoRegisterMarks, &room(a, Some(cal::SIDR_ROOM_3))).await.unwrap();
-    let second = drafts::create(&req, &NoRegisterMarks, &change(Kind::Cancel, Some(b), "سبب الإلغاء المكتوب")).await.unwrap();
+    let first = drafts::create(&req, &RegisterMarks::new(&req.tx), &room(a, Some(cal::SIDR_ROOM_3))).await.unwrap();
+    let second = drafts::create(&req, &RegisterMarks::new(&req.tx), &change(Kind::Cancel, Some(b), "سبب الإلغاء المكتوب")).await.unwrap();
     let before: i64 = req.tx.query_one("SELECT count(*) FROM timetable_publications WHERE kind = 'changes'", &[]).await.unwrap().get(0);
-    let applied = publish_changes(&req, &NoRegisterMarks, &[first.id, second.id], &[]).await.unwrap();
+    let applied = publish_changes(&req, &RegisterMarks::new(&req.tx), &[first.id, second.id], &[]).await.unwrap();
     let after: i64 = req.tx.query_one("SELECT count(*) FROM timetable_publications WHERE kind = 'changes'", &[]).await.unwrap().get(0);
     assert_eq!(after, before + 1, "one publication for the whole set");
     assert_eq!((applied.sessions.updated, applied.sessions.cancelled), (1, 1));

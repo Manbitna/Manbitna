@@ -514,7 +514,12 @@ async fn fresh_database(port: &str) -> Result<String, String> {
     if demo {
         seed::demo::demo_template(&mut owner, &seed::demo::Options::default()).await.map_err(|e| e.to_string())?;
     } else {
-        let options = seed::Options { timetable: true, app_url: Some(app_url.clone()), ..seed::Options::default() };
+        let options = seed::Options {
+            timetable: true,
+            attendance: true,
+            app_url: Some(app_url.clone()),
+            ..seed::Options::default()
+        };
         seed::fixtures_with(&mut owner, &options).await.map_err(|e| e.to_string())?;
     }
     if demo {

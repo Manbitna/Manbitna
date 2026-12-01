@@ -16,7 +16,7 @@
 //! office can clear an outstanding register for a session that did not happen (FR-015).
 
 use chrono::{NaiveDate, NaiveTime};
-use domain::ports::{PortError, RegisterMarksPort};
+use domain::ports::RegisterMarksPort;
 use serde_json::json;
 use tokio_postgres::GenericClient;
 use tokio_postgres::types::Type;
@@ -106,16 +106,18 @@ pub async fn state(tx: &impl GenericClient, id: Uuid, lock: bool) -> crate::Resu
 }
 
 /// Cancels a session for `reason` (`session.cancelled`, with the note as the audit reason). Refuses a
-/// session that is not editable (`session_not_editable`) or that has register marks (`session_has_marks`).
+/// session that has register marks (`session_has_marks`) or is otherwise not editable (`session_not_editable`).
 pub async fn cancel(req: &Request<'_>, marks: &impl RegisterMarksPort, session_id: Uuid, reason: CancelReason, note: Option<&str>) -> Outcome<()> {
     let before = state(&req.tx, session_id, true).await?.ok_or(Refusal::NotFound)?;
+    if matches!(before.status.as_str(), "scheduled" | "changed" | "taught") {
+        match marks.has_marks(session_id).await {
+            Ok(false) => {}
+            Ok(true) => return Err(Refusal::SessionHasMarks),
+            Err(e) => return Err(Refusal::Db(crate::Error::Data(format!("{e:?}")))),
+        }
+    }
     if !before.editable() {
         return Err(Refusal::SessionNotEditable);
-    }
-    match marks.has_marks(session_id).await {
-        Ok(false) => {}
-        Ok(true) => return Err(Refusal::SessionHasMarks),
-        Err(e) => return Err(Refusal::Db(crate::Error::Data(format!("{e:?}")))),
     }
     let reason_text = reason.as_str();
     req.tx
@@ -157,41 +159,9 @@ pub async fn reinstate(req: &Request<'_>, session_id: Uuid, expected: CancelReas
     Ok(())
 }
 
-/// The register-marks port until feature 004 exists: no session has marks, so nothing is refused
-/// with `session_has_marks`. 004 replaces it with `db::registers::has_marks` here and nowhere else.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct NoRegisterMarks;
-
-impl RegisterMarksPort for NoRegisterMarks {
-    async fn has_marks(&self, _session_id: Uuid) -> Result<bool, PortError> {
-        Ok(false)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::future::Future;
-    use std::pin::pin;
-    use std::task::{Context, Poll, Waker};
-
-    fn block_on<F: Future>(f: F) -> F::Output {
-        let mut f = pin!(f);
-        let mut cx = Context::from_waker(Waker::noop());
-        loop {
-            if let Poll::Ready(v) = f.as_mut().poll(&mut cx) {
-                return v;
-            }
-        }
-    }
-
-    #[test]
-    fn the_stub_says_no_session_has_marks() {
-        let port = NoRegisterMarks;
-        for n in [0u128, 1, u128::MAX] {
-            assert_eq!(block_on(port.has_marks(Uuid::from_u128(n))), Ok(false));
-        }
-    }
 
     #[test]
     fn only_scheduled_or_changed_unlocked_sessions_are_editable() {

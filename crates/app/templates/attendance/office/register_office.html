@@ -1,0 +1,67 @@
+{% extends "layouts/app.html" %}
+{# Office read-only register view with per-pupil correction and history (feature 004 US4 T116). #}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), subtitle, true) }}
+{% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
+
+<div class="att-meta">
+  <span class="att-chip">{{ scope_label }}</span>
+  <span class="att-chip">{{ status_label }}</span>
+  <span>{{ teacher_name }}</span>
+</div>
+
+<ul class="att-list" data-testid="office-register-roster">
+  {% for p in roster %}
+  <li class="att-row" data-testid="office-pupil-row">
+    <div class="att-row-main">
+      <a class="link" href="{{ p.pupil_href }}"><strong>{{ p.name }}</strong></a>
+      {% if p.corrected %}<span class="att-chip">{{ tr.t("register-corrected-flag") }}</span>{% endif %}
+    </div>
+    <div class="att-row-actions">
+      <span class="att-chip">{{ p.mark_label }}</span>
+      {% if is_submitted %}
+      <details>
+        <summary class="btn btn-secondary">{{ tr.t("register-correct-action") }}</summary>
+        <form method="post" action="{{ corr_url }}" class="stack">
+          <input type="hidden" name="student_id" value="{{ p.student_id }}">
+          <input type="hidden" name="from_mark" value="{{ p.mark }}">
+          <select class="input" name="to_mark" required>
+            <option value="present">{{ lbl_present }}</option>
+            <option value="absent">{{ lbl_absent }}</option>
+            <option value="late">{{ lbl_late }}</option>
+            <option value="excused">{{ lbl_excused }}</option>
+          </select>
+          <input class="input" name="reason" type="text" minlength="3" maxlength="280" placeholder="{{ tr.t("register-correct-reason") }}" required>
+          <button class="btn btn-primary" type="submit">{{ tr.t("register-correct-save") }}</button>
+        </form>
+      </details>
+      {% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+
+<section class="stack" aria-labelledby="hist-h" data-testid="register-history">
+  <h2 class="t-heading" id="hist-h">{{ tr.t("register-history-title") }}</h2>
+  {% if history.is_empty() %}
+  <p class="t-small">{{ tr.t("register-history-empty") }}</p>
+  {% else %}
+  <ul class="att-list">
+    {% for c in history %}
+    <li class="att-row" data-testid="correction-history-row">
+      <div class="att-row-main">
+        <strong>{{ c.student_name }}: {{ c.from_label }} → {{ c.to_label }}</strong>
+        <div class="att-meta">
+          <span>{{ c.corrected_by }}</span>
+          <span dir="ltr"><bdi>{{ c.corrected_at }}</bdi></span>
+        </div>
+        <p class="t-small">{{ c.reason }}</p>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endblock %}

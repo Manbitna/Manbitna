@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "description": "Shared offline register sync scenario replayed by Rust access tests, Playwright E2E, and Android SyncEngine tests (feature 004 T080; research R3, R17).",
+  "steps": [
+    {
+      "name": "mark_draft_online",
+      "kind": "sync",
+      "batch_id": "01930000-0000-7000-8000-0000000f0001",
+      "ops": [
+        { "op_id": "01930000-0000-7000-8000-0000000f0101", "student_slot": 0, "mark": "absent", "offset_minutes": 5 },
+        { "op_id": "01930000-0000-7000-8000-0000000f0102", "student_slot": 1, "mark": "late", "offset_minutes": 6 }
+      ],
+      "submit": false,
+      "expect": { "status": 200, "register_status": "in_progress", "replayed": false }
+    },
+    {
+      "name": "offline_submit_all",
+      "kind": "sync",
+      "batch_id": "01930000-0000-7000-8000-0000000f0002",
+      "mark_remaining_present": true,
+      "offset_minutes": 10,
+      "submit": true,
+      "expect": { "status": 200, "register_status": "submitted", "replayed": false }
+    },
+    {
+      "name": "replay_lost_response",
+      "kind": "replay",
+      "batch_id": "01930000-0000-7000-8000-0000000f0002",
+      "expect": { "status": 200, "register_status": "submitted", "replayed": true }
+    },
+    {
+      "name": "reuse_batch_id_different_body",
+      "kind": "sync_mutated",
+      "batch_id": "01930000-0000-7000-8000-0000000f0002",
+      "expect": { "status": 422, "code": "batch_id_reused" }
+    },
+    {
+      "name": "second_device_submit_conflict",
+      "kind": "sync",
+      "batch_id": "01930000-0000-7000-8000-0000000f0003",
+      "ops": [
+        { "op_id": "01930000-0000-7000-8000-0000000f0103", "student_slot": 0, "mark": "present", "offset_minutes": 12 }
+      ],
+      "submit": true,
+      "expect": { "status": 409, "code": "register_submitted" }
+    },
+    {
+      "name": "correct_inside_window",
+      "kind": "correction",
+      "batch_id": "01930000-0000-7000-8000-0000000f0004",
+      "corrections": [
+        {
+          "op_id": "01930000-0000-7000-8000-0000000f0201",
+          "student_slot": 0,
+          "from_mark": "absent",
+          "to_mark": "late",
+          "reason": "حضر بعد بداية الحصة بعشر دقائق",
+          "offset_minutes": 15
+        }
+      ],
+      "expect": { "status": 200, "applied_count": 1, "rejected_count": 0 }
+    },
+    {
+      "name": "correct_after_window_grace",
+      "kind": "correction_late",
+      "batch_id": "01930000-0000-7000-8000-0000000f0005",
+      "advance_days": 10,
+      "corrections": [
+        {
+          "op_id": "01930000-0000-7000-8000-0000000f0202",
+          "student_slot": 0,
+          "from_mark": "late",
+          "to_mark": "present",
+          "reason": "تصحيح متأخر جدًا",
+          "offset_minutes": 20
+        }
+      ],
+      "expect": { "status": 423, "code": "correction_window_closed" }
+    }
+  ]
+}

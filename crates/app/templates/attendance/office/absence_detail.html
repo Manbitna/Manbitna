@@ -1,0 +1,104 @@
+{% extends "layouts/app.html" %}
+{# Office & coordinator absence detail (feature 004 US1 T053; FR-002, FR-011). #}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", true) }}
+{% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
+{% if let Some(err) = problem %}{{ fb::banner("error", err) }}{% endif %}
+
+<section class="stack" data-testid="absence-summary">
+  <div class="att-row">
+    <div class="att-row-main">
+      <strong>{{ staff_name }}</strong>
+      <div class="att-meta">
+        <span dir="ltr"><bdi>{{ starts_label }}</bdi></span>
+        <span>—</span>
+        <span dir="ltr"><bdi>{{ ends_label }}</bdi></span>
+      </div>
+      <div class="att-meta">
+        <span>{{ reported_by_line }}</span>
+        {% if !on_behalf_line.is_empty() %}<span>{{ on_behalf_line }}</span>{% endif %}
+        {% if entered_after_start %}<span>{{ tr.t("absence-entered-late-note") }}</span>{% endif %}
+        {% if !confirmed_by_line.is_empty() %}<span>{{ confirmed_by_line }}</span>{% endif %}
+      </div>
+      {% if !reason.is_empty() %}<p class="t-body">{{ reason }}</p>{% endif %}
+      {% if !late_reason.is_empty() %}<p class="t-small">{{ tr.t("absence-field-late-reason") }}: {{ late_reason }}</p>{% endif %}
+      {% if !withdrawn_reason.is_empty() %}<p class="t-small">{{ tr.t("absence-field-withdraw-reason") }}: {{ withdrawn_reason }}</p>{% endif %}
+    </div>
+    <span class="att-chip {{ chip_class }}" data-testid="absence-status-chip">{{ status_label }}</span>
+  </div>
+
+  {% if can_confirm %}
+  <form method="post" action="{{ confirm_action }}" hx-post="{{ confirm_action }}" hx-target="#affected-sessions" hx-swap="outerHTML">
+    <button class="btn btn-primary" type="submit" data-testid="confirm-absence-btn">{{ tr.t("absence-action-confirm") }}</button>
+  </form>
+  {% endif %}
+</section>
+
+{% include "attendance/office/_affected_sessions.html" %}
+
+{% if can_edit %}
+<section class="stack" aria-labelledby="edit-h">
+  <h2 class="t-heading" id="edit-h">{{ tr.t("absence-action-save") }}</h2>
+  <form method="post" action="{{ edit_action }}" class="stack" novalidate>
+    <div class="att-form-grid">
+      <div class="field">
+        <label class="field-label" for="starts_at">{{ tr.t("absence-field-starts") }}</label>
+        <input class="input" dir="ltr" id="starts_at" name="starts_at" type="datetime-local" value="{{ starts_input }}" required>
+      </div>
+      <div class="field">
+        <label class="field-label" for="ends_at">{{ tr.t("absence-field-ends") }}</label>
+        <input class="input" dir="ltr" id="ends_at" name="ends_at" type="datetime-local" value="{{ ends_input }}" required>
+      </div>
+    </div>
+    <div class="field">
+      <label class="field-label" for="reason">{{ tr.t("absence-field-reason") }}</label>
+      <input class="input" id="reason" name="reason" type="text" maxlength="280" value="{{ reason }}">
+      <p class="t-small">{{ tr.t("absence-reason-hint") }}</p>
+    </div>
+    <div><button class="btn btn-secondary" type="submit">{{ tr.t("absence-action-save") }}</button></div>
+  </form>
+</section>
+{% endif %}
+
+{% if can_amend %}
+<section class="stack" aria-labelledby="amend-h">
+  <h2 class="t-heading" id="amend-h">{{ tr.t("absence-action-amend") }}</h2>
+  <form method="post" action="{{ amend_action }}" class="stack" novalidate>
+    <div class="att-form-grid">
+      <div class="field">
+        <label class="field-label" for="amend_starts_at">{{ tr.t("absence-field-starts") }}</label>
+        <input class="input" dir="ltr" id="amend_starts_at" name="starts_at" type="datetime-local" value="{{ starts_input }}" required>
+      </div>
+      <div class="field">
+        <label class="field-label" for="amend_ends_at">{{ tr.t("absence-field-ends") }}</label>
+        <input class="input" dir="ltr" id="amend_ends_at" name="ends_at" type="datetime-local" value="{{ ends_input }}" required>
+      </div>
+    </div>
+    <div class="field">
+      <label class="field-label" for="amend_reason">{{ tr.t("absence-field-reason") }}</label>
+      <input class="input" id="amend_reason" name="reason" type="text" maxlength="280" value="{{ reason }}">
+    </div>
+    <div class="field">
+      <label class="field-label" for="change_reason">{{ tr.t("absence-field-change-reason") }}</label>
+      <input class="input" id="change_reason" name="change_reason" type="text" minlength="3" maxlength="280" required>
+    </div>
+    <div><button class="btn btn-secondary" type="submit">{{ tr.t("absence-action-amend") }}</button></div>
+  </form>
+</section>
+{% endif %}
+
+{% if can_withdraw %}
+<section class="stack" aria-labelledby="withdraw-h">
+  <h2 class="t-heading" id="withdraw-h">{{ tr.t("absence-action-withdraw") }}</h2>
+  <form method="post" action="{{ withdraw_action }}" class="stack" novalidate>
+    <div class="field">
+      <label class="field-label" for="withdraw_reason">{{ tr.t("absence-field-withdraw-reason") }}</label>
+      <input class="input" id="withdraw_reason" name="reason" type="text" minlength="3" maxlength="280" required>
+    </div>
+    <div><button class="btn btn-danger" type="submit">{{ tr.t("absence-action-withdraw") }}</button></div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

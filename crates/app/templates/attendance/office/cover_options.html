@@ -1,0 +1,87 @@
+{% import "components/feedback.html" as fb %}
+{# Cover options bottom-sheet / standalone page (feature 004 US2 T074). #}
+<section class="stack" data-testid="cover-options" aria-labelledby="cover-opt-h">
+  <h2 class="t-heading" id="cover-opt-h">{{ tr.t("cover-options-title") }} — {{ group_label }} (<span dir="ltr"><bdi>{{ time_label }}</bdi></span>)</h2>
+  {% if let Some(err) = problem %}{{ fb::banner("error", err) }}{% endif %}
+
+  <form method="post" action="{{ decide_action }}" class="stack" data-testid="cover-decide-form" novalidate>
+    <input type="hidden" name="absence_id" value="{{ absence_id }}">
+    <input type="hidden" name="expected_decision_id" value="{{ expected_decision_id }}">
+    <input type="hidden" name="date" value="{{ date_input }}">
+
+    <fieldset class="stack">
+      <legend class="field-label">{{ tr.t("cover-options-free") }}</legend>
+      {% for c in free %}
+      <label class="att-row" data-testid="candidate-free">
+        <span class="att-row-main">
+          <input type="radio" name="substitute_staff_id" value="{{ c.staff_id }}">
+          <strong>{{ c.name }}</strong>
+          {% if !c.has_account %}<span class="att-chip">{{ tr.t("cover-options-no-account") }}</span>{% endif %}
+        </span>
+      </label>
+      {% endfor %}
+    </fieldset>
+
+    {% if !override_list.is_empty() %}
+    <details class="stack" data-testid="candidates-override">
+      <summary class="field-label">{{ tr.t("cover-options-override") }}</summary>
+      {% for c in override_list %}
+      <label class="att-row" data-testid="candidate-override">
+        <span class="att-row-main">
+          <input type="radio" name="substitute_staff_id" value="{{ c.staff_id }}">
+          <strong>{{ c.name }}</strong>
+          <span class="t-small">{{ c.flags_label }}</span>
+          {% if !c.has_account %}<span class="att-chip">{{ tr.t("cover-options-no-account") }}</span>{% endif %}
+        </span>
+      </label>
+      {% endfor %}
+      <div class="field">
+        <label class="field-label" for="override_reason">{{ tr.t("cover-options-override-reason") }}</label>
+        <input class="input" id="override_reason" name="override_reason" type="text" maxlength="280">
+      </div>
+    </details>
+    {% endif %}
+
+    {% if !blocked.is_empty() %}
+    <details class="stack" data-testid="candidates-blocked">
+      <summary class="field-label">{{ tr.t("cover-options-blocked") }}</summary>
+      {% for c in blocked %}
+      <div class="att-row" aria-disabled="true" data-testid="candidate-blocked">
+        <span class="att-row-main">
+          <strong>{{ c.name }}</strong>
+          <span class="t-small">{{ c.reasons_label }}</span>
+        </span>
+      </div>
+      {% endfor %}
+    </details>
+    {% endif %}
+
+    <div class="field">
+      <label class="field-label" for="invite_email">{{ tr.t("cover-options-invite-email") }}</label>
+      <input class="input" dir="ltr" id="invite_email" name="invite_email" type="email">
+    </div>
+
+    <label class="choice">
+      <input type="checkbox" name="allow_announcements" value="1">
+      <span>{{ tr.t("cover-options-allow-announcements") }}</span>
+    </label>
+
+    {% if has_current %}
+    <div class="field">
+      <label class="field-label" for="change_reason">{{ tr.t("cover-options-change-reason") }}</label>
+      <input class="input" id="change_reason" name="change_reason" type="text" minlength="3" maxlength="280">
+    </div>
+    {% endif %}
+
+    <div class="field">
+      <label class="field-label" for="note">{{ tr.t("cover-options-uncovered-note") }}</label>
+      <input class="input" id="note" name="note" type="text" maxlength="280">
+    </div>
+
+    <div class="att-row-actions">
+      <button class="btn btn-primary" type="submit" name="kind" value="assigned" data-testid="btn-assign">{{ tr.t("cover-action-assign") }}</button>
+      <button class="btn btn-secondary" type="submit" name="kind" value="uncovered" data-testid="btn-uncovered">{{ tr.t("cover-action-uncovered") }}</button>
+      <button class="btn btn-danger" type="submit" name="kind" value="cancelled" data-testid="btn-cancel">{{ tr.t("cover-action-cancel") }}</button>
+    </div>
+  </form>
+</section>

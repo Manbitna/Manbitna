@@ -116,6 +116,13 @@ impl Who {
             _ => ids::SIDR,
         }
     }
+
+    pub fn school_slug(self) -> &'static str {
+        match self {
+            Who::NourDirector | Who::NourAdmin | Who::NourYusuf => "al-nour",
+            _ => "al-sidr",
+        }
+    }
 }
 
 /// A fresh database with the 001 to 003 fixtures and the 004 fixtures, or `None` when the suite skips.

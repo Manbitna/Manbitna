@@ -1,7 +1,11 @@
 //! Cover rules (feature 004 User Story 2; data-model.md `Cover decision`, `Cover assignment`; research
-//! R7 to R9). A skeleton for now: the kinds of a decision, why an assignment ends and the overrides a
-//! decision can carry. Eligibility (free, needs an override, blocked), the decision rules and the conflict
-//! rules arrive with User Story 2. No I/O.
+//! R7 to R9). No I/O.
+
+pub mod decision;
+pub mod eligibility;
+
+pub use decision::{CoverError, ValidatedDecision, check_expected_decision, validate_decision};
+pub use eligibility::{BlockedReason, CandidateInput, Eligibility, classify};
 
 /// What a cover decision says about a session (`cover_decision_kind`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -61,10 +65,16 @@ pub enum OverrideFlag {
 }
 
 impl OverrideFlag {
+    pub const ALL: [OverrideFlag; 2] = [OverrideFlag::Busy, OverrideFlag::OutsideAvailability];
+
     pub fn as_str(self) -> &'static str {
         match self {
             OverrideFlag::Busy => "busy",
             OverrideFlag::OutsideAvailability => "outside_availability",
         }
+    }
+
+    pub fn parse(text: &str) -> Option<OverrideFlag> {
+        OverrideFlag::ALL.into_iter().find(|f| f.as_str() == text)
     }
 }

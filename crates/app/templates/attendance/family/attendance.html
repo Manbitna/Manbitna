@@ -1,0 +1,29 @@
+{% extends "layouts/app.html" %}
+{# Guardian child attendance tab & student own attendance (feature 004 US5 T128; FR-022). #}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), student_name, true) }}
+
+{% if entries.is_empty() %}
+{{ fb::empty(tr.t("family-attendance-empty"), "", "", "", "clipboard-check") }}
+{% else %}
+<ul class="att-list" data-testid="family-attendance-list">
+  {% for e in entries %}
+  <li class="att-row" data-testid="family-attendance-row">
+    <div class="att-row-main">
+      <strong>{{ e.group_label }}</strong>
+      <div class="att-meta">
+        <span>{{ e.date_label }}</span>
+        {% if !e.time_label.is_empty() %}<span dir="ltr"><bdi>{{ e.time_label }}</bdi></span>{% endif %}
+      </div>
+    </div>
+    <div class="att-row-actions">
+      {% if e.corrected %}<span class="att-chip" data-testid="corrected-flag">{{ tr.t("register-corrected-flag") }}</span>{% endif %}
+      <span class="att-chip" data-testid="family-mark-chip">{{ e.mark_label }}</span>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

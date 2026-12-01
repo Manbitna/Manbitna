@@ -49,7 +49,7 @@ pub struct Job {
 /// imports) and 003 the daily timetable catch-up (no cron trigger of its own: it runs in the 02:00 UTC
 /// tick) and 004 the every-tick `outbox_sweep` (no cron trigger of its own either). A demo build (feature 010) adds
 /// `demo.erase_expired` on every tick: no cron trigger is added, the one `*/10 * * * *` trigger runs it.
-pub const JOB_COUNT: usize = 6 + cfg!(feature = "demo") as usize;
+pub const JOB_COUNT: usize = 7 + cfg!(feature = "demo") as usize;
 
 pub static JOBS: [Job; JOB_COUNT] = [
     Job {
@@ -76,6 +76,11 @@ pub static JOBS: [Job; JOB_COUNT] = [
         name: "timetable.catch_up",
         cadence: Cadence::Daily,
         run: timetable_catch_up,
+    },
+    Job {
+        name: "register_syncs_purge",
+        cadence: Cadence::Daily,
+        run: register_syncs_purge,
     },
     Job {
         name: "outbox_sweep",
@@ -174,6 +179,14 @@ fn timetable_catch_up(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
 
 // Feature 004
 
+/// Daily (02:00 UTC tick): purges expired `register_syncs` receipts (> 30 days, max 2,000 per school).
+fn register_syncs_purge(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
+    Box::pin(async move {
+        let removed = jobs::purge_register_syncs(&ctx.db, ctx.now_ms).await?;
+        Ok(format!("purged {removed} expired register sync receipts"))
+    })
+}
+
 /// Every tick: re-enqueues the attendance outbox rows that were never processed (2 minutes times 2 to the
 /// power of the attempts, at most 6 attempts each), for at most 10 schools, each entered through
 /// `app.begin_job(school_id)`. An idle school costs one query. Counts only in the log (research R19).
@@ -255,6 +268,7 @@ mod tests {
             ("usage_daily", Cadence::Daily),
             ("import_purge", Cadence::Daily),
             ("timetable.catch_up", Cadence::Daily),
+            ("register_syncs_purge", Cadence::Daily),
             ("outbox_sweep", Cadence::EveryTick),
         ];
         // Feature 010: the demo build adds its cleanup, and only it (no cron trigger of its own).

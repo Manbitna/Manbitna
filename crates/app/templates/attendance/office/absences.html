@@ -1,0 +1,49 @@
+{% extends "layouts/app.html" %}
+{# Office & cover coordinator absences list (feature 004 US1 T053; web-routes.md "Office"). #}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% block page %}
+{{ nav::page_header(title, header_actions, back_href, tr.t("action-back"), "", true) }}
+{% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
+
+{% if rows.is_empty() %}
+{{ fb::empty(tr.t("absence-empty"), "", "", "", "calendar") }}
+{% else %}
+<table class="att-table att-table-desktop" data-testid="absences-table">
+  <thead>
+    <tr>
+      <th>{{ tr.t("absence-field-teacher") }}</th>
+      <th>{{ tr.t("absence-field-starts") }}</th>
+      <th>{{ tr.t("absence-field-ends") }}</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for r in rows %}
+    <tr data-testid="absence-row">
+      <td><a class="link" href="{{ r.href }}">{{ r.staff_name }}</a></td>
+      <td dir="ltr"><bdi>{{ r.starts_label }}</bdi></td>
+      <td dir="ltr"><bdi>{{ r.ends_label }}</bdi></td>
+      <td><span class="att-chip {{ r.chip_class }}">{{ r.status_label }}</span></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<ul class="att-list att-list-mobile" data-testid="absences-list">
+  {% for r in rows %}
+  <li class="att-row" data-testid="absence-row-mobile">
+    <div class="att-row-main">
+      <a class="link" href="{{ r.href }}"><strong>{{ r.staff_name }}</strong></a>
+      <div class="att-meta">
+        <span dir="ltr"><bdi>{{ r.starts_label }}</bdi></span>
+        <span>—</span>
+        <span dir="ltr"><bdi>{{ r.ends_label }}</bdi></span>
+      </div>
+    </div>
+    <span class="att-chip {{ r.chip_class }}">{{ r.status_label }}</span>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,546 @@
+//! Teacher register pages, no-JS form fallbacks and offline island sync/correction endpoints
+//! (feature 004 US3 T098, T099, US7 T148; web-routes.md "Teacher and substitute").
+
+use std::collections::{BTreeMap, HashMap};
+
+use askama::Template;
+use axum::body::Bytes;
+use axum::extract::{Path, Query, State};
+use axum::http::{HeaderMap, StatusCode, header};
+use axum::response::Response;
+use axum::routing::{get, post};
+use axum::{Extension, Router};
+use chrono::Duration;
+use db::registers::{
+    self, CorrectionBatchInput, CorrectionOpInput, MarkOpInput, Refusal, RegisterView, SubmitInput,
+    SyncBatchInput,
+};
+use domain::attendance::{Mark, RegisterState, Scope, remaining_unmarked};
+use i18n::Translator;
+use uuid::Uuid;
+
+use crate::Config;
+use crate::api::registers::{
+    correction_result_json, map_register_refusal, parse_correction_request, parse_sync_request,
+    sync_result_json,
+};
+use crate::api::reply;
+use crate::api::staff::object;
+use crate::auth::Auth;
+use crate::forms::Form;
+use crate::http::{Db, Problem, ProblemCode, uuid_v7};
+use crate::layout::Layout;
+use crate::page::Shell;
+use crate::render::SchoolFormat;
+use crate::ui::HeaderAction;
+use crate::web::attendance_ui::{
+    attendance_words, mark_label, now_utc, private_no_store, school_today,
+};
+use crate::web::students::common::{chrome, home_path};
+use crate::web::{render, see_other};
+
+pub fn routes() -> Router<Config> {
+    Router::new()
+        .route("/s/{slug}/{role}/registers", get(list_mine))
+        .route("/s/{slug}/{role}/sessions/{sessionId}/register/sync", post(sync_island))
+        .route("/s/{slug}/{role}/sessions/{sessionId}/register/mark-remaining", post(mark_remaining_nojs))
+        .route("/s/{slug}/{role}/sessions/{sessionId}/register/clear", post(clear_nojs))
+        .route("/s/{slug}/{role}/sessions/{sessionId}/register/corrections", post(corrections))
+}
+
+struct MyRegRow {
+    group_label: String,
+    scope: String,
+    scope_label: String,
+    date_label: String,
+    time_label: String,
+    cover: bool,
+    status_label: String,
+    chip_class: &'static str,
+    href: String,
+}
+
+#[derive(Template)]
+#[template(path = "attendance/teacher/my_registers.html")]
+struct MyRegistersPage {
+    layout: Layout,
+    tr: Translator,
+    shell: Shell,
+    title: String,
+    no_actions: Vec<HeaderAction>,
+    back_href: String,
+    items: Vec<MyRegRow>,
+}
+
+struct PupilRow {
+    student_id: String,
+    name: String,
+    mark: String,
+    mark_label: String,
+    corrected: bool,
+}
+
+#[derive(Template)]
+#[template(path = "attendance/teacher/register.html")]
+struct RegisterPage {
+    layout: Layout,
+    tr: Translator,
+    shell: Shell,
+    title: String,
+    subtitle: String,
+    no_actions: Vec<HeaderAction>,
+    back_href: String,
+    session_id: String,
+    sync_url: String,
+    corr_url: String,
+    submit_url: String,
+    mark_remaining_url: String,
+    clear_url: String,
+    revision: i32,
+    status: String,
+    status_label: String,
+    chip_class: &'static str,
+    scope: String,
+    scope_label: String,
+    sync_text: String,
+    notice: Option<String>,
+    problem: Option<String>,
+    undo_ids: String,
+    can_write: bool,
+    can_correct: bool,
+    lbl_present: String,
+    lbl_absent: String,
+    lbl_late: String,
+    lbl_excused: String,
+    roster: Vec<PupilRow>,
+}
+
+fn state_chip(s: RegisterState) -> &'static str {
+    match s {
+        RegisterState::Submitted => "att-chip--ok",
+        RegisterState::InProgress => "att-chip--warn",
+        RegisterState::Untouched => "",
+    }
+}
+
+fn scope_label(tr: Translator, scope: Scope) -> String {
+    match scope {
+        Scope::Day => tr.t("register-scope-day"),
+        Scope::Session => tr.t("register-scope-session"),
+    }
+}
+
+fn parse_session_id(params: &HashMap<String, String>, auth: &Auth) -> Result<Uuid, Problem> {
+    params
+        .get("sessionId")
+        .and_then(|s| Uuid::parse_str(s).ok())
+        .ok_or_else(|| auth.problem(ProblemCode::NotFound))
+}
+
+async fn list_mine(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    headers: HeaderMap,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if req.actor.role != domain::Role::Teacher {
+        return Err(auth.problem(ProblemCode::NotFound));
+    }
+    let now = now_utc(&config);
+    let today = school_today(&req.actor, now);
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let title = tr.t("register-my-title");
+    let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let raw = registers::list_mine(&req.tx, req.actor.person_id, today, today + Duration::days(3), now)
+        .await
+        .map_err(|e| auth.internal(e))?;
+    let slug = &req.actor.school.slug;
+    let items = raw
+        .iter()
+        .map(|i| MyRegRow {
+            group_label: i.session.group_label.clone(),
+            scope: i.scope.as_str().to_string(),
+            scope_label: scope_label(tr, i.scope),
+            date_label: fmt.date(i.session.session_date),
+            time_label: format!("{}-{}", i.session.start_time.format("%H:%M"), i.session.end_time.format("%H:%M")),
+            cover: i.cover,
+            status_label: tr.t(i.status.message_key()),
+            chip_class: state_chip(i.status),
+            href: format!("/s/{slug}/teacher/sessions/{}/register", i.session.id),
+        })
+        .collect();
+    let page = MyRegistersPage {
+        layout,
+        tr,
+        shell,
+        title,
+        no_actions: Vec::new(),
+        back_href: home_path(&req.actor),
+        items,
+    };
+    Ok(private_no_store(render(StatusCode::OK, &page, &headers)?))
+}
+
+async fn render_register_page(
+    req: &db::context::Request<'_>,
+    auth: &Auth,
+    view: &RegisterView,
+    notice: Option<String>,
+    problem: Option<String>,
+    undo_ids: String,
+    status: StatusCode,
+    headers: &HeaderMap,
+) -> Result<Response, Problem> {
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let words = attendance_words(&tr, &view.labels);
+    let slug = &req.actor.school.slug;
+    let sid = view.session.id;
+    let title = format!("{} — {}", scope_label(tr, view.scope), view.session.group_label);
+    let subtitle = format!(
+        "{} · {}-{}",
+        fmt.date(view.session.session_date),
+        view.session.start_time.format("%H:%M"),
+        view.session.end_time.format("%H:%M")
+    );
+    let (tr, layout, shell) = chrome(req, auth, &title).await?;
+    let roster = view
+        .roster
+        .iter()
+        .map(|e| {
+            let m = e.mark.clone().unwrap_or_default();
+            let ml = Mark::parse(&m)
+                .map(|mk| mark_label(&tr, &view.labels, mk))
+                .unwrap_or_else(|| words.unmarked.clone());
+            PupilRow {
+                student_id: e.student_id.to_string(),
+                name: e.name.clone(),
+                mark: m,
+                mark_label: ml,
+                corrected: e.corrected,
+            }
+        })
+        .collect();
+    let page = RegisterPage {
+        layout,
+        tr,
+        shell,
+        title,
+        subtitle,
+        no_actions: Vec::new(),
+        back_href: format!("/s/{slug}/teacher/registers"),
+        session_id: sid.to_string(),
+        sync_url: format!("/s/{slug}/teacher/sessions/{sid}/register/sync"),
+        corr_url: format!("/s/{slug}/teacher/sessions/{sid}/register/corrections"),
+        submit_url: format!("/s/{slug}/teacher/sessions/{sid}/register"),
+        mark_remaining_url: format!("/s/{slug}/teacher/sessions/{sid}/register/mark-remaining"),
+        clear_url: format!("/s/{slug}/teacher/sessions/{sid}/register/clear"),
+        revision: view.revision,
+        status: view.status.as_str().to_string(),
+        status_label: tr.t(view.status.message_key()),
+        chip_class: state_chip(view.status),
+        scope: view.scope.as_str().to_string(),
+        scope_label: scope_label(tr, view.scope),
+        sync_text: tr.t(view.status.message_key()),
+        notice,
+        problem,
+        undo_ids,
+        can_write: view.can.write,
+        can_correct: view.can.correct,
+        lbl_present: words.present,
+        lbl_absent: words.absent,
+        lbl_late: words.late,
+        lbl_excused: words.excused,
+        roster,
+    };
+    Ok(private_no_store(render(status, &page, headers)?))
+}
+
+pub(crate) async fn show(
+    auth: Auth,
+    State(config): State<Config>,
+    Path(params): Path<HashMap<String, String>>,
+    Query(query): Query<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    headers: HeaderMap,
+) -> Result<Response, Problem> {
+    let session_id = parse_session_id(&params, &auth)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let now = now_utc(&config);
+    let view = registers::get_register(&req.tx, req.actor.membership_id, req.actor.role, session_id, now)
+        .await
+        .map_err(|r| map_register_refusal(r, &auth))?;
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let notice = query.get("notice").map(|k| tr.t(k));
+    let undo_ids = query.get("undo").cloned().unwrap_or_default();
+    render_register_page(&req, &auth, &view, notice, None, undo_ids, StatusCode::OK, &headers).await
+}
+
+pub(crate) async fn submit_nojs(
+    auth: Auth,
+    State(config): State<Config>,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let session_id = parse_session_id(&params, &auth)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let now = now_utc(&config);
+    let form = Form::parse(&body);
+    let view = registers::get_register(&req.tx, req.actor.membership_id, req.actor.role, session_id, now)
+        .await
+        .map_err(|r| map_register_refusal(r, &auth))?;
+
+    let mut ops = Vec::new();
+    let mut student_ids = Vec::with_capacity(view.roster.len());
+    for entry in &view.roster {
+        student_ids.push(entry.student_id);
+        let key = format!("mark_{}", entry.student_id);
+        if let Some(val) = form.get(&key)
+            && let Some(mk) = Mark::parse(val)
+        {
+            ops.push(MarkOpInput {
+                op_id: uuid_v7((config.now_ms)()),
+                student_id: entry.student_id,
+                mark: Some(mk),
+                marked_at: now,
+            });
+        }
+    }
+    let do_submit = form.get("submit").is_some_and(|v| !v.is_empty());
+    let batch = SyncBatchInput {
+        session_id,
+        batch_id: uuid_v7((config.now_ms)()),
+        new_register_id: uuid_v7((config.now_ms)()),
+        ops,
+        submit: do_submit.then(|| SubmitInput {
+            submitted_at: now,
+            student_ids,
+            late_reason: form.get("late_reason").map(str::to_string),
+        }),
+        now,
+    };
+
+    let slug = req.actor.school.slug.clone();
+    match registers::sync_batch(&req, &batch).await {
+        Ok(_) => {
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            Ok(private_no_store(see_other(&format!(
+                "/s/{slug}/teacher/sessions/{session_id}/register?notice=register-submitted-toast"
+            ))))
+        }
+        Err(Refusal::RosterIncomplete { missing, roster }) => {
+            let tr = crate::page::translator_for_actor(&req.actor);
+            let names: Vec<String> = roster
+                .iter()
+                .filter(|r| missing.contains(&r.student_id))
+                .map(|r| r.name.clone())
+                .collect();
+            let msg = format!("{} ({})", tr.t("problem-roster-incomplete"), names.join("، "));
+            let mut updated_view = view;
+            updated_view.roster = roster;
+            render_register_page(&req, &auth, &updated_view, None, Some(msg), String::new(), StatusCode::UNPROCESSABLE_ENTITY, &headers).await
+        }
+        Err(r) => Err(map_register_refusal(r, &auth)),
+    }
+}
+
+async fn mark_remaining_nojs(
+    auth: Auth,
+    State(config): State<Config>,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let session_id = parse_session_id(&params, &auth)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let now = now_utc(&config);
+    let form = Form::parse(&body);
+    let view = registers::get_register(&req.tx, req.actor.membership_id, req.actor.role, session_id, now)
+        .await
+        .map_err(|r| map_register_refusal(r, &auth))?;
+
+    let mut current: BTreeMap<Uuid, Option<Mark>> = BTreeMap::new();
+    let mut ops = Vec::new();
+    let roster_ids: Vec<Uuid> = view.roster.iter().map(|e| e.student_id).collect();
+    for entry in &view.roster {
+        let key = format!("mark_{}", entry.student_id);
+        let mk = form
+            .get(&key)
+            .and_then(Mark::parse)
+            .or_else(|| entry.mark.as_deref().and_then(Mark::parse));
+        current.insert(entry.student_id, mk);
+        if let Some(m) = form.get(&key).and_then(Mark::parse) {
+            ops.push(MarkOpInput {
+                op_id: uuid_v7((config.now_ms)()),
+                student_id: entry.student_id,
+                mark: Some(m),
+                marked_at: now,
+            });
+        }
+    }
+    let to_mark = remaining_unmarked(&roster_ids, &current);
+    for sid in &to_mark {
+        ops.push(MarkOpInput {
+            op_id: uuid_v7((config.now_ms)()),
+            student_id: *sid,
+            mark: Some(Mark::Present),
+            marked_at: now,
+        });
+    }
+    let undo: String = to_mark.iter().map(Uuid::to_string).collect::<Vec<_>>().join(",");
+    let school_slug = req.actor.school.slug.clone();
+    if !ops.is_empty() {
+        let batch = SyncBatchInput {
+            session_id,
+            batch_id: uuid_v7((config.now_ms)()),
+            new_register_id: uuid_v7((config.now_ms)()),
+            ops,
+            submit: None,
+            now,
+        };
+        registers::sync_batch(&req, &batch)
+            .await
+            .map_err(|r| map_register_refusal(r, &auth))?;
+        req.commit().await.map_err(|e| auth.internal(e))?;
+    }
+    Ok(private_no_store(see_other(&format!(
+        "/s/{school_slug}/teacher/sessions/{session_id}/register?undo={undo}"
+    ))))
+}
+
+async fn clear_nojs(
+    auth: Auth,
+    State(config): State<Config>,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let session_id = parse_session_id(&params, &auth)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let now = now_utc(&config);
+    let form = Form::parse(&body);
+    let ops: Vec<MarkOpInput> = form
+        .get("student_ids")
+        .unwrap_or("")
+        .split(',')
+        .filter_map(|s| Uuid::parse_str(s.trim()).ok())
+        .map(|sid| MarkOpInput {
+            op_id: uuid_v7((config.now_ms)()),
+            student_id: sid,
+            mark: None,
+            marked_at: now,
+        })
+        .collect();
+    let slug = req.actor.school.slug.clone();
+    if !ops.is_empty() {
+        let batch = SyncBatchInput {
+            session_id,
+            batch_id: uuid_v7((config.now_ms)()),
+            new_register_id: uuid_v7((config.now_ms)()),
+            ops,
+            submit: None,
+            now,
+        };
+        registers::sync_batch(&req, &batch)
+            .await
+            .map_err(|r| map_register_refusal(r, &auth))?;
+        req.commit().await.map_err(|e| auth.internal(e))?;
+    }
+    Ok(private_no_store(see_other(&format!(
+        "/s/{slug}/teacher/sessions/{session_id}/register"
+    ))))
+}
+
+/// JSON island endpoint: identical body and response to API `syncRegister` (web-routes.md).
+async fn sync_island(
+    auth: Auth,
+    State(config): State<Config>,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let session_id = parse_session_id(&params, &auth)?;
+    let input = object(&headers, &body)?;
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let now = now_utc(&config);
+    let batch = parse_sync_request(session_id, &input, &config, now, &auth)?;
+    let res = registers::sync_batch(&req, &batch)
+        .await
+        .map_err(|r| map_register_refusal(r, &auth))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &sync_result_json(&res)))
+}
+
+/// Corrections endpoint shared by teacher & office web forms AND the offline island JSON posts.
+async fn corrections(
+    auth: Auth,
+    State(config): State<Config>,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let session_id = parse_session_id(&params, &auth)?;
+    let is_json = headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|ct| ct.contains("application/json"));
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let now = now_utc(&config);
+
+    if is_json {
+        let input = object(&headers, &body)?;
+        let batch = parse_correction_request(session_id, &input, now, &auth)?;
+        let res = registers::correct_batch(&req, &batch)
+            .await
+            .map_err(|r| map_register_refusal(r, &auth))?;
+        req.commit().await.map_err(|e| auth.internal(e))?;
+        return Ok(reply(StatusCode::OK, &correction_result_json(&res)));
+    }
+
+    let form = Form::parse(&body);
+    let student_id = form
+        .get("student_id")
+        .and_then(|s| Uuid::parse_str(s.trim()).ok())
+        .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+    let from_mark = form.get("from_mark").filter(|s| !s.trim().is_empty()).and_then(Mark::parse);
+    let to_mark = form
+        .get("to_mark")
+        .and_then(Mark::parse)
+        .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+    let reason = form.get("reason").unwrap_or("").to_string();
+    let batch = CorrectionBatchInput {
+        session_id,
+        batch_id: uuid_v7((config.now_ms)()),
+        corrections: vec![CorrectionOpInput {
+            op_id: uuid_v7((config.now_ms)()),
+            student_id,
+            from_mark,
+            to_mark,
+            reason,
+            marked_at: now,
+        }],
+        now,
+    };
+    let _res = registers::correct_batch(&req, &batch)
+        .await
+        .map_err(|r| map_register_refusal(r, &auth))?;
+    let slug = req.actor.school.slug.clone();
+    let role = req.actor.role.as_str().to_string();
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(private_no_store(see_other(&format!(
+        "/s/{slug}/{role}/sessions/{session_id}/register"
+    ))))
+}

@@ -1,0 +1,8 @@
+{% extends "layouts/app.html" %}
+{# Standalone wrapper when cover options are opened without HTMX. #}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", true) }}
+{% include "attendance/office/cover_options.html" %}
+{% endblock %}

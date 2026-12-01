@@ -123,6 +123,7 @@ fn holiday_marker(date: chrono::NaiveDate, kind: &str, label: &str) -> db::timet
         usual_teacher_name: None,
         needs_teacher: "none".into(),
         editable: false,
+        cover: false,
     }
 }
 

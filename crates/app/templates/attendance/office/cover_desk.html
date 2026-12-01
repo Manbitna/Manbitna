@@ -1,0 +1,42 @@
+{% extends "layouts/app.html" %}
+{# Cover desk (feature 004 US2 T074; web-routes.md "Office"): undecided first, counts, options sheet. #}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% block page %}
+{{ nav::page_header(title, header_actions, back_href, tr.t("action-back"), date_label, true) }}
+{% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
+
+<form method="get" action="{{ desk_action }}" class="att-row" data-testid="cover-date-filter">
+  <label class="field-label" for="date">{{ tr.t("absence-field-starts") }}</label>
+  <input class="input" dir="ltr" id="date" name="date" type="date" value="{{ date_input }}">
+  <button class="btn btn-secondary" type="submit">{{ tr.t("action-open") }}</button>
+</form>
+
+{% if items.is_empty() %}
+{{ fb::empty(tr.t("cover-desk-empty"), "", "", "", "calendar") }}
+{% else %}
+<ul class="att-list" data-testid="cover-desk-list">
+  {% for item in items %}
+  <li class="att-row" id="desk-{{ item.session_id }}" data-testid="cover-desk-row" data-state="{{ item.state }}">
+    <div class="att-row-main">
+      <strong>{{ item.group_label }} — {{ item.absent_teacher }}</strong>
+      <div class="att-meta">
+        <span dir="ltr"><bdi>{{ item.time_label }}</bdi></span>
+        {% if !item.room_label.is_empty() %}<span>{{ item.room_label }}</span>{% endif %}
+        {% if !item.substitute_label.is_empty() %}<span>{{ item.substitute_label }}</span>{% endif %}
+      </div>
+    </div>
+    <div class="att-row-actions">
+      <span class="att-chip {{ item.chip_class }}" data-testid="desk-state-chip">{{ item.state_label }}</span>
+      {% if item.can_decide %}
+      <a class="btn btn-primary" href="{{ item.options_href }}" hx-get="{{ item.options_href }}" hx-target="#cover-sheet-body" hx-swap="innerHTML" data-testid="decide-btn">{{ tr.t("absence-action-decide") }}</a>
+      {% endif %}
+      <a class="link" href="{{ item.history_href }}">{{ tr.t("cover-action-history") }}</a>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+<section id="cover-sheet-body" class="stack" data-testid="cover-sheet-body"></section>
+{% endblock %}
