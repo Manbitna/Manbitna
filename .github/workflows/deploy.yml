@@ -108,6 +108,22 @@ jobs:
           export DATABASE_URL_OWNER
           cargo run --release --locked -p migrate -- up
 
+      - name: The app role cannot bypass row-level security (001 R15)
+        if: steps.code.outputs.migrate == 'true'
+        run: |
+          sudo apt-get install -y -qq postgresql-client >/dev/null
+          DATABASE_URL_OWNER="$(jq -r '.owner_database_url.value' "$RUNNER_TEMP/outputs.json")"
+          unsafe="$(psql "$DATABASE_URL_OWNER" -tA -v ON_ERROR_STOP=1 -c "
+            SELECT count(*) FROM pg_roles r
+             WHERE r.rolname = 'manbitna_app'
+               AND (r.rolsuper OR r.rolbypassrls OR r.rolcreaterole OR r.rolcreatedb OR r.rolreplication
+                    OR pg_has_role(r.oid, 'neon_superuser', 'MEMBER'))")"
+          if [ "$unsafe" != "0" ]; then
+            echo "::error::manbitna_app can bypass row-level security or holds admin powers: the deploy stops here."
+            exit 1
+          fi
+          echo "manbitna_app: no SUPERUSER, BYPASSRLS, CREATEROLE, CREATEDB, REPLICATION or neon_superuser."
+
       - name: Clean up
         if: always()
         run: rm -f "$RUNNER_TEMP/outputs.json" "$RUNNER_TEMP/worker-secrets.json" wrangler.jsonc

@@ -20,7 +20,13 @@ output "owner_role" {
 }
 
 output "app_role" {
-  value = neon_role.app.name
+  value = postgresql_role.app.name
+}
+
+output "owner_password" {
+  description = "Password of the owner role, for the PostgreSQL provider that creates the app role."
+  value       = neon_project.this.database_password
+  sensitive   = true
 }
 
 output "owner_connection_url" {
@@ -30,13 +36,14 @@ output "owner_connection_url" {
 }
 
 output "app_password" {
-  description = "Password of the app role, for the Hyperdrive config."
-  value       = neon_role.app.password
+  description = "Password of the app role, for the Hyperdrive config. Read only once the role exists."
+  value       = random_password.app.result
   sensitive   = true
+  depends_on  = [postgresql_role.app]
 }
 
 output "app_connection_url" {
   description = "Direct connection URL of the app role."
-  value       = "postgresql://${neon_role.app.name}:${urlencode(neon_role.app.password)}@${local.host}/${var.database_name}?sslmode=require"
+  value       = "postgresql://${postgresql_role.app.name}:${urlencode(random_password.app.result)}@${local.host}/${var.database_name}?sslmode=require"
   sensitive   = true
 }

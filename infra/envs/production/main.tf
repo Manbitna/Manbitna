@@ -11,6 +11,28 @@ provider "github" {
   owner = var.github_owner
 }
 
+# Connects as the owner, directly (not pooled), to create the app role by SQL (modules/neon).
+provider "postgresql" {
+  host            = module.neon.host
+  port            = 5432
+  database        = module.neon.database_name
+  username        = module.neon.owner_role
+  password        = module.neon.owner_password
+  sslmode         = "require"
+  superuser       = false
+  connect_timeout = 15
+}
+
+# The API-created app role of staging's first apply leaves the state without an API call; the module
+# deletes it (terraform_data.drop_api_app_role) before creating the SQL role. A no-op where it never existed.
+removed {
+  from = module.neon.neon_role.app
+
+  lifecycle {
+    destroy = false
+  }
+}
+
 # Production owns the pieces that exist once per domain and once per repository: the zone and
 # its registrar settings and DNS, and the repository settings. Both already exist, so they are
 # imported. An import block is a no-op once the resource is in state.

@@ -18,6 +18,10 @@ terraform {
       source  = "hashicorp/random"
       version = "~> 3.8.1"
     }
+    postgresql = {
+      source  = "cyrilgdn/postgresql"
+      version = "~> 1.25.0"
+    }
   }
 
   # State on the R2 bucket created by infra/bootstrap. OpenTofu cannot read variables in a backend

@@ -58,10 +58,16 @@ tofu -chdir=infra/envs/staging init && tofu -chdir=infra/envs/staging plan
   role's password could not reach Hyperdrive. With 0.18.0 the password sits in the state, which is why the
   state is encrypted client-side. Move to the official provider (its migration guide upgrades the state in
   place) once Hyperdrive accepts a write-only password.
-- **Roles created through the Neon API are members of `neon_superuser`, which has `BYPASSRLS`.** The first
-  migration must make `manbitna_app` an ordinary role: `ALTER ROLE manbitna_app NOBYPASSRLS; REVOKE
-  neon_superuser FROM manbitna_app;`, then grant it only what the app needs. Without this, row-level
-  security does nothing for the Worker. This belongs in the 001 migrations and the tenant isolation tests.
+- **The app role is created by SQL, never through the Neon API.** A role the Neon API creates is a
+  member of `neon_superuser` and holds `BYPASSRLS`, `CREATEROLE`, `CREATEDB` and `REPLICATION` (checked on
+  staging with the `infra-diagnose` workflow, 2026-12-01), and only Neon's internal admin can take them
+  away: row-level security would not apply to the Worker. So `modules/neon` creates `manbitna_app` with the
+  `cyrilgdn/postgresql` provider, connected as the owner: the role has none of those powers and the owner
+  holds the ADMIN option on it. Migration 0001 fails if the role could still bypass RLS, and the deploy job
+  checks it again after every migration. The owner role itself comes from the Neon API (it is the admin).
+- **First apply of a new environment.** The PostgreSQL provider is configured from the new project's
+  outputs. If a first `plan` fails because the project does not exist yet, apply with
+  `-target=module.neon.neon_project.this` once, then run the full apply.
 
 ### Cloudflare: the zone, the registrar, and what staging shares
 

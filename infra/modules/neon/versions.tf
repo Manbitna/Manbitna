@@ -9,5 +9,14 @@ terraform {
       source  = "kislerdm/neon"
       version = "0.18.0"
     }
+    # The app role is created by SQL as the owner (see main.tf), through this provider.
+    postgresql = {
+      source  = "cyrilgdn/postgresql"
+      version = "~> 1.25.0"
+    }
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.8.1"
+    }
   }
 }
