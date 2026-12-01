@@ -2,12 +2,12 @@
 //! returns zero rows. The context is transaction-local, so it never leaks to the next transaction
 //! on a pooled connection.
 
-use access_tests::{TENANT_TABLES, TestDb, new_id, new_token_hash};
+use access_tests::{TENANT_TABLES, TIMETABLE_TABLES, TestDb, new_id, new_token_hash};
 use db::context::begin_request;
 use seed::ids;
 
 async fn assert_all_empty(client: &impl tokio_postgres::GenericClient, what: &str) {
-    for (table, _) in TENANT_TABLES {
+    for (table, _) in TENANT_TABLES.into_iter().chain(TIMETABLE_TABLES) {
         let n: i64 = client
             .query_one(&format!("SELECT count(*) FROM {table}"), &[])
             .await

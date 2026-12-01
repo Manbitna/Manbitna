@@ -4,7 +4,7 @@
 //! writes into another school fail, and `manbitna_app` can neither bypass row-level security nor
 //! become a role that can.
 
-use access_tests::{ACTIVE_MEMBERSHIPS, GLOBAL_TABLES, TENANT_TABLES, TestDb, new_id, sqlstate};
+use access_tests::{ACTIVE_MEMBERSHIPS, GLOBAL_TABLES, TENANT_TABLES, TIMETABLE_TABLES, TestDb, new_id, sqlstate};
 use seed::ids;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -80,7 +80,7 @@ async fn every_table_is_tenant_scoped_or_unreachable() {
         .collect();
 
     for table in &tables {
-        let tenant = TENANT_TABLES.iter().find(|(t, _)| t == table);
+        let tenant = TENANT_TABLES.iter().chain(TIMETABLE_TABLES.iter()).find(|(t, _)| t == table);
         let global = GLOBAL_TABLES.contains(&table.as_str());
         assert!(
             tenant.is_some() ^ global,
@@ -115,7 +115,7 @@ async fn every_table_is_tenant_scoped_or_unreachable() {
             assert!(flags.get::<_, bool>(0), "global table `{table}` should have RLS enabled (no policy) as a second wall");
         }
     }
-    for (table, _) in TENANT_TABLES.iter() {
+    for (table, _) in TENANT_TABLES.iter().chain(TIMETABLE_TABLES.iter()) {
         assert!(tables.iter().any(|t| t == table), "tenant table `{table}` is missing");
     }
 }

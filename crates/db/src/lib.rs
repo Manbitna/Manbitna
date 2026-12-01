@@ -17,6 +17,9 @@
 //!   [`status`], [`search`], [`imports`] and [`relationships`] (the family side of
 //!   `domain::RelationshipProvider`, and the `guardians_of`, `guardian_children` and `payers_of`
 //!   queries other features call).
+//! - Feature 003, staff, groups and the weekly timetable: [`calendar`], [`staff`], [`groups`],
+//!   [`timetable`], [`sessions`], [`changes`] and `relationships::teacher` (the teacher side of
+//!   `domain::RelationshipProvider`).
 //!
 //! All statements use `query_typed` (unnamed, parameter types declared): no Prepare round trip.
 //! The crate builds natively and for `wasm32-unknown-unknown`; it generates no randomness, so ids
@@ -26,7 +29,10 @@ pub mod account;
 pub mod audit;
 pub mod audit_trail;
 pub mod auth;
+pub mod calendar;
+pub mod changes;
 pub mod context;
+pub mod groups;
 pub mod guardians;
 pub mod imports;
 pub mod invitations;
@@ -36,9 +42,12 @@ pub mod numbers;
 pub mod persons;
 pub mod relationships;
 pub mod search;
+pub mod sessions;
+pub mod staff;
 pub mod settings;
 pub mod status;
 pub mod students;
+pub mod timetable;
 pub mod usage;
 
 pub use tokio_postgres;

@@ -315,24 +315,16 @@ async fn the_reach_stub_returns_nobody_and_the_test_only_fake_replaces_it() {
     let on = date(2026, 11, 30);
     let teacher = ids::MEMBERSHIP_SIDR_AMINA_TEACHER;
 
-    // Shipped behaviour: the stub gives every membership an empty set, teachers included.
+    // Feature 003 replaced the stub with the real reach (teaching assignments): the fixture has no
+    // group enrolments, so every membership, teachers included, still reaches nobody, and the
+    // test-only fake no longer installs itself.
     for membership in [teacher, ids::MEMBERSHIP_SIDR_DIRECTOR, ids::MEMBERSHIP_SIDR_YUSUF] {
-        assert!(reach(&db, membership, on).await.is_empty(), "the stub must return no row");
+        assert!(reach(&db, membership, on).await.is_empty(), "no enrolment, no reach");
     }
-
-    // The fake gives the teacher exactly the listed students, and nobody else any.
-    with_fake_reach(&db, &[(teacher, &[f.student])]).await.expect("no group_enrolments yet");
-    assert_eq!(reach(&db, teacher, on).await, vec![f.student]);
-    assert!(reach(&db, ids::MEMBERSHIP_SIDR_YUSUF, on).await.is_empty());
-    assert!(reach(&db, ids::MEMBERSHIP_SIDR_DIRECTOR, on).await.is_empty());
-    // A later call replaces the earlier one.
-    with_fake_reach(&db, &[(teacher, &[f.other_student]), (ids::MEMBERSHIP_SIDR_YUSUF, &[f.student, f.other_student])]).await.unwrap();
-    assert_eq!(reach(&db, teacher, on).await, vec![f.other_student]);
-    assert_eq!(reach(&db, ids::MEMBERSHIP_SIDR_YUSUF, on).await.len(), 2);
-    with_fake_reach(&db, &[]).await.unwrap();
+    assert_eq!(with_fake_reach(&db, &[(teacher, &[f.student])]).await, Err(FakeReachRefused::RealReachExists));
     assert!(reach(&db, teacher, on).await.is_empty());
 
-    // The replacement kept the privileges: it is still the same, listed, app-callable function.
+    // The real function kept the privileges: still the same, listed, app-callable function.
     let acl_ok: bool = db
         .owner
         .query_one(
@@ -351,15 +343,13 @@ async fn the_fake_reach_refuses_once_group_enrolments_exists() {
     let Some(db) = TestDb::start().await else { return };
     let f = sidr_family(&db).await;
     let teacher = ids::MEMBERSHIP_SIDR_AMINA_TEACHER;
-    with_fake_reach(&db, &[(teacher, &[f.student])]).await.unwrap();
 
-    // Feature 003 arrives (its table stands in for it): the fake must not install itself again.
-    db.owner.batch_execute("CREATE TABLE public.group_enrolments (id uuid PRIMARY KEY)").await.unwrap();
-    let refused = with_fake_reach(&db, &[(teacher, &[f.other_student])]).await;
+    // Feature 003 has arrived: `group_enrolments` exists, so the fake must not install itself.
+    let refused = with_fake_reach(&db, &[(teacher, &[f.student])]).await;
     assert_eq!(refused, Err(FakeReachRefused::RealReachExists));
     assert!(refused.unwrap_err().to_string().contains("feature 003"));
     // ... and it changed nothing.
-    assert_eq!(reach(&db, teacher, date(2026, 11, 30)).await, vec![f.student]);
+    assert!(reach(&db, teacher, date(2026, 11, 30)).await.is_empty());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

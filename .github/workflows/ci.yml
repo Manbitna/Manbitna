@@ -3,7 +3,9 @@ name: ci
 # Main CI (feature 009 T008). Feature 001 T016 added the PostgreSQL 17 service, migrate, seed and the
 # access suite to the `rust` job; the Worker build and Android tests come with their own tasks.
 # Steps that need files which do not exist yet are skipped until those files appear:
-#   tests/e2e/design/ (Playwright), android/build.gradle.kts (Paparazzi), tools/tokens/src/budget.rs.
+#   tests/e2e/design/ (Playwright), android/build.gradle.kts (Paparazzi), tools/tokens/src/budget.rs,
+#   and feature 003's tests/access/tests/timetable.rs, tests/access/tests/budget.rs and
+#   tests/e2e/timetable/.
 
 on:
   push:
@@ -72,6 +74,21 @@ jobs:
         env:
           MANBITNA_REQUIRE_DB: "1"
         run: cargo test -p access-tests
+
+      - name: timetable suites (003 T007; each runs once its test file exists)
+        env:
+          MANBITNA_REQUIRE_DB: "1"
+        run: |
+          if [ -f tests/access/tests/timetable.rs ]; then
+            cargo test -p access-tests --test timetable
+          else
+            echo "tests/access/tests/timetable.rs does not exist yet: skipped."
+          fi
+          if [ -f tests/access/tests/budget.rs ]; then
+            cargo test -p access-tests --test budget
+          else
+            echo "tests/access/tests/budget.rs does not exist yet: skipped."
+          fi
 
       - name: tokens check (an id, once published, never disappears)
         env:
@@ -147,6 +164,13 @@ jobs:
         run: |
           npm ci
           npx playwright test
+      - name: Run the timetable suite (003 T007; skipped until tests/e2e/timetable exists)
+        run: |
+          if [ -d tests/e2e/timetable ]; then
+            npx playwright test tests/e2e/timetable
+          else
+            echo "tests/e2e/timetable does not exist yet: skipped."
+          fi
 
   paparazzi:
     name: paparazzi

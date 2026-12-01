@@ -1,7 +1,7 @@
 //! Ports that cross features (feature 002 T015; plan.md "Ports 002 calls").
 //!
-//! The one file for ports between features. 002 creates it; 003 adds `RegisterMarksPort` and does
-//! not recreate it. A port is implemented by the feature that owns the data and is a no-op until
+//! The one file for ports between features. 002 creates it; 003 adds `RegisterMarksPort` (T020) and
+//! does not recreate it. A port is implemented by the feature that owns the data and is a no-op until
 //! that feature exists, so 002 never reaches into a table it does not own.
 //!
 //! The traits use `async fn` and static dispatch, like [`crate::RelationshipProvider`]: an
@@ -73,6 +73,20 @@ impl EnrolmentPort for NoEnrolments {
     ) -> Result<(), PortError> {
         Ok(())
     }
+}
+
+/// The register marks of a session, owned by feature 004 (`registers`). Feature 003's
+/// `db::sessions::cancel` asks it before cancelling a session: a session that has register marks
+/// is refused with `session_has_marks`.
+///
+/// 003 implements it as "always false" in `crates/db/src/sessions.rs` (`NoRegisterMarks`, the single
+/// injection point) until 004 replaces that with `db::registers::has_marks`. The result carries
+/// [`PortError`], like every port here, so that a database failure refuses the cancel instead of
+/// reading as "no marks".
+#[allow(async_fn_in_trait)]
+pub trait RegisterMarksPort {
+    /// Whether any register mark exists for the session.
+    async fn has_marks(&self, session_id: Uuid) -> Result<bool, PortError>;
 }
 
 #[cfg(test)]

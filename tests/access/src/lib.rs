@@ -50,6 +50,28 @@ pub const TENANT_TABLES: [(&str, &str); 15] = [
     ("duplicate_candidates", "school_id"),
 ];
 
+/// The tenant tables of feature 003 (calendar, staff, groups and the weekly timetable), not yet in
+/// [`TENANT_TABLES`]: the isolation suites that need seeded rows in both schools take them in when the
+/// 003 seed lands (T034, T049, T064, T090); the structural suites (RLS on, nothing without a
+/// context) chain this list now.
+pub const TIMETABLE_TABLES: [(&str, &str); 15] = [
+    ("academic_years", "school_id"),
+    ("terms", "school_id"),
+    ("programmes", "school_id"),
+    ("calendar_exceptions", "school_id"),
+    ("rooms", "school_id"),
+    ("staff", "school_id"),
+    ("staff_availability", "school_id"),
+    ("groups", "school_id"),
+    ("teaching_assignments", "school_id"),
+    ("group_enrolments", "school_id"),
+    ("timetables", "school_id"),
+    ("timetable_slots", "school_id"),
+    ("sessions", "school_id"),
+    ("timetable_publications", "school_id"),
+    ("session_changes", "school_id"),
+];
+
 /// The tenant tables of feature 002 (student and family records), a subset of [`TENANT_TABLES`]
 /// for the suites that look only at them. Import tables are added by the import migration (002
 /// T077), here and in [`TENANT_TABLES`].
@@ -78,7 +100,7 @@ pub const GLOBAL_TABLES: [&str; 6] = [
 /// call as the invoker. Anything else (the private helpers, `app.start_session` above all) is
 /// owner-only. A feature that adds a function for the app role adds it here, in the same change as
 /// its `GRANT EXECUTE`; a new function that is not granted must `REVOKE EXECUTE ... FROM PUBLIC`.
-pub const APP_CALLABLE_FUNCTIONS: [&str; 33] = [
+pub const APP_CALLABLE_FUNCTIONS: [&str; 37] = [
     "accept_invitation",
     "active_school_ids",
     "begin_job",
@@ -92,12 +114,15 @@ pub const APP_CALLABLE_FUNCTIONS: [&str; 33] = [
     "current_permissions",
     "current_person_id",
     "current_school_id",
+    "end_staff",
     "guardian_student_ids",
     "invitation_preview",
+    "lock_session",
     "my_account",
     "my_memberships",
     "my_sessions",
     "next_school_number",
+    "next_teaching_day",
     "purge_sign_in_codes",
     "record_usage",
     "request_sign_in_code",
@@ -110,6 +135,7 @@ pub const APP_CALLABLE_FUNCTIONS: [&str; 33] = [
     "update_account_preferences",
     "usage_summary",
     "uuid_v7",
+    "valid_teaching_days",
     "valid_weekend_days",
     "verify_sign_in_code",
 ];

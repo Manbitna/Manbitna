@@ -4,6 +4,8 @@
 //! - [`auth`], [`context`] and [`admin`]: sign-in, the context and home, and people and
 //!   invitation administration of feature 001 (T043 to T045).
 //! - [`students`]: the student and family records of feature 002.
+//! - [`calendar`], [`staff`], [`groups`], [`timetable`], [`changes`] and [`schedule`]: staff, groups
+//!   and the weekly timetable of feature 003.
 //!
 //! Errors are RFC 9457 problem details (`crate::http::Problem` with `Surface::Api`); the titles are
 //! localised from `Accept-Language`, and `code` is the stable part.
@@ -20,8 +22,14 @@ use crate::http::{Problem, ProblemCode, Surface, translator_for};
 
 pub mod admin;
 pub mod auth;
+pub mod calendar;
+pub mod changes;
 pub mod context;
+pub mod groups;
+pub mod schedule;
+pub mod staff;
 pub mod students;
+pub mod timetable;
 
 /// The API routes of every feature.
 pub fn routes() -> Router<Config> {
@@ -30,6 +38,12 @@ pub fn routes() -> Router<Config> {
         .merge(context::routes())
         .merge(admin::routes())
         .merge(students::routes())
+        .merge(calendar::routes())
+        .merge(staff::routes())
+        .merge(groups::routes())
+        .merge(timetable::routes())
+        .merge(changes::routes())
+        .merge(schedule::routes())
 }
 
 /// A JSON answer.

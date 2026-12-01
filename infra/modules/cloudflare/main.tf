@@ -81,6 +81,23 @@ resource "cloudflare_queue" "email_dlq" {
   queue_name = "${local.name_prefix}-email-dlq"
 }
 
+# Binding name in the Worker: TIMETABLE_QUEUE (feature 003, research R4 and R17). Session generation
+# runs through it in 14-day windows, one school per message. Producer and consumer are the same
+# Worker, wired in the rendered wrangler.jsonc. 003 adds no cron trigger: the daily catch-up is a row
+# of the dispatch table behind the single `*/10 * * * *` schedule.
+resource "cloudflare_queue" "timetable" {
+  account_id = var.account_id
+  queue_name = "${local.name_prefix}-timetable"
+}
+
+# Dead-letter queue of TIMETABLE_QUEUE: a window that used up its retries lands here instead of
+# vanishing; the daily catch-up repairs the gap either way. Consumer settings are rendered into
+# wrangler.jsonc.
+resource "cloudflare_queue" "timetable_dlq" {
+  account_id = var.account_id
+  queue_name = "${local.name_prefix}-timetable-dlq"
+}
+
 # ---------------------------------------------------------------------------------------------
 # Hyperdrive: the Worker's only way to the database
 # ---------------------------------------------------------------------------------------------

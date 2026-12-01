@@ -117,3 +117,21 @@ variable "email_consumer" {
     error_message = "EMAIL_QUEUE needs max_concurrency 1, max_retries above 3 and a small max_batch_size (1 to 10)."
   }
 }
+
+variable "timetable_consumer" {
+  description = "Consumer settings of TIMETABLE_QUEUE, rendered into wrangler.jsonc (003 research R4). One message is one 14-day generation window of one school (at most about 300 rows), so a handler run takes one message: a larger batch would put several windows in one invocation. One consumer at a time, because two windows of the same school would take row locks on the same sessions in a different order. Retries above the default 3, because a window is idempotent and the dead-letter queue is the last resort."
+  type = object({
+    max_batch_size  = number
+    max_concurrency = number
+    max_retries     = number
+  })
+  default = {
+    max_batch_size  = 1
+    max_concurrency = 1
+    max_retries     = 5
+  }
+  validation {
+    condition     = var.timetable_consumer.max_batch_size == 1 && var.timetable_consumer.max_concurrency == 1 && var.timetable_consumer.max_retries > 3
+    error_message = "TIMETABLE_QUEUE needs max_batch_size 1, max_concurrency 1 and max_retries above 3."
+  }
+}

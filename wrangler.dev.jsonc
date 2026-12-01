@@ -24,7 +24,10 @@
   ],
   "r2_buckets": [{ "binding": "LOGOS", "bucket_name": "manbitna-dev-logos" }],
   "queues": {
-    "producers": [{ "binding": "EMAIL_QUEUE", "queue": "manbitna-dev-email" }],
+    "producers": [
+      { "binding": "EMAIL_QUEUE", "queue": "manbitna-dev-email" },
+      { "binding": "TIMETABLE_QUEUE", "queue": "manbitna-dev-timetable" }
+    ],
     "consumers": [
       {
         "queue": "manbitna-dev-email",
@@ -32,6 +35,13 @@
         "max_concurrency": 1,
         "max_retries": 20,
         "dead_letter_queue": "manbitna-dev-email-dlq"
+      },
+      {
+        "queue": "manbitna-dev-timetable",
+        "max_batch_size": 1,
+        "max_concurrency": 1,
+        "max_retries": 5,
+        "dead_letter_queue": "manbitna-dev-timetable-dlq"
       }
     ]
   },

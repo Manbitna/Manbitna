@@ -2,18 +2,23 @@
 //!
 //! Feature 001 provides roles, permissions, the access policy and the rules of invitations, sign-in codes and sessions ([`auth`]), school settings ([`settings`]) and logo files ([`logo`]). Feature 002 adds the student
 //! and family rules ([`students`]), phone numbers ([`phone`]), the spreadsheet import rules
-//! ([`import`]) and the ports to other features ([`ports`]). Date ranges across the project are
-//! half-open `[starts_on, ends_on)`.
+//! ([`import`]) and the ports to other features ([`ports`]). Feature 003 adds the calendar rules
+//! ([`calendar`]) and the staff, group and timetable rules ([`staff`], [`groups`], [`timetable`]).
+//! Date ranges across the project are half-open `[starts_on, ends_on)`.
 
 pub mod auth;
+pub mod calendar;
+pub mod groups;
 pub mod import;
 pub mod logo;
 pub mod phone;
 pub mod policy;
 pub mod ports;
 pub mod roles;
+pub mod staff;
 pub mod settings;
 pub mod students;
+pub mod timetable;
 
 pub use policy::{
     Action, Actor, Decision, DenyAll, DenyReason, Member, Operator, RelationshipCheck,

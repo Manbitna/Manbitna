@@ -1,0 +1,16 @@
+//! Office pages of feature 003 (contracts/web-routes.md), under
+//! `/s/{slug}/{role}/office/…` for the director and the administrator: the calendar and structure,
+//! the staff directory, groups and rosters, the timetable editor and the one-off changes.
+//!
+//! The submodules `calendar`, `staff`, `groups`, `timetable` and `changes` are declared here by the
+//! tasks of their user stories, each with its templates in `crates/app/templates/office/`. Until
+//! then the module has no routes.
+
+use axum::Router;
+
+use crate::Config;
+
+/// The routes of the office pages, mounted by [`super::routes`].
+pub fn routes() -> Router<Config> {
+    Router::new()
+}

@@ -53,7 +53,10 @@ jq --arg main "$worker_main" --arg assets "$assets_dir" '
       hyperdrive: [ { binding: "DB", id: $d.hyperdrive_id } ],
       r2_buckets: [ { binding: "LOGOS", bucket_name: $d.logos_bucket } ],
       queues: {
-        producers: [ { binding: "EMAIL_QUEUE", queue: $d.email_queue } ],
+        producers: [
+          { binding: "EMAIL_QUEUE", queue: $d.email_queue },
+          { binding: "TIMETABLE_QUEUE", queue: $d.timetable_queue }
+        ],
         consumers: [
           {
             queue: $d.email_queue,
@@ -61,6 +64,13 @@ jq --arg main "$worker_main" --arg assets "$assets_dir" '
             max_concurrency: $d.email_consumer.max_concurrency,
             max_retries: $d.email_consumer.max_retries,
             dead_letter_queue: $d.email_dlq
+          },
+          {
+            queue: $d.timetable_queue,
+            max_batch_size: $d.timetable_consumer.max_batch_size,
+            max_concurrency: $d.timetable_consumer.max_concurrency,
+            max_retries: $d.timetable_consumer.max_retries,
+            dead_letter_queue: $d.timetable_dlq
           }
         ]
       },

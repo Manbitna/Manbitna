@@ -1,5 +1,6 @@
 //! The server-rendered pages of feature 001 (`contracts/web-routes.md`): sign-in, the invitation
-//! landing, the role homes and school administration.
+//! landing, the role homes and school administration; feature 002 adds `students`, feature 003 the
+//! `office` and `teacher` pages (the family schedule pages join 001's family module).
 //!
 //! Every handler here follows the same shape. A page that needs no session (`/sign-in`, `/i/{token}`)
 //! talks to the database through the entry functions only. A page of a signed-in person extracts
@@ -22,8 +23,10 @@ pub mod auth;
 pub mod context;
 pub mod home;
 pub mod invitations;
+pub mod office;
 pub mod logos;
 pub mod students;
+pub mod teacher;
 
 /// The routes of every page of feature 001.
 pub fn routes() -> Router<Config> {
@@ -36,6 +39,8 @@ pub fn routes() -> Router<Config> {
         .merge(home::routes())
         .merge(admin::routes())
         .merge(students::routes())
+        .merge(office::routes())
+        .merge(teacher::routes())
 }
 
 /// A web error for a request that has no signed-in person: in the language of its

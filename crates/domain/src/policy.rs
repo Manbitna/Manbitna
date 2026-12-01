@@ -54,13 +54,19 @@ pub enum Resource {
     School(Uuid),
     Student { school_id: Uuid, student_id: Uuid },
     Group { school_id: Uuid, group_id: Uuid },
+    /// A staff member's record (feature 003), named by the person it belongs to: the own-record
+    /// rule compares it with the actor's person and needs no database fact.
+    Staff { school_id: Uuid, person_id: Uuid },
 }
 
 impl Resource {
     pub fn school_id(&self) -> Option<Uuid> {
         match *self {
             Resource::Platform => None,
-            Resource::School(s) | Resource::Student { school_id: s, .. } | Resource::Group { school_id: s, .. } => Some(s),
+            Resource::School(s)
+            | Resource::Student { school_id: s, .. }
+            | Resource::Group { school_id: s, .. }
+            | Resource::Staff { school_id: s, .. } => Some(s),
         }
     }
 }
@@ -133,6 +139,58 @@ pub enum Action {
     ReviewDuplicates,
     /// Search guardians (resource: School).
     SearchGuardians,
+
+    // Staff, groups and the weekly timetable (feature 003, spec FR-021, research R8). "Office" is
+    // the director and the administrator. No action reads a pay field (FR-007): pay is feature
+    // 007's, behind `ViewSalary`.
+    /// Read the calendar: years, terms, holidays, programmes and rooms (resource: School). Office
+    /// and teachers.
+    ViewCalendar,
+    /// Create and change academic years and terms (resource: School). Office.
+    ManageCalendar,
+    /// Create, rename, enable and disable programmes and set their teaching days (resource: School).
+    ManageProgrammes,
+    /// Create, rename and archive rooms (resource: School).
+    ManageRooms,
+    /// Draft, change, discard and withdraw holidays and closures (resource: School).
+    ManageCalendarExceptions,
+    /// Create, clone, edit, check and discard timetable drafts (resource: School).
+    ManageTimetable,
+    /// Read a draft timetable and a draft of one-off changes (resource: School). Office only: a
+    /// teacher, a student and a guardian never see a draft.
+    ViewDraftTimetable,
+    /// Publish and withdraw a timetable version (resource: School).
+    PublishTimetable,
+    /// Draft, discard and cancel session changes (resource: School).
+    ManageSessionChanges,
+    /// Publish a set of one-off changes and exceptions (resource: School).
+    PublishChanges,
+    /// List and search the staff directory (resource: School). Office only.
+    ViewStaffDirectory,
+    /// Add, change and end staff and edit their availability (resource: School).
+    ManageStaff,
+    /// One staff record (resource: Staff): office, and the person's own record for anyone who works
+    /// at the school; a teacher never reads a colleague's.
+    ViewStaffRecord,
+    /// A staff member's phone number (resource: Staff): the holder of `contact_visibility`, and
+    /// always the person themselves.
+    ViewStaffContact,
+    /// List groups and their rosters (resource: School). Office; a teacher reaches one roster at a
+    /// time through [`Action::ViewRoster`].
+    ViewGroups,
+    /// Create and change groups and their teaching assignments (resource: School).
+    ManageGroups,
+    /// Add, end and transfer group enrolments (resource: School).
+    ManageEnrolments,
+    /// Read every published session and the published timetables: the office's today and week
+    /// (resource: School).
+    ViewSchedule,
+    /// A teacher's own timetable: only their own sessions, the query narrows by person (resource:
+    /// School). Teachers only.
+    ViewOwnSchedule,
+    /// A student's schedule (resource: Student): the office, the guardian linked to the child and
+    /// the student themselves.
+    ViewChildSchedule,
 }
 
 impl Action {
@@ -416,6 +474,34 @@ fn can_member(m: &Member, action: Action, resource: &Resource) -> Decision {
         (ChangeContactNumber, Resource::School(_)) => {
             if role.is_office() { need(Permission::ContactVisibility) } else { Deny(DenyReason::RoleNotAllowed) }
         }
+
+        // Feature 003: staff, groups and the weekly timetable (research R8).
+        (ViewCalendar, Resource::School(_)) => role_only(role.is_office() || role == Role::Teacher),
+        (
+            ManageCalendar | ManageProgrammes | ManageRooms | ManageCalendarExceptions | ManageTimetable
+            | ViewDraftTimetable | PublishTimetable | ManageSessionChanges | PublishChanges
+            | ViewStaffDirectory | ManageStaff | ViewGroups | ManageGroups | ManageEnrolments | ViewSchedule,
+            Resource::School(_),
+        ) => role_only(role.is_office()),
+        (ViewOwnSchedule, Resource::School(_)) => role_only(role == Role::Teacher),
+        (ViewStaffRecord, Resource::Staff { person_id, .. }) => match role {
+            Role::Director | Role::Administrator => Allow,
+            Role::Teacher | Role::FinanceOfficer if *person_id == m.person_id => Allow,
+            _ => Deny(DenyReason::RoleNotAllowed),
+        },
+        (ViewStaffContact, Resource::Staff { person_id, .. }) => match role {
+            Role::Student | Role::Guardian => Deny(DenyReason::RoleNotAllowed),
+            // A staff member always sees their own number.
+            _ if *person_id == m.person_id => Allow,
+            Role::Director | Role::Administrator => need(Permission::ContactVisibility),
+            Role::Teacher | Role::FinanceOfficer => Deny(DenyReason::RoleNotAllowed),
+        },
+        (ViewChildSchedule, Resource::Student { student_id, .. }) => match role {
+            Role::Director | Role::Administrator => Allow,
+            Role::Guardian => guardian_view(m, *student_id),
+            Role::Student => student_own(m, *student_id),
+            Role::Teacher | Role::FinanceOfficer => Deny(DenyReason::RoleNotAllowed),
+        },
 
         // Console actions and mismatched resource kinds.
         _ => wrong,
@@ -950,5 +1036,246 @@ mod tests {
         assert!(allowed(&administrator, Action::VerifyDeskIdentity, school));
         assert!(!allowed(&administrator, Action::ChangeContactNumber, school));
         assert!(!allowed(&administrator, Action::CallGuardian, student));
+    }
+}
+
+/// The access matrix of feature 003 (spec FR-021, research R8), one table: every action, every role,
+/// with and without grants. Kept apart from the 001 and 002 tests above.
+#[cfg(test)]
+mod timetable_matrix {
+    use super::*;
+    use std::future::Future;
+    use std::pin::pin;
+    use std::task::{Context, Poll, Waker};
+
+    fn block_on<F: Future>(f: F) -> F::Output {
+        let mut f = pin!(f);
+        let mut cx = Context::from_waker(Waker::noop());
+        loop {
+            if let Poll::Ready(v) = f.as_mut().poll(&mut cx) {
+                return v;
+            }
+        }
+    }
+
+    const SCHOOL_A: Uuid = Uuid::from_u128(0xa);
+    const SCHOOL_B: Uuid = Uuid::from_u128(0xb);
+    const ME: Uuid = Uuid::from_u128(1);
+    const COLLEAGUE: Uuid = Uuid::from_u128(2);
+    const CHILD: Uuid = Uuid::from_u128(100);
+    const GROUP: Uuid = Uuid::from_u128(200);
+
+    fn today() -> NaiveDate {
+        NaiveDate::from_ymd_opt(2026, 12, 1).unwrap()
+    }
+
+    fn member(role: Role, grants: &[Permission]) -> Actor {
+        Actor::Member(Member {
+            school_id: SCHOOL_A,
+            membership_id: Uuid::from_u128(7),
+            person_id: ME,
+            role,
+            grants: grants.to_vec(),
+        })
+    }
+
+    /// Columns: director, administrator, finance officer, teacher, guardian, student.
+    const ROLES: [Role; 6] =
+        [Role::Director, Role::Administrator, Role::FinanceOfficer, Role::Teacher, Role::Guardian, Role::Student];
+
+    fn school() -> Resource {
+        Resource::School(SCHOOL_A)
+    }
+
+    /// Role-only rows: the answer does not depend on grants or on a relationship.
+    fn school_rows() -> Vec<(Action, [bool; 6])> {
+        const OFFICE: [bool; 6] = [true, true, false, false, false, false];
+        vec![
+            (Action::ViewCalendar, [true, true, false, true, false, false]),
+            (Action::ManageCalendar, OFFICE),
+            (Action::ManageProgrammes, OFFICE),
+            (Action::ManageRooms, OFFICE),
+            (Action::ManageCalendarExceptions, OFFICE),
+            (Action::ManageTimetable, OFFICE),
+            (Action::ViewDraftTimetable, OFFICE),
+            (Action::PublishTimetable, OFFICE),
+            (Action::ManageSessionChanges, OFFICE),
+            (Action::PublishChanges, OFFICE),
+            (Action::ViewStaffDirectory, OFFICE),
+            (Action::ManageStaff, OFFICE),
+            (Action::ViewGroups, OFFICE),
+            (Action::ManageGroups, OFFICE),
+            (Action::ManageEnrolments, OFFICE),
+            (Action::ViewSchedule, OFFICE),
+            (Action::ViewOwnSchedule, [false, false, false, true, false, false]),
+        ]
+    }
+
+    #[test]
+    fn the_school_level_actions_follow_the_role_whatever_the_grants() {
+        for (action, expected) in school_rows() {
+            for (role, yes) in ROLES.into_iter().zip(expected) {
+                for grants in [&[][..], &Permission::ALL[..]] {
+                    let decision = can(&member(role, grants), action, &school());
+                    let what = format!("{action:?} for {role:?} with {} grants", grants.len());
+                    if yes {
+                        assert_eq!(decision, Decision::Allow, "{what}");
+                    } else {
+                        assert_eq!(decision, Decision::Deny(DenyReason::RoleNotAllowed), "{what}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_draft_is_for_the_office_only() {
+        for role in [Role::Teacher, Role::Student, Role::Guardian, Role::FinanceOfficer] {
+            assert!(!can(&member(role, &Permission::ALL), Action::ViewDraftTimetable, &school()).is_allowed(), "{role:?}");
+        }
+        assert!(can(&member(Role::Administrator, &[]), Action::ViewDraftTimetable, &school()).is_allowed());
+    }
+
+    #[test]
+    fn the_office_needs_no_delegated_grant_to_run_the_timetable() {
+        for (action, expected) in school_rows() {
+            if expected[1] {
+                assert!(can(&member(Role::Administrator, &[]), action, &school()).is_allowed(), "{action:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_teacher_reads_only_their_own_staff_record() {
+        let own = Resource::Staff { school_id: SCHOOL_A, person_id: ME };
+        let colleague = Resource::Staff { school_id: SCHOOL_A, person_id: COLLEAGUE };
+        let teacher = member(Role::Teacher, &[]);
+        assert_eq!(can(&teacher, Action::ViewStaffRecord, &own), Decision::Allow);
+        assert_eq!(can(&teacher, Action::ViewStaffRecord, &colleague), Decision::Deny(DenyReason::RoleNotAllowed));
+        let granted = member(Role::Teacher, &Permission::ALL);
+        assert!(!can(&granted, Action::ViewStaffRecord, &colleague).is_allowed());
+        assert!(!can(&granted, Action::ViewStaffDirectory, &school()).is_allowed());
+        for role in [Role::Director, Role::Administrator] {
+            assert!(can(&member(role, &[]), Action::ViewStaffRecord, &colleague).is_allowed(), "{role:?}");
+        }
+        for role in [Role::Student, Role::Guardian] {
+            assert!(!can(&member(role, &Permission::ALL), Action::ViewStaffRecord, &own).is_allowed(), "{role:?}");
+            assert!(!can(&member(role, &Permission::ALL), Action::ViewStaffRecord, &colleague).is_allowed(), "{role:?}");
+        }
+        assert!(!can(&member(Role::FinanceOfficer, &Permission::ALL), Action::ViewStaffRecord, &colleague).is_allowed());
+    }
+
+    #[test]
+    fn a_staff_phone_number_needs_contact_visibility_or_is_your_own() {
+        let own = Resource::Staff { school_id: SCHOOL_A, person_id: ME };
+        let colleague = Resource::Staff { school_id: SCHOOL_A, person_id: COLLEAGUE };
+        for role in [Role::Director, Role::Administrator] {
+            let bare = member(role, &[]);
+            let granted = member(role, &[Permission::ContactVisibility]);
+            assert_eq!(
+                can(&bare, Action::ViewStaffContact, &colleague),
+                Decision::Deny(DenyReason::MissingGrant(Permission::ContactVisibility)),
+                "{role:?}"
+            );
+            assert_eq!(can(&granted, Action::ViewStaffContact, &colleague), Decision::Allow, "{role:?}");
+            assert_eq!(can(&bare, Action::ViewStaffContact, &own), Decision::Allow, "{role:?}");
+        }
+        assert!(can(&member(Role::Teacher, &[]), Action::ViewStaffContact, &own).is_allowed());
+        assert!(!can(&member(Role::Teacher, &Permission::ALL), Action::ViewStaffContact, &colleague).is_allowed());
+        for role in [Role::Student, Role::Guardian] {
+            assert!(!can(&member(role, &Permission::ALL), Action::ViewStaffContact, &own).is_allowed(), "{role:?}");
+            assert!(!can(&member(role, &Permission::ALL), Action::ViewStaffContact, &colleague).is_allowed(), "{role:?}");
+        }
+    }
+
+    /// A relationship fact set: reaches the one child and the one group, for the one person.
+    struct Linked;
+
+    impl RelationshipProvider for Linked {
+        async fn guardian_can_view_child(&self, p: Uuid, s: Uuid, _on: NaiveDate) -> bool {
+            p == ME && s == CHILD
+        }
+        async fn student_owns_record(&self, p: Uuid, s: Uuid) -> bool {
+            p == ME && s == CHILD
+        }
+        async fn teacher_reaches_group(&self, p: Uuid, g: Uuid, _on: NaiveDate) -> bool {
+            p == ME && g == GROUP
+        }
+    }
+
+    #[test]
+    fn a_child_schedule_follows_the_family_link() {
+        let child = Resource::Student { school_id: SCHOOL_A, student_id: CHILD };
+        let other = Resource::Student { school_id: SCHOOL_A, student_id: Uuid::from_u128(101) };
+        let ask = |role: Role, resource: Resource| {
+            block_on(can_with(&member(role, &[]), Action::ViewChildSchedule, &resource, &Linked, today()))
+        };
+        for role in [Role::Director, Role::Administrator] {
+            assert!(ask(role, child).is_allowed() && ask(role, other).is_allowed(), "{role:?}");
+        }
+        for role in [Role::Guardian, Role::Student] {
+            assert!(ask(role, child).is_allowed(), "{role:?}");
+            assert_eq!(ask(role, other), Decision::Deny(DenyReason::NoRelationship), "{role:?}");
+        }
+        assert_eq!(ask(Role::Teacher, child), Decision::Deny(DenyReason::RoleNotAllowed));
+        assert_eq!(ask(Role::FinanceOfficer, child), Decision::Deny(DenyReason::RoleNotAllowed));
+        assert_eq!(
+            block_on(can_with(&member(Role::Guardian, &[]), Action::ViewChildSchedule, &child, &DenyAll, today())),
+            Decision::Deny(DenyReason::NoRelationship)
+        );
+    }
+
+    #[test]
+    fn a_roster_is_the_assigned_teachers_and_the_offices() {
+        let group = Resource::Group { school_id: SCHOOL_A, group_id: GROUP };
+        let other = Resource::Group { school_id: SCHOOL_A, group_id: Uuid::from_u128(201) };
+        let ask = |role: Role, resource: Resource| {
+            block_on(can_with(&member(role, &[]), Action::ViewRoster, &resource, &Linked, today()))
+        };
+        assert!(ask(Role::Teacher, group).is_allowed());
+        assert_eq!(ask(Role::Teacher, other), Decision::Deny(DenyReason::NoRelationship));
+        assert!(ask(Role::Director, other).is_allowed() && ask(Role::Administrator, other).is_allowed());
+        for role in [Role::Guardian, Role::Student, Role::FinanceOfficer] {
+            assert!(!ask(role, group).is_allowed(), "{role:?}");
+        }
+    }
+
+    #[test]
+    fn no_003_action_reads_pay() {
+        // FR-007: holding `salary_visibility` opens none of the 003 actions.
+        let salary_only = [Permission::SalaryVisibility];
+        for (action, expected) in school_rows() {
+            for (role, yes) in ROLES.into_iter().zip(expected) {
+                assert_eq!(can(&member(role, &salary_only), action, &school()).is_allowed(), yes, "{action:?} {role:?}");
+            }
+        }
+        let colleague = Resource::Staff { school_id: SCHOOL_A, person_id: COLLEAGUE };
+        assert!(!can(&member(Role::Administrator, &salary_only), Action::ViewStaffContact, &colleague).is_allowed());
+    }
+
+    #[test]
+    fn the_003_actions_are_closed_to_other_schools_and_to_operators() {
+        let director = member(Role::Director, &Permission::ALL);
+        let op = Actor::Operator(Operator { support_grant_school: Some(SCHOOL_A) });
+        for (action, _) in school_rows() {
+            assert_eq!(can(&director, action, &Resource::School(SCHOOL_B)), Decision::Deny(DenyReason::OtherSchool), "{action:?}");
+            assert!(!can(&op, action, &school()).is_allowed(), "{action:?}: an operator reads no timetable record");
+        }
+        let foreign_staff = Resource::Staff { school_id: SCHOOL_B, person_id: ME };
+        for action in [Action::ViewStaffRecord, Action::ViewStaffContact] {
+            assert_eq!(can(&director, action, &foreign_staff), Decision::Deny(DenyReason::OtherSchool), "{action:?}");
+            assert!(!can(&op, action, &Resource::Staff { school_id: SCHOOL_A, person_id: ME }).is_allowed(), "{action:?}");
+        }
+        let foreign_child = Resource::Student { school_id: SCHOOL_B, student_id: CHILD };
+        assert_eq!(can(&director, Action::ViewChildSchedule, &foreign_child), Decision::Deny(DenyReason::OtherSchool));
+    }
+
+    #[test]
+    fn a_mismatched_resource_is_denied() {
+        let director = member(Role::Director, &Permission::ALL);
+        let staff = Resource::Staff { school_id: SCHOOL_A, person_id: ME };
+        assert_eq!(can(&director, Action::ManageTimetable, &staff), Decision::Deny(DenyReason::WrongResource));
+        assert_eq!(can(&director, Action::ViewStaffRecord, &school()), Decision::Deny(DenyReason::WrongResource));
+        assert_eq!(can(&director, Action::ViewChildSchedule, &school()), Decision::Deny(DenyReason::WrongResource));
     }
 }

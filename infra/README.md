@@ -13,7 +13,7 @@ obvious from the code.
 |---|---|
 | `bootstrap/` | Applied once from a laptop: the R2 bucket `manbitna-tofu-state` and the scoped CI API token. Local state, encrypted, committed. |
 | `modules/neon/` | Neon project (EU), root branch named after the environment, database `manbitna`, roles `manbitna_owner` and `manbitna_app`. |
-| `modules/cloudflare/` | Zone and registrar settings and DNS (production only), R2 buckets, queue, Hyperdrive (query caching off), `OTP_PEPPER`, and the deploy outputs. |
+| `modules/cloudflare/` | Zone and registrar settings and DNS (production only), R2 buckets, the email and timetable queues (each with a dead-letter queue), Hyperdrive (query caching off), `OTP_PEPPER`, and the deploy outputs. |
 | `modules/github/` | Repository settings (production only), the GitHub Actions environment, its variables and secrets. |
 | `envs/staging/`, `envs/production/` | One root per environment, each with its own state key, encryption and the same modules. |
 | `.opentofu-version` | The OpenTofu version CI installs. |
