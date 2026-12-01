@@ -8,6 +8,27 @@ use uuid::Uuid;
 
 use crate::{TestDb, new_id};
 
+/// Feature 005 tenant tables. The demo template and story fixtures exercise their data separately.
+pub const INBOX_TABLES: [(&str, &str); 17] = [
+    ("inbox_alert_intents", "school_id"),
+    ("inbox_command_receipts", "school_id"),
+    ("inbox_devices", "school_id"),
+    ("inbox_dispatches", "school_id"),
+    ("inbox_drafts", "school_id"),
+    ("inbox_email_preferences", "school_id"),
+    ("inbox_messages", "school_id"),
+    ("inbox_notice_revisions", "school_id"),
+    ("inbox_notices", "school_id"),
+    ("inbox_recipient_paths", "school_id"),
+    ("inbox_recipient_receipts", "school_id"),
+    ("inbox_recipients", "school_id"),
+    ("inbox_reminder_targets", "school_id"),
+    ("inbox_reminders", "school_id"),
+    ("inbox_settings", "school_id"),
+    ("inbox_thread_events", "school_id"),
+    ("inbox_threads", "school_id"),
+];
+
 pub async fn verify_sidr_guardians(db: &TestDb) {
     db.owner.execute(
         "UPDATE guardian_links SET verified_at = now(), verified_by = $1, verification_document = 'id_card'

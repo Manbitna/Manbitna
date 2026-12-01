@@ -118,12 +118,13 @@ pub const STUDENT_TABLES: [(&str, &str); 7] = [
 ];
 
 /// Tables that no manbitna_app privilege reaches. Everything else in `public` is a tenant table.
-pub const GLOBAL_TABLES: [&str; 6] = [
+pub const GLOBAL_TABLES: [&str; 7] = [
     "accounts",
     "auth_sessions",
     "sign_in_codes",
     "platform_operators",
     "usage_daily",
+    "mail_quota_reservations",
     "schema_migrations",
 ];
 

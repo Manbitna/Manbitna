@@ -129,6 +129,7 @@
     serverEdit.delete('command');
     if (localEdit.toString() === serverEdit.toString()) {
       localStorage.removeItem(storageKey);
+      status.textContent = form.dataset.saved;
       return;
     }
     for (const field of form.elements) {

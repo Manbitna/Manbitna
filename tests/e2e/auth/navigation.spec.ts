@@ -1,7 +1,7 @@
 // Each role sees its own navigation (feature 001 FR-012, T092; components #19 bottom tab bar and #20
 // side navigation). Desktop shows the side navigation at the start edge (right in RTL), the phone
 // the bottom tab bar, both from one list. The director has more than five pages, so the phone bar
-// folds the rest into "المزيد"; the teacher has three.
+// folds the rest into "المزيد"; the teacher's five pages fit on the bar.
 //
 // Runs against the devserver with a fresh seeded database; the sign-in codes are read from the dev
 // mailer (support.ts). Fictional data only. No screenshot comparison on app pages (009 research R8).
@@ -55,17 +55,16 @@ test('the director: the navigation is there, marks the page, and a click reaches
     for (const path of ['students', 'office/staff', 'office/groups', 'office/timetables', 'office/calendar', 'admin/people', 'admin/settings']) {
       await expect(shown.locator(`a[href="/s/sidr/director/${path}"]`)).toBeVisible();
     }
-    await shown.getByRole('link', { name: 'الموظفون' }).click();
   } else {
     // At most five tabs; the fifth is المزيد, and the rest are in its sheet.
     await expect(shown.locator('a')).toHaveCount(5);
     await expect(shown.locator('a').last()).toContainText('المزيد');
-    await shown.locator('a[href="/s/sidr/director/office/staff"]').click();
   }
-  await expect(page).toHaveURL(/\/s\/sidr\/director\/office\/staff$/);
-  await expect(page.locator('h1')).toContainText('الموظفون');
+  await shown.locator('a[href="/s/sidr/director/inbox"]').click();
+  await expect(page).toHaveURL(/\/s\/sidr\/director\/inbox$/);
+  await expect(page.getByRole('heading', { name: 'صندوق رسائل المدرسة' })).toBeVisible();
   await expect(shown.locator('[aria-current="page"]')).toHaveCount(1);
-  await expect(shown.locator('[aria-current="page"]')).toHaveAttribute('href', '/s/sidr/director/office/staff');
+  await expect(shown.locator('[aria-current="page"]')).toHaveAttribute('href', '/s/sidr/director/inbox');
 
   await noAxeViolations(page);
   await context.close();
@@ -79,6 +78,7 @@ test('the director on a phone reaches the pages the bar folds into المزيد'
   await more.click();
   const sheet = page.locator('#nav-more');
   await expect(sheet).toBeVisible();
+  await expect(sheet.locator('a[href="/s/sidr/director/office/staff"]')).toBeVisible();
   await expect(sheet.locator('a[href="/s/sidr/director/admin/settings"]')).toBeVisible();
   await noAxeViolations(page);
   await sheet.locator('a[href="/s/sidr/director/admin/settings"]').click();
@@ -127,9 +127,9 @@ test('the teacher: only their own pages, current page marked, a click reaches th
   await expect(shown).toBeVisible();
   await expect(hidden).toBeHidden();
 
-  // Home, my week, my details, my groups: nothing of the office.
+  // Home, inbox, my week, my details, my groups: nothing of the office.
   const hrefs = await shown.locator('a[href^="/s/"]').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
-  expect(hrefs).toEqual(['/s/sidr/teacher/', '/s/sidr/teacher/schedule', '/s/sidr/teacher/me', '/s/sidr/teacher/groups']);
+  expect(hrefs).toEqual(['/s/sidr/teacher/', '/s/sidr/teacher/inbox', '/s/sidr/teacher/schedule', '/s/sidr/teacher/me', '/s/sidr/teacher/groups']);
   await expect(shown.locator('[aria-current="page"]')).toHaveAttribute('href', '/s/sidr/teacher/');
 
   await shown.getByRole('link', { name: 'مجموعاتي' }).click();

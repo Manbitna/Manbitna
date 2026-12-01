@@ -12,6 +12,7 @@ async fn assert_all_empty(client: &impl tokio_postgres::GenericClient, what: &st
         .chain(TIMETABLE_TABLES)
         .chain(access_tests::imports::IMPORT_TABLES)
         .chain(access_tests::attendance::ATTENDANCE_TABLES)
+        .chain(access_tests::inbox::INBOX_TABLES)
     {
         let n: i64 = client
             .query_one(&format!("SELECT count(*) FROM {table}"), &[])
