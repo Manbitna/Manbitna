@@ -1,6 +1,37 @@
+// Generated API clients and contracts for 001 (OpenAPI Generator) and 002 (OpenApi002Contract).
+
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.openapi.generator)
+}
+
+val openApi001Spec = rootProject.layout.projectDirectory
+    .file("../specs/001-school-workspace-access/contracts/openapi.yaml")
+val generatedOpenApi001Dir = layout.buildDirectory.dir("generated/openapi001")
+
+openApiGenerate {
+    generatorName.set("kotlin")
+    library.set("jvm-ktor")
+    inputSpec.set(openApi001Spec.asFile.absolutePath)
+    outputDir.set(generatedOpenApi001Dir.get().asFile.absolutePath)
+    packageName.set("com.manbitna.api.generated")
+    configOptions.set(
+        mapOf(
+            "serializationLibrary" to "kotlinx_serialization",
+            "dateLibrary" to "string",
+            "enumPropertyNaming" to "UPPERCASE",
+            "omitGradleWrapper" to "true",
+        ),
+    )
+    globalProperties.set(
+        mapOf(
+            "models" to "",
+            "modelDocs" to "false",
+            "modelTests" to "false",
+        ),
+    )
 }
 
 val openApi002Spec = rootProject.file("../specs/002-student-family-records/contracts/openapi.yaml")
@@ -78,9 +109,18 @@ android {
 }
 
 tasks.named("preBuild") {
-    dependsOn(generateOpenApi002)
+    dependsOn(tasks.named("openApiGenerate"), generateOpenApi002)
 }
 
 dependencies {
+    api(libs.ktor.client.core)
+    api(libs.ktor.client.content.negotiation)
+    api(libs.ktor.serialization.kotlinx.json)
+    api(libs.kotlinx.serialization.json)
+    api(libs.kotlinx.coroutines.core)
+
     testImplementation(libs.junit)
+    testImplementation(kotlin("test-junit"))
+    testImplementation(libs.ktor.client.mock)
+    testImplementation(libs.kotlinx.coroutines.test)
 }

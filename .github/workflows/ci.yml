@@ -371,6 +371,10 @@ jobs:
           distribution: temurin
           java-version: 17
       - if: steps.android.outputs.present == 'true'
+        name: API client generation and tests
+        working-directory: android
+        run: ./gradlew :api:test
+      - if: steps.android.outputs.present == 'true'
         name: Verify Paparazzi screenshots, unit tests and androidTest compilation
         working-directory: android
         run: ./gradlew :app:verifyPaparazziDebug :app:compileDebugAndroidTestKotlin

@@ -15,3 +15,12 @@ APP_ORIGIN=http://localhost:8787
 
 # "dev" or "staging" serves the /design developer reference; production (and unset) never does.
 ENVIRONMENT=dev
+
+# Optional: comma-separated SHA-256 signing-certificate fingerprints for Android App Links
+# (/.well-known/assetlinks.json). Leave unset to return [].
+# ANDROID_APP_CERT_SHA256=
+
+# Optional: Cloudflare GraphQL Analytics read token and account id for daily usage_daily collection.
+# CLOUDFLARE_ANALYTICS_TOKEN=
+# CLOUDFLARE_ACCOUNT_ID=
+# WORKER_NAME=manbitna-dev
