@@ -74,8 +74,15 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID }}
         run: |
+          set -o pipefail
+          echo "CLOUDFLARE_ZONE_ID variable: ${ZONE_ID:+set (${#ZONE_ID} characters)}${ZONE_ID:-NOT SET}"
+          found="$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/zones?name=manbitna.com" | jq -r '.result[0].id // empty')"
+          echo "zone id found by name: ${found:-none (the token cannot see the zone)}"
+          [ -n "$ZONE_ID" ] && [ -n "$found" ] && { [ "$ZONE_ID" = "$found" ] && echo "the variable matches" || echo "the variable does NOT match"; }
+          [ -n "$found" ] || exit 1
           for name in resend._domainkey.manbitna.com send.manbitna.com rsend.manbitna.com _dmarc.manbitna.com; do
             curl -sS -f -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-              "https://api.cloudflare.com/client/v4/zones/$ZONE_ID/dns_records?name=$name" |
+              "https://api.cloudflare.com/client/v4/zones/$found/dns_records?name=$name" |
               jq -r '.result[] | [.id, .type, .name, .content, .ttl, .proxied] | @tsv'
           done
