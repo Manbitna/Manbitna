@@ -1,0 +1,10 @@
+{% extends "layouts/app.html" %}
+{# The student's own record (feature 002 T060; web-routes.md `GET /s/{slug}/student/profile`; FR-016
+   of 001). The profile block is 002's partial `students/_child_profile.html`. Nothing about a guardian,
+   a number or a link flag is on this page: the student sees their own name, school ID, date of birth
+   and status only. Components #21 page header, #24 chip, #30 details list. #}
+{% import "components/navigation.html" as nav %}
+{% block page %}
+{{ nav::page_header(title, actions, back_href, back_label) }}
+{% include "students/_child_profile.html" %}
+{% endblock %}

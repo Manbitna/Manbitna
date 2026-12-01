@@ -1,0 +1,14 @@
+{# The rows of the student directory (feature 002 T057), also served alone as the htmx fragment of
+   the search form. Variables: `tr`, `rows`, `next_href`, `empty_*`. Each row is a list row (#22)
+   with the name as entered, the school ID, the guardian (or "عبر: …" when a guardian matched) and
+   the status chip (#24); an empty result is the empty state (#37). No number is ever in a row. #}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+{% if rows.is_empty() %}
+{{ fb::empty(empty_text, empty_detail, empty_action_label, empty_action_href, "users") }}
+{% else %}
+<ul class="rows" aria-label="{{ tr.t("students-list-label") }}">
+  {% for r in rows %}{{ content::row(r.name, r.secondary, r.href, "", r.name, "", "neutral", r.status, true) }}{% endfor %}
+</ul>
+{% if let Some(href) = next_href %}<p><a class="btn" data-variant="secondary" href="{{ href }}">{{ tr.t("students-more") }}</a></p>{% endif %}
+{% endif %}

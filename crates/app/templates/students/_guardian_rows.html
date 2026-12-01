@@ -1,0 +1,24 @@
+{# The rows of the guardian search (feature 002 T059), also the htmx fragment. Each row: the name as
+   entered, the number of children, the identity chip and, only when the caller holds
+   `contact_visibility` (`row.number` is empty otherwise, and the markup is not emitted), the number
+   in a left-to-right isolate with its verified chip. Variables: `tr`, `rows`, `next_href`,
+   `empty_text`, `empty_detail`. #}
+{% import "components/feedback.html" as fb %}
+{% if rows.is_empty() %}
+{{ fb::empty(empty_text, empty_detail, "", "", "users") }}
+{% else %}
+<ul class="rows" aria-label="{{ tr.t("guardians-directory-list-label") }}">
+  {% for r in rows %}
+  <li class="row" data-guardian="{{ r.id }}">
+    <div class="row-main">
+      <span class="row-text">
+        <span class="row-primary">{{ r.name }}</span>
+        <span class="row-secondary">{{ r.children }} · {{ r.verified_label }}</span>
+        {% if !r.number.is_empty() %}<span class="row-secondary"><bdi class="student-number" dir="ltr">{{ r.number }}</bdi> · {{ r.number_verified_label }}</span>{% endif %}
+      </span>
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% if let Some(href) = next_href %}<p><a class="btn" data-variant="secondary" href="{{ href }}">{{ tr.t("students-more") }}</a></p>{% endif %}
+{% endif %}

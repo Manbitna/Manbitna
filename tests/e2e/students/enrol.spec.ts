@@ -107,9 +107,11 @@ test('V1 and V2: a name with diacritics survives the round trip and the record s
   await expect(rows.nth(0)).toContainText('الأم');
   await expect(rows.nth(1)).toContainText('عُمَر الجَزَائِرِي');
   await expect(rows.nth(1)).toContainText('الأب');
-  // The number is not on this page (the call sheet is user story 2's).
-  await expect(page.locator('body')).not.toContainText('0555');
-  await expect(page.locator('body')).not.toContainText('٠٥٥٥');
+  // The desk administrator holds contact_visibility, so the call sheet of user story 2 is there (call-sheet.spec.ts
+  // covers it); the rows themselves never show a number, and the sheet is closed until the row's action opens it.
+  await expect(rows.nth(0)).not.toContainText('0555');
+  await expect(rows.nth(0)).not.toContainText('٠٥٥٥');
+  await expect(page.locator('dialog.sheet[id^="call-"][open]')).toHaveCount(0);
   await noHorizontalScroll(page);
   // Pixel baselines cover only the static /design reference (009 research R8): app pages show
   // live data (today's date, generated numbers), so this spec asserts structure and behaviour.

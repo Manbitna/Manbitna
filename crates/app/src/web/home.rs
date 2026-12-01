@@ -20,6 +20,7 @@ use crate::http::{Db, Problem, ProblemCode};
 use crate::layout::Layout;
 use crate::page::{Shell, layout_for_actor, translator_for_actor};
 use crate::ui::HeaderAction;
+use crate::web::students::directory::{Row, row_of};
 use crate::web::{no_store, render, see_other};
 
 pub fn routes() -> Router<Config> {
@@ -106,6 +107,10 @@ macro_rules! home_page {
             sections: Vec<Section>,
             areas: Vec<AreaView>,
             no_access: String,
+            /// The enrolment queue of an office home (feature 002 T061): empty for any other role.
+            queue: Vec<Row>,
+            /// Where the queue's heading goes (the directory); empty when there is none.
+            queue_href: String,
         }
     };
 }
@@ -127,9 +132,13 @@ async fn home(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Prob
     let memberships = db::context::my_memberships(&request.tx, &auth.token.hash())
         .await
         .map_err(|e| auth.internal(e))?;
+    // The enrolment queue (feature 002 T061): applicants and students needing attention, at most 20.
+    let queued = crate::students::enrolment_queue(&request).await.map_err(|e| auth.internal(e))?;
     request.commit().await.map_err(|e| auth.internal(e))?;
 
     let tr = translator_for_actor(&actor);
+    let queue: Vec<Row> = queued.iter().map(|h| row_of(h, tr, &actor, true)).collect();
+    let queue_href = if queued.is_empty() { String::new() } else { format!("/s/{}/{}/students", actor.school.slug, actor.role.as_str()) };
     let headers = axum::http::HeaderMap::new();
     let shell = Shell::new(&actor, tr, &memberships);
     let layout = layout_for_actor(&actor, tr, tr.t("home-title"));
@@ -138,6 +147,13 @@ async fn home(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Prob
     let areas = area_views(&actor, tr);
     let no_access = tr.t("home-no-access");
     let mut actions = Vec::new();
+    if crate::page::may(&actor, domain::Action::ListStudents) {
+        actions.push(HeaderAction {
+            icon: "users".into(),
+            label: tr.t("students-directory-title"),
+            href: format!("/s/{}/{}/students", actor.school.slug, actor.role.as_str()),
+        });
+    }
     if !shell.admin_href.is_empty() {
         actions.push(HeaderAction {
             icon: "settings".into(),
@@ -155,22 +171,22 @@ async fn home(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Prob
     let response = match actor.role {
         Role::Director => render(
             StatusCode::OK,
-            &DirectorHome { layout, tr, shell, title, actions, sections, areas, no_access },
+            &DirectorHome { layout, tr, shell, title, actions, sections, areas, no_access, queue, queue_href },
             &headers,
         ),
         Role::Administrator => render(
             StatusCode::OK,
-            &AdministratorHome { layout, tr, shell, title, actions, sections, areas, no_access },
+            &AdministratorHome { layout, tr, shell, title, actions, sections, areas, no_access, queue, queue_href },
             &headers,
         ),
         Role::Teacher => render(
             StatusCode::OK,
-            &TeacherHome { layout, tr, shell, title, actions, sections, areas, no_access },
+            &TeacherHome { layout, tr, shell, title, actions, sections, areas, no_access, queue, queue_href },
             &headers,
         ),
         Role::FinanceOfficer => render(
             StatusCode::OK,
-            &FinanceHome { layout, tr, shell, title, actions, sections, areas, no_access },
+            &FinanceHome { layout, tr, shell, title, actions, sections, areas, no_access, queue, queue_href },
             &headers,
         ),
         // Answered above by `web::family`.

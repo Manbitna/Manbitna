@@ -1,0 +1,20 @@
+{# The profile block of a child or of the student's own record (feature 002 T060; web-routes.md
+   "Family and student views"; US2-4). Supplied by 002 and included by 001's handler templates
+   (`family/child.html`, `family/student_profile.html`). Variables: `school_number`, `status_label`,
+   `relationship` (empty for the student's own page), `profile_title`, `details`, `history_only`,
+   `history_note`. Shows the school ID (a left-to-right isolate), the status chip (#24; «غير مسجّل» once
+   the student is no longer enrolled), the relationship, and the details list (#30): never another
+   guardian, never a number, never a link flag. A student no longer enrolled is shown with history only,
+   which the note says. Components #24 chip, #30 details, #33 banner. #}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+<div class="student-header-meta">
+  <bdi class="student-id">{{ school_number }}</bdi>
+  {{ content::status("neutral", status_label) }}
+  {% if !relationship.is_empty() %}<span>{{ relationship }}</span>{% endif %}
+</div>
+{% if history_only %}{{ fb::banner("info", history_note) }}{% endif %}
+<section class="home-section" data-section="child-profile" aria-label="{{ profile_title }}">
+  {{ content::section_header(profile_title, "", "", "") }}
+  {{ content::details(details) }}
+</section>

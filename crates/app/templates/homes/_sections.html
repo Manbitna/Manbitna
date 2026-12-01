@@ -1,13 +1,19 @@
 {# The sections of a role home (feature 001 T045). Each is a heading (#23 section header) and, until
    features 002 to 007 fill it, the Arabic empty state (#37). Variables: `sections` (crate::web::home::Section)
    and `areas` (crate::web::home::AreaView): the sensitive areas (tuition, teacher pay) that the
-   person's own grants open, each a link to its page (feature 001 T077). #}
+   person's own grants open, each a link to its page (feature 001 T077); `queue` (feature 002 T061):
+   the rows of the enrolment queue, filled for the administrator and the director only. #}
 {% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
 {% for s in sections %}
 <section class="home-section" data-section="{{ s.id }}" aria-label="{{ s.title }}">
+  {% if s.id == "enrolment_queue" && !queue.is_empty() %}
+  {{ content::section_header(s.title, "", tr.t("students-directory-title"), queue_href) }}
+  {% include "homes/_queue_rows.html" %}
+  {% else %}
   {{ content::section_header(s.title, "", "", "") }}
   {{ fb::empty(s.empty, "", "", "", s.icon) }}
+  {% endif %}
 </section>
 {% endfor %}
 {% for a in areas %}

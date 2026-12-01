@@ -679,6 +679,49 @@ guardians-children-count =
         [one] { $count } student
        *[other] { $count } students
     }
+## Students and families (feature 002): the directory, the call sheet and the family views (user story 2)
+
+students-directory-title = Students
+students-directory-search-label = Search by student or guardian name, or school ID
+students-directory-search-label-contact = Search by student or guardian name, guardian phone, or school ID
+students-filter-status-label = Student status
+students-filter-current = Current
+students-filter-archived = Archived
+students-filter-all = All
+students-filter-attention-label = Needs attention
+students-filter-attention-any = All students
+students-filter-apply = Apply
+students-list-label = Students
+students-row-guardian = { $relationship }: { $name }
+students-via-name = Via: { $relationship } { $name }
+students-via-phone = Via number of: { $relationship } { $name }
+students-empty-office = No students yet. Start by enrolling the first one.
+students-empty-teacher = No students in your groups yet.
+students-empty-query = No results for "{ $q }".
+students-empty-hint = Try part of the name without vowel marks, or the last digits of a guardian's phone.
+students-empty-filter = No students with this status.
+students-more = Show more
+attention-no-guardian = No guardian
+attention-no-phone = No number
+attention-unverified-phone = Number not verified
+attention-unverified-link = Relationship not verified
+attention-no-payer = No payer
+call-action = Call
+call-action-aria = Call { $name }
+call-sheet-title = Call the guardian
+call-sheet-who = { $relationship } — { $name }
+call-sheet-close = Close
+call-no-number = No number on file
+guardians-directory-title = Guardians
+guardians-directory-search-label = Search by guardian name
+guardians-directory-search-label-contact = Search by guardian name or phone
+guardians-directory-empty = No matching guardians.
+guardians-directory-list-label = Guardians
+guardians-identity-verified = Identity verified
+guardians-identity-unverified = Identity not verified
+family-not-enrolled = Not enrolled
+family-child-history-only = This student is no longer enrolled, so only their history is shown.
+
 ## Context switching, ending roles, account and audit: additions of user stories 4 and 5
 
 account-session-client-web = Web browser

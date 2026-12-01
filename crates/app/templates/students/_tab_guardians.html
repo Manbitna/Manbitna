@@ -1,8 +1,10 @@
 {# The guardians tab of the student record (feature 002 T039): the current guardians in contact
    priority order, each with the relationship and, for the office, the three link flags as a word
-   and a mark (never colour alone) and the desk verification. The contact fields and the call
-   action are added by T058; no number or email is in this markup. Variables: `tr`, `guardians`
-   (GuardiansView). #}
+   and a mark (never colour alone) and the desk verification. For a caller the access policy gave
+   contact data (`contact_visibility`, in reach) a row also has the call action, a link to the
+   guardian's call sheet (`_call_sheet.html`, a bottom sheet): two taps to the `tel:` link, with the
+   name and relationship shown first. Without that grant no number, no email and no call markup is
+   emitted. Variables: `tr`, `guardians` (GuardiansView). #}
 {% import "components/feedback.html" as fb %}
 {% if guardians.rows.is_empty() %}
 {{ fb::empty(tr.t("guardians-empty")) }}
@@ -23,10 +25,13 @@
         {% for f in g.flags %}<li class="guardian-flag" data-on="{{ f.on }}"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-{% if f.on %}check{% else %}x{% endif %}"/></svg> {{ f.label }}: {{ f.word }}</li>{% endfor %}
       </ul>
       {% endif %}
+      {% if g.no_number %}<div class="guardian-row-detail">{{ tr.t("call-no-number") }}</div>{% endif %}
     </div>
+    {% if let Some(c) = g.call %}<a class="btn" data-variant="secondary" href="#{{ c.id }}" data-call-open="{{ c.id }}" aria-label="{{ c.open_aria }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-phone"/></svg><span class="btn-label">{{ c.call_label }}</span></a>{% endif %}
   </li>
   {% endfor %}
 </ul>
+{% for g in guardians.rows %}{% if let Some(c) = g.call %}{% include "students/_call_sheet.html" %}{% endif %}{% endfor %}
 {% endif %}
 {% if !guardians.add_href.is_empty() %}
 <p><a class="btn" data-variant="secondary" href="{{ guardians.add_href }}">{{ tr.t("guardians-add-action") }}</a></p>

@@ -29,6 +29,7 @@ pub use seed;
 pub mod family;
 pub mod timetable;
 pub mod fake_reach;
+pub mod reach;
 
 /// Tenant tables and the column that holds the school (`schools` is the tenant root). The fixtures
 /// of `tools/seed` hold rows of both schools in every one of them, feature 002's tables included

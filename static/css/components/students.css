@@ -185,6 +185,30 @@
   outline-offset: 2px;
 }
 
+/* Without JavaScript the guardian's row links to the sheet's anchor: the :target rule shows the
+   closed dialog as a bottom sheet (a centred dialog from 600 px), and its close link goes back to
+   the row. With JavaScript the dialog is opened as a modal and this rule never applies. */
+dialog.sheet:not([open]):target {
+  display: block;
+  position: fixed;
+  inset-block-end: 0;
+  inset-inline: 0;
+  z-index: var(--mb-z-sheet);
+  box-shadow: 0 0 0 100vmax var(--mb-scrim);
+}
+
+@media (min-width: 600px) {
+  dialog.sheet:not([open]):target {
+    inset-block: 0;
+    margin: auto;
+    block-size: fit-content;
+  }
+}
+
+.call-sheet-back {
+  justify-self: center;
+}
+
 /* ---- Verified chip: the desk check, as a word and a mark ("موثّق" / "غير موثّق") ---- */
 .verified-chip {
   display: inline-flex;

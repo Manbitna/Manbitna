@@ -1,0 +1,229 @@
+//! The student directory, web (feature 002 T057; US2, FR-009, FR-010; web-routes.md "Directory and
+//! student record").
+//!
+//! `GET /s/{slug}/{role}/students?q=&status=&attention=&cursor=` is a plain GET form that works
+//! without JavaScript and is enhanced with `hx-trigger="input changed delay:250ms"`: with
+//! `HX-Request` only the rows come back. One statement matches the student's own name and school
+//! ID, a linked guardian's name and, only for a holder of `contact_visibility`, the last digits of
+//! a guardian's number; each row says why it matched ("عبر: الأم فاطمة"). A teacher sees only the
+//! students in reach (inside the statement), and a guardian or a student gets the 403 page. The
+//! rows are 009 list rows (#22) at every width; nothing here renders a number.
+
+use std::collections::HashMap;
+
+use askama::Template;
+use axum::extract::Query;
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::Response;
+use axum::routing::get;
+use axum::{Extension, Router};
+use db::search::{Attention, Cursor, MatchedVia, StudentHit};
+use domain::students::{Sex, StudentStatus};
+use i18n::{Args, Translator};
+
+use super::common::{base_path, chrome, home_path, record_path};
+use crate::Config;
+use crate::auth::Auth;
+use crate::http::{Db, Problem, ProblemCode};
+use crate::layout::Layout;
+use crate::page::{Shell, display_name};
+use crate::students::{DirectoryPage, DirectoryQuery, DirectoryView, status_word};
+use crate::ui::HeaderAction;
+use crate::ui_forms::Choice;
+use crate::web::{no_store, render};
+
+pub fn routes() -> Router<Config> {
+    Router::new().route("/s/{slug}/{role}/students", get(index))
+}
+
+/// One row of the directory (009 #22).
+pub struct Row {
+    pub name: String,
+    pub secondary: String,
+    pub href: String,
+    pub status: String,
+}
+
+/// U+2066 and U+2069 isolate a school ID or a name in Latin letters inside Arabic text.
+fn isolate(text: &str) -> String {
+    format!("\u{2066}{text}\u{2069}")
+}
+
+fn gender(sex: Sex) -> i18n::Gender {
+    if sex.is_female() { i18n::Gender::Female } else { i18n::Gender::Male }
+}
+
+fn guardian_text(tr: Translator, key: &str, g: &db::search::GuardianBrief, sex: Sex) -> String {
+    let relationship = g.relationship.map(|r| tr.t_args(r.message_key(), &Args::new().gender(gender(sex)))).unwrap_or_default();
+    let name = display_name(g.name_ar.as_deref(), g.name_latin.as_deref());
+    tr.t_args(key, &Args::new().str("relationship", relationship).str("name", name)).trim().to_string()
+}
+
+/// The row of a hit: the name as entered, the school ID, the guardian (the one it matched
+/// through, else the first to call) and, for the office, what needs doing. No number, ever.
+pub fn row_of(hit: &StudentHit, tr: Translator, actor: &db::context::Actor, guardians: bool) -> Row {
+    let mut parts = vec![isolate(&arabic::digits::localise_digits(&hit.school_number, tr.digits))];
+    if guardians {
+        let via = match (hit.matched_via, &hit.via) {
+            (Some(MatchedVia::GuardianName), Some(g)) => Some(guardian_text(tr, "students-via-name", g, hit.sex)),
+            (Some(MatchedVia::GuardianPhone), Some(g)) => Some(guardian_text(tr, "students-via-phone", g, hit.sex)),
+            _ => None,
+        };
+        match (via, &hit.primary) {
+            (Some(text), _) => parts.push(text),
+            (None, Some(g)) => parts.push(guardian_text(tr, "students-row-guardian", g, hit.sex)),
+            (None, None) => {}
+        }
+    }
+    for a in &hit.attention {
+        parts.push(tr.t(a.message_key()));
+    }
+    Row {
+        name: display_name(hit.name_ar.as_deref(), hit.name_latin.as_deref()),
+        secondary: parts.join(" · "),
+        href: record_path(actor, hit.student_id),
+        status: status_word(tr, hit.status, hit.sex),
+    }
+}
+
+#[derive(Template)]
+#[template(path = "students/index.html")]
+#[allow(dead_code)]
+struct IndexPage {
+    layout: Layout,
+    tr: Translator,
+    shell: Shell,
+    title: String,
+    actions: Vec<HeaderAction>,
+    back_href: String,
+    action: String,
+    q: String,
+    search_label: String,
+    status: String,
+    statuses: Vec<Choice>,
+    office: bool,
+    attention: String,
+    attentions: Vec<Choice>,
+    rows: Vec<Row>,
+    next_href: Option<String>,
+    empty_text: String,
+    empty_detail: String,
+    empty_action_label: String,
+    empty_action_href: String,
+}
+
+#[derive(Template)]
+#[template(path = "students/_rows.html")]
+struct RowsFragment {
+    tr: Translator,
+    rows: Vec<Row>,
+    next_href: Option<String>,
+    empty_text: String,
+    empty_detail: String,
+    empty_action_label: String,
+    empty_action_href: String,
+}
+
+/// The `status` choice of the segmented filter: `current` (the default), `archived`, `all`.
+fn statuses_of(status: &str) -> Vec<StudentStatus> {
+    match status {
+        "archived" => vec![StudentStatus::Withdrawn, StudentStatus::Graduated],
+        "all" => StudentStatus::ALL.to_vec(),
+        _ => Vec::new(),
+    }
+}
+
+fn status_param(raw: &str) -> &'static str {
+    match raw {
+        "archived" => "archived",
+        "all" => "all",
+        _ => "current",
+    }
+}
+
+/// The query string of the next page: the same filters and the cursor.
+fn next_href(action: &str, q: &str, status: &str, attention: &str, next: &Cursor) -> String {
+    let mut href = format!("{action}?q={}&status={status}", crate::forms::url_encode(q));
+    if !attention.is_empty() {
+        href.push_str(&format!("&attention={attention}"));
+    }
+    href.push_str(&format!("&cursor={}", next.encode()));
+    href
+}
+
+async fn index(
+    auth: Auth,
+    headers: HeaderMap,
+    Extension(db): Extension<Db>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let q = query.get("q").map(|q| q.trim().to_string()).unwrap_or_default();
+    let status = status_param(query.get("status").map_or("", String::as_str));
+    let attention = query.get("attention").and_then(|a| Attention::parse(a));
+    let cursor = query.get("cursor").and_then(|c| Cursor::decode(c));
+    let dq = DirectoryQuery { q: q.clone(), statuses: statuses_of(status), attention, cursor, limit: None };
+    let Some(DirectoryPage { hits, next, view }) = crate::students::directory(&req, &dq).await.map_err(|e| auth.internal(e))? else {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    };
+    let (tr, layout, shell) = chrome(&req, &auth, &crate::page::translator_for_actor(&req.actor).t("students-directory-title")).await?;
+    let actor = req.actor.clone();
+    let action = base_path(&actor);
+    let rows: Vec<Row> = hits.iter().map(|h| row_of(h, tr, &actor, view.guardians)).collect();
+    let attention_name = attention.map_or("", Attention::as_str);
+    let next_href = next.as_ref().map(|n| next_href(&action, &q, status, attention_name, n));
+
+    // The empty state says what is missing: no students at all, a query, or a filter.
+    let can_enrol = view.office;
+    let (empty_text, empty_detail, empty_action_label, empty_action_href) = if !q.is_empty() {
+        (tr.t_args("students-empty-query", &Args::new().str("q", q.clone())), tr.t("students-empty-hint"), String::new(), String::new())
+    } else if status != "current" || attention.is_some() {
+        (tr.t("students-empty-filter"), String::new(), String::new(), String::new())
+    } else if can_enrol {
+        (tr.t("students-empty-office"), String::new(), tr.t("students-new-title"), format!("{action}/new"))
+    } else {
+        (tr.t("students-empty-teacher"), String::new(), String::new(), String::new())
+    };
+
+    if headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request") {
+        let fragment = RowsFragment { tr, rows, next_href, empty_text, empty_detail, empty_action_label, empty_action_href };
+        return Ok(no_store(render(StatusCode::OK, &fragment, &headers)?));
+    }
+
+    let DirectoryView { office, contact, .. } = view;
+    let mut actions = Vec::new();
+    if can_enrol {
+        actions.push(HeaderAction { icon: "user-plus".into(), label: tr.t("students-new-title"), href: format!("{action}/new") });
+    }
+    let statuses = vec![
+        Choice::new("current", tr.t("students-filter-current")),
+        Choice::new("archived", tr.t("students-filter-archived")),
+        Choice::new("all", tr.t("students-filter-all")),
+    ];
+    let mut attentions = vec![Choice::new("", tr.t("students-filter-attention-any"))];
+    attentions.extend(Attention::ALL.iter().map(|a| Choice::new(a.as_str(), tr.t(a.message_key()))));
+    let page = IndexPage {
+        layout,
+        tr,
+        shell,
+        title: tr.t("students-directory-title"),
+        actions,
+        back_href: home_path(&actor),
+        action,
+        q,
+        search_label: tr.t(if contact { "students-directory-search-label-contact" } else { "students-directory-search-label" }),
+        status: status.to_string(),
+        statuses,
+        office,
+        attention: attention_name.to_string(),
+        attentions,
+        rows,
+        next_href,
+        empty_text,
+        empty_detail,
+        empty_action_label,
+        empty_action_href,
+    };
+    Ok(no_store(render(StatusCode::OK, &page, &headers)?))
+}

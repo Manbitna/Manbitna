@@ -1,8 +1,17 @@
 {% extends "layouts/app.html" %}
 {# Director home (feature 001 T045, FR-012): today's groups, uncovered sessions, missing registers,
-   notices, and the balances the director may see. #}
+   notices, and the balances the director may see; feature 002 T061 adds the enrolment queue
+   (applicants and students needing attention) when there is any, so the director sees the same
+   work list as the administrator. #}
 {% import "components/navigation.html" as nav %}
+{% import "components/content.html" as content %}
 {% block page %}
 {{ nav::page_header(title, actions, "", "", "", true) }}
 {% include "homes/_sections.html" %}
+{% if !queue.is_empty() %}
+<section class="home-section" data-section="enrolment_queue" aria-label="{{ tr.t("section-enrolment-queue") }}">
+  {{ content::section_header(tr.t("section-enrolment-queue"), "", tr.t("students-directory-title"), queue_href) }}
+  {% include "homes/_queue_rows.html" %}
+</section>
+{% endif %}
 {% endblock %}

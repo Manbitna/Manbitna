@@ -679,6 +679,49 @@ guardians-children-count =
         [one] { $count } élève
        *[other] { $count } élèves
     }
+## Students and families (feature 002): the directory, the call sheet and the family views (user story 2)
+
+students-directory-title = Élèves
+students-directory-search-label = Rechercher par nom de l'élève ou du responsable, ou par numéro d'élève
+students-directory-search-label-contact = Rechercher par nom de l'élève ou du responsable, son téléphone ou le numéro d'élève
+students-filter-status-label = Statut de l'élève
+students-filter-current = En cours
+students-filter-archived = Archivés
+students-filter-all = Tous
+students-filter-attention-label = À suivre
+students-filter-attention-any = Tous les élèves
+students-filter-apply = Appliquer
+students-list-label = Liste des élèves
+students-row-guardian = { $relationship } : { $name }
+students-via-name = Via : { $relationship } { $name }
+students-via-phone = Via le numéro de : { $relationship } { $name }
+students-empty-office = Aucun élève pour l'instant. Commencez par inscrire le premier.
+students-empty-teacher = Aucun élève dans vos groupes pour l'instant.
+students-empty-query = Aucun résultat pour « { $q } ».
+students-empty-hint = Essayez une partie du nom sans voyelles brèves, ou les derniers chiffres du téléphone du responsable.
+students-empty-filter = Aucun élève avec ce statut.
+students-more = Afficher la suite
+attention-no-guardian = Sans responsable
+attention-no-phone = Sans numéro
+attention-unverified-phone = Numéro non vérifié
+attention-unverified-link = Lien non vérifié
+attention-no-payer = Sans payeur
+call-action = Appeler
+call-action-aria = Appeler { $name }
+call-sheet-title = Appeler le responsable
+call-sheet-who = { $relationship } — { $name }
+call-sheet-close = Fermer
+call-no-number = Aucun numéro enregistré
+guardians-directory-title = Responsables
+guardians-directory-search-label = Rechercher par nom de responsable
+guardians-directory-search-label-contact = Rechercher par nom de responsable ou par téléphone
+guardians-directory-empty = Aucun responsable correspondant.
+guardians-directory-list-label = Liste des responsables
+guardians-identity-verified = Identité vérifiée
+guardians-identity-unverified = Identité non vérifiée
+family-not-enrolled = Non inscrit
+family-child-history-only = Cet élève n'est plus inscrit : seul son historique est affiché.
+
 ## Context switching, ending roles, account and audit: additions of user stories 4 and 5
 
 account-session-client-web = Navigateur web

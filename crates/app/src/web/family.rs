@@ -6,6 +6,11 @@
 //! not linked answers 403 (quickstart V3). `GET /s/{slug}/student/` shows the student's own record
 //! and the sections of the student's home, and nothing about anyone else.
 //!
+//! `GET /s/{slug}/student/profile` is the student's own record (feature 002 T060): their name, school
+//! ID, date of birth and status, and nothing about any guardian. The profile block of both pages is
+//! 002's partial `students/_child_profile.html`; a child who is no longer enrolled is shown with the
+//! chip «غير مسجّل» and their history only.
+//!
 //! Both homes are served from `web::home` (which owns `/s/{slug}/{role}/`) through [`guardian_home`]
 //! and [`student_home`]; the child page's route is here. The shared decisions are in
 //! `crate::family`, which the JSON API uses too.
@@ -35,7 +40,20 @@ use crate::web::home::{Section, section_views};
 use crate::web::{no_store, render};
 
 pub fn routes() -> Router<Config> {
-    Router::new().route("/s/{slug}/{role}/child/{student_id}", get(child))
+    Router::new()
+        .route("/s/{slug}/{role}/child/{student_id}", get(child))
+        .route("/s/{slug}/{role}/profile", get(student_profile))
+}
+
+/// Whether a student is in current enrolment: `applicant` and `enrolled`. The others are shown with
+/// the chip «غير مسجّل» and their history only.
+fn is_current(status: domain::students::StudentStatus) -> bool {
+    matches!(status, domain::students::StudentStatus::Applicant | domain::students::StudentStatus::Enrolled)
+}
+
+/// The status chip of a family view: the status word while enrolled, «غير مسجّل» after.
+fn status_chip(tr: Translator, status: domain::students::StudentStatus, sex: domain::students::Sex) -> String {
+    if is_current(status) { status_word(tr, status, sex) } else { tr.t("family-not-enrolled") }
 }
 
 /// A date for people: digits in the school's style.
@@ -82,6 +100,9 @@ struct StudentHome {
     details: Vec<Detail>,
     sections: Vec<Section>,
     areas: Vec<crate::web::home::AreaView>,
+    /// Read by `homes/_sections.html`; a student's home has no enrolment queue.
+    queue: Vec<crate::web::students::directory::Row>,
+    queue_href: String,
 }
 
 #[derive(Template)]
@@ -100,6 +121,9 @@ struct ChildPage {
     relationship: String,
     profile_title: String,
     details: Vec<Detail>,
+    /// A student who is no longer enrolled: the profile and the history, nothing current.
+    history_only: bool,
+    history_note: String,
     show_attendance: bool,
     attendance_title: String,
     attendance_empty: String,
@@ -130,7 +154,7 @@ pub async fn guardian_home(auth: &Auth, req: Request<'_>) -> Result<Response, Pr
                 secondary: tr.t_args(relationship, &Args::new().gender(gender_of(c.sex.is_female()))),
                 href: format!("{}child/{}", home_path(&actor.school.slug, actor.role), c.student_id),
                 status: domain::students::StudentStatus::parse(&c.status)
-                    .map(|s| status_word(tr, s, c.sex))
+                    .map(|s| status_chip(tr, s, c.sex))
                     .unwrap_or_default(),
             }
         })
@@ -208,6 +232,8 @@ pub async fn student_home(auth: &Auth, req: Request<'_>) -> Result<Response, Pro
         details,
         sections: section_views(&sections(actor.role, &actor.permissions), tr),
         areas: Vec::new(),
+        queue: Vec::new(),
+        queue_href: String::new(),
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
@@ -241,6 +267,7 @@ async fn child(
         .and_then(|c| domain::students::Relationship::parse(&c.relationship))
         .map(|r| tr.t_args(r.message_key(), &Args::new().gender(gender_of(record.sex.is_female()))))
         .unwrap_or_default();
+    let history_only = !is_current(record.status);
     let page = ChildPage {
         layout: layout_for_actor(&actor, tr, &name),
         tr,
@@ -250,11 +277,13 @@ async fn child(
         back_href: home_path(&actor.school.slug, actor.role),
         back_label: tr.t("action-back"),
         school_number: arabic::digits::localise_digits(&record.school_number, tr.digits),
-        status_label: status_word(tr, record.status, record.sex),
+        status_label: status_chip(tr, record.status, record.sex),
         relationship: relationship_word,
         profile_title: tr.t("family-profile-title"),
         details: details(tr, &record, birth_sex),
-        show_attendance: attendance,
+        history_only,
+        history_note: tr.t("family-child-history-only"),
+        show_attendance: attendance && !history_only,
         attendance_title: tr.t("section-child-attendance"),
         attendance_empty: tr.t("empty-child-attendance"),
         notices_title: tr.t("section-child-notices"),
@@ -262,6 +291,59 @@ async fn child(
         show_statement: statement,
         statement_title: tr.t("section-child-statement"),
         statement_empty: tr.t("empty-child-statement"),
+    };
+    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+}
+
+#[derive(Template)]
+#[template(path = "family/student_profile.html")]
+#[allow(dead_code)]
+struct StudentProfilePage {
+    layout: Layout,
+    tr: Translator,
+    shell: Shell,
+    title: String,
+    actions: Vec<HeaderAction>,
+    back_href: String,
+    back_label: String,
+    school_number: String,
+    status_label: String,
+    relationship: String,
+    profile_title: String,
+    details: Vec<Detail>,
+    history_only: bool,
+    history_note: String,
+}
+
+/// `GET /s/{slug}/student/profile`: the student's own record. 403 for any other role, and for a
+/// student whose person has no record; nothing about a guardian is read.
+async fn student_profile(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let Some(Own { record, birth_sex, .. }) = crate::family::load_own(&req).await.map_err(|e| auth.internal(e))? else {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    };
+    let actor = req.actor.clone();
+    let memberships = db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+
+    let tr = translator_for_actor(&actor);
+    let name = display_name(record.name_ar.as_deref(), record.name_latin.as_deref());
+    let page = StudentProfilePage {
+        layout: layout_for_actor(&actor, tr, &name),
+        tr,
+        shell: Shell::new(&actor, tr, &memberships),
+        title: name,
+        actions: Vec::new(),
+        back_href: home_path(&actor.school.slug, actor.role),
+        back_label: tr.t("action-back"),
+        school_number: arabic::digits::localise_digits(&record.school_number, tr.digits),
+        status_label: status_chip(tr, record.status, record.sex),
+        relationship: String::new(),
+        profile_title: tr.t("student-record-title"),
+        details: details(tr, &record, birth_sex),
+        history_only: !is_current(record.status),
+        history_note: tr.t("family-child-history-only"),
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }

@@ -1,0 +1,20 @@
+{# The call sheet (feature 002 T058; research R11; US2, SC-004; reused by feature 004). Variable:
+   `c` (web::students::call::CallSheet). A bottom sheet (009 #36, a native <dialog class="sheet">)
+   showing, before anything is dialled, who is called and which relationship ("الأم — فاطمة"), the
+   number in a left-to-right isolate (009 #30), the verified chip (009 #24, neutral, a word and a mark)
+   and one primary action: a plain `<a href="tel:+E164">` (009 #1). The including template may add
+   attributes to that link through `c.attrs` (004 adds `data-attempt`). Nothing is placed or recorded
+   here. Without JavaScript the guardian's row links to `#{{ c.id }}` and `students.css` shows the
+   dialog with `:target`; the close link then goes back to the row. Emitted only for a caller the
+   access policy gave contact data (`contact_visibility`, in reach). #}
+{% import "components/feedback.html" as fb %}
+{% import "components/actions.html" as actions %}
+{% call fb::sheet(c.id, c.title, c.close_label) %}
+<div class="call-sheet" data-call-sheet>
+  <p class="call-sheet-who">{{ c.who }}</p>
+  <p class="call-sheet-number"><bdi dir="ltr">{{ c.number }}</bdi></p>
+  <p><span class="verified-chip" data-verified="{{ c.verified }}">{% if c.verified %}{% call actions::sym("check", "sm") %}{% endcall %}{% endif %}{{ c.verified_label }}</span></p>
+  <a class="call-sheet-dial" href="tel:{{ c.tel }}"{% for a in c.attrs %} {{ a.name }}="{{ a.value }}"{% endfor %}>{% call actions::sym("phone", "md") %}{% endcall %}<span>{{ c.call_label }}</span></a>
+  <a class="link call-sheet-back" href="#{{ c.back }}" data-sheet-close>{{ c.close_label }}</a>
+</div>
+{% endcall %}

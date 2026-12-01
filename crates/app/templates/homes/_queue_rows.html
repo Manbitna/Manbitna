@@ -1,0 +1,8 @@
+{# The enrolment queue of an office home (feature 002 T061; FR-017): applicants first, then enrolled
+   students with no guardian, no number, an unverified number or an unverified relationship; at most
+   twenty, each a list row (#22) to the student's record with the reason in words. No number is in a
+   row. Variable: `queue` (web::students::directory::Row). #}
+{% import "components/content.html" as content %}
+<ul class="rows" data-queue>
+  {% for r in queue %}{{ content::row(r.name, r.secondary, r.href, "", r.name, "", "neutral", r.status, true) }}{% endfor %}
+</ul>

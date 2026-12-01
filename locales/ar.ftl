@@ -719,6 +719,49 @@ guardians-children-count =
         [many] { $count } طالبًا
        *[other] { $count } طالب
     }
+## Students and families (feature 002): the directory, the call sheet and the family views (user story 2)
+
+students-directory-title = الطلاب
+students-directory-search-label = ابحث باسم الطالب أو وليّ الأمر أو الرقم المدرسي
+students-directory-search-label-contact = ابحث باسم الطالب أو وليّ الأمر أو رقم هاتفه أو الرقم المدرسي
+students-filter-status-label = حالة الطالب
+students-filter-current = الحاليون
+students-filter-archived = المؤرشفون
+students-filter-all = الكل
+students-filter-attention-label = يحتاج إلى متابعة
+students-filter-attention-any = كل الطلاب
+students-filter-apply = تطبيق
+students-list-label = قائمة الطلاب
+students-row-guardian = { $relationship }: { $name }
+students-via-name = عبر: { $relationship } { $name }
+students-via-phone = عبر رقم: { $relationship } { $name }
+students-empty-office = لا طلاب بعد. ابدأ بتسجيل أول طالب.
+students-empty-teacher = لا طلاب في مجموعاتك بعد.
+students-empty-query = لا نتائج مطابقة لـ«{ $q }».
+students-empty-hint = جرّب جزءًا من الاسم من غير تشكيل، أو آخر أرقام هاتف وليّ الأمر.
+students-empty-filter = لا طلاب بهذه الحالة.
+students-more = عرض المزيد
+attention-no-guardian = بلا وليّ أمر
+attention-no-phone = بلا رقم
+attention-unverified-phone = رقم غير موثّق
+attention-unverified-link = صلة غير موثّقة
+attention-no-payer = بلا دافع
+call-action = اتصال
+call-action-aria = الاتصال بـ{ $name }
+call-sheet-title = الاتصال بوليّ الأمر
+call-sheet-who = { $relationship } — { $name }
+call-sheet-close = إغلاق
+call-no-number = لا رقم مسجّل
+guardians-directory-title = أولياء الأمور
+guardians-directory-search-label = ابحث باسم وليّ الأمر
+guardians-directory-search-label-contact = ابحث باسم وليّ الأمر أو رقم هاتفه
+guardians-directory-empty = لا أولياء أمور مطابقون.
+guardians-directory-list-label = قائمة أولياء الأمور
+guardians-identity-verified = الهوية موثّقة
+guardians-identity-unverified = الهوية غير موثّقة
+family-not-enrolled = غير مسجّل
+family-child-history-only = هذا الطالب غير مسجّل حاليًا، ولذلك يظهر سجلّه التاريخي فقط.
+
 ## Context switching, ending roles, account and audit: additions of user stories 4 and 5
 
 account-session-client-web = متصفّح الويب

@@ -1,0 +1,21 @@
+{% extends "layouts/app.html" %}
+{# The guardian search page (feature 002 T059; web-routes.md "Guardians"; US2, FR-009). Director and
+   administrator. A plain GET form (#7 search) enhanced with htmx: the name, and with
+   `contact_visibility` the last digits of a number; rows show the number of children and, with the
+   same grant, the number in a left-to-right isolate. Components #7 search, #21 page header, #22 list
+   row, #24 chip, #37 empty state. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/navigation.html" as nav %}
+{% block page %}
+{{ nav::page_header(title, actions, back_href, tr.t("action-back")) }}
+<form method="get" action="{{ action }}" class="stack directory-form" role="search" data-filter-form
+      hx-get="{{ action }}" hx-trigger="input changed delay:250ms, search" hx-sync="this:replace"
+      hx-target="#guardian-list" hx-push-url="true" hx-indicator=".search">
+  {{ inputs::search("q", search_label, "", "", q, tr.t("action-close")) }}
+  {% call actions::button(tr.t("students-filter-apply"), "secondary", "submit") %}{% endcall %}
+</form>
+<div id="guardian-list" class="stack" aria-live="polite">
+  {% include "students/_guardian_rows.html" %}
+</div>
+{% endblock %}

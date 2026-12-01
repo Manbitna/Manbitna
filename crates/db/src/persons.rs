@@ -218,14 +218,18 @@ pub struct PersonEntry {
     pub name_ar: Option<String>,
     pub name_latin: Option<String>,
     pub email: Option<String>,
+    /// The person has a guardian record (feature 002), with or without an account.
+    pub guardian_record: bool,
     pub memberships: Vec<PersonMembership>,
 }
 
 impl PersonEntry {
-    /// Whether the person holds a guardian membership of any status: their email is shown only to
-    /// a viewer with `contact_visibility` (data-model.md Person, FR-017).
+    /// Whether the person is a guardian: they hold a guardian membership of any status, or the
+    /// school has a guardian record for them (enrolment makes one without an account). Their email
+    /// is shown, and searched, only for a viewer with `contact_visibility` (data-model.md Person,
+    /// FR-012, FR-017).
     pub fn is_guardian(&self) -> bool {
-        self.memberships.iter().any(|m| m.role == Role::Guardian)
+        self.guardian_record || self.memberships.iter().any(|m| m.role == Role::Guardian)
     }
 }
 
@@ -300,7 +304,16 @@ pub fn search_pattern(q: &str) -> Option<String> {
     Some(format!("%{out}%"))
 }
 
-const PERSON_COLUMNS: &str = "p.id, p.name_ar, p.name_latin, p.email::text";
+const PERSON_COLUMNS: &str = "p.id, p.name_ar, p.name_latin, p.email::text, \
+    EXISTS (SELECT 1 FROM guardians g WHERE g.school_id = p.school_id AND g.person_id = p.id)";
+
+/// "The person is a guardian" over the alias `p`: a guardian record or a guardian membership.
+const IS_GUARDIAN: &str = "(EXISTS (SELECT 1 FROM guardians g WHERE g.school_id = p.school_id AND g.person_id = p.id) \
+    OR EXISTS (SELECT 1 FROM memberships m WHERE m.school_id = p.school_id AND m.person_id = p.id AND m.role::text = 'guardian'))";
+
+/// The caller holds `contact_visibility` (read from the request context, never from a parameter).
+const MAY_SEE_CONTACTS: &str = "((SELECT app.current_actor_kind()) = 'user' \
+    AND 'contact_visibility' = ANY (coalesce((SELECT app.current_permissions()), ARRAY[]::text[])))";
 
 /// People of the school (not archived), by name, with their memberships. Request context only: the
 /// row-level policy limits every table to the actor's school.
@@ -314,7 +327,8 @@ pub async fn list_people(tx: &impl GenericClient, query: &PeopleQuery) -> Result
             &format!(
                 "SELECT {PERSON_COLUMNS} FROM persons p \
                   WHERE p.archived_at IS NULL \
-                    AND ($1::text IS NULL OR p.name_search ILIKE $1 OR p.email::text ILIKE $1) \
+                    AND ($1::text IS NULL OR p.name_search ILIKE $1 \
+                         OR (p.email::text ILIKE $1 AND (NOT {IS_GUARDIAN} OR {MAY_SEE_CONTACTS}))) \
                     AND ($2::text IS NULL OR EXISTS (SELECT 1 FROM memberships m \
                           WHERE m.school_id = p.school_id AND m.person_id = p.id AND m.role = $2::text::role)) \
                     AND ($3::text IS NULL OR EXISTS (SELECT 1 FROM memberships m \
@@ -368,6 +382,7 @@ async fn with_memberships(tx: &impl GenericClient, people: Vec<tokio_postgres::R
                 name_ar: r.try_get(1)?,
                 name_latin: r.try_get(2)?,
                 email: r.try_get(3)?,
+                guardian_record: r.try_get(4)?,
                 memberships: Vec::new(),
             })
         })

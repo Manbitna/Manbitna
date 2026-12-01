@@ -281,8 +281,10 @@ async fn siblings_are_enrolled_with_a_shared_mother_and_the_record_shows_the_gua
     assert!(mother < father, "priority order");
     assert!(record.body.contains("الأم") && record.body.contains("الأب"));
     assert!(record.body.contains(r#"data-verified="true""#) && record.body.contains("بطاقة الهوية"), "the desk check is shown for the father");
-    // No number and no email in the record of this story (the call sheet is user story 2's).
-    assert!(!record.body.contains("+213555700001") && !record.body.contains("0555 70") && !record.body.contains("٠٥٥٥"), "no number in the page");
+    // The director holds contact_visibility, so the guardians tab offers the call sheet of user story 2: the
+    // number is there only as the `tel:` target and in the sheet, never as text of the row (the no-grant
+    // cases are in students_us2.rs).
+    assert!(record.body.contains(r#"href="tel:+213555700001""#), "the call action for the grant holder");
     let overview = site.get(&format!("{SIDR_DIRECTOR}/{student}"), &director).await;
     assert!(overview.body.contains("2014-04-04") && overview.body.contains("ذكر"), "the office sees date of birth and sex");
     // The Arabic-Indic digits were stored as E.164.

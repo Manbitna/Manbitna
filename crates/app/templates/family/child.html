@@ -1,33 +1,29 @@
 {% extends "layouts/app.html" %}
 {# One child of a guardian (feature 001 T060, FR-015; web-routes.md `guardian/child/{studentId}`).
-   The access policy answered before any of this was read. Attendance is shown to a link that
-   receives it, the statement to the payer (or a link that may see charges); another guardian or
-   payer of the child is never named. Components #21 page header, #24 status chip, #23 section
-   header, #30 details list, #37 empty state. #}
+   The access policy answered before any of this was read. The profile block is 002's partial
+   `students/_child_profile.html` (feature 002 T060): the school ID, the status chip («غير مسجّل» once
+   the child is no longer enrolled) and the details. A child no longer enrolled has the profile and
+   the history only: no attendance and no notices. Attendance is shown to a link that receives it,
+   the statement to the payer (or a link that may see charges); another guardian or payer of the
+   child is never named. Components #21 page header, #23 section header, #37 empty state. #}
 {% import "components/navigation.html" as nav %}
 {% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
 {% block page %}
 {{ nav::page_header(title, actions, back_href, back_label) }}
-<div class="student-header-meta">
-  <bdi class="student-id">{{ school_number }}</bdi>
-  {{ content::status("neutral", status_label) }}
-  {% if !relationship.is_empty() %}<span>{{ relationship }}</span>{% endif %}
-</div>
-<section class="home-section" data-section="child-profile" aria-label="{{ profile_title }}">
-  {{ content::section_header(profile_title, "", "", "") }}
-  {{ content::details(details) }}
-</section>
+{% include "students/_child_profile.html" %}
 {% if show_attendance %}
 <section class="home-section" data-section="child-attendance" aria-label="{{ attendance_title }}">
   {{ content::section_header(attendance_title, "", "", "") }}
   {{ fb::empty(attendance_empty, "", "", "", "clipboard-check") }}
 </section>
 {% endif %}
+{% if !history_only %}
 <section class="home-section" data-section="child-notices" aria-label="{{ notices_title }}">
   {{ content::section_header(notices_title, "", "", "") }}
   {{ fb::empty(notices_empty, "", "", "", "bell") }}
 </section>
+{% endif %}
 {% if show_statement %}
 <section class="home-section" data-section="child-statement" aria-label="{{ statement_title }}">
   {{ content::section_header(statement_title, "", "", "") }}

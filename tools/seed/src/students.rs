@@ -7,7 +7,8 @@
 //!   the Benali family (mother فاطمة, father كريم, son أمين, half-sister ليلى: كريم is أمين's payer,
 //!   فاطمة is ليلى's payer), سلمى (Amina's daughter: Amina is a teacher and a guardian), the adult
 //!   learner عمر, the two unreviewed `نور الدين` of one date of birth, the 20-name SC-003 sample
-//!   and six fillers `طالب ٠١…٠٦`. Sidr's desk administrator holds contact_visibility.
+//!   and six fillers `طالب ٠١…٠٦`, two unrelated guardians who share one family number, and 003's
+//!   second teacher (no grant). Sidr's desk administrator holds contact_visibility.
 //! مدرسة النور   12 active students with Arabic-Indic digits and their guardians, one guardian
 //!   number equal to a Sidr guardian's, and an administrator without contact_visibility.
 //! ```
@@ -37,12 +38,17 @@ pub mod ids {
     pub const ACCOUNT_KARIM: Uuid = id(0x02);
     pub const ACCOUNT_NOUR_ADMIN: Uuid = id(0x03);
     pub const ACCOUNT_SIDR_DESK: Uuid = id(0x04);
+    /// 003's second teacher at Sidr (not Amina), without contact_visibility.
+    pub const ACCOUNT_SIDR_TEACHER2: Uuid = id(0x05);
     pub const MEMBERSHIP_SIDR_FATIMA: Uuid = id(0x11);
     pub const MEMBERSHIP_SIDR_KARIM: Uuid = id(0x12);
     pub const MEMBERSHIP_NOUR_ADMIN: Uuid = id(0x13);
     /// Sidr's desk administrator: Arabic interface, holds contact_visibility.
     pub const MEMBERSHIP_SIDR_DESK: Uuid = id(0x14);
     pub const PERSON_SIDR_DESK: Uuid = id(0x24);
+    /// Sidr's second teacher: an active `teacher` membership, no grant. 003 gives her the 08:00 session.
+    pub const MEMBERSHIP_SIDR_TEACHER2: Uuid = id(0x15);
+    pub const PERSON_SIDR_TEACHER2: Uuid = id(0x25);
     pub const PERSON_NOUR_ADMIN: Uuid = id(0x21);
     pub const PERSON_FATIMA: Uuid = id(0x22);
     pub const PERSON_KARIM: Uuid = id(0x23);
@@ -82,6 +88,10 @@ pub const FATIMA_EMAIL: &str = "fatima.benali@example.test";
 pub const KARIM_EMAIL: &str = "karim.benali@example.test";
 pub const NOUR_ADMIN_EMAIL: &str = "admin@nour.example.test";
 pub const SIDR_DESK_EMAIL: &str = "desk@sidr.example.test";
+/// Sidr's second teacher (quickstart V8).
+pub const SIDR_TEACHER2_EMAIL: &str = "teacher2@sidr.example.test";
+/// The family number two unrelated Sidr guardians share (quickstart V3, V10).
+pub const SHARED_FAMILY_NUMBER_E164: &str = "+213555660077";
 /// Fatima's number, as the office types it (`0555 11 22 33`) and in E.164. Also a Nour guardian's.
 pub const FATIMA_NUMBER_E164: &str = "+213555112233";
 pub const KARIM_NUMBER_E164: &str = "+213555445566";
@@ -216,7 +226,7 @@ pub async fn load(client: &mut Client) -> Result<()> {
 
 /// The SC-003 sample: twenty names with diacritics and the letter variants `أ/إ/آ`, `ة/ه`, `ى/ي`,
 /// one with Latin spelling. (name, Latin spelling, sex, date of birth)
-const SAMPLE: [(&str, Option<&str>, &str, &str); 20] = [
+pub const SAMPLE: [(&str, Option<&str>, &str, &str); 20] = [
     ("مُحَمَّد أَمِين", Some("Mohamed"), "male", "2013-02-11"),
     ("إِيمَان", None, "female", "2014-05-03"),
     ("أَحْمَد", None, "male", "2015-07-21"),
@@ -318,6 +328,12 @@ async fn sidr(tx: &Transaction<'_>) -> Result<()> {
     }
     b.pairs.push((filler_students[2], filler_students[3]));
 
+    // Two unrelated guardians who share one family number: a number grants nothing (V3, V10).
+    let hakim = b.guardian(None, "حكيم بلعيد", Some("Hakim Belaid"), Some(SHARED_FAMILY_NUMBER_E164));
+    let samia = b.guardian(None, "سامية الطاهري", Some("Samia Tahri"), Some(SHARED_FAMILY_NUMBER_E164));
+    b.link(hakim, filler_students[0], "uncle", 2, false, false, false);
+    b.link(samia, filler_students[4], "aunt", 2, false, false, false);
+
     write(tx, base::SIDR, created_by, &b, "2025-09-01").await?;
 
     // The accounts of Benali: فاطمة and كريم sign in as guardians (quickstart V9).
@@ -360,6 +376,23 @@ async fn sidr(tx: &Transaction<'_>) -> Result<()> {
         "INSERT INTO public.permission_grants (id, school_id, membership_id, permission, granted_by, reason) \
          VALUES (app.uuid_v7(), $1, $2, 'contact_visibility', $3, 'desk administrator')",
         &[&base::SIDR, &ids::MEMBERSHIP_SIDR_DESK, &created_by],
+    )
+    .await?;
+
+    // 003's second teacher (not Amina): an active teacher membership and no grant, so she sees
+    // names and relationships of the students in her groups and never a number (V8). 003's seed
+    // gives her the staff row, the group and the 08:00 session.
+    tx.execute("INSERT INTO public.accounts (id, email) VALUES ($1, $2::text::citext)", &[&ids::ACCOUNT_SIDR_TEACHER2, &SIDR_TEACHER2_EMAIL]).await?;
+    db::persons::insert_person(
+        tx,
+        base::SIDR,
+        &db::persons::NewPerson { id: ids::PERSON_SIDR_TEACHER2, name_ar: Some("هالة المنصوري"), name_latin: Some("Hala Mansouri"), email: Some(SIDR_TEACHER2_EMAIL) },
+    )
+    .await?;
+    tx.execute(
+        "INSERT INTO public.memberships (id, school_id, person_id, account_id, role, status, starts_on, created_by) \
+         VALUES ($1, $2, $3, $4, 'teacher', 'active', DATE '2025-09-01', $5)",
+        &[&ids::MEMBERSHIP_SIDR_TEACHER2, &base::SIDR, &ids::PERSON_SIDR_TEACHER2, &ids::ACCOUNT_SIDR_TEACHER2, &created_by],
     )
     .await?;
     Ok(())

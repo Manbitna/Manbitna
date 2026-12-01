@@ -140,6 +140,9 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         .str("purpose", "مساعدة")
         .str("metric", "الرسائل")
         .str("percent", "70")
+        // The student directory and the call sheet (feature 002 US2).
+        .str("relationship", "الأم")
+        .str("q", "أمين")
         .gender(Gender::Female);
     for lang in Lang::ALL {
         for id in Catalog::message_ids(lang) {

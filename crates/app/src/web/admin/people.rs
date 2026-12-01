@@ -442,7 +442,9 @@ fn person_view(actor: &Actor, tr: Translator, p: &PersonEntry) -> PersonView {
             _ => String::new(),
         },
         email: if email_shown { p.email.clone().unwrap_or_default() } else { String::new() },
-        needs_email: p.email.is_none(),
+        // A guardian's email is the contact data of research R6: without the grant the page neither
+        // shows it nor offers to add one.
+        needs_email: p.email.is_none() && email_shown,
         email_action: format!("/s/{}/{}/admin/people/{}/email", actor.school.slug, actor.role.as_str(), p.person_id),
         email_label: tr.t("field-email"),
         email_save: tr.t("action-save"),

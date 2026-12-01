@@ -633,7 +633,7 @@ pub async fn load(req: &Request<'_>, student_id: Uuid) -> db::Result<Result<Load
     let Some(record) = db::students::get(&req.tx, student_id).await? else {
         return Ok(Err(LoadError::NotFound));
     };
-    let provider = Relationships::new(&req.tx);
+    let provider = ReachProvider::new(&req.tx);
     let subject = domain::Actor::Member(member(actor));
     let resource = Resource::Student { school_id: actor.school_id, student_id };
     let can = |action: Action| {
@@ -669,6 +669,157 @@ pub async fn load(req: &Request<'_>, student_id: Uuid) -> db::Result<Result<Load
         }
     }
     Ok(Ok(Loaded { record, guardians, perms, today }))
+}
+
+/// The relationships of a staff request: the family side of 002 and a teacher's reach through
+/// feature 003's `app.student_ids_in_reach`, read in the database on every request (constitution
+/// III), never remembered. A teacher reaches a student only when the function lists them for the
+/// request's own teacher membership.
+pub struct ReachProvider<'a, C: db::tokio_postgres::GenericClient> {
+    family: Relationships<'a, C>,
+    tx: &'a C,
+}
+
+impl<'a, C: db::tokio_postgres::GenericClient> ReachProvider<'a, C> {
+    pub fn new(tx: &'a C) -> Self {
+        ReachProvider { family: Relationships::new(tx), tx }
+    }
+}
+
+impl<C: db::tokio_postgres::GenericClient> domain::RelationshipProvider for ReachProvider<'_, C> {
+    async fn guardian_can_view_child(&self, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> bool {
+        self.family.guardian_can_view_child(person_id, student_id, on).await
+    }
+    async fn guardian_can_see_charges(&self, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> bool {
+        self.family.guardian_can_see_charges(person_id, student_id, on).await
+    }
+    async fn guardian_receives_attendance(&self, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> bool {
+        self.family.guardian_receives_attendance(person_id, student_id, on).await
+    }
+    async fn student_owns_record(&self, person_id: Uuid, student_id: Uuid) -> bool {
+        self.family.student_owns_record(person_id, student_id).await
+    }
+    async fn teacher_reaches_student(&self, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> bool {
+        // The person must be the request's own: a membership never reaches for someone else.
+        let rows = self
+            .tx
+            .query_typed(
+                "SELECT EXISTS (SELECT 1 FROM app.student_ids_in_reach((SELECT app.current_membership_id()), $3) r WHERE r = $2) \
+                        AND $1 = (SELECT app.current_person_id())",
+                &[(&person_id, db::tokio_postgres::types::Type::UUID), (&student_id, db::tokio_postgres::types::Type::UUID), (&on, db::tokio_postgres::types::Type::DATE)],
+            )
+            .await;
+        rows.ok().and_then(|r| r.first().map(|row| row.get::<_, bool>(0))).unwrap_or(false)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The directory (US2: find a student and reach the right guardian)
+
+/// What a directory request asks for.
+#[derive(Clone, Debug, Default)]
+pub struct DirectoryQuery {
+    pub q: String,
+    /// Empty: the current students (applicants and enrolled).
+    pub statuses: Vec<StudentStatus>,
+    pub attention: Option<db::search::Attention>,
+    pub cursor: Option<db::search::Cursor>,
+    pub limit: Option<i64>,
+}
+
+/// What the caller's role may see of each row, from the access matrix.
+#[derive(Clone, Copy, Debug)]
+pub struct DirectoryView {
+    pub role: Role,
+    /// Director and administrator: the attention flags and the work lists.
+    pub office: bool,
+    /// Date of birth and sex: the office only.
+    pub birth_sex: bool,
+    /// Guardian names on the rows.
+    pub guardians: bool,
+    /// Numbers can be searched and the call action offered: `contact_visibility`.
+    pub contact: bool,
+}
+
+/// One page of the directory for the caller.
+pub struct DirectoryPage {
+    pub hits: Vec<db::search::StudentHit>,
+    pub next: Option<db::search::Cursor>,
+    pub view: DirectoryView,
+}
+
+/// Searches and lists students for the caller (FR-009, FR-010). `None` when the role has no
+/// directory (a guardian or a student, or a finance officer without `tuition`): the caller answers
+/// 403. A teacher is restricted to `app.student_ids_in_reach` inside the statement; a hit never
+/// carries a number.
+pub async fn directory(req: &Request<'_>, query: &DirectoryQuery) -> db::Result<Option<DirectoryPage>> {
+    let actor = &req.actor;
+    if !may(actor, Action::ListStudents) {
+        return Ok(None);
+    }
+    let office = matches!(actor.role, Role::Director | Role::Administrator);
+    let finance = actor.role == Role::FinanceOfficer;
+    let scope = if actor.role == Role::Teacher { db::search::Scope::Reach { membership_id: actor.membership_id } } else { db::search::Scope::School };
+    let on = today(req).await?;
+    let page = db::search::students(
+        &req.tx,
+        &db::search::StudentSearch {
+            q: &query.q,
+            statuses: &query.statuses,
+            attention: if office { query.attention } else { None },
+            cursor: query.cursor.as_ref(),
+            limit: db::search::page_size(query.limit),
+            today: on,
+            scope,
+            through_guardians: !finance,
+        },
+    )
+    .await?;
+    let mut hits = page.items;
+    for hit in &mut hits {
+        if finance {
+            hit.primary = None;
+            hit.via = None;
+        }
+        if !office {
+            hit.attention.clear();
+        }
+    }
+    let view = DirectoryView {
+        role: actor.role,
+        office,
+        birth_sex: office,
+        guardians: !finance,
+        contact: actor.has_permission(domain::Permission::ContactVisibility),
+    };
+    Ok(Some(DirectoryPage { hits, next: page.next, view }))
+}
+
+/// One page of the guardian-first search.
+pub struct GuardianPage {
+    pub hits: Vec<db::search::GuardianHit>,
+    pub next: Option<db::search::Cursor>,
+    pub contact: bool,
+}
+
+/// Searches guardians (director and administrator). Numbers come with `contact_visibility` only.
+pub async fn guardian_directory(req: &Request<'_>, q: &str, cursor: Option<&db::search::Cursor>, limit: Option<i64>) -> db::Result<Option<GuardianPage>> {
+    if !may(&req.actor, Action::SearchGuardians) {
+        return Ok(None);
+    }
+    let on = today(req).await?;
+    let page = db::search::guardians(&req.tx, &db::search::GuardianSearch { q, cursor, limit: db::search::page_size(limit), today: on }).await?;
+    Ok(Some(GuardianPage { hits: page.items, next: page.next, contact: req.actor.has_permission(domain::Permission::ContactVisibility) }))
+}
+
+/// The students on the enrolment queue of an office home (applicants and students needing
+/// attention, at most twenty). Empty for any other role.
+pub async fn enrolment_queue(req: &Request<'_>) -> db::Result<Vec<db::search::StudentHit>> {
+    if !matches!(req.actor.role, Role::Director | Role::Administrator) {
+        return Ok(Vec::new());
+    }
+    let on = today(req).await?;
+    db::search::queue(&req.tx, on).await
 }
 
 /// The word of a student's status, in the gender of the student (FR-002).

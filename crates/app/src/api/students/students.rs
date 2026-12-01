@@ -1,6 +1,6 @@
-//! Students, API (feature 002 T042; contracts/openapi.yaml `/m/{membershipId}/students…`): enrol a
-//! student with their guardians, read the record, correct it. The same rules and the same audit
-//! trail as the web pages: both call `crate::students`.
+//! Students, API (feature 002 T042, T063; contracts/openapi.yaml `/m/{membershipId}/students…`): search
+//! and list students, enrol a student with their guardians, read the record, correct it. The same
+//! rules and the same audit trail as the web pages: both call `crate::students`.
 //!
 //! An advisory finding answers `409` with `needs` and `matches` and writes nothing; the client
 //! resends the same body with `confirmations` (research R14). The `contact` object of a guardian
@@ -9,7 +9,7 @@
 use std::collections::HashMap;
 
 use axum::body::Bytes;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::http::header::{self, HeaderValue};
 use axum::response::{IntoResponse, Response};
@@ -29,11 +29,14 @@ use crate::api::{read_json, reply, validation};
 use crate::auth::Auth;
 use crate::http::{Db, Problem, ProblemCode};
 use crate::page::{may, translator_for_actor};
-use crate::students::{Code, CorrectOutcome, CorrectionInput, EnrolInput, EnrolOutcome, GuardianInput, LoadError, Loaded, Perms};
+use crate::students::{
+    Code, CorrectOutcome, CorrectionInput, DirectoryPage, DirectoryQuery, DirectoryView, EnrolInput, EnrolOutcome, GuardianInput, LoadError, Loaded,
+    Perms,
+};
 
 pub fn routes() -> Router<Config> {
     let base = "/api/v1/m/{membershipId}/students";
-    Router::new().route(base, axum::routing::post(create)).route(&format!("{base}/{{studentId}}"), get(read).patch(patch))
+    Router::new().route(base, get(list).post(create)).route(&format!("{base}/{{studentId}}"), get(read).patch(patch))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -281,9 +284,17 @@ pub async fn detail_json(req: &db::context::Request<'_>, loaded: &Loaded, warnin
             None => json!({ "membership_id": null, "status": "none" }),
         };
     }
-    // The groups come from feature 003 through the port: none until it exists.
-    let groups = crate::Enrolments::default().list_for_student(r.student_id).await.map_err(|e| db::Error::Data(e.to_string()))?;
-    out["groups"] = json!(
+    out["groups"] = groups_json(r.student_id).await?;
+    if !warnings.is_empty() {
+        out["warnings"] = json!(warnings);
+    }
+    Ok(out)
+}
+
+/// The groups of a student (openapi `GroupEnrolmentSummary`), from feature 003 through the port.
+pub async fn groups_json(student_id: Uuid) -> db::Result<Value> {
+    let groups = crate::Enrolments::default().list_for_student(student_id).await.map_err(|e| db::Error::Data(e.to_string()))?;
+    Ok(json!(
         groups
             .iter()
             .map(|g| json!({
@@ -296,11 +307,7 @@ pub async fn detail_json(req: &db::context::Request<'_>, loaded: &Loaded, warnin
                 "ended_reason": g.ended_reason,
             }))
             .collect::<Vec<_>>()
-    );
-    if !warnings.is_empty() {
-        out["warnings"] = json!(warnings);
-    }
-    Ok(out)
+    ))
 }
 
 fn refusal(auth: &Auth, e: LoadError) -> Problem {
@@ -312,6 +319,95 @@ fn refusal(auth: &Auth, e: LoadError) -> Problem {
 
 pub fn student_id_of(auth: &Auth, params: &HashMap<String, String>) -> Result<Uuid, Problem> {
     params.get("studentId").and_then(|p| Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))
+}
+
+// ---------------------------------------------------------------------------------------------
+// openapi `StudentPage`: search and list
+
+fn brief_json(g: &db::search::GuardianBrief) -> Value {
+    json!({
+        "guardian_id": g.guardian_id,
+        "name": crate::page::display_name(g.name_ar.as_deref(), g.name_latin.as_deref()),
+        "relationship": g.relationship.map(|r| r.as_str()),
+    })
+}
+
+/// openapi `StudentSummary` of a search hit, narrowed for the caller: the date of birth for the
+/// office only, `attention` for the office only, `matched_via` only when the query matched, and never
+/// a number (the call action's input is the record's `contact`).
+pub fn hit_json(hit: &db::search::StudentHit, view: &DirectoryView) -> Value {
+    let mut out = json!({
+        "student_id": hit.student_id,
+        "person_id": hit.person_id,
+        "school_number": hit.school_number,
+        "name_ar": hit.name_ar,
+        "name_latin": hit.name_latin,
+        "status": hit.status.as_str(),
+        "adult_learner": hit.adult_learner,
+    });
+    if view.birth_sex {
+        out["date_of_birth"] = json!(hit.date_of_birth.to_string());
+    }
+    if let Some(via) = hit.matched_via {
+        out["matched_via"] = json!(via.as_str());
+    }
+    // An addition to the contract: the guardian a `guardian_name` or `guardian_phone` hit matched
+    // through, so the client can say "عبر: الأم فاطمة".
+    if let Some(g) = &hit.via {
+        out["via_guardian"] = brief_json(g);
+    }
+    if let Some(g) = &hit.primary {
+        out["primary_guardian"] = brief_json(g);
+    }
+    if view.office {
+        out["attention"] = json!(hit.attention.iter().map(|a| a.as_str()).collect::<Vec<_>>());
+    }
+    out
+}
+
+/// The `limit` of a request: `None` when absent, `Some(None)` when it is not a number.
+pub fn limit_of(query: &HashMap<String, String>) -> Option<Option<i64>> {
+    match query.get("limit") {
+        None => Some(None),
+        Some(text) => text.parse::<i64>().ok().map(Some),
+    }
+}
+
+fn bad(auth: &Auth, tr: Translator, field: &str) -> Problem {
+    let mut p = auth.problem(ProblemCode::ValidationFailed);
+    p.translator = tr;
+    p.errors.insert(field.to_string(), tr.t("validation-choice-invalid"));
+    p
+}
+
+/// `GET /students?q=&status=&attention=&cursor=&limit=`. Teachers get only students in their reach;
+/// archived students are excluded unless `status` asks for them; a guardian or a student answers 403.
+async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let tr = translator_for_actor(&req.actor);
+    let mut statuses = Vec::new();
+    for word in query.get("status").map(String::as_str).unwrap_or_default().split(',').filter(|w| !w.is_empty()) {
+        statuses.push(domain::students::StudentStatus::parse(word).ok_or_else(|| bad(&auth, tr, "status"))?);
+    }
+    let attention = match query.get("attention").filter(|a| !a.is_empty()) {
+        Some(a) => Some(db::search::Attention::parse(a).ok_or_else(|| bad(&auth, tr, "attention"))?),
+        None => None,
+    };
+    let cursor = match query.get("cursor").filter(|c| !c.is_empty()) {
+        Some(c) => Some(db::search::Cursor::decode(c).ok_or_else(|| bad(&auth, tr, "cursor"))?),
+        None => None,
+    };
+    let limit = limit_of(&query).ok_or_else(|| bad(&auth, tr, "limit"))?;
+    let dq = DirectoryQuery { q: query.get("q").map(|q| q.trim().to_string()).unwrap_or_default(), statuses, attention, cursor, limit };
+    let Some(DirectoryPage { hits, next, view }) = crate::students::directory(&req, &dq).await.map_err(|e| auth.internal(e))? else {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    };
+    let body = json!({
+        "items": hits.iter().map(|h| hit_json(h, &view)).collect::<Vec<_>>(),
+        "next_cursor": next.map(|n| n.encode()),
+    });
+    Ok(reply(StatusCode::OK, &body))
 }
 
 // ---------------------------------------------------------------------------------------------

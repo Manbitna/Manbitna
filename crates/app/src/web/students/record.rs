@@ -6,7 +6,10 @@
 //! outside the caller's reach, before any field is read. `GET`/`POST …/students/{studentId}/edit`
 //! corrects the identity fields (audited; a reason when more than a name changes).
 //!
-//! The contact fields and the call action are added by T058; this page renders no number or email.
+//! The guardians tab offers the call action (T058) to a caller the policy gave contact data: the
+//! guardian's row opens the call sheet (`_call_sheet.html`), two taps from the record to the `tel:`
+//! link. Without `contact_visibility` (and reach, for a teacher) there is no number, no email and no
+//! call markup anywhere on the page.
 
 use std::collections::HashMap;
 
@@ -23,6 +26,7 @@ use domain::students::Sex;
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
+use super::call::{CallSheet, call_sheet};
 use super::common::{FormErrors, allow, chrome, code_text, date_cfg, day, home_path, record_path, warning_texts};
 use crate::Config;
 use crate::auth::Auth;
@@ -66,6 +70,10 @@ pub struct GuardianRow {
     /// "بطاقة الهوية، بواسطة …"; empty when not verified.
     pub verified_by: String,
     pub flags: Vec<FlagView>,
+    /// The call action and its sheet, only for a caller who got contact data and a guardian with a number.
+    pub call: Option<CallSheet>,
+    /// The guardian has contact data for this caller but no registered number.
+    pub no_number: bool,
 }
 
 pub struct GuardiansView {
@@ -155,8 +163,9 @@ fn overview_view(tr: Translator, loaded: &Loaded, edit_href: String) -> Overview
     OverviewView { details, edit_href }
 }
 
-fn guardians_view(tr: Translator, loaded: &Loaded, add_href: String) -> GuardiansView {
+fn guardians_view(tr: Translator, loaded: &Loaded, add_href: String, region: &str) -> GuardiansView {
     let perms = &loaded.perms;
+    let region = region.to_string();
     let office = perms.write || perms.role == domain::Role::Director;
     let yes_no = |on: bool| tr.t(if on { "guardians-flag-yes" } else { "guardians-flag-no" });
     let rows = loaded
@@ -180,6 +189,8 @@ fn guardians_view(tr: Translator, loaded: &Loaded, add_href: String) -> Guardian
                 }
                 None => String::new(),
             };
+            let call = call_sheet(tr, loaded.record.sex, &region, g);
+            let no_number = g.contact.as_ref().is_some_and(|c| c.number.is_none());
             GuardianRow {
                 id: g.guardian_id,
                 priority: arabic::digits::localise_digits(&g.priority.to_string(), tr.digits),
@@ -190,6 +201,8 @@ fn guardians_view(tr: Translator, loaded: &Loaded, add_href: String) -> Guardian
                 verified_label: tr.t(if verified { "verified-chip-verified" } else { "verified-chip-unverified" }),
                 verified_by,
                 flags,
+                call,
+                no_number,
             }
         })
         .collect();
@@ -240,7 +253,7 @@ async fn show(
     let edit_href = if loaded.perms.write { format!("{record_href}/edit") } else { String::new() };
     let add_href = if loaded.perms.write { format!("{record_href}/guardians/add") } else { String::new() };
     let overview = overview_view(tr, &loaded, edit_href);
-    let guardians = guardians_view(tr, &loaded, add_href);
+    let guardians = guardians_view(tr, &loaded, add_href, &actor.school.phone_region);
     let tab = tab_of(&query);
 
     if headers.contains_key("hx-request") {
