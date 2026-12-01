@@ -262,6 +262,14 @@ pub async fn audit(
     audit_many(tx, actor, request_id, std::slice::from_ref(event)).await
 }
 
+/// Validates every event (required reason, no clear contact data) before writing.
+pub(crate) fn validate_many(events: &[AuditEvent]) -> Result<()> {
+    for event in events {
+        event.validate()?;
+    }
+    Ok(())
+}
+
 /// Writes several events in one statement.
 pub async fn audit_many(
     tx: &impl GenericClient,
@@ -272,9 +280,7 @@ pub async fn audit_many(
     if events.is_empty() {
         return Ok(());
     }
-    for event in events {
-        event.validate()?;
-    }
+    validate_many(events)?;
     let actor = actor.into();
     let actions: Vec<&str> = events.iter().map(|e| e.action.as_str()).collect();
     let entity_types: Vec<&str> = events.iter().map(|e| e.entity_type.as_str()).collect();

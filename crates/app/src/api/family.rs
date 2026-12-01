@@ -129,7 +129,7 @@ async fn children(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, 
 
 /// openapi `ChildProfile` of a record the policy let the caller see: the date of birth and sex when
 /// the policy allows them, the relationship for a guardian, and the groups from feature 003.
-async fn profile_json(req: &db::context::Request<'_>, record: &db::students::Record, birth_sex: bool, relationship: Option<&str>) -> db::Result<Value> {
+fn profile_json_with_groups(record: &db::students::Record, birth_sex: bool, relationship: Option<&str>, groups: Value) -> Value {
     let mut out = json!({
         "student_id": record.student_id,
         "name_ar": record.name_ar,
@@ -144,8 +144,13 @@ async fn profile_json(req: &db::context::Request<'_>, record: &db::students::Rec
     if let Some(r) = relationship {
         out["relationship"] = json!(r);
     }
-    out["groups"] = crate::api::students::students::groups_json(req, record.student_id).await?;
-    Ok(out)
+    out["groups"] = groups;
+    out
+}
+
+async fn profile_json(req: &db::context::Request<'_>, record: &db::students::Record, birth_sex: bool, relationship: Option<&str>) -> db::Result<Value> {
+    let groups = crate::api::students::students::groups_json(req, record.student_id).await?;
+    Ok(profile_json_with_groups(record, birth_sex, relationship, groups))
 }
 
 /// `GET /children/{studentId}`: a linked child's profile. 403 without a current link (the same answer
@@ -164,7 +169,7 @@ async fn child(auth: Auth, Extension(db): Extension<Db>, Path(params): Path<Hash
         Err(crate::family::Refusal::NotFound) => return Err(auth.problem(ProblemCode::NotFound)),
     };
     let relationship = child.relationship.as_ref().map(|c| c.relationship.as_str());
-    let body = profile_json(&req, &child.record, child.birth_sex, relationship).await.map_err(|e| auth.internal(e))?;
+    let body = profile_json_with_groups(&child.record, child.birth_sex, relationship, child.groups);
     Ok(reply(StatusCode::OK, &body))
 }
 

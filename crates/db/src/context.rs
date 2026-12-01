@@ -7,6 +7,7 @@
 //! past the timeout) no school context is set, the transaction is rolled back and the caller
 //! answers 401 or 403.
 
+use chrono::NaiveDate;
 use domain::{Permission, Role};
 use tokio_postgres::types::Type;
 use tokio_postgres::{Client, Row, Transaction};
@@ -22,6 +23,9 @@ pub struct SchoolContext {
     pub name_ar: String,
     pub name_latin: Option<String>,
     pub timezone: String,
+    /// The school-local date computed in the `begin_request` statement, so handlers never need a
+    /// separate `SELECT (now() AT TIME ZONE ...)::date` round trip.
+    pub today: NaiveDate,
     pub currency: String,
     pub currency_minor_units: i16,
     /// ISO weekdays 1-7.
@@ -95,6 +99,7 @@ impl Actor {
                 name_ar: row.try_get("school_name_ar")?,
                 name_latin: row.try_get("school_name_latin")?,
                 timezone: row.try_get("timezone")?,
+                today: row.try_get("school_today")?,
                 currency: row.try_get("currency")?,
                 currency_minor_units: row.try_get("currency_minor_units")?,
                 weekend_days: row.try_get("weekend_days")?,
@@ -153,7 +158,7 @@ async fn enter<'a>(
 ) -> Result<Option<Request<'a>>> {
     let rows = tx
         .query_typed(
-            "SELECT * FROM app.begin_request($1, $2)",
+            "SELECT b.*, (now() AT TIME ZONE b.timezone)::date AS school_today FROM app.begin_request($1, $2) b",
             &[(&token_hash, Type::BYTEA), (&membership_id, Type::UUID)],
         )
         .await?;
@@ -255,7 +260,7 @@ pub async fn begin_request_diagnosed<'a>(
     let tx = client.transaction().await?;
     let rows = tx
         .query_typed(
-            "SELECT * FROM app.begin_request($1, $2)",
+            "SELECT b.*, (now() AT TIME ZONE b.timezone)::date AS school_today FROM app.begin_request($1, $2) b",
             &[(&token_hash, Type::BYTEA), (&membership_id, Type::UUID)],
         )
         .await?;

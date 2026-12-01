@@ -21,4 +21,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Manbitna"
-include(":app")
+include(":api", ":app")

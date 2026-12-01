@@ -19,7 +19,7 @@ use tokio_postgres::GenericClient;
 use tokio_postgres::types::Type;
 use uuid::Uuid;
 
-use crate::audit::{AuditEvent, actions, audit_many};
+use crate::audit::{AuditEvent, actions, audit_many, validate_many};
 use crate::context::Actor;
 use crate::guardians::{DeskVerification, GuardianSource, LinkSettings, ResolveError, phone_matches, resolve};
 use crate::students::{Confirmations, Findings};
@@ -546,6 +546,81 @@ fn reason_of(reason: &str) -> std::result::Result<&str, LinkOpError> {
     if reason.chars().count() < 3 { Err(LinkOpError::ReasonRequired) } else { Ok(reason) }
 }
 
+/// Locks the student and fetches every period of `(student_id, guardian_id)` (plus the count of
+/// other guardians current on `count_others_on`, when supplied) in one statement.
+async fn lock_student_and_periods(
+    tx: &impl GenericClient,
+    student_id: Uuid,
+    guardian_id: Uuid,
+    count_others_on: Option<NaiveDate>,
+) -> std::result::Result<(String, bool, Vec<Stored>, usize), LinkOpError> {
+    let rows = tx
+        .query_typed(
+            "SELECT s.status::text, s.adult_learner, \
+                    coalesce(( \
+                        SELECT jsonb_agg(jsonb_build_object( \
+                            'id', l.id, 'starts_on', l.starts_on, 'ends_on', l.ends_on, \
+                            'relationship', l.relationship::text, 'priority', l.priority, \
+                            'receives_attendance', l.receives_attendance, 'can_see_charges', l.can_see_charges, \
+                            'is_payer', l.is_payer, 'verified_at', l.verified_at, \
+                            'verified_by', l.verified_by, 'verification_document', l.verification_document::text \
+                        ) ORDER BY l.starts_on, l.id) \
+                        FROM public.guardian_links l \
+                        WHERE l.school_id = s.school_id AND l.student_id = s.id AND l.guardian_id = $2 \
+                    ), '[]'::jsonb), \
+                    CASE WHEN $3::date IS NULL THEN 0::bigint ELSE ( \
+                        SELECT count(DISTINCT l.guardian_id) FROM public.guardian_links l \
+                        WHERE l.school_id = s.school_id AND l.student_id = s.id AND l.guardian_id <> $2 \
+                          AND l.starts_on <= $3 AND (l.ends_on IS NULL OR $3 < l.ends_on)) END \
+               FROM public.students s \
+              WHERE s.school_id = (SELECT app.current_school_id()) AND s.id = $1 FOR UPDATE OF s",
+            &[(&student_id, Type::UUID), (&guardian_id, Type::UUID), (&count_others_on, Type::DATE)],
+        )
+        .await?;
+    let Some(row) = rows.first() else { return Err(LinkOpError::StudentNotFound) };
+    let status: String = row.try_get(0)?;
+    let adult: bool = row.try_get(1)?;
+    let periods_val: Value = row.try_get(2)?;
+    let others = usize::try_from(row.try_get::<_, i64>(3)?).unwrap_or(0);
+    let mut periods = Vec::new();
+    for item in periods_val.as_array().into_iter().flatten() {
+        let id = item
+            .get("id")
+            .and_then(Value::as_str)
+            .and_then(|s| Uuid::parse_str(s).ok())
+            .ok_or_else(|| Error::Data("missing period id".into()))?;
+        let starts_on = item
+            .get("starts_on")
+            .and_then(Value::as_str)
+            .and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok())
+            .ok_or_else(|| Error::Data("missing period starts_on".into()))?;
+        let ends_on = item
+            .get("ends_on")
+            .and_then(Value::as_str)
+            .and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok());
+        let verified_at = item
+            .get("verified_at")
+            .and_then(Value::as_str)
+            .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok())
+            .map(|d| d.with_timezone(&chrono::Utc));
+        let verified_by = item.get("verified_by").and_then(Value::as_str).and_then(|s| Uuid::parse_str(s).ok());
+        periods.push(Stored {
+            id,
+            starts_on,
+            ends_on,
+            relationship: item.get("relationship").and_then(Value::as_str).unwrap_or_default().to_string(),
+            priority: item.get("priority").and_then(Value::as_i64).unwrap_or(1) as i16,
+            receives_attendance: item.get("receives_attendance").and_then(Value::as_bool).unwrap_or(false),
+            can_see_charges: item.get("can_see_charges").and_then(Value::as_bool).unwrap_or(false),
+            is_payer: item.get("is_payer").and_then(Value::as_bool).unwrap_or(false),
+            verified_at,
+            verified_by,
+            verification_document: item.get("verification_document").and_then(Value::as_str).map(str::to_string),
+        });
+    }
+    Ok((status, adult, periods, others))
+}
+
 /// Locks the student and returns `(status, adult_learner)`.
 async fn lock_student(tx: &impl GenericClient, student_id: Uuid) -> std::result::Result<(String, bool), LinkOpError> {
     let rows = tx
@@ -556,37 +631,6 @@ async fn lock_student(tx: &impl GenericClient, student_id: Uuid) -> std::result:
         .await?;
     let Some(row) = rows.first() else { return Err(LinkOpError::StudentNotFound) };
     Ok((row.try_get(0)?, row.try_get(1)?))
-}
-
-/// Every period of one guardian and one student, locked.
-async fn periods_of(tx: &impl GenericClient, student_id: Uuid, guardian_id: Uuid) -> Result<Vec<Stored>> {
-    let rows = tx
-        .query_typed(
-            "SELECT l.id, l.starts_on, l.ends_on, l.relationship::text, l.priority, l.receives_attendance, l.can_see_charges, l.is_payer, \
-                    l.verified_at, l.verified_by, l.verification_document::text \
-               FROM public.guardian_links l \
-              WHERE l.school_id = (SELECT app.current_school_id()) AND l.student_id = $1 AND l.guardian_id = $2 \
-              ORDER BY l.starts_on, l.id FOR UPDATE",
-            &[(&student_id, Type::UUID), (&guardian_id, Type::UUID)],
-        )
-        .await?;
-    rows.iter()
-        .map(|r| {
-            Ok(Stored {
-                id: r.try_get(0)?,
-                starts_on: r.try_get(1)?,
-                ends_on: r.try_get(2)?,
-                relationship: r.try_get(3)?,
-                priority: r.try_get(4)?,
-                receives_attendance: r.try_get(5)?,
-                can_see_charges: r.try_get(6)?,
-                is_payer: r.try_get(7)?,
-                verified_at: r.try_get(8)?,
-                verified_by: r.try_get(9)?,
-                verification_document: r.try_get(10)?,
-            })
-        })
-        .collect()
 }
 
 fn stored_periods(periods: &[Stored]) -> Vec<StoredPeriod> {
@@ -625,8 +669,7 @@ pub async fn change_from(
     new_id: &mut impl FnMut() -> Uuid,
 ) -> std::result::Result<Changed, LinkOpError> {
     let reason = reason_of(change.reason)?;
-    lock_student(tx, change.student_id).await?;
-    let periods = periods_of(tx, change.student_id, change.guardian_id).await?;
+    let (_, _, periods, _) = lock_student_and_periods(tx, change.student_id, change.guardian_id, None).await?;
     if periods.is_empty() {
         return Err(LinkOpError::LinkNotFound);
     }
@@ -678,34 +721,10 @@ pub async fn change_from(
     }
 
     let keep_stamp = relationship == base.relationship && payer == base.is_payer;
-    close_periods(tx, actor, &replacement.close, reason).await?;
     let link_id = new_id();
     let starts_on = replacement.next_starts_on.unwrap_or(change.effective_on);
     let (verified_at, verified_by, document) =
         if keep_stamp { (base.verified_at, base.verified_by, base.verification_document.clone()) } else { (None, None, None) };
-    tx.execute_typed(
-        "INSERT INTO public.guardian_links (id, school_id, guardian_id, student_id, relationship, priority, receives_attendance, \
-                can_see_charges, is_payer, starts_on, reason, verified_at, verified_by, verification_document, created_by) \
-         VALUES ($1, $2, $3, $4, $5::text::guardian_relationship, $6, $7, $8, $9, $10, $11, $12, $13, $14::text::verification_document, $15)",
-        &[
-            (&link_id, Type::UUID),
-            (&actor.school_id, Type::UUID),
-            (&change.guardian_id, Type::UUID),
-            (&change.student_id, Type::UUID),
-            (&relationship, Type::TEXT),
-            (&priority, Type::INT2),
-            (&attendance, Type::BOOL),
-            (&charges, Type::BOOL),
-            (&payer, Type::BOOL),
-            (&starts_on, Type::DATE),
-            (&reason, Type::TEXT),
-            (&verified_at, Type::TIMESTAMPTZ),
-            (&verified_by, Type::UUID),
-            (&document, Type::TEXT),
-            (&actor.membership_id, Type::UUID),
-        ],
-    )
-    .await?;
 
     let mut events: Vec<AuditEvent> = Vec::new();
     let mut event = AuditEvent::new(actions::GUARDIAN_LINK_CHANGED, "guardian_link", link_id)
@@ -730,17 +749,82 @@ pub async fn change_from(
         event = event.change("is_payer", json!(base.is_payer), json!(payer));
     }
     events.push(event);
-    for (link, number) in &moved_others {
-        let replacement_id = new_id();
-        replace_for_priority(tx, actor, change.student_id, link, *number, change.today, replacement_id).await?;
-        events.push(
-            AuditEvent::new(actions::GUARDIAN_LINK_REORDERED, "guardian_link", replacement_id)
-                .reason(REASON_REORDER)
-                .change("priority", json!(link.priority), json!(number))
-                .change("previous_id", Value::Null, json!(link.id.to_string())),
-        );
+
+    if moved_others.is_empty() {
+        validate_many(&events)?;
+        // Close the replaced periods first (the GiST exclusion constraint is non-deferrable),
+        // then insert the next period and the audit event in one statement.
+        close_periods(tx, actor, &replacement.close, reason).await?;
+        tx.execute_typed(
+            "WITH ins AS ( \
+                INSERT INTO public.guardian_links (id, school_id, guardian_id, student_id, relationship, priority, receives_attendance, \
+                        can_see_charges, is_payer, starts_on, reason, verified_at, verified_by, verification_document, created_by) \
+                VALUES ($1, $2, $3, $4, $5::text::guardian_relationship, $6, $7, $8, $9, $10, $11, $12, $13, $14::text::verification_document, $15) \
+                RETURNING id) \
+             INSERT INTO public.audit_events (school_id, actor_kind, actor_account_id, actor_membership_id, \
+                                              action, entity_type, entity_id, reason, changes, request_id) \
+             SELECT $2, 'user'::actor_kind, $16, $15, $17, $18, ins.id, $11, $19, $20 FROM ins",
+            &[
+                (&link_id, Type::UUID),
+                (&actor.school_id, Type::UUID),
+                (&change.guardian_id, Type::UUID),
+                (&change.student_id, Type::UUID),
+                (&relationship, Type::TEXT),
+                (&priority, Type::INT2),
+                (&attendance, Type::BOOL),
+                (&charges, Type::BOOL),
+                (&payer, Type::BOOL),
+                (&starts_on, Type::DATE),
+                (&reason, Type::TEXT),
+                (&verified_at, Type::TIMESTAMPTZ),
+                (&verified_by, Type::UUID),
+                (&document, Type::TEXT),
+                (&actor.membership_id, Type::UUID),
+                (&actor.account_id, Type::UUID),
+                (&events[0].action.as_str(), Type::TEXT),
+                (&events[0].entity_type.as_str(), Type::TEXT),
+                (&events[0].changes, Type::JSONB),
+                (&request_id, Type::UUID),
+            ],
+        )
+        .await?;
+    } else {
+        close_periods(tx, actor, &replacement.close, reason).await?;
+        tx.execute_typed(
+            "INSERT INTO public.guardian_links (id, school_id, guardian_id, student_id, relationship, priority, receives_attendance, \
+                    can_see_charges, is_payer, starts_on, reason, verified_at, verified_by, verification_document, created_by) \
+             VALUES ($1, $2, $3, $4, $5::text::guardian_relationship, $6, $7, $8, $9, $10, $11, $12, $13, $14::text::verification_document, $15)",
+            &[
+                (&link_id, Type::UUID),
+                (&actor.school_id, Type::UUID),
+                (&change.guardian_id, Type::UUID),
+                (&change.student_id, Type::UUID),
+                (&relationship, Type::TEXT),
+                (&priority, Type::INT2),
+                (&attendance, Type::BOOL),
+                (&charges, Type::BOOL),
+                (&payer, Type::BOOL),
+                (&starts_on, Type::DATE),
+                (&reason, Type::TEXT),
+                (&verified_at, Type::TIMESTAMPTZ),
+                (&verified_by, Type::UUID),
+                (&document, Type::TEXT),
+                (&actor.membership_id, Type::UUID),
+            ],
+        )
+        .await?;
+        for (link, number) in &moved_others {
+            let replacement_id = new_id();
+            replace_for_priority(tx, actor, change.student_id, link, *number, change.today, replacement_id).await?;
+            events.push(
+                AuditEvent::new(actions::GUARDIAN_LINK_REORDERED, "guardian_link", replacement_id)
+                    .reason(REASON_REORDER)
+                    .change("priority", json!(link.priority), json!(number))
+                    .change("previous_id", Value::Null, json!(link.id.to_string())),
+            );
+        }
+        audit_many(tx, actor, request_id, &events).await?;
     }
-    audit_many(tx, actor, request_id, &events).await?;
     let closed_empty = replacement.close.iter().any(|(id, ends_on)| periods.iter().any(|p| p.id == *id && p.starts_on == *ends_on));
     Ok(Changed { link_id, starts_on, priority, closed_empty })
 }
@@ -756,8 +840,7 @@ pub async fn end_at(
     end: &EndLink<'_>,
 ) -> std::result::Result<Ended, LinkOpError> {
     let reason = reason_of(end.reason)?;
-    let (status, adult) = lock_student(tx, end.student_id).await?;
-    let periods = periods_of(tx, end.student_id, end.guardian_id).await?;
+    let (status, adult, periods, others) = lock_student_and_periods(tx, end.student_id, end.guardian_id, Some(end.ends_on)).await?;
     if periods.is_empty() {
         return Err(LinkOpError::LinkNotFound);
     }
@@ -765,34 +848,43 @@ pub async fn end_at(
         LinkError::NotOpen => LinkOpError::NotOpen,
         other => LinkOpError::Date(other),
     })?;
-    let others: i64 = tx
-        .query_typed(
-            "SELECT count(DISTINCT guardian_id) FROM public.guardian_links \
-              WHERE school_id = (SELECT app.current_school_id()) AND student_id = $1 AND guardian_id <> $2 \
-                AND starts_on <= $3 AND (ends_on IS NULL OR $3 < ends_on)",
-            &[(&end.student_id, Type::UUID), (&end.guardian_id, Type::UUID), (&end.ends_on, Type::DATE)],
-        )
-        .await?
-        .first()
-        .map_or(Ok(0), |r| r.try_get(0))?;
     let current_status = StudentStatus::parse(&status).ok_or_else(|| Error::Data(format!("unknown status `{status}`")))?;
-    let others = usize::try_from(others).unwrap_or(0);
     let leaves = students::ending_leaves_without_guardian(current_status, adult, others + 1);
     if leaves && !end.leave_without_guardian {
         return Err(LinkOpError::LastGuardian);
     }
-    close_periods(tx, actor, &replacement.close, reason).await?;
     let in_force = periods.iter().find(|p| p.id == replacement.base).ok_or_else(|| Error::Data("the base period vanished".into()))?;
-    audit_many(
-        tx,
-        actor,
-        request_id,
-        &[AuditEvent::new(actions::GUARDIAN_LINK_ENDED, "guardian_link", in_force.id)
-            .reason(reason)
-            .change("student_id", Value::Null, json!(end.student_id.to_string()))
-            .change("guardian_id", Value::Null, json!(end.guardian_id.to_string()))
-            .change("ends_on", Value::Null, json!(end.ends_on.to_string()))
-            .change("left_without_guardian", Value::Null, json!(leaves))],
+    let event = AuditEvent::new(actions::GUARDIAN_LINK_ENDED, "guardian_link", in_force.id)
+        .reason(reason)
+        .change("student_id", Value::Null, json!(end.student_id.to_string()))
+        .change("guardian_id", Value::Null, json!(end.guardian_id.to_string()))
+        .change("ends_on", Value::Null, json!(end.ends_on.to_string()))
+        .change("left_without_guardian", Value::Null, json!(leaves));
+    validate_many(std::slice::from_ref(&event))?;
+    let ids: Vec<Uuid> = replacement.close.iter().map(|(id, _)| *id).collect();
+    let ends: Vec<NaiveDate> = replacement.close.iter().map(|(_, d)| *d).collect();
+    tx.execute_typed(
+        "WITH closed AS ( \
+            UPDATE public.guardian_links l SET ends_on = c.ends_on, ended_reason = $3, ended_by = $4 \
+              FROM unnest($1::uuid[], $2::date[]) AS c(id, ends_on) WHERE l.id = c.id \
+            RETURNING l.id) \
+         INSERT INTO public.audit_events (school_id, actor_kind, actor_account_id, actor_membership_id, \
+                                          action, entity_type, entity_id, reason, changes, request_id) \
+         SELECT $5, 'user'::actor_kind, $6, $4, $7, $8, $9, $3, $10, $11 \
+           WHERE EXISTS (SELECT 1 FROM closed)",
+        &[
+            (&ids, Type::UUID_ARRAY),
+            (&ends, Type::DATE_ARRAY),
+            (&reason, Type::TEXT),
+            (&actor.membership_id, Type::UUID),
+            (&actor.school_id, Type::UUID),
+            (&actor.account_id, Type::UUID),
+            (&event.action.as_str(), Type::TEXT),
+            (&event.entity_type.as_str(), Type::TEXT),
+            (&event.entity_id, Type::UUID),
+            (&event.changes, Type::JSONB),
+            (&request_id, Type::UUID),
+        ],
     )
     .await?;
     Ok(Ended { link_id: in_force.id, ends_on: end.ends_on, left_without_guardian: leaves })
