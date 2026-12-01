@@ -15,10 +15,21 @@
 //!   cron entry points.
 //! - [`services`]: the ports for storage, rate limiting and secrets, handed to handlers as
 //!   `Extension<Services>`.
+//! - [`web`] and [`api`]: the pages and the JSON API of each feature (feature 002 adds
+//!   `students` to both).
+//!
+//! ## Where a feature's relationships and ports are chosen
+//!
+//! Handlers decide with `domain::can_with(actor, action, resource, &provider, today)`. The two
+//! type aliases below are the one place that says which implementation the application uses:
+//! [`Relationships`] is the family side of `domain::RelationshipProvider` (feature 002; features
+//! 003 and 004 add the teacher and cover sides to the same type), and [`Enrolments`] is the port
+//! to group enrolments, a no-op until feature 003 replaces it.
 
 use axum::Router;
 use axum::middleware::from_fn_with_state;
 
+pub mod api;
 pub mod assets;
 pub mod auth;
 pub mod design;
@@ -30,6 +41,15 @@ pub mod mail;
 pub mod services;
 pub mod ui;
 pub mod ui_forms;
+pub mod web;
+
+/// The relationship facts of the application, read inside the request's transaction:
+/// `Relationships::new(&request.tx)`.
+pub type Relationships<'a, C> = db::relationships::Family<'a, C>;
+
+/// The port to group enrolments (`domain::ports::EnrolmentPort`). Feature 002 never writes
+/// `group_enrolments`: until 003 exists a student has none, and ending them is a no-op.
+pub type Enrolments = domain::ports::NoEnrolments;
 
 /// Runtime configuration of the router.
 #[derive(Clone, Copy, Debug)]
@@ -79,6 +99,7 @@ pub fn router(config: Config) -> Router {
     if config.design_reference {
         app = app.merge(design::routes());
     }
+    app = app.merge(web::routes()).merge(api::routes());
     app.layer(from_fn_with_state(config, http::secure))
         .with_state(config)
 }

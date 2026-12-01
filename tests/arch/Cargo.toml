@@ -1,0 +1,9 @@
+[package]
+name = "arch-tests"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+description = "Architecture tests: scans the repository's sources for rules the type system cannot state (feature 002 T005; first user: sex_usage, FR-002)."
+
+[lib]
+name = "arch_tests"

@@ -431,6 +431,68 @@ problem-school-suspended = The school is temporarily suspended. Contact the scho
 problem-validation-failed = Check the highlighted fields, then try again.
 problem-last-manager = This role cannot be ended because the school always needs someone who manages roles. Grant that permission to another person first.
 problem-file-too-large = The file is larger than { $size }. Choose a smaller file.
+problem-guardian-required = The student needs at least one guardian before being enrolled.
+problem-possible-duplicate = A matching student already exists in the school. Review the matches, then confirm they are two different people.
+problem-phone-in-use = This number is already registered for another guardian. Confirm you want to use it to save it.
+problem-phone-invalid = The phone number is not valid. Enter it in national or international format.
+problem-school-number-taken = This school ID is already used by another student. Choose another one.
+problem-invalid-status-transition = The status cannot change to this one from the current status.
+problem-status-date-invalid = The date of a status change cannot be in the future or before the previous change.
+problem-effective-date-in-past = The effective date must be today or later.
+problem-link-overlap = Another period of this link overlaps the dates entered.
+problem-last-guardian = This is the student's last current guardian. Confirm to end the link.
+problem-self-link-invalid = The "student themselves" relationship is only for an adult learner.
+problem-import-open-exists = An import is already open. Finish or cancel it before starting another.
+problem-import-too-large = The file is over the maximum number of rows for one import.
+problem-import-unresolved = Some rows need a decision before the import is applied.
+problem-import-invalid-state = This action is not possible at this stage of the import.
+
+## Students and families (feature 002): shared vocabulary
+
+student-status-applicant = Applicant
+student-status-enrolled =
+    { $gender ->
+        [female] Enrolled
+       *[male] Enrolled
+    }
+student-status-withdrawn =
+    { $gender ->
+        [female] Withdrawn
+       *[male] Withdrawn
+    }
+student-status-graduated =
+    { $gender ->
+        [female] Graduated
+       *[male] Graduated
+    }
+sex-male = Male
+sex-female = Female
+contact-language-ar = Arabic
+contact-language-fr = French
+contact-language-en = English
+relationship-mother = Mother
+relationship-father = Father
+relationship-grandmother = Grandmother
+relationship-grandfather = Grandfather
+relationship-aunt = Aunt
+relationship-uncle = Uncle
+relationship-sibling = Brother or sister
+relationship-legal-guardian = Legal guardian
+relationship-other = Other relative
+relationship-self =
+    { $gender ->
+        [female] The student herself
+       *[male] The student himself
+    }
+guardian-of-student =
+    { $gender ->
+        [female] Guardian of { $name }
+       *[male] Guardian of { $name }
+    }
+verification-document-id-card = ID card
+verification-document-family-booklet = Family booklet
+verified-chip-verified = Verified
+verified-chip-unverified = Not verified
 
 ## Email: invitation
 

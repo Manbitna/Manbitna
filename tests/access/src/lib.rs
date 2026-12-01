@@ -26,6 +26,9 @@ use uuid::Uuid;
 
 pub use seed;
 
+pub mod family;
+pub mod fake_reach;
+
 /// Tenant tables and the column that holds the school (`schools` is the tenant root).
 pub const TENANT_TABLES: [(&str, &str); 8] = [
     ("schools", "id"),
@@ -36,6 +39,20 @@ pub const TENANT_TABLES: [(&str, &str); 8] = [
     ("permission_grants", "school_id"),
     ("support_grants", "school_id"),
     ("audit_events", "school_id"),
+];
+
+/// The tenant tables of feature 002 (student and family records) and the column that holds the
+/// school. They are listed apart from [`TENANT_TABLES`] because the 001 fixtures hold no row in
+/// them: the 002 suites add rows of both schools with [`family::seed_family`] before they look.
+/// Import tables are added by the import migration (002 T077).
+pub const STUDENT_TABLES: [(&str, &str); 7] = [
+    ("students", "school_id"),
+    ("student_number_counters", "school_id"),
+    ("guardians", "school_id"),
+    ("contact_numbers", "school_id"),
+    ("guardian_links", "school_id"),
+    ("student_status_changes", "school_id"),
+    ("duplicate_candidates", "school_id"),
 ];
 
 /// Tables that no manbitna_app privilege reaches. Everything else in `public` is a tenant table.
@@ -53,7 +70,7 @@ pub const GLOBAL_TABLES: [&str; 6] = [
 /// call as the invoker. Anything else (the private helpers, `app.start_session` above all) is
 /// owner-only. A feature that adds a function for the app role adds it here, in the same change as
 /// its `GRANT EXECUTE`; a new function that is not granted must `REVOKE EXECUTE ... FROM PUBLIC`.
-pub const APP_CALLABLE_FUNCTIONS: [&str; 23] = [
+pub const APP_CALLABLE_FUNCTIONS: [&str; 27] = [
     "accept_invitation",
     "active_school_ids",
     "begin_job",
@@ -67,12 +84,16 @@ pub const APP_CALLABLE_FUNCTIONS: [&str; 23] = [
     "current_permissions",
     "current_person_id",
     "current_school_id",
+    "guardian_student_ids",
     "my_memberships",
+    "next_school_number",
     "purge_sign_in_codes",
     "record_usage",
     "request_sign_in_code",
+    "reveal_contact_number",
     "revoke_sessions",
     "sign_out",
+    "student_ids_in_reach",
     "usage_summary",
     "uuid_v7",
     "valid_weekend_days",

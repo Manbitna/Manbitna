@@ -1,0 +1,124 @@
+/* Spreadsheet import components (feature 002 T006): the column-mapping table and the preview
+   rows. 009 tokens only; logical properties so RTL is the default. Below 600 px the table becomes
+   stacked rows, as the constitution asks of every table. */
+
+/* ---- Mapping table: one row per spreadsheet column, the field it maps to ---- */
+.mapping-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+.mapping-table th,
+.mapping-table td {
+  padding-block: var(--mb-space-2);
+  padding-inline: var(--mb-space-3);
+  border-block-end: var(--mb-hair) solid var(--mb-line);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.mapping-table th {
+  color: var(--mb-fg2);
+  font-size: var(--mb-small-size);
+  line-height: var(--mb-small-line);
+  font-weight: var(--mb-body-strong-weight);
+}
+
+/* A sample cell of the file: the file's own direction, isolated. */
+.mapping-sample {
+  color: var(--mb-fg2);
+  font-size: var(--mb-small-size);
+  unicode-bidi: isolate;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 599px) {
+  .mapping-table,
+  .mapping-table tbody,
+  .mapping-table tr,
+  .mapping-table td {
+    display: block;
+    inline-size: 100%;
+  }
+
+  .mapping-table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .mapping-table tr {
+    padding-block: var(--mb-space-3);
+    border-block-end: var(--mb-hair) solid var(--mb-line);
+  }
+
+  .mapping-table td {
+    border-block-end: 0;
+    padding-block: var(--mb-space-1);
+    padding-inline: var(--mb-space-4);
+  }
+}
+
+/* ---- Preview rows: a row of the file, its state as a chip and a word, its issues ---- */
+.preview-rows {
+  display: grid;
+  gap: 0;
+}
+
+.preview-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  column-gap: var(--mb-space-3);
+  padding-block: var(--mb-space-3);
+  padding-inline: var(--mb-space-4);
+  border-block-end: var(--mb-hair) solid var(--mb-line);
+}
+
+/* The spreadsheet row number, in its own isolate so the digits do not reorder. */
+.preview-row-no {
+  min-inline-size: 28px;
+  color: var(--mb-fg2);
+  font-size: var(--mb-small-size);
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.preview-row-main {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A row that needs a decision stands out by a line at its start and by the word of its chip. */
+.preview-row[data-state="error"],
+.preview-row[data-state="needs_review"] {
+  border-inline-start: 3px solid var(--mb-stone);
+}
+
+.preview-row[data-state="error"] {
+  border-inline-start-color: var(--mb-absent);
+}
+
+.preview-row[data-state="needs_review"] {
+  border-inline-start-color: var(--mb-late);
+}
+
+.preview-issues {
+  margin: var(--mb-space-1) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--mb-fg2);
+  font-size: var(--mb-small-size);
+  line-height: var(--mb-small-line);
+}
+
+.preview-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2) var(--mb-space-4);
+  padding: var(--mb-space-4);
+  color: var(--mb-fg);
+}

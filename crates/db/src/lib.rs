@@ -9,6 +9,10 @@
 //! - [`auth`]: single sign-out and the daily sign-in code purge.
 //! - [`invitations`]: delivery bookkeeping (queued hold, `sent_at`) of invitation emails.
 //! - [`usage`]: daily free-tier usage (operator or system transactions only).
+//! - Feature 002, student and family records: [`students`], [`guardians`], [`links`], [`numbers`],
+//!   [`status`], [`search`], [`imports`] and [`relationships`] (the family side of
+//!   `domain::RelationshipProvider`, and the `guardians_of`, `guardian_children` and `payers_of`
+//!   queries other features call).
 //!
 //! All statements use `query_typed` (unnamed, parameter types declared): no Prepare round trip.
 //! The crate builds natively and for `wasm32-unknown-unknown`; it generates no randomness, so ids
@@ -17,8 +21,16 @@
 pub mod audit;
 pub mod auth;
 pub mod context;
+pub mod guardians;
+pub mod imports;
 pub mod invitations;
+pub mod links;
+pub mod numbers;
 pub mod persons;
+pub mod relationships;
+pub mod search;
+pub mod status;
+pub mod students;
 pub mod usage;
 
 pub use tokio_postgres;

@@ -15,6 +15,7 @@ members = [
     "tools/migrate",
     "tools/seed",
     "tests/access",
+    "tests/arch",
 ]
 
 [workspace.package]

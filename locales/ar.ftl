@@ -459,6 +459,68 @@ problem-school-suspended = المدرسة موقوفة مؤقتًا. تواصل 
 problem-validation-failed = تحقّق من الحقول المعلَّمة ثم أعد المحاولة.
 problem-last-manager = لا يمكن إنهاء هذا الدور لأن المدرسة تحتاج دائمًا إلى من يدير الأدوار. امنح هذه الصلاحية لشخص آخر أولًا.
 problem-file-too-large = الملف أكبر من { $size }. اختر ملفًا أصغر.
+problem-guardian-required = يحتاج الطالب إلى وليّ أمر واحد على الأقل قبل التسجيل.
+problem-possible-duplicate = يوجد طالب مطابق في المدرسة. راجع المطابقات ثم أكّد أنهما شخصان مختلفان.
+problem-phone-in-use = هذا الرقم مسجّل لوليّ أمر آخر. أكّد استخدامه ليُحفظ.
+problem-phone-invalid = رقم الهاتف غير صحيح. أدخله بالصيغة المحلية أو الدولية.
+problem-school-number-taken = هذا الرقم المدرسي مستخدم لطالب آخر. اختر رقمًا آخر.
+problem-invalid-status-transition = لا يمكن الانتقال إلى هذه الحالة من الحالة الحالية.
+problem-status-date-invalid = لا يجوز أن يكون تاريخ تغيير الحالة في المستقبل أو قبل التغيير السابق.
+problem-effective-date-in-past = يجب أن يكون تاريخ السريان اليوم أو بعده.
+problem-link-overlap = توجد فترة أخرى لهذا الارتباط تتقاطع مع التواريخ المدخلة.
+problem-last-guardian = هذا آخر وليّ أمر حالي للطالب. أكّد المتابعة لإنهاء الارتباط.
+problem-self-link-invalid = صلة «الطالب نفسه» تخص الطالب البالغ وحده.
+problem-import-open-exists = يوجد استيراد مفتوح. أكمله أو ألغِه قبل بدء استيراد جديد.
+problem-import-too-large = الملف يتجاوز الحد الأقصى لعدد الصفوف في الاستيراد الواحد.
+problem-import-unresolved = توجد صفوف تحتاج إلى قرار قبل التطبيق.
+problem-import-invalid-state = لا يمكن تنفيذ هذا الإجراء في المرحلة الحالية من الاستيراد.
+
+## Students and families (feature 002): shared vocabulary
+
+student-status-applicant = قيد التسجيل
+student-status-enrolled =
+    { $gender ->
+        [female] مسجَّلة
+       *[male] مسجَّل
+    }
+student-status-withdrawn =
+    { $gender ->
+        [female] منسحبة
+       *[male] منسحب
+    }
+student-status-graduated =
+    { $gender ->
+        [female] متخرّجة
+       *[male] متخرّج
+    }
+sex-male = ذكر
+sex-female = أنثى
+contact-language-ar = العربية
+contact-language-fr = الفرنسية
+contact-language-en = الإنجليزية
+relationship-mother = الأم
+relationship-father = الأب
+relationship-grandmother = الجدة
+relationship-grandfather = الجد
+relationship-aunt = العمة أو الخالة
+relationship-uncle = العم أو الخال
+relationship-sibling = الأخ أو الأخت
+relationship-legal-guardian = الوصيّ القانوني
+relationship-other = صلة أخرى
+relationship-self =
+    { $gender ->
+        [female] الطالبة نفسها
+       *[male] الطالب نفسه
+    }
+guardian-of-student =
+    { $gender ->
+        [female] وليّ أمر الطالبة { $name }
+       *[male] وليّ أمر الطالب { $name }
+    }
+verification-document-id-card = بطاقة الهوية
+verification-document-family-booklet = دفتر العائلة
+verified-chip-verified = موثّق
+verified-chip-unverified = غير موثّق
 
 ## Email: invitation
 

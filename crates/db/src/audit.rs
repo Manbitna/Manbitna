@@ -87,11 +87,8 @@ impl AuditEvent {
     }
 
     fn validate(&self) -> Result<()> {
-        let needs_reason = ["ended", "revoked", "corrected"]
-            .iter()
-            .any(|suffix| self.action.ends_with(&format!(".{suffix}")));
         let has_reason = self.reason.as_deref().is_some_and(|r| !r.trim().is_empty());
-        if needs_reason && !has_reason {
+        if self.reason_required() && !has_reason {
             return Err(Error::Data(format!(
                 "audit event `{}` needs a reason",
                 self.action
@@ -100,8 +97,143 @@ impl AuditEvent {
         if !self.changes.is_object() {
             return Err(Error::Data("audit changes must be a JSON object".into()));
         }
+        if let Some(field) = clear_contact_data(&self.changes) {
+            return Err(Error::Data(format!(
+                "audit event `{}` holds a phone number or an email in clear text in `{field}`: \
+                 write it with redact_number or redact_email",
+                self.action
+            )));
+        }
         Ok(())
     }
+
+    /// Whether this event must carry a reason: every end, revocation and correction (001), the
+    /// 002 actions that data-model.md "Audit actions" lists as required, and a student update
+    /// that changes a field other than a name.
+    fn reason_required(&self) -> bool {
+        let by_suffix = ["ended", "revoked", "corrected"]
+            .iter()
+            .any(|suffix| self.action.ends_with(&format!(".{suffix}")));
+        let by_action = REASON_REQUIRED.contains(&self.action.as_str());
+        let student_field_changed = self.action == actions::STUDENT_UPDATED
+            && self
+                .changes
+                .as_object()
+                .is_some_and(|c| c.keys().any(|k| k != "name_ar" && k != "name_latin"));
+        by_suffix || by_action || student_field_changed
+    }
+}
+
+/// The audit actions of feature 002 (data-model.md "Audit actions"). Features write these names
+/// through the constants, never as literals, so the access suite can assert one per action.
+pub mod actions {
+    pub const STUDENT_CREATED: &str = "student.created";
+    pub const STUDENT_UPDATED: &str = "student.updated";
+    pub const STUDENT_STATUS_CHANGED: &str = "student.status_changed";
+    pub const GUARDIAN_CREATED: &str = "guardian.created";
+    pub const GUARDIAN_UPDATED: &str = "guardian.updated";
+    pub const GUARDIAN_VERIFIED: &str = "guardian.verified";
+    pub const GUARDIAN_LINK_CREATED: &str = "guardian_link.created";
+    pub const GUARDIAN_LINK_CHANGED: &str = "guardian_link.changed";
+    pub const GUARDIAN_LINK_ENDED: &str = "guardian_link.ended";
+    pub const GUARDIAN_LINK_REORDERED: &str = "guardian_link.reordered";
+    pub const CONTACT_NUMBER_ADDED: &str = "contact_number.added";
+    pub const CONTACT_NUMBER_CHANGED: &str = "contact_number.changed";
+    pub const DUPLICATE_RESOLVED: &str = "duplicate.resolved";
+    pub const IMPORT_STARTED: &str = "import.started";
+    pub const IMPORT_CONFIRMED: &str = "import.confirmed";
+    pub const IMPORT_COMPLETED: &str = "import.completed";
+    pub const IMPORT_CANCELLED: &str = "import.cancelled";
+
+    /// Every 002 action, for the suites that assert one event per action.
+    pub const ALL_002: [&str; 17] = [
+        STUDENT_CREATED,
+        STUDENT_UPDATED,
+        STUDENT_STATUS_CHANGED,
+        GUARDIAN_CREATED,
+        GUARDIAN_UPDATED,
+        GUARDIAN_VERIFIED,
+        GUARDIAN_LINK_CREATED,
+        GUARDIAN_LINK_CHANGED,
+        GUARDIAN_LINK_ENDED,
+        GUARDIAN_LINK_REORDERED,
+        CONTACT_NUMBER_ADDED,
+        CONTACT_NUMBER_CHANGED,
+        DUPLICATE_RESOLVED,
+        IMPORT_STARTED,
+        IMPORT_CONFIRMED,
+        IMPORT_COMPLETED,
+        IMPORT_CANCELLED,
+    ];
+}
+
+/// The 002 actions whose reason is required (`guardian_link.ended` and the other `.ended` actions
+/// are covered by their suffix; `student.updated` depends on the fields and is checked apart).
+const REASON_REQUIRED: [&str; 4] = [
+    actions::STUDENT_STATUS_CHANGED,
+    actions::GUARDIAN_LINK_CHANGED,
+    actions::CONTACT_NUMBER_CHANGED,
+    actions::DUPLICATE_RESOLVED,
+];
+
+/// A phone number for the audit trail: the last four digits, `…1234`. The audit trail is read by
+/// the director and the administrator, so it must not widen access to contact data; the full
+/// history of numbers stays in `contact_numbers` behind `contact_visibility`.
+pub fn redact_number(number: &str) -> String {
+    domain::phone::mask_last_four(number)
+}
+
+/// An email for the audit trail: only the domain, `…@school.example`.
+pub fn redact_email(email: &str) -> String {
+    match email.rsplit_once('@') {
+        Some((_, domain)) if !domain.is_empty() => format!("…@{domain}"),
+        _ => "…".to_string(),
+    }
+}
+
+/// Keys whose values are contact data: whatever is written under them must already be redacted.
+const CONTACT_KEYS: [&str; 5] = ["number", "number_e164", "phone", "email", "contact"];
+
+/// The first field of `changes` that holds a number or an email that is not redacted, if any.
+///
+/// Two rules, both free of false positives for a school ID: a value under a contact key must
+/// start with the redaction mark `…`, and no value anywhere may look like an email address
+/// (`x@y.z`) or an international number (`+` and 8 or more digits).
+fn clear_contact_data(changes: &Value) -> Option<String> {
+    fn clear(key: &str, v: &Value) -> bool {
+        match v {
+            Value::String(s) => {
+                let s = s.trim();
+                (CONTACT_KEYS.contains(&key) && !s.is_empty() && !s.starts_with('…'))
+                    || looks_like_email(s)
+                    || looks_like_international_number(s)
+            }
+            Value::Array(items) => items.iter().any(|i| clear(key, i)),
+            Value::Object(map) => map.iter().any(|(k, v)| clear(k, v)),
+            _ => false,
+        }
+    }
+    let Value::Object(map) = changes else { return None };
+    map.iter().find(|(k, v)| clear(k, v)).map(|(k, _)| k.clone())
+}
+
+fn looks_like_email(s: &str) -> bool {
+    match s.split_once('@') {
+        Some((local, domain)) => {
+            !local.is_empty() && !local.starts_with('…') && domain.contains('.') && !domain.starts_with('.')
+        }
+        None => false,
+    }
+}
+
+fn looks_like_international_number(s: &str) -> bool {
+    let Some(rest) = s.strip_prefix('+') else { return false };
+    let digits = rest
+        .chars()
+        .filter(|c| !matches!(c, ' ' | '-' | '.'))
+        .map(arabic::digits::fold_digit)
+        .collect::<Option<Vec<char>>>();
+    digits.is_some_and(|d| d.len() >= 8)
 }
 
 /// Writes one event.
@@ -154,4 +286,105 @@ pub async fn audit_many(
     )
     .await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn event(action: &str) -> AuditEvent {
+        AuditEvent::new(action, "student", Uuid::from_u128(1))
+    }
+
+    #[test]
+    fn numbers_and_emails_are_redacted_to_the_last_four_and_the_domain() {
+        assert_eq!(redact_number("+213555123456"), "…3456");
+        assert_eq!(redact_email("fatima@example.test"), "…@example.test");
+        assert_eq!(redact_email("a@b@example.test"), "…@example.test");
+        assert_eq!(redact_email("not an email"), "…");
+        assert!(!redact_number("+213555123456").contains("213"));
+    }
+
+    #[test]
+    fn a_redacted_number_or_email_is_accepted() {
+        let ok = event(actions::CONTACT_NUMBER_ADDED)
+            .change("number", Value::Null, json!(redact_number("+213555123456")))
+            .change("email", json!(redact_email("old@example.test")), json!(redact_email("new@example.test")));
+        assert!(ok.validate().is_ok());
+    }
+
+    #[test]
+    fn a_clear_number_or_email_is_rejected_wherever_it_hides() {
+        for changes in [
+            json!({"number": [null, "+213555123456"]}),
+            json!({"number_e164": ["…3456", "0555123456"]}),
+            json!({"email": [null, "fatima@example.test"]}),
+            json!({"note": "+213 555 12 34 56"}),
+            json!({"note": "fatima@example.test"}),
+            json!({"contact": {"number": "+٢١٣٥٥٥١٢٣٤٥٦"}}),
+        ] {
+            let e = AuditEvent { changes: changes.clone(), ..event(actions::GUARDIAN_UPDATED) };
+            assert!(e.validate().is_err(), "{changes}");
+        }
+    }
+
+    #[test]
+    fn a_school_number_and_ids_are_not_mistaken_for_contact_data() {
+        let e = event(actions::STUDENT_UPDATED)
+            .reason("تصحيح الرقم المدرسي")
+            .change("school_number", json!("0555123456"), json!("20260001"))
+            .change("guardian_id", Value::Null, json!(Uuid::from_u128(0x1234_5678_9012).to_string()))
+            .change("date_of_birth", json!("2015-03-02"), json!("2015-03-03"));
+        assert!(e.validate().is_ok());
+    }
+
+    #[test]
+    fn the_required_reasons_of_the_002_actions() {
+        for action in [
+            actions::STUDENT_STATUS_CHANGED,
+            actions::GUARDIAN_LINK_CHANGED,
+            actions::GUARDIAN_LINK_ENDED,
+            actions::CONTACT_NUMBER_CHANGED,
+            actions::DUPLICATE_RESOLVED,
+        ] {
+            assert!(event(action).validate().is_err(), "{action} without a reason");
+            assert!(event(action).reason("   ").validate().is_err(), "{action} with a blank reason");
+            assert!(event(action).reason("سبب").validate().is_ok(), "{action} with a reason");
+        }
+        for action in [
+            actions::STUDENT_CREATED,
+            actions::GUARDIAN_CREATED,
+            actions::GUARDIAN_UPDATED,
+            actions::GUARDIAN_VERIFIED,
+            actions::GUARDIAN_LINK_CREATED,
+            actions::GUARDIAN_LINK_REORDERED,
+            actions::CONTACT_NUMBER_ADDED,
+            actions::IMPORT_STARTED,
+            actions::IMPORT_CONFIRMED,
+            actions::IMPORT_COMPLETED,
+            actions::IMPORT_CANCELLED,
+        ] {
+            assert!(event(action).validate().is_ok(), "{action} needs no reason");
+        }
+    }
+
+    #[test]
+    fn a_student_update_needs_a_reason_only_when_more_than_a_name_changes() {
+        let names = event(actions::STUDENT_UPDATED)
+            .change("name_ar", json!("أمين"), json!("محمد أمين"))
+            .change("name_latin", Value::Null, json!("Mohamed Amine"));
+        assert!(names.validate().is_ok());
+        let birth = event(actions::STUDENT_UPDATED).change("date_of_birth", json!("2015-03-02"), json!("2015-03-03"));
+        assert!(birth.validate().is_err());
+        assert!(birth.reason("خطأ في الإدخال").validate().is_ok());
+    }
+
+    #[test]
+    fn every_002_action_is_listed_once_and_named_entity_dot_verb() {
+        let mut seen = std::collections::BTreeSet::new();
+        for a in actions::ALL_002 {
+            assert!(seen.insert(a), "{a} listed twice");
+            assert!(a.split_once('.').is_some_and(|(e, v)| !e.is_empty() && !v.is_empty()), "{a}");
+        }
+    }
 }

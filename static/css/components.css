@@ -2252,6 +2252,134 @@ body:has(.bottom-bar) .toast-region {
 }
 }
 
+/* --- components/imports.css --- */
+@layer components {
+/* Spreadsheet import components (feature 002 T006): the column-mapping table and the preview
+   rows. 009 tokens only; logical properties so RTL is the default. Below 600 px the table becomes
+   stacked rows, as the constitution asks of every table. */
+
+/* ---- Mapping table: one row per spreadsheet column, the field it maps to ---- */
+.mapping-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+.mapping-table th,
+.mapping-table td {
+  padding-block: var(--mb-space-2);
+  padding-inline: var(--mb-space-3);
+  border-block-end: var(--mb-hair) solid var(--mb-line);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.mapping-table th {
+  color: var(--mb-fg2);
+  font-size: var(--mb-small-size);
+  line-height: var(--mb-small-line);
+  font-weight: var(--mb-body-strong-weight);
+}
+
+/* A sample cell of the file: the file's own direction, isolated. */
+.mapping-sample {
+  color: var(--mb-fg2);
+  font-size: var(--mb-small-size);
+  unicode-bidi: isolate;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 599px) {
+  .mapping-table,
+  .mapping-table tbody,
+  .mapping-table tr,
+  .mapping-table td {
+    display: block;
+    inline-size: 100%;
+  }
+
+  .mapping-table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .mapping-table tr {
+    padding-block: var(--mb-space-3);
+    border-block-end: var(--mb-hair) solid var(--mb-line);
+  }
+
+  .mapping-table td {
+    border-block-end: 0;
+    padding-block: var(--mb-space-1);
+    padding-inline: var(--mb-space-4);
+  }
+}
+
+/* ---- Preview rows: a row of the file, its state as a chip and a word, its issues ---- */
+.preview-rows {
+  display: grid;
+  gap: 0;
+}
+
+.preview-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  column-gap: var(--mb-space-3);
+  padding-block: var(--mb-space-3);
+  padding-inline: var(--mb-space-4);
+  border-block-end: var(--mb-hair) solid var(--mb-line);
+}
+
+/* The spreadsheet row number, in its own isolate so the digits do not reorder. */
+.preview-row-no {
+  min-inline-size: 28px;
+  color: var(--mb-fg2);
+  font-size: var(--mb-small-size);
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.preview-row-main {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A row that needs a decision stands out by a line at its start and by the word of its chip. */
+.preview-row[data-state="error"],
+.preview-row[data-state="needs_review"] {
+  border-inline-start: 3px solid var(--mb-stone);
+}
+
+.preview-row[data-state="error"] {
+  border-inline-start-color: var(--mb-absent);
+}
+
+.preview-row[data-state="needs_review"] {
+  border-inline-start-color: var(--mb-late);
+}
+
+.preview-issues {
+  margin: var(--mb-space-1) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--mb-fg2);
+  font-size: var(--mb-small-size);
+  line-height: var(--mb-small-line);
+}
+
+.preview-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2) var(--mb-space-4);
+  padding: var(--mb-space-4);
+  color: var(--mb-fg);
+}
+}
+
 /* --- components/inputs.css --- */
 @layer components {
 /* Inputs group (feature 009 T046): #4 text field, #5 text area, #6 one-time code, #7 search,
@@ -3313,5 +3441,226 @@ body:has(.bottom-bar) .toast-region {
 
 .hdr-btn:active {
   background-color: var(--mb-surface);
+}
+}
+
+/* --- components/students.css --- */
+@layer components {
+/* Student and family components (feature 002 T006): directory rows, record header, guardian rows,
+   call sheet and verified chip. 009 tokens only; logical properties so RTL is the default and
+   nothing is mirrored by hand. The pages compose these with the 009 components (list row #22,
+   status chip #24, tabs #18, header #21); these classes add only what those do not cover. */
+
+/* ---- Directory rows: a student, the reason a search matched, the status ---- */
+.student-row {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-3);
+  min-block-size: var(--mb-target);
+  padding-block: var(--mb-space-2);
+  padding-inline: var(--mb-space-4);
+}
+
+.student-row-main {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.student-row-name {
+  color: var(--mb-fg);
+  font-size: var(--mb-body-strong-size);
+  line-height: var(--mb-body-strong-line);
+  font-weight: var(--mb-body-strong-weight);
+  overflow-wrap: anywhere;
+}
+
+/* Why the row matched (name, school ID, a guardian, a number): secondary text, never colour alone. */
+.student-row-why {
+  color: var(--mb-fg2);
+  font-size: var(--mb-small-size);
+  line-height: var(--mb-small-line);
+}
+
+/* School IDs, numbers and Latin names keep their own direction inside Arabic text. */
+.student-id,
+.student-number {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Below 600 px a table becomes rows: the directory is only ever rows. */
+@media (min-width: 600px) {
+  .student-row {
+    padding-inline: var(--mb-space-6);
+  }
+}
+
+/* ---- Record header: name, school ID, status chip, the actions ---- */
+.student-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--mb-space-3);
+  padding-block: var(--mb-space-4);
+  padding-inline: var(--mb-space-4);
+  border-block-end: var(--mb-hair) solid var(--mb-line);
+}
+
+.student-header-name {
+  margin: 0;
+  color: var(--mb-fg);
+  font-size: var(--mb-title-size);
+  line-height: var(--mb-title-line);
+  font-weight: var(--mb-title-weight);
+  overflow-wrap: anywhere;
+}
+
+.student-header-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-2);
+  color: var(--mb-fg2);
+  font-size: var(--mb-small-size);
+  line-height: var(--mb-small-line);
+}
+
+/* ---- Guardian rows, in priority order ---- */
+.guardian-rows {
+  display: grid;
+  gap: 0;
+}
+
+.guardian-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  column-gap: var(--mb-space-3);
+  min-block-size: var(--mb-target);
+  padding-block: var(--mb-space-3);
+  padding-inline: var(--mb-space-4);
+  border-block-end: var(--mb-hair) solid var(--mb-line);
+}
+
+.guardian-row:last-child {
+  border-block-end: 0;
+}
+
+/* The contact priority: a number in a circle, 1 being the first to call. */
+.guardian-priority {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-pill);
+  color: var(--mb-fg2);
+  font-size: var(--mb-small-size);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.guardian-row-main {
+  min-inline-size: 0;
+}
+
+.guardian-row-name {
+  color: var(--mb-fg);
+  overflow-wrap: anywhere;
+}
+
+.guardian-row-detail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-1) var(--mb-space-3);
+  color: var(--mb-fg2);
+  font-size: var(--mb-small-size);
+  line-height: var(--mb-small-line);
+}
+
+/* The three link flags as words with a mark, so nothing depends on colour. */
+.guardian-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ---- Call sheet: who, which relationship, the number before dialling ---- */
+.call-sheet {
+  display: grid;
+  gap: var(--mb-space-4);
+  padding: var(--mb-space-4);
+}
+
+.call-sheet-who {
+  color: var(--mb-fg);
+  font-size: var(--mb-heading-size);
+  line-height: var(--mb-heading-line);
+  font-weight: var(--mb-heading-weight);
+}
+
+.call-sheet-number {
+  color: var(--mb-fg);
+  font-size: var(--mb-title-size);
+  line-height: var(--mb-title-line);
+  font-weight: var(--mb-title-weight);
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: start;
+}
+
+/* The dial action is a full-width target on a phone: two taps from the record. */
+.call-sheet-dial {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mb-space-2);
+  min-block-size: var(--mb-control-lg);
+  border-radius: var(--mb-radius-control);
+  background-color: var(--mb-main);
+  color: var(--mb-on-main);
+  text-decoration: none;
+}
+
+.call-sheet-dial:focus-visible {
+  outline: var(--mb-focus-width) solid var(--mb-focus);
+  outline-offset: 2px;
+}
+
+/* ---- Verified chip: the desk check, as a word and a mark ("موثّق" / "غير موثّق") ---- */
+.verified-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mb-space-1);
+  min-block-size: 24px;
+  padding-inline: var(--mb-space-2);
+  border: var(--mb-hair) solid var(--mb-stone);
+  border-radius: var(--mb-radius-pill);
+  background-color: var(--mb-bg);
+  color: var(--mb-fg2);
+  font-size: var(--mb-caption-size);
+  line-height: var(--mb-caption-line);
+  font-weight: var(--mb-caption-weight);
+  white-space: nowrap;
+}
+
+.verified-chip[data-verified="true"] {
+  border-color: var(--mb-present);
+  color: var(--mb-fg);
+}
+
+.verified-chip-icon {
+  inline-size: 13px;
+  block-size: 13px;
+}
+
+.verified-chip[data-verified="true"] .verified-chip-icon {
+  color: var(--mb-present);
 }
 }

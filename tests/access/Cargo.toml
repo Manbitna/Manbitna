@@ -14,7 +14,7 @@ seed = { path = "../../tools/seed" }
 db = { path = "../../crates/db" }
 domain = { path = "../../crates/domain" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time"] }
-tokio-postgres = { version = "0.7", features = ["with-uuid-1", "with-serde_json-1"] }
+tokio-postgres = { version = "0.7", features = ["with-uuid-1", "with-serde_json-1", "with-chrono-0_4"] }
 uuid = "1"
 serde_json = "1"
 sha2 = "0.10"

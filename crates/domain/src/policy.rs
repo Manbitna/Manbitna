@@ -97,6 +97,42 @@ pub enum Action {
     // Operator console.
     ViewOpsConsole,
     ViewSchoolMetadata,
+
+    // Student and family records (feature 002, data-model.md "Access rules"). The directory
+    // list, the writes, the import and the guardian search are decided on the school; the
+    // fields of one record on the student, so that the relationship (reach, link, own record)
+    // is checked for the actual student.
+    /// Search and list students (resource: School). A teacher gets the list restricted to the
+    /// students in reach by the query itself, a finance officer needs `tuition`; guardians and
+    /// students reach their records through [`Action::ViewChild`] and [`Action::ViewOwnRecord`],
+    /// never the directory.
+    ListStudents,
+    /// Name, school number and status of one student.
+    ViewStudentIdentity,
+    /// Date of birth and sex of one student (data minimisation, FR-002).
+    ViewStudentBirthSex,
+    /// A guardian's name, relationship and priority. A finance officer sees payers only, a
+    /// guardian their own link only: the query narrows the rows, this action admits the caller.
+    ViewGuardianNames,
+    /// The link flags `receives_attendance`, `can_see_charges` and `is_payer`. A finance officer
+    /// sees `is_payer` and `can_see_charges` only.
+    ViewLinkFlags,
+    /// A guardian's number, email and verified state ("contact").
+    ViewGuardianContact,
+    /// Call a guardian: the same rule as [`Action::ViewGuardianContact`].
+    CallGuardian,
+    /// Enrol, edit, change status, add, change, end and reorder links (resource: School).
+    WriteStudents,
+    /// Enter or change a number, and stamp it as verified (resource: School).
+    ChangeContactNumber,
+    /// Verify identity, relationship and payer role, where no number is involved (resource: School).
+    VerifyDeskIdentity,
+    /// Import a spreadsheet of students (resource: School). Numbers in it need the grant.
+    ImportStudents,
+    /// Review and resolve duplicate students (resource: School).
+    ReviewDuplicates,
+    /// Search guardians (resource: School).
+    SearchGuardians,
 }
 
 impl Action {
@@ -335,9 +371,67 @@ fn can_member(m: &Member, action: Action, resource: &Resource) -> Decision {
             _ => Deny(DenyReason::RoleNotAllowed),
         },
 
+        // Feature 002: student and family records (data-model.md "Access rules").
+        (ListStudents, Resource::School(_)) => match role {
+            Role::Director | Role::Administrator | Role::Teacher => Allow,
+            Role::FinanceOfficer => need(Permission::Tuition),
+            Role::Guardian | Role::Student => Deny(DenyReason::RoleNotAllowed),
+        },
+        (ViewStudentIdentity, Resource::Student { student_id, .. }) => match role {
+            Role::Director | Role::Administrator => Allow,
+            Role::FinanceOfficer => need(Permission::Tuition),
+            Role::Teacher => teacher_reach(m, *student_id),
+            Role::Guardian => guardian_view(m, *student_id),
+            Role::Student => student_own(m, *student_id),
+        },
+        (ViewStudentBirthSex, Resource::Student { student_id, .. }) => match role {
+            Role::Director | Role::Administrator => Allow,
+            Role::FinanceOfficer | Role::Teacher => Deny(DenyReason::RoleNotAllowed),
+            Role::Guardian => guardian_view(m, *student_id),
+            Role::Student => student_own(m, *student_id),
+        },
+        (ViewGuardianNames, Resource::Student { student_id, .. }) => match role {
+            Role::Director | Role::Administrator => Allow,
+            Role::FinanceOfficer => need(Permission::Tuition),
+            Role::Teacher => teacher_reach(m, *student_id),
+            Role::Guardian => guardian_view(m, *student_id),
+            Role::Student => Deny(DenyReason::RoleNotAllowed),
+        },
+        (ViewLinkFlags, Resource::Student { .. }) => match role {
+            Role::Director | Role::Administrator => Allow,
+            Role::FinanceOfficer => need(Permission::Tuition),
+            Role::Teacher | Role::Guardian | Role::Student => Deny(DenyReason::RoleNotAllowed),
+        },
+        (ViewGuardianContact | CallGuardian, Resource::Student { student_id, .. }) => match role {
+            Role::Director | Role::Administrator | Role::FinanceOfficer => need(Permission::ContactVisibility),
+            // The grant is not enough for a teacher: the student must also be in reach.
+            Role::Teacher if !m.has(Permission::ContactVisibility) => Deny(DenyReason::MissingGrant(Permission::ContactVisibility)),
+            Role::Teacher => teacher_reach(m, *student_id),
+            Role::Guardian | Role::Student => Deny(DenyReason::RoleNotAllowed),
+        },
+        (WriteStudents | VerifyDeskIdentity | ImportStudents | ReviewDuplicates | SearchGuardians, Resource::School(_)) => {
+            role_only(role.is_office())
+        }
+        // Someone who cannot see numbers must not type or confirm them.
+        (ChangeContactNumber, Resource::School(_)) => {
+            if role.is_office() { need(Permission::ContactVisibility) } else { Deny(DenyReason::RoleNotAllowed) }
+        }
+
         // Console actions and mismatched resource kinds.
         _ => wrong,
     }
+}
+
+fn teacher_reach(m: &Member, student_id: Uuid) -> Decision {
+    Decision::Defer(RelationshipCheck::TeacherReachesStudent { person_id: m.person_id, student_id })
+}
+
+fn guardian_view(m: &Member, student_id: Uuid) -> Decision {
+    Decision::Defer(RelationshipCheck::GuardianCanViewChild { person_id: m.person_id, student_id })
+}
+
+fn student_own(m: &Member, student_id: Uuid) -> Decision {
+    Decision::Defer(RelationshipCheck::StudentOwnsRecord { person_id: m.person_id, student_id })
 }
 
 #[cfg(test)]
@@ -626,5 +720,235 @@ mod tests {
         let a = with_defaults(Role::Director);
         assert_eq!(can(&a, Action::ViewStudent, &school()), Decision::Deny(DenyReason::WrongResource));
         assert_eq!(can(&a, Action::ManageSettings, &Resource::Platform), Decision::Deny(DenyReason::WrongResource));
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Feature 002: the matrix of data-model.md "Access rules", one table, every row and role.
+    // -----------------------------------------------------------------------------------------
+
+    /// What a cell of the matrix says for one role.
+    #[derive(Clone, Copy, Debug)]
+    enum Cell {
+        /// Allowed by the role alone.
+        Yes,
+        /// Never, whatever the grants.
+        No,
+        /// Allowed once the role holds the permission.
+        Grant(Permission),
+        /// Allowed once the relationship holds (the check named).
+        Link(Rel),
+        /// Needs the permission first, then the relationship.
+        GrantThenLink(Permission, Rel),
+    }
+
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    enum Rel {
+        TeacherReach,
+        GuardianLink,
+        OwnRecord,
+    }
+
+    fn rel_of(check: RelationshipCheck) -> Rel {
+        match check {
+            RelationshipCheck::TeacherReachesStudent { .. } => Rel::TeacherReach,
+            RelationshipCheck::GuardianCanViewChild { .. } => Rel::GuardianLink,
+            RelationshipCheck::StudentOwnsRecord { .. } => Rel::OwnRecord,
+            other => panic!("unexpected check {other:?}"),
+        }
+    }
+
+    use Cell::{Grant, GrantThenLink, Link, No, Yes};
+
+    const TEACHER: Cell = Link(Rel::TeacherReach);
+    const GUARDIAN: Cell = Link(Rel::GuardianLink);
+    const OWN: Cell = Link(Rel::OwnRecord);
+    const TUITION: Cell = Grant(Permission::Tuition);
+    const CONTACT: Cell = Grant(Permission::ContactVisibility);
+    const TEACHER_CONTACT: Cell = GrantThenLink(Permission::ContactVisibility, Rel::TeacherReach);
+
+    /// Columns: director, administrator, finance officer, teacher, guardian, student.
+    fn matrix() -> Vec<(Action, Resource, [Cell; 6])> {
+        let school = Resource::School(SCHOOL_A);
+        let student = Resource::Student { school_id: SCHOOL_A, student_id: CHILD };
+        vec![
+            // Search and list students: all / all / with tuition: all / in reach (the query) / the
+            // family app / own. The directory itself is closed to guardians and students.
+            (Action::ListStudents, school, [Yes, Yes, TUITION, Yes, No, No]),
+            // Student fields: name, school number, status.
+            (Action::ViewStudentIdentity, student, [Yes, Yes, TUITION, TEACHER, GUARDIAN, OWN]),
+            // Student fields: date of birth, sex.
+            (Action::ViewStudentBirthSex, student, [Yes, Yes, No, No, GUARDIAN, OWN]),
+            // Guardian name, relationship, priority.
+            (Action::ViewGuardianNames, student, [Yes, Yes, TUITION, TEACHER, GUARDIAN, No]),
+            // Link flags.
+            (Action::ViewLinkFlags, student, [Yes, Yes, TUITION, No, No, No]),
+            // Guardian number, email, verified state; and calling.
+            (Action::ViewGuardianContact, student, [CONTACT, CONTACT, CONTACT, TEACHER_CONTACT, No, No]),
+            (Action::CallGuardian, student, [CONTACT, CONTACT, CONTACT, TEACHER_CONTACT, No, No]),
+            // Enrol, edit, change status, links.
+            (Action::WriteStudents, school, [Yes, Yes, No, No, No, No]),
+            // Enter or change a number; stamp it as verified.
+            (Action::ChangeContactNumber, school, [CONTACT, CONTACT, No, No, No, No]),
+            // Verify identity, relationship and payer role.
+            (Action::VerifyDeskIdentity, school, [Yes, Yes, No, No, No, No]),
+            // Import; review and resolve duplicates; search guardians.
+            (Action::ImportStudents, school, [Yes, Yes, No, No, No, No]),
+            (Action::ReviewDuplicates, school, [Yes, Yes, No, No, No, No]),
+            (Action::SearchGuardians, school, [Yes, Yes, No, No, No, No]),
+        ]
+    }
+
+    const ROLES: [Role; 6] = [
+        Role::Director,
+        Role::Administrator,
+        Role::FinanceOfficer,
+        Role::Teacher,
+        Role::Guardian,
+        Role::Student,
+    ];
+
+    #[test]
+    fn the_student_matrix_holds_for_every_row_and_role() {
+        for (action, resource, cells) in matrix() {
+            for (role, cell) in ROLES.into_iter().zip(cells) {
+                // A member with no grant, and one who holds every permission: a role-only denial
+                // must survive the second.
+                let bare = can(&member(role, &[]), action, &resource);
+                let full = can(&member(role, &Permission::ALL), action, &resource);
+                let what = format!("{action:?} for {role:?} ({cell:?})");
+                match cell {
+                    Cell::Yes => {
+                        assert_eq!(bare, Decision::Allow, "{what}");
+                        assert_eq!(full, Decision::Allow, "{what}");
+                    }
+                    Cell::No => {
+                        assert_eq!(bare, Decision::Deny(DenyReason::RoleNotAllowed), "{what}");
+                        assert_eq!(full, Decision::Deny(DenyReason::RoleNotAllowed), "{what}: with every grant");
+                    }
+                    Cell::Grant(p) => {
+                        assert_eq!(bare, Decision::Deny(DenyReason::MissingGrant(p)), "{what}");
+                        assert_eq!(full, Decision::Allow, "{what}");
+                    }
+                    Cell::Link(rel) => {
+                        let Decision::Defer(check) = bare else { panic!("{what}: {bare:?}") };
+                        assert_eq!(rel_of(check), rel, "{what}");
+                        let Decision::Defer(check) = full else { panic!("{what}: {full:?}") };
+                        assert_eq!(rel_of(check), rel, "{what}");
+                    }
+                    Cell::GrantThenLink(p, rel) => {
+                        assert_eq!(bare, Decision::Deny(DenyReason::MissingGrant(p)), "{what}");
+                        let Decision::Defer(check) = full else { panic!("{what}: {full:?}") };
+                        assert_eq!(rel_of(check), rel, "{what}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_matrix_has_a_row_for_every_student_action() {
+        let in_matrix: Vec<Action> = matrix().into_iter().map(|(a, _, _)| a).collect();
+        for action in [
+            Action::ListStudents,
+            Action::ViewStudentIdentity,
+            Action::ViewStudentBirthSex,
+            Action::ViewGuardianNames,
+            Action::ViewLinkFlags,
+            Action::ViewGuardianContact,
+            Action::CallGuardian,
+            Action::WriteStudents,
+            Action::ChangeContactNumber,
+            Action::VerifyDeskIdentity,
+            Action::ImportStudents,
+            Action::ReviewDuplicates,
+            Action::SearchGuardians,
+        ] {
+            assert!(in_matrix.contains(&action), "{action:?} has no row in the matrix");
+        }
+    }
+
+    /// Reach for exactly one student of the school, the same one for every relationship.
+    struct Reach;
+
+    impl RelationshipProvider for Reach {
+        async fn teacher_reaches_student(&self, p: Uuid, s: Uuid, _on: NaiveDate) -> bool {
+            p == PERSON && s == CHILD
+        }
+        async fn guardian_can_view_child(&self, p: Uuid, s: Uuid, _on: NaiveDate) -> bool {
+            p == PERSON && s == CHILD
+        }
+        async fn student_owns_record(&self, p: Uuid, s: Uuid) -> bool {
+            p == PERSON && s == CHILD
+        }
+    }
+
+    #[test]
+    fn a_relationship_row_allows_exactly_the_related_student() {
+        let linked = Resource::Student { school_id: SCHOOL_A, student_id: CHILD };
+        let unrelated = Resource::Student { school_id: SCHOOL_A, student_id: Uuid::from_u128(101) };
+        let decide = |role: Role, grants: &[Permission], action: Action, r: &Resource| {
+            block_on(can_with(&member(role, grants), action, r, &Reach, today()))
+        };
+        let contact = [Permission::ContactVisibility];
+        // A teacher with contact_visibility and reach sees the contact; without reach, nothing.
+        assert!(decide(Role::Teacher, &contact, Action::ViewGuardianContact, &linked).is_allowed());
+        assert!(decide(Role::Teacher, &contact, Action::CallGuardian, &linked).is_allowed());
+        assert_eq!(
+            decide(Role::Teacher, &contact, Action::ViewGuardianContact, &unrelated),
+            Decision::Deny(DenyReason::NoRelationship)
+        );
+        // Reach without the grant shows names but no contact.
+        assert!(decide(Role::Teacher, &[], Action::ViewGuardianNames, &linked).is_allowed());
+        assert_eq!(
+            decide(Role::Teacher, &[], Action::ViewGuardianContact, &linked),
+            Decision::Deny(DenyReason::MissingGrant(Permission::ContactVisibility))
+        );
+        // A teacher never sees date of birth or sex, even in reach.
+        assert!(!decide(Role::Teacher, &Permission::ALL, Action::ViewStudentBirthSex, &linked).is_allowed());
+        // A guardian: the linked child only, and never the contact or the flags.
+        assert!(decide(Role::Guardian, &[], Action::ViewStudentBirthSex, &linked).is_allowed());
+        assert_eq!(decide(Role::Guardian, &[], Action::ViewStudentIdentity, &unrelated), Decision::Deny(DenyReason::NoRelationship));
+        assert!(!decide(Role::Guardian, &Permission::ALL, Action::ViewGuardianContact, &linked).is_allowed());
+        assert!(!decide(Role::Guardian, &Permission::ALL, Action::ViewLinkFlags, &linked).is_allowed());
+        // A student: their own record only, and no guardian names.
+        assert!(decide(Role::Student, &[], Action::ViewStudentIdentity, &linked).is_allowed());
+        assert_eq!(decide(Role::Student, &[], Action::ViewStudentIdentity, &unrelated), Decision::Deny(DenyReason::NoRelationship));
+        assert!(!decide(Role::Student, &[], Action::ViewGuardianNames, &linked).is_allowed());
+        // The finance officer needs tuition for the identity and the payer flags, never for birth or sex.
+        assert!(decide(Role::FinanceOfficer, &[Permission::Tuition], Action::ViewLinkFlags, &linked).is_allowed());
+        assert!(!decide(Role::FinanceOfficer, &[], Action::ViewStudentIdentity, &linked).is_allowed());
+        assert!(!decide(Role::FinanceOfficer, &Permission::ALL, Action::ViewStudentBirthSex, &linked).is_allowed());
+    }
+
+    #[test]
+    fn the_student_actions_are_closed_to_other_schools_and_to_operators() {
+        let director = with_defaults(Role::Director);
+        let op = Actor::Operator(Operator { support_grant_school: Some(SCHOOL_A) });
+        for (action, resource, _) in matrix() {
+            let foreign = match resource {
+                Resource::School(_) => Resource::School(SCHOOL_B),
+                _ => Resource::Student { school_id: SCHOOL_B, student_id: CHILD },
+            };
+            assert_eq!(can(&director, action, &foreign), Decision::Deny(DenyReason::OtherSchool), "{action:?}");
+            // An operator under a support grant reads no 002 field and never writes.
+            assert!(!allowed(&op, action, resource), "{action:?}");
+        }
+    }
+
+    #[test]
+    fn the_default_director_and_the_default_administrator() {
+        let director = with_defaults(Role::Director);
+        let school = Resource::School(SCHOOL_A);
+        let student = Resource::Student { school_id: SCHOOL_A, student_id: CHILD };
+        for action in [Action::WriteStudents, Action::ChangeContactNumber, Action::ImportStudents, Action::ReviewDuplicates] {
+            assert!(allowed(&director, action, school), "{action:?}");
+        }
+        assert!(allowed(&director, Action::CallGuardian, student));
+        // The default administrator enrols and verifies identity but holds no contact grant.
+        let administrator = with_defaults(Role::Administrator);
+        assert!(allowed(&administrator, Action::WriteStudents, school));
+        assert!(allowed(&administrator, Action::VerifyDeskIdentity, school));
+        assert!(!allowed(&administrator, Action::ChangeContactNumber, school));
+        assert!(!allowed(&administrator, Action::CallGuardian, student));
     }
 }

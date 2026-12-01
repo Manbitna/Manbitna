@@ -431,6 +431,68 @@ problem-school-suspended = L'école est suspendue temporairement. Contactez le s
 problem-validation-failed = Vérifiez les champs signalés, puis réessayez.
 problem-last-manager = Ce rôle ne peut pas être terminé : l'école doit toujours avoir quelqu'un qui gère les rôles. Accordez d'abord cette permission à une autre personne.
 problem-file-too-large = Le fichier dépasse { $size }. Choisissez un fichier plus léger.
+problem-guardian-required = L'élève doit avoir au moins un responsable avant d'être inscrit.
+problem-possible-duplicate = Un élève identique existe déjà dans l'école. Vérifiez les correspondances, puis confirmez qu'il s'agit de deux personnes différentes.
+problem-phone-in-use = Ce numéro est déjà enregistré pour un autre responsable. Confirmez son utilisation pour l'enregistrer.
+problem-phone-invalid = Le numéro de téléphone n'est pas valide. Saisissez-le au format national ou international.
+problem-school-number-taken = Ce numéro scolaire est déjà utilisé par un autre élève. Choisissez-en un autre.
+problem-invalid-status-transition = Ce changement de statut n'est pas possible depuis le statut actuel.
+problem-status-date-invalid = La date du changement de statut ne peut ni être dans le futur ni précéder le changement précédent.
+problem-effective-date-in-past = La date d'effet doit être aujourd'hui ou plus tard.
+problem-link-overlap = Une autre période de ce lien chevauche les dates saisies.
+problem-last-guardian = C'est le dernier responsable actuel de l'élève. Confirmez pour mettre fin au lien.
+problem-self-link-invalid = Le lien « l'élève lui-même » ne concerne que l'élève adulte.
+problem-import-open-exists = Un import est déjà ouvert. Terminez-le ou annulez-le avant d'en commencer un autre.
+problem-import-too-large = Le fichier dépasse le nombre maximal de lignes d'un import.
+problem-import-unresolved = Des lignes attendent une décision avant l'application.
+problem-import-invalid-state = Cette action n'est pas possible à ce stade de l'import.
+
+## Students and families (feature 002): shared vocabulary
+
+student-status-applicant = Inscription en cours
+student-status-enrolled =
+    { $gender ->
+        [female] Inscrite
+       *[male] Inscrit
+    }
+student-status-withdrawn =
+    { $gender ->
+        [female] Retirée
+       *[male] Retiré
+    }
+student-status-graduated =
+    { $gender ->
+        [female] Diplômée
+       *[male] Diplômé
+    }
+sex-male = Garçon
+sex-female = Fille
+contact-language-ar = Arabe
+contact-language-fr = Français
+contact-language-en = Anglais
+relationship-mother = Mère
+relationship-father = Père
+relationship-grandmother = Grand-mère
+relationship-grandfather = Grand-père
+relationship-aunt = Tante
+relationship-uncle = Oncle
+relationship-sibling = Frère ou sœur
+relationship-legal-guardian = Tuteur légal
+relationship-other = Autre lien
+relationship-self =
+    { $gender ->
+        [female] L'élève elle-même
+       *[male] L'élève lui-même
+    }
+guardian-of-student =
+    { $gender ->
+        [female] Responsable de l'élève { $name }
+       *[male] Responsable de l'élève { $name }
+    }
+verification-document-id-card = Carte d'identité
+verification-document-family-booklet = Livret de famille
+verified-chip-verified = Vérifié
+verified-chip-unverified = Non vérifié
 
 ## Email: invitation
 

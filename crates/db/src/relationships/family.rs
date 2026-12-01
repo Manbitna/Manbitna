@@ -1,0 +1,252 @@
+//! The family side of the relationships (feature 002 T018; plan.md "002 provides"; research R6).
+//!
+//! [`Family`] implements the guardian and student methods of `domain::RelationshipProvider`, which
+//! 001 declared and 003 and 004 extend with their own:
+//!
+//! | method | answer |
+//! |---|---|
+//! | `guardian_can_view_child` | the guardian's person has a link to the student current on the date |
+//! | `guardian_can_see_charges` | such a link is the payer's **or** has `can_see_charges` |
+//! | `guardian_receives_attendance` | such a link has `receives_attendance` |
+//! | `student_owns_record` | the student's own person |
+//!
+//! The data queries [`guardian_children`], [`guardians_of`] and [`payers_of`] are not trait
+//! methods: they belong to the db layer, and 003, 004, 005 and 006 call them through the re-export
+//! `db::relationships::*`.
+//!
+//! "Current on D" is evaluated inside the reading SQL, with the school-local date `D` as a
+//! parameter: `starts_on <= D AND (ends_on IS NULL OR D < ends_on)`. It is never decided in Rust
+//! and never from the database clock. A shared surname, address or phone grants nothing: the only
+//! relationship that counts is a row of `guardian_links`. Every query also names the caller's
+//! school, on top of row-level security.
+//!
+//! The trait methods answer `false` when the database refuses: the caller is denied, never
+//! admitted by an error.
+
+use chrono::NaiveDate;
+use domain::RelationshipProvider;
+use tokio_postgres::GenericClient;
+use tokio_postgres::types::Type;
+use uuid::Uuid;
+
+use crate::Result;
+use crate::numbers::RevealedNumber;
+
+/// The condition "this link is current on date `$n`", over the alias `l`.
+macro_rules! current_on {
+    ($n:literal) => {
+        concat!("l.starts_on <= ", $n, " AND (l.ends_on IS NULL OR ", $n, " < l.ends_on)")
+    };
+}
+
+/// The family relationships of the school of the open transaction.
+pub struct Family<'a, C: GenericClient> {
+    tx: &'a C,
+}
+
+impl<'a, C: GenericClient> Family<'a, C> {
+    /// Reads inside `tx`, which must be the transaction of the request (its context decides the
+    /// school).
+    pub fn new(tx: &'a C) -> Self {
+        Family { tx }
+    }
+
+    /// A link of the guardian's person to the student, current on `on`, with the extra condition
+    /// (a fragment over the alias `l`, or empty).
+    async fn linked(&self, person_id: Uuid, student_id: Uuid, on: NaiveDate, also: &str) -> bool {
+        let sql = format!(
+            "SELECT EXISTS (\
+                SELECT FROM public.guardian_links l \
+                  JOIN public.guardians g ON g.school_id = l.school_id AND g.id = l.guardian_id \
+                 WHERE l.school_id = (SELECT app.current_school_id()) \
+                   AND g.person_id = $1 AND l.student_id = $2 AND {} {also})",
+            current_on!("$3")
+        );
+        let rows = self
+            .tx
+            .query_typed(&sql, &[(&person_id, Type::UUID), (&student_id, Type::UUID), (&on, Type::DATE)])
+            .await;
+        rows.ok().and_then(|r| r.first().map(|row| row.get::<_, bool>(0))).unwrap_or(false)
+    }
+}
+
+impl<C: GenericClient> RelationshipProvider for Family<'_, C> {
+    async fn guardian_can_view_child(&self, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> bool {
+        self.linked(person_id, student_id, on, "").await
+    }
+
+    async fn guardian_can_see_charges(&self, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> bool {
+        self.linked(person_id, student_id, on, "AND (l.is_payer OR l.can_see_charges)").await
+    }
+
+    async fn guardian_receives_attendance(&self, person_id: Uuid, student_id: Uuid, on: NaiveDate) -> bool {
+        self.linked(person_id, student_id, on, "AND l.receives_attendance").await
+    }
+
+    async fn student_owns_record(&self, person_id: Uuid, student_id: Uuid) -> bool {
+        let rows = self
+            .tx
+            .query_typed(
+                "SELECT EXISTS (SELECT FROM public.students s \
+                  WHERE s.school_id = (SELECT app.current_school_id()) AND s.id = $1 AND s.person_id = $2)",
+                &[(&student_id, Type::UUID), (&person_id, Type::UUID)],
+            )
+            .await;
+        rows.ok().and_then(|r| r.first().map(|row| row.get::<_, bool>(0))).unwrap_or(false)
+    }
+}
+
+/// A child of a guardian, as the family app's chooser lists them (001 `ChildSummary`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LinkedChild {
+    pub student_id: Uuid,
+    pub name_ar: Option<String>,
+    pub name_latin: Option<String>,
+    /// `applicant`, `enrolled`, `withdrawn` or `graduated`: a withdrawn child is shown as such.
+    pub status: String,
+    pub relationship: String,
+    /// The current link's `is_payer`.
+    pub is_payer: bool,
+}
+
+/// The students a guardian person is linked to on `on`, in the order of the link's start and the
+/// child's name. Archived students are included: the guardian still reaches their history.
+pub async fn guardian_children(tx: &impl GenericClient, person_id: Uuid, on: NaiveDate) -> Result<Vec<LinkedChild>> {
+    let sql = format!(
+        "SELECT s.id, p.name_ar, p.name_latin, s.status::text, l.relationship::text, l.is_payer \
+           FROM public.guardian_links l \
+           JOIN public.guardians g ON g.school_id = l.school_id AND g.id = l.guardian_id \
+           JOIN public.students s ON s.school_id = l.school_id AND s.id = l.student_id \
+           JOIN public.persons p ON p.school_id = s.school_id AND p.id = s.person_id \
+          WHERE l.school_id = (SELECT app.current_school_id()) AND g.person_id = $1 AND {} \
+          ORDER BY l.starts_on, p.name_search, s.id",
+        current_on!("$2")
+    );
+    let rows = tx.query_typed(&sql, &[(&person_id, Type::UUID), (&on, Type::DATE)]).await?;
+    rows.iter()
+        .map(|r| {
+            Ok(LinkedChild {
+                student_id: r.try_get(0)?,
+                name_ar: r.try_get(1)?,
+                name_latin: r.try_get(2)?,
+                status: r.try_get(3)?,
+                relationship: r.try_get(4)?,
+                is_payer: r.try_get(5)?,
+            })
+        })
+        .collect()
+}
+
+/// What the caller may know about how to reach a guardian. Present only for a caller who holds an
+/// active `contact_visibility` grant (absent, never masked, without it; research R6).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuardianContact {
+    /// The number current on the date, if the guardian has one.
+    pub number: Option<RevealedNumber>,
+    pub email: Option<String>,
+    pub language: String,
+}
+
+/// One current link of a student with its guardian, in priority order (`GuardianLinkView`).
+///
+/// Everything but `contact` is the office's view; the caller narrows it for its role with
+/// `domain::policy` (a teacher sees name, relationship and priority only; a finance officer sees
+/// payers and `is_payer` and `can_see_charges` only).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuardianLinkView {
+    pub link_id: Uuid,
+    pub guardian_id: Uuid,
+    pub person_id: Uuid,
+    pub name_ar: Option<String>,
+    pub name_latin: Option<String>,
+    pub relationship: String,
+    pub priority: i16,
+    pub receives_attendance: bool,
+    pub can_see_charges: bool,
+    pub is_payer: bool,
+    pub starts_on: NaiveDate,
+    pub contact: Option<GuardianContact>,
+}
+
+/// The guardians linked to a student on `on`, in priority order (ties by link start, then id).
+///
+/// The contact comes from `app.reveal_contact_number` and the grant held by the request context,
+/// so it is absent for a caller without `contact_visibility` whatever the caller passes. Whether
+/// the caller may see this student at all (a teacher's reach) is for the calling code: this reads
+/// by student id.
+pub async fn guardians_of(tx: &impl GenericClient, student_id: Uuid, on: NaiveDate) -> Result<Vec<GuardianLinkView>> {
+    let sql = format!(
+        "SELECT l.id, g.id, g.person_id, p.name_ar, p.name_latin, l.relationship::text, l.priority, \
+                l.receives_attendance, l.can_see_charges, l.is_payer, l.starts_on, \
+                c.may_contact, p.email::text, g.contact_language::text, \
+                n.contact_number_id, n.number_e164, n.verified_at \
+           FROM public.guardian_links l \
+           JOIN public.guardians g ON g.school_id = l.school_id AND g.id = l.guardian_id \
+           JOIN public.persons p ON p.school_id = g.school_id AND p.id = g.person_id \
+          CROSS JOIN LATERAL (SELECT \
+                (SELECT app.current_actor_kind()) = 'user' \
+                AND (SELECT app.current_actor_role()) NOT IN ('student', 'guardian') \
+                AND 'contact_visibility' = ANY (coalesce((SELECT app.current_permissions()), ARRAY[]::text[])) \
+                AS may_contact) c \
+           LEFT JOIN LATERAL app.reveal_contact_number(g.person_id, $2) n ON true \
+          WHERE l.school_id = (SELECT app.current_school_id()) AND l.student_id = $1 AND {} \
+          ORDER BY l.priority, l.starts_on, l.id",
+        current_on!("$2")
+    );
+    let rows = tx.query_typed(&sql, &[(&student_id, Type::UUID), (&on, Type::DATE)]).await?;
+    rows.iter()
+        .map(|r| {
+            let may_contact: Option<bool> = r.try_get(11)?;
+            let contact = if may_contact == Some(true) {
+                let number_id: Option<Uuid> = r.try_get(14)?;
+                let number = match number_id {
+                    Some(contact_number_id) => Some(RevealedNumber {
+                        contact_number_id,
+                        number_e164: r.try_get(15)?,
+                        verified_at: r.try_get(16)?,
+                    }),
+                    None => None,
+                };
+                Some(GuardianContact { number, email: r.try_get(12)?, language: r.try_get(13)? })
+            } else {
+                None
+            };
+            Ok(GuardianLinkView {
+                link_id: r.try_get(0)?,
+                guardian_id: r.try_get(1)?,
+                person_id: r.try_get(2)?,
+                name_ar: r.try_get(3)?,
+                name_latin: r.try_get(4)?,
+                relationship: r.try_get(5)?,
+                priority: r.try_get(6)?,
+                receives_attendance: r.try_get(7)?,
+                can_see_charges: r.try_get(8)?,
+                is_payer: r.try_get(9)?,
+                starts_on: r.try_get(10)?,
+                contact,
+            })
+        })
+        .collect()
+}
+
+/// The persons accountable for a student's charges on `on`: the guardians whose current link has
+/// `is_payer`, in priority order. 006 derives the payer of a charge with this, at the charge date.
+pub async fn payers_of(tx: &impl GenericClient, student_id: Uuid, on: NaiveDate) -> Result<Vec<Uuid>> {
+    let sql = format!(
+        "SELECT g.person_id \
+           FROM public.guardian_links l \
+           JOIN public.guardians g ON g.school_id = l.school_id AND g.id = l.guardian_id \
+          WHERE l.school_id = (SELECT app.current_school_id()) AND l.student_id = $1 AND l.is_payer AND {} \
+          ORDER BY l.priority, l.starts_on, l.id",
+        current_on!("$2")
+    );
+    let rows = tx.query_typed(&sql, &[(&student_id, Type::UUID), (&on, Type::DATE)]).await?;
+    let mut people: Vec<Uuid> = Vec::with_capacity(rows.len());
+    for row in &rows {
+        let person: Uuid = row.try_get(0)?;
+        if !people.contains(&person) {
+            people.push(person);
+        }
+    }
+    Ok(people)
+}

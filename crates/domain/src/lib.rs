@@ -1,10 +1,16 @@
 //! Pure business rules for Manbitna. No I/O: builds for native and `wasm32-unknown-unknown`.
 //!
-//! Feature 001 provides roles, permissions and the access policy. Date ranges across the project
-//! are half-open `[starts_on, ends_on)`.
+//! Feature 001 provides roles, permissions and the access policy. Feature 002 adds the student
+//! and family rules ([`students`]), phone numbers ([`phone`]), the spreadsheet import rules
+//! ([`import`]) and the ports to other features ([`ports`]). Date ranges across the project are
+//! half-open `[starts_on, ends_on)`.
 
+pub mod import;
+pub mod phone;
 pub mod policy;
+pub mod ports;
 pub mod roles;
+pub mod students;
 
 pub use policy::{
     Action, Actor, Decision, DenyAll, DenyReason, Member, Operator, RelationshipCheck,
