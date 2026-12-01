@@ -7,6 +7,8 @@
 //! | Each font | 100 KB | the `.woff2` file in `static/fonts/` (already compressed, so raw size) |
 //! | Icon sprite | 15 KB gzip | `static/icons.svg` |
 //! | Page JS | 30 KB gzip | per `/design` page, the scripts that page references |
+//! | Product page JS | 30 KB gzip | per product page that loads islands (`PRODUCT_PAGES`): the base layout's scripts, the app layout's and the page's own |
+//! | Timetable grid island | 4 KB gzip | `static/js/timetable-grid.js` on its own (feature 003 research R10) |
 //!
 //! The `/design`-only stylesheets (`design*.css`) are reported but not budgeted: product pages
 //! never load them. KB means 1024 bytes. Gzip uses level 6, the level a CDN typically serves, so
@@ -32,6 +34,9 @@ pub const CSS_GZIP_MAX: u64 = 25 * KB;
 pub const FONT_MAX: u64 = 100 * KB;
 pub const SPRITE_GZIP_MAX: u64 = 15 * KB;
 pub const PAGE_JS_GZIP_MAX: u64 = 30 * KB;
+/// The week-grid island of the timetable editor (feature 003 research R10).
+pub const GRID_ISLAND_GZIP_MAX: u64 = 4 * KB;
+pub const GRID_ISLAND: &str = "static/js/timetable-grid.js";
 
 /// The stylesheets every product page loads (the base layout links them in this order).
 pub const PRODUCT_CSS: [&str; 4] = [
@@ -44,6 +49,10 @@ pub const FONT_DIR: &str = "static/fonts";
 pub const SPRITE: &str = "static/icons.svg";
 pub const PAGES_DIR: &str = "crates/app/templates/design";
 pub const BASE_LAYOUT: &str = "crates/app/templates/layouts/base.html";
+/// The signed-in shell, which every product page extends: its scripts are part of every product page.
+pub const APP_LAYOUT: &str = "crates/app/templates/layouts/app.html";
+/// Product pages whose JavaScript is budgeted because they load an island (route label, template).
+pub const PRODUCT_PAGES: [(&str, &str); 1] = [("/s/{slug}/{role}/office/timetables/{id} (the editor)", "crates/app/templates/office/timetable_editor.html")];
 
 /// One measured figure against its limit.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -311,6 +320,47 @@ pub fn measure(root: &Path) -> Result<Report, String> {
             note: if names.is_empty() { "no script".into() } else { names.join(", ") },
         });
     }
+
+    // Product pages that load an island: the base layout, the app layout and the page's own scripts.
+    let app_html = read(root, APP_LAYOUT).map(|b| String::from_utf8_lossy(&b).into_owned())?;
+    let (app_srcs, app_inline) = scripts_of(&app_html);
+    for (route, rel) in PRODUCT_PAGES {
+        let html = read(root, rel).map(|b| String::from_utf8_lossy(&b).into_owned())?;
+        let (mut srcs, mut inline) = scripts_of(&html);
+        srcs.splice(0..0, app_srcs.clone());
+        inline.splice(0..0, app_inline.clone());
+        srcs.splice(0..0, base_srcs.clone());
+        inline.splice(0..0, base_inline.clone());
+        let mut bytes = 0;
+        let mut names = Vec::new();
+        for src in &srcs {
+            let path = script_path(src)?;
+            let g = gzip_len(&read(root, &path)?)?;
+            bytes += g;
+            names.push(format!("{} {}", path.rsplit('/').next().unwrap_or(&path), kb(g)));
+        }
+        for body in &inline {
+            let g = gzip_len(body.as_bytes())?;
+            bytes += g;
+            names.push(format!("inline {}", kb(g)));
+        }
+        lines.push(Line {
+            group: "Page JS (product pages that load an island)",
+            name: route.to_string(),
+            bytes,
+            limit: Some(PAGE_JS_GZIP_MAX),
+            how: "gzip",
+            note: names.join(", "),
+        });
+    }
+    lines.push(Line {
+        group: "Page JS (product pages that load an island)",
+        name: format!("{GRID_ISLAND} (the island alone)"),
+        bytes: gzip_len(&read(root, GRID_ISLAND)?)?,
+        limit: Some(GRID_ISLAND_GZIP_MAX),
+        how: "gzip",
+        note: String::new(),
+    });
     Ok(Report { lines })
 }
 

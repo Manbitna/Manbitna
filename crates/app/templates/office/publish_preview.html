@@ -1,0 +1,76 @@
+{% extends "layouts/app.html" %}
+{# The publish preview (feature 003 US4 T085; web-routes.md "Timetable"; FR-013; research R9): who is affected
+   if this draft is published, computed through `app.desired_sessions` in a savepoint that is rolled back, so
+   the office sees exactly what the publish does. The slot changes before and after (#31 as rows with a status
+   chip #24), the teachers and groups concerned, the counts of students and guardians, the session counts, the
+   one-off changes that stay or would be dropped (a checkbox confirms dropping them), the blocking items and the
+   warnings (#33). Publishing is offered only when nothing blocks. The hidden `replaces_id` carries the version
+   this preview replaced, so a change since the preview is refused as stale. #}
+{% import "components/actions.html" as actions %}
+{% import "components/choices.html" as choices %}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
+
+<section class="stack" aria-labelledby="pv-facts-h" data-testid="pv-facts">
+  <h2 class="t-heading" id="pv-facts-h">{{ tr.t("timetable-preview-affected") }}</h2>
+  {{ content::details(facts) }}
+</section>
+
+{% if !blocking.is_empty() %}
+<section class="stack" aria-labelledby="pv-blocking-h" data-testid="pv-blocking">
+  <h2 class="t-heading" id="pv-blocking-h">{{ tr.t("timetable-blocking-title") }}</h2>
+  {{ fb::banner("error", tr.t("timetable-blocking-help")) }}
+  <ul class="tt-warnings">{% for b in blocking %}<li>{{ b }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% if !warnings.is_empty() %}
+<section class="stack" aria-labelledby="pv-warnings-h" data-testid="pv-warnings">
+  <h2 class="t-heading" id="pv-warnings-h">{{ tr.t("timetable-warnings-title") }}</h2>
+  {{ fb::banner("warning", tr.t("timetable-warnings-help")) }}
+  <ul class="tt-warnings">{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+
+<section class="stack" aria-labelledby="pv-changes-h" data-testid="pv-changes">
+  <h2 class="t-heading" id="pv-changes-h">{{ tr.t("timetable-preview-changes") }}</h2>
+  {% if changes.is_empty() %}<p class="t-body">{{ tr.t("timetable-preview-no-changes") }}</p>{% endif %}
+  <ul class="sched-rows">
+    {% for c in changes %}
+    <li class="sched-row" data-testid="pv-change">
+      <div class="sched-row-main">
+        <span class="row-primary">{{ c.group }}</span>
+        {% if !c.before.is_empty() %}<span class="row-secondary">{{ tr.t("timetable-preview-before") }}: <span class="sched-range">{{ c.before }}</span></span>{% endif %}
+        {% if !c.after.is_empty() %}<span class="row-secondary">{{ tr.t("timetable-preview-after") }}: <span class="sched-range">{{ c.after }}</span></span>{% endif %}
+      </div>
+      {{ content::status(c.kind_chip, c.kind_label) }}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section class="stack" aria-labelledby="pv-people-h" data-testid="pv-people">
+  <h2 class="t-heading" id="pv-people-h">{{ tr.t("timetable-preview-people") }}</h2>
+  <p class="t-small">{{ tr.t("timetable-preview-teachers") }}: <span data-testid="pv-teachers">{% for t in teachers %}{% if !loop.first %}، {% endif %}{{ t }}{% endfor %}</span></p>
+  <p class="t-small">{{ tr.t("timetable-preview-groups") }}: <span data-testid="pv-groups">{% for g in groups %}{% if !loop.first %}، {% endif %}{{ g }}{% endfor %}</span></p>
+</section>
+
+<section class="stack" aria-labelledby="pv-sessions-h" data-testid="pv-sessions">
+  <h2 class="t-heading" id="pv-sessions-h">{{ tr.t("timetable-preview-sessions") }}</h2>
+  {{ content::details(sessions) }}
+  {% if !one_offs.is_empty() %}{{ fb::banner("info", one_offs) }}{% endif %}
+</section>
+
+{% if can_publish %}
+<section class="stack" data-testid="pv-publish">
+  <form method="post" action="{{ publish_action }}" class="stack">
+    <input type="hidden" name="replaces_id" value="{{ replaces_id }}">
+    {% if needs_confirm %}{% call choices::checkbox("confirm_withdrawn_one_offs", tr.t("timetable-preview-confirm-one-offs"), false, false, false, "", "1") %}{% endcall %}{% endif %}
+    {% call actions::button(tr.t("timetable-publish"), "primary", "submit") %}{% endcall %}
+  </form>
+</section>
+{% endif %}
+{% endblock %}

@@ -6,16 +6,20 @@ version = 4
 name = "access-tests"
 version = "0.1.0"
 dependencies = [
+ "app",
+ "axum",
  "chrono",
  "db",
  "design",
  "domain",
+ "http-body-util",
  "migrate",
  "seed",
  "serde_json",
  "sha2 0.10.9",
  "tokio",
  "tokio-postgres",
+ "tower",
  "uuid",
 ]
 

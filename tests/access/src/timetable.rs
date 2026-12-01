@@ -9,6 +9,7 @@ use seed::ids;
 use seed::scheduling::calendar::ids as cal;
 use tokio_postgres::Client;
 use uuid::Uuid;
+// (The helpers of the timetable story are below `seed_both_schools`.)
 
 use crate::new_id;
 
@@ -109,4 +110,75 @@ async fn seed_school(owner: &Client, school: Uuid, created_by: Uuid, person: Uui
         owner.execute(sql, &params).await.unwrap_or_else(|e| panic!("seeding `{sql}`: {e}"));
     }
     r
+}
+
+// ---------------------------------------------------------------------------------------------
+// Helpers of the timetable story (feature 003 US4): drafting and publishing through the repository, as
+// the web pages and the API do, and running generation windows the way the queue consumer does.
+
+use chrono::{Datelike, Days, NaiveDate, NaiveTime};
+use db::context::Request;
+use db::timetable::preview::PublishInput;
+use db::timetable::publish::Published;
+use db::timetable::slots::{NewSlot, Saved};
+use db::timetable::versions::{NewTimetable, TimetableRow};
+use domain::timetable::Kind;
+
+/// `HH:MM` as a time.
+pub fn t(text: &str) -> NaiveTime {
+    NaiveTime::parse_from_str(text, "%H:%M").expect("a time")
+}
+
+/// The first date on or after `from` that falls on the ISO weekday.
+pub fn on_or_after(from: NaiveDate, iso_weekday: i16) -> NaiveDate {
+    let mut day = from;
+    while day.weekday().number_from_monday() as i16 != iso_weekday {
+        day = day.checked_add_days(Days::new(1)).unwrap();
+    }
+    day
+}
+
+/// A slot to add, with fresh ids.
+pub fn new_slot(timetable: Uuid, group: Uuid, weekday: i16, start: &str, end: &str, teacher: Option<Uuid>, room: Option<Uuid>) -> NewSlot {
+    NewSlot { id: new_id(), slot_key: new_id(), timetable_id: timetable, group_id: group, weekday, start_time: t(start), end_time: t(end), teacher_id: teacher, room_id: room }
+}
+
+/// Adds a slot, panicking on a refusal.
+pub async fn add_slot(req: &Request<'_>, today: NaiveDate, slot: NewSlot) -> Saved {
+    db::timetable::slots::create(req, today, &slot).await.unwrap_or_else(|e| panic!("add slot: {e:?}"))
+}
+
+/// A blank or cloned draft of `kind` from `from` (and to, for a special one).
+pub async fn draft(req: &Request<'_>, today: NaiveDate, kind: Kind, label: &str, from: NaiveDate, to: Option<NaiveDate>, clone_from: Option<Uuid>) -> TimetableRow {
+    let new = NewTimetable { id: new_id(), kind, label: label.to_string(), effective_from: from, effective_to: to, clone_from };
+    db::timetable::versions::create(req, today, &new).await.unwrap_or_else(|e| panic!("create draft: {e:?}"))
+}
+
+/// Publishes a draft in the request's transaction, panicking on a refusal.
+pub async fn publish(req: &Request<'_>, id: Uuid, today: NaiveDate) -> Published {
+    db::timetable::publish::publish(req, id, new_id(), today, &PublishInput::default()).await.unwrap_or_else(|e| panic!("publish: {e:?}"))
+}
+
+/// Runs every window of `[from, to)` the way the queue consumer does, as system jobs of the school, one
+/// transaction per window. Returns the counts added up.
+pub async fn run_windows(db: &crate::TestDb, school: Uuid, from: NaiveDate, to: NaiveDate) -> db::timetable::reconcile::Counts {
+    let mut app = db.app().await;
+    let mut total = db::timetable::reconcile::Counts::default();
+    for (a, b) in domain::timetable::windows(from, to) {
+        let job = db::context::begin_job(&mut app, school, new_id()).await.expect("begin_job");
+        total += db::timetable::reconcile::reconcile_window(&job.tx, a, b).await.expect("reconcile");
+        job.commit().await.expect("commit");
+    }
+    total
+}
+
+/// The sessions of a school as `(date, group, start, status)`, as the owner reads them.
+pub async fn sessions(owner: &Client, school: Uuid) -> Vec<(NaiveDate, Uuid, NaiveTime, String)> {
+    owner
+        .query("SELECT session_date, group_id, start_time, status::text FROM sessions WHERE school_id = $1 ORDER BY session_date, start_time, group_id, id", &[&school])
+        .await
+        .unwrap()
+        .iter()
+        .map(|r| (r.get(0), r.get(1), r.get(2), r.get(3)))
+        .collect()
 }

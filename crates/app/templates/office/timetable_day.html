@@ -1,0 +1,33 @@
+{# One day of a timetable as list rows (feature 003 US4 T085; web-routes.md "The editor, in detail"): the body
+   of the editor without JavaScript and on a phone, and the htmx fragment a day tab or a slot action swaps in
+   (`#day-panel`). Each slot is a row (#22) in time order: the time (a left-to-right isolate), the group, the
+   teacher and the room, and a word for each warning (never colour alone). A draft's rows have "تعديل" and
+   remove forms; a version that is not a draft has none. Variables: `tr` and `day`. #}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+<div class="stack" data-testid="tt-day" data-day-name="{{ day.name }}">
+  <h3 class="t-heading">{{ day.name }}</h3>
+  {% if day.rows.is_empty() %}{{ fb::empty(tr.t("sched-empty-slots"), "", "", "", "book-open") }}{% endif %}
+  <div>
+    {% for r in day.rows %}
+    <div class="tt-slot" data-testid="tt-slot"{% if r.selected %} data-selected{% endif %}>
+      <bdi class="tt-time t-body">{{ r.time }}</bdi>
+      <div class="tt-slot-main">
+        <span class="row-primary">{{ r.title }}</span>
+        {% if !r.sub.is_empty() %}<span class="row-secondary">{{ r.sub }}</span>{% endif %}
+        {% if !r.marks.is_empty() %}<span class="tt-flags">{% for m in r.marks %}<span class="wg-mark">{% call actions::sym("clock", "sm") %}{% endcall %}<span>{{ m }}</span></span>{% endfor %}</span>{% endif %}
+      </div>
+      {% if day.can_edit %}
+      <div class="tt-actions">
+        <a class="btn" data-variant="secondary" href="{{ r.edit_href }}"><span class="btn-label">{{ tr.t("action-edit") }}</span></a>
+        <form method="post" action="{{ r.remove_action }}">
+          <input type="hidden" name="revision" value="{{ r.revision }}">
+          {% call actions::button(tr.t("timetable-slot-remove"), "secondary", "submit") %}{% endcall %}
+        </form>
+      </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% if day.can_edit %}<p><a class="btn" data-variant="primary" href="{{ day.add_href }}" data-call-open="slot-sheet"><span class="btn-label">{{ tr.t("timetable-slot-add") }}</span></a></p>{% endif %}
+</div>

@@ -1,0 +1,1327 @@
+//! The weekly timetable, web (feature 003 US4 T085; contracts/web-routes.md "Timetable"; FR-011 to FR-014).
+//!
+//! `GET …/office/timetables` lists the versions (the current regular timetable, the draft, the special ones,
+//! the history) and creates a draft, blank or cloned, regular or special. `…/timetables/{id}` is the **editor**:
+//! a day-by-day list (tabs for the days from the school's first teaching day, each slot a row, a sheet with the
+//! slot form) that works without JavaScript and on a phone, and the week grid (`ui::week_grid`) that the island
+//! `static/js/timetable-grid.js` turns into a drag-and-resize editor on a wide screen. A clash answers on the
+//! form, naming what is booked; a teacher with no assignment offers "assign this teacher and continue". The
+//! preview (`…/publish`) says who is affected; publishing shows the generation progress, which is polled every 5
+//! seconds until the last 14-day window is done (`…/publications/{id}`).
+//!
+//! Drafts are the office's: a teacher, a student and a guardian get the 403 page on every route here. Every
+//! write calls `crate::timetable`, which the JSON API calls too. No page shows a phone number or a pay field.
+
+use std::collections::{BTreeMap, HashMap};
+
+use askama::Template;
+use axum::body::Bytes;
+use axum::extract::{Path, Query, State};
+use axum::http::{HeaderMap, HeaderValue, StatusCode};
+use axum::response::Response;
+use axum::routing::{get, post};
+use axum::{Extension, Router};
+use db::context::{Actor, Request};
+use db::timetable::preview::Plan;
+use db::timetable::publish::PublicationRow;
+use db::timetable::slots::SlotRow;
+use db::timetable::versions::TimetableRow;
+use domain::Action;
+use domain::calendar::{exclusive_end, inclusive_end};
+use domain::timetable::{Blocking, BlockingCode, ChangeKind, Clash, WarningCode};
+use i18n::{Args, Translator};
+use uuid::Uuid;
+
+use crate::Config;
+use crate::auth::{Auth, Target};
+use crate::calendar::Refused;
+use crate::forms::Form;
+use crate::http::{Db, Problem, ProblemCode, uuid_v7};
+use crate::jobs::TimetableQueue;
+use crate::layout::Layout;
+use crate::page::{Shell, may};
+use crate::render::SchoolFormat;
+use crate::timetable::{self as service, CreateForm, Editor, Failed, LoadError, PublishForm, SlotChangeForm, SlotForm, UpdateForm};
+use crate::ui::{Detail as Fact, GridDay, GridSlot, GridTick, HeaderAction, Tab, WeekGrid, grid_hours};
+use crate::ui_forms::{Choice, DateCfg};
+use crate::web::office::staff::{FormView, Typed};
+use crate::web::students::common::{allow, chrome, date_cfg, home_path};
+use crate::web::{no_store, render, see_other};
+
+pub fn routes() -> Router<Config> {
+    let o = "/s/{slug}/{role}/office";
+    Router::new()
+        .route(&format!("{o}/timetables"), get(list).post(create))
+        .route(&format!("{o}/timetables/{{id}}"), get(editor).post(update))
+        .route(&format!("{o}/timetables/{{id}}/day/{{weekday}}"), get(day_fragment))
+        .route(&format!("{o}/timetables/{{id}}/slots"), post(add_slot))
+        .route(&format!("{o}/timetable-slots/{{slotId}}"), post(change_slot))
+        .route(&format!("{o}/timetable-slots/{{slotId}}/remove"), post(remove_slot))
+        .route(&format!("{o}/timetables/{{id}}/discard"), post(discard))
+        .route(&format!("{o}/timetables/{{id}}/publish"), get(preview).post(publish))
+        .route(&format!("{o}/timetables/{{id}}/withdraw"), post(withdraw))
+        .route(&format!("{o}/publications"), get(publications))
+        .route(&format!("{o}/publications/{{id}}"), get(publication))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Paths and helpers
+
+fn office_root(actor: &Actor) -> String {
+    format!("/s/{}/{}/office", actor.school.slug, actor.role.as_str())
+}
+
+fn base_of(auth: &Auth) -> String {
+    match &auth.target {
+        Target::Role { slug, role } => format!("/s/{slug}/{}/office", role.as_str()),
+        Target::Membership(_) => String::new(),
+    }
+}
+
+fn list_path(actor: &Actor) -> String {
+    format!("{}/timetables", office_root(actor))
+}
+
+fn tt_path(actor: &Actor, id: Uuid) -> String {
+    format!("{}/{id}", list_path(actor))
+}
+
+fn id_of(params: &HashMap<String, String>, key: &str, auth: &Auth) -> Result<Uuid, Problem> {
+    params.get(key).and_then(|p| Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))
+}
+
+macro_rules! begin {
+    ($auth:ident, $db:ident, $conn:ident, $req:ident, $action:expr) => {
+        let mut $conn = $db.lease().await.map_err(|e| $auth.internal(e))?;
+        let $req = $auth.begin(&mut $conn).await?;
+        allow(&$auth, &$req.actor, $action)?;
+    };
+}
+
+fn db_problem(auth: &Auth) -> impl Fn(db::Error) -> Problem + '_ {
+    move |e| auth.internal(e)
+}
+
+fn load_problem(e: LoadError, auth: &Auth) -> Problem {
+    match e {
+        LoadError::NotFound => auth.problem(ProblemCode::NotFound),
+        LoadError::Db(e) => auth.internal(e),
+    }
+}
+
+fn is_fragment(headers: &HeaderMap) -> bool {
+    headers.contains_key("hx-request")
+}
+
+/// `08:00` to `8:00` in the school's digits, isolated by the template.
+fn clock(fmt: &SchoolFormat, t: chrono::NaiveTime) -> String {
+    fmt.digits(&domain::timetable::format_time(t))
+}
+
+fn span(fmt: &SchoolFormat, s: chrono::NaiveTime, e: chrono::NaiveTime) -> String {
+    format!("{}–{}", clock(fmt, s), clock(fmt, e))
+}
+
+fn minutes(t: chrono::NaiveTime) -> u32 {
+    use chrono::Timelike;
+    t.hour() * 60 + t.minute()
+}
+
+fn dates_text(tr: Translator, fmt: &SchoolFormat, t: &TimetableRow) -> String {
+    match t.effective_to {
+        None => tr.t_args("timetable-dates-open", &Args::new().str("from", fmt.date(t.effective_from))),
+        Some(to) => tr.t_args("timetable-dates-range", &Args::new().str("from", fmt.date(t.effective_from)).str("to", fmt.date(inclusive_end(to)))),
+    }
+}
+
+fn kind_text(tr: Translator, kind: &str) -> String {
+    tr.t(&format!("timetable-kind-{kind}"))
+}
+
+fn status_chip(tr: Translator, status: &str) -> (&'static str, String) {
+    let kind = match status {
+        "published" => "present",
+        "draft" => "late",
+        _ => "neutral",
+    };
+    (kind, tr.t(&format!("timetable-status-{status}")))
+}
+
+fn notice_text(tr: Translator, query: &HashMap<String, String>) -> Option<String> {
+    let key = match query.get("notice").map(String::as_str)? {
+        "created" => "timetable-notice-created",
+        "saved" => "timetable-notice-saved",
+        "discarded" => "timetable-notice-discarded",
+        "slot-added" => "timetable-notice-slot-added",
+        "slot-saved" => "timetable-notice-slot-saved",
+        "slot-removed" => "timetable-notice-slot-removed",
+        "published" => "timetable-notice-published",
+        "withdrawn" => "timetable-notice-withdrawn",
+        _ => return None,
+    };
+    Some(tr.t(key))
+}
+
+/// What a refused request brings back to a page.
+#[derive(Default)]
+struct View {
+    notice: Option<String>,
+    problem: Option<String>,
+    typed: Option<Typed>,
+    /// What a refused slot clashes with, one line each.
+    clashes: Vec<String>,
+    /// A teacher with no assignment: offer "assign this teacher and continue".
+    offer_assign: bool,
+    /// A slot to change, or the sheet to open for a refused add.
+    sheet_open: bool,
+}
+
+/// The weekday's name and a time, for a line about a slot.
+fn day_name(tr: Translator, weekday: i16) -> String {
+    tr.t(&format!("weekday-{weekday}"))
+}
+
+fn clash_line(tr: Translator, fmt: &SchoolFormat, c: &Clash) -> String {
+    tr.t_args(
+        &format!("timetable-clash-{}", c.resource.as_str()),
+        &Args::new()
+            .str("name", c.resource_name.clone())
+            .str("group", c.group_label.clone())
+            .str("day", day_name(tr, c.weekday))
+            .str("time", span(fmt, c.start, c.end)),
+    )
+}
+
+fn blocking_line(tr: Translator, fmt: &SchoolFormat, b: &Blocking) -> String {
+    if let Some(c) = &b.clash {
+        return clash_line(tr, fmt, c);
+    }
+    let code = match b.code {
+        BlockingCode::TeacherNotAssigned => "teacher_not_assigned",
+        BlockingCode::TeacherInactive => "teacher_inactive",
+        BlockingCode::SlotClash => "slot_clash",
+    };
+    tr.t_args(
+        &format!("timetable-blocking-{code}"),
+        &Args::new()
+            .str("teacher", b.teacher_name.clone().unwrap_or_default())
+            .str("group", b.group_label.clone())
+            .str("day", day_name(tr, b.weekday))
+            .str("time", span(fmt, b.start, b.end)),
+    )
+}
+
+// ---------------------------------------------------------------------------------------------
+// The list
+
+pub struct VersionView {
+    pub label: String,
+    pub href: String,
+    pub kind: String,
+    pub dates: String,
+    pub count: String,
+    pub chip_kind: &'static str,
+    pub chip_label: String,
+}
+
+fn version_view(tr: Translator, fmt: &SchoolFormat, actor: &Actor, t: &TimetableRow) -> VersionView {
+    let (chip_kind, chip_label) = status_chip(tr, &t.status);
+    VersionView {
+        label: t.label.clone(),
+        href: tt_path(actor, t.id),
+        kind: kind_text(tr, &t.kind),
+        dates: dates_text(tr, fmt, t),
+        count: tr.t_args("timetable-slot-count", &Args::new().num("count", t.slot_count)),
+        chip_kind,
+        chip_label,
+    }
+}
+
+#[derive(Template)]
+#[template(path = "office/timetables.html")]
+#[allow(dead_code)]
+struct ListPage {
+    layout: Layout,
+    tr: Translator,
+    shell: Shell,
+    title: String,
+    no_actions: Vec<HeaderAction>,
+    back_href: String,
+    notice: Option<String>,
+    problem: Option<String>,
+    date_cfg: DateCfg,
+    current: Vec<VersionView>,
+    drafts: Vec<VersionView>,
+    specials: Vec<VersionView>,
+    history: Vec<VersionView>,
+    manage: bool,
+    create: FormView,
+    kinds: Vec<Choice>,
+    sources: Vec<Choice>,
+    publications_href: String,
+}
+
+async fn build_list(req: &Request<'_>, auth: &Auth, view: &View) -> Result<ListPage, Problem> {
+    let actor = &req.actor;
+    let title = crate::page::translator_for_actor(actor).t("timetable-title");
+    let (tr, layout, shell) = chrome(req, auth, &title).await?;
+    let fmt = SchoolFormat::new(&actor.school, tr);
+    let rows = db::timetable::versions::list(&req.tx, None, None).await.map_err(db_problem(auth))?;
+    let (mut current, mut drafts, mut specials, mut history) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    for t in &rows {
+        let v = version_view(tr, &fmt, actor, t);
+        match (t.status.as_str(), t.kind.as_str()) {
+            ("draft", _) => drafts.push(v),
+            ("published", "regular") => current.push(v),
+            ("published", "special") => specials.push(v),
+            ("discarded", _) => {}
+            _ => history.push(v),
+        }
+    }
+    let create = FormView::new(
+        "create",
+        list_path(actor),
+        &[
+            ("kind", "regular".to_string()),
+            ("label", String::new()),
+            ("effective_from", String::new()),
+            ("effective_to", String::new()),
+            ("clone_from_id", String::new()),
+        ],
+    )
+    .overlay(view.typed.as_ref());
+    let kinds = vec![Choice::new("regular", kind_text(tr, "regular")), Choice::new("special", kind_text(tr, "special"))];
+    let mut sources = vec![Choice::new("", tr.t("timetable-source-blank"))];
+    sources.extend(rows.iter().filter(|t| t.status != "discarded").map(|t| Choice::new(t.id.to_string(), format!("{} · {}", t.label, dates_text(tr, &fmt, t)))));
+    Ok(ListPage {
+        layout,
+        tr,
+        shell,
+        title: tr.t("timetable-title"),
+        no_actions: Vec::new(),
+        back_href: home_path(actor),
+        notice: view.notice.clone(),
+        problem: view.problem.clone(),
+        date_cfg: date_cfg(actor, tr),
+        current,
+        drafts,
+        specials,
+        history,
+        manage: may(actor, Action::ManageTimetable),
+        create,
+        kinds,
+        sources,
+        publications_href: format!("{}/publications", office_root(actor)),
+    })
+}
+
+async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req, Action::ViewDraftTimetable);
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let view = View { notice: notice_text(tr, &query), ..View::default() };
+    let page = build_list(&req, &auth, &view).await?;
+    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+}
+
+/// The refusals of this module, as the status, the field messages and a banner.
+struct Shown {
+    status: StatusCode,
+    errors: BTreeMap<String, String>,
+    banner: String,
+    clashes: Vec<String>,
+    offer_assign: bool,
+}
+
+fn show(failed: Failed, tr: Translator, fmt: &SchoolFormat, auth: &Auth) -> Result<Shown, Problem> {
+    let mut shown = Shown { status: StatusCode::UNPROCESSABLE_ENTITY, errors: BTreeMap::new(), banner: String::new(), clashes: Vec::new(), offer_assign: false };
+    match failed {
+        Failed::Refused(Refused::NotFound) => return Err(auth.problem(ProblemCode::NotFound)),
+        Failed::Refused(Refused::Internal(cause)) => return Err(auth.internal(cause)),
+        Failed::Refused(Refused::Invalid(errors)) => {
+            shown.banner = tr.t("problem-validation-failed");
+            shown.errors = errors.iter().map(|(f, k)| ((*f).to_string(), tr.t(k))).collect();
+        }
+        Failed::Refused(Refused::Code { code, field }) => {
+            shown.status = code.status();
+            shown.banner = tr.t(code.title_key());
+            shown.offer_assign = code == ProblemCode::TeacherNotAssigned;
+            if let Some(field) = field {
+                shown.errors.insert(field.to_string(), tr.t(code.title_key()));
+            }
+        }
+        Failed::Clash(rows) => {
+            shown.status = ProblemCode::SlotClash.status();
+            shown.banner = tr.t(ProblemCode::SlotClash.title_key());
+            shown.clashes = rows.iter().map(|c| clash_line(tr, fmt, c)).collect();
+        }
+        Failed::Blocked(items) => {
+            shown.status = ProblemCode::PublicationBlocked.status();
+            shown.banner = tr.t(ProblemCode::PublicationBlocked.title_key());
+            shown.clashes = items.iter().map(|b| blocking_line(tr, fmt, b)).collect();
+        }
+        Failed::Orphans(n) => {
+            shown.status = ProblemCode::PublicationBlocked.status();
+            shown.banner = tr.t_args("timetable-error-confirm-one-offs", &Args::new().num("count", n));
+        }
+    }
+    Ok(shown)
+}
+
+async fn create(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req, Action::ManageTimetable);
+    let form = Form::parse(&body).scoped("create_");
+    // The form asks for the last covered day of a special timetable; the database stores the day after.
+    let last = form.text("effective_to");
+    let to = match domain::calendar::parse_date(&last) {
+        Ok(day) => exclusive_end(day).to_string(),
+        Err(_) => last.clone(),
+    };
+    let input = CreateForm {
+        kind: form.text("kind"),
+        label: form.text("label"),
+        effective_from: form.text("effective_from"),
+        effective_to: to,
+        clone_from_id: form.text("clone_from_id"),
+    };
+    let id = uuid_v7((config.now_ms)());
+    match service::create(&req, id, &input).await {
+        Ok(_) => {
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            Ok(see_other(&format!("{}/timetables/{id}?notice=created", base_of(&auth))))
+        }
+        Err(failed) => {
+            drop(req);
+            let req = auth.begin(&mut conn).await?;
+            let tr = crate::page::translator_for_actor(&req.actor);
+            let fmt = SchoolFormat::new(&req.actor.school, tr);
+            let shown = show(failed, tr, &fmt, &auth)?;
+            let typed = Typed { key: "create".into(), form, errors: shown.errors };
+            let view = View { problem: Some(shown.banner), typed: Some(typed), ..View::default() };
+            let page = build_list(&req, &auth, &view).await?;
+            Ok(no_store(render(shown.status, &page, &HeaderMap::new())?))
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The editor
+
+pub struct SlotRowView {
+    pub id: String,
+    pub time: String,
+    pub title: String,
+    pub sub: String,
+    pub marks: Vec<String>,
+    pub edit_href: String,
+    pub remove_action: String,
+    pub revision: i32,
+    pub selected: bool,
+}
+
+pub struct DayView {
+    pub name: String,
+    pub rows: Vec<SlotRowView>,
+    pub add_href: String,
+    pub can_edit: bool,
+}
+
+/// The short word a warning puts on a slot (never colour alone).
+fn mark_word(tr: Translator, code: WarningCode) -> String {
+    tr.t(&format!("timetable-mark-{}", code.as_str()))
+}
+
+fn slot_marks(tr: Translator, editor: &Editor, slot: Uuid) -> Vec<String> {
+    editor.check.warnings.iter().filter(|w| w.slot_ids.contains(&slot)).map(|w| mark_word(tr, w.code)).collect()
+}
+
+fn slot_sub(s: &SlotRow) -> String {
+    [s.teacher_name.clone(), s.room_name.clone()].into_iter().flatten().collect::<Vec<_>>().join(" · ")
+}
+
+fn day_view(tr: Translator, fmt: &SchoolFormat, actor: &Actor, editor: &Editor, weekday: i16, selected: Option<Uuid>) -> DayView {
+    let base = office_root(actor);
+    let me = tt_path(actor, editor.row.id);
+    let can_edit = editor.row.status == "draft" && may(actor, Action::ManageTimetable);
+    let rows = editor
+        .slots
+        .iter()
+        .filter(|s| s.weekday == weekday)
+        .map(|s| SlotRowView {
+            id: s.id.to_string(),
+            time: span(fmt, s.start_time, s.end_time),
+            title: s.group_label.clone(),
+            sub: slot_sub(s),
+            marks: slot_marks(tr, editor, s.id),
+            edit_href: format!("{me}?day={weekday}&slot={}#slot-sheet", s.id),
+            remove_action: format!("{base}/timetable-slots/{}/remove", s.id),
+            revision: s.revision,
+            selected: selected == Some(s.id),
+        })
+        .collect();
+    DayView { name: day_name(tr, weekday), rows, add_href: format!("{me}?day={weekday}&new=1#slot-sheet"), can_edit }
+}
+
+fn grid_of(tr: Translator, fmt: &SchoolFormat, actor: &Actor, editor: &Editor, selected: Option<Uuid>, island: bool) -> WeekGrid {
+    let me = tt_path(actor, editor.row.id);
+    let can_edit = editor.row.status == "draft" && may(actor, Action::ManageTimetable);
+    let first = editor.slots.iter().map(|s| minutes(s.start_time)).min();
+    let last = editor.slots.iter().map(|s| minutes(s.end_time)).max();
+    let (from_hour, hours) = grid_hours(first, last);
+    let days = editor
+        .week_order
+        .iter()
+        .map(|d| GridDay {
+            weekday: *d,
+            name: day_name(tr, *d),
+            slots: editor
+                .slots
+                .iter()
+                .filter(|s| s.weekday == *d)
+                .map(|s| {
+                    let marks = slot_marks(tr, editor, s.id);
+                    GridSlot {
+                        id: s.id.to_string(),
+                        href: if can_edit { format!("{me}?day={d}&slot={}#slot-sheet", s.id) } else { String::new() },
+                        weekday: s.weekday,
+                        title: s.group_label.clone(),
+                        sub: slot_sub(s),
+                        time: span(fmt, s.start_time, s.end_time),
+                        start: domain::timetable::format_time(s.start_time),
+                        end: domain::timetable::format_time(s.end_time),
+                        revision: s.revision,
+                        classes: WeekGrid::place(minutes(s.start_time).max(from_hour * 60), minutes(s.end_time)),
+                        flagged: !marks.is_empty(),
+                        marks,
+                        selected: selected == Some(s.id),
+                    }
+                })
+                .collect(),
+        })
+        .collect();
+    let ticks = (from_hour..from_hour + hours)
+        .map(|h| GridTick { label: fmt.digits(&format!("{h:02}:00")), classes: format!("wg-h{h} wg-m0") })
+        .collect();
+    WeekGrid {
+        label: tr.t("timetable-grid-label"),
+        days,
+        ticks,
+        from_hour,
+        hours,
+        island: island && can_edit,
+        post_base: format!("{}/timetable-slots/", office_root(actor)),
+        moved_text: tr.t("timetable-grid-moved"),
+        resized_text: tr.t("timetable-grid-resized"),
+        digits: if actor.school.digit_system == "arab" { "arab" } else { "latn" },
+    }
+}
+
+pub struct SlotSheet {
+    pub form: FormView,
+    pub editing: bool,
+    pub title: String,
+    pub open: bool,
+    pub groups: Vec<Choice>,
+    pub days: Vec<Choice>,
+    pub teachers: Vec<Choice>,
+    pub rooms: Vec<Choice>,
+    pub revision: String,
+    pub clashes: Vec<String>,
+    pub offer_assign: bool,
+}
+
+#[derive(Template)]
+#[template(path = "office/timetable_editor.html")]
+#[allow(dead_code)]
+struct EditorPage {
+    layout: Layout,
+    tr: Translator,
+    shell: Shell,
+    title: String,
+    no_actions: Vec<HeaderAction>,
+    back_href: String,
+    notice: Option<String>,
+    problem: Option<String>,
+    facts: Vec<Fact>,
+    chip_kind: &'static str,
+    chip_label: String,
+    is_draft: bool,
+    is_published: bool,
+    manage: bool,
+    publish: bool,
+    blocking: Vec<String>,
+    warnings: Vec<String>,
+    grid: WeekGrid,
+    tabs: Vec<Tab>,
+    day: DayView,
+    sheet: Option<SlotSheet>,
+    change: FormView,
+    date_cfg: DateCfg,
+    discard_action: String,
+    withdraw_action: String,
+    publish_href: String,
+    history_href: String,
+}
+
+fn choice_groups(tr: Translator, editor: &Editor) -> Vec<Choice> {
+    let mut out = vec![Choice::new("", tr.t("timetable-choose"))];
+    out.extend(editor.groups.iter().map(|g| Choice::new(g.id.to_string(), format!("{} · {}", g.label, g.programme_name))));
+    out
+}
+
+fn choice_teachers(tr: Translator, editor: &Editor) -> Vec<Choice> {
+    let mut out = vec![Choice::new("", tr.t("timetable-none"))];
+    out.extend(editor.teachers.iter().map(|s| Choice::new(s.id.to_string(), s.name())));
+    out
+}
+
+fn choice_rooms(tr: Translator, editor: &Editor) -> Vec<Choice> {
+    let mut out = vec![Choice::new("", tr.t("timetable-none"))];
+    out.extend(editor.rooms.iter().map(|r| Choice::new(r.id.to_string(), r.name.clone())));
+    out
+}
+
+fn choice_days(tr: Translator, editor: &Editor) -> Vec<Choice> {
+    // Every weekday a slot can be on: the tabs' days, plus the rest so a Friday slot is refused by the server
+    // with the reason, not silently impossible to ask for.
+    editor.week_order.iter().map(|d| Choice::new(d.to_string(), day_name(tr, *d))).collect()
+}
+
+async fn build_editor(req: &Request<'_>, auth: &Auth, id: Uuid, query: &HashMap<String, String>, view: &View) -> Result<EditorPage, Problem> {
+    let actor = &req.actor;
+    let editor = service::load_editor(req, id).await.map_err(|e| load_problem(e, auth))?;
+    let (tr, layout, shell) = chrome(req, auth, &editor.row.label).await?;
+    let fmt = SchoolFormat::new(&actor.school, tr);
+    let me = tt_path(actor, id);
+    let is_draft = editor.row.status == "draft";
+    let manage = may(actor, Action::ManageTimetable);
+
+    // The day shown: the one asked, else the first teaching day.
+    let day_asked = query.get("day").and_then(|d| d.parse::<i16>().ok()).filter(|d| editor.week_order.contains(d));
+    let typed = view.typed.as_ref();
+    let typed_day = typed.filter(|t| t.key == "slot").and_then(|t| t.form.text("weekday").parse::<i16>().ok()).filter(|d| editor.week_order.contains(d));
+    let weekday = day_asked.or(typed_day).or_else(|| editor.week_order.first().copied()).unwrap_or(1);
+
+    // A slot to change: `?slot=`, or the one a refused change was for.
+    let slot_id = query.get("slot").and_then(|s| Uuid::parse_str(s).ok());
+    let slot = slot_id.and_then(|sid| editor.slots.iter().find(|s| s.id == sid)).cloned();
+
+    let sheet = (is_draft && manage).then(|| {
+        let editing = slot.is_some();
+        let (action, defaults): (String, Vec<(&str, String)>) = match &slot {
+            Some(s) => (
+                format!("{}/timetable-slots/{}", office_root(actor), s.id),
+                vec![
+                    ("group_id", s.group_id.to_string()),
+                    ("weekday", s.weekday.to_string()),
+                    ("start_time", domain::timetable::format_time(s.start_time)),
+                    ("end_time", domain::timetable::format_time(s.end_time)),
+                    ("teacher_id", s.teacher_id.map(|t| t.to_string()).unwrap_or_default()),
+                    ("room_id", s.room_id.map(|r| r.to_string()).unwrap_or_default()),
+                    ("revision", s.revision.to_string()),
+                ],
+            ),
+            None => (
+                format!("{me}/slots"),
+                vec![
+                    ("group_id", String::new()),
+                    ("weekday", weekday.to_string()),
+                    ("start_time", "08:00".to_string()),
+                    ("end_time", "09:00".to_string()),
+                    ("teacher_id", String::new()),
+                    ("room_id", String::new()),
+                    ("revision", String::new()),
+                ],
+            ),
+        };
+        let form = FormView::new("slot", action, &defaults).overlay(typed);
+        let revision = form.v("revision");
+        SlotSheet {
+            form,
+            editing,
+            title: tr.t(if editing { "timetable-slot-change" } else { "timetable-slot-add" }),
+            open: view.sheet_open || query.get("new").is_some_and(|v| v == "1") || editing,
+            groups: choice_groups(tr, &editor),
+            days: choice_days(tr, &editor),
+            teachers: choice_teachers(tr, &editor),
+            rooms: choice_rooms(tr, &editor),
+            revision,
+            clashes: view.clashes.clone(),
+            offer_assign: view.offer_assign,
+        }
+    });
+
+    let facts = vec![
+        Fact { label: tr.t("timetable-fact-kind"), value: kind_text(tr, &editor.row.kind), ltr: false },
+        Fact { label: tr.t("timetable-fact-dates"), value: dates_text(tr, &fmt, &editor.row), ltr: false },
+        Fact { label: tr.t("timetable-fact-slots"), value: fmt.digits(&editor.row.slot_count.to_string()), ltr: false },
+    ];
+    let (chip_kind, chip_label) = status_chip(tr, &editor.row.status);
+    let tabs = editor
+        .week_order
+        .iter()
+        .map(|d| Tab { label: day_name(tr, *d), href: format!("{me}?day={d}"), selected: *d == weekday, badge: String::new() })
+        .collect();
+    let blocking = editor.check.blocking.iter().map(|b| blocking_line(tr, &fmt, b)).collect();
+    let warnings = editor.check.warnings.iter().map(|w| crate::api::timetable::warning_text(w, tr)).collect();
+    let selected = slot.as_ref().map(|s| s.id);
+    let change = FormView::new(
+        "change",
+        me.clone(),
+        &[
+            ("label", editor.row.label.clone()),
+            ("effective_from", editor.row.effective_from.to_string()),
+            ("effective_to", editor.row.effective_to.map(|d| inclusive_end(d).to_string()).unwrap_or_default()),
+        ],
+    )
+    .overlay(typed);
+    Ok(EditorPage {
+        layout,
+        tr,
+        shell,
+        title: editor.row.label.clone(),
+        no_actions: Vec::new(),
+        back_href: list_path(actor),
+        notice: view.notice.clone(),
+        problem: view.problem.clone(),
+        facts,
+        chip_kind,
+        chip_label,
+        is_draft,
+        is_published: editor.row.status == "published",
+        manage,
+        publish: may(actor, Action::PublishTimetable),
+        blocking,
+        warnings,
+        grid: grid_of(tr, &fmt, actor, &editor, selected, true),
+        tabs,
+        day: day_view(tr, &fmt, actor, &editor, weekday, selected),
+        sheet,
+        change,
+        date_cfg: date_cfg(actor, tr),
+        discard_action: format!("{me}/discard"),
+        withdraw_action: format!("{me}/withdraw"),
+        publish_href: format!("{me}/publish"),
+        history_href: format!("{}/publications", office_root(actor)),
+    })
+}
+
+#[derive(Template)]
+#[template(path = "office/timetable_day.html")]
+#[allow(dead_code)]
+struct DayFragment {
+    tr: Translator,
+    day: DayView,
+}
+
+#[derive(Template)]
+#[template(path = "office/_grid.html")]
+#[allow(dead_code)]
+struct GridFragment {
+    grid: WeekGrid,
+}
+
+async fn editor(
+    auth: Auth,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    headers: HeaderMap,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    let id = id_of(&params, "id", &auth)?;
+    begin!(auth, db, conn, req, Action::ViewDraftTimetable);
+    if is_fragment(&headers) {
+        return day_response(&req, &auth, id, query.get("day").and_then(|d| d.parse().ok())).await;
+    }
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let view = View { notice: notice_text(tr, &query), ..View::default() };
+    let page = build_editor(&req, &auth, id, &query, &view).await?;
+    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+}
+
+async fn day_response(req: &Request<'_>, auth: &Auth, id: Uuid, weekday: Option<i16>) -> Result<Response, Problem> {
+    let editor = service::load_editor(req, id).await.map_err(|e| load_problem(e, auth))?;
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let weekday = weekday.filter(|d| editor.week_order.contains(d)).or_else(|| editor.week_order.first().copied()).unwrap_or(1);
+    let page = DayFragment { tr, day: day_view(tr, &fmt, &req.actor, &editor, weekday, None) };
+    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+}
+
+async fn day_fragment(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+    let id = id_of(&params, "id", &auth)?;
+    begin!(auth, db, conn, req, Action::ViewDraftTimetable);
+    let weekday = params.get("weekday").and_then(|d| d.parse().ok());
+    day_response(&req, &auth, id, weekday).await
+}
+
+/// The editor again with what was refused, in the place the form is.
+async fn refuse_slot(auth: &Auth, conn: &mut crate::http::Lease, id: Uuid, failed: Failed, form: Form, weekday: Option<i16>) -> Result<Response, Problem> {
+    let req = auth.begin(conn).await?;
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let shown = show(failed, tr, &fmt, auth)?;
+    let typed = Typed { key: "slot".into(), form, errors: shown.errors };
+    let view = View { problem: Some(shown.banner), typed: Some(typed), clashes: shown.clashes, offer_assign: shown.offer_assign, sheet_open: true, ..View::default() };
+    let mut query = HashMap::new();
+    if let Some(d) = weekday {
+        query.insert("day".to_string(), d.to_string());
+    }
+    let page = build_editor(&req, auth, id, &query, &view).await?;
+    Ok(no_store(render(shown.status, &page, &HeaderMap::new())?))
+}
+
+async fn add_slot(
+    auth: Auth,
+    State(config): State<Config>,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let id = id_of(&params, "id", &auth)?;
+    begin!(auth, db, conn, req, Action::ManageTimetable);
+    let form = Form::parse(&body).scoped("slot_");
+    let input = SlotForm {
+        group_id: form.text("group_id"),
+        weekday: form.text("weekday"),
+        start_time: form.text("start_time"),
+        end_time: form.text("end_time"),
+        teacher_id: form.text("teacher_id"),
+        room_id: form.text("room_id"),
+        assign_first: form.get("assign_first").is_some(),
+    };
+    match service::add_slot(&req, (config.now_ms)(), id, &input).await {
+        Ok(_) => {
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            Ok(see_other(&format!("{}/timetables/{id}?day={}&notice=slot-added", base_of(&auth), input.weekday)))
+        }
+        Err(failed) => {
+            drop(req);
+            let weekday = input.weekday.parse().ok();
+            refuse_slot(&auth, &mut conn, id, failed, form, weekday).await
+        }
+    }
+}
+
+/// The timetable a slot belongs to, for the page a refusal is shown on.
+async fn timetable_of(req: &Request<'_>, slot: Uuid) -> Option<Uuid> {
+    let rows = req.tx.query_typed("SELECT timetable_id FROM timetable_slots WHERE id = $1", &[(&slot, db::tokio_postgres::types::Type::UUID)]).await.ok()?;
+    rows.first().and_then(|r| r.try_get::<_, Uuid>(0).ok())
+}
+
+/// The toast header of an island gesture: `{"toast":{"message":"…"}}`.
+fn toast(message: &str) -> HeaderValue {
+    // A header is bytes read as Latin-1 by the browser: every non-ASCII character goes out as a \u escape, which
+    // JSON.parse turns back into the Arabic text.
+    let json = serde_json::json!({ "toast": { "message": message } }).to_string();
+    let mut ascii = String::with_capacity(json.len());
+    for c in json.chars() {
+        if c.is_ascii() {
+            ascii.push(c);
+        } else {
+            let mut units = [0u16; 2];
+            for unit in c.encode_utf16(&mut units) {
+                ascii.push_str(&format!("\\u{unit:04x}"));
+            }
+        }
+    }
+    HeaderValue::from_str(&ascii).unwrap_or_else(|_| HeaderValue::from_static("{}"))
+}
+
+async fn change_slot(
+    auth: Auth,
+    State(config): State<Config>,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let slot = id_of(&params, "slotId", &auth)?;
+    begin!(auth, db, conn, req, Action::ManageTimetable);
+    let timetable = timetable_of(&req, slot).await.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let raw = Form::parse(&body);
+    // The sheet posts `slot_`-prefixed fields, the island plain ones (only what a gesture changes).
+    let form = if raw.get("slot_revision").is_some() { raw.scoped("slot_") } else { raw.clone() };
+    let some = |name: &str| form.get(name).map(|v| v.trim().to_string());
+    let input = SlotChangeForm {
+        revision: form.text("revision"),
+        group_id: some("group_id"),
+        weekday: some("weekday"),
+        start_time: some("start_time"),
+        end_time: some("end_time"),
+        teacher_id: some("teacher_id"),
+        room_id: some("room_id"),
+    };
+    match service::change_slot(&req, (config.now_ms)(), slot, &input).await {
+        Ok(saved) => {
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            let day = saved.slot.weekday;
+            if is_fragment(&headers) {
+                let saved = toast_of(&auth, &mut conn, "timetable-notice-slot-saved").await?;
+                return grid_response(&auth, &mut conn, timetable, Some(saved)).await;
+            }
+            Ok(see_other(&format!("{}/timetables/{timetable}?day={day}&notice=slot-saved", base_of(&auth))))
+        }
+        Err(failed) => {
+            drop(req);
+            if is_fragment(&headers) {
+                // A clash or a stale slot: the grid comes back as the database has it, with the reason in a toast.
+                let req = auth.begin(&mut conn).await?;
+                let tr = crate::page::translator_for_actor(&req.actor);
+                let fmt = SchoolFormat::new(&req.actor.school, tr);
+                let shown = show(failed, tr, &fmt, &auth)?;
+                let mut message = shown.banner;
+                if let Some(first) = shown.clashes.first() {
+                    message = format!("{message} {first}");
+                }
+                drop(req);
+                return grid_response(&auth, &mut conn, timetable, Some(toast(&message))).await;
+            }
+            let weekday = input.weekday.as_deref().and_then(|d| d.parse().ok());
+            refuse_change(&auth, &mut conn, timetable, slot, failed, form, weekday).await
+        }
+    }
+}
+
+async fn toast_of(auth: &Auth, conn: &mut crate::http::Lease, key: &str) -> Result<HeaderValue, Problem> {
+    let req = auth.begin(conn).await?;
+    Ok(toast(&crate::page::translator_for_actor(&req.actor).t(key)))
+}
+
+/// The editor for a refused change of a slot: the sheet open on that slot, with the message.
+async fn refuse_change(auth: &Auth, conn: &mut crate::http::Lease, timetable: Uuid, slot: Uuid, failed: Failed, form: Form, weekday: Option<i16>) -> Result<Response, Problem> {
+    let req = auth.begin(conn).await?;
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let shown = show(failed, tr, &fmt, auth)?;
+    let typed = Typed { key: "slot".into(), form, errors: shown.errors };
+    let view = View { problem: Some(shown.banner), typed: Some(typed), clashes: shown.clashes, offer_assign: false, sheet_open: true, ..View::default() };
+    let mut query = HashMap::new();
+    query.insert("slot".to_string(), slot.to_string());
+    if let Some(d) = weekday {
+        query.insert("day".to_string(), d.to_string());
+    }
+    let page = build_editor(&req, auth, timetable, &query, &view).await?;
+    Ok(no_store(render(shown.status, &page, &HeaderMap::new())?))
+}
+
+/// The grid fragment of an island gesture, as the database has it now, with an optional toast.
+async fn grid_response(auth: &Auth, conn: &mut crate::http::Lease, timetable: Uuid, trigger: Option<HeaderValue>) -> Result<Response, Problem> {
+    let req = auth.begin(conn).await?;
+    let editor = service::load_editor(&req, timetable).await.map_err(|e| load_problem(e, auth))?;
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let page = GridFragment { grid: grid_of(tr, &fmt, &req.actor, &editor, None, true) };
+    let mut response = no_store(render(StatusCode::OK, &page, &HeaderMap::new())?);
+    if let Some(value) = trigger {
+        response.headers_mut().insert("hx-trigger", value);
+    }
+    Ok(response)
+}
+
+async fn remove_slot(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
+    let slot = id_of(&params, "slotId", &auth)?;
+    begin!(auth, db, conn, req, Action::ManageTimetable);
+    let timetable = timetable_of(&req, slot).await.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let form = Form::parse(&body);
+    match service::remove_slot(&req, slot, &form.text("revision")).await {
+        Ok(()) => {
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            Ok(see_other(&format!("{}/timetables/{timetable}?notice=slot-removed", base_of(&auth))))
+        }
+        Err(failed) => {
+            drop(req);
+            let req = auth.begin(&mut conn).await?;
+            let tr = crate::page::translator_for_actor(&req.actor);
+            let fmt = SchoolFormat::new(&req.actor.school, tr);
+            let shown = show(failed, tr, &fmt, &auth)?;
+            let view = View { problem: Some(shown.banner), ..View::default() };
+            let page = build_editor(&req, &auth, timetable, &HashMap::new(), &view).await?;
+            Ok(no_store(render(shown.status, &page, &HeaderMap::new())?))
+        }
+    }
+}
+
+async fn update(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
+    let id = id_of(&params, "id", &auth)?;
+    begin!(auth, db, conn, req, Action::ManageTimetable);
+    let form = Form::parse(&body).scoped("change_");
+    let last = form.text("effective_to");
+    let to = match domain::calendar::parse_date(&last) {
+        Ok(day) => Some(exclusive_end(day).to_string()),
+        Err(_) => Some(last.clone()),
+    };
+    let input = UpdateForm { label: Some(form.text("label")), effective_from: Some(form.text("effective_from")), effective_to: to };
+    match service::update(&req, id, &input).await {
+        Ok(_) => {
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            Ok(see_other(&format!("{}/timetables/{id}?notice=saved", base_of(&auth))))
+        }
+        Err(failed) => {
+            drop(req);
+            let req = auth.begin(&mut conn).await?;
+            let tr = crate::page::translator_for_actor(&req.actor);
+            let fmt = SchoolFormat::new(&req.actor.school, tr);
+            let shown = show(failed, tr, &fmt, &auth)?;
+            let typed = Typed { key: "change".into(), form, errors: shown.errors };
+            let view = View { problem: Some(shown.banner), typed: Some(typed), ..View::default() };
+            let page = build_editor(&req, &auth, id, &HashMap::new(), &view).await?;
+            Ok(no_store(render(shown.status, &page, &HeaderMap::new())?))
+        }
+    }
+}
+
+async fn discard(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
+    let id = id_of(&params, "id", &auth)?;
+    begin!(auth, db, conn, req, Action::ManageTimetable);
+    let form = Form::parse(&body);
+    match service::discard(&req, id, Some(&form.text("reason")).filter(|r| !r.is_empty()).map(String::as_str)).await {
+        Ok(_) => {
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            Ok(see_other(&format!("{}/timetables?notice=discarded", base_of(&auth))))
+        }
+        Err(failed) => {
+            drop(req);
+            let req = auth.begin(&mut conn).await?;
+            let tr = crate::page::translator_for_actor(&req.actor);
+            let fmt = SchoolFormat::new(&req.actor.school, tr);
+            let shown = show(failed, tr, &fmt, &auth)?;
+            let view = View { problem: Some(shown.banner), ..View::default() };
+            let page = build_editor(&req, &auth, id, &HashMap::new(), &view).await?;
+            Ok(no_store(render(shown.status, &page, &HeaderMap::new())?))
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The preview, the publish and the withdrawal
+
+pub struct ChangeView {
+    pub kind_chip: &'static str,
+    pub kind_label: String,
+    pub group: String,
+    pub before: String,
+    pub after: String,
+}
+
+#[derive(Template)]
+#[template(path = "office/publish_preview.html")]
+#[allow(dead_code)]
+struct PreviewPage {
+    layout: Layout,
+    tr: Translator,
+    shell: Shell,
+    title: String,
+    no_actions: Vec<HeaderAction>,
+    back_href: String,
+    problem: Option<String>,
+    facts: Vec<Fact>,
+    changes: Vec<ChangeView>,
+    teachers: Vec<String>,
+    groups: Vec<String>,
+    sessions: Vec<Fact>,
+    blocking: Vec<String>,
+    warnings: Vec<String>,
+    one_offs: String,
+    needs_confirm: bool,
+    replaces_id: String,
+    publish_action: String,
+    can_publish: bool,
+}
+
+fn slot_text(tr: Translator, fmt: &SchoolFormat, s: &SlotRow) -> String {
+    let mut text = format!("{} {}", day_name(tr, s.weekday), span(fmt, s.start_time, s.end_time));
+    let sub = slot_sub(s);
+    if !sub.is_empty() {
+        text.push_str(" · ");
+        text.push_str(&sub);
+    }
+    text
+}
+
+async fn build_preview(req: &Request<'_>, auth: &Auth, id: Uuid, plan: &Plan, problem: Option<String>) -> Result<PreviewPage, Problem> {
+    let actor = &req.actor;
+    let title = crate::page::translator_for_actor(actor).t("timetable-preview-title");
+    let (tr, layout, shell) = chrome(req, auth, &title).await?;
+    let fmt = SchoolFormat::new(&actor.school, tr);
+    let n = |v: i64| fmt.digits(&v.to_string());
+    let t = &plan.timetable;
+    let facts = vec![
+        Fact { label: tr.t("timetable-fact-kind"), value: format!("{} · {}", kind_text(tr, &t.kind), t.label), ltr: false },
+        Fact { label: tr.t("timetable-fact-dates"), value: dates_text(tr, &fmt, t), ltr: false },
+        Fact {
+            label: tr.t("timetable-preview-replaces"),
+            value: plan.replaces.as_ref().map_or_else(|| tr.t("timetable-preview-replaces-none"), |r| format!("{} · {}", r.label, dates_text(tr, &fmt, r))),
+            ltr: false,
+        },
+        Fact { label: tr.t("timetable-preview-students"), value: n(plan.students), ltr: false },
+        Fact { label: tr.t("timetable-preview-guardians"), value: n(plan.guardians), ltr: false },
+    ];
+    let changes = plan
+        .changes
+        .iter()
+        .map(|c| ChangeView {
+            kind_chip: match c.kind {
+                ChangeKind::Added => "present",
+                ChangeKind::Removed => "absent",
+                ChangeKind::Changed => "late",
+            },
+            kind_label: tr.t(&format!("timetable-change-{}", c.kind.as_str())),
+            group: c.group_label.clone(),
+            before: c.before.as_ref().map(|s| slot_text(tr, &fmt, s)).unwrap_or_default(),
+            after: c.after.as_ref().map(|s| slot_text(tr, &fmt, s)).unwrap_or_default(),
+        })
+        .collect();
+    let d = &plan.dry;
+    let sessions = vec![
+        Fact { label: tr.t("timetable-preview-create"), value: n(d.counts.created), ltr: false },
+        Fact { label: tr.t("timetable-preview-update"), value: n(d.counts.updated), ltr: false },
+        Fact { label: tr.t("timetable-preview-withdraw"), value: n(d.counts.withdrawn), ltr: false },
+        Fact { label: tr.t("timetable-preview-cancel"), value: n(d.counts.cancelled), ltr: false },
+    ];
+    let one_offs = if d.kept_one_offs > 0 || d.orphaned_one_offs > 0 {
+        tr.t_args("timetable-preview-one-offs", &Args::new().str("kept", n(d.kept_one_offs)).str("orphaned", n(d.orphaned_one_offs)))
+    } else {
+        String::new()
+    };
+    let me = tt_path(actor, id);
+    Ok(PreviewPage {
+        layout,
+        tr,
+        shell,
+        title,
+        no_actions: Vec::new(),
+        back_href: me.clone(),
+        problem,
+        facts,
+        changes,
+        teachers: plan.teachers.iter().map(|x| x.name.clone()).collect(),
+        groups: plan.groups.iter().map(|x| x.name.clone()).collect(),
+        sessions,
+        blocking: plan.check.blocking.iter().map(|b| blocking_line(tr, &fmt, b)).collect(),
+        warnings: plan.check.warnings.iter().map(|w| crate::api::timetable::warning_text(w, tr)).collect(),
+        one_offs,
+        needs_confirm: d.orphaned_one_offs > 0,
+        replaces_id: plan.replaces.as_ref().map(|r| r.id.to_string()).unwrap_or_default(),
+        publish_action: format!("{me}/publish"),
+        can_publish: plan.check.blocking.is_empty() && may(actor, Action::PublishTimetable),
+    })
+}
+
+async fn preview(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+    let id = id_of(&params, "id", &auth)?;
+    begin!(auth, db, conn, req, Action::PublishTimetable);
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    // Computed through app.desired_sessions in a savepoint that is rolled back: nothing is written.
+    match service::preview(&req, id, &PublishForm::default()).await {
+        Ok(plan) => {
+            let page = build_preview(&req, &auth, id, &plan, None).await?;
+            Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+        }
+        Err(failed) => {
+            drop(req);
+            let shown = show(failed, tr, &fmt, &auth)?;
+            // The editor says why (the draft is not a draft, an overlap, a past first day).
+            let req = auth.begin(&mut conn).await?;
+            let view = View { problem: Some(shown.banner), ..View::default() };
+            let page = build_editor(&req, &auth, id, &HashMap::new(), &view).await?;
+            Ok(no_store(render(shown.status, &page, &HeaderMap::new())?))
+        }
+    }
+}
+
+async fn publish(
+    auth: Auth,
+    State(config): State<Config>,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    Extension(queue): Extension<TimetableQueue>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let id = id_of(&params, "id", &auth)?;
+    begin!(auth, db, conn, req, Action::PublishTimetable);
+    let form = Form::parse(&body);
+    let input = PublishForm { replaces_id: form.get("replaces_id").map(|v| v.trim().to_string()), confirm_withdrawn_one_offs: form.get("confirm_withdrawn_one_offs").is_some() };
+    let publication_id = uuid_v7((config.now_ms)());
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    match service::publish(req, queue.as_ref(), publication_id, id, &input).await {
+        Ok(done) => Ok(see_other(&format!("{}/publications/{}?notice=published", base_of(&auth), done.publication.id))),
+        Err(failed) => {
+            let shown = show(failed, tr, &fmt, &auth)?;
+            // The preview again, recomputed, with the refusal on top: what was blocked, or what changed since.
+            let req = auth.begin(&mut conn).await?;
+            let problem = Some(if shown.clashes.is_empty() { shown.banner.clone() } else { format!("{} {}", shown.banner, shown.clashes.join(" ")) });
+            let plan = service::preview(&req, id, &PublishForm::default()).await;
+            match plan {
+                Ok(plan) => {
+                    let page = build_preview(&req, &auth, id, &plan, problem).await?;
+                    Ok(no_store(render(shown.status, &page, &HeaderMap::new())?))
+                }
+                Err(_) => {
+                    drop(req);
+                    let req = auth.begin(&mut conn).await?;
+                    let view = View { problem, ..View::default() };
+                    let page = build_editor(&req, &auth, id, &HashMap::new(), &view).await?;
+                    Ok(no_store(render(shown.status, &page, &HeaderMap::new())?))
+                }
+            }
+        }
+    }
+}
+
+async fn withdraw(
+    auth: Auth,
+    State(config): State<Config>,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    Extension(queue): Extension<TimetableQueue>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let id = id_of(&params, "id", &auth)?;
+    begin!(auth, db, conn, req, Action::PublishTimetable);
+    let form = Form::parse(&body);
+    let publication_id = uuid_v7((config.now_ms)());
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    match service::withdraw(req, queue.as_ref(), publication_id, id, &form.text("reason")).await {
+        Ok(done) => Ok(see_other(&format!("{}/publications/{}?notice=withdrawn", base_of(&auth), done.publication.id))),
+        Err(failed) => {
+            let shown = show(failed, tr, &fmt, &auth)?;
+            let req = auth.begin(&mut conn).await?;
+            let mut banner = shown.banner;
+            if let Some(reason) = shown.errors.get("reason") {
+                banner = reason.clone();
+            }
+            let view = View { problem: Some(banner), ..View::default() };
+            let page = build_editor(&req, &auth, id, &HashMap::new(), &view).await?;
+            Ok(no_store(render(shown.status, &page, &HeaderMap::new())?))
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Publications and the generation progress
+
+pub struct PublicationView {
+    pub id: String,
+    pub href: String,
+    pub title: String,
+    pub who: String,
+    pub dates: String,
+    pub counts: Vec<Fact>,
+    pub done: bool,
+    pub progress: String,
+    pub poll_href: String,
+}
+
+fn publication_view(tr: Translator, fmt: &SchoolFormat, actor: &Actor, p: &PublicationRow) -> PublicationView {
+    let n = |v: i64| fmt.digits(&v.to_string());
+    let done = p.done();
+    PublicationView {
+        id: p.id.to_string(),
+        href: format!("{}/publications/{}", office_root(actor), p.id),
+        title: p.timetable_label.clone().unwrap_or_else(|| tr.t("publication-changes")),
+        who: tr.t_args("publication-by", &Args::new().str("name", p.published_by_name.clone()).str("when", fmt.datetime(p.published_at))),
+        dates: tr.t_args(
+            "timetable-dates-range",
+            &Args::new().str("from", fmt.date(p.affected_from)).str("to", fmt.date(inclusive_end(p.affected_to))),
+        ),
+        counts: vec![
+            Fact { label: tr.t("timetable-preview-teachers"), value: n(p.count("teachers")), ltr: false },
+            Fact { label: tr.t("timetable-preview-groups"), value: n(p.count("groups")), ltr: false },
+            Fact { label: tr.t("timetable-preview-students"), value: n(p.count("students")), ltr: false },
+            Fact { label: tr.t("timetable-preview-guardians"), value: n(p.count("guardians")), ltr: false },
+            Fact { label: tr.t("timetable-preview-create"), value: n(p.sessions("created")), ltr: false },
+            Fact { label: tr.t("timetable-preview-update"), value: n(p.sessions("updated")), ltr: false },
+            Fact { label: tr.t("timetable-preview-withdraw"), value: n(p.sessions("withdrawn")), ltr: false },
+            Fact { label: tr.t("timetable-preview-cancel"), value: n(p.sessions("cancelled")), ltr: false },
+        ],
+        done,
+        progress: match (done, p.materialised_until) {
+            (true, _) => tr.t("publication-progress-done"),
+            (false, Some(until)) => tr.t_args("publication-progress-until", &Args::new().str("date", fmt.date(until))),
+            (false, None) => tr.t("publication-progress-pending"),
+        },
+        poll_href: format!("{}/publications/{}", office_root(actor), p.id),
+    }
+}
+
+#[derive(Template)]
+#[template(path = "office/publications.html")]
+#[allow(dead_code)]
+struct PublicationsPage {
+    layout: Layout,
+    tr: Translator,
+    shell: Shell,
+    title: String,
+    no_actions: Vec<HeaderAction>,
+    back_href: String,
+    notice: Option<String>,
+    rows: Vec<PublicationView>,
+    /// One publication in detail (`…/publications/{id}`).
+    detail: Option<PublicationView>,
+}
+
+/// The progress banner alone: polled every 5 seconds until generation is done, then it stops polling.
+#[derive(Template)]
+#[template(path = "office/_progress.html")]
+#[allow(dead_code)]
+struct ProgressFragment {
+    tr: Translator,
+    p: PublicationView,
+}
+
+async fn publications(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req, Action::ViewSchedule);
+    let actor = &req.actor;
+    let title = crate::page::translator_for_actor(actor).t("publication-title");
+    let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
+    let fmt = SchoolFormat::new(&actor.school, tr);
+    let rows = db::timetable::publish::list_publications(&req.tx, 50, 0).await.map_err(db_problem(&auth))?;
+    let page = PublicationsPage {
+        layout,
+        tr,
+        shell,
+        title,
+        no_actions: Vec::new(),
+        back_href: list_path(actor),
+        notice: None,
+        rows: rows.iter().map(|p| publication_view(tr, &fmt, actor, p)).collect(),
+        detail: None,
+    };
+    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+}
+
+async fn publication(
+    auth: Auth,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    headers: HeaderMap,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    let id = id_of(&params, "id", &auth)?;
+    begin!(auth, db, conn, req, Action::ViewSchedule);
+    let actor = &req.actor;
+    let row = db::timetable::publish::get_publication(&req.tx, id).await.map_err(db_problem(&auth))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let tr = crate::page::translator_for_actor(actor);
+    let fmt = SchoolFormat::new(&actor.school, tr);
+    let view = publication_view(tr, &fmt, actor, &row);
+    if is_fragment(&headers) {
+        return Ok(no_store(render(StatusCode::OK, &ProgressFragment { tr, p: view }, &HeaderMap::new())?));
+    }
+    let title = tr.t("publication-title");
+    let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
+    let page = PublicationsPage {
+        layout,
+        tr,
+        shell,
+        title,
+        no_actions: Vec::new(),
+        back_href: format!("{}/publications", office_root(actor)),
+        notice: notice_text(tr, &query),
+        rows: Vec::new(),
+        detail: Some(view),
+    };
+    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+}

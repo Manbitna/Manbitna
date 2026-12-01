@@ -18,6 +18,12 @@
 //! requests per minute, default 10, `0` for none). `OTP_PEPPER` comes from the environment; without
 //! it a random one lives for this run.
 //!
+//! Session generation (feature 003) runs here too, without Cloudflare: publishing a timetable sends its
+//! generation windows to an in-process stand-in for `TIMETABLE_QUEUE` (`InProcessTimetable`), whose consumer is
+//! the Worker's own `app::jobs::materialise`, one background task per message, following a catch-up's
+//! remainder window by window. A dev trigger stands in for the dispatch table's daily tick and sends the
+//! catch-up every `MANBITNA_CATCH_UP_MINUTES` minutes (default 1440; `0` turns it off).
+//!
 //! `/dev/outbox` (devserver only, never in the app router) lists the emails the dev mailer has
 //! "sent", as JSON, so the end-to-end tests can read an invitation link or a sign-in code.
 //!
@@ -39,6 +45,7 @@ use std::sync::Arc;
 use app::Config;
 use app::design::SnapshotAssets;
 use app::http::{BoxFuture, Db, Holder, Lease, Source};
+use app::jobs::{TimetableJobs, TimetableMessage, TimetableQueue};
 use app::mail::{
     DevMailer, EmailQueue, InvitationSender, Mailer, QueueError, QueuedInvitation, Quota,
     render_invitation,
@@ -138,6 +145,57 @@ impl EmailQueue for InlineQueue {
                 .map_err(|e| QueueError(e.to_string()))
         })
     }
+}
+
+/// `TIMETABLE_QUEUE` without Cloudflare: each message runs the consumer (`app::jobs::materialise_all`) on a
+/// background task of this process, so the windows of a publish are generated a moment after the response, and
+/// a catch-up message's remainder is followed window by window.
+struct InProcessTimetable(Db);
+
+impl TimetableJobs for InProcessTimetable {
+    fn send<'a>(&'a self, messages: &'a [TimetableMessage]) -> BoxFuture<'a, Result<(), QueueError>> {
+        Box::pin(async move {
+            for message in messages {
+                let (db, message) = (self.0.clone(), message.clone());
+                tokio::spawn(async move {
+                    let now_ms = Config::default().now_ms;
+                    if let Err(e) = app::jobs::materialise_all(&db, message, now_ms()).await {
+                        eprintln!("devserver: timetable.materialise failed: {e}");
+                    }
+                });
+            }
+            Ok(())
+        })
+    }
+}
+
+/// A queue for a devserver that has no database: nothing can be generated, so nothing is kept.
+struct NoTimetable;
+
+impl TimetableJobs for NoTimetable {
+    fn send<'a>(&'a self, _messages: &'a [TimetableMessage]) -> BoxFuture<'a, Result<(), QueueError>> {
+        Box::pin(async { Ok(()) })
+    }
+}
+
+/// The dev trigger of the daily `timetable.catch_up` job: the Worker runs it in the 02:00 UTC tick of its one
+/// cron trigger; here a timer sends the same messages.
+fn spawn_catch_up(db: Db, queue: TimetableQueue) {
+    let minutes = std::env::var("MANBITNA_CATCH_UP_MINUTES").ok().and_then(|v| v.trim().parse::<u64>().ok()).unwrap_or(1440);
+    if minutes == 0 {
+        return;
+    }
+    tokio::spawn(async move {
+        let mut timer = tokio::time::interval(std::time::Duration::from_secs(minutes * 60));
+        timer.tick().await; // the first tick is immediate: skip it, the database was just seeded
+        loop {
+            timer.tick().await;
+            match app::jobs::timetable_catch_up(&db, queue.as_ref()).await {
+                Ok(sent) => println!("devserver: timetable.catch_up queued {sent} message(s)"),
+                Err(e) => eprintln!("devserver: timetable.catch_up failed: {e}"),
+            }
+        }
+    });
 }
 
 /// School logos as files in a local directory: the devserver's stand-in for the Worker's R2 bucket
@@ -314,6 +372,16 @@ async fn serve(root: &Path) -> Result<(), String> {
     let port = std::env::var("MANBITNA_PORT").unwrap_or_else(|_| DEFAULT_PORT.to_string());
     let mailer = DevMailer::stdout();
     let outbox = mailer.clone();
+    let pool = connect_pool(&port).await?;
+    let db = pool.map(|pool| Db::new(PoolSource(pool)));
+    let timetable: TimetableQueue = match &db {
+        Some(db) => {
+            let queue: TimetableQueue = Arc::new(InProcessTimetable(db.clone()));
+            spawn_catch_up(db.clone(), queue.clone());
+            queue
+        }
+        None => Arc::new(NoTimetable),
+    };
     let mut router = app::router(config)
         .route(
             "/dev/outbox",
@@ -333,9 +401,10 @@ async fn serve(root: &Path) -> Result<(), String> {
             }),
         )
         .fallback_service(ServeDir::new(root.join("static")))
-        .layer(axum::Extension(services(&port, mailer, logo_dir(root, &port))));
-    match connect_pool(&port).await? {
-        Some(pool) => router = router.layer(axum::Extension(Db::new(PoolSource(pool)))),
+        .layer(axum::Extension(services(&port, mailer, logo_dir(root, &port))))
+        .layer(axum::Extension(timetable));
+    match db {
+        Some(db) => router = router.layer(axum::Extension(db)),
         None => println!("devserver: DATABASE_URL_APP is not set; running without a database"),
     }
     let addr = format!("127.0.0.1:{port}");

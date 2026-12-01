@@ -6,7 +6,8 @@
 //!   and reaches handlers as `Extension<Db>`; the platform services (mail, queue, R2, rate limit,
 //!   secrets) as `Extension<Services>` (research R1, R2).
 //! - **queue**: the `EMAIL_QUEUE` consumer ([`consumer`]), invitations within the daily email
-//!   quota (research R5).
+//!   quota (research R5), and the `TIMETABLE_QUEUE` consumer ([`queue`]), session generation in
+//!   14-day windows (feature 003, research R4); the batch's queue name says which.
 //! - **scheduled**: the one `*/10 * * * *` cron, dispatching jobs from the table in [`schedule`]
 //!   (research R16).
 //!
@@ -25,6 +26,7 @@ use worker::{Context, Env, HttpRequest, MessageBatch, ScheduleContext, Scheduled
 mod adapters;
 mod consumer;
 mod limits;
+mod queue;
 mod runtime;
 pub mod schedule;
 
@@ -50,6 +52,12 @@ async fn fetch(
         }
         Err(e) => worker::console_error!("database unavailable: {e}"),
     }
+    match runtime::timetable_queue(&env) {
+        Ok(queue) => {
+            req.extensions_mut().insert(queue);
+        }
+        Err(e) => worker::console_error!("timetable queue unavailable: {e}"),
+    }
     match runtime::services(&env, ctx) {
         Ok(services) => {
             req.extensions_mut().insert(services);
@@ -69,6 +77,9 @@ async fn queue(
     env: Env,
     _ctx: Context,
 ) -> worker::Result<()> {
+    if batch.queue().ends_with(queue::QUEUE_SUFFIX) {
+        return queue::handle(batch, env).await;
+    }
     consumer::handle(batch, env).await
 }
 
@@ -82,9 +93,17 @@ async fn scheduled(event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
             return;
         }
     };
+    let timetable = match runtime::timetable_queue(&env) {
+        Ok(queue) => queue,
+        Err(e) => {
+            worker::console_error!("scheduled: no timetable queue binding: {e}");
+            return;
+        }
+    };
     let ctx = schedule::JobContext {
         db,
         now_ms: scheduled_ms,
+        timetable,
     };
     for (name, result) in schedule::run_jobs(&schedule::JOBS, &ctx, scheduled_ms).await {
         match result {

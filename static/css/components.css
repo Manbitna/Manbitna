@@ -3738,6 +3738,381 @@ body:has(.bottom-bar) .toast-region {
 }
 }
 
+/* --- components/schedule.css --- */
+@layer components {
+/* The week grid (`ui::week_grid`, feature 003 US4 T083) and the timetable editor around it. 009 tokens only;
+   logical properties only, so RTL is the default and a column starts at the school's first teaching day.
+
+   No inline style is allowed (CSP), so a slot's place is made of classes: `wg-h8` (starts in hour 8),
+   `wg-m3` (and 3 five-minute steps in), `wg-lh1` and `wg-lm3` (lasts one hour and three steps), on a grid whose
+   `data-from` is its first hour, `data-hours` the hours it shows and `data-days` the columns it has. The classes
+   below are the whole vocabulary, generated once for hours 0 to 23, 0 to 11 steps and lengths up to 15 hours.
+   A row is one five-minute step, which is also what the editor island snaps to. */
+
+.wg-wrap {
+  margin-block: var(--mb-space-3);
+}
+
+/* The editor shows the grid only once the island is ready (a wide screen with JavaScript); until then, and
+   always on a phone, the day-by-day list below it is the editor. */
+.wg-wrap[data-island]:not([data-ready]) {
+  display: none;
+}
+
+.wg-wrap[data-ready] ~ .tt-days {
+  display: none;
+}
+
+.wg {
+  --wg-row: 0.25rem;
+  --wg-axis: 3.25rem;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--wg-axis) repeat(var(--wg-days, 5), minmax(0, 1fr));
+  grid-template-rows: auto auto;
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-panel);
+  background-color: var(--mb-raised);
+  overflow: hidden;
+}
+
+.wg-head {
+  padding-block: var(--mb-space-2);
+  padding-inline: var(--mb-space-2);
+  border-block-end: var(--mb-hair) solid var(--mb-line);
+  border-inline-start: var(--mb-hair) solid var(--mb-line);
+  color: var(--mb-fg);
+  font-weight: var(--mb-body-strong-weight);
+  text-align: center;
+}
+
+.wg-corner {
+  border-block-end: var(--mb-hair) solid var(--mb-line);
+}
+
+.wg-axis,
+.wg-col {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-block-size: calc(var(--wg-hours, 12) * 12 * var(--wg-row));
+}
+
+.wg-col {
+  border-inline-start: var(--mb-hair) solid var(--mb-line);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(12 * var(--wg-row) - var(--mb-hair)),
+    var(--mb-line) calc(12 * var(--wg-row) - var(--mb-hair)),
+    var(--mb-line) calc(12 * var(--wg-row))
+  );
+}
+
+.wg-tick {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: calc(((var(--wg-hh, 0) - var(--wg-from, 0)) * 12 + var(--wg-m, 0)) * var(--wg-row));
+  padding-inline: var(--mb-space-1);
+  color: var(--mb-fg2);
+  font-size: var(--mb-caption-size);
+  line-height: var(--mb-caption-line);
+  text-align: end;
+}
+
+.wg-slot {
+  --wg-lh: 0;
+  --wg-lm: 0;
+  --wg-m: 0;
+  position: absolute;
+  inset-inline: 2px;
+  inset-block-start: calc(((var(--wg-hh, 0) - var(--wg-from, 0)) * 12 + var(--wg-m)) * var(--wg-row));
+  block-size: calc((var(--wg-lh) * 12 + var(--wg-lm)) * var(--wg-row));
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-block-size: 1.25rem;
+  padding-block: 2px var(--mb-space-1);
+  padding-inline: var(--mb-space-2);
+  overflow: hidden;
+  background-color: var(--mb-main-tint);
+  border: var(--mb-hair) solid var(--mb-line);
+  border-inline-start: 3px solid var(--mb-main);
+  border-radius: var(--mb-radius-control);
+  color: var(--mb-main-text);
+  font-size: var(--mb-small-size);
+  line-height: var(--mb-small-line);
+  text-decoration: none;
+  touch-action: none;
+  user-select: none;
+}
+
+.wg-slot:focus-visible {
+  outline: var(--mb-focus-width) solid var(--mb-focus);
+  outline-offset: 1px;
+}
+
+.wg-slot[data-selected] {
+  background-color: var(--mb-main-tint);
+  box-shadow: 0 0 0 2px var(--mb-main);
+}
+
+.wg-slot[data-dragging] {
+  z-index: 2;
+  opacity: 0.8;
+  box-shadow: 0 0 0 2px var(--mb-main);
+}
+
+.wg-slot[data-flagged] {
+  border-inline-start-color: var(--mb-late);
+}
+
+.wg-title {
+  font-weight: var(--mb-body-strong-weight);
+  overflow-wrap: anywhere;
+}
+
+.wg-sub {
+  color: var(--mb-fg2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Times, rooms and numbers keep their digit order inside Arabic text. */
+.wg-time,
+.tt-time {
+  unicode-bidi: isolate;
+  direction: ltr;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A clash or a warning on a slot is an icon and a word, never a colour alone. */
+.wg-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mb-space-1);
+  color: var(--mb-fg);
+  font-size: var(--mb-caption-size);
+}
+
+.wg-grip {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  block-size: 0.5rem;
+  cursor: ns-resize;
+}
+
+.wg-live {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The editor around the grid. */
+.tt-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-2);
+}
+
+.tt-days {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mb-space-3);
+}
+
+.tt-slot {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr auto;
+  align-items: center;
+  gap: var(--mb-space-3);
+  padding-block: var(--mb-space-2);
+  padding-inline: var(--mb-space-3);
+  border-block-end: var(--mb-hair) solid var(--mb-line);
+}
+
+.tt-slot[data-selected] {
+  background-color: var(--mb-main-tint);
+}
+
+.tt-slot-main {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.tt-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2);
+}
+
+.tt-warnings {
+  margin: 0;
+  padding-inline-start: var(--mb-space-5);
+}
+
+.tt-form {
+  padding: var(--mb-space-4);
+}
+
+.tt-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-3);
+}
+
+@media (max-width: 599px) {
+  .tt-slot {
+    grid-template-columns: 4.5rem 1fr;
+  }
+
+  .tt-slot > .tt-actions {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Without JavaScript the sheet that holds the slot form opens through its :target, as the call sheet does;
+   a sheet the server rendered open (a refused form, a slot to change) sits at the bottom of the screen. */
+dialog.sheet[open]:not(:modal),
+dialog.sheet:not([open]):target {
+  display: block;
+  position: fixed;
+  inset-block-end: 0;
+  inset-inline: 0;
+  z-index: var(--mb-z-sheet);
+}
+
+/* --- the vocabulary of the grid: generated, see the header --- */
+.wg[data-days="1"] { --wg-days: 1; }
+.wg[data-days="2"] { --wg-days: 2; }
+.wg[data-days="3"] { --wg-days: 3; }
+.wg[data-days="4"] { --wg-days: 4; }
+.wg[data-days="5"] { --wg-days: 5; }
+.wg[data-days="6"] { --wg-days: 6; }
+.wg[data-days="7"] { --wg-days: 7; }
+.wg[data-from="0"] { --wg-from: 0; }
+.wg[data-from="1"] { --wg-from: 1; }
+.wg[data-from="2"] { --wg-from: 2; }
+.wg[data-from="3"] { --wg-from: 3; }
+.wg[data-from="4"] { --wg-from: 4; }
+.wg[data-from="5"] { --wg-from: 5; }
+.wg[data-from="6"] { --wg-from: 6; }
+.wg[data-from="7"] { --wg-from: 7; }
+.wg[data-from="8"] { --wg-from: 8; }
+.wg[data-from="9"] { --wg-from: 9; }
+.wg[data-from="10"] { --wg-from: 10; }
+.wg[data-from="11"] { --wg-from: 11; }
+.wg[data-from="12"] { --wg-from: 12; }
+.wg[data-from="13"] { --wg-from: 13; }
+.wg[data-from="14"] { --wg-from: 14; }
+.wg[data-from="15"] { --wg-from: 15; }
+.wg[data-from="16"] { --wg-from: 16; }
+.wg[data-from="17"] { --wg-from: 17; }
+.wg[data-from="18"] { --wg-from: 18; }
+.wg[data-from="19"] { --wg-from: 19; }
+.wg[data-from="20"] { --wg-from: 20; }
+.wg[data-from="21"] { --wg-from: 21; }
+.wg[data-from="22"] { --wg-from: 22; }
+.wg[data-from="23"] { --wg-from: 23; }
+.wg[data-hours="1"] { --wg-hours: 1; }
+.wg[data-hours="2"] { --wg-hours: 2; }
+.wg[data-hours="3"] { --wg-hours: 3; }
+.wg[data-hours="4"] { --wg-hours: 4; }
+.wg[data-hours="5"] { --wg-hours: 5; }
+.wg[data-hours="6"] { --wg-hours: 6; }
+.wg[data-hours="7"] { --wg-hours: 7; }
+.wg[data-hours="8"] { --wg-hours: 8; }
+.wg[data-hours="9"] { --wg-hours: 9; }
+.wg[data-hours="10"] { --wg-hours: 10; }
+.wg[data-hours="11"] { --wg-hours: 11; }
+.wg[data-hours="12"] { --wg-hours: 12; }
+.wg[data-hours="13"] { --wg-hours: 13; }
+.wg[data-hours="14"] { --wg-hours: 14; }
+.wg[data-hours="15"] { --wg-hours: 15; }
+.wg[data-hours="16"] { --wg-hours: 16; }
+.wg[data-hours="17"] { --wg-hours: 17; }
+.wg[data-hours="18"] { --wg-hours: 18; }
+.wg[data-hours="19"] { --wg-hours: 19; }
+.wg[data-hours="20"] { --wg-hours: 20; }
+.wg[data-hours="21"] { --wg-hours: 21; }
+.wg[data-hours="22"] { --wg-hours: 22; }
+.wg[data-hours="23"] { --wg-hours: 23; }
+.wg[data-hours="24"] { --wg-hours: 24; }
+.wg-h0 { --wg-hh: 0; }
+.wg-h1 { --wg-hh: 1; }
+.wg-h2 { --wg-hh: 2; }
+.wg-h3 { --wg-hh: 3; }
+.wg-h4 { --wg-hh: 4; }
+.wg-h5 { --wg-hh: 5; }
+.wg-h6 { --wg-hh: 6; }
+.wg-h7 { --wg-hh: 7; }
+.wg-h8 { --wg-hh: 8; }
+.wg-h9 { --wg-hh: 9; }
+.wg-h10 { --wg-hh: 10; }
+.wg-h11 { --wg-hh: 11; }
+.wg-h12 { --wg-hh: 12; }
+.wg-h13 { --wg-hh: 13; }
+.wg-h14 { --wg-hh: 14; }
+.wg-h15 { --wg-hh: 15; }
+.wg-h16 { --wg-hh: 16; }
+.wg-h17 { --wg-hh: 17; }
+.wg-h18 { --wg-hh: 18; }
+.wg-h19 { --wg-hh: 19; }
+.wg-h20 { --wg-hh: 20; }
+.wg-h21 { --wg-hh: 21; }
+.wg-h22 { --wg-hh: 22; }
+.wg-h23 { --wg-hh: 23; }
+.wg-m0 { --wg-m: 0; }
+.wg-m1 { --wg-m: 1; }
+.wg-m2 { --wg-m: 2; }
+.wg-m3 { --wg-m: 3; }
+.wg-m4 { --wg-m: 4; }
+.wg-m5 { --wg-m: 5; }
+.wg-m6 { --wg-m: 6; }
+.wg-m7 { --wg-m: 7; }
+.wg-m8 { --wg-m: 8; }
+.wg-m9 { --wg-m: 9; }
+.wg-m10 { --wg-m: 10; }
+.wg-m11 { --wg-m: 11; }
+.wg-lh0 { --wg-lh: 0; }
+.wg-lh1 { --wg-lh: 1; }
+.wg-lh2 { --wg-lh: 2; }
+.wg-lh3 { --wg-lh: 3; }
+.wg-lh4 { --wg-lh: 4; }
+.wg-lh5 { --wg-lh: 5; }
+.wg-lh6 { --wg-lh: 6; }
+.wg-lh7 { --wg-lh: 7; }
+.wg-lh8 { --wg-lh: 8; }
+.wg-lh9 { --wg-lh: 9; }
+.wg-lh10 { --wg-lh: 10; }
+.wg-lh11 { --wg-lh: 11; }
+.wg-lh12 { --wg-lh: 12; }
+.wg-lh13 { --wg-lh: 13; }
+.wg-lh14 { --wg-lh: 14; }
+.wg-lh15 { --wg-lh: 15; }
+.wg-lm0 { --wg-lm: 0; }
+.wg-lm1 { --wg-lm: 1; }
+.wg-lm2 { --wg-lm: 2; }
+.wg-lm3 { --wg-lm: 3; }
+.wg-lm4 { --wg-lm: 4; }
+.wg-lm5 { --wg-lm: 5; }
+.wg-lm6 { --wg-lm: 6; }
+.wg-lm7 { --wg-lm: 7; }
+.wg-lm8 { --wg-lm: 8; }
+.wg-lm9 { --wg-lm: 9; }
+.wg-lm10 { --wg-lm: 10; }
+.wg-lm11 { --wg-lm: 11; }
+}
+
 /* --- components/students.css --- */
 @layer components {
 /* Student and family components (feature 002 T006): directory rows, record header, guardian rows,

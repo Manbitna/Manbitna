@@ -20,3 +20,11 @@ uuid = "1"
 serde_json = "1"
 sha2 = "0.10"
 chrono = { version = "0.4", default-features = false }
+
+# The timetable suites (feature 003 US4) drive the queue consumer of `app::jobs` and the HTTP router. They are
+# dev-dependencies, so `app`'s own tests, which use this crate as a library, are unaffected.
+[dev-dependencies]
+app = { path = "../../crates/app" }
+axum = { version = "0.8", default-features = false }
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
