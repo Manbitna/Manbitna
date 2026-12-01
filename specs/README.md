@@ -20,15 +20,16 @@ These feature specs are the source of truth for what Manbitna does. They were co
 | 009 | [Design system and brand](009-design-system/spec.md) | Brand, school palettes and typefaces, components for web and Android (added 2026-11-30, not in the original brief) | 001 | 0 |
 | 010 | [Demo school](010-demo-school/spec.md) | A fictional school anyone can try in one click, each visitor in their own copy; locally with one command and at a demo address (added 2026-12-01, founder request) | 001–003, then each feature adds its data | 0 |
 
-**002 status (2026-12-01).** Built on the web, API and database: all five user stories (enrolment
-and guardians, Arabic-tolerant directory search and two-tap call sheet, client-parsed chunked
-spreadsheet import, effective-dated family relationships and desk verification, student lifecycle
-and duplicate review), plus the Phase 8 automated polish checks (`students_budget.rs`,
-`js-budget.spec.ts`, `no-hardcoded-strings.spec.ts`, Fluent completeness lint, consolidated access
-matrix review, and `checklists/validation.md` + `checklists/performance.md`). Pending: the Android
-screens and Kotlin parser parity tests (waiting for the SDK), the Hyperdrive spike (T008, waiting on
-001 T009), staging Worker CPU measurements (T117), the retention and Law 18-07 legal gate (T121),
-Arabic-speaking staff review (T123) and founding-school roster reconciliation (T124).
+**002 status (2026-12-01).** Built on the web, API, database and Android (Jetpack Compose + `:api`
+OpenAPI generation): all five user stories (enrolment and guardians, Arabic-tolerant directory
+search and two-tap `ACTION_DIAL` call sheet + shared `MbCallSheet`, client-parsed chunked
+spreadsheet import with CSV/XLSX parser parity, effective-dated family relationships and desk
+verification, student lifecycle and duplicate review, family/office home views), plus the Phase 8
+automated polish checks (`students_budget.rs`, `js-budget.spec.ts`,
+`no-hardcoded-strings.spec.ts`, Fluent completeness lint, consolidated access matrix review, and
+`checklists/validation.md` + `checklists/performance.md`). Pending: the Hyperdrive spike (T008,
+waiting on 001 T009), staging Worker CPU measurements (T117), the retention and Law 18-07 legal
+gate (T121), Arabic-speaking staff review (T123) and founding-school roster reconciliation (T124).
 
 **010 status (2026-12-01).** Built: the entrance, copies per visitor, role change, start over and
 erasure (US1, US2); the one-command local demo, `docker compose up` (US3); the demo mailbox (US4);

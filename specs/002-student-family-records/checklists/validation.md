@@ -14,6 +14,7 @@ student or guardian data was created or imported).
 - `cargo test -p access-tests --test 'students_*'` — PASS (including `students_budget.rs` and consolidated `students_read_matrix.rs`)
 - `cargo test -p app --test 'students_*'` — PASS (`students_us1`, `students_us2`, `students_us3`, `students_us4_us5`)
 - `npx playwright test tests/e2e/students tests/e2e/family --project desktop --project phone` — PASS (desktop and phone; `import.spec.ts` verified cleanly on phone as well)
+- `(cd android && ./gradlew :api:testDebugUnitTest :app:verifyPaparazziDebug :app:compileDebugAndroidTestKotlin :app:assembleDebug)` — PASS (all 31 OpenAPI operations generated & checked, `CanonicalRowsParityTest` matches `roster-sample.canonical.json` across CSV/semicolon/Windows-1256/XLSX, all 002 ViewModel tests + `CallSheetUnitTest` + Paparazzi snapshots pass, `CallSheetTest` compiles, debug APK 11 MB)
 
 ## Scenarios V1–V23
 
@@ -38,7 +39,7 @@ student or guardian data was created or imported).
 | V17 | Two fixture schools (Sidr and Nour) isolation and settings | PASS (web/API/DB) | `students_isolation.rs`, `students_write_matrix.rs`, `directory.spec.ts`, `enrol.spec.ts`, `call-sheet.spec.ts`, `import.spec.ts`, `links.spec.ts` |
 | V18 | Advisory duplicates at enrolment and duplicate review page | PASS (web/API/DB) | `students_duplicates.rs`, `students_enrol.rs`, `enrol.spec.ts`, `lifecycle.spec.ts` |
 | V19 | Audit trail complete and redacted (no clear numbers or emails) | PASS (DB) | `students_enrol_audit.rs`, `students_import_audit.rs`, `students_numbers.rs`, `students_links.rs`, `students_lifecycle.rs` |
-| V20 | Android parity | PENDING SDK | Android SDK is not installed in this environment; all Kotlin tasks remain open |
+| V20 | Android parity | PASS (unit/Compose/parser parity; device emulator walkthrough pending) | `:api` OpenAPI generation (`OpenApiContractTest`), `CanonicalRowsParityTest` (CSV/semicolon/Win-1256/XLSX parity with `roster-sample.canonical.json`), `EnrolStudentViewModelTest`, `StudentDirectoryViewModelTest`, `CallSheetUnitTest` + `CallSheetTest` (`ACTION_DIAL`, no `CALL_PHONE`), `ImportWizardViewModelTest`, `LinkSheetsViewModelTest`, `NumberSheetViewModelTest`, `StatusSheetViewModelTest`, `DuplicatesViewModelTest`, `:app:assembleDebug` |
 | V21 | Statement, subrequest and JS budgets; staging CPU | PARTIAL (local PASS / staging CPU PENDING) | Statement counts and zero non-DB subrequests pass in `students_budget.rs` (`checklists/performance.md`); JS budget passes in `js-budget.spec.ts` (`import.js` 5.8 KB gz) and `tokens budget`; Worker CPU ms on staging awaits staging observability |
 | V22 | Arabic-speaking staff review | PENDING HUMAN | Requires an Arabic-speaking school user review (T123) |
 | V23 | `sex` used only for wording and 003 groups | PASS | `cargo test -p arch-tests` (`sex_usage.rs`) |

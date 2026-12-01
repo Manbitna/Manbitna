@@ -48,7 +48,7 @@ Repository root as in [plan.md](plan.md) → Project Structure: `crates/`, `migr
 - [x] T004 [P] Create router modules `crates/app/src/web/students/mod.rs` and `crates/app/src/api/students/mod.rs`, mount them in `crates/app/src/lib.rs`, and create the template directory `crates/app/templates/students/`
 - [x] T005 [P] Create the architecture test crate `tests/arch/Cargo.toml` with `tests/arch/src/lib.rs` (a source scanner helper) and add it to the workspace `Cargo.toml`
 - [x] T006 [P] Create the component stylesheets `static/css/components/students.css` (directory rows, record header, guardian rows, call sheet, verified chip) and `static/css/components/imports.css` (mapping table, preview rows), using only 009 tokens; `tools/tokens build` bundles them into the generated `static/css/components.css`, which is not edited by hand
-- [ ] T007 (pending SDK) [P] Create the Android packages `android/app/src/main/java/com/manbitna/app/students/`, `guardians/`, `imports/` and `family/` with their navigation entries in `android/app/src/main/java/com/manbitna/app/students/StudentsNavGraph.kt`
+- [X] T007 [P] Create the Android packages `android/app/src/main/java/com/manbitna/app/students/`, `guardians/`, `imports/` and `family/` with their navigation entries in `android/app/src/main/java/com/manbitna/app/students/StudentsNavGraph.kt`
 - [ ] T008 (pending 001 T009: `spikes/worker-hyperdrive/` does not exist yet, and the measurements need a Cloudflare account) Extend the runtime spike `spikes/worker-hyperdrive/` (001 T009) with the two risks of plan.md Risks: one write to a scratch table carrying the `guardian_links` exclusion constraint (`btree_gist`, uuid plus daterange) through Hyperdrive, and a 50-row `unnest` insert plus a set-based update measured for CPU; record the outcome in `specs/002-student-family-records/checklists/spike.md`
 
 ---
@@ -85,7 +85,7 @@ Repository root as in [plan.md](plan.md) → Project Structure: `crates/`, `migr
 - [x] T018 Implement the guardian and student methods of `RelationshipProvider` in `crates/db/src/relationships/family.rs` (declared by 001 T060, plan "002 provides"): `guardian_can_view_child`, `guardian_can_see_charges` (payer or `Guardian link.can_see_charges`), `guardian_receives_attendance` (`Guardian link.receives_attendance`), `student_owns_record`; and the db-layer queries `guardian_children(person_id, on)`, `guardians_of(student_id, on)` (priority order, contact only with `contact_visibility`) and `payers_of(student_id, on)` (`Guardian link.is_payer`). Every query evaluates "current on D" as `starts_on <= D AND (ends_on IS NULL OR D < ends_on)` inside the reading SQL with the school-local date as a parameter; a shared surname, address or phone grants nothing. Re-export `family::*` from `crates/db/src/relationships/mod.rs`, so that 003 and 004 call `db::relationships::guardians_of` and `guardian_children`. Wire it in place of `DenyAll` in `crates/app/src/lib.rs`
 - [x] T019 [P] Implement the base of `crates/db/src/numbers.rs`: `reveal_number(person_id, on)` calling `app.reveal_contact_number`, and `change_number(person_id, number, reason)` ending the current row and inserting an unverified one in one transaction (data-model.md `Contact number.ends_on`, `Contact number.ended_reason`, `Contact number.starts_on`), shared with 003's staff numbers
 - [x] T020 Add the shared vocabulary to `locales/ar.ftl` (source), `locales/fr.ftl` and `locales/en.ftl`: student statuses (data-model.md `Student.status`), relationship words gendered from the student's sex (data-model.md `Guardian link.relationship`, e.g. «الأم»), sex and contact-language labels (data-model.md `Student.sex`, `Guardian.contact_language`), document kinds (data-model.md `Guardian.identity_verification_document`), the verified and «غير موثّق» chips, and the titles of the problem codes listed in `contracts/openapi.yaml`; re-run `cargo run -p i18n-export` to regenerate `android/app/src/main/res/values-ar/strings.xml`
-- [ ] T021 (pending SDK) [P] Add 002's `contracts/openapi.yaml` to the Android API client generation in `android/api/build.gradle.kts` (001 T048) and regenerate
+- [X] T021 [P] Add 002's `contracts/openapi.yaml` to the Android API client generation in `android/api/build.gradle.kts` (001 T048) and regenerate
 
 ### Access test harness
 
@@ -136,7 +136,7 @@ was entered, in priority order.
 - [x] T030 [P] [US1] Write-access matrix `tests/access/tests/students_write_matrix.rs`: director and administrator may enrol and edit; finance officer, teacher, guardian and student are refused (403); entering a number needs `contact_visibility` (an administrator without it can enrol names and links and verify identity and links, but the number step is refused); another school's ids answer 404 (data-model.md "Access rules")
 - [x] T031 [P] [US1] Architecture test `tests/arch/tests/sex_usage.rs` (FR-002, research R13): fails if SQL or Rust outside the `i18n` gender arguments, the 003 group filter and the student form reads `students.sex`
 - [x] T032 [P] [US1] Playwright `tests/e2e/students/enrol.spec.ts`: the enrolment form in Sidr and Nour (digits, RTL, single column on a phone), diacritics survive a round trip, the conflict banner and its confirmation checkbox, and the no-JavaScript submit works; RTL screenshots of the form and the record (V1–V4, V18)
-- [ ] T033 [P] [US1] (pending SDK) Android unit tests `android/app/src/test/java/com/manbitna/app/students/EnrolStudentViewModelTest.kt` (409 `needs` handling, `confirmations` resend, validation messages)
+- [X] T033 [P] [US1] Android unit tests `android/app/src/test/java/com/manbitna/app/students/EnrolStudentViewModelTest.kt` (409 `needs` handling, `confirmations` resend, validation messages)
 
 ### Implementation for User Story 1
 
@@ -151,8 +151,8 @@ was entered, in priority order.
 - [x] T042 [US1] API operations `POST /students`, `GET /students/{studentId}`, `PATCH /students/{studentId}`, `GET /students/{studentId}/guardians`, `POST /students/{studentId}/guardians` and `GET /guardian-candidates` in `crates/app/src/api/students/students.rs` and `crates/app/src/api/students/links.rs`, with the `409` `needs` and `matches` shape and the `confirmations` fields of contracts/openapi.yaml; the web and API handlers call the same `db` functions
 - [x] T043 [US1] Audit calls for every write of this story through `crates/db/src/audit.rs`, with the redacted `changes`, making T029 pass
 - [x] T044 [US1] Fluent strings `students-*` and `guardians-*` for enrolment, the record, conflicts and confirmations in `locales/ar.ftl`, `locales/fr.ftl`, `locales/en.ftl`; re-run `cargo run -p i18n-export`
-- [ ] T045 [US1] (pending SDK) Android enrolment screen `android/app/src/main/java/com/manbitna/app/students/EnrolStudentScreen.kt` (search before add, guardian sections, flags, verification, conflict confirmation) and the add-guardian sheet `android/app/src/main/java/com/manbitna/app/guardians/AddGuardianSheet.kt`
-- [ ] T046 [US1] (pending SDK) Android student record `android/app/src/main/java/com/manbitna/app/students/StudentRecordScreen.kt` (overview and guardians tabs) and `android/app/src/main/java/com/manbitna/app/students/EditStudentScreen.kt`
+- [X] T045 [US1] Android enrolment screen `android/app/src/main/java/com/manbitna/app/students/EnrolStudentScreen.kt` (search before add, guardian sections, flags, verification, conflict confirmation) and the add-guardian sheet `android/app/src/main/java/com/manbitna/app/guardians/AddGuardianSheet.kt`
+- [X] T046 [US1] Android student record `android/app/src/main/java/com/manbitna/app/students/StudentRecordScreen.kt` (overview and guardians tabs) and `android/app/src/main/java/com/manbitna/app/students/EditStudentScreen.kt`
 
 **Checkpoint**: an administrator enrols siblings with the right guardians and flags on either client (MVP).
 
@@ -184,7 +184,7 @@ contact data without the permission; families see only their own children.
 - [x] T051 [P] [US2] Test `tests/access/tests/students_people_email.rs` that 001's `GET /admin/people` omits `email` for guardian persons unless the viewer holds `contact_visibility` (plan "002 needs" item 4; data-model.md `Guardian.person_id`)
 - [x] T052 [P] [US2] Playwright `tests/e2e/students/directory.spec.ts`: search as you type, the status and attention filters, rows below 600 px, the empty state, and RTL screenshots of the directory and the record in both fixture schools (V6, V17)
 - [x] T053 [P] [US2] Playwright `tests/e2e/students/call-sheet.spec.ts`: from the record, two taps reach the call sheet and the `tel:+E164` link; the name and relationship appear before dialling; the no-JavaScript `:target` fallback works; the unverified chip shows; an administrator without `contact_visibility` gets no markup for the action (V7, SC-004)
-- [ ] T054 [P] [US2] Android tests `android/app/src/test/java/com/manbitna/app/students/StudentDirectoryViewModelTest.kt` and Compose test `android/app/src/androidTest/java/com/manbitna/app/students/CallSheetTest.kt` (the dial intent is `ACTION_DIAL`, with no `CALL_PHONE` permission) (pending SDK)
+- [X] T054 [P] [US2] Android tests `android/app/src/test/java/com/manbitna/app/students/StudentDirectoryViewModelTest.kt` and Compose test `android/app/src/androidTest/java/com/manbitna/app/students/CallSheetTest.kt` (the dial intent is `ACTION_DIAL`, with no `CALL_PHONE` permission)
 
 ### Implementation for User Story 2
 
@@ -198,9 +198,9 @@ contact data without the permission; families see only their own children.
 - [x] T062 [US2] Make 001's `GET /admin/people` omit `email` for guardian persons unless the viewer holds `contact_visibility`, in `crates/app/src/api/admin/people.rs`, `crates/app/src/web/admin/people.rs` and `crates/app/templates/admin/people.html` (FR-012), making T051 pass
 - [x] T063 [US2] API operations `GET /students`, `GET /guardians`, `GET /children/{studentId}` and `GET /me/student` in `crates/app/src/api/students/students.rs`, `crates/app/src/api/students/guardians.rs` and `crates/app/src/api/family.rs`; the contact data of the record is the call action's input; fill `ChildSummary.status` and `ChildSummary.is_payer`, which 001's contract already declares (plan "002 needs" item 6; 002 edits no file of 001)
 - [x] T064 [US2] Fluent strings for search, attention filters, the call sheet, family views and the queue in `locales/ar.ftl`, `locales/fr.ftl`, `locales/en.ftl`; re-run `cargo run -p i18n-export`
-- [ ] T065 [US2] Android directory `android/app/src/main/java/com/manbitna/app/students/StudentDirectoryScreen.kt` and call sheet `android/app/src/main/java/com/manbitna/app/students/CallSheet.kt` using `ACTION_DIAL`, with the shared composable `android/app/src/main/java/com/manbitna/app/ui/MbCallSheet.kt` for reuse by 004 (it takes an `onBeforeDial` callback, so 004 can log the attempt before the dialler opens) (pending SDK)
-- [ ] T066 [US2] Android guardian list `android/app/src/main/java/com/manbitna/app/guardians/GuardianListScreen.kt` (pending SDK)
-- [ ] T067 [US2] Android family views `android/app/src/main/java/com/manbitna/app/family/ChildProfileScreen.kt` (child profile and the student's own profile), the 001 child chooser fed by `guardian_children` in `android/app/src/main/java/com/manbitna/app/home/family/`, and the office home sections in `android/app/src/main/java/com/manbitna/app/home/` (pending SDK)
+- [X] T065 [US2] Android directory `android/app/src/main/java/com/manbitna/app/students/StudentDirectoryScreen.kt` and call sheet `android/app/src/main/java/com/manbitna/app/students/CallSheet.kt` using `ACTION_DIAL`, with the shared composable `android/app/src/main/java/com/manbitna/app/ui/MbCallSheet.kt` for reuse by 004 (it takes an `onBeforeDial` callback, so 004 can log the attempt before the dialler opens)
+- [X] T066 [US2] Android guardian list `android/app/src/main/java/com/manbitna/app/guardians/GuardianListScreen.kt`
+- [X] T067 [US2] Android family views `android/app/src/main/java/com/manbitna/app/family/ChildProfileScreen.kt` (child profile and the student's own profile), the 001 child chooser fed by `guardian_children` in `android/app/src/main/java/com/manbitna/app/home/family/`, and the office home sections in `android/app/src/main/java/com/manbitna/app/home/`
 
 **Checkpoint**: the office finds a child by any spelling and calls the right guardian in two taps;
 no family sees another family's names or numbers.
@@ -232,9 +232,9 @@ before confirmation; every import is recorded; no request exceeds the CPU budget
   - without `contact_visibility` the phone column is ignored and nothing of it is stored; finance officer and teacher are refused.
 - [x] T070 [P] [US3] Audit tests `tests/access/tests/students_import_audit.rs`: `import.started`, `import.confirmed`, `import.completed` and `import.cancelled` carry counts in `changes`; records created by an import also get `student.created` and `guardian.created` carrying the `import_batch_id`; no number or email in clear text (V19)
 - [x] T071 [P] [US3] Test `tests/access/tests/students_import_purge.rs`: `app.purge_stale_imports()` cancels batches unconfirmed for 7 days, erases `input`, the name keys, `student_dob` and `guardian_phones` of ended batches, handles at most 50 batches per call, touches only the school entered through `app.begin_job`, and the job `import_purge` is present in the dispatch table of `crates/worker/src/schedule.rs` and runs in the 02:00 UTC tick (research R10)
-- [ ] T072 [P] [US3] (pending SDK: the Playwright half is done, the Kotlin half is not) Parser parity tests: Playwright `tests/e2e/students/import-parser.spec.ts` feeds every file of `tools/seed/fixtures/roster-sample*` through `static/js/import.js` and compares with `roster-sample.canonical.json`; Android `android/app/src/test/java/com/manbitna/app/imports/CanonicalRowsParityTest.kt` does the same for `CsvReader` and `XlsxReader` (research R15)
+- [X] T072 [P] [US3] Parser parity tests: Playwright `tests/e2e/students/import-parser.spec.ts` feeds every file of `tools/seed/fixtures/roster-sample*` through `static/js/import.js` and compares with `roster-sample.canonical.json`; Android `android/app/src/test/java/com/manbitna/app/imports/CanonicalRowsParityTest.kt` does the same for `CsvReader` and `XlsxReader` (research R15)
 - [x] T073 [P] [US3] Playwright `tests/e2e/students/import.spec.ts`: mapping with header suggestions, preview filters, decisions, the confirm dialog with counts, closing the tab halfway and resuming, and RTL screenshots of the import preview in both fixture schools (V10–V12, V22)
-- [ ] T074 [P] [US3] (pending SDK) Android unit tests `android/app/src/test/java/com/manbitna/app/imports/ImportWizardViewModelTest.kt` (chunking in 50 rows, resume, mapping suggestions)
+- [X] T074 [P] [US3] Android unit tests `android/app/src/test/java/com/manbitna/app/imports/ImportWizardViewModelTest.kt` (chunking in 50 rows, resume, mapping suggestions)
 
 ### Implementation for User Story 3
 
@@ -249,7 +249,7 @@ before confirmation; every import is recorded; no request exceeds the CPU budget
 - [x] T083 [US3] Register the daily job `import_purge` in the dispatch table of `crates/worker/src/schedule.rs` (02:00 UTC tick of the single `*/10 * * * *` trigger), listing schools with `app.active_school_ids()` and entering each through `app.begin_job`
 - [x] T084 [US3] Confirm that 002 adds no cron trigger and no queue: check `infra/modules/cloudflare/` and the rendered `wrangler.jsonc` (`tools/deploy/render-wrangler.sh`) still hold only the `*/10 * * * *` trigger and the 001 queue, and record "no infrastructure change" in `specs/002-student-family-records/checklists/prerequisites.md`; if a change turns out to be needed, add it to `infra/modules/cloudflare/` and the render script, never by hand in the console
 - [x] T085 [US3] Fluent strings `import-*` (steps, statuses, issue codes with their Arabic wording, proposals, confirm and progress text) in `locales/ar.ftl`, `locales/fr.ftl`, `locales/en.ftl`; re-run `cargo run -p i18n-export`
-- [ ] T086 [US3] (pending SDK) Android import: `android/app/src/main/java/com/manbitna/app/imports/ImportWizardScreen.kt` (document picker, mapping, upload, preview, confirm, apply), `android/app/src/main/java/com/manbitna/app/imports/CsvReader.kt`, `XlsxReader.kt` (`java.util.zip` and `XmlPullParser`) and `android/app/src/main/java/com/manbitna/app/imports/ImportHistoryScreen.kt`
+- [X] T086 [US3] Android import: `android/app/src/main/java/com/manbitna/app/imports/ImportWizardScreen.kt` (document picker, mapping, upload, preview, confirm, apply), `android/app/src/main/java/com/manbitna/app/imports/CsvReader.kt`, `XlsxReader.kt` (`java.util.zip` and `XmlPullParser`) and `android/app/src/main/java/com/manbitna/app/imports/ImportHistoryScreen.kt`
 
 **Checkpoint**: the founding school's sample roster imports with its duplicates and errors reviewed,
 and the import is on record (the real roster waits for T121).
@@ -289,7 +289,7 @@ number and verify at the desk; access follows the current links; a readable hist
   - no endpoint accepts a document number.
 - [x] T091 [P] [US4] History tests `tests/access/tests/students_history.rs`: the history endpoint lists status changes, link periods, number changes and verifications newest first, paged by cursor, equals the underlying rows, and omits the flags and numbers for a teacher (FR-019)
 - [x] T092 [P] [US4] Playwright `tests/e2e/students/links.spec.ts`: the change dialog (009 #35) with the effect line «من 1 سبتمبر: الأم دافعة», the end dialog and its last-guardian warning, the number and verify dialogs, and RTL screenshots in both schools (V13–V15)
-- [ ] T093 [P] [US4] (pending SDK) Android unit tests `android/app/src/test/java/com/manbitna/app/students/LinkSheetsViewModelTest.kt` and `android/app/src/test/java/com/manbitna/app/guardians/NumberSheetViewModelTest.kt`
+- [X] T093 [P] [US4] Android unit tests `android/app/src/test/java/com/manbitna/app/students/LinkSheetsViewModelTest.kt` and `android/app/src/test/java/com/manbitna/app/guardians/NumberSheetViewModelTest.kt`
 
 ### Implementation for User Story 4
 
@@ -302,7 +302,7 @@ number and verify at the desk; access follows the current links; a readable hist
 - [x] T100 [US4] API operations `POST /students/{studentId}/guardians/{guardianId}/change`, `…/end`, `POST /students/{studentId}/guardians/reorder`, `GET /guardians/{guardianId}`, `PATCH /guardians/{guardianId}`, `POST …/number`, `POST …/verify` and `GET /students/{studentId}/history` in `crates/app/src/api/students/links.rs`, `crates/app/src/api/students/guardians.rs` and `crates/app/src/api/students/students.rs`
 - [x] T101 [US4] Audit calls for every write of this story (`guardian_link.*`, `contact_number.*`, `guardian.verified`, `guardian.updated`) through `crates/db/src/audit.rs`, making T088 and T090 pass
 - [x] T102 [US4] Fluent strings for link changes, the effect line, number change, verification, history events and problem messages in `locales/ar.ftl`, `locales/fr.ftl`, `locales/en.ftl`; re-run `cargo run -p i18n-export`
-- [ ] T103 [US4] (pending SDK) Android link sheets `android/app/src/main/java/com/manbitna/app/students/LinkSheets.kt` (change, end, reorder), history tab `android/app/src/main/java/com/manbitna/app/students/HistoryTab.kt`, and guardian screens `android/app/src/main/java/com/manbitna/app/guardians/GuardianRecordScreen.kt`, `NumberSheet.kt` and `VerifySheet.kt`
+- [X] T103 [US4] Android link sheets `android/app/src/main/java/com/manbitna/app/students/LinkSheets.kt` (change, end, reorder), history tab `android/app/src/main/java/com/manbitna/app/students/HistoryTab.kt`, and guardian screens `android/app/src/main/java/com/manbitna/app/guardians/GuardianRecordScreen.kt`, `NumberSheet.kt` and `VerifySheet.kt`
 
 **Checkpoint**: a link ends, a payer changes from a date and a number is verified, with history and
 effect on access visible on both clients.
@@ -333,7 +333,7 @@ Groups tab; reviewed duplicates are resolved without a merge.
 - [x] T106 [P] [US5] Duplicate review tests `tests/access/tests/students_duplicates.rs` (V18): the seeded `نور الدين` pair is listed, and unreviewed pairs are computed and exclude reviewed ones; "ليسا الشخص نفسه" stores `distinct` and stops the flag; "نسخة مكررة" archives the extra record through a status change with the reason «duplicate» and stores `duplicate_archived` (data-model.md `Duplicate candidate.status`, `Duplicate candidate.basis`, `Duplicate candidate.reason`, `Duplicate candidate.resolved_by`); `duplicate.resolved` is audited; no merge exists
 - [x] T107 [P] [US5] Architecture test `tests/arch/tests/no_group_enrolments_write.rs`: no SQL or Rust of 002 inserts, updates or deletes `group_enrolments` (plan "Ports 002 calls")
 - [x] T108 [P] [US5] Playwright `tests/e2e/students/lifecycle.spec.ts`: the status dialog (009 #35) with date and reason, search-before-add finds an archived student and offers «إعادة تسجيل», the Groups tab, the duplicates page, and RTL screenshots (V16, V18)
-- [ ] T109 [P] [US5] (pending SDK) Android unit tests `android/app/src/test/java/com/manbitna/app/students/StatusSheetViewModelTest.kt` and `android/app/src/test/java/com/manbitna/app/students/DuplicatesViewModelTest.kt`
+- [X] T109 [P] [US5] Android unit tests `android/app/src/test/java/com/manbitna/app/students/StatusSheetViewModelTest.kt` and `android/app/src/test/java/com/manbitna/app/students/DuplicatesViewModelTest.kt`
 
 ### Implementation for User Story 5
 
@@ -343,7 +343,7 @@ Groups tab; reviewed duplicates are resolved without a merge.
 - [x] T113 [US5] Duplicates review in `crates/app/src/web/students/duplicates.rs` with `crates/app/templates/students/duplicates.html`: `GET …/students/duplicates` (pairs side by side) and `POST …/students/duplicates/resolve`
 - [x] T114 [US5] API operations `GET /student-duplicates` and `POST /student-duplicates/resolve` in `crates/app/src/api/students/duplicates.rs`, and the duplicates repository functions in `crates/db/src/students.rs` (computed pairs; `distinct` and `duplicate_archived` rows)
 - [x] T115 [US5] Fluent strings for status changes, archived and re-enrol wording gendered by sex, the Groups tab and duplicates in `locales/ar.ftl`, `locales/fr.ftl`, `locales/en.ftl`; re-run `cargo run -p i18n-export`
-- [ ] T116 [US5] (pending SDK) Android `android/app/src/main/java/com/manbitna/app/students/StatusSheet.kt` (activate, withdraw, graduate, re-enrol), the Groups tab in `android/app/src/main/java/com/manbitna/app/students/StudentRecordScreen.kt`, and `android/app/src/main/java/com/manbitna/app/students/DuplicatesScreen.kt`
+- [X] T116 [US5] Android `android/app/src/main/java/com/manbitna/app/students/StatusSheet.kt` (activate, withdraw, graduate, re-enrol), the Groups tab in `android/app/src/main/java/com/manbitna/app/students/StudentRecordScreen.kt`, and `android/app/src/main/java/com/manbitna/app/students/DuplicatesScreen.kt`
 
 **Checkpoint**: a student is withdrawn, archived and re-enrolled on the same record with the full
 history intact; 003's transfer is reachable from the record.
