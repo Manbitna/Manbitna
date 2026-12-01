@@ -85,7 +85,12 @@ pub fn next_dst_change(today: NaiveDate) -> NaiveDate {
     [last_sunday(year, 3), last_sunday(year, 10), last_sunday(year + 1, 3)].into_iter().find(|d| *d > today).expect("a change within a year")
 }
 
-pub async fn load(client: &mut Client) -> Result<()> {
+pub async fn load(client: &mut Client, app_url: Option<&str>) -> Result<()> {
+    let url = match app_url {
+        Some(u) => u.to_string(),
+        None => std::env::var("DATABASE_URL_APP").map_err(|_| "the timetable step needs the manbitna_app URL (Options::app_url or DATABASE_URL_APP)")?,
+    };
+    let mut app = migrate::connect(&url).await.map_err(|e| format!("connecting as manbitna_app for the timetable fixtures: {e}"))?;
     // Sidr: Sunday to Thursday for the full-time groups, the programmes' own days for the others.
     let mut sidr = Vec::new();
     for weekday in [7, 1, 2, 3, 4] {
@@ -97,7 +102,7 @@ pub async fn load(client: &mut Client) -> Result<()> {
     sidr.push(Slot { group: gid::SIDR_ARABIC_BEGINNERS, weekday: 1, start: "16:00", end: "17:00", teacher: staff::STAFF_SIDR_KHALED, room: cal::SIDR_ROOM_3 });
     sidr.push(Slot { group: gid::SIDR_QURAN_CIRCLE, weekday: 3, start: "14:00", end: "15:00", teacher: staff::STAFF_SIDR_SAID, room: cal::SIDR_ROOM_QURAN });
     sidr.push(Slot { group: gid::SIDR_QURAN_CIRCLE, weekday: 6, start: "14:00", end: "15:00", teacher: staff::STAFF_SIDR_SAID, room: cal::SIDR_ROOM_QURAN });
-    publish_school(client, base::SIDR, base::MEMBERSHIP_SIDR_DIRECTOR, "Africa/Algiers", &[(ids::SIDR_REGULAR, Kind::Regular, "الأسبوع العادي", None, &sidr, 0)]).await?;
+    publish_school(client, &mut app, base::SIDR, base::MEMBERSHIP_SIDR_DIRECTOR, "Africa/Algiers", &[(ids::SIDR_REGULAR, Kind::Regular, "الأسبوع العادي", None, &sidr, 0)]).await?;
 
     // Nour: the first group four times a day, Monday to Friday; the special timetable has two a day.
     let mut regular = Vec::new();
@@ -116,6 +121,7 @@ pub async fn load(client: &mut Client) -> Result<()> {
     let special_range = ((change - Duration::days(3)).max(today), change + Duration::days(4));
     publish_school(
         client,
+        &mut app,
         base::NOUR,
         base::MEMBERSHIP_NOUR_DIRECTOR,
         "Europe/Paris",
@@ -131,7 +137,7 @@ type Version<'a> = (Uuid, Kind, &'a str, Option<(NaiveDate, NaiveDate)>, &'a [Sl
 
 /// Publishes the versions of one school in order, as its director, then generates the sessions of every term
 /// window by window (the queue consumer's own work).
-async fn publish_school(client: &mut Client, school: Uuid, director: Uuid, timezone: &str, versions: &[Version<'_>]) -> Result<()> {
+async fn publish_school(client: &mut Client, app: &mut Client, school: Uuid, director: Uuid, timezone: &str, versions: &[Version<'_>]) -> Result<()> {
     let today: NaiveDate = client.query_one("SELECT (now() AT TIME ZONE $1)::date", &[&timezone]).await?.get(0);
     // A session of the director's account, for `app.begin_request`; removed again at the end.
     let token_hash: Vec<u8> = (0..32u8).map(|i| i.wrapping_mul(7).wrapping_add(school.as_bytes()[15])).collect();
@@ -142,7 +148,7 @@ async fn publish_school(client: &mut Client, school: Uuid, director: Uuid, timez
             &[&director, &token_hash],
         )
         .await?;
-    let outcome = write(client, school, director, &token_hash, today, versions).await;
+    let outcome = write(app, school, director, &token_hash, today, versions).await;
     client.execute("DELETE FROM public.auth_sessions WHERE token_hash = $1", &[&token_hash]).await?;
     outcome
 }
@@ -157,8 +163,8 @@ async fn write(client: &mut Client, school: Uuid, director: Uuid, token_hash: &[
         let req = begin_request(client, token_hash, director, request_id(*publication))
             .await?
             .ok_or("the fixture director's session was refused by app.begin_request")?;
-        // As the application role, so that row-level security scopes every read to the school like a real request.
-        req.tx.batch_execute("SET LOCAL ROLE manbitna_app").await.map_err(|e| format!("SET ROLE manbitna_app (the owner must be allowed to): {e}"))?;
+        // `client` is the application role's connection, so row-level security scopes every read to the school
+        // like a real request.
         let new = NewTimetable { id: *id, kind: *kind, label: (*label).to_string(), effective_from: from, effective_to: range.map(|r| r.1), clone_from: None };
         db::timetable::versions::create(&req, today, &new).await.map_err(|e| format!("timetable fixture: {e:?}"))?;
         for slot in slots.iter() {
@@ -184,7 +190,6 @@ async fn write(client: &mut Client, school: Uuid, director: Uuid, token_hash: &[
     // The rest of every term, in the 14-day windows of the queue consumer.
     let end = {
         let job = begin_job(client, school, request_id(0xfff)).await?;
-        job.tx.batch_execute("SET LOCAL ROLE manbitna_app").await?;
         let end = db::timetable::reconcile::furthest_term_end(&job.tx, first_day).await?;
         job.commit().await?;
         end
@@ -192,8 +197,7 @@ async fn write(client: &mut Client, school: Uuid, director: Uuid, token_hash: &[
     if let Some(end) = end {
         for (a, b) in domain::timetable::windows(first_day, end) {
             let job = begin_job(client, school, request_id(0xffe)).await?;
-            job.tx.batch_execute("SET LOCAL ROLE manbitna_app").await?;
-            db::timetable::reconcile::reconcile_window(&job.tx, a, b).await?;
+                db::timetable::reconcile::reconcile_window(&job.tx, a, b).await?;
             job.commit().await?;
         }
     }

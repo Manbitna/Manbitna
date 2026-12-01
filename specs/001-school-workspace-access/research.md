@@ -650,10 +650,10 @@ see).
     blocks cannot read variables. The R2 endpoint likewise comes from `AWS_ENDPOINT_URL_S3`.
   - `.terraform.lock.hcl` files are generated and committed on the first run with access to the
     provider registry.
-  - Locking uses `use_lockfile = true` if R2 supports the S3 conditional writes it needs; that
-    is checked in the first infrastructure task. Otherwise GitHub Actions `concurrency` groups
-    serialise applies, which is enough for one operator.
-- **Bootstrap.** `infra/bootstrap` is applied once from a laptop. It creates the state bucket and
+  - Locking uses `use_lockfile = true`: R2 enforces the S3 conditional writes it needs (checked by
+    `infra/bootstrap/check-conditional-writes.sh` in the first bootstrap run, 2026-12-01: PASS). The
+    GitHub Actions `concurrency` groups stay as a second guard.
+- **Bootstrap.** `infra/bootstrap` is applied once, from the `infra-bootstrap` workflow (or a laptop). It creates the state bucket and
   the scoped CI API token. Its tiny state (no database secrets) is kept encrypted in the
   repository.
 - **Environments.**

@@ -133,6 +133,11 @@ pub struct Options {
     /// Also publish the school timetables (003 T090), with their sessions. Off by default: the access suites
     /// build their own timetables on an empty one; `seed fixtures` and the devserver turn it on.
     pub timetable: bool,
+    /// A `postgres://` URL of the `manbitna_app` role on the same database. The timetable step publishes
+    /// through it, as a real request does, so row-level security scopes it to one school. Without it
+    /// the URL is derived from the owner's (same host, port and database, user `manbitna_app`, no
+    /// password), which suits CI, the devserver and the local demo.
+    pub app_url: Option<String>,
 }
 
 impl Options {
@@ -249,7 +254,7 @@ pub async fn fixtures_with(client: &mut Client, options: &Options) -> Result<boo
     students::load(client).await?;
     // Feature 003: the calendar, and later staff, groups and the timetable.
     if !options.skips(scheduling::STEP) {
-        scheduling::load(client, options.timetable).await?;
+        scheduling::load(client, options.timetable, options.app_url.as_deref()).await?;
     }
     Ok(true)
 }

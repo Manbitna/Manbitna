@@ -76,6 +76,7 @@ async fn run() -> seed::Result<()> {
     }
     let url = std::env::var("DATABASE_URL_OWNER")
         .map_err(|_| "DATABASE_URL_OWNER is not set (a postgres:// URL of the owner role)")?;
+    options.app_url = Some(std::env::var("DATABASE_URL_APP").unwrap_or_else(|_| app_url_from(&url)));
     let mut client = migrate::connect(&url).await?;
     if seed::fixtures_with(&mut client, &options).await? {
         println!("seed: loaded the fixture schools sidr and nour");
@@ -92,4 +93,27 @@ async fn run() -> seed::Result<()> {
         println!("seed: the fixtures are already loaded; nothing changed");
     }
     Ok(())
+}
+
+/// The `manbitna_app` URL of the owner's database: same host, port, database and query, user
+/// `manbitna_app`, no password (CI and local servers trust local connections).
+fn app_url_from(owner: &str) -> String {
+    let Some((scheme, rest)) = owner.split_once("://") else { return owner.to_string() };
+    let after_user = rest.split_once('@').map_or(rest, |(_, after)| after);
+    format!("{scheme}://manbitna_app@{after_user}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::app_url_from;
+
+    #[test]
+    fn the_app_url_keeps_everything_but_the_user() {
+        assert_eq!(
+            app_url_from("postgres://manbitna_owner@localhost:5432/manbitna?sslmode=disable"),
+            "postgres://manbitna_app@localhost:5432/manbitna?sslmode=disable"
+        );
+        assert_eq!(app_url_from("postgres://owner:secret@db:5432/x"), "postgres://manbitna_app@db:5432/x");
+        assert_eq!(app_url_from("postgres://localhost/x"), "postgres://manbitna_app@localhost/x");
+    }
 }

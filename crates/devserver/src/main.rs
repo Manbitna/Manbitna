@@ -429,11 +429,6 @@ async fn fresh_database(port: &str) -> Result<String, String> {
     let demo = demo_mode()?;
     let migrations = migrate::load_set(&migrate::default_dir(), demo).map_err(|e| e.to_string())?;
     migrate::up(&mut owner, &migrations).await.map_err(|e| e.to_string())?;
-    if demo {
-        seed::demo::demo_template(&mut owner, &seed::demo::Options::default()).await.map_err(|e| e.to_string())?;
-    } else {
-        seed::fixtures_with(&mut owner, &seed::Options { timetable: true, ..seed::Options::default() }).await.map_err(|e| e.to_string())?;
-    }
     let host = admin_config
         .get_hosts()
         .iter()
@@ -443,6 +438,13 @@ async fn fresh_database(port: &str) -> Result<String, String> {
         })
         .unwrap_or_else(|| "localhost".to_string());
     let db_port = admin_config.get_ports().first().copied().unwrap_or(5432);
+    let app_url = format!("postgres://manbitna_app@{host}:{db_port}/{name}");
+    if demo {
+        seed::demo::demo_template(&mut owner, &seed::demo::Options::default()).await.map_err(|e| e.to_string())?;
+    } else {
+        let options = seed::Options { timetable: true, app_url: Some(app_url.clone()), ..seed::Options::default() };
+        seed::fixtures_with(&mut owner, &options).await.map_err(|e| e.to_string())?;
+    }
     if demo {
         println!("devserver: fresh database {name} migrated with the demo set and the demo template written");
     } else {
@@ -451,7 +453,7 @@ async fn fresh_database(port: &str) -> Result<String, String> {
         println!("  http://localhost:{port}/i/{}  (Salma, teacher, Sidr)", seed::ids::INVITATION_TOKEN_SIDR);
         println!("  http://localhost:{port}/i/{}  (Huda, administrator, Nour)", seed::ids::INVITATION_TOKEN_NOUR);
     }
-    Ok(format!("postgres://manbitna_app@{host}:{db_port}/{name}"))
+    Ok(app_url)
 }
 
 async fn serve(root: &Path) -> Result<(), String> {

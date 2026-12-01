@@ -21,12 +21,12 @@ pub const STEP: &str = "scheduling";
 /// Loads the 003 fixtures into both schools. The schools and their people must exist. The published
 /// timetables (`timetable`, T090) come only when asked for: `seed fixtures` and the devserver ask, the access
 /// suites build their own timetables on an empty one.
-pub async fn load(client: &mut Client, timetable: bool) -> Result<()> {
+pub async fn load(client: &mut Client, timetable: bool, app_url: Option<&str>) -> Result<()> {
     calendar::load(client, timetable).await?;
     staff::load(client).await?;
     groups::load(client).await?;
     if timetable {
-        timetable::load(client).await?;
+        timetable::load(client, app_url).await?;
     }
     Ok(())
 }

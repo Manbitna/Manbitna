@@ -4,7 +4,7 @@
 //! palette left untouched. It says "demo school" and warns not to type real data, offers a select of
 //! the personas that posts to `/demo/role`, and a start-over button that opens the confirmation dialog
 //! (#35) before posting to `/demo/start-over`. On phones the actions move into a menu, and it is hidden
-//! in print (`static/css/components/demo.css`).
+//! in print (`static/css/demo.css`, linked by the base layout in demo builds only).
 //!
 //! In a demo deployment every signed-in account is a persona, so the bar needs no query: the current
 //! persona is read from the account's address (`persona.<n>.<copy>@demo.manbitna.invalid`) and the

@@ -1,4 +1,6 @@
-/* The demo school (feature 010): the entrance's role list and the demo bar above the school header. */
+/* The demo school (feature 010): the entrance's role list and the demo bar above the school header.
+   Served only by demo builds (layouts/base.html links it when `layout.noindex`, which only the demo
+   feature sets), so product pages never download it (FR-001, 009 CSS budget). */
 .demo-langs {
   display: flex;
   flex-wrap: wrap;

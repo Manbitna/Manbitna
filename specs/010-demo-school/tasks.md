@@ -113,7 +113,7 @@ role changes, all absent from builds without the feature.
 - [x] T017 [US1] The demo bar `crates/app/templates/demo/_bar.html`:
   - Include it from `crates/app/templates/layouts/app.html` only in demo builds, through a `demo: bool` on the layout set at compile time.
   - Content: the words, the warning, a persona select posting to `/demo/role`, the mailbox link and the start-over dialog (#35). On phones the actions move into a menu.
-  - Styles go in `static/css/components/demo.css`, bundled by `tools/tokens build`. The bar is hidden in print.
+  - Styles go in `static/css/demo.css`, linked by the base layout only in demo builds (not in the product bundle, which stays within its 25 KB budget). The bar is hidden in print.
   The mailbox link joins the bar with T040, when the mailbox page exists.
 - [x] T018 [US1] Demo-build behaviour in `crates/app/src/demo/mod.rs`:
   - the `/sign-in` redirect;

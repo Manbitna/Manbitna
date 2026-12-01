@@ -36,10 +36,9 @@ terraform {
     skip_metadata_api_check     = true
     skip_s3_checksum            = true
 
-    # Native S3 locking needs conditional writes, which R2 is not known to support. Enable only after
-    # infra/bootstrap/check-conditional-writes.sh passes (T002); until then the GitHub Actions
-    # concurrency group of each environment serialises runs.
-    # use_lockfile = true
+    # Native S3 locking: R2 enforces the conditional writes it needs (check-conditional-writes.sh
+    # passed in the first infra-bootstrap run, 2026-12-01). The concurrency groups stay as well.
+    use_lockfile = true
   }
 
   # Client-side encryption of state and plans. The key provider is declared in the TF_ENCRYPTION

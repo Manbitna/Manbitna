@@ -64,8 +64,6 @@ jobs:
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 <<'SQL'
           CREATE ROLE manbitna_owner LOGIN CREATEDB;
           CREATE ROLE manbitna_app LOGIN;
-          -- The seed publishes the fixture timetable as the app role (SET LOCAL ROLE), like a request.
-          GRANT manbitna_app TO manbitna_owner;
           CREATE DATABASE manbitna OWNER manbitna_owner;
           SQL
 

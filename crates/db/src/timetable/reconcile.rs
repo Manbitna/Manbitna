@@ -67,7 +67,7 @@ macro_rules! diff_clause {
 /// reconcilable, and not started. `s` is `sessions`; `d` and `clock` come from [`diff_clause`].
 macro_rules! withdraw_where {
     () => {
-        "s.session_date >= $1::date AND s.session_date < $2::date AND s.source = 'timetable' \
+        "s.school_id = (SELECT app.current_school_id()) AND s.session_date >= $1::date AND s.session_date < $2::date AND s.source = 'timetable' \
          AND (s.status IN ('scheduled', 'changed') OR (s.status = 'cancelled' AND s.cancel_reason IN ('holiday', 'closure'))) \
          AND s.locked_at IS NULL AND s.taught_at IS NULL \
          AND (s.session_date + s.start_time) > (SELECT ts FROM clock) \
@@ -180,7 +180,7 @@ pub async fn furthest_term_end(tx: &impl GenericClient, from: NaiveDate) -> Resu
     let rows = tx
         .query_typed(
             "SELECT max(t.ends_on) FROM terms t \
-              WHERE t.ends_on > $1 AND EXISTS (SELECT 1 FROM groups g WHERE g.school_id = t.school_id AND g.term_id = t.id AND g.archived_at IS NULL)",
+              WHERE t.school_id = (SELECT app.current_school_id()) AND t.ends_on > $1 AND EXISTS (SELECT 1 FROM groups g WHERE g.school_id = t.school_id AND g.term_id = t.id AND g.archived_at IS NULL)",
             &[(&from, Type::DATE)],
         )
         .await?;
