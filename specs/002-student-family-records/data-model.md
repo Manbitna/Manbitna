@@ -261,22 +261,22 @@ One spreadsheet import (R10). The record stays after the data is purged.
 | batch_id | uuid | FK `(school_id, batch_id)` |
 | row_no | integer | Spreadsheet row; `UNIQUE (school_id, batch_id, row_no)` |
 | chunk_index | integer | |
-| input | jsonb? | Canonical row `{student: {...}, guardians: [...≤3]}` as text values; **NULL after the batch ends** |
+| input | jsonb? | Canonical row `{student: {...}, guardians: [...≤3]}` as text values; **NULL after the batch ends**. A phone cell of 8 to 10 bare digits with no `+`, `00` or national `0` is read as a national number whose `0` the spreadsheet dropped (`0555 12 34 56` stored as the number 555123456) |
 | student_name_key | text? | `arabic.normalise(name_ar) ‖ ' ' ‖ lower(name_latin)`, computed in Rust; **NULL after the batch ends** |
 | guardian_name_keys | text[] | The same key for each guardian slot, computed in Rust. Used for the name-compatibility rule (R10) and as the `persons.name_search` value of created guardians, because set-based SQL never normalises names; **empty after the batch ends** |
 | student_dob | date? | Parsed; NULL when invalid; **NULL after the batch ends** |
 | guardian_phones | text[] | E.164 numbers of the guardian slots (index for matching); empty when the importer lacks `contact_visibility`; **empty after the batch ends** |
 | status | import_row_status | Set by analysis |
 | issues | jsonb | `[{code, severity (error|warning), field?, related: {student_id?, row_no?, guardian_id?}}]`; contains no names |
-| proposal | jsonb | `{student: create | existing(student_id), guardians: [{slot, action: create|link_existing|link_in_file|create_shared_phone, guardian_id?, row_no?}]}` |
+| proposal | jsonb | `{student: create | existing(student_id), guardians: [{slot, action: create|link_existing|link_in_file|create_shared_phone, guardian_id?, row_no?, of_slot?}]}`. `link_in_file` names the first row and slot (`row_no`, `of_slot`) that holds the same guardian, always a slot that creates or links, so apply never follows a chain; apply writes back the guardian it created or linked (`guardian_id`, `new`) so later rows of the file find it |
 | decision | import_decision? | Required for `needs_review` rows before confirmation |
 | outcome | import_outcome | Default `pending` |
-| student_id | uuid? | The created student, or the matched one |
+| student_id | uuid? | The created student, or the matched one. The foreign key is `DEFERRABLE INITIALLY DEFERRED`: apply sets the id before it inserts the student, in the same transaction |
 | applied_at | timestamptz? | |
 
 - **Issue codes**: errors `name_missing`, `dob_invalid`, `dob_ambiguous`, `dob_serial`, `sex_invalid`,
-  `phone_invalid`, `relationship_invalid`, `enrolled_on_invalid`, `school_number_taken`,
-  `school_number_in_file`, `no_guardian`; warnings `possible_duplicate`, `duplicate_in_file`,
+  `phone_invalid`, `relationship_invalid`, `enrolled_on_invalid`, `school_number_invalid` (not the
+  school ID pattern), `school_number_taken`, `school_number_in_file`, `no_guardian`; warnings `possible_duplicate`, `duplicate_in_file`,
   `phone_shared`, `phone_name_mismatch`, `dob_implausible`, `email_in_use` (the email already
   belongs to another person of the school, so the guardian is created without it; R1).
 - **What apply creates**: a student with status `enrolled` from `enrolled_on` (blank means today; a
@@ -285,8 +285,16 @@ One spreadsheet import (R10). The record stays after the data is purged.
   creates the learner's own guardian and `self` link as in R12, with no number. Any other row without a
   valid guardian slot is the error `no_guardian`. A `possible_duplicate` row created by decision also
   writes a `distinct` `duplicate_candidates` pair per match (`detected_via = import`).
+- **Row status**: a row with any error is `error`, except that `dob_ambiguous` (a date such as
+  03/04/2015 read under `auto`) puts it in `needs_review` so the preview asks for it; the date
+  cannot be guessed, so the only decision it accepts is `skip` (correct the file, or add the student
+  by hand). A row with `possible_duplicate`, `duplicate_in_file`, `phone_shared` or
+  `phone_name_mismatch` is `needs_review`; the other warnings (`dob_implausible`, `email_in_use`)
+  are shown but leave the row `ready`. Decisions (`create`
+  or `skip`) are also accepted on `ready` rows.
 - **Apply idempotency**: a chunk selects `outcome = 'pending'` rows with `FOR UPDATE SKIP LOCKED`
-  and marks them in the same transaction as the inserts. Re-running creates nothing twice.
+  and marks them in the same transaction as the inserts. Re-running creates nothing twice; a chunk
+  sent for a completed batch creates nothing and returns zero counts.
 
 ## Access rules (input to `domain::policy`)
 

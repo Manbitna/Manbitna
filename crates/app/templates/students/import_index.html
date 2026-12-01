@@ -21,12 +21,13 @@
 <div class="stack" data-import data-base="{{ base }}"
      data-msg-read="{{ text.read }}" data-msg-upload="{{ text.upload }}" data-msg-analyse="{{ text.analyse }}"
      data-err-open="{{ text.err_open }}" data-err-large="{{ text.err_large }}"
-     data-err-unreadable="{{ text.err_unreadable }}" data-err-failed="{{ text.err_failed }}">
+     data-err-unreadable="{{ text.err_unreadable }}" data-err-failed="{{ text.err_failed }}"
+     data-digits-style="{{ text.digits }}">
   {% if open.is_none() %}
   <section class="stack" aria-labelledby="file-h">
     <h2 class="t-heading" id="file-h">{{ tr.t("import-file-label") }}</h2>
     {% if !with_phone %}{{ fb::banner("info", tr.t("import-phone-ignored")) }}{% endif %}
-    {% call inputs::file_picker("import-file", tr.t("import-file-label"), ".csv,.xlsx", tr.t("import-file-choose"), tr.t("import-file-empty"), max_rows_help, 5242880, type_error, size_error) %}{% endcall %}
+    {% call inputs::file_picker("import-file", tr.t("import-file-label"), ".csv,.xlsx", tr.t("import-file-choose"), tr.t("import-file-empty"), max_rows_help, 5242880, type_error, size_error, "", false, false, "", "", text.digits) %}{% endcall %}
     <p class="fmsg" data-kind="error" role="alert" data-import-error hidden></p>
   </section>
 

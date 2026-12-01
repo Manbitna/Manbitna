@@ -100,10 +100,12 @@ pub struct IslandText {
     pub err_large: String,
     pub err_unreadable: String,
     pub err_failed: String,
+    /// The school's digit style (`latn` or `arab`) for the numbers the island writes.
+    pub digits: &'static str,
 }
 
 fn island_text(tr: Translator) -> IslandText {
-    let ph = |n: &str, d: &str, t: &str| Args::new().str("n", n.to_string()).str("done", d.to_string()).str("total", t.to_string()).str("max", format!("{}", domain::import::MAX_ROWS));
+    let ph = |n: &str, d: &str, t: &str| Args::new().str("n", n.to_string()).str("done", d.to_string()).str("total", t.to_string()).str("max", arabic::digits::localise_digits(&domain::import::MAX_ROWS.to_string(), tr.digits));
     IslandText {
         read: tr.t_args("import-mapping-read", &ph("{n}", "", "")),
         upload: tr.t_args("import-progress-upload", &ph("", "{done}", "{total}")),
@@ -113,6 +115,7 @@ fn island_text(tr: Translator) -> IslandText {
         err_large: tr.t("import-error-large"),
         err_unreadable: tr.t("import-error-unreadable"),
         err_failed: tr.t("import-error-failed"),
+        digits: tr.digits.code(),
     }
 }
 

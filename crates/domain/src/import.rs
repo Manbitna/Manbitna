@@ -463,6 +463,25 @@ fn clean(s: &str) -> String {
     s.trim().to_string()
 }
 
+/// A phone cell, read as [`phone::normalise`] reads typed numbers, with one addition for files:
+/// a spreadsheet stores `0555 12 34 56` as the number 555123456 and drops the national `0`. A cell
+/// of 8 to 10 digits only, without `+`, `00` or the `0`, is therefore read as a national number
+/// whose `0` was lost (data-model.md `Import row.payload`). Anything else is refused as before.
+pub fn spreadsheet_phone(text: &str, region: &str) -> Result<String, phone::PhoneError> {
+    match phone::normalise(text, region) {
+        Err(phone::PhoneError::NoPrefix) => {
+            let digits: String = text.trim().chars().filter_map(arabic::digits::fold_digit).collect();
+            let bare = text.trim().chars().all(|c| arabic::digits::fold_digit(c).is_some() || c == ' ');
+            if bare && (8..=10).contains(&digits.len()) {
+                phone::normalise(&format!("0{digits}"), region)
+            } else {
+                Err(phone::PhoneError::NoPrefix)
+            }
+        }
+        other => other,
+    }
+}
+
 fn or_none(s: &str) -> Option<&str> {
     Some(s.trim()).filter(|t| !t.is_empty())
 }
@@ -552,7 +571,7 @@ pub fn check_row(raw: &RawRow, ctx: &Context<'_>) -> Staged {
             },
         };
         let phone = match (ctx.with_phone, or_none(&g.phone)) {
-            (true, Some(text)) => match phone::normalise(text, ctx.phone_region) {
+            (true, Some(text)) => match spreadsheet_phone(text, ctx.phone_region) {
                 Ok(e164) => e164,
                 Err(_) => {
                     push(IssueCode::PhoneInvalid, &format!("guardians.{i}.phone"));
@@ -830,6 +849,22 @@ mod tests {
         let staged = check_row(&row, &ctx(DateFormat::Auto, true));
         assert_eq!(codes(&staged), vec!["school_number_invalid"]);
         assert_eq!(staged.guardians[0].email, "");
+    }
+
+    #[test]
+    fn a_phone_cell_whose_national_zero_the_spreadsheet_dropped_is_completed() {
+        assert_eq!(spreadsheet_phone("555123456", "DZ").as_deref(), Ok("+213555123456"));
+        assert_eq!(spreadsheet_phone("٥٥٥١٢٣٤٥٦", "DZ").as_deref(), Ok("+213555123456"));
+        assert_eq!(spreadsheet_phone("21345678", "DZ").as_deref(), Ok("+21321345678"));
+        assert_eq!(spreadsheet_phone("0555 12 34 56", "DZ").as_deref(), Ok("+213555123456"));
+        assert_eq!(spreadsheet_phone("+33612345678", "DZ").as_deref(), Ok("+33612345678"));
+        // Too short or too long to be a national number without its 0, or not bare digits.
+        assert_eq!(spreadsheet_phone("1234567", "DZ"), Err(phone::PhoneError::NoPrefix));
+        assert_eq!(spreadsheet_phone("213555123456", "DZ"), Err(phone::PhoneError::NoPrefix));
+        assert_eq!(spreadsheet_phone("555-123-456", "DZ"), Err(phone::PhoneError::NoPrefix));
+        let staged = check_row(&raw("س", "2014-05-12", "ذكر", vec![guardian("ع", "أم", "555123456")]), &ctx(DateFormat::Auto, true));
+        assert_eq!(codes(&staged), Vec::<&str>::new());
+        assert_eq!(staged.guardians[0].phone, "+213555123456");
     }
 
     #[test]

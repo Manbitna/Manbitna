@@ -1997,7 +1997,7 @@ components:
         code:
           type: string
           description: 'Errors: `name_missing`, `dob_invalid`, `dob_ambiguous`, `dob_serial`, `sex_invalid`,
-            `phone_invalid`, `relationship_invalid`, `enrolled_on_invalid`, `school_number_taken`,
+            `phone_invalid`, `relationship_invalid`, `enrolled_on_invalid`, `school_number_invalid`, `school_number_taken`,
             `school_number_in_file`, `no_guardian`. Warnings: `possible_duplicate`, `duplicate_in_file`,
             `phone_shared`, `phone_name_mismatch`, `dob_implausible`, `email_in_use`.'
         severity:

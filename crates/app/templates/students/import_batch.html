@@ -20,7 +20,8 @@
 <div class="stack" data-import data-base="{{ base }}"
      data-msg-apply="{{ text.apply }}" data-msg-analyse="{{ text.analyse }}"
      data-err-open="{{ text.err_open }}" data-err-large="{{ text.err_large }}"
-     data-err-unreadable="{{ text.err_unreadable }}" data-err-failed="{{ text.err_failed }}">
+     data-err-unreadable="{{ text.err_unreadable }}" data-err-failed="{{ text.err_failed }}"
+     data-digits-style="{{ text.digits }}">
   {% if status == "uploading" %}
   {{ fb::banner("warning", tr.t("import-uploading-note")) }}
   {% call fb::dialog_open("import-cancel", tr.t("import-cancel-open")) %}{% endcall %}

@@ -263,7 +263,8 @@
     const say = (key, args) => {
       const out = $('[data-import-status]');
       let t = root.dataset[key] || '';
-      for (const k in args || {}) t = t.replace(`{${k}}`, args[k]);
+      const arab = root.dataset.digitsStyle === 'arab';
+      for (const k in args || {}) t = t.replace(`{${k}}`, arab ? String(args[k]).replace(/[0-9]/g, (c) => '٠١٢٣٤٥٦٧٨٩'[c]) : args[k]);
       out.textContent = t;
     };
     const fail = (e) => {
