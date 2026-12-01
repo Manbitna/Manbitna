@@ -25,10 +25,25 @@ for (const group of PAGES) {
 
   test(`200% zoom, ${group}: no sideways scroll`, async ({ page }) => {
     await zoomed(page, group, c);
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(overflow).toBeLessThanOrEqual(0);
+    const { overflow, offenders } = await page.evaluate(() => {
+      const root = document.documentElement;
+      const width = root.clientWidth;
+      // The innermost elements that stick out of the viewport, to name the culprit when it fails.
+      const out = Array.from(document.body.querySelectorAll<HTMLElement>('*'))
+        .filter((el) => {
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && (r.right > width + 0.5 || r.left < -0.5);
+        })
+        .filter((el, _, all) => !all.some((o) => o !== el && el.contains(o)))
+        .slice(0, 5)
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          const cls = typeof el.className === 'string' ? el.className.split(' ').filter(Boolean).join('.') : '';
+          return `<${el.tagName.toLowerCase()}${cls ? '.' + cls : ''}> ${Math.round(r.left)}..${Math.round(r.right)}`;
+        });
+      return { overflow: root.scrollWidth - width, offenders: out };
+    });
+    expect(overflow, `sideways scroll; widest elements: ${offenders.join(', ')}`).toBeLessThanOrEqual(0);
   });
 
   test(`200% zoom, ${group}: no clipped text`, async ({ page }) => {

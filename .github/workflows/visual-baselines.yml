@@ -27,6 +27,8 @@ jobs:
           npm ci
           npx playwright test --update-snapshots=all
       - uses: actions/upload-artifact@v4
+        # Upload the regenerated images even if an unrelated behaviour test failed in the same run.
+        if: always()
         with:
           name: visual-baselines
           path: tests/e2e/**/*-snapshots/**
