@@ -1,0 +1,66 @@
+name: infra-diagnose
+
+# Read-only checks of an environment's database roles (001 research R15): what Neon gave the owner and
+# the app role (attributes, memberships, admin options). It prints role names and flags only, never a
+# secret, and changes nothing. Runnable by hand.
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to inspect
+        type: choice
+        options: [staging, production]
+        default: staging
+
+permissions:
+  contents: read
+
+jobs:
+  roles:
+    name: database roles (${{ inputs.environment }})
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    env:
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "false"
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_ENDPOINT_URL_S3: https://${{ vars.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      AWS_REGION: auto
+      TF_ENCRYPTION: |
+        key_provider "pbkdf2" "main" {
+          passphrase = "${{ secrets.TOFU_STATE_PASSPHRASE }}"
+        }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version_file: infra/.opentofu-version
+          tofu_wrapper: false
+
+      - name: Owner connection from the OpenTofu outputs (masked)
+        working-directory: infra/envs/${{ inputs.environment }}
+        run: |
+          tofu init >/dev/null
+          url="$(tofu output -raw owner_database_url)"
+          echo "::add-mask::$url"
+          echo "OWNER_URL=$url" >> "$GITHUB_ENV"
+
+      - name: Roles, attributes and memberships (names and flags only)
+        run: |
+          sudo apt-get install -y -qq postgresql-client >/dev/null
+          psql "$OWNER_URL" -v ON_ERROR_STOP=1 -P pager=off <<'SQL'
+          SELECT current_user AS connected_as, version();
+          SELECT rolname, rolsuper, rolinherit, rolcreaterole, rolcreatedb, rolbypassrls, rolreplication, rolcanlogin
+            FROM pg_roles WHERE rolname IN ('manbitna_owner', 'manbitna_app', 'neon_superuser') ORDER BY 1;
+          SELECT r.rolname AS role, m.rolname AS member, g.rolname AS grantor, am.admin_option, am.inherit_option, am.set_option
+            FROM pg_auth_members am
+            JOIN pg_roles r ON r.oid = am.roleid JOIN pg_roles m ON m.oid = am.member JOIN pg_roles g ON g.oid = am.grantor
+           WHERE m.rolname IN ('manbitna_owner', 'manbitna_app', 'neon_superuser')
+              OR r.rolname IN ('manbitna_owner', 'manbitna_app')
+           ORDER BY 1, 2;
+          SELECT pg_has_role('manbitna_owner', 'manbitna_app', 'USAGE') AS owner_uses_app,
+                 pg_has_role('manbitna_app', 'neon_superuser', 'MEMBER') AS app_member_of_neon_superuser;
+          SQL
