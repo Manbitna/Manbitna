@@ -31,7 +31,10 @@
     justify-content: center;
     min-block-size: var(--mb-target);
     min-inline-size: var(--mb-target);
+    max-inline-size: 100%;
     padding-inline: var(--mb-space-1);
+    overflow-wrap: anywhere;
+    text-align: center;
     color: var(--mb-fg);
     font-weight: var(--mb-body-strong-weight);
     text-decoration: underline;
@@ -49,6 +52,8 @@
   .ref-switches label {
     display: grid;
     gap: var(--mb-space-1);
+    min-inline-size: 0;
+    max-inline-size: 100%;
   }
 
   .ref-switches select {
