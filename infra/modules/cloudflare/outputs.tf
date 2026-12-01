@@ -9,9 +9,9 @@ output "deploy" {
     hyperdrive_id      = cloudflare_hyperdrive_config.db.id
     logos_bucket       = cloudflare_r2_bucket.logos.name
     exports_bucket     = cloudflare_r2_bucket.exports.name
-    email_queue        = cloudflare_queue.email.queue_name
-    email_dlq          = cloudflare_queue.email_dlq.queue_name
-    email_consumer     = var.email_consumer
+    email_queue        = var.enable_email_queue ? cloudflare_queue.email[0].queue_name : null
+    email_dlq          = var.enable_email_queue ? cloudflare_queue.email_dlq[0].queue_name : null
+    email_consumer     = var.enable_email_queue ? var.email_consumer : null
     timetable_queue    = cloudflare_queue.timetable.queue_name
     timetable_dlq      = cloudflare_queue.timetable_dlq.queue_name
     timetable_consumer = var.timetable_consumer

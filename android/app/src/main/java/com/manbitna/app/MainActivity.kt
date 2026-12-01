@@ -50,6 +50,10 @@ import com.manbitna.app.context.ContextChooserScreen
 import com.manbitna.app.context.ContextViewModel
 import com.manbitna.app.context.SchoolRoleTopBar
 import com.manbitna.app.context.SchoolLogo
+import com.manbitna.app.demo.DemoBar
+import com.manbitna.app.demo.DemoEntranceScreen
+import com.manbitna.app.demo.DemoMailboxScreen
+import com.manbitna.app.demo.DemoViewModel
 import com.manbitna.app.home.AdminDestination
 import com.manbitna.app.home.StaffRoleHomeScreen
 import com.manbitna.app.home.family.GuardianHomeScreen
@@ -71,6 +75,7 @@ import kotlinx.coroutines.launch
 private sealed interface ActiveScreen {
     data object Home : ActiveScreen
     data object Account : ActiveScreen
+    data object DemoMailbox : ActiveScreen
     data class Inbox(val noticeId: String? = null) : ActiveScreen
     data class Admin(val destination: AdminDestination) : ActiveScreen
     data class MembershipManage(val person: Person, val membership: PersonMembership) : ActiveScreen
@@ -145,8 +150,10 @@ private fun ManbitnaAppRoot(
     val scope = rememberCoroutineScope()
     val contextVm = remember { ContextViewModel(api, store, scope) }
     val signInVm = remember { SignInViewModel(api, store, scope) }
+    val demoVm = remember { DemoViewModel(api.demo, store, scope) }
     val appState by contextVm.state.collectAsState()
     val signInState by signInVm.state.collectAsState()
+    val demoState by demoVm.state.collectAsState()
     val incomingInvite by invitationTokens.collectAsState()
     val locator by inboxLocators.collectAsState()
     val token by store.tokenFlow.collectAsState(initial = null)
@@ -154,7 +161,10 @@ private fun ManbitnaAppRoot(
     var pendingTarget by remember(locator, token) { mutableStateOf<Pair<String, String>?>(null) }
     var screen by remember(appState.activeContext?.membershipId, token) { mutableStateOf<ActiveScreen>(ActiveScreen.Home) }
 
-    LaunchedEffect(Unit) { contextVm.bootstrap() }
+    LaunchedEffect(Unit) {
+        demoVm.probe()
+        contextVm.bootstrap()
+    }
 
     LaunchedEffect(incomingInvite) {
         val tok = incomingInvite ?: return@LaunchedEffect
@@ -200,134 +210,183 @@ private fun ManbitnaAppRoot(
         layoutDirection = layoutDirection,
     ) {
         when {
-            appState.loading && !appState.authenticated -> {
+            (appState.loading || !demoState.probed) && !appState.authenticated -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
             }
+            !appState.authenticated && demoState.isDemoServer -> {
+                DemoEntranceScreen(
+                    state = demoState,
+                    onPickPersona = { key ->
+                        demoVm.enter(key) {
+                            screen = ActiveScreen.Home
+                            contextVm.onSignedIn()
+                        }
+                    },
+                    onLanguageSelected = { demoVm.probe() },
+                )
+            }
             !appState.authenticated || signInState.invitationToken != null && signInState.signedInMemberships == null -> {
                 SignInFlow(signInVm)
             }
-            locator != null && token != null -> {
-                val link = requireNotNull(locator)
-                val session = requireNotNull(token)
-                key(link, session) {
-                    InboxLinkGate(
-                        api = remember(session) { api.inbox.withSession(session) },
-                        locator = link,
-                        onOpen = { membership, notice ->
-                            pendingTarget = membership to notice
-                            if (activeContext?.membershipId != membership) contextVm.switchContext(membership)
+            else -> Column(Modifier.fillMaxSize()) {
+                if (demoState.isDemoServer) {
+                    DemoBar(
+                        state = demoState,
+                        onSwitchRole = { key ->
+                            demoVm.switchRole(
+                                personaKey = key,
+                                onSwitched = {
+                                    screen = ActiveScreen.Home
+                                    contextVm.onSignedIn()
+                                },
+                                onCopyEnded = { contextVm.bootstrap() },
+                            )
                         },
-                        onSignOut = { contextVm.signOut(allDevices = false) },
-                        onDismiss = onConsumeInboxLink,
+                        onOpenMailbox = { screen = ActiveScreen.DemoMailbox },
+                        onStartOver = {
+                            demoVm.startOver(
+                                onRestarted = {
+                                    screen = ActiveScreen.Home
+                                    contextVm.onSignedIn()
+                                },
+                                onCopyEnded = { contextVm.bootstrap() },
+                            )
+                        },
                     )
                 }
-            }
-            appState.showChooser || activeContext == null -> {
-                ContextChooserScreen(
-                    memberships = appState.memberships,
-                    activeMembershipId = activeContext?.membershipId,
-                    onSelect = { id ->
-                        screen = ActiveScreen.Home
-                        contextVm.switchContext(id)
-                    },
-                    onSignOut = { contextVm.signOut(allDevices = false) },
-                )
-            }
-            else -> {
-                Scaffold(
-                    topBar = {
-                        SchoolRoleTopBar(
-                            context = activeContext,
-                            hasMultipleMemberships = appState.memberships.size > 1,
-                            onSwitchContext = contextVm::openChooser,
-                            onOpenAccount = { screen = ActiveScreen.Account },
-                            logo = { SchoolLogo(api, activeContext.school) },
-                            onBack = if (screen == ActiveScreen.Home || screen is ActiveScreen.Inbox) null else {
-                                {
-                                    screen = when (screen) {
-                                        is ActiveScreen.MembershipManage -> ActiveScreen.Admin(AdminDestination.People)
-                                        else -> ActiveScreen.Home
-                                    }
-                                }
-                            },
-                        )
-                    },
-                ) { padding ->
-                    val mod = Modifier.padding(padding)
-                    when (val current = screen) {
-                        ActiveScreen.Home -> Column(mod.fillMaxSize()) {
-                            if (activeContext.role != "operator") {
-                                Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                                    InboxButton(R.string.inbox_title) { screen = ActiveScreen.Inbox() }
-                                }
-                            }
-                            Box(Modifier.weight(1f)) {
-                                when (activeContext.role) {
-                                    "guardian" -> GuardianHomeScreen(api, activeContext, Modifier)
-                                    "student" -> StudentHomeScreen(api, activeContext, Modifier)
-                                    else -> StaffRoleHomeScreen(
-                                        api = api,
-                                        context = activeContext,
-                                        onOpenAdmin = { dest -> screen = ActiveScreen.Admin(dest) },
-                                    )
-                                }
-                            }
-                        }
-                        is ActiveScreen.Inbox -> {
-                            token?.let { session ->
-                                InboxScreen(api, activeContext, session, current.noticeId, { screen = ActiveScreen.Home }, mod)
-                            }
-                        }
-                        ActiveScreen.Account -> {
-                            val me = appState.me
-                            if (me != null) {
-                                AccountScreen(
-                                    me = me,
-                                    errorTitle = appState.errorTitle,
-                                    onSavePreferences = contextVm::updatePreferences,
-                                    onSignOut = contextVm::signOut,
-                                    modifier = mod,
+                Box(Modifier.weight(1f)) {
+                    when {
+                        locator != null && token != null -> {
+                            val link = requireNotNull(locator)
+                            val session = requireNotNull(token)
+                            key(link, session) {
+                                InboxLinkGate(
+                                    api = remember(session) { api.inbox.withSession(session) },
+                                    locator = link,
+                                    onOpen = { membership, notice ->
+                                        pendingTarget = membership to notice
+                                        if (activeContext?.membershipId != membership) contextVm.switchContext(membership)
+                                    },
+                                    onSignOut = { contextVm.signOut(allDevices = false) },
+                                    onDismiss = onConsumeInboxLink,
                                 )
                             }
                         }
-                        is ActiveScreen.Admin -> {
-                            val mId = activeContext.membershipId
-                            when (current.destination) {
-                                AdminDestination.People -> {
-                                    val vm = remember(mId) { PeopleViewModel(api, mId, scope) }
-                                    PeopleAdminScreen(
-                                        viewModel = vm,
-                                        onManageMembership = { person, m ->
-                                            screen = ActiveScreen.MembershipManage(person, m)
+                        appState.showChooser || activeContext == null -> {
+                            ContextChooserScreen(
+                                memberships = appState.memberships,
+                                activeMembershipId = activeContext?.membershipId,
+                                onSelect = { id ->
+                                    screen = ActiveScreen.Home
+                                    contextVm.switchContext(id)
+                                },
+                                onSignOut = { contextVm.signOut(allDevices = false) },
+                            )
+                        }
+                        else -> {
+                            Scaffold(
+                                topBar = {
+                                    SchoolRoleTopBar(
+                                        context = activeContext,
+                                        hasMultipleMemberships = appState.memberships.size > 1,
+                                        onSwitchContext = contextVm::openChooser,
+                                        onOpenAccount = { screen = ActiveScreen.Account },
+                                        logo = { SchoolLogo(api, activeContext.school) },
+                                        onBack = if (screen == ActiveScreen.Home || screen is ActiveScreen.Inbox) null else {
+                                            {
+                                                screen = when (screen) {
+                                                    is ActiveScreen.MembershipManage -> ActiveScreen.Admin(AdminDestination.People)
+                                                    else -> ActiveScreen.Home
+                                                }
+                                            }
                                         },
+                                    )
+                                },
+                            ) { padding ->
+                                val mod = Modifier.padding(padding)
+                                when (val current = screen) {
+                                    ActiveScreen.Home -> Column(mod.fillMaxSize()) {
+                                        if (activeContext.role != "operator") {
+                                            Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                                                InboxButton(R.string.inbox_title) { screen = ActiveScreen.Inbox() }
+                                            }
+                                        }
+                                        Box(Modifier.weight(1f)) {
+                                            when (activeContext.role) {
+                                                "guardian" -> GuardianHomeScreen(api, activeContext, Modifier)
+                                                "student" -> StudentHomeScreen(api, activeContext, Modifier)
+                                                else -> StaffRoleHomeScreen(
+                                                    api = api,
+                                                    context = activeContext,
+                                                    onOpenAdmin = { dest -> screen = ActiveScreen.Admin(dest) },
+                                                )
+                                            }
+                                        }
+                                    }
+                                    ActiveScreen.DemoMailbox -> DemoMailboxScreen(
+                                        state = demoState,
+                                        onRefresh = { demoVm.loadMailbox(reset = true) },
+                                        onLoadMore = { demoVm.loadMailbox(reset = false) },
+                                        modifier = mod,
+                                    )
+                                    is ActiveScreen.Inbox -> {
+                                        token?.let { session ->
+                                            InboxScreen(api, activeContext, session, current.noticeId, { screen = ActiveScreen.Home }, mod)
+                                        }
+                                    }
+                                    ActiveScreen.Account -> {
+                                        val me = appState.me
+                                        if (me != null) {
+                                            AccountScreen(
+                                                me = me,
+                                                errorTitle = appState.errorTitle,
+                                                onSavePreferences = contextVm::updatePreferences,
+                                                onSignOut = contextVm::signOut,
+                                                modifier = mod,
+                                            )
+                                        }
+                                    }
+                                    is ActiveScreen.Admin -> {
+                                        val mId = activeContext.membershipId
+                                        when (current.destination) {
+                                            AdminDestination.People -> {
+                                                val vm = remember(mId) { PeopleViewModel(api, mId, scope) }
+                                                PeopleAdminScreen(
+                                                    viewModel = vm,
+                                                    onManageMembership = { person, m ->
+                                                        screen = ActiveScreen.MembershipManage(person, m)
+                                                    },
+                                                    modifier = mod,
+                                                )
+                                            }
+                                            AdminDestination.Settings -> {
+                                                val vm = remember(mId) {
+                                                    SettingsViewModel(api, mId, scope, onBrandingChanged = contextVm::refreshActiveContext)
+                                                }
+                                                SchoolSettingsScreen(viewModel = vm, modifier = mod)
+                                            }
+                                            AdminDestination.Campuses -> {
+                                                val vm = remember(mId) { SettingsViewModel(api, mId, scope) }
+                                                CampusesScreen(viewModel = vm, modifier = mod)
+                                            }
+                                            AdminDestination.Grants -> GrantsScreen(api, mId, mod)
+                                            AdminDestination.Audit -> AuditTrailScreen(api, mId, mod)
+                                            AdminDestination.Support -> SupportGrantsScreen(api, mId, mod)
+                                        }
+                                    }
+                                    is ActiveScreen.MembershipManage -> ManageMembershipScreen(
+                                        api = api,
+                                        actorMembershipId = activeContext.membershipId,
+                                        person = current.person,
+                                        target = current.membership,
+                                        onDone = { screen = ActiveScreen.Admin(AdminDestination.People) },
                                         modifier = mod,
                                     )
                                 }
-                                AdminDestination.Settings -> {
-                                    val vm = remember(mId) {
-                                        SettingsViewModel(api, mId, scope, onBrandingChanged = contextVm::refreshActiveContext)
-                                    }
-                                    SchoolSettingsScreen(viewModel = vm, modifier = mod)
-                                }
-                                AdminDestination.Campuses -> {
-                                    val vm = remember(mId) { SettingsViewModel(api, mId, scope) }
-                                    CampusesScreen(viewModel = vm, modifier = mod)
-                                }
-                                AdminDestination.Grants -> GrantsScreen(api, mId, mod)
-                                AdminDestination.Audit -> AuditTrailScreen(api, mId, mod)
-                                AdminDestination.Support -> SupportGrantsScreen(api, mId, mod)
                             }
                         }
-                        is ActiveScreen.MembershipManage -> ManageMembershipScreen(
-                            api = api,
-                            actorMembershipId = activeContext.membershipId,
-                            person = current.person,
-                            target = current.membership,
-                            onDone = { screen = ActiveScreen.Admin(AdminDestination.People) },
-                            modifier = mod,
-                        )
                     }
                 }
             }

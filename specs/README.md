@@ -44,14 +44,16 @@ staging Worker CPU measurements (`checklists/performance.md`), Android device/em
 `connectedDebugAndroidTest` run and Playwright WebKit run (`checklists/validation.md`), and
 Arabic-speaking school-user review (`checklists/arabic-review.md`).
 
-**010 status (2026-12-01).** Built: the entrance, copies per visitor, role change, start over and
-erasure (US1, US2); the one-command local demo, `docker compose up` (US3); the demo mailbox (US4);
-dates that fit any day of the visit, the template coverage check and sample-only imports (US5);
-things to try (US6); and the anonymous counts on the operator console. Pending: the Android screens
-(T022, waiting for the SDK), the web demo environment and its deploy job (T049, waiting for the
-founder's accounts), its budget check (T051), the local validation record (T052) and the
-founder's review of the data (T053). Each later feature adds its demo data in `tools/seed/src/demo/`
-in its own change (see [AGENTS.md](../AGENTS.md)); a test fails until it does.
+**010 status (2026-12-01).** Built on web, API, database, Docker, Android and IaC: the entrance,
+copies per visitor, role change, start over and erasure (US1, US2); the one-command local demo,
+`docker compose up` (US3); the demo mailbox (US4); dates that fit any day of the visit, the
+template coverage check and sample-only imports (US5); things to try (US6); anonymous counts on the
+operator console (T050); the Android demo entrance, demo bar and mailbox (T022); the web demo
+environment `infra/envs/demo/` and `deploy.yml` `demo` job gated on `INFRA_READY` (T049); and the
+local validation record (`checklists/validation.md`, T052). Pending: the web demo budget
+measurement once `infra/envs/demo/` is deployed (T051) and the founder's director/staff realism
+review (T053). Each later feature adds its demo data in `tools/seed/src/demo/` in its own change
+(see [AGENTS.md](../AGENTS.md)); a test fails until it does.
 
 **Founding-school pilot** = 001–007, built on the 009 design system (its foundations and core components come first). **Ready for school two** = 008 plus the second-school checks
 in every feature's success criteria.

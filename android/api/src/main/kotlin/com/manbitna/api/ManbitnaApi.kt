@@ -1,5 +1,7 @@
 package com.manbitna.api
 
+import com.manbitna.api.demo.DemoApi
+import com.manbitna.api.demo.KtorDemoApi
 import com.manbitna.api.inbox.InboxApi
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -114,6 +116,7 @@ class KtorManbitnaApi(
     }
 
     val inbox = InboxApi(base, client, tokenProvider, languageProvider)
+    val demo: DemoApi = KtorDemoApi(base, client, tokenProvider, languageProvider)
 
     fun close() = client.close()
 

@@ -1,5 +1,5 @@
 variable "environment" {
-  description = "Environment name: staging or production. Used in resource names."
+  description = "Environment name: staging, demo or production. Used in resource names."
   type        = string
 }
 
@@ -134,6 +134,12 @@ variable "timetable_consumer" {
     condition     = var.timetable_consumer.max_batch_size == 1 && var.timetable_consumer.max_concurrency == 1 && var.timetable_consumer.max_retries > 3
     error_message = "TIMETABLE_QUEUE needs max_batch_size 1, max_concurrency 1 and max_retries above 3."
   }
+}
+
+variable "enable_email_queue" {
+  description = "Provision EMAIL_QUEUE and its dead-letter queue. False in the demo environment, which sends no outbound mail (feature 010 FR-012)."
+  type        = bool
+  default     = true
 }
 
 variable "events_consumer_enabled" {

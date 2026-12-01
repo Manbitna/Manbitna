@@ -16,7 +16,7 @@ on:
       environment:
         description: Environment to plan (and apply)
         type: choice
-        options: [staging, production]
+        options: [staging, demo, production]
         default: production
       apply:
         description: Apply the plan after reading it (false = plan only)
@@ -38,7 +38,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        dir: [bootstrap, envs/staging, envs/production]
+        dir: [bootstrap, envs/staging, envs/demo, envs/production]
     env:
       # validate only needs the key provider to exist; this value protects nothing.
       TF_ENCRYPTION: |
@@ -79,7 +79,7 @@ jobs:
           if [ "$EVENT" = "workflow_dispatch" ]; then
             echo "plan=[\"$CHOSEN\"]" >> "$GITHUB_OUTPUT"
           else
-            echo 'plan=["staging","production"]' >> "$GITHUB_OUTPUT"
+            echo 'plan=["staging","demo","production"]' >> "$GITHUB_OUTPUT"
           fi
 
   plan:
@@ -187,6 +187,53 @@ jobs:
     uses: ./.github/workflows/deploy.yml
     with:
       environment: staging
+    secrets: inherit
+
+  apply-demo:
+    name: apply (demo)
+    needs: plan
+    if: >-
+      github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && inputs.apply && inputs.environment == 'demo')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: infra-demo
+      cancel-in-progress: false
+    environment: demo
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+      GITHUB_TOKEN: ${{ secrets.TOFU_GITHUB_TOKEN }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_ENDPOINT_URL_S3: https://${{ vars.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      AWS_REGION: auto
+      TF_ENCRYPTION: |
+        key_provider "pbkdf2" "main" {
+          passphrase = "${{ secrets.TOFU_STATE_PASSPHRASE }}"
+        }
+    defaults:
+      run:
+        working-directory: infra/envs/demo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version_file: infra/.opentofu-version
+      - uses: actions/download-artifact@v4
+        with:
+          name: tfplan-demo
+          path: infra/envs/demo
+      - run: tofu init
+      - name: tofu apply (the reviewed plan)
+        run: tofu apply -lock-timeout=10m tfplan
+
+  deploy-demo:
+    name: deploy (demo)
+    needs: apply-demo
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: demo
     secrets: inherit
 
   apply-production:

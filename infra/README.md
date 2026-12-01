@@ -15,7 +15,7 @@ obvious from the code.
 | `modules/neon/` | Neon project (EU), root branch named after the environment, database `manbitna`, roles `manbitna_owner` and `manbitna_app`. |
 | `modules/cloudflare/` | Zone and registrar settings and DNS (production only), R2 buckets, the email, timetable and events queues (each with a dead-letter queue), Hyperdrive (query caching off), `OTP_PEPPER`, and the deploy outputs. |
 | `modules/github/` | Repository settings (production only), the GitHub Actions environment, its variables and secrets. |
-| `envs/staging/`, `envs/production/` | One root per environment, each with its own state key, encryption and the same modules. |
+| `envs/staging/`, `envs/demo/`, `envs/production/` | One root per environment, each with its own state key, encryption and the same modules (`envs/demo/` omits the email queue and email secret, 010 R11). |
 | `.opentofu-version` | The OpenTofu version CI installs. |
 
 Related files outside `infra/`: `tools/deploy/render-wrangler.sh`, `.github/workflows/infra.yml`,
@@ -23,8 +23,8 @@ Related files outside `infra/`: `tools/deploy/render-wrangler.sh`, `.github/work
 
 ## How a change flows
 
-1. Push to `main` touching `infra/`: `fmt -check` and `validate` (no secrets), then `plan` for both
-   environments, then `apply` for **staging** only, then the deploy job for staging.
+1. Push to `main` touching `infra/`: `fmt -check` and `validate` (no secrets), then `plan` for all
+   environments (`staging`, `demo`, `production`), then `apply` and deploy for **staging** and **demo**.
 2. Production: Actions, "infra", "Run workflow", environment `production`, `apply` off. Read the plan in
    the job summary. Run it again with `apply` on. It applies exactly the plan you read (saved, encrypted
    plan file) and then deploys.
@@ -94,6 +94,12 @@ tofu -chdir=infra/envs/staging init && tofu -chdir=infra/envs/staging plan
   Worker's bindings, and the deploy job stops when the rendered `wrangler.jsonc` lacks `EVENTS_QUEUE`
   (feature 004). The events queue has a producer binding only until feature 005 adds its consumer, and no
   cron trigger is added for it: its sweep is a row of the Worker's dispatch table.
+- **Demo environment (`envs/demo/`).** Runs the Worker `manbitna-demo` on `demo.manbitna.com` with its
+  own Neon project, Hyperdrive, R2 buckets, `TIMETABLE_QUEUE` and `EVENTS_QUEUE` (consumer enabled for
+  demo inbox delivery), and **no** `EMAIL_QUEUE` or `EMAIL_API_KEY` (`enable_email_queue = false`,
+  feature 010 FR-012 / research R11). Deployed by the dedicated `demo` job in `.github/workflows/deploy.yml`
+  (gated on `INFRA_READY`), which builds with `--features demo`, runs `migrate up --demo` and seeds
+  `seed demo-template`.
 
 ### Worker domain ordering
 
