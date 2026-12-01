@@ -72,6 +72,8 @@ variable "account_permissions" {
     "Hyperdrive Write",
     "Account Settings Read",
     "Registrar Domains Write",
+    # Email Routing (receiving mail at manbitna.com addresses): the destination addresses.
+    "Email Routing Addresses Write",
   ]
 }
 
@@ -84,6 +86,8 @@ variable "zone_permissions" {
     "Zone Settings Write",
     "DNS Write",
     "Workers Routes Write",
+    # Email Routing: the forwarding rules of the zone.
+    "Email Routing Rules Write",
   ]
 }
 

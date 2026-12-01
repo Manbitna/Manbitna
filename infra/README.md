@@ -161,8 +161,8 @@ encrypted state and the lock files to main. Then delete the temporary token and 
 8. Generate the lock files for `envs/staging` and `envs/production` (see "Lock files") and commit them.
 
 The CI token's permission names (account: Workers Scripts Write, Workers R2 Storage Write, Queues Write,
-Hyperdrive Write, Account Settings Read, Registrar Domains Write; zone: Zone Read, Zone Write, Zone Settings
-Write, DNS Write, Workers Routes Write) are looked up by name at plan time. If Cloudflare renamed one, the
+Hyperdrive Write, Account Settings Read, Registrar Domains Write, Email Routing Addresses Write; zone: Zone
+Read, Zone Write, Zone Settings Write, DNS Write, Workers Routes Write, Email Routing Rules Write) are looked up by name at plan time. If Cloudflare renamed one, the
 bootstrap plan fails naming it: adjust `account_permissions` or `zone_permissions` in `bootstrap/main.tf`.
 
 ### 3. GitHub secrets and variables for CI
