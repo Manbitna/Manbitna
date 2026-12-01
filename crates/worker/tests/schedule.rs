@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use access_tests::{TestDb, seed::ids};
 use app::http::{BoxFuture, Db, Holder, Lease, Source};
+use app::jobs::MemoryTimetableQueue;
 use db::tokio_postgres::Client;
 use manbitna_worker::schedule::{JOBS, JobContext, run_jobs};
 
@@ -61,19 +62,24 @@ async fn daily_jobs_run_in_the_0200_tick_and_only_there() {
     // An ordinary tick (03:00): nothing is due.
     let base = 20_000 * DAY;
     let ordinary = base + 3 * 3_600_000;
-    let ctx = JobContext { db: db.clone(), now_ms: ordinary };
+    let queue = MemoryTimetableQueue::default();
+    let ctx = JobContext { db: db.clone(), now_ms: ordinary, timetable: Arc::new(queue.clone()) };
     assert!(run_jobs(&JOBS, &ctx, ordinary).await.is_empty());
     assert_eq!(count("SELECT count(*) FROM sign_in_codes").await, 1);
 
-    // The 02:00 tick runs all four, and each succeeds.
+    // The 02:00 tick runs all five (002 adds the import purge, 003 the timetable catch-up), and each succeeds.
     let daily = base + 2 * 3_600_000;
-    let ctx = JobContext { db, now_ms: daily };
+    let ctx = JobContext { db, now_ms: daily, timetable: Arc::new(queue.clone()) };
     let results = run_jobs(&JOBS, &ctx, daily).await;
     let names: Vec<_> = results.iter().map(|(n, _)| *n).collect();
-    assert_eq!(names, vec!["email_quota_release", "sign_in_code_purge", "usage_daily", "import_purge"]);
+    assert_eq!(names, vec!["email_quota_release", "sign_in_code_purge", "usage_daily", "import_purge", "timetable.catch_up"]);
     for (name, result) in &results {
         assert!(result.is_ok(), "{name}: {result:?}");
     }
     assert_eq!(count("SELECT count(*) FROM sign_in_codes").await, 0);
     assert_eq!(count("SELECT count(*) FROM invitations WHERE queued_until IS NOT NULL").await, 0);
+    // The catch-up sent one message per active school in one batch, and did no reconcile work in the tick.
+    assert_eq!(queue.batches().len(), 1);
+    assert_eq!(queue.messages().len() as i64, count("SELECT count(*) FROM schools WHERE status IN ('active', 'suspended')").await);
+    assert_eq!(count("SELECT count(*) FROM sessions").await, 0);
 }

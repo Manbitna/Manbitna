@@ -5,6 +5,7 @@ use std::cell::OnceCell;
 use std::sync::Arc;
 
 use app::http::{BoxFuture, Db};
+use app::jobs::TimetableQueue;
 use app::mail::{
     DEFAULT_FROM, DevMailer, InvitationSender, Mailer, Quota, ResendMailer,
 };
@@ -61,6 +62,11 @@ pub fn db(env: &Env) -> worker::Result<Db> {
     Ok(Db::single(move || -> BoxFuture<'static, db::Result<Client>> {
         Box::pin(SendFuture::new(connect(hyperdrive)))
     }))
+}
+
+/// The producer side of `TIMETABLE_QUEUE`, which publish and the daily catch-up send through.
+pub fn timetable_queue(env: &Env) -> worker::Result<TimetableQueue> {
+    Ok(Arc::new(crate::queue::TimetableProducer::new(env.queue(crate::queue::BINDING)?)))
 }
 
 /// The mailer: `EMAIL_API_KEY=dev` prints to the Worker's console, anything else is a Resend key.

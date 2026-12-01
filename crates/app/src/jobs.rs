@@ -5,6 +5,11 @@
 //! Worker (`crates/worker`) owns only the wiring: which tick runs which job
 //! (`schedule.rs`), and the queue and cron entry points.
 //!
+//! Feature 003 adds the timetable's generation: [`TimetableMessage`] and the [`TimetableJobs`] port that
+//! publish sends through, [`materialise`] (the consumer of `TIMETABLE_QUEUE`) and
+//! [`timetable_catch_up`] (the daily job in the dispatch table). One message is one school and at most
+//! one 14-day window (research R4, R17).
+//!
 //! Every job enters the database through `app.begin_job(school_id)` (actor kind `system`). Work
 //! that belongs to no school (sign-in code cleanup) needs no context; work on platform tables
 //! (`usage_daily`) runs inside the `begin_job` transaction of any active school, which is how the
@@ -14,11 +19,12 @@ pub use chrono::NaiveDate;
 use chrono::Days;
 use db::context::{active_school_ids, begin_job};
 use db::usage::{self, record_usage};
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::http::{Db, uuid_v7};
+use crate::http::{BoxFuture, Db, uuid_v7};
 use crate::mail::{
-    Decision, InvitationSender, Mailer, MailError, QueuedInvitation, Quota, Submitted, decide, quota_day,
+    Decision, InvitationSender, Mailer, MailError, QueueError, QueuedInvitation, Quota, Submitted, decide, quota_day,
     render_invitation,
 };
 
@@ -241,4 +247,181 @@ pub async fn record_daily_usage(
 /// A request id for log lines of jobs that have no database transaction.
 pub fn job_id(now_ms: u64) -> Uuid {
     uuid_v7(now_ms)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Feature 003: session generation (research R4, R17)
+
+/// One message of `TIMETABLE_QUEUE` (`timetable.materialise`): reconcile the sessions of one school over
+/// `[from, to)`. A publish sends one message per further 14-day window; the daily catch-up sends one
+/// per school with no dates, which the consumer fills in (today to the end of the furthest term). Dates
+/// are `YYYY-MM-DD`, school-local.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TimetableMessage {
+    pub school_id: Uuid,
+    /// The publication whose progress this window advances (none for a catch-up).
+    pub publication_id: Option<Uuid>,
+    pub from: Option<String>,
+    pub to: Option<String>,
+}
+
+impl TimetableMessage {
+    /// The window of a publication.
+    pub fn window(school_id: Uuid, publication_id: Option<Uuid>, from: NaiveDate, to: NaiveDate) -> TimetableMessage {
+        TimetableMessage { school_id, publication_id, from: Some(from.to_string()), to: Some(to.to_string()) }
+    }
+
+    /// The daily catch-up of a school: no dates, no publication.
+    pub fn catch_up(school_id: Uuid) -> TimetableMessage {
+        TimetableMessage { school_id, publication_id: None, from: None, to: None }
+    }
+
+    fn date(text: &Option<String>) -> Result<Option<NaiveDate>, JobError> {
+        text.as_deref()
+            .map(|t| NaiveDate::parse_from_str(t, "%Y-%m-%d").map_err(|e| JobError(format!("timetable message date `{t}`: {e}"))))
+            .transpose()
+    }
+}
+
+/// The producer side of `TIMETABLE_QUEUE`: sends messages in **one batch**.
+pub trait TimetableJobs: Send + Sync {
+    fn send<'a>(&'a self, messages: &'a [TimetableMessage]) -> BoxFuture<'a, Result<(), QueueError>>;
+}
+
+/// The handle handlers receive as `Extension<TimetableQueue>`: the Worker's binding, the devserver's
+/// in-process consumer, or a recording queue in tests.
+pub type TimetableQueue = std::sync::Arc<dyn TimetableJobs>;
+
+/// A queue that keeps what was sent, batch by batch (tests).
+#[derive(Clone, Default)]
+pub struct MemoryTimetableQueue(std::sync::Arc<std::sync::Mutex<Vec<Vec<TimetableMessage>>>>);
+
+impl MemoryTimetableQueue {
+    /// The batches sent so far.
+    pub fn batches(&self) -> Vec<Vec<TimetableMessage>> {
+        self.0.lock().map(|b| b.clone()).unwrap_or_default()
+    }
+
+    /// Every message sent so far, in order.
+    pub fn messages(&self) -> Vec<TimetableMessage> {
+        self.batches().into_iter().flatten().collect()
+    }
+
+    /// Takes the messages sent so far.
+    pub fn drain(&self) -> Vec<TimetableMessage> {
+        self.0.lock().map(|mut b| std::mem::take(&mut *b).into_iter().flatten().collect()).unwrap_or_default()
+    }
+}
+
+impl TimetableJobs for MemoryTimetableQueue {
+    fn send<'a>(&'a self, messages: &'a [TimetableMessage]) -> BoxFuture<'a, Result<(), QueueError>> {
+        Box::pin(async move {
+            self.0.lock().map_err(|_| QueueError("poisoned".into()))?.push(messages.to_vec());
+            Ok(())
+        })
+    }
+}
+
+/// Sends the windows a publish left (each at most 14 days) as one batch, after the publish committed.
+/// A failure is not the publish's: the committed rows stay, and the daily catch-up repairs the gap.
+pub async fn send_windows(
+    queue: &dyn TimetableJobs,
+    school_id: Uuid,
+    publication_id: Uuid,
+    windows: &[(NaiveDate, NaiveDate)],
+) -> Result<(), QueueError> {
+    if windows.is_empty() {
+        return Ok(());
+    }
+    let messages: Vec<TimetableMessage> =
+        windows.iter().map(|(from, to)| TimetableMessage::window(school_id, Some(publication_id), *from, *to)).collect();
+    queue.send(&messages).await
+}
+
+/// What the consumer did with one message.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Materialised {
+    pub counts: db::timetable::reconcile::Counts,
+    /// The rest of the range, when the message covered more than one window: one follow-up message.
+    pub follow_up: Option<TimetableMessage>,
+    /// The window ran (false when there was nothing to do: no term ahead, or an empty range).
+    pub ran: bool,
+}
+
+/// The consumer of one `TIMETABLE_QUEUE` message: enters through `app.begin_job(school_id)`, reconciles
+/// **only the first 14-day window** of its range and re-sends the remainder as one follow-up message,
+/// advances the publication's progress, and records the counts in the audit trail (actor kind `system`).
+/// It is idempotent: a retried or duplicated message changes nothing the second time.
+///
+/// Dates before today are never reconciled (the past is not rewritten): the range starts at the later
+/// of its start and today.
+pub async fn materialise(db: &Db, message: &TimetableMessage, now_ms: u64) -> Result<Materialised, JobError> {
+    use db::audit::{AuditEvent, audit};
+    use db::timetable::{local_today, publish::record_progress, reconcile};
+    use domain::timetable::first_window;
+    use serde_json::json;
+
+    let mut conn = db.lease().await?;
+    let job = begin_job(&mut conn, message.school_id, uuid_v7(now_ms)).await?;
+    let today = local_today(&job.tx).await?;
+    let from = TimetableMessage::date(&message.from)?.map_or(today, |f| f.max(today));
+    let to = match TimetableMessage::date(&message.to)? {
+        Some(to) => Some(to),
+        None => reconcile::furthest_term_end(&job.tx, from).await?,
+    };
+    let Some((first, rest)) = to.and_then(|to| first_window(from, to)) else {
+        // Nothing ahead: the range is over or empty. A publication waiting on it is done.
+        if let (Some(publication), Some(to)) = (message.publication_id, to) {
+            record_progress(&job.tx, publication, to).await?;
+        }
+        job.commit().await?;
+        return Ok(Materialised { counts: Default::default(), follow_up: None, ran: false });
+    };
+    let counts = reconcile::reconcile_window(&job.tx, first.0, first.1).await?;
+    if let Some(publication) = message.publication_id {
+        record_progress(&job.tx, publication, first.1).await?;
+    }
+    if counts != Default::default() || message.publication_id.is_some() {
+        let entity = message.publication_id.unwrap_or(message.school_id);
+        let event = AuditEvent::new(db::timetable::actions::MATERIALISED, "timetable_publication", entity)
+            .change("from", json!(null), json!(first.0.to_string()))
+            .change("to", json!(null), json!(first.1.to_string()))
+            .change("sessions_created", json!(null), json!(counts.created))
+            .change("sessions_updated", json!(null), json!(counts.updated))
+            .change("sessions_withdrawn", json!(null), json!(counts.withdrawn))
+            .change("sessions_cancelled", json!(null), json!(counts.cancelled));
+        audit(&job.tx, &job, job.request_id, &event).await?;
+    }
+    job.commit().await?;
+    let follow_up = rest.map(|(f, t)| TimetableMessage::window(message.school_id, message.publication_id, f, t));
+    Ok(Materialised { counts, follow_up, ran: true })
+}
+
+/// Daily (the 02:00 UTC tick): lists the schools with `app.active_school_ids()` and sends one catch-up
+/// message per school to `TIMETABLE_QUEUE` in **a single batch**. It does no reconcile work itself, so
+/// a tick stays within the Worker's CPU limit however many schools there are. Returns how many
+/// messages were sent.
+pub async fn timetable_catch_up(db: &Db, queue: &dyn TimetableJobs) -> Result<usize, JobError> {
+    let conn = db.lease().await?;
+    let schools = active_school_ids(&*conn).await?;
+    drop(conn);
+    if schools.is_empty() {
+        return Ok(0);
+    }
+    let messages: Vec<TimetableMessage> = schools.into_iter().map(TimetableMessage::catch_up).collect();
+    queue.send(&messages).await.map_err(|e| JobError(e.to_string()))?;
+    Ok(messages.len())
+}
+
+/// Runs a message and its follow-ups to the end, one window at a time (the devserver's in-process
+/// consumer, and tests that want the whole range generated). Returns the windows run.
+pub async fn materialise_all(db: &Db, message: TimetableMessage, now_ms: u64) -> Result<usize, JobError> {
+    let mut current = Some(message);
+    let mut windows = 0;
+    while let Some(message) = current.take() {
+        let done = materialise(db, &message, now_ms).await?;
+        windows += usize::from(done.ran);
+        current = done.follow_up;
+    }
+    Ok(windows)
 }

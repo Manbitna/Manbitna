@@ -16,6 +16,7 @@ fn tree(name: &str) -> PathBuf {
         "static/js",
         "crates/app/templates/design/components",
         "crates/app/templates/layouts",
+        "crates/app/templates/office",
     ] {
         std::fs::create_dir_all(root.join(dir)).unwrap();
     }
@@ -41,6 +42,11 @@ fn tree(name: &str) -> PathBuf {
     );
     write(&root, "crates/app/templates/design/_chrome.html", "<script src=\"/js/never.js\"></script>");
     write(&root, "static/js/big.js", "var a = 1;\n");
+    // The product pages that load an island (feature 003): the app layout, the editor and its island.
+    write(&root, budget::APP_LAYOUT, "{% extends \"layouts/base.html\" %}{% block head %}<script src=\"/js/ui.js\" defer></script>{% endblock %}");
+    write(&root, budget::PRODUCT_PAGES[0].1, "{% extends \"layouts/app.html\" %}{% block page_head %}<script src=\"/js/timetable-grid.js\" defer></script>{% endblock %}");
+    write(&root, "static/js/ui.js", "var u = 1;\n");
+    write(&root, budget::GRID_ISLAND, "var g = 1;\n");
     root
 }
 
@@ -68,8 +74,13 @@ fn a_small_tree_is_within_every_budget() {
     let report = budget::measure(&root).unwrap();
     assert!(report.failures().is_empty(), "{}", report.render());
     // Pages are discovered from the templates: index and components/date, not the partial.
-    let pages: Vec<&str> = report.lines.iter().filter(|l| l.group.starts_with("Page JS")).map(|l| l.name.as_str()).collect();
+    let pages: Vec<&str> = report.lines.iter().filter(|l| l.group.starts_with("Page JS (scripts")).map(|l| l.name.as_str()).collect();
     assert_eq!(pages, ["/design", "/design/components/date"]);
+    // The product pages that load an island are measured too, with the app layout's scripts, and the island alone.
+    let product: Vec<&str> = report.lines.iter().filter(|l| l.group.starts_with("Page JS (product")).map(|l| l.name.as_str()).collect();
+    assert_eq!(product.len(), 2, "{product:?}");
+    let editor = report.lines.iter().find(|l| l.name.contains("(the editor)")).unwrap();
+    assert!(editor.note.contains("ui.js") && editor.note.contains("timetable-grid.js"), "{}", editor.note);
     let date = report.lines.iter().find(|l| l.name == "/design/components/date").unwrap();
     assert!(date.bytes > 0 && date.note.contains("big.js"));
     let index = report.lines.iter().find(|l| l.name == "/design").unwrap();

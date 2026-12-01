@@ -7,6 +7,8 @@
 //! | Each font | 100 KB | the `.woff2` file in `static/fonts/` (already compressed, so raw size) |
 //! | Icon sprite | 15 KB gzip | `static/icons.svg` |
 //! | Page JS | 30 KB gzip | per `/design` page, the scripts that page references |
+//! | Product page JS | 30 KB gzip | per product page that loads islands (`PRODUCT_PAGES`): the base layout's scripts, the app layout's and the page's own |
+//! | Timetable grid island | 4 KB gzip | `static/js/timetable-grid.js` on its own (feature 003 research R10) |
 //!
 //! The `/design`-only stylesheets (`design*.css`) are reported but not budgeted: product pages
 //! never load them. KB means 1024 bytes. Gzip uses level 6, the level a CDN typically serves, so
@@ -32,6 +34,9 @@ pub const CSS_GZIP_MAX: u64 = 25 * KB;
 pub const FONT_MAX: u64 = 100 * KB;
 pub const SPRITE_GZIP_MAX: u64 = 15 * KB;
 pub const PAGE_JS_GZIP_MAX: u64 = 30 * KB;
+/// The week-grid island of the timetable editor (feature 003 research R10).
+pub const GRID_ISLAND_GZIP_MAX: u64 = 4 * KB;
+pub const GRID_ISLAND: &str = "static/js/timetable-grid.js";
 
 /// The stylesheets every product page loads (the base layout links them in this order).
 pub const PRODUCT_CSS: [&str; 4] = [
@@ -47,10 +52,11 @@ pub const BASE_LAYOUT: &str = "crates/app/templates/layouts/base.html";
 /// The signed-in shell, which adds `ui.js` and `forms.js` to every product page.
 pub const APP_LAYOUT: &str = "crates/app/templates/layouts/app.html";
 /// Product pages that load an island of their own, measured like the `/design` pages (base layout,
-/// app layout, the page's own scripts): feature 002's import pages carry `import.js` beside htmx.
-pub const PRODUCT_PAGES: [(&str, &str); 2] = [
+/// app layout, the page's own scripts): feature 002's import pages carry `import.js`, 003's timetable editor `timetable-grid.js`.
+pub const PRODUCT_PAGES: [(&str, &str); 3] = [
     ("/students/import", "crates/app/templates/students/import_index.html"),
     ("/students/import/{batchId}", "crates/app/templates/students/import_batch.html"),
+    ("/office/timetables/{id} (the editor)", "crates/app/templates/office/timetable_editor.html"),
 ];
 
 /// One measured figure against its limit.
@@ -348,6 +354,14 @@ pub fn measure(root: &Path) -> Result<Report, String> {
             note: names.join(", "),
         });
     }
+    lines.push(Line {
+        group: "Page JS (product pages with an island)",
+        name: format!("{GRID_ISLAND} (the island alone)"),
+        bytes: gzip_len(&read(root, GRID_ISLAND)?)?,
+        limit: Some(GRID_ISLAND_GZIP_MAX),
+        how: "gzip",
+        note: String::new(),
+    });
     Ok(Report { lines })
 }
 

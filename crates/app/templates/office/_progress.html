@@ -1,0 +1,8 @@
+{# The generation progress of one publication (feature 003 US4 T085; research R4): a banner (#33) that says how far
+   the 14-day windows have got. While generation is pending it polls itself every 5 seconds (htmx) and swaps
+   itself for the next answer; when the last window is done it carries no trigger, so polling stops. Variables:
+   `tr` and `p` (`PublicationView`). #}
+{% import "components/feedback.html" as fb %}
+<div id="publication-progress" data-testid="publication-progress" data-state="{% if p.done %}done{% else %}pending{% endif %}"{% if !p.done %} hx-get="{{ p.poll_href }}" hx-trigger="every 5s" hx-swap="outerHTML"{% endif %}>
+  {% if p.done %}{{ fb::banner("success", p.progress) }}{% else %}{{ fb::banner("info", p.progress) }}{% endif %}
+</div>

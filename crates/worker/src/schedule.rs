@@ -10,7 +10,7 @@
 //! which run when. It is free of Workers calls, so the table is tested natively too.
 
 use app::http::{BoxFuture, Db};
-use app::jobs::{self, JobError, UsageSource};
+use app::jobs::{self, JobError, TimetableQueue, UsageSource};
 
 /// When a job runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -26,6 +26,8 @@ pub struct JobContext {
     pub db: Db,
     /// The tick's scheduled time, Unix milliseconds.
     pub now_ms: u64,
+    /// The producer side of `TIMETABLE_QUEUE`, for the daily catch-up (feature 003).
+    pub timetable: TimetableQueue,
 }
 
 /// A job's result: a short line for the log (counts, never personal data), or the failure.
@@ -41,9 +43,10 @@ pub struct Job {
     pub run: JobFn,
 }
 
-/// The table. 001 registers the three daily jobs, 002 adds `import_purge` (the 7-day purge of spreadsheet
-/// imports); 004's outbox sweep will add an every-tick row.
-pub static JOBS: [Job; 4] = [
+/// The table. 001 registers three daily jobs, 002 adds `import_purge` (the 7-day purge of spreadsheet
+/// imports) and 003 the daily timetable catch-up (no cron trigger of its own: it runs in the 02:00 UTC
+/// tick); 004's outbox sweep will add an every-tick row.
+pub static JOBS: [Job; 5] = [
     Job {
         name: "email_quota_release",
         cadence: Cadence::Daily,
@@ -63,6 +66,11 @@ pub static JOBS: [Job; 4] = [
         name: "import_purge",
         cadence: Cadence::Daily,
         run: import_purge,
+    },
+    Job {
+        name: "timetable.catch_up",
+        cadence: Cadence::Daily,
+        run: timetable_catch_up,
     },
 ];
 
@@ -137,6 +145,17 @@ fn import_purge(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
     })
 }
 
+// Feature 003
+
+/// Daily: one catch-up message per active school to `TIMETABLE_QUEUE`, in one batch. It does no reconcile
+/// work in the tick: each school's consumer reconciles one 14-day window and re-sends the rest (research R4).
+fn timetable_catch_up(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
+    Box::pin(async move {
+        let sent = jobs::timetable_catch_up(&ctx.db, ctx.timetable.as_ref()).await?;
+        Ok(format!("queued {sent} timetable catch-up messages"))
+    })
+}
+
 /// The day's free-tier figures the Worker can supply (research R14). The request, query and queue
 /// counts come from the Cloudflare analytics API and the email count from the provider; both need
 /// credentials that the deploy does not provision yet (no such secret in `.dev.vars.example`).
@@ -187,7 +206,7 @@ mod tests {
     }
 
     #[test]
-    fn the_table_registers_the_daily_jobs() {
+    fn the_table_registers_the_daily_jobs_and_adds_no_cron_trigger() {
         let names: Vec<_> = JOBS.iter().map(|j| (j.name, j.cadence)).collect();
         assert_eq!(
             names,
@@ -196,10 +215,11 @@ mod tests {
                 ("sign_in_code_purge", Cadence::Daily),
                 ("usage_daily", Cadence::Daily),
                 ("import_purge", Cadence::Daily),
+                ("timetable.catch_up", Cadence::Daily),
             ]
         );
         assert_eq!(due(&JOBS, at(3, 0)).count(), 0, "no daily job on an ordinary tick");
-        assert_eq!(due(&JOBS, at(2, 0)).count(), 4);
+        assert_eq!(due(&JOBS, at(2, 0)).count(), 5);
         assert!(due(&JOBS, at(2, 0)).any(|j| j.name == "import_purge"), "the purge runs in the 02:00 UTC tick");
     }
 
@@ -222,7 +242,7 @@ mod tests {
         ];
         // No job here touches the database, so a handle that cannot connect is enough.
         let db = Db::single(|| Box::pin(async { Err(db::Error::Data("unused".into())) }));
-        let ctx = JobContext { db, now_ms: at(5, 30) };
+        let ctx = JobContext { db, now_ms: at(5, 30), timetable: std::sync::Arc::new(jobs::MemoryTimetableQueue::default()) };
         let results = run_jobs(&table, &ctx, at(5, 30)).await;
         assert_eq!(results.len(), 2);
         assert!(results[0].1.is_err());

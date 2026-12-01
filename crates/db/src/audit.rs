@@ -171,9 +171,9 @@ pub mod actions {
 /// are covered by their suffix; `student.updated` depends on the fields and is checked apart).
 ///
 /// Feature 003 adds `calendar_exception.discarded` (the web dialog and the API both ask for a reason),
-/// `group.archived`, `group_enrolment.transferred` and `group_enrolment.capacity_overridden`; its other
+/// `group.archived`, `group_enrolment.transferred`, `group_enrolment.capacity_overridden` and `timetable.withdrawn`; its other
 /// actions that need a reason end with `.ended`, which the suffix rule already covers.
-const REASON_REQUIRED: [&str; 8] = [
+const REASON_REQUIRED: [&str; 9] = [
     actions::STUDENT_STATUS_CHANGED,
     actions::GUARDIAN_LINK_CHANGED,
     actions::CONTACT_NUMBER_CHANGED,
@@ -182,6 +182,7 @@ const REASON_REQUIRED: [&str; 8] = [
     crate::groups::actions::GROUP_ARCHIVED,
     crate::groups::actions::ENROLMENT_TRANSFERRED,
     crate::groups::actions::CAPACITY_OVERRIDDEN,
+    crate::timetable::actions::WITHDRAWN,
 ];
 
 /// A phone number for the audit trail: the last four digits, `…1234`. The audit trail is read by

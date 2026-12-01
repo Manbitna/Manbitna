@@ -1,0 +1,37 @@
+{% extends "layouts/app.html" %}
+{# Publications (feature 003 US4 T085; web-routes.md "Timetable" and "One-off changes"; FR-013): the history of what
+   was published, with who, when, the dates affected and the counts of teachers, groups, students and guardians
+   and of sessions created, updated, withdrawn and cancelled; and one publication in detail with the generation
+   progress banner, polled every 5 seconds until the last window is done. The rows hold ids and counts, never
+   person lists. #}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
+{% if let Some(p) = detail %}
+<section class="stack" aria-labelledby="pub-h" data-testid="publication">
+  <h2 class="t-heading" id="pub-h">{{ p.title }}</h2>
+  <p class="t-small">{{ p.who }} · {{ p.dates }}</p>
+  {% include "office/_progress.html" %}
+  {{ content::details(&p.counts) }}
+</section>
+{% else %}
+<section class="stack" aria-labelledby="pubs-h" data-testid="publications">
+  <h2 class="t-heading visually-hidden" id="pubs-h">{{ title }}</h2>
+  {% if rows.is_empty() %}{{ fb::empty(tr.t("publication-empty"), "", "", "", "book-open") }}{% endif %}
+  <ul class="sched-rows">
+    {% for p in rows %}
+    <li class="sched-row" data-testid="publication-row">
+      <div class="sched-row-main">
+        <a class="row-primary link" href="{{ p.href }}">{{ p.title }}</a>
+        <span class="row-secondary">{{ p.who }} · {{ p.dates }}</span>
+        <span class="row-secondary">{{ p.progress }}</span>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

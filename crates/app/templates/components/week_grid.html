@@ -1,0 +1,44 @@
+{# Week grid (`ui::week_grid`, feature 003 US4 T083): a column per teaching day in the school's week order,
+   rows by time, built from tokens (a feature-local composition, not a 009 component; the plan asks 009 to
+   promote it if it is reused). `g` is a `crate::ui::WeekGrid`.
+   - RTL: the first column is the school's first teaching day, at the reading start; every rule is logical.
+   - Times and rooms are bidi-isolated (`bdi.wg-time`); the school's digit style is the caller's.
+   - A block with `href` is a link to its form (and, on the editor, draggable by the island); without it, a plain
+     block (the read-only grid of tablets and of the teacher and family pages).
+   - A warning or a clash on a block is an icon and a word (`marks`), never colour alone.
+   - No inline style (CSP): a block's place is the `classes` that `WeekGrid::place` makes.
+   With `island` the wrapper carries what the island needs (`static/js/timetable-grid.js`): where a gesture posts
+   and the words it announces in the `aria-live` region. #}
+{% import "components/actions.html" as actions %}
+{% macro week_grid(g) %}
+<div class="wg-wrap"{% if g.island %} data-island="timetable-grid" data-post="{{ g.post_base }}" data-moved="{{ g.moved_text }}" data-resized="{{ g.resized_text }}" data-digits="{{ g.digits }}"{% endif %}>
+  <div class="wg" role="group" aria-label="{{ g.label }}" data-days="{{ g.days.len() }}" data-from="{{ g.from_hour }}" data-hours="{{ g.hours }}">
+    <div class="wg-corner"></div>
+    {% for d in g.days %}<div class="wg-head t-small">{{ d.name }}</div>{% endfor %}
+    <div class="wg-axis" aria-hidden="true">{% for t in g.ticks %}<span class="wg-tick {{ t.classes }}"><bdi class="wg-time">{{ t.label }}</bdi></span>{% endfor %}</div>
+    {% for d in g.days %}
+    <div class="wg-col" role="group" aria-label="{{ d.name }}" data-weekday="{{ d.weekday }}">
+      {% for s in d.slots %}
+      {% if !s.href.is_empty() %}
+      <a class="wg-slot {{ s.classes }}" href="{{ s.href }}" draggable="false" data-slot="{{ s.id }}" data-revision="{{ s.revision }}" data-weekday="{{ s.weekday }}" data-start="{{ s.start }}" data-end="{{ s.end }}"{% if s.flagged %} data-flagged{% endif %}{% if s.selected %} data-selected aria-current="true"{% endif %}>
+        <span class="wg-title">{{ s.title }}</span>
+        {% if !s.sub.is_empty() %}<span class="wg-sub">{{ s.sub }}</span>{% endif %}
+        <bdi class="wg-time">{{ s.time }}</bdi>
+        {% for m in s.marks %}<span class="wg-mark">{% call actions::sym("clock", "sm") %}{% endcall %}<span>{{ m }}</span></span>{% endfor %}
+        {% if g.island %}<span class="wg-grip" aria-hidden="true"></span>{% endif %}
+      </a>
+      {% else %}
+      <div class="wg-slot {{ s.classes }}"{% if s.flagged %} data-flagged{% endif %}>
+        <span class="wg-title">{{ s.title }}</span>
+        {% if !s.sub.is_empty() %}<span class="wg-sub">{{ s.sub }}</span>{% endif %}
+        <bdi class="wg-time">{{ s.time }}</bdi>
+        {% for m in s.marks %}<span class="wg-mark">{% call actions::sym("clock", "sm") %}{% endcall %}<span>{{ m }}</span></span>{% endfor %}
+      </div>
+      {% endif %}
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+  {% if g.island %}<p class="wg-live" aria-live="polite" aria-atomic="true"></p>{% endif %}
+</div>
+{% endmacro %}

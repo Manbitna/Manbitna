@@ -1,0 +1,119 @@
+{% extends "layouts/app.html" %}
+{# The timetable editor (feature 003 US4 T085; web-routes.md "The editor, in detail"; FR-011, FR-012): the facts of
+   the version, the blocking items and warnings of its check (#33; every warning is an icon and a word), the week
+   grid and the day-by-day list. Without JavaScript and on a phone the day tabs (#18) and the list of the chosen
+   day are the editor, and the slot form is a sheet (#36) opened through its anchor; on a wide screen with
+   JavaScript the island (`static/js/timetable-grid.js`, loaded on this page only) makes the grid draggable and
+   hides the list. A clash is shown on the form naming what is booked; a teacher with no assignment offers
+   "assign this teacher and continue". A version that is not a draft is shown read-only, and a published one that
+   has not started can be withdrawn with a reason (#35). Drafts are the office's. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/date.html" as dates %}
+{% import "components/actions.html" as actions %}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% import "components/week_grid.html" as wg %}
+{% block page_head %}<script src="/js/toast.js" defer></script><script src="/js/timetable-grid.js" defer></script>{% endblock %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
+{% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
+
+<section class="stack" aria-labelledby="tt-h" data-testid="tt-facts">
+  <div class="tt-bar">
+    <h2 class="t-heading" id="tt-h">{{ title }}</h2>
+    {{ content::status(chip_kind, chip_label) }}
+  </div>
+  {{ content::details(facts) }}
+  <div class="tt-bar">
+    {% if is_draft && publish %}<a class="btn" data-variant="primary" href="{{ publish_href }}" data-testid="tt-publish"><span class="btn-label">{{ tr.t("timetable-preview-publish") }}</span></a>{% endif %}
+    {% if is_draft && manage %}<a class="btn" data-variant="secondary" href="{{ day.add_href }}" data-call-open="slot-sheet" data-testid="tt-add"><span class="btn-label">{{ tr.t("timetable-slot-add") }}</span></a>{% endif %}
+    {% if is_draft && manage %}{{ fb::dialog_open("discard-dialog", tr.t("timetable-discard")) }}{% endif %}
+    {% if is_published && publish %}{{ fb::dialog_open("withdraw-dialog", tr.t("timetable-withdraw")) }}{% endif %}
+  </div>
+  {% if is_draft && manage %}
+  <details class="sched-edit"{% if !change.errors.is_empty() %} open{% endif %}>
+    <summary class="t-small">{{ tr.t("timetable-change") }}</summary>
+    <form method="post" action="{{ change.action }}" class="stack" novalidate>
+      {% call inputs::field(change.name("label"), tr.t("timetable-field-label"), "text", change.v("label"), "", change.e("label"), true) %}{% endcall %}
+      {% call dates::date(change.name("effective_from"), tr.t("timetable-field-from"), date_cfg, change.v("effective_from"), false, "", "", change.e("effective_from"), true) %}{% endcall %}
+      {% call dates::date(change.name("effective_to"), tr.t("timetable-field-to"), date_cfg, change.v("effective_to"), false, "", tr.t("timetable-field-to-help"), change.e("effective_to")) %}{% endcall %}
+      {% call actions::button(tr.t("action-save"), "primary", "submit") %}{% endcall %}
+    </form>
+  </details>
+  {% endif %}
+</section>
+
+{% if !blocking.is_empty() %}
+<section class="stack" aria-labelledby="tt-blocking-h" data-testid="tt-blocking">
+  <h2 class="t-heading" id="tt-blocking-h">{{ tr.t("timetable-blocking-title") }}</h2>
+  {{ fb::banner("error", tr.t("timetable-blocking-help")) }}
+  <ul class="tt-warnings">{% for b in blocking %}<li>{{ b }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% if !warnings.is_empty() %}
+<section class="stack" aria-labelledby="tt-warnings-h" data-testid="tt-warnings">
+  <h2 class="t-heading" id="tt-warnings-h">{{ tr.t("timetable-warnings-title") }}</h2>
+  {{ fb::banner("warning", tr.t("timetable-warnings-help")) }}
+  <ul class="tt-warnings">{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+
+{{ fb::toast_region() }}
+{{ wg::week_grid(grid) }}
+
+<section class="tt-days stack" aria-labelledby="tt-days-h" data-testid="tt-days">
+  <h2 class="t-heading visually-hidden" id="tt-days-h">{{ tr.t("timetable-days-title") }}</h2>
+  {{ nav::tabs(tr.t("timetable-days-title"), tabs, "day-panel") }}
+  <div id="day-panel">{% include "office/timetable_day.html" %}</div>
+</section>
+
+{% if let Some(s) = sheet %}
+<dialog class="sheet" id="slot-sheet" aria-labelledby="slot-sheet-title"{% if s.open %} open{% endif %} data-testid="slot-sheet">
+  <div class="sheet-handle" aria-hidden="true"></div>
+  <div class="sheet-head">
+    <h2 class="sheet-title t-heading" id="slot-sheet-title">{{ s.title }}</h2>
+    <form method="dialog"><button class="sheet-close" aria-label="{{ tr.t("action-close") }}" formnovalidate><svg class="icon icon-lg" aria-hidden="true"><use href="#i-x"/></svg></button></form>
+  </div>
+  <div class="sheet-body">
+    <form method="post" action="{{ s.form.action }}" class="stack tt-form" novalidate>
+      {% if !s.clashes.is_empty() %}
+      <div data-testid="slot-clashes">
+        {{ fb::banner("error", tr.t("problem-slot-clash")) }}
+        <ul class="tt-warnings">{% for c in s.clashes %}<li>{{ c }}</li>{% endfor %}</ul>
+      </div>
+      {% endif %}
+      {% if s.editing %}<input type="hidden" name="{{ s.form.name("revision") }}" value="{{ s.revision }}">{% endif %}
+      {% call inputs::select(s.form.name("group_id"), tr.t("timetable-field-group"), &s.groups, s.form.v("group_id"), "", s.form.e("group_id"), true) %}{% endcall %}
+      {% call inputs::select(s.form.name("weekday"), tr.t("timetable-field-day"), &s.days, s.form.v("weekday"), "", s.form.e("weekday"), true) %}{% endcall %}
+      {% call inputs::field(s.form.name("start_time"), tr.t("timetable-field-start"), "time", s.form.v("start_time"), "", s.form.e("start_time"), true) %}{% endcall %}
+      {% call inputs::field(s.form.name("end_time"), tr.t("timetable-field-end"), "time", s.form.v("end_time"), "", s.form.e("end_time"), true) %}{% endcall %}
+      {% call inputs::select(s.form.name("teacher_id"), tr.t("timetable-field-teacher"), &s.teachers, s.form.v("teacher_id"), "", s.form.e("teacher_id")) %}{% endcall %}
+      {% call inputs::select(s.form.name("room_id"), tr.t("timetable-field-room"), &s.rooms, s.form.v("room_id"), "", s.form.e("room_id")) %}{% endcall %}
+      <div class="tt-bar">
+        {% call actions::button(tr.t("action-save"), "primary", "submit") %}{% endcall %}
+        {% if s.offer_assign && !s.editing %}{% call actions::button(tr.t("timetable-assign-continue"), "secondary", "submit", "", "default", false, false, false, s.form.name("assign_first"), "1") %}{% endcall %}{% endif %}
+      </div>
+    </form>
+  </div>
+</dialog>
+{% endif %}
+
+{% if is_draft && manage %}
+<dialog class="dialog" id="discard-dialog" aria-labelledby="discard-dialog-title" aria-describedby="discard-dialog-body">
+  <form class="dialog-form" method="post" action="{{ discard_action }}">
+    <h2 class="dialog-title t-title" id="discard-dialog-title">{{ tr.t("timetable-discard-title") }}</h2>
+    <p class="dialog-body t-body" id="discard-dialog-body">{{ tr.t("timetable-discard-body") }}</p>
+    <div class="dialog-actions">
+      <button type="submit" class="btn" data-variant="secondary" formmethod="dialog" formnovalidate value="cancel">{{ tr.t("action-cancel") }}</button>
+      <button type="submit" class="btn" data-variant="danger" data-fill="true" data-confirm>{{ tr.t("timetable-discard") }}</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
+{% if is_published && publish %}
+{{ fb::dialog("withdraw-dialog", tr.t("timetable-withdraw-title"), tr.t("timetable-withdraw-body"), tr.t("timetable-withdraw"), tr.t("action-cancel"), withdraw_action, true, tr.t("field-reason-required"), tr.t("sched-reason-hint"), true) }}
+{% endif %}
+<p><a class="link" href="{{ history_href }}">{{ tr.t("publication-title") }}</a></p>
+{% endblock %}

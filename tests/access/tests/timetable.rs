@@ -1,0 +1,373 @@
+//! The timetable over HTTP: the negative-access suite and the office's JSON API (feature 003 US4 T069, T086;
+//! constitution III; quickstart V11, V21 draft part, V12, V26).
+//!
+//! A teacher, a student and a guardian get 403 on every draft URL and API path (web and JSON), the same with the
+//! other school's director, who gets 404 for a draft that is not in his school; the office's API drafts a slot
+//! (clash with `clashes`, stale revision, warnings), checks, previews, publishes with the generation progress, and
+//! reads the publications and the free teachers. The pages that teachers and families read the published timetable
+//! through belong to the schedule story (US6) and are not here.
+
+use std::sync::Arc;
+
+use access_tests::{TestDb, new_id};
+use app::auth::Token;
+use app::http::{BoxFuture, Db, Holder, Lease, Source};
+use app::jobs::{MemoryTimetableQueue, TimetableQueue};
+use app::mail::{DevMailer, EmailQueue, InvitationSender, QueueError, QueuedInvitation, Quota};
+use app::services::{Inline, MemoryLogoStore, Services, Settings, Unlimited};
+use app::{Config, router};
+use axum::Router;
+use axum::body::Body;
+use axum::http::{Method, Request, Response, StatusCode};
+use db::tokio_postgres::Client;
+use http_body_util::BodyExt;
+use seed::ids;
+use seed::scheduling::calendar::ids as cal;
+use seed::scheduling::groups::ids as gid;
+use seed::scheduling::staff::ids as staff;
+use serde_json::{Value, json};
+use tower::ServiceExt;
+use uuid::Uuid;
+
+struct TestSource(Arc<TestDb>);
+struct TestHolder(Client);
+
+impl Holder for TestHolder {
+    fn get(&self) -> &Client {
+        &self.0
+    }
+    fn get_mut(&mut self) -> &mut Client {
+        &mut self.0
+    }
+}
+
+impl Source for TestSource {
+    fn lease(&self) -> BoxFuture<'_, db::Result<Lease>> {
+        Box::pin(async move { Ok(Lease::new(TestHolder(self.0.app().await))) })
+    }
+}
+
+struct NoMail;
+
+impl EmailQueue for NoMail {
+    fn enqueue<'a>(&'a self, _m: &'a QueuedInvitation, _delay: u32) -> BoxFuture<'a, Result<(), QueueError>> {
+        Box::pin(async { Ok(()) })
+    }
+}
+
+struct Site {
+    app: Router,
+    db: Arc<TestDb>,
+    queue: MemoryTimetableQueue,
+}
+
+async fn site() -> Option<Site> {
+    let db = Arc::new(TestDb::start().await?);
+    let services = Services {
+        settings: Settings { app_origin: "http://localhost:8787".into(), otp_pepper: "test-pepper".into() },
+        mailer: Arc::new(DevMailer::new(|_| {})),
+        invitations: InvitationSender::new(Arc::new(NoMail), Quota::default()),
+        logos: Arc::new(MemoryLogoStore::default()),
+        code_limiter: Arc::new(Unlimited),
+        background: Arc::new(Inline),
+    };
+    let queue = MemoryTimetableQueue::default();
+    let shared: TimetableQueue = Arc::new(queue.clone());
+    let app = router(Config::default())
+        .layer(axum::Extension(Db::new(TestSource(db.clone()))))
+        .layer(axum::Extension(services))
+        .layer(axum::Extension(shared));
+    Some(Site { app, db, queue })
+}
+
+struct Reply {
+    status: StatusCode,
+    body: String,
+}
+
+impl Reply {
+    fn json(&self) -> Value {
+        serde_json::from_str(&self.body).unwrap_or_else(|_| panic!("not JSON ({}): {}", self.status, self.body))
+    }
+}
+
+impl Site {
+    async fn send(&self, req: Request<Body>) -> Reply {
+        let res: Response<Body> = self.app.clone().oneshot(req).await.unwrap();
+        let (parts, body) = res.into_parts();
+        Reply { status: parts.status, body: String::from_utf8_lossy(&body.collect().await.unwrap().to_bytes()).into_owned() }
+    }
+
+    async fn get(&self, uri: &str, cookie: &str) -> Reply {
+        self.send(Request::builder().uri(uri).header("cookie", cookie).body(Body::empty()).unwrap()).await
+    }
+
+    async fn form(&self, uri: &str, cookie: &str, fields: &[(&str, &str)]) -> Reply {
+        let body: String = fields.iter().map(|(k, v)| format!("{}={}", app::forms::url_encode(k), app::forms::url_encode(v))).collect::<Vec<_>>().join("&");
+        self.send(
+            Request::builder()
+                .method(Method::POST)
+                .uri(uri)
+                .header("content-type", "application/x-www-form-urlencoded")
+                .header("sec-fetch-site", "same-origin")
+                .header("cookie", cookie)
+                .body(Body::from(body))
+                .unwrap(),
+        )
+        .await
+    }
+
+    async fn api(&self, method: Method, uri: &str, token: &str, body: Option<Value>) -> Reply {
+        let body = body.map_or_else(Body::empty, |v| Body::from(v.to_string()));
+        self.send(Request::builder().method(method).uri(uri).header("content-type", "application/json").header("authorization", format!("Bearer {token}")).body(body).unwrap()).await
+    }
+
+    async fn token_for(&self, membership: Uuid) -> String {
+        let token = Token::generate();
+        self.db
+            .owner
+            .execute(
+                "INSERT INTO auth_sessions (id, account_id, token_hash, client, expires_at) \
+                 SELECT app.uuid_v7(), m.account_id, $2, 'web', now() + interval '30 days' FROM memberships m WHERE m.id = $1 AND m.account_id IS NOT NULL",
+                &[&membership, &token.hash().to_vec()],
+            )
+            .await
+            .unwrap();
+        token.encode()
+    }
+
+    async fn cookie_for(&self, membership: Uuid) -> String {
+        format!("__Host-mb_session={}", self.token_for(membership).await)
+    }
+
+    /// A student membership of Sidr (the fixtures hold none).
+    async fn student(&self) -> Uuid {
+        let (account, person, membership) = (new_id(), new_id(), new_id());
+        let o = &self.db.owner;
+        o.execute("INSERT INTO accounts (id, email) VALUES ($1, 'student.timetable@example.test'::citext)", &[&account]).await.unwrap();
+        db::persons::insert_person(o, ids::SIDR, &db::persons::NewPerson { id: person, name_ar: Some("طالب"), name_latin: None, email: None }).await.unwrap();
+        o.execute(
+            "INSERT INTO memberships (id, school_id, person_id, account_id, role, status, starts_on, created_by) \
+             VALUES ($1, $2, $3, $4, 'student'::role, 'active', DATE '2025-09-01', $5)",
+            &[&membership, &ids::SIDR, &person, &account, &ids::MEMBERSHIP_SIDR_DIRECTOR],
+        )
+        .await
+        .unwrap();
+        membership
+    }
+}
+
+fn api(membership: Uuid, path: &str) -> String {
+    format!("/api/v1/m/{membership}{path}")
+}
+
+/// A draft special timetable in Sidr with one slot, as the owner writes it (the draft the others must not reach).
+async fn draft_in_sidr(site: &Site) -> (Uuid, Uuid) {
+    let (tt, slot) = (new_id(), new_id());
+    let o = &site.db.owner;
+    o.execute(
+        "INSERT INTO timetables (id, school_id, kind, label, effective_from, effective_to, created_by) VALUES ($1, $2, 'special', 'مسودة سرية', current_date + 8, current_date + 20, $3)",
+        &[&tt, &ids::SIDR, &ids::MEMBERSHIP_SIDR_DIRECTOR],
+    )
+    .await
+    .unwrap();
+    o.execute(
+        "INSERT INTO timetable_slots (id, school_id, timetable_id, slot_key, group_id, weekday, start_time, end_time, created_by, updated_by) \
+         VALUES ($1, $2, $3, app.uuid_v7(), $4, 7, '08:00', '09:00', $5, $5)",
+        &[&slot, &ids::SIDR, &tt, &gid::SIDR_FIRST_A, &ids::MEMBERSHIP_SIDR_DIRECTOR],
+    )
+    .await
+    .unwrap();
+    (tt, slot)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Negative access (constitution III)
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_teacher_a_student_and_a_guardian_get_403_on_every_draft_url_and_api_path_and_the_other_school_gets_nothing() {
+    let Some(site) = site().await else { return };
+    let (tt, slot) = draft_in_sidr(&site).await;
+    let student = site.student().await;
+
+    let web_gets = |role: &str| {
+        vec![
+            format!("/s/sidr/{role}/office/timetables"),
+            format!("/s/sidr/{role}/office/timetables/{tt}"),
+            format!("/s/sidr/{role}/office/timetables/{tt}/day/7"),
+            format!("/s/sidr/{role}/office/timetables/{tt}/publish"),
+            format!("/s/sidr/{role}/office/publications"),
+        ]
+    };
+    let web_posts = |role: &str| {
+        vec![
+            format!("/s/sidr/{role}/office/timetables"),
+            format!("/s/sidr/{role}/office/timetables/{tt}"),
+            format!("/s/sidr/{role}/office/timetables/{tt}/slots"),
+            format!("/s/sidr/{role}/office/timetable-slots/{slot}"),
+            format!("/s/sidr/{role}/office/timetable-slots/{slot}/remove"),
+            format!("/s/sidr/{role}/office/timetables/{tt}/discard"),
+            format!("/s/sidr/{role}/office/timetables/{tt}/publish"),
+            format!("/s/sidr/{role}/office/timetables/{tt}/withdraw"),
+        ]
+    };
+    let before: i64 = site.db.owner.query_one("SELECT count(*) FROM timetables", &[]).await.unwrap().get(0);
+    for (who, membership, role) in [
+        ("teacher", ids::MEMBERSHIP_SIDR_AMINA_TEACHER, "teacher"),
+        ("guardian", ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN, "guardian"),
+        ("student", student, "student"),
+    ] {
+        let cookie = site.cookie_for(membership).await;
+        for path in web_gets(role) {
+            let r = site.get(&path, &cookie).await;
+            assert_eq!(r.status, StatusCode::FORBIDDEN, "{who} GET {path}");
+            assert!(!r.body.contains("مسودة سرية"), "{who} {path}: the 403 page names nothing");
+        }
+        for path in web_posts(role) {
+            let r = site.form(&path, &cookie, &[("create_label", "x"), ("slot_group_id", &gid::SIDR_FIRST_A.to_string())]).await;
+            assert_eq!(r.status, StatusCode::FORBIDDEN, "{who} POST {path}");
+        }
+        let token = site.token_for(membership).await;
+        let m = membership;
+        for (method, path) in [
+            (Method::GET, api(m, "/timetables")),
+            (Method::POST, api(m, "/timetables")),
+            (Method::GET, api(m, &format!("/timetables/{tt}"))),
+            (Method::PATCH, api(m, &format!("/timetables/{tt}"))),
+            (Method::POST, api(m, &format!("/timetables/{tt}/discard"))),
+            (Method::POST, api(m, &format!("/timetables/{tt}/withdraw"))),
+            (Method::POST, api(m, &format!("/timetables/{tt}/slots"))),
+            (Method::PATCH, api(m, &format!("/timetable-slots/{slot}"))),
+            (Method::POST, api(m, &format!("/timetable-slots/{slot}/remove"))),
+            (Method::GET, api(m, &format!("/timetables/{tt}/check"))),
+            (Method::POST, api(m, &format!("/timetables/{tt}/publish-preview"))),
+            (Method::POST, api(m, &format!("/timetables/{tt}/publish"))),
+            (Method::GET, api(m, "/staff/free?date=2030-01-06&start_time=08:00&end_time=09:00")),
+            (Method::GET, api(m, "/publications")),
+        ] {
+            let r = site.api(method.clone(), &path, &token, Some(json!({}))).await;
+            assert_eq!(r.status, StatusCode::FORBIDDEN, "{who} {method} {path}: {}", r.body);
+            assert!(!r.body.contains("مسودة سرية"));
+        }
+    }
+    assert_eq!(site.db.owner.query_one("SELECT count(*) FROM timetables", &[]).await.unwrap().get::<_, i64>(0), before, "nothing was created");
+
+    // The other school's director reaches nothing of Sidr: the draft is not found, and a write finds no slot.
+    let nour = ids::MEMBERSHIP_NOUR_DIRECTOR;
+    let cookie = site.cookie_for(nour).await;
+    for path in [format!("/s/nour/director/office/timetables/{tt}"), format!("/s/nour/director/office/timetables/{tt}/publish")] {
+        assert_eq!(site.get(&path, &cookie).await.status, StatusCode::NOT_FOUND, "{path}");
+    }
+    let r = site.form(&format!("/s/nour/director/office/timetable-slots/{slot}/remove"), &cookie, &[("revision", "1")]).await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND);
+    let token = site.token_for(nour).await;
+    for (method, path) in [(Method::GET, api(nour, &format!("/timetables/{tt}"))), (Method::GET, api(nour, &format!("/timetables/{tt}/check")))] {
+        assert_eq!(site.api(method, &path, &token, None).await.status, StatusCode::NOT_FOUND);
+    }
+    let list = site.api(Method::GET, &api(nour, "/timetables"), &token, None).await.json();
+    assert!(list.as_array().unwrap().iter().all(|t| t["label"] != "مسودة سرية"), "Nour's list holds none of Sidr's drafts: {list}");
+    // The slot is untouched.
+    assert!(site.db.owner.query_one("SELECT removed_at IS NULL FROM timetable_slots WHERE id = $1", &[&slot]).await.unwrap().get::<_, bool>(0));
+}
+
+// ---------------------------------------------------------------------------------------------
+// The office's API
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_office_drafts_checks_previews_and_publishes_over_the_json_api() {
+    let Some(site) = site().await else { return };
+    let m = ids::MEMBERSHIP_SIDR_DIRECTOR;
+    let token = site.token_for(m).await;
+    let today: chrono::NaiveDate = site.db.owner.query_one("SELECT current_date", &[]).await.unwrap().get(0);
+    let from = today + chrono::Duration::days(9);
+
+    // A blank draft; a second regular one is refused (draft_exists), a special needs its last day.
+    let created = site.api(Method::POST, &api(m, "/timetables"), &token, Some(json!({ "kind": "regular", "label": "الأسبوع", "effective_from": from.to_string() }))).await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.body);
+    let tt = created.json()["id"].as_str().unwrap().to_string();
+    let again = site.api(Method::POST, &api(m, "/timetables"), &token, Some(json!({ "kind": "regular", "label": "ثان", "effective_from": from.to_string() }))).await;
+    assert_eq!((again.status, again.json()["code"].clone()), (StatusCode::CONFLICT, json!("draft_exists")));
+    let open = site.api(Method::POST, &api(m, "/timetables"), &token, Some(json!({ "kind": "special", "label": "خ", "effective_from": from.to_string() }))).await;
+    assert_eq!((open.status, open.json()["code"].clone()), (StatusCode::UNPROCESSABLE_ENTITY, json!("validation_failed")));
+
+    // Slots: saved with warnings; the same teacher twice is a 409 slot_clash with the rows; 09:00 after 09:00 is fine.
+    let slot_body = |group: Uuid, start: &str, end: &str| json!({ "group_id": group, "weekday": 7, "start_time": start, "end_time": end, "teacher_id": staff::STAFF_SIDR_AMINA, "room_id": null });
+    let first = site.api(Method::POST, &api(m, &format!("/timetables/{tt}/slots")), &token, Some(slot_body(gid::SIDR_FIRST_A, "08:00", "09:00"))).await;
+    assert_eq!(first.status, StatusCode::CREATED, "{}", first.body);
+    let slot = first.json()["slot"].clone();
+    assert_eq!((slot["revision"].clone(), slot["start_time"].clone(), slot["teacher_name"].clone().is_string()), (json!(1), json!("08:00"), true));
+    let codes: Vec<String> = first.json()["warnings"].as_array().unwrap().iter().map(|w| w["code"].as_str().unwrap().to_string()).collect();
+    assert!(codes.contains(&"no_room".to_string()), "{codes:?}");
+    let clash = site.api(Method::POST, &api(m, &format!("/timetables/{tt}/slots")), &token, Some(slot_body(gid::SIDR_THIRD_A, "08:30", "09:30"))).await;
+    assert_eq!(clash.status, StatusCode::CONFLICT);
+    let body = clash.json();
+    assert_eq!(body["code"], "slot_clash");
+    assert_eq!((body["clashes"][0]["resource"].clone(), body["clashes"][0]["start_time"].clone(), body["clashes"][0]["group_label"].clone()), (json!("teacher"), json!("08:00"), json!("الأولى أ")));
+    let next = site.api(Method::POST, &api(m, &format!("/timetables/{tt}/slots")), &token, Some(slot_body(gid::SIDR_THIRD_A, "09:00", "10:00"))).await;
+    assert_eq!(next.status, StatusCode::CREATED);
+    // A teacher with no assignment, a Friday, a time off the 5-minute step.
+    let hind = site.api(Method::POST, &api(m, &format!("/timetables/{tt}/slots")), &token, Some(json!({ "group_id": gid::SIDR_FIRST_A, "weekday": 1, "start_time": "08:00", "end_time": "09:00", "teacher_id": staff::STAFF_SIDR_HIND }))).await;
+    assert_eq!(hind.json()["code"], "teacher_not_assigned");
+    let friday = site.api(Method::POST, &api(m, &format!("/timetables/{tt}/slots")), &token, Some(json!({ "group_id": gid::SIDR_FIRST_A, "weekday": 5, "start_time": "08:00", "end_time": "09:00" }))).await;
+    assert_eq!(friday.json()["code"], "outside_teaching_days");
+    let step = site.api(Method::POST, &api(m, &format!("/timetables/{tt}/slots")), &token, Some(json!({ "group_id": gid::SIDR_FIRST_A, "weekday": 1, "start_time": "08:03", "end_time": "09:00" }))).await;
+    assert_eq!(step.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(step.json()["errors"]["start_time"].is_string());
+
+    // PATCH with the revision it read; a second PATCH with the same revision is stale.
+    let id = slot["id"].as_str().unwrap();
+    let moved = site.api(Method::PATCH, &api(m, &format!("/timetable-slots/{id}")), &token, Some(json!({ "revision": 1, "room_id": cal::SIDR_ROOM_1 }))).await;
+    assert_eq!(moved.status, StatusCode::OK, "{}", moved.body);
+    assert_eq!(moved.json()["slot"]["revision"], 2);
+    let stale = site.api(Method::PATCH, &api(m, &format!("/timetable-slots/{id}")), &token, Some(json!({ "revision": 1, "room_id": cal::SIDR_ROOM_2 }))).await;
+    assert_eq!((stale.status, stale.json()["code"].clone()), (StatusCode::CONFLICT, json!("stale_revision")));
+
+    // The detail, the check and the preview.
+    let detail = site.api(Method::GET, &api(m, &format!("/timetables/{tt}")), &token, None).await.json();
+    assert_eq!(detail["slots"].as_array().unwrap().len(), 2);
+    assert_eq!(detail["week_order"][0], 7, "the week starts on Sunday in Sidr");
+    let check = site.api(Method::GET, &api(m, &format!("/timetables/{tt}/check")), &token, None).await.json();
+    assert_eq!(check["blocking"].as_array().unwrap().len(), 0);
+    assert!(check["warnings"].as_array().unwrap().iter().all(|w| w["message"].is_string()));
+    let preview = site.api(Method::POST, &api(m, &format!("/timetables/{tt}/publish-preview")), &token, Some(json!({}))).await;
+    assert_eq!(preview.status, StatusCode::OK, "{}", preview.body);
+    let pv = preview.json();
+    assert_eq!(pv["slot_changes"].as_array().unwrap().len(), 2);
+    assert!(pv["student_count"].as_i64().unwrap() >= 25);
+    assert!(pv["sessions"]["to_create"].as_i64().unwrap() > 0);
+    assert_eq!(site.db.owner.query_one("SELECT status::text FROM timetables WHERE id = $1::text::uuid", &[&tt]).await.unwrap().get::<_, String>(0), "draft", "a preview writes nothing");
+    // A stale preview is refused.
+    let stale = site.api(Method::POST, &api(m, &format!("/timetables/{tt}/publish")), &token, Some(json!({ "replaces_id": new_id() }))).await;
+    assert_eq!((stale.status, stale.json()["code"].clone()), (StatusCode::CONFLICT, json!("timetable_stale")));
+
+    // Publish: the first window exists, the others are queued in one batch, and the publication shows its progress.
+    let published = site.api(Method::POST, &api(m, &format!("/timetables/{tt}/publish")), &token, Some(json!({ "replaces_id": null }))).await;
+    assert_eq!(published.status, StatusCode::OK, "{}", published.body);
+    let publication = published.json();
+    assert_eq!(publication["materialisation"]["state"], "pending");
+    let batches = site.queue.batches();
+    assert_eq!(batches.len(), 1, "one batch send");
+    assert!(batches[0].len() <= 8 && batches[0].iter().all(|msg| msg.publication_id.is_some()));
+    let id = publication["id"].as_str().unwrap();
+    let one = site.api(Method::GET, &api(m, &format!("/publications/{id}")), &token, None).await.json();
+    assert_eq!(one["summary"]["guardians"], publication["summary"]["guardians"]);
+    let history = site.api(Method::GET, &api(m, "/publications"), &token, None).await.json();
+    assert_eq!(history["items"].as_array().unwrap().len(), 1);
+    // The published version is frozen.
+    let late = site.api(Method::POST, &api(m, &format!("/timetables/{tt}/slots")), &token, Some(slot_body(gid::SIDR_SECOND_B, "12:00", "13:00"))).await;
+    assert_eq!(late.json()["code"], "not_a_draft");
+    // Withdrawing it before it starts needs a reason, then gives the dates back.
+    let no_reason = site.api(Method::POST, &api(m, &format!("/timetables/{tt}/withdraw")), &token, Some(json!({ "reason": "x" }))).await;
+    assert_eq!(no_reason.status, StatusCode::UNPROCESSABLE_ENTITY);
+    let withdrawn = site.api(Method::POST, &api(m, &format!("/timetables/{tt}/withdraw")), &token, Some(json!({ "reason": "نشر بالخطأ" }))).await;
+    assert_eq!((withdrawn.status, withdrawn.json()["status"].clone()), (StatusCode::OK, json!("withdrawn")));
+
+    // Free teachers: no phone number, no pay field.
+    let free = site.api(Method::GET, &api(m, &format!("/staff/free?date={}&start_time=13:00&end_time=14:00", from)), &token, None).await;
+    assert_eq!(free.status, StatusCode::OK, "{}", free.body);
+    let names = free.json();
+    assert!(!names.as_array().unwrap().is_empty());
+    assert!(!free.body.contains("phone") && !free.body.contains("salary"));
+    let bad = site.api(Method::GET, &api(m, "/staff/free?date=nope&start_time=13:00&end_time=14:00"), &token, None).await;
+    assert_eq!(bad.status, StatusCode::UNPROCESSABLE_ENTITY);
+}

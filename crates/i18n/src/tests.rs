@@ -161,6 +161,12 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         .num("skip", 3)
         .num("students", 9)
         .num("guardians", 10)
+        // The weekly timetable (feature 003 US4).
+        .str("day", "الأحد")
+        .str("teacher", "أمينة")
+        .str("when", "2026-12-01 09:30")
+        .str("kept", "2")
+        .str("orphaned", "1")
         .gender(Gender::Female);
     for lang in Lang::ALL {
         for id in Catalog::message_ids(lang) {

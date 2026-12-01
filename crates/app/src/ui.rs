@@ -208,6 +208,85 @@ pub struct DocumentData {
     pub endorsement: String,
 }
 
+/// One block of the week grid (`ui::week_grid`): a slot or a session in its place. `classes` are the
+/// `wg-h…`, `wg-m…`, `wg-lh…` and `wg-lm…` classes that place it (no inline style is allowed), made by
+/// [`WeekGrid::place`].
+#[derive(Clone, Debug, Default)]
+pub struct GridSlot {
+    pub id: String,
+    /// Where choosing the block goes (the slot's form), empty for a read-only block.
+    pub href: String,
+    pub weekday: i16,
+    /// The group, the main line.
+    pub title: String,
+    /// Teacher and room, the second line.
+    pub sub: String,
+    /// `08:00–09:00` in the school's digits, isolated.
+    pub time: String,
+    /// `HH:MM`, for the island and the form.
+    pub start: String,
+    pub end: String,
+    pub revision: i32,
+    pub classes: String,
+    /// The slot has a warning: its marks say which, in a word.
+    pub flagged: bool,
+    pub marks: Vec<String>,
+    pub selected: bool,
+}
+
+/// One column of the week grid, a teaching day.
+#[derive(Clone, Debug, Default)]
+pub struct GridDay {
+    pub weekday: i16,
+    pub name: String,
+    pub slots: Vec<GridSlot>,
+}
+
+/// One hour label of the time axis.
+#[derive(Clone, Debug, Default)]
+pub struct GridTick {
+    pub label: String,
+    pub classes: String,
+}
+
+/// The week grid (`ui::week_grid`, feature 003): a column per teaching day in the school's week order, rows by
+/// time. The editor adds the island (`island`), which makes the blocks draggable on a wide screen.
+#[derive(Clone, Debug, Default)]
+pub struct WeekGrid {
+    /// Accessible name of the grid.
+    pub label: String,
+    pub days: Vec<GridDay>,
+    pub ticks: Vec<GridTick>,
+    /// The first hour shown, and how many hours.
+    pub from_hour: u32,
+    pub hours: u32,
+    /// The editor: the wrapper waits for the island, and the blocks carry what a gesture sends.
+    pub island: bool,
+    /// Where a gesture posts (`…/office/timetable-slots/`, the slot id is appended); empty when read-only.
+    pub post_base: String,
+    /// The words the island announces (`{from}` and `{to}` stand for the new time).
+    pub moved_text: String,
+    pub resized_text: String,
+    /// `latn` or `arab`: the school's digit style, for the times the island rewrites.
+    pub digits: &'static str,
+}
+
+/// The first and last hour a grid shows for slots between `first` and `last` minutes of the day, at least
+/// 06:00 to 18:00 and at most the whole day.
+pub fn grid_hours(first: Option<u32>, last: Option<u32>) -> (u32, u32) {
+    let from = first.map_or(6, |m| (m / 60).min(6));
+    let to = last.map_or(18, |m| m.div_ceil(60).max(18)).min(24);
+    (from, (to - from).clamp(1, 24))
+}
+
+impl WeekGrid {
+    /// The classes that place a block from `start` to `end` minutes of the day (5-minute steps).
+    pub fn place(start: u32, end: u32) -> String {
+        let (len, h, m) = (end.saturating_sub(start), start / 60, (start % 60) / 5);
+        format!("wg-h{h} wg-m{m} wg-lh{} wg-lm{}", (len / 60).min(15), (len % 60) / 5)
+    }
+}
+
 /// The text shown in a count badge: the count, or `99+` above 99. Callers that need another
 /// number style format the count themselves and pass the string to the macro.
 pub fn badge_text(count: u32) -> String {
