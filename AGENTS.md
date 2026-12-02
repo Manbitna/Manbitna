@@ -58,8 +58,8 @@ instructions in `.claude/skills/speckit-*/SKILL.md`.
 - `demo/`: clickable walkthrough prototype (fictional data, not production code)
 - `brand/`: logos, colours, fonts
 
-## Commits
+## Commits and pull requests
 
 Reference the feature and requirement, e.g. `feat(004): mark remaining present (FR-014)`.
 
-Push every commit to `main`. The project uses no pull requests for now.
+Open a pull request against `main` for every change; do not push directly to `main`.
