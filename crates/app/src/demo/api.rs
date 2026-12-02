@@ -43,8 +43,8 @@ pub fn routes() -> Router<Config> {
         .route("/api/v1/demo/mailbox", get(super::mailbox::api))
 }
 
-fn internal(headers: &HeaderMap) -> Problem {
-    Problem::new(ProblemCode::Internal, Surface::Api, translator_for(headers))
+fn internal(headers: &HeaderMap, cause: impl std::fmt::Display) -> Problem {
+    Problem::new(ProblemCode::Internal, Surface::Api, translator_for(headers)).with_cause(cause)
 }
 
 /// A refusal of the database as problem details.
@@ -55,7 +55,7 @@ fn refusal(headers: &HeaderMap, error: db::demo::DemoError) -> Response {
         DemoError::RateLimited => (StatusCode::TOO_MANY_REQUESTS, "demo-entrance-limited"),
         DemoError::CopyEnded => (StatusCode::CONFLICT, "demo-entrance-ended"),
         DemoError::UnknownPersona => (StatusCode::UNPROCESSABLE_ENTITY, "demo-entrance-unknown"),
-        DemoError::Db(_) => return internal(headers).into_response(),
+        DemoError::Db(e) => return internal(headers, e).into_response(),
     };
     let tr = translator_for(headers);
     let body = json!({ "type": "about:blank", "title": tr.t(message), "status": status.as_u16(), "code": error.code() });
@@ -69,9 +69,9 @@ fn refusal(headers: &HeaderMap, error: db::demo::DemoError) -> Response {
 async fn personas(headers: HeaderMap, Extension(db): Extension<Db>) -> Result<Response, Problem> {
     let tr = i18n::Translator::new(language(&headers, None), arabic::DigitSystem::Latn);
     let visit = visit_token(&headers, true);
-    let conn = db.lease().await.map_err(|_| internal(&headers))?;
+    let conn = db.lease().await.map_err(|e| internal(&headers, e))?;
     let hash = visit.as_ref().map(Token::hash);
-    let rows = db::demo::personas(&*conn, hash.as_ref().map(|h| h.as_slice())).await.map_err(|_| internal(&headers))?;
+    let rows = db::demo::personas(&*conn, hash.as_ref().map(|h| h.as_slice())).await.map_err(|e| internal(&headers, e))?;
     let has_copy = rows.first().is_some_and(|p| p.has_copy);
     let personas: Vec<Value> = rows
         .iter()
@@ -133,7 +133,7 @@ async fn enter(
 ) -> Result<Response, Problem> {
     let headers = &parts.headers;
     let request: PersonaBody = read_json(headers, &body)?;
-    let conn = db.lease().await.map_err(|_| internal(headers))?;
+    let conn = db.lease().await.map_err(|e| internal(headers, e))?;
     let settings = parts.extensions.get::<Settings>().copied().unwrap_or_default();
     let (visit, fresh) = match visit_token(headers, true) {
         Some(t) => (t, false),
@@ -165,7 +165,7 @@ async fn role(parts: Parts, Extension(db): Extension<Db>, body: Bytes) -> Result
     let Some(visit) = visit_token(headers, true) else {
         return Ok(refusal(headers, db::demo::DemoError::CopyEnded));
     };
-    let conn = db.lease().await.map_err(|_| internal(headers))?;
+    let conn = db.lease().await.map_err(|e| internal(headers, e))?;
     Ok(sign_in(&conn, headers, &visit, &request.persona).await.unwrap_or_else(|e| refusal(headers, e)))
 }
 
@@ -180,13 +180,13 @@ async fn start_over(
     let Some(visit) = visit_token(headers, true) else {
         return Ok(refusal(headers, db::demo::DemoError::CopyEnded));
     };
-    let conn = db.lease().await.map_err(|_| internal(headers))?;
+    let conn = db.lease().await.map_err(|e| internal(headers, e))?;
     let settings = parts.extensions.get::<Settings>().copied().unwrap_or_default();
     // The same persona: the one asked for, else the one of the session presented.
     let persona = if requested.persona.is_empty() {
         let token = session_token(&parts, Surface::Api);
         let account = match &token {
-            Some(t) => db::account::my_account(&*conn, &t.hash()).await.map_err(|_| internal(headers))?,
+            Some(t) => db::account::my_account(&*conn, &t.hash()).await.map_err(|e| internal(headers, e))?,
             None => None,
         };
         account.and_then(|a| persona_of_email(&a.email)).map(str::to_string)

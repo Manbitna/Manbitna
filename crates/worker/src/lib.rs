@@ -100,9 +100,31 @@ async fn fetch(
                 .expect("a static response"));
         }
     }
+    let method = req.method().clone();
+    let path = req.uri().path().to_string();
     let mut router = runtime::router(&env);
     match router.call(req).await {
-        Ok(response) => Ok(response),
+        Ok(response) => {
+            if response.status().is_server_error() {
+                let req_id = response
+                    .headers()
+                    .get("x-request-id")
+                    .and_then(|v| v.to_str().ok())
+                    .unwrap_or("-");
+                match response.extensions().get::<app::http::InternalCause>() {
+                    Some(cause) => worker::console_error!(
+                        "{method} {path} -> {} (request {req_id}): {}",
+                        response.status().as_u16(),
+                        cause.0
+                    ),
+                    None => worker::console_error!(
+                        "{method} {path} -> {} (request {req_id})",
+                        response.status().as_u16()
+                    ),
+                }
+            }
+            Ok(response)
+        }
         Err(never) => match never {},
     }
 }
@@ -138,13 +160,6 @@ async fn queue(
 #[event(scheduled)]
 async fn scheduled(event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
     let scheduled_ms = event.schedule() as u64;
-    let db = match runtime::db(&env) {
-        Ok(db) => db,
-        Err(e) => {
-            worker::console_error!("scheduled: no database binding: {e}");
-            return;
-        }
-    };
     let timetable = match runtime::timetable_queue(&env) {
         Ok(queue) => queue,
         Err(e) => {
@@ -158,17 +173,26 @@ async fn scheduled(event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
         worker::console_error!("scheduled: no events queue binding: {e}");
         std::sync::Arc::new(app::jobs::UnavailableEvents)
     });
-    let ctx = schedule::JobContext {
-        db,
-        now_ms: scheduled_ms,
-        timetable,
-        events,
-        usage: runtime::usage_source(&env),
-    };
-    for (name, result) in schedule::run_jobs(&schedule::JOBS, &ctx, scheduled_ms).await {
-        match result {
-            Ok(summary) => worker::console_log!("job {name}: {summary}"),
-            Err(e) => worker::console_error!("job {name} failed: {e}"),
+    let usage = runtime::usage_source(&env);
+    for job in schedule::due(&schedule::JOBS, scheduled_ms) {
+        // Fresh lazy Hyperdrive handle per job so a closed socket in one job cannot poison the rest.
+        let db = match runtime::db(&env) {
+            Ok(db) => db,
+            Err(e) => {
+                worker::console_error!("scheduled: no database binding: {e}");
+                return;
+            }
+        };
+        let ctx = schedule::JobContext {
+            db,
+            now_ms: scheduled_ms,
+            timetable: timetable.clone(),
+            events: events.clone(),
+            usage: usage.clone(),
+        };
+        match (job.run)(&ctx).await {
+            Ok(summary) => worker::console_log!("job {}: {summary}", job.name),
+            Err(e) => worker::console_error!("job {} failed: {e}", job.name),
         }
     }
 }

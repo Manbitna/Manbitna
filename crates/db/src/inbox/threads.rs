@@ -124,10 +124,11 @@ pub async fn start_thread(
             {
                 return Err(Refusal::Forbidden);
             }
-            let row = req.tx.query_opt(
+            let rows = req.tx.query_typed(
                 "SELECT person_id FROM guardians WHERE school_id = app.current_school_id() AND id = $1",
-                &[&guardian],
-            ).await?.ok_or(Refusal::Missing)?;
+                &[(&guardian, Type::UUID)],
+            ).await?;
+            let row = rows.first().ok_or(Refusal::Missing)?;
             (
                 None,
                 Some(child),
@@ -412,9 +413,9 @@ pub async fn send_thread_message(
             .ok_or(Refusal::Missing);
     }
     req.tx
-        .query_one(
+        .query_typed(
             "SELECT pg_advisory_xact_lock(hashtextextended($1::uuid::text, 6178))",
-            &[&id],
+            &[(&id, Type::UUID)],
         )
         .await?;
     let sql = format!("{PUBLISH_SCOPE}{THREAD_SCOPE},
@@ -463,9 +464,9 @@ pub async fn change_thread(
             .ok_or(Refusal::Missing);
     }
     req.tx
-        .query_one(
+        .query_typed(
             "SELECT pg_advisory_xact_lock(hashtextextended($1::uuid::text, 6178))",
-            &[&id],
+            &[(&id, Type::UUID)],
         )
         .await?;
     let sql = format!("{PUBLISH_SCOPE}{THREAD_SCOPE}{OFFICE_DUTIES}{HANDOVER_SCOPE}
@@ -531,19 +532,19 @@ pub async fn review_thread(
     )
     .await?;
     req.tx
-        .query_one(
+        .query_typed(
             "SELECT pg_advisory_xact_lock(hashtextextended($1::uuid::text, 6178))",
-            &[&id],
+            &[(&id, Type::UUID)],
         )
         .await?;
     if !receipt.replay {
-        let changes = req.tx.execute(
+        let changes = req.tx.execute_typed(
             "INSERT INTO inbox_thread_events (id, school_id, thread_id, sequence, kind, actor_id, reason, recorded_at)
              SELECT $2, t.school_id, t.id, 1 + (SELECT max(e.sequence) FROM inbox_thread_events e
                         WHERE e.school_id = t.school_id AND e.thread_id = t.id), 'reviewed',
                     app.current_membership_id(), $3, clock_timestamp()
              FROM inbox_threads t WHERE t.school_id = app.current_school_id() AND t.id = $1",
-            &[&id, &receipt.id, &reason],
+            &[(&id, Type::UUID), (&receipt.id, Type::UUID), (&reason, Type::TEXT)],
         ).await?;
         if changes != 1 {
             return Err(Refusal::Missing);

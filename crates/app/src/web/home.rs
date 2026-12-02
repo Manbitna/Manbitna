@@ -463,7 +463,7 @@ async fn outstanding_home(
     }
     let from = today - chrono::Duration::days(6);
     let to = today + chrono::Duration::days(1);
-    let rows = request.tx.query(
+    let rows = request.tx.query_typed(
         "SELECT g.label, e.register_date, s.start_time, s.end_time, \
                 EXISTS (SELECT 1 FROM attendance_marks m \
                     WHERE m.school_id = s.school_id AND m.register_id = r.id AND m.mark IS NOT NULL), \
@@ -476,7 +476,11 @@ async fn outstanding_home(
           WHERE coalesce(r.status::text, 'in_progress') <> 'submitted' \
           ORDER BY (e.due_at < $3) DESC, e.register_date DESC, g.label, s.start_time, e.session_id \
           LIMIT 5",
-        &[&from, &to, &now],
+        &[
+            (&from, db::tokio_postgres::types::Type::DATE),
+            (&to, db::tokio_postgres::types::Type::DATE),
+            (&now, db::tokio_postgres::types::Type::TIMESTAMPTZ),
+        ],
     ).await?;
     let count = rows.first().map_or(Ok(0), |r| r.try_get(5))?;
     let fmt = SchoolFormat::new(&request.actor.school, tr);
@@ -555,7 +559,7 @@ pub async fn recent_notices(
         include_str!("../../../db/src/inbox/access.sql"),
         include_str!("../../../db/src/inbox/read_notice.sql")
     );
-    let rows = request.tx.query(&query, &[]).await?;
+    let rows = request.tx.query_typed(&query, &[]).await?;
     let fmt = SchoolFormat::new(&request.actor.school, tr);
     let root = format!("/s/{}/{}/inbox", request.actor.school.slug, request.actor.role.as_str());
     rows.iter().map(|r| {

@@ -308,7 +308,7 @@ fn refusal_text(r: Refusal, tr: Translator) -> String {
 
 async fn load_staff_options(tx: &impl db::tokio_postgres::GenericClient, selected: Option<&str>) -> db::Result<Vec<StaffOption>> {
     let rows = tx
-        .query(
+        .query_typed(
             "SELECT st.id, coalesce(nullif(btrim(p.name_ar), ''), p.name_latin, '') \
                FROM staff st JOIN persons p ON p.school_id = st.school_id AND p.id = st.person_id \
               WHERE st.school_id = (SELECT app.current_school_id()) \

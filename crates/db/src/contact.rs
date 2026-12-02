@@ -379,12 +379,12 @@ pub async fn start_attempt(
         .change("purpose", Value::Null, json!(inp.purpose));
     audit(&req.tx, req, req.request_id, &ev).await?;
 
-    let created = req
+    let created_rows = req
         .tx
-        .query_one(&format!("{SELECT_ATTEMPT} AND f.id = $1"), &[&inp.client_id])
+        .query_typed(&format!("{SELECT_ATTEMPT} AND f.id = $1"), &[(&inp.client_id, Type::UUID)])
         .await?;
     Ok(StartedAttempt {
-        attempt: attempt_of(&created)?,
+        attempt: attempt_of(&created_rows[0])?,
         tel,
         already_existed: false,
     })
@@ -432,9 +432,9 @@ pub async fn record_outcome(
             ],
         )
         .await?;
-    let updated = req
+    let updated_rows = req
         .tx
-        .query_one(&format!("{SELECT_ATTEMPT} AND f.id = $1"), &[&attempt_id])
+        .query_typed(&format!("{SELECT_ATTEMPT} AND f.id = $1"), &[(&attempt_id, Type::UUID)])
         .await?;
-    Ok(attempt_of(&updated)?)
+    Ok(attempt_of(&updated_rows[0])?)
 }

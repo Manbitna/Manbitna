@@ -88,7 +88,7 @@ pub async fn children(req: &Request<'_>) -> Result<Vec<OptionRow>, Refusal> {
         WHERE gl.verified_at IS NOT NULL AND daterange(gl.starts_on, gl.ends_on) @> ctx.school_day
         ORDER BY s.id"
     );
-    let rows = req.tx.query(&sql, &[]).await?;
+    let rows = req.tx.query_typed(&sql, &[]).await?;
     Ok(rows
         .iter()
         .map(|r| OptionRow {

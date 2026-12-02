@@ -197,10 +197,15 @@ fn register_syncs_purge(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
 fn outbox_sweep(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
     Box::pin(async move {
         let inbox = app::inbox::delivery::sweep(&ctx.db, ctx.events.as_ref(), ctx.now_ms).await;
-        let done = jobs::outbox_sweep(&ctx.db, ctx.events.as_ref(), ctx.now_ms).await?;
-        let inbox = inbox?;
-        let beyond = if done.exhausted > 0 { format!(", {} rows beyond their attempts", done.exhausted) } else { String::new() };
-        Ok(format!("swept {} schools, re-enqueued {} rows in {} messages and queued {inbox} inbox jobs{beyond}", done.schools, done.resent, done.messages))
+        let done = jobs::outbox_sweep(&ctx.db, ctx.events.as_ref(), ctx.now_ms).await;
+        match (inbox, done) {
+            (Ok(inbox), Ok(done)) => {
+                let beyond = if done.exhausted > 0 { format!(", {} rows beyond their attempts", done.exhausted) } else { String::new() };
+                Ok(format!("swept {} schools, re-enqueued {} rows in {} messages and queued {inbox} inbox jobs{beyond}", done.schools, done.resent, done.messages))
+            }
+            (Err(e), Ok(_)) | (Ok(_), Err(e)) => Err(e),
+            (Err(inbox_err), Err(outbox_err)) => Err(JobError(format!("inbox: {inbox_err}; outbox: {outbox_err}"))),
+        }
     })
 }
 

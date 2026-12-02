@@ -72,7 +72,7 @@ struct SettingsPage {
 
 async fn load_staff_memberships(tx: &impl db::tokio_postgres::GenericClient) -> db::Result<Vec<(Uuid, String)>> {
     let rows = tx
-        .query(
+        .query_typed(
             "SELECT m.id, coalesce(nullif(btrim(p.name_ar), ''), p.name_latin, ''), m.role::text \
                FROM memberships m \
                JOIN persons p ON p.school_id = m.school_id AND p.id = m.person_id \

@@ -49,14 +49,14 @@ fn authorised(req: &Request<'_>) -> Result<(), Refusal> {
 
 pub async fn get_settings(req: &Request<'_>) -> Result<Settings, Refusal> {
     authorised(req)?;
-    let row = req.tx.query_opt(
+    let rows = req.tx.query_typed(
         "SELECT office_primary_id, office_backup_id, urgent_primary_id, urgent_backup_id, sender_corrections,
                 ARRAY(SELECT lower(age) FROM unnest(student_question_ages) AS age),
                 ARRAY(SELECT upper(age) - 1 FROM unnest(student_question_ages) AS age)
          FROM inbox_settings WHERE school_id = app.current_school_id()",
         &[],
     ).await?;
-    Ok(row.map_or_else(Settings::default, |row| {
+    Ok(rows.first().map_or_else(Settings::default, |row| {
         let minimum: Vec<i32> = row.get(5);
         let maximum: Vec<i32> = row.get(6);
         Settings {
@@ -107,7 +107,7 @@ pub async fn set_settings(
         return Ok(settings);
     }
     req.tx
-        .query_one(
+        .query_typed(
             "SELECT pg_advisory_xact_lock(hashtextextended(app.current_school_id()::text, 6180))",
             &[],
         )
@@ -180,7 +180,7 @@ pub async fn student_question_scope(
         WHERE ctx.actor_role = 'student' AND s.date_of_birth <= ctx.school_day
           AND EXISTS (SELECT FROM unnest(settings.student_question_ages) AS band
                       WHERE band @> extract(year FROM age(ctx.school_day, s.date_of_birth))::int)");
-    let rows = req.tx.query(&sql, &[]).await?;
+    let rows = req.tx.query_typed(&sql, &[]).await?;
     Ok(rows.first().map(|r| super::OptionRow {
         id: r.get(0),
         label: r.get(1),

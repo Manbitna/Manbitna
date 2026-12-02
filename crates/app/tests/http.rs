@@ -503,6 +503,8 @@ async fn a_failing_database_is_a_500_that_says_nothing_of_the_cause() {
     assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
     assert!(!body.contains("secret_user") && !body.contains("password"));
     assert!(body.contains("تعذّر إكمال الطلب"));
+    let cause = res.extensions().get::<app::http::InternalCause>().expect("internal cause recorded for logs");
+    assert!(cause.0.contains("secret_user"));
 }
 
 #[tokio::test]

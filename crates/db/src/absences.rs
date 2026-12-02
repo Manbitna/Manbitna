@@ -828,8 +828,8 @@ pub struct TodaySummary {
 /// Computes today's summary counts, today's non-withdrawn absences, and a short desk preview.
 pub async fn today_summary(tx: &impl GenericClient, date: NaiveDate, now: DateTime<Utc>) -> Result<TodaySummary> {
     let next_day = date.succ_opt().unwrap_or(date);
-    let counts = tx
-        .query_one(
+    let counts_rows = tx
+        .query_typed(
             "WITH day_abs AS ( \
                  SELECT a.id, a.status, a.staff_id, a.starts_at, a.ends_at, a.school_id \
                    FROM teacher_absences a \
@@ -872,9 +872,10 @@ pub async fn today_summary(tx: &impl GenericClient, date: NaiveDate, now: DateTi
                (SELECT count(*) FROM exp WHERE reg_status IS DISTINCT FROM 'submitted' AND due_at < $3), \
                (SELECT n FROM rel), \
                (SELECT n FROM abs_pupils)",
-            &[&date, &next_day, &now],
+            &[(&date, Type::DATE), (&next_day, Type::DATE), (&now, Type::TIMESTAMPTZ)],
         )
         .await?;
+    let counts = &counts_rows[0];
 
     let (today_absences, _) = list(
         tx,

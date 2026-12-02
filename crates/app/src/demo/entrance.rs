@@ -187,11 +187,11 @@ async fn refused(
     notice: Notice,
     cookies: &[String],
 ) -> Result<Response, Problem> {
-    let conn = db.lease().await.map_err(|_| problem(ProblemCode::Internal, headers))?;
+    let conn = db.lease().await.map_err(|e| problem(ProblemCode::Internal, headers).with_cause(e))?;
     let hash = visit.map(Token::hash);
     let personas = db::demo::personas(&*conn, hash.as_ref().map(|h| h.as_slice()))
         .await
-        .map_err(|_| problem(ProblemCode::Internal, headers))?;
+        .map_err(|e| problem(ProblemCode::Internal, headers).with_cause(e))?;
     let has_copy = personas.first().is_some_and(|p| p.has_copy);
     entrance(headers, lang, &personas, has_copy, Some(notice), cookies)
 }
@@ -204,11 +204,11 @@ pub async fn page(
 ) -> Result<Response, Problem> {
     let lang = language(&headers, query.get("lang").map(String::as_str));
     let visit = visit_token(&headers, false);
-    let conn = db.lease().await.map_err(|_| problem(ProblemCode::Internal, &headers))?;
+    let conn = db.lease().await.map_err(|e| problem(ProblemCode::Internal, &headers).with_cause(e))?;
     let hash = visit.as_ref().map(Token::hash);
     let personas = db::demo::personas(&*conn, hash.as_ref().map(|h| h.as_slice()))
         .await
-        .map_err(|_| problem(ProblemCode::Internal, &headers))?;
+        .map_err(|e| problem(ProblemCode::Internal, &headers).with_cause(e))?;
     let has_copy = personas.first().is_some_and(|p| p.has_copy);
     // A cookie whose copy is gone: say so once, and forget it.
     if visit.is_some() && !has_copy {
@@ -263,7 +263,7 @@ async fn answer(db: &Db, headers: &HeaderMap, pick: &Pick, error: DemoError) -> 
         DemoError::RateLimited => refused(db, headers, pick.lang, pick.visit.as_ref(), Notice::Limited, &[]).await,
         DemoError::CopyEnded => refused(db, headers, pick.lang, None, Notice::Ended, &[clear_visit_cookie()]).await,
         DemoError::UnknownPersona => refused(db, headers, pick.lang, pick.visit.as_ref(), Notice::Unknown, &[]).await,
-        DemoError::Db(_) => Err(problem(ProblemCode::Internal, headers)),
+        DemoError::Db(e) => Err(problem(ProblemCode::Internal, headers).with_cause(e)),
     }
 }
 
@@ -278,7 +278,7 @@ pub async fn enter(
     if !PERSONAS.contains(&pick.persona.as_str()) {
         return answer(&db, &parts.headers, &pick, DemoError::UnknownPersona).await;
     }
-    let conn = db.lease().await.map_err(|_| problem(ProblemCode::Internal, &parts.headers))?;
+    let conn = db.lease().await.map_err(|e| problem(ProblemCode::Internal, &parts.headers).with_cause(e))?;
     let (visit, fresh) = match &pick.visit {
         Some(t) => (t.clone(), false),
         None => (Token::generate(), true),
@@ -313,7 +313,7 @@ pub async fn role(parts: Parts, Extension(db): Extension<Db>, body: Bytes) -> Re
     let Some(visit) = pick.visit.clone() else {
         return Ok(crate::web::see_other("/"));
     };
-    let conn = db.lease().await.map_err(|_| problem(ProblemCode::Internal, &parts.headers))?;
+    let conn = db.lease().await.map_err(|e| problem(ProblemCode::Internal, &parts.headers).with_cause(e))?;
     match signed_in(&conn, &parts.headers, &pick, &visit).await {
         Ok(response) => Ok(no_store(response)),
         Err(e) => {
@@ -334,7 +334,7 @@ pub async fn start_over(
     let Some(visit) = pick.visit.clone() else {
         return Ok(crate::web::see_other("/"));
     };
-    let conn = db.lease().await.map_err(|_| problem(ProblemCode::Internal, &parts.headers))?;
+    let conn = db.lease().await.map_err(|e| problem(ProblemCode::Internal, &parts.headers).with_cause(e))?;
     let made = db::demo::start_over(
         &*conn,
         &visit.hash(),
