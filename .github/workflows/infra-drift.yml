@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        environment: [staging, production]
+        environment: [staging, demo, production]
     # Same group as infra.yml, so a drift check never runs during an apply.
     concurrency:
       group: infra-${{ matrix.environment }}

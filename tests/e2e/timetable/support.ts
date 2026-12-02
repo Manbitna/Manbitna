@@ -17,7 +17,7 @@ export const ROOM_2 = '01930000-0000-7000-8000-0000000a000a';
 export const SUNDAY = '7';
 
 export function inDays(days: number): string {
-  return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Algiers' }).format(new Date(Date.now() + days * 86_400_000));
 }
 
 /** Creates a special timetable (the last covered day is asked for, as the form does); returns its editor path. */

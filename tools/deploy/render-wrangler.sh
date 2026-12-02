@@ -36,8 +36,9 @@ jq -e '.deploy.value' >/dev/null <<<"$outputs" || {
 }
 
 # The queues the Worker needs are all in `deploy`; a missing name would render a binding to nothing.
-jq -e '.deploy.value | (.email_queue and .email_dlq and .timetable_queue and .timetable_dlq and .timetable_consumer and .events_queue and .events_dlq)' >/dev/null <<<"$outputs" || {
-  echo "render-wrangler.sh: the deploy output lacks an email, timetable or events queue (infra/modules/cloudflare/outputs.tf)" >&2
+# The demo environment has no email queue (010 FR-012); every other environment requires it.
+jq -e '.deploy.value | (.timetable_queue and .timetable_dlq and .timetable_consumer and .events_queue and .events_dlq) and (if .environment == "demo" then (.email_queue == null and .email_dlq == null) else (.email_queue and .email_dlq and .email_consumer) end)' >/dev/null <<<"$outputs" || {
+  echo "render-wrangler.sh: invalid queue outputs for environment (email queue must be absent in demo and present elsewhere)" >&2
   exit 1
 }
 
@@ -59,19 +60,17 @@ jq --arg main "$worker_main" --arg assets "$assets_dir" '
       hyperdrive: [ { binding: "DB", id: $d.hyperdrive_id } ],
       r2_buckets: [ { binding: "LOGOS", bucket_name: $d.logos_bucket } ],
       queues: {
-        producers: [
-          { binding: "EMAIL_QUEUE", queue: $d.email_queue },
+        producers: (if $d.email_queue != null then [{ binding: "EMAIL_QUEUE", queue: $d.email_queue }] else [] end) + [
           { binding: "TIMETABLE_QUEUE", queue: $d.timetable_queue },
           { binding: "EVENTS_QUEUE", queue: $d.events_queue }
         ],
-        consumers: [
-          {
+        consumers: (if $d.email_queue != null then [{
             queue: $d.email_queue,
             max_batch_size: $d.email_consumer.max_batch_size,
             max_concurrency: $d.email_consumer.max_concurrency,
             max_retries: $d.email_consumer.max_retries,
             dead_letter_queue: $d.email_dlq
-          },
+          }] else [] end) + [
           {
             queue: $d.timetable_queue,
             max_batch_size: $d.timetable_consumer.max_batch_size,

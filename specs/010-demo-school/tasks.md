@@ -123,7 +123,7 @@ role changes, all absent from builds without the feature.
 - [x] T019 [US1] Wire the demo router into `crates/app/src/lib.rs`, `crates/worker/src/lib.rs` and `crates/devserver/src/main.rs` behind `#[cfg(feature = "demo")]`. In the devserver, `MANBITNA_DEMO=1` with `MANBITNA_FRESH_DATABASE=1` runs `migrate up --demo` and `seed demo-template` instead of the fixtures, and `MANBITNA_BIND` sets the listen address.
 - [x] T020 [US1] Fluent strings for the entrance, the personas' one-line descriptions, the bar, the banners and the invitation notice in `locales/ar.ftl`, `locales/fr.ftl` and `locales/en.ftl`, then re-run `tools/i18n-export`
 - [x] T021 [US1] API operations `GET /demo/personas`, `POST /demo/enter` and `POST /demo/role` in `crates/app/src/demo/api.rs`, per `contracts/openapi.yaml`
-- [ ] T022 [US1] (pending SDK) Android: when the server answers `GET /demo/personas`, the app shows the role picker instead of the sign-in screen and the demo bar above every screen (change role, mailbox, start over), in `android/app/src/main/java/com/manbitna/app/demo/` (FR-006, research R13)
+- [X] T022 [US1] Android: when the server answers `GET /demo/personas`, the app shows the role picker instead of the sign-in screen and the demo bar above every screen (change role, mailbox, start over), in `android/app/src/main/java/com/manbitna/app/demo/` (FR-006, research R13)
 
 **Checkpoint**: A visitor picks any role and uses the product in their copy; a default build has no demo route.
 
@@ -246,10 +246,10 @@ and the template covers every shipped feature.
 
 ## Phase 9: Polish & Cross-Cutting Concerns
 
-- [ ] T049 [P] Web demo environment `infra/envs/demo/` (research R11): Neon project, Worker `manbitna-demo` with the custom domain `demo.manbitna.com`, Hyperdrive and the timetable queue. It has no email queue and no email secret. Add the `demo` job to `.github/workflows/deploy.yml`: build with `--features demo`, `migrate up --demo`, `seed demo-template`. Gate it on `INFRA_READY`. Record it in `infra/README.md`.
+- [X] T049 [P] Web demo environment `infra/envs/demo/` (research R11): Neon project, Worker `manbitna-demo` with the custom domain `demo.manbitna.com`, Hyperdrive and the timetable queue. It has no email queue and no email secret. Add the `demo` job to `.github/workflows/deploy.yml`: build with `--features demo`, `migrate up --demo`, `seed demo-template`. Gate it on `INFRA_READY`. Record it in `infra/README.md`.
 - [x] T050 [P] Operator console of the demo deployment: the daily counts and live copies through `app.demo_counts` on `/ops/usage`, in demo builds only (FR-016)
 - [ ] T051 Run quickstart V12 on the demo environment once it exists (copy time, Worker CPU, subrequests) and record it in `specs/010-demo-school/checklists/validation.md`. **Pending the founder's accounts**.
-- [ ] T052 Run quickstart V1–V17 locally (V12 excepted) and record the results in `specs/010-demo-school/checklists/validation.md`
+- [X] T052 Run quickstart V1–V17 locally (V12 excepted) and record the results in `specs/010-demo-school/checklists/validation.md`
 - [ ] T053 The founder's director and two staff members review the demo school for realism (SC-009) and their notes become template changes
 - [x] T054 Update `specs/README.md` (010 status) and the README's "Try the demo" section
 

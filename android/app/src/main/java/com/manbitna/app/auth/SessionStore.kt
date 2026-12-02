@@ -28,6 +28,10 @@ interface SessionStore {
     suspend fun saveToken(token: String)
     suspend fun readActiveMembershipId(): String?
     suspend fun saveActiveMembershipId(membershipId: String?)
+    suspend fun readDemoVisitToken(): String? = null
+    suspend fun saveDemoVisitToken(token: String?) = Unit
+    suspend fun readDemoPersona(): String? = null
+    suspend fun saveDemoPersona(persona: String?) = Unit
     suspend fun clear()
 }
 
@@ -41,6 +45,8 @@ class AndroidSessionStore(private val context: Context) : SessionStore {
     private val keyAlias = "manbitna_session_token_key"
     private val tokenKey = stringPreferencesKey("token_gcm")
     private val membershipKey = stringPreferencesKey("active_membership_id")
+    private val demoVisitKey = stringPreferencesKey("demo_visit_gcm")
+    private val demoPersonaKey = stringPreferencesKey("demo_persona")
 
     override val tokenFlow: Flow<String?> = context.sessionDataStore.data.map { prefs ->
         prefs[tokenKey]?.let(::decryptOrNull)
@@ -67,8 +73,31 @@ class AndroidSessionStore(private val context: Context) : SessionStore {
         }
     }
 
+    override suspend fun readDemoVisitToken(): String? =
+        context.sessionDataStore.data.map { prefs -> prefs[demoVisitKey]?.let(::decryptOrNull) }.first()
+
+    override suspend fun saveDemoVisitToken(token: String?) {
+        val sealed = token?.let(::encrypt)
+        context.sessionDataStore.edit { prefs ->
+            if (sealed == null) prefs.remove(demoVisitKey) else prefs[demoVisitKey] = sealed
+        }
+    }
+
+    override suspend fun readDemoPersona(): String? =
+        context.sessionDataStore.data.map { prefs -> prefs[demoPersonaKey] }.first()
+
+    override suspend fun saveDemoPersona(persona: String?) {
+        context.sessionDataStore.edit { prefs ->
+            if (persona == null) prefs.remove(demoPersonaKey) else prefs[demoPersonaKey] = persona
+        }
+    }
+
     override suspend fun clear() {
-        context.sessionDataStore.edit { it.clear() }
+        context.sessionDataStore.edit { prefs ->
+            prefs.remove(tokenKey)
+            prefs.remove(membershipKey)
+            prefs.remove(demoPersonaKey)
+        }
     }
 
     private fun secretKey(): SecretKey {

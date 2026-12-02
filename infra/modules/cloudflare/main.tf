@@ -67,8 +67,10 @@ resource "cloudflare_r2_bucket" "exports" {
 }
 
 # Binding name in the Worker: EMAIL_QUEUE. Producer and consumer are the same Worker, wired in the
-# rendered wrangler.jsonc.
+# rendered wrangler.jsonc. Omitted in the demo environment (enable_email_queue = false, 010 FR-012).
 resource "cloudflare_queue" "email" {
+  count = var.enable_email_queue ? 1 : 0
+
   account_id = var.account_id
   queue_name = "${local.name_prefix}-email"
 }
@@ -77,6 +79,8 @@ resource "cloudflare_queue" "email" {
 # vanishing, so an invitation that never went out can be found and sent again. The consumer
 # settings (batch size, concurrency, retries, this queue) are rendered into wrangler.jsonc.
 resource "cloudflare_queue" "email_dlq" {
+  count = var.enable_email_queue ? 1 : 0
+
   account_id = var.account_id
   queue_name = "${local.name_prefix}-email-dlq"
 }

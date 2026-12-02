@@ -23,7 +23,7 @@ const NOUR_DIRECTOR = 'director@nour.example.test';
 const SIDR = '/s/sidr/director/office/calendar';
 
 function iso(d: Date): string {
-  return d.toISOString().slice(0, 10);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Algiers' }).format(d);
 }
 
 /** A date `days` from now, as the form's ISO text. */

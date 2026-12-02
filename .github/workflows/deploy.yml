@@ -17,7 +17,7 @@ on:
       environment:
         description: Environment to deploy
         type: choice
-        options: [staging, production]
+        options: [staging, demo, production]
         default: staging
 
 permissions:
@@ -31,6 +31,7 @@ env:
 jobs:
   deploy:
     name: deploy (${{ inputs.environment }})
+    if: inputs.environment != 'demo'
     runs-on: ubuntu-latest
     concurrency:
       group: deploy-${{ inputs.environment }}
@@ -141,6 +142,102 @@ jobs:
             exit 1
           fi
           echo "manbitna_app: no SUPERUSER, BYPASSRLS, CREATEROLE, CREATEDB, REPLICATION or neon_superuser."
+
+      - name: Clean up
+        if: always()
+        run: rm -f "$RUNNER_TEMP/outputs.json" "$RUNNER_TEMP/worker-secrets.json" wrangler.jsonc
+
+  demo:
+    # Feature 010 (T049, research R11): the web demo deployment, separate from staging and production.
+    # Builds with `--features demo`, runs `migrate up --demo` and `seed demo-template`, and ships no
+    # email queue or outbound provider secret. Gated on INFRA_READY.
+    name: deploy (demo)
+    if: inputs.environment == 'demo' && vars.INFRA_READY == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-demo
+      cancel-in-progress: false
+    environment: demo
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_ENDPOINT_URL_S3: https://${{ vars.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      AWS_REGION: auto
+      TF_ENCRYPTION: |
+        key_provider "pbkdf2" "main" {
+          passphrase = "${{ secrets.TOFU_STATE_PASSPHRASE }}"
+        }
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version_file: infra/.opentofu-version
+          tofu_wrapper: false
+
+      - name: Read the OpenTofu outputs
+        working-directory: infra/envs/demo
+        run: |
+          tofu init
+          tofu output -json > "$RUNNER_TEMP/outputs.json"
+          jq -r '.worker_secrets.value[], .owner_database_url.value' "$RUNNER_TEMP/outputs.json" |
+            while IFS= read -r v; do [ -n "$v" ] && echo "::add-mask::$v"; done
+
+      - name: "Render wrangler.jsonc (demo: no EMAIL_QUEUE, EVENTS_QUEUE bound)"
+        run: |
+          tools/deploy/render-wrangler.sh "$RUNNER_TEMP/outputs.json" > wrangler.jsonc
+          if grep -q '"binding": "EMAIL_QUEUE"' wrangler.jsonc; then
+            echo "demo wrangler.jsonc must not bind EMAIL_QUEUE (010 FR-012)" >&2
+            exit 1
+          fi
+          grep -q '"binding": "EVENTS_QUEUE"' wrangler.jsonc || {
+            echo "demo wrangler.jsonc lacks EVENTS_QUEUE" >&2
+            exit 1
+          }
+
+      - name: Build the demo Worker (worker-build --features demo)
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo install worker-build --locked
+          cd crates/worker
+          worker-build --release -- --features demo
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: wrangler deploy (demo code, static assets, custom domain)
+        run: npx --yes wrangler@"$WRANGLER_VERSION" deploy --config wrangler.jsonc
+
+      - name: wrangler secret bulk (OTP_PEPPER only; no email or push secrets)
+        run: |
+          umask 077
+          jq '.worker_secrets.value | del(.EMAIL_API_KEY)' "$RUNNER_TEMP/outputs.json" > "$RUNNER_TEMP/worker-secrets.json"
+          npx --yes wrangler@"$WRANGLER_VERSION" secret bulk "$RUNNER_TEMP/worker-secrets.json" --config wrangler.jsonc
+          rm -f "$RUNNER_TEMP/worker-secrets.json"
+
+      - name: Migrations and demo template (migrate up --demo, seed demo-template)
+        run: |
+          DATABASE_URL_OWNER="$(jq -r '.owner_database_url.value' "$RUNNER_TEMP/outputs.json")"
+          export DATABASE_URL_OWNER
+          cargo run --release --locked -p migrate -- up --demo
+          cargo run --release --locked -p seed -- demo-template
+
+      - name: The app role cannot bypass row-level security (001 R15)
+        run: |
+          sudo apt-get install -y -qq postgresql-client >/dev/null
+          DATABASE_URL_OWNER="$(jq -r '.owner_database_url.value' "$RUNNER_TEMP/outputs.json")"
+          unsafe="$(psql "$DATABASE_URL_OWNER" -tA -v ON_ERROR_STOP=1 -c "
+            SELECT count(*) FROM pg_roles r
+             WHERE r.rolname = 'manbitna_app'
+               AND (r.rolsuper OR r.rolbypassrls OR r.rolcreaterole OR r.rolcreatedb OR r.rolreplication
+                    OR pg_has_role(r.oid, 'neon_superuser', 'MEMBER'))")"
+          if [ "$unsafe" != "0" ]; then
+            echo "::error::manbitna_app can bypass row-level security or holds admin powers: the deploy stops here."
+            exit 1
+          fi
 
       - name: Clean up
         if: always()
