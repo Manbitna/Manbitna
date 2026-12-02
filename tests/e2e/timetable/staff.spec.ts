@@ -24,7 +24,7 @@ const STAFF = '/s/sidr/director/office/staff';
 const HIND_ID = '01930000-0000-7000-8000-0000000b0012';
 
 function iso(d: Date): string {
-  return d.toISOString().slice(0, 10);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Algiers' }).format(d);
 }
 
 /** A date `days` from now, as the form's ISO text. */

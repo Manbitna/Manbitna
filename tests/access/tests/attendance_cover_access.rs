@@ -70,6 +70,7 @@ async fn attendance_cover_access_revokes_removed_substitute_and_absent_teacher()
                 "expected_decision_id": null,
                 "kind": "assigned",
                 "substitute_staff_id": staff::STAFF_SIDR_KHALED,
+                "override_reason": "تغطية عاجلة",
                 "change_reason": "تعويض عاجل للحصة"
             })),
         )
