@@ -185,7 +185,7 @@ jobs:
           jq -r '.worker_secrets.value[], .owner_database_url.value' "$RUNNER_TEMP/outputs.json" |
             while IFS= read -r v; do [ -n "$v" ] && echo "::add-mask::$v"; done
 
-      - name: Render wrangler.jsonc (demo: no EMAIL_QUEUE, EVENTS_QUEUE bound)
+      - name: "Render wrangler.jsonc (demo: no EMAIL_QUEUE, EVENTS_QUEUE bound)"
         run: |
           tools/deploy/render-wrangler.sh "$RUNNER_TEMP/outputs.json" > wrangler.jsonc
           if grep -q '"binding": "EMAIL_QUEUE"' wrangler.jsonc; then
