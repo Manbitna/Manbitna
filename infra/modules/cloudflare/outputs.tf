@@ -23,6 +23,7 @@ output "deploy" {
     worker_hostname = local.worker_hostname
     cron_schedules  = values(var.cron_schedules)
     code_limiter    = var.code_limiter
+    observability   = var.observability
   }
 }
 

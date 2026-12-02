@@ -95,6 +95,14 @@ jq --arg main "$worker_main" --arg assets "$assets_dir" '
           simple: { limit: $d.code_limiter.limit, period: $d.code_limiter.period }
         }
       ],
-      observability: { enabled: true }
+      observability: ($d.observability // {
+        logs: {
+          enabled: true,
+          invocation_logs: true
+        },
+        traces: {
+          enabled: false
+        }
+      })
     }
 ' <<<"$outputs"
