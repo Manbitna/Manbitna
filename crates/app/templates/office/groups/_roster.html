@@ -2,15 +2,58 @@
    date field. Variables: `tr`, `roster` (`RosterView`), `manage`. Names only: a roster never carries a
    phone number. Component #22 list row, #37 empty state. The wrapper is swapped whole (outerHTML). #}
 {% import "components/feedback.html" as fb %}
+{% import "components/inputs.html" as inputs %}
+{% import "components/date.html" as dates %}
+{% import "components/actions.html" as actions %}
 <div id="roster" data-testid="roster">
   <p class="t-small" data-testid="roster-count">{{ roster.count }}</p>
-  {% if roster.rows.is_empty() %}{{ fb::empty(tr.t("sched-empty-roster"), "", "", "", "users") }}{% endif %}
-  <ul class="sched-rows">
+  {% if roster.rows.is_empty() %}
+  {{ fb::empty(tr.t("sched-empty-roster"), "", "", "", "users") }}
+  {% else %}
+  <div class="table-responsive-wrap">
+  <table class="table table-responsive">
+    <thead><tr>
+      <th scope="col">{{ tr.t("ui-col-name") }}</th>
+      <th scope="col">{{ tr.t("ui-col-period") }}</th>
+      {% if manage %}<th scope="col">{{ tr.t("ui-col-actions") }}</th>{% endif %}
+    </tr></thead>
+    <tbody>
     {% for r in roster.rows %}
-    <li class="sched-row" data-testid="roster-row">
-      <div class="sched-row-main"><span class="row-primary">{{ r.name }}</span></div>
-      {% if manage %}<a class="link" href="{{ r.transfer_href }}">{{ tr.t("groups-transfer") }}</a>{% endif %}
-    </li>
+    <tr data-testid="roster-row">
+      <td><bdi>{{ r.name }}</bdi></td>
+      <td data-label="{{ tr.t("ui-col-period") }}">
+        {% if let Some(h) = r.membership %}
+        <span class="sched-range">{{ h.period }}</span>
+        {% if h.transfer_note %}<span class="cell-sub">{{ tr.t("groups-membership-transferred") }}</span>{% endif %}
+        {% if !h.reason.is_empty() %}<span class="cell-sub">{{ tr.t("groups-membership-reason") }}: {{ h.reason }}</span>{% endif %}
+        {% if !h.override_reason.is_empty() %}<span class="cell-sub">{{ tr.t("groups-membership-override") }}: {{ h.override_reason }}</span>{% endif %}
+        {% else %}{{ tr.t("ui-empty-cell") }}{% endif %}
+      </td>
+      {% if manage %}
+      <td data-label="{{ tr.t("ui-col-actions") }}">
+        <div class="td-actions">
+          <a class="link" href="{{ r.transfer_href }}">{{ tr.t("groups-transfer") }}</a>
+          {% if let Some(h) = r.membership %}
+          {% if let Some(end) = h.end %}
+          <div data-testid="history-row">
+            <details class="sched-edit"{% if !end.errors.is_empty() %} open{% endif %}>
+              <summary class="t-small">{{ tr.t("groups-membership-end") }}</summary>
+              <form method="post" action="{{ end.action }}" class="stack form-body" novalidate>
+                {% call dates::date(end.name("effective_on"), tr.t("groups-end-from"), date_cfg, end.v("effective_on"), false, "", tr.t("groups-end-from-help"), end.e("effective_on"), true) %}{% endcall %}
+                {% call inputs::field(end.name("reason"), tr.t("field-reason-required"), "text", end.v("reason"), tr.t("sched-reason-hint"), end.e("reason"), true) %}{% endcall %}
+                {% call actions::button(tr.t("groups-membership-end"), "danger", "submit") %}{% endcall %}
+              </form>
+            </details>
+          </div>
+          {% endif %}
+          {% endif %}
+        </div>
+      </td>
+      {% endif %}
+    </tr>
     {% endfor %}
-  </ul>
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
 </div>

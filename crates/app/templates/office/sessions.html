@@ -13,6 +13,7 @@
 {% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{{ nav::tabs(tr.t("daily-ops-nav-label"), ops_tabs) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 
@@ -23,7 +24,7 @@
 
 <section class="stack" aria-labelledby="sess-filter-h" data-testid="sessions-filter">
   <h2 class="t-heading visually-hidden" id="sess-filter-h">{{ tr.t("sessions-filter") }}</h2>
-  <form method="get" action="{{ action }}" class="stack" novalidate>
+  <form method="get" action="{{ action }}" class="filter-bar" novalidate>
     {% call dates::date("from", tr.t("sessions-field-from"), date_cfg, from_value, true, to_value, tr.t("sessions-field-to-help"), "", false) %}{% endcall %}
     {% call inputs::select("group", tr.t("sessions-field-group"), groups, group_value) %}{% endcall %}
     {% call inputs::select("teacher", tr.t("sessions-field-teacher"), teachers, teacher_value) %}{% endcall %}
@@ -36,6 +37,12 @@
 <section class="stack" aria-labelledby="sess-list-h" data-testid="sessions-list">
   <h2 class="t-heading visually-hidden" id="sess-list-h">{{ title }}</h2>
   {% if days.is_empty() %}{{ fb::empty(tr.t("sched-empty-sessions"), "", "", "", "calendar") }}{% endif %}
-  {% call sr::days(days, tr.t("changes-change-session")) %}{% endcall %}
+  {% for d in days %}
+  <section class="stack" data-testid="schedule-day" data-date="{{ d.date }}"{% if d.today %} data-today="true"{% endif %}>
+    <h2 class="t-heading">{{ d.label }}</h2>
+    {% if let Some(b) = d.banner %}<div data-testid="holiday-banner">{{ fb::banner("info", b) }}</div>{% endif %}
+    {% call sr::session_table(&d.rows, tr) %}{% endcall %}
+  </section>
+  {% endfor %}
 </section>
 {% endblock %}

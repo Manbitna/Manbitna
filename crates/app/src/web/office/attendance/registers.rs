@@ -167,7 +167,7 @@ async fn show_register(
     let words = attendance_words(&tr, &view.labels);
     let root = format!("/s/{}/{}", req.actor.school.slug, req.actor.role.as_str());
     let scope_lbl = tr.t(if view.scope == Scope::Day { "register-scope-day" } else { "register-scope-session" });
-    let title = format!("{scope_lbl} — {}", view.session.group_label);
+    let title = format!("{scope_lbl} · {}", view.session.group_label);
     let subtitle = format!(
         "{} · {}-{}",
         fmt.date(view.session.session_date),
@@ -205,7 +205,7 @@ async fn show_register(
                 .as_deref()
                 .and_then(Mark::parse)
                 .map(|mk| mark_label(&tr, &view.labels, mk))
-                .unwrap_or_else(|| "—".into()),
+                .unwrap_or_else(|| tr.t("ui-empty-cell")),
             to_label: Mark::parse(&c.to_mark)
                 .map(|mk| mark_label(&tr, &view.labels, mk))
                 .unwrap_or_else(|| c.to_mark.clone()),
@@ -297,7 +297,7 @@ async fn show_pupil(
             corrections: e
                 .corrections
                 .iter()
-                .map(|c| format!("{} — {} ({})", c.corrected_by, c.reason, format_school_datetime(c.corrected_at, tz)))
+                .map(|c| format!("{} · {} ({})", c.corrected_by, c.reason, format_school_datetime(c.corrected_at, tz)))
                 .collect(),
         })
         .collect();

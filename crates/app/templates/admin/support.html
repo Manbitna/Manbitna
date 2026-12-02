@@ -35,9 +35,9 @@
   <a class="btn" data-variant="quiet" href="{{ audit_href }}">{{ audit_label }}</a>
 </section>
 
-<section class="stack" aria-labelledby="support-add-h">
+<section class="stack form-body" aria-labelledby="support-add-h">
   <h2 class="t-heading" id="support-add-h">{{ form_title }}</h2>
-  <form method="post" action="{{ form_action }}" class="stack" novalidate>
+  <form method="post" action="{{ form_action }}" class="stack form-body" novalidate>
     {% call inputs::select("operator", operator_label, form.operators, form.operator, "", form.errors.operator, true) %}{% endcall %}
     {% call inputs::field("purpose", purpose_label, "text", form.purpose, "", form.errors.purpose, true) %}{% endcall %}
     {% call inputs::select("duration", duration_label, form.durations, form.duration, max_hint, form.errors.duration, true) %}{% endcall %}

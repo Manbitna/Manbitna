@@ -21,6 +21,18 @@
   display: none;
 }
 
+@media (min-width: 600px) {
+  .wg-wrap:not([data-island]) ~ .tt-days {
+    display: none;
+  }
+}
+
+@media (max-width: 599px) {
+  .wg-wrap:not([data-island]) {
+    display: none;
+  }
+}
+
 .wg {
   --wg-row: 0.25rem;
   --wg-axis: 3.25rem;
@@ -144,7 +156,19 @@
   unicode-bidi: isolate;
   direction: ltr;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
+
+/* Concurrent overlap lanes on a weekday column (WeekGrid::assign_lanes). */
+.wg-c2-0 { inset-inline-start: 2px; inset-inline-end: auto; inline-size: calc(50% - 3px); }
+.wg-c2-1 { inset-inline-start: calc(50% + 1px); inset-inline-end: auto; inline-size: calc(50% - 3px); }
+.wg-c3-0 { inset-inline-start: 2px; inset-inline-end: auto; inline-size: calc(33.333% - 3px); }
+.wg-c3-1 { inset-inline-start: calc(33.333% + 1px); inset-inline-end: auto; inline-size: calc(33.333% - 2px); }
+.wg-c3-2 { inset-inline-start: calc(66.666% + 1px); inset-inline-end: auto; inline-size: calc(33.333% - 3px); }
+.wg-c4-0 { inset-inline-start: 1px; inset-inline-end: auto; inline-size: calc(25% - 2px); }
+.wg-c4-1 { inset-inline-start: calc(25% + 1px); inset-inline-end: auto; inline-size: calc(25% - 2px); }
+.wg-c4-2 { inset-inline-start: calc(50% + 1px); inset-inline-end: auto; inline-size: calc(25% - 2px); }
+.wg-c4-3 { inset-inline-start: calc(75% + 1px); inset-inline-end: auto; inline-size: calc(25% - 2px); }
 
 /* A clash or a warning on a slot is an icon and a word, never a colour alone. */
 .wg-mark {
@@ -188,7 +212,7 @@
 
 .tt-slot {
   display: grid;
-  grid-template-columns: 5.5rem 1fr auto;
+  grid-template-columns: 7rem 1fr auto;
   align-items: center;
   gap: var(--mb-space-3);
   padding-block: var(--mb-space-2);

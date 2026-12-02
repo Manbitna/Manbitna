@@ -7,6 +7,7 @@
 {% import "components/content.html" as content %}
 {% block content %}
 <div class="page page-reading auth stack demo-entrance" data-page="demo-entrance">
+  <div class="auth-mark"><span class="school-mark" aria-hidden="true"><svg class="icon icon-lg"><use href="#i-book-open"/></svg></span></div>
   <h1 class="t-title">{{ title }}</h1>
   <p class="t-body">{{ intro }}</p>
   {% call fb::banner("warning", warning) %}{% endcall %}
@@ -27,7 +28,7 @@
         <button type="submit" class="row-main demo-persona-main" data-testid="persona-{{ p.key }}">
           {% call content::avatar(p.name, 40) %}{% endcall %}
           <span class="row-text"><span class="row-primary">{{ p.label }}</span><span class="row-secondary">{{ p.name }} · {{ p.line }}</span></span>
-          <span class="row-trail"><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-chevron-left"/></svg></span>
+          <span class="row-trail"><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-chevron-right"/></svg></span>
         </button>
       </form>
     </li>
@@ -37,9 +38,9 @@
     <h2 class="t-heading" id="demo-try-h">{{ try_title }}</h2>
     <p class="t-small">{{ try_intro }}</p>
     {% for p in personas %}
-    <details class="demo-try" data-testid="demo-try-{{ p.key }}">
-      <summary class="t-body-strong">{{ p.label }}</summary>
-      <ul class="demo-try-list">{% for t in p.tries %}<li class="t-body">{{ t }}</li>{% endfor %}</ul>
+    <details class="demo-try disclosure-card" data-testid="demo-try-{{ p.key }}">
+      <summary>{{ p.label }}</summary>
+      <div class="disclosure-body"><ul class="demo-try-list">{% for t in p.tries %}<li class="t-body">{{ t }}</li>{% endfor %}</ul></div>
     </details>
     {% endfor %}
   </section>

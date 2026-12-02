@@ -25,7 +25,7 @@ use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
 use crate::page::Shell;
 use crate::render::SchoolFormat;
-use crate::ui::HeaderAction;
+use crate::ui::{HeaderAction, Tab};
 use crate::web::attendance_ui::{
     allow_action, desk_state_chip, format_school_datetime, now_utc, private_no_store, school_today,
 };
@@ -62,6 +62,7 @@ struct DeskPage {
     shell: Shell,
     title: String,
     header_actions: Vec<HeaderAction>,
+    tabs: Vec<Tab>,
     back_href: String,
     date_label: String,
     date_input: String,
@@ -151,6 +152,36 @@ fn absences_root(actor: &db::context::Actor) -> String {
     }
 }
 
+pub(super) fn daily_tabs(actor: &db::context::Actor, tr: Translator, active: &str) -> Vec<Tab> {
+    let root = format!("/s/{}/{}", actor.school.slug, actor.role.as_str());
+    let destinations = if actor.role == Role::Teacher {
+        vec![
+            ("cover", "ops-tab-cover", format!("{root}/cover")),
+            ("absences", "ops-tab-absences", absences_root(actor)),
+        ]
+    } else {
+        vec![
+            ("today", "ops-tab-today", format!("{root}/today")),
+            ("sessions", "ops-tab-sessions", format!("{root}/sessions")),
+            ("cover", "ops-tab-cover", format!("{root}/cover")),
+            ("outstanding", "ops-tab-outstanding", format!("{root}/registers/outstanding")),
+            ("absent", "ops-tab-absent", format!("{root}/attendance/absent")),
+            ("absences", "ops-tab-absences", absences_root(actor)),
+            ("release", "ops-tab-release", format!("{root}/registers/release")),
+            ("settings", "ops-tab-settings", format!("{root}/admin/attendance-settings")),
+        ]
+    };
+    destinations
+        .into_iter()
+        .map(|(id, key, href)| Tab {
+            label: tr.t(key),
+            href,
+            selected: id == active,
+            badge: String::new(),
+        })
+        .collect()
+}
+
 fn parse_session_id(params: &HashMap<String, String>, auth: &Auth) -> Result<Uuid, Problem> {
     params
         .get("sessionId")
@@ -232,6 +263,7 @@ async fn desk(
         shell,
         title,
         header_actions,
+        tabs: daily_tabs(&req.actor, tr, "cover"),
         back_href: home_path(&req.actor),
         date_label: fmt.date(date),
         date_input: date.to_string(),

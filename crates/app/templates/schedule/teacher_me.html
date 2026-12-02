@@ -6,7 +6,7 @@
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
 {% block page %}
-{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{{ nav::page_header(title, no_actions, "", tr.t("action-back")) }}
 <p class="t-small">{{ tr.t("staff-me-help") }}</p>
 <section class="stack" aria-labelledby="facts-h" data-testid="staff-facts">
   <h2 class="t-heading" id="facts-h">{{ title }}</h2>

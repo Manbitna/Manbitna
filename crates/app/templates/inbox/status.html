@@ -4,10 +4,10 @@
 {% block page %}
 {{ nav::page_header(title, no_actions, back, tr.t("action-back")) }}
 {% if let Some((command, revision)) = reminder %}
-<form method="post" action="{{ back }}/reminders">
+<form method="post" action="{{ back }}/reminders" class="form-body">
   <input type="hidden" name="command" value="{{ command }}">
   <input type="hidden" name="revision" value="{{ revision }}">
-  <button class="btn btn-ghost" type="submit">{{ tr.t("inbox-remind") }}</button>
+  <button class="btn" data-variant="secondary" type="submit">{{ tr.t("inbox-remind") }}</button>
 </form>
 {% endif %}
 {% if rows.is_empty() %}
@@ -20,10 +20,10 @@
       <span class="row-primary"><bdi>{{ row.name }}</bdi></span>
       <span class="row-secondary">{{ row.role }}</span>
     </div>
-    <span>{{ row.status }}</span>
+    <span class="att-chip">{{ row.status }}</span>
   </li>
   {% endfor %}
 </ul>
 {% endif %}
-{% if let Some(href) = next %}<a class="btn btn-ghost" href="{{ href }}">{{ tr.t("inbox-more") }}</a>{% endif %}
+{% if let Some(href) = next %}<a class="btn" data-variant="quiet" href="{{ href }}">{{ tr.t("inbox-more") }}</a>{% endif %}
 {% endblock %}

@@ -13,7 +13,7 @@
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
-<form method="post" action="{{ action }}" class="stack student-form" novalidate>
+<form method="post" action="{{ action }}" class="stack student-form form-body" novalidate>
   {% call inputs::field("name_ar", tr.t("field-name-ar"), "text", form.name_ar, "", errors.get("name_ar")) %}{% endcall %}
   {% call inputs::field("name_latin", tr.t("field-name-latin"), "ltr", form.name_latin, "", errors.get("name_latin")) %}{% endcall %}
   {% call choices::radio_group("sex", tr.t("students-field-sex"), sexes, form.sex, errors.get("sex")) %}{% endcall %}

@@ -5,33 +5,37 @@
 {% block page_head %}<script src="/js/contact.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), date_label, true) }}
+{{ nav::tabs(tr.t("daily-ops-nav-label"), tabs) }}
 
-<form method="get" action="{{ action }}" class="att-row">
-  <input class="input" dir="ltr" name="date" type="date" value="{{ date_input }}">
-  <button class="btn btn-secondary" type="submit">{{ tr.t("action-open") }}</button>
+<form method="get" action="{{ action }}" class="filter-bar">
+  <div class="field">
+    <label class="field-label" for="absent-date">{{ tr.t("ui-col-date") }}</label>
+    <div class="field-wrap"><input class="field-input" dir="ltr" id="absent-date" name="date" type="date" value="{{ date_input }}"></div>
+  </div>
+  <button class="btn" data-variant="secondary" type="submit">{{ tr.t("action-open") }}</button>
 </form>
 
 {% if items.is_empty() %}
 {{ fb::empty(tr.t("contact-absent-empty"), "", "", "", "users") }}
 {% else %}
-<ul class="att-list" data-testid="absent-pupils-list">
+<div class="table-responsive-wrap">
+<table class="table table-responsive" data-testid="absent-pupils-list">
+  <thead><tr><th scope="col">{{ tr.t("ui-col-name") }}</th><th scope="col">{{ tr.t("ui-col-group") }}</th><th scope="col">{{ tr.t("ui-col-status") }}</th><th scope="col">{{ tr.t("ui-col-actions") }}</th></tr></thead>
+  <tbody>
   {% for item in items %}
-  <li class="att-row" data-testid="absent-pupil-row">
-    <div class="att-row-main">
-      <strong>{{ item.student_name }}</strong>
-      <div class="att-meta">
-        <span>{{ item.group_label }}</span>
-        <span>{{ item.mark_label }}</span>
-        <span>{{ item.followup_label }}</span>
-      </div>
-    </div>
-    <div class="att-row-actions">
-      <a class="btn btn-primary" href="{{ item.call_href }}" hx-get="{{ item.call_href }}" hx-target="#call-sheet-host" hx-swap="innerHTML" data-testid="btn-open-call-sheet">{{ tr.t("contact-call-action") }}</a>
+  <tr data-testid="absent-pupil-row">
+    <td><strong>{{ item.student_name }}</strong></td>
+    <td data-label="{{ tr.t("ui-col-group") }}">{{ item.group_label }}</td>
+    <td><span class="att-chip">{{ item.mark_label }}</span><p class="t-small">{{ item.followup_label }}</p></td>
+    <td><div class="td-actions">
+      <a class="btn" data-variant="primary" data-size="small" href="{{ item.call_href }}" hx-get="{{ item.call_href }}" hx-target="#call-sheet-host" hx-swap="innerHTML" data-testid="btn-open-call-sheet">{{ tr.t("contact-call-action") }}</a>
       <a class="link" href="{{ item.pupil_href }}">{{ tr.t("pupil-attendance-title") }}</a>
-    </div>
-  </li>
+    </div></td>
+  </tr>
   {% endfor %}
-</ul>
+  </tbody>
+</table>
+</div>
 {% endif %}
 
 <section id="call-sheet-host" class="stack" data-testid="call-sheet-host"></section>

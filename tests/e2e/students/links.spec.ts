@@ -184,7 +184,7 @@ test('Nour: the guardian record is Arabic and RTL, and has no number controls wi
     await page.context().addCookies(nour);
     await page.goto('/s/nour/administrator/guardians');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    const first = page.locator('.row a.row-primary').first();
+    const first = page.locator('table.table a.cell-link:visible, .table-list .row a.row-primary:visible').first();
     await first.click();
     await expect(page).toHaveURL(/\/s\/nour\/administrator\/guardians\/[0-9a-f-]{36}$/);
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');

@@ -10,7 +10,7 @@
 {% endif %}
 {% for p in people %}
 <li class="person" data-person="{{ p.id }}">
-  <div class="person-head">
+  <div class="person-head stack">
     <span class="t-body-strong">{{ p.name }}</span>
     {% if !p.latin.is_empty() %}<bdi class="ltr t-small">{{ p.latin }}</bdi>{% endif %}
     {% if !p.email.is_empty() %}<bdi class="ltr t-small person-email">{{ p.email }}</bdi>{% endif %}

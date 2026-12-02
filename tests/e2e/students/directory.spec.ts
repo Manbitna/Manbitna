@@ -38,7 +38,7 @@ async function noHorizontalScroll(page: Page) {
   expect(overflow, 'no horizontal scroll').toBe(false);
 }
 
-const rows = (page: Page) => page.locator('#student-list li.row');
+const rows = (page: Page) => page.locator('#student-list table.table tbody tr:visible, #student-list li.row:visible');
 
 /**
  * Searches the way a person does: types in the field. With htmx on the page the rows follow after 250 ms
@@ -79,7 +79,7 @@ test('search: the rows follow the query, with or without vowel marks, by Latin s
   // The Latin spelling and a school ID.
   await search(page, 'Mohamed');
   await expect(rows(page).first()).toContainText('مُحَمَّد أَمِين');
-  await expect(rows(page).first().locator('.row-secondary')).toContainText('S26-');
+  await expect(rows(page).first()).toContainText('S26-');
 
   // A guardian's name: the row says through whom.
   await search(page, 'فاطمة بن علي');
@@ -137,23 +137,30 @@ test('the status and attention filters list what the office has to do', async ({
   await expect(rows(page).first()).toBeVisible();
 });
 
-test('rows below 600 px: list rows, a full-width tap target and no table', async ({ page }, info) => {
+test('responsive rows: aligned desktop columns and full-width list targets below 600 px', async ({ page }, info) => {
   await page.context().addCookies(desk);
   await page.goto(SIDR);
   await expect(rows(page).first()).toBeVisible();
-  await expect(page.locator('table')).toHaveCount(0);
-  const row = rows(page).first().locator('.row-main');
-  const box = (await row.boundingBox())!;
-  expect(box.height).toBeGreaterThanOrEqual(44);
   const width = page.viewportSize()!.width;
   if (info.project.name === 'phone') {
     expect(width).toBeLessThan(600);
+    await expect(page.locator('#student-list .table-wrap')).toBeHidden();
+    const row = rows(page).first().locator('.row-main');
+    const box = (await row.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
     expect(box.width).toBeGreaterThan(width * 0.85);
+    await expect(rows(page).first().locator('.row-primary')).toBeVisible();
+  } else {
+    await expect(page.locator('#student-list .table-wrap')).toBeVisible();
+    await expect(page.locator('#student-list .table-wrap')).toHaveAttribute('data-full', 'true');
+    await expect(page.locator('#student-list ul.table-list')).toBeHidden();
+    await expect(page.locator('#student-list table thead th')).toHaveCount(4);
+    await expect(rows(page).first().locator('.cell-link')).toBeVisible();
+    await expect(rows(page).first().locator('bdi.ltr')).toHaveCSS('direction', 'ltr');
   }
   await noHorizontalScroll(page);
   // The name is the row's first line; the school ID is isolated inside the Arabic line.
-  await expect(rows(page).first().locator('.row-primary')).toBeVisible();
-  await expect(rows(page).first().locator('.row-secondary')).toContainText(/S26-\d{3}/);
+  await expect(rows(page).first()).toContainText(/S26-\d{3}/);
 });
 
 test('the empty state names the query and gives a hint; a teacher sees only the students of her group', async ({ page, browser, baseURL }) => {
@@ -186,7 +193,7 @@ test('RTL structure of the directory and the record in Sidr', async ({ page }) =
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('الطلاب');
-  await expect(rows(page).first().locator('.row-primary')).toHaveCSS('direction', 'rtl');
+  await expect(rows(page).first().locator('.row-primary, .cell-link')).toHaveCSS('direction', 'rtl');
   // Sidr writes Latin digits; the search field is the first control and the rows follow it.
   const field = (await page.locator('#q').boundingBox())!;
   const first = (await rows(page).first().boundingBox())!;
@@ -197,7 +204,7 @@ test('RTL structure of the directory and the record in Sidr', async ({ page }) =
   // The record: header, tabs, the school ID as a left-to-right isolate.
   await search(page, 'أمين بن علي');
   await expect(rows(page)).toHaveCount(1);
-  await rows(page).first().locator('a.row-main').click();
+  await rows(page).first().locator('a.row-main, a.cell-link').click();
   await expect(page).toHaveURL(/\/students\/[0-9a-f-]{36}/);
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('أمين بن علي');
@@ -219,7 +226,7 @@ test('the second school: its own students, its own digits, and no number search 
     // Nour's students and their Arabic-Indic digits (the school's setting; the settings suite restores it).
     await search(page, 'تلميذ');
     await expect(rows(page).first()).toContainText('تلميذ ٠١');
-    await expect(rows(page).first().locator('.row-secondary')).toContainText(/N26-\d{3}|٠|١/);
+    await expect(rows(page).first()).toContainText(/N26-\d{3}|٠|١/);
     // One of its guardians has the same number as a Sidr guardian. This administrator holds no
     // contact_visibility, so the number finds nothing and the field does not offer it.
     await search(page, '112233');

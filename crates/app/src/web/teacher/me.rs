@@ -26,7 +26,7 @@ use crate::render::SchoolFormat;
 use crate::staff::{self, LoadError};
 use crate::ui::{Detail as Fact, HeaderAction};
 use crate::web::office::staff::{AssignmentView, ContactView, assignment_views, contact_view, facts, window_lines};
-use crate::web::students::common::{allow, chrome, home_path};
+use crate::web::students::common::{allow, chrome};
 use crate::web::{no_store, render};
 
 pub fn routes() -> Router<Config> {
@@ -73,7 +73,7 @@ async fn me(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(d
         shell,
         title: tr.t("staff-me-title"),
         no_actions: Vec::new(),
-        back_href: home_path(actor),
+        back_href: String::new(),
         facts: facts(tr, &fmt, &detail.row),
         assignments: assignment_views(tr, &fmt, &detail),
         window_lines: window_lines(tr, &fmt, &detail.availability, &order),

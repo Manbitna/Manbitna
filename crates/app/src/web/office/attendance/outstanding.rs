@@ -21,7 +21,7 @@ use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
 use crate::page::Shell;
 use crate::render::SchoolFormat;
-use crate::ui::HeaderAction;
+use crate::ui::{HeaderAction, Tab};
 use crate::web::attendance_ui::{allow_action, now_utc, private_no_store, school_today};
 use crate::web::students::common::{chrome, home_path};
 use crate::web::{render, see_other};
@@ -53,6 +53,7 @@ struct OutstandingPage {
     shell: Shell,
     title: String,
     no_actions: Vec<HeaderAction>,
+    tabs: Vec<Tab>,
     back_href: String,
     notice: Option<String>,
     problem: Option<String>,
@@ -133,6 +134,7 @@ async fn show(
         shell,
         title,
         no_actions: Vec::new(),
+        tabs: super::cover::daily_tabs(&req.actor, tr, "outstanding"),
         back_href: home_path(&req.actor),
         notice,
         problem,

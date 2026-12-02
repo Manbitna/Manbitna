@@ -4,38 +4,43 @@
 {% import "components/feedback.html" as fb %}
 {% block page %}
 {{ nav::page_header(title, header_actions, back_href, tr.t("action-back"), date_label, true) }}
+{{ nav::tabs(tr.t("daily-ops-nav-label"), tabs) }}
 {% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
 
-<form method="get" action="{{ desk_action }}" class="att-row" data-testid="cover-date-filter">
-  <label class="field-label" for="date">{{ tr.t("absence-field-starts") }}</label>
-  <input class="input" dir="ltr" id="date" name="date" type="date" value="{{ date_input }}">
-  <button class="btn btn-secondary" type="submit">{{ tr.t("action-open") }}</button>
+<form method="get" action="{{ desk_action }}" class="filter-bar" data-testid="cover-date-filter">
+  <div class="field">
+    <label class="field-label" for="date">{{ tr.t("ui-col-date") }}</label>
+    <div class="field-wrap"><input class="field-input" dir="ltr" id="date" name="date" type="date" value="{{ date_input }}"></div>
+  </div>
+  <button class="btn" data-variant="secondary" type="submit">{{ tr.t("action-open") }}</button>
 </form>
 
 {% if items.is_empty() %}
 {{ fb::empty(tr.t("cover-desk-empty"), "", "", "", "calendar") }}
 {% else %}
-<ul class="att-list" data-testid="cover-desk-list">
+<div class="table-responsive-wrap">
+<table class="table table-responsive" data-testid="cover-desk-list">
+  <thead><tr><th scope="col">{{ tr.t("ui-col-group") }}</th><th scope="col">{{ tr.t("ui-col-teacher") }}</th><th scope="col">{{ tr.t("ui-col-time") }}</th><th scope="col">{{ tr.t("ui-col-status") }}</th><th scope="col">{{ tr.t("ui-col-actions") }}</th></tr></thead>
+  <tbody>
   {% for item in items %}
-  <li class="att-row" id="desk-{{ item.session_id }}" data-testid="cover-desk-row" data-state="{{ item.state }}">
-    <div class="att-row-main">
-      <strong>{{ item.group_label }} — {{ item.absent_teacher }}</strong>
-      <div class="att-meta">
-        <span dir="ltr"><bdi>{{ item.time_label }}</bdi></span>
-        {% if !item.room_label.is_empty() %}<span>{{ item.room_label }}</span>{% endif %}
-        {% if !item.substitute_label.is_empty() %}<span>{{ item.substitute_label }}</span>{% endif %}
-      </div>
-    </div>
-    <div class="att-row-actions">
+  <tr id="desk-{{ item.session_id }}" data-testid="cover-desk-row" data-state="{{ item.state }}">
+    <td><strong>{{ item.group_label }}</strong>{% if !item.room_label.is_empty() %}<p class="t-small">{{ item.room_label }}</p>{% endif %}</td>
+    <td data-label="{{ tr.t("ui-col-teacher") }}">{{ item.absent_teacher }}{% if !item.substitute_label.is_empty() %}<p class="t-small">{{ item.substitute_label }}</p>{% endif %}</td>
+    <td data-label="{{ tr.t("ui-col-time") }}"><bdi dir="ltr">{{ item.time_label }}</bdi></td>
+    <td>
       <span class="att-chip {{ item.chip_class }}" data-testid="desk-state-chip">{{ item.state_label }}</span>
+    </td>
+    <td><div class="td-actions">
       {% if item.can_decide %}
-      <a class="btn btn-primary" href="{{ item.options_href }}" hx-get="{{ item.options_href }}" hx-target="#cover-sheet-body" hx-swap="innerHTML" data-testid="decide-btn">{{ tr.t("absence-action-decide") }}</a>
+      <a class="btn" data-variant="primary" data-size="small" href="{{ item.options_href }}" hx-get="{{ item.options_href }}" hx-target="#cover-sheet-body" hx-swap="innerHTML" data-testid="decide-btn">{{ tr.t("absence-action-decide") }}</a>
       {% endif %}
       <a class="link" href="{{ item.history_href }}">{{ tr.t("cover-action-history") }}</a>
-    </div>
-  </li>
+    </div></td>
+  </tr>
   {% endfor %}
-</ul>
+  </tbody>
+</table>
+</div>
 {% endif %}
 
 <section id="cover-sheet-body" class="stack" data-testid="cover-sheet-body"></section>

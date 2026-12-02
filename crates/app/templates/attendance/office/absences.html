@@ -4,46 +4,45 @@
 {% import "components/feedback.html" as fb %}
 {% block page %}
 {{ nav::page_header(title, header_actions, back_href, tr.t("action-back"), "", true) }}
+{{ nav::tabs(tr.t("daily-ops-nav-label"), tabs) }}
 {% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
+
+<form method="get" action="{{ action }}" class="filter-bar">
+  <div class="field">
+    <label class="field-label" for="absence-from">{{ tr.t("absence-field-starts") }}</label>
+    <div class="field-wrap"><input class="field-input" dir="ltr" id="absence-from" name="from" type="date" value="{{ from_input }}"></div>
+  </div>
+  <div class="field">
+    <label class="field-label" for="absence-to">{{ tr.t("absence-field-ends") }}</label>
+    <div class="field-wrap"><input class="field-input" dir="ltr" id="absence-to" name="to" type="date" value="{{ to_input }}"></div>
+  </div>
+  <button class="btn" data-variant="secondary" type="submit">{{ tr.t("action-open") }}</button>
+</form>
 
 {% if rows.is_empty() %}
 {{ fb::empty(tr.t("absence-empty"), "", "", "", "calendar") }}
 {% else %}
-<table class="att-table att-table-desktop" data-testid="absences-table">
+<div class="table-responsive-wrap" data-testid="absences-list">
+<table class="table table-responsive" data-testid="absences-table">
   <thead>
     <tr>
-      <th>{{ tr.t("absence-field-teacher") }}</th>
-      <th>{{ tr.t("absence-field-starts") }}</th>
-      <th>{{ tr.t("absence-field-ends") }}</th>
-      <th></th>
+      <th scope="col">{{ tr.t("absence-field-teacher") }}</th>
+      <th scope="col">{{ tr.t("absence-field-starts") }}</th>
+      <th scope="col">{{ tr.t("absence-field-ends") }}</th>
+      <th scope="col">{{ tr.t("ui-col-status") }}</th>
     </tr>
   </thead>
   <tbody>
     {% for r in rows %}
     <tr data-testid="absence-row">
-      <td><a class="link" href="{{ r.href }}">{{ r.staff_name }}</a></td>
-      <td dir="ltr"><bdi>{{ r.starts_label }}</bdi></td>
-      <td dir="ltr"><bdi>{{ r.ends_label }}</bdi></td>
+      <td data-testid="absence-row-mobile"><a class="link" href="{{ r.href }}">{{ r.staff_name }}</a></td>
+      <td data-label="{{ tr.t("absence-field-starts") }}"><bdi dir="ltr">{{ r.starts_label }}</bdi></td>
+      <td data-label="{{ tr.t("absence-field-ends") }}"><bdi dir="ltr">{{ r.ends_label }}</bdi></td>
       <td><span class="att-chip {{ r.chip_class }}">{{ r.status_label }}</span></td>
     </tr>
     {% endfor %}
   </tbody>
 </table>
-
-<ul class="att-list att-list-mobile" data-testid="absences-list">
-  {% for r in rows %}
-  <li class="att-row" data-testid="absence-row-mobile">
-    <div class="att-row-main">
-      <a class="link" href="{{ r.href }}"><strong>{{ r.staff_name }}</strong></a>
-      <div class="att-meta">
-        <span dir="ltr"><bdi>{{ r.starts_label }}</bdi></span>
-        <span>—</span>
-        <span dir="ltr"><bdi>{{ r.ends_label }}</bdi></span>
-      </div>
-    </div>
-    <span class="att-chip {{ r.chip_class }}">{{ r.status_label }}</span>
-  </li>
-  {% endfor %}
-</ul>
+</div>
 {% endif %}
 {% endblock %}

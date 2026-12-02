@@ -41,7 +41,7 @@ use crate::render::SchoolFormat;
 use crate::staff::{self, Detail, EndForm, LoadError, StaffForm, UpdateForm, WindowInput};
 use crate::ui::{Detail as Fact, HeaderAction};
 use crate::ui_forms::{Choice, DateCfg};
-use crate::web::students::common::{allow, chrome, date_cfg, home_path};
+use crate::web::students::common::{allow, chrome, date_cfg};
 use crate::web::{no_store, render, see_other};
 
 pub fn routes() -> Router<Config> {
@@ -334,7 +334,7 @@ async fn directory(
         } else {
             Vec::new()
         },
-        back_href: home_path(actor),
+        back_href: String::new(),
         notice: query.get("notice").filter(|n| n.as_str() == "added").map(|_| tr.t("staff-notice-added")),
         search_action: base,
         q,

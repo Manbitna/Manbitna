@@ -27,7 +27,7 @@ use crate::page::Shell;
 use crate::render::SchoolFormat;
 use crate::schedule::{self, Day};
 use crate::ui::HeaderAction;
-use crate::web::students::common::{allow, chrome, home_path};
+use crate::web::students::common::{allow, chrome};
 use crate::web::{no_store, render};
 
 pub fn routes() -> Router<Config> {
@@ -113,7 +113,7 @@ async fn teacher_week(auth: Auth, db: Db, query: HashMap<String, String>) -> Res
         title: tr.t("schedule-teacher-title"),
         subtitle: String::new(),
         no_actions: Vec::new(),
-        back_href: home_path(actor),
+        back_href: String::new(),
         week_label: w.label,
         prev_href: w.prev,
         next_href: w.next,

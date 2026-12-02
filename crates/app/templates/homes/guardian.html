@@ -18,4 +18,16 @@
   </ul>
   {% endif %}
 </section>
+{% if let Some(s) = notices %}
+<section class="home-section" data-section="{{ s.id }}" aria-label="{{ s.title }}">
+  {{ content::section_header(s.title, "", s.link_label, s.link_href) }}
+  {% if s.notice_links.is_empty() %}
+  <p class="t-small">{{ s.empty }}</p>
+  {% else %}
+  <ul class="rows">
+    {% for nl in s.notice_links %}{{ content::row(nl.primary, nl.secondary, nl.href, "bell", "", "", "", "", true) }}{% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endif %}
 {% endblock %}

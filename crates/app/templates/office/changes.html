@@ -9,6 +9,7 @@
 {% import "components/navigation.html" as nav %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{{ nav::tabs(tr.t("daily-ops-nav-label"), ops_tabs) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 
@@ -19,36 +20,55 @@
   {% if !changes.is_empty() %}
   <section class="stack" aria-labelledby="chg-list-h" data-testid="session-changes">
     <h2 class="t-heading" id="chg-list-h">{{ tr.t("changes-section-sessions") }}</h2>
-    <ul class="sched-rows">
+    <div class="table-responsive-wrap">
+    <table class="table table-responsive">
+      <thead><tr>
+        <th scope="col">{{ tr.t("ui-col-group") }}</th>
+        <th scope="col">{{ tr.t("ui-col-details") }}</th>
+        <th scope="col">{{ tr.t("field-reason-required") }}</th>
+        <th scope="col">{{ tr.t("ui-col-status") }}</th>
+        <th scope="col">{{ tr.t("ui-col-actions") }}</th>
+      </tr></thead>
+      <tbody>
       {% for c in changes %}
-      <li class="sched-row" data-testid="change-row" data-kind="{{ c.kind }}">
-        {% call choices::checkbox("session_change_ids", c.label, false, false, false, "", c.id) %}{% endcall %}
-        <div class="sched-row-main">
-          <span class="row-secondary">{{ c.summary }}</span>
-          <span class="row-secondary">{{ c.reason }}</span>
-        </div>
-        {{ content::status("neutral", c.kind_label) }}
-        <button type="submit" class="btn" data-variant="secondary" formmethod="post" formaction="{{ c.discard_action }}" formnovalidate data-testid="change-discard">{{ tr.t("changes-discard") }}</button>
-      </li>
+      <tr data-testid="change-row" data-kind="{{ c.kind }}">
+        <td>{% call choices::checkbox("session_change_ids", c.label, false, false, false, "", c.id) %}{% endcall %}</td>
+        <td data-label="{{ tr.t("ui-col-details") }}">{{ c.summary }}</td>
+        <td data-label="{{ tr.t("field-reason-required") }}">{{ c.reason }}</td>
+        <td data-label="{{ tr.t("ui-col-status") }}">{{ content::status("neutral", c.kind_label) }}</td>
+        <td data-label="{{ tr.t("ui-col-actions") }}"><div class="td-actions"><button type="submit" class="btn" data-variant="secondary" formmethod="post" formaction="{{ c.discard_action }}" formnovalidate data-testid="change-discard">{{ tr.t("changes-discard") }}</button></div></td>
+      </tr>
       {% endfor %}
-    </ul>
+      </tbody>
+    </table>
+    </div>
   </section>
   {% endif %}
   {% if !exceptions.is_empty() %}
   <section class="stack" aria-labelledby="chg-exc-h" data-testid="exception-drafts">
     <h2 class="t-heading" id="chg-exc-h">{{ tr.t("changes-section-exceptions") }}</h2>
-    <ul class="sched-rows">
+    <div class="table-responsive-wrap">
+    <table class="table table-responsive">
+      <thead><tr>
+        <th scope="col">{{ tr.t("ui-col-name") }}</th>
+        <th scope="col">{{ tr.t("ui-col-period") }}</th>
+        <th scope="col">{{ tr.t("ui-col-details") }}</th>
+        <th scope="col">{{ tr.t("ui-col-programme") }}</th>
+        <th scope="col">{{ tr.t("ui-col-status") }}</th>
+      </tr></thead>
+      <tbody>
       {% for e in exceptions %}
-      <li class="sched-row" data-testid="exception-draft-row">
-        {% call choices::checkbox("calendar_exception_ids", e.label, false, false, false, "", e.id) %}{% endcall %}
-        <div class="sched-row-main">
-          <span class="row-secondary sched-range">{{ e.range }}</span>
-          <span class="row-secondary">{{ e.kind }} · {{ e.programme }}</span>
-        </div>
-        {{ content::status("neutral", e.status_label) }}
-      </li>
+      <tr data-testid="exception-draft-row">
+        <td>{% call choices::checkbox("calendar_exception_ids", e.label, false, false, false, "", e.id) %}{% endcall %}</td>
+        <td data-label="{{ tr.t("ui-col-period") }}"><span class="sched-range">{{ e.range }}</span></td>
+        <td data-label="{{ tr.t("ui-col-details") }}">{{ e.kind }}</td>
+        <td data-label="{{ tr.t("ui-col-programme") }}">{{ e.programme }}</td>
+        <td data-label="{{ tr.t("ui-col-status") }}">{{ content::status("neutral", e.status_label) }}</td>
+      </tr>
       {% endfor %}
-    </ul>
+      </tbody>
+    </table>
+    </div>
     <p><a class="link" href="{{ calendar_href }}">{{ tr.t("changes-exceptions-edit") }}</a></p>
   </section>
   {% endif %}

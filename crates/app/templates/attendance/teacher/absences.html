@@ -9,18 +9,20 @@
 {% if rows.is_empty() %}
 {{ fb::empty(tr.t("absence-empty"), "", "", "", "calendar") }}
 {% else %}
-<ul class="att-list" data-testid="my-absences-list">
+<div class="table-responsive-wrap">
+<table class="table table-responsive" data-testid="my-absences-list">
+  <thead><tr><th scope="col">{{ tr.t("absence-field-starts") }}</th><th scope="col">{{ tr.t("absence-field-ends") }}</th><th scope="col">{{ tr.t("absence-field-reason") }}</th><th scope="col">{{ tr.t("ui-col-status") }}</th></tr></thead>
+  <tbody>
   {% for r in rows %}
-  <li class="att-row" data-testid="my-absence-row">
-    <div class="att-row-main">
-      <a class="link" href="{{ r.href }}">
-        <span dir="ltr"><bdi>{{ r.starts_label }}</bdi></span> — <span dir="ltr"><bdi>{{ r.ends_label }}</bdi></span>
-      </a>
-      {% if !r.reason.is_empty() %}<p class="t-small">{{ r.reason }}</p>{% endif %}
-    </div>
-    <span class="att-chip {{ r.chip_class }}">{{ r.status_label }}</span>
-  </li>
+  <tr data-testid="my-absence-row">
+    <td><a class="link" href="{{ r.href }}"><bdi dir="ltr">{{ r.starts_label }}</bdi></a></td>
+    <td data-label="{{ tr.t("absence-field-ends") }}"><bdi dir="ltr">{{ r.ends_label }}</bdi></td>
+    <td>{% if !r.reason.is_empty() %}{{ r.reason }}{% else %}{{ tr.t("ui-empty-cell") }}{% endif %}</td>
+    <td><span class="att-chip {{ r.chip_class }}">{{ r.status_label }}</span></td>
+  </tr>
   {% endfor %}
-</ul>
+  </tbody>
+</table>
+</div>
 {% endif %}
 {% endblock %}

@@ -4,45 +4,52 @@
 {% import "components/feedback.html" as fb %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", true) }}
+{{ nav::tabs(tr.t("daily-ops-nav-label"), tabs) }}
 {% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
 {% if let Some(err) = problem %}{{ fb::banner("error", err) }}{% endif %}
 
-<div class="att-row" data-testid="outstanding-filters">
-  <form method="get" action="{{ action }}" class="att-row-actions">
-    <input class="input" dir="ltr" name="from" type="date" value="{{ from_input }}">
-    <input class="input" dir="ltr" name="to" type="date" value="{{ to_input }}">
-    <button class="btn btn-secondary" type="submit">{{ tr.t("action-open") }}</button>
-  </form>
+<form method="get" action="{{ action }}" class="filter-bar" data-testid="outstanding-filters">
+  <div class="field">
+    <label class="field-label" for="outstanding-from">{{ tr.t("absence-field-starts") }}</label>
+    <div class="field-wrap"><input class="field-input" dir="ltr" id="outstanding-from" name="from" type="date" value="{{ from_input }}"></div>
+  </div>
+  <div class="field">
+    <label class="field-label" for="outstanding-to">{{ tr.t("absence-field-ends") }}</label>
+    <div class="field-wrap"><input class="field-input" dir="ltr" id="outstanding-to" name="to" type="date" value="{{ to_input }}"></div>
+  </div>
+  <button class="btn" data-variant="secondary" type="submit">{{ tr.t("action-open") }}</button>
   <a class="link" href="{{ prev_days_href }}">{{ prev_days_label }}</a>
-</div>
+</form>
 
 <p class="t-small" data-testid="outstanding-totals">{{ totals_line }}</p>
 
 {% if items.is_empty() %}
 {{ fb::empty(tr.t("outstanding-empty"), "", "", "", "clipboard-check") }}
 {% else %}
-<ul class="att-list" data-testid="outstanding-list">
+<div class="table-responsive-wrap">
+<table class="table table-responsive" data-testid="outstanding-list">
+  <thead><tr><th scope="col">{{ tr.t("ui-col-group") }}</th><th scope="col">{{ tr.t("ui-col-date") }}</th><th scope="col">{{ tr.t("ui-col-time") }}</th><th scope="col">{{ tr.t("ui-col-teacher") }}</th><th scope="col">{{ tr.t("ui-col-status") }}</th><th scope="col">{{ tr.t("ui-col-actions") }}</th></tr></thead>
+  <tbody>
   {% for item in items %}
-  <li class="att-row" data-testid="outstanding-row" data-overdue="{{ item.overdue }}">
-    <div class="att-row-main">
+  <tr data-testid="outstanding-row" data-overdue="{{ item.overdue }}">
+    <td>
       <a class="link" href="{{ item.register_href }}"><strong>{{ item.group_label }}</strong></a>
-      <div class="att-meta">
-        <span>{{ item.scope_label }}</span>
-        <span>{{ item.date_label }}</span>
-        <span dir="ltr"><bdi>{{ item.time_label }}</bdi></span>
-        <span>{{ item.teacher_name }}</span>
-        {% if item.cover %}<span class="att-chip att-chip--warn">{{ tr.t("cover-badge") }}</span>{% endif %}
-      </div>
-    </div>
-    <div class="att-row-actions">
+      <p class="t-small">{{ item.scope_label }}</p>
+    </td>
+    <td data-label="{{ tr.t("ui-col-date") }}">{{ item.date_label }}</td>
+    <td data-label="{{ tr.t("ui-col-time") }}"><bdi dir="ltr">{{ item.time_label }}</bdi></td>
+    <td data-label="{{ tr.t("ui-col-teacher") }}">{{ item.teacher_name }}{% if item.cover %}<span class="att-chip att-chip--warn">{{ tr.t("cover-badge") }}</span>{% endif %}</td>
+    <td>
       {% if item.overdue %}<span class="att-chip att-chip--danger">{{ tr.t("outstanding-overdue") }}</span>{% endif %}
       <span class="att-chip">{{ item.status_label }}</span>
-      <form method="post" action="{{ item.remind_href }}">
-        <button class="btn btn-secondary" type="submit" data-testid="btn-remind">{{ tr.t("outstanding-remind") }}</button>
-      </form>
-    </div>
-  </li>
+    </td>
+    <td><div class="td-actions"><form method="post" action="{{ item.remind_href }}">
+      <button class="btn" data-variant="secondary" data-size="small" type="submit" data-testid="btn-remind">{{ tr.t("outstanding-remind") }}</button>
+    </form></div></td>
+  </tr>
   {% endfor %}
-</ul>
+  </tbody>
+</table>
+</div>
 {% endif %}
 {% endblock %}

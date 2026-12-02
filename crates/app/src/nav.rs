@@ -62,8 +62,8 @@ struct Def {
 /// exist yet.
 const DEFS: &[Def] = &[
     Def { id: "inbox", label: "inbox-title", icon: "inbox", path: "inbox", also: &[], action: Action::ViewInbox, hide_from: &[] },
-    Def { id: "today", label: "today-title", icon: "sun", path: "office/today", also: &["office/sessions", "office/changes"], action: Action::ViewSchedule, hide_from: &[Role::Teacher] },
-    Def { id: "my-week", label: "schedule-teacher-title", icon: "calendar-days", path: "schedule", also: &[], action: Action::ViewOwnSchedule, hide_from: &[] },
+    Def { id: "today", label: "today-title", icon: "sun", path: "office/today", also: &["office/sessions", "office/changes", "cover", "registers", "attendance", "office/attendance"], action: Action::ViewSchedule, hide_from: &[Role::Teacher] },
+    Def { id: "my-week", label: "schedule-teacher-title", icon: "calendar-days", path: "schedule", also: &["registers", "sessions", "absences"], action: Action::ViewOwnSchedule, hide_from: &[] },
     Def { id: "my-week", label: "schedule-family-title", icon: "calendar-days", path: "schedule", also: &[], action: Action::ViewHome(Role::Student), hide_from: &[] },
     Def { id: "students", label: "students-directory-title", icon: "graduation-cap", path: "students", also: &[], action: Action::ListStudents, hide_from: &[Role::Teacher] },
     Def { id: "staff", label: "staff-title", icon: "user", path: "office/staff", also: &[], action: Action::ViewStaffDirectory, hide_from: &[] },
@@ -388,5 +388,24 @@ mod tests {
         assert!(v.more.is_none());
         // Finance roles also have an inbox for staff notices.
         assert_eq!(view(&items(&member(Role::FinanceOfficer, &[]), "sidr", &[]), tr).unwrap().bar.len(), 2);
+    }
+
+    #[test]
+    fn daily_operations_and_teacher_registers_keep_their_navigation_entry() {
+        for path in [
+            "/s/sidr/director/cover",
+            "/s/sidr/director/registers/outstanding",
+            "/s/sidr/director/attendance",
+            "/s/sidr/director/office/attendance/release",
+        ] {
+            assert_eq!(current(Role::Director, &[], path).as_deref(), Some("today"));
+        }
+        for path in [
+            "/s/sidr/teacher/registers",
+            "/s/sidr/teacher/sessions/123/register",
+            "/s/sidr/teacher/absences",
+        ] {
+            assert_eq!(current(Role::Teacher, &[], path).as_deref(), Some("my-week"));
+        }
     }
 }

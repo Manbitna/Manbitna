@@ -3,16 +3,29 @@
    and no pay field is ever in a row. #}
 {% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
-{% if rows.is_empty() %}<li class="sched-empty">{{ fb::empty(tr.t("sched-empty-staff"), "", "", "", "users") }}</li>{% endif %}
+{% if rows.is_empty() %}
+{{ fb::empty(tr.t("sched-empty-staff"), "", "", "", "users") }}
+{% else %}
+<div class="table-responsive-wrap">
+<table class="table table-responsive">
+  <thead><tr>
+    <th scope="col">{{ tr.t("ui-col-name") }}</th>
+    <th scope="col">{{ tr.t("ui-col-role") }}</th>
+    <th scope="col">{{ tr.t("ui-col-period") }}</th>
+    <th scope="col">{{ tr.t("ui-col-roles") }}</th>
+    <th scope="col">{{ tr.t("ui-col-group") }}</th>
+  </tr></thead>
+  <tbody>
 {% for s in rows %}
-<li class="sched-row" data-testid="staff-row" data-state="{{ s.state }}">
-  <div class="sched-row-main">
-    <a class="row-primary link" href="{{ s.href }}">{{ s.name }}</a>
-    <span class="row-secondary">{{ s.kind }}{% if !s.title.is_empty() %} · {{ s.title }}{% endif %}</span>
-    <span class="row-secondary sched-range">{{ s.dates }}</span>
-    <span class="row-secondary">{{ tr.t("staff-roles-label") }}: {{ s.roles }}</span>
-    {% if !s.groups.is_empty() %}<span class="row-secondary">{{ tr.t("staff-groups-label") }}: {{ s.groups }}</span>{% endif %}
-  </div>
-  {% if !s.chip_kind.is_empty() %}{{ content::status(s.chip_kind, s.chip_label) }}{% endif %}
-</li>
+<tr data-testid="staff-row" data-state="{{ s.state }}">
+  <td><a class="link cell-link" href="{{ s.href }}"><bdi>{{ s.name }}</bdi></a></td>
+  <td data-label="{{ tr.t("ui-col-role") }}">{{ s.kind }}{% if !s.title.is_empty() %}<span class="cell-sub">{{ s.title }}</span>{% endif %}</td>
+  <td data-label="{{ tr.t("ui-col-period") }}"><span class="sched-range">{{ s.dates }}</span>{% if !s.chip_kind.is_empty() %}<span class="cell-sub">{{ content::status(s.chip_kind, s.chip_label) }}</span>{% endif %}</td>
+  <td data-label="{{ tr.t("ui-col-roles") }}"><span class="visually-hidden">{{ tr.t("staff-roles-label") }}: </span>{{ s.roles }}</td>
+  <td data-label="{{ tr.t("ui-col-group") }}">{% if !s.groups.is_empty() %}<span class="visually-hidden">{{ tr.t("staff-groups-label") }}: </span>{{ s.groups }}{% else %}{{ tr.t("ui-empty-cell") }}{% endif %}</td>
+</tr>
 {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}

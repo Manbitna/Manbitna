@@ -7,9 +7,17 @@
   gap: var(--mb-space-1);
 }
 
-/* Checkbox and switch rows: the label at the start, the control at the end; the whole row is the
-   target. */
-.check,
+/* Checkbox rows put the box beside its label at inline-start; switch rows keep the label at start
+   and the track at inline-end; the whole row is the 44 px target. */
+.check {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--mb-space-3);
+  min-block-size: var(--mb-target);
+  cursor: pointer;
+}
+
 .switch {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -19,15 +27,19 @@
   cursor: pointer;
 }
 
-.check-label,
-.switch-label {
+.check-input,
+.check-mark {
   grid-column: 1;
   grid-row: 1;
 }
 
-.check-input,
-.check-mark {
+.check-label {
   grid-column: 2;
+  grid-row: 1;
+}
+
+.switch-label {
+  grid-column: 1;
   grid-row: 1;
 }
 

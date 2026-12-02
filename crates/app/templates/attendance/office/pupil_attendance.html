@@ -14,7 +14,7 @@
     {% for e in entries %}
     <li class="att-row" data-testid="pupil-entry-row">
       <div class="att-row-main">
-        <strong>{{ e.group_label }} — {{ e.date_label }}</strong>
+        <strong>{{ e.group_label }} · {{ e.date_label }}</strong>
         <div class="att-meta">
           <span>{{ e.mark_label }}</span>
           {% if e.corrected %}<span class="att-chip">{{ tr.t("register-corrected-flag") }}</span>{% endif %}

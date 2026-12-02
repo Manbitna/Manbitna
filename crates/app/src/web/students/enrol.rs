@@ -101,6 +101,7 @@ struct NewPage {
     form: StudentForm,
     errors: FormErrors,
     guardians: Vec<GuardianBlock>,
+    g3_open: bool,
     conflict: Option<ConflictView>,
     sexes: Vec<Choice>,
     statuses: Vec<Choice>,
@@ -123,6 +124,24 @@ fn status_choices(tr: Translator) -> Vec<Choice> {
         .iter()
         .map(|s| Choice::new(s.as_str(), status_word(tr, *s, Sex::Male)))
         .collect()
+}
+
+fn guardian_has_values(g: &GuardianBlock) -> bool {
+    !g.guardian_id.is_empty()
+        || !g.person_id.is_empty()
+        || !g.note.is_empty()
+        || !g.name_ar.is_empty()
+        || !g.name_latin.is_empty()
+        || !g.email.is_empty()
+        || !g.phone.is_empty()
+        || (!g.language.is_empty() && g.language != "ar")
+        || !g.relationship.is_empty()
+        || !g.receives_attendance
+        || g.can_see_charges
+        || g.is_payer
+        || g.verify
+        || !g.document.is_empty()
+        || !g.errors.is_empty()
 }
 
 /// The results of "search before you add": students first (archived ones included), then the
@@ -234,12 +253,22 @@ async fn build(
     hits: Option<SearchHits>,
     form: StudentForm,
     errors: FormErrors,
-    guardians: Vec<GuardianBlock>,
+    mut guardians: Vec<GuardianBlock>,
     conflict: Option<ConflictView>,
     problem: Option<String>,
 ) -> Result<NewPage, Problem> {
     let actor = &req.actor;
     let (tr, layout, shell) = chrome(req, auth, &tr.t("students-new-title")).await?;
+    for g in &mut guardians {
+        for field in ["name_ar", "name_latin", "email", "phone", "language", "relationship", "verification", "starts_on"] {
+            let path = crate::students::guardian_path(g.index, field);
+            let message = errors.get(&path);
+            if !message.is_empty() {
+                g.errors.put(path, message);
+            }
+        }
+    }
+    let g3_open = guardians.get(2).is_some_and(guardian_has_values);
     Ok(NewPage {
         layout,
         tr,
@@ -255,6 +284,7 @@ async fn build(
         form,
         errors,
         guardians,
+        g3_open,
         conflict,
         sexes: sex_choices(tr),
         statuses: status_choices(tr),
@@ -347,5 +377,49 @@ async fn create(
             let page = build(&req, &auth, tr, "", None, student_form, FormErrors::default(), blocks(), Some(view), None).await?;
             Ok(no_store(render(code.status(), &page, &HeaderMap::new())?))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{GuardianBlock, guardian_has_values};
+
+    fn empty_guardian() -> GuardianBlock {
+        GuardianBlock { index: 2, language: "ar".into(), receives_attendance: true, ..GuardianBlock::default() }
+    }
+
+    #[test]
+    fn default_language_and_attendance_do_not_open_an_empty_guardian() {
+        assert!(!guardian_has_values(&empty_guardian()));
+    }
+
+    #[test]
+    fn entered_fields_and_changed_flags_open_the_guardian() {
+        let empty = empty_guardian();
+        for filled in [
+            GuardianBlock { name_ar: "وليّ تجريبي".into(), ..empty.clone() },
+            GuardianBlock { name_latin: "Fictional guardian".into(), ..empty.clone() },
+            GuardianBlock { email: "guardian@example.test".into(), ..empty.clone() },
+            GuardianBlock { phone: "0555 00 00 00".into(), ..empty.clone() },
+            GuardianBlock { guardian_id: "chosen-guardian".into(), ..empty.clone() },
+            GuardianBlock { person_id: "chosen-person".into(), ..empty.clone() },
+            GuardianBlock { note: "Chosen guardian".into(), ..empty.clone() },
+            GuardianBlock { relationship: "father".into(), ..empty.clone() },
+            GuardianBlock { language: "fr".into(), ..empty.clone() },
+            GuardianBlock { receives_attendance: false, ..empty.clone() },
+            GuardianBlock { can_see_charges: true, ..empty.clone() },
+            GuardianBlock { is_payer: true, ..empty.clone() },
+            GuardianBlock { verify: true, ..empty.clone() },
+            GuardianBlock { document: "id_card".into(), ..empty },
+        ] {
+            assert!(guardian_has_values(&filled));
+        }
+    }
+
+    #[test]
+    fn a_guardian_error_opens_the_disclosure_without_field_values() {
+        let mut g = empty_guardian();
+        g.errors.put("guardians.2.email", "Invalid email".into());
+        assert!(guardian_has_values(&g));
     }
 }

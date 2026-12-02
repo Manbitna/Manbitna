@@ -21,7 +21,7 @@ use uuid::Uuid;
 use crate::inbox::{attribution, problem};
 use crate::web::{
     no_store, render, see_other,
-    students::common::{chrome, home_path},
+    students::common::chrome,
 };
 use crate::{
     Config,
@@ -31,7 +31,7 @@ use crate::{
     layout::Layout,
     page::Shell,
     render::SchoolFormat,
-    ui::HeaderAction,
+    ui::{HeaderAction, Tab},
 };
 
 mod followup;
@@ -75,6 +75,32 @@ fn composer(a: &Actor) -> bool {
     a.role == Role::Teacher || a.role.is_office()
 }
 
+fn tabs(a: &Actor, tr: Translator, active: &str) -> Vec<Tab> {
+    let prefix = base(a);
+    let mut destinations = vec![("received", "inbox-received", prefix.clone())];
+    if composer(a) {
+        destinations.push(("sent", "inbox-sent", format!("{prefix}?view=sent")));
+        destinations.push(("drafts", "inbox-drafts", format!("{prefix}/drafts")));
+    }
+    if a.role.is_office() && a.has_permission(domain::Permission::ManageRoles) {
+        destinations.push(("settings", "inbox-settings", format!("{prefix}/settings")));
+    }
+    destinations.extend([
+        ("preferences", "inbox-alert-preferences", format!("{prefix}/preferences")),
+        ("threads", "inbox-threads", format!("{prefix}/threads")),
+        ("archived", "inbox-archive", format!("{prefix}?view=archived")),
+    ]);
+    destinations
+        .into_iter()
+        .map(|(id, key, href)| Tab {
+            label: tr.t(key),
+            href,
+            selected: id == active,
+            badge: String::new(),
+        })
+        .collect()
+}
+
 fn path_id(params: &HashMap<String, String>, auth: &Auth) -> Result<Uuid, Problem> {
     params
         .get("id")
@@ -103,9 +129,10 @@ struct ListPage {
     no_actions: Vec<HeaderAction>,
     title: String,
     base: String,
-    back: String,
+    tabs: Vec<Tab>,
+    current_view: String,
+    new_draft_command: Uuid,
     can_compose: bool,
-    can_manage: bool,
     rows: Vec<NoticeRow>,
     next: Option<String>,
     unread: String,
@@ -120,6 +147,7 @@ struct NoticeRow {
     important: bool,
     pinned: bool,
     reminded: bool,
+    state_label: String,
     opening: Option<(Uuid, i32)>,
 }
 
@@ -176,6 +204,17 @@ async fn list(
             important: n.flags.important,
             pinned: n.pinned,
             reminded: n.last_reminded_at.is_some(),
+            state_label: tr.t(if n.archived {
+                "inbox-archived"
+            } else if !n.is_recipient {
+                "inbox-published"
+            } else {
+                match n.state.as_str() {
+                    "acknowledged" => "inbox-acknowledged",
+                    "opened" => "inbox-opened",
+                    _ => "inbox-not-opened",
+                }
+            }),
             opening: (!n.archived && n.is_recipient && n.state == "not_opened")
                 .then(|| (uuid_v7((cfg.now_ms)()), n.reference.sequence)),
         })
@@ -190,10 +229,10 @@ async fn list(
         no_actions: vec![],
         title: tr.t("inbox-title"),
         base: prefix.clone(),
-        back: home_path(&req.actor),
+        tabs: tabs(&req.actor, tr, view.as_str()),
+        current_view: view.as_str().to_string(),
+        new_draft_command: uuid_v7((cfg.now_ms)()),
         can_compose: composer(&req.actor),
-        can_manage: req.actor.role.is_office()
-            && req.actor.has_permission(domain::Permission::ManageRoles),
         rows,
         next: list
             .next_cursor
@@ -214,6 +253,7 @@ struct DraftList {
     no_actions: Vec<HeaderAction>,
     title: String,
     base: String,
+    tabs: Vec<Tab>,
     command: Uuid,
     rows: Vec<NoticeRow>,
     next: Option<String>,
@@ -259,6 +299,7 @@ async fn drafts(
             important: false,
             pinned: false,
             reminded: false,
+            state_label: String::new(),
             opening: None,
         })
         .collect();
@@ -269,6 +310,7 @@ async fn drafts(
         no_actions: vec![],
         title: tr.t("inbox-drafts"),
         base: prefix.clone(),
+        tabs: tabs(&req.actor, tr, "drafts"),
         command: uuid_v7((cfg.now_ms)()),
         rows,
         next: (all.len() > PAGE_SIZE as usize)

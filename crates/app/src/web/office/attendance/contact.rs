@@ -24,7 +24,7 @@ use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
 use crate::page::Shell;
 use crate::render::SchoolFormat;
-use crate::ui::HeaderAction;
+use crate::ui::{HeaderAction, Tab};
 use crate::web::attendance_ui::{
     allow_action, format_school_datetime, mark_label, now_utc, private_no_store, school_today,
 };
@@ -59,6 +59,7 @@ struct AbsentPage {
     date_input: String,
     action: String,
     no_actions: Vec<HeaderAction>,
+    tabs: Vec<Tab>,
     back_href: String,
     items: Vec<AbsentRow>,
 }
@@ -155,6 +156,7 @@ async fn absent_list(
         date_input: date.to_string(),
         action: format!("{root}/attendance/absent"),
         no_actions: Vec::new(),
+        tabs: super::cover::daily_tabs(&req.actor, tr, "absent"),
         back_href: home_path(&req.actor),
         items,
     };

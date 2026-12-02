@@ -23,9 +23,9 @@ use crate::layout::Layout;
 use crate::page::Shell;
 use crate::render::SchoolFormat;
 use crate::schedule::{self, Row, Today};
-use crate::ui::HeaderAction;
+use crate::ui::{HeaderAction, Tab};
 use crate::web::office::sessions::{begin, office_root};
-use crate::web::students::common::{allow, chrome, home_path};
+use crate::web::students::common::{allow, chrome};
 use crate::web::{no_store, render};
 
 pub fn routes() -> Router<Config> {
@@ -47,6 +47,7 @@ struct TodayPage {
     title: String,
     no_actions: Vec<HeaderAction>,
     back_href: String,
+    ops_tabs: Vec<Tab>,
     date_label: String,
     banner: Option<String>,
     needs: Vec<Row>,
@@ -84,7 +85,8 @@ async fn today_page(auth: Auth, Extension(db): Extension<Db>, Query(query): Quer
         shell,
         title: tr.t("today-title"),
         no_actions: Vec::new(),
-        back_href: home_path(actor),
+        back_href: String::new(),
+        ops_tabs: super::daily_ops_tabs(actor, tr, "today"),
         date_label: fmt.date(date),
         banner: data.closure.as_ref().map(|(kind, label)| schedule::holiday_banner(tr, kind, label)),
         needs: rows_of(&data.needs_teacher, tr, &fmt, &root),

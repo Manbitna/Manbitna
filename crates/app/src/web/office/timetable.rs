@@ -45,7 +45,7 @@ use crate::timetable::{self as service, CreateForm, Editor, Failed, LoadError, P
 use crate::ui::{Detail as Fact, GridDay, GridSlot, GridTick, HeaderAction, Tab, WeekGrid, grid_hours};
 use crate::ui_forms::{Choice, DateCfg};
 use crate::web::office::staff::{FormView, Typed};
-use crate::web::students::common::{allow, chrome, date_cfg, home_path};
+use crate::web::students::common::{allow, chrome, date_cfg};
 use crate::web::{no_store, render, see_other};
 
 pub fn routes() -> Router<Config> {
@@ -300,7 +300,7 @@ async fn build_list(req: &Request<'_>, auth: &Auth, view: &View) -> Result<ListP
         shell,
         title: tr.t("timetable-title"),
         no_actions: Vec::new(),
-        back_href: home_path(actor),
+        back_href: String::new(),
         notice: view.notice.clone(),
         problem: view.problem.clone(),
         date_cfg: date_cfg(actor, tr),
@@ -502,7 +502,7 @@ fn grid_of(tr: Translator, fmt: &SchoolFormat, actor: &Actor, editor: &Editor, s
     let ticks = (from_hour..from_hour + hours)
         .map(|h| GridTick { label: fmt.digits(&format!("{h:02}:00")), classes: format!("wg-h{h} wg-m0") })
         .collect();
-    WeekGrid {
+    let mut grid = WeekGrid {
         label: tr.t("timetable-grid-label"),
         days,
         ticks,
@@ -513,7 +513,9 @@ fn grid_of(tr: Translator, fmt: &SchoolFormat, actor: &Actor, editor: &Editor, s
         moved_text: tr.t("timetable-grid-moved"),
         resized_text: tr.t("timetable-grid-resized"),
         digits: if actor.school.digit_system == "arab" { "arab" } else { "latn" },
-    }
+    };
+    grid.assign_lanes();
+    grid
 }
 
 pub struct SlotSheet {

@@ -23,18 +23,26 @@
       <span class="att-chip">{{ p.mark_label }}</span>
       {% if is_submitted %}
       <details>
-        <summary class="btn btn-secondary">{{ tr.t("register-correct-action") }}</summary>
-        <form method="post" action="{{ corr_url }}" class="stack">
+        <summary class="btn" data-variant="secondary">{{ tr.t("register-correct-action") }}</summary>
+        <form method="post" action="{{ corr_url }}" class="stack form-body">
           <input type="hidden" name="student_id" value="{{ p.student_id }}">
           <input type="hidden" name="from_mark" value="{{ p.mark }}">
-          <select class="input" name="to_mark" required>
+          <div class="field">
+          <label class="field-label" for="office-mark-{{ p.student_id }}">{{ tr.t("ui-col-status") }}</label>
+          <div class="field-wrap select-wrap">
+          <select class="field-input" id="office-mark-{{ p.student_id }}" name="to_mark" required>
             <option value="present">{{ lbl_present }}</option>
             <option value="absent">{{ lbl_absent }}</option>
             <option value="late">{{ lbl_late }}</option>
             <option value="excused">{{ lbl_excused }}</option>
           </select>
-          <input class="input" name="reason" type="text" minlength="3" maxlength="280" placeholder="{{ tr.t("register-correct-reason") }}" required>
-          <button class="btn btn-primary" type="submit">{{ tr.t("register-correct-save") }}</button>
+          <span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span>
+          </div></div>
+          <div class="field">
+            <label class="field-label" for="office-reason-{{ p.student_id }}">{{ tr.t("register-correct-reason") }}</label>
+            <div class="field-wrap"><input class="field-input" id="office-reason-{{ p.student_id }}" name="reason" type="text" minlength="3" maxlength="280" placeholder="{{ tr.t("register-correct-reason") }}" required></div>
+          </div>
+          <button class="btn" data-variant="primary" type="submit">{{ tr.t("register-correct-save") }}</button>
         </form>
       </details>
       {% endif %}

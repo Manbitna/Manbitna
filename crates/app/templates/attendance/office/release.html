@@ -4,27 +4,29 @@
 {% import "components/feedback.html" as fb %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", true) }}
+{{ nav::tabs(tr.t("daily-ops-nav-label"), tabs) }}
 {% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
 
 {% if items.is_empty() %}
 {{ fb::empty(tr.t("release-queue-empty"), "", "", "", "clipboard-check") }}
 {% else %}
-<ul class="att-list" data-testid="release-queue-list">
+<div class="table-responsive-wrap">
+<table class="table table-responsive" data-testid="release-queue-list">
+  <thead><tr><th scope="col">{{ tr.t("ui-col-group") }}</th><th scope="col">{{ tr.t("ui-col-date") }}</th><th scope="col">{{ tr.t("ui-col-time") }}</th><th scope="col">{{ tr.t("ui-col-details") }}</th><th scope="col">{{ tr.t("ui-col-actions") }}</th></tr></thead>
+  <tbody>
   {% for item in items %}
-  <li class="att-row" data-testid="release-queue-row">
-    <div class="att-row-main">
-      <strong>{{ item.group_label }}</strong>
-      <div class="att-meta">
-        <span>{{ item.date_label }}</span>
-        <span dir="ltr"><bdi>{{ item.time_label }}</bdi></span>
-        <span>{{ item.counts_line }}</span>
-      </div>
-    </div>
-    <form method="post" action="{{ item.release_href }}">
-      <button class="btn btn-primary" type="submit" data-testid="btn-release">{{ tr.t("release-action") }}</button>
-    </form>
-  </li>
+  <tr data-testid="release-queue-row">
+    <td><strong>{{ item.group_label }}</strong></td>
+    <td data-label="{{ tr.t("ui-col-date") }}">{{ item.date_label }}</td>
+    <td data-label="{{ tr.t("ui-col-time") }}"><bdi dir="ltr">{{ item.time_label }}</bdi></td>
+    <td>{{ item.counts_line }}</td>
+    <td><div class="td-actions"><form method="post" action="{{ item.release_href }}">
+      <button class="btn" data-variant="primary" data-size="small" type="submit" data-testid="btn-release">{{ tr.t("release-action") }}</button>
+    </form></div></td>
+  </tr>
   {% endfor %}
-</ul>
+  </tbody>
+</table>
+</div>
 {% endif %}
 {% endblock %}

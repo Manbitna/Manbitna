@@ -1,24 +1,29 @@
 {% extends "layouts/app.html" %}
 {% import "components/navigation.html" as nav %}
+{% import "components/choices.html" as choices %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back, tr.t("action-back")) }}
-<form method="post" action="{{ action }}" class="stack">
+{{ nav::tabs(tr.t("inbox-title"), tabs) }}
+<form method="post" action="{{ action }}" class="stack form-body">
   <input type="hidden" name="command" value="{{ command }}">
   {% for duty in duties %}
-  <div class="stack">
-    <label for="{{ duty.field }}">{{ duty.label }}</label>
-    <select name="{{ duty.field }}" id="{{ duty.field }}">
+  <div class="field">
+    <label class="field-label" for="{{ duty.field }}">{{ duty.label }}</label>
+    <div class="field-wrap select-wrap">
+    <select class="field-input" name="{{ duty.field }}" id="{{ duty.field }}">
       <option value="">{{ tr.t("inbox-default-assignment") }}</option>
       {% for option in duty.choices %}<option value="{{ option.value }}"{% if option.checked %} selected{% endif %}>{{ option.label }}</option>{% endfor %}
     </select>
+    <span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span>
+    </div>
   </div>
   {% endfor %}
-  <div class="stack">
-    <label for="student-ages">{{ tr.t("inbox-student-ages") }}</label>
-    <input id="student-ages" name="student_ages" dir="ltr" value="{{ student_ages }}" aria-describedby="student-ages-hint">
+  <div class="field">
+    <label class="field-label" for="student-ages">{{ tr.t("inbox-student-ages") }}</label>
+    <div class="field-wrap"><input class="field-input" id="student-ages" name="student_ages" dir="ltr" value="{{ student_ages }}" aria-describedby="student-ages-hint"></div>
     <p class="t-small" id="student-ages-hint">{{ tr.t("inbox-student-ages-hint") }}</p>
   </div>
-  <label><input name="sender_corrections" type="checkbox"{% if sender_corrections %} checked{% endif %}> {{ tr.t("inbox-author-corrections") }}</label>
-  <button class="btn btn-primary" type="submit">{{ tr.t("action-save") }}</button>
+  {% call choices::checkbox("sender_corrections", tr.t("inbox-author-corrections"), sender_corrections, false, false, "", "on") %}{% endcall %}
+  <div><button class="btn" data-variant="primary" type="submit">{{ tr.t("action-save") }}</button></div>
 </form>
 {% endblock %}

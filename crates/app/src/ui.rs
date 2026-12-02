@@ -94,6 +94,36 @@ pub struct Cell {
     pub text: String,
     /// IDs, phones, emails and amounts with Latin codes: a left-to-right isolate.
     pub ltr: bool,
+    /// Optional root-relative link URL (`""` when plain text).
+    pub href: String,
+    /// Optional secondary line shown beneath `text` in `t-small` (`""` when none).
+    pub sub: String,
+    /// Optional status chip kind (`present | absent | late | excused | unmarked | neutral`).
+    pub chip_kind: String,
+    /// Localized status chip label when `chip_kind` is non-empty.
+    pub chip_label: String,
+}
+
+impl Cell {
+    pub fn plain(text: impl Into<String>) -> Self {
+        Self { text: text.into(), ..Self::default() }
+    }
+
+    pub fn ltr_text(text: impl Into<String>) -> Self {
+        Self { text: text.into(), ltr: true, ..Self::default() }
+    }
+
+    pub fn link(text: impl Into<String>, href: impl Into<String>) -> Self {
+        Self { text: text.into(), href: href.into(), ..Self::default() }
+    }
+
+    pub fn link_sub(text: impl Into<String>, sub: impl Into<String>, href: impl Into<String>) -> Self {
+        Self { text: text.into(), sub: sub.into(), href: href.into(), ..Self::default() }
+    }
+
+    pub fn chip(kind: impl Into<String>, label: impl Into<String>) -> Self {
+        Self { chip_kind: kind.into(), chip_label: label.into(), ..Self::default() }
+    }
 }
 
 /// One row of the data table.
@@ -285,6 +315,86 @@ impl WeekGrid {
         let (len, h, m) = (end.saturating_sub(start), start / 60, (start % 60) / 5);
         format!("wg-h{h} wg-m{m} wg-lh{} wg-lm{}", (len / 60).min(15), (len % 60) / 5)
     }
+
+    /// Assigns non-overlapping horizontal lane classes (`wg-c{lanes}-{lane}`, `lanes` in `2..=4`)
+    /// to concurrent slots on each day so parallel classes sit side by side without inline styles.
+    pub fn assign_lanes(&mut self) {
+        for day in &mut self.days {
+            assign_day_lanes(&mut day.slots);
+        }
+    }
+}
+
+fn parse_hhmm(s: &str) -> Option<u32> {
+    let (h, m) = s.trim().split_once(':')?;
+    let h: u32 = h.parse().ok()?;
+    let m: u32 = m.parse().ok()?;
+    (h <= 24 && m < 60).then_some(h * 60 + m)
+}
+
+fn assign_day_lanes(slots: &mut [GridSlot]) {
+    if slots.len() < 2 {
+        return;
+    }
+    let mut items: Vec<(usize, u32, u32)> = slots
+        .iter()
+        .enumerate()
+        .map(|(idx, s)| {
+            let start = parse_hhmm(&s.start).unwrap_or(0);
+            let end = parse_hhmm(&s.end).unwrap_or(start + 5).max(start + 5);
+            (idx, start, end)
+        })
+        .collect();
+    items.sort_by_key(|&(idx, start, end)| (start, end, idx));
+
+    let mut cluster: Vec<(usize, u32, u32)> = Vec::new();
+    let mut cluster_end = 0u32;
+    let flush = |cluster: &[(usize, u32, u32)], slots: &mut [GridSlot]| {
+        if cluster.len() < 2 {
+            return;
+        }
+        let mut lane_ends: Vec<u32> = Vec::new();
+        let mut assigned: Vec<(usize, usize)> = Vec::with_capacity(cluster.len());
+        for &(idx, start, end) in cluster {
+            let lane = match lane_ends.iter().position(|&le| le <= start) {
+                Some(l) => {
+                    lane_ends[l] = end;
+                    l
+                }
+                None if lane_ends.len() < 4 => {
+                    let l = lane_ends.len();
+                    lane_ends.push(end);
+                    l
+                }
+                None => {
+                    // More than 4 simultaneous classes: reuse the earliest-finishing lane.
+                    let (l, _) = lane_ends.iter().enumerate().min_by_key(|&(_, &le)| le).unwrap_or((0, &0));
+                    lane_ends[l] = end.max(lane_ends[l]);
+                    l
+                }
+            };
+            assigned.push((idx, lane));
+        }
+        let lanes = lane_ends.len();
+        if lanes >= 2 {
+            for (idx, lane) in assigned {
+                let c = &mut slots[idx].classes;
+                let cleaned: Vec<&str> = c.split_whitespace().filter(|t| !t.starts_with("wg-c")).collect();
+                *c = format!("{} wg-c{lanes}-{lane}", cleaned.join(" ")).trim().to_string();
+            }
+        }
+    };
+
+    for item in items {
+        if !cluster.is_empty() && item.1 >= cluster_end {
+            flush(&cluster, slots);
+            cluster.clear();
+            cluster_end = 0;
+        }
+        cluster_end = cluster_end.max(item.2);
+        cluster.push(item);
+    }
+    flush(&cluster, slots);
 }
 
 /// The text shown in a count badge: the count, or `99+` above 99. Callers that need another
@@ -299,12 +409,39 @@ pub fn badge_text(count: u32) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::badge_text;
+    use super::{GridDay, GridSlot, WeekGrid, badge_text};
 
     #[test]
     fn badge_text_caps_at_99() {
         assert_eq!(badge_text(3), "3");
         assert_eq!(badge_text(99), "99");
         assert_eq!(badge_text(100), "99+");
+    }
+
+    #[test]
+    fn assign_lanes_splits_overlapping_slots_and_leaves_sequential_slots_full_width() {
+        let slot = |id: &str, start: &str, end: &str| GridSlot {
+            id: id.into(),
+            start: start.into(),
+            end: end.into(),
+            classes: "wg-h8 wg-m0 wg-lh1 wg-lm0".into(),
+            ..GridSlot::default()
+        };
+        let mut grid = WeekGrid {
+            days: vec![GridDay {
+                weekday: 0,
+                name: "الأحد".into(),
+                slots: vec![
+                    slot("a", "08:00", "09:00"),
+                    slot("b", "08:00", "09:00"),
+                    slot("c", "09:00", "10:00"),
+                ],
+            }],
+            ..WeekGrid::default()
+        };
+        grid.assign_lanes();
+        assert!(grid.days[0].slots[0].classes.contains("wg-c2-0"));
+        assert!(grid.days[0].slots[1].classes.contains("wg-c2-1"));
+        assert!(!grid.days[0].slots[2].classes.contains("wg-c"), "back-to-back 09:00 is not overlapping");
     }
 }

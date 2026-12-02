@@ -68,11 +68,94 @@ use app::mail::{
 use app::services::{
     LogoStore, MemoryRateLimiter, RateLimiter, Services, Settings, StoreError, StoredObject, Unlimited,
 };
+use axum::extract::Request;
+use axum::http::{HeaderMap, HeaderValue, header};
+use axum::middleware::Next;
+use axum::response::Response;
 use base64::Engine as _;
 use tower_http::services::ServeDir;
 
 /// Default listen address; `MANBITNA_PORT` overrides the port (parallel checkouts, tests).
 const DEFAULT_PORT: &str = "8787";
+
+fn plain_http_webkit(headers: &HeaderMap) -> bool {
+    headers.get("x-forwarded-proto").and_then(|v| v.to_str().ok()) != Some("https")
+        && headers.get(header::USER_AGENT).and_then(|v| v.to_str().ok()).is_some_and(|agent| {
+            agent.contains("AppleWebKit")
+                && !["Chrome", "Chromium", "Edg"].iter().any(|name| agent.contains(*name))
+        })
+}
+
+fn restore_session_cookie(headers: &mut HeaderMap, webkit: bool) {
+    let has_cookie = |name: &str| {
+        headers
+            .get_all(header::COOKIE)
+            .iter()
+            .filter_map(|value| value.to_str().ok())
+            .flat_map(|value| value.split(';'))
+            .any(|cookie| cookie.trim_start().starts_with(name))
+    };
+    if !webkit && (!has_cookie("mb_session=") || has_cookie("__Host-mb_session=")) {
+        return;
+    }
+    for (name, value) in headers.iter_mut() {
+        if name != header::COOKIE {
+            continue;
+        }
+        let Ok(raw) = value.to_str() else { continue };
+        let rewritten = raw
+            .split(';')
+            .map(|cookie| {
+                let trimmed = cookie.trim_start();
+                match trimmed.strip_prefix("mb_session=") {
+                    Some(token) => format!("{}__Host-mb_session={token}", &cookie[..cookie.len() - trimmed.len()]),
+                    None => cookie.to_string(),
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(";");
+        if rewritten != raw && let Ok(mut rewritten) = HeaderValue::from_str(&rewritten) {
+            rewritten.set_sensitive(value.is_sensitive());
+            *value = rewritten;
+        }
+    }
+}
+
+fn webkit_response_cookies(headers: &mut HeaderMap) {
+    for (name, value) in headers.iter_mut() {
+        if name != header::SET_COOKIE {
+            continue;
+        }
+        let Ok(raw) = value.to_str() else { continue };
+        let mut parts = raw.split(';');
+        let cookie = parts.next().unwrap_or_default();
+        let mut rewritten = match cookie.strip_prefix("__Host-mb_session=") {
+            Some(token) => format!("mb_session={token}"),
+            None => cookie.to_string(),
+        };
+        for attribute in parts {
+            if !attribute.trim().eq_ignore_ascii_case("secure") {
+                rewritten.push(';');
+                rewritten.push_str(attribute);
+            }
+        }
+        if rewritten != raw && let Ok(mut rewritten) = HeaderValue::from_str(&rewritten) {
+            rewritten.set_sensitive(value.is_sensitive());
+            *value = rewritten;
+        }
+    }
+}
+
+/// Safari rejects Secure and __Host- cookies on HTTP loopback; production cookies stay in the app.
+async fn local_webkit_cookies(mut request: Request, next: Next) -> Response {
+    let webkit = plain_http_webkit(request.headers());
+    restore_session_cookie(request.headers_mut(), webkit);
+    let mut response = next.run(request).await;
+    if webkit {
+        webkit_response_cookies(response.headers_mut());
+    }
+    response
+}
 
 /// Whether this run serves the demo school (`MANBITNA_DEMO=1`). Without the `demo` feature a request
 /// for it is an error rather than being ignored: a plain devserver must never pretend to be the demo.
@@ -648,7 +731,8 @@ async fn serve(root: &Path) -> Result<(), String> {
         .layer(axum::Extension(services))
         .layer(axum::Extension(asset_links))
         .layer(axum::Extension(timetable))
-        .layer(axum::Extension(events));
+        .layer(axum::Extension(events))
+        .layer(axum::middleware::from_fn(local_webkit_cookies));
     match db {
         Some(db) => router = router.layer(axum::Extension(db)),
         None => println!("devserver: DATABASE_URL_APP is not set; running without a database"),
@@ -693,5 +777,82 @@ async fn main() -> ExitCode {
             eprintln!("devserver: {e}");
             ExitCode::from(2)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_plain_http_webkit_needs_response_cookie_compatibility() {
+        let mut headers = HeaderMap::new();
+        assert!(!plain_http_webkit(&headers));
+        for agent in [
+            "Mozilla/5.0 AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15",
+            "Mozilla/5.0 AppleWebKit/605.1.15 Mobile/15E148",
+        ] {
+            headers.insert(header::USER_AGENT, HeaderValue::from_static(agent));
+            assert!(plain_http_webkit(&headers), "{agent}");
+            headers.insert("x-forwarded-proto", HeaderValue::from_static("https"));
+            assert!(!plain_http_webkit(&headers), "{agent}");
+            headers.remove("x-forwarded-proto");
+        }
+        for agent in [
+            "Mozilla/5.0 AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+            "Mozilla/5.0 AppleWebKit/537.36 Chromium/131.0.0.0",
+            "Mozilla/5.0 AppleWebKit/537.36 Edg/131.0.0.0",
+            "Mozilla/5.0 Firefox/132.0",
+        ] {
+            headers.insert(header::USER_AGENT, HeaderValue::from_static(agent));
+            assert!(!plain_http_webkit(&headers), "{agent}");
+        }
+    }
+
+    #[test]
+    fn local_session_names_are_restored_without_rewriting_cookie_values() {
+        let mut headers = HeaderMap::new();
+        headers.append(header::COOKIE, HeaderValue::from_static("other=mb_session=untouched"));
+        headers.append(header::COOKIE, HeaderValue::from_static("mb_demo=visit; mb_session=local"));
+        restore_session_cookie(&mut headers, false);
+        let cookies: Vec<_> = headers.get_all(header::COOKIE).iter().map(|value| value.to_str().unwrap()).collect();
+        assert_eq!(cookies, ["other=mb_session=untouched", "mb_demo=visit; __Host-mb_session=local"]);
+
+        headers.insert(header::COOKIE, HeaderValue::from_static("__Host-mb_session=native; mb_session=local"));
+        restore_session_cookie(&mut headers, false);
+        assert_eq!(headers[header::COOKIE], "__Host-mb_session=native; mb_session=local");
+
+        headers.insert(header::COOKIE, HeaderValue::from_static("__Host-mb_session=native; mb_demo=visit"));
+        restore_session_cookie(&mut headers, true);
+        assert_eq!(headers[header::COOKIE], "__Host-mb_session=native; mb_demo=visit");
+
+        headers.insert(header::COOKIE, HeaderValue::from_static("mb_session=webkit; mb_demo=visit"));
+        restore_session_cookie(&mut headers, true);
+        assert_eq!(headers[header::COOKIE], "__Host-mb_session=webkit; mb_demo=visit");
+    }
+
+    #[test]
+    fn webkit_keeps_every_cookie_and_attribute_except_the_secure_flag() {
+        let mut headers = HeaderMap::new();
+        for cookie in [
+            "__Host-mb_session=token; HttpOnly; Secure; SameSite=Lax; Path=/",
+            "mb_demo=visit; secure; HttpOnly; Path=/",
+            "mb_inbox_resume=resume; Path=/; sEcUrE; SameSite=Lax",
+            "__Host-mb_session=; Max-Age=0; Secure; Path=/",
+            "other=Secure; Securely=kept; Path=/",
+        ] {
+            headers.append(header::SET_COOKIE, HeaderValue::from_static(cookie));
+        }
+        headers.insert("x-cookie-note", HeaderValue::from_static("; Secure"));
+        webkit_response_cookies(&mut headers);
+        let cookies: Vec<_> = headers.get_all(header::SET_COOKIE).iter().map(|value| value.to_str().unwrap()).collect();
+        assert_eq!(cookies, [
+            "mb_session=token; HttpOnly; SameSite=Lax; Path=/",
+            "mb_demo=visit; HttpOnly; Path=/",
+            "mb_inbox_resume=resume; Path=/; SameSite=Lax",
+            "mb_session=; Max-Age=0; Path=/",
+            "other=Secure; Securely=kept; Path=/",
+        ]);
+        assert_eq!(headers["x-cookie-note"], "; Secure");
     }
 }

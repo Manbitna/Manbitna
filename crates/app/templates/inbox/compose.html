@@ -1,5 +1,6 @@
 {% extends "layouts/app.html" %}
 {% import "components/navigation.html" as nav %}
+{% import "components/choices.html" as choices %}
 {% block page_head %}<script src="/js/inbox-draft.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back, tr.t("action-back")) }}
@@ -11,53 +12,66 @@
   {% if !p.classes.is_empty() %}
   <ul>{% for label in p.classes %}<li><bdi>{{ label }}</bdi></li>{% endfor %}</ul>
   {% endif %}
-  <form method="post" action="{{ action }}/publish" data-inbox-publish>
+  <form method="post" action="{{ action }}/publish" class="form-body" data-inbox-publish>
     <input type="hidden" name="command" value="{{ publish_key }}">
     <input type="hidden" name="revision" value="{{ p.revision }}">
     <input type="hidden" name="digest" value="{{ p.digest }}">
-    <button class="btn btn-primary" type="submit">{{ tr.t("inbox-publish") }}</button>
+    <button class="btn" data-variant="primary" type="submit">{{ tr.t("inbox-publish") }}</button>
   </form>
 </section>
 {% endif %}
-<form class="stack" method="post" action="{{ action }}" data-inbox-draft="{{ draft.id }}"
+<form class="stack form-body" method="post" action="{{ action }}" data-inbox-draft="{{ draft.id }}"
       data-key="{{ recovery_key }}" data-saved="{{ tr.t("inbox-saved") }}"
       data-pending="{{ tr.t("inbox-pending") }}" data-conflict="{{ tr.t("problem-inbox-revision") }}">
   <input type="hidden" name="command" value="{{ command }}">
   <input type="hidden" name="revision" value="{{ draft.revision }}">
-  <div class="stack">
-    <label for="inbox-body">{{ tr.t("inbox-body") }}</label>
-    <textarea id="inbox-body" name="body" dir="auto" rows="6">{{ draft.content.body }}</textarea>
+  <div class="field">
+    <label class="field-label" for="inbox-body">{{ tr.t("inbox-body") }}</label>
+    <div class="field-wrap"><textarea class="field-input" id="inbox-body" name="body" dir="auto" rows="6">{{ draft.content.body }}</textarea></div>
   </div>
-  <div class="stack">
-    <label for="inbox-mode">{{ tr.t("inbox-audience") }}</label>
-    <select id="inbox-mode" name="mode">
+  <div class="field">
+    <label class="field-label" for="inbox-mode">{{ tr.t("inbox-audience") }}</label>
+    <div class="field-wrap select-wrap">
+    <select class="field-input" id="inbox-mode" name="mode">
       {% for option in modes %}<option value="{{ option.value }}"{% if option.checked %} selected{% endif %}>{{ option.label }}</option>{% endfor %}
     </select>
+    <span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span>
+    </div>
   </div>
   <fieldset class="stack">
-    <legend>{{ tr.t("inbox-groups") }}</legend>
-    {% for g in groups %}<label><input type="checkbox" name="group" value="{{ g.value }}"{% if g.checked %} checked{% endif %}> <bdi>{{ g.label }}</bdi></label>{% endfor %}
-    <label for="inbox-group-recipients">{{ tr.t("inbox-group-recipients") }}</label>
-    <select id="inbox-group-recipients" name="group_recipients">
+    <legend class="field-label">{{ tr.t("inbox-groups") }}</legend>
+    {% for g in groups %}
+    <label class="check"><input class="check-input" type="checkbox" name="group" value="{{ g.value }}"{% if g.checked %} checked{% endif %}><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-check"/></svg><svg class="icon icon-sm"><use href="#i-minus"/></svg></span><span class="check-label"><bdi>{{ g.label }}</bdi></span></label>
+    {% endfor %}
+    <div class="field">
+    <label class="field-label" for="inbox-group-recipients">{{ tr.t("inbox-group-recipients") }}</label>
+    <div class="field-wrap select-wrap">
+    <select class="field-input" id="inbox-group-recipients" name="group_recipients">
       {% for option in recipient_types %}<option value="{{ option.value }}"{% if option.checked %} selected{% endif %}>{{ option.label }}</option>{% endfor %}
     </select>
+    <span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span>
+    </div></div>
   </fieldset>
   {% if !staff.is_empty() %}
   <fieldset class="stack">
-    <legend>{{ tr.t("inbox-selected-staff") }}</legend>
-    {% for s in staff %}<label><input type="checkbox" name="staff" value="{{ s.value }}"{% if s.checked %} checked{% endif %}> <bdi>{{ s.label }}</bdi></label>{% endfor %}
+    <legend class="field-label">{{ tr.t("inbox-selected-staff") }}</legend>
+    {% for s in staff %}
+    <label class="check"><input class="check-input" type="checkbox" name="staff" value="{{ s.value }}"{% if s.checked %} checked{% endif %}><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-check"/></svg><svg class="icon icon-sm"><use href="#i-minus"/></svg></span><span class="check-label"><bdi>{{ s.label }}</bdi></span></label>
+    {% endfor %}
   </fieldset>
   {% endif %}
   <fieldset class="stack">
-    <legend>{{ tr.t("inbox-display-options") }}</legend>
-    <label><input type="checkbox" name="important"{% if draft.content.flags.important %} checked{% endif %}> {{ tr.t("inbox-important") }}</label>
-    <label><input type="checkbox" name="request_acknowledgement"{% if draft.content.flags.request_acknowledgement %} checked{% endif %}> {{ tr.t("inbox-request-ack") }}</label>
-    <label for="inbox-pin">{{ tr.t("inbox-pin-until") }}</label>
-    <input type="date" id="inbox-pin" name="pin_until" value="{{ pin_until }}">
+    <legend class="field-label">{{ tr.t("inbox-display-options") }}</legend>
+    {% call choices::checkbox("important", tr.t("inbox-important"), draft.content.flags.important, false, false, "", "on") %}{% endcall %}
+    {% call choices::checkbox("request_acknowledgement", tr.t("inbox-request-ack"), draft.content.flags.request_acknowledgement, false, false, "", "on") %}{% endcall %}
+    <div class="field">
+      <label class="field-label" for="inbox-pin">{{ tr.t("inbox-pin-until") }}</label>
+      <div class="field-wrap"><input class="field-input" type="date" id="inbox-pin" name="pin_until" value="{{ pin_until }}"></div>
+    </div>
   </fieldset>
   <div class="cluster">
-    <button class="btn btn-ghost" type="submit" name="intent" value="save">{{ tr.t("inbox-save") }}</button>
-    <button class="btn btn-primary" type="submit" name="intent" value="preview">{{ tr.t("inbox-preview") }}</button>
+    <button class="btn" data-variant="secondary" type="submit" name="intent" value="save">{{ tr.t("inbox-save") }}</button>
+    <button class="btn" data-variant="primary" type="submit" name="intent" value="preview">{{ tr.t("inbox-preview") }}</button>
   </div>
   <p role="status" class="t-small" data-inbox-draft-status></p>
 </form>

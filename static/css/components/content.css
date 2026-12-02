@@ -90,7 +90,7 @@
   color: var(--mb-fg2);
   border-radius: var(--mb-radius-pill);
   font-size: var(--mb-body-size);
-  line-height: 1;
+  line-height: 1.2;
   font-weight: 500;
 }
 
@@ -282,6 +282,10 @@ a.row-main:active,
   border-radius: var(--mb-radius-panel);
 }
 
+.table-wrap[data-full="true"] {
+  max-block-size: none;
+}
+
 .table-list {
   display: block;
 }
@@ -321,9 +325,88 @@ a.row-main:active,
 }
 
 .table td {
-  block-size: var(--mb-target);
+  min-block-size: var(--mb-target);
+  padding-block: var(--mb-space-2);
   padding-inline: var(--mb-space-3);
   border-block-end: var(--mb-hair) solid var(--mb-line);
+  vertical-align: middle;
+}
+
+.cell-link {
+  font-weight: var(--mb-body-strong-weight);
+}
+
+.cell-sub {
+  display: block;
+  margin-block-start: 2px;
+  color: var(--mb-fg2);
+  font-size: var(--mb-small-size);
+  line-height: var(--mb-small-line);
+}
+
+.td-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--mb-space-2);
+}
+
+.table-responsive-wrap {
+  overflow: auto;
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-panel);
+  background-color: var(--mb-bg);
+}
+
+@media (max-width: 599px) {
+  .table-responsive,
+  .table-responsive tbody,
+  .table-responsive tr,
+  .table-responsive td {
+    display: block;
+    inline-size: 100%;
+  }
+
+  .table-responsive thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .table-responsive tbody tr {
+    padding-block: var(--mb-space-3);
+    padding-inline: var(--mb-space-4);
+    border-block-end: var(--mb-hair) solid var(--mb-line);
+  }
+
+  .table-responsive tbody tr:last-child {
+    border-block-end: 0;
+  }
+
+  .table-responsive td {
+    min-block-size: 0;
+    padding-block: 2px;
+    padding-inline: 0;
+    border-block-end: 0;
+  }
+
+  .table-responsive td.is-num {
+    text-align: start;
+  }
+
+  .table-responsive td[data-label]::before {
+    content: attr(data-label) ": ";
+    color: var(--mb-fg2);
+    font-size: var(--mb-small-size);
+  }
+
+  .table-responsive .td-actions {
+    justify-content: flex-start;
+    margin-block-start: var(--mb-space-2);
+  }
 }
 
 .table tbody tr:last-child td {

@@ -8,10 +8,42 @@
   min-block-size: 100dvh;
 }
 
+.app-rail {
+  display: contents;
+}
+
 @media (min-width: 600px) {
-  .app-shell {
+  .app-shell:has(.side-nav) {
     display: grid;
     grid-template-columns: var(--mb-sidenav) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .app-shell:has(.side-nav) > .app-rail {
+    position: sticky;
+    inset-block-start: 0;
+    display: flex;
+    flex-direction: column;
+    inline-size: var(--mb-sidenav);
+    block-size: 100dvh;
+    background-color: var(--mb-surface);
+    border-inline-end: var(--mb-hair) solid var(--mb-line);
+  }
+
+  .app-shell:has(.side-nav) .app-rail > .school-header {
+    flex: none;
+    padding-block: var(--mb-space-3);
+    padding-inline: var(--mb-space-4);
+    background-color: transparent;
+  }
+
+  .app-shell:has(.side-nav) .app-rail > .side-nav {
+    position: static;
+    flex: 1;
+    min-block-size: 0;
+    block-size: auto;
+    overflow: hidden auto;
+    border-inline-end: 0;
   }
 }
 

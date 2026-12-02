@@ -63,6 +63,7 @@
   /* Percentage width makes a select a compressible control: its minimum width no longer depends on
      the widest option's text, so the header fits a 206 px view whatever the platform's fonts. */
   .ref-switches select {
+    appearance: none;
     inline-size: 100%;
     min-block-size: var(--mb-control);
     padding-inline: var(--mb-space-3);
@@ -70,6 +71,14 @@
     color: var(--mb-fg);
     border: var(--mb-hair) solid var(--mb-stone);
     border-radius: var(--mb-radius-control);
+    font: inherit;
+  }
+
+  .ref-page code {
+    direction: ltr;
+    unicode-bidi: isolate;
+    font-family: var(--mb-font-mono);
+    font-size: var(--mb-mono-size);
   }
 
   .ref-button {

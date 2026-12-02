@@ -4,16 +4,16 @@
    the rows 250 ms after typing stops (`hx-trigger="input changed delay:250ms"`; the apply button stays
    visible, so the form is complete whether or not htmx is there, and static/js/ui.js submits a
    changed filter when htmx is not). The status filter
-   is a segmented control (#13); the attention filter is for the office. Rows are list rows (#22)
-   at every width, with the empty state (#37). Components #7 search, #8 select, #13 segmented, #21
+   is a segmented control (#13); the attention filter is for the office. Desktop rows are tabular,
+   with list rows (#22) on phones and the empty state (#37). Components #7 search, #8 select, #13 segmented, #21
    page header, #22 list row, #24 status chip, #37 empty state. #}
 {% import "components/inputs.html" as inputs %}
 {% import "components/actions.html" as actions %}
 {% import "components/choices.html" as choices %}
 {% import "components/navigation.html" as nav %}
 {% block page %}
-{{ nav::page_header(title, actions, back_href, tr.t("action-back")) }}
-<form method="get" action="{{ action }}" class="stack directory-form" role="search" data-filter-form
+{{ nav::page_header(title, actions, "", tr.t("action-back")) }}
+<form method="get" action="{{ action }}" class="filter-bar directory-form" role="search" data-filter-form
       hx-get="{{ action }}" hx-trigger="input changed delay:250ms, search, change" hx-sync="this:replace"
       hx-target="#student-list" hx-push-url="true" hx-indicator=".search">
   {{ inputs::search("q", search_label, "", "", q, tr.t("action-close")) }}

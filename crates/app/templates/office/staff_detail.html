@@ -24,7 +24,7 @@
   {% if manage %}
   <details class="sched-edit"{% if !change.e("title").is_empty() || !change.e("kind").is_empty() %} open{% endif %}>
     <summary class="t-small">{{ tr.t("staff-change") }}</summary>
-    <form method="post" action="{{ change.action }}" class="stack" novalidate>
+    <form method="post" action="{{ change.action }}" class="stack form-body" novalidate>
       {% call inputs::field(change.name("title"), tr.t("staff-title-label"), "text", change.v("title"), "", change.e("title")) %}{% endcall %}
       {% call inputs::select(change.name("kind"), tr.t("staff-kind-label"), kinds, change.v("kind"), "", change.e("kind"), true) %}{% endcall %}
       {% call actions::button(tr.t("action-save"), "primary", "submit") %}{% endcall %}
@@ -33,7 +33,7 @@
   {% if !ended %}
   {{ fb::dialog_open("end-dialog", tr.t("staff-end")) }}
   <dialog class="dialog" id="end-dialog" aria-labelledby="end-dialog-title" aria-describedby="end-dialog-body"{% if !end.e("ends_on").is_empty() || !end.e("reason").is_empty() %} open{% endif %}>
-    <form class="dialog-form" method="post" action="{{ end.action }}" novalidate>
+    <form class="dialog-form form-body" method="post" action="{{ end.action }}" novalidate>
       <h2 class="dialog-title t-title" id="end-dialog-title">{{ tr.t("staff-end-title") }}</h2>
       <p class="dialog-body t-body" id="end-dialog-body">{{ tr.t("staff-end-body") }}</p>
       {% call dates::date(end.name("ends_on"), tr.t("staff-end-date"), date_cfg, end.v("ends_on"), false, "", "", end.e("ends_on"), true) %}{% endcall %}
@@ -65,7 +65,7 @@
   <h2 class="t-heading" id="availability-h">{{ tr.t("staff-availability") }}</h2>
   <p class="t-small">{{ tr.t("staff-availability-help") }}</p>
   {% if manage %}
-  <form method="post" action="{{ availability_action }}" class="stack" novalidate>
+  <form method="post" action="{{ availability_action }}" class="stack form-body" novalidate>
     {% if !availability_error.is_empty() %}{% call inputs::field_message("availability-error", "error", availability_error) %}{% endcall %}{% endif %}
     <ul class="sched-rows">
       {% for w in windows %}
@@ -94,7 +94,7 @@
   <p class="t-body">{{ tr.t("staff-contact-none") }}</p>
   {% endif %}
   {% if let Some(cf) = contact_form %}
-  <form method="post" action="{{ cf.form.action }}" class="stack" novalidate>
+  <form method="post" action="{{ cf.form.action }}" class="stack form-body" novalidate>
     {% call inputs::field(cf.form.name("phone"), tr.t("staff-contact-field"), "ltr", cf.form.v("phone"), tr.t("staff-contact-help"), cf.form.e("phone"), true, false, false, "", "tel", "off") %}{% endcall %}
     {% if cf.asks_reason %}{% call inputs::field(cf.form.name("reason"), tr.t("staff-contact-reason"), "text", cf.form.v("reason"), "", cf.form.e("reason")) %}{% endcall %}{% endif %}
     {% call actions::button(tr.t("staff-contact-save"), "primary", "submit") %}{% endcall %}

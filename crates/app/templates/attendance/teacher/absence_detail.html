@@ -12,7 +12,7 @@
     <div class="att-row-main">
       <div class="att-meta">
         <span dir="ltr"><bdi>{{ starts_label }}</bdi></span>
-        <span>—</span>
+        <span aria-hidden="true">·</span>
         <span dir="ltr"><bdi>{{ ends_label }}</bdi></span>
       </div>
       {% if !reason.is_empty() %}<p class="t-body">{{ reason }}</p>{% endif %}
@@ -27,34 +27,34 @@
 {% if can_edit %}
 <section class="stack" aria-labelledby="edit-h">
   <h2 class="t-heading" id="edit-h">{{ tr.t("absence-action-save") }}</h2>
-  <form method="post" action="{{ edit_action }}" class="stack" novalidate>
+  <form method="post" action="{{ edit_action }}" class="stack form-body" novalidate>
     <div class="att-form-grid">
       <div class="field">
         <label class="field-label" for="starts_at">{{ tr.t("absence-field-starts") }}</label>
-        <input class="input" dir="ltr" id="starts_at" name="starts_at" type="datetime-local" value="{{ starts_input }}" required>
+        <div class="field-wrap"><input class="field-input" dir="ltr" id="starts_at" name="starts_at" type="datetime-local" value="{{ starts_input }}" required></div>
       </div>
       <div class="field">
         <label class="field-label" for="ends_at">{{ tr.t("absence-field-ends") }}</label>
-        <input class="input" dir="ltr" id="ends_at" name="ends_at" type="datetime-local" value="{{ ends_input }}" required>
+        <div class="field-wrap"><input class="field-input" dir="ltr" id="ends_at" name="ends_at" type="datetime-local" value="{{ ends_input }}" required></div>
       </div>
     </div>
     <div class="field">
       <label class="field-label" for="reason">{{ tr.t("absence-field-reason") }}</label>
-      <input class="input" id="reason" name="reason" type="text" maxlength="280" value="{{ reason }}">
+      <div class="field-wrap"><input class="field-input" id="reason" name="reason" type="text" maxlength="280" value="{{ reason }}"></div>
       <p class="t-small">{{ tr.t("absence-reason-hint") }}</p>
     </div>
-    <div><button class="btn btn-secondary" type="submit">{{ tr.t("absence-action-save") }}</button></div>
+    <div><button class="btn" data-variant="secondary" type="submit">{{ tr.t("absence-action-save") }}</button></div>
   </form>
 </section>
 
 <section class="stack" aria-labelledby="withdraw-h">
   <h2 class="t-heading" id="withdraw-h">{{ tr.t("absence-action-withdraw") }}</h2>
-  <form method="post" action="{{ withdraw_action }}" class="stack" novalidate>
+  <form method="post" action="{{ withdraw_action }}" class="stack form-body" novalidate>
     <div class="field">
       <label class="field-label" for="withdraw_reason">{{ tr.t("absence-field-withdraw-reason") }}</label>
-      <input class="input" id="withdraw_reason" name="reason" type="text" minlength="3" maxlength="280" required>
+      <div class="field-wrap"><input class="field-input" id="withdraw_reason" name="reason" type="text" minlength="3" maxlength="280" required></div>
     </div>
-    <div><button class="btn btn-danger" type="submit">{{ tr.t("absence-action-withdraw") }}</button></div>
+    <div><button class="btn" data-variant="danger" type="submit">{{ tr.t("absence-action-withdraw") }}</button></div>
   </form>
 </section>
 {% endif %}

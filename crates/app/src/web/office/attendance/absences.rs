@@ -11,6 +11,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Extension, Router};
+use chrono::NaiveDate;
 use db::absences::{self, AbsenceRow, AffectedSession, AmendAbsence, ListFilter, NewAbsence, Refusal};
 use domain::absence::{AbsenceError, AbsenceStatus};
 use domain::{Action, Resource, Role};
@@ -24,7 +25,7 @@ use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
 use crate::page::Shell;
 use crate::render::SchoolFormat;
-use crate::ui::HeaderAction;
+use crate::ui::{HeaderAction, Tab};
 use crate::web::attendance_ui::{
     absence_status_chip, allow_action, desk_state_chip, format_datetime_local,
     format_school_datetime, now_utc, parse_school_datetime, private_no_store, school_today,
@@ -219,6 +220,10 @@ struct ListPage {
     shell: Shell,
     title: String,
     header_actions: Vec<HeaderAction>,
+    tabs: Vec<Tab>,
+    action: String,
+    from_input: String,
+    to_input: String,
     back_href: String,
     notice: Option<String>,
     rows: Vec<ListRow>,
@@ -341,7 +346,9 @@ async fn list(
     let tr = crate::page::translator_for_actor(&req.actor);
     let title = tr.t("absence-office-title");
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
-    let (items, _) = absences::list(&req.tx, &ListFilter { limit: 100, ..Default::default() })
+    let from = query.get("from").and_then(|v| NaiveDate::parse_from_str(v, "%Y-%m-%d").ok());
+    let to = query.get("to").and_then(|v| NaiveDate::parse_from_str(v, "%Y-%m-%d").ok());
+    let (items, _) = absences::list(&req.tx, &ListFilter { from, to, limit: 100, ..Default::default() })
         .await
         .map_err(|e| auth.internal(e))?;
     let base = base_for(&req.actor);
@@ -369,6 +376,10 @@ async fn list(
         shell,
         title,
         header_actions,
+        tabs: super::cover::daily_tabs(&req.actor, tr, "absences"),
+        action: base,
+        from_input: from.map(|v| v.to_string()).unwrap_or_default(),
+        to_input: to.map(|v| v.to_string()).unwrap_or_default(),
         back_href: home_path(&req.actor),
         notice,
         rows,
@@ -494,6 +505,7 @@ async fn create(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn render_detail(
     req: &db::context::Request<'_>,
     auth: &Auth,

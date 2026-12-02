@@ -45,7 +45,7 @@ use crate::render::SchoolFormat;
 use crate::ui::{Detail as Fact, HeaderAction};
 use crate::ui_forms::{Choice, DateCfg};
 use crate::web::office::staff::{FormView, Typed};
-use crate::web::students::common::{allow, chrome, date_cfg, home_path, record_path};
+use crate::web::students::common::{allow, chrome, date_cfg, record_path};
 use crate::web::{no_store, render, see_other};
 
 pub fn routes() -> Router<Config> {
@@ -281,7 +281,7 @@ async fn build_list(req: &Request<'_>, auth: &Auth, query: &HashMap<String, Stri
         shell,
         title: tr.t("groups-title"),
         no_actions: Vec::new(),
-        back_href: home_path(actor),
+        back_href: String::new(),
         notice: view.notice.clone(),
         problem: view.problem.clone(),
         search_action: groups_path(actor),
@@ -345,6 +345,7 @@ pub struct RosterRowView {
     /// Where the transfer form for this student opens (office only).
     pub transfer_href: String,
     pub student_href: String,
+    pub membership: Option<HistoryView>,
 }
 
 #[derive(Template)]
@@ -354,6 +355,7 @@ struct RosterFragment {
     tr: Translator,
     roster: RosterView,
     manage: bool,
+    date_cfg: DateCfg,
 }
 
 pub struct TeacherView {
@@ -365,6 +367,7 @@ pub struct TeacherView {
 pub struct HistoryView {
     pub student: String,
     pub text: String,
+    pub period: String,
     pub reason: String,
     pub transfer_note: bool,
     pub override_reason: String,
@@ -403,10 +406,19 @@ struct GroupPage {
     more_note: String,
     over: Option<String>,
     history: Vec<HistoryView>,
+    history_open: bool,
 }
 
-fn roster_view(tr: Translator, fmt: &SchoolFormat, actor: &Actor, group: Uuid, d: &groups::Detail) -> RosterView {
+/// A membership already represented by the chosen-date roster is not listed again in history.
+fn roster_only(e: &EnrolmentRow, d: &groups::Detail) -> bool {
+    e.starts_on <= d.on
+        && e.ends_on.is_none_or(|end| end > d.on)
+        && d.roster.iter().any(|r| r.student_id == e.student_id)
+}
+
+fn roster_view(tr: Translator, fmt: &SchoolFormat, actor: &Actor, group: Uuid, d: &groups::Detail, typed: Option<&Typed>) -> RosterView {
     let base = office_root(actor);
+    let manage = may(actor, Action::ManageEnrolments);
     RosterView {
         on_text: fmt.date(d.on),
         count: tr.t_args("groups-roster-count", &Args::new().num("count", d.roster.len() as i64).str("date", fmt.date(d.on))),
@@ -417,6 +429,8 @@ fn roster_view(tr: Translator, fmt: &SchoolFormat, actor: &Actor, group: Uuid, d
                 name: r.name.clone(),
                 transfer_href: format!("{base}/enrolments/transfer?student={}&from={group}", r.student_id),
                 student_href: format!("{base}/students/{}/groups", r.student_id),
+                membership: d.history.iter().find(|e| e.student_id == r.student_id && roster_only(e, d))
+                    .map(|e| history_view(tr, fmt, actor, e, d.today, manage, typed)),
             })
             .collect(),
     }
@@ -470,11 +484,13 @@ async fn build_group(req: &Request<'_>, auth: &Auth, id: Uuid, on: Option<NaiveD
     let mut staff_choices = vec![Choice::new("", tr.t("groups-choose"))];
     staff_choices.extend(staff.iter().map(|s| Choice::new(s.id.to_string(), s.name())));
 
-    let history = d
+    let history: Vec<HistoryView> = d
         .history
         .iter()
+        .filter(|e| !roster_only(e, &d))
         .map(|e| history_view(tr, &fmt, actor, e, d.today, manage, typed))
         .collect();
+    let history_open = d.on != d.today || !history.is_empty();
 
     // The student picker: a plain GET search, results as the options of the select.
     let add = FormView::new(
@@ -540,7 +556,7 @@ async fn build_group(req: &Request<'_>, auth: &Auth, id: Uuid, on: Option<NaiveD
         staff_choices,
         roster_action: me,
         on: d.on.to_string(),
-        roster: roster_view(tr, &fmt, actor, id, &d),
+        roster: roster_view(tr, &fmt, actor, id, &d, typed),
         add,
         picker_action: group_path(actor, id),
         pq: pq.to_string(),
@@ -548,6 +564,7 @@ async fn build_group(req: &Request<'_>, auth: &Auth, id: Uuid, on: Option<NaiveD
         more_note: if more { tr.t("person-pick-more") } else { String::new() },
         over,
         history,
+        history_open,
     })
 }
 
@@ -557,6 +574,7 @@ fn history_view(tr: Translator, fmt: &SchoolFormat, actor: &Actor, e: &Enrolment
     HistoryView {
         student: e.student_name.clone(),
         text: dates_text(tr, fmt, "groups-membership-open", "groups-membership-range", &e.student_name, e.starts_on, e.ends_on),
+        period: dates_text(tr, fmt, "staff-dates-open", "staff-dates-range", "", e.starts_on, e.ends_on),
         reason: e.ended_reason.clone().filter(|_| e.ends_on.is_some()).unwrap_or_default(),
         transfer_note: e.transferred_from_id.is_some(),
         override_reason: e.capacity_override_reason.clone().unwrap_or_default(),
@@ -591,7 +609,12 @@ async fn detail(
         // The roster alone, for the date asked.
         let d = groups::load(&req, id, on).await.map_err(|e| load_problem(e, &auth))?;
         let fmt = SchoolFormat::new(&req.actor.school, tr);
-        let page = RosterFragment { tr, roster: roster_view(tr, &fmt, &req.actor, id, &d), manage: may(&req.actor, Action::ManageEnrolments) };
+        let page = RosterFragment {
+            tr,
+            roster: roster_view(tr, &fmt, &req.actor, id, &d, None),
+            manage: may(&req.actor, Action::ManageEnrolments),
+            date_cfg: date_cfg(&req.actor, tr),
+        };
         return Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?));
     }
     let view = View { notice: notice_text(tr, &query), ..View::default() };

@@ -40,9 +40,9 @@
   </ul>
 </section>
 
-<section class="stack" aria-labelledby="grant-add-h">
+<section class="stack form-body" aria-labelledby="grant-add-h">
   <h2 class="t-heading" id="grant-add-h">{{ form_title }}</h2>
-  <form method="post" action="{{ form_action }}" class="stack" novalidate>
+  <form method="post" action="{{ form_action }}" class="stack form-body" novalidate>
     {% call inputs::select("membership_id", holder_label, form.holders, form.membership_id, "", form.errors.membership_id, true) %}{% endcall %}
     {% call inputs::select("permission", permission_label, form.permissions, form.permission, "", form.errors.permission, true) %}{% endcall %}
     {% call inputs::field("reason", reason_label, "text", form.reason, "", form.errors.reason, true) %}{% endcall %}

@@ -28,19 +28,21 @@
   <section class="stack" aria-labelledby="samples-h" data-testid="import-samples">
     <h2 class="t-heading" id="samples-h">{{ samples.title }}</h2>
     <p class="t-body">{{ samples.intro }}</p>
-    <form method="post" action="{{ samples.action }}" class="stack">
+    <form method="post" action="{{ samples.action }}">
+      <div class="cluster">
       {% for c in samples.choices %}<button type="submit" class="btn" data-variant="primary" name="sample" value="{{ c.0 }}" data-testid="import-sample-{{ c.0 }}"><span class="btn-label">{{ c.1 }}</span></button>{% endfor %}
+      </div>
     </form>
   </section>
   {% endif %}
-  <section class="stack" aria-labelledby="file-h">
-    <h2 class="t-heading" id="file-h">{{ tr.t("import-file-label") }}</h2>
+  <section class="stack form-body" aria-labelledby="file-h">
+    <h2 class="t-heading" id="file-h">{{ tr.t("import-file-choose") }}</h2>
     {% if !with_phone %}{{ fb::banner("info", tr.t("import-phone-ignored")) }}{% endif %}
     {% call inputs::file_picker("import-file", tr.t("import-file-label"), ".csv,.xlsx", tr.t("import-file-choose"), tr.t("import-file-empty"), max_rows_help, 5242880, type_error, size_error, "", false, false, "", "", text.digits) %}{% endcall %}
     <p class="fmsg" data-kind="error" role="alert" data-import-error hidden></p>
   </section>
 
-  <section class="stack" aria-labelledby="mapping-h" data-import-mapping hidden>
+  <section class="stack form-body" aria-labelledby="mapping-h" data-import-mapping hidden>
     <h2 class="t-heading" id="mapping-h">{{ tr.t("import-mapping-title") }}</h2>
     <p class="t-small">{{ tr.t("import-mapping-hint") }}</p>
     <p class="t-small" role="status" data-import-status></p>

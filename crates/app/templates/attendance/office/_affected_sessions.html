@@ -19,7 +19,7 @@
       <div class="att-row-actions">
         <span class="att-chip {{ s.chip_class }}" data-testid="session-state-chip">{{ s.state_label }}</span>
         {% if !s.decide_href.is_empty() %}
-        <a class="btn btn-secondary" href="{{ s.decide_href }}">{{ tr.t("absence-action-decide") }}</a>
+        <a class="btn" data-variant="secondary" href="{{ s.decide_href }}">{{ tr.t("absence-action-decide") }}</a>
         {% endif %}
       </div>
     </li>

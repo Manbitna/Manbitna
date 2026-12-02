@@ -12,19 +12,21 @@
 {{ nav::page_header(title, no_actions) }}
 
 <section class="stack" aria-label="{{ title }}">
-  <form method="get" action="{{ action_path }}" class="stack" data-testid="audit-filters" novalidate>
+  <form method="get" action="{{ action_path }}" class="filter-bar" data-testid="audit-filters" novalidate>
     {% call inputs::select("person_id", person_label, people, person) %}{% endcall %}
     {% call inputs::select("action", action_label, actions, action) %}{% endcall %}
     {% call dates::date("from", from_label, date_cfg, from, false, "", "", from_error) %}{% endcall %}
     {% call dates::date("to", to_label, date_cfg, to, false, "", "", to_error) %}{% endcall %}
-    {% call actions::button(filter_label, "primary", "submit") %}{% endcall %}
-    <a class="btn" data-variant="quiet" href="{{ clear_href }}">{{ clear_label }}</a>
+    <div class="cluster">
+      {% call actions::button(filter_label, "primary", "submit") %}{% endcall %}
+      <a class="btn" data-variant="quiet" href="{{ clear_href }}">{{ clear_label }}</a>
+    </div>
   </form>
 </section>
 
 <section class="stack" aria-labelledby="audit-h" data-testid="audit-rows">
   <h2 class="t-heading visually-hidden" id="audit-h">{{ title }}</h2>
-  {{ content::table(caption, columns, rows, empty_text) }}
+  {{ content::table(caption, columns, rows, empty_text, true) }}
   {% if let Some(href) = next_href %}<a class="btn" data-variant="secondary" href="{{ href }}">{{ next_label }}</a>{% endif %}
 </section>
 {% endblock %}

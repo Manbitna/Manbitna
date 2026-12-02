@@ -153,6 +153,7 @@ test('V10: the preview flags the duplicate and the dates, links the shared guard
     await expect(page.locator('#import-rows')).toContainText('تاريخ الميلاد ليس تاريخًا صحيحًا');
     await page.locator('label.seg-item', { hasText: 'الكل' }).click();
     await expect(visibleRows()).toHaveCount(12);
+    await settled(page);
     // The shared guardian is proposed once: the sister's row links to the brother's.
     await expect(page.locator('#import-rows')).toContainText('وليّ الأمر 1: وليّ الأمر نفسه في الصف 2');
     // No number or email is shown.

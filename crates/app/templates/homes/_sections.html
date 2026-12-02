@@ -17,15 +17,17 @@
   {% for l in s.lines %}<p class="t-small" data-testid="section-line">{{ l }}</p>{% endfor %}
   {% if let Some(f) = s.featured %}<ul class="sched-rows" data-testid="next-session">{% call sr::row(f, "", true) %}{% endcall %}</ul>{% endif %}
   {% if !s.rows.is_empty() %}<ul class="sched-rows" data-testid="section-rows">{% for r in s.rows %}{% call sr::row(r, tr.t("changes-change-session"), true) %}{% endcall %}{% endfor %}</ul>{% endif %}
+  {% if !s.register_links.is_empty() %}<ul class="rows">{% for rl in s.register_links %}{{ content::row(rl.primary, rl.secondary, rl.href, "clipboard-check", "", "", rl.chip_kind, rl.chip_label, true) }}{% endfor %}</ul>{% endif %}
+  {% if !s.notice_links.is_empty() %}<ul class="rows">{% for nl in s.notice_links %}{{ content::row(nl.primary, nl.secondary, nl.href, "bell", "", "", "", "", true) }}{% endfor %}</ul>{% endif %}
   {% else %}
   {{ content::section_header(s.title, "", s.link_label, s.link_href) }}
-  {{ fb::empty(s.empty, "", "", "", s.icon) }}
+  <p class="t-small">{{ s.empty }}</p>
   {% endif %}
 </section>
 {% endfor %}
 {% for a in areas %}
 <section class="home-section" data-area="{{ a.id }}" aria-label="{{ a.title }}">
   {{ content::section_header(a.title, "", a.open_label, a.href) }}
-  {{ fb::empty(a.empty, "", "", "", "wallet") }}
+  <p class="t-small">{{ a.empty }}</p>
 </section>
 {% endfor %}

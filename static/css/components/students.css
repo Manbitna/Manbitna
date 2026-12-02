@@ -56,7 +56,7 @@
   justify-content: space-between;
   gap: var(--mb-space-3);
   padding-block: var(--mb-space-4);
-  padding-inline: var(--mb-space-4);
+  padding-inline: 0;
   border-block-end: var(--mb-hair) solid var(--mb-line);
 }
 
@@ -242,7 +242,7 @@ dialog.sheet:not([open]):target {
 
 /* ---- Forms of the enrolment and add-guardian pages (feature 002 T038, T041) ---- */
 .student-form {
-  max-inline-size: 40rem;
+  max-inline-size: 42rem;
 }
 
 /* One guardian section: a bordered group so the three sections read as three, on a phone too. */
@@ -275,7 +275,7 @@ dialog.sheet:not([open]):target {
 }
 
 .student-header-meta {
-  padding-inline: var(--mb-gutter);
+  padding-inline: 0;
 }
 
 /* ---- Links over time, status, history and duplicates (feature 002 US4 and US5) ---- */
@@ -289,7 +289,7 @@ dialog.sheet:not([open]):target {
   display: flex;
   flex-wrap: wrap;
   gap: var(--mb-space-2);
-  padding-inline: var(--mb-gutter);
+  padding-inline: 0;
 }
 
 /* The change already scheduled for a link ("من 1 سبتمبر: الأم دافعة"): a line of its own. */

@@ -24,7 +24,7 @@ use crate::{
     http::{Db, Problem, ProblemCode, uuid_v7},
     layout::Layout,
     page::Shell,
-    ui::HeaderAction,
+    ui::{HeaderAction, Tab},
 };
 
 pub(super) fn routes() -> Router<Config> {
@@ -42,6 +42,7 @@ struct PreferencesPage {
     tr: Translator,
     shell: Shell,
     no_actions: Vec<HeaderAction>,
+    tabs: Vec<Tab>,
     back: String,
     command: Uuid,
     email_enabled: bool,
@@ -68,6 +69,7 @@ async fn show(
         tr,
         shell,
         no_actions: vec![],
+        tabs: super::tabs(&req.actor, tr, "preferences"),
         back: base(&req.actor),
         command: uuid_v7((cfg.now_ms)()),
         email_enabled: preferences.email_enabled,

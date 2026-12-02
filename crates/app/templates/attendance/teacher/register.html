@@ -24,7 +24,7 @@
 
   <div class="att-meta">
     <span class="att-chip" data-testid="register-scope-chip">{{ scope_label }}</span>
-    <span class="att-chip {{ chip_class }}" data-testid="register-status-chip">{{ status_label }}</span>
+    <span class="att-chip {{ chip_class }}{% if sync_text == status_label %} visually-hidden{% endif %}" data-testid="register-status-chip">{{ status_label }}</span>
     <span class="att-sync-indicator" data-sync-indicator data-sync-state="sent" data-testid="sync-indicator-top">{{ sync_text }}</span>
   </div>
 
@@ -34,7 +34,7 @@
   <form method="post" action="{{ clear_url }}" class="att-row" data-testid="undo-mark-remaining-form">
     <input type="hidden" name="student_ids" value="{{ undo_ids }}">
     <span>{{ tr.t("register-mark-remaining") }}</span>
-    <button class="btn btn-secondary" type="submit">{{ tr.t("register-undo") }}</button>
+    <button class="btn" data-variant="secondary" type="submit">{{ tr.t("register-undo") }}</button>
   </form>
   {% endif %}
 
@@ -43,8 +43,8 @@
   {% if can_write %}
   <form method="post" action="{{ submit_url }}" class="stack" data-register-form data-testid="register-form" novalidate>
     <div class="att-row-actions">
-      <button class="btn btn-secondary" type="submit" formaction="{{ mark_remaining_url }}" data-mark-remaining data-testid="btn-mark-remaining">{{ tr.t("register-mark-remaining") }}</button>
-      <button class="btn btn-secondary" type="button" data-undo-remaining hidden>{{ tr.t("register-undo") }}</button>
+      <button class="btn" data-variant="secondary" type="submit" formaction="{{ mark_remaining_url }}" data-mark-remaining data-testid="btn-mark-remaining">{{ tr.t("register-mark-remaining") }}</button>
+      <button class="btn" data-variant="secondary" type="button" data-undo-remaining hidden>{{ tr.t("register-undo") }}</button>
     </div>
 
     <div class="stack" data-testid="roster-rows">
@@ -52,20 +52,24 @@
       <div class="att-reg-row" data-student-row data-student-id="{{ p.student_id }}">
         <strong>{{ p.name }}</strong>
         <div class="att-reg-controls" role="radiogroup" aria-label="{{ p.name }}">
-          <label class="att-reg-radio">
+          <label class="att-reg-radio" data-status="present">
             <input type="radio" name="mark_{{ p.student_id }}" value="present"{% if p.mark == "present" %} checked{% endif %}>
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>
             <span>{{ lbl_present }}</span>
           </label>
-          <label class="att-reg-radio">
+          <label class="att-reg-radio" data-status="absent">
             <input type="radio" name="mark_{{ p.student_id }}" value="absent"{% if p.mark == "absent" %} checked{% endif %}>
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-x"/></svg>
             <span>{{ lbl_absent }}</span>
           </label>
-          <label class="att-reg-radio">
+          <label class="att-reg-radio" data-status="late">
             <input type="radio" name="mark_{{ p.student_id }}" value="late"{% if p.mark == "late" %} checked{% endif %}>
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-clock"/></svg>
             <span>{{ lbl_late }}</span>
           </label>
-          <label class="att-reg-radio">
+          <label class="att-reg-radio" data-status="excused">
             <input type="radio" name="mark_{{ p.student_id }}" value="excused"{% if p.mark == "excused" %} checked{% endif %}>
+            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-circle-minus"/></svg>
             <span>{{ lbl_excused }}</span>
           </label>
         </div>
@@ -75,7 +79,7 @@
 
     <div class="att-sticky-bar">
       <span class="att-sync-indicator" data-sync-indicator data-sync-state="sent" data-testid="sync-indicator-bottom">{{ sync_text }}</span>
-      <button class="btn btn-primary" type="submit" name="submit" value="1" data-testid="btn-submit-register">{{ tr.t("register-submit") }}</button>
+      <button class="btn" data-variant="primary" type="submit" name="submit" value="1" data-testid="btn-submit-register">{{ tr.t("register-submit") }}</button>
     </div>
   </form>
   {% else %}
@@ -90,18 +94,26 @@
         <span class="att-chip">{{ p.mark_label }}</span>
         {% if can_correct %}
         <details>
-          <summary class="btn btn-secondary">{{ tr.t("register-correct-action") }}</summary>
-          <form method="post" action="{{ corr_url }}" class="stack" data-correction-form>
+          <summary class="btn" data-variant="secondary">{{ tr.t("register-correct-action") }}</summary>
+          <form method="post" action="{{ corr_url }}" class="stack form-body" data-correction-form>
             <input type="hidden" name="student_id" value="{{ p.student_id }}">
             <input type="hidden" name="from_mark" value="{{ p.mark }}">
-            <select class="input" name="to_mark" required>
+            <div class="field">
+            <label class="field-label" for="teacher-mark-{{ p.student_id }}">{{ tr.t("ui-col-status") }}</label>
+            <div class="field-wrap select-wrap">
+            <select class="field-input" id="teacher-mark-{{ p.student_id }}" name="to_mark" required>
               <option value="present">{{ lbl_present }}</option>
               <option value="absent">{{ lbl_absent }}</option>
               <option value="late">{{ lbl_late }}</option>
               <option value="excused">{{ lbl_excused }}</option>
             </select>
-            <input class="input" name="reason" type="text" minlength="3" maxlength="280" placeholder="{{ tr.t("register-correct-reason") }}" required>
-            <button class="btn btn-primary" type="submit">{{ tr.t("register-correct-save") }}</button>
+            <span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span>
+            </div></div>
+            <div class="field">
+              <label class="field-label" for="teacher-reason-{{ p.student_id }}">{{ tr.t("register-correct-reason") }}</label>
+              <div class="field-wrap"><input class="field-input" id="teacher-reason-{{ p.student_id }}" name="reason" type="text" minlength="3" maxlength="280" placeholder="{{ tr.t("register-correct-reason") }}" required></div>
+            </div>
+            <button class="btn" data-variant="primary" type="submit">{{ tr.t("register-correct-save") }}</button>
           </form>
         </details>
         {% endif %}

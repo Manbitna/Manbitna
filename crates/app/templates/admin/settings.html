@@ -21,7 +21,7 @@
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", close_label) }}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 
-<section class="stack" aria-labelledby="logo-h" id="logo-section">
+<section class="stack form-body" aria-labelledby="logo-h" id="logo-section">
   <h2 class="t-heading" id="logo-h">{{ logo_title }}</h2>
   <div class="logo-current">
     {% if !logo_url.is_empty() %}
@@ -42,12 +42,12 @@
   {% endif %}
 </section>
 
-<section class="stack" aria-labelledby="branding-h" id="branding">
+<section class="stack form-body" aria-labelledby="branding-h" id="branding">
   <h2 class="t-heading" id="branding-h">{{ branding_title }}</h2>
   {{ brandpick::branding_picker(branding) }}
 </section>
 
-<form method="post" action="{{ settings_action }}" class="stack settings-form" novalidate id="settings-form">
+<form method="post" action="{{ settings_action }}" class="stack settings-form form-body" novalidate id="settings-form">
   <input type="hidden" name="section" value="main">
 
   <section class="stack" aria-labelledby="identity-h">
@@ -97,7 +97,7 @@
   {% call actions::button(save_label, "primary", "submit") %}{% endcall %}
 </form>
 
-<section class="stack settings-preview" aria-labelledby="preview-h" id="preview" data-testid="settings-preview">
+<section class="stack settings-preview form-body" aria-labelledby="preview-h" id="preview" data-testid="settings-preview">
   <h2 class="t-heading" id="preview-h">{{ preview_title }}</h2>
   <dl class="details">
     <div class="details-row"><dt class="details-label t-small">{{ preview_date }}</dt><dd class="details-value" data-testid="preview-date">{{ today|school_date(fmt) }}</dd></div>

@@ -15,9 +15,15 @@
   <h2 class="t-heading" id="roster-h">{{ tr.t("groups-roster-title") }}</h2>
   <p class="t-small" data-testid="roster-count">{{ count }}</p>
   <p class="t-small">{{ tr.t("groups-teacher-roster-help") }}</p>
-  {% if names.is_empty() %}{{ fb::empty(tr.t("sched-empty-roster"), "", "", "", "users") }}{% endif %}
-  <ul class="sched-rows">
-    {% for n in names %}<li class="sched-row" data-testid="roster-row"><span class="row-primary">{{ n }}</span></li>{% endfor %}
-  </ul>
+  {% if names.is_empty() %}
+  {{ fb::empty(tr.t("sched-empty-roster"), "", "", "", "users") }}
+  {% else %}
+  <div class="table-responsive-wrap">
+  <table class="table table-responsive">
+    <thead><tr><th scope="col">{{ tr.t("ui-col-name") }}</th></tr></thead>
+    <tbody>{% for n in names %}<tr data-testid="roster-row"><td><bdi>{{ n }}</bdi></td></tr>{% endfor %}</tbody>
+  </table>
+  </div>
+  {% endif %}
 </section>
 {% endblock %}

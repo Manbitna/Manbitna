@@ -366,12 +366,12 @@ async fn usage_page(
             };
             TableRow {
                 cells: vec![
-                    Cell { text: tr.t(metric_key(g.metric)), ltr: false },
-                    Cell { text: day, ltr: true },
-                    Cell { text: value, ltr: true },
-                    Cell { text: num(g.limit), ltr: true },
-                    Cell { text: percent, ltr: false },
-                    Cell { text: status, ltr: false },
+                    Cell::plain(tr.t(metric_key(g.metric))),
+                    Cell::ltr_text(day),
+                    Cell::ltr_text(value),
+                    Cell::ltr_text(num(g.limit)),
+                    Cell::plain(percent),
+                    Cell::plain(status),
                 ],
                 ..TableRow::default()
             }
@@ -403,13 +403,13 @@ async fn usage_page(
 fn demo_usage(tr: Translator, counts: &[db::demo::DailyCount]) -> DemoUsage {
     let num = |n: i64| localise_digits(&n.to_string(), tr.digits);
     let live = counts.first().map_or(0, |c| c.live_copies);
-    let cell = |n: i32| Cell { text: num(i64::from(n)), ltr: true };
+    let cell = |n: i32| Cell::ltr_text(num(i64::from(n)));
     let rows = counts
         .iter()
         .rev()
         .map(|c| TableRow {
             cells: vec![
-                Cell { text: localise_digits(&c.day.to_string(), tr.digits), ltr: true },
+                Cell::ltr_text(localise_digits(&c.day.to_string(), tr.digits)),
                 cell(c.created),
                 cell(c.erased),
                 cell(c.busy),

@@ -82,6 +82,14 @@ pub fn display_name(name_ar: Option<&str>, name_latin: Option<&str>) -> String {
         .to_string()
 }
 
+/// Prefer the name's script for the reader's language, falling back to the other stored name.
+pub fn display_name_for(lang: Lang, name_ar: Option<&str>, name_latin: Option<&str>) -> String {
+    match lang {
+        Lang::Ar => display_name(name_ar, name_latin),
+        Lang::Fr | Lang::En => display_name(name_latin, name_ar),
+    }
+}
+
 /// The actor as the access policy sees it.
 pub fn member(actor: &Actor) -> Member {
     Member {
@@ -141,7 +149,7 @@ impl Shell {
     /// `memberships` are the caller's usable memberships (`app.my_memberships`), for the switcher.
     pub fn new(actor: &Actor, tr: Translator, memberships: &[MembershipChoice]) -> Shell {
         let school = actor.school.name_ar.clone();
-        let person = display_name(actor.person_name_ar.as_deref(), actor.person_name_latin.as_deref());
+        let person = display_name_for(tr.lang, actor.person_name_ar.as_deref(), actor.person_name_latin.as_deref());
         let role_name = tr.t(actor.role.message_key());
         let rows = memberships
             .iter()
@@ -151,7 +159,7 @@ impl Shell {
                 Some(Membership {
                     school: m.school_name_ar.clone().unwrap_or_default(),
                     role: tr.t(role.message_key()),
-                    person: display_name(m.person_name_ar.as_deref(), m.person_name_latin.as_deref()),
+                    person: display_name_for(tr.lang, m.person_name_ar.as_deref(), m.person_name_latin.as_deref()),
                     href: home_path(slug, role),
                     current: m.membership_id == Some(actor.membership_id),
                 })
@@ -228,6 +236,19 @@ mod tests {
         assert_eq!(display_name(None, Some("Amina")), "Amina");
         assert_eq!(display_name(Some("  "), Some("Amina")), "Amina");
         assert_eq!(display_name(None, None), "");
+    }
+
+    #[test]
+    fn names_prefer_the_readers_language_and_fall_back_to_the_other_script() {
+        assert_eq!(display_name_for(Lang::Ar, Some("أمينة"), Some("Amina")), "أمينة");
+        for lang in [Lang::Fr, Lang::En] {
+            assert_eq!(display_name_for(lang, Some("أمينة"), Some("Amina")), "Amina");
+            assert_eq!(display_name_for(lang, Some("أمينة"), None), "أمينة");
+            assert_eq!(display_name_for(lang, Some("أمينة"), Some("  ")), "أمينة");
+            assert_eq!(display_name_for(lang, None, None), "");
+        }
+        assert_eq!(display_name_for(Lang::Ar, None, Some("Amina")), "Amina");
+        assert_eq!(display_name_for(Lang::Ar, Some("  "), Some("Amina")), "Amina");
     }
 
     #[test]

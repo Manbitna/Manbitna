@@ -20,18 +20,30 @@
 {% else %}
 <section class="stack" aria-labelledby="pubs-h" data-testid="publications">
   <h2 class="t-heading visually-hidden" id="pubs-h">{{ title }}</h2>
-  {% if rows.is_empty() %}{{ fb::empty(tr.t("publication-empty"), "", "", "", "book-open") }}{% endif %}
-  <ul class="sched-rows">
+  {% if rows.is_empty() %}
+  {{ fb::empty(tr.t("publication-empty"), "", "", "", "book-open") }}
+  {% else %}
+  <div class="table-responsive-wrap">
+  <table class="table table-responsive">
+    <thead><tr>
+      <th scope="col">{{ tr.t("ui-col-name") }}</th>
+      <th scope="col">{{ tr.t("ui-col-details") }}</th>
+      <th scope="col">{{ tr.t("ui-col-period") }}</th>
+      <th scope="col">{{ tr.t("ui-col-status") }}</th>
+    </tr></thead>
+    <tbody>
     {% for p in rows %}
-    <li class="sched-row" data-testid="publication-row">
-      <div class="sched-row-main">
-        <a class="row-primary link" href="{{ p.href }}">{{ p.title }}</a>
-        <span class="row-secondary">{{ p.who }} · {{ p.dates }}</span>
-        <span class="row-secondary">{{ p.progress }}</span>
-      </div>
-    </li>
+    <tr data-testid="publication-row">
+      <td><a class="link cell-link" href="{{ p.href }}">{{ p.title }}</a></td>
+      <td data-label="{{ tr.t("ui-col-details") }}">{{ p.who }}</td>
+      <td data-label="{{ tr.t("ui-col-period") }}">{{ p.dates }}</td>
+      <td data-label="{{ tr.t("ui-col-status") }}">{{ p.progress }}</td>
+    </tr>
     {% endfor %}
-  </ul>
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
 </section>
 {% endif %}
 {% endblock %}

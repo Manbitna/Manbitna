@@ -45,7 +45,7 @@ async function enrol(page: Page, slug: string) {
 /** Withdraws the student with this name through the status dialog of their record. */
 async function withdraw(page: Page, slug: string, name: string) {
   await page.goto(`${directory(slug)}?q=${encodeURIComponent(name)}`);
-  await page.locator('main .row a.row-main', { hasText: name }).first().click();
+  await page.locator('main table.table a.cell-link:visible, main .row a.row-main:visible').filter({ hasText: name }).first().click();
   await page.getByRole('button', { name: 'تسجيل الانسحاب' }).click();
   const dialog = page.locator('dialog[data-testid="status-dialog"][data-status="withdrawn"][open]');
   await expect(dialog).toBeVisible();

@@ -8,8 +8,8 @@
 {% import "components/actions.html" as actions %}
 {% import "components/navigation.html" as nav %}
 {% block page %}
-{{ nav::page_header(title, actions, back_href, tr.t("action-back")) }}
-<form method="get" action="{{ action }}" class="stack directory-form" role="search" data-filter-form
+{{ nav::page_header(title, actions, "", tr.t("action-back")) }}
+<form method="get" action="{{ action }}" class="filter-bar directory-form" role="search" data-filter-form
       hx-get="{{ action }}" hx-trigger="input changed delay:250ms, search" hx-sync="this:replace"
       hx-target="#guardian-list" hx-push-url="true" hx-indicator=".search">
   {{ inputs::search("q", search_label, "", "", q, tr.t("action-close")) }}

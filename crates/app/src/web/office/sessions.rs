@@ -36,10 +36,10 @@ use crate::page::Shell;
 use crate::render::SchoolFormat;
 use crate::schedule::{self, Day, Row};
 use crate::timetable::Failed;
-use crate::ui::HeaderAction;
+use crate::ui::{HeaderAction, Tab};
 use crate::ui_forms::{Choice, DateCfg};
 use crate::web::office::staff::FormView;
-use crate::web::students::common::{allow, chrome, date_cfg, home_path};
+use crate::web::students::common::{allow, chrome, date_cfg};
 use crate::web::{no_store, render, see_other};
 
 pub fn routes() -> Router<Config> {
@@ -149,6 +149,7 @@ struct ListPage {
     title: String,
     no_actions: Vec<HeaderAction>,
     back_href: String,
+    ops_tabs: Vec<Tab>,
     notice: Option<String>,
     problem: Option<String>,
     changes_href: String,
@@ -214,7 +215,8 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
         shell,
         title: tr.t("sessions-title"),
         no_actions: Vec::new(),
-        back_href: home_path(actor),
+        back_href: String::new(),
+        ops_tabs: super::daily_ops_tabs(actor, tr, "sessions"),
         notice: query.get("notice").and_then(|n| notice_text(tr, n)),
         problem: None,
         changes_href: format!("{root}/changes"),

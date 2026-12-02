@@ -7,15 +7,14 @@
 {% import "components/navigation.html" as nav %}
 {% import "schedule/_session_row.html" as sr %}
 {% block page %}
-{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), date_label) }}
+{{ nav::page_header(title, no_actions, "", tr.t("action-back"), date_label) }}
+{{ nav::tabs(tr.t("daily-ops-nav-label"), ops_tabs) }}
 {% if let Some(b) = banner %}<div data-testid="holiday-banner">{{ fb::banner("info", b) }}</div>{% endif %}
 
 <section class="stack" aria-labelledby="today-needs-h" data-testid="needs-teacher-list">
   <h2 class="t-heading" id="today-needs-h">{{ tr.t("today-needs-teacher") }}</h2>
   {% if needs.is_empty() %}<p class="t-small" data-testid="needs-none">{{ tr.t("today-needs-none") }}</p>{% endif %}
-  <ul class="sched-rows">
-    {% for r in needs %}{% call sr::row(r, tr.t("changes-change-session"), true) %}{% endcall %}{% endfor %}
-  </ul>
+  {% call sr::session_table(&needs, tr) %}{% endcall %}
 </section>
 
 <section class="stack" aria-labelledby="today-groups-h" data-testid="today-groups">
@@ -25,9 +24,7 @@
   {% for g in groups %}
   <section class="stack" data-testid="today-group">
     <h3 class="t-title">{{ g.label }}</h3>
-    <ul class="sched-rows">
-      {% for r in g.rows %}{% call sr::row(r, tr.t("changes-change-session"), false) %}{% endcall %}{% endfor %}
-    </ul>
+    {% call sr::session_table(&g.rows, tr) %}{% endcall %}
   </section>
   {% endfor %}
 </section>

@@ -244,7 +244,7 @@ fn row_view(tr: Translator, r: &RowItem) -> RowView {
     RowView {
         row_no: r.row_no,
         row_text: arabic::digits::localise_digits(&r.row_no.to_string(), tr.digits),
-        name: r.student_name.clone().unwrap_or_else(|| "—".into()),
+        name: r.student_name.clone().unwrap_or_else(|| tr.t("ui-empty-cell")),
         status: r.status.clone(),
         status_word: r.status_word.clone(),
         issues: r.issues.iter().map(|i| IssueLine { text: i.message.clone(), error: i.severity == "error" }).collect(),

@@ -3,26 +3,27 @@
 {% import "components/feedback.html" as fb %}
 {% import "components/content.html" as content %}
 {% block page %}
-{{ nav::page_header(title, no_actions, back, tr.t("action-back")) }}
-<nav class="cluster" aria-label="{{ title }}">
-  <a class="btn btn-ghost" href="{{ base }}">{{ tr.t("inbox-received") }}</a>
-  {% if can_compose %}
-  <a class="btn btn-ghost" href="{{ base }}?view=sent">{{ tr.t("inbox-sent") }}</a>
-  <a class="btn btn-primary" href="{{ base }}/drafts">{{ tr.t("inbox-drafts") }}</a>
-  {% endif %}
-  {% if can_manage %}<a class="btn btn-ghost" href="{{ base }}/settings">{{ tr.t("inbox-settings") }}</a>{% endif %}
-  <a class="btn btn-ghost" href="{{ base }}/preferences">{{ tr.t("inbox-alert-preferences") }}</a>
-  <a class="btn btn-ghost" href="{{ base }}/threads">{{ tr.t("inbox-threads") }}</a>
-  <a class="btn btn-ghost" href="{{ base }}?view=archived">{{ tr.t("inbox-archive") }}</a>
-</nav>
+{{ nav::page_header(title, no_actions, "", tr.t("action-back")) }}
+{{ nav::tabs(title, tabs) }}
+{% if can_compose %}
+<form method="post" action="{{ base }}/drafts" class="form-body">
+  <input type="hidden" name="command" value="{{ new_draft_command }}">
+  <button class="btn" data-variant="primary" type="submit">{{ tr.t("inbox-new-notice") }}</button>
+</form>
+{% endif %}
 {% if !children.is_empty() %}
-<form method="get" action="{{ base }}" class="cluster">
-  <label for="inbox-child">{{ tr.t("inbox-filter-child") }}</label>
-  <select name="childId" id="inbox-child">
+<form method="get" action="{{ base }}" class="filter-bar">
+  <input type="hidden" name="view" value="{{ current_view }}">
+  <div class="field">
+  <label class="field-label" for="inbox-child">{{ tr.t("inbox-filter-child") }}</label>
+  <div class="field-wrap select-wrap">
+  <select class="field-input" name="childId" id="inbox-child">
     <option value="">{{ tr.t("inbox-all-children") }}</option>
     {% for child in children %}<option value="{{ child.value }}"{% if child.checked %} selected{% endif %}>{{ child.label }}</option>{% endfor %}
   </select>
-  <button class="btn btn-ghost" type="submit">{{ tr.t("inbox-filter") }}</button>
+  <span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span>
+  </div></div>
+  <button class="btn" data-variant="secondary" type="submit">{{ tr.t("inbox-filter") }}</button>
 </form>
 {% endif %}
 <p class="t-small">{{ unread }}</p>
@@ -37,19 +38,22 @@
       <form method="post" action="{{ row.href }}/opened">
         <input type="hidden" name="command" value="{{ command }}">
         <input type="hidden" name="revision" value="{{ revision }}">
-        <button class="btn btn-ghost row-primary" type="submit"><bdi>{{ row.label }}</bdi></button>
+        <button class="btn row-primary" data-variant="quiet" type="submit"><bdi>{{ row.label }}</bdi></button>
       </form>
       {% else %}
       <a class="row-primary link" href="{{ row.href }}"><bdi>{{ row.label }}</bdi></a>
       {% endif %}
       <span class="row-secondary"><bdi>{{ row.by }}</bdi> · {{ row.when }}</span>
     </div>
-    {% if row.reminded %}{{ content::badge(tr.t("inbox-reminded"), "") }}{% endif %}
-    {% if row.pinned %}{{ content::badge(tr.t("inbox-pinned"), "") }}{% endif %}
-    {% if row.important %}{{ content::badge(tr.t("inbox-important"), "") }}{% endif %}
+    <div class="cluster">
+      <span class="att-chip">{{ row.state_label }}</span>
+      {% if row.reminded %}{{ content::badge(tr.t("inbox-reminded"), "") }}{% endif %}
+      {% if row.pinned %}{{ content::badge(tr.t("inbox-pinned"), "") }}{% endif %}
+      {% if row.important %}{{ content::badge(tr.t("inbox-important"), "") }}{% endif %}
+    </div>
   </li>
   {% endfor %}
 </ul>
 {% endif %}
-{% if let Some(href) = next %}<a class="btn btn-ghost" href="{{ href }}">{{ tr.t("inbox-more") }}</a>{% endif %}
+{% if let Some(href) = next %}<a class="btn" data-variant="quiet" href="{{ href }}">{{ tr.t("inbox-more") }}</a>{% endif %}
 {% endblock %}

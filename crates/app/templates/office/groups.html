@@ -11,38 +11,54 @@
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
 {% block page %}
-{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{{ nav::page_header(title, no_actions, "", tr.t("action-back")) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 <section class="stack" aria-labelledby="groups-h">
   <h2 class="t-heading visually-hidden" id="groups-h">{{ title }}</h2>
-  <form method="get" action="{{ search_action }}" class="stack" role="search">
+  <form method="get" action="{{ search_action }}" class="filter-bar" role="search">
     {{ inputs::search("q", tr.t("groups-search-label"), "", "", q, tr.t("action-close")) }}
     {% call inputs::select("term", tr.t("groups-filter-term"), terms, term) %}{% endcall %}
     {% call inputs::select("programme", tr.t("groups-filter-programme"), programmes, programme) %}{% endcall %}
     {% call choices::checkbox("archived", tr.t("groups-filter-archived"), include_archived, false, false, "", "1") %}{% endcall %}
     {% call actions::button(tr.t("action-search"), "secondary", "submit") %}{% endcall %}
   </form>
-  <ul class="sched-rows" id="group-rows">
-    {% if rows.is_empty() %}<li class="sched-empty">{{ fb::empty(tr.t("sched-empty-groups"), "", "", "", "users") }}</li>{% endif %}
+  <div id="group-rows">
+    {% if rows.is_empty() %}
+    {{ fb::empty(tr.t("sched-empty-groups"), "", "", "", "users") }}
+    {% else %}
+    <div class="table-responsive-wrap">
+    <table class="table table-responsive">
+      <thead><tr>
+        <th scope="col">{{ tr.t("ui-col-group") }}</th>
+        <th scope="col">{{ tr.t("ui-col-programme") }}</th>
+        <th scope="col">{{ tr.t("ui-col-term") }}</th>
+        <th scope="col">{{ tr.t("ui-col-teacher") }}</th>
+        <th scope="col">{{ tr.t("ui-col-capacity") }}</th>
+        <th scope="col">{{ tr.t("ui-col-status") }}</th>
+      </tr></thead>
+      <tbody>
     {% for g in rows %}
-    <li class="sched-row" data-testid="group-row">
-      <div class="sched-row-main">
-        <a class="row-primary link" href="{{ g.href }}">{{ g.label }}</a>
-        <span class="row-secondary">{{ g.programme }} · {{ g.term }}</span>
-        <span class="row-secondary" data-testid="group-count">{{ g.count }}</span>
-        {% if !g.teachers.is_empty() %}<span class="row-secondary">{{ tr.t("groups-teachers-label") }}: {{ g.teachers }}</span>{% endif %}
-      </div>
-      {% if !g.chip_kind.is_empty() %}{{ content::status(g.chip_kind, g.chip_label) }}{% endif %}
-    </li>
+    <tr data-testid="group-row">
+      <td><a class="link cell-link" href="{{ g.href }}">{{ g.label }}</a></td>
+      <td data-label="{{ tr.t("ui-col-programme") }}">{{ g.programme }}</td>
+      <td data-label="{{ tr.t("ui-col-term") }}">{{ g.term }}</td>
+      <td data-label="{{ tr.t("ui-col-teacher") }}">{% if !g.teachers.is_empty() %}<span class="visually-hidden">{{ tr.t("groups-teachers-label") }}: </span>{{ g.teachers }}{% else %}{{ tr.t("ui-empty-cell") }}{% endif %}</td>
+      <td data-label="{{ tr.t("ui-col-capacity") }}"><span data-testid="group-count">{{ g.count }}</span></td>
+      <td data-label="{{ tr.t("ui-col-status") }}">{% if !g.chip_kind.is_empty() %}{{ content::status(g.chip_kind, g.chip_label) }}{% else %}{{ tr.t("ui-empty-cell") }}{% endif %}</td>
+    </tr>
     {% endfor %}
-  </ul>
+      </tbody>
+    </table>
+    </div>
+    {% endif %}
+  </div>
 </section>
 {% if manage %}
 <section class="stack" aria-labelledby="new-group-h" data-testid="group-create">
-  <details class="sched-edit"{% if create_open %} open{% endif %}>
+  <details class="disclosure-card form-body"{% if create_open %} open{% endif %}>
     <summary class="t-heading" id="new-group-h">{{ tr.t("groups-add") }}</summary>
-    <form method="post" action="{{ create.action }}" class="stack" novalidate>
+    <form method="post" action="{{ create.action }}" class="stack form-body disclosure-body" novalidate>
       {% call inputs::select(create.name("programme_id"), tr.t("groups-field-programme"), create_programmes, create.v("programme_id"), "", create.e("programme_id"), true) %}{% endcall %}
       {% call inputs::select(create.name("term_id"), tr.t("groups-field-term"), create_terms, create.v("term_id"), "", create.e("term_id"), true) %}{% endcall %}
       {% call inputs::field(create.name("label"), tr.t("groups-field-label"), "text", create.v("label"), "", create.e("label"), true) %}{% endcall %}

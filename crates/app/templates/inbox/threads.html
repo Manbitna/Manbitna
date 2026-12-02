@@ -3,40 +3,49 @@
 {% import "components/feedback.html" as fb %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back, tr.t("action-back")) }}
+{{ nav::tabs(tr.t("inbox-title"), tabs) }}
 {% if office %}
-<nav class="cluster" aria-label="{{ title }}">
-  <a class="btn btn-ghost" href="{{ action }}">{{ tr.t("inbox-threads") }}</a>
-  <a class="btn btn-ghost" href="{{ action }}?view=office">{{ tr.t("inbox-office-queue") }}</a>
-  <a class="btn btn-ghost" href="{{ action }}?view=handover">{{ tr.t("inbox-handover") }}</a>
-</nav>
+{{ nav::tabs(title, queue_tabs) }}
 {% endif %}
 {% if teacher %}
-<a class="btn btn-ghost" href="{{ action }}?contact=1">{{ tr.t("inbox-contact-guardian") }}</a>
+<a class="btn" data-variant="secondary" href="{{ action }}?contact=1">{{ tr.t("inbox-contact-guardian") }}</a>
 {% endif %}
 {% if !families.is_empty() %}
-<form method="post" action="{{ action }}" class="stack">
+<form method="post" action="{{ action }}" class="stack form-body">
   <input type="hidden" name="command" value="{{ command }}">
-  <label for="contact-family">{{ tr.t("inbox-family") }}</label>
-  <select name="family" id="contact-family" required>
+  <div class="field">
+  <label class="field-label" for="contact-family">{{ tr.t("inbox-family") }}</label>
+  <div class="field-wrap select-wrap">
+  <select class="field-input" name="family" id="contact-family" required>
     {% for family in families %}<option value="{{ family.value }}" dir="auto">{{ family.label }}</option>{% endfor %}
   </select>
-  <label for="contact-message">{{ tr.t("inbox-post") }}</label>
-  <textarea name="body" id="contact-message" rows="4" dir="auto" required></textarea>
-  <button class="btn btn-primary" type="submit">{{ tr.t("inbox-send") }}</button>
+  <span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span>
+  </div></div>
+  <div class="field">
+    <label class="field-label" for="contact-message">{{ tr.t("inbox-post") }}</label>
+    <div class="field-wrap"><textarea class="field-input" name="body" id="contact-message" rows="4" dir="auto" required></textarea></div>
+  </div>
+  <div><button class="btn" data-variant="primary" type="submit">{{ tr.t("inbox-send") }}</button></div>
 </form>
 {% endif %}
-{% if let Some(href) = families_next %}<a class="btn btn-ghost" href="{{ href }}">{{ tr.t("inbox-more") }}</a>{% endif %}
+{% if let Some(href) = families_next %}<a class="btn" data-variant="quiet" href="{{ href }}">{{ tr.t("inbox-more") }}</a>{% endif %}
 {% if !children.is_empty() %}
-<form method="post" action="{{ action }}" class="stack">
+<form method="post" action="{{ action }}" class="stack form-body">
   <h2 class="t-heading">{{ tr.t("inbox-office-enquiry") }}</h2>
   <input type="hidden" name="command" value="{{ command }}">
-  <label for="enquiry-child">{{ tr.t("inbox-filter-child") }}</label>
-  <select name="child" id="enquiry-child" required>
-    {% for child in children %}<option value="{{ child.value }}"><bdi>{{ child.label }}</bdi></option>{% endfor %}
+  <div class="field">
+  <label class="field-label" for="enquiry-child">{{ tr.t("inbox-filter-child") }}</label>
+  <div class="field-wrap select-wrap">
+  <select class="field-input" name="child" id="enquiry-child" required>
+    {% for child in children %}<option value="{{ child.value }}">{{ child.label }}</option>{% endfor %}
   </select>
-  <label for="enquiry-message">{{ tr.t("inbox-post") }}</label>
-  <textarea name="body" id="enquiry-message" rows="4" dir="auto" required></textarea>
-  <button class="btn btn-primary" type="submit">{{ tr.t("inbox-send") }}</button>
+  <span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span>
+  </div></div>
+  <div class="field">
+    <label class="field-label" for="enquiry-message">{{ tr.t("inbox-post") }}</label>
+    <div class="field-wrap"><textarea class="field-input" name="body" id="enquiry-message" rows="4" dir="auto" required></textarea></div>
+  </div>
+  <div><button class="btn" data-variant="primary" type="submit">{{ tr.t("inbox-send") }}</button></div>
 </form>
 {% endif %}
 {% if rows.is_empty() %}
@@ -57,12 +66,12 @@
     <form method="post" action="{{ row.href }}/assignment">
       <input type="hidden" name="command" value="{{ row.claim }}">
       <input type="hidden" name="assignee" value="{{ membership }}">
-      <button class="btn btn-ghost" type="submit">{{ tr.t("inbox-claim-thread") }}</button>
+      <button class="btn" data-variant="secondary" type="submit">{{ tr.t("inbox-claim-thread") }}</button>
     </form>
     {% endif %}
   </li>
   {% endfor %}
 </ul>
 {% endif %}
-{% if let Some(href) = next %}<a class="btn btn-ghost" href="{{ href }}">{{ tr.t("inbox-more") }}</a>{% endif %}
+{% if let Some(href) = next %}<a class="btn" data-variant="quiet" href="{{ href }}">{{ tr.t("inbox-more") }}</a>{% endif %}
 {% endblock %}

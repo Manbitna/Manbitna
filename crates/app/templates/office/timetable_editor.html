@@ -20,9 +20,8 @@
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 
-<section class="stack" aria-labelledby="tt-h" data-testid="tt-facts">
+<section class="stack" data-testid="tt-facts">
   <div class="tt-bar">
-    <h2 class="t-heading" id="tt-h">{{ title }}</h2>
     {{ content::status(chip_kind, chip_label) }}
   </div>
   {{ content::details(facts) }}
@@ -35,7 +34,7 @@
   {% if is_draft && manage %}
   <details class="sched-edit"{% if !change.errors.is_empty() %} open{% endif %}>
     <summary class="t-small">{{ tr.t("timetable-change") }}</summary>
-    <form method="post" action="{{ change.action }}" class="stack" novalidate>
+    <form method="post" action="{{ change.action }}" class="stack form-body" novalidate>
       {% call inputs::field(change.name("label"), tr.t("timetable-field-label"), "text", change.v("label"), "", change.e("label"), true) %}{% endcall %}
       {% call dates::date(change.name("effective_from"), tr.t("timetable-field-from"), date_cfg, change.v("effective_from"), false, "", "", change.e("effective_from"), true) %}{% endcall %}
       {% call dates::date(change.name("effective_to"), tr.t("timetable-field-to"), date_cfg, change.v("effective_to"), false, "", tr.t("timetable-field-to-help"), change.e("effective_to")) %}{% endcall %}
@@ -77,7 +76,7 @@
     <form method="dialog"><button class="sheet-close" aria-label="{{ tr.t("action-close") }}" formnovalidate><svg class="icon icon-lg" aria-hidden="true"><use href="#i-x"/></svg></button></form>
   </div>
   <div class="sheet-body">
-    <form method="post" action="{{ s.form.action }}" class="stack tt-form" novalidate>
+    <form method="post" action="{{ s.form.action }}" class="stack form-body tt-form" novalidate>
       {% if !s.clashes.is_empty() %}
       <div data-testid="slot-clashes">
         {{ fb::banner("error", tr.t("problem-slot-clash")) }}
@@ -102,7 +101,7 @@
 
 {% if is_draft && manage %}
 <dialog class="dialog" id="discard-dialog" aria-labelledby="discard-dialog-title" aria-describedby="discard-dialog-body">
-  <form class="dialog-form" method="post" action="{{ discard_action }}">
+  <form class="dialog-form form-body" method="post" action="{{ discard_action }}">
     <h2 class="dialog-title t-title" id="discard-dialog-title">{{ tr.t("timetable-discard-title") }}</h2>
     <p class="dialog-body t-body" id="discard-dialog-body">{{ tr.t("timetable-discard-body") }}</p>
     <div class="dialog-actions">

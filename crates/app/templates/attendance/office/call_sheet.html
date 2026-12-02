@@ -22,21 +22,29 @@
     </div>
     <div class="att-row-actions">
       {% if !g.tel_href.is_empty() %}
-      <a class="btn btn-primary" href="{{ g.tel_href }}" data-attempt="{{ attempt_action }}" data-guardian="{{ g.guardian_id }}" data-testid="btn-dial">{{ tr.t("contact-call-action") }}</a>
+      <a class="btn" data-variant="primary" href="{{ g.tel_href }}" data-attempt="{{ attempt_action }}" data-guardian="{{ g.guardian_id }}" data-testid="btn-dial">{{ tr.t("contact-call-action") }}</a>
       {% endif %}
       <details>
-        <summary class="btn btn-secondary">{{ tr.t("contact-log-action") }}</summary>
-        <form method="post" action="{{ attempt_action }}" class="stack">
+        <summary class="btn" data-variant="secondary">{{ tr.t("contact-log-action") }}</summary>
+        <form method="post" action="{{ attempt_action }}" class="stack form-body">
           <input type="hidden" name="guardian_id" value="{{ g.guardian_id }}">
           <input type="hidden" name="purpose" value="absence_follow_up">
-          <select class="input" name="outcome" required>
+          <div class="field">
+          <label class="field-label" for="call-outcome-{{ g.guardian_id }}">{{ tr.t("ui-col-status") }}</label>
+          <div class="field-wrap select-wrap">
+          <select class="field-input" id="call-outcome-{{ g.guardian_id }}" name="outcome" required>
             <option value="reached">{{ tr.t("contact-outcome-reached") }}</option>
             <option value="no_answer">{{ tr.t("contact-outcome-no_answer") }}</option>
             <option value="wrong_number">{{ tr.t("contact-outcome-wrong_number") }}</option>
             <option value="left_message">{{ tr.t("contact-outcome-left_message") }}</option>
           </select>
-          <input class="input" name="note" type="text" maxlength="280">
-          <button class="btn btn-primary" type="submit">{{ tr.t("contact-outcome-save") }}</button>
+          <span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span>
+          </div></div>
+          <div class="field">
+            <label class="field-label" for="call-note-{{ g.guardian_id }}">{{ tr.t("ui-col-details") }}</label>
+            <div class="field-wrap"><input class="field-input" id="call-note-{{ g.guardian_id }}" name="note" type="text" maxlength="280"></div>
+          </div>
+          <button class="btn" data-variant="primary" type="submit">{{ tr.t("contact-outcome-save") }}</button>
         </form>
       </details>
     </div>
@@ -61,14 +69,19 @@
         {% if !a.note.is_empty() %}<p class="t-small">{{ a.note }}</p>{% endif %}
       </div>
       {% if a.can_set_outcome %}
-      <form method="post" action="{{ a.outcome_action }}" class="att-row-actions">
-        <select class="input" name="outcome" required>
+      <form method="post" action="{{ a.outcome_action }}" class="filter-bar form-body">
+        <div class="field">
+        <label class="field-label" for="attempt-outcome-{{ loop.index }}">{{ tr.t("ui-col-status") }}</label>
+        <div class="field-wrap select-wrap">
+        <select class="field-input" id="attempt-outcome-{{ loop.index }}" name="outcome" required>
           <option value="reached">{{ tr.t("contact-outcome-reached") }}</option>
           <option value="no_answer">{{ tr.t("contact-outcome-no_answer") }}</option>
           <option value="wrong_number">{{ tr.t("contact-outcome-wrong_number") }}</option>
           <option value="left_message">{{ tr.t("contact-outcome-left_message") }}</option>
         </select>
-        <button class="btn btn-secondary" type="submit">{{ tr.t("contact-outcome-save") }}</button>
+        <span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span>
+        </div></div>
+        <button class="btn" data-variant="secondary" type="submit">{{ tr.t("contact-outcome-save") }}</button>
       </form>
       {% endif %}
     </li>

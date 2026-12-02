@@ -29,7 +29,7 @@ use crate::layout::Layout;
 use crate::page::Shell;
 use crate::render::SchoolFormat;
 use crate::ui::{Detail as Fact, HeaderAction};
-use crate::web::students::common::{allow, chrome, home_path};
+use crate::web::students::common::{allow, chrome};
 use crate::web::{no_store, render};
 
 pub fn routes() -> Router<Config> {
@@ -84,7 +84,7 @@ async fn list(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension
             count: tr.t_args("groups-count-plain", &Args::new().num("count", g.student_count)),
         })
         .collect();
-    let page = ListPage { layout, tr, shell, title: tr.t("groups-teacher-title"), no_actions: Vec::new(), back_href: home_path(actor), rows };
+    let page = ListPage { layout, tr, shell, title: tr.t("groups-teacher-title"), no_actions: Vec::new(), back_href: String::new(), rows };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
 

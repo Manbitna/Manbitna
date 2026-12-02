@@ -3,7 +3,7 @@
 {% import "components/content.html" as content %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back, tr.t("action-back")) }}
-<article class="stack" data-testid="inbox-notice">
+<article class="stack form-body" data-testid="inbox-notice">
   <p class="t-small"><bdi>{{ author }}</bdi> · {{ when }}</p>
   {% if let Some(at) = corrected %}<p>{{ content::badge(tr.t("inbox-significant-correction"), "") }} · {{ at }}</p>{% endif %}
   {% if let Some(at) = reminded %}<p>{{ content::badge(tr.t("inbox-reminded"), "") }} · {{ at }}</p>{% endif %}
@@ -15,38 +15,46 @@
   <div dir="auto" class="inbox-message-body">{{ notice.body }}</div>
   {% if notice.is_recipient && !notice.archived %}
     {% if notice.state == "not_opened" %}
-      <form method="post" action="{{ action }}/opened">
+      <form method="post" action="{{ action }}/opened" class="form-body">
         <input type="hidden" name="command" value="{{ command }}">
         <input type="hidden" name="revision" value="{{ notice.reference.sequence }}">
-        <button class="btn btn-primary" type="submit">{{ tr.t("inbox-mark-opened") }}</button>
+        <button class="btn" data-variant="primary" type="submit">{{ tr.t("inbox-mark-opened") }}</button>
       </form>
     {% else if notice.flags.request_acknowledgement && notice.state == "opened" %}
-      <form method="post" action="{{ action }}/acknowledgements">
+      <form method="post" action="{{ action }}/acknowledgements" class="form-body">
         <input type="hidden" name="command" value="{{ command }}">
         <input type="hidden" name="revision" value="{{ notice.reference.sequence }}">
-        <button class="btn btn-primary" type="submit">{{ tr.t("inbox-acknowledge") }}</button>
+        <button class="btn" data-variant="primary" type="submit">{{ tr.t("inbox-acknowledge") }}</button>
       </form>
     {% else if notice.state == "acknowledged" %}
       <p role="status">{{ tr.t("inbox-acknowledged") }}</p>
     {% endif %}
   {% endif %}
-  <a class="btn btn-ghost" href="{{ action }}/history">{{ tr.t("inbox-history") }}</a>
+  <div class="cluster">
+  <a class="btn" data-variant="quiet" href="{{ action }}/history">{{ tr.t("inbox-history") }}</a>
   {% if notice.is_sender %}
-    <a class="btn btn-ghost" href="{{ action }}/recipients">{{ tr.t("inbox-recipient-status") }}</a>
+    <a class="btn" data-variant="quiet" href="{{ action }}/recipients">{{ tr.t("inbox-recipient-status") }}</a>
   {% endif %}
+  </div>
   {% if !reply_children.is_empty() || staff_reply %}
-    <form method="post" action="{{ back }}/threads" class="stack">
+    <form method="post" action="{{ back }}/threads" class="stack form-body">
       <input type="hidden" name="command" value="{{ command }}">
       <input type="hidden" name="notice" value="{{ notice.reference.id }}">
       {% if !reply_children.is_empty() %}
-        <label for="notice-reply-child">{{ tr.t("inbox-filter-child") }}</label>
-        <select name="child" id="notice-reply-child" required>
+        <div class="field">
+        <label class="field-label" for="notice-reply-child">{{ tr.t("inbox-filter-child") }}</label>
+        <div class="field-wrap select-wrap">
+        <select class="field-input" name="child" id="notice-reply-child" required>
           {% for child in reply_children %}<option value="{{ child.value }}">{{ child.label }}</option>{% endfor %}
         </select>
+        <span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span>
+        </div></div>
       {% endif %}
-      <label for="notice-reply">{{ tr.t("inbox-private-reply") }}</label>
-      <textarea name="body" id="notice-reply" dir="auto" rows="4" required></textarea>
-      <button class="btn btn-ghost" type="submit">{{ tr.t("inbox-send") }}</button>
+      <div class="field">
+        <label class="field-label" for="notice-reply">{{ tr.t("inbox-private-reply") }}</label>
+        <div class="field-wrap"><textarea class="field-input" name="body" id="notice-reply" dir="auto" rows="4" required></textarea></div>
+      </div>
+      <div><button class="btn" data-variant="primary" type="submit">{{ tr.t("inbox-send") }}</button></div>
     </form>
   {% endif %}
 </article>

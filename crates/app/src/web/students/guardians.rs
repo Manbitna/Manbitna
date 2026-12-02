@@ -26,7 +26,7 @@ use db::search::{Cursor, GuardianHit};
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
-use super::common::{FormErrors, allow, chrome, code_text, home_path};
+use super::common::{FormErrors, allow, chrome, code_text};
 use crate::Config;
 use crate::auth::Auth;
 use crate::forms::Form;
@@ -61,6 +61,7 @@ pub struct GuardianRow {
     /// The number in national form and the school's digit style; empty without `contact_visibility`.
     pub number: String,
     pub number_verified_label: String,
+    pub number_chip_kind: &'static str,
 }
 
 #[derive(Template)]
@@ -72,10 +73,10 @@ struct IndexPage {
     shell: Shell,
     title: String,
     actions: Vec<HeaderAction>,
-    back_href: String,
     action: String,
     q: String,
     search_label: String,
+    contact: bool,
     rows: Vec<GuardianRow>,
     next_href: Option<String>,
     empty_text: String,
@@ -86,6 +87,7 @@ struct IndexPage {
 #[template(path = "students/_guardian_rows.html")]
 struct RowsFragment {
     tr: Translator,
+    contact: bool,
     rows: Vec<GuardianRow>,
     next_href: Option<String>,
     empty_text: String,
@@ -109,6 +111,7 @@ fn row_of(hit: &GuardianHit, tr: Translator, region: &str, contact: bool, base: 
         verified_label: tr.t(if hit.identity_verified { "guardians-identity-verified" } else { "guardians-identity-unverified" }),
         number,
         number_verified_label,
+        number_chip_kind: if hit.number.as_ref().is_some_and(|n| n.verified_at.is_some()) { "present" } else { "unmarked" },
     }
 }
 
@@ -137,7 +140,7 @@ async fn index(
         (tr.t_args("students-empty-query", &Args::new().str("q", q.clone())), tr.t("students-empty-hint"))
     };
     if headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request") {
-        let fragment = RowsFragment { tr, rows, next_href, empty_text, empty_detail };
+        let fragment = RowsFragment { tr, contact, rows, next_href, empty_text, empty_detail };
         return Ok(no_store(render(StatusCode::OK, &fragment, &headers)?));
     }
     let page = IndexPage {
@@ -146,10 +149,10 @@ async fn index(
         shell,
         title: tr.t("guardians-directory-title"),
         actions: Vec::new(),
-        back_href: home_path(&actor),
         action,
         q,
         search_label: tr.t(if contact { "guardians-directory-search-label-contact" } else { "guardians-directory-search-label" }),
+        contact,
         rows,
         next_href,
         empty_text,

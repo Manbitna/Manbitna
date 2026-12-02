@@ -3,9 +3,10 @@
 {% import "components/feedback.html" as fb %}
 {% block page %}
 {{ nav::page_header(title, no_actions, base, tr.t("action-back")) }}
-<form method="post" action="{{ base }}/drafts">
+{{ nav::tabs(tr.t("inbox-title"), tabs) }}
+<form method="post" action="{{ base }}/drafts" class="form-body">
   <input type="hidden" name="command" value="{{ command }}">
-  <button class="btn btn-primary" type="submit">{{ tr.t("inbox-new-draft") }}</button>
+  <button class="btn" data-variant="primary" type="submit">{{ tr.t("inbox-new-draft") }}</button>
 </form>
 {% if rows.is_empty() %}
 {{ fb::empty(tr.t("inbox-no-drafts"), "", "", "", "inbox") }}
@@ -16,5 +17,5 @@
   {% endfor %}
 </ul>
 {% endif %}
-{% if let Some(href) = next %}<a class="btn btn-ghost" href="{{ href }}">{{ tr.t("inbox-more") }}</a>{% endif %}
+{% if let Some(href) = next %}<a class="btn" data-variant="quiet" href="{{ href }}">{{ tr.t("inbox-more") }}</a>{% endif %}
 {% endblock %}

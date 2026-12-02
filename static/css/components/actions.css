@@ -75,6 +75,13 @@
   min-block-size: var(--mb-control-lg);
 }
 
+.btn[data-size="small"] {
+  min-block-size: var(--mb-target);
+  padding-inline: var(--mb-space-3);
+  font-size: var(--mb-small-size);
+  line-height: var(--mb-small-line);
+}
+
 .btn:active:not(:disabled, [aria-disabled="true"], [aria-busy="true"]),
 [data-force~="pressed"] .btn {
   background-color: var(--btn-bg-on);

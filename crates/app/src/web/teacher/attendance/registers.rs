@@ -184,6 +184,7 @@ async fn list_mine(
     Ok(private_no_store(render(StatusCode::OK, &page, &headers)?))
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn render_register_page(
     req: &db::context::Request<'_>,
     auth: &Auth,
@@ -199,7 +200,7 @@ async fn render_register_page(
     let words = attendance_words(&tr, &view.labels);
     let slug = &req.actor.school.slug;
     let sid = view.session.id;
-    let title = format!("{} — {}", scope_label(tr, view.scope), view.session.group_label);
+    let title = format!("{} · {}", scope_label(tr, view.scope), view.session.group_label);
     let subtitle = format!(
         "{} · {}-{}",
         fmt.date(view.session.session_date),

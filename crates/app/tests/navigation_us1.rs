@@ -276,18 +276,18 @@ async fn the_items_of_each_role_and_the_current_page() {
     assert!(side.contains(r#"href="/s/sidr/director/office/staff" aria-current="page""#));
     assert!(nav_html(&staff.body, "bottom-bar").contains(r#"aria-current="page""#) || nav_html(&staff.body, "bottom-bar").contains("المزيد"));
 
-    // A teacher: home, their week, their record, their groups, and not one office address.
+    // A teacher: home, inbox, their week, their record, their groups, and not one office address.
     let teacher = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
     let home = site.get("/s/sidr/teacher/", &teacher).await;
     let teacher_side = ids_of(&home.body);
-    assert_eq!(teacher_side, ["/s/sidr/teacher/", "/s/sidr/teacher/groups", "/s/sidr/teacher/me", "/s/sidr/teacher/schedule"]);
+    assert_eq!(teacher_side, ["/s/sidr/teacher/", "/s/sidr/teacher/groups", "/s/sidr/teacher/inbox", "/s/sidr/teacher/me", "/s/sidr/teacher/schedule"]);
 
-    // A guardian: the children they are linked to, and nobody else's.
+    // A guardian: home, inbox, and the children they are linked to, and nobody else's.
     let fatima = site.cookie_for(sids::MEMBERSHIP_SIDR_FATIMA).await;
     let home = site.get("/s/sidr/guardian/", &fatima).await;
     let kids = ids_of(&home.body);
-    assert!(kids.len() >= 3, "home and two children: {kids:?}");
-    assert!(kids.iter().all(|h| h == "/s/sidr/guardian/" || h.starts_with("/s/sidr/guardian/child/")), "{kids:?}");
+    assert!(kids.len() >= 4, "home, inbox and two children: {kids:?}");
+    assert!(kids.iter().all(|h| h == "/s/sidr/guardian/" || h == "/s/sidr/guardian/inbox" || h.starts_with("/s/sidr/guardian/child/")), "{kids:?}");
     let karim = site.cookie_for(sids::MEMBERSHIP_SIDR_KARIM).await;
     let karim_kids = ids_of(&site.get("/s/sidr/guardian/", &karim).await.body);
     assert!(karim_kids.len() < kids.len(), "Karim is linked to fewer children: {karim_kids:?} against {kids:?}");

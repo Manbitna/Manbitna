@@ -21,7 +21,7 @@
   <nav class="people-filter" aria-label="{{ filter_label }}">
     {% for f in filters %}<a class="btn" data-variant="{% if f.current %}primary{% else %}secondary{% endif %}" href="{{ f.href }}"{% if f.current %} aria-current="true"{% endif %}>{{ f.label }}</a>{% endfor %}
   </nav>
-  <form method="get" action="{{ people_action }}" role="search">
+  <form method="get" action="{{ people_action }}" class="filter-bar" role="search">
     <input type="hidden" name="show" value="{{ show }}">
     {{ inputs::search("q", search_label, "#people-list", people_action, q, clear_label) }}
   </form>
@@ -31,7 +31,7 @@
   {% if let Some(href) = next_href %}<a class="btn" data-variant="secondary" href="{{ href }}">{{ next_label }}</a>{% endif %}
 </section>
 
-<section class="stack" aria-labelledby="add-h">
+<section class="stack form-body home-section" aria-labelledby="add-h">
   <h2 class="t-heading" id="add-h">{{ person_form_title }}</h2>
   <form method="post" action="{{ people_action }}" class="stack" novalidate>
     {% call inputs::field("name_ar", name_ar_label, "text", person.name_ar, "", person.errors.name_ar) %}{% endcall %}
@@ -42,9 +42,9 @@
 </section>
 
 {% if !invite.people.is_empty() %}
-<section class="stack" aria-labelledby="invite-h">
+<section class="stack form-body home-section" aria-labelledby="invite-h">
   <h2 class="t-heading" id="invite-h">{{ invite_form_title }}</h2>
-  <form method="get" action="{{ invite.picker.action }}" class="stack picker" role="search">
+  <form method="get" action="{{ invite.picker.action }}" class="filter-bar picker" role="search">
     <input type="hidden" name="q" value="{{ invite.picker.keep_q }}">
     <input type="hidden" name="show" value="{{ invite.picker.keep_show }}">
     {% call inputs::select("pshow", invite.picker.show_label, invite.picker.shows, invite.picker.show) %}{% endcall %}

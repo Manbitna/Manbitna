@@ -10,56 +10,60 @@
 {% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
+{% macro versions(rows, empty_text, tr) %}
+{% if rows.is_empty() %}
+{{ fb::empty(empty_text, "", "", "", "book-open") }}
+{% else %}
+<div class="table-responsive-wrap">
+<table class="table table-responsive">
+  <thead><tr>
+    <th scope="col">{{ tr.t("ui-col-name") }}</th>
+    <th scope="col">{{ tr.t("ui-col-details") }}</th>
+    <th scope="col">{{ tr.t("ui-col-period") }}</th>
+    <th scope="col">{{ tr.t("timetable-fact-slots") }}</th>
+    <th scope="col">{{ tr.t("ui-col-status") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for v in rows %}
+  <tr data-testid="tt-row">
+    <td><a class="link cell-link" href="{{ v.href }}">{{ v.label }}</a></td>
+    <td data-label="{{ tr.t("ui-col-details") }}">{{ v.kind }}</td>
+    <td data-label="{{ tr.t("ui-col-period") }}">{{ v.dates }}</td>
+    <td data-label="{{ tr.t("timetable-fact-slots") }}">{{ v.count }}</td>
+    <td data-label="{{ tr.t("ui-col-status") }}">{{ content::status(v.chip_kind, v.chip_label) }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{% endmacro %}
 {% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
 {% block page %}
-{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{{ nav::page_header(title, no_actions, "", tr.t("action-back")) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 
 <section class="stack" aria-labelledby="tt-current-h" data-testid="tt-current">
   <h2 class="t-heading" id="tt-current-h">{{ tr.t("timetable-section-current") }}</h2>
-  {% if current.is_empty() %}{{ fb::empty(tr.t("sched-empty-timetables"), "", "", "", "book-open") }}{% endif %}
-  <ul class="sched-rows">
-    {% for v in current %}
-    <li class="sched-row" data-testid="tt-row">
-      <div class="sched-row-main"><a class="row-primary link" href="{{ v.href }}">{{ v.label }}</a><span class="row-secondary">{{ v.kind }} · {{ v.dates }} · {{ v.count }}</span></div>
-      {{ content::status(v.chip_kind, v.chip_label) }}
-    </li>
-    {% endfor %}
-  </ul>
+  {% call versions(current, tr.t("sched-empty-timetables"), tr) %}{% endcall %}
 </section>
 
 <section class="stack" aria-labelledby="tt-draft-h" data-testid="tt-drafts">
   <h2 class="t-heading" id="tt-draft-h">{{ tr.t("timetable-section-drafts") }}</h2>
-  <ul class="sched-rows">
-    {% for v in drafts %}
-    <li class="sched-row" data-testid="tt-row">
-      <div class="sched-row-main"><a class="row-primary link" href="{{ v.href }}">{{ v.label }}</a><span class="row-secondary">{{ v.kind }} · {{ v.dates }} · {{ v.count }}</span></div>
-      {{ content::status(v.chip_kind, v.chip_label) }}
-    </li>
-    {% endfor %}
-    {% if drafts.is_empty() %}<li class="sched-row"><span class="row-secondary">{{ tr.t("timetable-no-draft") }}</span></li>{% endif %}
-  </ul>
+  {% call versions(drafts, tr.t("timetable-no-draft"), tr) %}{% endcall %}
 </section>
 
 <section class="stack" aria-labelledby="tt-special-h" data-testid="tt-specials">
   <h2 class="t-heading" id="tt-special-h">{{ tr.t("timetable-section-special") }}</h2>
-  <ul class="sched-rows">
-    {% for v in specials %}
-    <li class="sched-row" data-testid="tt-row">
-      <div class="sched-row-main"><a class="row-primary link" href="{{ v.href }}">{{ v.label }}</a><span class="row-secondary">{{ v.dates }} · {{ v.count }}</span></div>
-      {{ content::status(v.chip_kind, v.chip_label) }}
-    </li>
-    {% endfor %}
-    {% if specials.is_empty() %}<li class="sched-row"><span class="row-secondary">{{ tr.t("timetable-no-special") }}</span></li>{% endif %}
-  </ul>
+  {% call versions(specials, tr.t("timetable-no-special"), tr) %}{% endcall %}
 </section>
 
 {% if manage %}
 <section class="stack" aria-labelledby="tt-new-h" data-testid="tt-create">
-  <details class="sched-edit"{% if !create.errors.is_empty() %} open{% endif %}>
+  <details class="disclosure-card form-body"{% if !create.errors.is_empty() %} open{% endif %}>
     <summary class="t-heading" id="tt-new-h">{{ tr.t("timetable-new") }}</summary>
-    <form method="post" action="{{ create.action }}" class="stack" novalidate>
+    <form method="post" action="{{ create.action }}" class="stack form-body disclosure-body" novalidate>
       {% call inputs::select(create.name("kind"), tr.t("timetable-field-kind"), kinds, create.v("kind"), "", create.e("kind"), true) %}{% endcall %}
       {% call inputs::field(create.name("label"), tr.t("timetable-field-label"), "text", create.v("label"), "", create.e("label"), true) %}{% endcall %}
       {% call dates::date(create.name("effective_from"), tr.t("timetable-field-from"), date_cfg, create.v("effective_from"), false, "", tr.t("timetable-field-from-help"), create.e("effective_from"), true) %}{% endcall %}
@@ -73,15 +77,7 @@
 
 <section class="stack" aria-labelledby="tt-history-h" data-testid="tt-history">
   <h2 class="t-heading" id="tt-history-h">{{ tr.t("timetable-section-history") }}</h2>
-  <ul class="sched-rows">
-    {% for v in history %}
-    <li class="sched-row" data-testid="tt-row">
-      <div class="sched-row-main"><a class="row-primary link" href="{{ v.href }}">{{ v.label }}</a><span class="row-secondary">{{ v.kind }} · {{ v.dates }}</span></div>
-      {{ content::status(v.chip_kind, v.chip_label) }}
-    </li>
-    {% endfor %}
-    {% if history.is_empty() %}<li class="sched-row"><span class="row-secondary">{{ tr.t("sched-empty-history") }}</span></li>{% endif %}
-  </ul>
+  {% call versions(history, tr.t("sched-empty-history"), tr) %}{% endcall %}
   <p><a class="link" href="{{ publications_href }}">{{ tr.t("publication-title") }}</a></p>
 </section>
 {% endblock %}

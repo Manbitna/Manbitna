@@ -11,7 +11,9 @@ use axum::http::StatusCode;
 use axum::response::Response;
 use axum::routing::get;
 use axum::{Extension, Router};
-use domain::Role;
+use chrono::{DateTime, NaiveDate, NaiveTime, Utc};
+use domain::attendance::RegisterState;
+use domain::{Action, Role};
 use i18n::{Args, Translator};
 
 use crate::Config;
@@ -19,7 +21,8 @@ use crate::auth::Auth;
 use crate::homes::{SectionDef, areas, sections};
 use crate::http::{Db, Problem, ProblemCode};
 use crate::layout::Layout;
-use crate::page::{Shell, layout_for_actor, translator_for_actor};
+use crate::page::{Shell, layout_for_actor, may, translator_for_actor};
+use crate::render::SchoolFormat;
 use crate::schedule::{self, Home, Row};
 use crate::ui::HeaderAction;
 use crate::web::attendance_ui::{now_utc, school_today};
@@ -36,6 +39,21 @@ async fn with_slash(axum::extract::Path((slug, role)): axum::extract::Path<(Stri
     see_other(&format!("/s/{slug}/{role}/"))
 }
 
+/// A direct register link with the same workflow status as the register page.
+pub struct RegisterLink {
+    pub href: String,
+    pub primary: String,
+    pub secondary: String,
+    pub chip_kind: &'static str,
+    pub chip_label: String,
+}
+
+pub struct NoticeLink {
+    pub href: String,
+    pub primary: String,
+    pub secondary: String,
+}
+
 /// One section, ready to show.
 pub struct Section {
     pub id: &'static str,
@@ -49,6 +67,8 @@ pub struct Section {
     pub lines: Vec<String>,
     pub featured: Option<Row>,
     pub rows: Vec<Row>,
+    pub register_links: Vec<RegisterLink>,
+    pub notice_links: Vec<NoticeLink>,
     pub link_label: String,
     pub link_href: String,
 }
@@ -84,6 +104,8 @@ pub fn section_views(defs: &[SectionDef], tr: Translator) -> Vec<Section> {
             lines: Vec::new(),
             featured: None,
             rows: Vec::new(),
+            register_links: Vec::new(),
+            notice_links: Vec::new(),
             link_label: String::new(),
             link_href: String::new(),
         })
@@ -175,15 +197,30 @@ async fn home(auth: Auth, State(config): State<Config>, Extension(db): Extension
     } else {
         Vec::new()
     };
+    let tr = translator_for_actor(&actor);
+    let outstanding = if actor.role.is_office() {
+        Some(outstanding_home(&request, today, now, tr).await.map_err(|e| auth.internal(e))?)
+    } else {
+        None
+    };
+    let notices = if actor.role.is_office() || actor.role == Role::Teacher {
+        recent_notices(&request, tr).await.map_err(|e| crate::inbox::problem(&auth, e))?
+    } else {
+        Vec::new()
+    };
     request.commit().await.map_err(|e| auth.internal(e))?;
 
-    let tr = translator_for_actor(&actor);
     let queue: Vec<QueueRow> = queued.iter().map(|h| row_of(h, tr, &actor, true)).collect();
     let queue_href = if queued.is_empty() { String::new() } else { format!("/s/{}/{}/students", actor.school.slug, actor.role.as_str()) };
     let headers = axum::http::HeaderMap::new();
     let shell = Shell::new(&actor, tr, &memberships).at(&auth.path);
     let layout = layout_for_actor(&actor, tr, tr.t("home-title"));
+    let areas = area_views(&actor, tr);
     let mut section_defs = sections(actor.role, &actor.permissions);
+    // The API keeps its balances section; the web already links each authorised finance area.
+    if !areas.is_empty() {
+        section_defs.retain(|s| s.id != "balances");
+    }
     if is_coordinator {
         section_defs.insert(
             0,
@@ -197,16 +234,19 @@ async fn home(auth: Auth, State(config): State<Config>, Extension(db): Extension
     let mut sections = section_views(&section_defs, tr);
     fill_schedule(&mut sections, &schedule_home, &actor, tr);
     if let Some(ref att) = attendance_today {
-        fill_attendance_office(&mut sections, att, &actor, tr);
+        fill_attendance_office(&mut sections, att, &actor, tr, is_coordinator);
     }
+    if let Some((count, links)) = outstanding {
+        fill_outstanding(&mut sections, count, links, &actor, today, tr);
+    }
+    fill_notices(&mut sections, notices, &actor, tr);
     if actor.role == Role::Teacher {
-        fill_teacher_registers(&mut sections, &teacher_registers, &actor, tr);
+        fill_teacher_registers(&mut sections, &teacher_registers, &actor, today, tr);
     }
     let title = tr.t("home-title");
-    let areas = area_views(&actor, tr);
     let no_access = tr.t("home-no-access");
     let mut actions = Vec::new();
-    if crate::page::may(&actor, domain::Action::ListStudents) {
+    if may(&actor, Action::ListStudents) {
         actions.push(HeaderAction {
             icon: "users".into(),
             label: tr.t("students-directory-title"),
@@ -328,17 +368,19 @@ fn fill_attendance_office(
     att: &db::absences::TodaySummary,
     actor: &db::context::Actor,
     tr: Translator,
+    is_coordinator: bool,
 ) {
     let fmt = crate::render::SchoolFormat::new(&actor.school, tr);
     let root = format!("/s/{}/{}", actor.school.slug, actor.role.as_str());
     let cover_href = format!("{root}/cover");
-    let outstanding_href = format!("{root}/registers/outstanding");
     let num = |n: i64| fmt.digits(&n.to_string());
     for section in sections.iter_mut() {
         match section.id {
             "uncovered_sessions" | "cover_desk" => {
-                section.link_label = tr.t("home-open-cover-desk");
-                section.link_href = cover_href.clone();
+                if may(actor, Action::CoverDesk) || is_coordinator {
+                    section.link_label = tr.t("home-open-cover-desk");
+                    section.link_href = cover_href.clone();
+                }
                 if att.pending > 0 || att.pending_confirmation > 0 || !att.today_absences.is_empty() {
                     section.has_content = true;
                     section.lines.push(tr.t_args("home-uncovered-count", &Args::new().str("count", num(att.pending))));
@@ -350,23 +392,11 @@ fn fill_attendance_office(
                     }
                     for a in &att.today_absences {
                         section.lines.push(format!(
-                            "{} — {}",
+                            "{} · {}",
                             a.staff_name,
                             tr.t(&format!("absence-status-{}", a.status.as_str()))
                         ));
                     }
-                }
-            }
-            "missing_registers" | "registers_due" if actor.role.is_office() => {
-                section.link_label = tr.t("action-open");
-                section.link_href = outstanding_href.clone();
-                if att.registers_outstanding > 0 {
-                    section.has_content = true;
-                    section.lines.push(format!(
-                        "{}: {}",
-                        tr.t("section-missing-registers"),
-                        num(att.registers_outstanding)
-                    ));
                 }
             }
             _ => {}
@@ -379,27 +409,194 @@ fn fill_teacher_registers(
     sections: &mut [Section],
     items: &[db::registers::MyRegisterItem],
     actor: &db::context::Actor,
+    today: NaiveDate,
     tr: Translator,
 ) {
     let root = format!("/s/{}/teacher", actor.school.slug);
+    let fmt = SchoolFormat::new(&actor.school, tr);
     for section in sections.iter_mut() {
         if section.id == "registers_due" {
             section.link_label = tr.t("register-my-title");
             section.link_href = format!("{root}/registers");
-            if !items.is_empty() {
-                section.has_content = true;
-                for item in items.iter().take(5) {
-                    let badge = if item.cover { format!(" · {}", tr.t("cover-badge")) } else { String::new() };
-                    section.lines.push(format!(
-                        "{} ({}-{}) — {}{}",
-                        item.session.group_label,
-                        item.session.start_time.format("%H:%M"),
-                        item.session.end_time.format("%H:%M"),
-                        tr.t(item.status.message_key()),
+            // Future sessions and closed cover windows cannot open a writable register.
+            for item in items.iter().filter(|i| i.can_write && i.session.session_date <= today).take(6) {
+                let badge = if item.cover { format!(" · {}", tr.t("cover-badge")) } else { String::new() };
+                section.register_links.push(RegisterLink {
+                    href: format!("{root}/sessions/{}/register", item.session.id),
+                    primary: item.session.group_label.clone(),
+                    secondary: format!(
+                        "{} · {}{}",
+                        fmt.date(item.session.session_date),
+                        fmt.digits(&format!(
+                            "{}–{}",
+                            item.session.start_time.format("%H:%M"),
+                            item.session.end_time.format("%H:%M")
+                        )),
                         badge
-                    ));
-                }
+                    ),
+                    chip_kind: register_chip(item.status),
+                    chip_label: tr.t(item.status.message_key()),
+                });
             }
+            section.has_content = !section.register_links.is_empty();
         }
+    }
+}
+
+fn register_chip(status: RegisterState) -> &'static str {
+    match status {
+        RegisterState::Submitted => "present",
+        RegisterState::InProgress => "late",
+        RegisterState::Untouched => "unmarked",
+    }
+}
+
+/// The outstanding queue uses `[from, to)`. Count before LIMIT, including unfinished registers due today.
+async fn outstanding_home(
+    request: &db::context::Request<'_>,
+    today: NaiveDate,
+    now: DateTime<Utc>,
+    tr: Translator,
+) -> db::Result<(i64, Vec<RegisterLink>)> {
+    if !request.actor.role.is_office() {
+        return Ok((0, Vec::new()));
+    }
+    let from = today - chrono::Duration::days(6);
+    let to = today + chrono::Duration::days(1);
+    let rows = request.tx.query(
+        "SELECT g.label, e.register_date, s.start_time, s.end_time, \
+                EXISTS (SELECT 1 FROM attendance_marks m \
+                    WHERE m.school_id = s.school_id AND m.register_id = r.id AND m.mark IS NOT NULL), \
+                count(*) OVER () \
+           FROM app.expected_registers($1, $2) e \
+           JOIN sessions s ON s.school_id = (SELECT app.current_school_id()) AND s.id = e.session_id \
+           JOIN groups g ON g.school_id = s.school_id AND g.id = e.group_id \
+           JOIN app.session_teacher_of_record sor ON sor.school_id = s.school_id AND sor.session_id = s.id \
+           LEFT JOIN registers r ON r.school_id = s.school_id AND r.session_id = s.id \
+          WHERE coalesce(r.status::text, 'in_progress') <> 'submitted' \
+          ORDER BY (e.due_at < $3) DESC, e.register_date DESC, g.label, s.start_time, e.session_id \
+          LIMIT 5",
+        &[&from, &to, &now],
+    ).await?;
+    let count = rows.first().map_or(Ok(0), |r| r.try_get(5))?;
+    let fmt = SchoolFormat::new(&request.actor.school, tr);
+    let href = format!(
+        "/s/{}/{}/registers/outstanding?from={from}&to={to}",
+        request.actor.school.slug, request.actor.role.as_str()
+    );
+    let links = rows.iter().map(|r| {
+        let date: NaiveDate = r.try_get(1)?;
+        let start: NaiveTime = r.try_get(2)?;
+        let end: NaiveTime = r.try_get(3)?;
+        let marked: bool = r.try_get(4)?;
+        let status = if marked { RegisterState::InProgress } else { RegisterState::Untouched };
+        Ok(RegisterLink {
+            href: href.clone(),
+            primary: r.try_get(0)?,
+            secondary: format!(
+                "{} · {}",
+                fmt.date(date),
+                fmt.digits(&format!("{}–{}", start.format("%H:%M"), end.format("%H:%M")))
+            ),
+            chip_kind: register_chip(status),
+            chip_label: tr.t(status.message_key()),
+        })
+    }).collect::<db::Result<Vec<_>>>()?;
+    Ok((count, links))
+}
+
+fn fill_outstanding(
+    sections: &mut [Section],
+    count: i64,
+    links: Vec<RegisterLink>,
+    actor: &db::context::Actor,
+    today: NaiveDate,
+    tr: Translator,
+) {
+    if !actor.role.is_office() {
+        return;
+    }
+    if let Some(section) = sections.iter_mut().find(|s| matches!(s.id, "missing_registers" | "registers_due")) {
+        section.link_label = tr.t("action-open");
+        section.link_href = format!(
+            "/s/{}/{}/registers/outstanding?from={}&to={}",
+            actor.school.slug,
+            actor.role.as_str(),
+            today - chrono::Duration::days(6),
+            today + chrono::Duration::days(1)
+        );
+        section.has_content = count > 0;
+        if count > 0 {
+            section.lines.push(format!(
+                "{}: {}",
+                tr.t("section-missing-registers"),
+                SchoolFormat::new(&actor.school, tr).digits(&count.to_string())
+            ));
+            section.register_links = links;
+        }
+    }
+}
+
+/// Reuse the inbox's live relationship scope, preferring received notices and falling back to sent
+/// notices in the same bounded query. The notice detail rechecks this identical scope at read time.
+pub async fn recent_notices(
+    request: &db::context::Request<'_>,
+    tr: Translator,
+) -> Result<Vec<NoticeLink>, db::inbox::Refusal> {
+    if !may(&request.actor, Action::ViewInbox) {
+        return Ok(Vec::new());
+    }
+    let query = format!(
+        "{}{} \
+         , recent AS MATERIALIZED (SELECT * FROM readable WHERE NOT archived) \
+         SELECT id, body, published_at, attribution_kind, attribution_label FROM recent \
+         WHERE is_recipient OR (is_sender AND NOT EXISTS (SELECT FROM recent WHERE is_recipient)) \
+         ORDER BY published_at DESC, id DESC LIMIT 5",
+        include_str!("../../../db/src/inbox/access.sql"),
+        include_str!("../../../db/src/inbox/read_notice.sql")
+    );
+    let rows = request.tx.query(&query, &[]).await?;
+    let fmt = SchoolFormat::new(&request.actor.school, tr);
+    let root = format!("/s/{}/{}/inbox", request.actor.school.slug, request.actor.role.as_str());
+    rows.iter().map(|r| {
+        let id: uuid::Uuid = r.try_get("id")?;
+        let body: String = r.try_get("body")?;
+        let at: DateTime<Utc> = r.try_get("published_at")?;
+        let kind: String = r.try_get("attribution_kind")?;
+        let by = if kind == "office" { tr.t("inbox-office") } else { r.try_get("attribution_label")? };
+        Ok(NoticeLink {
+            href: format!("{root}/notices/{id}"),
+            primary: body.chars().take(120).collect(),
+            secondary: format!("{by} · {}", fmt.datetime(at)),
+        })
+    }).collect()
+}
+
+pub fn fill_notices(
+    sections: &mut [Section],
+    notices: Vec<NoticeLink>,
+    actor: &db::context::Actor,
+    tr: Translator,
+) {
+    if !may(actor, Action::ViewInbox) {
+        return;
+    }
+    if let Some(section) = sections.iter_mut().find(|s| matches!(s.id, "notices" | "office_inbox")) {
+        section.link_href = format!("/s/{}/{}/inbox", actor.school.slug, actor.role.as_str());
+        section.link_label = tr.t("action-open");
+        section.has_content = !notices.is_empty();
+        section.notice_links = notices;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn register_links_use_the_chip_for_their_workflow_state() {
+        assert_eq!(register_chip(RegisterState::Submitted), "present");
+        assert_eq!(register_chip(RegisterState::InProgress), "late");
+        assert_eq!(register_chip(RegisterState::Untouched), "unmarked");
     }
 }

@@ -137,6 +137,8 @@ fn change_lines(tr: Translator, changes: &Value) -> Vec<String> {
 }
 
 fn row_view(tr: Translator, row: &AuditRow) -> TableRow {
+    let empty = tr.t("ui-empty-cell");
+    let non_empty = |s: String| if s.trim().is_empty() { empty.clone() } else { s };
     let subject = display_name(row.subject_name_ar.as_deref(), row.subject_name_latin.as_deref());
     let mut details = Vec::new();
     if !subject.is_empty() {
@@ -145,14 +147,11 @@ fn row_view(tr: Translator, row: &AuditRow) -> TableRow {
     details.extend(change_lines(tr, &row.changes));
     TableRow {
         cells: vec![
-            Cell { text: action_text(tr, &row.action), ltr: false },
-            Cell {
-                text: localise_digits(&row.occurred_local.format("%Y-%m-%d %H:%M").to_string(), tr.digits),
-                ltr: true,
-            },
-            Cell { text: actor_text(tr, row), ltr: false },
-            Cell { text: details.join(" · "), ltr: false },
-            Cell { text: row.reason.clone().unwrap_or_default(), ltr: false },
+            Cell::plain(action_text(tr, &row.action)),
+            Cell::ltr_text(localise_digits(&row.occurred_local.format("%Y-%m-%d %H:%M").to_string(), tr.digits)),
+            Cell::plain(actor_text(tr, row)),
+            Cell::plain(non_empty(details.join(" · "))),
+            Cell::plain(non_empty(row.reason.clone().unwrap_or_default())),
         ],
         ..TableRow::default()
     }

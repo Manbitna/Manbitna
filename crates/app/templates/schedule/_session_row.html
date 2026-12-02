@@ -31,3 +31,33 @@
 </section>
 {% endfor %}
 {% endmacro %}
+
+{# Responsive data table of office sessions (`today` and `sessions`). Pass `&rows` by slice reference. #}
+{% macro session_table(rows, tr) %}
+{% if !rows.is_empty() %}
+<div class="table-responsive-wrap">
+<table class="table table-responsive">
+  <thead><tr>
+    <th scope="col">{{ tr.t("ui-col-time") }}</th>
+    <th scope="col">{{ tr.t("ui-col-group") }}</th>
+    <th scope="col">{{ tr.t("ui-col-room") }}</th>
+    <th scope="col">{{ tr.t("ui-col-teacher") }}</th>
+    <th scope="col">{{ tr.t("ui-col-status") }}</th>
+    <th scope="col">{{ tr.t("ui-col-actions") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for r in rows.iter() %}
+  <tr data-testid="session-row" data-status="{{ r.status }}" data-session="{{ r.id }}">
+    <td><bdi class="tt-time">{{ r.time }}</bdi></td>
+    <td data-label="{{ tr.t("ui-col-group") }}"><bdi>{{ r.group }}</bdi>{% for n in r.notes.iter() %}<span class="cell-sub" data-testid="session-note">{{ n }}</span>{% endfor %}</td>
+    <td data-label="{{ tr.t("ui-col-room") }}">{% if !r.room.is_empty() %}<bdi data-testid="session-room">{{ r.room }}</bdi>{% else %}{{ tr.t("ui-empty-cell") }}{% endif %}</td>
+    <td data-label="{{ tr.t("ui-col-teacher") }}">{% if !r.teacher.is_empty() %}<bdi data-testid="session-teacher">{{ r.teacher }}</bdi>{% endif %}{% if !r.needs.is_empty() %}<span class="cell-sub" data-testid="needs-teacher">{{ r.needs }}</span>{% else if r.teacher.is_empty() %}{{ tr.t("ui-empty-cell") }}{% endif %}</td>
+    <td data-label="{{ tr.t("ui-col-status") }}">{% if !r.chip_label.is_empty() %}{{ content::status(r.chip_kind, r.chip_label) }}{% else %}{{ tr.t("ui-empty-cell") }}{% endif %}</td>
+    <td data-label="{{ tr.t("ui-col-actions") }}">{% if !r.change_href.is_empty() && r.editable %}<div class="td-actions"><a class="link" data-testid="session-change-link" href="{{ r.change_href }}">{{ tr.t("changes-change-session") }}</a></div>{% else %}{{ tr.t("ui-empty-cell") }}{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{% endmacro %}

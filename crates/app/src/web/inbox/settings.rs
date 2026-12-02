@@ -18,7 +18,7 @@ use crate::{
     http::{Db, Problem, ProblemCode, uuid_v7},
     layout::Layout,
     page::Shell,
-    ui::HeaderAction,
+    ui::{HeaderAction, Tab},
 };
 
 use super::{BASE, Choice, base, command};
@@ -40,6 +40,7 @@ struct SettingsPage {
     tr: Translator,
     shell: Shell,
     no_actions: Vec<HeaderAction>,
+    tabs: Vec<Tab>,
     title: String,
     back: String,
     action: String,
@@ -103,6 +104,7 @@ async fn settings(
         tr,
         shell,
         no_actions: vec![],
+        tabs: super::tabs(&req.actor, tr, "settings"),
         title,
         action: format!("{back}/settings"),
         back,

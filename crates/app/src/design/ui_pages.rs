@@ -181,7 +181,7 @@ fn table_columns(sort: &str) -> Vec<Column> {
 }
 
 fn table_rows() -> Vec<TableRow> {
-    let cell = |t: &str, ltr: bool| Cell { text: s(t), ltr };
+    let cell = |t: &str, ltr: bool| Cell { text: s(t), ltr, ..Cell::default() };
     let row = |id: &str, name: &str, group: &str, balance: &str, note: &str, selected: bool| {
         TableRow {
             cells: vec![
@@ -337,7 +337,7 @@ fn receipt(f: &ReceiptFacts) -> DocumentData {
         value,
         ltr: is_ltr,
     };
-    let cell = |t: String, is_ltr: bool| Cell { text: t, ltr: is_ltr };
+    let cell = |t: String, is_ltr: bool| Cell { text: t, ltr: is_ltr, ..Cell::default() };
     let row = |item: &str, period: String, value: i64| TableRow {
         cells: vec![cell(s(item), false), cell(period, false), cell(amount(value), true)],
         ..TableRow::default()

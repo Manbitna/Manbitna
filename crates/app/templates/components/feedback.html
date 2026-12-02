@@ -10,7 +10,7 @@
    close button that static/js/ui.js wires. Errors use role="alert", the rest role="status". #}
 {% macro banner(kind, text, action_label="", action_href="", close_label="") %}
 <div class="banner" data-kind="{{ kind }}" role="{% if kind == "error" %}alert{% else %}status{% endif %}">
-  <svg class="icon icon-md banner-icon" aria-hidden="true"><use href="#i-{% if kind == "success" %}check{% else if kind == "warning" %}clock{% else if kind == "error" %}x{% else %}circle-minus{% endif %}"/></svg>
+  <svg class="icon icon-md banner-icon" aria-hidden="true"><use href="#i-{% if kind == "success" %}check{% else if kind == "warning" %}triangle-alert{% else if kind == "error" %}x{% else %}circle-minus{% endif %}"/></svg>
   <p class="banner-text t-small">{{ text }}</p>
   {% if !action_label.is_empty() %}<a class="banner-action t-small" href="{{ action_href }}">{{ action_label }}</a>{% endif %}
   {% if !close_label.is_empty() %}<button type="button" class="banner-close" data-dismiss=".banner" aria-label="{{ close_label }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-x"/></svg></button>{% endif %}

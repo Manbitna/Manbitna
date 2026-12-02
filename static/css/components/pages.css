@@ -117,7 +117,7 @@
   padding: 0;
 }
 
-/* ---- People filter and the invitation form's person picker ---- */
+/* ---- People filter, horizontal filter bars, form measure and disclosures ---- */
 .people-filter {
   display: flex;
   flex-wrap: wrap;
@@ -127,4 +127,99 @@
 .picker {
   border-block-end: var(--mb-hair) solid var(--mb-line);
   padding-block-end: var(--mb-space-4);
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mb-space-3);
+}
+
+.filter-bar > .search,
+.filter-bar > .filter-grow {
+  flex: 2 1 15rem;
+  min-inline-size: 0;
+}
+
+.filter-bar > .field,
+.filter-bar > .date,
+.filter-bar > .seg {
+  flex: 1 1 11rem;
+  min-inline-size: 0;
+}
+
+.filter-bar > .check {
+  padding-block-end: 2px;
+}
+
+.form-body {
+  max-inline-size: 42rem;
+}
+
+.disclosure-card {
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-panel);
+  padding-inline: var(--mb-space-4);
+  background-color: var(--mb-bg);
+}
+
+.disclosure-card > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mb-space-3);
+  min-block-size: var(--mb-target);
+  padding-block: var(--mb-space-3);
+  color: var(--mb-fg);
+  font-weight: var(--mb-heading-weight);
+  cursor: pointer;
+  list-style: none;
+}
+
+.disclosure-card > summary::-webkit-details-marker {
+  display: none;
+}
+
+.disclosure-card > summary::after {
+  content: "+";
+  color: var(--mb-main-text);
+  font-size: var(--mb-title-size);
+  line-height: 1;
+}
+
+.disclosure-card[open] > summary {
+  border-block-end: var(--mb-hair) solid var(--mb-line);
+}
+
+.disclosure-card[open] > summary::after {
+  content: "−";
+}
+
+.disclosure-body {
+  padding-block: var(--mb-space-4);
+}
+
+.people {
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-panel);
+  padding-inline: var(--mb-space-4);
+}
+
+.person:last-child {
+  border-block-end: 0;
+}
+
+@media (min-width: 768px) {
+  .person {
+    grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr);
+    align-items: start;
+    column-gap: var(--mb-space-6);
+  }
+
+  .person > .person-email-form,
+  .person > .person-hint {
+    grid-column: 1 / -1;
+    max-inline-size: 28rem;
+  }
 }

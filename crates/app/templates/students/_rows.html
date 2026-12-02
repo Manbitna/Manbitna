@@ -1,14 +1,36 @@
 {# The rows of the student directory (feature 002 T057), also served alone as the htmx fragment of
-   the search form. Variables: `tr`, `rows`, `next_href`, `empty_*`. Each row is a list row (#22)
-   with the name as entered, the school ID, the guardian (or "عبر: …" when a guardian matched) and
-   the status chip (#24); an empty result is the empty state (#37). No number is ever in a row. #}
+   the search form. Desktop columns and phone list rows (#22) show the name as entered, school ID,
+   guardian or match reason and status (#24). An empty result is the empty state (#37).
+   Neither layout renders a phone number. #}
 {% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
 {% if rows.is_empty() %}
 {{ fb::empty(empty_text, empty_detail, empty_action_label, empty_action_href, "users") }}
 {% else %}
-<ul class="rows" aria-label="{{ tr.t("students-list-label") }}">
-  {% for r in rows %}{{ content::row(r.name, r.secondary, r.href, "", r.name, "", "neutral", r.status, true) }}{% endfor %}
+<div class="table-wrap" data-full="true" tabindex="0" role="region" aria-label="{{ tr.t("students-list-label") }}">
+  <table class="table">
+    <thead>
+      <tr>
+        <th scope="col">{{ tr.t("ui-col-name") }}</th>
+        <th scope="col">{{ tr.t("ui-col-id") }}</th>
+        <th scope="col">{{ tr.t("ui-col-details") }}</th>
+        <th scope="col">{{ tr.t("ui-col-status") }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td><a class="link cell-link" href="{{ r.href }}">{{ r.name }}</a></td>
+        <td><bdi class="ltr">{{ r.number }}</bdi></td>
+        <td>{% if r.details.is_empty() %}{{ tr.t("ui-empty-cell") }}{% else %}<span class="row-secondary">{{ r.details }}</span>{% endif %}</td>
+        <td>{{ content::status(r.chip_kind, r.status) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<ul class="rows table-list" aria-label="{{ tr.t("students-list-label") }}">
+  {% for r in rows %}{{ content::row(r.name, r.secondary, r.href, "", r.name, "", r.chip_kind, r.status, true) }}{% endfor %}
 </ul>
 {% if let Some(href) = next_href %}<p><a class="btn" data-variant="secondary" href="{{ href }}">{{ tr.t("students-more") }}</a></p>{% endif %}
 {% endif %}

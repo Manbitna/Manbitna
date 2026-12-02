@@ -33,10 +33,11 @@ use crate::family::{Child, Own, Refusal};
 use crate::homes::sections;
 use crate::http::{Db, Problem, ProblemCode};
 use crate::layout::Layout;
-use crate::page::{Shell, display_name, home_path, layout_for_actor, translator_for_actor};
+use crate::page::{Shell, display_name, home_path, layout_for_actor, may, translator_for_actor};
+use crate::render::SchoolFormat;
 use crate::students::status_word;
 use crate::ui::{Detail, HeaderAction};
-use crate::web::home::{Section, section_views};
+use crate::web::home::{Section, fill_notices, recent_notices, section_views};
 use crate::web::{no_store, render};
 
 pub mod attendance;
@@ -59,11 +60,6 @@ fn is_current(status: domain::students::StudentStatus) -> bool {
 /// The status chip of a family view: the status word while enrolled, «غير مسجّل» after.
 fn status_chip(tr: Translator, status: domain::students::StudentStatus, sex: domain::students::Sex) -> String {
     if is_current(status) { status_word(tr, status, sex) } else { tr.t("family-not-enrolled") }
-}
-
-/// A date for people: digits in the school's style.
-fn day(date: chrono::NaiveDate, tr: Translator) -> String {
-    arabic::digits::localise_digits(&date.to_string(), tr.digits)
 }
 
 fn gender_of(female: bool) -> i18n::Gender {
@@ -90,6 +86,7 @@ struct GuardianHome {
     children_title: String,
     empty: String,
     children: Vec<ChildRow>,
+    notices: Option<Section>,
 }
 
 #[derive(Template)]
@@ -150,9 +147,10 @@ pub async fn guardian_home(auth: &Auth, req: Request<'_>) -> Result<Response, Pr
     let linked = crate::family::children(&req, today).await.map_err(|e| auth.internal(e))?;
     let memberships =
         db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
+    let tr = translator_for_actor(&actor);
+    let notice_rows = recent_notices(&req, tr).await.map_err(|e| crate::inbox::problem(auth, e))?;
     req.commit().await.map_err(|e| auth.internal(e))?;
 
-    let tr = translator_for_actor(&actor);
     let nav_children = nav_children(&linked);
     let children = linked
         .iter()
@@ -169,6 +167,16 @@ pub async fn guardian_home(auth: &Auth, req: Request<'_>) -> Result<Response, Pr
             }
         })
         .collect();
+    let mut notices = if may(&actor, domain::Action::ViewInbox) {
+        section_views(&[crate::homes::SectionDef {
+            id: "notices",
+            title_key: "section-notices",
+            empty_key: "empty-notices",
+        }], tr)
+    } else {
+        Vec::new()
+    };
+    fill_notices(&mut notices, notice_rows, &actor, tr);
     let page = GuardianHome {
         layout: layout_for_actor(&actor, tr, tr.t("home-title")),
         tr,
@@ -178,6 +186,7 @@ pub async fn guardian_home(auth: &Auth, req: Request<'_>) -> Result<Response, Pr
         children_title: tr.t("section-child-chooser"),
         empty: tr.t("empty-child-chooser"),
         children,
+        notices: notices.pop(),
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
@@ -191,7 +200,7 @@ fn nav_children(linked: &[db::relationships::LinkedChild]) -> Vec<crate::nav::Ch
 }
 
 /// The details list of a student record, for the family pages.
-fn details(tr: Translator, record: &db::students::Record, birth_sex: bool) -> Vec<Detail> {
+fn details(tr: Translator, _fmt: &SchoolFormat, record: &db::students::Record, birth_sex: bool) -> Vec<Detail> {
     let mut rows = vec![Detail {
         label: tr.t("students-detail-school-number"),
         value: arabic::digits::localise_digits(&record.school_number, tr.digits),
@@ -211,16 +220,17 @@ fn details(tr: Translator, record: &db::students::Record, birth_sex: bool) -> Ve
         });
         rows.push(Detail {
             label: tr.t("students-detail-dob"),
-            value: day(record.date_of_birth, tr),
-            ltr: false,
+            value: crate::web::students::common::day(record.date_of_birth, tr),
+            ltr: true,
         });
     }
+    let since_iso = arabic::bidi::lrm_after_digit_groups(&crate::web::students::common::day(record.status_since, tr));
     rows.push(Detail {
         label: tr.t("students-detail-status"),
         value: format!(
             "{} · {}",
             status_word(tr, record.status, record.sex),
-            tr.t_args("students-status-since", &Args::new().str("date", day(record.status_since, tr)))
+            tr.t_args("students-status-since", &Args::new().str("date", since_iso))
         ),
         ltr: false,
     });
@@ -235,15 +245,18 @@ pub async fn student_home(auth: &Auth, req: Request<'_>) -> Result<Response, Pro
     let schedule_home = crate::schedule::home_data(&req).await.map_err(|e| auth.internal(e))?;
     let memberships =
         db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
+    let tr = translator_for_actor(&actor);
+    let notices = recent_notices(&req, tr).await.map_err(|e| crate::inbox::problem(auth, e))?;
     req.commit().await.map_err(|e| auth.internal(e))?;
 
-    let tr = translator_for_actor(&actor);
+    let fmt = SchoolFormat::new(&actor.school, tr);
     let details = match &own {
-        Some(Own { record, birth_sex, .. }) => details(tr, record, *birth_sex),
+        Some(Own { record, birth_sex, .. }) => details(tr, &fmt, record, *birth_sex),
         None => Vec::new(),
     };
     let mut home_sections = section_views(&sections(actor.role, &actor.permissions), tr);
     crate::web::home::fill_schedule(&mut home_sections, &schedule_home, &actor, tr);
+    fill_notices(&mut home_sections, notices, &actor, tr);
     let page = StudentHome {
         layout: layout_for_actor(&actor, tr, tr.t("home-title")),
         tr,
@@ -305,7 +318,7 @@ async fn child(
         status_label: status_chip(tr, record.status, record.sex),
         relationship: relationship_word,
         profile_title: tr.t("family-profile-title"),
-        details: details(tr, &record, birth_sex),
+        details: details(tr, &SchoolFormat::new(&actor.school, tr), &record, birth_sex),
         history_only,
         history_note: tr.t("family-child-history-only"),
         schedule_title: tr.t("schedule-family-title"),
@@ -369,7 +382,7 @@ async fn student_profile(auth: Auth, Extension(db): Extension<Db>) -> Result<Res
         status_label: status_chip(tr, record.status, record.sex),
         relationship: String::new(),
         profile_title: tr.t("student-record-title"),
-        details: details(tr, &record, birth_sex),
+        details: details(tr, &SchoolFormat::new(&actor.school, tr), &record, birth_sex),
         history_only: !is_current(record.status),
         history_note: tr.t("family-child-history-only"),
     };

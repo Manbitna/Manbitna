@@ -24,7 +24,7 @@ use crate::{
     layout::Layout,
     page::Shell,
     render::SchoolFormat,
-    ui::HeaderAction,
+    ui::{HeaderAction, Tab},
 };
 
 use super::{BASE, Choice, PAGE_SIZE, base, command, path_id};
@@ -46,6 +46,8 @@ struct ListPage {
     tr: Translator,
     shell: Shell,
     no_actions: Vec<HeaderAction>,
+    tabs: Vec<Tab>,
+    queue_tabs: Vec<Tab>,
     title: String,
     action: String,
     back: String,
@@ -159,6 +161,20 @@ async fn list(
         tr,
         shell,
         no_actions: vec![],
+        tabs: super::tabs(&req.actor, tr, "threads"),
+        queue_tabs: [
+            ("mine", "inbox-threads", action.clone()),
+            ("office", "inbox-office-queue", format!("{action}?view=office")),
+            ("handover", "inbox-handover", format!("{action}?view=handover")),
+        ]
+        .into_iter()
+        .map(|(id, key, href)| Tab {
+            label: tr.t(key),
+            href,
+            selected: id == view_name,
+            badge: String::new(),
+        })
+        .collect(),
         title,
         action,
         back,

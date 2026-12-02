@@ -1,16 +1,17 @@
 // JS budget for feature 002 (T118; plan.md "Technology constraints"; quickstart V21):
 // `static/js/import.js` is at most 6 KB compressed (gzip level 6) beside htmx, and is loaded on
-// the import pages only — never on the directory, enrolment, record, guardian or duplicate pages.
+// the import pages only, never on the directory, enrolment, record, guardian or duplicate pages.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { test, expect, type Cookie } from '@playwright/test';
+import { test, expect, type Cookie, type Page } from '@playwright/test';
 import { needsDatabase, sessionCookies } from '../auth/support';
 
 const ROOT = resolve(__dirname, '../../..');
 const IMPORT_JS = join(ROOT, 'static/js/import.js');
 const MAX_IMPORT_JS_GZIP = 6 * 1024;
 const MAX_PAGE_JS_GZIP = 30 * 1024;
+const rows = (page: Page) => page.locator('#student-list table.table tbody tr:visible, #student-list li.row:visible');
 
 function walkHtml(dir: string): string[] {
   const out: string[] = [];
@@ -77,7 +78,7 @@ test.describe('runtime script loading', () => {
     // 3. A student record page never loads import.js either.
     importRequests.length = 0;
     await page.goto(`${BASE}/students`);
-    const firstHref = await page.locator('#student-list li.row a').first().getAttribute('href');
+    const firstHref = await rows(page).first().locator('a').first().getAttribute('href');
     expect(firstHref).toBeTruthy();
     await page.goto(firstHref!);
     await expect(page.locator('script[src*="import.js"]')).toHaveCount(0);

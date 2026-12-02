@@ -7,7 +7,7 @@
 //! ID, a linked guardian's name and, only for a holder of `contact_visibility`, the last digits of
 //! a guardian's number; each row says why it matched ("عبر: الأم فاطمة"). A teacher sees only the
 //! students in reach (inside the statement), and a guardian or a student gets the 403 page. The
-//! rows are 009 list rows (#22) at every width; nothing here renders a number.
+//! rows use aligned desktop tables and 009 list rows (#22) on phones; neither renders a phone number.
 
 use std::collections::HashMap;
 
@@ -21,7 +21,7 @@ use db::search::{Attention, Cursor, MatchedVia, StudentHit};
 use domain::students::{Sex, StudentStatus};
 use i18n::{Args, Translator};
 
-use super::common::{base_path, chrome, home_path, record_path};
+use super::common::{base_path, chrome, record_path};
 use crate::Config;
 use crate::auth::Auth;
 use crate::http::{Db, Problem, ProblemCode};
@@ -42,6 +42,9 @@ pub struct Row {
     pub secondary: String,
     pub href: String,
     pub status: String,
+    pub number: String,
+    pub details: String,
+    pub chip_kind: &'static str,
 }
 
 /// U+2066 and U+2069 isolate a school ID or a name in Latin letters inside Arabic text.
@@ -60,9 +63,10 @@ fn guardian_text(tr: Translator, key: &str, g: &db::search::GuardianBrief, sex: 
 }
 
 /// The row of a hit: the name as entered, the school ID, the guardian (the one it matched
-/// through, else the first to call) and, for the office, what needs doing. No number, ever.
+/// through, else the first to call) and, for the office, what needs doing. No phone number.
 pub fn row_of(hit: &StudentHit, tr: Translator, actor: &db::context::Actor, guardians: bool) -> Row {
-    let mut parts = vec![isolate(&arabic::digits::localise_digits(&hit.school_number, tr.digits))];
+    let number = arabic::digits::localise_digits(&hit.school_number, tr.digits);
+    let mut parts = Vec::new();
     if guardians {
         let via = match (hit.matched_via, &hit.via) {
             (Some(MatchedVia::GuardianName), Some(g)) => Some(guardian_text(tr, "students-via-name", g, hit.sex)),
@@ -78,11 +82,20 @@ pub fn row_of(hit: &StudentHit, tr: Translator, actor: &db::context::Actor, guar
     for a in &hit.attention {
         parts.push(tr.t(a.message_key()));
     }
+    let details = parts.join(" · ");
+    let mut secondary = isolate(&number);
+    if !details.is_empty() {
+        secondary.push_str(" · ");
+        secondary.push_str(&details);
+    }
     Row {
         name: display_name(hit.name_ar.as_deref(), hit.name_latin.as_deref()),
-        secondary: parts.join(" · "),
+        secondary,
         href: record_path(actor, hit.student_id),
         status: status_word(tr, hit.status, hit.sex),
+        number,
+        details,
+        chip_kind: "neutral",
     }
 }
 
@@ -95,7 +108,6 @@ struct IndexPage {
     shell: Shell,
     title: String,
     actions: Vec<HeaderAction>,
-    back_href: String,
     action: String,
     q: String,
     search_label: String,
@@ -213,7 +225,6 @@ async fn index(
         shell,
         title: tr.t("students-directory-title"),
         actions,
-        back_href: home_path(&actor),
         action,
         q,
         search_label: tr.t(if contact { "students-directory-search-label-contact" } else { "students-directory-search-label" }),

@@ -69,6 +69,7 @@
     line-height: var(--mb-body-line);
     font-weight: var(--mb-body-weight);
     text-rendering: optimizeLegibility;
+    scroll-padding-block: 64px 72px;
   }
 
   body {

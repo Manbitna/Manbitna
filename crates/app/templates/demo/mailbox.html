@@ -17,7 +17,7 @@
     <li class="row">
       <a class="row-main" href="{{ r.href }}" hx-get="{{ r.href }}" hx-target="#demo-message-sheet-body" hx-swap="innerHTML" data-sheet-open="demo-message-sheet" data-testid="demo-mailbox-row">
         <span class="row-text"><span class="row-primary">{{ r.subject }}</span><span class="row-secondary">{{ r.detail }}</span></span>
-        <span class="row-trail"><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-chevron-left"/></svg></span>
+        <span class="row-trail"><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-chevron-right"/></svg></span>
       </a>
     </li>
     {% endfor %}

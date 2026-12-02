@@ -31,9 +31,9 @@ use super::{try_list, PERSONAS, PeerAddress, Settings, address, clear_visit_cook
 use crate::Config;
 use crate::auth::{Token, session_cookie};
 use crate::forms::Form;
-use crate::http::{Db, Problem, ProblemCode, accept_language};
+use crate::http::{Db, Problem, ProblemCode};
 use crate::layout::Layout;
-use crate::page::{display_name, home_path, layout_public};
+use crate::page::{display_name_for, home_path, layout_public};
 use crate::web::{device_label, no_store, problem, render};
 use arabic::DigitSystem;
 
@@ -117,22 +117,16 @@ struct EntrancePage {
     lang_code: &'static str,
 }
 
-/// The language of a request: the one asked for (`?lang=` or the form), else `Accept-Language`.
-pub(crate) fn language(headers: &HeaderMap, requested: Option<&str>) -> Lang {
-    requested
-        .and_then(Lang::parse)
-        .unwrap_or_else(|| accept_language(headers.get(axum::http::header::ACCEPT_LANGUAGE).and_then(|v| v.to_str().ok())))
+/// The language asked for (`?lang=` or the form), otherwise Arabic regardless of browser language.
+pub(crate) fn language(_headers: &HeaderMap, requested: Option<&str>) -> Lang {
+    requested.and_then(Lang::parse).unwrap_or(Lang::Ar)
 }
 
 fn views(personas: &[Persona], tr: Translator) -> Vec<PersonaView> {
     personas
         .iter()
         .map(|p| {
-            let name = if tr.lang == Lang::Ar {
-                display_name(p.name_ar.as_deref(), p.name_latin.as_deref())
-            } else {
-                display_name(p.name_latin.as_deref(), p.name_ar.as_deref())
-            };
+            let name = display_name_for(tr.lang, p.name_ar.as_deref(), p.name_latin.as_deref());
             PersonaView {
                 key: p.key.clone(),
                 label: tr.t(&format!("demo-persona-{}", p.key)),
@@ -358,6 +352,29 @@ pub async fn start_over(
         Err(e) => {
             drop(conn);
             answer(&db, &parts.headers, &pick, e).await
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::http::{HeaderValue, header};
+
+    #[test]
+    fn arabic_is_the_default_even_when_the_browser_requests_another_language() {
+        let mut headers = HeaderMap::new();
+        headers.insert(header::ACCEPT_LANGUAGE, HeaderValue::from_static("en-US,en;q=0.9,fr;q=0.8"));
+        for requested in [None, Some(""), Some("not-a-language")] {
+            assert_eq!(language(&headers, requested), Lang::Ar);
+        }
+    }
+
+    #[test]
+    fn explicit_supported_languages_override_the_arabic_default() {
+        let headers = HeaderMap::new();
+        for (requested, expected) in [("ar", Lang::Ar), ("fr", Lang::Fr), ("en", Lang::En)] {
+            assert_eq!(language(&headers, Some(requested)), expected);
         }
     }
 }

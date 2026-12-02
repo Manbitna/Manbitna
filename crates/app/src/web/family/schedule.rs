@@ -27,7 +27,7 @@ use crate::auth::Auth;
 use crate::http::{Db, Problem, ProblemCode};
 use crate::render::SchoolFormat;
 use crate::schedule;
-use crate::web::students::common::{chrome, home_path};
+use crate::web::students::common::chrome;
 use crate::web::teacher::schedule::{WeekPage, window};
 use crate::web::{no_store, render};
 
@@ -77,7 +77,7 @@ async fn read_and_render(
         views.push(holiday_marker(*date, kind, label));
     }
     let days = schedule::days(&views, w.from, w.to, w.today, tr, &fmt, |_| String::new());
-    let back_href = home_path(actor);
+    let back_href = student.map(|id| format!("/s/{}/{}/child/{id}", actor.school.slug, actor.role.as_str())).unwrap_or_default();
     let page = WeekPage {
         layout,
         tr,

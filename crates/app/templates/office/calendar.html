@@ -9,13 +9,15 @@
 {% import "components/navigation.html" as nav %}
 {% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
 {% block page %}
-{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{{ nav::page_header(title, no_actions, "", tr.t("action-back")) }}
 {{ nav::tabs(tr.t("calendar-tabs-label"), tabs) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
+<div class="form-body">
 {% if tab == "years" %}{% include "office/calendar/_years.html" %}
 {% else if tab == "exceptions" %}{% include "office/calendar/_exceptions.html" %}
 {% else if tab == "programmes" %}{% include "office/calendar/_programmes.html" %}
 {% else %}{% include "office/calendar/_rooms.html" %}
 {% endif %}
+</div>
 {% endblock %}

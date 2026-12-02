@@ -17,16 +17,16 @@
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 
-<section class="stack" aria-labelledby="search-h">
+<section class="stack form-body" aria-labelledby="search-h">
   <h2 class="t-heading" id="search-h">{{ tr.t("students-search-before-add") }}</h2>
-  <form method="get" action="{{ search_action }}" class="stack">
+  <form method="get" action="{{ search_action }}" class="filter-bar">
     {{ inputs::search("q", tr.t("students-search-label"), "#search-results", search_action, q, tr.t("action-close")) }}
     {% call actions::button(tr.t("action-search"), "secondary", "submit") %}{% endcall %}
   </form>
   <div id="search-results">{% include "students/_new_results.html" %}</div>
 </section>
 
-<form method="post" action="{{ action }}" class="stack student-form" novalidate>
+<form method="post" action="{{ action }}" class="stack student-form form-body" novalidate>
   {% if let Some(c) = conflict %}
   <section class="stack" role="alert" aria-label="{{ tr.t("students-conflict-hint") }}">
     {% if !c.duplicates.is_empty() %}
@@ -57,7 +57,16 @@
   <section class="stack" aria-labelledby="guardians-h">
     <h2 class="t-heading" id="guardians-h">{{ tr.t("students-section-guardians") }}</h2>
     <p class="t-small">{{ tr.t("guardians-section-hint") }}</p>
-    {% for g in guardians %}{% include "students/_guardian_fields.html" %}{% endfor %}
+    {% for g in guardians %}
+    {% if g.index == 2 %}
+    <details class="disclosure-card"{% if g3_open %} open{% endif %}>
+      <summary>{{ tr.t("enrol-guardian-3-toggle") }}</summary>
+      <div class="disclosure-body">{% include "students/_guardian_fields.html" %}</div>
+    </details>
+    {% else %}
+    {% include "students/_guardian_fields.html" %}
+    {% endif %}
+    {% endfor %}
   </section>
 
   {% call actions::button(tr.t("students-submit-enrol"), "primary", "submit") %}{% endcall %}

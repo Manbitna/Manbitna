@@ -40,7 +40,7 @@ use crate::page::{Shell, may};
 use crate::render::SchoolFormat;
 use crate::ui::{HeaderAction, Tab};
 use crate::ui_forms::{Choice, DateCfg};
-use crate::web::students::common::{allow, chrome, date_cfg, home_path};
+use crate::web::students::common::{allow, chrome, date_cfg};
 use crate::web::{no_store, render, see_other};
 
 pub fn routes() -> Router<Config> {
@@ -423,7 +423,7 @@ async fn build(req: &Request<'_>, auth: &Auth, view: &View) -> Result<CalendarPa
         shell,
         title: tr.t("calendar-title"),
         no_actions: Vec::new(),
-        back_href: home_path(actor),
+        back_href: String::new(),
         tabs,
         notice: view.notice.map(|k| tr.t(&format!("calendar-notice-{k}"))),
         problem: view.problem.clone(),

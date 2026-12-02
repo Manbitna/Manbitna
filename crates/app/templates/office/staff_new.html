@@ -15,14 +15,14 @@
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 <section class="stack" aria-labelledby="person-h">
   <h2 class="t-heading" id="person-h">{{ tr.t("staff-person-section") }}</h2>
-  <form method="get" action="{{ picker_action }}" class="stack picker" role="search">
+  <form method="get" action="{{ picker_action }}" class="filter-bar form-body picker" role="search">
     {{ inputs::search("pq", tr.t("staff-person-search-label"), "", "", pq, "") }}
     {% call actions::button(tr.t("action-search"), "secondary", "submit") %}{% endcall %}
   </form>
 </section>
 <section class="stack" aria-labelledby="add-h">
   <h2 class="t-heading" id="add-h">{{ title }}</h2>
-  <form method="post" action="{{ form.action }}" class="stack" novalidate>
+  <form method="post" action="{{ form.action }}" class="stack form-body" novalidate>
     <p class="t-small">{{ tr.t("staff-person-new-help") }}</p>
     {% call inputs::select(form.name("person_id"), tr.t("staff-person-existing"), people, form.v("person_id"), "", form.e("person_id")) %}{% endcall %}
     {% if !more_note.is_empty() %}<p class="t-small person-hint">{{ more_note }}</p>{% endif %}
