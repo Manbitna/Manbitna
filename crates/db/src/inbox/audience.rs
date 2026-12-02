@@ -57,12 +57,13 @@ pub async fn publish(
     }
     let payload = json!([draft_id, revision, digest]);
     let receipt = reserve(req, "inbox.publish", key, &payload, None, 1).await?;
-    let draft = req.tx.query_opt(
+    let draft_rows = req.tx.query_typed(
         "SELECT revision, published_notice_id FROM inbox_drafts
          WHERE id = $1 AND school_id = app.current_school_id() AND owner_id = app.current_membership_id()
          FOR UPDATE",
-        &[&draft_id],
-    ).await?.ok_or(Refusal::Missing)?;
+        &[(&draft_id, Type::UUID)],
+    ).await?;
+    let draft = draft_rows.first().ok_or(Refusal::Missing)?;
 
     let published: Option<Uuid> = draft.get(1);
     if receipt.replay {

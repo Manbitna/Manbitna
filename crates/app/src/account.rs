@@ -54,9 +54,10 @@ impl Session {
         Problem::new(code, self.surface, self.translator)
     }
 
-    /// A database or infrastructure failure: answered 500 with nothing of the cause.
-    pub fn internal(&self, _cause: impl std::fmt::Display) -> Problem {
-        self.problem(ProblemCode::Internal)
+    /// A database or infrastructure failure: answered 500 with nothing of the cause in the HTTP
+    /// response, while keeping the cause on the response extension for server-side logging.
+    pub fn internal(&self, cause: impl std::fmt::Display) -> Problem {
+        self.problem(ProblemCode::Internal).with_cause(cause)
     }
 }
 

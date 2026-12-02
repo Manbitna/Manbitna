@@ -622,6 +622,11 @@ impl ProblemCode {
     }
 }
 
+/// Internal diagnostic attached to 500 responses for server-side logging only (never serialized
+/// into HTTP bodies or headers).
+#[derive(Clone, Debug)]
+pub struct InternalCause(pub String);
+
 /// An error answered as problem details (API) or an Arabic page (web).
 #[derive(Clone, Debug)]
 pub struct Problem {
@@ -645,6 +650,7 @@ pub struct Problem {
     /// `no_register_for_session`, `register` with `register_submitted`, `missing` and `roster` with
     /// `roster_incomplete` (openapi `Problem`). Never overrides a standard property.
     pub details: serde_json::Map<String, serde_json::Value>,
+    internal_cause: Option<String>,
 }
 
 impl Problem {
@@ -660,7 +666,14 @@ impl Problem {
             clashes: Vec::new(),
             can_override: false,
             details: serde_json::Map::new(),
+            internal_cause: None,
         }
+    }
+
+    /// Attaches a server-side cause for logging. Never exposed in the HTTP response body or headers.
+    pub fn with_cause(mut self, cause: impl std::fmt::Display) -> Problem {
+        self.internal_cause = Some(cause.to_string());
+        self
     }
 
     /// For the answers built from request headers alone.
@@ -755,6 +768,9 @@ impl IntoResponse for Problem {
             && let Ok(v) = HeaderValue::from_str(&seconds.to_string())
         {
             response.headers_mut().insert(header::RETRY_AFTER, v);
+        }
+        if let Some(cause) = self.internal_cause {
+            response.extensions_mut().insert(InternalCause(cause));
         }
         response
     }

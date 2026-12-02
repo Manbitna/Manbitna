@@ -372,9 +372,9 @@ pub async fn list_notices(
 
 pub(super) async fn lock_revision(req: &Request<'_>, id: Uuid) -> Result<(), Refusal> {
     req.tx
-        .query_one(
+        .query_typed(
             "SELECT pg_advisory_xact_lock(hashtextextended($1::uuid::text, 6179))",
-            &[&id],
+            &[(&id, Type::UUID)],
         )
         .await?;
     Ok(())

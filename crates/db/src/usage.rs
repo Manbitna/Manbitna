@@ -89,10 +89,10 @@ impl MailKind {
 }
 
 pub async fn non_otp_mail_used(client: &impl GenericClient, day: NaiveDate) -> Result<u32> {
-    let count: i64 = client
-        .query_one("SELECT app.non_otp_mail_used($1)", &[&day])
-        .await?
-        .get(0);
+    let rows = client
+        .query_typed("SELECT app.non_otp_mail_used($1)", &[(&day, Type::DATE)])
+        .await?;
+    let count: i64 = rows[0].get(0);
     Ok(u32::try_from(count).unwrap_or(u32::MAX))
 }
 
@@ -104,13 +104,19 @@ pub async fn reserve_mail(
     capacity: u32,
 ) -> Result<bool> {
     let capacity = i32::try_from(capacity).unwrap_or(i32::MAX);
-    Ok(client
-        .query_one(
+    let kind_code = kind.code();
+    let rows = client
+        .query_typed(
             "SELECT app.reserve_non_otp_mail($1, $2, $3, $4)",
-            &[&day, &kind.code(), &id, &capacity],
+            &[
+                (&day, Type::DATE),
+                (&kind_code, Type::TEXT),
+                (&id, Type::UUID),
+                (&capacity, Type::INT4),
+            ],
         )
-        .await?
-        .get(0))
+        .await?;
+    Ok(rows[0].get(0))
 }
 
 pub async fn confirm_mail(
@@ -119,10 +125,11 @@ pub async fn confirm_mail(
     kind: MailKind,
     id: uuid::Uuid,
 ) -> Result<()> {
+    let kind_code = kind.code();
     client
-        .query_one(
+        .query_typed(
             "SELECT app.confirm_non_otp_mail($1, $2, $3)",
-            &[&day, &kind.code(), &id],
+            &[(&day, Type::DATE), (&kind_code, Type::TEXT), (&id, Type::UUID)],
         )
         .await?;
     Ok(())
@@ -130,7 +137,7 @@ pub async fn confirm_mail(
 
 pub async fn prune_mail(client: &impl GenericClient, day: NaiveDate) -> Result<()> {
     client
-        .query_one("SELECT app.prune_non_otp_mail($1)", &[&day])
+        .query_typed("SELECT app.prune_non_otp_mail($1)", &[(&day, Type::DATE)])
         .await?;
     Ok(())
 }

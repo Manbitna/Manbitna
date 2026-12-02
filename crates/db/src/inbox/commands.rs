@@ -39,13 +39,14 @@ pub(super) async fn reserve(
         });
     }
 
-    let row = req.tx.query_one(
+    let rows = req.tx.query_typed(
         "SELECT result_id, result_revision, request_digest = sha256(convert_to($3::jsonb::text, 'UTF8'))
          FROM inbox_command_receipts
          WHERE school_id = app.current_school_id() AND membership_id = app.current_membership_id()
            AND operation = $1 AND command_key = $2",
-        &[&operation, &key, payload],
+        &[(&operation, Type::TEXT), (&key, Type::UUID), (payload, Type::JSONB)],
     ).await?;
+    let row = &rows[0];
     if !row.get::<_, bool>(2) {
         return Err(Refusal::KeyReused);
     }

@@ -79,8 +79,8 @@ impl<C: GenericClient + Sync> RegisterMarksPort for RegisterMarks<'_, C> {
 
 /// Daily purge wrapper for `register_syncs` older than 30 days (feature 004 T097; max 2,000/call).
 pub async fn purge_register_syncs(tx: &impl GenericClient) -> Result<i32> {
-    let row = tx.query_one("SELECT app.purge_register_syncs()", &[]).await?;
-    Ok(row.try_get(0)?)
+    let rows = tx.query_typed("SELECT app.purge_register_syncs()", &[]).await?;
+    Ok(rows[0].try_get(0)?)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1512,8 +1512,8 @@ pub async fn outstanding(
     let offset = offset.max(0);
     let fetch = limit + 1;
 
-    let totals = tx
-        .query_one(
+    let totals_rows = tx
+        .query_typed(
             "SELECT count(*), \
                     count(*) FILTER (WHERE r.status = 'submitted' AND r.submitted_at <= r.due_at) \
                FROM app.expected_registers($1, $2) e \
@@ -1522,9 +1522,15 @@ pub async fn outstanding(
                LEFT JOIN registers r ON r.school_id = s.school_id AND r.session_id = s.id \
               WHERE ($3::uuid IS NULL OR e.group_id = $3) \
                 AND ($4::uuid IS NULL OR sor.staff_id = $4)",
-            &[&from, &to, &group_id, &staff_id],
+            &[
+                (&from, Type::DATE),
+                (&to, Type::DATE),
+                (&group_id, Type::UUID),
+                (&staff_id, Type::UUID),
+            ],
         )
         .await?;
+    let totals = &totals_rows[0];
 
     let rows = tx
         .query_typed(

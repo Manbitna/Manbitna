@@ -43,11 +43,12 @@ pub struct Preferences {
 pub async fn preferences(req: &Request<'_>) -> Result<Preferences> {
     let membership = req.actor.membership_id;
     let session = req.actor.session_id;
-    let r = req.tx.query_one("SELECT EXISTS (SELECT FROM inbox_email_preferences
+    let rows = req.tx.query_typed("SELECT EXISTS (SELECT FROM inbox_email_preferences
                 WHERE school_id = app.current_school_id() AND membership_id = $1 AND enabled_at IS NOT NULL),
             ARRAY(SELECT id FROM inbox_devices WHERE school_id = app.current_school_id()
                 AND membership_id = $1 AND (kind = 'demo' OR session_id = $2) AND revoked_at IS NULL AND expires_at > now() ORDER BY id)",
-        &[&membership, &session]).await?;
+        &[(&membership, Type::UUID), (&session, Type::UUID)]).await?;
+    let r = &rows[0];
     Ok(Preferences {
         email_enabled: r.get(0),
         registrations: r.get(1),
@@ -69,9 +70,10 @@ pub async fn set_email(
     )
     .await?;
     if !receipt.replay {
-        req.tx.execute("INSERT INTO inbox_email_preferences (id, school_id, membership_id, enabled_at)
+        req.tx.execute_typed("INSERT INTO inbox_email_preferences (id, school_id, membership_id, enabled_at)
                 VALUES (app.uuid_v7(), app.current_school_id(), app.current_membership_id(), CASE WHEN $1 THEN now() END)
-                ON CONFLICT (school_id, membership_id) DO UPDATE SET enabled_at = excluded.enabled_at", &[&enabled]).await?;
+                ON CONFLICT (school_id, membership_id) DO UPDATE SET enabled_at = excluded.enabled_at",
+            &[(&enabled, Type::BOOL)]).await?;
     }
     Ok(())
 }
@@ -90,16 +92,16 @@ pub async fn register(
         destination.to_string()
     };
     req.tx
-        .query_one(
+        .query_typed(
             "SELECT pg_advisory_xact_lock(hashtextextended(app.current_school_id()::text, 6181))",
             &[],
         )
         .await?;
-    let existing = req.tx.query_opt(
+    let existing = req.tx.query_typed(
         "SELECT id FROM inbox_devices WHERE school_id = app.current_school_id() AND membership_id = app.current_membership_id()
            AND kind = $1 AND destination_key = sha256(convert_to($2, 'UTF8')) AND revoked_at IS NULL",
-        &[&kind, &identity]
-    ).await?.map(|row| row.get::<_, Uuid>(0));
+        &[(&kind, Type::TEXT), (&identity, Type::TEXT)]
+    ).await?.first().map(|row| row.get::<_, Uuid>(0));
     let payload = json!([session, kind, destination, p256dh, auth]);
     let command = reserve(req, "inbox.register_device", key, &payload, existing, 1).await?;
     if command.replay {
@@ -110,21 +112,35 @@ pub async fn register(
             .then_some(command.id)
             .ok_or(Refusal::Missing);
     }
-    req.tx.execute(
+    req.tx.execute_typed(
         "UPDATE inbox_devices d SET revoked_at = now() FROM memberships m
          WHERE d.school_id = app.current_school_id() AND m.school_id = d.school_id AND m.id = d.membership_id
            AND d.kind = $1 AND d.revoked_at IS NULL AND d.id <> $3
            AND ((d.destination_key = sha256(convert_to($2, 'UTF8')) AND m.account_id IS DISTINCT FROM $4)
                 OR (d.session_id = $5 AND d.membership_id = app.current_membership_id()))",
-        &[&kind, &identity, &command.id, &account, &session]
+        &[
+            (&kind, Type::TEXT),
+            (&identity, Type::TEXT),
+            (&command.id, Type::UUID),
+            (&account, Type::UUID),
+            (&session, Type::UUID),
+        ]
     ).await?;
-    req.tx.execute(
+    req.tx.execute_typed(
         "INSERT INTO inbox_devices (id, school_id, membership_id, session_id, kind, destination_key, destination, p256dh, auth_key, expires_at)
          VALUES ($1, app.current_school_id(), app.current_membership_id(), $2, $3, sha256(convert_to($4, 'UTF8')),
              $5, $6, $7, now() + interval '30 days')
          ON CONFLICT (id) DO UPDATE SET session_id = excluded.session_id, expires_at = excluded.expires_at,
              p256dh = excluded.p256dh, auth_key = excluded.auth_key",
-        &[&command.id, &session, &kind, &identity, &destination, &p256dh, &auth]
+        &[
+            (&command.id, Type::UUID),
+            (&session, Type::UUID),
+            (&kind, Type::TEXT),
+            (&identity, Type::TEXT),
+            (&destination, Type::TEXT),
+            (&p256dh, Type::TEXT),
+            (&auth, Type::TEXT),
+        ]
     ).await?;
     Ok(command.id)
 }
@@ -139,16 +155,16 @@ pub async fn revoke(req: &Request<'_>, id: Uuid, key: Uuid) -> std::result::Resu
         1,
     )
     .await?;
-    let row = req
+    let rows = req
         .tx
-        .query_opt(
+        .query_typed(
             "UPDATE inbox_devices SET revoked_at = coalesce(revoked_at, now())
          WHERE school_id = app.current_school_id() AND membership_id = app.current_membership_id()
            AND id = $1 AND (kind = 'demo' OR session_id = $2) RETURNING id",
-            &[&command.id, &req.actor.session_id],
+            &[(&command.id, Type::UUID), (&req.actor.session_id, Type::UUID)],
         )
         .await?;
-    row.map(|_| ()).ok_or(Refusal::Missing)
+    rows.first().map(|_| ()).ok_or(Refusal::Missing)
 }
 
 pub async fn intent_for_revision(
@@ -158,12 +174,13 @@ pub async fn intent_for_revision(
 ) -> Result<Option<Uuid>> {
     Ok(req
         .tx
-        .query_opt(
+        .query_typed(
             "SELECT id FROM inbox_alert_intents WHERE school_id = app.current_school_id()
         AND notice_id = $1 AND revision = $2 AND reminder_id IS NULL AND NOT complete",
-            &[&notice, &revision],
+            &[(&notice, Type::UUID), (&revision, Type::INT4)],
         )
         .await?
+        .first()
         .map(|row| row.get(0)))
 }
 
@@ -173,15 +190,15 @@ pub struct Fanout {
 }
 
 pub async fn expand(job: &Job<'_>, intent: Uuid) -> Result<Fanout> {
-    let target = job
+    let targets = job
         .tx
-        .query_opt(
+        .query_typed(
             "SELECT cursor_recipient_id, cursor_registration_id FROM inbox_alert_intents
          WHERE school_id = app.current_school_id() AND id = $1 AND NOT complete FOR UPDATE",
-            &[&intent],
+            &[(&intent, Type::UUID)],
         )
         .await?;
-    let Some(target) = target else {
+    let Some(target) = targets.first() else {
         return Ok(Fanout {
             dispatches: Vec::new(),
             more: false,
@@ -225,8 +242,9 @@ pub async fn expand(job: &Job<'_>, intent: Uuid) -> Result<Fanout> {
     let more: bool = row.get(0);
     let recipient: Option<Uuid> = row.get(2);
     let registration: Option<Uuid> = row.get(3);
-    job.tx.execute("UPDATE inbox_alert_intents SET cursor_recipient_id = $2, cursor_registration_id = $3, complete = NOT $4
-        WHERE school_id = app.current_school_id() AND id = $1", &[&intent, &recipient, &registration, &more]).await?;
+    job.tx.execute_typed("UPDATE inbox_alert_intents SET cursor_recipient_id = $2, cursor_registration_id = $3, complete = NOT $4
+        WHERE school_id = app.current_school_id() AND id = $1",
+        &[(&intent, Type::UUID), (&recipient, Type::UUID), (&registration, Type::UUID), (&more, Type::BOOL)]).await?;
     Ok(Fanout {
         dispatches: row.get(1),
         more,
@@ -331,9 +349,9 @@ pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Claim> 
 }
 
 pub async fn store_fingerprint(job: &Job<'_>, target: &Target, digest: &[u8]) -> Result<bool> {
-    Ok(job.tx.execute("UPDATE inbox_dispatches SET request_fingerprint = $3 WHERE school_id = app.current_school_id()
+    Ok(job.tx.execute_typed("UPDATE inbox_dispatches SET request_fingerprint = $3 WHERE school_id = app.current_school_id()
         AND id = $1 AND lease_id = $2 AND (request_fingerprint IS NULL OR request_fingerprint = $3)",
-        &[&target.dispatch_id, &target.lease_id, &digest]).await? == 1)
+        &[(&target.dispatch_id, Type::UUID), (&target.lease_id, Type::UUID), (&digest, Type::BYTEA)]).await? == 1)
 }
 
 pub enum Completion {
@@ -354,35 +372,42 @@ pub async fn finish(job: &Job<'_>, target: &Target, result: Completion) -> Resul
             Some(i32::try_from(after).unwrap_or(i32::MAX)),
         ),
     };
-    job.tx.execute("UPDATE inbox_dispatches SET state = $3, outcome = $4, lease_id = NULL, leased_until = NULL,
+    job.tx.execute_typed("UPDATE inbox_dispatches SET state = $3, outcome = $4, lease_id = NULL, leased_until = NULL,
         due_at = coalesce(now() + make_interval(secs => $5::integer), due_at),
         finished_at = CASE WHEN $3 <> 'pending' THEN now() END
         WHERE school_id = app.current_school_id() AND id = $1 AND lease_id = $2",
-        &[&target.dispatch_id, &target.lease_id, &state, &reason, &delay]).await?;
+        &[
+            (&target.dispatch_id, Type::UUID),
+            (&target.lease_id, Type::UUID),
+            (&state, Type::TEXT),
+            (&reason, Type::TEXT),
+            (&delay, Type::INT4),
+        ]).await?;
     Ok(())
 }
 
 pub async fn retire(job: &Job<'_>, registration: Uuid) -> Result<()> {
     job.tx
-        .execute(
+        .execute_typed(
             "UPDATE inbox_devices SET revoked_at = coalesce(revoked_at, now())
         WHERE school_id = app.current_school_id() AND id = $1",
-            &[&registration],
+            &[(&registration, Type::UUID)],
         )
         .await?;
     Ok(())
 }
 
 pub async fn recover(job: &Job<'_>) -> Result<(Vec<Uuid>, Vec<Uuid>)> {
-    job.tx.execute("DELETE FROM inbox_devices WHERE school_id = app.current_school_id() AND id IN (
+    job.tx.execute_typed("DELETE FROM inbox_devices WHERE school_id = app.current_school_id() AND id IN (
         SELECT id FROM inbox_devices WHERE school_id = app.current_school_id()
           AND (revoked_at IS NOT NULL OR expires_at <= now() OR NOT app.inbox_delivery_session(membership_id, session_id, kind = 'demo'))
         ORDER BY id LIMIT 25)", &[]).await?;
-    let row = job.tx.query_one("SELECT
+    let rows = job.tx.query_typed("SELECT
         ARRAY(SELECT id FROM inbox_alert_intents WHERE school_id = app.current_school_id() AND NOT complete
             ORDER BY created_at, id LIMIT 25),
         ARRAY(SELECT id FROM inbox_dispatches WHERE school_id = app.current_school_id() AND due_at <= now()
             AND (state = 'pending' OR (state = 'leased' AND leased_until <= now())) ORDER BY due_at, id LIMIT 50)", &[]).await?;
+    let row = &rows[0];
     Ok((row.get(0), row.get(1)))
 }
 
