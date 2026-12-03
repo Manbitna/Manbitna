@@ -118,7 +118,7 @@ sessions start from it.
 
 - [X] T039 [US4] [web] Global search `GET /s/{slug}/{role}/search` composing the three guarded searches (research R10, FR-016) in `crates/app/src/web/search.rs` and the rail search box; access test that each result kind needs its permission
 - [X] T063 [US4] [web] Access tests: search returns nothing from another school and matches phone numbers only for roles with `contact_visibility`, in `tests/access/tests/`
-- [X] T040 [P] [US4] [web] Lists: migrate students, staff, groups and people to `content::table` with `content::stat_row` (research R9, FR-031) in `crates/app/templates/students/_rows.html`, `office/staff/_rows.html`, `office/groups.html`, `admin/people.html` and their handlers
+- [ ] T040 [P] [US4] [web] Lists: migrate students, staff, groups and people to `content::table` with `content::stat_row` (research R9, FR-031) in `crates/app/templates/students/_rows.html`, `office/staff/_rows.html`, `office/groups.html`, `admin/people.html` and their handlers
   - *Web M1 note:* summary numbers added on all four lists; the lists keep 011's table markup (students `table-wrap` + phone list, staff and groups `table-responsive`, people as cards), so moving all four onto `content::table` is still open.
 - [X] T041 [P] [US4] [web] Forms: sections, two columns on desktop, sticky action footer (FR-033) in `crates/app/templates/students/new.html`, staff, group and people forms; staff and people forms gain the form-of-address field (data-model.md `Person.form_of_address`)
   - *Web M1 note:* enrol, staff and people forms done (people rows also edit the form of address); the group form (a disclosure on the groups list) is unchanged.
