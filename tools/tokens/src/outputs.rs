@@ -12,6 +12,9 @@ pub struct Context<'a> {
     pub tokens: &'a Tokens,
     pub palettes: Vec<(&'a Palette, Resolved)>,
     pub ink: Resolved,
+    /// Metrics of each typeface's first file, for the metric-matched fallback faces (012 R2);
+    /// empty unless [`Context::load_font_metrics`] ran, so fixtures and goldens get none.
+    pub font_metrics: std::collections::BTreeMap<String, crate::font::Metrics>,
 }
 
 /// Arabic and English names of the uncoloured "outside a school" palette.
@@ -25,7 +28,19 @@ impl<'a> Context<'a> {
         for p in &cat.palettes {
             palettes.push((p, resolve(p, cat, tokens)?));
         }
-        Ok(Context { cat, tokens, palettes, ink: resolve_ink(cat, tokens)? })
+        Ok(Context { cat, tokens, palettes, ink: resolve_ink(cat, tokens)?, font_metrics: Default::default() })
+    }
+
+    /// Reads each typeface's first file (the subset TrueType the Android app ships, the same
+    /// outlines and metrics as the web file). A missing file is skipped; a broken one is an error.
+    pub fn load_font_metrics(&mut self, root: &Path) -> Result<(), String> {
+        for t in &self.cat.typefaces {
+            let Some(f) = t.files.first() else { continue };
+            let Ok(bytes) = std::fs::read(root.join(&f.android_file)) else { continue };
+            let m = crate::font::metrics(&bytes).map_err(|e| format!("{}: {e}", f.android_file))?;
+            self.font_metrics.insert(t.id.clone(), m);
+        }
+        Ok(())
     }
 
     /// Neutral token values of the default style for one mode (see [`Context::style_neutrals`]).
@@ -86,7 +101,8 @@ pub const KOTLIN_PATH: &str = "android/app/src/main/java/com/manbitna/app/ui/the
 
 /// Every generated file as `(relative path, content)`.
 pub fn generate_all(root: &Path, cat: &Catalog, tokens: &Tokens) -> Result<Vec<(String, String)>, String> {
-    let ctx = Context::new(cat, tokens)?;
+    let mut ctx = Context::new(cat, tokens)?;
+    ctx.load_font_metrics(root)?;
     let mut out = vec![
         (CSS_PATH.to_string(), crate::gen_css::generate(&ctx)?),
         (RUST_PATH.to_string(), crate::gen_rust::generate(&ctx)?),
