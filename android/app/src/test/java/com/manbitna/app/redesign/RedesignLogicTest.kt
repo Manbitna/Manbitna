@@ -1,9 +1,11 @@
 package com.manbitna.app.redesign
 
+import com.manbitna.app.R
 import com.manbitna.app.api.FamilyEntryDto
 import com.manbitna.app.api.RosterEntryDto
 import com.manbitna.app.attendance.registerCounts
 import com.manbitna.app.attendance.registerOrder
+import com.manbitna.app.context.roleTitleRes
 import com.manbitna.app.home.family.dayMark
 import com.manbitna.app.home.family.schoolWeek
 import com.manbitna.app.home.family.weekStart
@@ -14,7 +16,7 @@ import org.junit.Test
 import java.time.DayOfWeek
 import java.time.LocalDate
 
-/** Register order and counts (012 FR-028) and the family week (FR-023). Fictional data. */
+/** Register order and counts (012 FR-028), role titles (FR-019) and the family week (FR-023). Fictional data. */
 class RedesignLogicTest {
 
     private fun pupil(id: String) = RosterEntryDto(studentId = id, name = id)
@@ -35,6 +37,14 @@ class RedesignLogicTest {
         assertEquals(1, counts.unmarked)
         assertEquals(3, counts.marked)
         assertEquals(4, counts.total)
+    }
+
+    @Test
+    fun roleTitlesAgreeWithTheFormOfAddressAndDefaultToMasculine() {
+        assertEquals(R.string.role_director_gendered_female, roleTitleRes("director", "f"))
+        assertEquals(R.string.role_guardian_gendered_male, roleTitleRes("guardian", null))
+        assertEquals(R.string.role_finance_officer_gendered_male, roleTitleRes("finance_officer", "m"))
+        assertEquals(R.string.role_operator, roleTitleRes("operator", "f"))
     }
 
     @Test

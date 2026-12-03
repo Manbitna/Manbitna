@@ -145,7 +145,7 @@ sessions start from it.
 - [X] T049 [US6] [and] Mount `MbBottomBar` (≤ 5 entries) and route to teacher home, registers, family week and child attendance in `android/app/src/main/java/com/manbitna/app/MainActivity.kt` (research R17)
 - [X] T050 [P] [US6] [and] Restyle `MbStatusChip`, `MbListRow`, `MbTable`, `MbEmptyState`, `MbTopBar`, buttons and inputs to Waha in `android/app/src/main/java/com/manbitna/app/ui/components/`
 - [X] T051 [US6] [and] Paparazzi baselines renamed `<palette>_<style>` and re-recorded; `:app:testDemoDebugUnitTest`, `verifyPaparazziDebug`, `assembleDemo` in `android/app/src/test/`
-- [ ] T065 [US6] [and] Gendered role titles from context `person.form_of_address` (FR-019) in `android/app/src/main/res/values*/strings.xml` and the header composable
+- [X] T065 [US6] [and] Gendered role titles from context `person.form_of_address` (FR-019) in `android/app/src/main/res/values*/strings.xml` and the header composable
 - [X] T066 [P] [US6] [and] Student and adult-learner homes follow the guardian layout for their own record (FR-024) in `android/app/src/main/java/com/manbitna/app/home/family/`
 
 ---

@@ -284,6 +284,7 @@ private fun ManbitnaAppRoot(
                                     contextVm.switchContext(id)
                                 },
                                 onSignOut = { contextVm.signOut(allDevices = false) },
+                                formOfAddress = activeContext?.person?.formOfAddress,
                             )
                         }
                         // 012 T049: teachers, guardians and students get the Waha shell with a bottom bar.

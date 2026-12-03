@@ -40,18 +40,17 @@ import com.manbitna.app.ui.theme.MbTokens
 @Composable
 fun roleLabel(role: String, formOfAddress: String? = null): String = stringResource(roleTitleRes(role, formOfAddress))
 
-// shortcut: only teacher and student have gendered keys so far; the web session's
-// role-*-gendered keys (director, administrator, guardian, finance officer) complete T065.
+/** The platform operator has no school person record, so its title stays as is. */
 @StringRes
 fun roleTitleRes(role: String, formOfAddress: String?): Int {
     val feminine = formOfAddress == "f"
     return when (role) {
-        "director" -> R.string.role_director
-        "administrator" -> R.string.role_administrator
+        "director" -> if (feminine) R.string.role_director_gendered_female else R.string.role_director_gendered_male
+        "administrator" -> if (feminine) R.string.role_administrator_gendered_female else R.string.role_administrator_gendered_male
         "teacher" -> if (feminine) R.string.role_teacher_gendered_female else R.string.role_teacher_gendered_male
         "student" -> if (feminine) R.string.role_student_gendered_female else R.string.role_student_gendered_male
-        "guardian" -> R.string.role_guardian
-        "finance_officer" -> R.string.role_finance_officer
+        "guardian" -> if (feminine) R.string.role_guardian_gendered_female else R.string.role_guardian_gendered_male
+        "finance_officer" -> if (feminine) R.string.role_finance_officer_gendered_female else R.string.role_finance_officer_gendered_male
         else -> R.string.role_operator
     }
 }
@@ -130,6 +129,8 @@ fun ContextChooserScreen(
     activeMembershipId: String?,
     onSelect: (String) -> Unit,
     onSignOut: () -> Unit,
+    /** The signed-in person's form of address (same person in every membership, FR-019). */
+    formOfAddress: String? = null,
 ) {
     Scaffold(
         topBar = {
@@ -187,7 +188,7 @@ fun ContextChooserScreen(
                                 }
                                 Spacer(Modifier.height(MbTokens.Space.s1))
                                 Text(
-                                    text = "${roleLabel(m.role)} · ${m.personName}",
+                                    text = "${roleLabel(m.role, formOfAddress)} · ${m.personName}",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
