@@ -57,6 +57,16 @@ measurement once `infra/envs/demo/` is deployed (T051) and the founder's directo
 review (T053). Each later feature adds its demo data in `tools/seed/src/demo/` in its own change
 (see [AGENTS.md](../AGENTS.md)); a test fails until it does.
 
+**012 status (2026-12-03).** The Waha style is built on the web (milestone M1): the rail with
+sectioned navigation, global search and the signed-in person; the header band with the accent
+lattice on every page; the director, administrator, finance, teacher, guardian and student homes;
+the register as a focused task with live progress; the summary numbers above the office lists;
+sectioned forms with a form of address on people and staff (migration `0057`); palette previews in
+settings; the compact demo strip; and demo data that fills every home block (`D004`). The Android
+app (M2) is built in its own session, and Daftar (M3) comes after both are merged. Pending: the
+founder's showing record (SC-008), the `/design` and reference-screen visual baselines made in the
+Playwright container, and the tokens parity of the new blocks (T067).
+
 **Founding-school pilot** = 001–007, built on the 009 design system (its foundations and core components come first). **Ready for school two** = 008 plus the second-school checks
 in every feature's success criteria.
 

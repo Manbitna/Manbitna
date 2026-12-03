@@ -66,10 +66,10 @@ sessions start from it.
 
 ### 2d. Web foundation (web session, first)
 
-- [ ] T019 [web] Migration `migrations/0057_person_form_of_address.sql`: `persons.form_of_address` + UPDATE column grant, `form_of_address` on `app.actor` and `begin_request` (redefine from its `0014` version), optional `person.form_of_address` in `/m/{id}/context` and `specs/001-school-workspace-access/contracts/openapi.yaml` (data-model.md `Person.form_of_address`; research R18); access test in `tests/access/tests/` that a role that cannot edit a person cannot set it
-- [ ] T020 [web] Navigation sections: `section` on `Def` and grouped `NavView.side` in `crates/app/src/nav.rs`; remove guardian child entries and `Shell::with_children` (`crates/app/src/page.rs`); update `nav.rs` tests and `crates/app/tests/navigation_us1.rs` (research R6, FR-015, FR-017)
-- [ ] T021 [web] Shell: rail with school identity, search box and person foot; header band on every page; focused task layout `crates/app/templates/layouts/task.html` (FR-014, FR-018) in `crates/app/templates/layouts/` and `crates/app/templates/components/navigation.html`
-- [ ] T022 [P] [web] Gendered role titles: `role-*` messages with a `gender` argument in `locales/{ar,fr,en}.ftl`; `person_line` uses the person's `form_of_address` (students: `sex`) in `crates/app/src/page.rs` (research R11, FR-019)
+- [X] T019 [web] Migration `migrations/0057_person_form_of_address.sql`: `persons.form_of_address` + UPDATE column grant, `form_of_address` on `app.actor` and `begin_request` (redefine from its `0014` version), optional `person.form_of_address` in `/m/{id}/context` and `specs/001-school-workspace-access/contracts/openapi.yaml` (data-model.md `Person.form_of_address`; research R18); access test in `tests/access/tests/` that a role that cannot edit a person cannot set it
+- [X] T020 [web] Navigation sections: `section` on `Def` and grouped `NavView.side` in `crates/app/src/nav.rs`; remove guardian child entries and `Shell::with_children` (`crates/app/src/page.rs`); update `nav.rs` tests and `crates/app/tests/navigation_us1.rs` (research R6, FR-015, FR-017)
+- [X] T021 [web] Shell: rail with school identity, search box and person foot; header band on every page; focused task layout `crates/app/templates/layouts/task.html` (FR-014, FR-018) in `crates/app/templates/layouts/` and `crates/app/templates/components/navigation.html`
+- [X] T022 [P] [web] Gendered role titles: `role-*` messages with a `gender` argument in `locales/{ar,fr,en}.ftl`; `person_line` uses the person's `form_of_address` (students: `sex`) in `crates/app/src/page.rs` (research R11, FR-019)
 
 ---
 
@@ -77,14 +77,14 @@ sessions start from it.
 
 **Goal**: Director home as in the Waha reference. **Independent test**: spec US1.
 
-- [ ] T023 [P] [US1] [web] `registers::today_marks` (per-state counts + expected for today) in `crates/db/src/registers.rs` (research R7)
-- [ ] T024 [P] [US1] [web] `inbox::latest_notice_reach` in `crates/db/src/inbox/` guarded like `followup::recipient_status` (research R7)
-- [ ] T025 [P] [US1] [web] `staff::contracts_ending(120)` in `crates/db/src/staff/` (research R7)
-- [ ] T062 [P] [US1] [web] Access tests: `today_marks`, `latest_notice_reach` and `contracts_ending` never count another school's rows, and the notice reach is refused to roles that cannot see `followup::recipient_status`, in `tests/access/tests/`
-- [ ] T026 [US1] [web] Director, administrator and finance home view models (data-model.md `DirectorHome`) in `crates/app/src/web/home.rs` and `crates/app/src/homes.rs`, batching counts to stay ≤ 5 round trips; add the director-home case to `tests/access/tests/budget.rs`
-- [ ] T027 [US1] [web] Templates `home::decisions`, `home::today_marks`, `home::timeline`, `home::group_tiles` and the director home page in `crates/app/templates/homes/` (FR-021, FR-026); empty "nothing needs you now" state
-- [ ] T028 [US1] [web] Access test: finance officer and administrator homes show only permitted blocks (US1 scenario 4, FR-027) in `tests/access/tests/`
-- [ ] T029 [US1] [web] Demo data: palette `sidr`; anchor-week registers submitted before the visit moment; three outstanding earlier registers; latest notice to all families with ~80 % opened; one `ends_on` at anchor + 60 days; `form_of_address` for every demo adult from `names.rs` and `people.rs` specs; the copy rule that keeps only registers whose session ended before the copy (in `migrations/demo/D004_*.sql` if the template copy needs it); value assertions in `tests/access/tests/demo_template.rs`; `VERSION` bump in `tools/seed/src/demo/{school,names,attendance,inbox,people,mod}.rs` (research R16, FR-043)
+- [X] T023 [P] [US1] [web] `registers::today_marks` (per-state counts + expected for today) in `crates/db/src/registers.rs` (research R7)
+- [X] T024 [P] [US1] [web] `inbox::latest_notice_reach` in `crates/db/src/inbox/` guarded like `followup::recipient_status` (research R7)
+- [X] T025 [P] [US1] [web] `staff::contracts_ending(120)` in `crates/db/src/staff/` (research R7)
+- [X] T062 [P] [US1] [web] Access tests: `today_marks`, `latest_notice_reach` and `contracts_ending` never count another school's rows, and the notice reach is refused to roles that cannot see `followup::recipient_status`, in `tests/access/tests/`
+- [X] T026 [US1] [web] Director, administrator and finance home view models (data-model.md `DirectorHome`) in `crates/app/src/web/home.rs` and `crates/app/src/homes.rs`, batching counts to stay ≤ 5 round trips; add the director-home case to `tests/access/tests/budget.rs`
+- [X] T027 [US1] [web] Templates `home::decisions`, `home::today_marks`, `home::timeline`, `home::group_tiles` and the director home page in `crates/app/templates/homes/` (FR-021, FR-026); empty "nothing needs you now" state
+- [X] T028 [US1] [web] Access test: finance officer and administrator homes show only permitted blocks (US1 scenario 4, FR-027) in `tests/access/tests/`
+- [X] T029 [US1] [web] Demo data: palette `sidr`; anchor-week registers submitted before the visit moment; three outstanding earlier registers; latest notice to all families with ~80 % opened; one `ends_on` at anchor + 60 days; `form_of_address` for every demo adult from `names.rs` and `people.rs` specs; the copy rule that keeps only registers whose session ended before the copy (in `migrations/demo/D004_*.sql` if the template copy needs it); value assertions in `tests/access/tests/demo_template.rs`; `VERSION` bump in `tools/seed/src/demo/{school,names,attendance,inbox,people,mod}.rs` (research R16, FR-043)
 
 ---
 
@@ -92,10 +92,10 @@ sessions start from it.
 
 **Goal**: Register as in the reference. **Independent test**: spec US2.
 
-- [ ] T030 [US2] [web] Order roster unmarked → absent → late → excused → present and compute progress (data-model.md `RegisterView`) in `crates/app/src/web/teacher/attendance/registers.rs`
-- [ ] T031 [US2] [web] Restyle `crates/app/templates/attendance/teacher/register.html` with `attendance::progress` and `attendance::register_row` inside the focused task layout, keeping radio names and `data-mb-register`, `data-student-row`, `data-mark-remaining`, `data-sync-indicator` (research R8, FR-028–FR-030)
-- [ ] T032 [US2] [web] Bump the cache name in `static/sw/register.js`; run `npx playwright test tests/e2e/attendance-offline.spec.ts`
-- [ ] T033 [P] [US2] [web] Teacher home: next session, registers due, unread notices (data-model.md `TeacherHome`, FR-022) in `crates/app/templates/homes/teacher.html` and `crates/app/src/web/home.rs`
+- [X] T030 [US2] [web] Order roster unmarked → absent → late → excused → present and compute progress (data-model.md `RegisterView`) in `crates/app/src/web/teacher/attendance/registers.rs`
+- [X] T031 [US2] [web] Restyle `crates/app/templates/attendance/teacher/register.html` with `attendance::progress` and `attendance::register_row` inside the focused task layout, keeping radio names and `data-mb-register`, `data-student-row`, `data-mark-remaining`, `data-sync-indicator` (research R8, FR-028–FR-030)
+- [X] T032 [US2] [web] Bump the cache name in `static/sw/register.js`; run `npx playwright test tests/e2e/attendance-offline.spec.ts`
+- [X] T033 [P] [US2] [web] Teacher home: next session, registers due, unread notices (data-model.md `TeacherHome`, FR-022) in `crates/app/templates/homes/teacher.html` and `crates/app/src/web/home.rs`
 - [ ] T034 [P] [US2] [and] Make `MyRegistersScreen`/`RegisterScreen` reachable from the teacher home and restyle `MbAttendanceControl` as four labelled segments with a progress card and sticky send in `android/app/src/main/java/com/manbitna/app/attendance/` and `ui/components/` (research R17)
 
 ---
@@ -104,10 +104,10 @@ sessions start from it.
 
 **Goal**: Guardian home as in the reference. **Independent test**: spec US3.
 
-- [ ] T035 [US3] [web] Guardian home with `?child=` selection: today's mark and arrival, week strip, notices, next day sessions, call and message actions (data-model.md `GuardianHome`, FR-023) in `crates/app/src/web/family.rs` and `crates/app/templates/family/`
-- [ ] T061 [US3] [web] Access tests: `?child=` with a student the guardian is not related to (and an ex-guardian or other-school student) shows no child data, in `tests/access/tests/` (constitution II, III)
-- [ ] T036 [P] [US3] [web] `family::child_switcher` and `family::week_strip` macros in `crates/app/templates/components/` (contracts/ui-screens.md)
-- [ ] T037 [P] [US3] [web] Student and adult-learner homes follow the guardian layout for their own record (FR-024) in `crates/app/src/web/family.rs`
+- [X] T035 [US3] [web] Guardian home with `?child=` selection: today's mark and arrival, week strip, notices, next day sessions, call and message actions (data-model.md `GuardianHome`, FR-023) in `crates/app/src/web/family.rs` and `crates/app/templates/family/`
+- [X] T061 [US3] [web] Access tests: `?child=` with a student the guardian is not related to (and an ex-guardian or other-school student) shows no child data, in `tests/access/tests/` (constitution II, III)
+- [X] T036 [P] [US3] [web] `family::child_switcher` and `family::week_strip` macros in `crates/app/templates/components/` (contracts/ui-screens.md)
+- [X] T037 [P] [US3] [web] Student and adult-learner homes follow the guardian layout for their own record (FR-024) in `crates/app/src/web/family.rs`
 - [ ] T038 [P] [US3] [and] Guardian home with `MbChildSwitcher`, today card, `MbWeekStrip`, notices and actions using `ManbitnaApi.children`, `AttendanceApi` and `SchedulingApi` in `android/app/src/main/java/com/manbitna/app/home/family/` (research R17)
 
 ---
@@ -116,22 +116,22 @@ sessions start from it.
 
 **Goal**: Waha on every screen. **Independent test**: spec US4.
 
-- [ ] T039 [US4] [web] Global search `GET /s/{slug}/{role}/search` composing the three guarded searches (research R10, FR-016) in `crates/app/src/web/search.rs` and the rail search box; access test that each result kind needs its permission
-- [ ] T063 [US4] [web] Access tests: search returns nothing from another school and matches phone numbers only for roles with `contact_visibility`, in `tests/access/tests/`
-- [ ] T040 [P] [US4] [web] Lists: migrate students, staff, groups and people to `content::table` with `content::stat_row` (research R9, FR-031) in `crates/app/templates/students/_rows.html`, `office/staff/_rows.html`, `office/groups.html`, `admin/people.html` and their handlers
-- [ ] T041 [P] [US4] [web] Forms: sections, two columns on desktop, sticky action footer (FR-033) in `crates/app/templates/students/new.html`, staff, group and people forms; staff and people forms gain the form-of-address field (data-model.md `Person.form_of_address`)
-- [ ] T042 [P] [US4] [web] Demo strip: one row ≤ 48 px with a menu sheet (FR-020) in `crates/app/templates/demo/_bar.html`, `crates/app/src/demo/bar.rs`, `static/css/demo.css`; entrance in Waha
-- [ ] T043 [US4] [web] Walk every route from the 011 audit as each persona (desktop + phone, light + dark) and fix remaining 009-look screens (attendance office, inbox, timetables, calendar, settings, account, auth, errors) in `crates/app/templates/**`
-- [ ] T044 [US4] [web] Update Playwright and access tests that assert old classes, nav order or demo strip markup (`tests/e2e/auth/navigation.spec.ts`, `tests/e2e/demo/support.ts`, `crates/app/tests/design_components.rs`)
-- [ ] T064 [US4] [web] RTL and baselines: Playwright checks that the director home, register, guardian home and the audited routes render `dir=rtl` in Arabic and mirror in French/English with bidi-isolated times, IDs and phone numbers (FR-037), plus visual baselines for the three reference screens (SC-005) in `tests/e2e/redesign/`
+- [X] T039 [US4] [web] Global search `GET /s/{slug}/{role}/search` composing the three guarded searches (research R10, FR-016) in `crates/app/src/web/search.rs` and the rail search box; access test that each result kind needs its permission
+- [X] T063 [US4] [web] Access tests: search returns nothing from another school and matches phone numbers only for roles with `contact_visibility`, in `tests/access/tests/`
+- [X] T040 [P] [US4] [web] Lists: migrate students, staff, groups and people to `content::table` with `content::stat_row` (research R9, FR-031) in `crates/app/templates/students/_rows.html`, `office/staff/_rows.html`, `office/groups.html`, `admin/people.html` and their handlers
+- [X] T041 [P] [US4] [web] Forms: sections, two columns on desktop, sticky action footer (FR-033) in `crates/app/templates/students/new.html`, staff, group and people forms; staff and people forms gain the form-of-address field (data-model.md `Person.form_of_address`)
+- [X] T042 [P] [US4] [web] Demo strip: one row ≤ 48 px with a menu sheet (FR-020) in `crates/app/templates/demo/_bar.html`, `crates/app/src/demo/bar.rs`, `static/css/demo.css`; entrance in Waha
+- [X] T043 [US4] [web] Walk every route from the 011 audit as each persona (desktop + phone, light + dark) and fix remaining 009-look screens (attendance office, inbox, timetables, calendar, settings, account, auth, errors) in `crates/app/templates/**`
+- [X] T044 [US4] [web] Update Playwright and access tests that assert old classes, nav order or demo strip markup (`tests/e2e/auth/navigation.spec.ts`, `tests/e2e/demo/support.ts`, `crates/app/tests/design_components.rs`)
+- [X] T064 [US4] [web] RTL and baselines: Playwright checks that the director home, register, guardian home and the audited routes render `dir=rtl` in Arabic and mirror in French/English with bidi-isolated times, IDs and phone numbers (FR-037), plus visual baselines for the three reference screens (SC-005) in `tests/e2e/redesign/`
 
 ---
 
 ## Phase 7: User Story 5 — Each school still looks like itself (P2)
 
-- [ ] T045 [US5] [web] Settings palette picker previews header band + lattice, primary button and attendance chip for each palette (FR-008, FR-009) in `crates/app/templates/admin/settings*.html` and `crates/app/src/web/admin/settings.rs`
+- [X] T045 [US5] [web] Settings palette picker previews header band + lattice, primary button and attendance chip for each palette (FR-008, FR-009) in `crates/app/templates/admin/settings*.html` and `crates/app/src/web/admin/settings.rs`
 - [ ] T046 [US5] [M0] Re-tune remaining palettes only where `tokens check` fails against Waha surfaces, as part of T009 (research R4) in `design/catalog.json`
-- [ ] T047 [P] [US5] [web] Second fixture school renders its own palette and mark colours (FR-012) in `tests/access/tests/` or `tests/e2e/`
+- [X] T047 [P] [US5] [web] Second fixture school renders its own palette and mark colours (FR-012) in `tests/access/tests/` or `tests/e2e/`
 
 ---
 
@@ -158,10 +158,10 @@ sessions start from it.
 
 ## Phase 10: Polish & cross-cutting
 
-- [ ] T057 [web] Arabic copy review of new strings; `cargo run -p i18n-export -- --check`; `cargo test -p i18n`
-- [ ] T058 [web] Budgets: `tokens budget`, `tests/e2e/budget.spec.ts`, JS budget on the register page; Worker CPU spot-check of the director home
+- [X] T057 [web] Arabic copy review of new strings; `cargo run -p i18n-export -- --check`; `cargo test -p i18n`
+- [X] T058 [web] Budgets: `tokens budget`, `tests/e2e/budget.spec.ts`, JS budget on the register page; Worker CPU spot-check of the director home
 - [ ] T059 [and] APK download size under 15 MB with the new fonts (FR-041), measured on `assembleDemoRelease`
-- [ ] T060 Update `specs/README.md` status, `docs/SESSIONS.md` migration ranges (`0057`–`0059`, `D004` to 012), and SC-008 founder showing record in `specs/012-school-styles-redesign/checklists/`
+- [X] T060 Update `specs/README.md` status, `docs/SESSIONS.md` migration ranges (`0057`–`0059`, `D004` to 012), and SC-008 founder showing record in `specs/012-school-styles-redesign/checklists/`
 - [ ] T067 After both sessions merge: add the new macro/composable pairs from contracts/ui-screens.md to the parity check and run `cargo run -p tokens -- parity` in `tools/tokens/src/parity.rs`
 
 ---
