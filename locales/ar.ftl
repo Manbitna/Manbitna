@@ -2237,3 +2237,47 @@ audit-action-inbox-settings-updated = تعديل إعدادات صندوق ال�
 audit-action-student-enrolled = قيد طالب في المدرسة
 audit-action-student-withdrawn = انسحاب طالب من المدرسة
 audit-action-school-provisioned = تهيئة فضاء المدرسة
+
+# 012 android: register, family and teacher homes, bottom bar (feature 012 US2, US3, US6)
+register-overline = سجل الحضور · { $date }
+register-marked-of-total = { $done } من { $total } سُجّلوا
+register-remaining = بقي { $n }
+register-all-marked = سُجّل الجميع
+register-section-unmarked = لم يُسجَّلوا بعد
+register-section-marked = تم تسجيلهم
+register-section-marked-hint = الغياب والتأخر أولًا
+nav-registers = السجلات
+nav-week = الأسبوع
+nav-attendance = الحضور
+nav-messages = الرسائل
+greeting-morning = صباح الخير، { $name }
+greeting-evening = مساء الخير، { $name }
+list-pair = { $who } و{ $name }
+family-today-overline = اليوم، { $date }
+family-today-detail = حصة { $group } · { $time }
+family-today-not-published = لم يُنشر حضور اليوم بعد
+family-not-published-short = لم يُنشر
+family-this-week = هذا الأسبوع
+family-today-short = اليوم
+family-action-call = اتصال بالمدرسة
+family-action-message = مراسلة المدرسة
+family-notice-title = إعلان من المدرسة
+family-notice-new = إعلان جديد من المدرسة
+family-notice-open = قراءة
+family-next-sessions-title = الحصص القادمة · { $date }
+family-no-next-sessions = لا حصص في الأيام القادمة
+family-all-attendance = كل الحضور
+family-guardian-of =
+    { $gender ->
+        [female] وليّة أمر { $who }
+       *[male] وليّ أمر { $who }
+    }
+register-pupil-count =
+    { $count ->
+        [zero] لا تلاميذ
+        [one] تلميذ واحد
+        [two] تلميذان
+        [few] { $n } تلاميذ
+        [many] { $n } تلميذًا
+       *[other] { $n } تلميذ
+    }

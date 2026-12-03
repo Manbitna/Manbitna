@@ -2197,3 +2197,43 @@ audit-action-inbox-settings-updated = Inbox settings updated
 audit-action-student-enrolled = Student enrolment activated
 audit-action-student-withdrawn = Student withdrawn
 audit-action-school-provisioned = School workspace provisioned
+
+# 012 android: register, family and teacher homes, bottom bar (feature 012 US2, US3, US6)
+register-overline = Register · { $date }
+register-marked-of-total = { $done } of { $total } marked
+register-remaining = { $n } left
+register-all-marked = Everyone is marked
+register-section-unmarked = Not marked yet
+register-section-marked = Marked
+register-section-marked-hint = Absences and lates first
+nav-registers = Registers
+nav-week = Week
+nav-attendance = Attendance
+nav-messages = Messages
+greeting-morning = Good morning, { $name }
+greeting-evening = Good evening, { $name }
+list-pair = { $who } and { $name }
+family-today-overline = Today, { $date }
+family-today-detail = { $group } session · { $time }
+family-today-not-published = Today’s attendance is not published yet
+family-not-published-short = Not yet
+family-this-week = This week
+family-today-short = Today
+family-action-call = Call the school
+family-action-message = Message the school
+family-notice-title = Notice from the school
+family-notice-new = New notice from the school
+family-notice-open = Read
+family-next-sessions-title = Next sessions · { $date }
+family-no-next-sessions = No sessions in the coming days
+family-all-attendance = All attendance
+family-guardian-of =
+    { $gender ->
+        [female] Guardian of { $who }
+       *[male] Guardian of { $who }
+    }
+register-pupil-count =
+    { $count ->
+        [one] { $n } pupil
+       *[other] { $n } pupils
+    }

@@ -2197,3 +2197,43 @@ audit-action-inbox-settings-updated = Modification des paramètres de messagerie
 audit-action-student-enrolled = Inscription active d’un élève
 audit-action-student-withdrawn = Retrait d’un élève
 audit-action-school-provisioned = Initialisation de l’école
+
+# 012 android: register, family and teacher homes, bottom bar (feature 012 US2, US3, US6)
+register-overline = Registre · { $date }
+register-marked-of-total = { $done } sur { $total } marqués
+register-remaining = Restants : { $n }
+register-all-marked = Tous sont marqués
+register-section-unmarked = Pas encore marqués
+register-section-marked = Marqués
+register-section-marked-hint = Absences et retards d’abord
+nav-registers = Registres
+nav-week = Semaine
+nav-attendance = Présence
+nav-messages = Messages
+greeting-morning = Bonjour { $name }
+greeting-evening = Bonsoir { $name }
+list-pair = { $who } et { $name }
+family-today-overline = Aujourd’hui, { $date }
+family-today-detail = Séance { $group } · { $time }
+family-today-not-published = La présence du jour n’est pas encore publiée
+family-not-published-short = Non publié
+family-this-week = Cette semaine
+family-today-short = Aujourd’hui
+family-action-call = Appeler l’école
+family-action-message = Écrire à l’école
+family-notice-title = Annonce de l’école
+family-notice-new = Nouvelle annonce de l’école
+family-notice-open = Lire
+family-next-sessions-title = Prochaines séances · { $date }
+family-no-next-sessions = Aucune séance dans les prochains jours
+family-all-attendance = Toute la présence
+family-guardian-of =
+    { $gender ->
+        [female] Responsable légale de { $who }
+       *[male] Responsable légal de { $who }
+    }
+register-pupil-count =
+    { $count ->
+        [one] { $n } élève
+       *[other] { $n } élèves
+    }
