@@ -1,7 +1,7 @@
 // The Waha screens right to left and mirrored (feature 012 T064; FR-037, SC-005): the director home,
 // the register, the guardian home and the audited routes render `dir=rtl` in Arabic with no sideways
 // scroll, mirror to LTR in French, and keep times, IDs and phone numbers in their own direction. The
-// three reference screens have visual baselines (made in the Playwright container, VISUAL=1).
+// reference screens have visual baselines (made in the Playwright container, VISUAL=1).
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { AMINA, DIRECTOR, YUSUF, needsDatabase, sessionCookies } from '../auth/support';
 
@@ -116,26 +116,30 @@ test.describe('012: Waha screens are right to left and mirror to French', () => 
     await page.context().close();
   });
 
-  test('the three reference screens', async ({ browser, baseURL }, info) => {
+  // The reference screens (SC-005) as the parts that do not move with the clock or with other suites:
+  // the server renders the real today, so greetings, dates, counts and badges are masked, and the
+  // register rows (which the attendance suites mark while this runs) are covered by the /design
+  // attendance baselines instead.
+  test('the reference screens', async ({ browser, baseURL }, info) => {
     const url = baseURL ?? 'http://localhost:8787';
     if (info.project.name === 'desktop') {
       const page = await as(browser, url, DIRECTOR, { width: 1280, height: 800 });
       await page.goto('/s/sidr/director/');
-      await expect(page).toHaveScreenshot('director-home.png', { mask: [page.locator('.home-now'), page.locator('.home-date')] });
+      const band = page.locator('.home-band');
+      await expect(band).toHaveScreenshot('director-band.png', {
+        mask: [band.locator('.home-now'), band.locator('.home-date'), band.locator('.page-title'), band.locator('.page-sub')],
+      });
+      const rail = page.locator('.app-rail');
+      await expect(rail).toHaveScreenshot('director-rail.png', { mask: [rail.locator('.badge')] });
       await page.context().close();
     } else {
-      const teacher = await as(browser, url, AMINA);
-      await teacher.goto('/s/sidr/teacher/registers');
-      const link = teacher.locator('a[href*="/register"]').first();
-      if ((await link.count()) > 0) {
-        await link.click();
-        await expect(teacher.locator('[data-mb-register]')).toBeVisible();
-        await expect(teacher).toHaveScreenshot('register-phone.png', { mask: [teacher.locator('.reg-band .page-sub')] });
-      }
-      await teacher.goto('/s/sidr/guardian/');
-      await expect(teacher.locator('[data-block="today"]')).toBeVisible();
-      await expect(teacher).toHaveScreenshot('guardian-phone.png', { mask: [teacher.locator('.fam-over')] });
-      await teacher.context().close();
+      const guardian = await as(browser, url, AMINA);
+      await guardian.goto('/s/sidr/guardian/');
+      const who = guardian.locator('[data-block="today"] .fam-who');
+      await expect(who).toHaveScreenshot('guardian-child.png', { mask: [who.locator('.chip')] });
+      const bar = guardian.locator('.bottom-bar');
+      await expect(bar).toHaveScreenshot('guardian-bar.png', { mask: [bar.locator('.badge')] });
+      await guardian.context().close();
     }
   });
 });
