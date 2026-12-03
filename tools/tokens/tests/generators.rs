@@ -305,7 +305,14 @@ fn attr_matches(a: &str, env: &Env) -> bool {
     }
 }
 
+/// The branch of a selector list that targets the root element. The cascade here models `:root`
+/// only; the `[data-pal="x"]` branches (012 T045) scope a palette to a descendant and never match it.
+fn root_branch(sel: &str) -> &str {
+    sel.split(", ").find(|b| b.starts_with(":root") && !b.contains(' ')).unwrap_or_else(|| panic!("no root branch in {sel}"))
+}
+
 fn selector_matches(sel: &str, env: &Env) -> bool {
+    let sel = root_branch(sel);
     simple_selectors(sel).iter().all(|s| {
         if s == ":root" {
             true
@@ -321,7 +328,7 @@ fn selector_matches(sel: &str, env: &Env) -> bool {
 
 /// Every simple selector here is class-level `(0,1,0)`, so specificity is their count.
 fn specificity(sel: &str) -> usize {
-    simple_selectors(sel).len()
+    simple_selectors(root_branch(sel)).len()
 }
 
 /// The computed custom properties for an element state: the highest specificity wins, then the
@@ -359,7 +366,12 @@ fn css_starts_with_the_layer_order_and_wraps_everything_in_tokens() {
     // After the order statement: the `@font-face` rules, then everything inside the tokens layer.
     let after = css.split("@layer reset, tokens, base, components, utilities;").nth(1).unwrap();
     let (faces, layer) = after.split_once("@layer tokens {").unwrap();
-    assert_eq!(faces.matches("@font-face {").count(), 3, "one @font-face per catalog font file");
+    assert_eq!(faces.matches("src: url(").count(), 3, "one web @font-face per catalog font file");
+    // And one metric-matched fallback face per typeface (012 research R2, FR-039).
+    assert_eq!(faces.matches("@font-face {").count(), 5);
+    for f in ["Noto Kufi Arabic Fallback", "IBM Plex Sans Arabic Fallback"] {
+        assert!(faces.contains(&format!("font-family: \"{f}\";")) && faces.contains("size-adjust:"), "{f}");
+    }
     for f in ["/fonts/noto-kufi-arabic.woff2", "/fonts/plex-arabic-400.woff2", "/fonts/plex-arabic-600.woff2"] {
         assert!(faces.contains(&format!("src: url(\"{f}\") format(\"woff2\");")), "{f}");
     }
@@ -501,8 +513,11 @@ fn cascade_motion_gutter_and_style() {
     for style in [None, Some("waha"), Some("daftar")] {
         let c = cascade(&rules, &Env { style, ..Env::default() });
         assert_eq!(c["--mb-font"], "var(--mb-font-ui)");
-        assert_eq!(c["--mb-font-ui"], "\"IBM Plex Sans Arabic\", \"Noto Sans Arabic\", system-ui, sans-serif");
-        assert_eq!(c["--mb-font-heading"], "\"Noto Kufi Arabic\", \"IBM Plex Sans Arabic\", \"Noto Sans Arabic\", system-ui, sans-serif");
+        assert_eq!(c["--mb-font-ui"], "\"IBM Plex Sans Arabic\", \"IBM Plex Sans Arabic Fallback\", \"Noto Sans Arabic\", system-ui, sans-serif");
+        assert_eq!(
+            c["--mb-font-heading"],
+            "\"Noto Kufi Arabic\", \"Noto Kufi Arabic Fallback\", \"IBM Plex Sans Arabic\", \"IBM Plex Sans Arabic Fallback\", \"Noto Sans Arabic\", system-ui, sans-serif"
+        );
         assert_eq!((c["--mb-radius-control"].as_str(), c["--mb-radius-card"].as_str(), c["--mb-radius-sheet"].as_str()), ("10px", "18px", "24px"));
         assert_eq!(c["--mb-density"], "1");
     }
@@ -769,6 +784,12 @@ fn scratch(name: &str) -> PathBuf {
     }
     for e in std::fs::read_dir(repo_root().join("design/icons")).unwrap().flatten() {
         std::fs::copy(e.path(), dir.join("design/icons").join(e.file_name())).unwrap();
+    }
+    // The subset fonts give the fallback faces their metrics (012 research R2).
+    std::fs::create_dir_all(dir.join("android/app/src/main/res/font")).unwrap();
+    for f in ["noto_kufi_arabic.ttf", "plex_arabic_400.ttf", "plex_arabic_600.ttf"] {
+        let rel = format!("android/app/src/main/res/font/{f}");
+        std::fs::copy(repo_root().join(&rel), dir.join(&rel)).unwrap();
     }
     dir
 }

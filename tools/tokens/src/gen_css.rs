@@ -72,7 +72,7 @@ fn style_mode_decls(ctx: &Context, st: &Style, m: Mode) -> Vec<(String, String)>
     let mut v: Vec<(String, String)> =
         STYLE_NEUTRAL_ORDER.iter().map(|n| d(&format!("--mb-{}", kebab(n)), st.neutrals(m).get(n).unwrap_or_default())).collect();
     // `unmarked` falls back to the style's stone (data-model.md Status colours).
-    if ctx.tokens.status.get("unmarked").is_none() {
+    if !ctx.tokens.status.contains_key("unmarked") {
         v.push(d("--mb-unmarked", &st.neutrals(m).stone));
     }
     v.push(d("--mb-lattice-opacity", num(st.lattice_opacity.get(m))));
@@ -87,8 +87,14 @@ fn style_decls(ctx: &Context, st: &Style) -> Result<Vec<(String, String)>, Strin
     }
     v.push(d("--mb-shadow-card", &st.shadow.card.css));
     v.push(d("--mb-shadow-raised", &st.shadow.raised.css));
+    // A typeface with a metric-matched fallback face lists it right after itself (012 R2).
     let family = |id: &str| -> Result<String, String> {
-        Ok(ctx.cat.typeface(id).ok_or_else(|| format!("style {}: typeface `{id}` is not in the catalog", st.id))?.family.clone())
+        let t = ctx.cat.typeface(id).ok_or_else(|| format!("style {}: typeface `{id}` is not in the catalog", st.id))?;
+        Ok(if ctx.font_metrics.contains_key(id) {
+            format!("{}\", \"{}", t.family, fallback_family(&t.family))
+        } else {
+            t.family.clone()
+        })
     };
     let (heading, ui) = (family(&st.fonts.heading)?, family(&st.fonts.ui)?);
     let heading_stack = if heading == ui { format!("\"{heading}\", {FALLBACK_STACK}") } else { format!("\"{heading}\", \"{ui}\", {FALLBACK_STACK}") };
@@ -131,9 +137,45 @@ fn num(v: f64) -> String {
     t
 }
 
-/// One `@font-face` per typeface file (the web file's URL is its path under `static/`).
+/// The system face a fallback is matched against (012 research R2): Noto Sans Arabic, Android's
+/// Arabic sans and the constitution's reference phone (VII). Measured from NotoSansArabic-Regular.ttf
+/// with `font::metrics` (hhea and the mean advance of U+0621–063A, U+0641–064A). Other platforms
+/// take the same `local()` list in order; their metrics differ, so the match is closest on Android.
+const FALLBACK_REFERENCE: crate::font::Metrics =
+    crate::font::Metrics { units_per_em: 1000.0, ascent: 1374.0, descent: 738.0, line_gap: 0.0, avg_advance: 668.0 };
+const FALLBACK_LOCAL: &str = "local(\"Noto Sans Arabic\"), local(\"Noto Naskh Arabic\"), local(\"Geeza Pro\"), local(\"Tahoma\")";
+
+/// The name of a typeface's metric-matched fallback face.
+fn fallback_family(family: &str) -> String {
+    format!("{family} Fallback")
+}
+
+fn pct(v: f64) -> String {
+    format!("{}%", num(format!("{v:.2}").parse::<f64>().unwrap_or(v)))
+}
+
+/// One `@font-face` per typeface file (the web file's URL is its path under `static/`), then, for a
+/// typeface whose metrics were read, one fallback face over the system Arabic faces with
+/// `size-adjust` and the metric overrides, so text set before the web font arrives takes the same
+/// room and nothing shifts when it swaps in (FR-039).
 fn font_faces(ctx: &Context, o: &mut String) {
     for t in &ctx.cat.typefaces {
+        if let Some(m) = ctx.font_metrics.get(&t.id) {
+            let (size, ascent, descent, gap) = crate::font::fallback_adjust(m, &FALLBACK_REFERENCE);
+            block(
+                o,
+                "",
+                "@font-face",
+                &[
+                    d("font-family", format!("\"{}\"", fallback_family(&t.family))),
+                    d("src", FALLBACK_LOCAL),
+                    d("size-adjust", pct(size)),
+                    d("ascent-override", pct(ascent)),
+                    d("descent-override", pct(descent)),
+                    d("line-gap-override", pct(gap)),
+                ],
+            );
+        }
         for f in &t.files {
             let url = f.web_file.strip_prefix("static").unwrap_or(&f.web_file);
             block(
@@ -223,7 +265,8 @@ pub fn generate(ctx: &Context) -> Result<String, String> {
 
     // Palettes, light.
     for (p, r) in &ctx.palettes {
-        block(&mut o, i, &format!(":root[data-palette=\"{}\"]", p.id), &role_decls(&r.light));
+        // `[data-pal]` scopes a palette to one element (the settings previews, 012 T045).
+        block(&mut o, i, &format!(":root[data-palette=\"{0}\"], [data-pal=\"{0}\"]", p.id), &role_decls(&r.light));
     }
 
     // Gutter by breakpoint.
@@ -245,7 +288,7 @@ pub fn generate(ctx: &Context) -> Result<String, String> {
     }
     block(&mut o, "    ", &format!("{sel_auto}:not([data-palette])"), &role_decls(&ctx.ink.dark));
     for (p, r) in &ctx.palettes {
-        block(&mut o, "    ", &format!("{sel_auto}[data-palette=\"{}\"]", p.id), &role_decls(&r.dark));
+        block(&mut o, "    ", &format!("{sel_auto}[data-palette=\"{0}\"], {sel_auto} [data-pal=\"{0}\"]", p.id), &role_decls(&r.dark));
     }
     let _ = writeln!(o, "{i}}}");
 
@@ -257,7 +300,7 @@ pub fn generate(ctx: &Context) -> Result<String, String> {
     }
     block(&mut o, i, &format!("{sel_dark}:not([data-palette])"), &role_decls(&ctx.ink.dark));
     for (p, r) in &ctx.palettes {
-        block(&mut o, i, &format!("{sel_dark}[data-palette=\"{}\"]", p.id), &role_decls(&r.dark));
+        block(&mut o, i, &format!("{sel_dark}[data-palette=\"{0}\"], {sel_dark} [data-pal=\"{0}\"]", p.id), &role_decls(&r.dark));
     }
 
     // Reduced motion.

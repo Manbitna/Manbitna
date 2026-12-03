@@ -18,7 +18,8 @@ export const neutrals = (style: string, mode: 'light' | 'dark'): Record<string, 
 
 /** A derived dark palette token (`main`, `second-ui`, …) as tokens.css writes it. */
 export function dark(palette: string, name: string): string {
-  const block = new RegExp(`:root\\[data-theme="dark"\\]\\[data-palette="${palette}"\\] \\{([^}]*)\\}`).exec(tokensCss);
+  // The block may also list `[data-pal="…"]` (012 T045 previews) before its brace.
+  const block = new RegExp(`:root\\[data-theme="dark"\\]\\[data-palette="${palette}"\\][^{]*\\{([^}]*)\\}`).exec(tokensCss);
   const value = block && new RegExp(`--mb-${name}: (#[0-9A-Fa-f]{6});`).exec(block[1]);
   if (!value) throw new Error(`no dark --mb-${name} for ${palette} in tokens.css`);
   return value[1];

@@ -1,5 +1,5 @@
 // Offline register service worker module (feature 004 T103; research R5; <= 3 KB gzip).
-const SHELL_CACHE = 'mb-shell-v1';
+const SHELL_CACHE = 'mb-shell-v2';
 const REG_CACHE = 'registers-v1';
 const TTL_MS = 72 * 3600 * 1000;
 const SHELL_URLS = ['/css/tokens.css', '/css/base.css', '/css/components.css', '/js/register.js'];

@@ -395,6 +395,15 @@ async fn reconcile_and_hot_reads_stay_within_r14_budgets() {
     assert!(today_rows.len() <= 60, "office today returned {} rows (budget ≤ 60)", today_rows.len());
     assert!((1..=4).contains(&wire.count()), "office today used {} round trips (budget 1..=4)", wire.count());
 
+    // 6b. Director home (012 T026, FR-040): every block in one statement, so BEGIN, begin_request,
+    // the home and COMMIT stay within 4 round trips (the shell's context switcher adds the fifth).
+    wire.reset();
+    let req = begin_request(&mut wire.client, &director_hash, ids::MEMBERSHIP_SIDR_DIRECTOR, new_id()).await.unwrap().unwrap();
+    let home = db::homes::office(&req, fx.teaching_day, chrono::Utc::now()).await.unwrap();
+    req.commit().await.unwrap();
+    assert!(home.groups.len() <= 8 && home.upcoming.len() <= 5 && home.contracts.len() <= 5, "home blocks stay summarised");
+    assert!((1..=4).contains(&wire.count()), "director home used {} round trips (budget 1..=4)", wire.count());
+
     // 7. Timetable editor load (one version): R14 ≤ 4 round trips, ≤ 250 slots.
     wire.reset();
     let req = begin_request(&mut wire.client, &director_hash, ids::MEMBERSHIP_SIDR_DIRECTOR, new_id()).await.unwrap().unwrap();

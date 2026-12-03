@@ -81,37 +81,47 @@
 </nav>
 {% endmacro %}
 
-{# Side navigation #20: tablets and desktop (from 600 px), 248 px wide at the start edge, on the
-   surface colour. Compact school header at the top, items in 44 px rows, then `footer_items`
-   (account, help) and the small Manbitna endorsement. `with_header=false` leaves the school header
-   out when the page already shows one. #}
-{% macro side_nav(label, school, switch_target, switch_label, items, footer_items, endorsement, logo_url="", with_header=true) %}
+{# Side navigation #20 (012 FR-014, FR-015): from 600 px, inside the shell's rail. `groups` is a list
+   of nav::NavGroup: the unsectioned entries (empty label) then one run per labelled section. #}
+{% macro side_nav(label, groups) %}
 <nav class="side-nav" aria-label="{{ label }}">
-  {#- The signed-in shell passes with_header=false: its own header (school, role and person) is beside the navigation, and the switcher opens from that one. -#}
-  {% if with_header %}{{ school_header(school, "", switch_target, switch_label, "compact", logo_url) }}{% endif %}
+  {% for g in groups %}
+  {% if !g.label.is_empty() %}<p class="side-h">{{ g.label }}</p>{% endif %}
   <ul class="side-items">
-    {% for i in items %}
+    {% for i in g.items %}
     <li><a class="side-item" href="{{ i.href }}"{% if i.current %} aria-current="page"{% endif %}{% if !i.badge_label.is_empty() %} aria-label="{{ i.badge_label }}"{% endif %}>
       <svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ i.icon }}"/></svg><span class="side-label">{{ i.label }}</span>{% if !i.badge.is_empty() %}<span class="badge" aria-hidden="true">{{ i.badge }}</span>{% endif %}
     </a></li>
     {% endfor %}
   </ul>
-  <div class="side-foot">
-    <ul class="side-items">
-      {% for i in footer_items %}
-      <li><a class="side-item" href="{{ i.href }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ i.icon }}"/></svg><span class="side-label">{{ i.label }}</span></a></li>
-      {% endfor %}
-    </ul>
-    <p class="side-endorse t-caption">{{ endorsement }}</p>
-  </div>
+  {% endfor %}
 </nav>
+{% endmacro %}
+
+{# The rail's search box (FR-016): a GET form, so it works without JavaScript; the results page
+   lists what the person may already see. #}
+{% macro rail_search(href, label, q="") %}
+<form class="rail-search" role="search" aria-label="{{ label }}" method="get" action="{{ href }}">
+  <svg class="icon icon-sm" aria-hidden="true"><use href="#i-search"/></svg>
+  <input type="search" name="q" value="{{ q }}" placeholder="{{ label }}" aria-label="{{ label }}" autocomplete="off" enterkeyhint="search">
+</form>
+{% endmacro %}
+
+{# The signed-in person at the rail's foot (FR-014): their initial, name and gendered role; opens
+   the context switcher, like the school header on phones. #}
+{% macro rail_person(name, role, switch_target, switch_label) %}
+<button type="button" class="rail-person" command="show-modal" commandfor="{{ switch_target }}" aria-haspopup="dialog">
+  <span class="avatar" data-size="32" aria-hidden="true">{% if let Some(c) = name.chars().next() %}{{ c }}{% endif %}</span>
+  <span class="rail-person-id"><span class="rail-person-name">{{ name }}</span><span class="rail-person-role">{{ role }}</span><span class="visually-hidden"> · {{ switch_label }}</span></span>
+  <svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+</button>
 {% endmacro %}
 
 {# Page header #21: sticky title of an inner screen. `back_href` (with `back_label`) adds the
    mirrored back button at the start; `actions` is a list of up to two ui::HeaderAction at the end;
    `home` uses the display size for home screens. #}
 {% macro page_header(title, actions, back_href="", back_label="", subtitle="", home=false) %}
-<header class="page-header">
+<header class="page-header lattice">
   {% if !back_href.is_empty() %}<a class="hdr-btn" href="{{ back_href }}" aria-label="{{ back_label }}"><svg class="icon icon-lg" aria-hidden="true" data-mirror="true"><use href="#i-arrow-left"/></svg></a>{% endif %}
   <div class="page-titles">
     <h1 class="page-title {% if home %}t-display{% else %}t-title{% endif %}">{{ title }}</h1>

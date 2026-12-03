@@ -37,7 +37,7 @@ use crate::people::{
     validate_person,
 };
 use crate::services::Services;
-use crate::ui::HeaderAction;
+use crate::ui::{Cell, Column, HeaderAction, TableRow};
 use crate::ui_forms::{Choice, DateCfg};
 use crate::web::{no_store, render, see_other};
 
@@ -51,6 +51,7 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .route(&format!("{base}/people"), get(list).post(add_person))
         .route(&format!("{base}/people/{{person_id}}/email"), post(save_email))
+        .route(&format!("{base}/people/{{person_id}}/form-of-address"), post(save_form_of_address))
         .route(&format!("{base}/invitations"), post(add_invitation))
         .route(&format!("{base}/invitations/{{invitation_id}}/revoke"), post(revoke_invitation))
         .route(&format!("{base}/invitations/{{invitation_id}}/resend"), post(resend_invitation))
@@ -71,6 +72,8 @@ pub struct PersonForm {
     pub name_ar: String,
     pub name_latin: String,
     pub email: String,
+    /// `f`, `m` or empty (012 FR-019).
+    pub form_of_address: String,
     pub errors: PersonErrors,
 }
 
@@ -179,6 +182,12 @@ pub struct PersonView {
     pub email_label: String,
     pub email_save: String,
     pub email_hint: String,
+    /// The form of address (012 FR-019): current value, its choices and where a change is posted.
+    pub form_of_address: String,
+    pub foa_action: String,
+    pub foa_label: String,
+    pub foa_choices: Vec<Choice>,
+    pub foa_save: String,
     pub memberships: Vec<MembershipView>,
 }
 
@@ -186,6 +195,8 @@ pub struct PersonView {
 #[template(path = "admin/people.html")]
 #[allow(dead_code)]
 struct PeoplePage {
+    /// 012 FR-031: the summary numbers above the list.
+    stats: Vec<crate::ui::Stat>,
     layout: Layout,
     tr: Translator,
     shell: Shell,
@@ -204,11 +215,15 @@ struct PeoplePage {
     show: String,
     filters: Vec<FilterLink>,
     people: Vec<PersonView>,
+    list_label: String,
+    columns: Vec<Column>,
+    table: Vec<TableRow>,
     empty_text: String,
     next_href: Option<String>,
     next_label: String,
     person_form_title: String,
     person: PersonForm,
+    forms_of_address: Vec<Choice>,
     name_ar_label: String,
     name_latin_label: String,
     email_label: String,
@@ -230,7 +245,29 @@ struct PeoplePage {
 #[template(path = "admin/_people_rows.html")]
 struct PeopleRows {
     people: Vec<PersonView>,
+    list_label: String,
+    columns: Vec<Column>,
+    table: Vec<TableRow>,
     empty_text: String,
+}
+
+/// The people as the data table (009 #31, 012 FR-031) for scanning; each name links to that person's
+/// block of forms below the table, which a table row cannot hold (it renders twice, table and list).
+fn people_table(tr: Translator, people: &[PersonView]) -> (Vec<Column>, Vec<TableRow>) {
+    let column = |key: &str| Column { label: tr.t(key), ..Column::default() };
+    let columns = ["people-col-name", "ui-col-email", "people-col-roles"].map(column).to_vec();
+    let rows = people
+        .iter()
+        .map(|p| {
+            let roles = p.memberships.iter().map(|m| format!("{} · {}", m.role, m.status)).collect::<Vec<_>>().join("، ");
+            TableRow {
+                cells: vec![Cell::link_sub(p.name.clone(), p.latin.clone(), format!("#person-{}", p.id)), Cell::ltr_text(p.email.clone()), Cell::plain(roles)],
+                testid: "person-row".into(),
+                ..TableRow::default()
+            }
+        })
+        .collect();
+    (columns, rows)
 }
 
 /// What a request brings to the page besides the data: the search, the notice or problem to show,
@@ -449,6 +486,11 @@ fn person_view(actor: &Actor, tr: Translator, p: &PersonEntry) -> PersonView {
         email_label: tr.t("field-email"),
         email_save: tr.t("action-save"),
         email_hint: tr.t("person-email-needed-hint"),
+        form_of_address: p.form_of_address.clone().unwrap_or_default(),
+        foa_action: format!("/s/{}/{}/admin/people/{}/form-of-address", actor.school.slug, actor.role.as_str(), p.person_id),
+        foa_label: tr.t("field-form-of-address"),
+        foa_choices: crate::people::form_of_address_choices(tr),
+        foa_save: tr.t("action-save"),
         memberships: p
             .memberships
             .iter()
@@ -486,6 +528,7 @@ async fn build(
         .map_err(|e| auth.internal(e))?;
 
     let people: Vec<PersonView> = entries.iter().map(|p| person_view(actor, tr, p)).collect();
+    let (columns, table) = people_table(tr, &people);
     // The invitation form's picker: the people matching its own search (name, with or without
     // diacritics, Latin name or email), staff first by default. The person already chosen stays in
     // the list when a refused form is shown again.
@@ -557,7 +600,12 @@ async fn build(
             current: *a == show,
         })
         .collect();
+    let fmt = crate::render::SchoolFormat::new(&actor.school, tr);
+    let c = db::summaries::people(&req.tx, actor.school.today).await.map_err(|e| auth.internal(e))?;
+    let n = |v: i64| fmt.digits(&v.to_string());
+    let stats = crate::ui::stats(tr, &[("people-stat-persons", n(c[0]), ""), ("people-stat-active", n(c[1]), "present"), ("people-stat-invited", n(c[2]), "")]);
     let page = PeoplePage {
+        stats,
         layout: layout_for_actor(actor, tr, tr.t("people-title")),
         tr,
         shell: Shell::new(actor, tr, &memberships).at(&auth.path),
@@ -586,9 +634,13 @@ async fn build(
         filters,
         empty_text: tr.t("people-empty"),
         people,
+        list_label: tr.t("people-list-label"),
+        columns,
+        table,
         next_href,
         next_label: tr.t("action-continue"),
         person_form_title: tr.t("person-form-title"),
+        forms_of_address: crate::people::form_of_address_choices(tr),
         person: state.person.clone(),
         name_ar_label: tr.t("field-name-ar"),
         name_latin_label: tr.t("field-name-latin"),
@@ -640,7 +692,7 @@ async fn page_response(
     let (page, _) = build(req, auth, state, fragment).await?;
     let headers = HeaderMap::new();
     let response = if fragment {
-        render(status, &PeopleRows { people: page.people, empty_text: page.empty_text }, &headers)?
+        render(status, &PeopleRows { people: page.people, list_label: page.list_label, columns: page.columns, table: page.table, empty_text: page.empty_text }, &headers)?
     } else {
         render(status, &page, &headers)?
     };
@@ -690,6 +742,7 @@ async fn add_person(
         name_ar: form.text("name_ar"),
         name_latin: form.text("name_latin"),
         email: form.text("email"),
+        form_of_address: form.text("form_of_address"),
         errors: PersonErrors::default(),
     };
     let input = PersonInput {
@@ -699,7 +752,11 @@ async fn add_person(
     };
     let errors = match validate_person(&input) {
         Ok(valid) => match create_person(&req, &valid, (config.now_ms)()).await {
-            Ok(_) => {
+            Ok(entry) => {
+                // 012 FR-019: an unknown value is ignored (the radio offers only f and m).
+                if let Ok(Some(f)) = crate::people::parse_form_of_address(&values.form_of_address) {
+                    crate::people::set_form_of_address(&req, entry.person_id, Some(f)).await.map_err(|e| auth.internal(e))?;
+                }
                 let actor = req.actor.clone();
                 req.commit().await.map_err(|e| auth.internal(e))?;
                 return Ok(back_with_notice(&actor, "person-created"));
@@ -750,6 +807,30 @@ async fn save_email(
             let state = State_ { problem: Some(tr.t(key)), ..State_::default() };
             page_response(&req, &auth, &state, false, StatusCode::UNPROCESSABLE_ENTITY).await
         }
+    }
+}
+
+/// Changes an existing person's form of address (012 FR-019: set when a person is added or edited).
+async fn save_form_of_address(
+    auth: Auth,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    allow(&auth, &req.actor, Action::ManagePeople)?;
+    let person_id = params.get("person_id").and_then(|p| Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let form = Form::parse(&body);
+    let value = crate::people::parse_form_of_address(&form.text("form_of_address")).map_err(|_| auth.problem(ProblemCode::ValidationFailed))?;
+    match crate::people::set_form_of_address(&req, person_id, value).await.map_err(|e| auth.internal(e))? {
+        crate::people::FormOfAddressOutcome::Saved => {
+            let actor = req.actor.clone();
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            Ok(back_with_notice(&actor, "saved-notice"))
+        }
+        crate::people::FormOfAddressOutcome::NoSuchPerson => Err(auth.problem(ProblemCode::NotFound)),
+        crate::people::FormOfAddressOutcome::Refused => Err(auth.problem(ProblemCode::Forbidden)),
     }
 }
 

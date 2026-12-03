@@ -250,6 +250,8 @@ async fn create(
         title: text(&input, "title").unwrap_or_default(),
         starts_on: text(&input, "starts_on").unwrap_or_default(),
         ends_on: text(&input, "ends_on").unwrap_or_default(),
+        // 012 FR-019: optional `person.form_of_address` (`f` or `m`).
+        form_of_address: from_person("form_of_address"),
     };
     let tr = translator_for_actor(&req.actor);
     let id = uuid_v7((config.now_ms)());

@@ -114,6 +114,7 @@ fn branding_text() -> BrandingText {
         school_name: "مدرسة الفجر".into(),
         school_role: "المدير · أمين بن علي".into(),
         button: "تأكيد الاطّلاع".into(),
+        chip: "حاضر".into(),
         notice: "إعلان جديد من الإدارة".into(),
         save: "حفظ".into(),
     }

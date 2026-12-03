@@ -77,21 +77,21 @@ test('Yusuf switches school in two taps and nothing of the other school stays', 
     await expect(page.locator('.school-person')).toContainText('Responsable administratif');
     await expect(page.locator('html')).toHaveAttribute('data-palette', 'sidr');
     await expect(page.locator('.school-name')).toHaveText('مدرسة السدر');
-    const adminSections = await page.locator('.home-section').count();
-    expect(adminSections).toBe(5); // enrolment queue, timetable, cover desk, registers due, office inbox
-    await expect(page.locator('[data-section="enrolment_queue"]')).toBeVisible();
+    // 012 FR-025: the administrator's home is the director's layout, restricted to what he may see.
+    await expect(page.locator('[data-block="decisions"]')).toBeVisible();
+    await expect(page.locator('[data-decision="enrolment"]')).toBeVisible();
 
     // Two taps to Nour, where he is a teacher.
     const taps = await switchTo(page, '/s/nour/teacher/');
     expect(taps).toBeLessThanOrEqual(2);
     await expect(page.locator('html')).toHaveAttribute('data-palette', 'nour');
-    await expect(page.locator('html')).toHaveAttribute('data-typeface', 'rubik');
+    await expect(page.locator('html')).toHaveAttribute('data-style', 'waha');
     await expect(page.locator('.school-name')).toHaveText('مدرسة النور');
     await expect(page.locator('.school-person')).toContainText('Enseignant');
     // The counts and the navigation are the teacher's, not the administrator's.
     // Yusuf is Nour's cover coordinator in the 004 fixtures (T040/T076), so his teacher home includes cover_desk.
     expect(await page.locator('.home-section').count()).toBe(4);
-    await expect(page.locator('[data-section="enrolment_queue"]')).toHaveCount(0);
+    await expect(page.locator('[data-decision]')).toHaveCount(0);
     await expect(page.locator('[data-section="office_inbox"]')).toHaveCount(0);
     await expect(page.locator('.app-page')).not.toContainText('مدرسة السدر'); // the page itself; the switcher rightly lists both
     // The switcher still offers the way back, and marks where he is.

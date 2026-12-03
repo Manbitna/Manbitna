@@ -45,7 +45,7 @@ pub mod school;
 pub mod timetable;
 
 /// The template's version: bumped when the content changes (`demo_template.version`, research R9).
-pub const VERSION: i32 = 4;
+pub const VERSION: i32 = 7;
 
 /// A date from a year, month and day known to be valid.
 pub const fn day(y: i32, m: u32, d: u32) -> NaiveDate {
@@ -101,6 +101,8 @@ pub struct Person {
     pub id: Uuid,
     pub name_ar: String,
     pub name_latin: String,
+    /// `f` or `m` for every adult (staff, guardians, the adult learner); none for a child (feature 012 FR-019).
+    pub form_of_address: Option<&'static str>,
 }
 
 #[derive(Clone, Debug)]
@@ -331,7 +333,9 @@ pub fn build() -> Rows {
     personas::build(&mut rows, &mut ids);
     // Feature 004: after the personas, whose memberships it uses.
     attendance::build(&mut rows, &mut ids);
-    rows.inbox = inbox::build(&mut ids);
+    // Feature 012: after the families and the personas, whose people it addresses and opens for.
+    let inbox = inbox::build(&mut rows, &mut ids);
+    rows.inbox = inbox;
     rows
 }
 
@@ -377,6 +381,11 @@ pub async fn demo_template(client: &mut Client, options: &Options) -> Result<Out
         Some(v) => {
             let template: Uuid = tx.query_one("SELECT school_id FROM public.demo_template", &[]).await?.get(0);
             tx.execute("SELECT app.demo_erase_school($1)", &[&template]).await?;
+            // The erase opened a maintenance window for the template's id that lasts as long as this
+            // transaction. Closed here, the rewrite passes the guards and the triggers as a first
+            // write does: with the window open, the school's insert would not create its attendance
+            // settings and mode period, and the template's copies would expect no register at all.
+            tx.execute("DELETE FROM app.school_maintenance WHERE xid = pg_current_xact_id()", &[]).await?;
             Outcome::Rewritten { from: v, to: VERSION }
         }
         None => {
@@ -410,10 +419,11 @@ async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     let p_ar: Vec<&str> = r.persons.iter().map(|p| p.name_ar.as_str()).collect();
     let p_latin: Vec<&str> = r.persons.iter().map(|p| p.name_latin.as_str()).collect();
     let p_search: Vec<String> = r.persons.iter().map(|p| db::persons::name_search(Some(&p.name_ar), Some(&p.name_latin))).collect();
+    let p_form: Vec<Option<&str>> = r.persons.iter().map(|p| p.form_of_address).collect();
     tx.execute(
-        "INSERT INTO public.persons (id, school_id, name_ar, name_latin, name_search) \
-         SELECT p.id, $1, p.ar, p.latin, p.search FROM unnest($2::uuid[], $3::text[], $4::text[], $5::text[]) AS p(id, ar, latin, search)",
-        &[&school, &p_ids, &p_ar, &p_latin, &p_search],
+        "INSERT INTO public.persons (id, school_id, name_ar, name_latin, name_search, form_of_address) \
+         SELECT p.id, $1, p.ar, p.latin, p.search, p.form FROM unnest($2::uuid[], $3::text[], $4::text[], $5::text[], $6::text[]) AS p(id, ar, latin, search, form)",
+        &[&school, &p_ids, &p_ar, &p_latin, &p_search, &p_form],
     )
     .await?;
     for m in &r.memberships {
@@ -563,6 +573,61 @@ mod tests {
         let staff: HashSet<Uuid> = r.staff.iter().map(|s| s.id).collect();
         assert!(r.groups.iter().all(|g| staff.contains(&g.teacher)));
         assert!(r.slots.iter().all(|s| groups.contains(&s.group) && staff.contains(&s.teacher)));
+    }
+
+    #[test]
+    fn every_adult_has_a_form_of_address_that_matches_the_first_name_and_a_child_has_none() {
+        let r = build();
+        let adults: HashSet<Uuid> = r
+            .staff
+            .iter()
+            .map(|s| s.person)
+            .chain(r.guardians.iter().map(|g| g.person))
+            .chain(r.students.iter().filter(|s| s.adult).map(|s| s.person))
+            .collect();
+        for p in &r.persons {
+            if !adults.contains(&p.id) {
+                assert_eq!(p.form_of_address, None, "a child: {}", p.name_latin);
+                continue;
+            }
+            let first = p.name_ar.split(' ').next().unwrap_or_default();
+            let expected = if names::FEMALE_GIVEN.iter().any(|n| n.0 == first) {
+                Some("f")
+            } else if names::MALE_GIVEN.iter().any(|n| n.0 == first) {
+                Some("m")
+            } else {
+                None
+            };
+            // A name of the lists fixes the form; the other adults (the fixed staff and the adult learner) have their own.
+            assert!(p.form_of_address.is_some_and(|f| expected.is_none_or(|e| e == f)), "{} {:?}", p.name_latin, p.form_of_address);
+        }
+        let director = r.memberships.iter().find(|m| m.id == r.director).map(|m| m.person).and_then(|id| r.persons.iter().find(|p| p.id == id));
+        assert_eq!(director.and_then(|p| p.form_of_address), Some("f"));
+    }
+
+    #[test]
+    fn the_weeks_around_the_anchor_leave_exactly_three_registers_unsent_last_week() {
+        let r = build();
+        let group_by_id = |id: Uuid| r.groups.iter().position(|g| g.id == id).unwrap();
+        // Last week's group-days with a slot, minus the registers written, minus the cancelled session.
+        let last = ANCHOR - chrono::Duration::days(7);
+        let mut owed = Vec::new();
+        for slot in &r.slots {
+            let date = last + chrono::Duration::days(i64::from(slot.weekday % 7));
+            let first = r.slots.iter().filter(|s| s.group == slot.group && s.weekday == slot.weekday).map(|s| s.start).min();
+            if first != Some(slot.start) {
+                continue;
+            }
+            let written = r.attendance.registers.iter().any(|reg| r.groups[reg.group].id == slot.group && reg.date == date);
+            let cancelled = r.attendance.decisions.iter().any(|d| d.kind == "cancelled" && r.groups[d.group].id == slot.group && d.date == date);
+            if !written && !cancelled {
+                owed.push((group_by_id(slot.group), date));
+            }
+        }
+        assert_eq!(owed.len(), 3, "{owed:?}");
+        // And the one contract that ends inside the 120 days after the anchor ends on day 60.
+        let inside: Vec<_> = r.staff.iter().filter_map(|s| s.ends_on).filter(|e| *e > ANCHOR && *e <= ANCHOR + chrono::Duration::days(120)).collect();
+        assert_eq!(inside, vec![ANCHOR + chrono::Duration::days(60)]);
     }
 
     #[test]

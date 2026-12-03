@@ -191,3 +191,82 @@
     display: none;
   }
 }
+
+/* ---- The register as a focused task (012 US2): band, overlapping progress, two sections ---- */
+.register {
+  max-inline-size: 52rem;
+  margin-inline: auto;
+}
+
+.reg-band {
+  align-items: flex-start;
+  padding-block-end: var(--mb-space-10);
+}
+
+.reg-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2);
+  margin-block-start: var(--mb-space-2);
+}
+
+.reg-chips > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mb-space-1);
+  padding: var(--mb-space-1) var(--mb-space-3);
+  border-radius: var(--mb-radius-pill);
+  background-color: color-mix(in srgb, var(--mb-on-main) 12%, transparent);
+  font-size: var(--mb-small-size);
+}
+
+.register.stack > .att-prog {
+  position: relative;
+  margin-block-start: calc(-1 * var(--mb-space-8));
+  margin-inline: var(--mb-space-2);
+}
+
+.reg-sec {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mb-space-2);
+  margin-block: var(--mb-space-5) var(--mb-space-2);
+}
+
+.reg-sec-title {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+  font-family: var(--mb-font-heading);
+  font-weight: 600;
+}
+
+.reg-sec-title .count {
+  padding: 2px var(--mb-space-2);
+  border-radius: var(--mb-radius-pill);
+  background-color: var(--mb-line);
+  color: var(--mb-fg2);
+  font-family: var(--mb-font-ui);
+  font-size: var(--mb-caption-size);
+}
+
+.reg-hint {
+  color: var(--mb-fg2);
+  font-size: var(--mb-small-size);
+}
+
+.reg-list {
+  padding-block: 0;
+}
+
+.reg-foot-info {
+  display: grid;
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.reg-foot-info small {
+  color: var(--mb-fg2);
+}

@@ -18,6 +18,19 @@ nav-administration = Administration de l'école
 nav-label = Navigation principale
 nav-more = Plus
 nav-more-title = Autres pages
+nav-inbox-short = Messages
+nav-timetable-short = Horaires
+nav-calendar-short = Calendrier
+nav-section-today = Aujourd'hui et planning
+nav-section-community = Communauté scolaire
+nav-section-admin = Administration
+search-label = Chercher un élève, une famille ou un employé
+search-title = Recherche
+search-hint = Tapez au moins deux caractères d'un nom ou d'un numéro.
+search-none = Aucun résultat pour cette recherche.
+search-none-kind = Personne.
+search-guardians = Responsables légaux
+search-all = Tout voir
 language-direction-note = La page s'affiche de droite à gauche
 
 ## Common actions
@@ -79,6 +92,29 @@ role-student-gendered =
     { $gender ->
         [female] Élève (fille)
        *[male] Élève (garçon)
+    }
+field-form-of-address = Forme d'adresse
+form-of-address-f = Au féminin (directrice, enseignante)
+form-of-address-m = Au masculin (directeur, enseignant)
+role-director-gendered =
+    { $gender ->
+        [female] Directrice
+       *[male] Directeur
+    }
+role-administrator-gendered =
+    { $gender ->
+        [female] Responsable administrative
+       *[male] Responsable administratif
+    }
+role-guardian-gendered =
+    { $gender ->
+        [female] Responsable légale
+       *[male] Responsable légal
+    }
+role-finance-officer-gendered =
+    { $gender ->
+        [female] Responsable financière
+       *[male] Responsable financier
     }
 
 ## Sensitive permissions (FR-017)
@@ -239,6 +275,7 @@ admin-nav-support = Accès du support
 ## Administration: people
 
 people-title = Personnes
+people-list-label = Liste des personnes
 people-search-label = Recherche par nom
 people-empty = Aucune personne ne correspond.
 people-col-name = Nom
@@ -1072,6 +1109,7 @@ calendar-error-kind-invalid = Choisissez congé ou fermeture.
 calendar-error-days-invalid = Choisissez des jours valides de la semaine.
 
 staff-title = Personnel
+staff-list-label = Liste du personnel
 staff-add = Ajouter un membre du personnel
 staff-add-title = Ajouter un membre du personnel
 staff-search-label = Rechercher par nom
@@ -1148,6 +1186,7 @@ staff-me-title = Mes informations
 staff-me-help = Ce sont vos informations uniquement : vous ne voyez pas celles de vos collègues.
 
 groups-title = Groupes
+groups-list-label = Liste des groupes
 groups-add = Ajouter un groupe
 groups-search-label = Rechercher par nom de groupe
 groups-filter-term = Trimestre
@@ -1922,6 +1961,16 @@ register-empty = Aucun registre prévu sur cette période.
 register-scope-day = Registre du jour
 register-scope-session = Registre de séance
 register-mark-remaining = Marquer les autres présents
+register-over = Appel · { $date }
+register-pupils = Élèves : { $count }
+register-progress-of = sur { $total } notés
+register-progress-rest = Reste { $count }
+register-progress-done = Tout le monde est noté
+register-progress-marked = { $marked } sur { $total } notés
+register-unmarked-title = Pas encore notés
+register-marked-title = Déjà notés
+register-marked-hint = Absences et retards d'abord
+register-empty-roster = Aucun élève n'est encore inscrit dans ce groupe, il n'y a donc rien à noter. Ajoutez d'abord des élèves au groupe.
 register-undo = Annuler
 register-submit = Envoyer le registre
 register-submitted-toast = Registre envoyé.
@@ -2197,3 +2246,94 @@ audit-action-inbox-settings-updated = Modification des paramètres de messagerie
 audit-action-student-enrolled = Inscription active d’un élève
 audit-action-student-withdrawn = Retrait d’un élève
 audit-action-school-provisioned = Initialisation de l’école
+
+## Homes in the Waha layout (012 FR-021 to FR-027)
+
+home-greeting-morning = Bonjour, { $name }
+home-greeting-evening = Bonsoir, { $name }
+home-now = Maintenant { $time }
+home-action-enrol = Inscrire un élève
+home-action-new-notice = Nouvelle annonce
+home-decisions-title = Ce qui vous attend aujourd'hui
+home-decisions-calm = Rien ne vous attend pour l'instant, tout va bien.
+home-decision-registers = Registres d'appel non envoyés cette semaine
+home-decision-registers-oldest = Le plus ancien : { $group } · { $date } · { $time }
+home-decision-registers-none = Tous les registres de la semaine sont envoyés.
+home-decision-registers-action = Revoir les registres
+home-decision-enrolment = Demandes d'inscription en attente de votre accord
+home-decision-enrolment-none = Aucune nouvelle demande d'inscription.
+home-decision-enrolment-unverified = Numéros non vérifiés : { $count }
+home-decision-enrolment-action = Revoir les demandes
+home-decision-uncovered = Séances sans enseignant
+home-decision-uncovered-none = Chaque séance du jour a un enseignant, rien à remplacer.
+home-decision-uncovered-some = Des séances du jour attendent un remplaçant.
+home-decision-uncovered-action = Bureau des remplacements
+home-decision-notice = Familles qui n'ont pas lu la dernière annonce
+home-decision-notice-action = Suivre la lecture
+home-decision-contracts = Contrats qui se terminent sous 120 jours
+home-decision-contracts-action = Personnel
+home-marks-title = Présences du jour
+home-marks-of = présents sur { $expected } attendus
+home-marks-unexcused = Absences non justifiées : { $count }
+home-marks-absent-list = Liste des absents
+home-marks-empty = Aucun registre envoyé aujourd'hui pour l'instant.
+home-timeline-title = Séances du jour
+home-timeline-done = Séances terminées aujourd'hui : { $count }
+home-timeline-empty = Plus aucune séance aujourd'hui.
+home-groups-count = Groupes : { $count }
+home-groups-full = Complet
+home-groups-seats = Places occupées { $seats } · groupes complets : { $full }
+home-notice-title = Dernière annonce
+home-notice-read = Lue par { $opened } familles sur { $families }
+home-contracts-title = Contrats bientôt terminés
+home-contract-ends = Contrat { $kind } · fin le { $date }
+home-finance-empty = Les chiffres des frais et des salaires apparaîtront ici quand votre école les activera.
+home-details = Détails
+home-view-all = Tout voir ({ $count })
+
+## Family homes (012 FR-023, FR-024)
+
+family-today-title = Aujourd'hui, { $date }
+family-today-word = Aujourd'hui
+family-today-present =
+    { $gender ->
+        [female] Arrivée à l'heure en { $group }.
+       *[male] Arrivé à l'heure en { $group }.
+    }
+family-today-late =
+    { $gender ->
+        [female] Arrivée en retard en { $group }.
+       *[male] Arrivé en retard en { $group }.
+    }
+family-today-absent =
+    { $gender ->
+        [female] Absente en { $group }.
+       *[male] Absent en { $group }.
+    }
+family-today-excused =
+    { $gender ->
+        [female] Absence justifiée en { $group }.
+       *[male] Absence justifiée en { $group }.
+    }
+family-today-none = Pas encore de présence notée aujourd'hui.
+family-week-title = Cette semaine
+family-next-title = Prochain jour d'école
+family-next-none = Aucune séance prévue dans les prochains jours.
+family-call = Appeler l'école
+family-message = Écrire à l'école
+
+## List summaries (012 FR-031)
+
+students-stat-enrolled = Inscrits
+students-stat-applicants = En attente d'inscription
+students-stat-attention = À suivre
+staff-stat-active = Personnel actuel
+staff-stat-limited = Occasionnels et externes
+staff-stat-ending = Contrats finissant sous 120 jours
+staff-stat-starting = Arrivent bientôt
+groups-stat-open = Groupes ouverts
+groups-stat-seats = Places occupées
+groups-stat-full = Groupes complets
+people-stat-persons = Personnes enregistrées
+people-stat-active = Avec un rôle actif
+people-stat-invited = Invitations en attente

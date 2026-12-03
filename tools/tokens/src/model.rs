@@ -86,7 +86,7 @@ impl FontFile {
     }
     /// The highest weight of the file (`"400 700"` gives 700).
     pub fn max_weight(&self) -> u32 {
-        self.weight.split(' ').last().and_then(|w| w.parse().ok()).unwrap_or(400)
+        self.weight.split(' ').next_back().and_then(|w| w.parse().ok()).unwrap_or(400)
     }
 }
 

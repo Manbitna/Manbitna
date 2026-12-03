@@ -79,6 +79,8 @@ pub struct BrandingText {
     pub school_name: String,
     pub school_role: String,
     pub button: String,
+    /// The attendance chip of each palette tile (012 FR-009).
+    pub chip: String,
     pub notice: String,
     pub save: String,
 }

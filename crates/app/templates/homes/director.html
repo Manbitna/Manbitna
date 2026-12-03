@@ -1,17 +1,34 @@
 {% extends "layouts/app.html" %}
-{# Director home (feature 001 T045, FR-012): today's groups, uncovered sessions, missing registers,
-   notices, and the balances the director may see; feature 002 T061 adds the enrolment queue
-   (applicants and students needing attention) when there is any, so the director sees the same
-   work list as the administrator. #}
-{% import "components/navigation.html" as nav %}
-{% import "components/content.html" as content %}
+{# Director and administrator home (012 US1, FR-021, FR-025 to FR-027), as in the Waha reference:
+   the band with the greeting and the two main actions, what needs a decision, today's marks, the
+   rest of the day, the groups, then the latest notice and the contracts ending. Every block is
+   built only from what the viewer may read (crate::homes::office_view, `OfficeAccess`); a finance
+   officer's home shows only the finance areas its grants open. Variables: `v`
+   (homes::OfficeHomeView), `areas` (web::home::AreaView: links only), `tr`. #}
+{% import "components/home.html" as home %}
 {% block page %}
-{{ nav::page_header(title, actions, "", "", "", true) }}
-{% include "homes/_sections.html" %}
-{% if !queue.is_empty() %}
-<section class="home-section" data-section="enrolment_queue" aria-label="{{ tr.t("section-enrolment-queue") }}">
-  {{ content::section_header(tr.t("section-enrolment-queue"), "", tr.t("students-directory-title"), queue_href) }}
-  {% include "homes/_queue_rows.html" %}
-</section>
-{% endif %}
+{{ home::band(v.date, v.greeting, v.sub, v.now, v.actions) }}
+{#- The finance areas the person's grants open, as links: their pages exist, but their blocks stay hidden until 006/007 fill them (spec assumption). -#}
+{% if !areas.is_empty() %}<nav class="home-areas" aria-label="{{ tr.t("nav-section-admin") }}">{% for a in areas %}<a class="btn" data-variant="secondary" data-size="small" data-area="{{ a.id }}" href="{{ a.href }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-wallet"/></svg><span class="btn-label">{{ a.title }}</span></a>{% endfor %}</nav>{% endif %}
+{% if v.decisions.is_empty() && v.marks.is_none() && v.timeline.is_none() %}<p class="home-muted">{{ tr.t("home-finance-empty") }}</p>{% endif %}
+<div class="home-grid">
+  {% if !v.decisions.is_empty() %}{{ home::decisions(v.decisions_title, v.decisions, v.calm) }}{% endif %}
+  {% if let Some(m) = v.marks %}{{ home::today_marks(v.marks_title, m, tr.t("home-details")) }}{% endif %}
+  {% if let Some(t) = v.timeline %}{{ home::timeline(v.timeline_title, t) }}{% endif %}
+  {% if let Some(g) = v.groups %}{{ home::group_tiles(v.groups_title, g, tr.t("home-groups-full")) }}{% endif %}
+  {% if let Some(n) = v.notice %}
+  <section class="card home-card" data-block="notice" aria-labelledby="home-notice">
+    <header class="home-card-head"><h2 class="home-card-title" id="home-notice">{{ v.notice_title }}</h2><a class="home-more" href="{{ n.href }}">{{ tr.t("action-open") }}</a></header>
+    <blockquote class="home-quote">{{ n.quote }}</blockquote>
+    <p class="home-muted">{{ n.meta }}</p>
+    <p class="home-read"><svg class="bar" viewBox="0 0 {{ n.families }} 1" preserveAspectRatio="none" aria-hidden="true"><rect x="0" width="{{ n.opened }}" height="1"/></svg><span>{{ n.read }}</span></p>
+  </section>
+  {% endif %}
+  {% if let Some(c) = v.contracts %}
+  <section class="card home-card" data-block="contracts" aria-labelledby="home-contracts">
+    <header class="home-card-head"><h2 class="home-card-title" id="home-contracts">{{ v.contracts_title }}</h2><a class="home-more" href="{{ c.href }}">{{ c.more }}</a></header>
+    <ul class="home-people">{% for p in c.rows %}<li><span class="avatar" data-size="32" aria-hidden="true">{% if let Some(ch) = p.name.chars().next() %}{{ ch }}{% endif %}</span><span><b>{{ p.name }}</b><small>{{ p.detail }}</small></span></li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+</div>
 {% endblock %}

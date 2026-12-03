@@ -98,3 +98,48 @@ pub(crate) fn classify(e: tokio_postgres::Error) -> Refusal {
 pub async fn today(req: &Request<'_>) -> Result<NaiveDate> {
     crate::calendar::today(req).await
 }
+
+/// The CTE of the staff whose current stint ends within `$3` days after `$1` (012 T025, research
+/// R7): the same rows as the directory (`directory::list`), in the request's school. Shared by
+/// [`contracts_ending`] and the director home statement (`crate::homes`).
+pub(crate) const CONTRACTS_ENDING_CTE: &str = "\
+    contracts_ending AS ( \
+        SELECT s.id, coalesce(p.name_ar, p.name_latin) AS name, s.kind::text AS kind, s.ends_on \
+          FROM staff s JOIN persons p ON p.school_id = s.school_id AND p.id = s.person_id \
+         WHERE s.school_id = (SELECT app.current_school_id()) \
+           AND s.starts_on <= $1 AND s.ends_on IS NOT NULL AND s.ends_on > $1 AND s.ends_on <= $1 + $3::int)";
+
+/// A staff stint that ends soon.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ContractEnd {
+    pub staff_id: uuid::Uuid,
+    pub name: String,
+    /// `domain::staff` kind: `regular`, `occasional`, `external`.
+    pub kind: String,
+    pub ends_on: NaiveDate,
+}
+
+/// The staff whose current stint ends within `within_days` of `today`, soonest first. Office homes
+/// only (the caller holds `ViewStaffDirectory`).
+pub async fn contracts_ending(
+    tx: &impl tokio_postgres::GenericClient,
+    today: NaiveDate,
+    within_days: i32,
+) -> Result<Vec<ContractEnd>> {
+    let sql = format!("WITH {CONTRACTS_ENDING_CTE} SELECT id, name, kind, ends_on FROM contracts_ending ORDER BY ends_on, name, id");
+    // `$2` (the instant) is the home statement's; typed parameters let this one leave it unused.
+    let no_instant: Option<chrono::DateTime<chrono::Utc>> = None;
+    let rows = tx
+        .query_typed(
+            &sql,
+            &[
+                (&today, tokio_postgres::types::Type::DATE),
+                (&no_instant, tokio_postgres::types::Type::TIMESTAMPTZ),
+                (&within_days, tokio_postgres::types::Type::INT4),
+            ],
+        )
+        .await?;
+    rows.iter()
+        .map(|r| Ok(ContractEnd { staff_id: r.try_get(0)?, name: r.try_get(1)?, kind: r.try_get(2)?, ends_on: r.try_get(3)? }))
+        .collect()
+}

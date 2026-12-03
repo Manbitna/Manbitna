@@ -101,9 +101,9 @@ test('V18 V20 the teacher, the guardian and the director each see their own time
     await expect(needs.getByTestId('needs-teacher')).toContainText('بلا معلّم');
     await needs.getByTestId('session-change-link').click();
     await expect(director.getByTestId('change-form')).toBeVisible();
-    // The director's home shows today's groups.
+    // The director's home shows today's sessions (012 FR-021: the timeline replaces the groups list).
     await director.goto('/s/sidr/director/');
-    await expect(director.locator('[data-section=todays_groups]')).toBeVisible();
+    await expect(director.locator('[data-block=timeline]')).toBeVisible();
 
     // --- put back
     await openChange(director, sunday, SECOND_B);

@@ -12,7 +12,8 @@ through Spec Kit (`/speckit-plan`, `/speckit-tasks`, `/speckit-analyze`, `/speck
 - Build sessions run one at a time, or on clearly separate areas: they share translations, migrations,
   the navigation, CI and the demo template.
 - Each build session is given a range of migration numbers so that parallel work never collides.
-  Taken so far: up to `0028` and `migrations/demo/D001`.
+  Taken so far: up to `0056`; `0057`–`0059` and `migrations/demo/D004` belong to 012 (`D001`–`D003`
+  are taken).
 - Within a session: at most 2 sub-agents at a time, each in its own git worktree with its own target
   directory and `MANBITNA_PORT`. Use `CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=4`. Never run `cargo fmt --all`.
 

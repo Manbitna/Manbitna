@@ -7,7 +7,7 @@
 
 use tokio_postgres::Transaction;
 
-use super::{Ids, Number, Person, Rows, SCHOOL, StaffRow, TERM_1, day};
+use super::{ANCHOR, Ids, Number, Person, Rows, SCHOOL, StaffRow, TERM_1, day};
 use crate::Result;
 
 pub const DIRECTOR: usize = 0;
@@ -24,6 +24,8 @@ struct Spec {
     latin: &'static str,
     title: &'static str,
     kind: &'static str,
+    /// `f` or `m`, as the first name reads (feature 012 FR-019).
+    form: &'static str,
     /// Weekdays (ISO), from, to.
     window: (&'static [i16], &'static str, &'static str),
 }
@@ -31,18 +33,18 @@ struct Spec {
 const WEEK: &[i16] = &[7, 1, 2, 3, 4];
 
 const SPECS: [Spec; 12] = [
-    Spec { ar: "نبيلة حداد", latin: "Nabila Haddad", title: "المديرة", kind: "regular", window: (WEEK, "08:00", "16:00") },
-    Spec { ar: "سمير بوشامة", latin: "Samir Bouchama", title: "إداري", kind: "regular", window: (WEEK, "08:00", "16:00") },
-    Spec { ar: "حورية خليفي", latin: "Houria Khelifi", title: "مسؤولة المالية", kind: "regular", window: (WEEK, "08:30", "15:30") },
-    Spec { ar: "منى لعمري", latin: "Mouna Laamri", title: "مساعدة المكتب", kind: "regular", window: (WEEK, "08:00", "16:00") },
-    Spec { ar: "أمينة بوزيد", latin: "Amina Bouzid", title: "معلّمة العربية", kind: "regular", window: (WEEK, "08:00", "16:00") },
-    Spec { ar: "خالد بن صالح", latin: "Khaled Bensalah", title: "معلّم الصباح", kind: "regular", window: (WEEK, "08:00", "12:30") },
-    Spec { ar: "هند راشدي", latin: "Hind Rachidi", title: "معلّمة الحساب", kind: "regular", window: (WEEK, "08:00", "13:00") },
-    Spec { ar: "سعيد قدّور", latin: "Said Guedour", title: "معلّم العلوم", kind: "regular", window: (WEEK, "08:00", "13:00") },
-    Spec { ar: "نادية حمدي", latin: "Nadia Hamdi", title: "معلّمة اللغة العربية", kind: "regular", window: (&[7, 2, 4], "13:00", "17:00") },
-    Spec { ar: "يوسف مراد", latin: "Youssef Mourad", title: "معلّم التربية البدنية", kind: "regular", window: (&[1, 3], "08:00", "12:00") },
-    Spec { ar: "رشيد زيتوني", latin: "Rachid Zitouni", title: "معلّم حلقة القرآن", kind: "occasional", window: (&[1, 3], "13:00", "16:30") },
-    Spec { ar: "رشيدة العمراني", latin: "Rachida Amrani", title: "معلّمة بديلة", kind: "external", window: (WEEK, "08:00", "12:00") },
+    Spec { ar: "نبيلة حداد", latin: "Nabila Haddad", title: "المديرة", kind: "regular", form: "f", window: (WEEK, "08:00", "16:00") },
+    Spec { ar: "سمير بوشامة", latin: "Samir Bouchama", title: "إداري", kind: "regular", form: "m", window: (WEEK, "08:00", "16:00") },
+    Spec { ar: "حورية خليفي", latin: "Houria Khelifi", title: "مسؤولة المالية", kind: "regular", form: "f", window: (WEEK, "08:30", "15:30") },
+    Spec { ar: "منى لعمري", latin: "Mouna Laamri", title: "مساعدة المكتب", kind: "regular", form: "f", window: (WEEK, "08:00", "16:00") },
+    Spec { ar: "أمينة بوزيد", latin: "Amina Bouzid", title: "معلّمة العربية", kind: "regular", form: "f", window: (WEEK, "08:00", "16:00") },
+    Spec { ar: "خالد بن صالح", latin: "Khaled Bensalah", title: "معلّم الصباح", kind: "regular", form: "m", window: (WEEK, "08:00", "12:30") },
+    Spec { ar: "هند راشدي", latin: "Hind Rachidi", title: "معلّمة الحساب", kind: "regular", form: "f", window: (WEEK, "08:00", "13:00") },
+    Spec { ar: "سعيد قدّور", latin: "Said Guedour", title: "معلّم العلوم", kind: "regular", form: "m", window: (WEEK, "08:00", "13:00") },
+    Spec { ar: "نادية حمدي", latin: "Nadia Hamdi", title: "معلّمة اللغة العربية", kind: "regular", form: "f", window: (&[7, 2, 4], "13:00", "17:00") },
+    Spec { ar: "يوسف مراد", latin: "Youssef Mourad", title: "معلّم التربية البدنية", kind: "regular", form: "m", window: (&[1, 3], "08:00", "12:00") },
+    Spec { ar: "رشيد زيتوني", latin: "Rachid Zitouni", title: "معلّم حلقة القرآن", kind: "occasional", form: "m", window: (&[1, 3], "13:00", "16:30") },
+    Spec { ar: "رشيدة العمراني", latin: "Rachida Amrani", title: "معلّمة بديلة", kind: "external", form: "f", window: (WEEK, "08:00", "12:00") },
 ];
 
 /// The reason written when a stint has a planned end.
@@ -50,10 +52,11 @@ pub const FIXED_TERM_REASON: &str = "مدة محددة عند الإضافة";
 
 pub fn build(r: &mut Rows, ids: &mut Ids) {
     for (i, spec) in SPECS.iter().enumerate() {
-        let person = Person { id: ids.id(), name_ar: spec.ar.to_string(), name_latin: spec.latin.to_string() };
+        let person = Person { id: ids.id(), name_ar: spec.ar.to_string(), name_latin: spec.latin.to_string(), form_of_address: Some(spec.form) };
         let (starts_on, ends_on) = match spec.kind {
             "occasional" => (TERM_1.0, Some(day(2027, 6, 27))),
-            "external" => (TERM_1.0, Some(day(2027, 3, 28))),
+            // Ends at anchor + 60 days: the one contract inside the director home's 120-day window (feature 012 FR-043).
+            "external" => (TERM_1.0, Some(ANCHOR + chrono::Duration::days(60))),
             _ => (day(2026, 8, 15), None),
         };
         r.staff.push(StaffRow {

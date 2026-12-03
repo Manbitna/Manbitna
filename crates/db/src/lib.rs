@@ -51,6 +51,7 @@ pub mod demo;
 pub mod groups;
 pub mod grants;
 pub mod guardians;
+pub mod homes;
 pub mod imports;
 pub mod inbox;
 pub mod invitations;
@@ -69,6 +70,7 @@ pub mod settings;
 pub mod status;
 pub mod support;
 pub mod students;
+pub mod summaries;
 pub mod timetable;
 pub mod usage;
 

@@ -164,15 +164,21 @@ async fn attendance_the_only_deletion_is_the_receipt_purge_of_a_system_job() {
     }
     // No other function of the feature deletes: no table has DELETE for the application role (see the
     // isolation suite) and the purge is the one function whose body deletes.
-    let deleting: i64 = db
+    let deleting: Vec<String> = db
         .owner
-        .query_one(
-            "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace \
-              WHERE n.nspname = 'app' AND p.prosecdef AND p.prosrc ~* '\\mdelete\\s+from\\s+(public\\.)?(register_syncs|attendance_|cover_|teacher_absences|registers|family_contact)' ",
+        .query(
+            "SELECT p.proname::text FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace \
+              WHERE n.nspname = 'app' AND p.prosecdef AND p.prosrc ~* '\\mdelete\\s+from\\s+(public\\.)?(register_syncs|attendance_|cover_|teacher_absences|registers|family_contact)' \
+              ORDER BY 1",
             &[],
         )
         .await
         .unwrap()
-        .get(0);
-    assert_eq!(deleting, 1, "only app.purge_register_syncs() deletes a row of the 004 tables");
+        .iter()
+        .map(|r| r.get(0))
+        .collect();
+    // A demo database also has the function that strips a copy of the registers of sessions still to come
+    // (migrations/demo/D004, feature 012): private, never granted, and only ever run on a fresh copy.
+    let expected: &[&str] = if db.is_demo() { &["demo_trim_copy", "purge_register_syncs"] } else { &["purge_register_syncs"] };
+    assert_eq!(deleting, expected, "only app.purge_register_syncs() deletes a row of the 004 tables");
 }

@@ -1,0 +1,18 @@
+{# Family blocks (012 FR-017, FR-023; contracts/ui-screens.md): the child switcher of a guardian's
+   header band and the week strip, one mark per school day with its icon and word. #}
+{% import "components/content.html" as content %}
+
+{# Child switcher: links that select a child on the same page (`?child=`), never navigation
+   entries. More than three children scroll sideways. `children`: web::family::home::ChildTab. #}
+{% macro child_switcher(children, label) %}
+<nav class="kids" aria-label="{{ label }}">
+  {% for c in children %}<a class="kid" href="{{ c.href }}"{% if c.selected %} aria-current="true"{% endif %}><span class="avatar" data-size="32" aria-hidden="true">{% if let Some(ch) = c.name.chars().next() %}{{ ch }}{% endif %}</span><b>{{ c.name }}</b>{% if !c.note.is_empty() %}<small>{{ c.note }}</small>{% endif %}</a>{% endfor %}
+</nav>
+{% endmacro %}
+
+{# Week strip: five school days, each with its mark (colour, icon, word). `days`: web::family::home::Day. #}
+{% macro week_strip(days, label) %}
+<ol class="week" aria-label="{{ label }}">
+  {% for d in days %}<li class="day"{% if d.today %} aria-current="date"{% endif %}><span class="day-name">{{ d.label }}</span>{% call content::status(d.kind, d.word) %}{% endcall %}</li>{% endfor %}
+</ol>
+{% endmacro %}

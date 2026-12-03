@@ -83,9 +83,9 @@ test.describe('the account appearance', () => {
     await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.+/);
     expect(await tokens(page)).toEqual({ bg: LIGHT.bg, main: LIGHT.sidrMain });
 
-    // Printing is always light (research R7): the print stylesheet resets to light tokens.
+    // Printing is always light (research R7) and on white paper, not the Waha ground (012 M0).
     await page.emulateMedia({ colorScheme: 'dark', media: 'print' });
-    expect((await tokens(page)).bg).toBe(LIGHT.bg);
+    expect((await tokens(page)).bg).toBe('#FFFFFF');
     await person.context.close();
   });
 

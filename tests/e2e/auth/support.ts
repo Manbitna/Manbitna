@@ -162,5 +162,5 @@ export async function pickPerson(page: Page, name: string, show = 'staff'): Prom
 
 /** The person's row on the people page, as the director sees it. */
 export function personRow(page: Page, name: string) {
-  return page.locator('li.person', { hasText: name });
+  return page.locator('section.person', { hasText: name });
 }

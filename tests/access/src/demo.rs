@@ -46,6 +46,18 @@ pub async fn new_copy(client: &impl GenericClient, visit: &[u8], today: NaiveDat
     school.expect("a school id")
 }
 
+/// A copy as it would be made at `now` (a timestamp such as `2026-12-01T09:20:00Z`, or `infinity`): the
+/// template moved to `today`'s week, then stripped of the registers of the sessions that end at or after
+/// `now` (`migrations/demo/D004`). `infinity` keeps every register, whatever the clock says, so the tests
+/// of the copy's fidelity do not depend on the hour they run at.
+pub async fn new_copy_at(client: &impl GenericClient, visit: &[u8], today: NaiveDate, now: &str) -> Uuid {
+    client
+        .query_one("SELECT app.demo_make_copy_at($1, $2, $3::text::timestamptz)", &[&visit, &today, &now])
+        .await
+        .unwrap_or_else(|e| panic!("demo_make_copy_at: {e:?}"))
+        .get(0)
+}
+
 /// `app.demo_enter` for a persona. Returns `(status, membership_id)`.
 pub async fn enter(client: &impl GenericClient, visit: &[u8], persona: &str, session_hash: &[u8]) -> (String, Option<Uuid>) {
     let row = client

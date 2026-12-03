@@ -71,11 +71,11 @@
 {# Data table #31. `columns`: ui::Column (sortable ones carry `href` and `aria-sort`); `rows`:
    ui::TableRow. From 600 px a real <table> with a sticky header; below it the same data renders
    as list rows (FR-028): the first cell is the primary text and the others are label/value
-   pairs. Numbers are end-aligned with tabular figures. An empty `rows` shows the empty state
+   pairs, a status as its chip. Numbers are end-aligned with tabular figures. An empty `rows` shows the empty state
    `empty_text`. `caption` names the table for screen readers. `full` lifts the 28 rem height cap
    on full-page directories and logs. #}
 {% macro cell_inner(cell) -%}
-{% if !cell.chip_kind.is_empty() %}{{ status(cell.chip_kind, cell.chip_label) }}{% else if !cell.href.is_empty() %}<a class="link cell-link" href="{{ cell.href }}">{% if cell.ltr %}<bdi class="ltr">{{ cell.text }}</bdi>{% else %}{{ cell.text }}{% endif %}</a>{% else if cell.ltr %}<bdi class="ltr">{{ cell.text }}</bdi>{% else %}{{ cell.text }}{% endif %}{% if !cell.sub.is_empty() %}<span class="cell-sub">{{ cell.sub }}</span>{% endif %}
+{% if !cell.chip_kind.is_empty() && cell.text.is_empty() %}{{ status(cell.chip_kind, cell.chip_label) }}{% else %}{% if !cell.href.is_empty() %}<a class="link cell-link" href="{{ cell.href }}">{% if cell.ltr %}<bdi class="ltr">{{ cell.text }}</bdi>{% else %}{{ cell.text }}{% endif %}</a>{% else if cell.ltr %}<bdi class="ltr">{{ cell.text }}</bdi>{% else %}{{ cell.text }}{% endif %}{% if !cell.chip_kind.is_empty() %}<span class="cell-sub">{{ status(cell.chip_kind, cell.chip_label) }}</span>{% endif %}{% endif %}{% if !cell.sub.is_empty() %}<span class="cell-sub">{{ cell.sub }}</span>{% endif %}
 {%- endmacro %}
 {% macro table(caption, columns, rows, empty_text, full=false) %}
 {% if rows.is_empty() %}
@@ -96,7 +96,7 @@
     </thead>
     <tbody>
       {% for r in rows %}
-      <tr{% if r.selected %} data-selected="true" aria-selected="true"{% endif %}>
+      <tr{% if r.selected %} data-selected="true" aria-selected="true"{% endif %}{% if !r.testid.is_empty() %} data-testid="{{ r.testid }}"{% endif %}{% if !r.state.is_empty() %} data-state="{{ r.state }}"{% endif %}>
         {% if !r.select_label.is_empty() %}<td class="table-select"><label class="table-check"><input type="checkbox" name="select" aria-label="{{ r.select_label }}"{% if r.selected %} checked{% endif %}></label></td>{% endif %}
         {% for cell in r.cells %}
         <td class="{% if columns[loop.index0].numeric %}is-num{% endif %}">{{ cell_inner(cell) }}</td>
@@ -108,13 +108,13 @@
 </div>
 <ul class="rows table-list" aria-label="{{ caption }}">
   {% for r in rows %}
-  <li class="row"{% if r.selected %} data-selected="true"{% endif %}>
+  <li class="row"{% if r.selected %} data-selected="true"{% endif %}{% if !r.testid.is_empty() %} data-testid="{{ r.testid }}"{% endif %}{% if !r.state.is_empty() %} data-state="{{ r.state }}"{% endif %}>
     {% if !r.cells[0].href.is_empty() %}<a class="row-main" href="{{ r.cells[0].href }}">{% else %}<div class="row-main">{% endif %}
       <span class="row-text">
         <span class="row-primary">{% if r.cells[0].ltr %}<bdi class="ltr">{{ r.cells[0].text }}</bdi>{% else %}{{ r.cells[0].text }}{% endif %}</span>
         {% if !r.cells[0].sub.is_empty() %}<span class="row-secondary">{{ r.cells[0].sub }}</span>{% endif %}
         <dl class="row-meta">
-          {% for cell in r.cells %}{% if !loop.first && (!cell.text.is_empty() || !cell.chip_label.is_empty()) %}<div><dt class="visually-hidden">{{ columns[loop.index0].label }}</dt><dd><span class="row-meta-label" aria-hidden="true">{{ columns[loop.index0].label }}:</span> {% if !cell.chip_kind.is_empty() %}{{ cell.chip_label }}{% else if cell.ltr %}<bdi class="ltr">{{ cell.text }}</bdi>{% else %}{{ cell.text }}{% endif %}</dd></div>{% endif %}{% endfor %}
+          {% for cell in r.cells %}{% if !loop.first && (!cell.text.is_empty() || !cell.chip_label.is_empty()) %}<div><dt class="visually-hidden">{{ columns[loop.index0].label }}</dt><dd><span class="row-meta-label" aria-hidden="true">{{ columns[loop.index0].label }}:</span> {% if cell.ltr %}<bdi class="ltr">{{ cell.text }}</bdi>{% else %}{{ cell.text }}{% endif %}{% if !cell.chip_kind.is_empty() %} {{ status(cell.chip_kind, cell.chip_label) }}{% endif %}</dd></div>{% endif %}{% endfor %}
         </dl>
       </span>
       {% if !r.cells[0].href.is_empty() %}<span class="row-trail"><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-chevron-right"/></svg></span>{% endif %}

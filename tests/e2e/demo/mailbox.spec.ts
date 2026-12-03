@@ -29,7 +29,7 @@ test('V10: an invitation is readable in the demo mailbox, in a sheet and as a pa
 
   // The empty mailbox says where messages appear; the bar leads to it.
   await openBar(page);
-  await page.getByTestId(info.project.name === 'demo-phone' ? 'demo-mailbox-menu' : 'demo-mailbox-bar').click();
+  await page.getByTestId('demo-mailbox-bar').click();
   await expect(page).toHaveURL(/\/demo\/mailbox$/);
   await expect(page.getByTestId('demo-mailbox-empty')).toContainText('لا توجد رسائل بعد');
   await expect(page.getByTestId('demo-bar')).toBeVisible();

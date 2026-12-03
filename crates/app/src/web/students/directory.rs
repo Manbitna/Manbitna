@@ -28,7 +28,7 @@ use crate::http::{Db, Problem, ProblemCode};
 use crate::layout::Layout;
 use crate::page::{Shell, display_name};
 use crate::students::{DirectoryPage, DirectoryQuery, DirectoryView, status_word};
-use crate::ui::HeaderAction;
+use crate::ui::{Cell, Column, HeaderAction, TableRow};
 use crate::ui_forms::Choice;
 use crate::web::{no_store, render};
 
@@ -99,10 +99,31 @@ pub fn row_of(hit: &StudentHit, tr: Translator, actor: &db::context::Actor, guar
     }
 }
 
+/// The directory as the data table (009 #31, 012 FR-031): what needs doing under the name, the
+/// school ID and the status chip. The same rows serve the phone list.
+fn table(tr: Translator, rows: &[Row]) -> (Vec<Column>, Vec<TableRow>) {
+    let column = |key: &str| Column { label: tr.t(key), ..Column::default() };
+    let columns = vec![column("ui-col-name"), column("ui-col-id"), column("ui-col-status")];
+    let rows = rows
+        .iter()
+        .map(|r| TableRow {
+            cells: vec![
+                Cell::link_sub(r.name.clone(), r.details.clone(), r.href.clone()),
+                Cell::ltr_text(r.number.clone()),
+                Cell::chip(r.chip_kind, r.status.clone()),
+            ],
+            ..TableRow::default()
+        })
+        .collect();
+    (columns, rows)
+}
+
 #[derive(Template)]
 #[template(path = "students/index.html")]
 #[allow(dead_code)]
 struct IndexPage {
+    /// 012 FR-031: the summary numbers above the list.
+    stats: Vec<crate::ui::Stat>,
     layout: Layout,
     tr: Translator,
     shell: Shell,
@@ -116,7 +137,8 @@ struct IndexPage {
     office: bool,
     attention: String,
     attentions: Vec<Choice>,
-    rows: Vec<Row>,
+    columns: Vec<Column>,
+    table: Vec<TableRow>,
     next_href: Option<String>,
     empty_text: String,
     empty_detail: String,
@@ -128,7 +150,8 @@ struct IndexPage {
 #[template(path = "students/_rows.html")]
 struct RowsFragment {
     tr: Translator,
-    rows: Vec<Row>,
+    columns: Vec<Column>,
+    table: Vec<TableRow>,
     next_href: Option<String>,
     empty_text: String,
     empty_detail: String,
@@ -183,6 +206,7 @@ async fn index(
     let actor = req.actor.clone();
     let action = base_path(&actor);
     let rows: Vec<Row> = hits.iter().map(|h| row_of(h, tr, &actor, view.guardians)).collect();
+    let (columns, table) = table(tr, &rows);
     let attention_name = attention.map_or("", Attention::as_str);
     let next_href = next.as_ref().map(|n| next_href(&action, &q, status, attention_name, n));
 
@@ -199,7 +223,7 @@ async fn index(
     };
 
     if headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request") {
-        let fragment = RowsFragment { tr, rows, next_href, empty_text, empty_detail, empty_action_label, empty_action_href };
+        let fragment = RowsFragment { tr, columns, table, next_href, empty_text, empty_detail, empty_action_label, empty_action_href };
         return Ok(no_store(render(StatusCode::OK, &fragment, &headers)?));
     }
 
@@ -219,7 +243,17 @@ async fn index(
     ];
     let mut attentions = vec![Choice::new("", tr.t("students-filter-attention-any"))];
     attentions.extend(Attention::ALL.iter().map(|a| Choice::new(a.as_str(), tr.t(a.message_key()))));
+    // 012 FR-031: enrolled, awaiting enrolment, needing follow-up (the office's list only).
+    let stats = if office {
+        let fmt = crate::render::SchoolFormat::new(&actor.school, tr);
+        let c = db::summaries::students(&req.tx, actor.school.today).await.map_err(|e| auth.internal(e))?;
+        let n = |v: i64| fmt.digits(&v.to_string());
+        crate::ui::stats(tr, &[("students-stat-enrolled", n(c[0]), "present"), ("students-stat-applicants", n(c[1]), ""), ("students-stat-attention", n(c[2]), "late")])
+    } else {
+        Vec::new()
+    };
     let page = IndexPage {
+        stats,
         layout,
         tr,
         shell,
@@ -233,7 +267,8 @@ async fn index(
         office,
         attention: attention_name.to_string(),
         attentions,
-        rows,
+        columns,
+        table,
         next_href,
         empty_text,
         empty_detail,
