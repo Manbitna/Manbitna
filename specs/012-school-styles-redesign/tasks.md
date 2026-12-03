@@ -119,11 +119,15 @@ sessions start from it.
 - [X] T039 [US4] [web] Global search `GET /s/{slug}/{role}/search` composing the three guarded searches (research R10, FR-016) in `crates/app/src/web/search.rs` and the rail search box; access test that each result kind needs its permission
 - [X] T063 [US4] [web] Access tests: search returns nothing from another school and matches phone numbers only for roles with `contact_visibility`, in `tests/access/tests/`
 - [X] T040 [P] [US4] [web] Lists: migrate students, staff, groups and people to `content::table` with `content::stat_row` (research R9, FR-031) in `crates/app/templates/students/_rows.html`, `office/staff/_rows.html`, `office/groups.html`, `admin/people.html` and their handlers
+  - *Web M1 note:* summary numbers added on all four lists; the lists keep 011's table markup (students `table-wrap` + phone list, staff and groups `table-responsive`, people as cards), so moving all four onto `content::table` is still open.
 - [X] T041 [P] [US4] [web] Forms: sections, two columns on desktop, sticky action footer (FR-033) in `crates/app/templates/students/new.html`, staff, group and people forms; staff and people forms gain the form-of-address field (data-model.md `Person.form_of_address`)
+  - *Web M1 note:* enrol, staff and people forms done (people rows also edit the form of address); the group form (a disclosure on the groups list) is unchanged.
 - [X] T042 [P] [US4] [web] Demo strip: one row ≤ 48 px with a menu sheet (FR-020) in `crates/app/templates/demo/_bar.html`, `crates/app/src/demo/bar.rs`, `static/css/demo.css`; entrance in Waha
 - [X] T043 [US4] [web] Walk every route from the 011 audit as each persona (desktop + phone, light + dark) and fix remaining 009-look screens (attendance office, inbox, timetables, calendar, settings, account, auth, errors) in `crates/app/templates/**`
+  - *Web M1 note:* walked the shell, homes, register, lists, inbox, settings and search in light mode on desktop and phone; the rest restyle through the shared components, but account, auth, errors, timetables, calendar and the child page were not walked one by one. Dark mode was spot-checked on the director home (desktop) and the guardian and teacher homes (phone).
 - [X] T044 [US4] [web] Update Playwright and access tests that assert old classes, nav order or demo strip markup (`tests/e2e/auth/navigation.spec.ts`, `tests/e2e/demo/support.ts`, `crates/app/tests/design_components.rs`)
 - [X] T064 [US4] [web] RTL and baselines: Playwright checks that the director home, register, guardian home and the audited routes render `dir=rtl` in Arabic and mirror in French/English with bidi-isolated times, IDs and phone numbers (FR-037), plus visual baselines for the three reference screens (SC-005) in `tests/e2e/redesign/`
+  - *Web M1 note:* `tests/e2e/redesign/rtl.spec.ts` checks RTL, French mirroring and isolates and takes the three reference screenshots; their PNG baselines must be made in the Playwright container (VISUAL=1).
 
 ---
 
@@ -160,6 +164,7 @@ sessions start from it.
 
 - [X] T057 [web] Arabic copy review of new strings; `cargo run -p i18n-export -- --check`; `cargo test -p i18n`
 - [X] T058 [web] Budgets: `tokens budget`, `tests/e2e/budget.spec.ts`, JS budget on the register page; Worker CPU spot-check of the director home
+  - *Web M1 note:* CSS 22.0/25 KB, register page JS 25.0/30 KB, budget spec passes; the Worker CPU spot-check needs the staging Worker and was not done (the home is one statement, 4 round trips).
 - [ ] T059 [and] APK download size under 15 MB with the new fonts (FR-041), measured on `assembleDemoRelease`
 - [X] T060 Update `specs/README.md` status, `docs/SESSIONS.md` migration ranges (`0057`–`0059`, `D004` to 012), and SC-008 founder showing record in `specs/012-school-styles-redesign/checklists/`
 - [ ] T067 After both sessions merge: add the new macro/composable pairs from contracts/ui-screens.md to the parity check and run `cargo run -p tokens -- parity` in `tools/tokens/src/parity.rs`
