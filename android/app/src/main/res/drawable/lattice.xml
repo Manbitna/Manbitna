@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Eight-point star lattice tile (feature 012 research R3), same paths as static/img/lattice.svg.
+     Drawn tinted with the palette accent at the style's lattice alpha. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="56dp"
+    android:height="56dp"
+    android:viewportWidth="56"
+    android:viewportHeight="56">
+    <path
+        android:pathData="M28 14 42 28 28 42 14 28Z M18.1 18.1h19.8v19.8H18.1Z"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1" />
+    <path
+        android:pathData="M28 0v14M28 42v14M0 28h14M42 28h14M0 0l18.1 18.1M56 0 37.9 18.1M0 56l18.1-18.1M56 56 37.9 37.9M0 8 8 0M48 0l8 8M56 48l-8 8M8 56l-8-8"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1" />
+</vector>

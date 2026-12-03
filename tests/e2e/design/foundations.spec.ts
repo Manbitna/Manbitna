@@ -12,10 +12,10 @@ for (const page of ['/design', '/design/colours', '/design/type', '/design/space
   });
 }
 
-test('palette, typeface and theme switches reach the root element', async ({ page }) => {
-  await page.goto('/design/colours?palette=layl&typeface=rubik&theme=dark');
+test('palette, style and theme switches reach the root element', async ({ page }) => {
+  await page.goto('/design/colours?palette=layl&style=waha&theme=dark');
   const html = page.locator('html');
   await expect(html).toHaveAttribute('data-palette', 'layl');
-  await expect(html).toHaveAttribute('data-typeface', 'rubik');
+  await expect(html).toHaveAttribute('data-style', 'waha');
   await expect(html).toHaveAttribute('data-theme', 'dark');
 });

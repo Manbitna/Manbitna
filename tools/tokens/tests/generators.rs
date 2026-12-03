@@ -71,9 +71,29 @@ fn kotlin_has_the_agreed_interface() {
         "val unmarked: Color,",
         "data class MbTextToken(",
         "val lineHeight: TextUnit,",
-        "enum class MbTypefaceId(val id: String, val family: String) {",
-        "ReadexPro(\"readex_pro\", \"Readex Pro\"),",
-        "Rubik(\"rubik\", \"Rubik\")",
+        "object MbFonts {",
+        "val notoKufiArabic: FontFamily = FontFamily(",
+        "Font(R.font.noto_kufi_arabic, FontWeight(700), variationSettings = FontVariation.Settings(FontVariation.weight(700))),",
+        "val ibmPlexSansArabic: FontFamily = FontFamily(",
+        "Font(R.font.plex_arabic_400, FontWeight(400)),",
+        "Font(R.font.plex_arabic_600, FontWeight(600)),",
+        "data class MbRadius(",
+        "data class MbElevation(",
+        "enum class MbStyle(",
+        "val headingFamily: FontFamily,",
+        "val uiFamily: FontFamily,",
+        "Waha(",
+        "Daftar(",
+        "offered = false,",
+        "radius = MbRadius(10.dp, 18.dp, 20.dp, 24.dp, 999.dp),",
+        "elevation = MbElevation(2.dp, 6.dp),",
+        "headingFamily = MbFonts.notoKufiArabic,",
+        "uiFamily = MbFonts.ibmPlexSansArabic,",
+        "latticeAlphaLight = 0.22f,",
+        "fun latticeAlpha(dark: Boolean): Float",
+        "val default: MbStyle get() = Waha",
+        "val sunken: Color,",
+        "val onRail: Color,",
         "object MbTokens {",
         "fun palette(id: String?): MbPalette? =",
         "val inkPalette: MbPalette",
@@ -81,10 +101,9 @@ fn kotlin_has_the_agreed_interface() {
         "val neutralsDark: MbNeutrals",
         "val statusLight: MbStatusColors",
         "val statusDark: MbStatusColors",
-        "val defaultTypeface: MbTypefaceId = MbTypefaceId.ReadexPro",
         "object Type {",
         "val hero = MbTextToken(48.sp, 64.sp, FontWeight(700))",
-        "val bodyStrong = MbTextToken(16.sp, 28.sp, FontWeight(500))",
+        "val bodyStrong = MbTextToken(16.sp, 28.sp, FontWeight(600))",
         "val mono = MbTextToken(14.sp, 20.sp, FontWeight(400))",
         "object Space {",
         "val s1 = 4.dp",
@@ -108,6 +127,7 @@ fn kotlin_has_the_agreed_interface() {
     }
     // Eight palettes plus ink, each with both modes.
     assert_eq!(kt.matches("            id = \"").count(), 9);
+    assert!(!kt.contains("MbTypefaceId"));
 }
 
 #[test]
@@ -147,6 +167,12 @@ fn generated_rust_matches_the_catalog_through_the_design_crate() {
         assert_eq!(d.dark.on_main, "#FFFFFF");
         assert_eq!(d.offered, p.status == tokens::model::PaletteStatus::Offered);
     }
+    assert_eq!(design::Style::ALL.len(), cat.styles.len());
+    for (st, d) in cat.styles.iter().zip(design::Style::ALL) {
+        assert_eq!((d.id(), d.name_ar(), d.offered()), (st.id.as_str(), st.name_ar.as_str(), st.status == tokens::model::StyleStatus::Offered));
+    }
+    assert_eq!(design::DEFAULT_STYLE.id(), cat.default_style);
+    assert_eq!(design::DEFAULT_STYLE.preload(), "/fonts/plex-arabic-400.woff2");
     assert_eq!(design::INK.light.main, tok.colour("ink").unwrap().light);
     assert_eq!(design::INK.dark.main, tok.colour("ink").unwrap().dark);
     assert_eq!(design::NEUTRALS_DARK.scrim, "#00000099");
@@ -199,6 +225,7 @@ fn parse_css(css: &str) -> Vec<Rule> {
 #[derive(Default, Clone)]
 struct Env {
     palette: Option<&'static str>,
+    style: Option<&'static str>,
     theme: Option<&'static str>,
     system_dark: bool,
     print: bool,
@@ -268,8 +295,7 @@ fn attr_matches(a: &str, env: &Env) -> bool {
     let actual = match name {
         "data-palette" => env.palette,
         "data-theme" => env.theme,
-        // The root element carries a typeface attribute too, which these tests leave unset.
-        "data-typeface" => None,
+        "data-style" => env.style,
         other => panic!("unknown attribute {other}"),
     };
     match (actual, value) {
@@ -330,10 +356,16 @@ fn css_starts_with_the_layer_order_and_wraps_everything_in_tokens() {
     assert_eq!(first, "@layer reset, tokens, base, components, utilities;");
     assert!(css.contains("\n@layer tokens {\n"));
     assert!(css.trim_end().ends_with('}'));
-    // Nothing outside the tokens layer after the order statement.
+    // After the order statement: the `@font-face` rules, then everything inside the tokens layer.
     let after = css.split("@layer reset, tokens, base, components, utilities;").nth(1).unwrap();
-    for line in after.lines().filter(|l| !l.is_empty()) {
-        assert!(line.starts_with("@layer tokens {") || line.starts_with(' ') || line == "}", "outside the layer: {line}");
+    let (faces, layer) = after.split_once("@layer tokens {").unwrap();
+    assert_eq!(faces.matches("@font-face {").count(), 3, "one @font-face per catalog font file");
+    for f in ["/fonts/noto-kufi-arabic.woff2", "/fonts/plex-arabic-400.woff2", "/fonts/plex-arabic-600.woff2"] {
+        assert!(faces.contains(&format!("src: url(\"{f}\") format(\"woff2\");")), "{f}");
+    }
+    assert!(faces.contains("font-weight: 400 700;") && faces.contains("font-display: swap;"));
+    for line in layer.lines().filter(|l| !l.is_empty()) {
+        assert!(line.starts_with(' ') || line == "}", "outside the layer: {line}");
     }
 }
 
@@ -365,13 +397,15 @@ fn cascade_ink_outside_a_school() {
     // Light.
     let c = cascade(&rules, &Env::default());
     assert_roles(&c, &ctx.ink.light, "ink light");
-    assert_eq!(c["--mb-on-main"], "#FFFFFF");
-    assert_eq!(c["--mb-bg"], "#FFFFFF");
+    assert_eq!(c["--mb-on-main"], "#F6F2EA");
+    assert_eq!(c["--mb-bg"], "#F6F2EA");
+    // The accent of Manbitna's own screens is Waha sand (012 research R5).
+    assert_eq!(c["--mb-second"], "#C9B48A");
     // Dark by the device.
     let c = cascade(&rules, &Env { system_dark: true, ..Env::default() });
     assert_roles(&c, &ctx.ink.dark, "ink dark");
-    assert_eq!(c["--mb-on-main"], "#0E1012");
-    assert_eq!(c["--mb-bg"], "#0E1012");
+    assert_eq!(c["--mb-on-main"], "#141210");
+    assert_eq!(c["--mb-bg"], "#141210");
     // Dark by choice, and the device says light.
     let c = cascade(&rules, &Env { theme: Some("dark"), ..Env::default() });
     assert_roles(&c, &ctx.ink.dark, "ink dark theme");
@@ -381,25 +415,38 @@ fn cascade_ink_outside_a_school() {
 fn cascade_every_palette_in_every_mode_combination() {
     let rules = css_rules();
     let (cat, tok) = (catalog(), tokens());
+    // No data-style (the default style in `:root`) and every catalog style.
+    let styles: Vec<Option<&'static str>> =
+        std::iter::once(None).chain(cat.styles.iter().map(|s| Some(&*Box::leak(s.id.clone().into_boxed_str())))).collect();
     for p in &cat.palettes {
         let id: &'static str = Box::leak(p.id.clone().into_boxed_str());
         let light = roles_of(&cat, &tok, id, Mode::Light);
         let dark = roles_of(&cat, &tok, id, Mode::Dark);
-        let cases: [(&str, Env, &tokens::derive::Roles, &str); 9] = [
-            ("light, device light", Env { palette: Some(id), ..Env::default() }, &light, "#FFFFFF"),
-            ("light chosen, device light", Env { palette: Some(id), theme: Some("light"), ..Env::default() }, &light, "#FFFFFF"),
-            ("light chosen, device dark", Env { palette: Some(id), theme: Some("light"), system_dark: true, ..Env::default() }, &light, "#FFFFFF"),
-            ("device dark", Env { palette: Some(id), system_dark: true, ..Env::default() }, &dark, "#0E1012"),
-            ("dark chosen, device light", Env { palette: Some(id), theme: Some("dark"), ..Env::default() }, &dark, "#0E1012"),
-            ("dark chosen, device dark", Env { palette: Some(id), theme: Some("dark"), system_dark: true, ..Env::default() }, &dark, "#0E1012"),
-            ("print, device dark", Env { palette: Some(id), system_dark: true, print: true, ..Env::default() }, &light, "#FFFFFF"),
-            ("print, dark chosen", Env { palette: Some(id), theme: Some("dark"), print: true, ..Env::default() }, &light, "#FFFFFF"),
-            ("print, dark chosen and device dark", Env { palette: Some(id), theme: Some("dark"), system_dark: true, print: true, ..Env::default() }, &light, "#FFFFFF"),
-        ];
-        for (what, env, roles, bg) in cases {
-            let c = cascade(&rules, &env);
-            assert_roles(&c, roles, &format!("{id} {what}"));
-            assert_eq!(c["--mb-bg"], bg, "{id} {what}: --mb-bg");
+        for &style in &styles {
+            let st = cat.style(style.unwrap_or(&cat.default_style)).unwrap();
+            let (lbg, dbg) = (st.neutrals.light.bg.as_str(), st.neutrals.dark.bg.as_str());
+            let (lsunk, dsunk) = (st.neutrals.light.sunken.as_str(), st.neutrals.dark.sunken.as_str());
+            let e = Env { palette: Some(id), style, ..Env::default() };
+            let cases: [(&str, Env, &tokens::derive::Roles, &str, &str); 9] = [
+                ("light, device light", e.clone(), &light, lbg, lsunk),
+                ("light chosen, device light", Env { theme: Some("light"), ..e.clone() }, &light, lbg, lsunk),
+                ("light chosen, device dark", Env { theme: Some("light"), system_dark: true, ..e.clone() }, &light, lbg, lsunk),
+                ("device dark", Env { system_dark: true, ..e.clone() }, &dark, dbg, dsunk),
+                ("dark chosen, device light", Env { theme: Some("dark"), ..e.clone() }, &dark, dbg, dsunk),
+                ("dark chosen, device dark", Env { theme: Some("dark"), system_dark: true, ..e.clone() }, &dark, dbg, dsunk),
+                // Print: white ground in every style (009 print purpose).
+                ("print, device dark", Env { system_dark: true, print: true, ..e.clone() }, &light, "#FFFFFF", "#FFFFFF"),
+                ("print, dark chosen", Env { theme: Some("dark"), print: true, ..e.clone() }, &light, "#FFFFFF", "#FFFFFF"),
+                ("print, dark chosen and device dark", Env { theme: Some("dark"), system_dark: true, print: true, ..e.clone() }, &light, "#FFFFFF", "#FFFFFF"),
+            ];
+            for (what, env, roles, bg, sunken) in cases {
+                let c = cascade(&rules, &env);
+                assert_roles(&c, roles, &format!("{id} {style:?} {what}"));
+                assert_eq!(c["--mb-bg"], bg, "{id} {style:?} {what}: --mb-bg");
+                assert_eq!(c["--mb-sunken"], sunken, "{id} {style:?} {what}: --mb-sunken");
+                let lattice = if roles == &dark { st.lattice_opacity.dark } else { st.lattice_opacity.light };
+                assert_eq!(c["--mb-lattice-opacity"].parse::<f64>().unwrap(), lattice, "{id} {style:?} {what}: lattice");
+            }
         }
         // Palette roles are white-on-main in both modes.
         assert_eq!(light.on_main, "#FFFFFF");
@@ -412,14 +459,16 @@ fn cascade_print_forces_light_for_ink_and_neutrals() {
     let rules = css_rules();
     let (cat, tok) = (catalog(), tokens());
     let ctx = Context::new(&cat, &tok).unwrap();
-    for env in [
-        Env { system_dark: true, print: true, ..Env::default() },
-        Env { theme: Some("dark"), print: true, ..Env::default() },
-        Env { theme: Some("dark"), system_dark: true, print: true, ..Env::default() },
-    ] {
+    for env in [None, Some("waha"), Some("daftar")].into_iter().flat_map(|style| {
+        [
+            Env { style, system_dark: true, print: true, ..Env::default() },
+            Env { style, theme: Some("dark"), print: true, ..Env::default() },
+            Env { style, theme: Some("dark"), system_dark: true, print: true, ..Env::default() },
+        ]
+    }) {
         let c = cascade(&rules, &env);
         assert_roles(&c, &ctx.ink.light, "print ink");
-        for (k, want) in [("--mb-bg", "#FFFFFF"), ("--mb-fg", "#121417"), ("--mb-present", "#22774A"), ("--mb-scrim", "#1214177A"), ("color-scheme", "light")] {
+        for (k, want) in [("--mb-bg", "#FFFFFF"), ("--mb-surface", "#FFFFFF"), ("--mb-raised", "#FFFFFF"), ("--mb-sunken", "#FFFFFF"), ("--mb-fg", "#121417"), ("--mb-present", "#22774A"), ("--mb-scrim", "#1214177A"), ("color-scheme", "light")] {
             assert_eq!(c[k], want, "print {k}");
         }
     }
@@ -429,16 +478,16 @@ fn cascade_print_forces_light_for_ink_and_neutrals() {
 fn cascade_neutrals_and_status_follow_the_theme() {
     let rules = css_rules();
     let dark = cascade(&rules, &Env { system_dark: true, ..Env::default() });
-    for (k, want) in [("--mb-surface", "#16191C"), ("--mb-fg2", "#A1A7AE"), ("--mb-on-status", "#0E1012"), ("--mb-absent", "#F2766B"), ("--mb-unmarked", "#6B7179"), ("--mb-scrim", "#00000099"), ("--mb-focus", "#EDEFF1"), ("color-scheme", "dark")] {
+    for (k, want) in [("--mb-surface", "#1C1916"), ("--mb-fg2", "#C2B8A8"), ("--mb-rail", "#1A1714"), ("--mb-on-status", "#0E1012"), ("--mb-absent", "#F2766B"), ("--mb-unmarked", "#968B7B"), ("--mb-scrim", "#00000099"), ("--mb-focus", "#EDEFF1"), ("color-scheme", "dark")] {
         assert_eq!(dark[k], want, "{k}");
     }
     let light_chosen = cascade(&rules, &Env { system_dark: true, theme: Some("light"), ..Env::default() });
-    assert_eq!(light_chosen["--mb-surface"], "#F5F6F7");
+    assert_eq!(light_chosen["--mb-surface"], "#FFFDF9");
     assert_eq!(light_chosen["--mb-on-status"], "#FFFFFF");
 }
 
 #[test]
-fn cascade_motion_gutter_and_typeface() {
+fn cascade_motion_gutter_and_style() {
     let rules = css_rules();
     let c = cascade(&rules, &Env::default());
     assert_eq!((c["--mb-dur-fast"].as_str(), c["--mb-dur-base"].as_str()), ("120ms", "200ms"));
@@ -448,14 +497,21 @@ fn cascade_motion_gutter_and_typeface() {
         assert_eq!(cascade(&rules, &Env { width: w, ..Env::default() })["--mb-gutter"], g, "width {w}");
     }
     let css = read("static/css/tokens.css");
-    assert!(css.contains(":root[data-typeface=\"rubik\"] {\n    --mb-font: \"Rubik\", \"Noto Sans Arabic\", system-ui, sans-serif;"));
-    assert_eq!(cascade(&rules, &Env::default())["--mb-font"], "\"Readex Pro\", \"Noto Sans Arabic\", system-ui, sans-serif");
+    assert!(!css.contains("data-typeface"));
+    for style in [None, Some("waha"), Some("daftar")] {
+        let c = cascade(&rules, &Env { style, ..Env::default() });
+        assert_eq!(c["--mb-font"], "var(--mb-font-ui)");
+        assert_eq!(c["--mb-font-ui"], "\"IBM Plex Sans Arabic\", \"Noto Sans Arabic\", system-ui, sans-serif");
+        assert_eq!(c["--mb-font-heading"], "\"Noto Kufi Arabic\", \"IBM Plex Sans Arabic\", \"Noto Sans Arabic\", system-ui, sans-serif");
+        assert_eq!((c["--mb-radius-control"].as_str(), c["--mb-radius-card"].as_str(), c["--mb-radius-sheet"].as_str()), ("10px", "18px", "24px"));
+        assert_eq!(c["--mb-density"], "1");
+    }
 }
 
 #[test]
 fn css_defines_every_agreed_custom_property() {
     let c = cascade(&css_rules(), &Env { palette: Some("sidr"), width: 1200, ..Env::default() });
-    let mut names: Vec<String> = ["bg", "surface", "raised", "fg", "fg2", "stone", "line", "ink", "on-main", "on-status", "scrim", "focus", "present", "absent", "late", "excused", "unmarked", "main", "main-pressed", "main-tint", "main-text", "second", "second-ui", "font", "font-mono", "control", "control-lg", "target", "radius-control", "radius-panel", "radius-pill", "hair", "focus-width", "tab-indicator", "icon-sm", "icon-md", "icon-lg", "icon-stroke", "dur-fast", "dur-base", "ease", "gutter", "content-max", "reading-max", "sidenav", "z-header", "z-sheet", "z-dialog", "z-toast"].iter().map(|s| s.to_string()).collect();
+    let mut names: Vec<String> = ["bg", "surface", "raised", "fg", "fg2", "stone", "line", "ink", "on-main", "on-status", "scrim", "focus", "present", "absent", "late", "excused", "unmarked", "main", "main-pressed", "main-tint", "main-text", "second", "second-ui", "font", "font-mono", "control", "control-lg", "target", "radius-control", "radius-panel", "radius-pill", "radius-card", "radius-sheet", "sunken", "line-strong", "rail", "on-rail", "shadow-card", "shadow-raised", "font-heading", "font-ui", "lattice-opacity", "density", "hair", "focus-width", "tab-indicator", "icon-sm", "icon-md", "icon-lg", "icon-stroke", "dur-fast", "dur-base", "ease", "gutter", "content-max", "reading-max", "sidenav", "z-header", "z-sheet", "z-dialog", "z-toast"].iter().map(|s| s.to_string()).collect();
     for t in ["hero", "display", "title", "heading", "body", "body-strong", "small", "caption", "mono"] {
         for f in ["size", "line", "weight"] {
             names.push(format!("{t}-{f}"));
@@ -739,7 +795,7 @@ fn verify_fails_when_a_generated_file_is_edited_or_missing_or_stale() {
     // Edited by hand.
     let css = dir.join("static/css/tokens.css");
     let original = std::fs::read_to_string(&css).unwrap();
-    std::fs::write(&css, original.replace("#1D5C4A", "#1D5C4B")).unwrap();
+    std::fs::write(&css, original.replace("#0F5A50", "#0F5A51")).unwrap();
     let p = tokens::run_verify(&dir).unwrap();
     assert_eq!(p.len(), 1);
     assert!(p[0].starts_with("static/css/tokens.css: differs"));

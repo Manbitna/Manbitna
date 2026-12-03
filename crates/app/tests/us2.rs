@@ -238,16 +238,20 @@ fn enc(s: &str) -> String {
 // Two schools look and format differently (V6)
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn sidr_and_nour_each_show_their_own_palette_typeface_digits_months_and_weekend() {
+async fn sidr_and_nour_each_show_their_own_palette_digits_months_and_weekend() {
     let Some(site) = site().await else { return };
     let sidr = site.get(SIDR_SETTINGS, &site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await).await;
     let nour = site.get(NOUR_SETTINGS, &site.cookie_for(ids::MEMBERSHIP_NOUR_DIRECTOR).await).await;
     assert_eq!((sidr.status, nour.status), (StatusCode::OK, StatusCode::OK));
     let (s, n) = (sidr.body(), nour.body());
 
-    // The layout takes the palette and the typeface from the school row.
-    assert!(s.contains(r#"data-palette="sidr""#) && s.contains(r#"data-typeface="readex_pro""#));
-    assert!(n.contains(r#"data-palette="nour""#) && n.contains(r#"data-typeface="rubik""#));
+    // The layout takes the palette from the school row; every school wears the default style and
+    // the stored typeface is ignored (012 research R13, R14).
+    assert!(s.contains(r#"data-palette="sidr""#) && s.contains(r#"data-style="waha""#));
+    assert!(n.contains(r#"data-palette="nour""#) && n.contains(r#"data-style="waha""#));
+    assert!(!s.contains("data-typeface") && !n.contains("data-typeface"));
+    // No style or typeface choice is offered while one style is.
+    assert!(!s.contains(r#"name="style""#) && !s.contains(r#"name="typeface""#));
     assert!(!s.contains(r#"data-palette="nour""#) && !n.contains(r#"data-palette="sidr""#));
 
     // Digits, month names and the weekend follow the school.
@@ -284,12 +288,13 @@ async fn the_director_saves_settings_and_every_page_then_applies_them() {
     let Some(site) = site().await else { return };
     let cookie = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
 
-    // The branding picker posts only the palette and the typeface.
+    // The branding picker posts only the palette; a posted typeface is ignored (012 research R13).
     let r = site.form(SIDR_SETTINGS, &cookie, "palette=layl&typeface=rubik").await;
     assert_eq!(r.status, StatusCode::SEE_OTHER);
     assert_eq!(r.header("location"), format!("{SIDR_SETTINGS}?notice=settings-saved"));
+    assert_eq!(site.school_value(ids::SIDR, "typeface").await, "readex_pro");
     let home = site.get("/s/sidr/director/", &cookie).await.body();
-    assert!(home.contains(r#"data-palette="layl""#) && home.contains(r#"data-typeface="rubik""#), "every page wears the new look");
+    assert!(home.contains(r#"data-palette="layl""#) && home.contains(r#"data-style="waha""#), "every page wears the new look");
     let page = site.get(&r.header("location"), &cookie).await.body();
     assert!(page.contains("تم حفظ الإعدادات"));
 
@@ -328,8 +333,8 @@ async fn a_refused_setting_shows_the_arabic_message_by_its_field_and_changes_not
     let Some(site) = site().await else { return };
     let cookie = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
 
-    // A colour that is not a catalog palette, and a font that is not a catalog typeface.
-    for body in ["palette=%231D5C4A", "palette=nope", "typeface=Comic+Sans"] {
+    // A colour that is not a catalog palette.
+    for body in ["palette=%231D5C4A", "palette=nope"] {
         let r = site.form(SIDR_SETTINGS, &cookie, body).await;
         assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
         let page = r.body();
@@ -542,7 +547,8 @@ async fn the_api_serves_the_catalog_and_reads_and_changes_settings_like_the_web(
     let offered = design::PALETTES.iter().filter(|p| p.offered).count();
     assert_eq!(c["palettes"].as_array().unwrap().len(), offered);
     assert!(c["palettes"].as_array().unwrap().iter().all(|p| p["status"] == "offered" && p["light"]["main"].is_string() && p["dark"]["main"].is_string()));
-    assert_eq!(c["typefaces"], json!(["readex_pro", "rubik"]));
+    // Installed apps still read `typefaces`; there is no typeface choice any more (012 research R13).
+    assert_eq!(c["typefaces"], json!([]));
 
     let membership = ids::MEMBERSHIP_SIDR_DIRECTOR;
     let token = site.token_for(membership).await;
@@ -567,7 +573,8 @@ async fn the_api_serves_the_catalog_and_reads_and_changes_settings_like_the_web(
         .await;
     assert_eq!(saved.status, StatusCode::OK, "{}", saved.body());
     let s = saved.json();
-    assert_eq!((s["palette"]["id"].as_str(), s["typeface"].as_str()), (Some("layl"), Some("rubik")));
+    // The typeface is still sent by installed apps, accepted and ignored.
+    assert_eq!((s["palette"]["id"].as_str(), s["typeface"].as_str()), (Some("layl"), Some("readex_pro")));
     assert_eq!(s["weekend_days"], json!([6, 7]));
     assert_eq!(s["name_latin"], Value::Null);
     assert_eq!(s["contact_email"], "office@sidr.example.test");
@@ -591,9 +598,10 @@ async fn the_api_serves_the_catalog_and_reads_and_changes_settings_like_the_web(
     assert_eq!(bad.header("content-type"), "application/problem+json");
     let p = bad.json();
     assert_eq!(p["code"], "validation_failed");
-    for field in ["palette_id", "typeface", "timezone", "weekend_days", "phone_region", "default_language", "currency", "digit_system"] {
+    for field in ["palette_id", "timezone", "weekend_days", "phone_region", "default_language", "currency", "digit_system"] {
         assert!(p["errors"][field].is_string(), "{field}: {p}");
     }
+    assert!(p["errors"]["typeface"].is_null(), "the typeface is ignored, not refused: {p}");
     assert!(p["errors"]["palette_id"].as_str().unwrap().contains("غير متاحة"));
     // An unknown field and a wrong type are refused too, never a 500.
     for body in [json!({"slug": "evil"}), json!({"weekend_days": "5"}), json!({"palette_id": 7})] {

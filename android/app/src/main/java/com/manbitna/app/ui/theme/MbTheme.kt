@@ -21,15 +21,10 @@ import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
-import com.manbitna.app.R
 
 /** Person's appearance preference (accounts.appearance, 009 FR-019). */
 enum class MbAppearance(val apiValue: String) {
@@ -127,36 +122,20 @@ fun resolveColors(
     paletteId: String?,
     appearance: MbAppearance,
     systemDark: Boolean,
+    style: MbStyle = MbStyle.default,
 ): MbColors {
     val dark = resolveIsDark(appearance, systemDark)
     val palette = resolvePalette(paletteId)
     return MbColors(
         palette = if (dark) palette.dark else palette.light,
-        neutrals = if (dark) MbTokens.neutralsDark else MbTokens.neutralsLight,
+        neutrals = if (dark) style.neutralsDark else style.neutralsLight,
         status = if (dark) MbTokens.statusDark else MbTokens.statusLight,
         isDark = dark,
     )
 }
 
-@OptIn(ExperimentalTextApi::class)
-fun variableFontFamily(typefaceId: MbTypefaceId): FontFamily {
-    val resId = when (typefaceId) {
-        MbTypefaceId.ReadexPro -> R.font.readex_pro
-        MbTypefaceId.Rubik -> R.font.rubik
-    }
-    val weights = listOf(400, 500, 600, 700)
-    return FontFamily(
-        weights.map { w ->
-            Font(
-                resId = resId,
-                weight = FontWeight(w),
-                variationSettings = FontVariation.Settings(FontVariation.weight(w)),
-            )
-        },
-    )
-}
-
-fun buildMbTypography(family: FontFamily): MbTypography {
+/** Headings (hero to heading) use the style's heading family, the rest its UI family (012 R2). */
+fun buildMbTypography(family: FontFamily, headingFamily: FontFamily = family): MbTypography {
     fun MbTextToken.toStyle(f: FontFamily = family): TextStyle = TextStyle(
         fontFamily = f,
         fontSize = size,
@@ -165,10 +144,10 @@ fun buildMbTypography(family: FontFamily): MbTypography {
     )
     return MbTypography(
         family = family,
-        hero = MbTokens.Type.hero.toStyle(),
-        display = MbTokens.Type.display.toStyle(),
-        title = MbTokens.Type.title.toStyle(),
-        heading = MbTokens.Type.heading.toStyle(),
+        hero = MbTokens.Type.hero.toStyle(headingFamily),
+        display = MbTokens.Type.display.toStyle(headingFamily),
+        title = MbTokens.Type.title.toStyle(headingFamily),
+        heading = MbTokens.Type.heading.toStyle(headingFamily),
         body = MbTokens.Type.body.toStyle(),
         bodyStrong = MbTokens.Type.bodyStrong.toStyle(),
         small = MbTokens.Type.small.toStyle(),
@@ -211,12 +190,12 @@ val LocalMbReducedMotion = staticCompositionLocalOf { false }
 
 val LocalMbPaletteId = staticCompositionLocalOf<String?> { null }
 
-val LocalMbTypefaceId = staticCompositionLocalOf { MbTokens.defaultTypeface }
+val LocalMbStyle = staticCompositionLocalOf { MbStyle.default }
 
 @Composable
 fun MbTheme(
     paletteId: String? = null,
-    typefaceId: MbTypefaceId = MbTokens.defaultTypeface,
+    style: MbStyle = MbStyle.default,
     appearance: MbAppearance = MbAppearance.System,
     isSystemDark: Boolean = isSystemInDarkTheme(),
     reducedMotion: Boolean? = null,
@@ -224,11 +203,11 @@ fun MbTheme(
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    val colors = remember(paletteId, appearance, isSystemDark) {
-        resolveColors(paletteId, appearance, isSystemDark)
+    val colors = remember(paletteId, appearance, isSystemDark, style) {
+        resolveColors(paletteId, appearance, isSystemDark, style)
     }
-    val typography = remember(typefaceId) {
-        buildMbTypography(variableFontFamily(typefaceId))
+    val typography = remember(style) {
+        buildMbTypography(style.uiFamily, style.headingFamily)
     }
     val spacing = remember { MbSpacing() }
     val reduceMotion = reducedMotion ?: remember(context) { isSystemReducedMotion(context) }
@@ -274,7 +253,7 @@ fun MbTheme(
             LocalMbSpacing provides spacing,
             LocalMbReducedMotion provides reduceMotion,
             LocalMbPaletteId provides paletteId,
-            LocalMbTypefaceId provides typefaceId,
+            LocalMbStyle provides style,
             LocalLayoutDirection provides layoutDirection,
             LocalIndication provides NoRippleIndication,
             content = content,

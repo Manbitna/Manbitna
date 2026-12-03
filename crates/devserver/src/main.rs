@@ -207,8 +207,9 @@ fn snapshot(root: &Path, out: &Path) -> Result<(), String> {
         base_css: read_text(root, "static/css/base.css")?,
         design_css: read_text(root, "static/css/design.css")?,
         components_css: read_text(root, "static/css/components.css")?,
-        readex_woff2_b64: b64("static/fonts/readex-pro.woff2")?,
-        rubik_woff2_b64: b64("static/fonts/rubik.woff2")?,
+        kufi_woff2_b64: b64("static/fonts/noto-kufi-arabic.woff2")?,
+        plex400_woff2_b64: b64("static/fonts/plex-arabic-400.woff2")?,
+        plex600_woff2_b64: b64("static/fonts/plex-arabic-600.woff2")?,
     };
     let html = app::design::render_snapshot(&assets).map_err(|e| e.to_string())?;
     if let Some(dir) = out.parent() {

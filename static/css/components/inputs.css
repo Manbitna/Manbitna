@@ -13,9 +13,9 @@
   display: block;
   padding: 0;
   color: var(--mb-fg);
-  font-size: var(--mb-caption-size);
-  font-weight: var(--mb-caption-weight);
-  line-height: var(--mb-caption-line);
+  font-size: var(--mb-small-size);
+  font-weight: var(--mb-body-strong-weight);
+  line-height: var(--mb-small-line);
 }
 
 /* The required marker is drawn, not worded; the input carries `required`. */
@@ -36,7 +36,7 @@
   min-block-size: var(--mb-control);
   padding-block: 0;
   padding-inline: var(--mb-space-3);
-  background-color: var(--mb-bg);
+  background-color: var(--mb-surface);
   color: var(--mb-fg);
   border: var(--mb-hair) solid var(--mb-stone);
   border-radius: var(--mb-radius-control);
@@ -63,14 +63,14 @@
 }
 
 .field-input:disabled {
-  background-color: var(--mb-surface);
+  background-color: var(--mb-sunken);
   color: var(--mb-stone);
   border-color: var(--mb-line);
   cursor: not-allowed;
 }
 
 .field-input[readonly] {
-  background-color: var(--mb-surface);
+  background-color: var(--mb-sunken);
   border-color: transparent;
 }
 
@@ -164,7 +164,7 @@
   inline-size: var(--code-box);
   block-size: 50px;
   flex: none;
-  background-color: var(--mb-bg);
+  background-color: var(--mb-surface);
   border: var(--mb-hair) solid var(--mb-stone);
   border-radius: var(--mb-radius-control);
 }
@@ -219,7 +219,7 @@
 }
 
 .code[data-locked="true"] .code-box {
-  background-color: var(--mb-surface);
+  background-color: var(--mb-sunken);
   border-color: var(--mb-line);
 }
 
@@ -330,7 +330,7 @@
 }
 
 .search-clear:active {
-  background-color: var(--mb-surface);
+  background-color: var(--mb-sunken);
 }
 
 /* Select (#8): a native <select> with its own chevron at the end. */
@@ -394,4 +394,30 @@
 
 .filepick:has(.filepick-input:disabled) .filepick-name {
   color: var(--mb-stone);
+}
+
+/* Form section (inputs::section, 012 FR-033): a titled card; two columns from 768 px when the
+   caller asks for them. */
+.form-section {
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.form-section > legend {
+  float: inline-start;
+  inline-size: 100%;
+  margin-block-end: var(--mb-space-4);
+  padding: 0;
+}
+
+.form-section-body {
+  clear: both;
+  display: grid;
+  gap: var(--mb-space-4);
+}
+
+@media (min-width: 768px) {
+  .form-section[data-cols="2"] .form-section-body {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

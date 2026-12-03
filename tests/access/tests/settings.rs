@@ -46,29 +46,22 @@ async fn row(db: &TestDb, school: Uuid) -> tokio_postgres::Row {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn only_catalog_palettes_and_typefaces_are_accepted() {
+async fn only_catalog_palettes_are_accepted_and_the_typeface_is_never_changed() {
     let Some(db) = TestDb::start().await else { return };
     let mut app = db.app().await;
     let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let school = current(&req);
 
-    // Every offered palette and both typefaces are accepted.
+    // Every offered palette is accepted; the stored typeface rides along untouched (012 R13).
     for p in design::PALETTES.iter().filter(|p| p.offered) {
         let u = SettingsUpdate { palette_id: Some(p.id.into()), ..Default::default() };
-        assert_eq!(apply(&school, &u).unwrap().palette_id, p.id);
-    }
-    for t in design::Typeface::ALL {
-        let u = SettingsUpdate { typeface: Some(t.id().into()), ..Default::default() };
-        assert_eq!(apply(&school, &u).unwrap().typeface, t.id());
+        let out = apply(&school, &u).unwrap();
+        assert_eq!((out.palette_id.as_str(), out.typeface.as_str()), (p.id, "readex_pro"));
     }
     // Anything else is refused with the Arabic message's id, and nothing reaches the database.
     for bad in ["#1D5C4A", "hot-pink", "SIDR", "ink", ""] {
         let u = SettingsUpdate { palette_id: Some(bad.into()), ..Default::default() };
         assert_eq!(apply(&school, &u).unwrap_err().get("palette_id"), Some(&"validation-palette-not-offered"), "{bad}");
-    }
-    for bad in ["comic_sans", "Rubik", ""] {
-        let u = SettingsUpdate { typeface: Some(bad.into()), ..Default::default() };
-        assert_eq!(apply(&school, &u).unwrap_err().get("typeface"), Some(&"validation-typeface-not-offered"), "{bad}");
     }
     drop(req);
     let r = row(&db, ids::SIDR).await;
@@ -126,7 +119,6 @@ async fn every_change_is_audited_once_with_the_fields_that_changed() {
         &SettingsUpdate {
             name_ar: Some("مدرسة السدر الجديدة".into()),
             palette_id: Some("nour".into()),
-            typeface: Some("rubik".into()),
             timezone: Some("Europe/Paris".into()),
             weekend_days: Some(vec![6, 7]),
             digit_system: Some("arab".into()),
@@ -143,12 +135,12 @@ async fn every_change_is_audited_once_with_the_fields_that_changed() {
     )
     .unwrap();
     let changed = update(&req, &new).await.unwrap();
-    assert!(changed.contains(&"palette_id") && changed.contains(&"typeface") && changed.contains(&"timezone"));
+    assert!(changed.contains(&"palette_id") && changed.contains(&"timezone") && !changed.contains(&"typeface"));
     req.commit().await.unwrap();
 
     let r = row(&db, ids::SIDR).await;
     assert_eq!(r.get::<_, String>("name_ar"), "مدرسة السدر الجديدة");
-    assert_eq!((r.get::<_, String>("palette_id"), r.get::<_, String>("typeface")), ("nour".into(), "rubik".into()));
+    assert_eq!((r.get::<_, String>("palette_id"), r.get::<_, String>("typeface")), ("nour".into(), "readex_pro".into()));
     assert_eq!(r.get::<_, String>("timezone"), "Europe/Paris");
     assert_eq!(r.get::<_, Vec<i16>>("weekend_days"), vec![6, 7]);
     assert_eq!(r.get::<_, Vec<String>>("enabled_languages"), vec!["ar", "fr", "en"]);
@@ -160,7 +152,7 @@ async fn every_change_is_audited_once_with_the_fields_that_changed() {
     let (changes, actor) = &events[0];
     assert_eq!(*actor, Some(ids::MEMBERSHIP_SIDR_DIRECTOR));
     assert_eq!(changes["palette_id"], json!(["sidr", "nour"]));
-    assert_eq!(changes["typeface"], json!(["readex_pro", "rubik"]));
+    assert!(changes.get("typeface").is_none(), "the typeface is never changed (012 research R13)");
     assert_eq!(changes["weekend_days"], json!([[5, 6], [6, 7]]));
     assert_eq!(changes["name_ar"], json!(["مدرسة السدر", "مدرسة السدر الجديدة"]));
     assert!(changes.get("slug").is_none() && changes.get("logo_object_key").is_none());
@@ -235,7 +227,7 @@ async fn a_school_only_ever_changes_itself() {
     let req = db.act_as(&mut app, ids::MEMBERSHIP_NOUR_DIRECTOR).await;
     let new = apply(
         &current(&req),
-        &SettingsUpdate { palette_id: Some("layl".into()), typeface: Some("readex_pro".into()), ..Default::default() },
+        &SettingsUpdate { palette_id: Some("layl".into()), ..Default::default() },
     )
     .unwrap();
     update(&req, &new).await.unwrap();
@@ -249,7 +241,7 @@ async fn a_school_only_ever_changes_itself() {
     req.commit().await.unwrap();
 
     let nour = row(&db, ids::NOUR).await;
-    assert_eq!((nour.get::<_, String>("palette_id"), nour.get::<_, String>("typeface")), ("layl".into(), "readex_pro".into()));
+    assert_eq!((nour.get::<_, String>("palette_id"), nour.get::<_, String>("typeface")), ("layl".into(), "rubik".into()));
     let sidr = row(&db, ids::SIDR).await;
     assert_eq!((sidr.get::<_, String>("palette_id"), sidr.get::<_, String>("typeface")), ("sidr".into(), "readex_pro".into()));
     assert_eq!(sidr.get::<_, String>("name_ar"), "مدرسة السدر");

@@ -6,8 +6,9 @@
 //! `Action::ManageCampuses` (director, or administrator with `manage_roles`); the database
 //! refuses anyone else too.
 //!
-//! - `GET /branding/catalog`: the palettes and typefaces a school can choose from. It is the
-//!   product's own catalog (feature 009), the same for every school, so it needs no session.
+//! - `GET /branding/catalog`: the palettes a school can choose from. It is the product's own catalog
+//!   (feature 009), the same for every school, so it needs no session. `typefaces` stays in the
+//!   reply for installed apps and is empty: the typeface is no longer a choice (012 research R13).
 //! - `GET`/`PATCH /m/{membershipId}/admin/settings`: `PATCH` changes only the fields sent; a
 //!   refusal is `validation_failed` (422) with a message per field in the person's language.
 //! - `PUT /m/{membershipId}/admin/settings/logo`: the raw image as the body with its content type.
@@ -100,8 +101,7 @@ pub fn campus_json(c: &Campus) -> Value {
 
 async fn catalog() -> Response {
     let palettes: Vec<Value> = design::PALETTES.iter().filter(|p| p.offered).map(|p| palette_json(p.id)).collect();
-    let typefaces: Vec<&str> = design::Typeface::ALL.iter().map(|t| t.id()).collect();
-    reply(StatusCode::OK, &json!({ "palettes": palettes, "typefaces": typefaces }))
+    reply(StatusCode::OK, &json!({ "palettes": palettes, "typefaces": [] }))
 }
 
 async fn show(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {
@@ -126,6 +126,8 @@ struct Patch {
     #[serde(default, deserialize_with = "nullable")]
     name_latin: Option<Option<String>>,
     palette_id: Option<String>,
+    /// Still accepted from installed apps and ignored (012 research R13).
+    #[allow(dead_code)]
     typeface: Option<String>,
     timezone: Option<String>,
     currency: Option<String>,
@@ -161,7 +163,6 @@ impl From<Patch> for SettingsUpdate {
             attendance_mode: p.attendance_mode,
             phone_region: p.phone_region,
             palette_id: p.palette_id,
-            typeface: p.typeface,
             contact_phone: p.contact_phone,
             contact_email: p.contact_email,
             contact_address: p.contact_address,

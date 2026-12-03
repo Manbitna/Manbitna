@@ -76,6 +76,16 @@ pub struct HeaderAction {
     pub href: String,
 }
 
+/// One summary number (`content::stat_row`, 012 FR-031) or one count of a register's progress
+/// (`attendance::progress`). `kind` is empty or a mark (`present`, `absent`, `late`, `excused`),
+/// which colours the figure and adds the mark's chip.
+#[derive(Clone, Debug, Default)]
+pub struct Stat {
+    pub value: String,
+    pub label: String,
+    pub kind: String,
+}
+
 /// A column of the data table (#31).
 #[derive(Clone, Debug, Default)]
 pub struct Column {

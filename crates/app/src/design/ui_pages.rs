@@ -21,8 +21,9 @@ use arabic::digits::{DigitSystem, format_grouped, localise_digits};
 
 use crate::ui::{
     AttendanceWords, Cell, Column, Detail, DocTotal, DocumentData, HeaderAction, Membership,
-    Message, NavItem, NoticeDetail, NoticeItem, Switcher, Tab, TableRow, badge_text,
+    Message, NavItem, NoticeDetail, NoticeItem, Stat, Switcher, Tab, TableRow, badge_text,
 };
+use crate::ui_forms::Choice;
 
 /// The routes of this module, merged into the `/design` router.
 pub fn routes() -> Router<Config> {
@@ -33,6 +34,7 @@ pub fn routes() -> Router<Config> {
         .route("/design/components/messages", get(messages))
         .route("/design/components/feedback", get(feedback))
         .route("/design/components/document", get(document))
+        .route("/design/style", get(style))
 }
 
 fn s(v: &str) -> String {
@@ -450,6 +452,24 @@ struct DocumentPage {
     nour: DocumentData,
 }
 
+/// The style reference (012 T017): the Waha foundation composed as on a screen, for the founder's
+/// review: header band, summary numbers, table, form sections, register, buttons and chips.
+#[derive(Template)]
+#[template(path = "design/components/style.html")]
+struct StylePage {
+    layout: Layout,
+    sw: SwitchesView,
+    actions: Vec<HeaderAction>,
+    stats: Vec<Stat>,
+    columns: Vec<Column>,
+    rows: Vec<TableRow>,
+    words: AttendanceWords,
+    register: Vec<(&'static str, &'static str, &'static str, &'static str)>,
+    cells: Vec<&'static str>,
+    counts: Vec<Stat>,
+    groups: Vec<Choice>,
+}
+
 type Q = Query<HashMap<String, String>>;
 
 async fn attendance(State(c): State<Config>, Query(q): Q) -> Response {
@@ -565,6 +585,106 @@ async fn document(State(c): State<Config>, Query(q): Q) -> Response {
                 phone: "+213 555 04 05 06",
                 email: "contact@nour-school.example",
             }),
+        }),
+        |t| t.render(),
+    )
+}
+
+fn stat(value: &str, label: &str, kind: &str) -> Stat {
+    Stat {
+        value: s(value),
+        label: s(label),
+        kind: s(kind),
+    }
+}
+
+fn style_rows() -> Vec<TableRow> {
+    let row = |id: &str, name: &str, group: &str, guardian: &str, kind: &str, word: &str| TableRow {
+        cells: vec![
+            Cell::ltr_text(id),
+            Cell {
+                text: s(name),
+                href: s("#student"),
+                ..Cell::default()
+            },
+            Cell::plain(group),
+            Cell::plain(guardian),
+            Cell {
+                chip_kind: s(kind),
+                chip_label: s(word),
+                ..Cell::default()
+            },
+        ],
+        ..TableRow::default()
+    };
+    vec![
+        row("S-2041", "أمين بن علي", "الأول أ", "علي بن علي", "present", "حاضر"),
+        row("S-2042", "ليلى مرابط", "الأول أ", "سعاد مرابط", "absent", "غائب"),
+        row("S-2043", "يوسف حداد", "الثاني ب", "كريم حداد", "late", "متأخر"),
+        row("S-2044", "مريم قاسمي", "الثاني ب", "نادية قاسمي", "excused", "بعذر"),
+        row("S-2045", "إبراهيم بوعلام", "الثالث أ", "رشيد بوعلام", "unmarked", "لم يُسجَّل"),
+    ]
+}
+
+async fn style(State(c): State<Config>, Query(q): Q) -> Response {
+    let col = |label: &str| Column {
+        label: s(label),
+        ..Column::default()
+    };
+    page(
+        parse(&q).map(|sw| StylePage {
+            layout: sw.layout("النمط", (c.nonce)()),
+            sw: switches_view("/design/style", &sw),
+            actions: vec![
+                HeaderAction {
+                    icon: s("search"),
+                    label: s("بحث"),
+                    href: s("#search"),
+                },
+                HeaderAction {
+                    icon: s("bell"),
+                    label: s("الإشعارات"),
+                    href: s("#notices"),
+                },
+            ],
+            stats: vec![
+                stat("248", "تلميذًا مسجَّلًا", ""),
+                stat("231", "حاضرون اليوم", "present"),
+                stat("9", "غائبون", "absent"),
+                stat("8", "متأخرون", "late"),
+            ],
+            columns: vec![
+                col("رقم القيد"),
+                col("الاسم"),
+                col("الفوج"),
+                col("وليّ الأمر"),
+                col("اليوم"),
+            ],
+            rows: style_rows(),
+            words: words(),
+            register: vec![
+                ("p1", "أمين بن علي", "", "S-2041"),
+                ("p2", "ليلى مرابط", "absent", "S-2042"),
+                ("p3", "يوسف حداد", "late", "S-2043"),
+                ("p4", "مريم قاسمي", "excused", "S-2044"),
+                ("p5", "إبراهيم بوعلام", "present", "S-2045"),
+            ],
+            cells: vec![
+                "present", "present", "absent", "present", "late", "present", "present", "excused",
+                "present", "present", "present", "absent", "present", "late", "present", "present",
+                "present", "present", "", "", "", "", "", "", "", "",
+            ],
+            counts: vec![
+                stat("13", "حاضر", "present"),
+                stat("2", "غائب", "absent"),
+                stat("2", "متأخر", "late"),
+                stat("1", "بعذر", "excused"),
+            ],
+            groups: vec![
+                Choice::new("", "اختر الفوج"),
+                Choice::new("g1", "الأول أ"),
+                Choice::new("g2", "الثاني ب"),
+            ],
         }),
         |t| t.render(),
     )

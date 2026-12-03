@@ -148,3 +148,12 @@
   <p class="fmsg" id="{{ name }}-error" data-kind="error"{% if error.is_empty() %} hidden{% endif %}>{% call ui::sym("x", "sm") %}{% endcall %}<span>{{ error }}</span></p>
 </div>
 {% endmacro %}
+
+{# Form section (012 FR-033): a titled card grouping fields; the fields are the caller's body.
+   `columns`: 1, or 2 to lay short fields side by side from 768 px. #}
+{% macro section(title, columns=1) %}
+<fieldset class="card form-section" data-cols="{{ columns }}">
+  <legend class="t-heading">{{ title }}</legend>
+  <div class="form-section-body">{{ caller() }}</div>
+</fieldset>
+{% endmacro %}

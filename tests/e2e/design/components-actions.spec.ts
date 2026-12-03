@@ -5,7 +5,7 @@ import { looks, open, shot, noHorizontalOverflow } from './matrix-forms';
 const PATH = '/design/components/actions';
 
 for (const look of looks) {
-  test(`actions page ${look.typeface} ${look.theme} ${look.palette}`, async ({ page }) => {
+  test(`actions page ${look.style} ${look.theme} ${look.palette}`, async ({ page }) => {
     await open(page, PATH, look);
     await noHorizontalOverflow(page);
     await expect(page).toHaveScreenshot(shot('actions', look), { fullPage: true, animations: 'disabled' });

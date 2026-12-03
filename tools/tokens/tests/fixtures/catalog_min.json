@@ -12,21 +12,156 @@
       "dark":  { "main": "#7A5230", "second": "#D9B26F", "second_ui": "#D9B26F" }
     }
   ],
-  "typefaces": [
+  "styles": [
     {
-      "id": "readex_pro",
-      "family": "Readex Pro",
-      "weights": [400, 500, 600, 700],
-      "web_file": "static/fonts/readex-pro.woff2",
-      "android_file": "android/app/src/main/res/font/readex_pro.ttf"
+      "id": "waha",
+      "name_ar": "واحة",
+      "name_en": "Waha",
+      "status": "offered",
+      "neutrals": {
+        "light": {
+          "bg": "#F6F2EA",
+          "surface": "#FFFDF9",
+          "raised": "#FFFFFF",
+          "sunken": "#EFE8DB",
+          "fg": "#221E18",
+          "fg2": "#575044",
+          "stone": "#6E6556",
+          "line": "#ECE4D6",
+          "line_strong": "#DDD3C2",
+          "rail": "#EFE8DB",
+          "on_rail": "#221E18"
+        },
+        "dark": {
+          "bg": "#141210",
+          "surface": "#1C1916",
+          "raised": "#24201C",
+          "sunken": "#0F0D0B",
+          "fg": "#F2EDE4",
+          "fg2": "#C2B8A8",
+          "stone": "#968B7B",
+          "line": "#2E2924",
+          "line_strong": "#3E3730",
+          "rail": "#1A1714",
+          "on_rail": "#F2EDE4"
+        }
+      },
+      "radius": {
+        "control": 10,
+        "card": 18,
+        "panel": 20,
+        "sheet": 24,
+        "pill": 999
+      },
+      "shadow": {
+        "card": {
+          "css": "0 1px 2px rgba(74, 54, 24, 0.05), 0 12px 32px -14px rgba(74, 54, 24, 0.16)",
+          "elevation_dp": 2
+        },
+        "raised": {
+          "css": "0 2px 6px rgba(74, 54, 24, 0.08), 0 24px 48px -18px rgba(74, 54, 24, 0.24)",
+          "elevation_dp": 6
+        }
+      },
+      "density": "comfortable",
+      "fonts": {
+        "heading": "noto_kufi_arabic",
+        "ui": "ibm_plex_sans_arabic"
+      },
+      "lattice_opacity": {
+        "light": 0.22,
+        "dark": 0.16
+      }
     },
     {
-      "id": "rubik",
-      "family": "Rubik",
-      "weights": [400, 500, 600, 700],
-      "web_file": "static/fonts/rubik.woff2",
-      "android_file": "android/app/src/main/res/font/rubik.ttf"
+      "id": "daftar",
+      "name_ar": "دفتر",
+      "name_en": "Daftar",
+      "status": "preview",
+      "neutrals": {
+        "light": {
+          "bg": "#F6F2EA",
+          "surface": "#FFFDF9",
+          "raised": "#FFFFFF",
+          "sunken": "#EFE8DB",
+          "fg": "#221E18",
+          "fg2": "#575044",
+          "stone": "#6E6556",
+          "line": "#ECE4D6",
+          "line_strong": "#DDD3C2",
+          "rail": "#EFE8DB",
+          "on_rail": "#221E18"
+        },
+        "dark": {
+          "bg": "#141210",
+          "surface": "#1C1916",
+          "raised": "#24201C",
+          "sunken": "#0F0D0B",
+          "fg": "#F2EDE4",
+          "fg2": "#C2B8A8",
+          "stone": "#968B7B",
+          "line": "#2E2924",
+          "line_strong": "#3E3730",
+          "rail": "#1A1714",
+          "on_rail": "#F2EDE4"
+        }
+      },
+      "radius": {
+        "control": 10,
+        "card": 18,
+        "panel": 20,
+        "sheet": 24,
+        "pill": 999
+      },
+      "shadow": {
+        "card": {
+          "css": "0 1px 2px rgba(74, 54, 24, 0.05), 0 12px 32px -14px rgba(74, 54, 24, 0.16)",
+          "elevation_dp": 2
+        },
+        "raised": {
+          "css": "0 2px 6px rgba(74, 54, 24, 0.08), 0 24px 48px -18px rgba(74, 54, 24, 0.24)",
+          "elevation_dp": 6
+        }
+      },
+      "density": "comfortable",
+      "fonts": {
+        "heading": "noto_kufi_arabic",
+        "ui": "ibm_plex_sans_arabic"
+      },
+      "lattice_opacity": {
+        "light": 0.22,
+        "dark": 0.16
+      }
     }
   ],
-  "default_typeface": "readex_pro"
+  "default_style": "waha",
+  "typefaces": [
+    {
+      "id": "noto_kufi_arabic",
+      "family": "Noto Kufi Arabic",
+      "files": [
+        {
+          "weight": "400 700",
+          "web_file": "static/fonts/noto-kufi-arabic.woff2",
+          "android_file": "android/app/src/main/res/font/noto_kufi_arabic.ttf"
+        }
+      ]
+    },
+    {
+      "id": "ibm_plex_sans_arabic",
+      "family": "IBM Plex Sans Arabic",
+      "files": [
+        {
+          "weight": "400",
+          "web_file": "static/fonts/plex-arabic-400.woff2",
+          "android_file": "android/app/src/main/res/font/plex_arabic_400.ttf"
+        },
+        {
+          "weight": "600",
+          "web_file": "static/fonts/plex-arabic-600.woff2",
+          "android_file": "android/app/src/main/res/font/plex_arabic_600.ttf"
+        }
+      ]
+    }
+  ]
 }

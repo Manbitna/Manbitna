@@ -2,7 +2,7 @@
 //!
 //! Mounted only when `Config::design_reference` is true (devserver and staging, never production).
 //! Query switches: `palette` (an id from the catalog; absent or empty means outside a school),
-//! `typeface` (`readex_pro` | `rubik`) and `theme` (`light` | `dark`; absent follows the device).
+//! `style` (an offered style id, default `waha`) and `theme` (`light` | `dark`; absent follows the device).
 //! An invalid value answers 400.
 //!
 //! The Arabic sample text in the templates is deliberate: this is a developer reference that is
@@ -18,7 +18,7 @@ use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
 use design::{
     Colours, INK, NEUTRALS_DARK, NEUTRALS_LIGHT, Neutrals, PALETTES, Palette, STATUS_DARK,
-    STATUS_LIGHT, Typeface,
+    STATUS_LIGHT, Style,
 };
 
 use crate::Config;
@@ -46,7 +46,7 @@ pub fn routes() -> Router<Config> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Switches {
     pub palette: Option<&'static str>,
-    pub typeface: Typeface,
+    pub style: Style,
     pub theme: Option<&'static str>,
 }
 
@@ -64,9 +64,11 @@ impl Switches {
                     .ok_or_else(|| format!("unknown palette `{id}`"))?,
             ),
         };
-        let typeface = match get("typeface") {
-            None => design::DEFAULT_TYPEFACE,
-            Some(id) => Typeface::from_id(id).ok_or_else(|| format!("unknown typeface `{id}`"))?,
+        let style = match get("style") {
+            None => design::DEFAULT_STYLE,
+            Some(id) => Style::from_id(id)
+                .filter(|s| s.offered())
+                .ok_or_else(|| format!("unknown style `{id}`"))?,
         };
         let theme = match get("theme") {
             None => None,
@@ -76,7 +78,7 @@ impl Switches {
         };
         Ok(Switches {
             palette,
-            typeface,
+            style,
             theme,
         })
     }
@@ -87,8 +89,8 @@ impl Switches {
         if let Some(p) = self.palette {
             parts.push(format!("palette={p}"));
         }
-        if self.typeface != design::DEFAULT_TYPEFACE {
-            parts.push(format!("typeface={}", self.typeface.id()));
+        if self.style != design::DEFAULT_STYLE {
+            parts.push(format!("style={}", self.style.id()));
         }
         if let Some(t) = self.theme {
             parts.push(format!("theme={t}"));
@@ -107,7 +109,7 @@ impl Switches {
             "انتقل إلى المحتوى",
         );
         l.palette = self.palette;
-        l.typeface = self.typeface.id();
+        l.style = self.style.id();
         l.theme = self.theme;
         l
     }
@@ -124,7 +126,7 @@ pub struct Opt {
 pub struct SwitchesView {
     pub action: &'static str,
     pub palettes: Vec<Opt>,
-    pub typefaces: Vec<Opt>,
+    pub styles: Vec<Opt>,
     pub themes: Vec<Opt>,
     pub query: String,
 }
@@ -140,12 +142,13 @@ pub(crate) fn switches_view(action: &'static str, s: &Switches) -> SwitchesView 
         label: format!("{} · {}", p.name_ar, p.name_en),
         selected: s.palette == Some(p.id),
     }));
-    let typefaces = Typeface::ALL
+    let styles = Style::ALL
         .iter()
+        .filter(|t| t.offered())
         .map(|t| Opt {
             value: t.id().into(),
-            label: t.family().into(),
-            selected: *t == s.typeface,
+            label: format!("{} · {}", t.name_ar(), t.name_en()),
+            selected: *t == s.style,
         })
         .collect();
     let themes = vec![
@@ -168,7 +171,7 @@ pub(crate) fn switches_view(action: &'static str, s: &Switches) -> SwitchesView 
     SwitchesView {
         action,
         palettes,
-        typefaces,
+        styles,
         themes,
         query: s.query(),
     }
@@ -477,8 +480,8 @@ fn type_data() -> TypeData {
         })
         .collect();
     let faces = vec![
-        ("readex_pro", "Readex Pro", "face-readex"),
-        ("rubik", "Rubik", "face-rubik"),
+        ("heading", "Noto Kufi Arabic", "face-heading"),
+        ("ui", "IBM Plex Sans Arabic", "face-ui"),
     ];
     TypeData { scale, faces }
 }
@@ -667,10 +670,12 @@ pub struct SnapshotAssets {
     pub design_css: String,
     /// The generated bundle `static/css/components.css`.
     pub components_css: String,
-    /// Base64 of `static/fonts/readex-pro.woff2`.
-    pub readex_woff2_b64: String,
-    /// Base64 of `static/fonts/rubik.woff2`.
-    pub rubik_woff2_b64: String,
+    /// Base64 of `static/fonts/noto-kufi-arabic.woff2`.
+    pub kufi_woff2_b64: String,
+    /// Base64 of `static/fonts/plex-arabic-400.woff2`.
+    pub plex400_woff2_b64: String,
+    /// Base64 of `static/fonts/plex-arabic-600.woff2`.
+    pub plex600_woff2_b64: String,
 }
 
 #[derive(Template)]
@@ -686,7 +691,7 @@ struct Snapshot<'a> {
 }
 
 /// Renders the four foundation pages into one self-contained HTML file: CSS, fonts and icons
-/// inline, plus a small inline script that switches palette, typeface and light/dark.
+/// inline, plus a small inline script that switches palette and light/dark.
 pub fn render_snapshot(assets: &SnapshotAssets) -> askama::Result<String> {
     Snapshot {
         assets,

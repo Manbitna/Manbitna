@@ -37,7 +37,6 @@ import com.manbitna.app.api.TimetableSlot
 import com.manbitna.app.api.TimetableSummary
 import com.manbitna.app.ui.theme.MbAppearance
 import com.manbitna.app.ui.theme.MbTheme
-import com.manbitna.app.ui.theme.MbTypefaceId
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -65,7 +64,7 @@ class TimetableEditorScreenTest {
         runBlocking { vm.openVersion(id) }
 
         rule.setContent {
-            MbTheme(paletteId = "sidr", typefaceId = MbTypefaceId.ReadexPro, appearance = MbAppearance.Light, reducedMotion = true) {
+            MbTheme(paletteId = "sidr", appearance = MbAppearance.Light, reducedMotion = true) {
                 TimetableEditorScreen(
                     vm = vm,
                     timetableId = id,

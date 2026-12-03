@@ -5,8 +5,8 @@ import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import com.android.ide.common.rendering.api.SessionParams
 import com.manbitna.app.ui.theme.MbAppearance
+import com.manbitna.app.ui.theme.MbStyle
 import com.manbitna.app.ui.theme.MbTheme
-import com.manbitna.app.ui.theme.MbTypefaceId
 import org.junit.Rule
 import org.junit.Test
 
@@ -26,15 +26,15 @@ class ComponentsTest {
     private data class MatrixCombo(
         val name: String,
         val palette: String,
-        val typeface: MbTypefaceId,
+        val style: MbStyle,
         val appearance: MbAppearance,
     )
 
     // Covers both typefaces, both modes, and all three boundary palettes (sidr, layl, khuzama).
     private val combos = listOf(
-        MatrixCombo("sidr_readex_light", "sidr", MbTypefaceId.ReadexPro, MbAppearance.Light),
-        MatrixCombo("layl_rubik_dark", "layl", MbTypefaceId.Rubik, MbAppearance.Dark),
-        MatrixCombo("khuzama_rubik_light", "khuzama", MbTypefaceId.Rubik, MbAppearance.Light),
+        MatrixCombo("sidr_readex_light", "sidr", MbStyle.Waha, MbAppearance.Light),
+        MatrixCombo("layl_rubik_dark", "layl", MbStyle.Waha, MbAppearance.Dark),
+        MatrixCombo("khuzama_rubik_light", "khuzama", MbStyle.Waha, MbAppearance.Light),
     )
 
     private fun snapshotGroup(group: String, content: @Composable () -> Unit) {
@@ -42,7 +42,7 @@ class ComponentsTest {
             paparazzi.snapshot(name = "${group}_${c.name}") {
                 MbTheme(
                     paletteId = c.palette,
-                    typefaceId = c.typeface,
+                    style = c.style,
                     appearance = c.appearance,
                     reducedMotion = true,
                 ) {

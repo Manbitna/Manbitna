@@ -122,3 +122,18 @@
   </div>{% endif %}
 </header>
 {% endmacro %}
+
+{# Header band (012 FR-004, research R3): the page title on the school colour, with the eight-point
+   star lattice in the palette accent fading toward the title. `actions` is a list of up to two
+   ui::HeaderAction shown as icon buttons at the end. #}
+{% macro header_band(title, subtitle, actions) %}
+<header class="band lattice">
+  <div class="band-titles">
+    <h1 class="band-title t-display">{{ title }}</h1>
+    {% if !subtitle.is_empty() %}<p class="band-sub">{{ subtitle }}</p>{% endif %}
+  </div>
+  {% if !actions.is_empty() %}<div class="band-actions">
+    {% for a in actions %}<a class="icon-btn" data-variant="on_main" href="{{ a.href }}" aria-label="{{ a.label }}"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-{{ a.icon }}"/></svg></a>{% endfor %}
+  </div>{% endif %}
+</header>
+{% endmacro %}

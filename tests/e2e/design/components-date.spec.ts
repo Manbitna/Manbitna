@@ -5,14 +5,14 @@ import { looks, open, shot, noHorizontalOverflow } from './matrix-forms';
 const PATH = '/design/components/date';
 
 for (const look of looks) {
-  test(`date page ${look.typeface} ${look.theme} ${look.palette}`, async ({ page }) => {
+  test(`date page ${look.style} ${look.theme} ${look.palette}`, async ({ page }) => {
     await open(page, PATH, look);
     await page.locator('.date[data-enhanced="true"]').first().waitFor();
     await noHorizontalOverflow(page);
     await expect(page).toHaveScreenshot(shot('date', look), { fullPage: true, animations: 'disabled' });
   });
 
-  test(`date calendar open ${look.typeface} ${look.theme} ${look.palette}`, async ({ page }) => {
+  test(`date calendar open ${look.style} ${look.theme} ${look.palette}`, async ({ page }) => {
     await open(page, PATH, look);
     await page.locator('#d_rest').locator('xpath=ancestor::div[contains(@class,"field")][1]').locator('.date-open').click();
     await expect(page.locator('.date-pop:visible')).toHaveCount(1);

@@ -38,6 +38,8 @@ pub struct SchoolContext {
     pub attendance_mode: String,
     pub phone_region: String,
     pub palette_id: String,
+    /// The retired 009 typeface choice: an opaque stored string, returned to installed apps and
+    /// otherwise ignored (012 research R13).
     pub typeface: String,
     pub logo_object_key: Option<String>,
     pub contact_phone: Option<String>,
@@ -195,6 +197,8 @@ pub struct MembershipChoice {
     pub person_name_ar: Option<String>,
     pub person_name_latin: Option<String>,
     pub palette_id: Option<String>,
+    /// The retired 009 typeface choice: an opaque stored string, returned to installed apps and
+    /// otherwise ignored (012 research R13).
     pub typeface: Option<String>,
 }
 

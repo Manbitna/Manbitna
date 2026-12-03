@@ -3,7 +3,7 @@
 
 use crate::colour::{Rgb, parse_hex, to_hex};
 use crate::derive::{Resolved, resolve, resolve_ink};
-use crate::model::{Catalog, Mode, NEUTRAL_ORDER, Palette, SCRIM_ALPHA_DARK, SCRIM_ALPHA_LIGHT, STATUS_ORDER, Tokens};
+use crate::model::{Catalog, Mode, NEUTRAL_ORDER, Palette, SCRIM_ALPHA_DARK, SCRIM_ALPHA_LIGHT, STATUS_ORDER, STYLE_EXTRA_NEUTRALS, Style, Tokens};
 use std::path::Path;
 
 /// Everything a generator needs, computed once.
@@ -23,27 +23,36 @@ impl<'a> Context<'a> {
     pub fn new(cat: &'a Catalog, tokens: &'a Tokens) -> Result<Self, String> {
         let mut palettes = Vec::new();
         for p in &cat.palettes {
-            palettes.push((p, resolve(p, tokens)?));
+            palettes.push((p, resolve(p, cat, tokens)?));
         }
-        Ok(Context { cat, tokens, palettes, ink: resolve_ink(tokens)? })
+        Ok(Context { cat, tokens, palettes, ink: resolve_ink(cat, tokens)? })
     }
 
-    /// Neutral token values for one mode, in [`NEUTRAL_ORDER`]. `scrim` includes its opacity as
-    /// an 8-digit `#RRGGBBAA`.
+    /// Neutral token values of the default style for one mode (see [`Context::style_neutrals`]).
     pub fn neutrals(&self, m: Mode) -> Result<Vec<(&'static str, String)>, String> {
+        self.style_neutrals(self.cat.default_style()?, m)
+    }
+
+    /// Neutral token values of `style` for one mode: [`NEUTRAL_ORDER`] (the style's value where it
+    /// sets one, `tokens.json` otherwise), then [`STYLE_EXTRA_NEUTRALS`]. `scrim` includes its
+    /// opacity as an 8-digit `#RRGGBBAA`.
+    pub fn style_neutrals(&self, style: &Style, m: Mode) -> Result<Vec<(&'static str, String)>, String> {
         NEUTRAL_ORDER
             .iter()
+            .chain(STYLE_EXTRA_NEUTRALS.iter())
             .map(|&n| {
-                let base = self.tokens.colour(n)?.get(m);
+                let base = self.cat.neutral(self.tokens, style, n, m)?;
                 let v = if n == "scrim" { with_alpha(base, if m == Mode::Light { SCRIM_ALPHA_LIGHT } else { SCRIM_ALPHA_DARK })? } else { base.to_string() };
                 Ok((n, v))
             })
             .collect()
     }
 
-    /// Status token values for one mode, in [`STATUS_ORDER`].
+    /// Status token values for one mode, in [`STATUS_ORDER`] (`unmarked` follows the default style's
+    /// `stone`).
     pub fn status(&self, m: Mode) -> Result<Vec<(&'static str, String)>, String> {
-        STATUS_ORDER.iter().map(|&n| Ok((n, self.tokens.status_colour(n)?.get(m).to_string()))).collect()
+        let style = self.cat.default_style()?;
+        STATUS_ORDER.iter().map(|&n| Ok((n, self.cat.status_colour(self.tokens, style, n, m)?.to_string()))).collect()
     }
 }
 

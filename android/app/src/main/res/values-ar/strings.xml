@@ -309,9 +309,6 @@
     <string name="setting_logo_hint">PNG أو SVG أو WebP، بحجم لا يتجاوز 512 كيلوبايت.</string>
     <string name="setting_palette">لوحة الألوان</string>
     <string name="setting_palette_hint">اختر من اللوحات المعروضة فقط.</string>
-    <string name="setting_typeface">الخط</string>
-    <string name="typeface_readex_pro">Readex Pro</string>
-    <string name="typeface_rubik">Rubik</string>
     <string name="setting_contact_phone">هاتف المدرسة</string>
     <string name="setting_contact_email">بريد المدرسة</string>
     <string name="setting_contact_address">عنوان المدرسة</string>
@@ -406,7 +403,6 @@
     <string name="validation_reason_required">اكتب السبب.</string>
     <string name="validation_code_format">أدخل الرمز المكوّن من ستة أرقام.</string>
     <string name="validation_palette_not_offered">هذه اللوحة غير متاحة. اختر لوحة من القائمة.</string>
-    <string name="validation_typeface_not_offered">هذا الخط غير متاح. اختر Readex Pro أو Rubik.</string>
     <string name="validation_language_not_enabled">اللغة الافتراضية يجب أن تكون ضمن اللغات المتاحة.</string>
     <string name="validation_date_invalid">أدخل تاريخًا صحيحًا.</string>
     <string name="validation_support_max_days">لا تتجاوز مدة الوصول سبعة أيام.</string>

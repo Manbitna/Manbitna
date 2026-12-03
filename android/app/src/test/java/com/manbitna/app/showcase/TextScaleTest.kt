@@ -5,7 +5,6 @@ import app.cash.paparazzi.Paparazzi
 import com.android.ide.common.rendering.api.SessionParams
 import com.manbitna.app.ui.theme.MbAppearance
 import com.manbitna.app.ui.theme.MbTheme
-import com.manbitna.app.ui.theme.MbTypefaceId
 import org.junit.Rule
 import org.junit.Test
 
@@ -28,7 +27,6 @@ class TextScaleTest {
         paparazzi.snapshot {
             MbTheme(
                 paletteId = "sidr",
-                typefaceId = MbTypefaceId.ReadexPro,
                 appearance = MbAppearance.Light,
                 reducedMotion = true,
             ) {
@@ -42,7 +40,6 @@ class TextScaleTest {
         paparazzi.snapshot {
             MbTheme(
                 paletteId = "nour",
-                typefaceId = MbTypefaceId.Rubik,
                 appearance = MbAppearance.Light,
                 reducedMotion = true,
             ) {
@@ -56,7 +53,6 @@ class TextScaleTest {
         paparazzi.snapshot {
             MbTheme(
                 paletteId = "sidr",
-                typefaceId = MbTypefaceId.ReadexPro,
                 appearance = MbAppearance.Light,
                 reducedMotion = true,
             ) {

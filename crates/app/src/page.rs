@@ -7,7 +7,7 @@
 
 use arabic::DigitSystem;
 use db::context::{Actor, MembershipChoice};
-use design::{PALETTES, Typeface};
+use design::PALETTES;
 use domain::{Action, Decision, Member, Resource, Role};
 use i18n::{Lang, Translator};
 
@@ -28,14 +28,13 @@ pub fn translator_for_actor(actor: &Actor) -> Translator {
     Translator::new(lang, DigitSystem::from_code(&actor.school.digit_system).unwrap_or(DigitSystem::Latn))
 }
 
-/// The base layout for a school's page: the school's palette and typeface, the person's language
-/// and appearance.
+/// The base layout for a school's page: the school's palette, the default style (012 research
+/// R14), the person's language and appearance.
 pub fn layout_for_actor(actor: &Actor, tr: Translator, title: impl Into<String>) -> Layout {
     let mut layout = Layout::arabic(title, request_nonce(), tr.t("skip-to-content"));
     layout.lang = tr.lang.code();
     layout.dir = tr.lang.dir();
     layout.palette = PALETTES.iter().find(|p| p.id == actor.school.palette_id).map(|p| p.id);
-    layout.typeface = Typeface::from_id(&actor.school.typeface).unwrap_or(design::DEFAULT_TYPEFACE).id();
     layout.theme = match actor.appearance.as_str() {
         "light" => Some("light"),
         "dark" => Some("dark"),
@@ -53,7 +52,6 @@ pub fn layout_for_actor(actor: &Actor, tr: Translator, title: impl Into<String>)
 /// school's identity and default language, Western or Arabic-Indic digits as the school set them.
 pub fn layout_for_school(
     palette_id: &str,
-    typeface: &str,
     tr: Translator,
     title: impl Into<String>,
 ) -> Layout {
@@ -61,7 +59,6 @@ pub fn layout_for_school(
     layout.lang = tr.lang.code();
     layout.dir = tr.lang.dir();
     layout.palette = PALETTES.iter().find(|p| p.id == palette_id).map(|p| p.id);
-    layout.typeface = Typeface::from_id(typeface).unwrap_or(design::DEFAULT_TYPEFACE).id();
     layout
 }
 

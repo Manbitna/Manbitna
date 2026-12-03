@@ -126,7 +126,7 @@ pub fn diff(old: &Settings, new: &Settings) -> Vec<(&'static str, Value, Value)>
     field!("attendance_mode", attendance_mode, |v: &String| json!(v));
     field!("phone_region", phone_region, |v: &String| json!(v));
     field!("palette_id", palette_id, |v: &String| json!(v));
-    field!("typeface", typeface, |v: &String| json!(v));
+    // `typeface` is not compared: it is never changed (012 research R13).
     field!("contact_phone", contact_phone, phone);
     field!("contact_email", contact_email, email);
     field!("contact_address", contact_address, text);
@@ -149,8 +149,8 @@ pub async fn update(req: &Request<'_>, new: &Settings) -> Result<Vec<&'static st
                     month_names = $9::text::month_names, calendar_display = $10::text::calendar_display, \
                     default_language = $11, enabled_languages = $12, \
                     attendance_mode = $13::text::attendance_mode, phone_region = $14::text, \
-                    palette_id = $15, typeface = $16, contact_phone = $17, contact_email = $18, \
-                    contact_address = $19, updated_at = now() \
+                    palette_id = $15, contact_phone = $16, contact_email = $17, \
+                    contact_address = $18, updated_at = now() \
               WHERE id = $1 RETURNING id",
             &[
                 (&req.actor.school_id, Type::UUID),
@@ -168,7 +168,6 @@ pub async fn update(req: &Request<'_>, new: &Settings) -> Result<Vec<&'static st
                 (&new.attendance_mode, Type::TEXT),
                 (&new.phone_region, Type::TEXT),
                 (&new.palette_id, Type::TEXT),
-                (&new.typeface, Type::TEXT),
                 (&new.contact_phone, Type::TEXT),
                 (&new.contact_email, Type::TEXT),
                 (&new.contact_address, Type::TEXT),

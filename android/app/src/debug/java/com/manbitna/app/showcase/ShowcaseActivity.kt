@@ -44,7 +44,7 @@ import com.manbitna.app.ui.theme.LocalMbType
 import com.manbitna.app.ui.theme.MbAppearance
 import com.manbitna.app.ui.theme.MbTheme
 import com.manbitna.app.ui.theme.MbTokens
-import com.manbitna.app.ui.theme.MbTypefaceId
+import com.manbitna.app.ui.theme.MbStyle
 
 enum class ShowcaseSection(val labelAr: String) {
     Colours("الألوان"),
@@ -78,13 +78,13 @@ class ShowcaseActivity : AppCompatActivity() {
 @Composable
 fun ShowcaseApp() {
     var paletteId by remember { mutableStateOf<String?>("sidr") }
-    var typeface by remember { mutableStateOf(MbTokens.defaultTypeface) }
+    var style by remember { mutableStateOf(MbStyle.default) }
     var appearance by remember { mutableStateOf(MbAppearance.Light) }
     var section by remember { mutableStateOf(ShowcaseSection.Colours) }
 
     MbTheme(
         paletteId = paletteId,
-        typefaceId = typeface,
+        style = style,
         appearance = appearance,
     ) {
         val colors = LocalMbColors.current
@@ -117,8 +117,8 @@ fun ShowcaseApp() {
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(space.s2),
                 ) {
-                    MbTypefaceId.entries.forEach { tf ->
-                        SwitchPill(tf.family, typeface == tf) { typeface = tf }
+                    MbStyle.entries.forEach { st ->
+                        SwitchPill(st.nameAr, style == st) { style = st }
                     }
                     SwitchPill("فاتح", appearance == MbAppearance.Light) { appearance = MbAppearance.Light }
                     SwitchPill("داكن", appearance == MbAppearance.Dark) { appearance = MbAppearance.Dark }

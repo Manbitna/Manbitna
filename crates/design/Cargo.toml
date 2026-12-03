@@ -3,6 +3,6 @@ name = "design"
 version = "0.1.0"
 edition.workspace = true
 publish.workspace = true
-description = "Generated design tokens, palettes and typefaces (feature 009)."
+description = "Generated design tokens, palettes and styles (features 009 and 012)."
 
 [dependencies]

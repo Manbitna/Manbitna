@@ -1,44 +1,87 @@
-/* Content components (feature 009 T039, T051): list row #22, section header #23, status chip
-   #24, count badge #25, avatar #26, details list #30, data table #31. */
+/* Content components (feature 009 T039, T051; 012 FR-031): card, summary numbers, list row #22,
+   section header #23, status chip #24, count badge #25, avatar #26, details list #30, table #31. */
 
-/* ---- Status chip #24: shape + word, 1 px border and text in the status colour on the page ---- */
+/* ---- Card: the style's surface, corner and soft shadow ---- */
+.card {
+  padding: calc(var(--mb-space-4) * var(--mb-density, 1)) var(--mb-space-5);
+  background-color: var(--mb-surface);
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-card);
+  box-shadow: var(--mb-shadow-card);
+}
+
+/* ---- Summary numbers (content::stat_row): up to four, the figure in the heading face ---- */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  gap: var(--mb-space-3);
+}
+
+.stat {
+  display: grid;
+  gap: var(--mb-space-1);
+}
+
+.stat-value {
+  order: -1;
+  font-family: var(--mb-font-heading);
+  font-size: var(--mb-display-size);
+  line-height: var(--mb-display-line);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-label {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+  color: var(--mb-fg2);
+  font-size: var(--mb-small-size);
+  line-height: var(--mb-small-line);
+}
+
+.stat[data-kind] .stat-value {
+  color: color-mix(in srgb, var(--c) 80%, var(--mb-fg));
+}
+
+/* ---- Status chip #24: a tint of the status colour, its shape and its word ---- */
 .chip {
   --c: var(--mb-fg2);
   display: inline-flex;
   align-items: center;
   gap: var(--mb-space-1);
-  min-block-size: 24px;
-  padding-inline: var(--mb-space-2);
-  background-color: var(--mb-bg);
-  border: var(--mb-hair) solid var(--c);
+  min-block-size: 28px;
+  padding-inline: var(--mb-space-2) var(--mb-space-3);
+  background-color: color-mix(in srgb, var(--c) 14%, var(--mb-surface));
   border-radius: var(--mb-radius-pill);
-  color: var(--c);
-  font-size: var(--mb-caption-size);
-  line-height: var(--mb-caption-line);
-  font-weight: var(--mb-caption-weight);
+  color: color-mix(in srgb, var(--c) 80%, var(--mb-fg));
+  font-size: var(--mb-small-size);
+  line-height: var(--mb-small-line);
+  font-weight: var(--mb-body-strong-weight);
   white-space: nowrap;
 }
 
-.chip[data-kind="present"] {
+[data-kind="present"] {
   --c: var(--mb-present);
 }
 
-.chip[data-kind="absent"] {
+[data-kind="absent"] {
   --c: var(--mb-absent);
 }
 
-.chip[data-kind="late"] {
+[data-kind="late"] {
   --c: var(--mb-late);
 }
 
-.chip[data-kind="excused"] {
+[data-kind="excused"] {
   --c: var(--mb-excused);
 }
 
-/* Unmarked is a boundary colour (3.4:1), too light for text: the word stays secondary text and
-   only the border and the dashed circle carry the status colour. */
-.chip[data-kind="unmarked"] {
-  border-color: var(--mb-unmarked);
+/* Unmarked and neutral words stay secondary text on the sunken ground; only the dashed circle
+   carries the unmarked colour (a boundary colour, too light for text). */
+.chip[data-kind="unmarked"],
+.chip[data-kind="neutral"] {
+  background-color: var(--mb-sunken);
   color: var(--mb-fg2);
 }
 
@@ -46,13 +89,9 @@
   color: var(--mb-unmarked);
 }
 
-.chip[data-kind="neutral"] {
-  border-color: var(--mb-stone);
-}
-
 .chip-icon {
-  inline-size: 13px;
-  block-size: 13px;
+  inline-size: var(--mb-icon-sm);
+  block-size: var(--mb-icon-sm);
 }
 
 /* ---- Count badge #25 ---- */
@@ -86,12 +125,12 @@
   flex: none;
   inline-size: 40px;
   block-size: 40px;
-  background-color: var(--mb-surface);
-  color: var(--mb-fg2);
+  background-color: var(--mb-main-tint);
+  color: var(--mb-main-text);
   border-radius: var(--mb-radius-pill);
   font-size: var(--mb-body-size);
   line-height: 1.2;
-  font-weight: 500;
+  font-weight: var(--mb-body-strong-weight);
 }
 
 .avatar[data-size="32"] {
@@ -217,13 +256,13 @@
 
 a.row-main:active,
 .row-action:active {
-  background-color: var(--mb-surface);
+  background-color: var(--mb-sunken);
 }
 
 @media (hover: hover) {
   a.row-main:hover,
   .row-action:hover {
-    background-color: var(--mb-surface);
+    background-color: var(--mb-sunken);
   }
 }
 
@@ -277,9 +316,16 @@ a.row-main:active,
 .table-wrap {
   display: none;
   max-block-size: 28rem;
+}
+
+.table-wrap,
+.table-responsive-wrap,
+.table-list {
   overflow: auto;
+  background-color: var(--mb-surface);
   border: var(--mb-hair) solid var(--mb-line);
-  border-radius: var(--mb-radius-panel);
+  border-radius: var(--mb-radius-card);
+  box-shadow: var(--mb-shadow-card);
 }
 
 .table-wrap[data-full="true"] {
@@ -314,25 +360,30 @@ a.row-main:active,
   z-index: 1;
   padding-inline: var(--mb-space-3);
   min-block-size: var(--mb-target);
-  background-color: var(--mb-surface);
+  padding-block: var(--mb-space-2);
+  background-color: var(--mb-sunken);
   border-block-end: var(--mb-hair) solid var(--mb-line);
   color: var(--mb-fg2);
-  font-size: var(--mb-caption-size);
-  line-height: var(--mb-caption-line);
-  font-weight: var(--mb-caption-weight);
+  font-size: var(--mb-small-size);
+  line-height: var(--mb-small-line);
+  font-weight: var(--mb-body-strong-weight);
   text-align: start;
   white-space: nowrap;
 }
 
 .table td {
-  min-block-size: var(--mb-target);
-  padding-block: var(--mb-space-2);
+  /* A table cell's block size is its minimum: rows of 56 px hold a 44 px link target. */
+  block-size: 56px;
+  padding-block: var(--mb-space-1);
   padding-inline: var(--mb-space-3);
   border-block-end: var(--mb-hair) solid var(--mb-line);
   vertical-align: middle;
 }
 
 .cell-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--mb-target);
   font-weight: var(--mb-body-strong-weight);
 }
 
@@ -350,13 +401,6 @@ a.row-main:active,
   align-items: center;
   justify-content: flex-end;
   gap: var(--mb-space-2);
-}
-
-.table-responsive-wrap {
-  overflow: auto;
-  border: var(--mb-hair) solid var(--mb-line);
-  border-radius: var(--mb-radius-panel);
-  background-color: var(--mb-bg);
 }
 
 @media (max-width: 599px) {
@@ -453,7 +497,7 @@ th[aria-sort="descending"] .th-sort {
 
 @media (hover: hover) {
   .table tbody tr:hover td {
-    background-color: var(--mb-surface);
+    background-color: var(--mb-sunken);
   }
 }
 

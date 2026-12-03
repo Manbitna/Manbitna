@@ -11,6 +11,12 @@
 <span class="chip" data-kind="{{ kind }}">{% if kind == "present" %}<svg class="icon chip-icon" aria-hidden="true"><use href="#i-check"/></svg>{% else if kind == "absent" %}<svg class="icon chip-icon" aria-hidden="true"><use href="#i-x"/></svg>{% else if kind == "late" %}<svg class="icon chip-icon" aria-hidden="true"><use href="#i-clock"/></svg>{% else if kind == "excused" %}<svg class="icon chip-icon" aria-hidden="true"><use href="#i-circle-minus"/></svg>{% else if kind == "unmarked" %}<svg class="icon chip-icon" aria-hidden="true"><use href="#i-circle-dashed"/></svg>{% endif %}<span>{{ label }}</span></span>
 {% endmacro %}
 
+{# Summary numbers (012 FR-031): up to four ui::Stat above a list, each a card with its figure in
+   the heading face and its label under it. A stat with a mark `kind` takes the mark's colour. #}
+{% macro stat_row(items) %}
+<dl class="stats">{% for s in items %}<div class="card stat"{% if !s.kind.is_empty() %} data-kind="{{ s.kind }}"{% endif %}><dt class="stat-label">{{ s.label }}</dt><dd class="stat-value">{{ s.value }}</dd></div>{% endfor %}</dl>
+{% endmacro %}
+
 {# Count badge #25. `text` is the formatted count ("3", "99+"; see ui::badge_text); an empty
    `text` draws the 8 px dot that marks something new without a count. `label` is the spoken
    meaning, normally given to the parent instead (aria-label), so the badge is hidden from

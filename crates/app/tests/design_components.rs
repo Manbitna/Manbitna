@@ -54,12 +54,12 @@ async fn switches_apply_and_invalid_ones_answer_400() {
     for g in GROUPS {
         let (status, html) = get(
             on(),
-            &format!("/design/components/{g}?palette=layl&typeface=rubik&theme=dark"),
+            &format!("/design/components/{g}?palette=layl&style=waha&theme=dark"),
         )
         .await;
         assert_eq!(status, StatusCode::OK, "{g}");
         assert!(
-            html.contains(r#"data-palette="layl" data-typeface="rubik" data-theme="dark""#),
+            html.contains(r#"data-palette="layl" data-style="waha" data-theme="dark""#),
             "{g}"
         );
         let (bad, _) = get(on(), &format!("/design/components/{g}?palette=nope")).await;

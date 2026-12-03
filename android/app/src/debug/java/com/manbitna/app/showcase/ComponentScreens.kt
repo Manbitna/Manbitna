@@ -86,7 +86,6 @@ import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbPaletteId
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
-import com.manbitna.app.ui.theme.LocalMbTypefaceId
 import com.manbitna.app.ui.theme.MbAppearance
 import java.time.LocalDate
 
@@ -380,9 +379,7 @@ fun BrandingShowcase() {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
     val currentPalette = LocalMbPaletteId.current ?: "sidr"
-    val currentTypeface = LocalMbTypefaceId.current
     var palette by remember(currentPalette) { mutableStateOf(currentPalette) }
-    var typeface by remember(currentTypeface) { mutableStateOf(currentTypeface) }
 
     Column(
         modifier = Modifier
@@ -392,9 +389,7 @@ fun BrandingShowcase() {
     ) {
         MbBrandingPicker(
             selectedPaletteId = palette,
-            selectedTypeface = typeface,
             onSelectPalette = { palette = it },
-            onSelectTypeface = { typeface = it },
         )
     }
 }

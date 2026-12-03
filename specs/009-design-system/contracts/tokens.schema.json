@@ -30,14 +30,89 @@
     },
     "typeface": {
       "type": "object",
-      "required": ["id", "family", "weights", "web_file", "android_file"],
+      "required": ["id", "family", "files"],
       "additionalProperties": false,
       "properties": {
-        "id": { "enum": ["readex_pro", "rubik"] },
-        "family": { "type": "string" },
-        "weights": { "type": "array", "items": { "enum": [400, 500, 600, 700] }, "minItems": 4, "uniqueItems": true },
+        "id": { "type": "string", "pattern": "^[a-z][a-z_]{2,31}$" },
+        "family": { "type": "string", "minLength": 1 },
+        "files": { "type": "array", "items": { "$ref": "#/$defs/fontFile" }, "minItems": 1, "description": "One entry per font file (012 research R2): a variable file covers a weight range, a static file one weight." }
+      }
+    },
+    "fontFile": {
+      "type": "object",
+      "required": ["weight", "web_file", "android_file"],
+      "additionalProperties": false,
+      "properties": {
+        "weight": { "type": "string", "pattern": "^[1-9]00( [1-9]00)?$", "description": "CSS font-weight: one weight (\"400\") or a range (\"400 700\")." },
         "web_file": { "type": "string", "pattern": "^static/fonts/[a-z0-9-]+\\.woff2$" },
         "android_file": { "type": "string", "pattern": "^android/app/src/main/res/font/[a-z0-9_]+\\.ttf$" }
+      }
+    },
+    "styleNeutrals": {
+      "type": "object",
+      "required": ["bg", "surface", "raised", "sunken", "fg", "fg2", "stone", "line", "line_strong", "rail", "on_rail"],
+      "additionalProperties": false,
+      "properties": {
+        "bg": { "$ref": "#/$defs/hex" }, "surface": { "$ref": "#/$defs/hex" }, "raised": { "$ref": "#/$defs/hex" },
+        "sunken": { "$ref": "#/$defs/hex" }, "fg": { "$ref": "#/$defs/hex" }, "fg2": { "$ref": "#/$defs/hex" },
+        "stone": { "$ref": "#/$defs/hex" }, "line": { "$ref": "#/$defs/hex" }, "line_strong": { "$ref": "#/$defs/hex" },
+        "rail": { "$ref": "#/$defs/hex" }, "on_rail": { "$ref": "#/$defs/hex" }
+      }
+    },
+    "shadow": {
+      "type": "object",
+      "required": ["css", "elevation_dp"],
+      "additionalProperties": false,
+      "properties": {
+        "css": { "type": "string", "minLength": 1, "description": "CSS box-shadow value." },
+        "elevation_dp": { "type": "integer", "minimum": 0, "maximum": 24, "description": "Compose elevation equivalent." }
+      }
+    },
+    "style": {
+      "type": "object",
+      "required": ["id", "name_ar", "name_en", "status", "neutrals", "radius", "shadow", "density", "fonts", "lattice_opacity"],
+      "additionalProperties": false,
+      "description": "A school style (feature 012 research R1, data-model.md Style).",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z]{3,12}$" },
+        "name_ar": { "type": "string", "minLength": 1 },
+        "name_en": { "type": "string", "minLength": 1 },
+        "status": { "enum": ["offered", "preview"], "description": "Only offered styles are selectable; preview styles are generated but never offered." },
+        "neutrals": {
+          "type": "object",
+          "required": ["light", "dark"],
+          "additionalProperties": false,
+          "properties": { "light": { "$ref": "#/$defs/styleNeutrals" }, "dark": { "$ref": "#/$defs/styleNeutrals" } }
+        },
+        "radius": {
+          "type": "object",
+          "required": ["control", "card", "panel", "sheet", "pill"],
+          "additionalProperties": false,
+          "properties": {
+            "control": { "type": "integer", "minimum": 0 }, "card": { "type": "integer", "minimum": 0 },
+            "panel": { "type": "integer", "minimum": 0 }, "sheet": { "type": "integer", "minimum": 0 },
+            "pill": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "shadow": {
+          "type": "object",
+          "required": ["card", "raised"],
+          "additionalProperties": false,
+          "properties": { "card": { "$ref": "#/$defs/shadow" }, "raised": { "$ref": "#/$defs/shadow" } }
+        },
+        "density": { "enum": ["comfortable", "compact"] },
+        "fonts": {
+          "type": "object",
+          "required": ["heading", "ui"],
+          "additionalProperties": false,
+          "properties": { "heading": { "type": "string" }, "ui": { "type": "string" } }
+        },
+        "lattice_opacity": {
+          "type": "object",
+          "required": ["light", "dark"],
+          "additionalProperties": false,
+          "properties": { "light": { "type": "number", "minimum": 0, "maximum": 1 }, "dark": { "type": "number", "minimum": 0, "maximum": 1 } }
+        }
       }
     },
     "pair": {
@@ -71,13 +146,14 @@
     {
       "title": "catalog.json",
       "type": "object",
-      "required": ["version", "palettes", "typefaces", "default_typeface"],
+      "required": ["version", "palettes", "styles", "default_style", "typefaces"],
       "additionalProperties": false,
       "properties": {
         "version": { "type": "integer", "minimum": 1 },
         "palettes": { "type": "array", "items": { "$ref": "#/$defs/palette" }, "minItems": 1 },
-        "typefaces": { "type": "array", "items": { "$ref": "#/$defs/typeface" }, "minItems": 1 },
-        "default_typeface": { "enum": ["readex_pro", "rubik"], "description": "Manbitna's own screens (spec FR-011). readex_pro until the founder decides." }
+        "styles": { "type": "array", "items": { "$ref": "#/$defs/style" }, "minItems": 1 },
+        "default_style": { "type": "string", "pattern": "^[a-z]{3,12}$", "description": "The style every school renders until a school can choose (012 research R14)." },
+        "typefaces": { "type": "array", "items": { "$ref": "#/$defs/typeface" }, "minItems": 1 }
       }
     },
     {

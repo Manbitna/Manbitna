@@ -10,6 +10,8 @@
    mark: "" | present | absent | late | excused; legend: the accessible name of the group, for
    example "أمين بن علي، الحضور: غائب"; words: ui::AttendanceWords; disabled: the register is
    submitted and outside its correction window. #}
+{% import "components/content.html" as content %}
+
 {% macro attendance(student_id, name, mark, legend, words, disabled=false) %}
 <fieldset class="att"{% if disabled %} disabled{% endif %}>
   <legend class="visually-hidden">{{ legend }}</legend>
@@ -35,4 +37,32 @@
    and `undo` its action label. A plain button: the lead switches it to the shared button macro. #}
 {% macro attendance_rest(label, done, undo) %}
 <button type="button" class="btn att-rest" data-variant="secondary" data-attendance-rest data-done="{{ done }}" data-undo="{{ undo }}">{{ label }}</button>
+{% endmacro %}
+
+{# Register row (012 FR-029, research R8): one pupil of the teacher's register with the four marks
+   always visible, each a labelled segment with its icon. It keeps the offline register's contract:
+   radios `mark_<student_id>`, `data-student-row` and `data-student-id` (static/js/register.js).
+   mark: "" | present | absent | late | excused; meta: an optional second line (an ID, a note);
+   words: ui::AttendanceWords. #}
+{% macro register_row(student_id, name, mark, words, meta="") %}
+<div class="att-reg-row" data-student-row data-student-id="{{ student_id }}">
+  <span class="att-reg-name"><strong>{{ name }}</strong>{% if !meta.is_empty() %}<small>{{ meta }}</small>{% endif %}</span>
+  <div class="att-reg-controls" role="radiogroup" aria-label="{{ name }}">
+    <label class="att-reg-radio" data-status="present"><input type="radio" name="mark_{{ student_id }}" value="present"{% if mark == "present" %} checked{% endif %}><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg><span>{{ words.present }}</span></label>
+    <label class="att-reg-radio" data-status="absent"><input type="radio" name="mark_{{ student_id }}" value="absent"{% if mark == "absent" %} checked{% endif %}><svg class="icon icon-sm" aria-hidden="true"><use href="#i-x"/></svg><span>{{ words.absent }}</span></label>
+    <label class="att-reg-radio" data-status="late"><input type="radio" name="mark_{{ student_id }}" value="late"{% if mark == "late" %} checked{% endif %}><svg class="icon icon-sm" aria-hidden="true"><use href="#i-clock"/></svg><span>{{ words.late }}</span></label>
+    <label class="att-reg-radio" data-status="excused"><input type="radio" name="mark_{{ student_id }}" value="excused"{% if mark == "excused" %} checked{% endif %}><svg class="icon icon-sm" aria-hidden="true"><use href="#i-circle-minus"/></svg><span>{{ words.excused }}</span></label>
+  </div>
+</div>
+{% endmacro %}
+
+{# Register progress (012 FR-028): `marked` (the count, "18") and `of_total` ("من 26 تلميذًا") side
+   by side, `rest` ("8 لم يُسجَّلوا") at the end, one cell per pupil coloured by its mark (`cells`, a
+   list of mark strings, "" for unmarked) and a chip per state (`counts`, ui::Stat with a `kind`). #}
+{% macro progress(marked, of_total, rest, cells, counts) %}
+<div class="card att-prog">
+  <p class="att-prog-top"><b>{{ marked }}</b><span>{{ of_total }}</span>{% if !rest.is_empty() %}<span class="att-prog-rest">{{ rest }}</span>{% endif %}</p>
+  <span class="att-cells" aria-hidden="true">{% for c in cells %}<i{% if !c.is_empty() %} data-kind="{{ c }}"{% endif %}></i>{% endfor %}</span>
+  <span class="att-prog-leg">{% for c in counts %}{% call content::status(c.kind, "{} {}"|format(c.value, c.label)) %}{% endcall %}{% endfor %}</span>
+</div>
 {% endmacro %}

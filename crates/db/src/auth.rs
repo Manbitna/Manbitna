@@ -127,6 +127,8 @@ pub struct InvitationPreview {
     pub school_name_ar: String,
     pub school_name_latin: Option<String>,
     pub palette_id: String,
+    /// The retired 009 typeface choice: an opaque stored string, returned to installed apps and
+    /// otherwise ignored (012 research R13).
     pub typeface: String,
     pub default_language: String,
     pub digit_system: String,

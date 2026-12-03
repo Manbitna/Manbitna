@@ -188,7 +188,9 @@ async fn design_pages_get_the_csp_and_their_inline_blocks_carry_its_nonce() {
     let csp = header_of(&res, "content-security-policy");
     let i = csp.find("'nonce-").unwrap() + 7;
     let nonce = &csp[i..i + csp[i..].find('\'').unwrap()];
-    assert!(html.contains(&format!(r#"<style nonce="{nonce}">"#)), "inline style");
+    // The base layout has no inline style since 012 (the @font-face rules live in tokens.css); any
+    // inline style a page adds must carry the nonce.
+    assert_eq!(html.matches("<style").count(), html.matches(&format!(r#"<style nonce="{nonce}">"#)).count(), "inline style");
     assert!(
         html.contains(&format!(r#"<script type="speculationrules" nonce="{nonce}">"#)),
         "speculation rules"

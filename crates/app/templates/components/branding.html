@@ -1,5 +1,6 @@
 {# Branding picker (feature 009 T040, web half): #15. A form with a palette grid (radio tiles
-   showing the mark in the palette's colours), a typeface segmented control and a live preview
+   showing the mark in the palette's colours), a style segmented control (only once a second
+   style is offered, 012 research R14) and a live preview
    (school header, a primary button, a notice line). Only palettes the server passes are shown:
    the offered ones plus the school's current one (`ui_forms::BrandingPicker::new`).
    Without JavaScript the preview shows the current look and a submit saves the choice;
@@ -25,14 +26,16 @@
       {%- endfor %}
     </div>
   </fieldset>
+  {%- if b.styles.len() > 1 %}
   <fieldset class="seg brand-faces" role="radiogroup">
-    <legend class="field-label">{{ b.text.typeface_legend }}</legend>
+    <legend class="field-label">{{ b.text.style_legend }}</legend>
     <span class="seg-track">
-      {%- for t in b.typefaces %}
-      <label class="seg-item"><input class="seg-input" type="radio" name="typeface" value="{{ t.value }}"{% if t.value == b.current_typeface %} checked{% endif %} data-family="{{ t.label }}"><span class="seg-text">{{ t.label }}</span></label>
+      {%- for t in b.styles %}
+      <label class="seg-item"><input class="seg-input" type="radio" name="style" value="{{ t.value }}"{% if t.value == b.current_style %} checked{% endif %}><span class="seg-text">{{ t.label }}</span></label>
       {%- endfor %}
     </span>
   </fieldset>
+  {%- endif %}
   <div class="brand-preview" role="group" aria-label="{{ b.text.preview_label }}" data-preview>
     <h2 class="field-label">{{ b.text.preview_label }}</h2>
     <div class="pv-head">

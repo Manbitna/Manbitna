@@ -51,7 +51,7 @@ import com.manbitna.app.ui.theme.MbTokens
 
 /**
  * School settings and branding screen (feature 001 T058; US2, FR-003, FR-004, FR-025).
- * Offers only catalog palettes and typefaces; uses Android Photo Picker for logo upload (no storage permission).
+ * Offers only catalog palettes (the typeface is no longer a choice, 012 research R13); uses Android Photo Picker for logo upload (no storage permission).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -68,7 +68,6 @@ fun SchoolSettingsScreen(
     var nameAr by remember(settings) { mutableStateOf(settings?.nameAr.orEmpty()) }
     var nameLatin by remember(settings) { mutableStateOf(settings?.nameLatin.orEmpty()) }
     var paletteId by remember(settings) { mutableStateOf(settings?.palette?.id.orEmpty()) }
-    var typeface by remember(settings) { mutableStateOf(settings?.typeface ?: "readex_pro") }
     var timezone by remember(settings) { mutableStateOf(settings?.timezone.orEmpty()) }
     var currency by remember(settings) { mutableStateOf(settings?.currency.orEmpty()) }
     var digitSystem by remember(settings) { mutableStateOf(settings?.digitSystem ?: "latn") }
@@ -168,23 +167,6 @@ fun SchoolSettingsScreen(
                                     Box(modifier = Modifier.size(14.dp).clip(CircleShape).background(swatch))
                                 },
                                 label = { Text(p.nameAr) },
-                            )
-                        }
-                    }
-
-                    Text(stringResource(R.string.setting_typeface), style = MaterialTheme.typography.labelLarge)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(MbTokens.Space.s2)) {
-                        state.selectableTypefaces.forEach { tf ->
-                            FilterChip(
-                                selected = typeface == tf,
-                                onClick = { typeface = tf },
-                                label = {
-                                    Text(
-                                        stringResource(
-                                            if (tf == "rubik") R.string.typeface_rubik else R.string.typeface_readex_pro,
-                                        ),
-                                    )
-                                },
                             )
                         }
                     }
@@ -333,7 +315,6 @@ fun SchoolSettingsScreen(
                             nameAr = nameAr.trim(),
                             nameLatin = nameLatin.trim().ifBlank { null },
                             paletteId = paletteId.ifBlank { null },
-                            typeface = typeface,
                             timezone = timezone.trim(),
                             currency = currency.trim(),
                             weekendDays = weekendDays.sorted(),

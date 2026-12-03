@@ -15,8 +15,9 @@ pub struct Layout {
     pub title: String,
     /// Palette id from the catalog. `None` outside a school (ink).
     pub palette: Option<&'static str>,
-    /// Typeface id (`readex_pro` or `rubik`).
-    pub typeface: &'static str,
+    /// Style id (`data-style`): always [`design::DEFAULT_STYLE`] until a school can choose (012
+    /// research R14).
+    pub style: &'static str,
     /// `light` or `dark`. `None` follows the device.
     pub theme: Option<&'static str>,
     /// Per-request CSP nonce for the inline `<style>` and speculation rules `<script>`.
@@ -33,14 +34,14 @@ pub struct Layout {
 }
 
 impl Layout {
-    /// Arabic, right-to-left, Readex Pro, outside a school, following the device.
+    /// Arabic, right-to-left, the default style, outside a school, following the device.
     pub fn arabic(title: impl Into<String>, nonce: String, skip_label: impl Into<String>) -> Self {
         Layout {
             lang: "ar",
             dir: "rtl",
             title: title.into(),
             palette: None,
-            typeface: design::DEFAULT_TYPEFACE.id(),
+            style: design::DEFAULT_STYLE.id(),
             theme: None,
             nonce,
             skip_label: skip_label.into(),
@@ -62,11 +63,9 @@ impl Layout {
         SPRITE
     }
 
-    /// URL of the current typeface's web font (preloaded; the other one is never fetched).
-    pub fn font_url(&self) -> &'static str {
-        match design::Typeface::from_id(self.typeface) {
-            Some(design::Typeface::Rubik) => "/fonts/rubik.woff2",
-            _ => "/fonts/readex-pro.woff2",
-        }
+    /// URL of the one font file the page preloads: the style's UI face at its regular weight
+    /// (012 research R2). The heading face and other weights load on use (`font-display: swap`).
+    pub fn preload_font(&self) -> &'static str {
+        design::Style::from_id(self.style).unwrap_or(design::DEFAULT_STYLE).preload()
     }
 }

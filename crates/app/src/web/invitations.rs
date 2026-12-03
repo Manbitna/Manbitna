@@ -77,7 +77,7 @@ async fn landing(
     let role_name = Role::parse(&preview.role).map_or_else(String::new, |r| tr.t(r.message_key()));
     let person = display_name(preview.person_name_ar.as_deref(), preview.person_name_latin.as_deref());
     let page = InvitationPage {
-        layout: layout_for_school(&preview.palette_id, &preview.typeface, tr, tr.t("invitation-title")),
+        layout: layout_for_school(&preview.palette_id, tr, tr.t("invitation-title")),
         tr,
         intro: tr.t_args(
             "invitation-intro",

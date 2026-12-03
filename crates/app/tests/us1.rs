@@ -471,7 +471,7 @@ async fn homes_follow_the_role_and_the_grants() {
     let nour = site.cookie_for(ids::MEMBERSHIP_NOUR_YUSUF).await;
     let r = site.get("/s/nour/teacher/", &nour).await;
     assert_eq!(r.status, StatusCode::OK);
-    assert!(r.body.contains(r#"lang="fr""#) && r.body.contains(r#"data-palette="nour""#) && r.body.contains(r#"data-typeface="rubik""#));
+    assert!(r.body.contains(r#"lang="fr""#) && r.body.contains(r#"data-palette="nour""#) && r.body.contains(r#"data-style="waha""#));
     // The guardian home (US3, T060): the child chooser lists Amina's daughter and no one else.
     let guardian = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN).await;
     let chooser = site.get("/s/sidr/guardian/", &guardian).await;

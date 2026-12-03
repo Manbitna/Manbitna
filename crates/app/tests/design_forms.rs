@@ -42,10 +42,10 @@ async fn every_page_renders_arabic_rtl_and_takes_the_switches() {
         assert_eq!(status, StatusCode::OK, "{page}");
         assert!(html.contains(r#"lang="ar" dir="rtl""#), "{page}");
         assert!(!html.contains("data-palette="), "{page}: ink outside a school");
-        let (status, html) = get(&format!("{page}?palette=nour&typeface=rubik&theme=dark")).await;
+        let (status, html) = get(&format!("{page}?palette=nour&style=waha&theme=dark")).await;
         assert_eq!(status, StatusCode::OK, "{page}");
         assert!(
-            html.contains(r#"data-palette="nour" data-typeface="rubik" data-theme="dark""#),
+            html.contains(r#"data-palette="nour" data-style="waha" data-theme="dark""#),
             "{page}"
         );
         let (status, _) = get(&format!("{page}?palette=nope")).await;
@@ -174,12 +174,13 @@ async fn marks_keep_one_geometry_and_go_mono_below_24px() {
 
 #[tokio::test]
 async fn branding_picker_offers_the_catalog_and_marks_the_current_one() {
-    let (_, html) = get("/design/components/branding?palette=nour&typeface=rubik").await;
+    let (_, html) = get("/design/components/branding?palette=nour&style=waha").await;
     for id in ["sidr", "nour", "zaytoun", "rumman", "bahr", "layl", "teen", "khuzama"] {
         assert!(html.contains(&format!(r#"name="palette" value="{id}""#)), "{id}");
     }
     assert!(html.contains(r#"value="nour" checked"#));
-    assert!(html.contains(r#"value="rubik" checked"#));
+    // One offered style (Waha): no style choice yet (012 research R14).
+    assert!(!html.contains(r#"type="radio" name="style""#));
     // No free colour or font entry.
     assert!(!html.contains(r#"type="color""#));
     assert!(!html.contains(r#"type="file""#));

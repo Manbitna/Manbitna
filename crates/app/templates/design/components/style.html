@@ -1,0 +1,76 @@
+{% extends "layouts/base.html" %}
+{% import "components/navigation.html" as nav %}
+{% import "components/content.html" as c %}
+{% import "components/attendance.html" as att %}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as ui %}
+{% block head %}<link rel="stylesheet" href="/css/design.css">{% endblock %}
+{% block content %}
+{# The style reference /design/style (feature 012 T017): the foundation of the school's style
+   composed as on a screen, for review against design/mockups/012-redesign/direction-a.html. Sample
+   Arabic text is developer copy (see _chrome.html); the macros take every string as a parameter.
+   It lives in design/components/ because askama resolves imports relative to the template first,
+   and design/components/inputs.html would shadow components/inputs.html from design/. #}
+{% include "design/_chrome.html" %}
+<div class="ref-page style-ref">
+  <section id="band" data-demo="band">
+    {{ nav::header_band("صباح الخير، أستاذ أمين", "الأحد 14 ديسمبر · مدرسة النور الأهلية", actions) }}
+  </section>
+
+  <section id="stats" data-demo="stats">
+    <h2 class="t-heading">أرقام الملخّص</h2>
+    {{ c::stat_row(stats) }}
+  </section>
+
+  <section id="table" data-demo="table">
+    <h2 class="t-heading">جدول التلاميذ</h2>
+    {{ c::table("التلاميذ", columns, rows, "لا تلاميذ") }}
+  </section>
+
+  <section id="form" data-demo="form">
+    <h2 class="t-heading">نموذج بأقسام</h2>
+    {% call inputs::section("بيانات التلميذ", 2) %}
+      {{ inputs::field("first", "الاسم", "text", "أمين") }}
+      {{ inputs::field("last", "اللقب", "text", "بن علي") }}
+      {{ inputs::field("birth", "تاريخ الميلاد", "text", "", "يوم / شهر / سنة") }}
+      {{ inputs::select("group", "الفوج", groups) }}
+    {% endcall %}
+    {% call inputs::section("وليّ الأمر") %}
+      {{ inputs::field("phone", "رقم الهاتف", "ltr", "+213 555 01 02 03", "", "", true, false, false, "", "tel", "tel") }}
+      {{ inputs::field("guardian", "اسم وليّ الأمر", "text", "علي بن علي") }}
+    {% endcall %}
+  </section>
+
+  <section id="register" data-demo="register">
+    <h2 class="t-heading">سجلّ الحضور</h2>
+    {{ att::progress("18", "من 26 تلميذًا", "8 لم يُسجَّلوا", cells, counts) }}
+    <div class="card att-reg-list">
+      {% for p in register %}{{ att::register_row(p.0, p.1, p.2, words, p.3) }}{% endfor %}
+    </div>
+  </section>
+
+  <section id="buttons" data-demo="buttons">
+    <h2 class="t-heading">الأزرار</h2>
+    <div class="cluster">
+      {{ ui::button("إرسال السجلّ", "primary", "button", "check") }}
+      {{ ui::button("الباقون حاضرون", "secondary") }}
+      {{ ui::button("إضافة تلميذ", "tinted", "button", "plus") }}
+      {{ ui::button("عرض الكل", "quiet") }}
+      {{ ui::button("حذف", "danger") }}
+      {{ ui::button("غير متاح", "primary", "button", "", "default", false, true) }}
+    </div>
+  </section>
+
+  <section id="chips" data-demo="chips">
+    <h2 class="t-heading">وسوم الحالة</h2>
+    <div class="cluster">
+      {{ c::status("present", "حاضر") }}
+      {{ c::status("absent", "غائب") }}
+      {{ c::status("late", "متأخر") }}
+      {{ c::status("excused", "بعذر") }}
+      {{ c::status("unmarked", "لم يُسجَّل") }}
+      {{ c::status("neutral", "مسودة") }}
+    </div>
+  </section>
+</div>
+{% endblock %}

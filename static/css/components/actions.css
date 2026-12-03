@@ -1,5 +1,6 @@
-/* Actions group (feature 009 T035, T045): #1 button, #2 icon button, #3 link. The bundle wraps
-   this file in @layer components. Colours come from --mb-* only. A wrapper with
+/* Actions group (feature 009 T035, T045; 012 FR-032): #1 button, #2 icon button, #3 link. The
+   bundle wraps this file in @layer components. Colours come from --mb-* only. Primary is filled in
+   the school colour; secondary is outlined; tinted sits on the main tint. A wrapper with
    data-force="pressed | hover | focus" shows that state statically (the /design reference). */
 
 .btn {
@@ -34,11 +35,18 @@
     color var(--mb-dur-fast) var(--mb-ease);
 }
 
+/* Outlined: the card surface with the strong line, which darkens on hover and press. */
 .btn[data-variant="secondary"] {
-  --btn-bg: var(--mb-bg);
+  --btn-bg: var(--mb-surface);
   --btn-fg: var(--mb-fg);
-  --btn-bd: var(--mb-fg);
-  --btn-bg-on: var(--mb-surface);
+  --btn-bd: var(--mb-line-strong);
+  --btn-bg-on: var(--mb-sunken);
+}
+
+.btn[data-variant="tinted"] {
+  --btn-bg: var(--mb-main-tint);
+  --btn-fg: var(--mb-main-text);
+  --btn-bg-on: color-mix(in srgb, var(--mb-main-tint) 88%, var(--mb-main));
 }
 
 .btn[data-variant="quiet"] {
@@ -50,10 +58,10 @@
 }
 
 .btn[data-variant="danger"] {
-  --btn-bg: var(--mb-bg);
+  --btn-bg: var(--mb-surface);
   --btn-fg: var(--mb-absent);
   --btn-bd: var(--mb-absent);
-  --btn-bg-on: var(--mb-surface);
+  --btn-bg-on: var(--mb-sunken);
 }
 
 /* The confirm button of a destructive dialog (#35). */
@@ -120,10 +128,10 @@
   outline-offset: 2px;
 }
 
-/* Disabled: surface fill, stone text. aria-disabled keeps the button discoverable. */
+/* Disabled: sunken fill, stone text. aria-disabled keeps the button discoverable. */
 .btn:disabled,
 .btn[aria-disabled="true"] {
-  --btn-bg: var(--mb-surface);
+  --btn-bg: var(--mb-sunken);
   --btn-fg: var(--mb-stone);
   --btn-bd: transparent;
   cursor: not-allowed;
@@ -151,7 +159,7 @@
   }
 }
 
-/* Icon button: a 44 px square, a circle when pressed. */
+/* Icon button: a 44 px square with rounded corners. */
 .icon-btn {
   position: relative;
   display: inline-grid;
@@ -163,7 +171,7 @@
   background-color: transparent;
   color: var(--mb-fg);
   border: 0;
-  border-radius: var(--mb-radius-pill);
+  border-radius: var(--mb-radius-control);
   text-decoration: none;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -176,7 +184,7 @@
 
 .icon-btn:active:not(:disabled),
 [data-force~="pressed"] .icon-btn {
-  background-color: var(--mb-surface);
+  background-color: var(--mb-sunken);
 }
 
 .icon-btn[data-variant="on_main"]:active:not(:disabled),

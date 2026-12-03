@@ -67,7 +67,6 @@ import com.manbitna.app.inbox.refreshInboxPush
 import com.manbitna.app.ui.theme.MbAppearance
 import com.manbitna.app.ui.theme.MbTheme
 import com.manbitna.app.ui.theme.MbTokens
-import com.manbitna.app.ui.theme.MbTypefaceId
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -85,7 +84,7 @@ private sealed interface ActiveScreen {
  * Single-activity Compose entry point for Manbitna Android (feature 001; research R11).
  *
  * Handles invitation App Links (`https://manbitna.com/i/{token}`), applies the active school's
- * palette and typeface from the 009 catalog (or ink outside any school), and switches contexts
+ * palette from the 009 catalog and the default style (012) (or ink outside any school), and switches contexts
  * explicitly across roles and schools.
  */
 class MainActivity : AppCompatActivity() {
@@ -199,13 +198,10 @@ private fun ManbitnaAppRoot(
         }
         previousToken = token
     }
-    val typefaceId = MbTypefaceId.entries.firstOrNull { it.id == activeContext?.school?.typeface }
-        ?: MbTokens.defaultTypeface
     val layoutDirection = if (appState.effectiveLanguage == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr
 
     MbTheme(
         paletteId = activeContext?.school?.palette?.id,
-        typefaceId = typefaceId,
         appearance = MbAppearance.fromApi(appState.appearance),
         layoutDirection = layoutDirection,
     ) {

@@ -3,7 +3,7 @@
 //!
 //! Same rules as [`crate::design`]: developer reference, never served in production, so the
 //! Arabic sample text in the templates is deliberate and outside the translation layer.
-//! The query switches `palette`, `typeface` and `theme` apply to every page; no palette means
+//! The query switches `palette`, `style` and `theme` apply to every page; no palette means
 //! outside a school (ink).
 
 use std::collections::HashMap;
@@ -109,7 +109,7 @@ fn cfg_second() -> DateCfg {
 fn branding_text() -> BrandingText {
     BrandingText {
         palette_legend: "اللوحة اللونية".into(),
-        typeface_legend: "الخط".into(),
+        style_legend: "النمط".into(),
         preview_label: "معاينة".into(),
         school_name: "مدرسة الفجر".into(),
         school_role: "المدير · أمين بن علي".into(),
@@ -256,14 +256,14 @@ async fn branding(State(c): State<Config>, Query(q): Q) -> Response {
                 "/design/components/branding",
                 &PALETTES,
                 s.palette,
-                s.typeface,
+                s.style,
                 branding_text(),
             );
             let mut fresh = BrandingPicker::new(
                 "/design/components/branding",
                 &PALETTES,
                 None,
-                design::DEFAULT_TYPEFACE,
+                design::DEFAULT_STYLE,
                 branding_text(),
             );
             // The reference saves through the query switches instead of a POST.

@@ -293,9 +293,6 @@
     <string name="setting_logo_hint">PNG, SVG ou WebP, 512 Ko au maximum.</string>
     <string name="setting_palette">Palette de couleurs</string>
     <string name="setting_palette_hint">Choisissez uniquement parmi les palettes proposées.</string>
-    <string name="setting_typeface">Police</string>
-    <string name="typeface_readex_pro">Readex Pro</string>
-    <string name="typeface_rubik">Rubik</string>
     <string name="setting_contact_phone">Téléphone de l\'école</string>
     <string name="setting_contact_email">E-mail de l\'école</string>
     <string name="setting_contact_address">Adresse de l\'école</string>
@@ -390,7 +387,6 @@
     <string name="validation_reason_required">Indiquez le motif.</string>
     <string name="validation_code_format">Saisissez le code à six chiffres.</string>
     <string name="validation_palette_not_offered">Cette palette n\'est pas disponible. Choisissez une palette de la liste.</string>
-    <string name="validation_typeface_not_offered">Cette police n\'est pas disponible. Choisissez Readex Pro ou Rubik.</string>
     <string name="validation_language_not_enabled">La langue par défaut doit faire partie des langues disponibles.</string>
     <string name="validation_date_invalid">Saisissez une date valide.</string>
     <string name="validation_support_max_days">La durée de l\'accès ne peut pas dépasser sept jours.</string>

@@ -293,9 +293,6 @@
     <string name="setting_logo_hint">PNG, SVG or WebP, up to 512 KB.</string>
     <string name="setting_palette">Colour palette</string>
     <string name="setting_palette_hint">Choose only from the palettes shown.</string>
-    <string name="setting_typeface">Typeface</string>
-    <string name="typeface_readex_pro">Readex Pro</string>
-    <string name="typeface_rubik">Rubik</string>
     <string name="setting_contact_phone">School phone</string>
     <string name="setting_contact_email">School email</string>
     <string name="setting_contact_address">School address</string>
@@ -390,7 +387,6 @@
     <string name="validation_reason_required">Write the reason.</string>
     <string name="validation_code_format">Enter the six-digit code.</string>
     <string name="validation_palette_not_offered">This palette is not available. Choose a palette from the list.</string>
-    <string name="validation_typeface_not_offered">This typeface is not available. Choose Readex Pro or Rubik.</string>
     <string name="validation_language_not_enabled">The default language must be one of the available languages.</string>
     <string name="validation_date_invalid">Enter a valid date.</string>
     <string name="validation_support_max_days">Access cannot last longer than seven days.</string>

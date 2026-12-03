@@ -33,10 +33,6 @@ data class SettingsUiState(
             val current = settings?.palette ?: return offered
             return if (offered.any { it.id == current.id }) offered else listOf(current) + offered
         }
-
-    /** Catalog typefaces only (`readex_pro`, `rubik`). */
-    val selectableTypefaces: List<String>
-        get() = catalog?.typefaces.orEmpty()
 }
 
 /**

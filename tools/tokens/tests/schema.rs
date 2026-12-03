@@ -44,13 +44,36 @@ fn malformed_hex_is_rejected() {
 }
 
 #[test]
-fn unknown_typeface_id_is_rejected() {
+fn malformed_typefaces_and_styles_are_rejected() {
+    // A typeface needs at least one file, each with a CSS weight and repository paths.
     let mut c = catalog();
-    c["typefaces"][0]["id"] = json!("comic_sans");
-    assert!(errors(Kind::Catalog, &c).contains("/typefaces/0/id"));
+    c["typefaces"][0]["files"] = json!([]);
+    assert!(errors(Kind::Catalog, &c).contains("/typefaces/0/files"));
+    for bad in ["bold", "450", "400-700", "400 700 900"] {
+        let mut c = catalog();
+        c["typefaces"][1]["files"][0]["weight"] = json!(bad);
+        assert!(errors(Kind::Catalog, &c).contains("/typefaces/1/files/0/weight"), "{bad}");
+    }
     let mut c = catalog();
-    c["default_typeface"] = json!("comic_sans");
-    assert!(errors(Kind::Catalog, &c).contains("/default_typeface"));
+    c["typefaces"][1]["files"][0]["web_file"] = json!("fonts/plex.ttf");
+    assert!(errors(Kind::Catalog, &c).contains("/typefaces/1/files/0/web_file"));
+    // The 009 shape is gone.
+    let mut c = catalog();
+    c["default_typeface"] = json!("readex_pro");
+    assert!(errors(Kind::Catalog, &c).contains("default_typeface"));
+    // Styles: status, every neutral, lattice opacity within 0..1.
+    let mut c = catalog();
+    c["styles"][0]["status"] = json!("retired");
+    assert!(errors(Kind::Catalog, &c).contains("/styles/0/status"));
+    let mut c = catalog();
+    c["styles"][0]["neutrals"]["dark"].as_object_mut().unwrap().remove("sunken");
+    assert!(errors(Kind::Catalog, &c).contains("/styles/0/neutrals/dark"));
+    let mut c = catalog();
+    c["styles"][1]["lattice_opacity"]["light"] = json!(1.5);
+    assert!(errors(Kind::Catalog, &c).contains("/styles/1/lattice_opacity/light"));
+    let mut c = catalog();
+    c.as_object_mut().unwrap().remove("default_style");
+    assert!(validate(Kind::Catalog, &c).is_err());
 }
 
 #[test]
