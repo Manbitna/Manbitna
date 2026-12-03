@@ -134,6 +134,7 @@ struct Progress {
     cells: Vec<String>,
     counts: Vec<crate::ui::Stat>,
     unmarked: usize,
+    unmarked_text: String,
     marked_count: usize,
     foot_info: String,
 }
@@ -181,6 +182,7 @@ fn progress(roster: &[PupilRow], words: &crate::ui::AttendanceWords, fmt: &Schoo
         cells,
         counts: kinds.iter().map(|k| crate::ui::Stat { kind: (*k).into(), label: word(k), value: n(count(k)) }).collect(),
         unmarked: rest,
+        unmarked_text: n(rest),
         marked_count: marked,
         foot_info: tr.t_args("register-progress-marked", &i18n::Args::new().str("marked", n(marked)).str("total", n(total))),
     }

@@ -65,7 +65,7 @@
     <div data-testid="roster-rows">
       {% if progress.unmarked > 0 %}
       <div class="reg-sec">
-        <h2 class="reg-sec-title">{{ unmarked_title }} <span class="count">{{ progress.unmarked }}</span></h2>
+        <h2 class="reg-sec-title">{{ unmarked_title }} <span class="count">{{ progress.unmarked_text }}</span></h2>
         <button class="btn" data-variant="tinted" type="submit" formaction="{{ mark_remaining_url }}" data-mark-remaining data-testid="btn-mark-remaining"><svg class="icon icon-md" aria-hidden="true"><use href="#i-circle-check"/></svg><span class="btn-label">{{ tr.t("register-mark-remaining") }}</span></button>
         <button class="btn" data-variant="secondary" type="button" data-undo-remaining hidden>{{ tr.t("register-undo") }}</button>
       </div>

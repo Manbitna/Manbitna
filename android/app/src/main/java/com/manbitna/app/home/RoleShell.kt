@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -107,7 +108,12 @@ fun RoleShell(
     }
 
     val zone = remember(context.settings.timezone) { runCatching { ZoneId.of(context.settings.timezone) }.getOrDefault(ZoneId.systemDefault()) }
-    val today = remember(zone) { LocalDate.now(zone) }
+    // Re-read on every resume: an app left open overnight must move to the new day.
+    var today by remember(zone) { mutableStateOf(LocalDate.now(zone)) }
+    LifecycleResumeEffect(zone) {
+        today = LocalDate.now(zone)
+        onPauseOrDispose { }
+    }
     val androidContext = LocalContext.current.applicationContext
     val registerVm = remember(mId, session) {
         val dao = RegisterStorage.database(androidContext).registerDao()

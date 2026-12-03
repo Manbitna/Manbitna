@@ -98,7 +98,10 @@ pub fn school_week(today: NaiveDate, weekend: &[i16]) -> Vec<NaiveDate> {
         }
         start = prev;
     }
-    (0..7).map(|i| start + Duration::days(i)).filter(|d| !is_weekend(*d)).take(5).collect()
+    let days: Vec<NaiveDate> = (0..7).map(|i| start + Duration::days(i)).filter(|d| !is_weekend(*d)).collect();
+    // Six teaching days (a one-day weekend): keep the five that end on today once today is the sixth.
+    let from = days.iter().position(|d| *d == today).map_or(0, |i| i.saturating_sub(4));
+    days.into_iter().skip(from).take(5).collect()
 }
 
 /// Builds a family view from what the guarded reads returned. `entries` are released marks of the
@@ -220,6 +223,9 @@ mod tests {
         assert_eq!(school_week(d(2026, 11, 29), &[5, 6])[0], d(2026, 11, 29));
         // Saturday and Sunday off: Monday to Friday.
         assert_eq!(school_week(d(2026, 12, 3), &[6, 7])[0], d(2026, 11, 30));
+        // One-day weekend (Friday): on Thursday the strip still ends on today.
+        let six = school_week(d(2026, 12, 3), &[5]);
+        assert_eq!((six.len(), six[4]), (5, d(2026, 12, 3)));
     }
 
     #[test]
