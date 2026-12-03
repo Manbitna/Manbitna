@@ -58,9 +58,9 @@ sessions start from it.
 
 ### 2c. Reference page (M0) — the founder reviews this before the sessions start
 
-- [ ] T016 [M0] Restyle the foundation component sources for Waha (surfaces, radius, shadow, type families, buttons filled/outlined/tinted, chips with tint + icon + word, inputs, tables, cards) in `static/css/base.css` and `static/css/components/*.css`; add `.lattice` header band rules; regenerate `components.css`; `npx stylelint "static/css/**/*.css"`
-- [ ] T017 [M0] Add `nav::header_band`, `content::stat_row`, `attendance::register_row` / `attendance::progress` and `inputs::section` macros (contracts/ui-screens.md) in `crates/app/templates/components/`, and show them on `/design` (header band with lattice, stat row, table, form section, register rows in all four states) in `crates/app/templates/design/` and `crates/app/src/design.rs`; replace the typeface switch with a style switch (Waha only offered)
-- [ ] T018 [M0] Regenerate `/design` visual baselines (`tests/e2e/design/*-snapshots`, desktop + phone, light + dark) and run `cargo check --workspace --all-targets` with and without `--features demo`
+- [X] T016 [M0] Restyle the foundation component sources for Waha (surfaces, radius, shadow, type families, buttons filled/outlined/tinted, chips with tint + icon + word, inputs, tables, cards) in `static/css/base.css` and `static/css/components/*.css`; add `.lattice` header band rules; regenerate `components.css`; `npx stylelint "static/css/**/*.css"`
+- [X] T017 [M0] Add `nav::header_band`, `content::stat_row`, `attendance::register_row` / `attendance::progress` and `inputs::section` macros (contracts/ui-screens.md) in `crates/app/templates/components/`, and show them on `/design` (header band with lattice, stat row, table, form section, register rows in all four states) in `crates/app/templates/design/` and `crates/app/src/design.rs`; replace the typeface switch with a style switch (Waha only offered)
+- [X] T018 [M0] Regenerate `/design` visual baselines (`tests/e2e/design/*-snapshots`, desktop + phone, light + dark) and run `cargo check --workspace --all-targets` with and without `--features demo`
 
 **Checkpoint**: commit M0; start the web and Android sessions.
 
