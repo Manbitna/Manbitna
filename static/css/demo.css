@@ -27,13 +27,103 @@
   color: var(--mb-main-text);
 }
 
-.demo-personas {
+/* ---- The entrance (012 FR-012): Manbitna's own Waha, ink band with the sand lattice ---- */
+.demo-hero {
+  --mb-hero-bg: var(--mb-main);
+  --mb-hero-fg: var(--mb-on-main);
+  padding: var(--mb-space-8) var(--mb-gutter) calc(var(--mb-space-12) + var(--mb-space-6));
+  background-color: var(--mb-hero-bg);
+  color: var(--mb-hero-fg);
+}
+
+/* In dark mode the neutral main turns light; the band stays ink, a step below the ground. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .demo-hero {
+    --mb-hero-bg: var(--mb-sunken);
+    --mb-hero-fg: var(--mb-fg);
+    border-block-end: var(--mb-hair) solid var(--mb-line);
+  }
+}
+
+:root[data-theme="dark"] .demo-hero {
+  --mb-hero-bg: var(--mb-sunken);
+  --mb-hero-fg: var(--mb-fg);
+  border-block-end: var(--mb-hair) solid var(--mb-line);
+}
+
+.demo-hero-inner {
+  display: grid;
+  gap: var(--mb-space-3);
+  max-inline-size: var(--mb-reading-max);
+  margin-inline: auto;
+}
+
+.demo-hero .lockup {
+  justify-self: start;
+  color: var(--mb-hero-fg);
+}
+
+.demo-hero .mark[data-kind="manbitna"] .mark-book {
+  fill: var(--mb-hero-fg);
+}
+
+.demo-hero .mark[data-kind="manbitna"] .mark-pages {
+  fill: var(--mb-second);
+}
+
+.demo-hero-title {
+  margin: var(--mb-space-4) 0 0;
+  font-family: var(--mb-font-heading);
+}
+
+.demo-hero-intro {
+  margin: 0;
+  color: color-mix(in srgb, var(--mb-hero-fg) 82%, var(--mb-hero-bg));
+}
+
+.demo-entrance-body {
+  max-inline-size: var(--mb-reading-max);
+  margin-inline: auto;
+  padding: var(--mb-space-6) var(--mb-gutter) var(--mb-space-10);
+}
+
+/* The warning sits on the band's lower edge, calm: a tinted note rather than an alarm. */
+.demo-entrance-body > .banner[data-kind="warning"] {
+  position: relative;
+  margin-block-start: calc(-1 * var(--mb-space-12));
+  background-color: var(--mb-surface);
+  border-width: var(--mb-hair);
+  border-color: var(--mb-line);
+  box-shadow: var(--mb-shadow-card);
+}
+
+.demo-section-title {
+  margin-block-end: 0;
+  font-family: var(--mb-font-heading);
+}
+
+.demo-personas,
+.demo-tries {
+  display: grid;
+  gap: var(--mb-space-3);
   margin: 0;
   padding: 0;
   list-style: none;
-  border: var(--mb-hair) solid var(--mb-line);
-  border-radius: var(--mb-radius-panel);
-  overflow: hidden;
+}
+
+@media (min-width: 768px) {
+  .demo-personas,
+  .demo-tries {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .demo-tries {
+    align-items: start;
+  }
+}
+
+.demo-persona {
+  display: flex;
 }
 
 .demo-persona-form {
@@ -44,16 +134,85 @@
 }
 
 .demo-persona-main {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-3);
   inline-size: 100%;
-  background: none;
-  border: 0;
+  min-block-size: 100%;
+  padding: var(--mb-space-4);
+  background-color: var(--mb-surface);
+  border: var(--mb-hair) solid var(--mb-line);
+  border-radius: var(--mb-radius-card);
+  box-shadow: var(--mb-shadow-card);
+  color: var(--mb-fg);
   font: inherit;
   text-align: start;
   cursor: pointer;
 }
 
 .demo-persona-main:active {
-  background-color: var(--mb-surface);
+  background-color: var(--mb-main-tint);
+}
+
+.demo-persona-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: var(--mb-radius-pill);
+  background-color: var(--mb-main);
+  color: var(--mb-on-main);
+  font-family: var(--mb-font-heading);
+  font-weight: 700;
+}
+
+.demo-persona-text {
+  display: grid;
+  flex: 1;
+  min-inline-size: 0;
+  gap: var(--mb-space-1);
+}
+
+.demo-persona-role {
+  font-family: var(--mb-font-heading);
+  font-size: var(--mb-body-size);
+  font-weight: 700;
+}
+
+.demo-persona-name {
+  color: var(--mb-fg);
+  font-size: var(--mb-small-size);
+  font-weight: var(--mb-body-strong-weight);
+}
+
+.demo-persona-line {
+  color: var(--mb-fg2);
+  font-size: var(--mb-small-size);
+}
+
+.demo-persona-go {
+  flex: none;
+  color: var(--mb-fg2);
+}
+
+.demo-try-intro {
+  margin-block-start: var(--mb-space-1);
+  color: var(--mb-fg2);
+}
+
+.demo-try > summary {
+  justify-content: flex-start;
+}
+
+.demo-try > summary::after {
+  margin-inline-start: auto;
+}
+
+.demo-try-avatar {
+  inline-size: 32px;
+  block-size: 32px;
+  font-size: var(--mb-small-size);
 }
 
 /* 012 FR-020: one row of at most 48 px; everything else is in the menu sheet. */
@@ -124,11 +283,6 @@
   color: var(--mb-main-text);
 }
 
-.demo-try > summary {
-  min-block-size: var(--mb-target);
-  cursor: pointer;
-}
-
 .demo-message-body p {
   margin-block: 0 var(--mb-space-2);
   overflow-wrap: anywhere;
@@ -136,7 +290,8 @@
 
 @media (hover: hover) {
   .demo-persona-main:hover {
-    background-color: var(--mb-surface);
+    border-color: var(--mb-line-strong);
+    background-color: var(--mb-raised);
   }
 }
 
