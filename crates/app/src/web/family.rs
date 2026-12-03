@@ -128,7 +128,7 @@ struct ChildPage {
 /// The guardian's home (012 US3): the children as a switcher and the selected child's day. `child`
 /// is the `?child=` query, honoured only for a child linked to the guardian today (T061). The request
 /// is committed here.
-pub async fn guardian_home(auth: &Auth, req: Request<'_>, child: Option<&str>) -> Result<Response, Problem> {
+pub async fn guardian_home(auth: &Auth, req: Request<'_>, child: Option<&str>, now: chrono::DateTime<chrono::Utc>) -> Result<Response, Problem> {
     let actor = req.actor.clone();
     let today = actor.school.today;
     let linked = crate::family::children(&req, today).await.map_err(|e| auth.internal(e))?;
@@ -171,7 +171,7 @@ pub async fn guardian_home(auth: &Auth, req: Request<'_>, child: Option<&str>) -
         crate::page::role_title(tr, actor.role, actor.form_of_address.as_deref()),
         children.iter().map(|c| c.name.split_whitespace().next().unwrap_or_default()).collect::<Vec<_>>().join("، ")
     );
-    page(auth, &actor, tr, &memberships, person, if children.is_empty() { String::new() } else { sub }, children, family, notice_rows, tr.t("empty-child-chooser"))
+    page(auth, &actor, tr, &memberships, person, if children.is_empty() { String::new() } else { sub }, children, family, notice_rows, tr.t("empty-child-chooser"), now)
 }
 
 /// The released marks of the child's week (when the link or the student receives attendance) and
@@ -217,10 +217,11 @@ fn page(
     family: Option<home::FamilyView>,
     notices: Vec<crate::web::home::NoticeLink>,
     empty: String,
+    now: chrono::DateTime<chrono::Utc>,
 ) -> Result<Response, Problem> {
     let fmt = SchoolFormat::new(&actor.school, tr);
     let root = format!("/s/{}/{}", actor.school.slug, actor.role.as_str());
-    let greeting_key = if chrono::Timelike::hour(&fmt.local(chrono::Utc::now())) < 12 { "home-greeting-morning" } else { "home-greeting-evening" };
+    let greeting_key = if chrono::Timelike::hour(&fmt.local(now)) < 12 { "home-greeting-morning" } else { "home-greeting-evening" };
     let page = FamilyHome {
         layout: layout_for_actor(actor, tr, tr.t("home-title")),
         shell: Shell::new(actor, tr, memberships).at(&auth.path),
@@ -240,7 +241,7 @@ fn page(
 
 /// The student's (and adult learner's) home: the guardian layout for their own record (FR-024). The
 /// request is committed here.
-pub async fn student_home(auth: &Auth, req: Request<'_>) -> Result<Response, Problem> {
+pub async fn student_home(auth: &Auth, req: Request<'_>, now: chrono::DateTime<chrono::Utc>) -> Result<Response, Problem> {
     let actor = req.actor.clone();
     let today = actor.school.today;
     let own = crate::family::load_own(&req).await.map_err(|e| auth.internal(e))?;
@@ -258,7 +259,7 @@ pub async fn student_home(auth: &Auth, req: Request<'_>) -> Result<Response, Pro
     }
     req.commit().await.map_err(|e| auth.internal(e))?;
     let person = crate::page::display_name_for(tr.lang, actor.person_name_ar.as_deref(), actor.person_name_latin.as_deref());
-    page(auth, &actor, tr, &memberships, person, String::new(), Vec::new(), family, notices, tr.t("home-no-access"))
+    page(auth, &actor, tr, &memberships, person, String::new(), Vec::new(), family, notices, tr.t("home-no-access"), now)
 }
 
 /// The details list of a student record, for the family pages.

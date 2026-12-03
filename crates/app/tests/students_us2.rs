@@ -876,4 +876,17 @@ async fn the_staff_and_people_forms_record_the_form_of_address() {
     assert_eq!(added.status, StatusCode::SEE_OTHER, "{}", added.body);
     let stored: Option<String> = site.db.owner.query_one("SELECT form_of_address FROM persons WHERE name_ar = 'سمير الإداري'", &[]).await.unwrap().get(0);
     assert_eq!(stored.as_deref(), Some("m"));
+
+    // An existing person is edited from their row: the director becomes «المديرة» (FR-019).
+    let path = format!("/s/sidr/director/admin/people/{}/form-of-address", ids::PERSON_SIDR_DIRECTOR);
+    assert!(people.body.contains(&path), "each row offers the change");
+    assert_eq!(site.form(&path, &director, &[("form_of_address", "f")]).await.status, StatusCode::SEE_OTHER);
+    assert!(site.get("/s/sidr/director/", &director).await.body.contains("المديرة"));
+    // A teacher cannot edit a person (403), and a value outside f/m is refused.
+    let teacher = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let refused = site.form(&format!("/s/sidr/teacher/admin/people/{}/form-of-address", ids::PERSON_SIDR_DIRECTOR), &teacher, &[("form_of_address", "m")]).await;
+    assert_eq!(refused.status, StatusCode::FORBIDDEN);
+    assert_ne!(site.form(&path, &director, &[("form_of_address", "x")]).await.status, StatusCode::SEE_OTHER);
+    let stored: Option<String> = site.db.owner.query_one("SELECT form_of_address FROM persons WHERE id = $1", &[&ids::PERSON_SIDR_DIRECTOR]).await.unwrap().get(0);
+    assert_eq!(stored.as_deref(), Some("f"));
 }

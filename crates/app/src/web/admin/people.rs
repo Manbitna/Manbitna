@@ -51,6 +51,7 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .route(&format!("{base}/people"), get(list).post(add_person))
         .route(&format!("{base}/people/{{person_id}}/email"), post(save_email))
+        .route(&format!("{base}/people/{{person_id}}/form-of-address"), post(save_form_of_address))
         .route(&format!("{base}/invitations"), post(add_invitation))
         .route(&format!("{base}/invitations/{{invitation_id}}/revoke"), post(revoke_invitation))
         .route(&format!("{base}/invitations/{{invitation_id}}/resend"), post(resend_invitation))
@@ -181,6 +182,12 @@ pub struct PersonView {
     pub email_label: String,
     pub email_save: String,
     pub email_hint: String,
+    /// The form of address (012 FR-019): current value, its choices and where a change is posted.
+    pub form_of_address: String,
+    pub foa_action: String,
+    pub foa_label: String,
+    pub foa_choices: Vec<Choice>,
+    pub foa_save: String,
     pub memberships: Vec<MembershipView>,
 }
 
@@ -454,6 +461,11 @@ fn person_view(actor: &Actor, tr: Translator, p: &PersonEntry) -> PersonView {
         email_label: tr.t("field-email"),
         email_save: tr.t("action-save"),
         email_hint: tr.t("person-email-needed-hint"),
+        form_of_address: p.form_of_address.clone().unwrap_or_default(),
+        foa_action: format!("/s/{}/{}/admin/people/{}/form-of-address", actor.school.slug, actor.role.as_str(), p.person_id),
+        foa_label: tr.t("field-form-of-address"),
+        foa_choices: crate::people::form_of_address_choices(tr),
+        foa_save: tr.t("action-save"),
         memberships: p
             .memberships
             .iter()
@@ -766,6 +778,30 @@ async fn save_email(
             let state = State_ { problem: Some(tr.t(key)), ..State_::default() };
             page_response(&req, &auth, &state, false, StatusCode::UNPROCESSABLE_ENTITY).await
         }
+    }
+}
+
+/// Changes an existing person's form of address (012 FR-019: set when a person is added or edited).
+async fn save_form_of_address(
+    auth: Auth,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    allow(&auth, &req.actor, Action::ManagePeople)?;
+    let person_id = params.get("person_id").and_then(|p| Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let form = Form::parse(&body);
+    let value = crate::people::parse_form_of_address(&form.text("form_of_address")).map_err(|_| auth.problem(ProblemCode::ValidationFailed))?;
+    match crate::people::set_form_of_address(&req, person_id, value).await.map_err(|e| auth.internal(e))? {
+        crate::people::FormOfAddressOutcome::Saved => {
+            let actor = req.actor.clone();
+            req.commit().await.map_err(|e| auth.internal(e))?;
+            Ok(back_with_notice(&actor, "saved-notice"))
+        }
+        crate::people::FormOfAddressOutcome::NoSuchPerson => Err(auth.problem(ProblemCode::NotFound)),
+        crate::people::FormOfAddressOutcome::Refused => Err(auth.problem(ProblemCode::Forbidden)),
     }
 }
 

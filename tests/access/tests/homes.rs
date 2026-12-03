@@ -136,3 +136,41 @@ async fn the_notice_reach_counts_one_schools_families_and_only_for_roles_that_fo
     let req = act_as(&db, &mut conn, Who::Director).await;
     assert!(inbox::latest_notice_reach(&req).await.unwrap().unwrap().families <= sidr_guardians);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_uncovered_count_is_the_cover_desks_open_sessions() {
+    // 012 US1 independent test: each count matches the screen it links to. The 004 fixtures cover
+    // today's session with a substitute (assigned: not open); the substitute then reports an absence
+    // too, which reopens the session on the desk.
+    let Some(db) = start().await else { return };
+    seed_both_schools(&db.owner).await;
+    let mut app = db.app().await;
+    let open_on_desk = |desk: &[db::absences::AffectedSession]| -> std::collections::BTreeSet<uuid::Uuid> {
+        desk.iter().filter(|a| matches!(a.state.as_str(), "pending" | "pending_confirmation" | "uncovered")).map(|a| a.session_id).collect()
+    };
+    for reopen in [false, true] {
+        if reopen {
+            let substitute: uuid::Uuid = db
+                .owner
+                .query_one("SELECT substitute_staff_id FROM cover_assignments WHERE school_id = $1 LIMIT 1", &[&ids::SIDR])
+                .await
+                .unwrap()
+                .get(0);
+            db.owner
+                .execute(
+                    "INSERT INTO teacher_absences (id, school_id, staff_id, starts_at, ends_at, reason, status, reported_by, reported_at, entered_after_start) \
+                     VALUES ($1, $2, $3, now() - interval '30 hours', now() + interval '30 hours', 'سبب الاختبار', 'reported', $4, now(), true)",
+                    &[&new_id(), &ids::SIDR, &substitute, &ids::MEMBERSHIP_SIDR_DIRECTOR],
+                )
+                .await
+                .unwrap();
+        }
+        let req = act_as(&db, &mut app, Who::Director).await;
+        let day = req.actor.school.today;
+        let open = open_on_desk(&db::cover::desk(&req.tx, day).await.unwrap());
+        assert_eq!(open.is_empty(), !reopen, "reopened: {reopen}");
+        let home = db::homes::office(&req, day, Utc::now()).await.unwrap();
+        assert_eq!(home.uncovered, open.len() as i64, "the home counts what the desk shows open (reopened: {reopen})");
+        drop(req);
+    }
+}

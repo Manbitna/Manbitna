@@ -360,6 +360,24 @@ async fn the_child_query_selects_only_a_linked_child() {
     assert!(!page.body.contains(&leila_no) && !page.body.contains(&leila));
     // The switcher lists both of Fatima's children and is not navigation.
     assert!(home.body.contains(r#"class="kids""#) && !nav_html(&home.body, "bottom-bar").contains("child="));
+
+    // An ex-guardian (Amine's grandmother, whose link ended a month ago) sees nothing of him.
+    let former: Uuid = site
+        .db
+        .owner
+        .query_one(
+            "SELECT g.person_id FROM guardian_links l JOIN guardians g ON g.school_id = l.school_id AND g.id = l.guardian_id \
+              WHERE l.student_id = $1 AND l.relationship = 'grandmother' AND l.ends_on IS NOT NULL",
+            &[&sids::STUDENT_AMINE],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    let grandmother = site.member("guardian", "former-grandmother@example.test", Some(former)).await;
+    let page = site.get(&format!("/s/sidr/guardian/?child={}", sids::STUDENT_AMINE), &site.cookie_for(grandmother).await).await;
+    assert_eq!(page.status, StatusCode::OK);
+    let (_, amine_no) = student_marks(&site, sids::STUDENT_AMINE).await;
+    assert!(!page.body.contains(&amine) && !page.body.contains(&amine_no), "an ended link shows nothing of the child");
 }
 
 /// The names a search page lists in the group of `kind`.

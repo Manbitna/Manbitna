@@ -219,8 +219,8 @@ async fn home(
     let request = auth.begin(&mut conn).await?;
     // The family homes ask the relationship policy for their data (feature 001 T060).
     match request.actor.role {
-        Role::Guardian => return crate::web::family::guardian_home(&auth, request, query.get("child").map(String::as_str)).await,
-        Role::Student => return crate::web::family::student_home(&auth, request).await,
+        Role::Guardian => return crate::web::family::guardian_home(&auth, request, query.get("child").map(String::as_str), now_utc(&config)).await,
+        Role::Student => return crate::web::family::student_home(&auth, request, now_utc(&config)).await,
         Role::Director | Role::Administrator | Role::FinanceOfficer => return office_home(&auth, &config, request).await,
         Role::Teacher => {}
     }

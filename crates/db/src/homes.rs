@@ -66,7 +66,7 @@ pub struct OfficeHome {
     pub applicants: i64,
     pub applicant_names: Vec<String>,
     pub applicants_unverified: i64,
-    /// Today's sessions without a present teacher of record.
+    /// Today's sessions the cover desk still has open (pending, waiting for confirmation, uncovered).
     pub uncovered: i64,
     pub marks: TodayMarks,
     pub reach: Option<NoticeReach>,
@@ -105,18 +105,21 @@ fn sql() -> String {
               {attention}
              WHERE s.school_id = (SELECT app.current_school_id()) AND s.status = 'applicant'),
         uncovered AS (
-            SELECT count(*) AS n
-              FROM sessions s JOIN schools sc ON sc.id = s.school_id
-              LEFT JOIN app.session_teacher_of_record tr ON tr.school_id = s.school_id AND tr.session_id = s.id
-              LEFT JOIN staff st ON st.school_id = s.school_id AND st.id = tr.staff_id
-             WHERE s.school_id = (SELECT app.current_school_id()) AND s.session_date = $1
-               AND s.status IN ('scheduled', 'changed')
-               AND (st.id IS NULL OR st.starts_on > $1 OR (st.ends_on IS NOT NULL AND st.ends_on <= $1)
-                    OR EXISTS (SELECT FROM teacher_absences a
-                                WHERE a.school_id = s.school_id AND a.staff_id = st.id AND a.status <> 'withdrawn'
-                                  AND tstzrange(a.starts_at, a.ends_at)
-                                      && tstzrange((s.session_date + s.start_time) AT TIME ZONE sc.timezone,
-                                                   (s.session_date + s.end_time) AT TIME ZONE sc.timezone)))),
+            -- The cover desk's open sessions (004 FR-005): today's sessions whose teacher of record is
+            -- away (reported or confirmed), with no decision yet or one that left them uncovered.
+            SELECT count(DISTINCT s.id) AS n
+              FROM teacher_absences a
+              JOIN schools sc ON sc.id = a.school_id
+              JOIN sessions s ON s.school_id = a.school_id AND s.session_date = $1
+              JOIN app.session_teacher_of_record tr ON tr.school_id = s.school_id AND tr.session_id = s.id
+              LEFT JOIN cover_decisions d ON d.school_id = s.school_id AND d.session_id = s.id
+                                         AND d.absence_id = a.id AND d.superseded_at IS NULL
+             WHERE a.school_id = (SELECT app.current_school_id()) AND a.status <> 'withdrawn'
+               AND tstzrange(a.starts_at, a.ends_at)
+                   && tstzrange((s.session_date + s.start_time) AT TIME ZONE sc.timezone,
+                                (s.session_date + s.end_time) AT TIME ZONE sc.timezone)
+               AND ((tr.staff_id = a.staff_id AND s.status IN ('scheduled', 'changed')) OR d.id IS NOT NULL)
+               AND (d.id IS NULL OR d.kind::text = 'uncovered')),
         day_sessions AS (
             SELECT s.start_time, s.end_time, g.label, rm.name AS room, coalesce(tp.name_ar, tp.name_latin) AS teacher,
                    (s.session_date + s.end_time) AT TIME ZONE sc.timezone <= $2 AS done

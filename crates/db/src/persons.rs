@@ -241,6 +241,8 @@ pub struct PersonEntry {
     pub email: Option<String>,
     /// The person has a guardian record (feature 002), with or without an account.
     pub guardian_record: bool,
+    /// `f`, `m` or `None` (012 FR-019).
+    pub form_of_address: Option<String>,
     pub memberships: Vec<PersonMembership>,
 }
 
@@ -326,7 +328,7 @@ pub fn search_pattern(q: &str) -> Option<String> {
 }
 
 const PERSON_COLUMNS: &str = "p.id, p.name_ar, p.name_latin, p.email::text, \
-    EXISTS (SELECT 1 FROM guardians g WHERE g.school_id = p.school_id AND g.person_id = p.id)";
+    EXISTS (SELECT 1 FROM guardians g WHERE g.school_id = p.school_id AND g.person_id = p.id), p.form_of_address";
 
 /// "The person is a guardian" over the alias `p`: a guardian record or a guardian membership.
 const IS_GUARDIAN: &str = "(EXISTS (SELECT 1 FROM guardians g WHERE g.school_id = p.school_id AND g.person_id = p.id) \
@@ -404,6 +406,7 @@ async fn with_memberships(tx: &impl GenericClient, people: Vec<tokio_postgres::R
                 name_latin: r.try_get(2)?,
                 email: r.try_get(3)?,
                 guardian_record: r.try_get(4)?,
+                form_of_address: r.try_get(5)?,
                 memberships: Vec::new(),
             })
         })

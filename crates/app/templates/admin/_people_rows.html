@@ -23,6 +23,14 @@
   </form>
   <p class="t-small person-hint">{{ p.email_hint }}</p>
   {% endif %}
+  <form class="person-email-form" method="post" action="{{ p.foa_action }}">
+    <label class="visually-hidden" for="foa-{{ p.id }}">{{ p.foa_label }}</label>
+    <select class="field-input" id="foa-{{ p.id }}" name="form_of_address" aria-label="{{ p.foa_label }}">
+      <option value=""{% if p.form_of_address.is_empty() %} selected{% endif %}>{{ p.foa_label }}</option>
+      {% for c in p.foa_choices %}<option value="{{ c.value }}"{% if c.value == p.form_of_address %} selected{% endif %}>{{ c.label }}</option>{% endfor %}
+    </select>
+    {{ actions::button(p.foa_save, "secondary", "submit") }}
+  </form>
   <ul class="person-memberships">
     {% for m in p.memberships %}
     <li class="person-membership" data-membership="{{ m.id }}">
