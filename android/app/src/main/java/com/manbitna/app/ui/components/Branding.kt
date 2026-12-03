@@ -59,7 +59,7 @@ fun MbBrandingPicker(
                 ) {
                     rowItems.forEach { palette ->
                         val isSelected = palette.id == selectedPaletteId
-                        val shape = RoundedCornerShape(MbTokens.Radius.control)
+                        val shape = RoundedCornerShape(LocalMbSpacing.current.radiusControl)
                         Row(
                             modifier = Modifier
                                 .weight(1f)
@@ -97,7 +97,7 @@ fun MbBrandingPicker(
             appearance = if (colors.isDark) MbAppearance.Dark else MbAppearance.Light,
         ) {
             val previewColors = LocalMbColors.current
-            val previewShape = RoundedCornerShape(MbTokens.Radius.panel)
+            val previewShape = RoundedCornerShape(LocalMbSpacing.current.radiusPanel)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

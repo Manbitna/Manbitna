@@ -6,7 +6,10 @@ import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -102,11 +105,27 @@ data class MbSpacing(
     val control: Dp = MbTokens.Size.control,
     val controlLg: Dp = MbTokens.Size.controlLg,
     val touchTarget: Dp = MbTokens.Size.touchTarget,
-    val radiusControl: Dp = MbTokens.Radius.control,
-    val radiusPanel: Dp = MbTokens.Radius.panel,
+    val radiusControl: Dp = MbStyle.default.radius.control,
+    val radiusCard: Dp = MbStyle.default.radius.card,
+    val radiusPanel: Dp = MbStyle.default.radius.panel,
+    val radiusSheet: Dp = MbStyle.default.radius.sheet,
     val radiusPill: Dp = MbTokens.Radius.pill,
+    val elevationCard: Dp = MbStyle.default.elevation.card,
+    val elevationRaised: Dp = MbStyle.default.elevation.raised,
     val hair: Dp = MbTokens.Size.hair,
-)
+) {
+    companion object {
+        /** Shape and elevation follow the school style (012 R1). */
+        fun forStyle(style: MbStyle): MbSpacing = MbSpacing(
+            radiusControl = style.radius.control,
+            radiusCard = style.radius.card,
+            radiusPanel = style.radius.panel,
+            radiusSheet = style.radius.sheet,
+            elevationCard = style.elevation.card,
+            elevationRaised = style.elevation.raised,
+        )
+    }
+}
 
 fun resolveIsDark(appearance: MbAppearance, systemDark: Boolean): Boolean = when (appearance) {
     MbAppearance.System -> systemDark
@@ -153,6 +172,30 @@ fun buildMbTypography(family: FontFamily, headingFamily: FontFamily = family): M
         small = MbTokens.Type.small.toStyle(),
         caption = MbTokens.Type.caption.toStyle(),
         mono = MbTokens.Type.mono.toStyle(FontFamily.Monospace),
+    )
+}
+
+/** Legacy Material screens (cards, text) pick up the style's families without a rewrite. */
+private fun materialTypography(style: MbStyle): Typography {
+    val base = Typography()
+    fun TextStyle.heading() = copy(fontFamily = style.headingFamily)
+    fun TextStyle.ui() = copy(fontFamily = style.uiFamily)
+    return base.copy(
+        displayLarge = base.displayLarge.heading(),
+        displayMedium = base.displayMedium.heading(),
+        displaySmall = base.displaySmall.heading(),
+        headlineLarge = base.headlineLarge.heading(),
+        headlineMedium = base.headlineMedium.heading(),
+        headlineSmall = base.headlineSmall.heading(),
+        titleLarge = base.titleLarge.heading(),
+        titleMedium = base.titleMedium.heading(),
+        titleSmall = base.titleSmall.ui(),
+        bodyLarge = base.bodyLarge.ui(),
+        bodyMedium = base.bodyMedium.ui(),
+        bodySmall = base.bodySmall.ui(),
+        labelLarge = base.labelLarge.ui(),
+        labelMedium = base.labelMedium.ui(),
+        labelSmall = base.labelSmall.ui(),
     )
 }
 
@@ -209,13 +252,21 @@ fun MbTheme(
     val typography = remember(style) {
         buildMbTypography(style.uiFamily, style.headingFamily)
     }
-    val spacing = remember { MbSpacing() }
+    val spacing = remember(style) { MbSpacing.forStyle(style) }
     val reduceMotion = reducedMotion ?: remember(context) { isSystemReducedMotion(context) }
 
     val materialScheme = if (colors.isDark) {
         darkColorScheme(
             primary = colors.main,
             onPrimary = colors.onMain,
+            primaryContainer = colors.mainTint,
+            onPrimaryContainer = colors.mainText,
+            secondary = colors.secondUi,
+            surfaceContainerLowest = colors.raised,
+            surfaceContainerLow = colors.raised,
+            surfaceContainer = colors.raised,
+            surfaceContainerHigh = colors.raised,
+            surfaceContainerHighest = colors.raised,
             background = colors.bg,
             onBackground = colors.fg,
             surface = colors.raised,
@@ -232,6 +283,14 @@ fun MbTheme(
         lightColorScheme(
             primary = colors.main,
             onPrimary = colors.onMain,
+            primaryContainer = colors.mainTint,
+            onPrimaryContainer = colors.mainText,
+            secondary = colors.secondUi,
+            surfaceContainerLowest = colors.raised,
+            surfaceContainerLow = colors.raised,
+            surfaceContainer = colors.raised,
+            surfaceContainerHigh = colors.raised,
+            surfaceContainerHighest = colors.raised,
             background = colors.bg,
             onBackground = colors.fg,
             surface = colors.raised,
@@ -246,7 +305,18 @@ fun MbTheme(
         )
     }
 
-    MaterialTheme(colorScheme = materialScheme) {
+    val materialType = remember(style) { materialTypography(style) }
+    val materialShapes = remember(style) {
+        Shapes(
+            extraSmall = RoundedCornerShape(style.radius.control),
+            small = RoundedCornerShape(style.radius.control),
+            medium = RoundedCornerShape(style.radius.card),
+            large = RoundedCornerShape(style.radius.panel),
+            extraLarge = RoundedCornerShape(style.radius.sheet),
+        )
+    }
+
+    MaterialTheme(colorScheme = materialScheme, typography = materialType, shapes = materialShapes) {
         CompositionLocalProvider(
             LocalMbColors provides colors,
             LocalMbType provides typography,

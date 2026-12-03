@@ -8,6 +8,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -56,8 +59,8 @@ import com.manbitna.app.demo.DemoMailboxScreen
 import com.manbitna.app.demo.DemoViewModel
 import com.manbitna.app.home.AdminDestination
 import com.manbitna.app.home.StaffRoleHomeScreen
-import com.manbitna.app.home.family.GuardianHomeScreen
-import com.manbitna.app.home.family.StudentHomeScreen
+import com.manbitna.app.home.RoleShell
+import com.manbitna.app.home.SHELL_ROLES
 import com.manbitna.app.inbox.DraftRecovery
 import com.manbitna.app.inbox.InboxButton
 import com.manbitna.app.inbox.InboxLinkGate
@@ -252,7 +255,9 @@ private fun ManbitnaAppRoot(
                         },
                     )
                 }
-                Box(Modifier.weight(1f)) {
+                // The demo strip already pads the status bar; screens below must not pad it again.
+                val belowStrip = if (demoState.isDemoServer) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier
+                Box(Modifier.weight(1f).then(belowStrip)) {
                     when {
                         locator != null && token != null -> {
                             val link = requireNotNull(locator)
@@ -279,6 +284,20 @@ private fun ManbitnaAppRoot(
                                     contextVm.switchContext(id)
                                 },
                                 onSignOut = { contextVm.signOut(allDevices = false) },
+                            )
+                        }
+                        // 012 T049: teachers, guardians and students get the Waha shell with a bottom bar.
+                        activeContext.role in SHELL_ROLES && token != null &&
+                            (screen == ActiveScreen.Home || screen is ActiveScreen.Inbox) -> {
+                            RoleShell(
+                                api = api,
+                                context = activeContext,
+                                session = requireNotNull(token),
+                                apiBaseUrl = BuildConfig.API_BASE_URL,
+                                language = appState.effectiveLanguage,
+                                openNotice = (screen as? ActiveScreen.Inbox)?.noticeId,
+                                onOpenAccount = { screen = ActiveScreen.Account },
+                                onSwitchContext = contextVm::openChooser.takeIf { appState.memberships.size > 1 },
                             )
                         }
                         else -> {
@@ -311,8 +330,6 @@ private fun ManbitnaAppRoot(
                                         }
                                         Box(Modifier.weight(1f)) {
                                             when (activeContext.role) {
-                                                "guardian" -> GuardianHomeScreen(api, activeContext, Modifier)
-                                                "student" -> StudentHomeScreen(api, activeContext, Modifier)
                                                 else -> StaffRoleHomeScreen(
                                                     api = api,
                                                     context = activeContext,

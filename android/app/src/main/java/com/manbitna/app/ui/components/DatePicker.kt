@@ -72,13 +72,21 @@ private val DAY_SHORT_AR = mapOf(
     DayOfWeek.SATURDAY to "سب",
 )
 
-fun formatMonthTitleAr(month: YearMonth, style: MbMonthStyle): String {
-    val names = when (style) {
-        MbMonthStyle.Maghreb -> MONTHS_MAGHREB
-        MbMonthStyle.Mashreq -> MONTHS_MASHREQ
-        MbMonthStyle.EgyptianGulf -> MONTHS_EGYPT_GULF
-    }
-    return "${names[month.monthValue - 1]} ${month.year}"
+fun formatMonthTitleAr(month: YearMonth, style: MbMonthStyle): String =
+    "${arabicMonthName(month.monthValue, style)} ${month.year}"
+
+/** Arabic month name (1–12) in the school's month-name style. */
+fun arabicMonthName(monthValue: Int, style: MbMonthStyle): String = when (style) {
+    MbMonthStyle.Maghreb -> MONTHS_MAGHREB
+    MbMonthStyle.Mashreq -> MONTHS_MASHREQ
+    MbMonthStyle.EgyptianGulf -> MONTHS_EGYPT_GULF
+}[monthValue - 1]
+
+/** School setting `month_names` (maghreb, mashreq, egyptian) to a month style; Maghreb when unknown. */
+fun monthStyleOf(setting: String?): MbMonthStyle = when (setting) {
+    "mashreq" -> MbMonthStyle.Mashreq
+    "egyptian" -> MbMonthStyle.EgyptianGulf
+    else -> MbMonthStyle.Maghreb
 }
 
 fun hijriDayOfMonth(date: LocalDate): Int = try {
@@ -116,7 +124,7 @@ fun MbDatePicker(
     val space = LocalMbSpacing.current
     var expanded by remember { mutableStateOf(expandedInitially) }
     var visibleMonth by remember(value) { mutableStateOf(YearMonth.from(value ?: today)) }
-    val shape = RoundedCornerShape(MbTokens.Radius.control)
+    val shape = RoundedCornerShape(LocalMbSpacing.current.radiusControl)
 
     val formatted = when {
         value == null -> "اختر تاريخًا"
@@ -204,7 +212,7 @@ internal fun MbCalendarPanel(
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
-    val panelShape = RoundedCornerShape(MbTokens.Radius.panel)
+    val panelShape = RoundedCornerShape(LocalMbSpacing.current.radiusPanel)
 
     val orderedDays = remember(firstDayOfWeek) {
         (0..6).map { offset ->
@@ -269,7 +277,7 @@ internal fun MbCalendarPanel(
                             day.isAfter(selected) && day.isBefore(rangeEnd)
                         val isToday = day == today
                         val isWeekend = day.dayOfWeek in weekendDays
-                        val cellShape = RoundedCornerShape(MbTokens.Radius.control)
+                        val cellShape = RoundedCornerShape(LocalMbSpacing.current.radiusControl)
 
                         val cellBg = when {
                             isSelected -> colors.main
