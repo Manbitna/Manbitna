@@ -9,7 +9,7 @@ use arabic::DigitSystem;
 use db::context::{Actor, MembershipChoice};
 use design::PALETTES;
 use domain::{Action, Decision, Member, Resource, Role};
-use i18n::{Lang, Translator};
+use i18n::{Args, Gender, Lang, Translator};
 
 use crate::http::request_nonce;
 use crate::layout::Layout;
@@ -107,6 +107,13 @@ pub fn may(actor: &Actor, action: Action) -> bool {
     )
 }
 
+/// A role's title in agreement with the person's form of address (012 FR-019, research R11): `f`
+/// takes the feminine form, anything else (unset included) the masculine one.
+pub fn role_title(tr: Translator, role: Role, form_of_address: Option<&str>) -> String {
+    let gender = if form_of_address == Some("f") { Gender::Female } else { Gender::Male };
+    tr.t_args(&format!("{}-gendered", role.message_key()), &Args::new().gender(gender))
+}
+
 /// The header of a signed-in page: the school, the active role and the person (FR-013), and the
 /// context switcher the header opens.
 #[derive(Clone, Debug)]
@@ -114,8 +121,17 @@ pub struct Shell {
     pub school: String,
     /// The school's logo (`/logos/{key}`); empty shows the Manbitna icon in the school's palette.
     pub logo_url: String,
-    /// "role · person", shown under the school name.
+    /// "role · person", shown under the school name on phones.
     pub person_line: String,
+    /// The signed-in person and their gendered role title, at the foot of the rail (FR-014).
+    pub person_name: String,
+    pub role_title: String,
+    /// The global search (FR-016, research R10); empty when the role may search nothing.
+    pub search_href: String,
+    pub search_label: String,
+    pub search_title: String,
+    /// What was searched, kept in the box on the results page.
+    pub search_q: String,
     pub switch_label: String,
     pub switcher: Switcher,
     /// The small Manbitna endorsement of the footer (FR-004).
@@ -147,7 +163,7 @@ impl Shell {
     pub fn new(actor: &Actor, tr: Translator, memberships: &[MembershipChoice]) -> Shell {
         let school = actor.school.name_ar.clone();
         let person = display_name_for(tr.lang, actor.person_name_ar.as_deref(), actor.person_name_latin.as_deref());
-        let role_name = tr.t(actor.role.message_key());
+        let role_name = role_title(tr, actor.role, actor.form_of_address.as_deref());
         let rows = memberships
             .iter()
             .filter_map(|m| {
@@ -172,7 +188,7 @@ impl Shell {
         } else {
             String::new()
         };
-        let entries = nav::items(&member(actor), &actor.school.slug, &[]);
+        let entries = nav::items(&member(actor), &actor.school.slug);
         Shell {
             nav: nav::view(&entries, tr),
             entries,
@@ -180,6 +196,16 @@ impl Shell {
             school,
             logo_url: logo_path(actor.school.logo_object_key.as_deref()),
             person_line: format!("{role_name} · {person}"),
+            person_name: person,
+            role_title: role_name,
+            search_href: if crate::web::search::offered(actor) {
+                format!("/s/{}/{}/search", actor.school.slug, actor.role.as_str())
+            } else {
+                String::new()
+            },
+            search_label: tr.t("search-label"),
+            search_title: tr.t("search-title"),
+            search_q: String::new(),
             switch_label: tr.t("nav-switch-context"),
             switcher: Switcher {
                 id: "switcher".to_string(),
@@ -209,18 +235,6 @@ impl Shell {
         self.nav = nav::view(&self.entries, self.tr);
         self
     }
-
-    /// Adds a guardian's children to the navigation (the pages of a guardian are their children's).
-    #[must_use]
-    pub fn with_children(mut self, actor: &Actor, children: &[nav::Child]) -> Shell {
-        let current = self.entries.iter().find(|e| e.current).map(|e| e.href.clone());
-        self.entries = nav::items(&member(actor), &actor.school.slug, children);
-        if let Some(href) = current {
-            nav::mark(&mut self.entries, &href);
-        }
-        self.nav = nav::view(&self.entries, self.tr);
-        self
-    }
 }
 
 #[cfg(test)]
@@ -246,6 +260,21 @@ mod tests {
         }
         assert_eq!(display_name_for(Lang::Ar, None, Some("Amina")), "Amina");
         assert_eq!(display_name_for(Lang::Ar, Some("  "), Some("Amina")), "Amina");
+    }
+
+    #[test]
+    fn role_titles_agree_with_the_form_of_address() {
+        let tr = Translator::new(Lang::Ar, DigitSystem::Latn);
+        assert_eq!(role_title(tr, Role::Director, Some("f")), "المديرة");
+        assert_eq!(role_title(tr, Role::Director, Some("m")), "المدير");
+        assert_eq!(role_title(tr, Role::Director, None), "المدير", "unset reads masculine");
+        assert_eq!(role_title(tr, Role::Teacher, Some("f")), "المعلّمة");
+        for role in Role::ALL {
+            for f in [Some("f"), None] {
+                let t = role_title(tr, role, f);
+                assert!(!t.contains("role-"), "{role:?} {f:?}: {t}");
+            }
+        }
     }
 
     #[test]

@@ -260,6 +260,8 @@ fn row_view(
 #[template(path = "office/staff.html")]
 #[allow(dead_code)]
 struct DirectoryPage {
+    /// 012 FR-031: the summary numbers above the list.
+    stats: Vec<crate::ui::Stat>,
     layout: Layout,
     tr: Translator,
     shell: Shell,
@@ -324,7 +326,11 @@ async fn directory(
     }
     let mut kinds = vec![Choice::new("", tr.t("staff-filter-all-kinds"))];
     kinds.extend(kind_choices(tr));
+    let c = db::summaries::staff(&req.tx, today).await.map_err(|e| auth.internal(e))?;
+    let n = |v: i64| fmt.digits(&v.to_string());
+    let stats = crate::ui::stats(tr, &[("staff-stat-active", n(c[0]), ""), ("staff-stat-limited", n(c[1]), ""), ("staff-stat-ending", n(c[2]), "late"), ("staff-stat-starting", n(c[3]), "")]);
     let page = DirectoryPage {
+        stats,
         layout,
         tr,
         shell,
@@ -363,6 +369,7 @@ struct NewPage {
     problem: Option<String>,
     date_cfg: DateCfg,
     kinds: Vec<Choice>,
+    forms_of_address: Vec<Choice>,
     form: FormView,
     picker_action: String,
     pq: String,
@@ -420,6 +427,7 @@ async fn build_new(req: &Request<'_>, auth: &Auth, pq: &str, typed: Option<&Type
         problem,
         date_cfg: date_cfg(actor, tr),
         kinds: kind_choices(tr),
+        forms_of_address: crate::people::form_of_address_choices(tr),
         form,
         picker_action: format!("{base}/new"),
         pq: pq.to_string(),
@@ -452,6 +460,7 @@ fn staff_form_of(form: &Form) -> StaffForm {
         title: form.text("title"),
         starts_on: form.text("starts_on"),
         ends_on: if form.text("ends_on").is_empty() { String::new() } else { exclusive_text(&form.text("ends_on")) },
+        form_of_address: form.text("form_of_address"),
     }
 }
 

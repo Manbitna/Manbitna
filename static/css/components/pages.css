@@ -36,10 +36,43 @@
   }
 }
 
-/* The side navigation already ends with the endorsement. */
-@media (min-width: 600px) {
-  .app-main[data-nav] .app-footer {
+/* A focused task (layouts/task.html, FR-018): no bottom bar; on phones the band opens the screen. */
+.app-shell[data-task] .bottom-bar {
+  display: none;
+}
+
+@media (max-width: 599px) {
+  .app-shell[data-task] .app-main[data-nav] {
+    padding-block-end: 0;
+  }
+
+  .app-shell[data-task] .app-rail > .school-header,
+  .app-shell[data-task] .app-footer {
     display: none;
+  }
+}
+
+/* The sticky primary action of a task, kept in thumb reach above the safe area. */
+.task-foot {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: var(--mb-z-header);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-3);
+  padding: var(--mb-space-3) var(--mb-gutter) calc(var(--mb-space-3) + env(safe-area-inset-bottom));
+  margin-inline: calc(-1 * var(--mb-gutter));
+  background-color: var(--mb-surface);
+  border-block-start: var(--mb-hair) solid var(--mb-line);
+  box-shadow: var(--mb-shadow-raised);
+}
+
+@media (min-width: 600px) {
+  .task-foot {
+    margin-inline: 0;
+    border: var(--mb-hair) solid var(--mb-line);
+    border-radius: var(--mb-radius-card);
   }
 }
 

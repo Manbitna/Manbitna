@@ -103,6 +103,8 @@ pub fn row_of(hit: &StudentHit, tr: Translator, actor: &db::context::Actor, guar
 #[template(path = "students/index.html")]
 #[allow(dead_code)]
 struct IndexPage {
+    /// 012 FR-031: the summary numbers above the list.
+    stats: Vec<crate::ui::Stat>,
     layout: Layout,
     tr: Translator,
     shell: Shell,
@@ -219,7 +221,17 @@ async fn index(
     ];
     let mut attentions = vec![Choice::new("", tr.t("students-filter-attention-any"))];
     attentions.extend(Attention::ALL.iter().map(|a| Choice::new(a.as_str(), tr.t(a.message_key()))));
+    // 012 FR-031: enrolled, awaiting enrolment, needing follow-up (the office's list only).
+    let stats = if office {
+        let fmt = crate::render::SchoolFormat::new(&actor.school, tr);
+        let c = db::summaries::students(&req.tx, actor.school.today).await.map_err(|e| auth.internal(e))?;
+        let n = |v: i64| fmt.digits(&v.to_string());
+        crate::ui::stats(tr, &[("students-stat-enrolled", n(c[0]), "present"), ("students-stat-applicants", n(c[1]), ""), ("students-stat-attention", n(c[2]), "late")])
+    } else {
+        Vec::new()
+    };
     let page = IndexPage {
+        stats,
         layout,
         tr,
         shell,

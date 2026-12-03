@@ -71,6 +71,8 @@ pub struct PersonForm {
     pub name_ar: String,
     pub name_latin: String,
     pub email: String,
+    /// `f`, `m` or empty (012 FR-019).
+    pub form_of_address: String,
     pub errors: PersonErrors,
 }
 
@@ -186,6 +188,8 @@ pub struct PersonView {
 #[template(path = "admin/people.html")]
 #[allow(dead_code)]
 struct PeoplePage {
+    /// 012 FR-031: the summary numbers above the list.
+    stats: Vec<crate::ui::Stat>,
     layout: Layout,
     tr: Translator,
     shell: Shell,
@@ -209,6 +213,7 @@ struct PeoplePage {
     next_label: String,
     person_form_title: String,
     person: PersonForm,
+    forms_of_address: Vec<Choice>,
     name_ar_label: String,
     name_latin_label: String,
     email_label: String,
@@ -557,7 +562,12 @@ async fn build(
             current: *a == show,
         })
         .collect();
+    let fmt = crate::render::SchoolFormat::new(&actor.school, tr);
+    let c = db::summaries::people(&req.tx, actor.school.today).await.map_err(|e| auth.internal(e))?;
+    let n = |v: i64| fmt.digits(&v.to_string());
+    let stats = crate::ui::stats(tr, &[("people-stat-persons", n(c[0]), ""), ("people-stat-active", n(c[1]), "present"), ("people-stat-invited", n(c[2]), "")]);
     let page = PeoplePage {
+        stats,
         layout: layout_for_actor(actor, tr, tr.t("people-title")),
         tr,
         shell: Shell::new(actor, tr, &memberships).at(&auth.path),
@@ -589,6 +599,7 @@ async fn build(
         next_href,
         next_label: tr.t("action-continue"),
         person_form_title: tr.t("person-form-title"),
+        forms_of_address: crate::people::form_of_address_choices(tr),
         person: state.person.clone(),
         name_ar_label: tr.t("field-name-ar"),
         name_latin_label: tr.t("field-name-latin"),
@@ -690,6 +701,7 @@ async fn add_person(
         name_ar: form.text("name_ar"),
         name_latin: form.text("name_latin"),
         email: form.text("email"),
+        form_of_address: form.text("form_of_address"),
         errors: PersonErrors::default(),
     };
     let input = PersonInput {
@@ -699,7 +711,11 @@ async fn add_person(
     };
     let errors = match validate_person(&input) {
         Ok(valid) => match create_person(&req, &valid, (config.now_ms)()).await {
-            Ok(_) => {
+            Ok(entry) => {
+                // 012 FR-019: an unknown value is ignored (the radio offers only f and m).
+                if let Ok(Some(f)) = crate::people::parse_form_of_address(&values.form_of_address) {
+                    crate::people::set_form_of_address(&req, entry.person_id, Some(f)).await.map_err(|e| auth.internal(e))?;
+                }
                 let actor = req.actor.clone();
                 req.commit().await.map_err(|e| auth.internal(e))?;
                 return Ok(back_with_notice(&actor, "person-created"));

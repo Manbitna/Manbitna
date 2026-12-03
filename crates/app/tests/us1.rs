@@ -267,8 +267,8 @@ async fn a_code_signs_a_director_in_to_their_home_and_works_once() {
     let home = site.get("/s/sidr/director/", &ok.cookie()).await;
     assert_eq!(home.status, StatusCode::OK);
     assert!(home.body.contains("مدرسة السدر"), "the header shows the school");
-    assert!(home.body.contains("مدير المدرسة"), "and the active role");
-    assert!(home.body.contains("مجموعات اليوم") && home.body.contains("لا توجد مجموعات اليوم"), "section and empty state");
+    assert!(home.body.contains("المدير"), "and the active role");
+    assert!(home.body.contains(r#"data-block="decisions""#) && home.body.contains(r#"data-block="timeline""#), "012 home blocks");
     assert!(home.body.contains(r#"data-palette="sidr""#));
     assert_eq!(home.header("cache-control"), "no-store");
 
@@ -335,6 +335,8 @@ async fn the_api_signs_in_returns_the_context_and_signs_out() {
     assert_eq!(c["settings"]["digit_system"], "latn");
     assert!(c["permissions"].as_array().unwrap().contains(&json!("manage_roles")));
     assert_eq!(c["office_web_url"], "http://localhost:8787/s/sidr/director/");
+    // 012 R18: the form of address is left out until set.
+    assert_eq!(c["person"], json!({}));
 
     let home = site.api(Method::GET, &format!("/api/v1/m/{membership}/home"), &token, None).await.json();
     assert_eq!(home["role"], "director");
@@ -464,8 +466,9 @@ async fn homes_follow_the_role_and_the_grants() {
     assert_eq!(r.status, StatusCode::OK);
     // Yusuf prefers French, so the words are French; the sections are the administrator's.
     assert!(r.body.contains(r#"lang="fr""#));
-    for id in ["enrolment_queue", "timetable", "cover_desk", "registers_due", "office_inbox"] {
-        assert!(r.body.contains(&format!(r#"data-section="{id}""#)), "{id}");
+    // 012 FR-025: the administrator's home is the director's layout, restricted to what she may see.
+    for block in ["decisions", "today-marks", "timeline"] {
+        assert!(r.body.contains(&format!(r#"data-block="{block}""#)), "{block}");
     }
     // Yusuf is a teacher at Nour, in French (his preference).
     let nour = site.cookie_for(ids::MEMBERSHIP_NOUR_YUSUF).await;
@@ -476,7 +479,8 @@ async fn homes_follow_the_role_and_the_grants() {
     let guardian = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN).await;
     let chooser = site.get("/s/sidr/guardian/", &guardian).await;
     assert_eq!(chooser.status, StatusCode::OK);
-    assert!(chooser.body.contains("سلمى بوزيد") && chooser.body.contains(r#"data-section="children""#));
+    // 012 FR-023: one child, so no switcher; her day is the first card.
+    assert!(chooser.body.contains("سلمى بوزيد") && chooser.body.contains(r#"data-block="today""#));
     assert!(!chooser.body.contains("أمين بن علي") && !chooser.body.contains("ليلى سعدي"));
     let salma = "01930000-0000-7000-8000-000000090045";
     let amine = "01930000-0000-7000-8000-000000090041";
@@ -577,7 +581,8 @@ async fn the_director_adds_a_person_invites_them_and_they_sign_in() {
     assert_eq!(accepted.header("location"), "/s/sidr/finance_officer/");
     let home = site.get("/s/sidr/finance_officer/", &accepted.cookie()).await;
     assert_eq!(home.status, StatusCode::OK);
-    assert!(home.body.contains("الأقساط المستحقة") && home.body.contains("الإيصالات") && !home.body.contains("سجلّات الأجور المفتوحة"));
+    // 012 FR-025, FR-027: the finance areas her grant opens, and no school counts.
+    assert!(home.body.contains(r#"data-area="tuition""#) && !home.body.contains(r#"data-area="pay""#) && !home.body.contains("data-decision"));
 
     // The trail has it all.
     let actions: Vec<String> = site

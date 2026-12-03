@@ -176,6 +176,8 @@ fn row_view(tr: Translator, actor: &Actor, g: &GroupRow, teachers: &[db::groups:
 #[template(path = "office/groups.html")]
 #[allow(dead_code)]
 struct ListPage {
+    /// 012 FR-031: the summary numbers above the list.
+    stats: Vec<crate::ui::Stat>,
     layout: Layout,
     tr: Translator,
     shell: Shell,
@@ -275,7 +277,12 @@ async fn build_list(req: &Request<'_>, auth: &Auth, query: &HashMap<String, Stri
     )
     .overlay(view.typed.as_ref());
     let create_open = view.typed.as_ref().is_some_and(|t| t.key == "create");
+    let fmt = crate::render::SchoolFormat::new(&actor.school, tr);
+    let c = db::summaries::groups(&req.tx, actor.school.today).await.map_err(|e| auth.internal(e))?;
+    let n = |v: i64| fmt.digits(&v.to_string());
+    let stats = crate::ui::stats(tr, &[("groups-stat-open", n(c[0]), ""), ("groups-stat-seats", fmt.digits(&format!("{}/{}", c[1], c[2])), ""), ("groups-stat-full", n(c[3]), "late")]);
     Ok(ListPage {
+        stats,
         layout,
         tr,
         shell,

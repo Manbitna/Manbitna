@@ -669,3 +669,28 @@ async fn the_api_uploads_and_removes_the_logo_and_manages_campuses() {
     assert_eq!(list.as_array().unwrap().len(), 2);
     assert!(list[0]["archived_at"].is_null() && list[1]["archived_at"].is_string(), "active first");
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_second_school_renders_its_own_palette_and_its_previews() {
+    // 012 T045, T047, FR-008, FR-009, FR-012: each school's pages carry only its own palette; the
+    // settings picker previews every offered palette as its own band, button and chip, scoped with
+    // `data-pal`, and tokens.css answers that scope with each palette's own colours.
+    let Some(site) = site().await else { return };
+    let sidr = site.get(SIDR_SETTINGS, &site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await).await.body();
+    let nour = site.get(NOUR_SETTINGS, &site.cookie_for(ids::MEMBERSHIP_NOUR_DIRECTOR).await).await.body();
+    assert!(sidr.contains(r#"data-palette="sidr""#) && !sidr.contains(r#"data-palette="nour""#));
+    assert!(nour.contains(r#"data-palette="nour""#) && !nour.contains(r#"data-palette="sidr""#));
+    let offered: Vec<&str> = design::PALETTES.iter().filter(|p| p.offered).map(|p| p.id).collect();
+    for p in &offered {
+        assert!(sidr.contains(&format!(r#"class="pal-tile" data-pal="{p}""#)), "a preview tile for {p}");
+    }
+    assert_eq!(sidr.matches("pal-band lattice").count(), offered.len(), "one band per tile");
+    assert!(sidr.matches(r#"class="pal-sample""#).count() == offered.len());
+
+    let css = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../static/css/tokens.css")).unwrap();
+    let main_of = |id: &str| {
+        let block = css.split(&format!(r#"[data-pal="{id}"] {{"#)).nth(1).unwrap_or_else(|| panic!("no data-pal block for {id}"));
+        block.split("--mb-main:").nth(1).unwrap().split(';').next().unwrap().trim().to_string()
+    };
+    assert_ne!(main_of("sidr"), main_of("nour"), "each school's colour is its own");
+}

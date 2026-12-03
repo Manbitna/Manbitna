@@ -60,9 +60,9 @@
    by side, `rest` ("8 لم يُسجَّلوا") at the end, one cell per pupil coloured by its mark (`cells`, a
    list of mark strings, "" for unmarked) and a chip per state (`counts`, ui::Stat with a `kind`). #}
 {% macro progress(marked, of_total, rest, cells, counts) %}
-<div class="card att-prog">
-  <p class="att-prog-top"><b>{{ marked }}</b><span>{{ of_total }}</span>{% if !rest.is_empty() %}<span class="att-prog-rest">{{ rest }}</span>{% endif %}</p>
+<div class="card att-prog" data-progress>
+  <p class="att-prog-top"><b data-prog-marked>{{ marked }}</b><span>{{ of_total }}</span>{% if !rest.is_empty() %}<span class="att-prog-rest" data-prog-rest>{{ rest }}</span>{% endif %}</p>
   <span class="att-cells" aria-hidden="true">{% for c in cells %}<i{% if !c.is_empty() %} data-kind="{{ c }}"{% endif %}></i>{% endfor %}</span>
-  <span class="att-prog-leg">{% for c in counts %}{% call content::status(c.kind, "{} {}"|format(c.value, c.label)) %}{% endcall %}{% endfor %}</span>
+  <span class="att-prog-leg">{% for c in counts %}<span data-prog-kind="{{ c.kind }}" data-word="{{ c.label }}"{% if c.value == "0" || c.value == "٠" %} hidden{% endif %}>{% call content::status(c.kind, "{} {}"|format(c.label, c.value)) %}{% endcall %}</span>{% endfor %}</span>
 </div>
 {% endmacro %}

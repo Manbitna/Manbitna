@@ -404,6 +404,7 @@ struct NavigationPage {
     layout: Layout,
     sw: SwitchesView,
     items: Vec<NavItem>,
+    groups: Vec<crate::nav::NavGroup>,
     switcher: Switcher,
     tabs: Vec<Tab>,
     actions: Vec<HeaderAction>,
@@ -498,6 +499,10 @@ async fn navigation(State(c): State<Config>, Query(q): Q) -> Response {
             layout: sw.layout("التنقل", (c.nonce)()),
             sw: switches_view("/design/components/navigation", &sw),
             items: nav_items(3),
+            groups: vec![
+                crate::nav::NavGroup { label: String::new(), items: nav_items(3)[..2].to_vec() },
+                crate::nav::NavGroup { label: s("اليوم والتخطيط"), items: nav_items(3)[2..].to_vec() },
+            ],
             switcher: switcher(),
             tabs: tabs(),
             actions: vec![

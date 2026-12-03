@@ -10,8 +10,10 @@
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
 {% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
+{% import "components/content.html" as content %}
 {% block page %}
 {{ nav::page_header(title, actions, "", tr.t("action-back")) }}
+{% if !stats.is_empty() %}{{ content::stat_row(stats) }}{% endif %}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 <section class="stack" aria-labelledby="staff-h">
   <h2 class="t-heading visually-hidden" id="staff-h">{{ title }}</h2>

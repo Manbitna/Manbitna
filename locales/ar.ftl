@@ -26,6 +26,19 @@ nav-administration = إدارة المدرسة
 nav-label = التنقل الرئيس
 nav-more = المزيد
 nav-more-title = المزيد من الصفحات
+nav-inbox-short = الرسائل
+nav-timetable-short = الجداول
+nav-calendar-short = التقويم
+nav-section-today = اليوم والتخطيط
+nav-section-community = المجتمع المدرسي
+nav-section-admin = الإدارة
+search-label = ابحث عن طالب أو عائلة أو موظف
+search-title = البحث
+search-hint = اكتب حرفين على الأقل من اسم أو رقم.
+search-none = لا نتائج لهذا البحث.
+search-none-kind = لا أحد.
+search-guardians = أولياء الأمور
+search-all = عرض الكل
 language-direction-note = اتجاه الصفحة من اليمين إلى اليسار
 
 ## Common actions
@@ -87,6 +100,29 @@ role-student-gendered =
     { $gender ->
         [female] الطالبة
        *[male] الطالب
+    }
+field-form-of-address = صيغة المخاطبة
+form-of-address-f = بالمؤنث (المديرة، المعلّمة)
+form-of-address-m = بالمذكر (المدير، المعلّم)
+role-director-gendered =
+    { $gender ->
+        [female] المديرة
+       *[male] المدير
+    }
+role-administrator-gendered =
+    { $gender ->
+        [female] مسؤولة الإدارة
+       *[male] مسؤول الإدارة
+    }
+role-guardian-gendered =
+    { $gender ->
+        [female] وليّة الأمر
+       *[male] وليّ الأمر
+    }
+role-finance-officer-gendered =
+    { $gender ->
+        [female] مسؤولة المالية
+       *[male] مسؤول المالية
     }
 
 ## Sensitive permissions (FR-017)
@@ -1962,6 +1998,16 @@ register-empty = لا توجد سجلات مستحقة في هذه الفترة.
 register-scope-day = سجل اليوم
 register-scope-session = سجل الحصة
 register-mark-remaining = الباقون حاضرون
+register-over = سجل الحضور · { $date }
+register-pupils = التلاميذ: { $count }
+register-progress-of = من { $total } سُجّلوا
+register-progress-rest = بقي { $count }
+register-progress-done = سُجّل الجميع
+register-progress-marked = { $marked } من { $total } سُجّلوا
+register-unmarked-title = لم يُسجَّلوا بعد
+register-marked-title = تم تسجيلهم
+register-marked-hint = الغياب والتأخر أولًا
+register-empty-roster = لا تلاميذ مسجّلين في هذه المجموعة بعد، لذلك لا شيء لتسجيله. أضف التلاميذ إلى المجموعة أولًا.
 register-undo = تراجع
 register-submit = إرسال السجل
 register-submitted-toast = أُرسل السجل.
@@ -2237,3 +2283,94 @@ audit-action-inbox-settings-updated = تعديل إعدادات صندوق ال�
 audit-action-student-enrolled = قيد طالب في المدرسة
 audit-action-student-withdrawn = انسحاب طالب من المدرسة
 audit-action-school-provisioned = تهيئة فضاء المدرسة
+
+## Homes in the Waha layout (012 FR-021 to FR-027)
+
+home-greeting-morning = صباح الخير، { $name }
+home-greeting-evening = مساء الخير، { $name }
+home-now = الآن { $time }
+home-action-enrol = تسجيل طالب
+home-action-new-notice = إعلان جديد
+home-decisions-title = ما يحتاجك اليوم
+home-decisions-calm = لا شيء يحتاجك الآن، كل شيء على ما يرام.
+home-decision-registers = سجلات حضور لم تُرسل هذا الأسبوع
+home-decision-registers-oldest = أقدمها { $group } · { $date } · { $time }
+home-decision-registers-none = أُرسلت كل سجلات هذا الأسبوع.
+home-decision-registers-action = مراجعة السجلات
+home-decision-enrolment = طلبات تسجيل بانتظار موافقتك
+home-decision-enrolment-none = لا طلبات تسجيل جديدة.
+home-decision-enrolment-unverified = أرقام غير مؤكدة: { $count }
+home-decision-enrolment-action = مراجعة الطلبات
+home-decision-uncovered = حصص غير مغطاة
+home-decision-uncovered-none = لكل حصص اليوم معلّم، لا شيء يحتاج تعويضًا.
+home-decision-uncovered-some = بعض حصص اليوم تحتاج معلّمًا بديلًا.
+home-decision-uncovered-action = مكتب التعويض
+home-decision-notice = عائلات لم تقرأ آخر إعلان
+home-decision-notice-action = متابعة القراءة
+home-decision-contracts = عقود تنتهي خلال 120 يومًا
+home-decision-contracts-action = الموظفون
+home-marks-title = حضور اليوم
+home-marks-of = حاضرًا من { $expected } متوقعًا
+home-marks-unexcused = غيابات بلا عذر: { $count }
+home-marks-absent-list = قائمة الغائبين
+home-marks-empty = لم يُرسل أي سجل اليوم بعد.
+home-timeline-title = حصص اليوم
+home-timeline-done = حصص انتهت اليوم: { $count }
+home-timeline-empty = لا حصص متبقية اليوم.
+home-groups-count = عدد المجموعات: { $count }
+home-groups-full = ممتلئة
+home-groups-seats = المقاعد المشغولة { $seats } · مجموعات ممتلئة: { $full }
+home-notice-title = آخر إعلان
+home-notice-read = قرأته { $opened } من { $families } عائلة
+home-contracts-title = عقود تنتهي قريبًا
+home-contract-ends = عقد { $kind } · ينتهي { $date }
+home-finance-empty = ستظهر هنا أرقام الرسوم والرواتب حين تُفعَّل في مدرستك.
+home-details = التفاصيل
+home-view-all = عرض الكل ({ $count })
+
+## Family homes (012 FR-023, FR-024)
+
+family-today-title = اليوم، { $date }
+family-today-word = اليوم
+family-today-present =
+    { $gender ->
+        [female] وصلت في الموعد إلى { $group }.
+       *[male] وصل في الموعد إلى { $group }.
+    }
+family-today-late =
+    { $gender ->
+        [female] وصلت متأخرة إلى { $group }.
+       *[male] وصل متأخرًا إلى { $group }.
+    }
+family-today-absent =
+    { $gender ->
+        [female] غابت عن { $group }.
+       *[male] غاب عن { $group }.
+    }
+family-today-excused =
+    { $gender ->
+        [female] غابت بعذر عن { $group }.
+       *[male] غاب بعذر عن { $group }.
+    }
+family-today-none = لم يُسجَّل حضور اليوم بعد.
+family-week-title = هذا الأسبوع
+family-next-title = اليوم الدراسي القادم
+family-next-none = لا حصص مقرّرة في الأيام القادمة.
+family-call = اتصال بالمدرسة
+family-message = مراسلة المدرسة
+
+## List summaries (012 FR-031)
+
+students-stat-enrolled = مسجّلون
+students-stat-applicants = بانتظار التسجيل
+students-stat-attention = يحتاجون متابعة
+staff-stat-active = موظفون حاليون
+staff-stat-limited = عرضيون وخارجيون
+staff-stat-ending = عقود تنتهي خلال 120 يومًا
+staff-stat-starting = يبدؤون قريبًا
+groups-stat-open = مجموعات مفتوحة
+groups-stat-seats = المقاعد المشغولة
+groups-stat-full = مجموعات ممتلئة
+people-stat-persons = أشخاص مسجّلون
+people-stat-active = لهم دور فعّال
+people-stat-invited = دعوات بانتظار الرد

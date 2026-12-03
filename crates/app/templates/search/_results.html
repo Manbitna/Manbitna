@@ -1,0 +1,14 @@
+{# Global search results (012 FR-016): one group per kind the viewer may search, at most five people
+   each, and a link to the full directory. Numbers and school IDs are left-to-right isolates. #}
+{% import "components/content.html" as content %}
+<div class="stack search-results" id="search-results" data-testid="search-results">
+  {% if !hint.is_empty() %}<p class="home-muted">{{ hint }}</p>{% endif %}
+  {% for g in groups %}
+  <section class="card home-card" data-search-kind="{{ g.kind }}" aria-label="{{ g.title }}">
+    <header class="home-card-head"><h2 class="home-card-title">{{ g.title }}</h2>{% if !g.hits.is_empty() %}<a class="home-more" href="{{ g.all_href }}">{{ g.all_label }}</a>{% endif %}</header>
+    {% if g.hits.is_empty() %}<p class="home-muted">{{ tr_none }}</p>{% else %}
+    <ul class="rows">{% for h in g.hits %}{{ content::row(h.name, h.detail, h.href, "", h.name, "", "", "", true) }}{% endfor %}</ul>
+    {% endif %}
+  </section>
+  {% endfor %}
+</div>

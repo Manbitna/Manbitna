@@ -163,6 +163,55 @@ pub async fn set_email(req: &Request<'_>, person_id: Uuid, email: Option<&str>) 
     }
 }
 
+/// The choices of the form-of-address field (012 FR-019): feminine, masculine, or not said.
+pub fn form_of_address_choices(tr: i18n::Translator) -> Vec<crate::ui_forms::Choice> {
+    vec![
+        crate::ui_forms::Choice::new("f", tr.t("form-of-address-f")),
+        crate::ui_forms::Choice::new("m", tr.t("form-of-address-m")),
+    ]
+}
+
+/// A submitted form of address: `None` when left empty, `Err` for anything but `f` or `m`.
+pub fn parse_form_of_address(text: &str) -> Result<Option<&'static str>, &'static str> {
+    match text.trim() {
+        "" => Ok(None),
+        "f" => Ok(Some("f")),
+        "m" => Ok(Some("m")),
+        _ => Err("validation-choice-invalid"),
+    }
+}
+
+/// How [`set_form_of_address`] ended.
+#[derive(Debug, PartialEq, Eq)]
+pub enum FormOfAddressOutcome {
+    Saved,
+    /// No such person in this school.
+    NoSuchPerson,
+    /// The role may not edit people (012 FR-019: only those who may already edit the person).
+    Refused,
+}
+
+/// Sets a person's grammatical form of address (`f`, `m`, or `None`; 012 FR-019) and audits it
+/// (`person.updated`). Only a role that may already edit people or staff records may change it.
+pub async fn set_form_of_address(req: &Request<'_>, person_id: Uuid, value: Option<&str>) -> Result<FormOfAddressOutcome, db::Error> {
+    if !crate::page::may(&req.actor, domain::Action::ManagePeople) && !crate::page::may(&req.actor, domain::Action::ManageStaff) {
+        return Ok(FormOfAddressOutcome::Refused);
+    }
+    match db::persons::set_form_of_address(&req.tx, person_id, value).await? {
+        None => Ok(FormOfAddressOutcome::NoSuchPerson),
+        Some(old) if old.as_deref() == value => Ok(FormOfAddressOutcome::Saved),
+        Some(old) => {
+            let event = db::audit::AuditEvent::new("person.updated", "person", person_id).change(
+                "person.form_of_address",
+                serde_json::json!(old),
+                serde_json::json!(value),
+            );
+            db::audit::audit(&req.tx, req, req.request_id, &event).await?;
+            Ok(FormOfAddressOutcome::Saved)
+        }
+    }
+}
+
 /// An invitation as submitted.
 #[derive(Clone, Debug)]
 pub struct InviteInput {

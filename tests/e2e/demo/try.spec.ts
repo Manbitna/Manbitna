@@ -5,6 +5,7 @@
 // No `toHaveScreenshot` on app pages (009 research R8). Fictional data only.
 import { test, expect, type Browser } from '@playwright/test';
 import { needsDatabase } from '../auth/support';
+import { openBar } from './support';
 
 needsDatabase(test.skip);
 
@@ -31,7 +32,7 @@ test('V17: the entrance lists things to try for every role', async ({ page }) =>
 for (const persona of ['director', 'teacher', 'guardian'] as const) {
   test(`V17: every suggestion of the ${persona} opens a page`, async ({ browser, baseURL }, info) => {
     const { context, page, slug } = await enter(browser, baseURL, info.project.use, persona);
-    await page.locator('.demo-strip-try summary').click();
+    await openBar(page);
     const links = page.getByTestId('demo-try-link');
     const hrefs = await links.evaluateAll((els) => els.map((a) => (a as HTMLAnchorElement).getAttribute('href')!));
     expect(hrefs.length).toBeGreaterThan(0);

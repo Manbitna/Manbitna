@@ -1,0 +1,14 @@
+{% extends "layouts/app.html" %}
+{# Global search page (012 FR-016, research R10). The rail's box submits here; the results are
+   search/_results.html, which an htmx request gets alone. #}
+{% import "components/navigation.html" as nav %}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% block page %}
+{{ nav::page_header(tr.t("search-title"), no_actions, "", "", "", false) }}
+<form method="get" action="" class="filter-bar" role="search">
+  {{ inputs::search("q", shell.search_label, "", "", q, tr.t("action-close")) }}
+  {% call actions::button(tr.t("action-search"), "secondary", "submit") %}{% endcall %}
+</form>
+{% include "search/_results.html" %}
+{% endblock %}

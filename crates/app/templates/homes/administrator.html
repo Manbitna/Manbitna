@@ -1,8 +1,0 @@
-{% extends "layouts/app.html" %}
-{# Administrator home (feature 001 T045, FR-012): enrolment queue, timetable, cover desk, registers
-   due and the office inbox. #}
-{% import "components/navigation.html" as nav %}
-{% block page %}
-{{ nav::page_header(title, actions, "", "", "", true) }}
-{% include "homes/_sections.html" %}
-{% endblock %}

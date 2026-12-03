@@ -94,6 +94,35 @@
     });
   }
 
+  // 012 FR-028: the progress card follows every tap, offline too (cells, counts, what is left).
+  const digits = root.dataset.digits === 'arab' ? (v) => String(v).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]) : String;
+  const KINDS = ['present', 'absent', 'late', 'excused'];
+  function refresh() {
+    const rows = root.querySelectorAll('[data-student-row]');
+    const n = { present: 0, absent: 0, late: 0, excused: 0 };
+    rows.forEach((r) => {
+      const c = r.querySelector('input[type="radio"]:checked');
+      if (c && c.value in n) n[c.value] += 1;
+    });
+    const marked = KINDS.reduce((a, k) => a + n[k], 0);
+    const rest = rows.length - marked;
+    root.querySelectorAll('[data-prog-marked]').forEach((e) => { e.textContent = digits(marked); });
+    root.querySelectorAll('[data-prog-rest]').forEach((e) => {
+      e.textContent = rest ? (root.dataset.tRest || '').replace('{n}', digits(rest)) : (root.dataset.tDone || '');
+    });
+    const cells = root.querySelectorAll('.att-cells i');
+    let i = 0;
+    KINDS.forEach((k) => { for (let j = 0; j < n[k] && i < cells.length; j += 1) cells[i++].dataset.kind = k; });
+    for (; i < cells.length; i += 1) delete cells[i].dataset.kind;
+    root.querySelectorAll('[data-prog-kind]').forEach((e) => {
+      const c = n[e.dataset.progKind] || 0;
+      e.hidden = !c;
+      const t = e.querySelector('.chip > span');
+      if (t) t.textContent = `${e.dataset.word} ${digits(c)}`;
+    });
+  }
+  root.addEventListener('change', refresh);
+
   function showBanner(msg, kind = 'warn') {
     if (!banner) return;
     banner.hidden = false;
@@ -169,6 +198,7 @@
               const inp = root.querySelector(`input[name="mark_${c.student_id}"][value="${c.server_mark || ''}"]`);
               if (inp) inp.checked = true;
             });
+            refresh();
             showBanner(tConflict, 'warn');
           }
           const hhmm = data.received_at ? new Date(data.received_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
@@ -218,6 +248,7 @@
       if (inp) inp.checked = true;
     });
     if (mine.some((m) => m.dirty)) setState('saved_local', tSaved);
+    refresh();
   }).then(() => flush()).catch(() => {});
 
   // Capture each radio tap into IndexedDB first, then debounce sync.
@@ -260,6 +291,7 @@
         }
       });
       if (btnUndo && lastMarkedRemaining.length) btnUndo.hidden = false;
+      refresh();
       Promise.all(tasks).then(() => sealBatch(false)).then(() => flush());
     });
   }
@@ -272,6 +304,7 @@
       });
       lastMarkedRemaining = [];
       btnUndo.hidden = true;
+      refresh();
       Promise.all(tasks).then(() => sealBatch(false)).then(() => flush());
     });
   }

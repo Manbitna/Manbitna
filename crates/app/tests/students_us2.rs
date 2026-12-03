@@ -740,19 +740,21 @@ async fn the_office_homes_list_the_enrolment_queue_at_most_twenty_with_the_reaso
     let yusuf = site.cookie_for(yusuf_m).await;
     let home = site.get("/s/sidr/administrator/", &yusuf).await;
     assert_eq!(home.status, StatusCode::OK);
-    let queue = home.body.split("data-queue").nth(1).expect("the queue is filled");
-    let listed = queue.split("</ul>").next().unwrap();
-    assert_eq!(rows(listed), 20, "no more than twenty, here all 32 await a desk check");
-    assert!(listed.contains("رقم غير موثّق") && listed.contains("صلة غير موثّقة"), "{listed}");
+    // 012 FR-021, FR-026: the queue becomes one decision with its count and the first names, the
+    // rest one tap away in the directory.
+    assert!(home.body.contains(r#"data-decision="enrolment""#), "the enrolment decision");
     no_number(&home.body, "the administrator home");
-    // The directory is one tap from the home.
     assert!(home.body.contains(r#"href="/s/sidr/administrator/students""#));
-    // The director sees the same queue; a teacher's home has none.
     let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
-    assert!(site.get("/s/sidr/director/", &director).await.body.contains("data-queue"));
+    assert!(site.get("/s/sidr/director/", &director).await.body.contains(r#"data-decision="enrolment""#));
     let teacher = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
-    assert!(!site.get("/s/sidr/teacher/", &teacher).await.body.contains("data-queue"));
-    // An applicant is first in the queue.
+    assert!(!site.get("/s/sidr/teacher/", &teacher).await.body.contains("data-decision"));
+    let applicants = |body: &str| -> u32 {
+        let tile = body.split(r#"data-decision="enrolment""#).nth(1).unwrap().split("decision-count").nth(1).unwrap();
+        tile.split('>').nth(1).unwrap().split('<').next().unwrap().trim().parse().unwrap()
+    };
+    let before = applicants(&home.body);
+    // A new applicant is counted at once.
     let applicant = site.form(SIDR_DIRECTOR, &director, &{
         let mut f = child("متقدّم جديد", "2016-06-06", "وليّ المتقدّم");
         f.retain(|(k, _)| *k != "status");
@@ -762,8 +764,7 @@ async fn the_office_homes_list_the_enrolment_queue_at_most_twenty_with_the_reaso
     .await;
     assert_eq!(applicant.status, StatusCode::SEE_OTHER, "{}", applicant.body);
     let again = site.get("/s/sidr/administrator/", &yusuf).await;
-    let first_row = again.body.split("data-queue").nth(1).unwrap().split("</li>").next().unwrap().to_string();
-    assert!(first_row.contains("متقدّم جديد") && first_row.contains("قيد التسجيل"), "{first_row}");
+    assert_eq!(applicants(&again.body), before + 1);
     // The API fills the same section.
     let token = site.token_for(yusuf_m).await;
     let y = yusuf_m;
@@ -841,4 +842,38 @@ async fn the_people_page_omits_a_guardians_email_without_contact_visibility() {
     let api_without = site.api(Method::GET, &format!("/api/v1/m/{y}/admin/people?show=guardians&q=Fatima"), &yusuf_token, None).await;
     assert_eq!(api_without.status, StatusCode::OK, "{}", api_without.body);
     assert!(!api_without.body.contains("fatima.benali") && !api_without.body.contains(r#""email""#));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_staff_and_people_forms_record_the_form_of_address() {
+    // 012 T041, FR-019: adding a staff member or a person stores the form of address chosen in the
+    // form; the form shows the field in a titled section with a sticky footer (FR-033).
+    let Some(site) = site().await else { return };
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let page = site.get("/s/sidr/director/office/staff/new", &director).await;
+    assert!(page.body.contains(r#"name="form_of_address""#) && page.body.contains("form-section") && page.body.contains("task-foot"));
+    let tomorrow: chrono::NaiveDate = site.db.owner.query_one("SELECT current_date + 1", &[]).await.unwrap().get(0);
+    let added = site
+        .form(
+            "/s/sidr/director/office/staff",
+            &director,
+            &[("person_id", ""), ("name_ar", "مريم المعلّمة الجديدة"), ("kind", "regular"), ("starts_on", &tomorrow.to_string()), ("form_of_address", "f")],
+        )
+        .await;
+    assert_eq!(added.status, StatusCode::SEE_OTHER, "{}", added.body);
+    let stored: Option<String> = site
+        .db
+        .owner
+        .query_one("SELECT form_of_address FROM persons WHERE name_ar = 'مريم المعلّمة الجديدة'", &[])
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(stored.as_deref(), Some("f"));
+
+    let people = site.get("/s/sidr/director/admin/people", &director).await;
+    assert!(people.body.contains(r#"name="form_of_address""#));
+    let added = site.form("/s/sidr/director/admin/people", &director, &[("name_ar", "سمير الإداري"), ("form_of_address", "m")]).await;
+    assert_eq!(added.status, StatusCode::SEE_OTHER, "{}", added.body);
+    let stored: Option<String> = site.db.owner.query_one("SELECT form_of_address FROM persons WHERE name_ar = 'سمير الإداري'", &[]).await.unwrap().get(0);
+    assert_eq!(stored.as_deref(), Some("m"));
 }

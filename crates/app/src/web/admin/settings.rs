@@ -339,6 +339,7 @@ fn build(req: &Request<'_>, memberships: &[db::context::MembershipChoice], now_m
             school_name: school.name_ar.clone(),
             school_role: shell_person_line(actor, tr),
             button: tr.t("branding-preview-button"),
+        chip: tr.t("mark-present"),
             notice: tr.t("branding-preview-notice"),
             save: tr.t("action-save"),
         },

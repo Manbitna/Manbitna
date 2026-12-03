@@ -24,17 +24,17 @@ test('a guardian lands on the child chooser, opens a linked child, and is refuse
   await context.addCookies(await sessionCookies(browser, baseURL!, AMINA));
   const page = await context.newPage();
 
-  // The chooser lists the linked child, and only her.
+  // 012 US3: the home opens on her one linked child's day (no switcher for a single child).
   const home = await page.goto('/s/sidr/guardian/');
   expect(home?.status()).toBe(200);
-  const chooser = page.locator('[data-section="children"]');
+  const chooser = page.locator('[data-block="today"]');
   await expect(chooser).toContainText('سلمى بوزيد');
-  await expect(chooser.locator('li.row')).toHaveCount(1);
+  await expect(page.locator('.kids')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText('أمين بن علي');
   await expect(page.locator('body')).not.toContainText('ليلى سعدي');
 
   // The child page: her details, the notices section, and the statement because Amina is the payer.
-  await chooser.getByRole('link', { name: /سلمى بوزيد/ }).click();
+  await chooser.getByRole('link', { name: 'البيانات' }).click();
   await expect(page).toHaveURL(new RegExp(`/s/sidr/guardian/child/${SALMA}$`));
   await expect(page.locator('h1')).toContainText('سلمى بوزيد');
   await expect(page.locator('[data-section="child-profile"]')).toContainText('S26-');
