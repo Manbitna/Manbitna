@@ -761,6 +761,10 @@ async fn the_operator_console_of_a_demo_shows_the_anonymous_counts() {
     site.pick("teacher", "198.51.100.70").await;
     let (_refused, reply) = site.pick("guardian", "198.51.100.70").await;
     assert_eq!(reply.status, StatusCode::TOO_MANY_REQUESTS);
+    // The counters follow the database's clock and the console reads the app's fixed clock: put
+    // today's row on the app's day, or the test fails on every date but anchor + 3.
+    let app_day = chrono::DateTime::from_timestamp_millis(i64::try_from(clock()).unwrap()).unwrap().date_naive();
+    site.db.owner.execute("UPDATE demo_daily SET day = $1 WHERE day = current_date", &[&app_day]).await.unwrap();
 
     let token = Token::generate();
     site.db
