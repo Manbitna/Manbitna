@@ -1,7 +1,13 @@
-{% extends "layouts/app.html" %}
-{# Teacher & substitute attendance register (feature 004 US3 T098, US7 T148; web-routes.md). #}
+{% extends "layouts/task.html" %}
+{# Teacher & substitute attendance register (feature 004 US3 T098, US7 T148; 012 US2, FR-028 to
+   FR-030). A focused task: the band with the group, room, time and pupil count, the progress card,
+   the unmarked pupils first and then the marked ones (absences and lates before presents), each
+   with the four labelled marks, and the sticky send action. The offline contract of register.js is
+   unchanged (research R8): radios `mark_{id}`, `data-mb-register`, `data-student-row`,
+   `data-mark-remaining`, `data-sync-indicator`; `data-prog-*` only refresh the progress card. #}
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
+{% import "components/attendance.html" as att %}
 {% block page_head %}<script src="/js/register.js" defer></script>{% endblock %}
 {% block page %}
 <div data-mb-register
@@ -11,6 +17,9 @@
      data-revision="{{ revision }}"
      data-status="{{ status }}"
      data-scope="{{ scope }}"
+     data-digits="{{ digits }}"
+     data-t-rest="{{ progress.rest_template }}"
+     data-t-done="{{ progress.done_text }}"
      data-t-saved="{{ tr.t("sync-saved-local") }}"
      data-t-sending="{{ tr.t("sync-sending") }}"
      data-t-sent="{{ tr.t("register-submitted-toast") }}"
@@ -18,12 +27,21 @@
      data-t-sub-local="{{ tr.t("sync-submitted-local") }}"
      data-t-conflict="{{ tr.t("register-conflict-banner") }}"
      data-t-sub-elsewhere="{{ tr.t("register-submitted-elsewhere-banner") }}"
-     data-t-stale="{{ tr.t("register-stale-unsent") }}">
+     data-t-stale="{{ tr.t("register-stale-unsent") }}"
+     class="register stack">
 
-  {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), subtitle, true) }}
+  <header class="page-header lattice reg-band">
+    <a class="hdr-btn" href="{{ back_href }}" aria-label="{{ tr.t("action-back") }}"><svg class="icon icon-lg" aria-hidden="true" data-mirror="true"><use href="#i-arrow-left"/></svg></a>
+    <div class="page-titles">
+      <p class="page-sub">{{ over }}</p>
+      <h1 class="page-title t-title">{{ title }}</h1>
+      <p class="reg-chips">{% for (icon, text) in chips %}<span><svg class="icon icon-sm" aria-hidden="true"><use href="#i-{{ icon }}"/></svg><bdi>{{ text }}</bdi></span>{% endfor %}<span data-testid="register-scope-chip">{{ scope_label }}</span></p>
+    </div>
+  </header>
+
+  {% if !roster.is_empty() %}{{ att::progress(progress.marked, progress.of_total, progress.rest, progress.cells, progress.counts) }}{% endif %}
 
   <div class="att-meta">
-    <span class="att-chip" data-testid="register-scope-chip">{{ scope_label }}</span>
     <span class="att-chip {{ chip_class }}{% if sync_text == status_label %} visually-hidden{% endif %}" data-testid="register-status-chip">{{ status_label }}</span>
     <span class="att-sync-indicator" data-sync-indicator data-sync-state="sent" data-testid="sync-indicator-top">{{ sync_text }}</span>
   </div>
@@ -40,50 +58,40 @@
 
   <div class="banner" data-register-banner data-testid="register-banner" hidden></div>
 
-  {% if can_write %}
+  {% if roster.is_empty() %}
+  {{ fb::empty(empty_text, "", tr.t("groups-teacher-title"), group_href, "users") }}
+  {% else if can_write %}
   <form method="post" action="{{ submit_url }}" class="stack" data-register-form data-testid="register-form" novalidate>
-    <div class="att-row-actions">
-      <button class="btn" data-variant="secondary" type="submit" formaction="{{ mark_remaining_url }}" data-mark-remaining data-testid="btn-mark-remaining">{{ tr.t("register-mark-remaining") }}</button>
-      <button class="btn" data-variant="secondary" type="button" data-undo-remaining hidden>{{ tr.t("register-undo") }}</button>
-    </div>
-
-    <div class="stack" data-testid="roster-rows">
-      {% for p in roster %}
-      <div class="att-reg-row" data-student-row data-student-id="{{ p.student_id }}">
-        <strong>{{ p.name }}</strong>
-        <div class="att-reg-controls" role="radiogroup" aria-label="{{ p.name }}">
-          <label class="att-reg-radio" data-status="present">
-            <input type="radio" name="mark_{{ p.student_id }}" value="present"{% if p.mark == "present" %} checked{% endif %}>
-            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>
-            <span>{{ lbl_present }}</span>
-          </label>
-          <label class="att-reg-radio" data-status="absent">
-            <input type="radio" name="mark_{{ p.student_id }}" value="absent"{% if p.mark == "absent" %} checked{% endif %}>
-            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-x"/></svg>
-            <span>{{ lbl_absent }}</span>
-          </label>
-          <label class="att-reg-radio" data-status="late">
-            <input type="radio" name="mark_{{ p.student_id }}" value="late"{% if p.mark == "late" %} checked{% endif %}>
-            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-clock"/></svg>
-            <span>{{ lbl_late }}</span>
-          </label>
-          <label class="att-reg-radio" data-status="excused">
-            <input type="radio" name="mark_{{ p.student_id }}" value="excused"{% if p.mark == "excused" %} checked{% endif %}>
-            <svg class="icon icon-sm" aria-hidden="true"><use href="#i-circle-minus"/></svg>
-            <span>{{ lbl_excused }}</span>
-          </label>
-        </div>
+    <div data-testid="roster-rows">
+      {% if progress.unmarked > 0 %}
+      <div class="reg-sec">
+        <h2 class="reg-sec-title">{{ unmarked_title }} <span class="count">{{ progress.unmarked_text }}</span></h2>
+        <button class="btn" data-variant="tinted" type="submit" formaction="{{ mark_remaining_url }}" data-mark-remaining data-testid="btn-mark-remaining"><svg class="icon icon-md" aria-hidden="true"><use href="#i-circle-check"/></svg><span class="btn-label">{{ tr.t("register-mark-remaining") }}</span></button>
+        <button class="btn" data-variant="secondary" type="button" data-undo-remaining hidden>{{ tr.t("register-undo") }}</button>
       </div>
-      {% endfor %}
+      <div class="card reg-list">
+        {% for p in roster %}{% if p.mark.is_empty() %}{{ att::register_row(p.student_id, p.name, p.mark, words) }}{% endif %}{% endfor %}
+      </div>
+      {% endif %}
+      {% if progress.marked_count > 0 %}
+      <div class="reg-sec">
+        <h2 class="reg-sec-title">{{ marked_title }} <span class="count">{{ progress.marked }}</span></h2>
+        <span class="reg-hint">{{ marked_hint }}</span>
+      </div>
+      <div class="card reg-list">
+        {% for p in roster %}{% if !p.mark.is_empty() %}{{ att::register_row(p.student_id, p.name, p.mark, words) }}{% endif %}{% endfor %}
+      </div>
+      {% endif %}
     </div>
 
-    <div class="att-sticky-bar">
+    <div class="task-foot att-sticky-bar">
+      <span class="reg-foot-info"><b data-prog-rest>{{ progress.rest }}</b><small>{{ progress.foot_info }}</small></span>
       <span class="att-sync-indicator" data-sync-indicator data-sync-state="sent" data-testid="sync-indicator-bottom">{{ sync_text }}</span>
-      <button class="btn" data-variant="primary" type="submit" name="submit" value="1" data-testid="btn-submit-register">{{ tr.t("register-submit") }}</button>
+      <button class="btn" data-variant="primary" data-size="wide" type="submit" name="submit" value="1" data-testid="btn-submit-register"><svg class="icon icon-md" aria-hidden="true"><use href="#i-send"/></svg><span class="btn-label">{{ tr.t("register-submit") }}</span></button>
     </div>
   </form>
   {% else %}
-  <ul class="att-list" data-testid="roster-readonly">
+  <ul class="card att-list" data-testid="roster-readonly">
     {% for p in roster %}
     <li class="att-row" data-student-row data-student-id="{{ p.student_id }}">
       <div class="att-row-main">

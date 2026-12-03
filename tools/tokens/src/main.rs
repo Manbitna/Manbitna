@@ -50,7 +50,7 @@ fn run() -> Result<bool, String> {
             let previous = match &args.previous {
                 Some(p) => {
                     let text = std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))?;
-                    Some(tokens::schema::parse_catalog(&text).map_err(|e| format!("{}: {}", p.display(), e.join("; ")))?)
+                    Some(tokens::check::PreviousCatalog::parse(&text).map_err(|e| format!("{}: {e}", p.display()))?)
                 }
                 None => None,
             };

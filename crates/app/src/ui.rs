@@ -76,6 +76,16 @@ pub struct HeaderAction {
     pub href: String,
 }
 
+/// One summary number (`content::stat_row`, 012 FR-031) or one count of a register's progress
+/// (`attendance::progress`). `kind` is empty or a mark (`present`, `absent`, `late`, `excused`),
+/// which colours the figure and adds the mark's chip.
+#[derive(Clone, Debug, Default)]
+pub struct Stat {
+    pub value: String,
+    pub label: String,
+    pub kind: String,
+}
+
 /// A column of the data table (#31).
 #[derive(Clone, Debug, Default)]
 pub struct Column {
@@ -133,6 +143,9 @@ pub struct TableRow {
     pub selected: bool,
     /// Accessible name of the row's selection checkbox; empty means the row has none.
     pub select_label: String,
+    /// `data-testid` and `data-state` of the row, on its table row and its phone row alike.
+    pub testid: String,
+    pub state: String,
 }
 
 /// One fact of the details list (#30).
@@ -407,6 +420,12 @@ pub fn badge_text(count: u32) -> String {
     }
 }
 
+/// Summary numbers of a list (`content::stat_row`, 012 FR-031): label keys and counts already in the
+/// school's digits. A count of zero keeps its place so the row does not jump between visits.
+pub fn stats(tr: i18n::Translator, items: &[(&str, String, &str)]) -> Vec<Stat> {
+    items.iter().map(|(key, value, kind)| Stat { label: tr.t(key), value: value.clone(), kind: (*kind).to_string() }).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::{GridDay, GridSlot, WeekGrid, badge_text};
@@ -445,3 +464,4 @@ mod tests {
         assert!(!grid.days[0].slots[2].classes.contains("wg-c"), "back-to-back 09:00 is not overlapping");
     }
 }
+

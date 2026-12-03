@@ -87,8 +87,6 @@ struct RegisterPage {
     tr: Translator,
     shell: Shell,
     title: String,
-    subtitle: String,
-    no_actions: Vec<HeaderAction>,
     back_href: String,
     session_id: String,
     sync_url: String,
@@ -113,6 +111,81 @@ struct RegisterPage {
     lbl_late: String,
     lbl_excused: String,
     roster: Vec<PupilRow>,
+    /// 012 FR-028: the header band's over-title and chips, the progress card and the two sections.
+    over: String,
+    chips: Vec<(&'static str, String)>,
+    progress: Progress,
+    words: crate::ui::AttendanceWords,
+    unmarked_title: String,
+    marked_title: String,
+    marked_hint: String,
+    empty_text: String,
+    group_href: String,
+    digits: String,
+}
+
+/// The progress card of a register (data-model.md `RegisterView.progress`; FR-028).
+struct Progress {
+    marked: String,
+    of_total: String,
+    rest: String,
+    rest_template: String,
+    done_text: String,
+    cells: Vec<String>,
+    counts: Vec<crate::ui::Stat>,
+    unmarked: usize,
+    unmarked_text: String,
+    marked_count: usize,
+    foot_info: String,
+}
+
+/// The place of a mark in the register's order: unmarked, absent, late, excused, present (FR-028).
+fn mark_rank(mark: Option<&str>) -> u8 {
+    match mark {
+        None | Some("") => 0,
+        Some("absent") => 1,
+        Some("late") => 2,
+        Some("excused") => 3,
+        Some(_) => 4,
+    }
+}
+
+/// The roster in the register's order, stable within each mark.
+fn ordered<T>(mut rows: Vec<T>, mark: impl Fn(&T) -> Option<&str>) -> Vec<T> {
+    rows.sort_by_key(|r| mark_rank(mark(r)));
+    rows
+}
+
+/// The progress card: counts per state and one cell per pupil, present first then absent, late,
+/// excused and unmarked (as the bar of the reference). `rest_template` keeps `{n}` for register.js.
+fn progress(roster: &[PupilRow], words: &crate::ui::AttendanceWords, fmt: &SchoolFormat, tr: Translator) -> Progress {
+    let count = |k: &str| roster.iter().filter(|p| p.mark == k).count();
+    let kinds = ["present", "absent", "late", "excused"];
+    let marked: usize = kinds.iter().map(|k| count(k)).sum();
+    let total = roster.len();
+    let rest = total - marked;
+    let n = |v: usize| fmt.digits(&v.to_string());
+    let mut cells: Vec<String> = kinds.iter().flat_map(|k| std::iter::repeat_n(k.to_string(), count(k))).collect();
+    cells.extend(std::iter::repeat_n(String::new(), rest));
+    let word = |k: &str| match k {
+        "present" => words.present.clone(),
+        "absent" => words.absent.clone(),
+        "late" => words.late.clone(),
+        _ => words.excused.clone(),
+    };
+    Progress {
+        marked: n(marked),
+        of_total: tr.t_args("register-progress-of", &i18n::Args::new().str("total", n(total))),
+        rest: if rest > 0 { tr.t_args("register-progress-rest", &i18n::Args::new().str("count", n(rest))) } else { tr.t("register-progress-done") },
+        rest_template: tr.t_args("register-progress-rest", &i18n::Args::new().str("count", "{n}")),
+        done_text: tr.t("register-progress-done"),
+        cells,
+        counts: kinds.iter().map(|k| crate::ui::Stat { kind: (*k).into(), label: word(k), value: n(count(k)) }).collect(),
+        unmarked: rest,
+        unmarked_text: n(rest),
+        marked_count: marked,
+        foot_info: tr.t_args("register-progress-marked", &i18n::Args::new().str("marked", n(marked)).str("total", n(total))),
+    }
 }
 
 fn state_chip(s: RegisterState) -> &'static str {
@@ -200,15 +273,9 @@ async fn render_register_page(
     let words = attendance_words(&tr, &view.labels);
     let slug = &req.actor.school.slug;
     let sid = view.session.id;
-    let title = format!("{} · {}", scope_label(tr, view.scope), view.session.group_label);
-    let subtitle = format!(
-        "{} · {}-{}",
-        fmt.date(view.session.session_date),
-        view.session.start_time.format("%H:%M"),
-        view.session.end_time.format("%H:%M")
-    );
+    let title = view.session.group_label.clone();
     let (tr, layout, shell) = chrome(req, auth, &title).await?;
-    let roster = view
+    let roster: Vec<PupilRow> = view
         .roster
         .iter()
         .map(|e| {
@@ -225,13 +292,20 @@ async fn render_register_page(
             }
         })
         .collect();
+    let roster = ordered(roster, |p| Some(p.mark.as_str()));
+    let progress = progress(&roster, &words, &fmt, tr);
+    let weekday = tr.t(&format!("weekday-{}", chrono::Datelike::weekday(&view.session.session_date).number_from_monday()));
+    let mut chips = Vec::new();
+    if let Some(room) = &view.session.room_name {
+        chips.push(("school", room.clone()));
+    }
+    chips.push(("clock", fmt.digits(&format!("{}–{}", view.session.start_time.format("%H:%M"), view.session.end_time.format("%H:%M")))));
+    chips.push(("users", tr.t_args("register-pupils", &i18n::Args::new().str("count", fmt.digits(&roster.len().to_string())))));
     let page = RegisterPage {
         layout,
         tr,
         shell,
         title,
-        subtitle,
-        no_actions: Vec::new(),
         back_href: format!("/s/{slug}/teacher/registers"),
         session_id: sid.to_string(),
         sync_url: format!("/s/{slug}/teacher/sessions/{sid}/register/sync"),
@@ -251,11 +325,21 @@ async fn render_register_page(
         undo_ids,
         can_write: view.can.write,
         can_correct: view.can.correct,
-        lbl_present: words.present,
-        lbl_absent: words.absent,
-        lbl_late: words.late,
-        lbl_excused: words.excused,
+        lbl_present: words.present.clone(),
+        lbl_absent: words.absent.clone(),
+        lbl_late: words.late.clone(),
+        lbl_excused: words.excused.clone(),
         roster,
+        over: tr.t_args("register-over", &i18n::Args::new().str("date", format!("{weekday} {}", fmt.date(view.session.session_date)))),
+        chips,
+        progress,
+        words,
+        unmarked_title: tr.t("register-unmarked-title"),
+        marked_title: tr.t("register-marked-title"),
+        marked_hint: tr.t("register-marked-hint"),
+        empty_text: tr.t("register-empty-roster"),
+        group_href: format!("/s/{slug}/teacher/groups"),
+        digits: req.actor.school.digit_system.clone(),
     };
     Ok(private_no_store(render(status, &page, headers)?))
 }
@@ -544,4 +628,21 @@ async fn corrections(
     Ok(private_no_store(see_other(&format!(
         "/s/{slug}/{role}/sessions/{session_id}/register"
     ))))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_roster_lists_unmarked_then_absent_late_excused_and_present() {
+        // 012 FR-028 (T030): unmarked first, then absences and lates before presents, stable inside.
+        let marks = ["present", "", "late", "absent", "", "excused", "present", "absent"];
+        let rows: Vec<(usize, &str)> = marks.iter().copied().enumerate().collect();
+        let got: Vec<(usize, &str)> = ordered(rows, |r| Some(r.1));
+        let order: Vec<&str> = got.iter().map(|r| r.1).collect();
+        assert_eq!(order, ["", "", "absent", "absent", "late", "excused", "present", "present"]);
+        assert_eq!(got[0].0, 1, "stable: the first unmarked keeps its place");
+        assert_eq!(got[2].0, 3);
+    }
 }

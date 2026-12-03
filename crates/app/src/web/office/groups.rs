@@ -42,7 +42,7 @@ use crate::http::{Db, Lease, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
 use crate::page::{Shell, may};
 use crate::render::SchoolFormat;
-use crate::ui::{Detail as Fact, HeaderAction};
+use crate::ui::{Cell, Column, Detail as Fact, HeaderAction, TableRow};
 use crate::ui_forms::{Choice, DateCfg};
 use crate::web::office::staff::{FormView, Typed};
 use crate::web::students::common::{allow, chrome, date_cfg, record_path};
@@ -172,10 +172,36 @@ fn row_view(tr: Translator, actor: &Actor, g: &GroupRow, teachers: &[db::groups:
     }
 }
 
+/// The list as the data table (009 #31, 012 FR-031); the phone list comes from the same rows.
+fn table(tr: Translator, rows: Vec<GroupRowView>) -> (Vec<Column>, Vec<TableRow>) {
+    let column = |key: &str| Column { label: tr.t(key), ..Column::default() };
+    let columns =
+        ["ui-col-group", "ui-col-programme", "ui-col-term", "ui-col-teacher", "ui-col-capacity", "ui-col-status"].map(column).to_vec();
+    let empty = || Cell::plain(tr.t("ui-empty-cell"));
+    let rows = rows
+        .into_iter()
+        .map(|g| TableRow {
+            cells: vec![
+                Cell::link(g.label, g.href),
+                Cell::plain(g.programme),
+                Cell::plain(g.term),
+                if g.teachers.is_empty() { empty() } else { Cell::plain(g.teachers) },
+                Cell::plain(g.count),
+                if g.chip_kind.is_empty() { empty() } else { Cell::chip(g.chip_kind, g.chip_label) },
+            ],
+            testid: "group-row".into(),
+            ..TableRow::default()
+        })
+        .collect();
+    (columns, rows)
+}
+
 #[derive(Template)]
 #[template(path = "office/groups.html")]
 #[allow(dead_code)]
 struct ListPage {
+    /// 012 FR-031: the summary numbers above the list.
+    stats: Vec<crate::ui::Stat>,
     layout: Layout,
     tr: Translator,
     shell: Shell,
@@ -191,7 +217,8 @@ struct ListPage {
     terms: Vec<Choice>,
     programmes: Vec<Choice>,
     include_archived: bool,
-    rows: Vec<GroupRowView>,
+    columns: Vec<Column>,
+    table: Vec<TableRow>,
     manage: bool,
     create: FormView,
     create_terms: Vec<Choice>,
@@ -266,7 +293,7 @@ async fn build_list(req: &Request<'_>, auth: &Auth, query: &HashMap<String, Stri
     )
     .await
     .map_err(db_problem(auth))?;
-    let rows = listed.iter().map(|(g, t)| row_view(tr, actor, g, t)).collect();
+    let (columns, table) = table(tr, listed.iter().map(|(g, t)| row_view(tr, actor, g, t)).collect());
     let manage = may(actor, Action::ManageGroups);
     let create = FormView::new(
         "create",
@@ -275,7 +302,12 @@ async fn build_list(req: &Request<'_>, auth: &Auth, query: &HashMap<String, Stri
     )
     .overlay(view.typed.as_ref());
     let create_open = view.typed.as_ref().is_some_and(|t| t.key == "create");
+    let fmt = crate::render::SchoolFormat::new(&actor.school, tr);
+    let c = db::summaries::groups(&req.tx, actor.school.today).await.map_err(|e| auth.internal(e))?;
+    let n = |v: i64| fmt.digits(&v.to_string());
+    let stats = crate::ui::stats(tr, &[("groups-stat-open", n(c[0]), ""), ("groups-stat-seats", fmt.digits(&format!("{}/{}", c[1], c[2])), ""), ("groups-stat-full", n(c[3]), "late")]);
     Ok(ListPage {
+        stats,
         layout,
         tr,
         shell,
@@ -291,7 +323,8 @@ async fn build_list(req: &Request<'_>, auth: &Auth, query: &HashMap<String, Stri
         terms: term_choices(req, auth, tr, true).await?,
         programmes: programme_choices(req, auth, tr, true).await?,
         include_archived,
-        rows,
+        columns,
+        table,
         manage,
         create,
         create_terms: with_prompt(tr, term_choices(req, auth, tr, false).await?),

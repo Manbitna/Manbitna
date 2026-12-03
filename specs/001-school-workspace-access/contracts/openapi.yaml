@@ -944,6 +944,14 @@ components:
           $ref: '#/components/schemas/Role'
         person_name:
           type: string
+        person:
+          type: object
+          description: The signed-in person (feature 012). Additive; older apps ignore it.
+          properties:
+            form_of_address:
+              type: string
+              enum: [f, m]
+              description: Grammatical form of address for gendered titles (012 FR-019). Omitted until set; then use masculine wording.
         school:
           $ref: '#/components/schemas/SchoolIdentity'
         settings:

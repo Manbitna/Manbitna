@@ -32,7 +32,6 @@ class SettingsViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf("sidr", "nour"), vm.state.value.selectablePalettes.map { it.id })
-        assertEquals(listOf("readex_pro", "rubik"), vm.state.value.selectableTypefaces)
 
         vm.saveSettings(SettingsUpdate(paletteId = "nour", typeface = "rubik"))
         advanceUntilIdle()

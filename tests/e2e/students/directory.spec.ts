@@ -83,13 +83,13 @@ test('search: the rows follow the query, with or without vowel marks, by Latin s
 
   // A guardian's name: the row says through whom.
   await search(page, 'فاطمة بن علي');
-  await expect(rows(page).first().locator('.row-secondary')).toContainText('عبر: الأم فاطمة بن علي');
+  await expect(rows(page).first().locator('.row-secondary, .cell-sub')).toContainText('عبر: الأم فاطمة بن علي');
 
   // This administrator holds contact_visibility: the last digits of a number find the children, and the
   // number itself is never in the rows.
   await search(page, '112233');
   await expect(rows(page)).toHaveCount(2);
-  await expect(rows(page).first().locator('.row-secondary')).toContainText('عبر رقم:');
+  await expect(rows(page).first().locator('.row-secondary, .cell-sub')).toContainText('عبر رقم:');
   await expect(page.locator('#student-list')).not.toContainText('0555');
   await expect(page.locator('#student-list')).not.toContainText('+213');
   await noHorizontalScroll(page);
@@ -120,7 +120,7 @@ test('the status and attention filters list what the office has to do', async ({
   await attention.selectOption('unverified_phone');
   await expect(page).toHaveURL(/attention=unverified_phone/);
   await expect(rows(page).first()).toBeVisible();
-  for (const text of await rows(page).locator('.row-secondary').allTextContents()) {
+  for (const text of await rows(page).locator('.row-secondary, .cell-sub').allTextContents()) {
     expect(text).toContain('رقم غير موثّق');
   }
 
@@ -154,7 +154,7 @@ test('responsive rows: aligned desktop columns and full-width list targets below
     await expect(page.locator('#student-list .table-wrap')).toBeVisible();
     await expect(page.locator('#student-list .table-wrap')).toHaveAttribute('data-full', 'true');
     await expect(page.locator('#student-list ul.table-list')).toBeHidden();
-    await expect(page.locator('#student-list table thead th')).toHaveCount(4);
+    await expect(page.locator('#student-list table thead th')).toHaveCount(3);
     await expect(rows(page).first().locator('.cell-link')).toBeVisible();
     await expect(rows(page).first().locator('bdi.ltr')).toHaveCSS('direction', 'ltr');
   }

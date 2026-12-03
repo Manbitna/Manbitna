@@ -88,6 +88,15 @@
     font-weight: inherit;
   }
 
+  /* Headings and large figures use the style's heading face (Waha: Noto Kufi Arabic, whose stack
+     falls back to the UI face for Latin). */
+  .t-hero,
+  .t-display,
+  .t-title,
+  .t-heading {
+    font-family: var(--mb-font-heading);
+  }
+
   a {
     color: var(--mb-main-text);
     text-underline-offset: 0.2em;

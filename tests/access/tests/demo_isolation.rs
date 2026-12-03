@@ -147,8 +147,16 @@ async fn no_account_has_memberships_in_two_copies() {
         .await
         .unwrap()
         .get(0);
-    // The template's 7 accounts and 7 for each of the three copies, each with its own address.
-    assert_eq!(emails, 28);
+    // The template's accounts (the seven personas', and the guardians who opened the latest notice) and as
+    // many for each of the three copies, each with its own address.
+    let template_accounts: i64 = db
+        .owner
+        .query_one("SELECT count(*) FROM memberships WHERE school_id IN (SELECT school_id FROM demo_template) AND account_id IS NOT NULL", &[])
+        .await
+        .unwrap()
+        .get(0);
+    assert!(template_accounts >= 7);
+    assert_eq!(emails, 4 * template_accounts);
     let distinct: i64 = db.owner.query_one("SELECT count(DISTINCT email) FROM accounts WHERE email::text LIKE '%@demo.manbitna.invalid'", &[]).await.unwrap().get(0);
-    assert_eq!(distinct, 28);
+    assert_eq!(distinct, 4 * template_accounts);
 }

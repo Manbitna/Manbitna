@@ -26,7 +26,6 @@ import com.manbitna.app.ui.theme.MbAppearance
 import com.manbitna.app.ui.theme.MbPalette
 import com.manbitna.app.ui.theme.MbTheme
 import com.manbitna.app.ui.theme.MbTokens
-import com.manbitna.app.ui.theme.MbTypefaceId
 
 /**
  * #15 Branding picker · اختيار هوية المدرسة.
@@ -35,9 +34,7 @@ import com.manbitna.app.ui.theme.MbTypefaceId
 @Composable
 fun MbBrandingPicker(
     selectedPaletteId: String,
-    selectedTypeface: MbTypefaceId,
     onSelectPalette: (String) -> Unit,
-    onSelectTypeface: (MbTypefaceId) -> Unit,
     modifier: Modifier = Modifier,
     schoolName: String = "مدرسة السدر",
     columns: Int = 2,
@@ -62,7 +59,7 @@ fun MbBrandingPicker(
                 ) {
                     rowItems.forEach { palette ->
                         val isSelected = palette.id == selectedPaletteId
-                        val shape = RoundedCornerShape(MbTokens.Radius.control)
+                        val shape = RoundedCornerShape(LocalMbSpacing.current.radiusControl)
                         Row(
                             modifier = Modifier
                                 .weight(1f)
@@ -94,23 +91,13 @@ fun MbBrandingPicker(
             }
         }
 
-        BasicText("الخط", style = type.heading.copy(color = colors.fg))
-        MbSegmented(
-            options = MbTypefaceId.entries.map { MbOption(it.id, it.family) },
-            selectedId = selectedTypeface.id,
-            onSelect = { id ->
-                MbTypefaceId.entries.firstOrNull { it.id == id }?.let(onSelectTypeface)
-            },
-        )
-
         BasicText("معاينة", style = type.heading.copy(color = colors.fg))
         MbTheme(
             paletteId = selectedPaletteId,
-            typefaceId = selectedTypeface,
             appearance = if (colors.isDark) MbAppearance.Dark else MbAppearance.Light,
         ) {
             val previewColors = LocalMbColors.current
-            val previewShape = RoundedCornerShape(MbTokens.Radius.panel)
+            val previewShape = RoundedCornerShape(LocalMbSpacing.current.radiusPanel)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

@@ -89,6 +89,21 @@ struct PersonaView {
     line: String,
     /// Things to try (US6): titles only, because the pages of a copy do not exist before a role is picked.
     tries: Vec<String>,
+    /// The school palette that colours this role's initial (012 FR-012: a touch of colour on the ink page).
+    palette: &'static str,
+}
+
+/// One school palette per role, so the seven initials read apart at a glance.
+fn palette_of(key: &str) -> &'static str {
+    match key {
+        "director" => "sidr",
+        "administrator" => "bahr",
+        "finance_officer" => "teen",
+        "teacher" => "zaytoun",
+        "guardian" => "rumman",
+        "student" => "nour",
+        _ => "khuzama",
+    }
 }
 
 struct LangLink {
@@ -133,6 +148,7 @@ fn views(personas: &[Persona], tr: Translator) -> Vec<PersonaView> {
                 name,
                 line: tr.t(&format!("demo-persona-{}-line", p.key)),
                 tries: try_list::for_persona(&p.key).iter().map(|s| try_list::title(tr, s)).collect(),
+                palette: palette_of(&p.key),
             }
         })
         .collect()

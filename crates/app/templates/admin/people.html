@@ -10,8 +10,10 @@
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
 {% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
+{% import "components/content.html" as content %}
 {% block page %}
 {{ nav::page_header(title, no_actions) }}
+{% if !stats.is_empty() %}{{ content::stat_row(stats) }}{% endif %}
 {{ nav::tabs(admin_nav_label, admin_tabs) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", close_label) }}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
@@ -25,21 +27,22 @@
     <input type="hidden" name="show" value="{{ show }}">
     {{ inputs::search("q", search_label, "#people-list", people_action, q, clear_label) }}
   </form>
-  <ul class="people" id="people-list">
+  <div class="stack" id="people-list">
     {% include "admin/_people_rows.html" %}
-  </ul>
+  </div>
   {% if let Some(href) = next_href %}<a class="btn" data-variant="secondary" href="{{ href }}">{{ next_label }}</a>{% endif %}
 </section>
 
-<section class="stack form-body home-section" aria-labelledby="add-h">
-  <h2 class="t-heading" id="add-h">{{ person_form_title }}</h2>
-  <form method="post" action="{{ people_action }}" class="stack" novalidate>
+<form method="post" action="{{ people_action }}" class="stack form-body" novalidate aria-labelledby="add-h">
+  <h2 class="t-heading visually-hidden" id="add-h">{{ person_form_title }}</h2>
+  {% call inputs::section(person_form_title, 2) %}
     {% call inputs::field("name_ar", name_ar_label, "text", person.name_ar, "", person.errors.name_ar) %}{% endcall %}
     {% call inputs::field("name_latin", name_latin_label, "ltr", person.name_latin, "", person.errors.name_latin) %}{% endcall %}
     {% call inputs::field("email", email_label, "ltr", person.email, "", person.errors.email, false, false, false, "", "email", "email") %}{% endcall %}
-    {% call actions::button(add_label, "primary", "submit") %}{% endcall %}
-  </form>
-</section>
+    {% call choices::radio_group("form_of_address", tr.t("field-form-of-address"), forms_of_address, person.form_of_address) %}{% endcall %}
+  {% endcall %}
+  <div class="task-foot">{% call actions::button(add_label, "primary", "submit") %}{% endcall %}</div>
+</form>
 
 {% if !invite.people.is_empty() %}
 <section class="stack form-body home-section" aria-labelledby="invite-h">

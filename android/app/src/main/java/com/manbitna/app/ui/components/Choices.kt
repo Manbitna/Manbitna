@@ -289,7 +289,7 @@ fun MbSegmented(
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
-    val shape = RoundedCornerShape(MbTokens.Radius.control)
+    val shape = RoundedCornerShape(LocalMbSpacing.current.radiusControl)
 
     Row(
         modifier = modifier

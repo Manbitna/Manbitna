@@ -207,8 +207,9 @@ fn snapshot(root: &Path, out: &Path) -> Result<(), String> {
         base_css: read_text(root, "static/css/base.css")?,
         design_css: read_text(root, "static/css/design.css")?,
         components_css: read_text(root, "static/css/components.css")?,
-        readex_woff2_b64: b64("static/fonts/readex-pro.woff2")?,
-        rubik_woff2_b64: b64("static/fonts/rubik.woff2")?,
+        kufi_woff2_b64: b64("static/fonts/noto-kufi-arabic.woff2")?,
+        plex400_woff2_b64: b64("static/fonts/plex-arabic-400.woff2")?,
+        plex600_woff2_b64: b64("static/fonts/plex-arabic-600.woff2")?,
     };
     let html = app::design::render_snapshot(&assets).map_err(|e| e.to_string())?;
     if let Some(dir) = out.parent() {
@@ -726,8 +727,11 @@ async fn serve(root: &Path) -> Result<(), String> {
     let asset_links = std::env::var("ANDROID_APP_CERT_SHA256")
         .map(|raw| app::web::well_known::AssetLinks::from_csv(&raw))
         .unwrap_or_default();
+    // Static files first, then the app, as on the Worker: a path that is neither is the app's
+    // not-found page.
+    let static_files = ServeDir::new(root.join("static")).call_fallback_on_method_not_allowed(true).fallback(router.clone());
     let mut router = router
-        .fallback_service(ServeDir::new(root.join("static")))
+        .fallback_service(static_files)
         .layer(axum::Extension(services))
         .layer(axum::Extension(asset_links))
         .layer(axum::Extension(timetable))

@@ -44,6 +44,11 @@ pub fn context_json(actor: &Actor, origin: &str) -> Value {
         "membership_id": actor.membership_id,
         "role": actor.role.as_str(),
         "person_name": display_name(actor.person_name_ar.as_deref(), actor.person_name_latin.as_deref()),
+        // 012 FR-019, research R18: `f` or `m`, left out until set (masculine wording).
+        "person": match &actor.form_of_address {
+            Some(f) => json!({ "form_of_address": f }),
+            None => json!({}),
+        },
         "school": {
             "school_id": actor.school_id,
             "slug": s.slug,

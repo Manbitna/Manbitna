@@ -79,19 +79,7 @@ pub fn date_cfg(actor: &Actor, tr: Translator) -> DateCfg {
 pub async fn chrome(req: &Request<'_>, auth: &Auth, title: &str) -> Result<(Translator, Layout, Shell), Problem> {
     let tr = translator_for_actor(&req.actor);
     let memberships = db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
-    let mut shell = Shell::new(&req.actor, tr, &memberships);
-    if req.actor.role == domain::Role::Guardian {
-        let today = crate::students::today(req).await.map_err(|e| auth.internal(e))?;
-        let linked = crate::family::children(req, today).await.map_err(|e| auth.internal(e))?;
-        let kids: Vec<crate::nav::Child> = linked
-            .iter()
-            .map(|c| crate::nav::Child {
-                student_id: c.student_id,
-                name: crate::page::display_name_for(tr.lang, c.name_ar.as_deref(), c.name_latin.as_deref()),
-            })
-            .collect();
-        shell = shell.with_children(&req.actor, &kids);
-    }
+    let shell = Shell::new(&req.actor, tr, &memberships);
     Ok((tr, layout_for_actor(&req.actor, tr, title), shell.at(&auth.path)))
 }
 

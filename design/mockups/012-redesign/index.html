@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manbitna redesign directions</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300..900;1,300..900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F7F6F3; --surface: #FFFFFF; --fg: #2F3437; --muted: #787774; --line: #EAEAEA;
+    --ink: #111111; --on-ink: #FFFFFF;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #161616; --surface: #1E1E1E; --fg: #E8E6E3; --muted: #9B9893; --line: #2C2C2C;
+      --ink: #F2F1EE; --on-ink: #111111;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #161616; --surface: #1E1E1E; --fg: #E8E6E3; --muted: #9B9893; --line: #2C2C2C;
+    --ink: #F2F1EE; --on-ink: #111111;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+    font-family: 'Figtree', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif; line-height: 1.6; }
+  header { max-width: 1100px; margin: 0 auto; padding: 48px 16px 24px; }
+  h1 { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; margin: 0 0 8px; }
+  p.lede { color: var(--muted); margin: 0; max-width: 62ch; }
+  nav { max-width: 1100px; margin: 0 auto; padding: 0 16px 16px; display: flex; gap: 8px; flex-wrap: wrap; }
+  nav button { font: inherit; font-weight: 600; font-size: 0.95rem; padding: 8px 14px; border-radius: 6px;
+    border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+  nav button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+  nav a { margin-inline-start: auto; align-self: center; color: var(--muted); font-size: 0.9rem; }
+  .today { max-width: 1100px; margin: 0 auto; padding: 8px 16px 48px; display: grid; gap: 16px;
+    grid-template-columns: 2fr 1fr 1fr; align-items: start; }
+  .today figure { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  .today img { width: 100%; display: block; border-radius: 6px; }
+  .today figcaption { font-size: 0.85rem; color: var(--muted); padding-top: 8px; }
+  iframe { display: block; width: 100%; height: calc(100vh - 140px); border: 0; border-top: 1px solid var(--line); background: #ECECEA; }
+  [hidden] { display: none !important; }
+  @media (max-width: 760px) { .today { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Manbitna redesign: three directions</h1>
+  <p class="lede">Same data, same three screens (director on desktop, teacher taking the register, parent viewing a child), three different visual languages. Pick one, or mix: "A's colours with B's director home" is a valid answer.</p>
+</header>
+<nav>
+  <button type="button" data-view="today" aria-pressed="true">Today</button>
+  <button type="button" data-view="direction-a.html" aria-pressed="false">A · واحة warm</button>
+  <button type="button" data-view="direction-b.html" aria-pressed="false">B · دفتر crisp</button>
+  <button type="button" data-view="direction-c.html" aria-pressed="false">C · بستان friendly</button>
+  <a id="open" href="#" target="_blank" rel="noopener" hidden>Open full page</a>
+</nav>
+<section class="today" id="today">
+  <figure><img src="today/director-home.jpg" alt="Current director home on desktop"><figcaption>Director home, desktop (current)</figcaption></figure>
+  <figure><img src="today/teacher-register.jpg" alt="Current teacher register on phone"><figcaption>Teacher register, phone (current)</figcaption></figure>
+  <figure><img src="today/parent-child.jpg" alt="Current parent child page on phone"><figcaption>Parent, child page (current)</figcaption></figure>
+</section>
+<iframe id="frame" title="Direction mockup" hidden></iframe>
+<script>
+  const buttons = document.querySelectorAll('nav button');
+  const today = document.getElementById('today');
+  const frame = document.getElementById('frame');
+  const open = document.getElementById('open');
+  function show(view) {
+    buttons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
+    const isToday = view === 'today';
+    today.hidden = !isToday; frame.hidden = isToday; open.hidden = isToday;
+    if (!isToday) { frame.src = view; open.href = view; }
+    try { localStorage.setItem('mb-redesign-view', view); } catch (e) {}
+  }
+  buttons.forEach(b => b.addEventListener('click', () => show(b.dataset.view)));
+  let saved = 'today';
+  try { saved = localStorage.getItem('mb-redesign-view') || 'today'; } catch (e) {}
+  show(saved);
+</script>
+</body>
+</html>

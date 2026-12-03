@@ -2063,3 +2063,58 @@ pub async fn student_id_for_person(tx: &impl GenericClient, person_id: Uuid) -> 
         .await?;
     rows.first().map(|r| Ok(r.try_get(0)?)).transpose()
 }
+
+// ---------------------------------------------------------------------------------------------
+// Today's marks across the school (012 T023, research R7): the director home's attendance block
+// ---------------------------------------------------------------------------------------------
+
+/// The CTEs of today's marks, shared by [`today_marks`] and the director home statement
+/// (`crate::homes`): `$1` is the school's date, `$2` the current instant. `today_marks` counts the
+/// effective mark (corrections applied) of every submitted register of the day; `today_expected`
+/// counts the enrolled pupils of the day's expected registers whose session has started. Both stay in
+/// the request's school through `app.current_school_id()` and row-level security.
+pub(crate) const TODAY_MARKS_CTE: &str = "\
+    today_marks AS ( \
+        SELECT count(*) FILTER (WHERE x.effective_mark = 'present') AS present, \
+               count(*) FILTER (WHERE x.effective_mark = 'absent') AS absent, \
+               count(*) FILTER (WHERE x.effective_mark = 'late') AS late, \
+               count(*) FILTER (WHERE x.effective_mark = 'excused') AS excused \
+          FROM student_attendance_effective x \
+         WHERE x.school_id = (SELECT app.current_school_id()) AND x.register_date = $1), \
+    today_expected AS ( \
+        SELECT count(*) AS expected \
+          FROM app.expected_registers($1, $1 + 1) e \
+          JOIN sessions s ON s.school_id = (SELECT app.current_school_id()) AND s.id = e.session_id \
+          JOIN schools sc ON sc.id = s.school_id \
+          JOIN group_enrolments ge ON ge.school_id = s.school_id AND ge.group_id = e.group_id \
+                                  AND ge.starts_on <= $1 AND (ge.ends_on IS NULL OR $1 < ge.ends_on) \
+          JOIN students st ON st.school_id = ge.school_id AND st.id = ge.student_id AND st.status = 'enrolled' \
+         WHERE (s.session_date + s.start_time) AT TIME ZONE sc.timezone <= $2)";
+
+/// Today's attendance across the school: each mark's count and the pupils expected so far.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TodayMarks {
+    pub present: i64,
+    pub absent: i64,
+    pub late: i64,
+    pub excused: i64,
+    pub expected: i64,
+}
+
+impl TodayMarks {
+    pub fn marked(&self) -> i64 {
+        self.present + self.absent + self.late + self.excused
+    }
+}
+
+/// Today's marks of the request's school (`today` is the school's date). Office homes only: the
+/// caller checks the role, the database keeps it inside the school.
+pub async fn today_marks(tx: &impl GenericClient, today: NaiveDate, now: DateTime<Utc>) -> Result<TodayMarks> {
+    let sql = format!(
+        "WITH {TODAY_MARKS_CTE} \
+         SELECT m.present, m.absent, m.late, m.excused, e.expected FROM today_marks m, today_expected e"
+    );
+    let row = tx.query_typed(&sql, &[(&today, Type::DATE), (&now, Type::TIMESTAMPTZ)]).await?;
+    let r = &row[0];
+    Ok(TodayMarks { present: r.try_get(0)?, absent: r.try_get(1)?, late: r.try_get(2)?, excused: r.try_get(3)?, expected: r.try_get(4)? })
+}

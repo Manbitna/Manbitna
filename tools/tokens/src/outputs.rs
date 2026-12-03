@@ -3,7 +3,7 @@
 
 use crate::colour::{Rgb, parse_hex, to_hex};
 use crate::derive::{Resolved, resolve, resolve_ink};
-use crate::model::{Catalog, Mode, NEUTRAL_ORDER, Palette, SCRIM_ALPHA_DARK, SCRIM_ALPHA_LIGHT, STATUS_ORDER, Tokens};
+use crate::model::{Catalog, Mode, NEUTRAL_ORDER, Palette, SCRIM_ALPHA_DARK, SCRIM_ALPHA_LIGHT, STATUS_ORDER, STYLE_EXTRA_NEUTRALS, Style, Tokens};
 use std::path::Path;
 
 /// Everything a generator needs, computed once.
@@ -12,6 +12,9 @@ pub struct Context<'a> {
     pub tokens: &'a Tokens,
     pub palettes: Vec<(&'a Palette, Resolved)>,
     pub ink: Resolved,
+    /// Metrics of each typeface's first file, for the metric-matched fallback faces (012 R2);
+    /// empty unless [`Context::load_font_metrics`] ran, so fixtures and goldens get none.
+    pub font_metrics: std::collections::BTreeMap<String, crate::font::Metrics>,
 }
 
 /// Arabic and English names of the uncoloured "outside a school" palette.
@@ -23,27 +26,48 @@ impl<'a> Context<'a> {
     pub fn new(cat: &'a Catalog, tokens: &'a Tokens) -> Result<Self, String> {
         let mut palettes = Vec::new();
         for p in &cat.palettes {
-            palettes.push((p, resolve(p, tokens)?));
+            palettes.push((p, resolve(p, cat, tokens)?));
         }
-        Ok(Context { cat, tokens, palettes, ink: resolve_ink(tokens)? })
+        Ok(Context { cat, tokens, palettes, ink: resolve_ink(cat, tokens)?, font_metrics: Default::default() })
     }
 
-    /// Neutral token values for one mode, in [`NEUTRAL_ORDER`]. `scrim` includes its opacity as
-    /// an 8-digit `#RRGGBBAA`.
+    /// Reads each typeface's first file (the subset TrueType the Android app ships, the same
+    /// outlines and metrics as the web file). A missing file is skipped; a broken one is an error.
+    pub fn load_font_metrics(&mut self, root: &Path) -> Result<(), String> {
+        for t in &self.cat.typefaces {
+            let Some(f) = t.files.first() else { continue };
+            let Ok(bytes) = std::fs::read(root.join(&f.android_file)) else { continue };
+            let m = crate::font::metrics(&bytes).map_err(|e| format!("{}: {e}", f.android_file))?;
+            self.font_metrics.insert(t.id.clone(), m);
+        }
+        Ok(())
+    }
+
+    /// Neutral token values of the default style for one mode (see [`Context::style_neutrals`]).
     pub fn neutrals(&self, m: Mode) -> Result<Vec<(&'static str, String)>, String> {
+        self.style_neutrals(self.cat.default_style()?, m)
+    }
+
+    /// Neutral token values of `style` for one mode: [`NEUTRAL_ORDER`] (the style's value where it
+    /// sets one, `tokens.json` otherwise), then [`STYLE_EXTRA_NEUTRALS`]. `scrim` includes its
+    /// opacity as an 8-digit `#RRGGBBAA`.
+    pub fn style_neutrals(&self, style: &Style, m: Mode) -> Result<Vec<(&'static str, String)>, String> {
         NEUTRAL_ORDER
             .iter()
+            .chain(STYLE_EXTRA_NEUTRALS.iter())
             .map(|&n| {
-                let base = self.tokens.colour(n)?.get(m);
+                let base = self.cat.neutral(self.tokens, style, n, m)?;
                 let v = if n == "scrim" { with_alpha(base, if m == Mode::Light { SCRIM_ALPHA_LIGHT } else { SCRIM_ALPHA_DARK })? } else { base.to_string() };
                 Ok((n, v))
             })
             .collect()
     }
 
-    /// Status token values for one mode, in [`STATUS_ORDER`].
+    /// Status token values for one mode, in [`STATUS_ORDER`] (`unmarked` follows the default style's
+    /// `stone`).
     pub fn status(&self, m: Mode) -> Result<Vec<(&'static str, String)>, String> {
-        STATUS_ORDER.iter().map(|&n| Ok((n, self.tokens.status_colour(n)?.get(m).to_string()))).collect()
+        let style = self.cat.default_style()?;
+        STATUS_ORDER.iter().map(|&n| Ok((n, self.cat.status_colour(self.tokens, style, n, m)?.to_string()))).collect()
     }
 }
 
@@ -77,7 +101,8 @@ pub const KOTLIN_PATH: &str = "android/app/src/main/java/com/manbitna/app/ui/the
 
 /// Every generated file as `(relative path, content)`.
 pub fn generate_all(root: &Path, cat: &Catalog, tokens: &Tokens) -> Result<Vec<(String, String)>, String> {
-    let ctx = Context::new(cat, tokens)?;
+    let mut ctx = Context::new(cat, tokens)?;
+    ctx.load_font_metrics(root)?;
     let mut out = vec![
         (CSS_PATH.to_string(), crate::gen_css::generate(&ctx)?),
         (RUST_PATH.to_string(), crate::gen_rust::generate(&ctx)?),

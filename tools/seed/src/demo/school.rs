@@ -1,6 +1,6 @@
 //! The template school and its calendar (data-model.md "Template content": School, Calendar).
 //!
-//! «مدرسة النور النموذجية» / "École Nour (démo)": a catalog palette and typeface, Africa/Algiers, DZ,
+//! «مدرسة النور النموذجية» / "École Nour (démo)": the `sidr` palette and a catalog typeface, Africa/Algiers, DZ,
 //! Friday-Saturday weekend, Western digits, Arabic first with French and English enabled. The year
 //! 2026/2027 has three terms; the programmes are full-time, Arabic and Qur'an; six rooms; a winter and
 //! a spring break named for the season (research R3). The status stays `provisioning`: jobs skip the
@@ -18,7 +18,7 @@ use crate::Result;
 pub const NAME_AR: &str = "مدرسة النور النموذجية";
 pub const NAME_LATIN: &str = "École Nour (démo)";
 pub const SLUG: &str = "demo-template";
-pub const PALETTE: &str = "zaytoun";
+pub const PALETTE: &str = "sidr";
 
 pub fn build(r: &mut Rows, ids: &mut Ids) {
     r.campus = ids.id();
@@ -61,9 +61,9 @@ pub async fn write_school(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     tx.execute(
         "INSERT INTO public.schools (id, slug, name_ar, name_latin, status, timezone, currency, currency_minor_units, \
              weekend_days, digit_system, month_names, calendar_display, default_language, enabled_languages, \
-             attendance_mode, phone_region, palette_id, typeface) \
+             attendance_mode, phone_region, palette_id, typeface, contact_phone) \
          VALUES ($1, $2, $3, $4, 'provisioning', 'Africa/Algiers', 'DZD', 2, ARRAY[5, 6]::smallint[], 'latn', 'maghreb', \
-             'gregorian', 'ar', ARRAY['ar', 'fr', 'en'], 'daily', 'DZ', $5, 'readex_pro')",
+             'gregorian', 'ar', ARRAY['ar', 'fr', 'en'], 'daily', 'DZ', $5, 'readex_pro', '+213 21 00 00 01')",
         &[&SCHOOL, &SLUG, &NAME_AR, &NAME_LATIN, &PALETTE],
     )
     .await?;

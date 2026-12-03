@@ -25,14 +25,16 @@ const A1: (&str, &str) = ("13:30", "14:30");
 const A2: (&str, &str) = ("14:45", "15:45");
 
 /// (group position, period, weekdays, room position).
+// 012 FR-043: the morning groups meet on Thursday too, so a Thursday visit (the founder's showing)
+// sees today's registers from the first session on, as in the Waha reference.
 type GridRow = (usize, (&'static str, &'static str), &'static [i16], usize);
 
 const GRID: [GridRow; 8] = [
-    (0, P1, &[7, 1, 2, 3], 0),
-    (1, P1, &[7, 1, 2, 3], 1),
-    (2, P2, &[7, 1, 2, 3], 2),
-    (3, P2, &[7, 1, 2, 3], 3),
-    (4, P3, &[7, 1, 2, 3], 4),
+    (0, P1, &[7, 1, 2, 3, 4], 0),
+    (1, P1, &[7, 1, 2, 3, 4], 1),
+    (2, P2, &[7, 1, 2, 3, 4], 2),
+    (3, P2, &[7, 1, 2, 3, 4], 3),
+    (4, P3, &[7, 1, 2, 3, 4], 4),
     (5, A1, &[7, 2, 4], 5),
     (6, A2, &[7, 2, 4], 5),
     (7, A1, &[1, 3], 4),

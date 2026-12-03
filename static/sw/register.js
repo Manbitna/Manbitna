@@ -1,5 +1,5 @@
 // Offline register service worker module (feature 004 T103; research R5; <= 3 KB gzip).
-const SHELL_CACHE = 'mb-shell-v1';
+const SHELL_CACHE = 'mb-shell-v2';
 const REG_CACHE = 'registers-v1';
 const TTL_MS = 72 * 3600 * 1000;
 const SHELL_URLS = ['/css/tokens.css', '/css/base.css', '/css/components.css', '/js/register.js'];
@@ -8,7 +8,11 @@ self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(SHELL_CACHE).then((c) => c.addAll(SHELL_URLS).catch(() => {})).then(() => self.skipWaiting()));
 });
 
-self.addEventListener('activate', () => {
+self.addEventListener('activate', (e) => {
+  // Older shell caches would keep serving the previous CSS and script: drop them.
+  e.waitUntil(caches.keys().then((names) => Promise.all(
+    names.filter((n) => n.startsWith('mb-shell-') && n !== SHELL_CACHE).map((n) => caches.delete(n)),
+  )).catch(() => {}));
   evictExpired().catch(() => {});
 });
 
@@ -53,7 +57,7 @@ self.addEventListener('fetch', (e) => {
   }
 
   if (SHELL_URLS.includes(url.pathname)) {
-    e.respondWith(caches.match(req).then((hit) => hit || fetch(req)));
+    e.respondWith(caches.open(SHELL_CACHE).then((c) => c.match(req)).then((hit) => hit || fetch(req)));
   }
 });
 

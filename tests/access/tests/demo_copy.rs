@@ -15,7 +15,7 @@
 use std::collections::HashSet;
 
 use access_tests::TestDb;
-use access_tests::demo::{TEMPLATE, day_in_week, new_copy, plan, rows, visit};
+use access_tests::demo::{ANCHOR, TEMPLATE, day_in_week, new_copy, new_copy_at, plan, rows, visit};
 use access_tests::new_token_hash;
 use tokio_postgres::GenericClient;
 use uuid::Uuid;
@@ -82,7 +82,8 @@ async fn ids_of(client: &impl GenericClient, school: Uuid) -> HashSet<Uuid> {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_copy_has_as_many_rows_as_the_template_in_every_table() {
     let Some(db) = ready().await else { return };
-    let copy = new_copy(&db.owner, &visit(1), day_in_week(0)).await;
+    // Made as at the end of time: nothing of the registers is trimmed (the trim has its own test below).
+    let copy = new_copy_at(&db.owner, &visit(1), day_in_week(0), "infinity").await;
     let tables = plan(&db.owner, false).await;
     // The plan is the catalog: every table with a school_id is in it or in the excluded list.
     let excluded: Vec<String> = db.owner.query_one("SELECT app.demo_copy_excluded()", &[]).await.unwrap().get(0);
@@ -127,7 +128,11 @@ async fn a_copy_has_as_many_rows_as_the_template_in_every_table() {
     assert_eq!(label, "2026/2027");
     let emails: Vec<String> = db
         .owner
-        .query("SELECT a.email::text FROM accounts a JOIN memberships m ON m.account_id = a.id WHERE m.school_id = $1 ORDER BY 1", &[&copy])
+        .query(
+            "SELECT a.email::text FROM accounts a JOIN memberships m ON m.account_id = a.id \
+               JOIN demo_personas dp ON dp.school_id = m.school_id AND dp.membership_id = m.id WHERE m.school_id = $1 ORDER BY 1",
+            &[&copy],
+        )
         .await
         .unwrap()
         .iter()
@@ -140,7 +145,7 @@ async fn a_copy_has_as_many_rows_as_the_template_in_every_table() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn every_uuid_of_a_copy_points_to_a_row_of_the_copy_and_none_to_the_template() {
     let Some(db) = ready().await else { return };
-    let copy = new_copy(&db.owner, &visit(1), day_in_week(2)).await;
+    let copy = new_copy_at(&db.owner, &visit(1), day_in_week(2), "infinity").await;
     let (template_ids, copy_ids) = (ids_of(&db.owner, TEMPLATE).await, ids_of(&db.owner, copy).await);
     assert!(template_ids.len() > 1000 && copy_ids.len() == template_ids.len(), "{} / {}", template_ids.len(), copy_ids.len());
     assert!(template_ids.is_disjoint(&copy_ids), "an id is shared by the template and the copy");
@@ -202,7 +207,7 @@ async fn dates_move_by_exactly_the_week_shift_and_times_do_not() {
     let Some(db) = ready().await else { return };
     db.owner.batch_execute("SET TIME ZONE 'UTC'").await.unwrap();
     for weeks in [3i64, -12] {
-        let copy = new_copy(&db.owner, &visit(if weeks > 0 { 100 } else { 101 }), day_in_week(weeks)).await;
+        let copy = new_copy_at(&db.owner, &visit(if weeks > 0 { 100 } else { 101 }), day_in_week(weeks), "infinity").await;
         let (shift, salt): (i32, Vec<u8>) = {
             let r = db.owner.query_one("SELECT week_shift, salt FROM demo_copies WHERE school_id = $1", &[&copy]).await.unwrap();
             (r.get(0), r.get(1))
@@ -464,4 +469,113 @@ async fn a_table_nobody_listed_is_copied_by_the_same_function_even_with_a_cycle_
     let erased: bool = db.owner.query_one("SELECT app.demo_erase_copy($1)", &[&copy]).await.unwrap().get(0);
     assert!(erased);
     assert_eq!(access_tests::demo::total_rows(&db.owner, copy).await, 0);
+}
+
+/// A copy made at a given moment keeps the registers of the sessions that ended before it, with their marks,
+/// and no others: the sessions still to come are open again, as an ordinary school's are (D004; FR-043).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_copy_keeps_only_the_registers_of_sessions_that_ended_before_it_was_made() {
+    let Some(db) = ready().await else { return };
+    let counts = |school: Uuid| {
+        let client = &db.owner;
+        async move {
+            let r = client
+                .query_one(
+                    "SELECT (SELECT count(*) FROM registers WHERE school_id = $1), \
+                            (SELECT count(*) FROM attendance_marks WHERE school_id = $1), \
+                            (SELECT count(*) FROM sessions WHERE school_id = $1 AND status = 'taught'), \
+                            (SELECT count(*) FROM sessions WHERE school_id = $1 AND (locked_at IS NOT NULL) <> (taught_at IS NOT NULL))",
+                    &[&school],
+                )
+                .await
+                .unwrap();
+            (r.get::<_, i64>(0), r.get::<_, i64>(1), r.get::<_, i64>(2), r.get::<_, i64>(3))
+        }
+    };
+    let (template_registers, template_marks, template_taught, _) = counts(TEMPLATE).await;
+    assert!(template_registers > 50 && template_marks > 700, "the template holds {template_registers} registers and {template_marks} marks");
+
+    // At the end of time every register stays; at the beginning none does, and no session stays taught.
+    let all = new_copy_at(&db.owner, &visit(1), ANCHOR + chrono::Duration::days(2), "infinity").await;
+    assert_eq!(counts(all).await, (template_registers, template_marks, template_taught, 0));
+    let none = new_copy_at(&db.owner, &visit(2), ANCHOR + chrono::Duration::days(2), "2000-01-01T00:00:00Z").await;
+    assert_eq!(counts(none).await, (0, 0, 0, 0), "a copy made before any session ended holds no register");
+    let sessions_in = |school: Uuid, status: &'static str| {
+        let client = &db.owner;
+        async move {
+            client
+                .query_one("SELECT count(*) FROM sessions WHERE school_id = $1 AND status::text = $2", &[&school, &status])
+                .await
+                .unwrap()
+                .get::<_, i64>(0)
+        }
+    };
+    assert_eq!(sessions_in(none, "scheduled").await, sessions_in(all, "scheduled").await + template_taught, "the trimmed sessions are scheduled again");
+    for table in ["students", "groups", "sessions", "persons", "inbox_recipients", "staff"] {
+        assert_eq!(rows(&db.owner, table, none).await, rows(&db.owner, table, TEMPLATE).await, "the trim touches only registers: {table}");
+    }
+
+    // Tuesday of the anchor week (no shift) at 10:20 school time (09:20 UTC, Africa/Algiers is UTC+1): the
+    // first two periods of the morning (08:00-09:00, 09:15-10:15) have ended, the third (10:30-11:30) and the
+    // afternoon have not.
+    let tuesday = ANCHOR + chrono::Duration::days(2);
+    let mid = new_copy_at(&db.owner, &visit(3), tuesday, "2026-12-01T09:20:00Z").await;
+    let on = |school: Uuid, from: chrono::NaiveDate, to: chrono::NaiveDate| {
+        let client = &db.owner;
+        async move {
+            client
+                .query_one("SELECT count(*) FROM registers WHERE school_id = $1 AND register_date >= $2 AND register_date < $3", &[&school, &from, &to])
+                .await
+                .unwrap()
+                .get::<_, i64>(0)
+        }
+    };
+    let one_day = chrono::Duration::days(1);
+    assert_eq!(on(mid, ANCHOR - chrono::Duration::days(30), tuesday).await, on(TEMPLATE, ANCHOR - chrono::Duration::days(30), tuesday).await, "every earlier day is kept");
+    assert_eq!(on(mid, tuesday, tuesday + one_day).await, 4, "Tuesday: the four groups of the first two periods");
+    assert_eq!(on(mid, tuesday + one_day, tuesday + chrono::Duration::days(30)).await, 0, "nothing after it");
+    assert!(on(TEMPLATE, tuesday, tuesday + one_day).await > 4, "the template has the whole day");
+    // A kept register keeps its marks, a dropped one has none, and a session is taught exactly when it has its register.
+    let orphans: i64 = db
+        .owner
+        .query_one(
+            "SELECT (SELECT count(*) FROM attendance_marks m WHERE m.school_id = $1 AND NOT EXISTS \
+                        (SELECT FROM registers r WHERE r.school_id = m.school_id AND r.id = m.register_id)) \
+                  + (SELECT count(*) FROM sessions s WHERE s.school_id = $1 AND s.session_date >= $2 AND s.session_date < $3 \
+                        AND (s.status = 'taught') <> EXISTS (SELECT FROM registers r WHERE r.school_id = s.school_id AND r.session_id = s.id))",
+            &[&mid, &tuesday, &(tuesday + chrono::Duration::days(30))],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(orphans, 0);
+    let marks_of_kept: i64 = db
+        .owner
+        .query_one("SELECT count(*) FROM attendance_marks m JOIN registers r ON r.school_id = m.school_id AND r.id = m.register_id WHERE m.school_id = $1 AND r.register_date = $2", &[&mid, &tuesday])
+        .await
+        .unwrap()
+        .get(0);
+    assert!(marks_of_kept >= 4 * 12, "the four kept registers keep their pupils' marks, found {marks_of_kept}");
+}
+
+/// The people of the template keep their form of address in a copy (feature 012 FR-019, FR-043).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_copy_keeps_every_persons_form_of_address() {
+    let Some(db) = ready().await else { return };
+    let copy = new_copy(&db.owner, &visit(1), day_in_week(0)).await;
+    let by_form = |school: Uuid| {
+        let client = &db.owner;
+        async move {
+            client
+                .query("SELECT coalesce(form_of_address, '-'), count(*) FROM persons WHERE school_id = $1 GROUP BY 1 ORDER BY 1", &[&school])
+                .await
+                .unwrap()
+                .iter()
+                .map(|r| (r.get::<_, String>(0), r.get::<_, i64>(1)))
+                .collect::<Vec<_>>()
+        }
+    };
+    let template = by_form(TEMPLATE).await;
+    assert!(template.iter().any(|(f, n)| f == "f" && *n > 10) && template.iter().any(|(f, n)| f == "m" && *n > 10), "{template:?}");
+    assert_eq!(by_form(copy).await, template);
 }

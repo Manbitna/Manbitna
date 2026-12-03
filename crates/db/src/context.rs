@@ -38,6 +38,8 @@ pub struct SchoolContext {
     pub attendance_mode: String,
     pub phone_region: String,
     pub palette_id: String,
+    /// The retired 009 typeface choice: an opaque stored string, returned to installed apps and
+    /// otherwise ignored (012 research R13).
     pub typeface: String,
     pub logo_object_key: Option<String>,
     pub contact_phone: Option<String>,
@@ -61,6 +63,9 @@ pub struct Actor {
     pub account_email: String,
     pub preferred_language: Option<String>,
     pub appearance: String,
+    /// The person's grammatical form of address, `f` or `m` (012 FR-019); `None` until set, which
+    /// renders masculine wording.
+    pub form_of_address: Option<String>,
     pub school: SchoolContext,
 }
 
@@ -93,6 +98,7 @@ impl Actor {
             account_email: row.try_get("account_email")?,
             preferred_language: row.try_get("preferred_language")?,
             appearance: row.try_get("appearance")?,
+            form_of_address: row.try_get("form_of_address")?,
             school: SchoolContext {
                 slug: row.try_get("school_slug")?,
                 status: row.try_get("school_status")?,
@@ -195,6 +201,8 @@ pub struct MembershipChoice {
     pub person_name_ar: Option<String>,
     pub person_name_latin: Option<String>,
     pub palette_id: Option<String>,
+    /// The retired 009 typeface choice: an opaque stored string, returned to installed apps and
+    /// otherwise ignored (012 research R13).
     pub typeface: Option<String>,
 }
 

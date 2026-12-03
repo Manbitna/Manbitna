@@ -35,7 +35,6 @@ import com.manbitna.app.api.TimetableDetail
 import com.manbitna.app.api.TimetableSummary
 import com.manbitna.app.ui.theme.MbAppearance
 import com.manbitna.app.ui.theme.MbTheme
-import com.manbitna.app.ui.theme.MbTypefaceId
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -65,7 +64,7 @@ class TeacherHomeScreenTest {
         runBlocking { vm.loadTeacherSchedule("2026-12-06", "2026-12-13", "2026-12-06", "07:30") }
 
         rule.setContent {
-            MbTheme(paletteId = "sidr", typefaceId = MbTypefaceId.ReadexPro, appearance = MbAppearance.Light, reducedMotion = true) {
+            MbTheme(paletteId = "sidr", appearance = MbAppearance.Light, reducedMotion = true) {
                 TeacherHomeScreen(vm = vm, from = "2026-12-06", to = "2026-12-13")
             }
         }

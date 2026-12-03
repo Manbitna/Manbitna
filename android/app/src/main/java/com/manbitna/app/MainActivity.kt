@@ -8,6 +8,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -56,8 +59,8 @@ import com.manbitna.app.demo.DemoMailboxScreen
 import com.manbitna.app.demo.DemoViewModel
 import com.manbitna.app.home.AdminDestination
 import com.manbitna.app.home.StaffRoleHomeScreen
-import com.manbitna.app.home.family.GuardianHomeScreen
-import com.manbitna.app.home.family.StudentHomeScreen
+import com.manbitna.app.home.RoleShell
+import com.manbitna.app.home.SHELL_ROLES
 import com.manbitna.app.inbox.DraftRecovery
 import com.manbitna.app.inbox.InboxButton
 import com.manbitna.app.inbox.InboxLinkGate
@@ -67,7 +70,6 @@ import com.manbitna.app.inbox.refreshInboxPush
 import com.manbitna.app.ui.theme.MbAppearance
 import com.manbitna.app.ui.theme.MbTheme
 import com.manbitna.app.ui.theme.MbTokens
-import com.manbitna.app.ui.theme.MbTypefaceId
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -85,7 +87,7 @@ private sealed interface ActiveScreen {
  * Single-activity Compose entry point for Manbitna Android (feature 001; research R11).
  *
  * Handles invitation App Links (`https://manbitna.com/i/{token}`), applies the active school's
- * palette and typeface from the 009 catalog (or ink outside any school), and switches contexts
+ * palette from the 009 catalog and the default style (012) (or ink outside any school), and switches contexts
  * explicitly across roles and schools.
  */
 class MainActivity : AppCompatActivity() {
@@ -199,13 +201,10 @@ private fun ManbitnaAppRoot(
         }
         previousToken = token
     }
-    val typefaceId = MbTypefaceId.entries.firstOrNull { it.id == activeContext?.school?.typeface }
-        ?: MbTokens.defaultTypeface
     val layoutDirection = if (appState.effectiveLanguage == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr
 
     MbTheme(
         paletteId = activeContext?.school?.palette?.id,
-        typefaceId = typefaceId,
         appearance = MbAppearance.fromApi(appState.appearance),
         layoutDirection = layoutDirection,
     ) {
@@ -256,7 +255,9 @@ private fun ManbitnaAppRoot(
                         },
                     )
                 }
-                Box(Modifier.weight(1f)) {
+                // The demo strip already pads the status bar; screens below must not pad it again.
+                val belowStrip = if (demoState.isDemoServer) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier
+                Box(Modifier.weight(1f).then(belowStrip)) {
                     when {
                         locator != null && token != null -> {
                             val link = requireNotNull(locator)
@@ -283,6 +284,21 @@ private fun ManbitnaAppRoot(
                                     contextVm.switchContext(id)
                                 },
                                 onSignOut = { contextVm.signOut(allDevices = false) },
+                                formOfAddress = activeContext?.person?.formOfAddress,
+                            )
+                        }
+                        // 012 T049: teachers, guardians and students get the Waha shell with a bottom bar.
+                        activeContext.role in SHELL_ROLES && token != null &&
+                            (screen == ActiveScreen.Home || screen is ActiveScreen.Inbox) -> {
+                            RoleShell(
+                                api = api,
+                                context = activeContext,
+                                session = requireNotNull(token),
+                                apiBaseUrl = BuildConfig.API_BASE_URL,
+                                language = appState.effectiveLanguage,
+                                openNotice = (screen as? ActiveScreen.Inbox)?.noticeId,
+                                onOpenAccount = { screen = ActiveScreen.Account },
+                                onSwitchContext = contextVm::openChooser.takeIf { appState.memberships.size > 1 },
                             )
                         }
                         else -> {
@@ -315,8 +331,6 @@ private fun ManbitnaAppRoot(
                                         }
                                         Box(Modifier.weight(1f)) {
                                             when (activeContext.role) {
-                                                "guardian" -> GuardianHomeScreen(api, activeContext, Modifier)
-                                                "student" -> StudentHomeScreen(api, activeContext, Modifier)
                                                 else -> StaffRoleHomeScreen(
                                                     api = api,
                                                     context = activeContext,

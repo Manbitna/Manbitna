@@ -446,11 +446,11 @@ async fn the_office_pages_list_create_fill_over_capacity_and_transfer_with_forms
     let list = site.get(DIRECTOR, &cookie).await;
     assert_eq!(list.status, StatusCode::OK);
     assert!(list.body.contains(r#"dir="rtl""#) && list.body.contains(r#"lang="ar""#));
-    assert_eq!(list.body.matches(r#"data-testid="group-row""#).count(), 5);
+    assert_eq!(list.body.matches(r#"<tr data-testid="group-row""#).count(), 5);
     assert!(list.body.contains("الأولى أ") && list.body.contains("25 من 30") && list.body.contains("أمينة بوزيد"), "{}", list.body);
     assert!(!list.body.contains("+213"));
     let archived_filter = site.get(&format!("{DIRECTOR}?q={}", enc("القرآن")), &cookie).await;
-    assert_eq!(archived_filter.body.matches(r#"data-testid="group-row""#).count(), 1);
+    assert_eq!(archived_filter.body.matches(r#"<tr data-testid="group-row""#).count(), 1);
 
     // Create through the form (prefixed names, as the page posts them); a refused form comes back with its message.
     let created = site

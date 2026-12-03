@@ -1,7 +1,7 @@
 //! Rendering with the school's settings (feature 001 T057; FR-003 to FR-005, FR-018, FR-022).
 //!
-//! Every page of a school wears that school's settings: the layout takes `data-palette` and
-//! `data-typeface` from the school row ([`crate::page::layout_for_actor`]), and the numbers, month
+//! Every page of a school wears that school's settings: the layout takes `data-palette` from the
+//! school row and the default `data-style` ([`crate::page::layout_for_actor`]), and the numbers, month
 //! names, calendar and clock below follow the school's digit style, month naming, calendar display
 //! and time zone. [`SchoolFormat`] holds those settings; the Askama filters in [`filters`] apply them
 //! in templates, and the same methods serve handlers that build strings themselves.

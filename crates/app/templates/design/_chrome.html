@@ -4,6 +4,7 @@
 <header class="ref-header">
   <nav class="ref-nav" aria-label="صفحات المرجع">
     <a href="/design{{ sw.query }}">الفهرس</a>
+    <a href="/design/style{{ sw.query }}">النمط</a>
     <a href="/design/colours{{ sw.query }}">الألوان</a>
     <a href="/design/type{{ sw.query }}">الخط</a>
     <a href="/design/space{{ sw.query }}">المسافات والأشكال</a>
@@ -30,9 +31,9 @@
       </select>
     </label>
     <label>
-      <span class="t-caption">الخط</span>
-      <select name="typeface">
-        {% for o in sw.typefaces %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+      <span class="t-caption">النمط</span>
+      <select name="style">
+        {% for o in sw.styles %}<option value="{{ o.value }}"{% if o.selected %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
       </select>
     </label>
     <label>

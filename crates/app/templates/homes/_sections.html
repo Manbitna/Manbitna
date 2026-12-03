@@ -1,33 +1,24 @@
-{# The sections of a role home (feature 001 T045). Each is a heading (#23 section header) and, until
-   features 002 to 007 fill it, the Arabic empty state (#37). Variables: `sections` (crate::web::home::Section)
-   and `areas` (crate::web::home::AreaView): the sensitive areas (tuition, teacher pay) that the
-   person's own grants open, each a link to its page (feature 001 T077); `queue` (feature 002 T061):
-   the rows of the enrolment queue, filled for the administrator and the director only. #}
+{# The sections of a role home (feature 001 T045; 012 Waha cards). Each is a card with its heading
+   and link, its content or its empty state. Variables: `sections` (crate::web::home::Section) and
+   `areas` (crate::web::home::AreaView); `queue` (feature 002 T061): the enrolment queue rows. #}
 {% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
 {% import "schedule/_session_row.html" as sr %}
 {% for s in sections %}
-<section class="home-section" data-section="{{ s.id }}" aria-label="{{ s.title }}">
+<section class="card home-card home-section" data-section="{{ s.id }}" aria-label="{{ s.title }}">
+  <header class="home-card-head"><h2 class="home-card-title">{{ s.title }}</h2>{% if !s.link_label.is_empty() %}<a class="home-more" href="{{ s.link_href }}">{{ s.link_label }}</a>{% endif %}</header>
   {% if s.id == "enrolment_queue" && !queue.is_empty() %}
-  {{ content::section_header(s.title, "", tr.t("students-directory-title"), queue_href) }}
   {% include "homes/_queue_rows.html" %}
   {% else if s.has_content %}
-  {{ content::section_header(s.title, "", s.link_label, s.link_href) }}
   {% if let Some(b) = s.banner %}<div data-testid="holiday-banner">{{ fb::banner("info", b) }}</div>{% endif %}
-  {% for l in s.lines %}<p class="t-small" data-testid="section-line">{{ l }}</p>{% endfor %}
+  {% for l in s.lines %}<p class="home-muted" data-testid="section-line">{{ l }}</p>{% endfor %}
   {% if let Some(f) = s.featured %}<ul class="sched-rows" data-testid="next-session">{% call sr::row(f, "", true) %}{% endcall %}</ul>{% endif %}
   {% if !s.rows.is_empty() %}<ul class="sched-rows" data-testid="section-rows">{% for r in s.rows %}{% call sr::row(r, tr.t("changes-change-session"), true) %}{% endcall %}{% endfor %}</ul>{% endif %}
   {% if !s.register_links.is_empty() %}<ul class="rows">{% for rl in s.register_links %}{{ content::row(rl.primary, rl.secondary, rl.href, "clipboard-check", "", "", rl.chip_kind, rl.chip_label, true) }}{% endfor %}</ul>{% endif %}
   {% if !s.notice_links.is_empty() %}<ul class="rows">{% for nl in s.notice_links %}{{ content::row(nl.primary, nl.secondary, nl.href, "bell", "", "", "", "", true) }}{% endfor %}</ul>{% endif %}
   {% else %}
-  {{ content::section_header(s.title, "", s.link_label, s.link_href) }}
-  <p class="t-small">{{ s.empty }}</p>
+  <p class="home-muted">{{ s.empty }}</p>
   {% endif %}
 </section>
 {% endfor %}
-{% for a in areas %}
-<section class="home-section" data-area="{{ a.id }}" aria-label="{{ a.title }}">
-  {{ content::section_header(a.title, "", a.open_label, a.href) }}
-  <p class="t-small">{{ a.empty }}</p>
-</section>
-{% endfor %}
+{% if !areas.is_empty() %}<nav class="home-areas">{% for a in areas %}<a class="btn" data-variant="secondary" data-size="small" data-area="{{ a.id }}" href="{{ a.href }}">{{ a.title }}</a>{% endfor %}</nav>{% endif %}

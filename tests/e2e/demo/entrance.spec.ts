@@ -42,7 +42,7 @@ test('V1: the entrance shows the warning, the language switch and seven roles, i
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('جرّب مدرسة منبتنا');
   await expect(page.locator('.banner[data-kind="warning"]')).toContainText('لا تُدخل بيانات شخصية حقيقية');
-  const personas = page.locator('[data-testid="personas"] .row');
+  const personas = page.locator('[data-testid="personas"] > li');
   await expect(personas).toHaveCount(7);
   await expect(personas.first()).toContainText('المديرة');
   // Each row says who the role is and what it sees: a fictional name and one line.

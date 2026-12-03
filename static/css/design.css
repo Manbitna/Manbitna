@@ -350,12 +350,12 @@
     border-radius: var(--mb-radius-panel);
   }
 
-  .face-readex {
-    font-family: "Readex Pro", "Noto Sans Arabic", system-ui, sans-serif;
+  .face-heading {
+    font-family: var(--mb-font-heading);
   }
 
-  .face-rubik {
-    font-family: "Rubik", "Noto Sans Arabic", system-ui, sans-serif;
+  .face-ui {
+    font-family: var(--mb-font-ui);
   }
 
   .tnum-table {
@@ -480,5 +480,21 @@
     background-color: var(--mb-main-tint);
     color: var(--mb-main-text);
     border-radius: var(--mb-radius-pill);
+  }
+}
+
+/* The style reference (/design/style, 012 T017). */
+@layer components {
+  .style-ref > section + section {
+    margin-block-start: var(--mb-space-8);
+  }
+
+  .style-ref .form-section + .form-section {
+    margin-block-start: var(--mb-space-4);
+  }
+
+  .att-reg-list {
+    margin-block-start: var(--mb-space-3);
+    padding-block: 0;
   }
 }

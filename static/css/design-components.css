@@ -66,8 +66,9 @@
   border-inline-end: var(--mb-hair) solid var(--mb-line);
 }
 
+/* Not sticky inside a frame; still the containing block of its lattice layer. */
 .demo .page-header {
-  position: static;
+  position: relative;
 }
 
 .demo-panel {

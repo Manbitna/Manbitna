@@ -146,3 +146,160 @@ async fn the_template_holds_the_content_of_the_data_model() {
     assert!(n("sessions", "").await > 0, "the term's sessions are materialised");
     assert!(n("contact_numbers", "AND verified_at IS NULL").await >= 1, "unverified numbers");
 }
+
+/// The first session of every group-day of `[from, from + 7)` that has no submitted register: the registers
+/// the school still owes, as `(date, group label)`. Cancelled sessions are not expected (the product's own
+/// `app.expected_registers` needs a request context, so the same rule is read here as the owner).
+async fn registers_owed(client: &impl GenericClient, from: chrono::NaiveDate) -> Vec<(chrono::NaiveDate, String)> {
+    client
+        .query(
+            "WITH firsts AS ( \
+                 SELECT DISTINCT ON (s.group_id, s.session_date) s.id, s.group_id, s.session_date \
+                   FROM sessions s \
+                  WHERE s.school_id = $1 AND s.session_date >= $2 AND s.session_date < $2 + 7 \
+                    AND s.status IN ('scheduled', 'changed', 'taught') \
+                  ORDER BY s.group_id, s.session_date, s.start_time, s.id) \
+             SELECT f.session_date, g.label FROM firsts f JOIN groups g ON g.school_id = $1 AND g.id = f.group_id \
+               LEFT JOIN registers r ON r.school_id = $1 AND r.session_id = f.id \
+              WHERE r.status IS DISTINCT FROM 'submitted' ORDER BY 1, 2",
+            &[&TEMPLATE, &from],
+        )
+        .await
+        .unwrap()
+        .iter()
+        .map(|r| (r.get(0), r.get(1)))
+        .collect()
+}
+
+/// Feature 012 FR-043: the demo school fills every home block at any hour of a visit.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_template_fills_the_blocks_of_every_home() {
+    let Some(mut db) = TestDb::start_demo().await else { return };
+    db.write_template().await;
+    let anchor = access_tests::demo::ANCHOR;
+    let days = |n: i64| anchor + chrono::Duration::days(n);
+    let one = |sql: &'static str| {
+        let c = &db.owner;
+        async move { c.query_one(sql, &[&TEMPLATE]).await.unwrap().get::<_, i64>(0) }
+    };
+
+    // The palette of the demo school.
+    let palette: String = db.owner.query_one("SELECT palette_id FROM schools WHERE id = $1", &[&TEMPLATE]).await.unwrap().get(0);
+    assert_eq!(palette, "sidr");
+
+    // Every group-day of the anchor week has its submitted register, except the teacher persona's two groups
+    // on the Wednesday of her unconfirmed absence.
+    let owed = registers_owed(&db.owner, anchor).await;
+    assert_eq!(
+        owed.iter().map(|(d, _)| *d).collect::<Vec<_>>(),
+        vec![days(3), days(3)],
+        "only the absent teacher's two registers of Wednesday are missing: {owed:?}"
+    );
+    // A realistic mix: mostly present, and each other mark appears.
+    let marks = db
+        .owner
+        .query(
+            "SELECT m.mark::text, count(*) FROM attendance_marks m JOIN registers r ON r.school_id = m.school_id AND r.id = m.register_id \
+              WHERE m.school_id = $1 AND r.register_date >= $2 AND r.register_date < $2 + 7 GROUP BY 1",
+            &[&TEMPLATE, &anchor],
+        )
+        .await
+        .unwrap();
+    let mark = |kind: &str| marks.iter().find(|r| r.get::<_, String>(0) == kind).map_or(0, |r| r.get::<_, i64>(1));
+    let total: i64 = marks.iter().map(|r| r.get::<_, i64>(1)).sum();
+    assert!(total > 300 && mark("present") * 10 >= total * 8, "mostly present: {marks:?}");
+    assert!(mark("absent") > 0 && mark("late") > 0 && mark("excused") > 0, "every mark appears: {marks:?}");
+
+    // Three registers of the week before were never sent: they are what the director's count shows.
+    let owed_before = registers_owed(&db.owner, days(-7)).await;
+    assert_eq!(owed_before.len(), 3, "{owed_before:?}");
+    assert!(owed_before.iter().all(|(d, _)| *d < anchor && *d >= days(-7)));
+
+    // The latest notice reaches every guardian the audience resolves, and about four in five opened it.
+    let notice: uuid::Uuid = db
+        .owner
+        .query_one("SELECT id FROM inbox_notices WHERE school_id = $1 ORDER BY published_at DESC, id LIMIT 1", &[&TEMPLATE])
+        .await
+        .unwrap()
+        .get(0);
+    let reach: (String, i64, i64, i64) = {
+        let r = db
+            .owner
+            .query_one(
+                "SELECT n.audience_kind, \
+                        (SELECT count(*) FROM inbox_recipients WHERE school_id = $1 AND notice_id = n.id), \
+                        (SELECT count(*) FROM inbox_recipients r WHERE r.school_id = $1 AND r.notice_id = n.id AND EXISTS ( \
+                             SELECT FROM inbox_recipient_receipts c WHERE c.school_id = $1 AND c.recipient_id = r.id AND c.event_kind = 'opened')), \
+                        (SELECT count(DISTINCT g.person_id) FROM guardian_links l JOIN guardians g ON g.school_id = $1 AND g.id = l.guardian_id \
+                           JOIN students s ON s.school_id = $1 AND s.id = l.student_id AND s.status = 'enrolled' \
+                          WHERE l.school_id = $1 AND l.verified_at IS NOT NULL AND l.starts_on <= $3 AND (l.ends_on IS NULL OR l.ends_on > $3)) \
+                   FROM inbox_notices n WHERE n.school_id = $1 AND n.id = $2",
+                &[&TEMPLATE, &notice, &anchor],
+            )
+            .await
+            .unwrap();
+        (r.get(0), r.get(1), r.get(2), r.get(3))
+    };
+    assert_eq!(reach.0, "all_guardians");
+    assert_eq!(reach.1, reach.3, "every guardian with a verified current link to an enrolled student is a recipient");
+    assert!(reach.1 >= 50, "{} recipients", reach.1);
+    assert!(reach.2 * 100 >= reach.1 * 75 && reach.2 * 100 <= reach.1 * 85, "about four in five opened it: {} of {}", reach.2, reach.1);
+    // Each recipient has a path the product counts as live (a verified link to an enrolled child).
+    assert_eq!(one("SELECT count(*) FROM inbox_recipients r WHERE r.school_id = $1 AND NOT EXISTS (SELECT FROM inbox_recipient_paths p WHERE p.school_id = $1 AND p.recipient_id = r.id)").await, 0);
+
+    // One contract ends 60 days after the anchor: the only one inside the director home's 120 days.
+    let ending: Vec<chrono::NaiveDate> = db
+        .owner
+        .query("SELECT ends_on FROM staff WHERE school_id = $1 AND ends_on > $2 AND ends_on <= $2 + 120 ORDER BY 1", &[&TEMPLATE, &anchor])
+        .await
+        .unwrap()
+        .iter()
+        .map(|r| r.get(0))
+        .collect();
+    assert_eq!(ending, vec![days(60)]);
+
+    // Every adult of the template has a form of address that agrees with the name; a child has none.
+    assert_eq!(
+        one("SELECT count(*) FROM persons p WHERE p.school_id = $1 AND p.form_of_address IS NULL \
+                AND (EXISTS (SELECT FROM staff s WHERE s.school_id = $1 AND s.person_id = p.id) \
+                     OR EXISTS (SELECT FROM guardians g WHERE g.school_id = $1 AND g.person_id = p.id) \
+                     OR EXISTS (SELECT FROM students s WHERE s.school_id = $1 AND s.person_id = p.id AND s.adult_learner))")
+            .await,
+        0,
+        "an adult without a form of address"
+    );
+    assert_eq!(
+        one("SELECT count(*) FROM persons p JOIN students s ON s.school_id = $1 AND s.person_id = p.id \
+              WHERE p.school_id = $1 AND NOT s.adult_learner AND p.form_of_address IS NOT NULL")
+            .await,
+        0,
+        "a child keeps students.sex and has no form of address"
+    );
+    let director: String = db
+        .owner
+        .query_one(
+            "SELECT p.form_of_address FROM demo_personas d JOIN memberships m ON m.school_id = d.school_id AND m.id = d.membership_id \
+               JOIN persons p ON p.school_id = m.school_id AND p.id = m.person_id WHERE d.school_id = $1 AND d.key = 'director'",
+            &[&TEMPLATE],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(director, "f", "the director's name is feminine");
+}
+
+/// A template rewritten over an older version is the template a first write makes: the erase's maintenance
+/// window must not stay open for the rewrite, or the school's insert would skip its attendance settings and
+/// mode period and a copy would expect no register at all.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_rewritten_template_has_its_attendance_settings_like_a_first_write() {
+    let Some(mut db) = TestDb::start_demo().await else { return };
+    db.write_template().await;
+    db.owner.execute("UPDATE demo_template SET version = version - 1", &[]).await.unwrap();
+    let outcome = seed::demo::demo_template(&mut db.owner, &seed::demo::Options::default()).await.unwrap();
+    assert!(matches!(outcome, seed::demo::Outcome::Rewritten { .. }), "{outcome:?}");
+    let settings: i64 = db.owner.query_one("SELECT count(*) FROM attendance_settings WHERE school_id = $1", &[&TEMPLATE]).await.unwrap().get(0);
+    let periods: i64 = db.owner.query_one("SELECT count(*) FROM attendance_mode_periods WHERE school_id = $1", &[&TEMPLATE]).await.unwrap().get(0);
+    assert_eq!((settings, periods), (1, 1));
+    assert_eq!(registers_owed(&db.owner, access_tests::demo::ANCHOR).await.len(), 2);
+}

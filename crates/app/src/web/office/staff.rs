@@ -39,7 +39,7 @@ use crate::layout::Layout;
 use crate::page::{Shell, may};
 use crate::render::SchoolFormat;
 use crate::staff::{self, Detail, EndForm, LoadError, StaffForm, UpdateForm, WindowInput};
-use crate::ui::{Detail as Fact, HeaderAction};
+use crate::ui::{Cell, Column, Detail as Fact, HeaderAction, TableRow};
 use crate::ui_forms::{Choice, DateCfg};
 use crate::web::students::common::{allow, chrome, date_cfg};
 use crate::web::{no_store, render, see_other};
@@ -256,10 +256,34 @@ fn row_view(
     }
 }
 
+/// The directory as the data table (009 #31, 012 FR-031); the phone list comes from the same rows.
+fn table(tr: Translator, rows: Vec<StaffRowView>) -> (Vec<Column>, Vec<TableRow>) {
+    let column = |key: &str| Column { label: tr.t(key), ..Column::default() };
+    let columns = ["ui-col-name", "ui-col-role", "ui-col-period", "ui-col-roles", "ui-col-group"].map(column).to_vec();
+    let rows = rows
+        .into_iter()
+        .map(|s| TableRow {
+            cells: vec![
+                Cell::link(s.name, s.href),
+                Cell { sub: s.title, ..Cell::plain(s.kind) },
+                Cell { chip_kind: s.chip_kind.into(), chip_label: s.chip_label, ..Cell::plain(s.dates) },
+                Cell::plain(s.roles),
+                Cell::plain(if s.groups.is_empty() { tr.t("ui-empty-cell") } else { s.groups }),
+            ],
+            testid: "staff-row".into(),
+            state: s.state.into(),
+            ..TableRow::default()
+        })
+        .collect();
+    (columns, rows)
+}
+
 #[derive(Template)]
 #[template(path = "office/staff.html")]
 #[allow(dead_code)]
 struct DirectoryPage {
+    /// 012 FR-031: the summary numbers above the list.
+    stats: Vec<crate::ui::Stat>,
     layout: Layout,
     tr: Translator,
     shell: Shell,
@@ -273,7 +297,8 @@ struct DirectoryPage {
     kinds: Vec<Choice>,
     on: String,
     date_cfg: DateCfg,
-    rows: Vec<StaffRowView>,
+    columns: Vec<Column>,
+    table: Vec<TableRow>,
 }
 
 /// The table body alone: what typing in the search box swaps in.
@@ -282,7 +307,8 @@ struct DirectoryPage {
 #[allow(dead_code)]
 struct DirectoryRows {
     tr: Translator,
-    rows: Vec<StaffRowView>,
+    columns: Vec<Column>,
+    table: Vec<TableRow>,
 }
 
 async fn directory(
@@ -318,13 +344,18 @@ async fn directory(
     .await
     .map_err(|e| auth.internal(e))?;
     let rows: Vec<StaffRowView> = listed.iter().map(|(row, groups)| row_view(row, groups, &base, tr, &fmt, today)).collect();
+    let (columns, table) = table(tr, rows);
 
     if headers.contains_key("hx-request") {
-        return Ok(no_store(render(StatusCode::OK, &DirectoryRows { tr, rows }, &HeaderMap::new())?));
+        return Ok(no_store(render(StatusCode::OK, &DirectoryRows { tr, columns, table }, &HeaderMap::new())?));
     }
     let mut kinds = vec![Choice::new("", tr.t("staff-filter-all-kinds"))];
     kinds.extend(kind_choices(tr));
+    let c = db::summaries::staff(&req.tx, today).await.map_err(|e| auth.internal(e))?;
+    let n = |v: i64| fmt.digits(&v.to_string());
+    let stats = crate::ui::stats(tr, &[("staff-stat-active", n(c[0]), ""), ("staff-stat-limited", n(c[1]), ""), ("staff-stat-ending", n(c[2]), "late"), ("staff-stat-starting", n(c[3]), "")]);
     let page = DirectoryPage {
+        stats,
         layout,
         tr,
         shell,
@@ -342,7 +373,8 @@ async fn directory(
         kinds,
         on,
         date_cfg: date_cfg(actor, tr),
-        rows,
+        columns,
+        table,
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
@@ -363,6 +395,7 @@ struct NewPage {
     problem: Option<String>,
     date_cfg: DateCfg,
     kinds: Vec<Choice>,
+    forms_of_address: Vec<Choice>,
     form: FormView,
     picker_action: String,
     pq: String,
@@ -420,6 +453,7 @@ async fn build_new(req: &Request<'_>, auth: &Auth, pq: &str, typed: Option<&Type
         problem,
         date_cfg: date_cfg(actor, tr),
         kinds: kind_choices(tr),
+        forms_of_address: crate::people::form_of_address_choices(tr),
         form,
         picker_action: format!("{base}/new"),
         pq: pq.to_string(),
@@ -452,6 +486,7 @@ fn staff_form_of(form: &Form) -> StaffForm {
         title: form.text("title"),
         starts_on: form.text("starts_on"),
         ends_on: if form.text("ends_on").is_empty() { String::new() } else { exclusive_text(&form.text("ends_on")) },
+        form_of_address: form.text("form_of_address"),
     }
 }
 

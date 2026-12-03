@@ -24,7 +24,7 @@ fn failed(r: &Report) -> Vec<String> {
 #[test]
 fn launch_catalog_passes_every_rule() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let r = check_all(&catalog(), &tokens(), Some(&catalog()), &root).unwrap();
+    let r = check_all(&catalog(), &tokens(), Some(&PreviousCatalog::from(&catalog())), &root).unwrap();
     assert!(r.ok(), "{}", r.render());
     assert!(r.lines.len() > 100);
 }
@@ -35,12 +35,12 @@ fn white_on_main_below_4_5_fails_in_the_right_mode() {
     // Light mode: a pale main.
     let mut c = catalog();
     c.palettes[0].light.main = "#C9A227".to_string();
-    let r = check_palette(&c.palettes[0], &t).unwrap();
+    let r = check_palette(&c.palettes[0], &c, &t).unwrap();
     assert!(failed(&r).contains(&"sidr light: on_main on main".to_string()), "{}", r.render());
     // Dark mode: a pale dark main.
     let mut c = catalog();
     c.palettes[0].dark.main = "#7FB5A2".to_string();
-    let r = check_palette(&c.palettes[0], &t).unwrap();
+    let r = check_palette(&c.palettes[0], &c, &t).unwrap();
     assert!(failed(&r).contains(&"sidr dark: on_main on main".to_string()), "{}", r.render());
     assert!(!failed(&r).contains(&"sidr light: on_main on main".to_string()));
 }
@@ -48,54 +48,70 @@ fn white_on_main_below_4_5_fails_in_the_right_mode() {
 #[test]
 fn dark_main_must_stand_out_from_the_dark_page() {
     let mut c = catalog();
-    c.palettes[0].dark.main = "#1D5C4A".to_string(); // 2.2:1 on #0E1012
-    let r = check_palette(&c.palettes[0], &tokens()).unwrap();
-    assert!(failed(&r).contains(&"sidr dark: main on page".to_string()), "{}", r.render());
+    c.palettes[0].dark.main = "#1D5C4A".to_string(); // about 2.2:1 on the Waha dark page
+    let r = check_palette(&c.palettes[0], &c, &tokens()).unwrap();
+    assert!(failed(&r).contains(&"sidr dark waha: main on page".to_string()), "{}", r.render());
 }
 
 #[test]
 fn second_ui_below_3_fails() {
     let mut c = catalog();
-    c.palettes[0].light.second_ui = "#C9A227".to_string(); // the untouched second: 2.4:1 on white
-    let r = check_palette(&c.palettes[0], &tokens()).unwrap();
-    assert!(failed(&r).contains(&"sidr light: second_ui on page".to_string()), "{}", r.render());
+    c.palettes[0].light.second_ui = "#C9A227".to_string(); // a raw gold: about 2.2:1 on the Waha page
+    let r = check_palette(&c.palettes[0], &c, &tokens()).unwrap();
+    assert!(failed(&r).contains(&"sidr light waha: second_ui on page".to_string()), "{}", r.render());
     let mut c = catalog();
     c.palettes[0].dark.second_ui = "#303030".to_string();
-    let r = check_palette(&c.palettes[0], &tokens()).unwrap();
-    assert!(failed(&r).contains(&"sidr dark: second_ui on page".to_string()), "{}", r.render());
+    let r = check_palette(&c.palettes[0], &c, &tokens()).unwrap();
+    assert!(failed(&r).contains(&"sidr dark waha: second_ui on page".to_string()), "{}", r.render());
+}
+
+#[test]
+fn every_style_is_checked_for_every_palette() {
+    // A second style with a darker page: the palette's derived values no longer hold there.
+    let mut c = catalog();
+    c.styles[1].neutrals.light.bg = "#C9C2B5".to_string();
+    let r = check_palette(&c.palettes[0], &c, &tokens()).unwrap();
+    let f = failed(&r);
+    assert!(f.iter().any(|n| n.starts_with("sidr light daftar:")), "{}", r.render());
+    assert!(!f.iter().any(|n| n.starts_with("sidr light waha:")), "{}", r.render());
 }
 
 #[test]
 fn a_hand_edited_derived_value_is_reported_as_stale() {
     let mut c = catalog();
     c.palettes[1].dark.main = "#4457BB".to_string();
-    let r = check_derived_current(&c.palettes[1], &tokens()).unwrap();
+    let r = check_derived_current(&c.palettes[1], &c).unwrap();
     assert_eq!(failed(&r), vec!["nour: derived values current".to_string()]);
     // Retired palettes are exempt: they keep whatever they had.
     c.palettes[1].status = PaletteStatus::Retired;
-    assert!(check_derived_current(&c.palettes[1], &tokens()).unwrap().ok());
+    assert!(check_derived_current(&c.palettes[1], &c).unwrap().ok());
 }
 
 #[test]
 fn status_on_status_text_is_checked_against_each_fill() {
     let mut t = tokens();
     t.colour.get_mut("on_status").unwrap().dark = "#FFFFFF".to_string(); // white on light dark-mode fills
-    let r = check_neutrals_and_status(&t).unwrap();
-    assert!(failed(&r).iter().any(|n| n == "dark: on_status on present"), "{}", r.render());
-    assert!(failed(&r).iter().any(|n| n == "dark: on_status on late"));
-    assert!(!failed(&r).iter().any(|n| n.starts_with("light:")));
+    let r = check_neutrals_and_status(&catalog(), &t).unwrap();
+    assert!(failed(&r).iter().any(|n| n == "waha dark: on_status on present"), "{}", r.render());
+    assert!(failed(&r).iter().any(|n| n == "waha dark: on_status on late"));
+    assert!(!failed(&r).iter().any(|n| n.starts_with("waha light:")));
 }
 
 #[test]
 fn neutral_rules_fail_when_a_figure_slips() {
+    let mut c = catalog();
+    c.styles[0].neutrals.light.stone = "#B0B5BB".to_string();
+    c.styles[0].neutrals.dark.fg2 = "#555B62".to_string();
+    c.styles[0].neutrals.light.on_rail = "#C9C2B5".to_string();
     let mut t = tokens();
-    t.colour.get_mut("stone").unwrap().light = "#B0B5BB".to_string();
-    t.colour.get_mut("fg2").unwrap().dark = "#555B62".to_string();
-    let r = check_neutrals_and_status(&t).unwrap();
+    t.colour.get_mut("stone").unwrap().light = "#C0C5CB".to_string(); // unmarked falls back to tokens.json stone
+    let r = check_neutrals_and_status(&c, &t).unwrap();
     let f = failed(&r);
-    assert!(f.contains(&"light: stone on page".to_string()));
-    assert!(f.contains(&"light: unmarked boundary on page".to_string()));
-    assert!(f.contains(&"dark: fg2 on page".to_string()));
+    assert!(f.contains(&"waha light: stone on page".to_string()), "{}", r.render());
+    assert!(f.contains(&"waha light: unmarked boundary on page".to_string()));
+    assert!(f.contains(&"waha dark: fg2 on page".to_string()));
+    assert!(f.contains(&"waha light: on_rail on rail".to_string()));
+    assert!(!f.iter().any(|n| n.starts_with("daftar dark:")));
 }
 
 #[test]
@@ -103,13 +119,13 @@ fn the_ink_palette_on_main_is_checked_in_both_modes() {
     let mut t = tokens();
     // A dark-mode ink that is mid-grey cannot carry the page colour as text.
     t.colour.get_mut("ink").unwrap().dark = "#555B62".to_string();
-    let r = check_neutrals_and_status(&t).unwrap();
-    assert!(failed(&r).contains(&"dark: ink palette, on_main on main".to_string()), "{}", r.render());
+    let r = check_neutrals_and_status(&catalog(), &t).unwrap();
+    assert!(failed(&r).contains(&"ink dark: on_main on main".to_string()), "{}", r.render());
 }
 
 #[test]
 fn dropping_an_id_from_the_previous_catalog_fails() {
-    let prev = catalog();
+    let prev = PreviousCatalog::from(&catalog());
     let mut cur = catalog();
     cur.palettes.retain(|p| p.id != "layl");
     let r = check_stability(&prev, &cur);
@@ -124,7 +140,7 @@ fn dropping_an_id_from_the_previous_catalog_fails() {
 
 #[test]
 fn a_retired_entry_keeping_its_values_passes() {
-    let prev = catalog();
+    let prev = PreviousCatalog::from(&catalog());
     let mut cur = catalog();
     cur.palettes[3].status = PaletteStatus::Retired;
     let r = check_stability(&prev, &cur);
@@ -134,7 +150,7 @@ fn a_retired_entry_keeping_its_values_passes() {
 
 #[test]
 fn a_retired_entry_that_changes_a_colour_fails() {
-    let prev = catalog();
+    let prev = PreviousCatalog::from(&catalog());
     let mut cur = catalog();
     cur.palettes[3].status = PaletteStatus::Retired;
     cur.palettes[3].light.main = "#8A1F3E".to_string();
@@ -143,17 +159,34 @@ fn a_retired_entry_that_changes_a_colour_fails() {
     let mut prev2 = catalog();
     prev2.palettes[3].status = PaletteStatus::Retired;
     let mut cur2 = prev2.clone();
-    assert!(check_stability(&prev2, &cur2).ok());
+    assert!(check_stability(&PreviousCatalog::from(&prev2), &cur2).ok());
     cur2.palettes[3].dark.second = "#000000".to_string();
-    assert!(!check_stability(&prev2, &cur2).ok());
+    assert!(!check_stability(&PreviousCatalog::from(&prev2), &cur2).ok());
 }
 
 #[test]
-fn dropping_a_typeface_fails() {
-    let prev = catalog();
+fn dropping_a_typeface_or_a_style_fails() {
+    let prev = PreviousCatalog::from(&catalog());
     let mut cur = catalog();
-    cur.typefaces.retain(|t| t.id != "rubik");
+    cur.typefaces.retain(|t| t.id != "ibm_plex_sans_arabic");
     assert!(!check_stability(&prev, &cur).ok());
+    let mut cur = catalog();
+    cur.styles.retain(|s| s.id != "daftar");
+    assert_eq!(failed(&check_stability(&prev, &cur)), vec!["style daftar: still in the catalog".to_string()]);
+}
+
+#[test]
+fn the_009_catalog_loads_as_previous_and_its_typefaces_may_leave() {
+    // The 009 catalog shape (no styles, `default_typeface`) still parses for `--previous`.
+    let old = r##"{ "version": 1,
+      "palettes": [{ "id": "sidr", "name_ar": "السدر", "name_en": "Sidr", "status": "offered",
+        "light": { "main": "#1D5C4A", "second": "#C9A227", "second_ui": "#B38E14" },
+        "dark":  { "main": "#2D6A57", "second": "#C9A227", "second_ui": "#C9A227" } }],
+      "typefaces": [{ "id": "readex_pro" }, { "id": "rubik" }, { "id": "comic" }],
+      "default_typeface": "readex_pro" }"##;
+    let prev = PreviousCatalog::parse(old).unwrap();
+    let r = check_stability(&prev, &catalog());
+    assert_eq!(failed(&r), vec!["typeface comic: still in the catalog".to_string()], "{}", r.render());
 }
 
 #[test]
@@ -162,8 +195,17 @@ fn catalog_shape_rules() {
     c.palettes[1].id = "sidr".to_string();
     assert!(!check_catalog_shape(&c).ok());
     let mut c = catalog();
-    c.default_typeface = "rubik".to_string();
-    assert!(check_catalog_shape(&c).ok());
+    c.default_style = "daftar".to_string(); // a preview style cannot be the default
+    assert!(!check_catalog_shape(&c).ok());
+    let mut c = catalog();
+    c.default_style = "nope".to_string();
+    assert!(!check_catalog_shape(&c).ok());
+    let mut c = catalog();
+    c.styles[1].id = "waha".to_string();
+    assert!(!check_catalog_shape(&c).ok());
+    let mut c = catalog();
+    c.styles[0].fonts.heading = "comic".to_string();
+    assert!(!check_catalog_shape(&c).ok());
     let mut c = catalog();
     for p in &mut c.palettes {
         p.status = PaletteStatus::Retired;
@@ -195,12 +237,16 @@ fn typeface_coverage_check_uses_font_files_when_present() {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("check-fonts");
     let font_dir = dir.join("android/app/src/main/res/font");
     std::fs::create_dir_all(&font_dir).unwrap();
-    std::fs::write(font_dir.join("readex_pro.ttf"), synthetic_font(&[(0x20, 0x7E)])).unwrap();
-    let _ = std::fs::remove_file(font_dir.join("rubik.ttf"));
+    std::fs::write(font_dir.join("plex_arabic_600.ttf"), synthetic_font(&[(0x20, 0x7E)])).unwrap();
+    for f in ["noto_kufi_arabic.ttf", "plex_arabic_400.ttf"] {
+        let _ = std::fs::remove_file(font_dir.join(f));
+    }
     let r = check_typefaces(&catalog(), &dir);
-    assert_eq!(failed(&r), vec!["typeface readex_pro: coverage".to_string()], "{}", r.render());
-    // The absent file is skipped, not failed.
-    assert!(r.lines.iter().any(|l| l.name == "typeface rubik: coverage" && l.ok && l.note.contains("skipped")));
+    // Every file of a typeface is checked on its own.
+    assert_eq!(failed(&r), vec!["typeface ibm_plex_sans_arabic 600: coverage".to_string()], "{}", r.render());
+    // The absent files are skipped, not failed.
+    assert!(r.lines.iter().any(|l| l.name == "typeface ibm_plex_sans_arabic 400: coverage" && l.ok && l.note.contains("skipped")));
+    assert!(r.lines.iter().any(|l| l.name == "typeface noto_kufi_arabic 400 700: coverage" && l.ok && l.note.contains("skipped")));
 }
 
 #[test]

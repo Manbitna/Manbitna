@@ -48,10 +48,10 @@ pub fn build(r: &mut Rows, ids: &mut Ids, rng: &mut Rng) {
         let family = *rng.pick(&FAMILY);
         let single = f % 5 == 2;
 
-        let mut new_guardian = |r: &mut Rows, ids: &mut Ids, given: (&str, &str)| -> (Uuid, Uuid) {
+        let mut new_guardian = |r: &mut Rows, ids: &mut Ids, given: (&str, &str), form: &'static str| -> (Uuid, Uuid) {
             guardian_numbers += 1;
             let (ar, latin) = (format!("{} {}", given.0, family.0), format!("{} {}", given.1, family.1));
-            let person = Person { id: ids.id(), name_ar: ar, name_latin: latin };
+            let person = Person { id: ids.id(), name_ar: ar, name_latin: latin, form_of_address: Some(form) };
             let guardian = Guardian { id: ids.id(), person: person.id, verified: guardian_numbers % 4 != 1 };
             r.numbers.push(Number {
                 person: person.id,
@@ -64,12 +64,12 @@ pub fn build(r: &mut Rows, ids: &mut Ids, rng: &mut Rng) {
             ids_pair
         };
         let mother_name = *rng.pick(&FEMALE_GIVEN);
-        let (mother, mother_person) = new_guardian(r, ids, mother_name);
+        let (mother, mother_person) = new_guardian(r, ids, mother_name, "f");
         let father = if single {
             None
         } else {
             let father_name = *rng.pick(&MALE_GIVEN);
-            Some(new_guardian(r, ids, father_name).0)
+            Some(new_guardian(r, ids, father_name, "m").0)
         };
 
         let mut first_of_family: Option<Uuid> = None;
@@ -85,7 +85,8 @@ pub fn build(r: &mut Rows, ids: &mut Ids, rng: &mut Rng) {
             };
             first_dob.get_or_insert(dob);
             number += 1;
-            let person = Person { id: ids.id(), name_ar: ar, name_latin: latin };
+            // A child keeps `students.sex`: no form of address.
+            let person = Person { id: ids.id(), name_ar: ar, name_latin: latin, form_of_address: None };
             let status = if k == 0 && APPLICANT_FAMILIES.contains(&f) {
                 "applicant"
             } else if k == 0 && f == WITHDRAWN_FAMILY {
@@ -179,7 +180,7 @@ pub fn build(r: &mut Rows, ids: &mut Ids, rng: &mut Rng) {
 
     // The adult learner: their own guardian, payer and recipient of attendance.
     number += 1;
-    let person = Person { id: ids.id(), name_ar: "سامي بن عيسى".to_string(), name_latin: "Sami Benaissa".to_string() };
+    let person = Person { id: ids.id(), name_ar: "سامي بن عيسى".to_string(), name_latin: "Sami Benaissa".to_string(), form_of_address: Some("m") };
     let guardian = Guardian { id: ids.id(), person: person.id, verified: true };
     let student = Student {
         id: ids.id(),

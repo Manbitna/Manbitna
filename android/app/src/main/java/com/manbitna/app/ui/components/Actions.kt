@@ -39,6 +39,8 @@ import com.manbitna.app.ui.theme.MbTokens
 enum class MbButtonVariant {
     Primary,
     Secondary,
+    /** Tinted secondary action: school tint ground, school text (012 FR-032). */
+    Tinted,
     Quiet,
     Danger,
     DangerFill,
@@ -67,26 +69,28 @@ fun MbButton(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val interactive = enabled && !loading
-    val shape = RoundedCornerShape(MbTokens.Radius.control)
+    val shape = RoundedCornerShape(LocalMbSpacing.current.radiusControl)
 
     val bg = when {
         !enabled -> colors.surface
         variant == MbButtonVariant.Primary -> if (pressed) colors.mainPressed else colors.main
         variant == MbButtonVariant.DangerFill -> colors.absent
         variant == MbButtonVariant.Quiet -> if (pressed) colors.surface else Color.Transparent
-        else -> if (pressed) colors.surface else colors.bg
+        variant == MbButtonVariant.Tinted -> if (pressed) colors.mainTint.copy(alpha = 0.8f) else colors.mainTint
+        else -> if (pressed) colors.neutrals.sunken else colors.raised
     }
     val fg = when {
         !enabled -> colors.stone
         variant == MbButtonVariant.Primary -> colors.onMain
         variant == MbButtonVariant.DangerFill -> colors.onStatus
         variant == MbButtonVariant.Quiet -> colors.mainText
+        variant == MbButtonVariant.Tinted -> colors.mainText
         variant == MbButtonVariant.Danger -> colors.absent
         else -> colors.fg
     }
     val borderColor = when {
         !enabled -> Color.Transparent
-        variant == MbButtonVariant.Secondary -> colors.fg
+        variant == MbButtonVariant.Secondary -> colors.neutrals.lineStrong
         variant == MbButtonVariant.Danger -> colors.absent
         else -> Color.Transparent
     }

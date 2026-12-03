@@ -170,6 +170,8 @@ fn nav_hrefs(body: &str) -> (BTreeSet<String>, BTreeSet<String>) {
         let sheet = &body[at..];
         phone.extend(school_hrefs(&sheet[..sheet.find("</dialog>").unwrap_or(sheet.len())]));
     }
+    // 012 FR-016: the sheet also opens the search, which the rail offers as its box (a form).
+    phone.retain(|h| !h.ends_with("/search"));
     (side, phone)
 }
 
@@ -282,19 +284,155 @@ async fn the_items_of_each_role_and_the_current_page() {
     let teacher_side = ids_of(&home.body);
     assert_eq!(teacher_side, ["/s/sidr/teacher/", "/s/sidr/teacher/groups", "/s/sidr/teacher/inbox", "/s/sidr/teacher/me", "/s/sidr/teacher/schedule"]);
 
-    // A guardian: home, inbox, and the children they are linked to, and nobody else's.
+    // A guardian: home and inbox only; the children are a switcher on the home, never entries (012 FR-017).
     let fatima = site.cookie_for(sids::MEMBERSHIP_SIDR_FATIMA).await;
     let home = site.get("/s/sidr/guardian/", &fatima).await;
-    let kids = ids_of(&home.body);
-    assert!(kids.len() >= 4, "home, inbox and two children: {kids:?}");
-    assert!(kids.iter().all(|h| h == "/s/sidr/guardian/" || h == "/s/sidr/guardian/inbox" || h.starts_with("/s/sidr/guardian/child/")), "{kids:?}");
+    assert_eq!(ids_of(&home.body), ["/s/sidr/guardian/", "/s/sidr/guardian/inbox"]);
+    assert!(!nav_html(&home.body, "side-nav").contains("/child/") && !nav_html(&home.body, "bottom-bar").contains("/child/"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn office_homes_show_only_the_blocks_their_access_allows() {
+    // 012 US1 scenario 4, FR-025, FR-027 (T028): the director and the administrator get the decision,
+    // attendance, timeline and group blocks; a finance officer gets only the finance area its grant
+    // opens, and not one student or attendance count.
+    let Some(site) = site().await else { return };
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let body = site.get("/s/sidr/director/", &director).await.body;
+    for block in ["decisions", "today-marks", "timeline"] {
+        assert!(body.contains(&format!(r#"data-block="{block}""#)), "director home lacks {block}");
+    }
+    assert!(body.contains(r#"data-decision="registers""#) && body.contains(r#"data-decision="enrolment""#));
+    let desk = site.cookie_for(sids::MEMBERSHIP_SIDR_DESK).await;
+    let body = site.get("/s/sidr/administrator/", &desk).await.body;
+    for block in ["decisions", "today-marks", "timeline"] {
+        assert!(body.contains(&format!(r#"data-block="{block}""#)), "administrator home lacks {block}");
+    }
+
+    let finance = site.member("finance_officer", "finance-home@example.test", None).await;
+    site.grant(finance, "tuition").await;
+    let cookie = site.cookie_for(finance).await;
+    let reply = site.get("/s/sidr/finance_officer/", &cookie).await;
+    assert_eq!(reply.status, StatusCode::OK);
+    assert!(reply.body.contains(r#"data-area="tuition""#), "the finance area its grant opens");
+    for block in ["decisions", "today-marks", "timeline", "groups", "notice", "contracts"] {
+        assert!(!reply.body.contains(&format!(r#"data-block="{block}""#)), "finance home shows {block}");
+    }
+    assert!(!reply.body.contains("data-decision"), "no decision counts for finance");
+}
+
+/// A student's Arabic name and school ID, read by the owner.
+async fn student_marks(site: &Site, student: Uuid) -> (String, String) {
+    let row = site
+        .db
+        .owner
+        .query_one(
+            "SELECT p.name_ar, s.school_number FROM students s JOIN persons p ON p.school_id = s.school_id AND p.id = s.person_id WHERE s.id = $1",
+            &[&student],
+        )
+        .await
+        .unwrap();
+    (row.get(0), row.get(1))
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_child_query_selects_only_a_linked_child() {
+    // 012 T061, constitution II and III: `?child=` chooses among the guardian's linked children; an
+    // unrelated child, a child of another school or a child the guardian is no longer linked to shows
+    // nothing of that child, and the page falls back to the first linked child.
+    let Some(site) = site().await else { return };
+    let fatima = site.cookie_for(sids::MEMBERSHIP_SIDR_FATIMA).await;
+    let (amine, _) = student_marks(&site, sids::STUDENT_AMINE).await;
+    let (leila, leila_no) = student_marks(&site, sids::STUDENT_LEILA).await;
+    let home = site.get(&format!("/s/sidr/guardian/?child={}", sids::STUDENT_LEILA), &fatima).await;
+    assert_eq!(home.status, StatusCode::OK);
+    assert!(home.body.contains(&leila_no), "her own child is selected");
+    for stranger in [sids::STUDENT_SALMA, sids::STUDENT_NOUR_FIRST, sids::STUDENT_OMAR] {
+        let (name, number) = student_marks(&site, stranger).await;
+        let page = site.get(&format!("/s/sidr/guardian/?child={stranger}"), &fatima).await;
+        assert_eq!(page.status, StatusCode::OK);
+        assert!(!page.body.contains(&number) && !page.body.contains(&name), "{stranger} leaked");
+        assert!(page.body.contains(&amine) || page.body.contains(&leila), "falls back to a linked child");
+    }
+    // Karim is linked to Amine only: Leila stays hidden from him.
     let karim = site.cookie_for(sids::MEMBERSHIP_SIDR_KARIM).await;
-    let karim_kids = ids_of(&site.get("/s/sidr/guardian/", &karim).await.body);
-    assert!(karim_kids.len() < kids.len(), "Karim is linked to fewer children: {karim_kids:?} against {kids:?}");
-    // A child's page keeps the siblings in the navigation and marks the child.
-    let child = kids.iter().find(|h| h.contains("/child/")).unwrap();
-    let page = site.get(child, &fatima).await;
-    let side = nav_html(&page.body, "side-nav");
-    assert!(side.contains(&format!(r#"href="{child}" aria-current="page""#)), "{side}");
-    assert_eq!(ids_of(&page.body), kids);
+    let page = site.get(&format!("/s/sidr/guardian/?child={}", sids::STUDENT_LEILA), &karim).await;
+    assert!(!page.body.contains(&leila_no) && !page.body.contains(&leila));
+    // The switcher lists both of Fatima's children and is not navigation.
+    assert!(home.body.contains(r#"class="kids""#) && !nav_html(&home.body, "bottom-bar").contains("child="));
+
+    // An ex-guardian (Amine's grandmother, whose link ended a month ago) sees nothing of him.
+    let former: Uuid = site
+        .db
+        .owner
+        .query_one(
+            "SELECT g.person_id FROM guardian_links l JOIN guardians g ON g.school_id = l.school_id AND g.id = l.guardian_id \
+              WHERE l.student_id = $1 AND l.relationship = 'grandmother' AND l.ends_on IS NOT NULL",
+            &[&sids::STUDENT_AMINE],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    let grandmother = site.member("guardian", "former-grandmother@example.test", Some(former)).await;
+    let page = site.get(&format!("/s/sidr/guardian/?child={}", sids::STUDENT_AMINE), &site.cookie_for(grandmother).await).await;
+    assert_eq!(page.status, StatusCode::OK);
+    let (_, amine_no) = student_marks(&site, sids::STUDENT_AMINE).await;
+    assert!(!page.body.contains(&amine) && !page.body.contains(&amine_no), "an ended link shows nothing of the child");
+}
+
+/// The names a search page lists in the group of `kind`.
+fn search_group(body: &str, kind: &str) -> Option<String> {
+    body.split(&format!(r#"data-search-kind="{kind}""#)).nth(1).map(|g| g.split("</section>").next().unwrap_or_default().to_string())
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn global_search_lists_only_what_each_role_may_already_find() {
+    // 012 T039, T063, FR-016: each kind needs its own permission, nothing comes from another school,
+    // and a phone number matches only for a holder of contact_visibility.
+    let Some(site) = site().await else { return };
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let home = site.get("/s/sidr/director/", &director).await;
+    assert!(home.body.contains(r#"action="/s/sidr/director/search""#), "the rail's search box");
+    let page = site.get(&format!("/s/sidr/director/search?q={}", app::forms::url_encode("أمين")), &director).await;
+    assert_eq!(page.status, StatusCode::OK);
+    assert!(search_group(&page.body, "students").unwrap().contains("أمين"), "a student by name");
+    assert!(search_group(&page.body, "guardians").is_some() && search_group(&page.body, "staff").is_some());
+
+    // A teacher has no box and no group; a finance officer with tuition finds students only.
+    let teacher = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    assert!(!site.get("/s/sidr/teacher/", &teacher).await.body.contains("/search\""));
+    let t = site.get("/s/sidr/teacher/search?q=ab", &teacher).await.body;
+    assert!(search_group(&t, "students").is_none() && search_group(&t, "guardians").is_none() && search_group(&t, "staff").is_none());
+    let finance = site.member("finance_officer", "finance-search@example.test", None).await;
+    site.grant(finance, "tuition").await;
+    let f = site.get(&format!("/s/sidr/finance_officer/search?q={}", app::forms::url_encode("أمين")), &site.cookie_for(finance).await).await.body;
+    assert!(search_group(&f, "students").is_some() && search_group(&f, "guardians").is_none() && search_group(&f, "staff").is_none());
+
+    // Another school's director finds no Sidr student.
+    let nour = site.cookie_for(ids::MEMBERSHIP_NOUR_DIRECTOR).await;
+    let n = site.get(&format!("/s/nour/director/search?q={}", app::forms::url_encode("أمين")), &nour).await.body;
+    assert!(!n.contains("أمين بن علي"));
+
+    // Fatima's number: the desk (contact_visibility) finds her by its last digits; Yusuf (no grant) does not.
+    let desk = site.cookie_for(sids::MEMBERSHIP_SIDR_DESK).await;
+    let with = site.get("/s/sidr/administrator/search?q=112233", &desk).await.body;
+    assert!(search_group(&with, "guardians").unwrap().contains("فاطمة"), "{with}");
+    let yusuf = site.cookie_for(ids::MEMBERSHIP_SIDR_YUSUF).await;
+    let without = site.get("/s/sidr/administrator/search?q=112233", &yusuf).await.body;
+    assert!(!without.contains("فاطمة") && !without.contains("112233</"), "no phone match without the grant");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn office_lists_open_with_summary_numbers() {
+    // 012 FR-031 (T040): students, staff, groups and people open with their summary numbers.
+    let Some(site) = site().await else { return };
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    for page in ["students", "office/staff", "office/groups", "admin/people"] {
+        let body = site.get(&format!("/s/sidr/director/{page}"), &director).await.body;
+        assert!(body.contains(r#"<dl class="stats">"#), "{page} has its summary numbers");
+    }
+    // A teacher's reach list has none (the office's numbers are school-wide).
+    let teacher = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let body = site.get("/s/sidr/teacher/students", &teacher).await.body;
+    assert!(!body.contains(r#"<dl class="stats">"#));
 }

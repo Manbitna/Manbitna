@@ -1,4 +1,4 @@
-//! Design values for Manbitna (feature 009): palettes, typefaces, neutral and status colours.
+//! Design values for Manbitna (features 009 and 012): palettes, styles, neutral and status colours.
 //!
 //! Everything in [`generated`] is produced by `tools/tokens` from `design/catalog.json` and
 //! `design/tokens.json`; do not edit it. This crate has no dependencies and builds for
@@ -57,8 +57,8 @@ mod tests {
 
     #[test]
     fn ink_palette_flips_on_main_with_the_page() {
-        assert_eq!(INK.light.on_main, "#FFFFFF");
-        assert_eq!(INK.dark.on_main, "#0E1012");
+        assert_eq!(INK.light.on_main, NEUTRALS_LIGHT.bg);
+        assert_eq!(INK.dark.on_main, NEUTRALS_DARK.bg);
         assert!(contrast_ratio(INK.dark.on_main, INK.dark.main).unwrap() >= 4.5);
     }
 
@@ -72,19 +72,22 @@ mod tests {
     }
 
     #[test]
-    fn typeface_ids_round_trip() {
-        for t in Typeface::ALL {
-            assert_eq!(Typeface::from_id(t.id()), Some(t));
+    fn style_ids_round_trip() {
+        for s in Style::ALL {
+            assert_eq!(Style::from_id(s.id()), Some(s));
         }
-        assert_eq!(Typeface::from_id("comic"), None);
-        assert_eq!(DEFAULT_TYPEFACE, Typeface::ReadexPro);
-        assert_eq!(DEFAULT_TYPEFACE.family(), "Readex Pro");
+        assert_eq!(Style::from_id("readex_pro"), None);
+        assert_eq!(DEFAULT_STYLE, Style::Waha);
+        assert!(DEFAULT_STYLE.offered());
+        assert!(!Style::Daftar.offered());
+        assert_eq!(DEFAULT_STYLE.preload(), "/fonts/plex-arabic-400.woff2");
     }
 
     #[test]
     fn status_and_neutrals_are_present() {
         assert_eq!(STATUS_LIGHT.present, "#22774A");
         assert_eq!(STATUS_DARK.unmarked, NEUTRALS_DARK.stone);
-        assert_eq!(NEUTRALS_LIGHT.bg, "#FFFFFF");
+        assert_eq!(NEUTRALS_LIGHT.bg, "#F6F2EA");
+        assert_eq!(NEUTRALS_LIGHT.sunken, "#EFE8DB");
     }
 }

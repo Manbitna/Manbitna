@@ -9,7 +9,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.manbitna.app.ui.theme.MbAppearance
 import com.manbitna.app.ui.theme.MbTheme
-import com.manbitna.app.ui.theme.MbTypefaceId
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -48,7 +47,7 @@ class A11yTest {
     @Test
     fun actionsAccessible() {
         rule.setContent {
-            MbTheme(paletteId = "sidr", typefaceId = MbTypefaceId.ReadexPro, appearance = MbAppearance.Light, reducedMotion = true) {
+            MbTheme(paletteId = "sidr", appearance = MbAppearance.Light, reducedMotion = true) {
                 ActionsShowcase()
             }
         }
@@ -58,7 +57,7 @@ class A11yTest {
     @Test
     fun attendanceAccessible() {
         rule.setContent {
-            MbTheme(paletteId = "sidr", typefaceId = MbTypefaceId.ReadexPro, appearance = MbAppearance.Light, reducedMotion = true) {
+            MbTheme(paletteId = "sidr", appearance = MbAppearance.Light, reducedMotion = true) {
                 AttendanceShowcase()
             }
         }
@@ -68,7 +67,7 @@ class A11yTest {
     @Test
     fun messagesAccessible() {
         rule.setContent {
-            MbTheme(paletteId = "nour", typefaceId = MbTypefaceId.Rubik, appearance = MbAppearance.Light, reducedMotion = true) {
+            MbTheme(paletteId = "nour", appearance = MbAppearance.Light, reducedMotion = true) {
                 MessagesShowcase()
             }
         }
@@ -78,7 +77,7 @@ class A11yTest {
     @Test
     fun navigationAccessible() {
         rule.setContent {
-            MbTheme(paletteId = "sidr", typefaceId = MbTypefaceId.ReadexPro, appearance = MbAppearance.Light, reducedMotion = true) {
+            MbTheme(paletteId = "sidr", appearance = MbAppearance.Light, reducedMotion = true) {
                 NavigationShowcase()
             }
         }

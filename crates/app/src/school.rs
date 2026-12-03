@@ -49,20 +49,16 @@ pub fn form_update(form: &Form) -> SettingsUpdate {
         attendance_mode: text("attendance_mode"),
         phone_region: text("phone_region").map(|r| r.to_uppercase()),
         palette_id: None,
-        typeface: None,
         contact_phone: text("contact_phone").map(Some),
         contact_email: text("contact_email").map(Some),
         contact_address: text("contact_address").map(Some),
     }
 }
 
-/// The branding picker: only the palette and the typeface (`name="palette"`, `name="typeface"`).
+/// The branding picker: only the palette (`name="palette"`). A posted `typeface` or `style` is
+/// ignored: neither is a school choice while one style is offered (012 research R13, R14).
 pub fn branding_form_update(form: &Form) -> SettingsUpdate {
-    SettingsUpdate {
-        palette_id: form.get("palette").map(|v| v.trim().to_string()),
-        typeface: form.get("typeface").map(|v| v.trim().to_string()),
-        ..SettingsUpdate::default()
-    }
+    SettingsUpdate { palette_id: form.get("palette").map(|v| v.trim().to_string()), ..SettingsUpdate::default() }
 }
 
 /// The object key of a new logo of `school`.
@@ -222,8 +218,8 @@ mod tests {
         let none = form_update(&Form::parse(b"section=main"));
         assert_eq!(none.weekend_days, Some(vec![]), "no weekend days ticked means none");
 
-        let picker = branding_form_update(&Form::parse(b"palette=nour&typeface=rubik"));
-        assert_eq!((picker.palette_id.as_deref(), picker.typeface.as_deref()), (Some("nour"), Some("rubik")));
+        let picker = branding_form_update(&Form::parse(b"palette=nour&typeface=rubik&style=daftar"));
+        assert_eq!(picker, SettingsUpdate { palette_id: Some("nour".into()), ..SettingsUpdate::default() });
         assert_eq!(picker.name_ar, None);
         assert_eq!(picker.weekend_days, None);
     }

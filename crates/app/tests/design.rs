@@ -41,8 +41,8 @@ async fn every_page_is_arabic_rtl_and_follows_the_defaults() {
             "{page}: lang and dir"
         );
         assert!(
-            html.contains(r#"data-typeface="readex_pro""#),
-            "{page}: default typeface"
+            html.contains(r#"data-style="waha""#),
+            "{page}: default style"
         );
         assert!(
             !html.contains("data-palette="),
@@ -60,12 +60,12 @@ async fn switches_set_the_root_attributes() {
     for page in PAGES {
         let (status, html) = get(
             on(),
-            &format!("{page}?palette=sidr&typeface=rubik&theme=dark"),
+            &format!("{page}?palette=sidr&style=waha&theme=dark"),
         )
         .await;
         assert_eq!(status, StatusCode::OK, "{page}");
         assert!(
-            html.contains(r#"data-palette="sidr" data-typeface="rubik" data-theme="dark""#),
+            html.contains(r#"data-palette="sidr" data-style="waha" data-theme="dark""#),
             "{page}: root attributes"
         );
     }
@@ -94,7 +94,8 @@ async fn invalid_switches_answer_400() {
     for bad in [
         "palette=nope",
         "palette=ink",
-        "typeface=comic",
+        "style=comic",
+        "style=daftar",
         "theme=sepia",
     ] {
         for page in PAGES {
@@ -121,7 +122,8 @@ async fn layout_links_assets_and_inlines_the_sprite_once() {
         r#"href="/manifest.webmanifest""#,
         r#"rel="icon" href="/favicon.svg""#,
         r#"rel="apple-touch-icon" href="/apple-touch-icon.png""#,
-        "font-display: swap",
+        // The @font-face rules live in tokens.css; the UI face is preloaded (012 research R2).
+        r#"rel="preload" href="/fonts/plex-arabic-400.woff2""#,
         r#"type="speculationrules""#,
     ] {
         assert!(html.contains(needle), "missing {needle}");
@@ -138,7 +140,7 @@ async fn layout_links_assets_and_inlines_the_sprite_once() {
 }
 
 #[tokio::test]
-async fn nonce_is_per_request_and_shared_by_style_and_script() {
+async fn nonce_is_per_request_and_carried_by_the_inline_script() {
     let (_, a) = get(on(), "/design").await;
     let (_, b) = get(on(), "/design").await;
     let nonce = |html: &str| {
@@ -147,7 +149,7 @@ async fn nonce_is_per_request_and_shared_by_style_and_script() {
     };
     let (na, nb) = (nonce(&a), nonce(&b));
     assert_ne!(na, nb);
-    assert_eq!(a.matches(&format!("nonce=\"{na}\"")).count(), 2);
+    assert_eq!(a.matches(&format!("nonce=\"{na}\"")).count(), 1);
 }
 
 #[tokio::test]
@@ -157,8 +159,9 @@ async fn colours_page_shows_computed_contrast_and_status_words() {
     for p in design::PALETTES.iter() {
         assert!(html.contains(p.name_ar), "{}", p.id);
     }
-    // sidr light: white on #1D5C4A, computed by the same function as the catalog check.
-    let r = design::contrast_ratio("#FFFFFF", "#1D5C4A").unwrap();
+    // sidr light: white on its main, computed by the same function as the catalog check.
+    let sidr = design::PALETTES.iter().find(|p| p.id == "sidr").unwrap();
+    let r = design::contrast_ratio(sidr.light.on_main, sidr.light.main).unwrap();
     assert!(html.contains(&format!("{r:.1}:1")));
 }
 

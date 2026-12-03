@@ -89,6 +89,27 @@ pub async fn update_person_names(
     Ok(!rows.is_empty())
 }
 
+/// Sets a person's grammatical form of address (`f`, `m`, or `None` to clear it; 012 FR-019).
+/// Returns `None` when no such person is visible in the current school, else the previous value.
+/// Who may call it is the caller's rule (`app::people::set_form_of_address`).
+pub async fn set_form_of_address(
+    tx: &impl GenericClient,
+    person_id: Uuid,
+    value: Option<&str>,
+) -> Result<Option<Option<String>>> {
+    if value.is_some_and(|v| v != "f" && v != "m") {
+        return Err(Error::Data(format!("unknown form of address `{}`", value.unwrap_or_default())));
+    }
+    let rows = tx
+        .query_typed(
+            "UPDATE persons p SET form_of_address = $2 FROM persons old \
+              WHERE p.id = $1 AND old.school_id = p.school_id AND old.id = p.id RETURNING old.form_of_address",
+            &[(&person_id, Type::UUID), (&value, Type::TEXT)],
+        )
+        .await?;
+    rows.first().map(|r| r.try_get(0)).transpose().map_err(Into::into)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -220,6 +241,8 @@ pub struct PersonEntry {
     pub email: Option<String>,
     /// The person has a guardian record (feature 002), with or without an account.
     pub guardian_record: bool,
+    /// `f`, `m` or `None` (012 FR-019).
+    pub form_of_address: Option<String>,
     pub memberships: Vec<PersonMembership>,
 }
 
@@ -305,7 +328,7 @@ pub fn search_pattern(q: &str) -> Option<String> {
 }
 
 const PERSON_COLUMNS: &str = "p.id, p.name_ar, p.name_latin, p.email::text, \
-    EXISTS (SELECT 1 FROM guardians g WHERE g.school_id = p.school_id AND g.person_id = p.id)";
+    EXISTS (SELECT 1 FROM guardians g WHERE g.school_id = p.school_id AND g.person_id = p.id), p.form_of_address";
 
 /// "The person is a guardian" over the alias `p`: a guardian record or a guardian membership.
 const IS_GUARDIAN: &str = "(EXISTS (SELECT 1 FROM guardians g WHERE g.school_id = p.school_id AND g.person_id = p.id) \
@@ -383,6 +406,7 @@ async fn with_memberships(tx: &impl GenericClient, people: Vec<tokio_postgres::R
                 name_latin: r.try_get(2)?,
                 email: r.try_get(3)?,
                 guardian_record: r.try_get(4)?,
+                form_of_address: r.try_get(5)?,
                 memberships: Vec::new(),
             })
         })

@@ -13,29 +13,42 @@
 
 use domain::{Action, Decision, Member, Resource, Role};
 use i18n::Translator;
-use uuid::Uuid;
 
 use crate::ui::NavItem;
 
 /// Entries the phone bar shows before it folds the rest into "المزيد" (bottom tab bar #19: 3 to 5).
 pub const BAR_MAX: usize = 5;
 
-/// What an entry is called: a Fluent message, or text that is data (a child's name).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Label {
-    Key(&'static str),
-    Text(String),
+/// The labelled sections of the side navigation (012 FR-015, research R6). Entries without one (the
+/// home, the inbox) come first; the sections follow in this order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Section {
+    Today,
+    Community,
+    Admin,
+}
+
+impl Section {
+    pub fn label_key(self) -> &'static str {
+        match self {
+            Section::Today => "nav-section-today",
+            Section::Community => "nav-section-community",
+            Section::Admin => "nav-section-admin",
+        }
+    }
 }
 
 /// One destination of the navigation.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
-    /// Stable id: `home`, `students`, `child-{id}`, … (tests and `data-nav`).
+    /// Stable id: `home`, `students`, … (tests and `data-nav`).
     pub id: String,
-    pub label: Label,
+    /// Fluent message of the label.
+    pub label: &'static str,
     /// Icon of the sprite, without the `i-` prefix.
     pub icon: &'static str,
     pub href: String,
+    pub section: Option<Section>,
     /// True for the entry of the page being shown.
     pub current: bool,
     /// Paths (whole addresses) whose pages belong to this entry: the entry's own page and the pages
@@ -56,35 +69,31 @@ struct Def {
     /// the office's and the finance officer's: a teacher reaches students through their groups. The
     /// calendar page sits in the office area, which a teacher never opens.
     hide_from: &'static [Role],
+    section: Option<Section>,
 }
 
-/// Every page that has an entry, in the order of the navigation. Pages not listed here do not
-/// exist yet.
+use Section::{Admin, Community, Today};
+
+/// Every page that has an entry, in the order of the navigation: unsectioned entries first, then
+/// each section's entries (FR-015). Pages not listed here do not exist yet.
 const DEFS: &[Def] = &[
-    Def { id: "inbox", label: "inbox-title", icon: "inbox", path: "inbox", also: &[], action: Action::ViewInbox, hide_from: &[] },
-    Def { id: "today", label: "today-title", icon: "sun", path: "office/today", also: &["office/sessions", "office/changes", "cover", "registers", "attendance", "office/attendance"], action: Action::ViewSchedule, hide_from: &[Role::Teacher] },
-    Def { id: "my-week", label: "schedule-teacher-title", icon: "calendar-days", path: "schedule", also: &["registers", "sessions", "absences"], action: Action::ViewOwnSchedule, hide_from: &[] },
-    Def { id: "my-week", label: "schedule-family-title", icon: "calendar-days", path: "schedule", also: &[], action: Action::ViewHome(Role::Student), hide_from: &[] },
-    Def { id: "students", label: "students-directory-title", icon: "graduation-cap", path: "students", also: &[], action: Action::ListStudents, hide_from: &[Role::Teacher] },
-    Def { id: "staff", label: "staff-title", icon: "user", path: "office/staff", also: &[], action: Action::ViewStaffDirectory, hide_from: &[] },
-    Def { id: "groups", label: "groups-title", icon: "users", path: "office/groups", also: &["office/enrolments", "office/students"], action: Action::ViewGroups, hide_from: &[] },
-    Def { id: "timetable", label: "timetable-title", icon: "calendar-days", path: "office/timetables", also: &["office/publications"], action: Action::ViewDraftTimetable, hide_from: &[] },
-    Def { id: "calendar", label: "calendar-title", icon: "calendar", path: "office/calendar", also: &[], action: Action::ViewCalendar, hide_from: &[Role::Teacher] },
-    Def { id: "my-record", label: "staff-me-title", icon: "user", path: "me", also: &[], action: Action::ViewOwnSchedule, hide_from: &[] },
-    Def { id: "my-groups", label: "groups-teacher-title", icon: "users", path: "groups", also: &[], action: Action::ViewOwnSchedule, hide_from: &[] },
-    Def { id: "profile", label: "family-profile-title", icon: "user", path: "profile", also: &[], action: Action::ViewHome(Role::Student), hide_from: &[] },
-    Def { id: "tuition", label: "area-tuition-title", icon: "banknote", path: "finance/tuition", also: &[], action: Action::ViewTuition, hide_from: &[] },
-    Def { id: "pay", label: "area-pay-title", icon: "wallet", path: "finance/pay", also: &[], action: Action::ViewSalary, hide_from: &[] },
-    Def { id: "people", label: "admin-nav-people", icon: "user-plus", path: "admin/people", also: &["admin"], action: Action::ViewPeople, hide_from: &[] },
-    Def { id: "settings", label: "settings-title", icon: "settings", path: "admin/settings", also: &["admin/campuses"], action: Action::ManageSettings, hide_from: &[] },
+    Def { id: "inbox", label: "inbox-title", icon: "inbox", path: "inbox", also: &[], action: Action::ViewInbox, hide_from: &[], section: None },
+    Def { id: "profile", label: "family-profile-title", icon: "user", path: "profile", also: &[], action: Action::ViewHome(Role::Student), hide_from: &[], section: None },
+    Def { id: "today", label: "today-title", icon: "sun", path: "office/today", also: &["office/sessions", "office/changes", "cover", "registers", "attendance", "office/attendance"], action: Action::ViewSchedule, hide_from: &[Role::Teacher], section: Some(Today) },
+    Def { id: "my-week", label: "schedule-teacher-title", icon: "calendar-days", path: "schedule", also: &["registers", "sessions", "absences"], action: Action::ViewOwnSchedule, hide_from: &[], section: Some(Today) },
+    Def { id: "my-week", label: "schedule-family-title", icon: "calendar-days", path: "schedule", also: &[], action: Action::ViewHome(Role::Student), hide_from: &[], section: Some(Today) },
+    Def { id: "timetable", label: "timetable-title", icon: "calendar-days", path: "office/timetables", also: &["office/publications"], action: Action::ViewDraftTimetable, hide_from: &[], section: Some(Today) },
+    Def { id: "calendar", label: "calendar-title", icon: "calendar", path: "office/calendar", also: &[], action: Action::ViewCalendar, hide_from: &[Role::Teacher], section: Some(Today) },
+    Def { id: "students", label: "students-directory-title", icon: "graduation-cap", path: "students", also: &[], action: Action::ListStudents, hide_from: &[Role::Teacher], section: Some(Community) },
+    Def { id: "groups", label: "groups-title", icon: "users", path: "office/groups", also: &["office/enrolments", "office/students"], action: Action::ViewGroups, hide_from: &[], section: Some(Community) },
+    Def { id: "my-groups", label: "groups-teacher-title", icon: "users", path: "groups", also: &[], action: Action::ViewOwnSchedule, hide_from: &[], section: Some(Community) },
+    Def { id: "staff", label: "staff-title", icon: "user", path: "office/staff", also: &[], action: Action::ViewStaffDirectory, hide_from: &[], section: Some(Community) },
+    Def { id: "my-record", label: "staff-me-title", icon: "user", path: "me", also: &[], action: Action::ViewOwnSchedule, hide_from: &[], section: Some(Community) },
+    Def { id: "people", label: "admin-nav-people", icon: "user-plus", path: "admin/people", also: &["admin"], action: Action::ViewPeople, hide_from: &[], section: Some(Community) },
+    Def { id: "tuition", label: "area-tuition-title", icon: "banknote", path: "finance/tuition", also: &[], action: Action::ViewTuition, hide_from: &[], section: Some(Admin) },
+    Def { id: "pay", label: "area-pay-title", icon: "wallet", path: "finance/pay", also: &[], action: Action::ViewSalary, hide_from: &[], section: Some(Admin) },
+    Def { id: "settings", label: "settings-title", icon: "settings", path: "admin/settings", also: &["admin/campuses"], action: Action::ManageSettings, hide_from: &[], section: Some(Admin) },
 ];
-
-/// A child a guardian is linked to, for the guardian's entries.
-#[derive(Clone, Debug)]
-pub struct Child {
-    pub student_id: Uuid,
-    pub name: String,
-}
 
 fn allowed(member: &Member, action: Action) -> bool {
     matches!(
@@ -98,14 +107,15 @@ fn base(slug: &str, role: Role) -> String {
 }
 
 /// The navigation of `member` in the school `slug`, in order, nothing current yet (see [`mark`]).
-/// `children` are the guardian's linked children (empty for any other role).
-pub fn items(member: &Member, slug: &str, children: &[Child]) -> Vec<Entry> {
+/// A guardian's children are not entries: they are a switcher in the guardian's page (FR-017).
+pub fn items(member: &Member, slug: &str) -> Vec<Entry> {
     let root = base(slug, member.role);
     let mut list = vec![Entry {
         id: "home".to_string(),
-        label: Label::Key("nav-home"),
+        label: "nav-home",
         icon: "house",
         href: root.clone(),
+        section: None,
         current: false,
         // The home owns only itself: every other page is under it.
         owns: vec![root.clone(), root.trim_end_matches('/').to_string()],
@@ -118,30 +128,13 @@ pub fn items(member: &Member, slug: &str, children: &[Child]) -> Vec<Entry> {
         owns.extend(d.also.iter().map(|p| format!("{root}{p}")));
         list.push(Entry {
             id: d.id.to_string(),
-            label: Label::Key(d.label),
+            label: d.label,
             icon: d.icon,
             href: format!("{root}{}", d.path),
+            section: d.section,
             current: false,
             owns,
         });
-    }
-    if member.role == Role::Guardian {
-        // The children come after the home: their pages are the guardian's whole product.
-        let at = 1.min(list.len());
-        for (i, c) in children.iter().enumerate() {
-            let href = format!("{root}child/{}", c.student_id);
-            list.insert(
-                at + i,
-                Entry {
-                    id: format!("child-{}", c.student_id),
-                    label: Label::Text(c.name.clone()),
-                    icon: "graduation-cap",
-                    owns: vec![href.clone()],
-                    href,
-                    current: false,
-                },
-            );
-        }
     }
     list
 }
@@ -175,14 +168,21 @@ pub struct MoreSheet {
     pub items: Vec<NavItem>,
 }
 
-/// What the layout renders: the side navigation's list, the bar's list and the sheet behind
+/// A run of the side navigation under one heading (empty for the unsectioned entries).
+#[derive(Clone, Debug, Default)]
+pub struct NavGroup {
+    pub label: String,
+    pub items: Vec<NavItem>,
+}
+
+/// What the layout renders: the side navigation's sections, the bar's list and the sheet behind
 /// "المزيد", all from one [`items`] list.
 #[derive(Clone, Debug, Default)]
 pub struct NavView {
     /// Accessible name of both navigations.
     pub label: String,
-    /// The side navigation: every entry.
-    pub side: Vec<NavItem>,
+    /// The side navigation: every entry, grouped by section in order (FR-015).
+    pub side: Vec<NavGroup>,
     /// The phone bar: all entries when there are at most [`BAR_MAX`], else the first four then "المزيد".
     pub bar: Vec<NavItem>,
     /// The rest, when the bar folds them.
@@ -193,10 +193,7 @@ pub struct NavView {
 
 fn view_item(e: &Entry, tr: Translator) -> NavItem {
     NavItem {
-        label: match &e.label {
-            Label::Key(k) => tr.t(k),
-            Label::Text(t) => t.clone(),
-        },
+        label: tr.t(e.label),
         href: e.href.clone(),
         icon: e.icon.to_string(),
         badge: String::new(),
@@ -211,13 +208,37 @@ pub fn view(list: &[Entry], tr: Translator) -> Option<NavView> {
     if list.len() < 2 {
         return None;
     }
-    let side: Vec<NavItem> = list.iter().map(|e| view_item(e, tr)).collect();
-    let (bar, more) = if side.len() <= BAR_MAX {
-        (side.clone(), None)
+    let flat: Vec<NavItem> = list.iter().map(|e| view_item(e, tr)).collect();
+    // DEFS lists sections contiguously, so consecutive entries of one section form its group.
+    let mut side: Vec<NavGroup> = Vec::new();
+    let mut last: Option<Option<Section>> = None;
+    for (e, item) in list.iter().zip(&flat) {
+        if last != Some(e.section) {
+            side.push(NavGroup { label: e.section.map(|s| tr.t(s.label_key())).unwrap_or_default(), items: Vec::new() });
+            last = Some(e.section);
+        }
+        side.last_mut().expect("pushed above").items.push(item.clone());
+    }
+    // The bar's labels must never be cut (FR-017): long ones take their short word there.
+    let side_items: Vec<NavItem> = list
+        .iter()
+        .zip(flat)
+        .map(|(e, mut item)| {
+            match e.id.as_str() {
+                "inbox" => item.label = tr.t("nav-inbox-short"),
+                "timetable" => item.label = tr.t("nav-timetable-short"),
+                "calendar" => item.label = tr.t("nav-calendar-short"),
+                _ => {}
+            }
+            item
+        })
+        .collect();
+    let (bar, more) = if side_items.len() <= BAR_MAX {
+        (side_items, None)
     } else {
         let keep = BAR_MAX - 1;
-        let rest = side[keep..].to_vec();
-        let mut bar = side[..keep].to_vec();
+        let rest = side_items[keep..].to_vec();
+        let mut bar = side_items[..keep].to_vec();
         let id = "nav-more".to_string();
         bar.push(NavItem {
             label: tr.t("nav-more"),
@@ -248,96 +269,88 @@ pub fn view(list: &[Entry], tr: Translator) -> Option<NavView> {
 mod tests {
     use super::*;
     use domain::Permission;
+    use uuid::Uuid;
 
     fn member(role: Role, grants: &[Permission]) -> Member {
         Member { school_id: Uuid::nil(), membership_id: Uuid::nil(), person_id: Uuid::nil(), role, grants: grants.to_vec() }
     }
 
-    fn ids(role: Role, grants: &[Permission], children: &[Child]) -> Vec<String> {
-        items(&member(role, grants), "sidr", children).into_iter().map(|e| e.id).collect()
-    }
-
-    fn child(n: u128, name: &str) -> Child {
-        Child { student_id: Uuid::from_u128(n), name: name.to_string() }
+    fn ids(role: Role, grants: &[Permission]) -> Vec<String> {
+        items(&member(role, grants), "sidr").into_iter().map(|e| e.id).collect()
     }
 
     #[test]
     fn the_office_sees_its_pages_in_order() {
         // FR-012: each role has its own navigation.
         assert_eq!(
-            ids(Role::Director, &[], &[]),
-            ["home", "inbox", "today", "students", "staff", "groups", "timetable", "calendar"]
+            ids(Role::Director, &[]),
+            ["home", "inbox", "today", "timetable", "calendar", "students", "groups", "staff"]
         );
         let admin = [Permission::ManageRoles];
         assert_eq!(
-            ids(Role::Director, &admin, &[]),
-            ["home", "inbox", "today", "students", "staff", "groups", "timetable", "calendar", "people", "settings"]
+            ids(Role::Director, &admin),
+            ["home", "inbox", "today", "timetable", "calendar", "students", "groups", "staff", "people", "settings"]
         );
         // An administrator needs `manage_roles` for the administration pages, like the director.
-        assert_eq!(ids(Role::Administrator, &[], &[]), ids(Role::Director, &[], &[]));
-        assert_eq!(ids(Role::Administrator, &admin, &[]), ids(Role::Director, &admin, &[]));
+        assert_eq!(ids(Role::Administrator, &[]), ids(Role::Director, &[]));
+        assert_eq!(ids(Role::Administrator, &admin), ids(Role::Director, &admin));
     }
 
     #[test]
     fn the_administration_entries_follow_the_policy_not_the_role_name() {
         // FR-012: an entry exists only where the page would answer.
-        let with = ids(Role::Administrator, &[Permission::ManageRoles], &[]);
+        let with = ids(Role::Administrator, &[Permission::ManageRoles]);
         assert!(with.contains(&"people".to_string()) && with.contains(&"settings".to_string()));
-        assert!(!ids(Role::Administrator, &[Permission::Tuition], &[]).contains(&"people".to_string()));
+        assert!(!ids(Role::Administrator, &[Permission::Tuition]).contains(&"people".to_string()));
         // Money areas need their grant, for the office and for finance.
-        assert!(ids(Role::Director, &[Permission::Tuition], &[]).contains(&"tuition".to_string()));
-        assert!(!ids(Role::Director, &[Permission::Tuition], &[]).contains(&"pay".to_string()));
-        assert!(ids(Role::Administrator, &[Permission::SalaryVisibility], &[]).contains(&"pay".to_string()));
+        assert!(ids(Role::Director, &[Permission::Tuition]).contains(&"tuition".to_string()));
+        assert!(!ids(Role::Director, &[Permission::Tuition]).contains(&"pay".to_string()));
+        assert!(ids(Role::Administrator, &[Permission::SalaryVisibility]).contains(&"pay".to_string()));
     }
 
     #[test]
     fn contact_visibility_does_not_hide_the_staff_directory() {
         // FR-012: the staff page opens without `contact_visibility`; the page hides the numbers.
-        let without = ids(Role::Administrator, &[], &[]);
+        let without = ids(Role::Administrator, &[]);
         assert!(without.contains(&"staff".to_string()));
-        assert_eq!(without, ids(Role::Administrator, &[Permission::ContactVisibility], &[]));
+        assert_eq!(without, ids(Role::Administrator, &[Permission::ContactVisibility]));
     }
 
     #[test]
     fn a_teacher_never_gets_an_office_item() {
         // FR-012: the teacher's navigation is their own.
         for grants in [&[][..], &Permission::ALL[..]] {
-            let got = ids(Role::Teacher, grants, &[]);
+            let got = ids(Role::Teacher, grants);
             for office in ["students", "staff", "groups", "timetable", "calendar", "people", "settings", "tuition", "pay"] {
                 assert!(!got.contains(&office.to_string()), "{office} for a teacher with {grants:?}");
             }
-            assert_eq!(got, ["home", "inbox", "my-week", "my-record", "my-groups"]);
+            assert_eq!(got, ["home", "inbox", "my-week", "my-groups", "my-record"]);
         }
-        let hrefs: Vec<String> = items(&member(Role::Teacher, &[]), "sidr", &[]).into_iter().map(|e| e.href).collect();
+        let hrefs: Vec<String> = items(&member(Role::Teacher, &[]), "sidr").into_iter().map(|e| e.href).collect();
         assert!(hrefs.iter().all(|h| !h.contains("/office/") && !h.contains("/admin/")), "{hrefs:?}");
     }
 
     #[test]
-    fn a_guardian_gets_their_children_only() {
-        // FR-012, FR-015: only the linked children, each a page of its own.
-        let kids = [child(1, "ليلى"), child(2, "عمر")];
-        assert_eq!(ids(Role::Guardian, &Permission::ALL, &kids), ["home", format!("child-{}", Uuid::from_u128(1)).as_str(), format!("child-{}", Uuid::from_u128(2)).as_str(), "inbox"]);
-        let list = items(&member(Role::Guardian, &[]), "sidr", &kids);
-        assert_eq!(list[1].href, format!("/s/sidr/guardian/child/{}", Uuid::from_u128(1)));
-        assert_eq!(list[1].label, Label::Text("ليلى".to_string()));
-        assert_eq!(ids(Role::Guardian, &[], &[]), ["home", "inbox"], "no child pages when nobody is linked");
+    fn a_guardian_gets_no_child_entries() {
+        // 012 FR-017: children are a switcher on the guardian's page, never navigation entries.
+        assert_eq!(ids(Role::Guardian, &Permission::ALL), ["home", "inbox"]);
     }
 
     #[test]
     fn a_student_gets_the_home_and_their_own_record() {
-        assert_eq!(ids(Role::Student, &Permission::ALL, &[]), ["home", "inbox", "my-week", "profile"]);
+        assert_eq!(ids(Role::Student, &Permission::ALL), ["home", "inbox", "profile", "my-week"]);
     }
 
     #[test]
     fn a_finance_officer_sees_what_their_grants_open() {
-        assert_eq!(ids(Role::FinanceOfficer, &[], &[]), ["home", "inbox"]);
-        assert_eq!(ids(Role::FinanceOfficer, &[Permission::Tuition], &[]), ["home", "inbox", "students", "tuition"]);
-        assert_eq!(ids(Role::FinanceOfficer, &[Permission::SalaryVisibility], &[]), ["home", "inbox", "pay"]);
+        assert_eq!(ids(Role::FinanceOfficer, &[]), ["home", "inbox"]);
+        assert_eq!(ids(Role::FinanceOfficer, &[Permission::Tuition]), ["home", "inbox", "students", "tuition"]);
+        assert_eq!(ids(Role::FinanceOfficer, &[Permission::SalaryVisibility]), ["home", "inbox", "pay"]);
     }
 
     #[test]
     fn hrefs_carry_the_school_and_the_role() {
-        let list = items(&member(Role::Director, &[Permission::ManageRoles]), "nour", &[]);
+        let list = items(&member(Role::Director, &[Permission::ManageRoles]), "nour");
         let href = |id: &str| list.iter().find(|e| e.id == id).unwrap().href.clone();
         assert_eq!(href("home"), "/s/nour/director/");
         assert_eq!(href("staff"), "/s/nour/director/office/staff");
@@ -345,7 +358,7 @@ mod tests {
     }
 
     fn current(role: Role, grants: &[Permission], path: &str) -> Option<String> {
-        let mut list = items(&member(role, grants), "sidr", &[]);
+        let mut list = items(&member(role, grants), "sidr");
         mark(&mut list, path);
         list.into_iter().find(|e| e.current).map(|e| e.id)
     }
@@ -373,21 +386,39 @@ mod tests {
     #[test]
     fn the_phone_bar_folds_past_five_into_more() {
         let tr = Translator::new(i18n::Lang::Ar, arabic::DigitSystem::Latn);
-        let mut list = items(&member(Role::Director, &[Permission::ManageRoles]), "sidr", &[]);
+        let mut list = items(&member(Role::Director, &[Permission::ManageRoles]), "sidr");
         mark(&mut list, "/s/sidr/director/admin/settings");
         let v = view(&list, tr).unwrap();
-        assert_eq!(v.side.len(), 10);
+        assert_eq!(v.side.iter().map(|g| g.items.len()).sum::<usize>(), 10);
         assert_eq!(v.bar.len(), BAR_MAX);
         assert_eq!(v.bar[BAR_MAX - 1].label, tr.t("nav-more"));
         assert!(v.bar[BAR_MAX - 1].current, "the current page is under المزيد");
         assert_eq!(v.more.as_ref().unwrap().items.len(), 10 - (BAR_MAX - 1));
         // Few entries: no folding.
-        let teacher = items(&member(Role::Teacher, &[]), "sidr", &[]);
+        let teacher = items(&member(Role::Teacher, &[]), "sidr");
         let v = view(&teacher, tr).unwrap();
         assert_eq!(v.bar.len(), 5);
         assert!(v.more.is_none());
         // Finance roles also have an inbox for staff notices.
-        assert_eq!(view(&items(&member(Role::FinanceOfficer, &[]), "sidr", &[]), tr).unwrap().bar.len(), 2);
+        assert_eq!(view(&items(&member(Role::FinanceOfficer, &[]), "sidr"), tr).unwrap().bar.len(), 2);
+    }
+
+    #[test]
+    fn the_side_navigation_groups_the_directors_entries_in_three_sections() {
+        // 012 FR-015: home and inbox alone, then today and planning, the school community, administration.
+        let tr = Translator::new(i18n::Lang::Ar, arabic::DigitSystem::Latn);
+        let list = items(&member(Role::Director, &[Permission::ManageRoles, Permission::Tuition]), "sidr");
+        let v = view(&list, tr).unwrap();
+        let groups: Vec<(String, usize)> = v.side.iter().map(|g| (g.label.clone(), g.items.len())).collect();
+        assert_eq!(
+            groups,
+            [
+                (String::new(), 2),
+                (tr.t("nav-section-today"), 3),
+                (tr.t("nav-section-community"), 4),
+                (tr.t("nav-section-admin"), 2),
+            ]
+        );
     }
 
     #[test]

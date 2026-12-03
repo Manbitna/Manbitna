@@ -188,12 +188,27 @@ async fn design_pages_get_the_csp_and_their_inline_blocks_carry_its_nonce() {
     let csp = header_of(&res, "content-security-policy");
     let i = csp.find("'nonce-").unwrap() + 7;
     let nonce = &csp[i..i + csp[i..].find('\'').unwrap()];
-    assert!(html.contains(&format!(r#"<style nonce="{nonce}">"#)), "inline style");
+    // The base layout has no inline style since 012 (the @font-face rules live in tokens.css); any
+    // inline style a page adds must carry the nonce.
+    assert_eq!(html.matches("<style").count(), html.matches(&format!(r#"<style nonce="{nonce}">"#)).count(), "inline style");
     assert!(
         html.contains(&format!(r#"<script type="speculationrules" nonce="{nonce}">"#)),
         "speculation rules"
     );
     assert!(!html.contains("<script>"), "no inline script without a nonce");
+}
+
+#[tokio::test]
+async fn an_unknown_path_is_the_not_found_page_not_an_empty_body() {
+    let app = router(Config::default());
+    let (res, html) = send(&app, get_req("/s/sidr/director/nope", &[("accept-language", "ar")])).await;
+    assert_eq!(res.status(), StatusCode::NOT_FOUND);
+    assert!(html.contains(r#"dir="rtl""#) && html.contains("الصفحة غير موجودة"), "{html}");
+    assert!(header_of(&res, "content-security-policy").contains("'nonce-"));
+    let (api, body) = send(&app, get_req("/api/v1/nope", &[])).await;
+    assert_eq!(api.status(), StatusCode::NOT_FOUND);
+    assert_eq!(header_of(&api, "content-type"), "application/problem+json");
+    assert!(body.contains("not_found"), "{body}");
 }
 
 #[tokio::test]

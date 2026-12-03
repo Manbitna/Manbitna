@@ -1,10 +1,12 @@
 // The Content-Security-Policy of feature 001 T028 holds on every /design page: the response carries
 // a per-request nonce, and the browser reports no violation while the page loads, including the
-// inline <style> and the speculation-rules <script> that use the nonce.
+// speculation-rules <script> that uses the nonce (012: the @font-face rules moved to tokens.css,
+// so there is no inline <style> any more).
 import { test, expect } from '@playwright/test';
 
 const pages = [
   '/design',
+  '/design/style',
   '/design/colours',
   '/design/type',
   '/design/space',
@@ -37,10 +39,10 @@ for (const path of pages) {
     expect(csp).toContain("frame-ancestors 'none'");
     expect(response?.headers()['referrer-policy']).toBe('same-origin');
     expect(response?.headers()['x-request-id']).toBeTruthy();
-    // The inline blocks carry that nonce. Browsers blank the attribute in the DOM, so read the
+    // The inline block carries that nonce. Browsers blank the attribute in the DOM, so read the
     // markup as served.
     const html = (await response?.text()) ?? '';
-    expect(html).toContain(`<style nonce="${nonce}">`);
+    expect(html).not.toContain('<style');
     expect(html).toContain(`<script type="speculationrules" nonce="${nonce}">`);
 
     await page.waitForLoadState('networkidle');

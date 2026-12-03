@@ -2,7 +2,8 @@
    tabs #18, bottom tab bar #19, side navigation #20, page header #21. Start is the right edge in
    Arabic; everything uses logical properties. */
 
-/* ---- App shell: the bottom bar on phones, the side navigation from 600 px ---- */
+/* ---- App shell (012 FR-014): phones stack the school header, the page and the bottom bar; from
+   600 px the rail holds the school, the search, the sectioned navigation and the person ---- */
 .app-shell {
   display: block;
   min-block-size: 100dvh;
@@ -10,6 +11,31 @@
 
 .app-rail {
   display: contents;
+}
+
+.rail-search,
+.rail-person {
+  display: none;
+}
+
+/* On phones the school header sits on the school colour, above the page's header band. */
+@media (max-width: 599px) {
+  .app-rail > .school-header {
+    background-color: var(--mb-main);
+    border: 0;
+  }
+
+  .app-rail > .school-header .school-trigger,
+  .app-rail > .school-header .school-person,
+  .app-rail > .school-header .school-chevron {
+    color: var(--mb-on-main);
+  }
+
+  /* A light plate keeps any logo (or the mark) legible on the school colour. */
+  .app-rail > .school-header .school-mark {
+    background-color: var(--mb-surface);
+    border-radius: var(--mb-radius-control);
+  }
 }
 
 @media (min-width: 600px) {
@@ -24,26 +50,83 @@
     inset-block-start: 0;
     display: flex;
     flex-direction: column;
-    inline-size: var(--mb-sidenav);
+    gap: var(--mb-space-2);
     block-size: 100dvh;
-    background-color: var(--mb-surface);
-    border-inline-end: var(--mb-hair) solid var(--mb-line);
+    padding: var(--mb-space-5) var(--mb-space-3) var(--mb-space-3);
+    background-color: var(--mb-rail);
+    color: var(--mb-on-rail);
+    border-inline-end: var(--mb-hair) solid var(--mb-line-strong);
   }
 
-  .app-shell:has(.side-nav) .app-rail > .school-header {
-    flex: none;
-    padding-block: var(--mb-space-3);
-    padding-inline: var(--mb-space-4);
-    background-color: transparent;
+  .app-rail > .school-header {
+    padding: 0 var(--mb-space-2) var(--mb-space-2);
+    background: none;
+    border: 0;
   }
 
-  .app-shell:has(.side-nav) .app-rail > .side-nav {
-    position: static;
+  .app-rail .school-person {
+    display: none;
+  }
+
+  .app-rail > .side-nav {
     flex: 1;
     min-block-size: 0;
-    block-size: auto;
     overflow: hidden auto;
-    border-inline-end: 0;
+  }
+
+  .rail-search {
+    display: flex;
+    align-items: center;
+    gap: var(--mb-space-2);
+    padding-inline: var(--mb-space-3);
+    background-color: var(--mb-surface);
+    border: var(--mb-hair) solid var(--mb-line-strong);
+    border-radius: var(--mb-radius-control);
+    color: var(--mb-fg2);
+  }
+
+  .rail-search:focus-within {
+    outline: var(--mb-focus-width) solid var(--mb-focus);
+  }
+
+  .rail-search input {
+    flex: 1;
+    min-inline-size: 0;
+    min-block-size: var(--mb-target);
+    background: none;
+    border: 0;
+    outline: 0;
+    color: var(--mb-fg);
+    font: inherit;
+  }
+
+  .rail-person {
+    display: flex;
+    align-items: center;
+    gap: var(--mb-space-3);
+    min-block-size: var(--mb-target);
+    padding: var(--mb-space-2) var(--mb-space-3);
+    background-color: var(--mb-surface);
+    border: var(--mb-hair) solid var(--mb-line);
+    border-radius: var(--mb-radius-card);
+    color: var(--mb-fg);
+    font: inherit;
+    text-align: start;
+  }
+
+  .rail-person-id {
+    display: grid;
+    flex: 1;
+    min-inline-size: 0;
+  }
+
+  .rail-person-name {
+    font-weight: 600;
+  }
+
+  .rail-person-role {
+    font-size: var(--mb-small-size);
+    color: var(--mb-fg2);
   }
 }
 
@@ -323,32 +406,28 @@
   }
 }
 
-/* ---- Side navigation #20: from 600 px, 248 px wide at the start edge ---- */
+/* ---- Side navigation #20: from 600 px, in the rail, entries grouped under section labels ---- */
 .side-nav {
   display: none;
 }
 
 @media (min-width: 600px) {
   .side-nav {
-    position: sticky;
-    inset-block-start: 0;
     display: flex;
     flex-direction: column;
-    inline-size: var(--mb-sidenav);
-    block-size: 100dvh;
-    background-color: var(--mb-surface);
-    border-inline-end: var(--mb-hair) solid var(--mb-line);
   }
 }
 
-.side-nav .school-header {
-  background-color: transparent;
+.side-h {
+  padding: var(--mb-space-3) var(--mb-space-3) var(--mb-space-1);
+  font-size: var(--mb-caption-size);
+  font-weight: 600;
+  color: var(--mb-fg2);
 }
 
 .side-items {
   display: grid;
   gap: 2px;
-  padding-block: var(--mb-space-2);
 }
 
 .side-item {
@@ -356,8 +435,8 @@
   align-items: center;
   gap: var(--mb-space-3);
   min-block-size: var(--mb-target);
-  padding-inline: var(--mb-space-4);
-  border-inline-start: var(--mb-tab-indicator) solid transparent;
+  padding-inline: var(--mb-space-3);
+  border-radius: var(--mb-radius-control);
   color: var(--mb-fg2);
   text-decoration: none;
 }
@@ -369,14 +448,14 @@
 
 @media (hover: hover) {
   .side-item:hover {
-    background-color: var(--mb-bg);
+    background-color: color-mix(in srgb, var(--mb-surface) 65%, transparent);
   }
 }
 
 .side-item[aria-current="page"] {
-  background-color: var(--mb-bg);
-  border-inline-start-color: var(--mb-main);
-  color: var(--mb-fg);
+  background-color: var(--mb-surface);
+  box-shadow: var(--mb-shadow-card);
+  color: var(--mb-main-text);
   font-weight: 600;
 }
 
@@ -384,50 +463,65 @@
   outline-offset: -2px;
 }
 
-.side-foot {
-  margin-block-start: auto;
-  border-block-start: var(--mb-hair) solid var(--mb-line);
-}
-
-.side-endorse {
-  padding-block: var(--mb-space-3);
-  padding-inline: var(--mb-space-4);
-  color: var(--mb-fg2);
-}
-
-/* ---- Page header #21 ---- */
-.page-header {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: var(--mb-z-header);
+/* ---- Page header #21 and header band (012 FR-004, research R3): every page opens on the school
+   colour with the star lattice; full-bleed under the school header on phones, a rounded band from
+   600 px ---- */
+.page-header,
+.band {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--mb-space-2);
-  min-block-size: 56px;
-  padding-block: var(--mb-space-2);
-  padding-inline: var(--mb-space-2) var(--mb-gutter);
-  background-color: var(--mb-bg);
-  border-block-end: var(--mb-hair) solid var(--mb-line);
+  justify-content: space-between;
+  gap: var(--mb-space-3);
+  padding: var(--mb-space-4) var(--mb-gutter) var(--mb-space-5);
+  background-color: var(--mb-main);
+  color: var(--mb-on-main);
 }
 
-.page-titles {
+.app-page > .page-header:first-child,
+.app-page > :first-child > .page-header:first-child {
+  margin-block-start: calc(-1 * var(--mb-space-6));
+  margin-inline: calc(-1 * var(--mb-gutter));
+}
+
+@media (min-width: 600px) {
+  .page-header,
+  .band {
+    padding: var(--mb-space-5) var(--mb-space-6);
+    border-radius: var(--mb-radius-panel);
+  }
+
+  .app-page > .page-header:first-child,
+  .app-page > :first-child > .page-header:first-child {
+    margin: 0;
+  }
+}
+
+/* The titles keep at least 12rem: a wider side block (the home band's clock and buttons) wraps under
+   them on a phone instead of squeezing the greeting into a column. */
+.page-titles,
+.band-titles {
   display: grid;
-  flex: 1;
+  flex: 1 1 12rem;
   min-inline-size: 0;
-  padding-inline-start: var(--mb-space-2);
 }
 
-.page-title {
+.page-title,
+.band-title {
+  font-weight: 700;
   overflow-wrap: break-word;
 }
 
-.page-sub {
-  color: var(--mb-fg2);
+.page-sub,
+.band-sub {
+  color: color-mix(in srgb, var(--mb-on-main) 86%, var(--mb-main));
 }
 
-.page-actions {
+.page-actions,
+.band-actions {
   display: flex;
-  flex: none;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2);
 }
 
 .hdr-btn {
@@ -436,17 +530,47 @@
   flex: none;
   inline-size: var(--mb-target);
   block-size: var(--mb-target);
-  border-radius: var(--mb-radius-pill);
-  color: var(--mb-fg);
+  border-radius: var(--mb-radius-control);
+  background-color: color-mix(in srgb, var(--mb-on-main) 12%, transparent);
+  color: var(--mb-on-main);
   text-decoration: none;
 }
 
 @media (hover: hover) {
   .hdr-btn:hover {
-    background-color: var(--mb-surface);
+    background-color: color-mix(in srgb, var(--mb-on-main) 20%, transparent);
   }
 }
 
-.hdr-btn:active {
-  background-color: var(--mb-surface);
+.band .icon-btn {
+  background-color: color-mix(in srgb, var(--mb-on-main) 10%, transparent);
+  border: var(--mb-hair) solid color-mix(in srgb, var(--mb-on-main) 24%, transparent);
+}
+
+/* The lattice: the palette accent drawn through the tile, faded toward the title at the start. */
+.lattice {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.lattice::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--mb-second);
+  opacity: var(--mb-lattice-opacity);
+  mask:
+    url("/img/lattice.svg") center / 56px 56px,
+    linear-gradient(to left, transparent 18%, var(--mb-fg) 78%);
+  mask-composite: intersect;
+}
+
+.lattice:dir(ltr)::before {
+  mask:
+    url("/img/lattice.svg") center / 56px 56px,
+    linear-gradient(to right, transparent 18%, var(--mb-fg) 78%);
+  mask-composite: intersect;
 }

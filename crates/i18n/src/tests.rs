@@ -186,6 +186,17 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         .str("by", "يوسف")
         .num("on_time", 4)
         .num("expected", 5)
+        // The Waha homes, register and search (feature 012).
+        .str("name", "نبيلة")
+        .str("time", "13:05")
+        .str("group", "الأولى أ")
+        .str("marked", "7")
+        .str("total", "10")
+        .num("opened", 61)
+        .num("families", 76)
+        .str("seats", "108/136")
+        .num("full", 1)
+        .str("kind", "عرضي")
         .gender(Gender::Female);
     for lang in Lang::ALL {
         for id in Catalog::message_ids(lang) {

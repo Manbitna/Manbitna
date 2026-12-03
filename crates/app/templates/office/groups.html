@@ -1,9 +1,10 @@
 {% extends "layouts/app.html" %}
 {# The groups of the school (feature 003 US3 T059; web-routes.md "Groups and rosters"; FR-008). One row
-   per group (#22): its label, programme and term, the roster size today against the capacity (a chip
-   when it is full), and the teachers assigned today. Filters for the term and the programme (#8) and a
-   search by label, a plain GET form. The office adds a group with a disclosure form (#4, #8); a refused
-   form is shown open with its message next to the field (#40). No phone number is ever here. #}
+   per group in the data table (#31, 012 FR-031): its label, programme and term, the teachers assigned
+   today, the roster size today against the capacity and a chip when it is full or archived. Filters for the term and the programme (#8) and a
+   search by label, a plain GET form. The office adds a group with a disclosure form (#4, #8), two
+   columns from 768 px and a sticky add button (012 FR-033); a refused form is shown open with its
+   message next to the field (#40). No phone number is ever here. #}
 {% import "components/inputs.html" as inputs %}
 {% import "components/actions.html" as actions %}
 {% import "components/choices.html" as choices %}
@@ -12,6 +13,7 @@
 {% import "components/navigation.html" as nav %}
 {% block page %}
 {{ nav::page_header(title, no_actions, "", tr.t("action-back")) }}
+{% if !stats.is_empty() %}{{ content::stat_row(stats) }}{% endif %}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 <section class="stack" aria-labelledby="groups-h">
@@ -24,33 +26,10 @@
     {% call actions::button(tr.t("action-search"), "secondary", "submit") %}{% endcall %}
   </form>
   <div id="group-rows">
-    {% if rows.is_empty() %}
+    {% if table.is_empty() %}
     {{ fb::empty(tr.t("sched-empty-groups"), "", "", "", "users") }}
     {% else %}
-    <div class="table-responsive-wrap">
-    <table class="table table-responsive">
-      <thead><tr>
-        <th scope="col">{{ tr.t("ui-col-group") }}</th>
-        <th scope="col">{{ tr.t("ui-col-programme") }}</th>
-        <th scope="col">{{ tr.t("ui-col-term") }}</th>
-        <th scope="col">{{ tr.t("ui-col-teacher") }}</th>
-        <th scope="col">{{ tr.t("ui-col-capacity") }}</th>
-        <th scope="col">{{ tr.t("ui-col-status") }}</th>
-      </tr></thead>
-      <tbody>
-    {% for g in rows %}
-    <tr data-testid="group-row">
-      <td><a class="link cell-link" href="{{ g.href }}">{{ g.label }}</a></td>
-      <td data-label="{{ tr.t("ui-col-programme") }}">{{ g.programme }}</td>
-      <td data-label="{{ tr.t("ui-col-term") }}">{{ g.term }}</td>
-      <td data-label="{{ tr.t("ui-col-teacher") }}">{% if !g.teachers.is_empty() %}<span class="visually-hidden">{{ tr.t("groups-teachers-label") }}: </span>{{ g.teachers }}{% else %}{{ tr.t("ui-empty-cell") }}{% endif %}</td>
-      <td data-label="{{ tr.t("ui-col-capacity") }}"><span data-testid="group-count">{{ g.count }}</span></td>
-      <td data-label="{{ tr.t("ui-col-status") }}">{% if !g.chip_kind.is_empty() %}{{ content::status(g.chip_kind, g.chip_label) }}{% else %}{{ tr.t("ui-empty-cell") }}{% endif %}</td>
-    </tr>
-    {% endfor %}
-      </tbody>
-    </table>
-    </div>
+    {{ content::table(tr.t("groups-list-label"), columns, table, "", true) }}
     {% endif %}
   </div>
 </section>
@@ -58,12 +37,14 @@
 <section class="stack" aria-labelledby="new-group-h" data-testid="group-create">
   <details class="disclosure-card form-body"{% if create_open %} open{% endif %}>
     <summary class="t-heading" id="new-group-h">{{ tr.t("groups-add") }}</summary>
-    <form method="post" action="{{ create.action }}" class="stack form-body disclosure-body" novalidate>
+    <form method="post" action="{{ create.action }}" class="stack disclosure-body" novalidate>
+      <div class="form-section-body" data-cols="2">
       {% call inputs::select(create.name("programme_id"), tr.t("groups-field-programme"), create_programmes, create.v("programme_id"), "", create.e("programme_id"), true) %}{% endcall %}
       {% call inputs::select(create.name("term_id"), tr.t("groups-field-term"), create_terms, create.v("term_id"), "", create.e("term_id"), true) %}{% endcall %}
       {% call inputs::field(create.name("label"), tr.t("groups-field-label"), "text", create.v("label"), "", create.e("label"), true) %}{% endcall %}
       {% call inputs::field(create.name("capacity"), tr.t("groups-field-capacity"), "text", create.v("capacity"), tr.t("groups-capacity-help"), create.e("capacity"), false, false, false, "", "numeric", "off") %}{% endcall %}
-      {% call actions::button(tr.t("action-add"), "primary", "submit") %}{% endcall %}
+      </div>
+      <div class="task-foot">{% call actions::button(tr.t("action-add"), "primary", "submit") %}{% endcall %}</div>
     </form>
   </details>
 </section>

@@ -2,94 +2,35 @@
 
 .att-list,
 .att-row-main,
+/* Register rows (012 FR-028, FR-029): the name, then four labelled segments, each with its status
+   icon; a set mark takes its status tint, border and word colour. Hooks stay as in research R8. */
 .att-reg-row {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: var(--mb-space-2);
-  list-style: none;
-  margin: 0;
-  padding: 0;
+  padding-block: var(--mb-space-3);
+  border-block-end: var(--mb-hair) solid var(--mb-line);
 }
 
-.att-row,
-.att-sticky-bar,
-.att-row-actions,
-.att-meta {
+.att-reg-row:last-child {
+  border-block-end: 0;
+}
+
+.att-reg-name {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--mb-space-2);
+  align-items: baseline;
+  gap: 0 var(--mb-space-2);
+  font-weight: var(--mb-body-strong-weight);
 }
 
-.att-row,
-.att-sticky-bar {
-  justify-content: space-between;
-  padding: var(--mb-space-3);
-  border-block-end: var(--mb-hair) solid var(--mb-line);
-}
-
-.att-row-main {
-  flex: 1 1 14rem;
-  min-inline-size: 0;
-}
-
-.att-meta,
-.att-sync-indicator {
+.att-reg-name small {
   color: var(--mb-fg2);
   font-size: var(--mb-small-size);
-}
-
-.att-chip {
-  --c: var(--mb-fg2);
-  display: inline-flex;
-  align-items: center;
-  gap: var(--mb-space-1);
-  min-block-size: 24px;
-  padding-inline: var(--mb-space-2);
-  border: var(--mb-hair) solid var(--c);
-  border-radius: var(--mb-radius-pill);
-  font-size: var(--mb-caption-size);
-  line-height: var(--mb-caption-line);
-  font-weight: var(--mb-caption-weight);
-  background-color: var(--mb-bg);
-  color: var(--c);
-  white-space: nowrap;
-}
-
-.att-chip--warn {
-  --c: var(--mb-late);
-}
-
-.att-chip--ok {
-  --c: var(--mb-present);
-}
-
-.att-chip--danger {
-  --c: var(--mb-absent);
-}
-
-.att-sticky-bar {
-  position: sticky;
-  inset-block-end: 0;
-  z-index: var(--mb-z-header);
-  background-color: var(--mb-bg);
-  border-block-start: var(--mb-hair) solid var(--mb-line);
-}
-
-@media (max-width: 599px) {
-  .att-sticky-bar {
-    inset-block-end: calc(56px + var(--mb-hair) + env(safe-area-inset-bottom));
-  }
-}
-
-.att-reg-row {
-  padding-block: var(--mb-space-2);
-  border-block-end: var(--mb-hair) solid var(--mb-line);
+  font-weight: var(--mb-body-weight);
 }
 
 @media (min-width: 600px) {
   .att-reg-row {
-    display: grid;
     grid-template-columns: minmax(10rem, 1fr) auto;
     align-items: center;
     gap: var(--mb-space-4);
@@ -99,12 +40,12 @@
 .att-reg-controls {
   display: grid;
   grid-template-columns: repeat(4, minmax(var(--mb-target), 1fr));
-  gap: var(--mb-space-1);
+  gap: var(--mb-space-2);
 }
 
 @media (min-width: 600px) {
   .att-reg-controls {
-    grid-template-columns: repeat(4, minmax(5.5rem, auto));
+    grid-template-columns: repeat(4, minmax(6rem, auto));
   }
 }
 
@@ -117,13 +58,23 @@
   gap: var(--mb-space-1);
   min-block-size: var(--mb-target);
   padding-inline: var(--mb-space-2);
-  border: var(--mb-hair) solid var(--mb-stone);
+  border: var(--mb-hair) solid var(--mb-line-strong);
   border-radius: var(--mb-radius-control);
-  background-color: var(--mb-bg);
+  background-color: var(--mb-surface);
   color: var(--mb-fg);
-  font-size: var(--mb-small-size);
   cursor: pointer;
   user-select: none;
+  transition: background-color var(--mb-dur-fast) var(--mb-ease);
+}
+
+.att-reg-radio svg {
+  color: var(--s);
+}
+
+@media (hover: hover) {
+  .att-reg-radio:hover {
+    background-color: var(--mb-sunken);
+  }
 }
 
 .att-reg-radio[data-status="present"] {
@@ -149,16 +100,66 @@
   cursor: inherit;
 }
 
-.att-reg-radio:has(input:checked) {
+.att-reg-radio:has(input:checked),
+.att-reg-radio:has(input:checked):hover {
   border-color: var(--s);
-  background-color: var(--s);
-  color: var(--mb-on-status);
-  font-weight: 600;
+  box-shadow: inset 0 0 0 var(--mb-hair) var(--s);
+  background-color: color-mix(in srgb, var(--s) 14%, var(--mb-surface));
+  color: color-mix(in srgb, var(--s) 80%, var(--mb-fg));
+  font-weight: var(--mb-body-strong-weight);
 }
 
 .att-reg-radio:has(input:focus-visible) {
   outline: var(--mb-focus-width) solid var(--mb-focus);
   outline-offset: 2px;
+}
+
+/* Register progress (attendance::progress): marked of total, one cell per pupil, counts. */
+.att-prog {
+  display: grid;
+  gap: var(--mb-space-3);
+}
+
+.att-prog-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--mb-space-2);
+  color: var(--mb-fg2);
+}
+
+.att-prog-top b {
+  color: var(--mb-fg);
+  font-family: var(--mb-font-heading);
+  font-size: var(--mb-title-size);
+  line-height: var(--mb-title-line);
+}
+
+.att-prog-rest {
+  margin-inline-start: auto;
+  font-weight: var(--mb-body-strong-weight);
+}
+
+.att-cells {
+  display: flex;
+  gap: var(--mb-space-1);
+}
+
+.att-cells i {
+  flex: 1;
+  block-size: 8px;
+  border-radius: var(--mb-radius-pill);
+  background-color: var(--mb-line);
+}
+
+.att-cells i[data-kind] {
+  background-color: var(--c);
+}
+
+.att-prog-leg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2);
 }
 
 .att-form-grid {
@@ -189,4 +190,83 @@
   .att-list-mobile {
     display: none;
   }
+}
+
+/* ---- The register as a focused task (012 US2): band, overlapping progress, two sections ---- */
+.register {
+  max-inline-size: 52rem;
+  margin-inline: auto;
+}
+
+.reg-band {
+  align-items: flex-start;
+  padding-block-end: var(--mb-space-10);
+}
+
+.reg-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2);
+  margin-block-start: var(--mb-space-2);
+}
+
+.reg-chips > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mb-space-1);
+  padding: var(--mb-space-1) var(--mb-space-3);
+  border-radius: var(--mb-radius-pill);
+  background-color: color-mix(in srgb, var(--mb-on-main) 12%, transparent);
+  font-size: var(--mb-small-size);
+}
+
+.register.stack > .att-prog {
+  position: relative;
+  margin-block-start: calc(-1 * var(--mb-space-8));
+  margin-inline: var(--mb-space-2);
+}
+
+.reg-sec {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mb-space-2);
+  margin-block: var(--mb-space-5) var(--mb-space-2);
+}
+
+.reg-sec-title {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+  font-family: var(--mb-font-heading);
+  font-weight: 600;
+}
+
+.reg-sec-title .count {
+  padding: 2px var(--mb-space-2);
+  border-radius: var(--mb-radius-pill);
+  background-color: var(--mb-line);
+  color: var(--mb-fg2);
+  font-family: var(--mb-font-ui);
+  font-size: var(--mb-caption-size);
+}
+
+.reg-hint {
+  color: var(--mb-fg2);
+  font-size: var(--mb-small-size);
+}
+
+.reg-list {
+  padding-block: 0;
+}
+
+.reg-foot-info {
+  display: grid;
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.reg-foot-info small {
+  color: var(--mb-fg2);
 }

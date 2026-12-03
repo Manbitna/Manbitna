@@ -3,60 +3,195 @@
   "palettes": [
     {
       "id": "sidr", "name_ar": "السدر", "name_en": "Sidr", "status": "offered",
-      "light": { "main": "#1D5C4A", "second": "#C9A227", "second_ui": "#B38E14" },
-      "dark":  { "main": "#2D6A57", "second": "#C9A227", "second_ui": "#C9A227" }
+      "light": { "main": "#0F5A50", "second": "#C4913A", "second_ui": "#B48227" },
+      "dark":  { "main": "#286C62", "second": "#C4913A", "second_ui": "#C4913A" }
     },
     {
       "id": "nour", "name_ar": "النور", "name_en": "Nour", "status": "offered",
-      "light": { "main": "#2F3E9E", "second": "#E8765C", "second_ui": "#E37158" },
-      "dark":  { "main": "#4457BA", "second": "#E8765C", "second_ui": "#E8765C" }
+      "light": { "main": "#2F3E9E", "second": "#E8765C", "second_ui": "#DA6A50" },
+      "dark":  { "main": "#4559BB", "second": "#E8765C", "second_ui": "#E8765C" }
     },
     {
       "id": "zaytoun", "name_ar": "الزيتون", "name_en": "Zaytoun", "status": "offered",
-      "light": { "main": "#4D5B23", "second": "#E3A82B", "second_ui": "#BE8A16" },
-      "dark":  { "main": "#57652D", "second": "#E3A82B", "second_ui": "#E3A82B" }
+      "light": { "main": "#4D5B23", "second": "#E3A82B", "second_ui": "#B28216" },
+      "dark":  { "main": "#596830", "second": "#E3A82B", "second_ui": "#E3A82B" }
     },
     {
       "id": "rumman", "name_ar": "الرمّان", "name_en": "Rumman", "status": "offered",
-      "light": { "main": "#8A1F3D", "second": "#E7A977", "second_ui": "#C18554" },
-      "dark":  { "main": "#A53953", "second": "#E7A977", "second_ui": "#E7A977" }
+      "light": { "main": "#8A1F3D", "second": "#E7A977", "second_ui": "#B97E4D" },
+      "dark":  { "main": "#A73C55", "second": "#E7A977", "second_ui": "#E7A977" }
     },
     {
       "id": "bahr", "name_ar": "البحر", "name_en": "Bahr", "status": "offered",
-      "light": { "main": "#0E6474", "second": "#E6C27A", "second_ui": "#B18E46" },
-      "dark":  { "main": "#166979", "second": "#E6C27A", "second_ui": "#E6C27A" }
+      "light": { "main": "#0E6474", "second": "#E6C27A", "second_ui": "#A7853D" },
+      "dark":  { "main": "#186A7A", "second": "#E6C27A", "second_ui": "#E6C27A" }
     },
     {
       "id": "layl", "name_ar": "الليل", "name_en": "Layl", "status": "offered",
-      "light": { "main": "#1E2A44", "second": "#6BA6D9", "second_ui": "#5D98CA" },
-      "dark":  { "main": "#51607D", "second": "#6BA6D9", "second_ui": "#6BA6D9" }
+      "light": { "main": "#1E2A44", "second": "#6BA6D9", "second_ui": "#5690C2" },
+      "dark":  { "main": "#54627F", "second": "#6BA6D9", "second_ui": "#6BA6D9" }
     },
     {
       "id": "teen", "name_ar": "الطين", "name_en": "Teen", "status": "offered",
-      "light": { "main": "#8C3B23", "second": "#A8C47A", "second_ui": "#829C54" },
-      "dark":  { "main": "#9A4830", "second": "#A8C47A", "second_ui": "#A8C47A" }
+      "light": { "main": "#8C3B23", "second": "#A8C47A", "second_ui": "#79934B" },
+      "dark":  { "main": "#9C4931", "second": "#A8C47A", "second_ui": "#A8C47A" }
     },
     {
       "id": "khuzama", "name_ar": "الخزامى", "name_en": "Khuzama", "status": "offered",
-      "light": { "main": "#4B2F7A", "second": "#C9A0DC", "second_ui": "#AC84BF" },
-      "dark":  { "main": "#6C519F", "second": "#C9A0DC", "second_ui": "#C9A0DC" }
+      "light": { "main": "#4B2F7A", "second": "#C9A0DC", "second_ui": "#A37BB5" },
+      "dark":  { "main": "#6D52A1", "second": "#C9A0DC", "second_ui": "#C9A0DC" }
     }
   ],
-  "typefaces": [
+  "styles": [
     {
-      "id": "readex_pro",
-      "family": "Readex Pro",
-      "weights": [400, 500, 600, 700],
-      "web_file": "static/fonts/readex-pro.woff2",
-      "android_file": "android/app/src/main/res/font/readex_pro.ttf"
+      "id": "waha",
+      "name_ar": "واحة",
+      "name_en": "Waha",
+      "status": "offered",
+      "neutrals": {
+        "light": {
+          "bg": "#F6F2EA",
+          "surface": "#FFFDF9",
+          "raised": "#FFFFFF",
+          "sunken": "#EFE8DB",
+          "fg": "#221E18",
+          "fg2": "#575044",
+          "stone": "#6E6556",
+          "line": "#ECE4D6",
+          "line_strong": "#DDD3C2",
+          "rail": "#EFE8DB",
+          "on_rail": "#221E18"
+        },
+        "dark": {
+          "bg": "#141210",
+          "surface": "#1C1916",
+          "raised": "#24201C",
+          "sunken": "#0F0D0B",
+          "fg": "#F2EDE4",
+          "fg2": "#C2B8A8",
+          "stone": "#968B7B",
+          "line": "#2E2924",
+          "line_strong": "#3E3730",
+          "rail": "#1A1714",
+          "on_rail": "#F2EDE4"
+        }
+      },
+      "radius": {
+        "control": 10,
+        "card": 18,
+        "panel": 20,
+        "sheet": 24,
+        "pill": 999
+      },
+      "shadow": {
+        "card": {
+          "css": "0 1px 2px rgba(74, 54, 24, 0.05), 0 12px 32px -14px rgba(74, 54, 24, 0.16)",
+          "elevation_dp": 2
+        },
+        "raised": {
+          "css": "0 2px 6px rgba(74, 54, 24, 0.08), 0 24px 48px -18px rgba(74, 54, 24, 0.24)",
+          "elevation_dp": 6
+        }
+      },
+      "density": "comfortable",
+      "fonts": {
+        "heading": "noto_kufi_arabic",
+        "ui": "ibm_plex_sans_arabic"
+      },
+      "lattice_opacity": {
+        "light": 0.42,
+        "dark": 0.3
+      }
     },
     {
-      "id": "rubik",
-      "family": "Rubik",
-      "weights": [400, 500, 600, 700],
-      "web_file": "static/fonts/rubik.woff2",
-      "android_file": "android/app/src/main/res/font/rubik.ttf"
+      "id": "daftar",
+      "name_ar": "دفتر",
+      "name_en": "Daftar",
+      "status": "preview",
+      "neutrals": {
+        "light": {
+          "bg": "#F6F2EA",
+          "surface": "#FFFDF9",
+          "raised": "#FFFFFF",
+          "sunken": "#EFE8DB",
+          "fg": "#221E18",
+          "fg2": "#575044",
+          "stone": "#6E6556",
+          "line": "#ECE4D6",
+          "line_strong": "#DDD3C2",
+          "rail": "#EFE8DB",
+          "on_rail": "#221E18"
+        },
+        "dark": {
+          "bg": "#141210",
+          "surface": "#1C1916",
+          "raised": "#24201C",
+          "sunken": "#0F0D0B",
+          "fg": "#F2EDE4",
+          "fg2": "#C2B8A8",
+          "stone": "#968B7B",
+          "line": "#2E2924",
+          "line_strong": "#3E3730",
+          "rail": "#1A1714",
+          "on_rail": "#F2EDE4"
+        }
+      },
+      "radius": {
+        "control": 10,
+        "card": 18,
+        "panel": 20,
+        "sheet": 24,
+        "pill": 999
+      },
+      "shadow": {
+        "card": {
+          "css": "0 1px 2px rgba(74, 54, 24, 0.05), 0 12px 32px -14px rgba(74, 54, 24, 0.16)",
+          "elevation_dp": 2
+        },
+        "raised": {
+          "css": "0 2px 6px rgba(74, 54, 24, 0.08), 0 24px 48px -18px rgba(74, 54, 24, 0.24)",
+          "elevation_dp": 6
+        }
+      },
+      "density": "comfortable",
+      "fonts": {
+        "heading": "noto_kufi_arabic",
+        "ui": "ibm_plex_sans_arabic"
+      },
+      "lattice_opacity": {
+        "light": 0.22,
+        "dark": 0.16
+      }
     }
   ],
-  "default_typeface": "readex_pro"
+  "default_style": "waha",
+  "typefaces": [
+    {
+      "id": "noto_kufi_arabic",
+      "family": "Noto Kufi Arabic",
+      "files": [
+        {
+          "weight": "400 700",
+          "web_file": "static/fonts/noto-kufi-arabic.woff2",
+          "android_file": "android/app/src/main/res/font/noto_kufi_arabic.ttf"
+        }
+      ]
+    },
+    {
+      "id": "ibm_plex_sans_arabic",
+      "family": "IBM Plex Sans Arabic",
+      "files": [
+        {
+          "weight": "400",
+          "web_file": "static/fonts/plex-arabic-400.woff2",
+          "android_file": "android/app/src/main/res/font/plex_arabic_400.ttf"
+        },
+        {
+          "weight": "600",
+          "web_file": "static/fonts/plex-arabic-600.woff2",
+          "android_file": "android/app/src/main/res/font/plex_arabic_600.ttf"
+        }
+      ]
+    }
+  ]
 }
