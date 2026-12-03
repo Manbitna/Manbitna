@@ -23,7 +23,7 @@
   </form>
   <p class="t-small person-hint">{{ p.email_hint }}</p>
   {% endif %}
-  <form class="person-email-form" method="post" action="{{ p.foa_action }}">
+  <form class="person-title-form" method="post" action="{{ p.foa_action }}">
     <label class="visually-hidden" for="foa-{{ p.id }}">{{ p.foa_label }}</label>
     <select class="field-input" id="foa-{{ p.id }}" name="form_of_address" aria-label="{{ p.foa_label }}">
       <option value=""{% if p.form_of_address.is_empty() %} selected{% endif %}>{{ p.foa_label }}</option>

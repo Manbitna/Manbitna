@@ -195,6 +195,7 @@ fn table_rows() -> Vec<TableRow> {
             ],
             selected,
             select_label: format!("تحديد {name}"),
+            ..TableRow::default()
         }
     };
     vec![

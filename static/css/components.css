@@ -2904,7 +2904,8 @@ body:has(.bottom-bar) .toast-region {
   gap: var(--mb-space-4);
 }
 @media (min-width: 768px) {
-  .form-section[data-cols="2"] .form-section-body {
+  .form-section[data-cols="2"] .form-section-body,
+  .form-section-body[data-cols="2"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -3761,13 +3762,15 @@ body:has(.bottom-bar) .toast-region {
   color: var(--mb-fg2);
 }
 .person-actions,
-.person-email-form {
+.person-email-form,
+.person-title-form {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--mb-space-2);
 }
-.person-email-form .field-input {
+.person-email-form .field-input,
+.person-title-form .field-input {
   flex: 1;
   min-inline-size: 12rem;
 }
@@ -3859,6 +3862,7 @@ body:has(.bottom-bar) .toast-region {
     column-gap: var(--mb-space-6);
   }
   .person > .person-email-form,
+  .person > .person-title-form,
   .person > .person-hint {
     grid-column: 1 / -1;
     max-inline-size: 28rem;

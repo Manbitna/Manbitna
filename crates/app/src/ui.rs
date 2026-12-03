@@ -143,6 +143,9 @@ pub struct TableRow {
     pub selected: bool,
     /// Accessible name of the row's selection checkbox; empty means the row has none.
     pub select_label: String,
+    /// `data-testid` and `data-state` of the row, on its table row and its phone row alike.
+    pub testid: String,
+    pub state: String,
 }
 
 /// One fact of the details list (#30).

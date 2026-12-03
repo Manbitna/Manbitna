@@ -139,14 +139,16 @@
 }
 
 .person-actions,
-.person-email-form {
+.person-email-form,
+.person-title-form {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--mb-space-2);
 }
 
-.person-email-form .field-input {
+.person-email-form .field-input,
+.person-title-form .field-input {
   flex: 1;
   min-inline-size: 12rem;
 }
@@ -258,6 +260,7 @@
   }
 
   .person > .person-email-form,
+  .person > .person-title-form,
   .person > .person-hint {
     grid-column: 1 / -1;
     max-inline-size: 28rem;

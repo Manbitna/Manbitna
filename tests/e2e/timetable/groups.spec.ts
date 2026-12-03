@@ -117,11 +117,11 @@ test('V6 the director fills an Arabic group and a Qur\'an circle, transfers next
       await page.goto(GROUPS);
       await expectRtl(page);
       await expect(page.getByRole('heading', { level: 1, name: 'المجموعات' })).toBeVisible();
-      await expect(page.locator('[data-testid=group-row]')).toHaveCount(5);
-      const first = page.locator('[data-testid=group-row]', { hasText: 'الأولى أ' });
-      await expect(first.locator('[data-testid=group-count]')).toHaveText('25 من 30');
+      await expect(page.locator('[data-testid=group-row]:visible')).toHaveCount(5);
+      const first = page.locator('[data-testid=group-row]:visible', { hasText: 'الأولى أ' });
+      await expect(first).toContainText('25 من 30');
       await expect(first).toContainText('أمينة بوزيد');
-      await expect(page.locator('[data-testid=group-row]', { hasText: 'الثالثة أ' })).toContainText('ممتلئة');
+      await expect(page.locator('[data-testid=group-row]:visible', { hasText: 'الثالثة أ' })).toContainText('ممتلئة');
       expect(await page.locator('main').innerText()).not.toMatch(/\+?213|0555/);
 
       // Create the groups of this run: two Arabic groups and a Qur'an circle.
@@ -245,15 +245,15 @@ test('V6 the director fills an Arabic group and a Qur\'an circle, transfers next
       for (const g of made) await archive(page, g).catch(() => undefined);
     }
     await page.goto(GROUPS);
-    await expect(page.locator('[data-testid=group-row]')).toHaveCount(5);
+    await expect(page.locator('[data-testid=group-row]:visible')).toHaveCount(5);
   });
 
   // The same pages in the other school: right to left, Arabic-Indic digits, its own groups only.
   await inContext(browser, baseURL!, NOUR_DIRECTOR, async (nour) => {
     await nour.goto('/s/nour/director/office/groups');
     await expectRtl(nour);
-    await expect(nour.locator('[data-testid=group-row]')).toHaveCount(2);
-    await expect(nour.locator('[data-testid=group-row]', { hasText: 'الفوج الأول' }).locator('[data-testid=group-count]')).toHaveText('٨ من ١٠');
+    await expect(nour.locator('[data-testid=group-row]:visible')).toHaveCount(2);
+    await expect(nour.locator('[data-testid=group-row]:visible', { hasText: 'الفوج الأول' })).toContainText('٨ من ١٠');
     await expect(nour.locator('main')).not.toContainText('الأولى أ');
     // A Sidr group is not there for Nour, even by its address.
     const response = await nour.goto(`/s/nour/director/office/groups/${SECOND_B}`);
