@@ -413,7 +413,8 @@
 
 @media (min-width: 600px) {
   .side-nav {
-    display: block;
+    display: flex;
+    flex-direction: column;
   }
 }
 
@@ -556,6 +557,7 @@
   position: absolute;
   inset: 0;
   z-index: -1;
+  pointer-events: none;
   background-color: var(--mb-second);
   opacity: var(--mb-lattice-opacity);
   mask:

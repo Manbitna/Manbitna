@@ -3451,7 +3451,8 @@ body:has(.bottom-bar) .toast-region {
 }
 @media (min-width: 600px) {
   .side-nav {
-    display: block;
+    display: flex;
+    flex-direction: column;
   }
 }
 .side-h {
@@ -3570,6 +3571,7 @@ body:has(.bottom-bar) .toast-region {
   position: absolute;
   inset: 0;
   z-index: -1;
+  pointer-events: none;
   background-color: var(--mb-second);
   opacity: var(--mb-lattice-opacity);
   mask:
@@ -3695,6 +3697,11 @@ body:has(.bottom-bar) .toast-region {
   background-color: var(--mb-surface);
   border-block-start: var(--mb-hair) solid var(--mb-line);
   box-shadow: var(--mb-shadow-raised);
+}
+@media (max-width: 599px) {
+  .app-shell:not([data-task]) .task-foot {
+    inset-block-end: calc(56px + var(--mb-hair) + env(safe-area-inset-bottom));
+  }
 }
 @media (min-width: 600px) {
   .task-foot {

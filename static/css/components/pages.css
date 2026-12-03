@@ -68,6 +68,13 @@
   box-shadow: var(--mb-shadow-raised);
 }
 
+/* On a page that keeps the bottom bar (the people form), the footer sticks above the bar. */
+@media (max-width: 599px) {
+  .app-shell:not([data-task]) .task-foot {
+    inset-block-end: calc(56px + var(--mb-hair) + env(safe-area-inset-bottom));
+  }
+}
+
 @media (min-width: 600px) {
   .task-foot {
     margin-inline: 0;
