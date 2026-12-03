@@ -389,7 +389,7 @@ pub fn office_view(
         let detail = home.oldest_outstanding.as_ref().map(|o| {
             tr.t_args(
                 "home-decision-registers-oldest",
-                &Args::new().str("group", o.group.clone()).str("date", fmt.date(o.date)).str("time", fmt.digits(&format!("{}–{}", o.start, o.end))),
+                &Args::new().str("group", o.group.clone()).str("date", fmt.date(o.date)).str("time", format!("\u{2066}{}\u{2069}", fmt.digits(&format!("{}–{}", o.start, o.end)))),
             )
         });
         decisions.push(Decision {

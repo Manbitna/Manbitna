@@ -73,6 +73,34 @@ test.describe('012: Waha screens are right to left and mirror to French', () => 
     await teacher.context().close();
   });
 
+  test('homes keep room for their text between 1024 px and a phone (T043)', async ({ browser, baseURL }, info) => {
+    test.skip(info.project.name !== 'desktop', 'sets its own viewports');
+    const url = baseURL ?? 'http://localhost:8787';
+    for (const [email, path] of [[DIRECTOR, '/s/sidr/director/'], [AMINA, '/s/sidr/teacher/']] as const) {
+      for (const viewport of [{ width: 1024, height: 768 }, { width: 1200, height: 800 }, { width: 390, height: 844 }]) {
+        const page = await as(browser, url, email, viewport);
+        await page.goto(path);
+        const what = `${path} at ${viewport.width}px`;
+        await noSidewaysScroll(page, what);
+        // No row whose text the trailing chip and buttons squeeze to nothing.
+        const squeezed = await page.locator('.row-text:visible').evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().width < 40).length);
+        expect(squeezed, what).toBe(0);
+        // The greeting keeps most of the band; the clock and buttons wrap under it on a phone.
+        const band = await page.locator('.page-header').first().boundingBox();
+        const title = await page.locator('.page-header .page-title').first().boundingBox();
+        expect(title!.width, what).toBeGreaterThan(viewport.width < 600 ? band!.width * 0.6 : 240);
+        await page.context().close();
+      }
+    }
+  });
+
+  test('an unknown address is the not-found page in Arabic', async ({ page }) => {
+    const res = await page.goto('/s/sidr/director/no-such-page');
+    expect(res?.status()).toBe(404);
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('الصفحة غير موجودة');
+  });
+
   test('French mirrors the layout to left to right', async ({ browser, baseURL }, info) => {
     const url = baseURL ?? 'http://localhost:8787';
     const page = await as(browser, url, YUSUF);

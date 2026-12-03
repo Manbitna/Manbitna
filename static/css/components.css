@@ -1990,6 +1990,12 @@ body:has(.bottom-bar) .toast-region {
   justify-items: end;
   gap: var(--mb-space-3);
 }
+@media (max-width: 599px) {
+  .home-band-side {
+    flex-basis: 100%;
+    justify-items: start;
+  }
+}
 .home-now {
   display: inline-flex;
   align-items: center;
@@ -3529,7 +3535,7 @@ body:has(.bottom-bar) .toast-region {
 .page-titles,
 .band-titles {
   display: grid;
-  flex: 1;
+  flex: 1 1 12rem;
   min-inline-size: 0;
 }
 .page-title,

@@ -497,10 +497,12 @@
   }
 }
 
+/* The titles keep at least 12rem: a wider side block (the home band's clock and buttons) wraps under
+   them on a phone instead of squeezing the greeting into a column. */
 .page-titles,
 .band-titles {
   display: grid;
-  flex: 1;
+  flex: 1 1 12rem;
   min-inline-size: 0;
 }
 

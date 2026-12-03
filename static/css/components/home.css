@@ -42,6 +42,14 @@
   gap: var(--mb-space-3);
 }
 
+/* On a phone the clock and the actions sit under the greeting. */
+@media (max-width: 599px) {
+  .home-band-side {
+    flex-basis: 100%;
+    justify-items: start;
+  }
+}
+
 .home-now {
   display: inline-flex;
   align-items: center;

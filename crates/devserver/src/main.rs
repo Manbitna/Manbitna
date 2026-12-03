@@ -727,8 +727,11 @@ async fn serve(root: &Path) -> Result<(), String> {
     let asset_links = std::env::var("ANDROID_APP_CERT_SHA256")
         .map(|raw| app::web::well_known::AssetLinks::from_csv(&raw))
         .unwrap_or_default();
+    // Static files first, then the app, as on the Worker: a path that is neither is the app's
+    // not-found page.
+    let static_files = ServeDir::new(root.join("static")).call_fallback_on_method_not_allowed(true).fallback(router.clone());
     let mut router = router
-        .fallback_service(ServeDir::new(root.join("static")))
+        .fallback_service(static_files)
         .layer(axum::Extension(services))
         .layer(axum::Extension(asset_links))
         .layer(axum::Extension(timetable))

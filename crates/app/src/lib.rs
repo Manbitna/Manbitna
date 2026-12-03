@@ -121,6 +121,11 @@ impl Default for Config {
     }
 }
 
+async fn not_found(uri: axum::http::Uri, headers: axum::http::HeaderMap) -> axum::response::Response {
+    use axum::response::IntoResponse;
+    http::Problem::for_request(http::ProblemCode::NotFound, uri.path(), &headers).into_response()
+}
+
 /// Builds the application router, wrapped in [`http::secure`] (request id, nonce, same-origin
 /// check, security headers). Serve it with `Extension<http::Db>` layered on top when routes need
 /// the database.
@@ -129,7 +134,10 @@ pub fn router(config: Config) -> Router {
     if config.design_reference {
         app = app.merge(design::routes());
     }
-    app = app.merge(web::routes()).merge(api::routes());
+    // A path no route knows gets the not-found page (or problem document under /api), never an empty
+    // body (012 T043). The Worker serves static files before the app; the devserver puts its static
+    // files in front of this fallback.
+    app = app.merge(web::routes()).merge(api::routes()).fallback(not_found);
     // The demo school (feature 010): its routes and the closing of sign-in and invitation acceptance,
     // compiled only with the `demo` feature. Inside `secure`, so even a redirect carries the headers.
     #[cfg(feature = "demo")]
