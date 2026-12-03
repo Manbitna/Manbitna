@@ -94,16 +94,19 @@ trust that a statement or receipt is what was actually issued.
 
 - Timezone, currency, weekend days, academic terms, teaching days, attendance mode (daily
   register vs per-session), language and digit/date preferences, enabled programmes, local
-  labels/vocabulary and branding (name, logo, contacts, colour palette, typeface) are per-school
+  labels/vocabulary and branding (name, logo, contacts, colour palette, style) are per-school
   configuration.
 - Algeria and Algerian dinars (DA, دج) are the first configuration, not constants in code.
 - School-facing surfaces (family portal, invitations, receipts) carry the school's identity;
   Manbitna appears as a small provider endorsement. Marketing and operator surfaces use the
   Manbitna master brand.
-- A school's colours and typeface come from Manbitna's curated catalog (palettes of two colours;
-  typefaces Readex Pro and Rubik), each checked once for contrast and Arabic rendering. Schools
-  never enter free colours or fonts. Inside a school, the Manbitna icon takes that school's
-  palette; outside any school it is uncoloured (ink).
+- A school's colours and look come from Manbitna's curated catalog: named two-colour palettes
+  (main and accent) and named styles (Waha, the default, and Daftar). Each style defines its own
+  typefaces (Waha: Noto Kufi Arabic for headings and figures, IBM Plex Sans Arabic for text;
+  Daftar: IBM Plex Sans Arabic). Each palette and style combination is checked once for contrast
+  and Arabic rendering, in light and dark. Schools never enter free colours, fonts or styles.
+  Inside a school, the Manbitna icon takes that school's palette; outside any school it is
+  uncoloured (ink).
 - A feature is not done until it works for a second school with different days, terms, fees
   and branding (at minimum in automated tests with a second fixture school).
 
@@ -284,4 +287,4 @@ the stack favours few moving parts, strong compile-time checks and no servers to
 - Compliance is reviewed at each plan's Constitution Check and at code review. Unjustified
   complexity or an unjustified principle violation blocks merge.
 
-**Version**: 1.5.1 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-11-30
+**Version**: 1.6.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-03

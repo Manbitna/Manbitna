@@ -20,6 +20,7 @@ These feature specs are the source of truth for what Manbitna does. They were co
 | 009 | [Design system and brand](009-design-system/spec.md) | Brand, school palettes and typefaces, components for web and Android (added 2026-11-30, not in the original brief) | 001 | 0 |
 | 010 | [Demo school](010-demo-school/spec.md) | A fictional school anyone can try in one click, each visitor in their own copy; locally with one command and at a demo address (added 2026-12-01, founder request) | 001–003, then each feature adds its data | 0 |
 | 011 | [UI/UX cohesion, tabular workspaces and demo polish](011-ui-ux-overhaul/spec.md) | Full 009 convergence across 001–005 & 010, desktop data tables, form/shell geometry, concurrent timetable lanes, live home summaries and WebKit localhost entry (added 2026-12-02) | 001–005, 009, 010 | 0 |
+| 012 | [School styles redesign (Waha and Daftar)](012-school-styles-redesign/spec.md) | New visual language and role homes for web and Android; two school-selectable styles over the same screens; supersedes 009's visual foundations and typeface choice (added 2026-12-03, founder decision) | 001–007, 009, 010, 011 | 0 |
 
 **002 status (2026-12-01).** Built on the web, API, database and Android (Jetpack Compose + `:api`
 OpenAPI generation): all five user stories (enrolment and guardians, Arabic-tolerant directory
