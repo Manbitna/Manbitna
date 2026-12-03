@@ -1108,6 +1108,7 @@ calendar-error-kind-invalid = Choose holiday or closure.
 calendar-error-days-invalid = Choose valid days of the week.
 
 staff-title = Staff
+staff-list-label = Staff list
 staff-add = Add a staff member
 staff-add-title = Add a staff member
 staff-search-label = Search by name
@@ -1184,6 +1185,7 @@ staff-me-title = My details
 staff-me-help = These are your own details only: you do not see your colleagues'.
 
 groups-title = Groups
+groups-list-label = Group list
 groups-add = Add a group
 groups-search-label = Search by group name
 groups-filter-term = Term

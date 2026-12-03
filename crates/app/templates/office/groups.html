@@ -29,7 +29,7 @@
     {% if table.is_empty() %}
     {{ fb::empty(tr.t("sched-empty-groups"), "", "", "", "users") }}
     {% else %}
-    {{ content::table(tr.t("groups-title"), columns, table, "", true) }}
+    {{ content::table(tr.t("groups-list-label"), columns, table, "", true) }}
     {% endif %}
   </div>
 </section>

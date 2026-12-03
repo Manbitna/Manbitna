@@ -993,6 +993,7 @@
     <string name="calendar_error_kind_invalid">اختر عطلة أو إغلاقًا.</string>
     <string name="calendar_error_days_invalid">اختر أيامًا صحيحة من الأسبوع.</string>
     <string name="staff_title">الموظفون</string>
+    <string name="staff_list_label">قائمة الموظفين</string>
     <string name="staff_add">إضافة موظف</string>
     <string name="staff_add_title">إضافة موظف</string>
     <string name="staff_search_label">ابحث بالاسم</string>
@@ -1068,6 +1069,7 @@
     <string name="staff_me_title">بياناتي</string>
     <string name="staff_me_help">هذه بياناتك أنت فقط، ولا ترى بيانات زملائك.</string>
     <string name="groups_title">المجموعات</string>
+    <string name="groups_list_label">قائمة المجموعات</string>
     <string name="groups_add">إضافة مجموعة</string>
     <string name="groups_search_label">ابحث باسم المجموعة</string>
     <string name="groups_filter_term">الفصل</string>

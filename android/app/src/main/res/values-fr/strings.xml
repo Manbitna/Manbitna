@@ -961,6 +961,7 @@
     <string name="calendar_error_kind_invalid">Choisissez congé ou fermeture.</string>
     <string name="calendar_error_days_invalid">Choisissez des jours valides de la semaine.</string>
     <string name="staff_title">Personnel</string>
+    <string name="staff_list_label">Liste du personnel</string>
     <string name="staff_add">Ajouter un membre du personnel</string>
     <string name="staff_add_title">Ajouter un membre du personnel</string>
     <string name="staff_search_label">Rechercher par nom</string>
@@ -1036,6 +1037,7 @@
     <string name="staff_me_title">Mes informations</string>
     <string name="staff_me_help">Ce sont vos informations uniquement : vous ne voyez pas celles de vos collègues.</string>
     <string name="groups_title">Groupes</string>
+    <string name="groups_list_label">Liste des groupes</string>
     <string name="groups_add">Ajouter un groupe</string>
     <string name="groups_search_label">Rechercher par nom de groupe</string>
     <string name="groups_filter_term">Trimestre</string>

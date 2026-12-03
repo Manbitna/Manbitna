@@ -6,5 +6,5 @@
 {% if table.is_empty() %}
 {{ fb::empty(tr.t("sched-empty-staff"), "", "", "", "users") }}
 {% else %}
-{{ content::table(tr.t("staff-title"), columns, table, "", true) }}
+{{ content::table(tr.t("staff-list-label"), columns, table, "", true) }}
 {% endif %}

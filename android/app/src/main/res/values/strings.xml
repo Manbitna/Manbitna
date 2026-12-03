@@ -961,6 +961,7 @@
     <string name="calendar_error_kind_invalid">Choose holiday or closure.</string>
     <string name="calendar_error_days_invalid">Choose valid days of the week.</string>
     <string name="staff_title">Staff</string>
+    <string name="staff_list_label">Staff list</string>
     <string name="staff_add">Add a staff member</string>
     <string name="staff_add_title">Add a staff member</string>
     <string name="staff_search_label">Search by name</string>
@@ -1036,6 +1037,7 @@
     <string name="staff_me_title">My details</string>
     <string name="staff_me_help">These are your own details only: you do not see your colleagues\'.</string>
     <string name="groups_title">Groups</string>
+    <string name="groups_list_label">Group list</string>
     <string name="groups_add">Add a group</string>
     <string name="groups_search_label">Search by group name</string>
     <string name="groups_filter_term">Term</string>

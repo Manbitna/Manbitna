@@ -117,28 +117,27 @@ test.describe('012: Waha screens are right to left and mirror to French', () => 
   });
 
   // The reference screens (SC-005) as the parts that do not move with the clock or with other suites:
-  // the server renders the real today, so greetings, dates, counts and badges are masked, and the
-  // register rows (which the attendance suites mark while this runs) are covered by the /design
+  // the server renders the real today, so what can appear or not (the date, the clock, the line under
+  // the greeting, a child's note, unread badges) is removed before the shot and the greeting is masked.
+  // The register rows, which the attendance suites mark while this runs, are covered by the /design
   // attendance baselines instead.
   test('the reference screens', async ({ browser, baseURL }, info) => {
     const url = baseURL ?? 'http://localhost:8787';
+    const drop = (page: Page, selector: string) => page.locator(selector).evaluateAll((els) => els.forEach((e) => e.remove()));
     if (info.project.name === 'desktop') {
       const page = await as(browser, url, DIRECTOR, { width: 1280, height: 800 });
       await page.goto('/s/sidr/director/');
+      await drop(page, '.home-band .home-now, .home-band .home-date, .home-band .page-sub, .app-rail .badge');
       const band = page.locator('.home-band');
-      await expect(band).toHaveScreenshot('director-band.png', {
-        mask: [band.locator('.home-now'), band.locator('.home-date'), band.locator('.page-title'), band.locator('.page-sub')],
-      });
-      const rail = page.locator('.app-rail');
-      await expect(rail).toHaveScreenshot('director-rail.png', { mask: [rail.locator('.badge')] });
+      await expect(band).toHaveScreenshot('director-band.png', { mask: [band.locator('.page-title')] });
+      await expect(page.locator('.app-rail')).toHaveScreenshot('director-rail.png');
       await page.context().close();
     } else {
       const guardian = await as(browser, url, AMINA);
       await guardian.goto('/s/sidr/guardian/');
-      const who = guardian.locator('[data-block="today"] .fam-who');
-      await expect(who).toHaveScreenshot('guardian-child.png', { mask: [who.locator('.chip')] });
-      const bar = guardian.locator('.bottom-bar');
-      await expect(bar).toHaveScreenshot('guardian-bar.png', { mask: [bar.locator('.badge')] });
+      await drop(guardian, '[data-block="today"] .fam-who .chip, .bottom-bar .badge');
+      await expect(guardian.locator('[data-block="today"] .fam-who')).toHaveScreenshot('guardian-child.png');
+      await expect(guardian.locator('.bottom-bar')).toHaveScreenshot('guardian-bar.png');
       await guardian.context().close();
     }
   });

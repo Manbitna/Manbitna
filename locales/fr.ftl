@@ -1108,6 +1108,7 @@ calendar-error-kind-invalid = Choisissez congé ou fermeture.
 calendar-error-days-invalid = Choisissez des jours valides de la semaine.
 
 staff-title = Personnel
+staff-list-label = Liste du personnel
 staff-add = Ajouter un membre du personnel
 staff-add-title = Ajouter un membre du personnel
 staff-search-label = Rechercher par nom
@@ -1184,6 +1185,7 @@ staff-me-title = Mes informations
 staff-me-help = Ce sont vos informations uniquement : vous ne voyez pas celles de vos collègues.
 
 groups-title = Groupes
+groups-list-label = Liste des groupes
 groups-add = Ajouter un groupe
 groups-search-label = Rechercher par nom de groupe
 groups-filter-term = Trimestre

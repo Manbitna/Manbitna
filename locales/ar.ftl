@@ -1148,6 +1148,7 @@ calendar-error-kind-invalid = اختر عطلة أو إغلاقًا.
 calendar-error-days-invalid = اختر أيامًا صحيحة من الأسبوع.
 
 staff-title = الموظفون
+staff-list-label = قائمة الموظفين
 staff-add = إضافة موظف
 staff-add-title = إضافة موظف
 staff-search-label = ابحث بالاسم
@@ -1224,6 +1225,7 @@ staff-me-title = بياناتي
 staff-me-help = هذه بياناتك أنت فقط، ولا ترى بيانات زملائك.
 
 groups-title = المجموعات
+groups-list-label = قائمة المجموعات
 groups-add = إضافة مجموعة
 groups-search-label = ابحث باسم المجموعة
 groups-filter-term = الفصل
