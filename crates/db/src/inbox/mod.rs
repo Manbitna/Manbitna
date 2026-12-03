@@ -21,7 +21,8 @@ pub use notices::{
     list_drafts, list_notices, save_draft,
 };
 
-pub use followup::{RecipientStatus, Reminder, recipient_status, remind};
+pub use followup::{NoticeReach, RecipientStatus, Reminder, latest_notice_reach, recipient_status, remind};
+pub(crate) use followup::notice_reach_ctes;
 pub use receipts::{ReceiptEvent, record_receipt};
 pub use revisions::{Change, Version, change_notice, history};
 pub use settings::{Settings, get_settings, set_settings, student_question_scope};

@@ -272,7 +272,7 @@ pub struct Page<T> {
 
 /// The facts of a student's links that the attention flags and the queue read. Over the alias `s`,
 /// with `$1` the date.
-const ATTENTION: &str = "\
+pub(crate) const ATTENTION: &str = "\
     CROSS JOIN LATERAL (SELECT \
         NOT EXISTS (SELECT 1 FROM public.guardian_links l \
                      WHERE l.school_id = s.school_id AND l.student_id = s.id \

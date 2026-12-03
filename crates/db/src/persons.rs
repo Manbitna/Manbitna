@@ -89,6 +89,27 @@ pub async fn update_person_names(
     Ok(!rows.is_empty())
 }
 
+/// Sets a person's grammatical form of address (`f`, `m`, or `None` to clear it; 012 FR-019).
+/// Returns `None` when no such person is visible in the current school, else the previous value.
+/// Who may call it is the caller's rule (`app::people::set_form_of_address`).
+pub async fn set_form_of_address(
+    tx: &impl GenericClient,
+    person_id: Uuid,
+    value: Option<&str>,
+) -> Result<Option<Option<String>>> {
+    if value.is_some_and(|v| v != "f" && v != "m") {
+        return Err(Error::Data(format!("unknown form of address `{}`", value.unwrap_or_default())));
+    }
+    let rows = tx
+        .query_typed(
+            "UPDATE persons p SET form_of_address = $2 FROM persons old \
+              WHERE p.id = $1 AND old.school_id = p.school_id AND old.id = p.id RETURNING old.form_of_address",
+            &[(&person_id, Type::UUID), (&value, Type::TEXT)],
+        )
+        .await?;
+    rows.first().map(|r| r.try_get(0)).transpose().map_err(Into::into)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

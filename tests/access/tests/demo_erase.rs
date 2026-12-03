@@ -48,7 +48,9 @@ async fn erasing_a_copy_leaves_no_row_of_it_and_touches_nothing_else() {
         .await
         .unwrap();
     let accounts = account_ids(&db, a).await;
-    assert_eq!(accounts.len(), 7);
+    // The seven personas' accounts, and those of the guardians who opened the latest notice (feature 012).
+    assert_eq!(accounts.len(), account_ids(&db, TEMPLATE).await.len());
+    assert!(accounts.len() > 7);
     let sessions: i64 = db.owner.query_one("SELECT count(*) FROM auth_sessions WHERE account_id = ANY ($1)", &[&accounts]).await.unwrap().get(0);
     assert_eq!(sessions, 3);
     assert!(total_rows(&db.owner, a).await > 1000);

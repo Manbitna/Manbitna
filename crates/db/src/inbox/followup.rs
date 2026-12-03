@@ -163,3 +163,66 @@ pub async fn remind(
         intent_id: row.get(3),
     })
 }
+
+/// The latest notice to all families and how many of its recipient families opened it (012 T024,
+/// research R7). The CTEs end with `notice_reach`; they reuse the follow-up scope of
+/// [`recipient_status`] (`followup.sql`) with the notice taken from `latest_notice`, so a role that may
+/// not follow a notice up gets no row. Shared with the director home statement (`crate::homes`).
+pub(crate) fn notice_reach_ctes() -> String {
+    format!(
+        "{PUBLISH_SCOPE}, latest_notice AS (
+            SELECT n.id FROM context ctx
+            JOIN inbox_notices n ON n.school_id = ctx.school_id AND n.audience_kind = 'all_guardians'
+            ORDER BY n.published_at DESC, n.id DESC LIMIT 1
+        ){followup}, notice_reach AS (
+            SELECT n.id, i.published_at, n.archived,
+                   (SELECT v.body FROM inbox_notice_revisions v
+                     WHERE v.school_id = n.school_id AND v.notice_id = n.id AND v.body IS NOT NULL
+                     ORDER BY v.sequence DESC LIMIT 1) AS body,
+                   (SELECT count(DISTINCT r.person_id) FROM followup_recipients r WHERE r.addressed_role = 'guardian') AS families,
+                   (SELECT count(DISTINCT r.person_id) FROM followup_recipients r
+                     WHERE r.addressed_role = 'guardian' AND r.state <> 'not_opened') AS opened
+            FROM followup_notice n JOIN inbox_notices i ON i.school_id = n.school_id AND i.id = n.id
+        )",
+        followup = FOLLOWUP.replace("$1", "(SELECT id FROM latest_notice)")
+    )
+}
+
+/// How far the latest notice to all families reached.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NoticeReach {
+    pub notice_id: Uuid,
+    pub published_at: chrono::DateTime<chrono::Utc>,
+    pub archived: bool,
+    /// The current text (`None` once archived).
+    pub body: Option<String>,
+    /// Recipient families (distinct guardian persons) on a live path, and those who opened it.
+    pub families: i64,
+    pub opened: i64,
+}
+
+impl NoticeReach {
+    pub(crate) fn from_row(r: &tokio_postgres::Row, at: usize) -> crate::Result<Option<NoticeReach>> {
+        let Some(notice_id) = r.try_get::<_, Option<Uuid>>(at)? else { return Ok(None) };
+        Ok(Some(NoticeReach {
+            notice_id,
+            published_at: r.try_get(at + 1)?,
+            archived: r.try_get(at + 2)?,
+            body: r.try_get(at + 3)?,
+            families: r.try_get(at + 4)?,
+            opened: r.try_get(at + 5)?,
+        }))
+    }
+}
+
+/// The reach of the latest notice to all families, or `None` when there is none or the role may
+/// not follow notices up (director and administrator may; a teacher only for their own notices).
+pub async fn latest_notice_reach(req: &Request<'_>) -> crate::Result<Option<NoticeReach>> {
+    let sql = format!(
+        "{} SELECT nr.id, nr.published_at, nr.archived, nr.body, nr.families, nr.opened \
+           FROM (SELECT 1) one LEFT JOIN notice_reach nr ON true",
+        notice_reach_ctes()
+    );
+    let rows = req.tx.query_typed(&sql, &[]).await?;
+    NoticeReach::from_row(&rows[0], 0)
+}
