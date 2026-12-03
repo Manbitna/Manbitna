@@ -128,6 +128,15 @@ data class MembershipContext(
     val settings: DisplaySettings,
     val permissions: List<String>,
     @SerialName("office_web_url") val officeWebUrl: String,
+    /** Optional since 012 (research R18); older servers omit it. */
+    val person: ContextPerson? = null,
+)
+
+/** The signed-in person as the context carries them (012 FR-019). */
+@Serializable
+data class ContextPerson(
+    /** `f` or `m`; null until set, which reads as the masculine form (FR-019). */
+    @SerialName("form_of_address") val formOfAddress: String? = null,
 )
 
 @Serializable

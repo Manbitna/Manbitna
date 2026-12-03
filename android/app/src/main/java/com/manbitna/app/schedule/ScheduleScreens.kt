@@ -23,6 +23,12 @@ import com.manbitna.app.R
 import com.manbitna.app.api.SessionChangeMark
 import com.manbitna.app.api.SessionView
 import com.manbitna.app.ui.components.BidiTimeText
+import com.manbitna.app.ui.components.MbBandButton
+import com.manbitna.app.ui.components.MbBandMeta
+import com.manbitna.app.ui.components.MbBandTitle
+import com.manbitna.app.ui.components.MbHeaderBand
+import com.manbitna.app.ui.components.mbCard
+import androidx.compose.ui.Alignment
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbButton
@@ -57,6 +63,11 @@ fun TeacherHomeScreen(
     arabicIndic: Boolean = false,
     onOpenRosters: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    greeting: String? = null,
+    roleTitle: String? = null,
+    onOpenAccount: (() -> Unit)? = null,
+    registersDue: (@Composable () -> Unit)? = null,
+    onSwitchContext: (() -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
@@ -72,19 +83,28 @@ fun TeacherHomeScreen(
         val isTablet = maxWidth >= 600.dp
 
         Column(modifier = Modifier.fillMaxSize()) {
-            MbTopBar(
-                title = stringResource(R.string.schedule_teacher_title),
-                home = true,
-                actions = if (onOpenRosters != null) {
-                    {
-                        MbButton(
-                            text = stringResource(R.string.groups_teacher_title),
-                            onClick = onOpenRosters,
-                            variant = MbButtonVariant.Quiet,
-                        )
+            // 012 FR-022: header band with greeting, then next session, registers due and the week.
+            MbHeaderBand {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = space.s1),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(space.s2),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        roleTitle?.let { MbBandMeta(it) }
+                        MbBandTitle(greeting ?: stringResource(R.string.schedule_teacher_title))
                     }
-                } else null,
-            )
+                    if (onOpenRosters != null) {
+                        MbBandButton(icon = R.drawable.ic_users, contentDescription = stringResource(R.string.groups_teacher_title), onClick = onOpenRosters)
+                    }
+                    if (onSwitchContext != null) {
+                        MbBandButton(icon = R.drawable.ic_arrow_up_down, contentDescription = stringResource(R.string.nav_switch_context), onClick = onSwitchContext)
+                    }
+                    if (onOpenAccount != null) {
+                        MbBandButton(icon = R.drawable.ic_user, contentDescription = stringResource(R.string.nav_account), onClick = onOpenAccount)
+                    }
+                }
+            }
 
             vm.problem?.let { p ->
                 MbBanner(
@@ -107,14 +127,11 @@ fun TeacherHomeScreen(
                 MbSectionHeader(text = stringResource(R.string.section_next_session))
                 val next = vm.nextSession
                 if (next != null) {
-                    val shape = RoundedCornerShape(MbTokens.Radius.panel)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = space.s4)
-                            .clip(shape)
-                            .background(colors.surface)
-                            .border(space.hair, colors.main, shape)
+                            .mbCard()
                             .padding(space.s4),
                         verticalArrangement = Arrangement.spacedBy(space.s2),
                     ) {
@@ -127,6 +144,8 @@ fun TeacherHomeScreen(
                 } else {
                     MbEmptyState(text = stringResource(R.string.schedule_teacher_empty))
                 }
+
+                registersDue?.invoke()
 
                 if (isTablet && vm.teacherSessions.isNotEmpty()) {
                     SessionsTabletGrid(sessions = vm.teacherSessions, arabicIndic = arabicIndic)
