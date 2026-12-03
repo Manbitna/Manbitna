@@ -35,6 +35,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -82,7 +83,7 @@ fun MbBanner(
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
-    val shape = RoundedCornerShape(MbTokens.Radius.control)
+    val shape = RoundedCornerShape(LocalMbSpacing.current.radiusControl)
 
     val (accent, iconRes) = when (kind) {
         MbBannerKind.Info -> colors.excused to R.drawable.ic_info
@@ -170,7 +171,7 @@ fun MbToastBar(
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
-    val shape = RoundedCornerShape(MbTokens.Radius.control)
+    val shape = RoundedCornerShape(LocalMbSpacing.current.radiusControl)
 
     Row(
         modifier = modifier
@@ -256,7 +257,7 @@ internal fun MbDialogContent(
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
-    val shape = RoundedCornerShape(MbTokens.Radius.panel)
+    val shape = RoundedCornerShape(LocalMbSpacing.current.radiusPanel)
     val canConfirm = !reasonRequired || reason.trim().length >= 3
 
     Column(
@@ -321,7 +322,7 @@ fun MbBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = MbTokens.Radius.panel, topEnd = MbTokens.Radius.panel),
+        shape = RoundedCornerShape(topStart = LocalMbSpacing.current.radiusPanel, topEnd = LocalMbSpacing.current.radiusPanel),
         containerColor = colors.raised,
         scrimColor = colors.scrim,
         tonalElevation = 0.dp,
@@ -342,7 +343,7 @@ internal fun MbBottomSheetSurface(
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
-    val topShape = RoundedCornerShape(topStart = MbTokens.Radius.panel, topEnd = MbTokens.Radius.panel)
+    val topShape = RoundedCornerShape(topStart = LocalMbSpacing.current.radiusPanel, topEnd = LocalMbSpacing.current.radiusPanel)
 
     Column(
         modifier = modifier
@@ -419,15 +420,21 @@ fun MbEmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(space.s2),
     ) {
-        if (icon != null) {
-            Icon(
-                painter = painterResource(icon),
-                contentDescription = null,
-                tint = colors.stone,
-                modifier = Modifier.size(48.dp),
-            )
-        } else {
-            MarkGlyph(size = 48.dp, bookColor = colors.stone, pagesColor = colors.stone)
+        // 012: the empty-state glyph sits in a school-tinted disc.
+        Box(
+            modifier = Modifier.size(64.dp).clip(CircleShape).background(colors.mainTint),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (icon != null) {
+                Icon(
+                    painter = painterResource(icon),
+                    contentDescription = null,
+                    tint = colors.mainText,
+                    modifier = Modifier.size(28.dp),
+                )
+            } else {
+                MarkGlyph(size = 32.dp, bookColor = colors.mainText, pagesColor = colors.mainText)
+            }
         }
         BasicText(
             text = text,
@@ -481,7 +488,7 @@ fun MbSkeleton(
                     .fillMaxWidth()
                     .height(44.dp)
                     .alpha(pulseAlpha)
-                    .clip(RoundedCornerShape(MbTokens.Radius.control))
+                    .clip(RoundedCornerShape(LocalMbSpacing.current.radiusControl))
                     .background(colors.surface),
             )
         }

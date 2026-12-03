@@ -1,6 +1,5 @@
 package com.manbitna.app.ui.theme
 
-import androidx.compose.ui.graphics.Color
 import com.manbitna.app.ui.components.MbMonthStyle
 import com.manbitna.app.ui.components.formatMonthTitleAr
 import com.manbitna.app.ui.components.normalizeArabicDigits
@@ -24,8 +23,9 @@ class AppearanceTest {
         assertFalse(resolveIsDark(MbAppearance.Light, systemDark = true))
         val colors = resolveColors("layl", MbAppearance.Light, systemDark = true)
         assertFalse(colors.isDark)
-        assertEquals(Color(0xFFFFFFFF), colors.bg)
-        assertEquals(Color(0xFF1E2A44), colors.main)
+        // Neutrals come from the style (012), the main colour from the palette.
+        assertEquals(MbStyle.Waha.neutralsLight.bg, colors.bg)
+        assertEquals(MbTokens.palette("layl")!!.light.main, colors.main)
     }
 
     @Test
@@ -33,20 +33,20 @@ class AppearanceTest {
         assertTrue(resolveIsDark(MbAppearance.Dark, systemDark = false))
         val colors = resolveColors("layl", MbAppearance.System, systemDark = true)
         assertTrue(colors.isDark)
-        assertEquals(Color(0xFF0E1012), colors.bg)
-        assertEquals(Color(0xFF51607D), colors.main)
-        assertEquals(Color(0xFFFFFFFF), colors.onMain)
+        assertEquals(MbStyle.Waha.neutralsDark.bg, colors.bg)
+        assertEquals(MbTokens.palette("layl")!!.dark.main, colors.main)
+        assertEquals(MbTokens.palette("layl")!!.dark.onMain, colors.onMain)
     }
 
     @Test
     fun outsideSchoolResolvesToInkInBothModes() {
         val light = resolveColors(null, MbAppearance.Light, systemDark = false)
-        assertEquals(Color(0xFF121417), light.main)
-        assertEquals(Color(0xFFFFFFFF), light.onMain)
+        assertEquals(MbTokens.inkPalette.light.main, light.main)
+        assertEquals(MbTokens.inkPalette.light.onMain, light.onMain)
 
         val dark = resolveColors(null, MbAppearance.Dark, systemDark = true)
-        assertEquals(Color(0xFFEDEFF1), dark.main)
-        assertEquals(Color(0xFF0E1012), dark.onMain)
+        assertEquals(MbTokens.inkPalette.dark.main, dark.main)
+        assertEquals(MbTokens.inkPalette.dark.onMain, dark.onMain)
     }
 
     @Test

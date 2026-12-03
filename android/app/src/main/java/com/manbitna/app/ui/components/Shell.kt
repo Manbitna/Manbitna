@@ -1,0 +1,255 @@
+package com.manbitna.app.ui.components
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import com.manbitna.app.R
+import com.manbitna.app.ui.theme.LocalMbColors
+import com.manbitna.app.ui.theme.LocalMbSpacing
+import com.manbitna.app.ui.theme.LocalMbStyle
+import com.manbitna.app.ui.theme.LocalMbType
+
+/** On-main text colour at reduced emphasis (header band overlines and meta). */
+private const val BAND_MUTED_ALPHA = 0.84f
+
+/** Translucent white fills on the main colour (band buttons, meta chips, switcher track). */
+private const val BAND_FILL_ALPHA = 0.12f
+
+/**
+ * Header band · ترويسة (012 contracts/ui-screens.md): the school colour with the eight-point star
+ * lattice tinted in the palette accent at the style's strength, faded toward the inline end (R3).
+ * Draws behind the status bar; [content] sits below it.
+ */
+@Composable
+fun MbHeaderBand(
+    modifier: Modifier = Modifier,
+    bottomPadding: Dp = LocalMbSpacing.current.s5,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val colors = LocalMbColors.current
+    val space = LocalMbSpacing.current
+    val alpha = LocalMbStyle.current.latticeAlpha(colors.isDark)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val tile = rememberVectorPainter(ImageVector.vectorResource(R.drawable.lattice))
+    val tint = ColorFilter.tint(colors.second)
+
+    Box(modifier = modifier.fillMaxWidth().background(colors.main)) {
+        if (alpha > 0f) {
+            Canvas(
+                Modifier
+                    .matchParentSize()
+                    .clipToBounds()
+                    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen),
+            ) {
+                val step = tile.intrinsicSize.width
+                var y = 0f
+                while (y < size.height) {
+                    var x = 0f
+                    while (x < size.width) {
+                        translate(x, y) { with(tile) { draw(tile.intrinsicSize, alpha = alpha, colorFilter = tint) } }
+                        x += step
+                    }
+                    y += step
+                }
+                // Fade toward the inline end so text at the inline end stays on a calm ground.
+                val fade = listOf(Color.Black, Color.Transparent)
+                drawRect(
+                    brush = Brush.horizontalGradient(if (rtl) fade.reversed() else fade),
+                    blendMode = BlendMode.DstIn,
+                )
+            }
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(start = space.s4, end = space.s4, top = space.s2, bottom = bottomPadding),
+            content = content,
+        )
+    }
+}
+
+/** 44 dp translucent icon button for the header band (back, account, alerts). */
+@Composable
+fun MbBandButton(
+    @DrawableRes icon: Int,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalMbColors.current
+    Box(
+        modifier = modifier
+            .size(48.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(colors.onMain.copy(alpha = BAND_FILL_ALPHA))
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { this.contentDescription = contentDescription },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = colors.onMain, modifier = Modifier.size(21.dp))
+    }
+}
+
+/** Small translucent chip inside the band (room, time, pupil count). */
+@Composable
+fun MbBandChip(text: String, @DrawableRes icon: Int, modifier: Modifier = Modifier) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    Row(
+        modifier = modifier
+            .height(30.dp)
+            .clip(RoundedCornerShape(LocalMbSpacing.current.radiusPill))
+            .background(colors.onMain.copy(alpha = BAND_FILL_ALPHA))
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = colors.onMain, modifier = Modifier.size(15.dp))
+        BasicText(text, style = type.small.copy(color = colors.onMain), maxLines = 1)
+    }
+}
+
+/** Overline / meta text on the band. */
+@Composable
+fun MbBandMeta(text: String, modifier: Modifier = Modifier) {
+    val colors = LocalMbColors.current
+    BasicText(
+        text = text,
+        modifier = modifier,
+        style = LocalMbType.current.small.copy(color = colors.onMain.copy(alpha = BAND_MUTED_ALPHA)),
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+/** Band title in the heading face. */
+@Composable
+fun MbBandTitle(text: String, modifier: Modifier = Modifier) {
+    BasicText(
+        text = text,
+        modifier = modifier.semantics { heading() },
+        style = LocalMbType.current.title.copy(color = LocalMbColors.current.onMain),
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+/**
+ * Focused task frame · مهمة مركّزة (FR-018): header band with back and title, no bottom bar, a
+ * scrolling body and a sticky action bar kept in thumb reach.
+ */
+@Composable
+fun MbTaskScaffold(
+    title: String,
+    onBack: () -> Unit,
+    backLabel: String,
+    actionBar: @Composable RowScope.() -> Unit,
+    modifier: Modifier = Modifier,
+    overline: String? = null,
+    bandBottomPadding: Dp = LocalMbSpacing.current.s5,
+    bandExtras: @Composable ColumnScope.() -> Unit = {},
+    content: LazyListScope.() -> Unit,
+) {
+    val colors = LocalMbColors.current
+    val space = LocalMbSpacing.current
+    Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
+        LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            item(key = "band") {
+                MbHeaderBand(bottomPadding = bandBottomPadding) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = space.s1),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(space.s3),
+                    ) {
+                        MbBandButton(icon = R.drawable.ic_arrow_left, contentDescription = backLabel, onClick = onBack)
+                        Column(Modifier.weight(1f)) {
+                            overline?.let { MbBandMeta(it) }
+                            MbBandTitle(title)
+                        }
+                    }
+                    bandExtras()
+                }
+            }
+            content()
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .shadow(space.elevationRaised)
+                .background(colors.surface)
+                .navigationBarsPadding()
+                .padding(horizontal = space.s4, vertical = space.s3),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(space.s3),
+            content = actionBar,
+        )
+    }
+}
+
+/** Lets a card overlap the band above it by [overlap] (progress card, today card). */
+fun Modifier.pullUp(overlap: Dp): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val shift = overlap.roundToPx()
+    layout(placeable.width, (placeable.height - shift).coerceAtLeast(0)) { placeable.place(0, -shift) }
+}
+
+/** Waha card: raised surface, style card radius, soft shadow. */
+@Composable
+fun Modifier.mbCard(): Modifier {
+    val colors = LocalMbColors.current
+    val space = LocalMbSpacing.current
+    val shape = RoundedCornerShape(space.radiusCard)
+    return this
+        .shadow(space.elevationCard, shape, clip = false, ambientColor = colors.fg, spotColor = colors.fg)
+        .clip(shape)
+        .background(colors.raised)
+}

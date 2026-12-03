@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -118,7 +119,7 @@ fun MbTextField(
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(MbTokens.Radius.control)
+    val shape = RoundedCornerShape(LocalMbSpacing.current.radiusControl)
 
     val isLtr = kind == MbFieldKind.Ltr || kind == MbFieldKind.Number || kind == MbFieldKind.Amount || kind == MbFieldKind.Time
     val hasError = !error.isNullOrEmpty()
@@ -130,7 +131,7 @@ fun MbTextField(
         focused -> colors.main
         else -> colors.stone
     }
-    val bgColor = if (!enabled || readOnly) colors.surface else colors.bg
+    val bgColor = if (!enabled || readOnly) colors.surface else colors.raised
 
     val keyboardType = when (kind) {
         MbFieldKind.Number, MbFieldKind.Amount -> KeyboardType.Number
@@ -145,7 +146,7 @@ fun MbTextField(
     ) {
         BasicText(
             text = if (required) "$label *" else label,
-            style = type.caption.copy(color = colors.fg),
+            style = type.small.copy(color = colors.fg, fontWeight = FontWeight(600)),
         )
         Row(
             modifier = Modifier
@@ -221,7 +222,7 @@ fun MbTextArea(
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(MbTokens.Radius.control)
+    val shape = RoundedCornerShape(LocalMbSpacing.current.radiusControl)
     val hasError = !error.isNullOrEmpty()
 
     Column(
@@ -230,14 +231,14 @@ fun MbTextArea(
     ) {
         BasicText(
             text = if (required) "$label *" else label,
-            style = type.caption.copy(color = colors.fg),
+            style = type.small.copy(color = colors.fg, fontWeight = FontWeight(600)),
         )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 96.dp, max = 240.dp)
                 .clip(shape)
-                .background(if (enabled) colors.bg else colors.surface)
+                .background(if (enabled) colors.raised else colors.surface)
                 .border(
                     width = if (hasError || focused) 2.dp else space.hair,
                     color = when {
@@ -274,7 +275,7 @@ fun MbTextArea(
         val showCounter = maxChars != null && value.length * 10 >= maxChars * 8
         if (showCounter) {
             BasicText(
-                text = "${value.length} / $maxChars",
+                text = "\u2066${value.length} / $maxChars\u2069", // LTR isolate: reads 168 / 180 in Arabic too (FR-037)
                 style = type.caption.copy(
                     color = if (value.length >= maxChars!!) colors.absent else colors.fg2,
                     fontFeatureSettings = "tnum",
@@ -325,7 +326,7 @@ fun MbCodeInput(
                     repeat(6) { index ->
                         val ch = digits.getOrNull(index)?.toString() ?: ""
                         val isCurrent = focused && !locked && index == digits.length.coerceAtMost(5)
-                        val boxShape = RoundedCornerShape(MbTokens.Radius.control)
+                        val boxShape = RoundedCornerShape(LocalMbSpacing.current.radiusControl)
                         val borderColor = when {
                             locked -> colors.line
                             hasError -> colors.absent
@@ -337,7 +338,7 @@ fun MbCodeInput(
                             modifier = Modifier
                                 .size(width = 42.dp, height = 50.dp)
                                 .clip(boxShape)
-                                .background(if (locked) colors.surface else colors.bg)
+                                .background(if (locked) colors.surface else colors.raised)
                                 .border(borderW, borderColor, boxShape),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -395,7 +396,7 @@ fun MbSearchField(
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(MbTokens.Radius.control)
+    val shape = RoundedCornerShape(LocalMbSpacing.current.radiusControl)
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -407,7 +408,7 @@ fun MbSearchField(
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = space.control)
                 .clip(shape)
-                .background(colors.bg)
+                .background(colors.raised)
                 .border(if (focused) 2.dp else space.hair, if (focused) colors.main else colors.stone, shape)
                 .padding(start = space.s3, end = space.s1),
             verticalAlignment = Alignment.CenterVertically,
@@ -462,7 +463,7 @@ fun MbSelect(
     val space = LocalMbSpacing.current
     var open by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
-    val shape = RoundedCornerShape(MbTokens.Radius.control)
+    val shape = RoundedCornerShape(LocalMbSpacing.current.radiusControl)
     val selectedOption = options.firstOrNull { it.id == selectedId }
     val hasError = !error.isNullOrEmpty()
 
@@ -476,7 +477,7 @@ fun MbSelect(
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = space.control)
                 .clip(shape)
-                .background(if (enabled) colors.bg else colors.surface)
+                .background(if (enabled) colors.raised else colors.surface)
                 .border(
                     width = if (hasError || open) 2.dp else space.hair,
                     color = when {

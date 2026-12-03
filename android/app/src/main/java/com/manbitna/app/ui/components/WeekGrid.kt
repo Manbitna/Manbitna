@@ -106,7 +106,7 @@ fun MbWeekGrid(
         horizontalArrangement = Arrangement.spacedBy(space.s2),
     ) {
         days.forEach { day ->
-            val shape = RoundedCornerShape(MbTokens.Radius.control)
+            val shape = RoundedCornerShape(LocalMbSpacing.current.radiusControl)
             Column(
                 modifier = Modifier
                     .width(148.dp)

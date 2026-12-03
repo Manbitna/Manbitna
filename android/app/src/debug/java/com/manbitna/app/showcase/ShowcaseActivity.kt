@@ -172,7 +172,7 @@ fun ShowcaseApp() {
 private fun SwitchPill(label: String, selected: Boolean, onClick: () -> Unit) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
-    val shape = RoundedCornerShape(MbTokens.Radius.control)
+    val shape = RoundedCornerShape(LocalMbSpacing.current.radiusControl)
     Box(
         modifier = Modifier
             .clip(shape)
@@ -219,13 +219,13 @@ fun FoundationsColoursScreen() {
                 Box(
                     Modifier
                         .size(28.dp)
-                        .clip(RoundedCornerShape(MbTokens.Radius.control))
+                        .clip(RoundedCornerShape(LocalMbSpacing.current.radiusControl))
                         .background(set.main),
                 )
                 Box(
                     Modifier
                         .size(28.dp)
-                        .clip(RoundedCornerShape(MbTokens.Radius.control))
+                        .clip(RoundedCornerShape(LocalMbSpacing.current.radiusControl))
                         .background(set.second),
                 )
                 BasicText("${p.nameAr} (${p.id})", style = type.body.copy(color = colors.fg))
@@ -245,9 +245,9 @@ private fun SwatchRow(name: String, color: Color) {
         Box(
             Modifier
                 .size(32.dp)
-                .clip(RoundedCornerShape(MbTokens.Radius.control))
+                .clip(RoundedCornerShape(LocalMbSpacing.current.radiusControl))
                 .background(color)
-                .border(MbTokens.Size.hair, colors.line, RoundedCornerShape(MbTokens.Radius.control)),
+                .border(MbTokens.Size.hair, colors.line, RoundedCornerShape(LocalMbSpacing.current.radiusControl)),
         )
         BasicText(name, style = type.body.copy(color = colors.fg))
     }
