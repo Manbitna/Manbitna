@@ -96,7 +96,7 @@ sessions start from it.
 - [ ] T031 [US2] [web] Restyle `crates/app/templates/attendance/teacher/register.html` with `attendance::progress` and `attendance::register_row` inside the focused task layout, keeping radio names and `data-mb-register`, `data-student-row`, `data-mark-remaining`, `data-sync-indicator` (research R8, FR-028–FR-030)
 - [ ] T032 [US2] [web] Bump the cache name in `static/sw/register.js`; run `npx playwright test tests/e2e/attendance-offline.spec.ts`
 - [ ] T033 [P] [US2] [web] Teacher home: next session, registers due, unread notices (data-model.md `TeacherHome`, FR-022) in `crates/app/templates/homes/teacher.html` and `crates/app/src/web/home.rs`
-- [ ] T034 [P] [US2] [and] Make `MyRegistersScreen`/`RegisterScreen` reachable from the teacher home and restyle `MbAttendanceControl` as four labelled segments with a progress card and sticky send in `android/app/src/main/java/com/manbitna/app/attendance/` and `ui/components/` (research R17)
+- [X] T034 [P] [US2] [and] Make `MyRegistersScreen`/`RegisterScreen` reachable from the teacher home and restyle `MbAttendanceControl` as four labelled segments with a progress card and sticky send in `android/app/src/main/java/com/manbitna/app/attendance/` and `ui/components/` (research R17)
 
 ---
 
@@ -108,7 +108,7 @@ sessions start from it.
 - [ ] T061 [US3] [web] Access tests: `?child=` with a student the guardian is not related to (and an ex-guardian or other-school student) shows no child data, in `tests/access/tests/` (constitution II, III)
 - [ ] T036 [P] [US3] [web] `family::child_switcher` and `family::week_strip` macros in `crates/app/templates/components/` (contracts/ui-screens.md)
 - [ ] T037 [P] [US3] [web] Student and adult-learner homes follow the guardian layout for their own record (FR-024) in `crates/app/src/web/family.rs`
-- [ ] T038 [P] [US3] [and] Guardian home with `MbChildSwitcher`, today card, `MbWeekStrip`, notices and actions using `ManbitnaApi.children`, `AttendanceApi` and `SchedulingApi` in `android/app/src/main/java/com/manbitna/app/home/family/` (research R17)
+- [X] T038 [P] [US3] [and] Guardian home with `MbChildSwitcher`, today card, `MbWeekStrip`, notices and actions using `ManbitnaApi.children`, `AttendanceApi` and `SchedulingApi` in `android/app/src/main/java/com/manbitna/app/home/family/` (research R17)
 
 ---
 
@@ -137,12 +137,12 @@ sessions start from it.
 
 ## Phase 8: User Story 6 — The Android app matches (P2)
 
-- [ ] T048 [US6] [and] `MbTheme(style, palette, dark)` with style neutrals, radius, elevation and families; header band with tinted lattice (`MbHeaderBand`) in `android/app/src/main/java/com/manbitna/app/ui/theme/` and `ui/components/`
-- [ ] T049 [US6] [and] Mount `MbBottomBar` (≤ 5 entries) and route to teacher home, registers, family week and child attendance in `android/app/src/main/java/com/manbitna/app/MainActivity.kt` (research R17)
-- [ ] T050 [P] [US6] [and] Restyle `MbStatusChip`, `MbListRow`, `MbTable`, `MbEmptyState`, `MbTopBar`, buttons and inputs to Waha in `android/app/src/main/java/com/manbitna/app/ui/components/`
-- [ ] T051 [US6] [and] Paparazzi baselines renamed `<palette>_<style>` and re-recorded; `:app:testDemoDebugUnitTest`, `verifyPaparazziDebug`, `assembleDemo` in `android/app/src/test/`
+- [X] T048 [US6] [and] `MbTheme(style, palette, dark)` with style neutrals, radius, elevation and families; header band with tinted lattice (`MbHeaderBand`) in `android/app/src/main/java/com/manbitna/app/ui/theme/` and `ui/components/`
+- [X] T049 [US6] [and] Mount `MbBottomBar` (≤ 5 entries) and route to teacher home, registers, family week and child attendance in `android/app/src/main/java/com/manbitna/app/MainActivity.kt` (research R17)
+- [X] T050 [P] [US6] [and] Restyle `MbStatusChip`, `MbListRow`, `MbTable`, `MbEmptyState`, `MbTopBar`, buttons and inputs to Waha in `android/app/src/main/java/com/manbitna/app/ui/components/`
+- [X] T051 [US6] [and] Paparazzi baselines renamed `<palette>_<style>` and re-recorded; `:app:testDemoDebugUnitTest`, `verifyPaparazziDebug`, `assembleDemo` in `android/app/src/test/`
 - [ ] T065 [US6] [and] Gendered role titles from context `person.form_of_address` (FR-019) in `android/app/src/main/res/values*/strings.xml` and the header composable
-- [ ] T066 [P] [US6] [and] Student and adult-learner homes follow the guardian layout for their own record (FR-024) in `android/app/src/main/java/com/manbitna/app/home/family/`
+- [X] T066 [P] [US6] [and] Student and adult-learner homes follow the guardian layout for their own record (FR-024) in `android/app/src/main/java/com/manbitna/app/home/family/`
 
 ---
 
@@ -160,7 +160,7 @@ sessions start from it.
 
 - [ ] T057 [web] Arabic copy review of new strings; `cargo run -p i18n-export -- --check`; `cargo test -p i18n`
 - [ ] T058 [web] Budgets: `tokens budget`, `tests/e2e/budget.spec.ts`, JS budget on the register page; Worker CPU spot-check of the director home
-- [ ] T059 [and] APK download size under 15 MB with the new fonts (FR-041), measured on `assembleDemoRelease`
+- [X] T059 [and] APK download size under 15 MB with the new fonts (FR-041), measured on `assembleDemoRelease`
 - [ ] T060 Update `specs/README.md` status, `docs/SESSIONS.md` migration ranges (`0057`–`0059`, `D004` to 012), and SC-008 founder showing record in `specs/012-school-styles-redesign/checklists/`
 - [ ] T067 After both sessions merge: add the new macro/composable pairs from contracts/ui-screens.md to the parity check and run `cargo run -p tokens -- parity` in `tools/tokens/src/parity.rs`
 
