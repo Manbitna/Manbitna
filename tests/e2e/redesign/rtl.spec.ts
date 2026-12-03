@@ -64,6 +64,13 @@ test.describe('012: Waha screens are right to left and mirror to French', () => 
     const ids = await page.locator('[data-search-kind="students"] .row-secondary').allInnerTexts();
     for (const id of ids) expect(id.startsWith('⁦') || /^[A-Za-z0-9]/.test(id.trim()), id).toBe(true);
     await page.context().close();
+    // A register row's start–end does not flip to end–start.
+    const teacher = await as(browser, url, AMINA);
+    await teacher.goto('/s/sidr/teacher/');
+    for (const line of await teacher.locator('.row-secondary').allInnerTexts()) {
+      if (/\d–\d/.test(line)) expect(line, line).toMatch(/⁦[^⁩]*\d–\d[^⁩]*⁩/);
+    }
+    await teacher.context().close();
   });
 
   test('French mirrors the layout to left to right', async ({ browser, baseURL }, info) => {

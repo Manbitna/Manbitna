@@ -471,11 +471,7 @@ fn fill_teacher_registers(
                     secondary: format!(
                         "{} · {}{}",
                         fmt.date(item.session.session_date),
-                        fmt.digits(&format!(
-                            "{}–{}",
-                            item.session.start_time.format("%H:%M"),
-                            item.session.end_time.format("%H:%M")
-                        )),
+                        time_range(&fmt, item.session.start_time, item.session.end_time),
                         badge
                     ),
                     chip_kind: register_chip(item.status),
@@ -485,6 +481,11 @@ fn fill_teacher_registers(
             section.has_content = !section.register_links.is_empty();
         }
     }
+}
+
+/// Start–end inside U+2066/U+2069 so Arabic text does not flip it to end–start (FR-037).
+fn time_range(fmt: &SchoolFormat, start: NaiveTime, end: NaiveTime) -> String {
+    format!("\u{2066}{}\u{2069}", fmt.digits(&format!("{}–{}", start.format("%H:%M"), end.format("%H:%M"))))
 }
 
 fn register_chip(status: RegisterState) -> &'static str {
@@ -544,7 +545,7 @@ async fn outstanding_home(
             secondary: format!(
                 "{} · {}",
                 fmt.date(date),
-                fmt.digits(&format!("{}–{}", start.format("%H:%M"), end.format("%H:%M")))
+                time_range(&fmt, start, end)
             ),
             chip_kind: register_chip(status),
             chip_label: tr.t(status.message_key()),
