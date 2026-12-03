@@ -19,7 +19,7 @@ class SchoolLookTest {
     )
 
     @Test
-    fun sidrReadexPro() {
+    fun sidrWaha() {
         paparazzi.snapshot {
             MbTheme(
                 paletteId = "sidr",
@@ -35,7 +35,7 @@ class SchoolLookTest {
     }
 
     @Test
-    fun nourRubik() {
+    fun nourWaha() {
         paparazzi.snapshot {
             MbTheme(
                 paletteId = "nour",

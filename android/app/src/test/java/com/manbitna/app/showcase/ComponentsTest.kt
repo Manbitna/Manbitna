@@ -12,7 +12,7 @@ import org.junit.Test
 
 /**
  * US2 Paparazzi visual regression suite across all component groups (009 T043, D6).
- * Covers {readex_pro, rubik} × {light, dark} × {sidr, layl, khuzama}.
+ * Covers the Waha style × {light, dark} × {sidr, layl, khuzama}; names are `<palette>_<style>_<mode>` (012 T051).
  */
 class ComponentsTest {
 
@@ -30,11 +30,11 @@ class ComponentsTest {
         val appearance: MbAppearance,
     )
 
-    // Covers both typefaces, both modes, and all three boundary palettes (sidr, layl, khuzama).
+    // Both modes and the three boundary palettes (sidr, layl, khuzama); Daftar joins in M3.
     private val combos = listOf(
-        MatrixCombo("sidr_readex_light", "sidr", MbStyle.Waha, MbAppearance.Light),
-        MatrixCombo("layl_rubik_dark", "layl", MbStyle.Waha, MbAppearance.Dark),
-        MatrixCombo("khuzama_rubik_light", "khuzama", MbStyle.Waha, MbAppearance.Light),
+        MatrixCombo("sidr_waha_light", "sidr", MbStyle.Waha, MbAppearance.Light),
+        MatrixCombo("layl_waha_dark", "layl", MbStyle.Waha, MbAppearance.Dark),
+        MatrixCombo("khuzama_waha_light", "khuzama", MbStyle.Waha, MbAppearance.Light),
     )
 
     private fun snapshotGroup(group: String, content: @Composable () -> Unit) {
