@@ -64,8 +64,7 @@ the register as a focused task with live progress; the office lists as one data 
 sectioned forms with a form of address on people and staff (migration `0057`); palette previews in
 settings; the compact demo strip; and demo data that fills every home block (`D004`). The Android
 app (M2) is built in its own session, and Daftar (M3) comes after both are merged. Pending: the
-founder's showing record (SC-008), the people list on `content::table` (T040, waiting on a choice
-between the same page and a person page), and the tokens parity of the new blocks (T067).
+founder's showing record (SC-008) and the tokens parity of the new blocks (T067).
 
 **Founding-school pilot** = 001–007, built on the 009 design system (its foundations and core components come first). **Ready for school two** = 008 plus the second-school checks
 in every feature's success criteria.

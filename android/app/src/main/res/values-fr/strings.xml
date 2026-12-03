@@ -207,6 +207,7 @@
     <string name="admin_nav_audit">Journal d\'audit</string>
     <string name="admin_nav_support">Accès du support</string>
     <string name="people_title">Personnes</string>
+    <string name="people_list_label">Liste des personnes</string>
     <string name="people_search_label">Recherche par nom</string>
     <string name="people_empty">Aucune personne ne correspond.</string>
     <string name="people_col_name">Nom</string>

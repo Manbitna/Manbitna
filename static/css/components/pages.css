@@ -115,6 +115,21 @@
   border-block-end: var(--mb-hair) solid var(--mb-line);
 }
 
+/* The people page (012 T040): one card per person under the table; the table's names jump to them. */
+.people-cards {
+  display: grid;
+  gap: var(--mb-space-3);
+}
+
+.people-cards > .person {
+  scroll-margin-block-start: var(--mb-space-6);
+}
+
+.people-cards > .person:target {
+  outline: var(--mb-focus-width) solid var(--mb-main);
+  outline-offset: 2px;
+}
+
 .person-head,
 .person-membership {
   display: flex;

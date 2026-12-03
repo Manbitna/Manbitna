@@ -69,7 +69,7 @@ test('a student sees only their own space', async ({ browser, baseURL }, info) =
     const office = await staff.newPage();
     // The person picker lists students on request (the people list defaults to staff).
     await office.goto('/s/sidr/director/admin/people?show=students&q=' + encodeURIComponent('عمر الشريف'));
-    const row = office.locator('li.person', { hasText: 'عمر الشريف' });
+    const row = office.locator('section.person', { hasText: 'عمر الشريف' });
     await expect(row).toHaveCount(1);
     if (await row.locator('.person-membership', { hasText: 'الطالب' }).count()) {
       return null; // an earlier run on this database already invited him

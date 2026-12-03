@@ -1,17 +1,20 @@
-{# The people of the school (feature 001 T044): the rows of the list, also served alone as the htmx
-   fragment of the search box. Variables: `people` (Vec<PersonView>), `empty_text`. Every word is
-   a field of the view; emails and Latin names are left-to-right isolates (FR-024). Components #24
-   status chip, #35 dialog. #}
+{# The people of the school (feature 001 T044, 012 T040): the data table (#31) to scan, each name a
+   link to that person's card below it, where the forms and dialogs live (a table renders each row
+   twice, so they cannot sit in it). Also served alone as the htmx fragment of the search box.
+   Variables: `people` (Vec<PersonView>), `list_label`, `columns`, `table`, `empty_text`. Emails and
+   Latin names are left-to-right isolates (FR-024). Components #24 status chip, #35 dialog. #}
 {% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
 {% import "components/actions.html" as actions %}
 {% if people.is_empty() %}
-<li class="people-empty t-body">{{ empty_text }}</li>
-{% endif %}
+<p class="people-empty t-body">{{ empty_text }}</p>
+{% else %}
+{{ content::table(list_label, columns, table, "", true) }}
+<div class="people-cards">
 {% for p in people %}
-<li class="person" data-person="{{ p.id }}">
+<section class="card person" id="person-{{ p.id }}" data-person="{{ p.id }}" aria-labelledby="person-{{ p.id }}-h">
   <div class="person-head stack">
-    <span class="t-body-strong">{{ p.name }}</span>
+    <h3 class="t-heading" id="person-{{ p.id }}-h">{{ p.name }}</h3>
     {% if !p.latin.is_empty() %}<bdi class="ltr t-small">{{ p.latin }}</bdi>{% endif %}
     {% if !p.email.is_empty() %}<bdi class="ltr t-small person-email">{{ p.email }}</bdi>{% endif %}
   </div>
@@ -60,5 +63,7 @@
     </li>
     {% endfor %}
   </ul>
-</li>
+</section>
 {% endfor %}
+</div>
+{% endif %}

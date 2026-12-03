@@ -3747,6 +3747,17 @@ body:has(.bottom-bar) .toast-region {
   padding-block: var(--mb-space-4);
   border-block-end: var(--mb-hair) solid var(--mb-line);
 }
+.people-cards {
+  display: grid;
+  gap: var(--mb-space-3);
+}
+.people-cards > .person {
+  scroll-margin-block-start: var(--mb-space-6);
+}
+.people-cards > .person:target {
+  outline: var(--mb-focus-width) solid var(--mb-main);
+  outline-offset: 2px;
+}
 .person-head,
 .person-membership {
   display: flex;

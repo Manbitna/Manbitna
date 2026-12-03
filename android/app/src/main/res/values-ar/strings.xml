@@ -219,6 +219,7 @@
     <string name="admin_nav_audit">سجلّ التدقيق</string>
     <string name="admin_nav_support">وصول الدعم</string>
     <string name="people_title">الأشخاص</string>
+    <string name="people_list_label">قائمة الأشخاص</string>
     <string name="people_search_label">بحث بالاسم</string>
     <string name="people_empty">لا يوجد أشخاص مطابقون.</string>
     <string name="people_col_name">الاسم</string>

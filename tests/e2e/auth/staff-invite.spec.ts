@@ -110,7 +110,7 @@ test('a revoked invitation link returns 410', async ({ page, browser, baseURL, r
   const name = `زائرة ${stamp}`;
   const link = await invite(page, request, name, `visitor.${stamp}@example.test`);
 
-  const row = page.locator('li.person', { hasText: name });
+  const row = page.locator('section.person', { hasText: name });
   await row.getByRole('button', { name: 'إبطال الدعوة' }).click();
   const dialog = row.locator('dialog');
   await dialog.locator('textarea[name="reason"]').fill('أُرسلت بالخطأ');

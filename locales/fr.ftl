@@ -275,6 +275,7 @@ admin-nav-support = Accès du support
 ## Administration: people
 
 people-title = Personnes
+people-list-label = Liste des personnes
 people-search-label = Recherche par nom
 people-empty = Aucune personne ne correspond.
 people-col-name = Nom

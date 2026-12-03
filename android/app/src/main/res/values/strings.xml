@@ -207,6 +207,7 @@
     <string name="admin_nav_audit">Audit trail</string>
     <string name="admin_nav_support">Support access</string>
     <string name="people_title">People</string>
+    <string name="people_list_label">People list</string>
     <string name="people_search_label">Search by name</string>
     <string name="people_empty">No matching people.</string>
     <string name="people_col_name">Name</string>

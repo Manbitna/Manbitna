@@ -27,9 +27,9 @@
     <input type="hidden" name="show" value="{{ show }}">
     {{ inputs::search("q", search_label, "#people-list", people_action, q, clear_label) }}
   </form>
-  <ul class="people" id="people-list">
+  <div class="stack" id="people-list">
     {% include "admin/_people_rows.html" %}
-  </ul>
+  </div>
   {% if let Some(href) = next_href %}<a class="btn" data-variant="secondary" href="{{ href }}">{{ next_label }}</a>{% endif %}
 </section>
 

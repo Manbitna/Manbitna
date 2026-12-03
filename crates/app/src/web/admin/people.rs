@@ -37,7 +37,7 @@ use crate::people::{
     validate_person,
 };
 use crate::services::Services;
-use crate::ui::HeaderAction;
+use crate::ui::{Cell, Column, HeaderAction, TableRow};
 use crate::ui_forms::{Choice, DateCfg};
 use crate::web::{no_store, render, see_other};
 
@@ -215,6 +215,9 @@ struct PeoplePage {
     show: String,
     filters: Vec<FilterLink>,
     people: Vec<PersonView>,
+    list_label: String,
+    columns: Vec<Column>,
+    table: Vec<TableRow>,
     empty_text: String,
     next_href: Option<String>,
     next_label: String,
@@ -242,7 +245,29 @@ struct PeoplePage {
 #[template(path = "admin/_people_rows.html")]
 struct PeopleRows {
     people: Vec<PersonView>,
+    list_label: String,
+    columns: Vec<Column>,
+    table: Vec<TableRow>,
     empty_text: String,
+}
+
+/// The people as the data table (009 #31, 012 FR-031) for scanning; each name links to that person's
+/// block of forms below the table, which a table row cannot hold (it renders twice, table and list).
+fn people_table(tr: Translator, people: &[PersonView]) -> (Vec<Column>, Vec<TableRow>) {
+    let column = |key: &str| Column { label: tr.t(key), ..Column::default() };
+    let columns = ["people-col-name", "ui-col-email", "people-col-roles"].map(column).to_vec();
+    let rows = people
+        .iter()
+        .map(|p| {
+            let roles = p.memberships.iter().map(|m| format!("{} · {}", m.role, m.status)).collect::<Vec<_>>().join("، ");
+            TableRow {
+                cells: vec![Cell::link_sub(p.name.clone(), p.latin.clone(), format!("#person-{}", p.id)), Cell::ltr_text(p.email.clone()), Cell::plain(roles)],
+                testid: "person-row".into(),
+                ..TableRow::default()
+            }
+        })
+        .collect();
+    (columns, rows)
 }
 
 /// What a request brings to the page besides the data: the search, the notice or problem to show,
@@ -503,6 +528,7 @@ async fn build(
         .map_err(|e| auth.internal(e))?;
 
     let people: Vec<PersonView> = entries.iter().map(|p| person_view(actor, tr, p)).collect();
+    let (columns, table) = people_table(tr, &people);
     // The invitation form's picker: the people matching its own search (name, with or without
     // diacritics, Latin name or email), staff first by default. The person already chosen stays in
     // the list when a refused form is shown again.
@@ -608,6 +634,9 @@ async fn build(
         filters,
         empty_text: tr.t("people-empty"),
         people,
+        list_label: tr.t("people-list-label"),
+        columns,
+        table,
         next_href,
         next_label: tr.t("action-continue"),
         person_form_title: tr.t("person-form-title"),
@@ -663,7 +692,7 @@ async fn page_response(
     let (page, _) = build(req, auth, state, fragment).await?;
     let headers = HeaderMap::new();
     let response = if fragment {
-        render(status, &PeopleRows { people: page.people, empty_text: page.empty_text }, &headers)?
+        render(status, &PeopleRows { people: page.people, list_label: page.list_label, columns: page.columns, table: page.table, empty_text: page.empty_text }, &headers)?
     } else {
         render(status, &page, &headers)?
     };
