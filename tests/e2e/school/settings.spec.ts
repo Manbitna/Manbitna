@@ -251,7 +251,7 @@ test('calendar settings change digits, months and the weekend on the page and th
         page,
         'section=main&name_ar=%D9%85%D8%AF%D8%B1%D8%B3%D8%A9+%D8%A7%D9%84%D9%86%D9%88%D8%B1&timezone=Europe%2FParis&currency=EUR&phone_region=FR' +
           '&weekend_days=6&weekend_days=7&digit_system=arab&month_names=mashreq&calendar_display=gregorian&default_language=ar' +
-          '&enabled_languages=ar&enabled_languages=fr&attendance_mode=daily',
+          '&enabled_languages=ar&enabled_languages=fr&attendance_mode=per_session',
       );
     }
   });
@@ -327,7 +327,7 @@ test('V7: a 60-character school name beside a logo stays legible in the header a
       }
       await post(page, 'section=main&name_ar=%D9%85%D8%AF%D8%B1%D8%B3%D8%A9+%D8%A7%D9%84%D9%86%D9%88%D8%B1' +
         '&timezone=Europe%2FParis&currency=EUR&phone_region=FR&weekend_days=6&weekend_days=7&digit_system=arab' +
-        '&month_names=mashreq&calendar_display=gregorian&default_language=ar&enabled_languages=ar&enabled_languages=fr&attendance_mode=daily');
+        '&month_names=mashreq&calendar_display=gregorian&default_language=ar&enabled_languages=ar&enabled_languages=fr&attendance_mode=per_session');
     }
   });
 });

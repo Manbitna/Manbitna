@@ -26,3 +26,8 @@ Toolchain: rustup `1.98.1-aarch64-apple-darwin`; PostgreSQL 17 in Docker.
 
 Not measured here: Worker CPU on staging (native runs cannot certify the 10 ms limit), the SC-006
 hallway test, Arabic copy review by a school user.
+- Playwright, integrated branch: product `desktop` 360 passed / 4 skipped, `phone` 361 passed /
+  4 skipped; demo `demo` 33 passed, `demo-phone` 32 passed / 1 skipped (desktop-only rail test).
+  Fixes were in specs only: selectors for forms now in sheets (FR-016, FR-017), registers chosen
+  among started sessions (the run fell on a Friday, a rest day), and a settings test that restored
+  the wrong attendance mode.

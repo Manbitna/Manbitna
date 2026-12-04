@@ -40,12 +40,12 @@ test('V8 to V12 the director drafts a week, is refused a clash, assigns a teache
     withLock(port, 'groups', async () => {
       // A group of this run, so that assigning a teacher touches nothing seeded.
       await page.goto(GROUPS);
-      const details = page.locator('[data-testid=group-create] details');
-      if ((await details.getAttribute('open')) === null) await details.locator('summary').click();
+      // 013 FR-016/FR-017: create from the header action's sheet, not an inline disclosure.
+      await page.locator('.band-actions a[href="#new-group"]').click();
       await page.locator('#create_programme_id').selectOption(FULL_TIME);
       await page.locator('#create_term_id').selectOption(TERM_1);
       await page.locator('#create_label').fill(`جدول ${stamp}`);
-      await page.locator('[data-testid=group-create] form').getByRole('button', { name: 'إضافة' }).click();
+      await page.getByTestId('group-create').getByRole('button', { name: 'إضافة' }).click();
       const group = /\/office\/groups\/([0-9a-f-]{36})/.exec(page.url())![1];
 
       let editor = '';

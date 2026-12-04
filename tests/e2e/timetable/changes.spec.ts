@@ -112,8 +112,8 @@ test('V2 a drafted holiday is published on its own and leaves no session on its 
       // --- the draft, from the calendar page; the form asks for the last covered day
       await page.goto(`${CALENDAR}?tab=exceptions`);
       const form = page.locator('form[action$="/calendar/exceptions"]');
-      const details = form.locator('xpath=ancestor::details[1]');
-      if ((await details.count()) && (await details.first().getAttribute('open')) === null) await details.first().locator('summary').click();
+      // 013 FR-016/FR-017: the calendar add form opens from its labelled header action.
+      await page.locator('.band-actions a[href="#new-exception"]').click();
       await form.locator('[id$="_label"]').first().fill(holiday);
       await form.locator('[id$="_starts_on"]').first().fill(sunday);
       await form.locator('[id$="_ends_on"]').first().fill(monday);

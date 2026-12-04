@@ -6,6 +6,10 @@ import { portOf, withLock } from '../locks';
 
 needsDatabase(test.skip);
 
+// Like the editor suite, these tests may wait while another spec holds the shared timetable lock.
+test.setTimeout(120_000);
+test.use({ actionTimeout: 15_000, navigationTimeout: 20_000 });
+
 test('013 dense concurrent slots remain readable and selectable through native disclosure', async ({ browser, baseURL, page }) => {
   await page.context().addCookies(await sessionCookies(browser, baseURL!, DIRECTOR));
   await withLock(portOf(baseURL), 'timetable', async () => {

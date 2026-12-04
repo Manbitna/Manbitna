@@ -188,9 +188,9 @@ state, counts, submitter and corrections clearly.
 
 ## Phase 9: Polish & cross-cutting
 
-- [ ] T059 Regenerate `static/css/components.css` with the tokens tool; run `cargo run -q -p tokens -- verify` and `budget`, `npx --yes stylelint@18.1.0 "static/css/**/*.css"`
-- [ ] T060 Run `tests/e2e/students/no-hardcoded-strings.spec.ts`, the Fluent completeness lint and `tests/e2e/redesign/rtl.spec.ts`, `tests/e2e/design/{a11y,csp,text-scale}.spec.ts`, `tests/e2e/budget.spec.ts`, `tests/e2e/students/js-budget.spec.ts`; fix regressions
-- [ ] T061 Full suites per quickstart (Rust, access normal and demo, demo crate tests, Playwright product and demo); record results and pre-existing failures in `specs/013-ui-ergonomics/checklists/validation.md`
+- [X] T059 Regenerate `static/css/components.css` with the tokens tool; run `cargo run -q -p tokens -- verify` and `budget`, `npx --yes stylelint@18.1.0 "static/css/**/*.css"`
+- [X] T060 Run `tests/e2e/students/no-hardcoded-strings.spec.ts`, the Fluent completeness lint and `tests/e2e/redesign/rtl.spec.ts`, `tests/e2e/design/{a11y,csp,text-scale}.spec.ts`, `tests/e2e/budget.spec.ts`, `tests/e2e/students/js-budget.spec.ts`; fix regressions
+- [X] T061 Full suites per quickstart (Rust, access normal and demo, demo crate tests, Playwright product and demo); record results and pre-existing failures in `specs/013-ui-ergonomics/checklists/validation.md`
 - [X] T062 Walk quickstart steps 1–7 in the demo against `design/mockups/013-ui-ergonomics/`; capture after-screenshots next to `today/` as `design/mockups/013-ui-ergonomics/after/*.png`
 - [X] T063 Update `specs/README.md` 013 status paragraph and record the Android parity milestone (FR-043: week tables, records, actions and people in Compose) as an explicit pending milestone
 
