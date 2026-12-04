@@ -28,6 +28,14 @@ publish = false
 # Notes from 001 research R1: the Worker is built for `wasm32-unknown-unknown`
 # (`rustup target add wasm32-unknown-unknown`); `crates/design` has no dependencies so that it
 # builds for that target unchanged.
+# Dev and test builds: line tables only (file:line in backtraces) and no incremental caches keep each
+# worktree's target directory about 40% smaller. CI already sets the same through CARGO_PROFILE_DEV_DEBUG
+# and CARGO_INCREMENTAL. For a faster edit loop set CARGO_INCREMENTAL=1; for a debugger session set
+# CARGO_PROFILE_DEV_DEBUG=full.
+[profile.dev]
+debug = "line-tables-only"
+incremental = false
+
 [profile.release]
 opt-level = "z"
 lto = true

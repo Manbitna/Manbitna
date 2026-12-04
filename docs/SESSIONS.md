@@ -15,7 +15,7 @@ through Spec Kit (`/speckit-plan`, `/speckit-tasks`, `/speckit-analyze`, `/speck
   Taken so far: up to `0056`; `0057`–`0059` and `migrations/demo/D004` belong to 012 (`D001`–`D003`
   are taken).
 - Within a session: at most 2 sub-agents at a time, each in its own git worktree with its own target
-  directory and `MANBITNA_PORT`. Use `CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=4`. Never run `cargo fmt --all`.
+  directory and `MANBITNA_PORT`. Use `CARGO_BUILD_JOBS=4`. Never run `cargo fmt --all`.
 
 ## A database for tests
 
