@@ -33,7 +33,17 @@
 .people-editor .people-edit-form {
   display: flex;
   flex-direction: column;
+  block-size: 100%;
   max-block-size: 90dvh;
+}
+
+.sheet.people-editor {
+  block-size: min(90dvh, 740px);
+  overflow: hidden;
+}
+
+.people-editor #person-edit-body {
+  block-size: 100%;
 }
 
 .people-editor .sheet-head,

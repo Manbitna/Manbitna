@@ -108,19 +108,19 @@ state, counts, submitter and corrections clearly.
 
 ### Tests for US3
 
-- [ ] T032 [P] [US3] [C] Extend `crates/app/tests/groups_us3.rs` and `crates/app/tests/us1.rs`: header action rendered only with the POST's permission (add pupil = `ManageEnrolments`, invite = `ManageInvitations`); refused submit and picker search re-render the sheet `open` with values; invite has no grant preselected (FR-018, FR-020, FR-022)
-- [ ] T033 [P] [US3] [C] Extend `tests/e2e/timetable/groups.spec.ts`, `tests/e2e/admin/people-picker.spec.ts`, `tests/e2e/admin/grants.spec.ts`, `tests/e2e/admin/support.spec.ts`, `tests/e2e/timetable/calendar.spec.ts`: action visible without scrolling at 1280×800 and 390×844 with 40 rows, at the band's end edge in RTL and LTR, sheet opens, Escape returns focus, no-JS `:target` round trip, errors keep values and focus (SC-004, SC-005)
+- [X] T032 [P] [US3] [C] Extend `crates/app/tests/groups_us3.rs` and `crates/app/tests/us1.rs`: header action rendered only with the POST's permission (add pupil = `ManageEnrolments`, invite = `ManageInvitations`); refused submit and picker search re-render the sheet `open` with values; invite has no grant preselected (FR-018, FR-020, FR-022)
+- [X] T033 [P] [US3] [C] Extend `tests/e2e/timetable/groups.spec.ts`, `tests/e2e/admin/people-picker.spec.ts`, `tests/e2e/admin/grants.spec.ts`, `tests/e2e/admin/support.spec.ts`, `tests/e2e/timetable/calendar.spec.ts`: action visible without scrolling at 1280×800 and 390×844 with 40 rows, at the band's end edge in RTL and LTR, sheet opens, Escape returns focus, no-JS `:target` round trip, errors keep values and focus (SC-004, SC-005)
 
 ### Implementation for US3
 
-- [ ] T034 [US3] [C] Group detail: move "إضافة طالب" into a sheet in `crates/app/templates/office/group.html`, header action rendered only with the add POST's permission (`ManageEnrolments`; same rule for every header action in T036–T040, FR-020), `open` on refusal/search in `crates/app/src/web/office/groups.rs` (`detail`, `build_group`, `add`)
-- [ ] T035 [US3] [C] Group roster row actions: replace the inline end-membership disclosure in `crates/app/templates/office/groups/_roster.html` with per-row sheets (transfer, end membership) (FR-021)
-- [ ] T036 [US3] [C] People: "إضافة شخص" and "دعوة" as header actions opening sheets in `crates/app/templates/admin/people.html`; `open` on refusal in `crates/app/src/web/admin/people.rs` (`add_person`, `add_invitation`, `page_response`); invite grants unchecked by default (FR-022)
-- [ ] T037 [P] [US3] [C] Groups index create sheet: `crates/app/templates/office/groups.html`, `crates/app/src/web/office/groups.rs` (`list`, `create`)
-- [ ] T038 [P] [US3] [C] Calendar sheets (room, programme, year, exception): `crates/app/templates/office/calendar.html`, `office/calendar/{_rooms,_programmes,_years,_exceptions}.html`, `crates/app/src/web/office/calendar.rs` (`show`, `respond`)
-- [ ] T039 [P] [US3] [C] Admin sheets: `crates/app/templates/admin/{campuses,grants,support}.html` and `crates/app/src/web/admin/{campuses,grants,support}.rs`
-- [ ] T040 [P] [US3] [C] Labelled header entries for pages that keep their own creation page: `crates/app/templates/students/index.html`, `students/_tab_guardians.html`, `office/staff.html`, `inbox/list.html`
-- [ ] T041 [US3] [C] Add `## 013 actions` keys to `locales/{ar,fr,en}.ftl`
+- [X] T034 [US3] [C] Group detail: move "إضافة طالب" into a sheet in `crates/app/templates/office/group.html`, header action rendered only with the add POST's permission (`ManageEnrolments`; same rule for every header action in T036–T040, FR-020), `open` on refusal/search in `crates/app/src/web/office/groups.rs` (`detail`, `build_group`, `add`)
+- [X] T035 [US3] [C] Group roster row actions: replace the inline end-membership disclosure in `crates/app/templates/office/groups/_roster.html` with per-row sheets (transfer, end membership) (FR-021)
+- [X] T036 [US3] [C] People: "إضافة شخص" and "دعوة" as header actions opening sheets in `crates/app/templates/admin/people.html`; `open` on refusal in `crates/app/src/web/admin/people.rs` (`add_person`, `add_invitation`, `page_response`); invite grants unchecked by default (FR-022)
+- [X] T037 [P] [US3] [C] Groups index create sheet: `crates/app/templates/office/groups.html`, `crates/app/src/web/office/groups.rs` (`list`, `create`)
+- [X] T038 [P] [US3] [C] Calendar sheets (room, programme, year, exception): `crates/app/templates/office/calendar.html`, `office/calendar/{_rooms,_programmes,_years,_exceptions}.html`, `crates/app/src/web/office/calendar.rs` (`show`, `respond`)
+- [X] T039 [P] [US3] [C] Admin sheets: `crates/app/templates/admin/{campuses,grants,support}.html` and `crates/app/src/web/admin/{campuses,grants,support}.rs`
+- [X] T040 [P] [US3] [C] Labelled header entries for pages that keep their own creation page: `crates/app/templates/students/index.html`, `students/_tab_guardians.html`, `office/staff.html`, `inbox/list.html`
+- [X] T041 [US3] [C] Add `## 013 actions` keys to `locales/{ar,fr,en}.ftl`
 
 **Checkpoint**: US3 complete; quickstart step 6 passes.
 
@@ -134,17 +134,17 @@ state, counts, submitter and corrections clearly.
 
 ### Tests for US4
 
-- [ ] T042 [P] [US4] [C] Extend `crates/app/tests/us1.rs` / `us4_us5.rs`: combined save writes both or neither; audits kept; no invitation sent and no account created; account-holder note shown; hidden guardian email neither shown nor counted; return context allowlist (FR-034–FR-036)
-- [ ] T043 [P] [US4] [C] Extend `tests/access/tests/students_people_email.rs`, `form_of_address.rs`, `budget.rs`: facet counts per viewer, account-link flag without exposing account IDs, multi-role person listed once, constant query count for 30 rows (FR-031–FR-033)
-- [ ] T044 [P] [US4] [C] New `tests/e2e/admin/people-edit.spec.ts`; update card selectors in `tests/e2e/admin/people-picker.spec.ts`, `tests/e2e/auth/staff-invite.spec.ts`, `tests/e2e/admin/revocation.spec.ts`: filters, edit dialog with and without JS, 422 keeps values and focus, list context kept, 390/1440 RTL and French LTR, axe
+- [X] T042 [P] [US4] [C] Extend `crates/app/tests/us1.rs` / `us4_us5.rs`: combined save writes both or neither; audits kept; no invitation sent and no account created; account-holder note shown; hidden guardian email neither shown nor counted; return context allowlist (FR-034–FR-036)
+- [X] T043 [P] [US4] [C] Extend `tests/access/tests/students_people_email.rs`, `form_of_address.rs`, `budget.rs`: facet counts per viewer, account-link flag without exposing account IDs, multi-role person listed once, constant query count for 30 rows (FR-031–FR-033)
+- [X] T044 [P] [US4] [C] New `tests/e2e/admin/people-edit.spec.ts`; update card selectors in `tests/e2e/admin/people-picker.spec.ts`, `tests/e2e/auth/staff-invite.spec.ts`, `tests/e2e/admin/revocation.spec.ts`: filters, edit dialog with and without JS, 422 keeps values and focus, list context kept, 390/1440 RTL and French LTR, axe
 
 ### Implementation for US4
 
-- [ ] T045 [US4] [C] Extend `crates/db/src/persons.rs` (`PeopleQuery`, `PersonEntry`, `list_people`, `with_memberships`): facet counts CTE over the unpaged search, account-linked flag and latest invitation state in the existing bulk read, `filter` parameter (data-model.md "Reads added", People facets and flags; PersonRow.access, PersonRow.email)
-- [ ] T046 [US4] [C] Add `update_contact` in `crates/app/src/people.rs`: validate both fields, `ManagePeople`, guardian contact visibility, one transaction, existing audit events (data-model.md "Combined person update")
-- [ ] T047 [US4] [C] Routes in `crates/app/src/web/admin/people.rs`: GET `/admin/people/{person_id}/edit` (full page; `HX-Request` → form only), POST `/admin/people/{person_id}` (422 with values; 303/`HX-Redirect` with allowlisted context), directory rows and facets (contracts/ui-screens.md "People"; data-model.md PersonEdit.has_account, PersonRow.access)
-- [ ] T048 [US4] [C] Templates: one directory table in `crates/app/templates/admin/_people_rows.html` (drop the per-person cards), filters and shared edit `<dialog>` in `crates/app/templates/admin/people.html`, new `crates/app/templates/admin/_person_edit.html` used by page and fragment; styles in `static/css/components/pages.css` (remove `.people-cards`, `.person-title-form`); dialog opened after swap in `static/js/ui.js`
-- [ ] T049 [US4] [C] Add `## 013 people` keys (access states, facets, sign-in note, saved confirmation) to `locales/{ar,fr,en}.ftl`
+- [X] T045 [US4] [C] Extend `crates/db/src/persons.rs` (`PeopleQuery`, `PersonEntry`, `list_people`, `with_memberships`): facet counts CTE over the unpaged search, account-linked flag and latest invitation state in the existing bulk read, `filter` parameter (data-model.md "Reads added", People facets and flags; PersonRow.access, PersonRow.email)
+- [X] T046 [US4] [C] Add `update_contact` in `crates/app/src/people.rs`: validate both fields, `ManagePeople`, guardian contact visibility, one transaction, existing audit events (data-model.md "Combined person update")
+- [X] T047 [US4] [C] Routes in `crates/app/src/web/admin/people.rs`: GET `/admin/people/{person_id}/edit` (full page; `HX-Request` → form only), POST `/admin/people/{person_id}` (422 with values; 303/`HX-Redirect` with allowlisted context), directory rows and facets (contracts/ui-screens.md "People"; data-model.md PersonEdit.has_account, PersonRow.access)
+- [X] T048 [US4] [C] Templates: one directory table in `crates/app/templates/admin/_people_rows.html` (drop the per-person cards), filters and shared edit `<dialog>` in `crates/app/templates/admin/people.html`, new `crates/app/templates/admin/_person_edit.html` used by page and fragment; styles in `static/css/components/pages.css` (remove `.people-cards`, `.person-title-form`); dialog opened after swap in `static/js/ui.js`
+- [X] T049 [US4] [C] Add `## 013 people` keys (access states, facets, sign-in note, saved confirmation) to `locales/{ar,fr,en}.ftl`
 
 **Checkpoint**: US4 complete; quickstart step 7 passes.
 
