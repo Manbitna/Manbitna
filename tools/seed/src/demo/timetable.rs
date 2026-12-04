@@ -29,7 +29,7 @@ const A2: (&str, &str) = ("14:45", "15:45");
 // sees today's registers from the first session on, as in the Waha reference.
 type GridRow = (usize, (&'static str, &'static str), &'static [i16], usize);
 
-const GRID: [GridRow; 8] = [
+const GRID: [GridRow; 9] = [
     (0, P1, &[7, 1, 2, 3, 4], 0),
     (1, P1, &[7, 1, 2, 3, 4], 1),
     (2, P2, &[7, 1, 2, 3, 4], 2),
@@ -38,6 +38,7 @@ const GRID: [GridRow; 8] = [
     (5, A1, &[7, 2, 4], 5),
     (6, A2, &[7, 2, 4], 5),
     (7, A1, &[1, 3], 4),
+    (5, P1, &[6], 5),
 ];
 
 pub fn build(r: &mut Rows, ids: &mut Ids) {

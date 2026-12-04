@@ -65,6 +65,11 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
     let half = rest.len().div_ceil(2);
     members[ARABIC_BEGINNERS].extend(rest[..half].iter().copied());
     members[ARABIC_BEGINNERS].extend(adult);
+    if let Some((_, children)) = &r.guardian_persona {
+        if let Some(child) = children.first() {
+            if !members[ARABIC_BEGINNERS].contains(child) { members[ARABIC_BEGINNERS].push(*child); }
+        }
+    }
     members[6].extend(rest[half..].iter().copied());
     // The Qur'an circle: every eighth child of the whole list, whatever the group.
     members[QURAN_CIRCLE].extend(kids.iter().step_by(8).map(|s| s.id));

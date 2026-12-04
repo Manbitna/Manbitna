@@ -204,7 +204,7 @@ fn utc(date: NaiveDate, local: &str, plus_minutes: i64) -> String {
 fn group_days(r: &Rows, sunday: NaiveDate) -> Vec<(usize, NaiveDate, &'static str, &'static str)> {
     let mut days = Vec::new();
     for (g, group) in r.groups.iter().enumerate() {
-        for weekday in [7_i16, 1, 2, 3, 4] {
+        for weekday in [7_i16, 1, 2, 3, 4, 5, 6] {
             if let Some(slot) = r.slots.iter().filter(|s| s.group == group.id && s.weekday == weekday).min_by_key(|s| s.start) {
                 days.push((g, sunday + Duration::days(i64::from(weekday % 7)), slot.start, slot.end));
             }

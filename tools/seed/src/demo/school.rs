@@ -32,7 +32,7 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
     // afternoon programmes choose their own, none on a weekend day.
     r.programmes = vec![
         Programme { id: ids.id(), name: "الأقسام الكاملة", days: None },
-        Programme { id: ids.id(), name: "العربية", days: Some(vec![7, 2, 4]) },
+        Programme { id: ids.id(), name: "العربية", days: Some(vec![7, 2, 4, 6]) },
         Programme { id: ids.id(), name: "حلقة القرآن", days: Some(vec![1, 3]) },
     ];
     r.rooms = vec![

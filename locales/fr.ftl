@@ -1740,6 +1740,55 @@ schedule-teacher-empty = Vous n'avez aucune séance cette semaine.
 schedule-family-title = Emploi du temps des cours
 schedule-family-empty = Aucune séance cette semaine.
 schedule-error-window = La période doit durer de un à 31 jours.
+## 013 week tables and timetables page
+
+wg-current-week = Semaine actuelle
+wg-choose-day = Choisir un jour
+wg-time-axis = Heure
+wg-today = Aujourd’hui
+wg-rest-day = Repos hebdomadaire
+wg-day-empty = Aucun cours
+wg-partial-closure = { $name } (programme { $programme })
+wg-cancelled = Annulé
+wg-room-changed = Salle modifiée
+wg-time-changed = Horaire modifié
+wg-cover = Remplacement
+wg-substitute = Enseignant modifié
+wg-session-details = Détails du cours
+wg-overflow = { $count } cours, voir les détails
+tt-in-force = Emploi du temps en vigueur
+tt-no-current = Aucun emploi du temps en vigueur.
+tt-preparing = En préparation
+tt-no-draft = Aucun brouillon en préparation.
+tt-periods = Périodes spéciales et dates à venir
+tt-no-periods = Aucune période spéciale ni emploi du temps à venir.
+tt-past = Emplois du temps précédents
+tt-history-log = Historique des publications
+tt-prepare = Préparer un emploi du temps
+tt-full = Voir l’emploi du temps complet
+tt-preview = Aperçu avant publication
+tt-source-current = Copie de l’emploi du temps en vigueur : { $name }
+tt-source-copy = Copie de : { $name }
+tt-source-unknown = Copie d’un emploi du temps précédent
+tt-source-blank = Emploi du temps vide
+tt-no-source = Aucun emploi du temps en vigueur, commencez avec un brouillon vide.
+tt-regular-draft = Un brouillon régulier existe. Continuez-le ou préparez une période spéciale.
+tt-continue-draft = Continuer le brouillon
+tt-scheduled = Planifié
+tt-stats = { $sessions } · { $groups }
+tt-weekly-count =
+    { $count ->
+        [one] { $count } cours hebdomadaire
+       *[other] { $count } cours hebdomadaires
+    }
+tt-group-count =
+    { $count ->
+        [one] { $count } groupe
+       *[other] { $count } groupes
+    }
+tt-since = En vigueur depuis le { $date }
+tt-reference-week = Aperçu des jours de cette semaine, pas de séances datées.
+
 ## Demo school (feature 010): the entrance, the demo bar and the demo's refusals
 
 demo-title = École de démonstration

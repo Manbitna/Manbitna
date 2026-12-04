@@ -1,44 +1,56 @@
-{# Week grid (`ui::week_grid`, feature 003 US4 T083): a column per teaching day in the school's week order,
-   rows by time, built from tokens (a feature-local composition, not a 009 component; the plan asks 009 to
-   promote it if it is reused). `g` is a `crate::ui::WeekGrid`.
-   - RTL: the first column is the school's first teaching day, at the reading start; every rule is logical.
-   - Times and rooms are bidi-isolated (`bdi.wg-time`); the school's digit style is the caller's.
-   - A block with `href` is a link to its form (and, on the editor, draggable by the island); without it, a plain
-     block (the read-only grid of tablets and of the teacher and family pages).
-   - A warning or a clash on a block is an icon and a word (`marks`), never colour alone.
-   - No inline style (CSP): a block's place is the `classes` that `WeekGrid::place` makes.
-   With `island` the wrapper carries what the island needs (`static/js/timetable-grid.js`): where a gesture posts
-   and the words it announces in the `aria-live` region. #}
 {% import "components/actions.html" as actions %}
+{% macro slot(g, s) %}
+{% if !s.href.is_empty() %}<a{% else %}<div{% endif %} class="wg-slot {{ s.classes }}"{% if !s.href.is_empty() %} href="{{ s.href }}"{% endif %} draggable="false" data-slot="{{ s.id }}" data-testid="session-row" data-revision="{{ s.revision }}" data-weekday="{{ s.weekday }}" data-start="{{ s.start }}" data-end="{{ s.end }}"{% if s.flagged %} data-flagged{% endif %}{% if s.cancelled %} data-cancelled{% endif %}{% if s.selected %} data-selected aria-current="true"{% endif %}>
+  <span class="wg-title">{{ s.title }}</span>
+  <bdi class="wg-time wg-range"><span>{{ s.range_start() }}</span>{% if !s.range_end().is_empty() %}<span>–</span><span>{{ s.range_end() }}</span>{% endif %}</bdi>
+  {% if !s.sub.is_empty() %}<bdi class="wg-sub">{{ s.sub }}</bdi>{% endif %}
+  {% for m in s.session_marks %}<span class="wg-mark">{% call actions::sym(m.icon(), "sm") %}{% endcall %}<span>{{ tr.t(m.key()) }}</span></span>{% endfor %}
+  {% for m in s.marks %}<span class="wg-mark">{% call actions::sym("clock", "sm") %}{% endcall %}<span>{{ m }}</span></span>{% endfor %}
+  {% for n in s.notes %}<span class="wg-note" data-testid="session-note"><bdi>{{ n }}</bdi></span>{% endfor %}
+  {% if g.island && !s.href.is_empty() %}<span class="wg-grip" aria-hidden="true"></span>{% endif %}
+{% if !s.href.is_empty() %}</a>{% else %}</div>{% endif %}
+{% endmacro %}
+
 {% macro week_grid(g) %}
+{% match g.week %}{% when Some with (w) %}
+<nav class="wg-week-nav" aria-label="{{ tr.t("schedule-week-nav") }}" data-testid="week-nav">
+  <a class="icon-btn" data-variant="secondary" href="{{ w.previous }}" data-testid="week-prev" aria-label="{{ tr.t("schedule-week-prev") }}">{% call actions::sym("arrow-left", "sm") %}{% endcall %}</a>
+  <bdi data-testid="week-label">{{ w.label }}</bdi>
+  <a class="icon-btn" data-variant="secondary" href="{{ w.next }}" data-testid="week-next" aria-label="{{ tr.t("schedule-week-next") }}">{% call actions::sym("arrow-right", "sm") %}{% endcall %}</a>
+  <a class="btn" data-variant="secondary" href="{{ w.current }}" data-testid="week-current">{{ tr.t("wg-current-week") }}</a>
+</nav>
+{% when None %}{% endmatch %}
+<nav class="wg-day-picker" aria-label="{{ tr.t("wg-choose-day") }}">
+{% for d in g.days %}<a class="wg-day-link{% if d.shade.is_some() %} wg-day--shaded{% endif %}" href="{{ d.href }}"{% if d.weekday == g.selected_day %} aria-current="true"{% endif %} data-weekday="{{ d.weekday }}">
+  <span>{{ d.name }}</span>{% if !d.date_day.is_empty() %}<bdi>{{ d.date_day }}</bdi>{% endif %}
+</a>{% endfor %}
+</nav>
 <div class="wg-wrap"{% if g.island %} data-island="timetable-grid" data-post="{{ g.post_base }}" data-moved="{{ g.moved_text }}" data-resized="{{ g.resized_text }}" data-digits="{{ g.digits }}"{% endif %}>
-  <div class="wg" role="group" aria-label="{{ g.label }}" data-days="{{ g.days.len() }}" data-from="{{ g.from_hour }}" data-hours="{{ g.hours }}">
-    <div class="wg-corner"></div>
-    {% for d in g.days %}<div class="wg-head t-small">{{ d.name }}</div>{% endfor %}
-    <div class="wg-axis" aria-hidden="true">{% for t in g.ticks %}<span class="wg-tick {{ t.classes }}"><bdi class="wg-time">{{ t.label }}</bdi></span>{% endfor %}</div>
-    {% for d in g.days %}
-    <div class="wg-col" role="group" aria-label="{{ d.name }}" data-weekday="{{ d.weekday }}">
-      {% for s in d.slots %}
-      {% if !s.href.is_empty() %}
-      <a class="wg-slot {{ s.classes }}" href="{{ s.href }}" draggable="false" data-slot="{{ s.id }}" data-revision="{{ s.revision }}" data-weekday="{{ s.weekday }}" data-start="{{ s.start }}" data-end="{{ s.end }}"{% if s.flagged %} data-flagged{% endif %}{% if s.selected %} data-selected aria-current="true"{% endif %}>
-        <span class="wg-title">{{ s.title }}</span>
-        {% if !s.sub.is_empty() %}<span class="wg-sub">{{ s.sub }}</span>{% endif %}
-        <bdi class="wg-time">{{ s.time }}</bdi>
-        {% for m in s.marks %}<span class="wg-mark">{% call actions::sym("clock", "sm") %}{% endcall %}<span>{{ m }}</span></span>{% endfor %}
-        {% if g.island %}<span class="wg-grip" aria-hidden="true"></span>{% endif %}
-      </a>
-      {% else %}
-      <div class="wg-slot {{ s.classes }}"{% if s.flagged %} data-flagged{% endif %}>
-        <span class="wg-title">{{ s.title }}</span>
-        {% if !s.sub.is_empty() %}<span class="wg-sub">{{ s.sub }}</span>{% endif %}
-        <bdi class="wg-time">{{ s.time }}</bdi>
-        {% for m in s.marks %}<span class="wg-mark">{% call actions::sym("clock", "sm") %}{% endcall %}<span>{{ m }}</span></span>{% endfor %}
-      </div>
-      {% endif %}
+  <table class="wg" aria-label="{{ g.label }}" data-days="{{ g.days.len() }}" data-from="{{ g.from_hour }}" data-hours="{{ g.hours }}">
+    <thead><tr>
+      <td class="wg-corner">{{ tr.t("wg-time-axis") }}</td>
+      {% for d in g.days %}<th scope="col" class="wg-head{% if d.shade.is_some() %} wg-day--shaded{% endif %}" data-weekday="{{ d.weekday }}"{% if d.weekday == g.selected_day %} data-active{% endif %}{% if d.is_today %} aria-current="date"{% endif %}>
+        <span>{{ d.name }}</span>{% if !d.date.is_empty() %}<bdi class="wg-date">{{ d.date }}</bdi>{% endif %}
+        {% if d.is_today %}<span class="wg-date">{{ tr.t("wg-today") }}</span>{% endif %}
+        {% if !d.reason.is_empty() %}<span class="wg-reason">{{ d.reason }}</span>{% endif %}
+      </th>{% endfor %}
+    </tr></thead>
+    <tbody><tr>
+      <th scope="row" class="wg-axis" aria-label="{{ tr.t("wg-time-axis") }}">{% for t in g.ticks %}<span class="wg-tick {{ t.classes }}"><bdi class="wg-time">{{ t.label }}</bdi></span>{% endfor %}</th>
+      {% for d in g.days %}
+      <td class="wg-col{% if d.shade.is_some() %} wg-day--shaded{% endif %}" data-weekday="{{ d.weekday }}" data-date="{{ d.date_iso }}"{% if d.weekday == g.selected_day %} data-active{% endif %}{% if d.is_today %} data-today{% endif %}>
+        {% if d.slots.is_empty() && d.overflow.is_empty() %}<p class="wg-empty">{{ tr.t("wg-day-empty") }}</p>{% endif %}
+        {% for s in d.slots %}{% call slot(g, s) %}{% endcall %}{% endfor %}
+        {% for o in d.overflow %}
+        <details class="wg-overflow {{ o.classes }}">
+          <summary>{{ o.label(tr) }}{% for s in o.slots %}{% for m in s.session_marks %}<span class="wg-mark">{% call actions::sym(m.icon(), "sm") %}{% endcall %}<span>{{ tr.t(m.key()) }}</span></span>{% endfor %}{% endfor %}</summary>
+          <div>{% for s in o.slots %}{% call slot(g, s) %}{% endcall %}{% endfor %}</div>
+        </details>
+        {% endfor %}
+      </td>
       {% endfor %}
-    </div>
-    {% endfor %}
-  </div>
+    </tr></tbody>
+  </table>
   {% if g.island %}<p class="wg-live" aria-live="polite" aria-atomic="true"></p>{% endif %}
 </div>
 {% endmacro %}

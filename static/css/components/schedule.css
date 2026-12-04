@@ -4,46 +4,139 @@
    No inline style is allowed (CSP), so a slot's place is made of classes: `wg-h8` (starts in hour 8),
    `wg-m3` (and 3 five-minute steps in), `wg-lh1` and `wg-lm3` (lasts one hour and three steps), on a grid whose
    `data-from` is its first hour, `data-hours` the hours it shows and `data-days` the columns it has. The classes
-   below are the whole vocabulary, generated once for hours 0 to 23, 0 to 11 steps and lengths up to 15 hours.
+   below are the whole vocabulary, generated once for hours 0 to 23, 0 to 11 steps and lengths up to 24 hours.
    A row is one five-minute step, which is also what the editor island snaps to. */
 
 .wg-wrap {
   margin-block: var(--mb-space-3);
+  padding-block-end: var(--mb-target);
 }
 
-/* The editor shows the grid only once the island is ready (a wide screen with JavaScript); until then, and
-   always on a phone, the day-by-day list below it is the editor. */
-.wg-wrap[data-island]:not([data-ready]) {
+.wg-lh16 { --wg-lh: 16; }
+.wg-lh17 { --wg-lh: 17; }
+.wg-lh18 { --wg-lh: 18; }
+.wg-lh19 { --wg-lh: 19; }
+.wg-lh20 { --wg-lh: 20; }
+.wg-lh21 { --wg-lh: 21; }
+.wg-lh22 { --wg-lh: 22; }
+.wg-lh23 { --wg-lh: 23; }
+.wg-lh24 { --wg-lh: 24; }
+
+.tt-index {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mb-space-6);
+}
+
+.tt-index-preview,
+.tt-index-current {
+  min-inline-size: 0;
+}
+
+.tt-index-current,
+.tt-index-draft {
+  padding: var(--mb-space-5);
+  background: var(--mb-surface);
+  border: var(--mb-hair) solid var(--mb-line-strong);
+  border-radius: var(--mb-radius-card);
+}
+
+.tt-index-current > h2 {
+  color: var(--mb-main-text);
+}
+
+.tt-index-preview .wg {
+  --wg-row: calc(var(--mb-body-size) / 3);
+}
+
+.tt-index-preview .wg-sub {
   display: none;
 }
 
-.wg-wrap[data-ready] ~ .tt-days {
+.tt-index-preview .wg-slot {
+  line-height: var(--mb-caption-line);
+}
+
+.tt-index-facts {
+  color: var(--mb-fg2);
+}
+
+.tt-index-empty {
+  padding: var(--mb-space-3) var(--mb-space-4);
+  border: var(--mb-hair) solid var(--mb-line-strong);
+  border-radius: var(--mb-radius-control);
+  color: var(--mb-fg2);
+}
+
+.tt-periods {
+  list-style: none;
+  padding-inline-start: var(--mb-space-4);
+  margin: 0;
+  border-inline-start: var(--mb-hair) solid var(--mb-line-strong);
+}
+
+.tt-periods > li {
+  padding-block: var(--mb-space-3);
+}
+
+.tt-index-history > summary {
+  min-block-size: var(--mb-target);
+  cursor: pointer;
+  color: var(--mb-main-text);
+  padding-block: var(--mb-space-2);
+}
+
+.wg-wrap ~ .tt-days {
   display: none;
 }
 
-@media (min-width: 600px) {
-  .wg-wrap:not([data-island]) ~ .tt-days {
-    display: none;
-  }
+.wg-week-nav,
+.wg-day-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-2);
+  margin-block: var(--mb-space-3);
 }
 
-@media (max-width: 599px) {
-  .wg-wrap:not([data-island]) {
-    display: none;
-  }
+.wg-day-picker {
+  display: none;
+}
+
+.wg-day-link {
+  display: grid;
+  align-content: center;
+  min-block-size: var(--mb-target);
+  padding: var(--mb-space-2);
+  border: var(--mb-hair) solid var(--mb-line-strong);
+  border-radius: var(--mb-radius-control);
+  text-align: center;
+  text-decoration: none;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.wg-day-link bdi {
+  font-size: var(--mb-caption-size);
+}
+
+.wg-day-link[aria-current] {
+  background: var(--mb-main);
+  color: var(--mb-on-main);
 }
 
 .wg {
-  --wg-row: 0.25rem;
+  --wg-row: calc(var(--mb-body-size) * 0.6);
   --wg-axis: 3.25rem;
   position: relative;
-  display: grid;
-  grid-template-columns: var(--wg-axis) repeat(var(--wg-days, 5), minmax(0, 1fr));
-  grid-template-rows: auto auto;
+  display: table;
+  inline-size: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
   border: var(--mb-hair) solid var(--mb-line);
   border-radius: var(--mb-radius-panel);
   background-color: var(--mb-raised);
-  overflow: hidden;
+  overflow: visible;
 }
 
 .wg-head {
@@ -57,7 +150,11 @@
 }
 
 .wg-corner {
+  inline-size: var(--wg-axis);
   border-block-end: var(--mb-hair) solid var(--mb-line);
+  color: var(--mb-fg2);
+  font-size: var(--mb-caption-size);
+  text-align: center;
 }
 
 .wg-axis,
@@ -66,7 +163,12 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  min-block-size: calc(var(--wg-hours, 12) * 12 * var(--wg-row));
+  block-size: calc(var(--wg-hours, 12) * 12 * var(--wg-row));
+  vertical-align: top;
+}
+
+.wg-axis {
+  font-weight: var(--mb-body-weight);
 }
 
 .wg-col {
@@ -102,25 +204,29 @@
   display: flex;
   flex-direction: column;
   gap: 0;
-  min-block-size: 1.25rem;
+  min-block-size: var(--mb-target);
   padding-block: 2px var(--mb-space-1);
   padding-inline: var(--mb-space-2);
   overflow: hidden;
   background-color: var(--mb-main-tint);
   border: var(--mb-hair) solid var(--mb-line);
-  border-inline-start: 3px solid var(--mb-main);
+  border-color: var(--mb-main);
   border-radius: var(--mb-radius-control);
   color: var(--mb-main-text);
   font-size: var(--mb-small-size);
   line-height: var(--mb-small-line);
   text-decoration: none;
-  touch-action: none;
-  user-select: none;
+  touch-action: auto;
+  user-select: auto;
 }
 
 .wg-slot:focus-visible {
   outline: var(--mb-focus-width) solid var(--mb-focus);
   outline-offset: 1px;
+}
+
+.wg-slot[class*="wg-c"] {
+  padding-inline: var(--mb-space-1);
 }
 
 .wg-slot[data-selected] {
@@ -145,9 +251,145 @@
 
 .wg-sub {
   color: var(--mb-fg2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  font-size: var(--mb-caption-size);
+  line-height: var(--mb-caption-line);
+}
+
+.wg-range {
+  display: flex;
+  flex-wrap: wrap;
+  font-size: var(--mb-small-size);
+}
+
+.wg-day-link.wg-day--shaded {
+  border-style: dashed;
+}
+
+.wg-date,
+.wg-reason {
+  display: block;
+  font-size: var(--mb-caption-size);
+  font-weight: var(--mb-body-weight);
+}
+
+.wg-day--shaded {
+  background-color: var(--mb-sunken);
+}
+
+.wg-head[aria-current="date"] {
+  background: var(--mb-main);
+  color: var(--mb-on-main);
+}
+
+.wg-col[data-today] {
+  background-color: var(--mb-main-tint);
+}
+
+.wg-slot[data-cancelled] {
+  background: var(--mb-sunken);
+  border-style: dashed;
+  border-color: var(--mb-line-strong);
+}
+
+.wg-slot[data-cancelled] .wg-title {
+  text-decoration: line-through;
+}
+
+.wg-empty {
+  padding: var(--mb-space-4) var(--mb-space-1);
+  color: var(--mb-fg2);
+  text-align: center;
+  font-size: var(--mb-small-size);
+}
+
+.wg-note {
+  font-size: var(--mb-caption-size);
+  color: var(--mb-fg2);
+}
+
+.wg-overflow {
+  position: absolute;
+  inset-inline: var(--mb-space-1);
+  inset-block-start: calc(((var(--wg-hh, 0) - var(--wg-from, 0)) * 12 + var(--wg-m, 0)) * var(--wg-row));
+  background: var(--mb-surface);
+  border: var(--mb-hair) solid var(--mb-line-strong);
+  border-radius: var(--mb-radius-control);
+}
+
+.wg-overflow summary {
+  min-block-size: var(--mb-target);
+  padding: var(--mb-space-2);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.wg-overflow[open] {
+  z-index: 3;
+  box-shadow: var(--mb-shadow-raised);
+}
+
+.wg-overflow .wg-slot {
+  position: static;
+  block-size: auto;
+  margin: var(--mb-space-1);
+  overflow: visible;
+}
+
+@media (max-width: 599px) {
+  .wg-slot,
+  .wg-range,
+  .wg-sub,
+  .wg-mark,
+  .wg-note,
+  .wg-reason,
+  .wg-date,
+  .wg-day-link bdi,
+  .wg-empty,
+  .wg-tick,
+  .wg-corner,
+  .tt-index .t-small,
+  .tt-index .chip,
+  [data-testid="tt-facts"] .t-small,
+  [id="slot-sheet"] .t-small,
+  [id="slot-sheet"] .field-label,
+  [id="slot-sheet"] .fmsg,
+  [id="prepare-sheet"] .field-label,
+  [id="prepare-sheet"] .fmsg {
+    font-size: var(--mb-body-size);
+    line-height: var(--mb-body-line);
+  }
+
+  .tt-index-preview .wg-slot {
+    line-height: var(--mb-body-line);
+  }
+
+  .wg-day-picker {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(var(--mb-target), 5rem)), 1fr));
+    max-inline-size: 100%;
+    min-inline-size: 0;
+  }
+
+  .wg-head:not([data-active]),
+  .wg-col:not([data-active]) {
+    display: none;
+  }
+
+  .wg {
+    --wg-axis: 3.25rem;
+  }
+
+  .wg-week-nav {
+    display: grid;
+    grid-template-columns: var(--mb-target) minmax(0, 1fr) var(--mb-target);
+    text-align: center;
+  }
+
+  .wg-week-nav [data-testid="week-current"] {
+    grid-column: 2;
+    justify-self: center;
+  }
 }
 
 /* Times, rooms and numbers keep their digit order inside Arabic text. */
