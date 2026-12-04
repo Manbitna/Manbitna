@@ -67,6 +67,17 @@ settings; the compact demo strip; and demo data that fills every home block (`D0
 app (M2) is built in its own session, and Daftar (M3) comes after both are merged. Pending: the
 founder's showing record (SC-008) and the tokens parity of the new blocks (T067).
 
+**013 status (2026-12-04).** Built on the web from the founder's review of the same day (approved
+mockups in `design/mockups/013-ui-ergonomics/`): every timetable is a seven-day week table, with weekly
+rest days shaded and a one-day view with a day switcher on phones, and the demo's Arabic programme
+teaches on Saturday; the weekly timetables page shows what is in force, being prepared and scheduled;
+attendance and inbox records keep each name and its state on one row, and the office register shows
+its state, counts, sender and corrections; add forms open from labelled actions in the header band;
+the people page is one directory with a single edit dialog; the rail fits under the demo strip. No
+migration. Pending: Android parity (FR-043: week tables, records, header actions and the people
+editor in Compose, its own milestone), staging Worker CPU measurements, and the hallway test of
+SC-006.
+
 **Founding-school pilot** = 001–007, built on the 009 design system (its foundations and core components come first). **Ready for school two** = 008 plus the second-school checks
 in every feature's success criteria.
 
