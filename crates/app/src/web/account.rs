@@ -254,9 +254,10 @@ async fn sign_out_everywhere(
     Extension(db): Extension<Db>,
 ) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| session.internal(e))?;
-    let memberships = db::context::my_memberships(&*conn, &session.token.hash())
+    let mut memberships = db::context::my_memberships(&*conn, &session.token.hash())
         .await
         .map_err(|e| session.internal(e))?;
+    if let Some(host) = &session.school_host { memberships.retain(|m| host.includes(m)); }
     if memberships.is_empty() {
         return Ok(no_store(see_other_with_cookie("/sign-in", &clear_session_cookie())));
     }

@@ -528,7 +528,7 @@ fn services(port: &str, db: Db, logos: PathBuf) -> Services {
     // (feature 010 FR-012). `app::demo::mailer::outbound` is the one place its senders are chosen.
     let (mailer, invitations, inbox) = app::demo::mailer::outbound(db, Config::default().now_ms);
     Services {
-        settings: Settings { app_origin: format!("http://localhost:{port}"), otp_pepper: pepper },
+        settings: Settings { app_origin: format!("http://localhost:{port}").into(), otp_pepper: pepper },
         mailer,
         inbox: Some(inbox),
         invitations,
@@ -561,7 +561,7 @@ fn services(port: &str, mailer: DevMailer, logos: PathBuf) -> Services {
     });
     Services {
         settings: Settings {
-            app_origin: format!("http://localhost:{port}"),
+            app_origin: format!("http://localhost:{port}").into(),
             otp_pepper: pepper,
         },
         mailer: Arc::new(mailer.clone()),

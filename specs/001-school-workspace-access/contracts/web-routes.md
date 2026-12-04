@@ -14,6 +14,8 @@ conventions every page follows.
 - **Context in the URL**: `/s/{slug}/{role}/…`. The server checks on every request that the
   session's account holds an active membership with that role in that school. Otherwise it
   returns **403**, an Arabic page with no data from the requested page (FR-012).
+  On a [school subdomain](../../014-school-subdomains/contracts/web-routes.md), the slug must also
+  match the hostname. A mismatched school path is not found, even for a member of both schools.
 - **Forms**:
   - Plain HTML forms that work without JavaScript.
   - htmx enhances them with `hx-post` / `hx-target`.
@@ -42,7 +44,7 @@ conventions every page follows.
 
 | Method & path | Purpose | Notes |
 |---|---|---|
-| `GET /` | Product landing, master brand | Static, no session needed |
+| `GET /` | Main site: go to sign-in. School subdomain: go to local sign-in or, with a session, local role selection. | The demo keeps its own entrance. |
 | `GET /sign-in` | Email form | |
 | `POST /sign-in` | Request a one-time code | Same response for any email; rate-limited; redirects to `/sign-in/code` |
 | `GET /sign-in/code` | 6-digit code form | Accepts Arabic-Indic digits |
@@ -55,7 +57,7 @@ conventions every page follows.
 
 | Method & path | Purpose |
 |---|---|
-| `GET /choose` | Context switcher: every active membership as "school · role · person" (FR-014) |
+| `GET /choose` | Context switcher: every active membership on the main site, or the roles at this school on its subdomain (FR-014, 014 FR-002) |
 | `GET /account` | Email, language and appearance preferences, active sessions (device, last seen) |
 | `POST /account/preferences` | Save the language preference and appearance (`system`, `light`, `dark`; 009 FR-019); same rules as `PATCH /me` |
 | `GET`/`POST /account/sign-out` | `GET` shows a confirmation (the context switcher links to it); `POST` ends this session only (`app.sign_out`) and clears the cookie |

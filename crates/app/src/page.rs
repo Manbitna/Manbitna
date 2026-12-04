@@ -160,7 +160,7 @@ pub fn home_path(slug: &str, role: Role) -> String {
 
 impl Shell {
     /// `memberships` are the caller's usable memberships (`app.my_memberships`), for the switcher.
-    pub fn new(actor: &Actor, tr: Translator, memberships: &[MembershipChoice]) -> Shell {
+    pub fn new(actor: &Actor, tr: Translator, memberships: &[MembershipChoice], host: Option<&crate::school_host::SchoolHost>) -> Shell {
         let school = actor.school.name_ar.clone();
         let person = display_name_for(tr.lang, actor.person_name_ar.as_deref(), actor.person_name_latin.as_deref());
         let role_name = role_title(tr, actor.role, actor.form_of_address.as_deref());
@@ -173,7 +173,7 @@ impl Shell {
                     school: m.school_name_ar.clone().unwrap_or_default(),
                     role: tr.t(role.message_key()),
                     person: display_name_for(tr.lang, m.person_name_ar.as_deref(), m.person_name_latin.as_deref()),
-                    href: home_path(slug, role),
+                    href: host.map_or_else(|| home_path(slug, role), |h| h.home(slug, role)),
                     current: m.membership_id == Some(actor.membership_id),
                 })
             })

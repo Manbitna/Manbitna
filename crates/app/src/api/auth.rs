@@ -191,7 +191,7 @@ async fn accept(
     let internal = |_| problem(ProblemCode::Internal, &headers);
     let conn = db.lease().await.map_err(internal)?;
     let hash = invitation.hash();
-    let preview = db::auth::invitation_preview(&*conn, &hash)
+    let preview = db::auth::invitation_preview(&*conn, &hash, None)
         .await
         .map_err(internal)?
         .ok_or_else(|| problem(ProblemCode::InvitationUnavailable, &headers))?;

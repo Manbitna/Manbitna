@@ -99,7 +99,7 @@ async fn respond(req: &Request<'_>, auth: &Auth, view: View, status: StatusCode)
     let page = CampusesPage {
         layout: layout_for_actor(actor, tr, tr.t("campuses-title")),
         tr,
-        shell: Shell::new(actor, tr, &memberships).at(&auth.path),
+        shell: Shell::new(actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path),
         title: tr.t("campuses-title"),
         no_actions: vec![HeaderAction { href: "#new-campus".into(), icon: "plus".into(), label: tr.t("campus-add") }],
         tabs_label: tr.t("admin-title"),

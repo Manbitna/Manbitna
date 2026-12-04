@@ -179,7 +179,7 @@ async fn search(
     let response = if headers.get("hx-request").is_some() {
         render(StatusCode::OK, &SearchResults { groups, hint, tr_none }, &HeaderMap::new())?
     } else {
-        let mut shell = Shell::new(&actor, tr, &memberships).at(&auth.path);
+        let mut shell = Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path);
         shell.search_q = q.clone();
         render(
             StatusCode::OK,

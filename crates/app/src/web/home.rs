@@ -201,7 +201,7 @@ async fn office_home(auth: &Auth, config: &Config, request: db::context::Request
     let v = crate::homes::office_view(&data, access, &person, &root, today, now, &fmt, tr);
     let page = OfficeHomePage {
         layout: layout_for_actor(&actor, tr, tr.t("home-title")),
-        shell: Shell::new(&actor, tr, &memberships).at(&auth.path),
+        shell: Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path),
         areas: area_views(&actor, tr),
         tr,
         v,
@@ -268,7 +268,7 @@ async fn home(
     let queue: Vec<QueueRow> = queued.iter().map(|h| row_of(h, tr, &actor, true)).collect();
     let queue_href = if queued.is_empty() { String::new() } else { format!("/s/{}/{}/students", actor.school.slug, actor.role.as_str()) };
     let headers = axum::http::HeaderMap::new();
-    let shell = Shell::new(&actor, tr, &memberships).at(&auth.path);
+    let shell = Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path);
     let layout = layout_for_actor(&actor, tr, tr.t("home-title"));
     let areas = area_views(&actor, tr);
     let mut section_defs = sections(actor.role, &actor.permissions);

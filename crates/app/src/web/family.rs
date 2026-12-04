@@ -224,7 +224,7 @@ fn page(
     let greeting_key = if chrono::Timelike::hour(&fmt.local(now)) < 12 { "home-greeting-morning" } else { "home-greeting-evening" };
     let page = FamilyHome {
         layout: layout_for_actor(actor, tr, tr.t("home-title")),
-        shell: Shell::new(actor, tr, memberships).at(&auth.path),
+        shell: Shell::new(actor, tr, memberships, auth.school_host.as_ref()).at(&auth.path),
         greeting: tr.t_args(greeting_key, &Args::new().str("name", person.split_whitespace().next().unwrap_or_default().to_string())),
         sub,
         switch_label: tr.t("section-child-chooser"),
@@ -334,7 +334,7 @@ async fn child(
     let page = ChildPage {
         layout: layout_for_actor(&actor, tr, &name),
         tr,
-        shell: Shell::new(&actor, tr, &memberships).at(&auth.path),
+        shell: Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path),
         title: name,
         actions: Vec::new(),
         back_href: home_path(&actor.school.slug, actor.role),
@@ -398,7 +398,7 @@ async fn student_profile(auth: Auth, Extension(db): Extension<Db>) -> Result<Res
     let page = StudentProfilePage {
         layout: layout_for_actor(&actor, tr, &name),
         tr,
-        shell: Shell::new(&actor, tr, &memberships).at(&auth.path),
+        shell: Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path),
         title: name,
         actions: Vec::new(),
         back_href: home_path(&actor.school.slug, actor.role),

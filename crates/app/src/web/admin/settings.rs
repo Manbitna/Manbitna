@@ -282,7 +282,7 @@ fn ticks(values: &[&str], selected: &[String], label: impl Fn(&str) -> String) -
         .collect()
 }
 
-fn build(req: &Request<'_>, memberships: &[db::context::MembershipChoice], now_ms: u64, view: &View) -> SettingsPage {
+fn build(req: &Request<'_>, memberships: &[db::context::MembershipChoice], auth: &Auth, now_ms: u64, view: &View) -> SettingsPage {
     let actor = &req.actor;
     let tr = translator_for_actor(actor);
     let school = &actor.school;
@@ -349,7 +349,7 @@ fn build(req: &Request<'_>, memberships: &[db::context::MembershipChoice], now_m
     SettingsPage {
         layout: layout_for_actor(actor, tr, tr.t("settings-title")),
         tr,
-        shell: Shell::new(actor, tr, memberships).at(&format!("/s/{}/{}/admin/settings", actor.school.slug, actor.role.as_str())),
+        shell: Shell::new(actor, tr, memberships, auth.school_host.as_ref()).at(&format!("/s/{}/{}/admin/settings", actor.school.slug, actor.role.as_str())),
         title: tr.t("settings-title"),
         no_actions: Vec::new(),
         tabs_label: tr.t("admin-title"),
@@ -441,7 +441,7 @@ async fn respond(
     let memberships = db::context::my_memberships(&req.tx, &auth.token.hash())
         .await
         .map_err(|e| auth.internal(e))?;
-    let page = build(req, &memberships, now_ms, view);
+    let page = build(req, &memberships, auth, now_ms, view);
     Ok(no_store(render(status, &page, &HeaderMap::new())?))
 }
 

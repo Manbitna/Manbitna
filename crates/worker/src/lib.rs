@@ -102,7 +102,7 @@ async fn fetch(
     }
     let method = req.method().clone();
     let path = req.uri().path().to_string();
-    let mut router = runtime::router(&env);
+    let mut router = runtime::router(&env)?;
     match router.call(req).await {
         Ok(response) => {
             if response.status().is_server_error() {

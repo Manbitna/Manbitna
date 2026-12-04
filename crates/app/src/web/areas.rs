@@ -60,7 +60,7 @@ async fn show(auth: Auth, db: Db, area: AreaDef, action: Action) -> Result<Respo
     let tr = translator_for_actor(&actor);
     let page = AreaPage {
         layout: layout_for_actor(&actor, tr, tr.t(area.title_key)),
-        shell: Shell::new(&actor, tr, &memberships).at(&auth.path),
+        shell: Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path),
         title: tr.t(area.title_key),
         actions: Vec::new(),
         area: area.id,

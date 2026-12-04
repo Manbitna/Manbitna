@@ -50,6 +50,37 @@ resource "cloudflare_dns_record" "extra" {
   proxied  = false
 }
 
+# A zone route takes precedence over a Custom Domain. No script means the exact host bypasses
+# the school wildcard and keeps its existing Custom Domain or DNS origin (014 FR-005).
+# Keep these even with school routing disabled, so a rollback cannot expose the other Workers.
+resource "cloudflare_workers_route" "school_host_exclusions" {
+  for_each = var.manage_zone && var.environment == "production" ? toset(["demo", "staging", "send", "rsend", "www"]) : toset([])
+
+  zone_id = local.zone_id
+  pattern = "${each.key}.${var.zone_name}/*"
+}
+
+resource "cloudflare_dns_record" "school_hosts" {
+  count = var.enable_school_hosts ? 1 : 0
+
+  zone_id = local.zone_id
+  name    = "*.${var.zone_name}"
+  type    = "A"
+  content = "192.0.2.1" # Documentation-only address: the Worker, not an origin server, handles requests.
+  ttl     = 1
+  proxied = true
+  comment = "014 FR-001: school hosts, served by the production Worker wildcard route."
+
+  depends_on = [cloudflare_workers_route.school_host_exclusions]
+
+  lifecycle {
+    precondition {
+      condition     = var.environment == "production" && var.manage_zone && var.worker_subdomain == null
+      error_message = "School hosts require the production zone owner and its apex Worker."
+    }
+  }
+}
+
 # ---------------------------------------------------------------------------------------------
 # Storage and messaging
 # ---------------------------------------------------------------------------------------------
