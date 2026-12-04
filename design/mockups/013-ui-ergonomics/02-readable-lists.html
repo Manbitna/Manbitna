@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-style="waha" data-palette="sidr" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>02 · Readable lists · Manbitna</title>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <style>
+    /* PROPOSED CSS → static/css/components/records.css */
+    .record-table { table-layout: fixed; }
+    .record-table .chip { font-size: var(--mb-body-size); }
+    .record-table td { overflow-wrap: anywhere; padding-block: var(--mb-space-2); }
+    .record-table .record-primary { font-weight: var(--mb-body-strong-weight); }
+    .record-table .record-meta { display: block; color: var(--mb-fg2); font-size: var(--mb-small-size); line-height: var(--mb-small-line); }
+    .record-table .record-note { color: var(--mb-fg2); }
+    .record-table .record-action { text-align: end; }
+    .record-table .record-label { display: none; }
+    .record-table .record-link { display: inline-flex; align-items: center; min-block-size: var(--mb-target); }
+    .record-table .btn[data-variant="secondary"],
+    .record-status .btn[data-variant="secondary"] { border-color: var(--mb-stone); }
+    .record-table .record-identity { width: 25%; }
+    .record-table .record-state { width: 16%; }
+    .record-table .record-time { width: 21%; }
+    .record-table .record-detail { width: 23%; }
+    .record-table .record-action-col { width: 15%; }
+    .record-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mb-space-4); }
+    .record-status .banner-text { flex: 1 1 18rem; }
+    .record-status strong { display: flex; align-items: center; gap: var(--mb-space-2); font-size: var(--mb-heading-size); }
+    .record-status p { margin-block-start: var(--mb-space-1); }
+    .record-status .btn { flex: none; }
+    .record-summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mb-space-3); padding: var(--mb-space-3) var(--mb-space-4); }
+    .record-summary-title { font-weight: 600; margin-inline-end: auto; }
+    .record-summary .chip { font-size: var(--mb-body-size); }
+    .record-section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--mb-space-2); margin-block: var(--mb-space-5) var(--mb-space-3); }
+    .record-section-head p { color: var(--mb-fg2); }
+    .record-history .record-identity { width: 22%; }
+    .record-history .record-state { width: 25%; }
+    .record-history .record-time { width: 23%; }
+    .record-history .record-detail { width: 30%; }
+    .record-change { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mb-space-2); }
+    .record-change .icon { color: var(--mb-fg2); }
+    .record-facts { display: flex; flex-wrap: wrap; gap: var(--mb-space-2) var(--mb-space-5); margin-block-start: var(--mb-space-2); }
+    .record-facts span { display: inline-flex; align-items: center; gap: var(--mb-space-2); }
+    .record-context { padding: var(--mb-space-4) var(--mb-space-5); }
+    .record-context .record-facts { margin-block-start: var(--mb-space-1); }
+    .record-state-empty { padding: var(--mb-space-6); text-align: center; color: var(--mb-fg2); }
+    .record-dialog-note { color: var(--mb-fg2); margin-block: var(--mb-space-3); }
+    .record-correction-marker { color: var(--mb-excused); }
+    @media (max-width: 760px) and (min-width: 600px) {
+      .record-table .record-meta { font-size: var(--mb-caption-size); }
+      .record-table th, .record-table td { padding-inline: var(--mb-space-2); }
+    }
+    @media (max-width: 599px) {
+      .record-table, .record-table tbody { display: block; inline-size: 100%; }
+      .record-table colgroup { display: none; }
+      .record-table tbody tr {
+        display: grid; grid-template-columns: minmax(0, 1fr) auto;
+        column-gap: var(--mb-space-3); row-gap: var(--mb-space-1);
+        padding: var(--mb-space-3) var(--mb-space-4);
+        border-block-end: var(--mb-hair) solid var(--mb-line);
+      }
+      .record-table tbody tr:last-child { border-block-end: 0; }
+      .record-table td {
+        inline-size: auto; block-size: auto; padding: 0;
+        border: 0; min-inline-size: 0; align-self: center;
+      }
+      .record-table td:first-child { grid-column: 1; grid-row: 1; }
+      .record-table td:nth-child(2) { grid-column: 2; grid-row: 1; }
+      .record-table td:nth-child(n+3) { grid-column: 1 / -1; }
+      .record-table .record-primary { font-size: var(--mb-body-size); line-height: var(--mb-body-line); }
+      .record-table .record-primary .record-meta { font-weight: 400; }
+      .record-table .record-meta { font-size: var(--mb-small-size); }
+      .record-table .record-label { display: inline; color: var(--mb-fg2); }
+      .record-table td.record-action { grid-column: 2; grid-row: 2; margin-block-start: 0; text-align: end; }
+      .record-table td:nth-child(3) { grid-column: 1; grid-row: 2; }
+      .record-table td:nth-child(4) { grid-column: 1 / -1; grid-row: 3; }
+      .record-table:not(:has(.record-action)) td:nth-child(3) { grid-column: 1 / -1; }
+      .record-table .record-note { padding-block: var(--mb-space-1); }
+      .record-table .record-empty-note { display: none; }
+      .record-history tbody tr { grid-template-columns: minmax(0, 1fr); }
+      .record-history tbody tr td:nth-child(2) { grid-row: 2; grid-column: 1; }
+      .record-history tbody tr td:nth-child(3) { grid-row: 3; grid-column: 1; }
+      .record-history tbody tr td:nth-child(4) { grid-row: 4; grid-column: 1; }
+      .record-table tbody tr td[colspan] { grid-column: 1 / -1; }
+      .record-history .record-change { padding-block: var(--mb-space-1); }
+      .record-status { padding: var(--mb-space-4); gap: var(--mb-space-3); }
+      .record-status .banner-text { flex-basis: 100%; }
+      .record-status .btn { inline-size: 100%; }
+      .record-summary { gap: var(--mb-space-2); padding: var(--mb-space-3); }
+      .record-summary-title { flex-basis: 100%; }
+      .record-summary .chip { padding-inline: var(--mb-space-2); }
+      .record-section-head { margin-block-start: var(--mb-space-4); }
+      .record-facts { gap: var(--mb-space-1) var(--mb-space-3); }
+    }
+    /* Mockup presentation only. These rules do not belong in the product stylesheet. */
+    .mock-board { padding: var(--mb-space-10) var(--mb-space-8) var(--mb-space-16); max-inline-size: 1504px; margin-inline: auto; }
+    .mock-brief, .mock-caption, .mock-audit, .mock-notes, .mock-gate, .mock-state-controls { font-family: system-ui, sans-serif; direction: ltr; text-align: left; }
+    .mock-brief { max-inline-size: 1040px; margin-block-end: var(--mb-space-8); }
+    .mock-brief h1 { font-size: 2.25rem; font-weight: 700; line-height: 1.2; margin-block-end: var(--mb-space-4); }
+    .mock-brief p { margin-block-start: var(--mb-space-3); }
+    .mock-brief .mock-small { color: var(--mb-fg2); font-size: var(--mb-small-size); }
+    .mock-caption { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--mb-space-3); margin-block: var(--mb-space-8) var(--mb-space-4); font-weight: 600; font-size: 1.125rem; }
+    .mock-caption small { color: var(--mb-fg2); font-size: var(--mb-small-size); font-weight: 400; }
+    .mock-today img { inline-size: min(100%, 900px); border: var(--mb-hair) solid var(--mb-line-strong); border-radius: var(--mb-radius-control); }
+    .mock-frame { display: block; border: var(--mb-hair) solid var(--mb-line-strong); border-radius: var(--mb-radius-panel); background: var(--mb-bg); inline-size: 100%; }
+    .mock-desktop { block-size: 1010px; }
+    #register-desktop { block-size: 1320px; }
+    .mock-phone { inline-size: 390px; max-inline-size: 100%; block-size: 1080px; }
+    .mock-phone-pair { display: flex; flex-wrap: wrap; gap: var(--mb-space-8); align-items: flex-start; }
+    .mock-board > section:has(iframe), .mock-phone-pair { direction: ltr; }
+    .mock-board figure:has(.mock-phone) { inline-size: 390px; max-inline-size: 100%; }
+    .mock-phone-notes { max-inline-size: 550px; padding-block-start: var(--mb-space-8); }
+    .mock-notes { margin-block: var(--mb-space-5); max-inline-size: 1000px; }
+    .mock-notes h2, .mock-audit h2, .mock-gate h2 { font-size: 1.375rem; font-weight: 600; margin-block-end: var(--mb-space-3); }
+    .mock-notes ul, .mock-notes ol { padding-inline-start: var(--mb-space-6); list-style: revert; }
+    .mock-notes li { margin-block: var(--mb-space-2); }
+    .mock-state-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mb-space-3); margin-block: var(--mb-space-4); }
+    .mock-state-controls select { min-block-size: var(--mb-target); padding: var(--mb-space-2) var(--mb-space-3); background: var(--mb-surface); border: var(--mb-hair) solid var(--mb-stone); border-radius: var(--mb-radius-control); }
+    .mock-state-controls a { display: inline-flex; align-items: center; min-block-size: var(--mb-target); }
+    .mock-audit { margin-block: var(--mb-space-10); }
+    .mock-audit table { inline-size: 100%; border-collapse: collapse; font-size: var(--mb-small-size); }
+    .mock-audit th, .mock-audit td { border-block-end: var(--mb-hair) solid var(--mb-line-strong); vertical-align: top; padding: var(--mb-space-3); text-align: left; }
+    .mock-audit th { font-weight: 600; background: var(--mb-sunken); }
+    .mock-audit code, .mock-notes code, .mock-brief code { font-size: .85em; overflow-wrap: anywhere; }
+    .mock-gate { margin-block-start: var(--mb-space-10); padding: var(--mb-space-5); background: var(--mb-surface); border: var(--mb-hair) solid var(--mb-line); border-radius: var(--mb-radius-card); }
+    .mock-gate summary { min-block-size: var(--mb-target); cursor: pointer; font-weight: 600; }
+    .mock-gate p { margin-block: var(--mb-space-2); font-size: var(--mb-small-size); }
+    .mock-states { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: var(--mb-space-4); margin-block: var(--mb-space-5); }
+    .mock-scene .app-shell { min-block-size: calc(100dvh - var(--mb-space-12)); }
+    .mock-scene .app-shell > .app-rail { block-size: calc(100dvh - var(--mb-space-12)); }
+    .mock-scene .app-page { max-inline-size: none; }
+    .mock-scene .app-main { min-block-size: calc(100dvh - var(--mb-space-12)); }
+    .mock-scene .page-title { font-size: var(--mb-title-size); line-height: var(--mb-title-line); }
+    .mock-scene .app-page > .page-header:first-child { margin-block-start: 0; }
+    .mock-scene .app-footer { text-align: center; }
+    .mock-scene .demo-strip {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: var(--mb-space-3); min-block-size: var(--mb-space-12);
+      padding-inline: var(--mb-space-4); background: var(--mb-surface);
+      border-block-end: var(--mb-hair) solid var(--mb-line);
+    }
+    .mock-scene .demo-strip-text { display: flex; gap: var(--mb-space-3); align-items: center; }
+    .mock-scene .demo-strip-label { font-weight: 600; white-space: nowrap; }
+    .mock-scene .demo-strip-warning { display: inline; }
+    .mock-scene .demo-strip a { font-size: var(--mb-small-size); min-block-size: var(--mb-target); }
+    .mock-scene span.side-item { cursor: default; }
+    .mock-scene .rail-search { min-block-size: var(--mb-target); }
+    .mock-scene .rail-search > span { min-inline-size: 0; font-size: var(--mb-small-size); }
+    .mock-scene dialog .details-row { grid-template-columns: minmax(5rem, 8rem) minmax(0, 1fr); gap: var(--mb-space-3); }
+    .mock-scene .dialog { max-inline-size: min(95vw, 36rem); }
+    .mock-scene .sheet-body > p { margin-block: var(--mb-space-3); }
+    .mock-scene .mock-inline-feedback { margin-block-start: var(--mb-space-3); color: var(--mb-main-text); font-weight: 600; }
+    @media (max-width: 599px) {
+      .mock-board { padding: var(--mb-space-5) var(--mb-space-3); }
+      .mock-desktop { display: none; }
+      .mock-scene .app-shell > .app-rail { block-size: auto; }
+      .mock-scene .school-person { display: none; }
+      .mock-scene .demo-strip-warning { display: none; }
+      .mock-scene .app-page { padding-block-end: var(--mb-space-6); }
+      .mock-scene .school-header { padding-block: var(--mb-space-2); }
+      .mock-scene .page-header { margin-inline: calc(-1 * var(--mb-gutter)); }
+      .mock-scene .page-sub { font-size: var(--mb-small-size); }
+      .mock-scene .record-facts { font-size: var(--mb-small-size); }
+      .mock-scene .demo-strip a { font-size: var(--mb-caption-size); }
+      .mock-audit { overflow-x: auto; }
+    }
+  </style>
+</head>
+<body>
+<main class="mock-board" id="comparison">
+  <header class="mock-brief" lang="en" dir="ltr">
+    <h1>02 · Keep the record together</h1>
+    <p><strong>Problem.</strong> The office register alternates a pupil link, a divider and an unstyled status on its own line. It is hard to tell which mark belongs to which pupil, and whether any register has actually been sent.</p>
+    <p><strong>Root cause.</strong> <code>register.css:3–12</code> now groups <code>.att-list</code> and <code>.att-row-main</code> with <code>.att-reg-row</code>. Each becomes a grid with its own divider, but <code>.att-row</code>, <code>.att-row-actions</code>, <code>.att-meta</code> and <code>.att-chip</code> have no definitions. The office, submitted-teacher and family templates still emit that legacy markup. This is not <code>content::details</code>, which is a legitimate facts component.</p>
+    <p><strong>Proposal.</strong> Reuse the existing <code>.table</code>, <code>.table-responsive-wrap</code> and <code>content::status</code> vocabulary. Add one narrow responsive modifier: the record identity and deciding state share the first line on phones; secondary facts and actions stay inside that same bounded row. Desktop gets aligned column headings. No redesign of every description list.</p>
+    <p><strong>Why this rather than cards everywhere?</strong> Tables support comparison and reuse the students directory's existing visual language. A card per pupil wastes height. Restoring legacy flex styling alone would fix association but leave office columns, history and state semantics unresolved.</p>
+    <p class="mock-small">Design-only review. Real Waha/Sidr CSS, local fonts, school lattice and icon sprite. ENERGY 1 / RHYTHM 1 / MOTION 1: calm, predictable school records. The lattice belongs only to the existing identity band; status colour carries meaning. Fictional names come from photo 3 and the demo seed. Marks, counts and event times below are explicitly illustrative scenarios, not a live snapshot or reconstructed seed events. No app code, specs or tests changed.</p>
+  </header>
+
+  <section class="mock-notes" lang="en" dir="ltr" aria-labelledby="questions-heading">
+    <h2 id="questions-heading">Questions with recommended defaults</h2>
+    <ol>
+      <li><strong>Can the office take an untouched register?</strong> Default: no new action. 004 FR-012 grants this to the teacher of record; the web dispatcher rejects non-teacher submissions. Keep reminder (FR-018) and corrections after submission (FR-017). Office takeover needs an explicit permission/spec decision first.</li>
+      <li><strong>Recorded time or arrival time?</strong> Default: “Recorded at”, from <code>RosterEntry.marked_at</code>. Never label it “Arrived at”. Late minutes do not exist in this view/model; show “not recorded” rather than infer them from the clock.</li>
+      <li><strong>What is the note column?</strong> Default: latest correction reason only, otherwise an honest empty cell. No free-text pupil-note field or new sensitive data.</li>
+      <li><strong>Which pupil order?</strong> Default: preserve the current alphabetical roster on this office read view. Add a server-side status filter later only if staff need it; do not silently reorder after every correction.</li>
+      <li><strong>Show draft absences to families?</strong> Default: never. Families see only records released under school policy (004 FR-021/022); the office clearly labels in-progress counts as provisional.</li>
+    </ol>
+  </section>
+
+  <figure class="mock-today" lang="en" dir="ltr">
+    <figcaption class="mock-caption" lang="en" dir="ltr">Today <small>Photo 3 · the status falls below its pupil's divider</small></figcaption>
+    <img src="today/03-office-register.jpg" alt="Current office register with eight names separated from their unrecorded status by horizontal lines">
+  </figure>
+
+  <section aria-labelledby="register-caption">
+    <h2 id="register-caption" class="mock-caption" lang="en" dir="ltr">Proposed · Office register <small>One record per row, one state banner, compact history</small></h2>
+    <div class="mock-state-controls" lang="en" dir="ltr">
+      <label for="register-scenario">Inspect register state:</label>
+      <select id="register-scenario">
+        <option value="submitted">Submitted, with one preserved correction</option>
+        <option value="in-progress">In progress, provisional marks</option>
+        <option value="not-started">Not started, same eight pupils as photo 3</option>
+      </select>
+      <a href="?screen=register&amp;state=submitted" target="_blank" rel="noopener">Open full-size register</a>
+    </div>
+    <iframe class="mock-frame mock-desktop" id="register-desktop" src="?screen=register&amp;state=submitted" title="Proposed office register, desktop"></iframe>
+    <div class="mock-phone-pair">
+      <figure>
+        <figcaption class="mock-caption" lang="en" dir="ltr">Phone · 390 px <small>Same records, no sideways reading</small></figcaption>
+        <iframe class="mock-frame mock-phone" id="register-phone" src="?screen=register&amp;state=submitted" title="Proposed office register, phone"></iframe>
+      </figure>
+      <aside class="mock-phone-notes mock-notes" lang="en" dir="ltr">
+        <h2>The name never loses its state</h2>
+        <p>The first line holds the pupil and chip. Recorded time, a meaningful note and the existing attendance-profile link belong to that row, below it. Empty notes disappear on phones, not recorded times do not.</p>
+        <p>The table is a single DOM representation with explicit table/row/cell roles, not duplicated desktop and phone controls. Keep Arabic names fully readable in the register.</p>
+        <p>The summary is a single strip, not five separate metric cards. “Not recorded” is not absence. Submission does not mean released to families.</p>
+        <p>Try “Correction” on the corrected row: native dialog, mandatory reason, original retained. The mockup previews the interaction only and never submits school data.</p>
+      </aside>
+    </div>
+  </section>
+
+  <section aria-labelledby="affected-caption">
+    <h2 id="affected-caption" class="mock-caption" lang="en" dir="ltr">Reuse 1 · Sessions affected by a teacher absence <small>Rank 2 · office/coordinator; the same fragment also appears to the teacher</small></h2>
+    <p class="mock-notes" lang="en" dir="ltr"><code>attendance/office/_affected_sessions.html:7–24</code> separates group/time/room from decision state and action using exactly the same orphan classes. The proposal puts the unresolved decision beside its group. Teacher viewers keep the same records but no office decision controls.</p>
+    <iframe class="mock-frame mock-desktop" src="?screen=affected" title="Proposed affected sessions, desktop"></iframe>
+    <figure>
+      <figcaption class="mock-caption" lang="en" dir="ltr">Phone · 390 px <small>The decision still belongs to its group</small></figcaption>
+      <iframe class="mock-frame mock-phone" src="?screen=affected" title="Proposed affected sessions, phone"></iframe>
+    </figure>
+  </section>
+
+  <section aria-labelledby="family-caption">
+    <h2 id="family-caption" class="mock-caption" lang="en" dir="ltr">Reuse 2 · Published child attendance <small>Rank 3 · guardian and student; phone-first</small></h2>
+    <p class="mock-notes" lang="en" dir="ltr"><code>attendance/family/attendance.html:11–24</code> detaches the mark from the class and date. Keep only released data; one row answers which session and what happened. A guardian never sees office correction reasons, contacts or another child's data.</p>
+    <iframe class="mock-frame mock-desktop" src="?screen=family" title="Proposed published child attendance, desktop"></iframe>
+    <figure>
+      <figcaption class="mock-caption" lang="en" dir="ltr">Phone · 390 px <small>Two sessions on one day remain two records</small></figcaption>
+      <iframe class="mock-frame mock-phone" src="?screen=family" title="Proposed published child attendance, phone"></iframe>
+    </figure>
+  </section>
+
+  <section class="mock-notes" lang="en" dir="ltr">
+    <h2>Data-view states</h2>
+    <p>The same region keeps its identity when empty, loading or unavailable. Initial server rendering does not need a client fetch; “loading” applies only to a later htmx refresh. An error must not replace previously confirmed marks with unmarked pupils.</p>
+  </section>
+  <div class="mock-states" lang="ar" dir="rtl">
+    <section class="card stack"><h3 class="t-heading">لا يوجد طلاب في هذا السجل</h3><p>لا توجد عضويات سارية لهذه المجموعة في تاريخ الحصة.</p><a class="btn" data-variant="secondary" href="?screen=affected">مراجعة المجموعة</a></section>
+    <section class="card stack" aria-busy="true"><h3 class="t-heading">جارٍ تحديث السجل</h3><p>تبقى العلامات الحالية ظاهرة حتى يصل التحديث.</p></section>
+    <section class="banner" data-kind="error" role="alert"><svg class="icon icon-lg banner-icon" aria-hidden="true"><use href="/icons.svg#i-triangle-alert"/></svg><div class="banner-text"><strong>تعذّر تحديث السجل</strong><p>لم تتغيّر العلامات المحفوظة. أعد المحاولة عند عودة الاتصال.</p><a class="btn" data-variant="secondary" href="?screen=register">إعادة المحاولة</a></div></section>
+  </div>
+
+  <section class="mock-audit" lang="en" dir="ltr" aria-labelledby="audit-heading">
+    <h2 id="audit-heading">Ranked template audit</h2>
+    <p>All template collections were searched. Ranked below: every consumer of the legacy attendance row/grid pattern, followed by structured tables that still use its orphan chips. “High” means mark/decision attribution or urgent follow-up; “Medium” means scan speed/history reliability; “Low” means cosmetic metadata. Excluded: schedule views, timetable grids/index/editor and People, including its row partial. Proper <code>content::row</code>, <code>content::table</code> and facts <code>content::details</code> are not replaced indiscriminately.</p>
+    <table>
+      <thead><tr><th>Rank / severity</th><th>Template:line</th><th>Viewer</th><th>Evidence and smallest replacement</th></tr></thead>
+      <tbody>
+        <tr><td>1 · High</td><td><code>attendance/office/register_office.html:9–25,59–70</code></td><td>Director / administrator</td><td>Roster name and mark straddle dividers; no state shapes; bare register sentence; correction log inherits grid. Responsive record table, real chip and banner.</td></tr>
+        <tr><td>2 · High</td><td><code>attendance/office/_affected_sessions.html:7–24</code></td><td>Office / cover coordinator; teacher's absence detail too</td><td>State and decision action detach from group/date/room. Decision column plus one bounded phone row. No new teacher rights.</td></tr>
+        <tr><td>3 · High</td><td><code>attendance/family/attendance.html:11–24</code></td><td>Guardian / student</td><td>Published mark loses session/date association and colour/icon. Same identity+state pattern, released data only.</td></tr>
+        <tr><td>4 · High</td><td><code>attendance/teacher/register.html:94–138</code></td><td>Teacher of record / current substitute</td><td>Only submitted/read-only branch remains on legacy rows. Same pattern with existing correction permissions; leave the working four-state entry control alone.</td></tr>
+        <tr><td>5 · High</td><td><code>attendance/office/call_sheet.html:10–53,60–95</code></td><td>Office with contact permission</td><td>Guardian, verification, phone and call action lose grouping. Contact table/phone row and separate attempt table. Keep phone visibility and logging rules.</td></tr>
+        <tr><td>6 · High</td><td><code>attendance/office/pupil_attendance.html:13–27,37–48</code></td><td>Office</td><td>Marks/corrections and contact outcomes are multi-line grids. Two separate tables, never a merged call/acknowledgement history.</td></tr>
+        <tr><td>7 · Medium</td><td><code>attendance/office/cover_history.html:10–23</code></td><td>Office</td><td>Decision, substitute, actor, time and reasons in free-flow blocks. Compact append-only history table.</td></tr>
+        <tr><td>8 · Medium</td><td><code>attendance/office/absence_detail.html:11–29</code></td><td>Office / coordinator</td><td>Summary inherits inner grid/divider and unstyled status. One labelled facts card plus workflow banner, not a one-row data table.</td></tr>
+        <tr><td>9 · Medium</td><td><code>attendance/teacher/absence_detail.html:11–21</code></td><td>Teacher</td><td>Same summary defect. Reuse the facts card and workflow banner, including reason/withdrawal.</td></tr>
+        <tr><td>10 · Medium</td><td><code>attendance/office/cover_options.html:50–55,79–83</code></td><td>Office / coordinator</td><td>Blocked candidate names/reasons use the grid selector; action group has no layout. Existing <code>content::row</code> for candidates and <code>.cluster</code> for actions.</td></tr>
+        <tr><td>11 · Medium</td><td><code>attendance/office/absent.html:29</code></td><td>Office</td><td>Already tabular; mark still uses iconless <code>att-chip</code>. Replace the chip only.</td></tr>
+        <tr><td>12 · Medium</td><td><code>attendance/office/outstanding.html:41–44</code></td><td>Office</td><td>Already tabular; cover/overdue/register states use orphan chips. Keep table, add workflow/cover labels with meaningful shapes.</td></tr>
+        <tr><td>13 · Medium</td><td><code>attendance/office/cover_desk.html:31</code></td><td>Office / coordinator</td><td>Existing table, unstyled decision state. Replace chip only.</td></tr>
+        <tr><td>14 · Medium</td><td><code>attendance/teacher/my_registers.html:27–28</code></td><td>Teacher / substitute</td><td>Existing table, unstyled register/cover state. Replace chip only.</td></tr>
+        <tr><td>15 · Medium</td><td><code>inbox/status.html:16–24</code></td><td>Author / authorised office viewer</td><td><code>sched-row</code> is still defined, so grouping works; recipient acknowledgement/delivery status uses orphan chip. Tabular recipient state view where comparison matters, chip fix otherwise.</td></tr>
+        <tr><td>16 · Low</td><td><code>attendance/office/absences.html:41</code></td><td>Office</td><td>Existing table, orphan workflow chip only.</td></tr>
+        <tr><td>17 · Low</td><td><code>attendance/teacher/absences.html:21</code></td><td>Teacher</td><td>Existing table, orphan workflow chip only.</td></tr>
+        <tr><td>18 · Low</td><td><code>attendance/teacher/register.html:44–45,52</code></td><td>Teacher</td><td>Metadata and undo form still use legacy names; sync text and working register controls already exist. Use <code>.cluster</code> and real chip, do not rewrite register entry.</td></tr>
+        <tr><td>19 · Low</td><td><code>inbox/list.html:49</code></td><td>All roles' permitted inbox views</td><td>Styled <code>sched-row</code> grouping works; replace orphan notice workflow chip only.</td></tr>
+      </tbody>
+    </table>
+    <p class="mock-notes">Other structured collections checked: account sessions, grants/support, campus lists, office calendar facts, inbox revision/thread bodies, directory/import/group rows and pupil histories. Their styled row/cards/facts components preserve attribution; they do not share this regression. Narrative message bodies stay narrative. No global “turn all lists into tables” rule.</p>
+  </section>
+
+  <section class="mock-notes" lang="en" dir="ltr">
+    <h2>Implementation sketch, not authorization</h2>
+    <ul>
+      <li>First slice: <code>components/content.html</code> optional compact record-table rendering; <code>static/css/components/records.css</code> responsive modifier; remove the two stale selectors from <code>register.css</code>; include via the current CSS build, never hand-edit the generated bundle.</li>
+      <li>Adapt <code>register_office.html</code>, <code>_affected_sessions.html</code>, <code>family/attendance.html</code> and their handlers. Preserve correction forms, tenant queries and permission checks. Roughly 250–450 web lines plus translations and focused tests for this first slice; the ranked remaining consumers are follow-up tasks, not a scope expansion.</li>
+      <li><code>registers.rs:70–114,174–222</code> discards existing room, <code>marked_at</code>, <code>submitted_at</code> and mark kind. Expose them and aggregate the existing roster in one pass. The DTO does not expose who submitted; distinguish “teacher of record” from “submitted by” until provenance is safely available. No extra query per pupil.</li>
+      <li>Use 004 FR-013/015/017/018/021/022/024, 011 FR-012 and 012 FR-002/004/031/035–039. Amend 011 FR-012 to explicitly include office registers, read-only teacher registers, affected-session fragments, published attendance, call sheets and their histories; require identity and deciding state in the same bounded phone row. Amend 004's presentation requirement to distinguish recorded time from arrival and unmarked from absent. Do not add late-minute or arbitrary pupil-note storage without a separate requirement.</li>
+      <li>Android is out of this mockup's scope. Mirror the bounded identity+state row, colour/icon/word and separate append-only histories in existing Compose views; no API behaviour changes are assumed. Production still needs full RTL/LTR, dark/catalog, permissions, screen-reader and CPU-budget checks.</li>
+    </ul>
+  </section>
+  <details class="mock-gate" lang="en" dir="ltr">
+    <summary>Design verification and delivery gate</summary>
+    <div id="gate-evidence">
+      <p><strong>Hard gates</strong></p>
+      <p>R-02 PASS: source scan found no U+2014 characters.</p>
+      <p>R-03 PASS: register, affected sessions and family views checked at 1440, 760, 390 and 320 px; no page overflow or visible target smaller than 44×44 px. At 390 px, 200% root text size also had no overflow.</p>
+      <p>R-17 PASS: roster size comes from photo 3; scenario marks/counts/times are explicitly labelled illustrative, not live statistics.</p>
+      <p>R-18 PASS: no testimonials or generated profile photos.</p>
+      <p>R-23 PASS: only the existing local fonts, school icon, sprite and user-provided photograph are used; initials represent named demo people.</p>
+      <p>R-24 PASS: clicked all three prototype rail destinations; each opened its named scene. Unmodelled shell destinations are noninteractive text, not dead links.</p>
+      <p>R-25 PASS: 12 axe WCAG A/AA scene checks plus the comparison board returned zero violations, including automated text-contrast checks. No claim of a complete manual accessibility certification.</p>
+      <p>R-26 PASS: every pupil link opened the matching local profile; every correction opened its dialog and displayed preview feedback; both decision buttons opened the matching group; reminders displayed a clearly non-sending confirmation.</p>
+      <p>R-27 PASS: empty/loading/error tested for all three views; empty has zero rows, loading/error retain the existing 9/2/4 rows and show a perceivable message.</p>
+      <p>R-28 PASS: no FAQ.</p>
+      <p>R-32 PASS: focused school trigger has a solid 2 px outline; Enter opens its dialog, Escape closes it, and close buttons were exercised.</p>
+      <p>R-33 PASS: one new HTML file, edited directly; no source/CSS patch scripts and no application changes.</p>
+      <p>R-34 PASS for requested scope: one explicit light-mode design; no theme toggle or unverified dark-mode deliverable.</p>
+      <p>R-35 PASS: served on the already-running server, full-page Playwright capture made, all six screen images viewed and layout faults corrected. Click-through: pupils 0–7 → matching name; corrections 0–7 → non-writing feedback; empty correction reason → native validation, no success; untouched/in-progress reminders → preview confirmation; both cover decisions → matching group; context buttons on all three scenes → dialog/close/Escape; history action → #correction-history; rail links → matching scene; scenario selector → both frame URLs change. No page errors observed.</p>
+      <p>R-36 PASS: no invented performance, security, compliance or customer claims.</p>
+      <p>R-37 PASS: explicit Waha/Sidr brief and approved 012 reference informed the design; no new visual direction invented.</p>
+      <p>R-38 PASS: names use the photo/demo seed; every scenario is identified as fictional and illustrative in presentation and screen chrome.</p>
+      <p><strong>Purpose gates</strong></p>
+      <p>R-01 PASS: real semantic school/status tokens only; source scan found no raw CSS colours.</p>
+      <p>R-04 PASS: sprite IDs checked against the actual sprite; status shapes convey the recorded state, book icon identifies the library, undo icon identifies a correction.</p>
+      <p>R-06 PASS: existing Kufi headings and Plex Arabic body preserve the approved school style; English review chrome uses the system face.</p>
+      <p>R-07 PASS: existing lattice stays in the school identity band, never in the data table.</p>
+      <p>R-08 PASS: arrows are limited to back navigation and the correction's before/after direction.</p>
+      <p>R-09 PASS: tinted pills are actual attendance/workflow labels, not decorative badges.</p>
+      <p>R-10 PASS: no added blur or glass surfaces.</p>
+      <p>R-12 PASS: existing Waha card/table shadows group datasets; no new elevation system.</p>
+      <p>R-13 PASS: no added glow.</p>
+      <p>R-14 PASS: no feature-card grid; pupils are records, not a card collection.</p>
+      <p>R-19 PASS: no added animation; hover/focus and native dialog interactions only.</p>
+      <p>R-22 PASS: no generated illustration.</p>
+      <p><strong>Liveliness</strong></p>
+      <p>PASS: ENERGY 1 / RHYTHM 1 / MOTION 1 declared before the screens; predictable repeated rows match those dials.</p>
+      <p>PASS: register state / unresolved cover decision / published child state is the focal point of each respective screen.</p>
+      <p>PASS: section spacing separates current records from append-only history; smaller in-row spacing keeps facts together.</p>
+      <p>PASS: school green identifies the shell and the important cover/reminder action; fixed status colours retain their existing meaning.</p>
+      <p>PASS: Arabic typography, right-hand rail and school lattice preserve the product's identity motif.</p>
+      <p><strong>Craftsmanship and quality locks</strong></p>
+      <p>C-1 PASS: layout, type, colour, icon and density reasons are written in the proposal and phone notes.</p>
+      <p>C-2 PASS: interactions are local preview behaviour; no apparent “send” silently mutates data.</p>
+      <p>C-3 PASS: each screen answers its operational question; the audit and specification notes are review material outside the frames.</p>
+      <p>C-4 PASS within scope: four viewport widths, three register states, three data-view states, 200% text and keyboard dialog operation checked.</p>
+      <p>C-5 PASS: no fabricated product claims; fictional demonstration events are disclosed.</p>
+      <p>R-05 PASS: content-driven record table, not a dashboard template; consistent row rhythm is deliberate.</p>
+      <p>R-11 PASS: existing card, control and chip radii serve different component types.</p>
+      <p>R-15 PASS: contextual actions name reminder, correction, attendance profile or cover decision.</p>
+      <p>R-16 PASS: no marketing buzzwords.</p>
+      <p>R-20 PASS: the existing school palette, Arabic type, lattice and RTL shell stay intact.</p>
+      <p>R-21 PASS within scope: light mode is explicitly requested; this mockup adds no theme policy.</p>
+      <p>R-29 PASS: no new palette; fixed attendance semantics stay independent of school identity.</p>
+      <p>R-30 PASS: the requested product is reproduced, not another product's interface.</p>
+      <p>R-31 PASS: colour = established school/status meaning; table = cross-record comparison; first phone line = attribution; spacing = record boundaries; icons = state recognition; type = existing Arabic readability.</p>
+      <p><strong>Limits:</strong> no app build, Rust tests, Android changes, live sending or database mutation. No human design approval claimed. Full dark/catalog/LTR, screen-reader and production budget validation belongs to a separately authorised implementation.</p>
+    </div>
+  </details>
+</main>
+
+<template id="shell-template">
+  <div class="demo-strip" role="region" aria-label="معاينة تصميم">
+    <p class="demo-strip-text t-small"><strong class="demo-strip-label">معاينة تصميم</strong><span class="demo-strip-warning">أسماء تجريبية · الأحداث والأعداد توضيحية</span></p>
+    <a class="btn" data-variant="secondary" data-size="small" href="02-readable-lists.html" target="_top">المقارنة</a>
+  </div>
+  <div class="app-shell">
+    <aside class="app-rail">
+      <header class="school-header" data-variant="full">
+        <span class="school-mark" aria-hidden="true"><svg class="icon icon-lg"><use href="/icons.svg#i-book-open"/></svg></span>
+        <button type="button" class="school-trigger" data-open="context-preview" aria-haspopup="dialog">
+          <span class="school-id"><span class="school-name">مدرسة النور النموذجية</span><span class="school-person" data-person>نبيلة حداد · المديرة</span><span class="visually-hidden"> · عرض السياق</span></span>
+          <svg class="icon icon-md school-chevron" aria-hidden="true"><use href="/icons.svg#i-chevron-down"/></svg>
+        </button>
+      </header>
+      <div class="rail-search" aria-label="البحث في المدرسة، غير مفعّل في المعاينة"><svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#i-search"/></svg><span>ابحث عن طالب أو عائلة</span></div>
+      <nav class="side-nav" aria-label="القائمة الرئيسية">
+        <ul class="side-items">
+          <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-house"/></svg><span class="side-label">الرئيسية</span></span></li>
+          <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-inbox"/></svg><span class="side-label">صندوق رسائل المدرسة</span></span></li>
+        </ul>
+        <p class="side-h">اليوم والتخطيط</p>
+        <ul class="side-items">
+          <li><a class="side-item" href="?screen=register" data-nav="register"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-sun"/></svg><span class="side-label">اليوم</span></a></li>
+          <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-calendar-days"/></svg><span class="side-label">الجداول الأسبوعية</span></span></li>
+          <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-calendar"/></svg><span class="side-label">التقويم والبنية</span></span></li>
+        </ul>
+        <p class="side-h">المجتمع المدرسي</p>
+        <ul class="side-items">
+          <li><a class="side-item" href="?screen=family" data-nav="family"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-graduation-cap"/></svg><span class="side-label">الطلاب</span></a></li>
+          <li><a class="side-item" href="?screen=affected" data-nav="affected"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-users"/></svg><span class="side-label">المجموعات</span></a></li>
+          <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-user"/></svg><span class="side-label">الموظفون</span></span></li>
+          <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-user-plus"/></svg><span class="side-label">الأشخاص</span></span></li>
+        </ul>
+        <p class="side-h">الإدارة</p>
+        <ul class="side-items">
+          <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-banknote"/></svg><span class="side-label">الرسوم الدراسية</span></span></li>
+          <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-settings"/></svg><span class="side-label">إعدادات المدرسة</span></span></li>
+        </ul>
+      </nav>
+      <button class="rail-person" type="button" data-open="context-preview" aria-haspopup="dialog"><span class="avatar" data-size="32" aria-hidden="true">ن</span><span class="rail-person-id"><span class="rail-person-name" data-person-name>نبيلة حداد</span><span class="rail-person-role" data-person-role>المديرة</span></span><svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#i-chevron-down"/></svg></button>
+    </aside>
+    <div class="app-main" data-nav="true">
+      <div class="page stack app-page" id="screen-content"></div>
+      <p class="app-footer t-small">مدرسة النور النموذجية · تعمل بمنبتنا</p>
+      <nav class="bottom-bar" aria-label="التنقل">
+        <a class="bar-item" href="?screen=register" data-nav="register"><span class="bar-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-sun"/></svg></span><span class="bar-label">اليوم</span></a>
+        <a class="bar-item" href="?screen=affected" data-nav="affected"><span class="bar-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-users"/></svg></span><span class="bar-label">المجموعات</span></a>
+        <a class="bar-item" href="?screen=family" data-nav="family"><span class="bar-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-graduation-cap"/></svg></span><span class="bar-label">الطلاب</span></a>
+        <a class="bar-item" href="#context-preview" data-open="context-preview"><span class="bar-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-menu"/></svg></span><span class="bar-label">المزيد</span></a>
+      </nav>
+    </div>
+  </div>
+  <dialog class="sheet" id="context-preview" aria-labelledby="context-title">
+    <div class="sheet-head"><h2 class="sheet-title t-heading" id="context-title">السياق الحالي</h2><form method="dialog"><button class="sheet-close" aria-label="إغلاق"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-x"/></svg></button></form></div>
+    <div class="sheet-body"><p>مدرسة النور النموذجية</p><p data-person>نبيلة حداد · المديرة</p><p>هذه معاينة تصميم فقط. لا توجد حسابات أو بيانات حقيقية ولا يتم إرسال أي تغيير.</p><a class="btn" data-variant="secondary" href="02-readable-lists.html" target="_top">العودة إلى المقارنة</a></div>
+  </dialog>
+  <dialog class="sheet" id="pupil-preview" aria-labelledby="pupil-title">
+    <div class="sheet-head"><h2 class="sheet-title t-heading" id="pupil-title">ملف حضور الطالب</h2><form method="dialog"><button class="sheet-close" aria-label="إغلاق"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-x"/></svg></button></form></div>
+    <div class="sheet-body"><h3 class="t-heading" id="pupil-name"></h3><p>معاينة لرابط ملف الحضور الموجود. في التطبيق يفتح سجل هذا الطالب فقط، مع قسم مستقل لمحاولات الاتصال المصرّح بها.</p><p>لا تعرض المعاينة أي أرقام اتصال أو بيانات عائلية.</p></div>
+  </dialog>
+  <dialog class="sheet" id="reminder-preview" aria-labelledby="reminder-title">
+    <div class="sheet-head"><h2 class="sheet-title t-heading" id="reminder-title">تذكير المعلّمة بالسجل</h2><form method="dialog"><button class="sheet-close" aria-label="إغلاق"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-x"/></svg></button></form></div>
+    <div class="sheet-body stack"><p><strong>إلى نادية حمدي</strong></p><p>يرجى إرسال سجل العربية المتقدمة، الخميس <bdi>3 ديسمبر 2026</bdi>، حصة <bdi>14:45–15:45</bdi>.</p><p class="record-dialog-note">معاينة فقط. في التطبيق يُستخدم مسار التذكير الحالي مع التحقق من الصلاحية وحدّ التكرار.</p><button class="btn" data-variant="primary" type="button" data-simulate="reminder-feedback">معاينة تأكيد التذكير</button><p id="reminder-feedback" class="mock-inline-feedback" role="status" hidden>هكذا يظهر تأكيد التذكير. لم تُرسل أي رسالة.</p></div>
+  </dialog>
+  <dialog class="sheet" id="correction-preview" aria-labelledby="correction-title">
+    <div class="sheet-head"><h2 class="sheet-title t-heading" id="correction-title">تصحيح علامة الحضور</h2><form method="dialog"><button class="sheet-close" aria-label="إغلاق"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-x"/></svg></button></form></div>
+    <form class="sheet-body stack" id="correction-form">
+      <p id="correction-pupil" class="t-body-strong"></p>
+      <p>التصحيح سجل جديد يحفظ العلامة الأصلية واسم المصحّح والوقت والسبب.</p>
+      <div class="field"><label class="field-label" for="correction-mark">العلامة الجديدة</label><div class="field-wrap select-wrap"><select class="field-input" id="correction-mark" required><option value="present">حاضر</option><option value="absent">غائب</option><option value="late">متأخر</option><option value="excused">غياب بعذر</option></select><span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="/icons.svg#i-chevron-down"/></svg></span></div></div>
+      <div class="field"><label class="field-label" for="correction-reason">سبب التصحيح</label><div class="field-wrap"><input class="field-input" id="correction-reason" minlength="3" maxlength="280" required></div></div>
+      <p class="record-dialog-note">معاينة فقط، لن يُعدّل هذا النموذج السجل.</p>
+      <button class="btn" data-variant="primary" type="submit">معاينة حفظ التصحيح</button>
+      <p id="correction-feedback" class="mock-inline-feedback" role="status" hidden>تمت معاينة التأكيد. لم تُحفظ أي علامة، وتبقى العلامة الأصلية كما هي.</p>
+    </form>
+  </dialog>
+  <dialog class="sheet" id="decision-preview" aria-labelledby="decision-title">
+    <div class="sheet-head"><h2 class="sheet-title t-heading" id="decision-title">قرار الحصة</h2><form method="dialog"><button class="sheet-close" aria-label="إغلاق"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-x"/></svg></button></form></div>
+    <div class="sheet-body stack"><p class="t-body-strong" id="decision-group"></p><p>يُفتح هنا مسار قرار الاستخلاف الحالي: اختيار معلّمة بديلة، إلغاء الحصة أو تركها بلا استخلاف مع سبب.</p><p>معاينة فقط. لا تختار المعاينة معلّمة ولا تنشر قرارًا ولا تغيّر الصلاحيات.</p><a class="btn" data-variant="secondary" href="?screen=affected">العودة إلى الحصص المتأثرة</a></div>
+  </dialog>
+</template>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const screen = params.get('screen');
+  const labels = {present: 'حاضر', absent: 'غائب', late: 'متأخر', excused: 'غياب بعذر', unmarked: 'لم يُسجّل'};
+  const shapes = {present: 'check', absent: 'x', late: 'clock', excused: 'circle-minus', unmarked: 'circle-dashed'};
+  const icon = (name, cls = 'icon icon-md') => `<svg class="${cls}" aria-hidden="true"><use href="/icons.svg#i-${name}"/></svg>`;
+  const chip = (kind, label = labels[kind]) => `<span class="chip" data-kind="${kind}">${icon(shapes[kind] || 'clock', 'icon chip-icon')}<span>${label}</span></span>`;
+  const meta = text => `<span class="record-meta">${text}</span>`;
+  const fieldLabel = text => `<span class="record-label">${text}: </span>`;
+  const table = (caption, columns, rows, extra = '') => `<div class="table-responsive-wrap"><table class="table table-responsive record-table ${extra}" role="table"><caption class="visually-hidden">${caption}</caption><colgroup>${columns.map(c => `<col class="${c[1]}">`).join('')}</colgroup><thead role="rowgroup"><tr role="row">${columns.map(c => `<th scope="col" role="columnheader">${c[0]}</th>`).join('')}</tr></thead><tbody role="rowgroup">${rows}</tbody></table></div>`;
+  const cell = (html, cls = '') => `<td role="cell" class="${cls}">${html}</td>`;
+  const header = (title, sub, facts = '') => `<header class="page-header lattice"><a class="hdr-btn" href="02-readable-lists.html" target="_top" aria-label="العودة إلى المقارنة">${icon('arrow-right', 'icon icon-lg')}</a><div class="page-titles"><h1 class="page-title t-title">${title}</h1><p class="page-sub">${sub}</p>${facts ? `<div class="record-facts">${facts}</div>` : ''}</div></header>`;
+  const people = ['آدم خليفي', 'إبراهيم بلقاسم', 'حمزة بن يحيى', 'حمزة بوشامة', 'سمية بن سالم', 'فاطمة خليفي', 'مراد مناصرية', 'هشام بلقاسم'];
+  const columns = [['الطالب', 'record-identity'], ['الحالة', 'record-state'], ['وقت التسجيل', 'record-time'], ['ملاحظة التصحيح', 'record-detail'], ['الإجراء', 'record-action-col']];
+
+  function registerView(state) {
+    const submitted = state === 'submitted';
+    const untouched = state === 'not-started';
+    const states = untouched ? people.map(() => 'unmarked') : submitted
+      ? ['present', 'absent', 'late', 'excused', 'present', 'present', 'excused', 'present']
+      : ['present', 'absent', 'late', 'excused', 'present', 'present', 'unmarked', 'unmarked'];
+    const counts = Object.keys(labels).map(k => chip(k, `${labels[k]} <bdi>${states.filter(s => s === k).length}</bdi>`)).join('');
+    const status = untouched ? 'لم يبدأ السجل' : submitted ? 'تم إرسال السجل' : 'السجل قيد التسجيل';
+    const description = untouched
+      ? 'المعلّمة المسؤولة: نادية حمدي. لم تصل أي علامة إلى المدرسة.'
+      : submitted ? 'المعلّمة المسؤولة: نادية حمدي · أُرسل في <bdi>3 ديسمبر 2026، 15:05</bdi>.'
+      : 'المعلّمة المسؤولة: نادية حمدي · آخر علامة وصلت في <bdi>14:52</bdi>. لم يُرسل السجل بعد.';
+    const rows = people.map((name, i) => {
+      const corrected = submitted && i === 3;
+      const mark = states[i];
+      const time = mark === 'unmarked' ? 'غير مسجّل' : `<bdi>${i === 2 ? '14:52' : '14:48'}</bdi>`;
+      const late = mark === 'late' ? meta('مدة التأخر غير مسجّلة') : '';
+      const note = corrected ? 'قدّمت الأسرة عذرًا مكتوبًا' : 'لا توجد ملاحظة';
+      return `<tr role="row">${cell(`<a class="link record-link" href="#pupil-preview" data-pupil="${i}">${name}</a>${corrected ? meta(`${icon('undo-2', 'icon icon-sm')} تم التصحيح`) : ''}`, 'record-primary')}${cell(chip(mark))}${cell(`${fieldLabel('التسجيل')}${time}${late}`)}${cell(`${fieldLabel('الملاحظة')}${note}`, `record-note${corrected ? '' : ' record-empty-note'}`)}${cell(submitted ? `<button class="btn" data-variant="secondary" type="button" data-correct="${i}">تصحيح</button>` : `<a class="btn" data-variant="quiet" href="#pupil-preview" data-pupil="${i}">ملف الحضور</a>`, 'record-action')}</tr>`;
+    }).join('');
+    const historyRows = submitted
+      ? `<tr role="row">${cell('حمزة بوشامة', 'record-primary')}${cell(`<div class="record-change">${chip('absent')}${icon('arrow-left')}${chip('excused')}</div>`)}${cell(`سمير بوشامة${meta('<bdi>3 ديسمبر 2026، 15:12</bdi>')}`)}${cell('قدّمت الأسرة عذرًا مكتوبًا', 'record-note')}</tr>`
+      : `<tr role="row"><td role="cell" colspan="4" class="record-state-empty">لا توجد تصحيحات على هذا السجل.</td></tr>`;
+    const facts = `<span>${icon('clock')}<bdi>14:45–15:45</bdi></span><span>${icon('book-open')}المكتبة</span><span>${icon('user')}نادية حمدي</span><span>${icon('users')}<bdi>8</bdi> طلاب</span>`;
+    return `${header('سجل اليوم · العربية المتقدمة', 'الخميس <bdi>3 ديسمبر 2026</bdi> · سجل المجموعة اليومي', facts)}
+      <section class="banner record-status" data-kind="${submitted ? 'success' : 'warning'}" aria-label="حالة السجل">
+        <div class="banner-text"><strong>${icon(submitted ? 'circle-check' : untouched ? 'circle-dashed' : 'clock', 'icon icon-lg')}${status}</strong><p>${description}</p><p>${submitted ? 'حالة النشر للعائلات مستقلة عن إرسال السجل.' : 'العلامات مؤقتة: عدم التسجيل ليس غيابًا، ولا تُنشر العلامات قبل الإرسال.'}</p></div>
+        ${submitted ? `<a class="btn" data-variant="secondary" href="#correction-history">سجل التصحيحات</a>` : `<button class="btn" data-variant="primary" type="button" data-open="reminder-preview">تذكير المعلّمة</button>`}
+      </section>
+      <div class="card record-summary"><span class="record-summary-title">${submitted ? 'العلامات المسجّلة' : 'العلامات المؤقتة'}</span>${counts}</div>
+      <div class="record-section-head"><h2 class="t-heading">طلاب السجل</h2><p class="t-small">وقت التسجيل ليس وقت الوصول</p></div>
+      ${table('طلاب سجل العربية المتقدمة', columns, rows)}
+      <section id="correction-history"><div class="record-section-head"><h2 class="t-heading">سجل التصحيحات</h2><p class="t-small">${submitted ? 'تصحيح واحد · الأصل محفوظ' : 'يُفتح التصحيح بعد إرسال السجل'}</p></div>
+      ${table('سجل تصحيحات الحضور', [['الطالب', 'record-identity'], ['العلامة قبل / بعد', 'record-state'], ['المصحّح والوقت', 'record-time'], ['السبب', 'record-detail']], historyRows, 'record-history')}</section>`;
+  }
+
+  function affectedView() {
+    const rows = [
+      `<tr role="row">${cell('الأولى أ', 'record-primary')}${cell(chip('neutral', 'بانتظار القرار'))}${cell(`${fieldLabel('الوقت')}<bdi>08:00–09:00</bdi>${meta('الأربعاء <bdi>2 ديسمبر 2026</bdi>')}`)}${cell(`${fieldLabel('الغرفة')}غرفة <bdi>1</bdi>${meta('لم تُعيّن معلّمة بديلة')}`, 'record-note')}${cell('<button class="btn" data-variant="primary" type="button" data-decision="الأولى أ">اختيار قرار</button>', 'record-action')}</tr>`,
+      `<tr role="row">${cell('الثانية أ', 'record-primary')}${cell(`<span class="chip" data-kind="neutral">${icon('circle-x', 'icon chip-icon')}<span>ملغاة</span></span>`)}${cell(`${fieldLabel('الوقت')}<bdi>09:15–10:15</bdi>${meta('الأربعاء <bdi>2 ديسمبر 2026</bdi>')}`)}${cell(`${fieldLabel('الغرفة')}غرفة <bdi>3</bdi>${meta('لا يُتوقّع سجل للحصة الملغاة')}`, 'record-note')}${cell('<button class="btn" data-variant="secondary" type="button" data-decision="الثانية أ">مراجعة القرار</button>', 'record-action')}</tr>`
+    ].join('');
+    return `${header('غياب المعلّمة · أمينة بوزيد', 'الأربعاء <bdi>2 ديسمبر 2026</bdi>')}
+      <section class="card record-context"><div class="record-change"><span class="avatar" data-size="32" aria-hidden="true">أ</span><h2 class="t-heading">أمينة بوزيد</h2><span class="chip" data-kind="neutral">${icon('circle-check', 'icon chip-icon')}<span>غياب مؤكّد</span></span></div><div class="record-facts"><span>${icon('clock')}<bdi>07:30–12:00</bdi></span><span>أدخل الغياب: سمير بوشامة</span><span>السبب: موعد إداري</span></div></section>
+      <section class="banner record-status" data-kind="warning"><div class="banner-text"><strong>${icon('triangle-alert', 'icon icon-lg')}حصة واحدة تحتاج إلى قرار</strong><p>الأولى أ لم تُغطَّ بعد. الحصة الملغاة لا تحتاج إلى سجل حضور.</p></div><a class="btn" data-variant="secondary" href="#affected-records">مراجعة الحصة</a></section>
+      <div class="record-section-head"><h2 class="t-heading">الحصص المتأثرة</h2><p class="t-small"><bdi>2</bdi> حصص · القرار محفوظ لكل حصة</p></div>
+      <section id="affected-records">${table('الحصص المتأثرة بغياب أمينة بوزيد', [['المجموعة', 'record-identity'], ['قرار الحصة', 'record-state'], ['التاريخ والوقت', 'record-time'], ['الغرفة والاستخلاف', 'record-detail'], ['الإجراء', 'record-action-col']], rows)}</section>
+      <p class="t-small">التعديلات على القرارات المنشورة تُحفظ في سجل الحصة باسم صاحب القرار والوقت والسبب.</p>`;
+  }
+
+  function familyView() {
+    const rows = [
+      ['الأولى أ', 'الخميس <bdi>3 ديسمبر</bdi>', '<bdi>08:00–09:00</bdi>', 'present', ''],
+      ['العربية للمبتدئين', 'الخميس <bdi>3 ديسمبر</bdi>', '<bdi>13:30–14:30</bdi>', 'late', ''],
+      ['الأولى أ', 'الأربعاء <bdi>2 ديسمبر</bdi>', '<bdi>08:00–09:00</bdi>', 'excused', 'تم التصحيح'],
+      ['الأولى أ', 'الثلاثاء <bdi>1 ديسمبر</bdi>', '<bdi>08:00–09:00</bdi>', 'present', '']
+    ].map(r => `<tr role="row">${cell(`${r[0]}${meta(r[1])}`, 'record-primary')}${cell(chip(r[3]))}${cell(`${fieldLabel('الحصة')}${r[2]}`)}${cell(r[4] || 'لا يوجد', `record-note${r[4] ? '' : ' record-empty-note'}`)}</tr>`).join('');
+    return `${header('حضور إلياس عمراني', 'السجلات المنشورة للعائلة فقط')}
+      <section class="banner record-status" data-kind="success"><div class="banner-text"><strong>${icon('circle-check', 'icon icon-lg')}حاضر في الحصة الصباحية</strong><p>الأولى أ · الخميس <bdi>3 ديسمبر 2026</bdi> · <bdi>08:00–09:00</bdi></p><p>تأخّر في حصة العربية بعد الظهر. لكل حصة علامتها أدناه.</p></div></section>
+      <div class="record-section-head"><h2 class="t-heading">الحصص الأخيرة</h2><p class="t-small">حسب سياسة نشر المدرسة</p></div>
+      ${table('الحضور المنشور لإلياس عمراني', [['المجموعة والتاريخ', 'record-identity'], ['الحالة', 'record-state'], ['وقت الحصة', 'record-time'], ['التحديث', 'record-detail']], rows)}
+      <p class="t-small">تظهر العلامات التي نشرتها المدرسة لهذا الطفل فقط. عدم تسجيل الحضور لا يُعدّ غيابًا.</p>`;
+  }
+
+  if (screen && ['register', 'affected', 'family'].includes(screen)) {
+    document.body.replaceChildren(document.getElementById('shell-template').content.cloneNode(true));
+    document.body.classList.add('mock-scene');
+    const state = ['submitted', 'in-progress', 'not-started'].includes(params.get('state')) ? params.get('state') : 'submitted';
+    document.getElementById('screen-content').innerHTML = screen === 'register' ? registerView(state) : screen === 'affected' ? affectedView() : familyView();
+    document.querySelectorAll(`[data-nav="${screen === 'family' ? 'family' : 'register'}"]`).forEach(n => n.setAttribute('aria-current', 'page'));
+    if (screen === 'family') {
+      document.querySelector('.side-nav').innerHTML = `<ul class="side-items"><li><span class="side-item">${icon('house')}<span class="side-label">الرئيسية</span></span></li><li><a class="side-item" href="?screen=family" aria-current="page">${icon('clipboard-check')}<span class="side-label">حضور طفلي</span></a></li><li><span class="side-item">${icon('inbox')}<span class="side-label">رسائل المدرسة</span></span></li></ul>`;
+      document.querySelectorAll('[data-person]').forEach(n => n.textContent = 'لينا عمراني · وليّة الأمر');
+      document.querySelector('[data-person-name]').textContent = 'لينا عمراني';
+      document.querySelector('[data-person-role]').textContent = 'وليّة الأمر';
+      document.querySelector('.rail-person .avatar').textContent = 'ل';
+      document.querySelector('.rail-search').remove();
+      document.querySelector('.bottom-bar').innerHTML = `<a class="bar-item" href="?screen=family" aria-current="page"><span class="bar-icon">${icon('clipboard-check', 'icon icon-lg')}</span><span class="bar-label">الحضور</span></a><a class="bar-item" href="#context-preview" data-open="context-preview"><span class="bar-icon">${icon('menu', 'icon icon-lg')}</span><span class="bar-label">المزيد</span></a>`;
+    }
+    document.addEventListener('click', e => {
+      const open = e.target.closest('[data-open], [data-pupil], [data-correct], [data-decision]');
+      if (open) {
+        e.preventDefault();
+        let id = open.dataset.open;
+        if ('pupil' in open.dataset) { id = 'pupil-preview'; document.getElementById('pupil-name').textContent = people[Number(open.dataset.pupil)]; }
+        if ('correct' in open.dataset) { id = 'correction-preview'; document.getElementById('correction-pupil').textContent = people[Number(open.dataset.correct)]; document.getElementById('correction-form').reset(); document.getElementById('correction-feedback').hidden = true; }
+        if ('decision' in open.dataset) { id = 'decision-preview'; document.getElementById('decision-group').textContent = open.dataset.decision; }
+        document.getElementById(id).showModal();
+      }
+      const simulate = e.target.closest('[data-simulate]');
+      if (simulate) document.getElementById(simulate.dataset.simulate).hidden = false;
+    });
+    document.getElementById('correction-form').addEventListener('submit', e => { e.preventDefault(); document.getElementById('correction-feedback').hidden = false; });
+    const dataState = params.get('data');
+    if (['empty', 'loading', 'error'].includes(dataState)) {
+      const messages = {empty: 'لا توجد سجلات منشورة لهذا العرض.', loading: 'جارٍ تحديث السجلات. تبقى البيانات المحفوظة كما هي.', error: 'تعذّر تحميل السجلات. لم تتغيّر أي علامة محفوظة.'};
+      if (dataState === 'empty') {
+        document.querySelectorAll('.record-status, .record-summary, #correction-history').forEach(n => n.remove());
+        document.querySelectorAll('.record-section-head p').forEach(n => n.textContent = 'لا توجد سجلات في هذا العرض');
+        document.querySelectorAll('.record-facts span').forEach(n => { if (n.querySelector('use[href="/icons.svg#i-users"]')) n.remove(); });
+        const emptyText = screen === 'register' ? 'لا توجد عضويات سارية لهذه المجموعة في تاريخ الحصة.' : screen === 'affected' ? 'لا توجد حصص متأثرة خلال فترة هذا الغياب.' : messages.empty;
+        document.querySelectorAll('.table-responsive-wrap').forEach(t => t.innerHTML = `<p class="record-state-empty" role="status">${emptyText}</p>`);
+      } else {
+        document.querySelector('.page-header').insertAdjacentHTML('afterend', `<section class="banner" data-kind="${dataState === 'error' ? 'error' : 'warning'}" role="${dataState === 'error' ? 'alert' : 'status'}">${icon(dataState === 'error' ? 'triangle-alert' : 'clock', 'icon icon-lg banner-icon')}<p class="banner-text">${messages[dataState]}</p></section>`);
+        if (dataState === 'loading') document.querySelectorAll('.table-responsive-wrap').forEach(t => t.setAttribute('aria-busy', 'true'));
+      }
+    }
+  } else {
+    document.getElementById('register-scenario').addEventListener('change', e => {
+      for (const id of ['register-desktop', 'register-phone']) document.getElementById(id).src = `?screen=register&state=${e.target.value}`;
+    });
+  }
+</script>
+</body>
+</html>

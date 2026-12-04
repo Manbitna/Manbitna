@@ -1,0 +1,789 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-style="waha" data-palette="sidr" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Manbitna · 01 · Seven-day timetables</title>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <style>
+    /* PROPOSED CSS → static/css/components/schedule.css */
+    /* The existing Waha palette, type, lattice and shell stay. Grid lines express time, not decoration.
+       Today gets the main-colour heading; closed days get the sunken surface plus an explicit word.
+       Existing wg-h*, wg-m*, wg-lh*, wg-lm* and wg-c* classes still place sessions and overlap lanes.
+       Presentation/frame containment below is mockup-only, not proposed application CSS. */
+    .mockup { padding: var(--mb-space-10) var(--mb-space-6) var(--mb-space-16); }
+    .presentation { max-inline-size: 1440px; margin-inline: auto; direction: ltr; text-align: start; }
+    .presentation h1 { font-family: var(--mb-font-ui); font-size: var(--mb-display-size); line-height: var(--mb-display-line); }
+    .presentation h2 { font-family: var(--mb-font-ui); font-size: var(--mb-title-size); line-height: var(--mb-title-line); }
+    .presentation h3 { font-family: var(--mb-font-ui); font-size: var(--mb-heading-size); }
+    .presentation p { max-inline-size: 100ch; }
+    .presentation p + p { margin-block-start: var(--mb-space-2); }
+    .presentation code { font-size: var(--mb-small-size); overflow-wrap: anywhere; }
+    .intro { padding-block-end: var(--mb-space-8); border-block-end: var(--mb-hair) solid var(--mb-line-strong); }
+    .intro h1 { margin-block: var(--mb-space-2) var(--mb-space-4); }
+    .intro .lead { font-size: var(--mb-heading-size); max-inline-size: 90ch; }
+    .eyeline, .figure-label { color: var(--mb-fg2); font-weight: var(--mb-body-strong-weight); }
+    .summary { display: grid; grid-template-columns: 1fr 1fr; gap: var(--mb-space-8); margin-block: var(--mb-space-6); }
+    .summary h2, .questions h2 { font-size: var(--mb-heading-size); margin-block-end: var(--mb-space-2); }
+    .questions { padding: var(--mb-space-4) var(--mb-space-5); background: var(--mb-sunken); border-radius: var(--mb-radius-control); }
+    .questions ol { padding-inline-start: var(--mb-space-5); }
+    .questions li + li { margin-block-start: var(--mb-space-2); }
+    .jump-links { display: flex; flex-wrap: wrap; gap: var(--mb-space-2); margin-block-start: var(--mb-space-5); }
+    .jump-links a { min-block-size: var(--mb-target); padding: var(--mb-space-2) var(--mb-space-3); display: inline-flex; align-items: center; }
+    .section-heading { margin-block: var(--mb-space-10) var(--mb-space-5); }
+    .section-heading p { color: var(--mb-fg2); margin-block-start: var(--mb-space-2); }
+    .today-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--mb-space-6); align-items: start; }
+    .today-pair img { display: block; inline-size: 100%; max-block-size: 480px; object-fit: contain; object-position: top; background: var(--mb-sunken); border-radius: var(--mb-radius-control); }
+    .today-pair figcaption { margin-block-start: var(--mb-space-3); color: var(--mb-fg2); }
+    .product-frame { container: screen / inline-size; direction: rtl; text-align: start; inline-size: 100%; border: var(--mb-hair) solid var(--mb-line-strong); border-radius: var(--mb-radius-panel); background: var(--mb-bg); box-shadow: var(--mb-shadow-card); overflow: clip; }
+    .product-frame .app-shell, .product-frame .app-main { min-block-size: 0; }
+    .product-frame .app-rail { position: static; block-size: auto; align-self: stretch; }
+    .product-frame .app-main { min-inline-size: 0; }
+    .product-frame .app-page { padding: var(--mb-space-6); }
+    .product-frame .app-footer { padding-block: var(--mb-space-4); }
+    .product-frame .bottom-bar { display: none; position: static; }
+    .product-frame .side-item:not(a) { cursor: default; }
+    .product-frame .school-trigger { cursor: default; }
+    .product-frame .school-chevron { display: none; }
+    .product-frame .rail-person:not(button) { cursor: default; }
+    .product-frame .rail-search { min-block-size: var(--mb-target); }
+    .product-frame .rail-search span { font-size: var(--mb-small-size); }
+    .mock-demo { display: flex; align-items: center; gap: var(--mb-space-2); padding: var(--mb-space-2) var(--mb-space-6); min-block-size: var(--mb-space-12); background: var(--mb-sunken); border-block-end: var(--mb-hair) solid var(--mb-line-strong); color: var(--mb-fg2); font-size: var(--mb-small-size); }
+    .mock-demo .demo-context { margin-inline-start: auto; }
+    .week-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--mb-space-3); }
+    .week-nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mb-space-2); }
+    .week-nav .icon-btn { border: var(--mb-hair) solid var(--mb-stone); background: var(--mb-surface); color: var(--mb-fg); }
+    .week-nav .btn { border-color: var(--mb-stone); }
+    .week-range { min-inline-size: 17rem; text-align: center; font-weight: var(--mb-body-strong-weight); }
+    .week-hint { color: var(--mb-fg2); font-size: var(--mb-small-size); }
+    .schedule-links { display: flex; flex-wrap: wrap; gap: var(--mb-space-2); }
+    .schedule-links .btn { font-size: var(--mb-small-size); }
+    .week-note { display: flex; align-items: flex-start; gap: var(--mb-space-2); color: var(--mb-fg2); font-size: var(--mb-small-size); }
+    .week-note .icon { flex: none; margin-block-start: var(--mb-space-1); }
+    .week-note b { color: var(--mb-fg); }
+    .week-table-wrap { overflow-x: auto; }
+    .week-table.wg { --wg-row: calc(var(--mb-body-size) / 2); display: table; inline-size: 100%; min-inline-size: calc(var(--mb-body-size) * 70); table-layout: fixed; border-spacing: 0; border-collapse: separate; margin: 0; overflow: clip; }
+    .week-table .wg-corner { inline-size: var(--mb-space-16); padding: var(--mb-space-2) var(--mb-space-1); color: var(--mb-fg2); font-size: var(--mb-caption-size); font-weight: var(--mb-body-weight); vertical-align: middle; }
+    .week-table .wg-head { block-size: 84px; padding: var(--mb-space-3) var(--mb-space-1); vertical-align: top; font-size: var(--mb-body-size); line-height: var(--mb-small-line); }
+    .day-heading { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--mb-space-1); }
+    .day-date { display: block; font-size: var(--mb-small-size); font-weight: var(--mb-body-weight); margin-block-start: var(--mb-space-1); }
+    .day-note { display: block; font-size: var(--mb-caption-size); color: var(--mb-fg2); font-weight: var(--mb-body-weight); line-height: var(--mb-caption-line); }
+    .week-table .wg-axis, .week-table .wg-col { block-size: calc(var(--wg-hours) * 12 * var(--wg-row)); vertical-align: top; }
+    .week-table .wg-axis { position: sticky; inset-inline-start: 0; z-index: 2; inline-size: var(--mb-space-16); font-weight: var(--mb-body-weight); background: var(--mb-surface); }
+    .week-table .wg-tick { font-size: var(--mb-caption-size); }
+    .week-table .wg-head[data-today] { background: var(--mb-main); color: var(--mb-on-main); }
+    .week-table .wg-head[data-today] .day-note { color: var(--mb-on-main); }
+    .today-label { display: inline-flex; align-items: center; gap: var(--mb-space-1); font-size: var(--mb-caption-size); font-weight: var(--mb-body-weight); }
+    .today-label .icon { inline-size: var(--mb-icon-sm); block-size: var(--mb-icon-sm); }
+    .week-table .wg-col[data-today] { background-color: color-mix(in srgb, var(--mb-main-tint) 35%, var(--mb-raised)); }
+    .week-table [data-closed], .week-table [data-rest] { background-color: var(--mb-sunken); }
+    .week-table [data-closed][data-closure-muted] { background-color: var(--mb-raised); }
+    .day-empty { position: absolute; inset-block-start: var(--mb-space-6); inset-inline: var(--mb-space-2); text-align: center; color: var(--mb-fg2); font-size: var(--mb-small-size); }
+    .day-empty .icon { display: block; margin-inline: auto; margin-block-end: var(--mb-space-2); }
+    .day-empty strong { display: block; color: var(--mb-fg); font-weight: var(--mb-body-strong-weight); }
+    .week-table .wg-slot { margin: 0; padding: var(--mb-space-1) var(--mb-space-2); border-inline-start-width: var(--mb-hair); border-color: var(--mb-main); border-radius: var(--mb-radius-control); text-align: start; touch-action: auto; user-select: auto; gap: 0; font-size: var(--mb-body-size); line-height: var(--mb-small-line); min-block-size: var(--mb-target); cursor: pointer; }
+    .week-table .wg-slot:hover { background-color: color-mix(in srgb, var(--mb-main-tint) 80%, var(--mb-raised)); }
+    .week-table .wg-title { color: var(--mb-main-text); font-size: var(--mb-body-size); white-space: normal; line-height: var(--mb-small-line); }
+    .week-table .wg-sub { font-size: var(--mb-caption-size); line-height: var(--mb-caption-line); color: var(--mb-fg2); }
+    .week-table .wg-time { font-size: var(--mb-small-size); line-height: var(--mb-small-line); }
+    .week-table .wg-c2-0, .week-table .wg-c2-1 { padding-inline: var(--mb-space-1); padding-block-start: calc(var(--mb-body-size) * 1.5); }
+    .wg-period { position: absolute; inset-inline: 2px; inset-block-start: calc(((var(--wg-hh) - var(--wg-from)) * 12 + var(--wg-m, 0)) * var(--wg-row)); z-index: 1; display: flex; justify-content: center; align-items: center; block-size: calc(var(--mb-body-size) * 1.5); background: var(--mb-main-tint); color: var(--mb-main-text); border: var(--mb-hair) solid var(--mb-main); border-block-end-color: var(--mb-line-strong); border-radius: var(--mb-radius-control) var(--mb-radius-control) 0 0; pointer-events: none; }
+    .week-table .wg-slot[data-state="changed"] { background: color-mix(in srgb, var(--mb-excused) 10%, var(--mb-raised)); border-color: var(--mb-excused); }
+    .week-table .wg-slot[data-state="changed"] .wg-title, .week-table .wg-slot[data-state="cover"] .wg-title { color: var(--mb-fg); }
+    .week-table .wg-slot[data-state="cover"] { background: color-mix(in srgb, var(--mb-excused) 10%, var(--mb-raised)); border-color: var(--mb-excused); }
+    .week-table .wg-slot[data-state="cancelled"] { background: var(--mb-sunken); border-color: var(--mb-stone); border-style: dashed; }
+    .week-table .wg-slot[data-state="cancelled"] .wg-title { text-decoration: line-through; color: var(--mb-fg2); }
+    .session-mark { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--mb-space-1); color: var(--mb-fg); font-size: var(--mb-caption-size); line-height: var(--mb-caption-line); }
+    .session-mark .icon { inline-size: var(--mb-icon-sm); block-size: var(--mb-icon-sm); }
+    .week-legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mb-space-3) var(--mb-space-6); padding: var(--mb-space-3) 0 0; color: var(--mb-fg2); }
+    .week-legend span { display: inline-flex; gap: var(--mb-space-1); align-items: center; font-size: var(--mb-small-size); }
+    .legend-key { inline-size: var(--mb-icon-sm); block-size: var(--mb-icon-sm); border: var(--mb-hair) solid var(--mb-main); border-radius: var(--mb-space-1); background: var(--mb-main-tint); }
+    .legend-key[data-key="closed"] { background: var(--mb-sunken); border-color: var(--mb-stone); }
+    .week-day-picker, .selected-day { display: none; }
+    .phone-comparison { display: grid; grid-template-columns: minmax(0, 390px) minmax(0, 1fr); gap: var(--mb-space-10); align-items: start; }
+    .phone-annotation { padding-block: var(--mb-space-5); max-inline-size: 58ch; }
+    .phone-annotation h3 { margin-block: var(--mb-space-6) var(--mb-space-2); }
+    .phone-annotation h3:first-child { margin-block-start: 0; }
+    .phone-annotation li + li { margin-block-start: var(--mb-space-3); }
+    .phone-annotation ol { padding-inline-start: var(--mb-space-5); }
+    .inventory { margin-block-start: var(--mb-space-10); padding-block-start: var(--mb-space-8); border-block-start: var(--mb-hair) solid var(--mb-line-strong); }
+    .inventory table { inline-size: 100%; border-collapse: collapse; margin-block: var(--mb-space-4) var(--mb-space-6); }
+    .inventory th, .inventory td { vertical-align: top; text-align: start; padding: var(--mb-space-3); border-block-end: var(--mb-hair) solid var(--mb-line-strong); }
+    .inventory th { background: var(--mb-sunken); }
+    .inventory td:first-child { inline-size: 34%; }
+    .inventory details { margin-block: var(--mb-space-4); }
+    .inventory summary { cursor: pointer; padding-block: var(--mb-space-3); font-weight: var(--mb-body-strong-weight); }
+    .inventory ul { padding-inline-start: var(--mb-space-5); }
+    .inventory li + li { margin-block-start: var(--mb-space-2); }
+    .state-specimens { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: var(--mb-space-4); margin-block: var(--mb-space-5); direction: rtl; text-align: start; }
+    .state-sample { padding: var(--mb-space-5); border: var(--mb-hair) solid var(--mb-line-strong); border-radius: var(--mb-radius-card); background: var(--mb-surface); }
+    .state-sample h3 { font-family: var(--mb-font-heading); font-size: var(--mb-heading-size); }
+    .state-sample p { margin-block: var(--mb-space-2) var(--mb-space-3); color: var(--mb-fg2); }
+    .state-sample .icon { margin-block-end: var(--mb-space-2); }
+    .state-sample .btn { border-color: var(--mb-stone); }
+    .session-dialog { inline-size: min(94vw, 32rem); padding: var(--mb-space-6); border: var(--mb-hair) solid var(--mb-line-strong); border-radius: var(--mb-radius-panel); background: var(--mb-surface); color: var(--mb-fg); box-shadow: var(--mb-shadow-raised); }
+    .session-dialog::backdrop { background: var(--mb-scrim); }
+    .session-dialog h2 { font-size: var(--mb-title-size); }
+    .session-dialog .dialog-top { display: flex; justify-content: space-between; align-items: start; gap: var(--mb-space-3); }
+    .session-dialog dl { margin-block: var(--mb-space-4); }
+    .session-dialog dl > div { display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: var(--mb-space-3); padding-block: var(--mb-space-2); border-block-end: var(--mb-hair) solid var(--mb-line); }
+    .session-dialog dt { color: var(--mb-fg2); }
+    .session-dialog [data-dialog-note] { padding: var(--mb-space-3); background: var(--mb-sunken); border-radius: var(--mb-radius-control); }
+    .gate { padding: var(--mb-space-4) var(--mb-space-5); background: var(--mb-sunken); border-radius: var(--mb-radius-control); }
+    .gate p { font-size: var(--mb-small-size); }
+    [hidden] { display: none !important; }
+    @container screen (max-width: 1399px) and (min-width: 600px) {
+      .product-frame .app-shell:has(.side-nav) { grid-template-columns: 200px minmax(0, 1fr); }
+      .product-frame .app-page { padding: var(--mb-space-4); }
+      .product-frame .week-table-wrap { overflow-x: auto; }
+      .product-frame .week-table { min-inline-size: 1120px; }
+      .product-frame .week-table .wg-axis { position: sticky; inset-inline-start: 0; z-index: 1; }
+    }
+    @container screen (max-width: 599px) {
+      .product-frame .app-shell:has(.side-nav) { display: block; }
+      .product-frame .app-rail { display: contents; }
+      .product-frame .side-nav, .product-frame .rail-search, .product-frame .rail-person { display: none; }
+      .product-frame .app-rail > .school-header { padding: var(--mb-space-2) var(--mb-space-4); background: var(--mb-main); border: 0; }
+      .product-frame .school-header .school-mark { background: var(--mb-surface); border-radius: var(--mb-radius-control); }
+      .product-frame .school-trigger, .product-frame .school-person { color: var(--mb-on-main); }
+      .product-frame .school-person { display: block; }
+      .product-frame .school-name { font-size: var(--mb-small-size); }
+      .product-frame .app-page { padding: 0 var(--mb-space-4) var(--mb-space-5); }
+      .product-frame .app-page > .page-header:first-child { margin: 0 calc(-1 * var(--mb-space-4)); padding: var(--mb-space-3) var(--mb-space-4) var(--mb-space-5); border-radius: 0; }
+      .product-frame .page-sub { display: none; }
+      .product-frame .mock-demo { padding: var(--mb-space-2) var(--mb-space-4); }
+      .product-frame .demo-context { display: none; }
+      .product-frame .bottom-bar { display: flex; border-block-start-color: var(--mb-line-strong); }
+      .product-frame .app-main[data-nav] { padding-block-end: 0; }
+      .product-frame .app-footer { display: none; }
+      .week-toolbar { gap: var(--mb-space-3); }
+      .week-nav { display: grid; grid-template-columns: var(--mb-target) minmax(0, 1fr) var(--mb-target); inline-size: 100%; gap: var(--mb-space-2); }
+      .week-range { min-inline-size: 0; font-size: var(--mb-body-size); grid-column: 2; grid-row: 1; }
+      .week-nav [data-shift="-1"] { grid-column: 1; grid-row: 1; }
+      .week-nav [data-shift="1"] { grid-column: 3; grid-row: 1; }
+      .week-nav [data-reset] { grid-column: 2; justify-self: center; font-size: var(--mb-small-size); padding-inline: var(--mb-space-3); }
+      .week-toolbar .week-hint { display: none; }
+      .schedule-links { display: none; }
+      .week-day-picker { display: grid; grid-template-columns: repeat(7, minmax(max(var(--mb-target), calc(var(--mb-body-size) * 2.75)), 1fr)); gap: var(--mb-space-1); overflow-x: auto; padding-block: var(--mb-space-1); }
+      .day-button { display: grid; place-items: center; align-content: center; gap: var(--mb-space-1); min-block-size: var(--mb-space-16); min-inline-size: var(--mb-target); padding: var(--mb-space-1); border: var(--mb-hair) solid var(--mb-stone); border-radius: var(--mb-radius-control); background: var(--mb-surface); color: var(--mb-fg); font: inherit; font-size: var(--mb-body-size); cursor: pointer; }
+      .day-button bdi { font-size: var(--mb-small-size); }
+      .day-button[aria-pressed="true"] { border-color: var(--mb-main); background: var(--mb-main); color: var(--mb-on-main); }
+      .day-button[data-rest] { border-style: dashed; background: var(--mb-sunken); }
+      .day-button[data-rest][aria-pressed="true"] { background: var(--mb-main); color: var(--mb-on-main); }
+      .selected-day { display: flex; align-items: center; gap: var(--mb-space-2); font-weight: var(--mb-body-strong-weight); }
+      .selected-day .today-label { color: var(--mb-main-text); }
+      .week-table .wg-head[data-day]:not([data-active]), .week-table .wg-col[data-day]:not([data-active]) { display: none; }
+      .week-table.wg { min-inline-size: 0; }
+      .week-table .wg-corner, .week-table .wg-axis { inline-size: var(--mb-space-12); }
+      .week-table .wg-head { block-size: var(--mb-space-12); vertical-align: middle; padding: var(--mb-space-2); }
+      .week-table .wg-head .day-date, .week-table .wg-head .today-label { display: none; }
+      .week-table .wg-head[data-today] { color: var(--mb-main-text); background: var(--mb-main-tint); }
+      .week-table .wg-title { font-size: var(--mb-body-size); }
+      .week-table .wg-sub, .week-table .wg-time { font-size: var(--mb-small-size); }
+      .week-table .session-mark { font-size: var(--mb-small-size); }
+      .week-note { font-size: var(--mb-small-size); }
+      .week-legend { gap: var(--mb-space-2) var(--mb-space-3); }
+    }
+    @media (max-width: 700px) {
+      .mockup { padding: var(--mb-space-5) var(--mb-space-3) var(--mb-space-10); }
+      .summary, .today-pair, .phone-comparison, .state-specimens { grid-template-columns: minmax(0, 1fr); }
+      .phone-comparison .product-frame { max-inline-size: 390px; margin-inline: auto; }
+      .inventory table, .inventory tbody, .inventory tr, .inventory td { display: block; }
+      .inventory thead { display: none; }
+      .inventory td:first-child { inline-size: auto; font-weight: var(--mb-body-strong-weight); background: var(--mb-sunken); }
+      .presentation h1 { font-size: var(--mb-title-size); line-height: var(--mb-title-line); }
+      .questions { padding: var(--mb-space-4); }
+    }
+  </style>
+</head>
+<body>
+<main class="mockup">
+  <div class="presentation" lang="en" dir="ltr">
+    <header class="intro">
+      <p class="eyeline">Manbitna / UI ergonomics / 01 / Design only</p>
+      <h1>A real week, including Friday and Saturday</h1>
+      <p class="lead">Teachers and families get an agenda, not a timetable. The office gets a time grid, but only for the days its data says to show. The same week should have the same shape everywhere.</p>
+      <div class="summary">
+        <section>
+          <h2>Found in the code</h2>
+          <p><code>schedule/week.html:19</code> always calls the day-list macro. <code>schedule.rs:133–160</code> omits empty days. The office already has <code>components/week_grid.html</code>, concurrent lanes, and programme-level weekend overrides. Its CSS hides the grid below <bdi>600 px</bdi>.</p>
+        </section>
+        <section>
+          <h2>Proposal and rationale</h2>
+          <p>Extend that one component into a seven-day time table. Keep Sunday first for the existing Algeria configuration, shade genuinely non-teaching days without removing them, and keep Saturday teaching visible. On a phone, select a day above a full-width time-axis column. No miniature seven-column text and no agenda fallback.</p>
+        </section>
+      </div>
+      <section class="questions" id="decisions">
+        <h2>Open decisions, with recommended defaults</h2>
+        <ol>
+          <li><b>Seven days or teaching days only?</b> Always seven. A stable week makes weekend classes discoverable. Displaying a day never authorizes a recurring slot on it.</li>
+          <li><b>Sunday or Saturday first?</b> Keep the existing school-derived start: Sunday after a Friday/Saturday weekend. A Saturday Qur’an class does not move the week boundary. Defer a separate first-day setting until a school needs it.</li>
+          <li><b>Phone overview or phone agenda?</b> One selected day on the same time axis, with all seven day choices and today selected initially. Use the existing day route / htmx pattern in production; retain the table without JavaScript.</li>
+          <li><b>Home summaries and work queues?</b> Keep next-session and attendance/cover queues as summaries, not seven-day tables. Every full timetable, daily schedule and weekly availability view uses the shared time table.</li>
+        </ol>
+      </section>
+      <nav class="jump-links" aria-label="Mockup sections">
+        <a class="link" href="#teacher-desktop">Teacher desktop</a>
+        <a class="link" href="#teacher-phone">Teacher phone</a>
+        <a class="link" href="#office-desktop">Office published week</a>
+        <a class="link" href="#inventory">Surface inventory and scope</a>
+        <a class="link" href="#states">Empty, loading and error</a>
+      </nav>
+    </header>
+
+    <section aria-labelledby="today-title">
+      <div class="section-heading">
+        <h2 id="today-title">Today</h2>
+        <p>Supplied screenshots. The first is a week-long list; the second has time geometry but omits both weekend columns.</p>
+      </div>
+      <div class="today-pair">
+        <figure>
+          <img src="today/01-teacher-schedule-list.jpg" alt="Current teacher timetable: Arabic day headings followed by a vertical list of sessions.">
+          <figcaption>01 / Teacher “جدولي”, current agenda presentation.</figcaption>
+        </figure>
+        <figure>
+          <img src="today/02-office-week-grid.jpg" alt="Current office timetable: five day columns from Sunday through Thursday and a time axis.">
+          <figcaption>02 / Office published grid, Sunday through Thursday only.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="teacher-desktop" aria-labelledby="teacher-desktop-title">
+      <div class="section-heading">
+        <h2 id="teacher-desktop-title">Proposed / Teacher week / Desktop <bdi>1440 px</bdi></h2>
+        <p>One seven-day table. Today stays recognizable; closure, changed room, cover and cancellation remain dated occurrences, not edits to the recurring week. Click a session or change the week.</p>
+      </div>
+      <div class="product-frame" lang="ar" dir="rtl" data-shell="teacher" data-week="0" data-selected-day="2"></div>
+    </section>
+
+    <section id="teacher-phone" aria-labelledby="teacher-phone-title">
+      <div class="section-heading">
+        <h2 id="teacher-phone-title">Same component / Teacher phone / <bdi>390 px</bdi></h2>
+        <p>Recommended responsive state. Seven day choices, one readable day column. Tap Saturday or Friday to inspect the two different empty-day meanings.</p>
+      </div>
+      <div class="phone-comparison">
+        <div class="product-frame" lang="ar" dir="rtl" data-shell="teacher" data-week="0" data-selected-day="2"></div>
+        <aside class="phone-annotation">
+          <h3>A timetable, not a list in disguise</h3>
+          <ol>
+            <li>The selected date has one column over the same continuous time axis. Gaps remain gaps; a class at <bdi>13:30</bdi> does not sit directly below the morning class.</li>
+            <li>All seven day targets are at least <bdi>44 × 64 px</bdi>. The weekday is written out above the table; abbreviated day labels keep the selector readable.</li>
+            <li>Today is initially selected in school time. A selected Friday says “عطلة أسبوعية”; Saturday says “لا حصص مسندة لك”, not “school closed”.</li>
+            <li>One tap opens full session details, including the previous room, cover context or cancellation reason. No hover-only information.</li>
+          </ol>
+          <h3>Why not a sideways seven-column grid?</h3>
+          <p>It retains a weekly overview but requires two-axis scrolling on the teacher/family journey. The day selector preserves time geometry with larger type. At tablet widths the office’s wider grid may scroll inside its own container, with the time axis pinned.</p>
+          <h3>Concurrent classes</h3>
+          <p>Keep existing server-assigned lanes. A shared time-range header prevents clipped times in narrow parallel cards; each session still exposes its own full range to assistive technology and in details. On phones, parallel classes divide this one wide day column. For more than four simultaneous classes, widen that day’s contained canvas instead of reusing a lane and covering another class.</p>
+          <h3>Component boundary</h3>
+          <p><code>week_grid</code> accepts recurring slots or dated sessions, seven ordered days, optional dates/today, closure text, marks, detail destinations and the selected day. It never fetches data or widens the viewer’s access.</p>
+          <h3>Design decisions</h3>
+          <p>Existing Waha typography and warm surfaces preserve product identity. Main green identifies today and scheduled sessions; state words and icons carry exceptions. Grid lines are functional time coordinates. Spacing leaves room for Arabic labels, not decorative panels. ENERGY <bdi>1</bdi> / RHYTHM <bdi>1</bdi> / MOTION <bdi>1</bdi>.</p>
+        </aside>
+      </div>
+    </section>
+
+    <section id="office-desktop" aria-labelledby="office-desktop-title">
+      <div class="section-heading">
+        <h2 id="office-desktop-title">Proposed / Office published timetable / Seven days</h2>
+        <p>The recurring version has weekdays, not invented dates or a “today” highlight. Friday is off. Saturday’s Qur’an circle is enabled for its programme only. Parallel morning classes retain their existing lanes.</p>
+      </div>
+      <div class="product-frame" lang="ar" dir="rtl" data-shell="office" data-week="0" data-selected-day="6"></div>
+    </section>
+
+    <section class="inventory" id="inventory" aria-labelledby="inventory-title">
+      <h2 id="inventory-title">Inventory: every schedule-related web surface</h2>
+      <p>Inspected at this checkout. A directory, roster, publication diff or attendance queue is not automatically a timetable just because it mentions a session.</p>
+      <table>
+        <thead><tr><th>Surface / audience</th><th>Today</th><th>Proposed scope</th></tr></thead>
+        <tbody>
+          <tr><td>Teacher week<br><code>web/teacher/schedule.rs:39–54, 96–122</code><br><code>schedule/week.html:13–19</code></td><td>Day headings and list rows on every device. Teachers mostly use phones.</td><td>Shared dated week table, previous/current/next week, seven days, today, regular and cover sessions. A session opens its authorized detail/register destination.</td></tr>
+          <tr><td>Student week and guardian’s selected child<br><code>web/family/schedule.rs:31, 69–94</code></td><td>The same <code>WeekPage</code> and day-list template. Families mostly use phones.</td><td>The identical responsive table, only that child’s published sessions. Preserve access re-checks, holidays, usual values, cancellation words and no teacher phone numbers.</td></tr>
+          <tr><td>Office draft and published timetable<br><code>office/timetable_editor.html:63–69</code><br><code>office/_grid.html:2–3</code><br><code>web/office/timetable.rs:465–519</code></td><td>Real time grid on desktop; read-only for a published version. Draft drag island initializes at <bdi>900 px</bdi>. Day-list fallback on phones and without the island.</td><td>Shared seven-day recurring table. Keep no-JS table/day navigation, slot form and server checks; dragging is optional enhancement. Published detail is shown here. Timetables index stays owned by the sibling mockup.</td></tr>
+          <tr><td>Office one-day timetable fallback<br><code>office/timetable_day.html:1–26</code></td><td>Day tabs swap a list of times, groups, teacher/room and edit/remove controls.</td><td>Swap one time-axis day column instead. Keep the existing slot form as the keyboard/touch editing path, including without JavaScript.</td></tr>
+          <tr><td>Office dated Sessions and Today<br><code>office/sessions.html:37–45</code><br><code>office/today.html:20–28</code><br><code>web/office/sessions.rs</code>, <code>web/office/today.rs</code></td><td>Sessions: date headings plus responsive data tables. Today: a separate responsive session table per group. Phone fallback is stacked rows.</td><td>Sessions week mode uses the dated week component; day mode and Today’s schedule use one time-axis day column with concurrent lanes. Filters and change dialogs remain. Needs-teacher and audit queues remain record tables.</td></tr>
+          <tr><td>Teacher own record and office staff availability<br><code>schedule/teacher_me.html:22–25</code><br><code>web/teacher/me.rs:69–79</code><br><code>office/staff_detail.html</code></td><td>Availability windows are text/list rows, not class sessions. Own record is teacher-only; office staff record requires its current permission.</td><td>Reuse the seven-day time table in an explicitly labelled availability mode for these weekly windows. Keep assignment facts, contacts and compensation boundaries unchanged.</td></tr>
+          <tr><td>Teacher groups and group roster<br><code>web/teacher/groups.rs:51, 92</code><br><code>schedule/teacher_groups.html:15–26</code><br><code>schedule/teacher_group.html:14–25</code></td><td>Groups directory and roster tables, not timetable views. No weekly slots are rendered here.</td><td>No invented schedule or redundant grid. Existing group/roster tables stay; timetable links continue to the scoped week.</td></tr>
+          <tr><td>Role-home summaries and family child page<br><code>homes/_sections.html:15–17</code><br><code>family/child.html</code><br>Specialized teacher/family/office homes</td><td>Next session, due-register links, remaining-session timeline, child’s schedule link. Guardian attendance marks are an attendance summary, not a course timetable.</td><td>Keep concise next-session / daily decision summaries, linking to the full shared table. Do not replace attendance marks or work queues with timetable cells.</td></tr>
+          <tr><td>Publication/change previews, calendar, account sessions</td><td><code>publish_preview.html</code>, <code>changes*.html</code> and <code>session_change_dialog.html</code> are impact/change records. Calendar defines programmes/days. Account sessions are login devices.</td><td>Keep these forms and records. They are not alternate course timetable renderers.</td></tr>
+        </tbody>
+      </table>
+      <details open>
+        <summary>Why weekends disappear, and where the settings already exist</summary>
+        <ul>
+          <li><code>admin/settings.html:71–75</code> and <code>web/admin/settings.rs:308–319</code> configure <code>schools.weekend_days</code>. Migration <code>0002_schools_campuses.sql</code> stores it; there is no separate school first-day setting.</li>
+          <li><code>office/calendar/_forms.html:34–44</code> already offers programme teaching-day checkboxes. <code>programmes.teaching_days = NULL</code> means the school default; an explicit set may include Friday/Saturday (<code>0016_calendar_programmes_rooms.sql:79–81</code>, <code>domain/calendar.rs:80–90</code>).</li>
+          <li><code>domain/calendar.rs:93–121</code> derives the week start after the longest weekend block. <code>:123–132</code> filters weekend columns unless a programme teaches that day. <code>app/timetable.rs:364–366</code> unions programme days and saved-slot weekdays before calling it, so a saved Saturday slot is not inherently lost in the office grid.</li>
+          <li>The pictured office week has five columns because the current demo config really has no weekend classes: <code>demo/school.rs:31–36, 65</code> and <code>demo/timetable.rs:32–40</code>. This is not a hard-coded Sunday/Thursday grid.</li>
+          <li><code>schedule/week.html:19</code> never invokes <code>week_grid</code>. <code>app/schedule.rs:133–160</code> discards empty days; <code>components/schedule.css:13–35</code> deliberately hides grid views on phones.</li>
+          <li><code>app/ui.rs:383–386</code> reuses an occupied lane beyond four concurrent classes. Preserve ordinary lane assignment, but handle larger clusters with a wider contained day canvas rather than hiding a fifth class behind another.</li>
+          <li>One additional density issue: <code>app/ui.rs:316–323</code> forces at least <bdi>06:00–18:00</bdi>. These frames instead bound the axis to occupied hours, rounded outward. All seven days share the same scale; no hidden early/late session and no compressed lunch gap.</li>
+        </ul>
+      </details>
+      <details>
+        <summary>Implementation sketch, spec impact and acceptance checks</summary>
+        <p><b>Design only.</b> Do not implement from this file before the next Spec Kit feature/amendment and plan.</p>
+        <ul>
+          <li>Extend <code>ui.rs</code> / <code>components/week_grid.html</code> and <code>components/schedule.css</code> rather than introduce a competing calendar library. Seven-day display order must be separate from teaching-day eligibility. Keep existing placement classes and lane assignment; add date/today, teaching/closed state, marks, selected-day and detail data.</li>
+          <li>Build dated-grid data in <code>schedule.rs</code>; wire <code>web/teacher/schedule.rs</code>, <code>web/family/schedule.rs</code>, office timetable/session/today handlers and their existing templates. Adapt availability in teacher/staff record templates. Keep authorization queries unchanged.</li>
+          <li>Use GET day/week destinations and the existing htmx fragment contract; day-column HTML must also work with JavaScript off. A small optional <code>ui.js</code> enhancement may focus the selected day. Preserve native dialogs and the existing drag island only for draft editing.</li>
+          <li>No new dependency, query per day, calendar service or client-side timetable engine. Reuse the current authorized reads and build seven day columns in the view model. Measure the result against the existing <bdi>10 ms</bdi> CPU, <bdi>50</bdi> subrequest and compressed JavaScript budgets; this mockup does not establish backend performance.</li>
+          <li>Update <code>tools/seed/src/demo/school.rs</code>, <code>people.rs</code> and <code>timetable.rs</code> together to add the Saturday Qur’an programme day, teacher availability and slot. The mockup’s Saturday class, closure and occurrence changes are proposed fictional fixtures, not claims about existing seeded records.</li>
+          <li>Rough web slice: about <bdi>12–16</bdi> existing view/handler/component files and <bdi>400–700</bdi> production lines, plus localized copy, demo fixtures and focused tests. Android is not mocked here; its schedule and availability presentation needs a corresponding Compose plan, with the same seven-day order and one-day phone mode.</li>
+          <li><b>003:</b> FR-001/011 preserve programme teaching eligibility; FR-014–019 preserve one-off changes, cancellation/attendance semantics, timezone and personal/family visibility; FR-020/021 preserve today and access. Amend FR-018/019, and add an explicit seven-day/shared-time-axis requirement covering office, personal/family and availability displays. US1 acceptance still forbids recurring weekend slots unless enabled for the programme.</li>
+          <li><b>011:</b> FR-020 keeps concurrent non-overlapping lanes. Amend FR-012 to distinguish timetable day/week geometry from record-table phone fallbacks; its listed session queues must not silently force the new timetable back to agenda rows. Keep FR-021/022 navigation behavior.</li>
+          <li><b>012:</b> FR-002/004/013–017 and FR-035–039 govern existing Waha/Sidr identity, shell, phone navigation, accessibility, RTL/bidi, localization and budgets. This is a presentation extension, not a new theme or permission.</li>
+          <li>Acceptance: seven headers in every week, Saturday programme override, Friday non-teaching state, dated holidays/changes/cover/cancelled sessions, no cancelled register, recurring view without invented dates, simultaneous lanes with <bdi>2, 4 and 5+</bdi> classes, empty week, today outside the viewed week, <bdi>320/390/768/1440 px</bdi>, LTR, dark palettes, keyboard, JavaScript off, unchanged relationship/tenant negative tests and request budgets.</li>
+        </ul>
+      </details>
+    </section>
+
+    <section class="inventory" id="states" aria-labelledby="states-title">
+      <h2 id="states-title">Supporting states / same component boundary</h2>
+      <p>Keep week/day navigation while replacing only the table panel. These Arabic specimens are design states, not invented backend responses.</p>
+      <div class="state-specimens" lang="ar">
+        <section class="state-sample">
+          <svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-calendar"/></svg>
+          <h3>لا حصص مسندة لك هذا الأسبوع</h3>
+          <p>أيام الأسبوع ظاهرة في الجدول. يمكنك الانتقال إلى أسبوع آخر أو مراجعة المكتب.</p>
+          <a class="btn" data-variant="secondary" href="#teacher-desktop">عرض جدول الأسبوع</a>
+        </section>
+        <section class="state-sample">
+          <svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-clock"/></svg>
+          <h3>جارٍ تحميل حصص الأسبوع…</h3>
+          <p>تبقى عناوين الأيام والتوقيت ظاهرة. نحدّث الحصص فقط، من دون تغيير موضعك.</p>
+          <p class="t-small">تُعلن حالة التحميل لقارئ الشاشة.</p>
+        </section>
+        <section class="state-sample">
+          <svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-wifi-off"/></svg>
+          <h3>تعذّر تحميل حصص الأسبوع</h3>
+          <p data-retry-message>تحقّق من الاتصال ثم أعد المحاولة. لم يتغيّر الجدول المنشور.</p>
+          <button type="button" class="btn" data-variant="secondary" data-retry>إعادة المحاولة</button>
+        </section>
+      </div>
+    </section>
+
+    <footer class="inventory">
+      <h2>Review notes</h2>
+      <p>Only <code>01-timetables.html</code> is authored here. Real app styles and icon sprite are linked unchanged. Names, school, groups and rooms come from <code>tools/seed/src/demo/</code>; all displayed data is fictional. The illustrated “today” is Tuesday <bdi>1 December 2026</bdi>, not the viewer’s clock. Saturday teaching and the exceptional occurrences are explicitly proposed fixtures.</p>
+      <p>Shell destinations outside this design are non-interactive labels, not broken links. The week arrows, current-week reset, day selector, session details/close, section links and state retry are working mockup controls. Nothing submits to the real application.</p>
+      <details class="gate" id="delivery-gate">
+        <summary>Delivery gate / PASS for this light-theme mockup / Browser evidence</summary>
+        <p>Design review only, not product approval. Chromium: <bdi>190</bdi> interaction assertions, <bdi>49</bdi> session openings, no console errors or failed resources. Eight additional keyboard checks. Full board and tight teacher/office/phone screenshots were opened and inspected. No Rust/app tests were needed or run because no application code changed.</p>
+        <h3>Hard gate</h3>
+        <p>R-02 PASS: zero em-dash characters in this file or rendered copy.</p>
+        <p>R-03 PASS: measured document width equals viewport at <bdi>320, 390, 768, 1280, 1600 px</bdi>; no clipped timetable text or undersized visible controls.</p>
+        <p>R-17 PASS: no invented metrics; dates, times and assignments are sourced seed data or labelled proposed fixtures.</p>
+        <p>R-18 PASS: no testimonials, fabricated endorsements or person images.</p>
+        <p>R-23 PASS: only supplied screenshots, existing book icon and the app’s icon sprite; no invented identity assets.</p>
+        <p>R-24 PASS: every anchor resolves to one existing section; out-of-scope shell destinations are inert labels, explicitly documented.</p>
+        <p>R-25 PASS: computed <bdi>19</bdi> rendered text colour/background pairs; minimum ratio <bdi>5.67:1</bdi>. Navigation control borders use the high-contrast stone token.</p>
+        <p>R-26 PASS: previous/next/current week, all seven day choices, all visible sessions, dialog close, section links, disclosures and retry were exercised.</p>
+        <p>R-27 PASS: an empty example week is reachable; empty-day, loading and error/retry specimens are present above.</p>
+        <p>R-28 PASS: no FAQ section.</p>
+        <p>R-32 PASS: Enter/Space activate days, week navigation and sessions; <bdi>2 px</bdi> focus ring measured; Escape closes the dialog and restores opener focus.</p>
+        <p>R-33 PASS: authored directly in this HTML with patches; no generated source/CSS rewriting script.</p>
+        <p>R-34 PASS: only the requested light Waha/Sidr state is presented; no unverified theme toggle.</p>
+        <p>R-35 PASS: served from the existing local preview, screenshot with Playwright, viewed, fixed clipped concurrent times, then reran browser checks.</p>
+        <p>R-36 PASS: no security, compliance, customer or backend-performance claim.</p>
+        <p>R-37 PASS: explicit Waha/Sidr direction; design read and dials recorded before creation and above.</p>
+        <p>R-38 PASS: real fictional seed names and clearly labelled proposed occurrences; nothing impersonates live school data.</p>
+        <h3>Purpose gate</h3>
+        <p>R-01 PASS: no new colour literals or ornamental gradients; today and session tint reuse school tokens for orientation.</p>
+        <p>R-04 PASS: existing calendar, pencil, users, cancellation and information icons identify their stated actions/states.</p>
+        <p>R-06 PASS: real app Kufi headings and Plex UI fonts preserve the existing Arabic product identity.</p>
+        <p>R-07 PASS: grid lines encode elapsed time; the header lattice is the existing Waha identity motif.</p>
+        <p>R-08 PASS: chevrons only mean previous/next week, not decorative call-to-action arrows.</p>
+        <p>R-09 PASS: “published”, “today”, “changed”, “cover” and “cancelled” labels carry real design-state meaning.</p>
+        <p>R-10 PASS: no glass or backdrop blur.</p>
+        <p>R-12 PASS: existing token shadow separates product frames and the native dialog; timetable cells remain flat.</p>
+        <p>R-13 PASS: no glow.</p>
+        <p>R-14 PASS: no feature-card filler; event height represents duration.</p>
+        <p>R-19 PASS: no invented motion or loops; only existing control feedback, consistent with MOTION <bdi>1</bdi>.</p>
+        <p>R-22 PASS: no invented illustration.</p>
+        <h3>Liveliness</h3>
+        <p>PASS: ENERGY <bdi>1</bdi> / RHYTHM <bdi>1</bdi> / MOTION <bdi>1</bdi> are declared and remain consistent.</p>
+        <p>PASS: the time table is each screen’s focal point; the rail and secondary notes defer to it.</p>
+        <p>PASS: whitespace expresses actual empty time, with an uncompressed common axis.</p>
+        <p>PASS: today’s heading is the deliberate primary accent; state words remain visible without hue.</p>
+        <p>PASS: Waha’s Arabic type and existing lattice provide a repeated product-specific identity.</p>
+        <p>PASS: the design read preceded markup; no direction-free default layout.</p>
+        <h3>Craftsmanship and consistency</h3>
+        <p>C-1 PASS: colour, layout, fonts, time geometry, icons and spacing each have a written reason above.</p>
+        <p>C-2 PASS: actual controls work; non-interactive shell labels cannot trigger dead destinations.</p>
+        <p>C-3 PASS: before/after, role/device frames, inventory and states all address this timetable request.</p>
+        <p>C-4 PASS: five widths, all seven phone days and <bdi>200%</bdi> text size at phone/desktop retain unclipped time-table content; light theme only is in mockup scope.</p>
+        <p>C-5 PASS: fictional data and proposed fixtures are disclosed; no fabricated result is presented as production evidence.</p>
+        <p>R-05 PASS: no template landing-page sections; timetable, phone behavior and technical inventory set the structure.</p>
+        <p>R-11 PASS: panel, control and chip shapes reuse existing semantic radius tokens.</p>
+        <p>R-15 PASS: actions name their job: current week, close, retry and view the weekly table.</p>
+        <p>R-16 PASS: no generic marketing promises or AI buzzwords.</p>
+        <p>R-20 PASS: existing Arabic-first Waha/Sidr shell, seeded school identity and school-time geometry remain recognizable.</p>
+        <p>R-21 PASS: light is explicitly requested; this mockup neither replaces nor defers the application’s existing theme system.</p>
+        <p>R-29 PASS: school green and neutral surfaces dominate; existing semantic blue/green state tokens are used only for states.</p>
+        <p>R-30 PASS: based on Manbitna’s actual shell and grid, not a third-party product clone.</p>
+        <p>R-31 PASS: major visual reasons are written in “Design decisions” and the opening proposal.</p>
+        <p>Human/mobile supplement PASS: no keyboard-only blocker, no mouse-only information, all visible interactive targets at least <bdi>44 × 44 px</bdi>; wider tables/day selectors scroll inside their own panels without page overflow. Android parity, LTR, dark palettes and real no-JavaScript server rendering remain implementation acceptance work, not claimed browser evidence.</p>
+      </details>
+    </footer>
+  </div>
+</main>
+
+<!-- Hand-expanded layouts/app.html and navigation.html macros. Shell labels are inert when their
+     destination is outside this focused mockup. Shared templates avoid separate phone/desktop data. -->
+<template id="teacher-shell">
+  <div class="mock-demo"><svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#i-info"/></svg><span>مدرسة تجريبية · بيانات خيالية</span><span class="demo-context">عرض المعلّمة</span></div>
+  <div class="app-shell">
+    <div class="app-rail">
+      <header class="school-header" data-variant="full">
+        <span class="school-mark" aria-hidden="true"><svg class="icon icon-lg"><use href="/icons.svg#i-book-open"/></svg></span>
+        <div class="school-trigger"><span class="school-id"><span class="school-name">مدرسة النور النموذجية</span><span class="school-person">أمينة بوزيد · المعلّمة</span></span></div>
+      </header>
+      <nav class="side-nav" aria-label="التنقّل الرئيسي">
+        <ul class="side-items">
+          <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-house"/></svg><span class="side-label">الرئيسية</span></span></li>
+          <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-inbox"/></svg><span class="side-label">صندوق الرسائل</span></span></li>
+        </ul>
+        <p class="side-h">اليوم والتخطيط</p>
+        <ul class="side-items"><li><span class="side-item" aria-current="page"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-calendar-days"/></svg><span class="side-label">جدولي</span></span></li></ul>
+        <p class="side-h">المجتمع المدرسي</p>
+        <ul class="side-items">
+          <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-users"/></svg><span class="side-label">مجموعاتي</span></span></li>
+          <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-user"/></svg><span class="side-label">سجلّي</span></span></li>
+        </ul>
+      </nav>
+      <div class="rail-person"><span class="avatar" data-size="32" aria-hidden="true">أ</span><span class="rail-person-id"><span class="rail-person-name">أمينة بوزيد</span><span class="rail-person-role">المعلّمة</span></span></div>
+    </div>
+    <div class="app-main" data-nav="true">
+      <div class="page stack app-page">
+        <header class="page-header lattice">
+          <div class="page-titles"><h1 class="page-title t-title">جدولي</h1><p class="page-sub t-small">أمينة بوزيد · حصصي المنشورة والتعويضات</p></div>
+        </header>
+        <div data-week-content="teacher"></div>
+      </div>
+      <p class="app-footer t-small">بمساندة منبتنا</p>
+    </div>
+  </div>
+  <nav class="bottom-bar" aria-label="التنقّل الرئيسي">
+    <span class="bar-item"><span class="bar-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-house"/></svg></span><span class="bar-label t-caption">الرئيسية</span></span>
+    <span class="bar-item"><span class="bar-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-inbox"/></svg></span><span class="bar-label t-caption">الرسائل</span></span>
+    <span class="bar-item" aria-current="page"><span class="bar-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-calendar-days"/></svg></span><span class="bar-label t-caption">جدولي</span></span>
+    <span class="bar-item"><span class="bar-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-users"/></svg></span><span class="bar-label t-caption">مجموعاتي</span></span>
+    <span class="bar-item"><span class="bar-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-menu"/></svg></span><span class="bar-label t-caption">المزيد</span></span>
+  </nav>
+</template>
+
+<template id="office-shell">
+  <div class="mock-demo"><svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#i-info"/></svg><span>مدرسة تجريبية · بيانات خيالية</span><span class="demo-context">عرض المديرة</span></div>
+  <div class="app-shell">
+    <div class="app-rail">
+      <header class="school-header" data-variant="full">
+        <span class="school-mark" aria-hidden="true"><svg class="icon icon-lg"><use href="/icons.svg#i-book-open"/></svg></span>
+        <div class="school-trigger"><span class="school-id"><span class="school-name">مدرسة النور النموذجية</span><span class="school-person">نبيلة حداد · المديرة</span></span></div>
+      </header>
+      <div class="rail-search"><svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#i-search"/></svg><span>البحث في المدرسة</span></div>
+      <nav class="side-nav" aria-label="التنقّل الرئيسي">
+        <ul class="side-items">
+          <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-house"/></svg><span class="side-label">الرئيسية</span></span></li>
+          <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-inbox"/></svg><span class="side-label">صندوق الرسائل</span></span></li>
+        </ul>
+        <p class="side-h">اليوم والتخطيط</p>
+        <ul class="side-items">
+          <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-sun"/></svg><span class="side-label">اليوم</span></span></li>
+          <li><span class="side-item" aria-current="page"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-calendar-days"/></svg><span class="side-label">الجداول الأسبوعية</span></span></li>
+          <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-calendar"/></svg><span class="side-label">التقويم والبنية</span></span></li>
+        </ul>
+        <p class="side-h">المجتمع المدرسي</p>
+        <ul class="side-items">
+          <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-graduation-cap"/></svg><span class="side-label">الطلاب</span></span></li>
+          <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-users"/></svg><span class="side-label">المجموعات</span></span></li>
+          <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-user"/></svg><span class="side-label">الموظفون</span></span></li>
+          <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-user-plus"/></svg><span class="side-label">الأشخاص</span></span></li>
+        </ul>
+        <p class="side-h">الإدارة</p>
+        <ul class="side-items">
+          <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-banknote"/></svg><span class="side-label">الرسوم الدراسية</span></span></li>
+          <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-settings"/></svg><span class="side-label">إعدادات المدرسة</span></span></li>
+        </ul>
+      </nav>
+      <div class="rail-person"><span class="avatar" data-size="32" aria-hidden="true">ن</span><span class="rail-person-id"><span class="rail-person-name">نبيلة حداد</span><span class="rail-person-role">المديرة</span></span></div>
+    </div>
+    <div class="app-main" data-nav="true">
+      <div class="page stack app-page">
+        <header class="page-header lattice">
+          <span class="hdr-btn" aria-hidden="true"><svg class="icon icon-lg" data-mirror="true"><use href="/icons.svg#i-arrow-left"/></svg></span>
+          <div class="page-titles"><h1 class="page-title t-title">الجدول العادي: الفصل الأول</h1><p class="page-sub t-small">النسخة المنشورة · أسبوع متكرر</p></div>
+        </header>
+        <div data-week-content="office"></div>
+      </div>
+      <p class="app-footer t-small">بمساندة منبتنا</p>
+    </div>
+  </div>
+</template>
+
+<template id="teacher-week">
+  <section class="stack week-component" aria-label="جدول حصص المعلّمة">
+    <div class="week-toolbar">
+      <nav class="week-nav" aria-label="التنقّل بين الأسابيع">
+        <button class="icon-btn" type="button" data-shift="-1" aria-label="الأسبوع السابق"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-chevron-right"/></svg></button>
+        <p class="week-range" data-week-label aria-live="polite">أسبوع <bdi>29</bdi> نوفمبر إلى <bdi>5</bdi> ديسمبر <bdi>2026</bdi></p>
+        <button class="icon-btn" type="button" data-shift="1" aria-label="الأسبوع التالي"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-chevron-left"/></svg></button>
+        <button class="btn" data-variant="secondary" type="button" data-reset>الأسبوع الحالي</button>
+      </nav>
+      <p class="week-hint">بتوقيت المدرسة · الجزائر</p>
+    </div>
+    <div class="week-day-picker" aria-label="اختيار يوم من الأسبوع">
+      <button class="day-button" type="button" data-pick="0" aria-pressed="false" aria-label="الأحد"><span>أحد</span><bdi data-day-digit="0">29</bdi></button>
+      <button class="day-button" type="button" data-pick="1" aria-pressed="false" aria-label="الاثنين"><span>إثن</span><bdi data-day-digit="1">30</bdi></button>
+      <button class="day-button" type="button" data-pick="2" aria-pressed="true" aria-label="الثلاثاء، اليوم"><span>ثلا</span><bdi data-day-digit="2">1</bdi></button>
+      <button class="day-button" type="button" data-pick="3" aria-pressed="false" aria-label="الأربعاء"><span>أرب</span><bdi data-day-digit="3">2</bdi></button>
+      <button class="day-button" type="button" data-pick="4" aria-pressed="false" aria-label="الخميس"><span>خمي</span><bdi data-day-digit="4">3</bdi></button>
+      <button class="day-button" type="button" data-pick="5" aria-pressed="false" aria-label="الجمعة، عطلة أسبوعية" data-rest><span>جمع</span><bdi data-day-digit="5">4</bdi></button>
+      <button class="day-button" type="button" data-pick="6" aria-pressed="false" aria-label="السبت"><span>سبت</span><bdi data-day-digit="6">5</bdi></button>
+    </div>
+    <p class="selected-day" data-selected-label aria-live="polite">الثلاثاء <bdi>1</bdi> ديسمبر <span class="today-label">اليوم</span></p>
+    <div class="week-table-wrap">
+      <table class="wg week-table" data-days="7" data-from="8" data-hours="7" aria-label="حصصي من الأحد إلى السبت">
+        <caption class="visually-hidden">جدول أسبوعي بسبعة أيام ومحور توقيت مشترك. لكل حصة وقت ومجموعة وغرفة وحالة. الأيام الخالية تبقى ظاهرة.</caption>
+        <thead><tr>
+          <th class="wg-corner" scope="col">التوقيت</th>
+          <th class="wg-head" scope="col" data-day="0"><span class="day-heading">الأحد</span><bdi class="day-date" data-date="0">29 نوفمبر</bdi></th>
+          <th class="wg-head" scope="col" data-day="1" data-closed><span class="day-heading">الاثنين</span><bdi class="day-date" data-date="1">30 نوفمبر</bdi><span class="day-note">إغلاق للصيانة</span></th>
+          <th class="wg-head" scope="col" data-day="2" data-today data-active><span class="day-heading">الثلاثاء <span class="today-label"><svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#i-calendar"/></svg>اليوم</span></span><bdi class="day-date" data-date="2">1 ديسمبر</bdi></th>
+          <th class="wg-head" scope="col" data-day="3"><span class="day-heading">الأربعاء</span><bdi class="day-date" data-date="3">2 ديسمبر</bdi></th>
+          <th class="wg-head" scope="col" data-day="4"><span class="day-heading">الخميس</span><bdi class="day-date" data-date="4">3 ديسمبر</bdi></th>
+          <th class="wg-head" scope="col" data-day="5" data-rest><span class="day-heading">الجمعة</span><bdi class="day-date" data-date="5">4 ديسمبر</bdi><span class="day-note">عطلة أسبوعية</span></th>
+          <th class="wg-head" scope="col" data-day="6"><span class="day-heading">السبت</span><bdi class="day-date" data-date="6">5 ديسمبر</bdi><span class="day-note">تدريس لبعض البرامج</span></th>
+        </tr></thead>
+        <tbody><tr>
+          <th class="wg-axis" scope="row"><span class="visually-hidden">الساعات</span>
+            <span class="wg-tick wg-h8"><bdi class="wg-time">08:00</bdi></span><span class="wg-tick wg-h9"><bdi class="wg-time">09:00</bdi></span><span class="wg-tick wg-h10"><bdi class="wg-time">10:00</bdi></span><span class="wg-tick wg-h11"><bdi class="wg-time">11:00</bdi></span><span class="wg-tick wg-h12"><bdi class="wg-time">12:00</bdi></span><span class="wg-tick wg-h13"><bdi class="wg-time">13:00</bdi></span><span class="wg-tick wg-h14"><bdi class="wg-time">14:00</bdi></span>
+          </th>
+          <td class="wg-col" data-day="0" data-weekday="7">
+            <button type="button" class="wg-slot wg-h8 wg-m0 wg-lh1 wg-lm0" data-session data-teacher="أمينة بوزيد" data-room="غرفة 1"><span class="wg-title">الأولى أ</span><bdi class="wg-time">08:00–09:00</bdi><span class="wg-sub">غرفة <bdi>1</bdi></span></button>
+            <button type="button" class="wg-slot wg-h9 wg-m3 wg-lh1 wg-lm0" data-session data-teacher="أمينة بوزيد" data-room="غرفة 3"><span class="wg-title">الثانية أ</span><bdi class="wg-time">09:15–10:15</bdi><span class="wg-sub">غرفة <bdi>3</bdi></span></button>
+            <button type="button" class="wg-slot wg-h13 wg-m6 wg-lh1 wg-lm0" data-session data-teacher="أمينة بوزيد" data-room="المكتبة"><span class="wg-title">العربية للمبتدئين</span><bdi class="wg-time">13:30–14:30</bdi><span class="wg-sub">المكتبة</span></button>
+          </td>
+          <td class="wg-col" data-day="1" data-weekday="1" data-closed><p class="day-empty"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-info"/></svg><strong>إغلاق للصيانة</strong>لا حصص في هذا اليوم</p></td>
+          <td class="wg-col" data-day="2" data-weekday="2" data-today data-active>
+            <button type="button" class="wg-slot wg-h8 wg-m0 wg-lh1 wg-lm0" data-session data-teacher="أمينة بوزيد" data-room="غرفة 1"><span class="wg-title">الأولى أ</span><bdi class="wg-time">08:00–09:00</bdi><span class="wg-sub">غرفة <bdi>1</bdi></span></button>
+            <button type="button" class="wg-slot wg-h9 wg-m3 wg-lh1 wg-lm0" data-session data-state="changed" data-teacher="أمينة بوزيد" data-room="غرفة 4" data-note="تغيّرت الغرفة لهذه الحصة فقط: غرفة 4 بدل غرفة 3."><span class="wg-title">الثانية أ</span><bdi class="wg-time">09:15–10:15</bdi><span class="wg-sub">غرفة <bdi>4</bdi> بدل <bdi>3</bdi></span><span class="session-mark"><svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#i-pencil"/></svg>غرفة معدّلة</span></button>
+            <button type="button" class="wg-slot wg-h13 wg-m6 wg-lh1 wg-lm0" data-session data-teacher="أمينة بوزيد" data-room="المكتبة"><span class="wg-title">العربية للمبتدئين</span><bdi class="wg-time">13:30–14:30</bdi><span class="wg-sub">المكتبة</span></button>
+          </td>
+          <td class="wg-col" data-day="3" data-weekday="3">
+            <button type="button" class="wg-slot wg-h8 wg-m0 wg-lh1 wg-lm0" data-session data-teacher="أمينة بوزيد" data-room="غرفة 1"><span class="wg-title">الأولى أ</span><bdi class="wg-time">08:00–09:00</bdi><span class="wg-sub">غرفة <bdi>1</bdi></span></button>
+            <button type="button" class="wg-slot wg-h9 wg-m3 wg-lh1 wg-lm0" data-session data-teacher="أمينة بوزيد" data-room="غرفة 3"><span class="wg-title">الثانية أ</span><bdi class="wg-time">09:15–10:15</bdi><span class="wg-sub">غرفة <bdi>3</bdi></span></button>
+            <button type="button" class="wg-slot wg-h10 wg-m6 wg-lh1 wg-lm0" data-session data-state="cover" data-teacher="أمينة بوزيد" data-room="غرفة 5" data-note="حصة تعويض مسندة لك لهذا اليوم فقط."><span class="wg-title">الثالثة أ</span><bdi class="wg-time">10:30–11:30</bdi><span class="wg-sub">غرفة <bdi>5</bdi></span><span class="session-mark"><svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#i-users"/></svg>تعويض</span></button>
+          </td>
+          <td class="wg-col" data-day="4" data-weekday="4">
+            <button type="button" class="wg-slot wg-h8 wg-m0 wg-lh1 wg-lm0" data-session data-teacher="أمينة بوزيد" data-room="غرفة 1"><span class="wg-title">الأولى أ</span><bdi class="wg-time">08:00–09:00</bdi><span class="wg-sub">غرفة <bdi>1</bdi></span></button>
+            <button type="button" class="wg-slot wg-h9 wg-m3 wg-lh1 wg-lm0" data-session data-teacher="أمينة بوزيد" data-room="غرفة 3"><span class="wg-title">الثانية أ</span><bdi class="wg-time">09:15–10:15</bdi><span class="wg-sub">غرفة <bdi>3</bdi></span></button>
+            <button type="button" class="wg-slot wg-h13 wg-m6 wg-lh1 wg-lm0" data-session data-state="cancelled" data-teacher="أمينة بوزيد" data-room="المكتبة" data-note="ألغى المكتب هذه الحصة لعدم توفّر القاعة. لا يُطلب لها سجل حضور."><span class="wg-title">العربية للمبتدئين</span><bdi class="wg-time">13:30–14:30</bdi><span class="session-mark"><svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#i-circle-x"/></svg>ملغاة · لا سجل حضور</span></button>
+          </td>
+          <td class="wg-col" data-day="5" data-weekday="5" data-rest><p class="day-empty"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-calendar"/></svg><strong>عطلة أسبوعية</strong>لا تدريس مبرمج</p></td>
+          <td class="wg-col" data-day="6" data-weekday="6"><p class="day-empty"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-calendar"/></svg><strong>لا حصص مسندة لك</strong>في هذا اليوم</p></td>
+        </tr></tbody>
+      </table>
+    </div>
+    <div class="week-legend" aria-label="مفتاح الجدول">
+      <span><i class="legend-key" aria-hidden="true"></i>حصة منشورة</span>
+      <span><svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#i-pencil"/></svg>تعديل على هذه الحصة</span>
+      <span><svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#i-circle-x"/></svg>حصة ملغاة</span>
+    </div>
+    <p class="week-note"><svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#i-info"/></svg><span>اضغطي على الحصة لعرض التفاصيل. تظهر الحصص المسندة لك فقط، بما فيها التعويضات.</span></p>
+  </section>
+</template>
+
+<template id="office-week">
+  <section class="stack week-component" aria-label="الجدول الأسبوعي المنشور">
+    <div class="week-toolbar">
+      <div class="cluster"><span class="chip" data-kind="present"><svg class="icon chip-icon" aria-hidden="true"><use href="/icons.svg#i-check"/></svg><span>منشور</span></span><p>ساري منذ <bdi>6</bdi> سبتمبر <bdi>2026</bdi></p></div>
+      <p class="week-hint">بتوقيت المدرسة · الجزائر</p>
+    </div>
+    <p class="week-note"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-calendar-days"/></svg><span><b>السبت يوم تدريس لبرنامج حلقة القرآن.</b> تبقى الجمعة عطلة أسبوعية. هذا جدول متكرر؛ الاستثناءات تظهر في جدول الحصص المؤرّخ.</span></p>
+    <div class="week-day-picker" aria-label="اختيار يوم من الأسبوع">
+      <button class="day-button" type="button" data-pick="0" aria-pressed="false" aria-label="الأحد">أحد</button><button class="day-button" type="button" data-pick="1" aria-pressed="false" aria-label="الاثنين">إثن</button><button class="day-button" type="button" data-pick="2" aria-pressed="false" aria-label="الثلاثاء">ثلا</button><button class="day-button" type="button" data-pick="3" aria-pressed="false" aria-label="الأربعاء">أرب</button><button class="day-button" type="button" data-pick="4" aria-pressed="false" aria-label="الخميس">خمي</button><button class="day-button" type="button" data-pick="5" aria-pressed="false" aria-label="الجمعة، عطلة أسبوعية" data-rest>جمع</button><button class="day-button" type="button" data-pick="6" aria-pressed="true" aria-label="السبت">سبت</button>
+    </div>
+    <p class="selected-day" data-selected-label>السبت</p>
+    <div class="week-table-wrap">
+      <table class="wg week-table" data-days="7" data-from="8" data-hours="8" aria-label="الجدول الأسبوعي المنشور من الأحد إلى السبت">
+        <caption class="visually-hidden">سبعة أيام بتوقيت مشترك. الحصص المتزامنة في مسارات متجاورة. السبت مفعّل لبرنامج حلقة القرآن، وليس لكل البرامج.</caption>
+        <thead><tr>
+          <th class="wg-corner" scope="col">التوقيت</th>
+          <th class="wg-head" scope="col" data-day="0"><span class="day-heading">الأحد</span><span class="day-note">الأقسام والعربية</span></th>
+          <th class="wg-head" scope="col" data-day="1"><span class="day-heading">الاثنين</span><span class="day-note">الأقسام وحلقة القرآن</span></th>
+          <th class="wg-head" scope="col" data-day="2"><span class="day-heading">الثلاثاء</span><span class="day-note">الأقسام والعربية</span></th>
+          <th class="wg-head" scope="col" data-day="3"><span class="day-heading">الأربعاء</span><span class="day-note">الأقسام وحلقة القرآن</span></th>
+          <th class="wg-head" scope="col" data-day="4"><span class="day-heading">الخميس</span><span class="day-note">الأقسام والعربية</span></th>
+          <th class="wg-head" scope="col" data-day="5" data-rest><span class="day-heading">الجمعة</span><span class="day-note">عطلة أسبوعية</span></th>
+          <th class="wg-head" scope="col" data-day="6" data-active><span class="day-heading">السبت</span><span class="day-note">حلقة القرآن فقط</span></th>
+        </tr></thead>
+        <tbody><tr>
+          <th class="wg-axis" scope="row"><span class="visually-hidden">الساعات</span>
+            <span class="wg-tick wg-h8"><bdi class="wg-time">08:00</bdi></span><span class="wg-tick wg-h9"><bdi class="wg-time">09:00</bdi></span><span class="wg-tick wg-h10"><bdi class="wg-time">10:00</bdi></span><span class="wg-tick wg-h11"><bdi class="wg-time">11:00</bdi></span><span class="wg-tick wg-h12"><bdi class="wg-time">12:00</bdi></span><span class="wg-tick wg-h13"><bdi class="wg-time">13:00</bdi></span><span class="wg-tick wg-h14"><bdi class="wg-time">14:00</bdi></span><span class="wg-tick wg-h15"><bdi class="wg-time">15:00</bdi></span>
+          </th>
+          <td class="wg-col" data-day="0" data-weekday="7" data-office-morning>
+            <button type="button" class="wg-slot wg-h13 wg-m6 wg-lh1 wg-lm0" data-session data-teacher="أمينة بوزيد" data-room="المكتبة"><span class="wg-title">العربية للمبتدئين</span><bdi class="wg-time">13:30–14:30</bdi><span class="wg-sub">أمينة بوزيد · المكتبة</span></button>
+            <button type="button" class="wg-slot wg-h14 wg-m9 wg-lh1 wg-lm0" data-session data-teacher="نادية حمدي" data-room="المكتبة"><span class="wg-title">العربية المتقدمة</span><bdi class="wg-time">14:45–15:45</bdi><span class="wg-sub">نادية حمدي · المكتبة</span></button>
+          </td>
+          <td class="wg-col" data-day="1" data-weekday="1" data-office-morning>
+            <button type="button" class="wg-slot wg-h13 wg-m6 wg-lh1 wg-lm0" data-session data-teacher="رشيد زيتوني" data-room="غرفة 5"><span class="wg-title">حلقة القرآن</span><bdi class="wg-time">13:30–14:30</bdi><span class="wg-sub">رشيد زيتوني · غرفة <bdi>5</bdi></span></button>
+          </td>
+          <td class="wg-col" data-day="2" data-weekday="2" data-office-morning>
+            <button type="button" class="wg-slot wg-h13 wg-m6 wg-lh1 wg-lm0" data-session data-teacher="أمينة بوزيد" data-room="المكتبة"><span class="wg-title">العربية للمبتدئين</span><bdi class="wg-time">13:30–14:30</bdi><span class="wg-sub">أمينة بوزيد · المكتبة</span></button>
+            <button type="button" class="wg-slot wg-h14 wg-m9 wg-lh1 wg-lm0" data-session data-teacher="نادية حمدي" data-room="المكتبة"><span class="wg-title">العربية المتقدمة</span><bdi class="wg-time">14:45–15:45</bdi><span class="wg-sub">نادية حمدي · المكتبة</span></button>
+          </td>
+          <td class="wg-col" data-day="3" data-weekday="3" data-office-morning>
+            <button type="button" class="wg-slot wg-h13 wg-m6 wg-lh1 wg-lm0" data-session data-teacher="رشيد زيتوني" data-room="غرفة 5"><span class="wg-title">حلقة القرآن</span><bdi class="wg-time">13:30–14:30</bdi><span class="wg-sub">رشيد زيتوني · غرفة <bdi>5</bdi></span></button>
+          </td>
+          <td class="wg-col" data-day="4" data-weekday="4" data-office-morning>
+            <button type="button" class="wg-slot wg-h13 wg-m6 wg-lh1 wg-lm0" data-session data-teacher="أمينة بوزيد" data-room="المكتبة"><span class="wg-title">العربية للمبتدئين</span><bdi class="wg-time">13:30–14:30</bdi><span class="wg-sub">أمينة بوزيد · المكتبة</span></button>
+            <button type="button" class="wg-slot wg-h14 wg-m9 wg-lh1 wg-lm0" data-session data-teacher="نادية حمدي" data-room="المكتبة"><span class="wg-title">العربية المتقدمة</span><bdi class="wg-time">14:45–15:45</bdi><span class="wg-sub">نادية حمدي · المكتبة</span></button>
+          </td>
+          <td class="wg-col" data-day="5" data-weekday="5" data-rest><p class="day-empty"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-calendar"/></svg><strong>عطلة أسبوعية</strong>لا تدريس مبرمج</p></td>
+          <td class="wg-col" data-day="6" data-weekday="6" data-active>
+            <button type="button" class="wg-slot wg-h10 wg-m6 wg-lh1 wg-lm0" data-session data-teacher="رشيد زيتوني" data-room="غرفة 5" data-note="مثال مقترح: السبت مفعّل في أيام تدريس برنامج حلقة القرآن، مع توفّر المعلّم. لا يغيّر عطلة بقية البرامج."><span class="wg-title">حلقة القرآن</span><bdi class="wg-time">10:30–11:30</bdi><span class="wg-sub">رشيد زيتوني · غرفة <bdi>5</bdi></span></button>
+          </td>
+        </tr></tbody>
+      </table>
+    </div>
+    <div class="week-legend" aria-label="مفتاح الجدول"><span><i class="legend-key" aria-hidden="true"></i>حصة منشورة</span><span><i class="legend-key" data-key="closed" aria-hidden="true"></i>عطلة أسبوعية</span><span><svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#i-layout-grid"/></svg>الحصص المتزامنة متجاورة</span></div>
+    <p class="week-note"><svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#i-info"/></svg><span>اضغطي على حصة لعرض المعلّم والغرفة والتوقيت. تفعيل يوم في العرض لا يسمح بإضافة حصة قبل تفعيله للبرنامج.</span></p>
+  </section>
+</template>
+
+<template id="office-morning">
+  <span class="wg-period wg-h8 wg-m0" aria-hidden="true"><bdi class="wg-time">08:00–09:00</bdi></span>
+  <button type="button" class="wg-slot wg-h8 wg-m0 wg-lh1 wg-lm0 wg-c2-0" data-session data-teacher="أمينة بوزيد" data-room="غرفة 1"><span class="wg-title">الأولى أ</span><bdi class="wg-time visually-hidden">08:00–09:00</bdi><span class="wg-sub">غرفة <bdi>1</bdi></span></button>
+  <button type="button" class="wg-slot wg-h8 wg-m0 wg-lh1 wg-lm0 wg-c2-1" data-session data-teacher="خالد بن صالح" data-room="غرفة 2"><span class="wg-title">الأولى ب</span><bdi class="wg-time visually-hidden">08:00–09:00</bdi><span class="wg-sub">غرفة <bdi>2</bdi></span></button>
+  <span class="wg-period wg-h9 wg-m3" aria-hidden="true"><bdi class="wg-time">09:15–10:15</bdi></span>
+  <button type="button" class="wg-slot wg-h9 wg-m3 wg-lh1 wg-lm0 wg-c2-0" data-session data-teacher="أمينة بوزيد" data-room="غرفة 3"><span class="wg-title">الثانية أ</span><bdi class="wg-time visually-hidden">09:15–10:15</bdi><span class="wg-sub">غرفة <bdi>3</bdi></span></button>
+  <button type="button" class="wg-slot wg-h9 wg-m3 wg-lh1 wg-lm0 wg-c2-1" data-session data-teacher="هند راشدي" data-room="غرفة 4"><span class="wg-title">الثانية ب</span><bdi class="wg-time visually-hidden">09:15–10:15</bdi><span class="wg-sub">غرفة <bdi>4</bdi></span></button>
+  <button type="button" class="wg-slot wg-h10 wg-m6 wg-lh1 wg-lm0" data-session data-teacher="سعيد قدّور" data-room="غرفة 5"><span class="wg-title">الثالثة أ</span><bdi class="wg-time">10:30–11:30</bdi><span class="wg-sub">سعيد قدّور · غرفة <bdi>5</bdi></span></button>
+</template>
+
+<dialog class="session-dialog" dir="rtl" lang="ar" aria-labelledby="session-title">
+  <div class="dialog-top">
+    <h2 id="session-title" data-dialog-title>تفاصيل الحصة</h2>
+    <form method="dialog"><button class="icon-btn" aria-label="إغلاق"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-x"/></svg></button></form>
+  </div>
+  <dl>
+    <div><dt>اليوم</dt><dd data-dialog-day></dd></div>
+    <div><dt>التوقيت</dt><dd><bdi data-dialog-time></bdi></dd></div>
+    <div><dt>المعلّم</dt><dd data-dialog-teacher></dd></div>
+    <div><dt>الغرفة</dt><dd><bdi data-dialog-room></bdi></dd></div>
+    <div><dt>الحالة</dt><dd data-dialog-state></dd></div>
+  </dl>
+  <p data-dialog-note hidden></p>
+</dialog>
+
+<script>
+  // Mockup interactions only. Production continues to render the existing authorized GET/htmx routes.
+  (() => {
+    const weekdays = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+    const anchor = Date.UTC(2026, 10, 29);
+    const dayMs = 86400000;
+    const monthFormat = new Intl.DateTimeFormat("ar-DZ-u-nu-latn", { month: "long", timeZone: "UTC" });
+    const fullFormat = new Intl.DateTimeFormat("ar-DZ-u-nu-latn", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+    const isolatedNumber = (n) => `<bdi>${n}</bdi>`;
+    function isolatedText(node, text) {
+      node.replaceChildren();
+      for (const part of text.split(/(\d+)/)) {
+        if (/^\d+$/.test(part)) {
+          const number = document.createElement("bdi");
+          number.textContent = part;
+          node.append(number);
+        } else node.append(document.createTextNode(part));
+      }
+    }
+    const dateFor = (frame, day) => new Date(anchor + (+frame.dataset.week * 7 + day) * dayMs);
+    for (const frame of document.querySelectorAll("[data-shell]")) {
+      const kind = frame.dataset.shell;
+      frame.append(document.getElementById(`${kind}-shell`).content.cloneNode(true));
+      frame.querySelector("[data-week-content]").append(document.getElementById(`${kind}-week`).content.cloneNode(true));
+      for (const col of frame.querySelectorAll("[data-office-morning]")) col.prepend(document.getElementById("office-morning").content.cloneNode(true));
+      update(frame);
+    }
+    function update(frame) {
+      const selected = +frame.dataset.selectedDay;
+      for (const button of frame.querySelectorAll("[data-pick]")) button.setAttribute("aria-pressed", String(+button.dataset.pick === selected));
+      for (const cell of frame.querySelectorAll("[data-day]")) cell.toggleAttribute("data-active", +cell.dataset.day === selected);
+      if (frame.dataset.shell === "office") {
+        frame.querySelector("[data-selected-label]").textContent = weekdays[selected];
+        return;
+      }
+      const first = dateFor(frame, 0), last = dateFor(frame, 6);
+      frame.querySelector("[data-week-label]").innerHTML = `أسبوع ${isolatedNumber(first.getUTCDate())} ${monthFormat.format(first)} إلى ${isolatedNumber(last.getUTCDate())} ${monthFormat.format(last)} ${isolatedNumber(last.getUTCFullYear())}`;
+      for (const label of frame.querySelectorAll("[data-date]")) {
+        const date = dateFor(frame, +label.dataset.date);
+        label.innerHTML = `${isolatedNumber(date.getUTCDate())} ${monthFormat.format(date)}`;
+      }
+      for (const label of frame.querySelectorAll("[data-day-digit]")) label.textContent = dateFor(frame, +label.dataset.dayDigit).getUTCDate();
+      const current = frame.dataset.week === "0";
+      for (const cell of frame.querySelectorAll('[data-day="2"]')) cell.toggleAttribute("data-today", current);
+      for (const label of frame.querySelectorAll(".wg-head .today-label")) label.hidden = !current;
+      for (const button of frame.querySelectorAll("[data-pick]")) {
+        const i = +button.dataset.pick;
+        button.setAttribute("aria-label", `${weekdays[i]} ${fullFormat.format(dateFor(frame, i))}${current && i === 2 ? "، اليوم" : ""}${i === 5 ? "، عطلة أسبوعية" : ""}`);
+      }
+      const date = dateFor(frame, selected);
+      frame.querySelector("[data-selected-label]").innerHTML = `${weekdays[selected]} ${isolatedNumber(date.getUTCDate())} ${monthFormat.format(date)}${current && selected === 2 ? ' <span class="today-label">اليوم</span>' : ""}`;
+      // Other-week content is an honest empty design state rather than invented recurring occurrence data.
+      for (const slot of frame.querySelectorAll("[data-session]")) slot.hidden = !current;
+      for (const message of frame.querySelectorAll(".day-empty")) message.hidden = !current;
+      let empty = frame.querySelector("[data-other-week]");
+      if (!empty) {
+        empty = document.createElement("p");
+        empty.dataset.otherWeek = "";
+        empty.className = "week-note";
+        empty.textContent = "لا حصص معروضة في هذا المثال للأسبوع المحدّد. عودي إلى الأسبوع الحالي لعرض البيانات التجريبية.";
+        frame.querySelector(".week-table-wrap").before(empty);
+      }
+      empty.hidden = current;
+      for (const closure of frame.querySelectorAll("[data-closed]")) {
+        closure.toggleAttribute("data-closure-muted", !current);
+        const note = closure.querySelector(".day-note");
+        if (note) note.hidden = !current;
+      }
+    }
+    const dialog = document.querySelector(".session-dialog");
+    document.addEventListener("click", (event) => {
+      const shift = event.target.closest("[data-shift]");
+      const reset = event.target.closest("[data-reset]");
+      const pick = event.target.closest("[data-pick]");
+      const slot = event.target.closest("[data-session]");
+      const retry = event.target.closest("[data-retry]");
+      if (shift || reset || pick) {
+        const frame = event.target.closest("[data-shell]");
+        if (shift) frame.dataset.week = String(+frame.dataset.week + +shift.dataset.shift);
+        if (reset) { frame.dataset.week = "0"; frame.dataset.selectedDay = "2"; }
+        if (pick) frame.dataset.selectedDay = pick.dataset.pick;
+        update(frame);
+      }
+      if (slot) {
+        const frame = slot.closest("[data-shell]");
+        const day = +slot.closest("[data-day]").dataset.day;
+        dialog.querySelector("[data-dialog-title]").textContent = slot.querySelector(".wg-title").textContent;
+        isolatedText(dialog.querySelector("[data-dialog-day]"), frame.dataset.shell === "office" ? `${weekdays[day]} · أسبوع متكرر` : `${weekdays[day]} ${fullFormat.format(dateFor(frame, day))}`);
+        dialog.querySelector("[data-dialog-time]").textContent = slot.querySelector(".wg-time").textContent;
+        dialog.querySelector("[data-dialog-teacher]").textContent = slot.dataset.teacher;
+        dialog.querySelector("[data-dialog-room]").textContent = slot.dataset.room;
+        const states = { changed: "معدّلة", cover: "تعويض", cancelled: "ملغاة · لا سجل حضور" };
+        dialog.querySelector("[data-dialog-state]").textContent = states[slot.dataset.state] || "منشورة";
+        const note = dialog.querySelector("[data-dialog-note]");
+        isolatedText(note, slot.dataset.note || "");
+        note.hidden = !slot.dataset.note;
+        dialog.showModal();
+      }
+      if (retry) {
+        const message = retry.closest(".state-sample").querySelector("[data-retry-message]");
+        message.setAttribute("role", "status");
+        message.textContent = "تمّت إعادة المحاولة في النموذج. جدول المدرسة لم يتغيّر.";
+      }
+    });
+  })();
+</script>
+</body>
+</html>
