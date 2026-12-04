@@ -2052,6 +2052,45 @@ contact-attempts-title = محاولات الاتصال السابقة
 contact-attempts-empty = لا توجد محاولات اتصال مسجّلة.
 pupil-attendance-title = سجل حضور الطالب
 
+## 013 readable records
+records-not-started = لم يبدأ السجل
+records-in-progress = السجل قيد التسجيل
+records-sent = تم إرسال السجل
+records-sent-by = أرسله
+records-submitter-unknown = اسم المرسل غير متاح
+records-not-sent-note = لم يُرسل السجل بعد.
+records-teacher = المعلّم المسؤول
+records-room = القاعة
+records-pupil = الطالب
+records-pupils = عدد الطلاب
+records-counts = الأعداد حسب الحالة
+records-counts-provisional = أعداد مؤقتة، لم يُرسل السجل بعد
+records-recorded-at = وقت التسجيل
+records-time-unrecorded = غير مسجّل
+records-late-duration-unrecorded = مدة التأخر غير مسجّلة
+records-correction-note = ملاحظة التصحيح
+records-no-note = لا توجد ملاحظة
+records-no-pupils = لا يوجد طلاب في هذه الحصة.
+records-before-after = قبل التصحيح ثم بعده
+records-corrected-by = صحّحه
+records-corrected-at = وقت التصحيح
+records-changed-to = تغيّر إلى
+records-correction-preserves-history = التصحيح سجل جديد يحفظ العلامة الأصلية واسم المصحّح والوقت والسبب.
+records-session = الحصة
+records-decision = القرار
+records-substitute = المعلّم البديل
+records-person = الشخص
+records-relationship = العلاقة
+records-when = الوقت
+records-reason = السبب
+records-original-mark = العلامة الأصلية
+records-notice = الإشعار
+records-roster-title = طلاب السجل
+records-recorded-not-arrival = وقت التسجيل ليس وقت الوصول
+records-cover-end-replaced = استُبدل بقرار جديد
+records-cover-end-absence_withdrawn = انتهى بسحب الغياب
+records-cover-end-absence_amended = انتهى بتعديل الغياب
+
 # Feature 005
 inbox-title = صندوق رسائل المدرسة
 inbox-office = إدارة المدرسة

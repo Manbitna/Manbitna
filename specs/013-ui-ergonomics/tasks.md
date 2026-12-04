@@ -81,20 +81,20 @@ state, counts, submitter and corrections clearly.
 
 ### Tests for US2
 
-- [ ] T021 [P] [US2] [B] New `crates/app/tests/attendance_records.rs`: office register in not started / in progress / sent states; counts equal rows and are provisional before sending; unmarked never counted absent; submitter ≠ teacher shown separately; recorded time labelled and no late duration; corrections table before/after/who/when/reason; a register with no pupils and a pupil who left the group after the session (FR-011–FR-014, spec Edge Cases)
+- [X] T021 [P] [US2] [B] New `crates/app/tests/attendance_records.rs`: office register in not started / in progress / sent states; counts equal rows and are provisional before sending; unmarked never counted absent; submitter ≠ teacher shown separately; recorded time labelled and no late duration; corrections table before/after/who/when/reason; a register with no pupils and a pupil who left the group after the session (FR-011–FR-014, spec Edge Cases)
 - [ ] T022 [P] [US2] [B] Extend `tests/access/tests/attendance_register.rs`, `attendance_office_corrections.rs`, `attendance_family_access.rs`: submitter join stays school-scoped and keeps ended memberships; families still see released marks only (FR-015)
 - [ ] T023 [P] [US2] [B] New `tests/e2e/readable-records.spec.ts`: every audited screen (research 02 list) at 390 and 1440 px — identity and deciding state on the same row; correction sheets open with and without JS; RTL/LTR; 200 % text; axe; update `tests/e2e/attendance-office.spec.ts`, `attendance-family.spec.ts` selectors
 
 ### Implementation for US2
 
-- [ ] T024 [US2] [B] Add the paired-state modifier `[data-record-layout="state"]` on `.table` in `static/css/components/content.css`; remove the stale `.att-list`/`.att-row-main` grid rules in `static/css/components/register.css` (keep `.att-reg-row` for the teacher register)
-- [ ] T025 [US2] [B] Add submitter name and time to `SessionContext`/`RegisterView` via LEFT JOINs in `crates/db/src/registers.rs::load_context` (no extra round trip) (data-model.md "Reads added", Register submitter)
-- [ ] T026 [US2] [B] Office register view model in `crates/app/src/web/office/attendance/registers.rs` (`OfficePupilRow`, `HistRow`, `OfficeRegisterPage`, `show_register`): state, counts, rows with recorded time and latest correction reason, history (data-model.md Register office view.state, .counts, .rows, .history)
-- [ ] T027 [US2] [B] Rewrite `crates/app/templates/attendance/office/register_office.html`: session header facts, one state banner, counts strip, pupil table, correction sheets per pupil, corrections table (mockup 02)
+- [X] T024 [US2] [B] Add the paired-state modifier `[data-record-layout="state"]` on `.table` in `static/css/components/content.css`; remove the stale `.att-list`/`.att-row-main` grid rules in `static/css/components/register.css` (keep `.att-reg-row` for the teacher register)
+- [X] T025 [US2] [B] Add submitter name and time to `SessionContext`/`RegisterView` via LEFT JOINs in `crates/db/src/registers.rs::load_context` (no extra round trip) (data-model.md "Reads added", Register submitter)
+- [X] T026 [US2] [B] Office register view model in `crates/app/src/web/office/attendance/registers.rs` (`OfficePupilRow`, `HistRow`, `OfficeRegisterPage`, `show_register`): state, counts, rows with recorded time and latest correction reason, history (data-model.md Register office view.state, .counts, .rows, .history)
+- [X] T027 [US2] [B] Rewrite `crates/app/templates/attendance/office/register_office.html`: session header facts, one state banner, counts strip, pupil table, correction sheets per pupil, corrections table (mockup 02)
 - [ ] T028 [P] [US2] [B] Apply the pattern to `crates/app/templates/attendance/office/{_affected_sessions,pupil_attendance,call_sheet,cover_history}.html` and `crates/app/src/web/office/attendance/absences.rs` (`affected_rows`)
 - [ ] T029 [P] [US2] [B] Family attendance: `crates/app/src/web/family/attendance/mod.rs` keeps the mark kind; `crates/app/templates/attendance/family/attendance.html` uses the pattern (FR-015)
 - [ ] T030 [P] [US2] [B] Remaining audited screens (research 02 "Remaining audited markup/chips"): `attendance/office/{absence_detail,cover_options,absent,outstanding,cover_desk,absences}.html`, `attendance/teacher/{absence_detail,my_registers,absences,register}.html` (read-only branch only), `inbox/{status,list}.html`
-- [ ] T031 [US2] [B] Add `## 013 records` keys (banner states, recorded time, counts captions, history captions) to `locales/{ar,fr,en}.ftl`
+- [X] T031 [US2] [B] Add `## 013 records` keys (banner states, recorded time, counts captions, history captions) to `locales/{ar,fr,en}.ftl`
 
 **Checkpoint**: US2 complete; quickstart step 4 passes.
 
