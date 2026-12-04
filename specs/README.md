@@ -23,6 +23,7 @@ These feature specs are the source of truth for what Manbitna does. They were co
 | 012 | [School styles redesign (Waha and Daftar)](012-school-styles-redesign/spec.md) | New visual language and role homes for web and Android; two school-selectable styles over the same screens; supersedes 009's visual foundations and typeface choice (added 2026-12-03, founder decision) | 001–007, 009, 010, 011 | 0 |
 | 013 | [UI ergonomics](013-ui-ergonomics/spec.md) | Every timetable as a seven-day week table, readable record lists, the weekly timetables page, the rail under the demo strip, add actions in the header band, one people directory (added 2026-12-04, founder review) | 003, 004, 011, 012 | 0 |
 | 014 | [School subdomains](014-school-subdomains/spec.md) | Sign-in and school pages at `https://{slug}.manbitna.com`, with separate browser sessions and existing links preserved | 001, 005, 010 | 0 |
+| 015 | [Reliable school workflows](015-school-usability/spec.md) | Reviewed usability fixes for registers, role journeys, family screens, accessibility, recovery and administration on web and Android | 001–005, 009–014 | 0 |
 
 **002 status (2026-12-01).** Built on the web, API, database and Android (Jetpack Compose + `:api`
 OpenAPI generation): all five user stories (enrolment and guardians, Arabic-tolerant directory
