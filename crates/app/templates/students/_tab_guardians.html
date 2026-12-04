@@ -52,6 +52,3 @@
 {% if let Some(f) = g.end %}{% include "students/_link_end_dialog.html" %}{% endif %}
 {% endfor %}
 {% endif %}
-{% if !guardians.add_href.is_empty() %}
-<p><a class="btn" data-variant="secondary" href="{{ guardians.add_href }}">{{ tr.t("guardians-add-action") }}</a></p>
-{% endif %}

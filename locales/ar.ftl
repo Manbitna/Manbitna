@@ -470,6 +470,39 @@ campus-name-label = اسم الفرع
 campus-added = تمت إضافة الفرع.
 campus-archived = تمت أرشفة الفرع.
 
+## 013 add actions and people
+erg-invite-action = دعوة شخص
+erg-group-add-help = تبدأ العضوية من التاريخ المحدد. لا تتغير قوائم الطلاب السابقة.
+erg-directory-subtitle = دليل الأشخاص وبياناتهم وحالة وصولهم إلى المدرسة
+erg-person-relation = العلاقة بالمدرسة
+erg-person-access = حالة الوصول
+erg-account-linked = حساب مرتبط
+erg-account-invited = بانتظار القبول
+erg-account-none = بلا حساب
+erg-account-needs-email = يحتاج بريدًا لبدء الدعوة
+erg-account-not-invited = لم تُرسل دعوة
+erg-person-added = شخص مضاف
+erg-email-hidden = البريد غير متاح لك
+erg-email-unset = لم يُضف بريد
+erg-address-unset = غير محددة
+erg-facets-label = تصفية دليل الأشخاص
+erg-filter-all = الكل ({ $count })
+erg-filter-without-email = بلا بريد إلكتروني ({ $count })
+erg-filter-address-unset = صيغة المخاطبة غير محددة ({ $count })
+erg-filter-invited = مدعوون ({ $count })
+erg-person-edit = تعديل بيانات الشخص
+erg-contact-email-help = عنوان التواصل مع الشخص لدى هذه المدرسة، وهو اختياري.
+erg-address-help = لصياغة الكلمات فقط. عند عدم التحديد تُستخدم صيغة المذكر.
+erg-contact-save-help = حفظ البيانات لا ينشئ حسابًا ولا يرسل دعوة ولا يمنح أي صلاحية. لإتاحة الدخول، أرسل دعوة منفصلة.
+erg-sign-in-unchanged = يتغير بريد التواصل لدى المدرسة فقط. عنوان الدخول يبقى بريد الحساب.
+erg-memberships-title = الأدوار والدعوات
+erg-save-contact = حفظ التغييرات
+erg-contact-saved = حُفظت بيانات الشخص.
+erg-contact-saved-person = حُفظت بيانات { $name }.
+erg-view-saved-person = عرض الشخص المحفوظ
+erg-directory-help = صيغة المخاطبة اختيارية وتحدد صياغة الكلمات فقط. إضافة البريد لا تنشئ حسابًا ولا ترسل دعوة.
+erg-stat-linked = لديهم حساب مرتبط
+
 ## Administration: school settings, logo and campuses (feature 001 US2)
 
 settings-section-contacts = بيانات التواصل

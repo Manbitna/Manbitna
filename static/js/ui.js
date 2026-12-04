@@ -29,13 +29,14 @@
     if (ok) ok.disabled = area.value.trim().length < 3;
   };
   const init = (root) => {
-    root.querySelectorAll("dialog.sheet[open]").forEach((d) =>
+    root.querySelectorAll("dialog.sheet[open], dialog.sheet:target").forEach((d) =>
       modal(d, document.querySelector(`[href="#${CSS.escape(d.id)}"]`)),
     );
     root.querySelectorAll("[data-reason]").forEach(gate);
     root.querySelectorAll('.tab[aria-selected="true"]').forEach((t) =>
       t.scrollIntoView({ inline: "center", block: "nearest" }),
     );
+    focusError(root);
   };
   const native = "commandForElement" in HTMLButtonElement.prototype;
 
@@ -75,6 +76,9 @@
   document.addEventListener(
     "close",
     (e) => {
+      if (location.hash === `#${e.target.id}`) {
+        history.replaceState(history.state, "", location.pathname + location.search);
+      }
       openers.get(e.target)?.focus();
       e.target.querySelectorAll?.("[data-reason]").forEach((a) => {
         a.value = "";

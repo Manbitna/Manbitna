@@ -3,14 +3,18 @@
 {% import "components/feedback.html" as fb %}
 {% import "components/content.html" as content %}
 {% block page %}
-{{ nav::page_header(title, no_actions, "", tr.t("action-back")) }}
-{{ nav::tabs(title, tabs) }}
-{% if can_compose %}
-<form method="post" action="{{ base }}/drafts" class="form-body">
+<header class="page-header band lattice">
+  <div class="band-titles"><h1 class="page-title t-title">{{ title }}</h1></div>
+{% if can_compose || !no_actions.is_empty() %}
+<div class="band-actions">
+{% for a in no_actions %}{{ nav::header_action(a) }}{% endfor %}
+{% if can_compose %}<form method="post" action="{{ base }}/drafts">
   <input type="hidden" name="command" value="{{ new_draft_command }}">
-  <button class="btn" data-variant="primary" type="submit">{{ tr.t("inbox-new-notice") }}</button>
-</form>
+  <button class="hdr-btn header-action" type="submit"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-plus"/></svg><span>{{ tr.t("inbox-new-notice") }}</span></button>
+</form>{% endif %}</div>
 {% endif %}
+</header>
+{{ nav::tabs(title, tabs) }}
 {% if !children.is_empty() %}
 <form method="get" action="{{ base }}" class="filter-bar">
   <input type="hidden" name="view" value="{{ current_view }}">

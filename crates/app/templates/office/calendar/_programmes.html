@@ -25,9 +25,8 @@
     {% endfor %}
   </ul>
   {% if manage %}
-  <section class="stack" aria-labelledby="programme-add-h">
-    <h3 class="t-title" id="programme-add-h">{{ tr.t("calendar-programme-add") }}</h3>
-    {% call forms::programme_form(new_programme, tr, day_options, tr.t("action-add"), false) %}{% endcall %}
-  </section>
+  {% call fb::sheet("new-programme", tr.t("calendar-programme-add"), tr.t("action-close"), "action", new_programme.open, sheet_close_href) %}
+    {% call forms::programme_form(new_programme, tr, day_options, tr.t("action-add"), false, true, sheet_close_href) %}{% endcall %}
+  {% endcall %}
   {% endif %}
 </section>

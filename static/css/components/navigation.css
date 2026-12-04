@@ -522,6 +522,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--mb-space-2);
+  margin-inline-start: auto;
 }
 
 .hdr-btn {
@@ -544,11 +545,29 @@
   min-block-size: var(--mb-target);
   padding: var(--mb-space-2) var(--mb-space-3);
   font-weight: 600;
+  background-color: var(--mb-on-main);
+  color: var(--mb-main);
+  border: var(--mb-hair) solid var(--mb-on-main);
+}
+
+.band-actions .header-action + .header-action {
+  background-color: transparent;
+  color: var(--mb-on-main);
 }
 
 @media (hover: hover) {
   .hdr-btn:hover {
     background-color: color-mix(in srgb, var(--mb-on-main) 20%, transparent);
+  }
+
+  .header-action:hover {
+    background-color: var(--mb-on-main);
+    color: var(--mb-main);
+  }
+
+  .band-actions .header-action + .header-action:hover {
+    background-color: transparent;
+    color: var(--mb-on-main);
   }
 }
 

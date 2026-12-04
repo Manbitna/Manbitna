@@ -59,9 +59,8 @@ async function inContext<T>(browser: Browser, baseURL: string, email: string, bo
 /** Creates a group with the list page's form; returns its id from the address of the group page. */
 async function createGroup(page: Page, g: { label: string; programme: string; capacity?: string }): Promise<string> {
   await page.goto(GROUPS);
-  const form = page.locator('[data-testid=group-create] form');
-  const details = page.locator('[data-testid=group-create] details');
-  if ((await details.getAttribute('open')) === null) await details.locator('summary').click();
+  const form = page.locator('form[data-testid=group-create]');
+  await page.locator('.band-actions a[href="#new-group"]').click();
   await form.locator('#create_programme_id').selectOption(g.programme);
   await form.locator('#create_term_id').selectOption(TERM_1);
   await form.locator('#create_label').fill(g.label);
@@ -76,6 +75,7 @@ async function createGroup(page: Page, g: { label: string; programme: string; ca
 /** Finds a student by name with the page's own search and adds them from `from`. */
 async function addStudent(page: Page, group: string, name: string, from: string, reason?: string) {
   await page.goto(`${GROUPS}/${group}`);
+  await page.locator('.band-actions a[href="#add-pupil"]').click();
   await page.locator('[data-testid=group-add] #pq').fill(name);
   await Promise.all([page.waitForURL(/[?&]pq=/), page.locator('[data-testid=group-add] form[role=search]').getByRole('button', { name: 'بحث' }).click()]);
   const value = await page.locator('#add_student_id option', { hasText: name }).first().getAttribute('value');
@@ -98,6 +98,68 @@ async function archive(page: Page, group: string) {
   await page.locator('#archive-dialog button[data-confirm]').click();
   await expect(page.locator('.banner')).toContainText('أُرشفت المجموعة');
 }
+
+test('013 forty pupils keep the labelled action visible at the logical end with no-JS refusal recovery', async ({ browser, baseURL, page }, info) => {
+  test.setTimeout(120_000);
+  const cookies = await sessionCookies(browser, baseURL!, DIRECTOR);
+  await page.context().addCookies(cookies);
+  await page.setViewportSize(info.project.name === 'phone' ? { width: 390, height: 844 } : { width: 1280, height: 800 });
+  await withLock(portOf(baseURL), 'groups', async () => {
+    const group = await createGroup(page, { label: `أربعون ${Date.now()}`, programme: ARABIC });
+    try {
+      const token = cookies.find(c => c.name === '__Host-mb_session')!.value;
+      const headers = { authorization: `Bearer ${token}` };
+      const api = '/api/v1/m/01930000-0000-7000-8000-000000003001';
+      const ids: string[] = [];
+      let cursor: string | null = null;
+      do {
+        const students = await (await page.request.get(`${api}/students?status=enrolled&limit=50${cursor ? '&cursor=' + encodeURIComponent(cursor) : ''}`, { headers })).json();
+        ids.push(...students.items.map((s: { student_id: string }) => s.student_id));
+        cursor = students.next_cursor;
+      } while (ids.length < 40 && cursor);
+      const stamp = Date.now();
+      while (ids.length < 40) {
+        const created = await page.request.post(`${api}/students`, { headers, data: {
+          name_ar: `طالب ضغط ${stamp}-${ids.length}`, sex: 'male',
+          date_of_birth: `${1980 + ids.length % 20}-01-01`, adult_learner: true,
+          status: 'enrolled', enrolled_on: inDays(0),
+        } });
+        expect(created.status(), await created.text()).toBe(201);
+        ids.push((await created.json()).student_id);
+      }
+      for (const student of ids.slice(0, 40)) {
+        const reply = await page.request.post(`${api}/groups/${group}/enrolments`, { headers, data: { student_id: student, starts_on: inDays(0) } });
+        expect(reply.status()).toBe(201);
+      }
+      await page.goto(`${GROUPS}/${group}`);
+      await expect(page.getByTestId('roster-row')).toHaveCount(40);
+      const action = page.locator('.band-actions a[href="#add-pupil"]');
+      await expect(action).toBeInViewport();
+      const band = (await page.locator('header.band').boundingBox())!;
+      const end = (await action.boundingBox())!;
+      expect(end.x - band.x).toBeLessThan(65);
+      await action.click();
+      await page.keyboard.press('Escape');
+      await expect(action).toBeFocused();
+      await page.evaluate(() => { document.documentElement.dir = 'ltr'; });
+      const mirrored = (await action.boundingBox())!;
+      expect(band.x + band.width - mirrored.x - mirrored.width).toBeLessThan(65);
+      const plain = await browser.newContext({ ...info.project.use, baseURL, javaScriptEnabled: false });
+      await plain.addCookies(cookies);
+      const p = await plain.newPage();
+      await p.goto(`${GROUPS}/${group}`);
+      await p.locator('.band-actions a[href="#add-pupil"]').click();
+      await expect(p.locator('#add-pupil')).toBeVisible();
+      await p.locator('#add-pupil').getByRole('button', { name: 'إضافة الطالب' }).click();
+      await expect(p.locator('#add-pupil')).toBeVisible();
+      await p.locator('#add-pupil .sheet-close').click();
+      await expect(p.locator('#add-pupil')).not.toBeVisible();
+      await plain.close();
+    } finally {
+      await archive(page, group);
+    }
+  });
+});
 
 test('V6 the director fills an Arabic group and a Qur\'an circle, transfers next month, over-fills with a reason and reads the roster by date', async ({ browser, baseURL, page }, info) => {
   const port = portOf(baseURL);
@@ -131,15 +193,15 @@ test('V6 the director fills an Arabic group and a Qur\'an circle, transfers next
       made.push(a, q, b);
       // A duplicate label in the same term and programme is refused next to the field; a bad capacity too.
       await page.goto(GROUPS);
-      await page.locator('[data-testid=group-create] summary').click();
+      await page.locator('.band-actions a[href="#new-group"]').click();
       await page.locator('#create_programme_id').selectOption(ARABIC);
       await page.locator('#create_term_id').selectOption(TERM_1);
       await page.locator('#create_label').fill(arabicA);
-      await page.locator('[data-testid=group-create] form').getByRole('button', { name: 'إضافة' }).click();
+      await page.locator('form[data-testid=group-create]').getByRole('button', { name: 'إضافة' }).click();
       await expect(page.locator('.fmsg[data-kind=error]').first()).toContainText('توجد مجموعة بهذا الاسم');
       await page.locator('#create_label').fill(`${arabicA} جديدة`);
       await page.locator('#create_capacity').fill('abc');
-      await page.locator('[data-testid=group-create] form').getByRole('button', { name: 'إضافة' }).click();
+      await page.locator('form[data-testid=group-create]').getByRole('button', { name: 'إضافة' }).click();
       await expect(page.locator('.fmsg[data-kind=error]').first()).toContainText('أدخل عددًا صحيحًا موجبًا');
 
       // The same student joins the Arabic group and the Qur'an circle today.
@@ -154,12 +216,13 @@ test('V6 the director fills an Arabic group and a Qur\'an circle, transfers next
       await page.goto(`${GROUPS}/${a}`);
       await rosterRow(page, student).getByRole('link', { name: 'نقل' }).click();
       await expectRtl(page);
-      await expect(page.locator('[data-testid=transfer-from]')).toContainText(arabicA);
-      await expect(page.locator('[data-testid=transfer-stays]')).toContainText('تبقى في');
-      const toValue = await page.locator('#to_group_id option', { hasText: arabicB }).first().getAttribute('value');
-      await page.locator('#to_group_id').selectOption(toValue!);
-      await page.locator('#effective_on').fill(nextMonth);
-      await page.locator('#reason').fill('انتقل إلى الفوج المسائي');
+      const transfer = page.locator('dialog.action-sheet:visible');
+      await expect(transfer.locator('[data-testid=transfer-from]')).toContainText(arabicA);
+      await expect(transfer.locator('[data-testid=transfer-stays]')).toContainText('تبقى في');
+      const toValue = await transfer.locator('[name$="_to_group_id"] option', { hasText: arabicB }).first().getAttribute('value');
+      await transfer.locator('[name$="_to_group_id"]').selectOption(toValue!);
+      await transfer.locator('[id$="_effective_on"]').fill(nextMonth);
+      await transfer.locator('[name$="_reason"]').fill('انتقل إلى الفوج المسائي');
       await page.getByRole('button', { name: 'نقل الطالب' }).click();
       await expect(page.locator('.banner')).toContainText('نُقل الطالب إلى المجموعة الجديدة');
       expect(page.url()).toContain(`/office/groups/${b}`);
@@ -189,7 +252,7 @@ test('V6 the director fills an Arabic group and a Qur\'an circle, transfers next
       await page.goto(`${GROUPS}/${q}?on=${nextMonth}`);
       await expect(rosterRow(page, student)).toBeVisible();
       // The student's own group history lists the three memberships' groups, linked from the record.
-      const studentId = /student=([0-9a-f-]{36})/.exec(await page.locator('a', { hasText: 'نقل' }).first().getAttribute('href') ?? '')?.[1];
+      const studentId = await rosterRow(page, student).locator('input[name$="_student_id"]').inputValue();
       expect(studentId).toBeTruthy();
       await page.goto(`/s/sidr/director/office/students/${studentId}/groups`);
       await expect(page.locator('[data-testid=student-group-row]', { hasText: arabicA })).toContainText('انتقل');
@@ -289,10 +352,11 @@ test('V7 no backdating: a past start, assignment or transfer date is refused in 
       // A transfer dated yesterday: refused, the membership stays where it is.
       await page.goto(`${GROUPS}/${a}`);
       await rosterRow(page, 'طالب ٠٦').getByRole('link', { name: 'نقل' }).click();
-      const toValue = await page.locator('#to_group_id option', { hasText: `ماضٍ ${stamp} ب` }).first().getAttribute('value');
-      await page.locator('#to_group_id').selectOption(toValue!);
-      await page.locator('#effective_on').fill(inDays(-1));
-      await page.locator('#reason').fill('نقل بأثر رجعي');
+      const transfer = page.locator('dialog.action-sheet:visible');
+      const toValue = await transfer.locator('[name$="_to_group_id"] option', { hasText: `ماضٍ ${stamp} ب` }).first().getAttribute('value');
+      await transfer.locator('[name$="_to_group_id"]').selectOption(toValue!);
+      await transfer.locator('[id$="_effective_on"]').fill(inDays(-1));
+      await transfer.locator('[name$="_reason"]').fill('نقل بأثر رجعي');
       await page.getByRole('button', { name: 'نقل الطالب' }).click();
       await expect(page.locator('.fmsg[data-kind=error]').first()).toContainText('اليوم أو بعده');
       await page.goto(`${GROUPS}/${a}`);
@@ -302,7 +366,7 @@ test('V7 no backdating: a past start, assignment or transfer date is refused in 
       // An end dated yesterday is refused too.
       await page.goto(`${GROUPS}/${a}`);
       const history = page.locator('[data-testid=history-row]').first();
-      await history.locator('summary').click();
+      await history.getByRole('link', { name: 'إنهاء العضوية', exact: true }).click();
       await history.locator('[id$="_effective_on"]').fill(inDays(-1));
       await history.locator('[id$="_reason"]').fill('انتهت');
       await history.getByRole('button', { name: 'إنهاء العضوية' }).click();

@@ -16,6 +16,7 @@ const REASON = 'مسؤولة عن الرسوم هذا الفصل';
 /** The director's grants page: grants `permission` to the person named `name`. */
 async function grant(page: Page, name: string, permission: string, reason: string) {
   await page.goto('/s/sidr/director/admin/grants');
+  await page.locator('.band-actions a[href="#new-grant"]').click();
   const option = page.locator('#membership_id option', { hasText: name }).first();
   await page.locator('#membership_id').selectOption((await option.getAttribute('value'))!);
   await page.locator('#permission').selectOption(permission);
@@ -41,6 +42,7 @@ test('V12: tuition without salary visibility opens the tuition area only, and re
   await page.context().addCookies(director);
   // A reason is required: the form answers with its Arabic message and grants nothing.
   await page.goto('/s/sidr/director/admin/grants');
+  await page.locator('.band-actions a[href="#new-grant"]').click();
   const option = page.locator('#membership_id option', { hasText: person.name }).first();
   await page.locator('#membership_id').selectOption((await option.getAttribute('value'))!);
   await page.locator('#permission').selectOption('tuition');
@@ -100,6 +102,7 @@ test('V12: a director never sees pay by default, and salary visibility is a sepa
     expect((await page.goto('/s/nour/director/finance/pay'))?.status()).toBe(403);
 
     await page.goto('/s/nour/director/admin/grants');
+    await page.locator('.band-actions a[href="#new-grant"]').click();
     const option = page.locator('#membership_id option', { hasText: 'كريم الحداد' }).first();
     await page.locator('#membership_id').selectOption((await option.getAttribute('value'))!);
     await page.locator('#permission').selectOption('salary_visibility');

@@ -10,7 +10,7 @@
 {% import "components/navigation.html" as nav %}
 {% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
 {% block page %}
-{{ nav::page_header(title, no_actions) }}
+{{ nav::page_header(title, no_actions, "", "", "", false, true) }}
 {{ nav::tabs(admin_nav_label, admin_tabs) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", close_label) }}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
@@ -40,14 +40,13 @@
   </ul>
 </section>
 
-<section class="stack form-body" aria-labelledby="grant-add-h">
-  <h2 class="t-heading" id="grant-add-h">{{ form_title }}</h2>
+{% call fb::sheet("new-grant", form_title, close_label, "action", !form.errors.membership_id.is_empty() || !form.errors.permission.is_empty() || !form.errors.reason.is_empty() || !form.errors.ends_on.is_empty(), form_action) %}
   <form method="post" action="{{ form_action }}" class="stack form-body" novalidate>
     {% call inputs::select("membership_id", holder_label, form.holders, form.membership_id, "", form.errors.membership_id, true) %}{% endcall %}
     {% call inputs::select("permission", permission_label, form.permissions, form.permission, "", form.errors.permission, true) %}{% endcall %}
     {% call inputs::field("reason", reason_label, "text", form.reason, "", form.errors.reason, true) %}{% endcall %}
     {% call dates::date("ends_on", ends_label, date_cfg, form.ends_on, false, "", ends_help, form.errors.ends_on) %}{% endcall %}
-    {% call actions::button(submit_label, "primary", "submit") %}{% endcall %}
+    <div class="sheet-actions">{% call actions::button(submit_label, "primary", "submit") %}{% endcall %}<a class="btn" data-variant="secondary" href="{{ form_action }}" data-sheet-close>{{ tr.t("action-cancel") }}</a></div>
   </form>
-</section>
+{% endcall %}
 {% endblock %}

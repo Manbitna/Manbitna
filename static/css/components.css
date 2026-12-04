@@ -1840,18 +1840,39 @@ body:has(.bottom-bar) .toast-region {
     padding-block-start: var(--mb-space-3);
   }
 }
+.action-sheet[open],
+dialog.sheet.action-sheet:not([open]):target {
+  display: flex;
+  flex-direction: column;
+}
 .action-sheet .sheet-body {
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
   padding: var(--mb-space-4);
+}
+.action-sheet .sheet-body > .stack,
+.action-sheet .sheet-body > .stack > form.stack {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-block-size: 100%;
 }
 .action-sheet .sheet-head {
   position: sticky;
   inset-block-start: 0;
   z-index: 1;
   background-color: var(--mb-raised);
+  flex: none;
 }
 .action-sheet .sheet-actions {
+  flex: none;
+  margin-block-start: auto;
   margin-inline: calc(-1 * var(--mb-space-4));
   margin-block-end: calc(-1 * var(--mb-space-4));
+}
+.action-sheet .sheet-actions .btn[data-variant="primary"] {
+  flex: 1;
 }
 @media (min-width: 600px) {
   .sheet.action-sheet {
@@ -1862,6 +1883,12 @@ body:has(.bottom-bar) .toast-region {
     margin-block: 0;
     margin-inline: auto 0;
     border-radius: 0;
+  }
+  dialog.sheet.action-sheet:not([open]):target {
+    inset-block: 0;
+    inset-inline: auto 0;
+    margin: 0;
+    block-size: 100dvh;
   }
 }
 .empty {
@@ -3576,6 +3603,7 @@ body:has(.bottom-bar) .toast-region {
   display: flex;
   flex-wrap: wrap;
   gap: var(--mb-space-2);
+  margin-inline-start: auto;
 }
 .hdr-btn {
   display: grid;
@@ -3596,10 +3624,25 @@ body:has(.bottom-bar) .toast-region {
   min-block-size: var(--mb-target);
   padding: var(--mb-space-2) var(--mb-space-3);
   font-weight: 600;
+  background-color: var(--mb-on-main);
+  color: var(--mb-main);
+  border: var(--mb-hair) solid var(--mb-on-main);
+}
+.band-actions .header-action + .header-action {
+  background-color: transparent;
+  color: var(--mb-on-main);
 }
 @media (hover: hover) {
   .hdr-btn:hover {
     background-color: color-mix(in srgb, var(--mb-on-main) 20%, transparent);
+  }
+  .header-action:hover {
+    background-color: var(--mb-on-main);
+    color: var(--mb-main);
+  }
+  .band-actions .header-action + .header-action:hover {
+    background-color: transparent;
+    color: var(--mb-on-main);
   }
 }
 .band .icon-btn {
@@ -3696,6 +3739,42 @@ body:has(.bottom-bar) .toast-region {
 .auth {
   padding-block: var(--mb-space-10);
 }
+.people-summary .stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.people-summary .stat {
+  padding: var(--mb-space-2);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+}
+.filter-bar.people-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 9rem);
+  align-items: end;
+}
+.filter-bar.people-search .search,
+.filter-bar.people-search .field {
+  min-inline-size: 0;
+}
+.people-editor .people-edit-form {
+  display: flex;
+  flex-direction: column;
+  max-block-size: 90dvh;
+}
+.people-editor .sheet-head,
+.people-editor .sheet-actions {
+  flex: none;
+}
+.people-editor .sheet-body {
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
+}
+.people-editor .sheet-actions {
+  position: static;
+}
 .auth-mark {
   display: flex;
   justify-content: center;
@@ -3780,16 +3859,47 @@ body:has(.bottom-bar) .toast-region {
   padding-block: var(--mb-space-4);
   border-block-end: var(--mb-hair) solid var(--mb-line);
 }
-.people-cards {
-  display: grid;
-  gap: var(--mb-space-3);
-}
-.people-cards > .person {
+.people-directory tr {
   scroll-margin-block-start: var(--mb-space-6);
 }
-.people-cards > .person:target {
+.people-directory tr:target,
+.people-filter [aria-current="true"] {
   outline: var(--mb-focus-width) solid var(--mb-main);
   outline-offset: 2px;
+}
+.people-editor .sheet-body {
+  padding: var(--mb-space-4);
+}
+.people-edit-form {
+  max-inline-size: 560px;
+}
+@media (min-width: 600px) {
+  .sheet.people-editor {
+    max-inline-size: 560px;
+  }
+}
+@media (max-width: 599px) {
+  .people-directory tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--mb-space-2);
+  }
+  .people-directory td {
+    min-inline-size: 0;
+    grid-column: 1 / -1;
+  }
+  .people-directory .people-name {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .people-directory .people-access {
+    grid-column: 2;
+    grid-row: 1;
+    max-inline-size: 10rem;
+  }
+  .people-directory .people-access::before {
+    display: none;
+  }
 }
 .person-head,
 .person-membership {
@@ -3811,18 +3921,11 @@ body:has(.bottom-bar) .toast-region {
 .people-empty {
   color: var(--mb-fg2);
 }
-.person-actions,
-.person-email-form,
-.person-title-form {
+.person-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--mb-space-2);
-}
-.person-email-form .field-input,
-.person-title-form .field-input {
-  flex: 1;
-  min-inline-size: 12rem;
 }
 .invite-grants {
   border: 0;
@@ -3911,8 +4014,6 @@ body:has(.bottom-bar) .toast-region {
     align-items: start;
     column-gap: var(--mb-space-6);
   }
-  .person > .person-email-form,
-  .person > .person-title-form,
   .person > .person-hint {
     grid-column: 1 / -1;
     max-inline-size: 28rem;

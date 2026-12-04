@@ -37,9 +37,8 @@
     {% endfor %}
   </ul>
   {% if manage %}
-  <section class="stack" aria-labelledby="exception-add-h">
-    <h3 class="t-title" id="exception-add-h">{{ tr.t("calendar-exception-add") }}</h3>
-    {% call forms::exception_form(new_exception, date_cfg, tr, kinds, programme_choices, tr.t("calendar-exception-draft")) %}{% endcall %}
-  </section>
+  {% call fb::sheet("new-exception", tr.t("calendar-exception-add"), tr.t("action-close"), "action", new_exception.open, sheet_close_href) %}
+    {% call forms::exception_form(new_exception, date_cfg, tr, kinds, programme_choices, tr.t("calendar-exception-draft"), true, sheet_close_href) %}{% endcall %}
+  {% endcall %}
   {% endif %}
 </section>
