@@ -14,6 +14,10 @@ test.describe('004 US3: offline register island & service worker', () => {
   test('offline marks survive disconnection and show saved_local until reconnect', async ({ browser, baseURL }, info) => {
     expect(scenario.steps.length).toBeGreaterThanOrEqual(5);
     const url = baseURL ?? 'http://localhost:8787';
+    // WebKit neither stores nor sends the Secure `__Host-` session cookie over plain http://localhost
+    // (Chromium treats localhost as secure), so no teacher can be signed in there. Before 013 this
+    // case passed without opening a register; it is skipped explicitly until the suite runs over https.
+    test.skip(browser.browserType().name() === 'webkit' && new URL(url).protocol === 'http:', 'WebKit drops Secure cookies on http://localhost');
     const ctx = await browser.newContext({ ...info.project.use, baseURL: url });
     const page = await ctx.newPage();
     try {
