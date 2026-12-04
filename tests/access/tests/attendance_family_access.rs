@@ -36,6 +36,12 @@ async fn attendance_family_access_enforces_links_released_only_and_student_self(
         .map(|r| r["student_id"].as_str().unwrap().to_string())
         .collect();
     let now = Utc::now();
+    site.api(Who::Amina, Method::POST, &format!("/sessions/{s1}/register/sync"), Some(json!({
+        "batch_id": new_id(), "ops": [{"op_id": new_id(), "student_id": st::STUDENT_AMINE, "mark": "absent", "marked_at": now.to_rfc3339()}]
+    }))).await;
+    let unreleased = site.web(Who::Fatima, Method::GET, &format!("/s/sidr/guardian/child/{}/attendance", st::STUDENT_AMINE), None).await;
+    assert_eq!(unreleased.status, StatusCode::OK);
+    assert!(!unreleased.body.contains("data-testid=\"family-attendance-row\""), "013 FR-015: draft marks never reach the family table");
     let ops: Vec<_> = roster
         .iter()
         .map(|sid| {
@@ -71,6 +77,10 @@ async fn attendance_family_access_enforces_links_released_only_and_student_self(
     assert_eq!(fj["entries"][0]["mark"], "absent");
     assert!(fj["entries"][0].get("reason").is_none());
     assert!(fj["entries"][0].get("teacher").is_none());
+    let family = site.web(Who::Fatima, Method::GET, &format!("/s/sidr/guardian/child/{}/attendance", st::STUDENT_AMINE), None).await;
+    assert!(family.body.contains("data-record-layout=\"state\""));
+    assert!(family.body.contains("data-kind=\"absent\""));
+    assert!(!family.body.contains("register-submitter"));
 
     // Khadija (guardian whose link to Amine ended) -> 403 forbidden!
     assert_eq!(

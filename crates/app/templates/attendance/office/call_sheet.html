@@ -2,25 +2,25 @@
 {# Call sheet for a student's guardians (feature 004 US6 T138; FR-024; phone numbers inside <bdi>). #}
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
-{% block page_head %}<script src="/js/contact.js" defer></script>{% endblock %}
+{% import "components/content.html" as content %}
+{% block page_head %}<script nonce="{{ layout.nonce }}" src="/js/contact.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", true) }}
 {% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
 
-<ul class="att-list" data-testid="call-sheet-guardians">
+<div class="table-responsive-wrap" data-testid="call-sheet-guardians"><table class="table table-responsive" data-record-layout="state" role="table">
+  <caption class="visually-hidden">{{ title }}</caption>
+  <thead role="rowgroup"><tr role="row"><th scope="col">{{ tr.t("records-person") }}</th><th scope="col">{{ tr.t("records-relationship") }}</th><th scope="col">{{ tr.t("contact-call-action") }}</th><th scope="col">{{ tr.t("ui-col-actions") }}</th></tr></thead><tbody role="rowgroup">
   {% for g in guardians %}
-  <li class="att-row" data-testid="call-sheet-guardian">
-    <div class="att-row-main">
-      <strong>{{ g.name }}</strong>
-      <div class="att-meta">
-        <span>{{ g.relationship }}</span>
-        {% if !g.verified %}<span class="att-chip att-chip--warn" data-testid="unverified-badge">{{ tr.t("contact-unverified") }}</span>{% endif %}
-      </div>
+  <tr role="row" data-testid="call-sheet-guardian">
+    <td role="cell"><strong><bdi>{{ g.name }}</bdi></strong></td>
+    <td role="cell">{{ content::status("neutral", g.relationship, "users") }}{% if !g.verified %}<span class="cell-sub" data-testid="unverified-badge">{{ tr.t("contact-unverified") }}</span>{% endif %}</td>
+    <td role="cell">
       {% if !g.tel_display.is_empty() %}
       <p class="t-body"><bdi dir="ltr">{{ g.tel_display }}</bdi></p>
       {% endif %}
-    </div>
-    <div class="att-row-actions">
+    </td>
+    <td role="cell">
       {% if !g.tel_href.is_empty() %}
       <a class="btn" data-variant="primary" href="{{ g.tel_href }}" data-attempt="{{ attempt_action }}" data-guardian="{{ g.guardian_id }}" data-testid="btn-dial">{{ tr.t("contact-call-action") }}</a>
       {% endif %}
@@ -47,27 +47,26 @@
           <button class="btn" data-variant="primary" type="submit">{{ tr.t("contact-outcome-save") }}</button>
         </form>
       </details>
-    </div>
-  </li>
+    </td>
+  </tr>
   {% endfor %}
-</ul>
+</tbody></table></div>
 
 <section class="stack" aria-labelledby="att-hist-h">
   <h2 class="t-heading" id="att-hist-h">{{ tr.t("contact-attempts-title") }}</h2>
   {% if attempts.is_empty() %}
   <p class="t-small">{{ tr.t("contact-attempts-empty") }}</p>
   {% else %}
-  <ul class="att-list">
+  <div class="table-responsive-wrap"><table class="table table-responsive" data-record-layout="state" role="table">
+    <caption class="visually-hidden">{{ tr.t("contact-attempts-title") }}</caption>
+    <thead role="rowgroup"><tr role="row"><th scope="col">{{ tr.t("records-person") }}</th><th scope="col">{{ tr.t("ui-col-status") }}</th><th scope="col">{{ tr.t("records-when") }}</th><th scope="col">{{ tr.t("ui-col-details") }}</th><th scope="col">{{ tr.t("ui-col-actions") }}</th></tr></thead><tbody role="rowgroup">
     {% for a in attempts %}
-    <li class="att-row" data-testid="contact-attempt-row">
-      <div class="att-row-main">
-        <strong>{{ a.outcome_label }}</strong>
-        <div class="att-meta">
-          <span>{{ a.started_by }}</span>
-          <span dir="ltr"><bdi>{{ a.started_at }}</bdi></span>
-        </div>
-        {% if !a.note.is_empty() %}<p class="t-small">{{ a.note }}</p>{% endif %}
-      </div>
+    <tr role="row" data-testid="contact-attempt-row">
+      <td role="cell"><bdi>{{ a.started_by }}</bdi></td>
+      <td role="cell">{{ content::status("neutral", a.outcome_label, "phone") }}</td>
+      <td role="cell" data-label="{{ tr.t("records-when") }}"><bdi>{{ a.started_at }}</bdi></td>
+      <td role="cell" class="record-note" data-label="{{ tr.t("ui-col-details") }}">{{ a.note }}</td>
+      <td role="cell">
       {% if a.can_set_outcome %}
       <form method="post" action="{{ a.outcome_action }}" class="filter-bar form-body">
         <div class="field">
@@ -84,9 +83,10 @@
         <button class="btn" data-variant="secondary" type="submit">{{ tr.t("contact-outcome-save") }}</button>
       </form>
       {% endif %}
-    </li>
+      </td>
+    </tr>
     {% endfor %}
-  </ul>
+  </tbody></table></div>
   {% endif %}
 </section>
 {% endblock %}

@@ -2,6 +2,7 @@
 {# Office & cover coordinator absences list (feature 004 US1 T053; web-routes.md "Office"). #}
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
+{% import "components/content.html" as content %}
 {% block page %}
 {{ nav::page_header(title, header_actions, back_href, tr.t("action-back"), "", true) }}
 {{ nav::tabs(tr.t("daily-ops-nav-label"), tabs) }}
@@ -23,22 +24,22 @@
 {{ fb::empty(tr.t("absence-empty"), "", "", "", "calendar") }}
 {% else %}
 <div class="table-responsive-wrap" data-testid="absences-list">
-<table class="table table-responsive" data-testid="absences-table">
+<table class="table table-responsive" data-record-layout="state" data-testid="absences-table">
   <thead>
     <tr>
       <th scope="col">{{ tr.t("absence-field-teacher") }}</th>
+      <th scope="col">{{ tr.t("ui-col-status") }}</th>
       <th scope="col">{{ tr.t("absence-field-starts") }}</th>
       <th scope="col">{{ tr.t("absence-field-ends") }}</th>
-      <th scope="col">{{ tr.t("ui-col-status") }}</th>
     </tr>
   </thead>
   <tbody>
     {% for r in rows %}
     <tr data-testid="absence-row">
-      <td data-testid="absence-row-mobile"><a class="link" href="{{ r.href }}">{{ r.staff_name }}</a></td>
+      <td data-testid="absence-row-mobile"><a class="cell-link link" href="{{ r.href }}"><bdi>{{ r.staff_name }}</bdi></a></td>
+      <td>{% if r.chip_class == "att-chip--ok" %}{{ content::status("present", r.status_label) }}{% else if r.chip_class == "att-chip--warn" %}{{ content::status("late", r.status_label) }}{% else %}{{ content::status("neutral", r.status_label, "x") }}{% endif %}</td>
       <td data-label="{{ tr.t("absence-field-starts") }}"><bdi dir="ltr">{{ r.starts_label }}</bdi></td>
       <td data-label="{{ tr.t("absence-field-ends") }}"><bdi dir="ltr">{{ r.ends_label }}</bdi></td>
-      <td><span class="att-chip {{ r.chip_class }}">{{ r.status_label }}</span></td>
     </tr>
     {% endfor %}
   </tbody>

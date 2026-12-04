@@ -24,7 +24,7 @@ use crate::page::Shell;
 use crate::render::SchoolFormat;
 use crate::ui::HeaderAction;
 use crate::web::attendance_ui::{
-    attendance_words, format_school_datetime, mark_label, now_utc, private_no_store, school_today,
+    attendance_words, mark_label, now_utc, private_no_store, school_today,
 };
 use crate::web::students::common::{chrome, home_path};
 use crate::web::render;
@@ -74,13 +74,17 @@ struct OfficePupilRow {
     mark: String,
     mark_label: String,
     corrected: bool,
+    recorded_at: String,
+    correction_reason: String,
     pupil_href: String,
 }
 
 struct HistRow {
     student_name: String,
     from_label: String,
+    from_mark: String,
     to_label: String,
+    to_mark: String,
     corrected_by: String,
     corrected_at: String,
     reason: String,
@@ -93,13 +97,20 @@ struct OfficeRegisterPage {
     tr: Translator,
     shell: Shell,
     title: String,
-    subtitle: String,
-    no_actions: Vec<HeaderAction>,
+    date_label: String,
+    time_label: String,
     back_href: String,
     notice: Option<String>,
     scope_label: String,
     status_label: String,
+    status: String,
+    banner_kind: &'static str,
     teacher_name: String,
+    room_name: String,
+    pupil_count: String,
+    submitted_by: String,
+    submitted_at: String,
+    counts: Vec<MarkCount>,
     is_submitted: bool,
     corr_url: String,
     lbl_present: String,
@@ -110,10 +121,18 @@ struct OfficeRegisterPage {
     history: Vec<HistRow>,
 }
 
+struct MarkCount {
+    kind: &'static str,
+    label: String,
+    value: usize,
+    formatted: String,
+}
+
 struct PupilEntryRow {
     group_label: String,
     date_label: String,
     mark_label: String,
+    mark: String,
     corrected: bool,
     corrections: Vec<String>,
 }
@@ -157,31 +176,60 @@ async fn show_register(
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let now = now_utc(&config);
-    let view = registers::get_register(&req.tx, req.actor.membership_id, req.actor.role, session_id, now)
+    let view = registers::get_register(
+        &req.tx,
+        req.actor.membership_id,
+        req.actor.role,
+        session_id,
+        now,
+    )
+    .await
+    .map_err(|r| map_register_refusal(r, &auth))?;
+    let hist = registers::history(&req.tx, session_id)
         .await
-        .map_err(|r| map_register_refusal(r, &auth))?;
-    let hist = registers::history(&req.tx, session_id).await.map_err(|e| auth.internal(e))?;
+        .map_err(|e| auth.internal(e))?;
 
     let tr = crate::page::translator_for_actor(&req.actor);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let words = attendance_words(&tr, &view.labels);
     let root = format!("/s/{}/{}", req.actor.school.slug, req.actor.role.as_str());
-    let scope_lbl = tr.t(if view.scope == Scope::Day { "register-scope-day" } else { "register-scope-session" });
+    let scope_lbl = tr.t(if view.scope == Scope::Day {
+        "register-scope-day"
+    } else {
+        "register-scope-session"
+    });
     let title = format!("{scope_lbl} · {}", view.session.group_label);
-    let subtitle = format!(
-        "{} · {}-{}",
-        fmt.date(view.session.session_date),
+    let date_label = fmt.date(view.session.session_date);
+    let time_label = fmt.digits(&format!(
+        "{}-{}",
         view.session.start_time.format("%H:%M"),
         view.session.end_time.format("%H:%M")
-    );
+    ));
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
-    let tz = &req.actor.school.timezone;
+    let latest: HashMap<_, _> = hist
+        .iter()
+        .map(|c| (c.student_id, c.reason.as_str()))
+        .collect();
+    let mut counts: Vec<MarkCount> = ["present", "absent", "late", "excused", "unmarked"]
+        .into_iter()
+        .map(|kind| MarkCount {
+            kind,
+            label: Mark::parse(kind)
+                .map(|m| mark_label(&tr, &view.labels, m))
+                .unwrap_or_else(|| words.unmarked.clone()),
+            value: 0,
+            formatted: String::new(),
+        })
+        .collect();
 
     let roster = view
         .roster
         .iter()
         .map(|e| {
-            let m = e.mark.clone().unwrap_or_default();
+            let m = e.mark.clone().unwrap_or_else(|| "unmarked".into());
+            if let Some(count) = counts.iter_mut().find(|c| c.kind == m) {
+                count.value += 1;
+            }
             let ml = Mark::parse(&m)
                 .map(|mk| mark_label(&tr, &view.labels, mk))
                 .unwrap_or_else(|| words.unmarked.clone());
@@ -191,10 +239,22 @@ async fn show_register(
                 mark: m,
                 mark_label: ml,
                 corrected: e.corrected,
+                recorded_at: e
+                    .marked_at
+                    .map(|at| fmt.time(at))
+                    .unwrap_or_else(|| tr.t("records-time-unrecorded")),
+                correction_reason: latest
+                    .get(&e.student_id)
+                    .copied()
+                    .unwrap_or_default()
+                    .to_string(),
                 pupil_href: format!("{root}/students/{}/attendance", e.student_id),
             }
         })
         .collect();
+    for count in &mut counts {
+        count.formatted = fmt.digits(&count.value.to_string());
+    }
 
     let history = hist
         .iter()
@@ -205,12 +265,14 @@ async fn show_register(
                 .as_deref()
                 .and_then(Mark::parse)
                 .map(|mk| mark_label(&tr, &view.labels, mk))
-                .unwrap_or_else(|| tr.t("ui-empty-cell")),
+                .unwrap_or_else(|| words.unmarked.clone()),
+            from_mark: c.from_mark.clone().unwrap_or_else(|| "unmarked".into()),
             to_label: Mark::parse(&c.to_mark)
                 .map(|mk| mark_label(&tr, &view.labels, mk))
                 .unwrap_or_else(|| c.to_mark.clone()),
+            to_mark: c.to_mark.clone(),
             corrected_by: c.corrected_by.clone(),
-            corrected_at: format_school_datetime(c.corrected_at, tz),
+            corrected_at: fmt.datetime(c.corrected_at),
             reason: c.reason.clone(),
         })
         .collect();
@@ -220,13 +282,37 @@ async fn show_register(
         tr,
         shell,
         title,
-        subtitle,
-        no_actions: Vec::new(),
+        date_label,
+        time_label,
         back_href: format!("{root}/registers/outstanding"),
         notice: query.get("notice").map(|k| tr.t(k)),
         scope_label: scope_lbl,
-        status_label: tr.t(view.status.message_key()),
+        status_label: tr.t(match view.status {
+            RegisterState::Untouched => "records-not-started",
+            RegisterState::InProgress => "records-in-progress",
+            RegisterState::Submitted => "records-sent",
+        }),
+        status: view.status.as_str().to_string(),
+        banner_kind: if view.status == RegisterState::Submitted {
+            "success"
+        } else {
+            "info"
+        },
         teacher_name: view.teacher_of_record_name,
+        room_name: view
+            .session
+            .room_name
+            .clone()
+            .unwrap_or_else(|| tr.t("ui-empty-cell")),
+        pupil_count: fmt.digits(&view.roster.len().to_string()),
+        submitted_by: view
+            .submitted_by_name
+            .unwrap_or_else(|| tr.t("records-submitter-unknown")),
+        submitted_at: view
+            .submitted_at
+            .map(|at| fmt.datetime(at))
+            .unwrap_or_else(|| tr.t("records-time-unrecorded")),
+        counts,
         is_submitted: view.status == RegisterState::Submitted,
         corr_url: format!("{root}/sessions/{session_id}/register/corrections"),
         lbl_present: words.present,
@@ -273,7 +359,9 @@ async fn show_pupil(
     else {
         return Err(auth.problem(ProblemCode::NotFound));
     };
-    let stored = db::attendance_settings::get(&req.tx).await.map_err(|e| auth.internal(e))?;
+    let stored = db::attendance_settings::get(&req.tx)
+        .await
+        .map_err(|e| auth.internal(e))?;
     let raw_attempts = contact::list_attempts_for_student(&req.tx, student_id)
         .await
         .map_err(|e| auth.internal(e))?;
@@ -282,7 +370,6 @@ async fn show_pupil(
     let title = tr.t("pupil-attendance-title");
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let tz = &req.actor.school.timezone;
 
     let entries = view
         .entries
@@ -293,11 +380,19 @@ async fn show_pupil(
             mark_label: Mark::parse(&e.mark)
                 .map(|mk| mark_label(&tr, &stored.settings.mark_labels, mk))
                 .unwrap_or_else(|| e.mark.clone()),
+            mark: e.mark.clone(),
             corrected: e.corrected,
             corrections: e
                 .corrections
                 .iter()
-                .map(|c| format!("{} · {} ({})", c.corrected_by, c.reason, format_school_datetime(c.corrected_at, tz)))
+                .map(|c| {
+                    format!(
+                        "{} · {} ({})",
+                        c.corrected_by,
+                        c.reason,
+                        fmt.datetime(c.corrected_at)
+                    )
+                })
                 .collect(),
         })
         .collect();
@@ -311,7 +406,7 @@ async fn show_pupil(
                 .map(|o| tr.t(&format!("contact-outcome-{o}")))
                 .unwrap_or_else(|| tr.t("contact-called")),
             started_by: a.started_by.clone(),
-            started_at: format_school_datetime(a.started_at, tz),
+            started_at: fmt.datetime(a.started_at),
             note: a.note.clone().unwrap_or_default(),
         })
         .collect();

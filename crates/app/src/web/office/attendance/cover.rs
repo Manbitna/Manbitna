@@ -27,7 +27,7 @@ use crate::page::Shell;
 use crate::render::SchoolFormat;
 use crate::ui::{HeaderAction, Tab};
 use crate::web::attendance_ui::{
-    allow_action, desk_state_chip, format_school_datetime, now_utc, private_no_store, school_today,
+    allow_action, now_utc, private_no_store, school_today,
 };
 use crate::web::students::common::{chrome, home_path};
 use crate::web::{render, see_other};
@@ -48,7 +48,6 @@ struct DeskRow {
     substitute_label: String,
     state: String,
     state_label: String,
-    chip_class: &'static str,
     can_decide: bool,
     options_href: String,
     history_href: String,
@@ -245,7 +244,6 @@ async fn desk(
             substitute_label: s.decision.as_ref().and_then(|d| d.substitute_name.clone()).unwrap_or_default(),
             state: s.state.as_str().to_string(),
             state_label: tr.t(&format!("desk-state-{}", s.state.as_str())),
-            chip_class: desk_state_chip(s.state),
             can_decide: s.absence_status == AbsenceStatus::Confirmed,
             options_href: format!("{root}/sessions/{}", s.session_id),
             history_href: format!("{root}/sessions/{}/history", s.session_id),
@@ -468,7 +466,7 @@ async fn history(
     let tr = crate::page::translator_for_actor(&req.actor);
     let title = tr.t("cover-history-title");
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
-    let tz = &req.actor.school.timezone;
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
     let items = cover::history(&req.tx, session_id).await.map_err(|e| auth.internal(e))?;
     let rows = items
         .iter()
@@ -476,10 +474,10 @@ async fn history(
             kind_label: tr.t(&format!("desk-state-{}", d.kind.as_str())),
             substitute_name: d.substitute_name.clone().unwrap_or_default(),
             decided_by: d.decided_by_name.clone(),
-            decided_at: format_school_datetime(d.decided_at, tz),
+            decided_at: fmt.datetime(d.decided_at),
             change_reason: d.change_reason.clone().unwrap_or_default(),
             note: d.note.clone().unwrap_or_default(),
-            end_cause: d.end_cause.map(|c| c.as_str().to_string()).unwrap_or_default(),
+            end_cause: d.end_cause.map(|c| tr.t(&format!("records-cover-end-{}", c.as_str()))).unwrap_or_default(),
         })
         .collect();
     let page = HistoryPage {

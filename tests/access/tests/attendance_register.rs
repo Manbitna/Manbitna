@@ -88,6 +88,9 @@ async fn attendance_register_lifecycle_locking_future_and_cancelled() {
         .unwrap()
         .get(0);
     assert_eq!(reg_count, 0, "plain GET must not create a register row");
+    let office = site.web(Who::Director, Method::GET, &format!("/s/sidr/director/sessions/{s1}/register"), None).await;
+    assert_eq!(office.status, StatusCode::OK);
+    assert!(office.body.contains("data-count=\"absent\" data-value=\"0\""), "013 FR-011: unmarked is not absent");
 
     // First draft sync (marks 1 pupil absent): register becomes in_progress, session is locked (not taught),
     // and student_attendance_effective STILL has 0 rows (no unsubmitted absence counts!).

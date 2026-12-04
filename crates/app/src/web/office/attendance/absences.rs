@@ -27,7 +27,7 @@ use crate::page::Shell;
 use crate::render::SchoolFormat;
 use crate::ui::{HeaderAction, Tab};
 use crate::web::attendance_ui::{
-    absence_status_chip, allow_action, desk_state_chip, format_datetime_local,
+    absence_status_chip, allow_action, format_datetime_local,
     format_school_datetime, now_utc, parse_school_datetime, private_no_store, school_today,
 };
 use crate::web::students::common::{chrome, home_path};
@@ -162,7 +162,8 @@ pub struct AffectedRow {
     pub substitute_label: String,
     pub state: String,
     pub state_label: String,
-    pub chip_class: &'static str,
+    pub chip_kind: &'static str,
+    pub chip_icon: &'static str,
     pub decide_href: String,
 }
 
@@ -191,12 +192,18 @@ pub fn affected_rows(
             AffectedRow {
                 group_label: s.group_label.clone(),
                 date_label: fmt.date(s.session_date),
-                time_label: format!("{}-{}", s.start_time.format("%H:%M"), s.end_time.format("%H:%M")),
+                time_label: fmt.digits(&format!("{}-{}", s.start_time.format("%H:%M"), s.end_time.format("%H:%M"))),
                 room_label: s.room_name.clone().unwrap_or_default(),
                 substitute_label,
                 state: s.state.as_str().to_string(),
                 state_label: tr.t(&state_key),
-                chip_class: desk_state_chip(s.state),
+                chip_kind: match s.state {
+                    domain::absence::DeskState::Assigned => "present",
+                    domain::absence::DeskState::Uncovered => "absent",
+                    domain::absence::DeskState::Pending | domain::absence::DeskState::PendingConfirmation => "late",
+                    domain::absence::DeskState::Cancelled => "neutral",
+                },
+                chip_icon: if s.state == domain::absence::DeskState::Cancelled { "x" } else { "clock" },
                 decide_href,
             }
         })

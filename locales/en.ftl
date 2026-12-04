@@ -2012,6 +2012,45 @@ contact-attempts-title = Previous contact attempts
 contact-attempts-empty = No contact attempts recorded.
 pupil-attendance-title = Pupil attendance
 
+## 013 readable records
+records-not-started = Register not started
+records-in-progress = Register in progress
+records-sent = Register sent
+records-sent-by = Sent by
+records-submitter-unknown = Sender’s name unavailable
+records-not-sent-note = The register has not been sent yet.
+records-teacher = Teacher of record
+records-room = Room
+records-pupil = Pupil
+records-pupils = Pupil count
+records-counts = Counts by state
+records-counts-provisional = Provisional counts, register not sent
+records-recorded-at = Recorded at
+records-time-unrecorded = Not recorded
+records-late-duration-unrecorded = Late duration not recorded
+records-correction-note = Correction note
+records-no-note = No note
+records-no-pupils = No pupils in this session.
+records-before-after = Before then after correction
+records-corrected-by = Corrected by
+records-corrected-at = Correction time
+records-changed-to = Changed to
+records-correction-preserves-history = A correction creates a new record preserving the original mark, the actor, time and reason.
+records-session = Session
+records-decision = Decision
+records-substitute = Substitute
+records-person = Person
+records-relationship = Relationship
+records-when = When
+records-reason = Reason
+records-original-mark = Original mark
+records-notice = Notice
+records-roster-title = Register pupils
+records-recorded-not-arrival = Recording time, not arrival time
+records-cover-end-replaced = Replaced by a new decision
+records-cover-end-absence_withdrawn = Ended when the absence was withdrawn
+records-cover-end-absence_amended = Ended when the absence was amended
+
 # Feature 005
 inbox-title = School inbox
 inbox-office = School office

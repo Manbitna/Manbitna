@@ -3,6 +3,7 @@
 //! of each component (semantic HTML, shape and word, required reason, no hard-coded words).
 
 use app::{Config, router};
+use askama::Template;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
@@ -106,6 +107,23 @@ async fn status_chips_always_carry_a_word_and_a_shape() {
         );
         assert!(html.contains(&want), "{kind}");
     }
+
+}
+
+#[test]
+fn record_count_chips_isolate_school_digits_and_neutral_icons_are_optional() {
+    #[derive(Template)]
+    #[template(
+        source = "{% import \"components/content.html\" as content %}{{ content::status(\"late\", \"متأخر\", \"\", \"٢\") }}{{ content::status(\"neutral\", \"أُرسل\", \"mail\") }}",
+        ext = "html"
+    )]
+    struct Chips;
+    let html = Chips.render().unwrap();
+    assert!(html.contains("<bdi>٢</bdi>"));
+    assert!(html.contains("#i-clock"));
+    assert!(html.contains("#i-mail"));
+    assert!(html.contains("متأخر"));
+    assert!(html.contains("أُرسل"));
 }
 
 #[tokio::test]

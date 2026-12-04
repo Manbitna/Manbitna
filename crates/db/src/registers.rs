@@ -189,6 +189,7 @@ pub struct RegisterView {
     pub submitted_at: Option<DateTime<Utc>>,
     pub released_at: Option<DateTime<Utc>>,
     pub correction_window_ends_at: DateTime<Utc>,
+    pub submitted_by_name: Option<String>,
     pub can: RegisterCan,
     pub server_time: DateTime<Utc>,
 }
@@ -277,6 +278,7 @@ struct SessionContext {
     scope: Scope,
     due_at: DateTime<Utc>,
     submitted_at: Option<DateTime<Utc>>,
+    submitted_by_name: Option<String>,
     released_at: Option<DateTime<Utc>>,
     teacher_of_record_id: Option<Uuid>,
     teacher_of_record_name: String,
@@ -333,7 +335,8 @@ async fn load_context(
                                    AND ta.starts_on <= s.session_date AND (ta.ends_on IS NULL OR s.session_date < ta.ends_on) \
                                  WHERE m.role = 'teacher'), \
                         EXISTS (SELECT 1 FROM m JOIN staff st ON st.school_id = s.school_id AND st.person_id = m.person_id \
-                                  JOIN cover_assignments ca ON ca.school_id = st.school_id AND ca.session_id = s.id AND ca.substitute_staff_id = st.id AND ca.ended_at IS NOT NULL) \
+                                  JOIN cover_assignments ca ON ca.school_id = st.school_id AND ca.session_id = s.id AND ca.substitute_staff_id = st.id AND ca.ended_at IS NOT NULL), \
+                        submitter.name_ar, submitter.name_latin \
                    FROM sessions s \
                    JOIN schools sc ON sc.id = s.school_id \
                    JOIN attendance_settings att ON att.school_id = s.school_id \
@@ -343,6 +346,8 @@ async fn load_context(
                    LEFT JOIN staff ts ON ts.school_id = s.school_id AND ts.id = sor.staff_id \
                    LEFT JOIN persons tp ON tp.school_id = ts.school_id AND tp.id = ts.person_id \
                    LEFT JOIN registers r ON r.school_id = s.school_id AND r.session_id = s.id \
+                   LEFT JOIN memberships sm ON sm.school_id = r.school_id AND sm.id = r.submitted_by \
+                   LEFT JOIN persons submitter ON submitter.school_id = sm.school_id AND submitter.id = sm.person_id \
                   WHERE s.school_id = (SELECT app.current_school_id()) AND s.id = $2 AND s.status <> 'withdrawn'{lock}"
             ),
             &[(&membership_id, Type::UUID), (&session_id, Type::UUID), (&now, Type::TIMESTAMPTZ)],
@@ -381,6 +386,11 @@ async fn load_context(
         scope: parse_scope(&r.try_get::<_, String>(12)?)?,
         due_at: r.try_get(13)?,
         submitted_at: r.try_get(14)?,
+        submitted_by_name: {
+            let ar: Option<String> = r.try_get(30)?;
+            let latin: Option<String> = r.try_get(31)?;
+            (ar.is_some() || latin.is_some()).then(|| display_name(ar, latin))
+        },
         released_at: r.try_get(15)?,
         teacher_of_record_id: r.try_get(16)?,
         teacher_of_record_name: display_name(r.try_get(17)?, r.try_get(18)?),
@@ -511,6 +521,7 @@ pub async fn get_register(
         labels: ctx.labels,
         roster,
         submitted_at: ctx.submitted_at,
+        submitted_by_name: ctx.submitted_by_name,
         released_at: ctx.released_at,
         correction_window_ends_at: ctx.window_end.unwrap_or(now),
         can: RegisterCan {

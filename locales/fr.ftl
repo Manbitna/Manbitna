@@ -2012,6 +2012,45 @@ contact-attempts-title = Appels précédents
 contact-attempts-empty = Aucun appel enregistré.
 pupil-attendance-title = Présences de l'élève
 
+## 013 readable records
+records-not-started = Appel non commencé
+records-in-progress = Appel en cours
+records-sent = Appel envoyé
+records-sent-by = Envoyé par
+records-submitter-unknown = Nom de l’expéditeur indisponible
+records-not-sent-note = L’appel n’a pas encore été envoyé.
+records-teacher = Enseignant responsable
+records-room = Salle
+records-pupil = Élève
+records-pupils = Nombre d’élèves
+records-counts = Effectifs par état
+records-counts-provisional = Effectifs provisoires, appel non envoyé
+records-recorded-at = Heure de saisie
+records-time-unrecorded = Non renseignée
+records-late-duration-unrecorded = Durée du retard non renseignée
+records-correction-note = Note de correction
+records-no-note = Aucune note
+records-no-pupils = Aucun élève pour cette séance.
+records-before-after = Avant puis après correction
+records-corrected-by = Corrigé par
+records-corrected-at = Date de correction
+records-changed-to = Devient
+records-correction-preserves-history = La correction crée une nouvelle entrée qui conserve la marque originale, son auteur, la date et le motif.
+records-session = Séance
+records-decision = Décision
+records-substitute = Remplaçant
+records-person = Personne
+records-relationship = Relation
+records-when = Date et heure
+records-reason = Motif
+records-original-mark = Marque originale
+records-notice = Message
+records-roster-title = Élèves du registre
+records-recorded-not-arrival = Heure de saisie, pas heure d’arrivée
+records-cover-end-replaced = Remplacée par une nouvelle décision
+records-cover-end-absence_withdrawn = Terminée après retrait de l’absence
+records-cover-end-absence_amended = Terminée après modification de l’absence
+
 # Feature 005
 inbox-title = Boîte de réception de l’école
 inbox-office = Administration de l’école

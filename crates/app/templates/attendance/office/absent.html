@@ -2,7 +2,8 @@
 {# Office absent pupils follow-up list (feature 004 US6 T138; loads contact.js ONLY here). #}
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
-{% block page_head %}<script src="/js/contact.js" defer></script>{% endblock %}
+{% import "components/content.html" as content %}
+{% block page_head %}<script nonce="{{ layout.nonce }}" src="/js/contact.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), date_label, true) }}
 {{ nav::tabs(tr.t("daily-ops-nav-label"), tabs) }}
@@ -19,14 +20,14 @@
 {{ fb::empty(tr.t("contact-absent-empty"), "", "", "", "users") }}
 {% else %}
 <div class="table-responsive-wrap">
-<table class="table table-responsive" data-testid="absent-pupils-list">
-  <thead><tr><th scope="col">{{ tr.t("ui-col-name") }}</th><th scope="col">{{ tr.t("ui-col-group") }}</th><th scope="col">{{ tr.t("ui-col-status") }}</th><th scope="col">{{ tr.t("ui-col-actions") }}</th></tr></thead>
+<table class="table table-responsive" data-record-layout="state" data-testid="absent-pupils-list">
+  <thead><tr><th scope="col">{{ tr.t("ui-col-name") }}</th><th scope="col">{{ tr.t("ui-col-status") }}</th><th scope="col">{{ tr.t("ui-col-group") }}</th><th scope="col">{{ tr.t("ui-col-actions") }}</th></tr></thead>
   <tbody>
   {% for item in items %}
   <tr data-testid="absent-pupil-row">
     <td><strong>{{ item.student_name }}</strong></td>
+    <td>{{ content::status(item.mark, item.mark_label) }}<p class="t-small">{{ item.followup_label }}</p></td>
     <td data-label="{{ tr.t("ui-col-group") }}">{{ item.group_label }}</td>
-    <td><span class="att-chip">{{ item.mark_label }}</span><p class="t-small">{{ item.followup_label }}</p></td>
     <td><div class="td-actions">
       <a class="btn" data-variant="primary" data-size="small" href="{{ item.call_href }}" hx-get="{{ item.call_href }}" hx-target="#call-sheet-host" hx-swap="innerHTML" data-testid="btn-open-call-sheet">{{ tr.t("contact-call-action") }}</a>
       <a class="link" href="{{ item.pupil_href }}">{{ tr.t("pupil-attendance-title") }}</a>
