@@ -15,6 +15,126 @@ use db::timetable::reads::{Mark, SessionView};
 use i18n::{Args, Translator};
 
 use crate::render::SchoolFormat;
+use crate::ui::{DayShade, GridDay, GridSlot, GridTick, SessionMark, WeekGrid, WeekNav, grid_hours};
+
+/// The shared dated table, after the role's guarded session and calendar reads.
+#[allow(clippy::too_many_arguments)]
+pub fn week_grid(
+    views: &[SessionView],
+    calendar: &[db::timetable::reads::CalendarDay],
+    from: NaiveDate,
+    today: NaiveDate,
+    selected: Option<&str>,
+    base: &str,
+    tr: Translator,
+    fmt: &SchoolFormat,
+    href: impl Fn(&SessionView) -> String,
+) -> WeekGrid {
+    use chrono::Timelike;
+    let mins = |t: chrono::NaiveTime| t.hour() * 60 + t.minute();
+    let visible: Vec<_> = views.iter().filter(|v| v.date >= from && v.date < from + chrono::Duration::days(7) && !v.is_holiday()).collect();
+    let (from_hour, hours) = grid_hours(visible.iter().map(|v| mins(v.start)).min(), visible.iter().map(|v| mins(v.end)).max());
+    let mut grid = WeekGrid {
+        label: tr.t("timetable-grid-label"),
+        from_hour,
+        hours,
+        selected_day: WeekGrid::selected(selected, today.weekday().number_from_monday() as i16),
+        week: Some(WeekNav {
+            label: tr.t_args("schedule-week-label", &Args::new().str("from", fmt.date(from)).str("to", fmt.date(from + chrono::Duration::days(6)))),
+            previous: format!("{base}?week={}", from - chrono::Duration::days(7)),
+            next: format!("{base}?week={}", from + chrono::Duration::days(7)),
+            current: base.to_string(),
+        }),
+        ..WeekGrid::default()
+    };
+    grid.days = (0..7)
+        .map(|offset| {
+            let date = from + chrono::Duration::days(offset);
+            let weekday = date.weekday().number_from_monday() as i16;
+            let date_label = fmt.date(date);
+            let date_day = date_label.split_whitespace().next().unwrap_or_default().to_string();
+            let mut day = GridDay {
+                weekday,
+                name: tr.t(&format!("weekday-{weekday}")),
+                date: date_label,
+                date_iso: date.to_string(),
+                is_today: date == today,
+                date_day,
+                href: format!("{base}?week={from}&day={weekday}"),
+                ..GridDay::default()
+            };
+            if let Some(meta) = calendar.iter().find(|c| c.date == date) {
+                if meta.rest && !meta.teaching && !visible.iter().any(|v| v.date == date) {
+                    day.shade = Some(DayShade::RestDay);
+                    day.reason = tr.t("wg-rest-day");
+                }
+                for exception in &meta.exceptions {
+                    let label = match &exception.programme {
+                        Some(p) => tr.t_args("wg-partial-closure", &Args::new().str("name", exception.name.clone()).str("programme", p.clone())),
+                        None => exception.name.clone(),
+                    };
+                    if !day.reason.is_empty() {
+                        day.reason.push_str(" · ");
+                    }
+                    day.reason.push_str(&label);
+                    day.shade = Some(if exception.kind == "holiday" && exception.programme.is_none() {
+                        DayShade::Holiday { name: exception.name.clone() }
+                    } else {
+                        DayShade::Closure { name: exception.name.clone(), programmes: exception.programme.clone().into_iter().collect() }
+                    });
+                }
+            }
+            // Older fixtures may represent a published holiday only by its cancelled session.
+            for v in views.iter().filter(|v| v.date == date && v.is_holiday()) {
+                if day.reason.is_empty() {
+                    let name = v.holiday_label.clone().unwrap_or_else(|| tr.t("wg-day-empty"));
+                    day.reason = name.clone();
+                    day.shade = Some(DayShade::Holiday { name });
+                }
+            }
+            day.slots = visible
+                .iter()
+                .filter(|v| v.date == date)
+                .map(|v| {
+                    let r = row(v, tr, fmt, "");
+                    let mut marks = Vec::new();
+                    if v.status == "cancelled" {
+                        marks.push(SessionMark::Cancelled);
+                    }
+                    for mark in v.marks() {
+                        marks.push(match mark {
+                            Mark::Room { .. } => SessionMark::RoomChanged,
+                            Mark::Time { .. } => SessionMark::TimeChanged,
+                            Mark::Teacher { .. } => SessionMark::Substitute,
+                        });
+                    }
+                    if v.cover {
+                        marks.push(SessionMark::Cover);
+                    }
+                    GridSlot {
+                        id: v.id.to_string(),
+                        href: href(v),
+                        weekday,
+                        title: r.group,
+                        sub: r.room,
+                        time: r.time,
+                        start: domain::timetable::format_time(v.start),
+                        end: domain::timetable::format_time(v.end),
+                        classes: WeekGrid::place(mins(v.start), mins(v.end)),
+                        session_marks: marks,
+                        notes: r.notes,
+                        cancelled: v.status == "cancelled",
+                        ..GridSlot::default()
+                    }
+                })
+                .collect();
+            day
+        })
+        .collect();
+    grid.ticks = (from_hour..from_hour + hours).map(|h| GridTick { label: fmt.digits(&format!("{h:02}:00")), classes: format!("wg-h{h} wg-m0") }).collect();
+    grid.assign_lanes();
+    grid
+}
 
 /// One session, ready to show.
 #[derive(Clone, Debug, Default)]
@@ -93,10 +213,7 @@ pub fn row(view: &SessionView, tr: Translator, fmt: &SchoolFormat, change_href: 
                         (None, Some(usual)) => tr.t_args("schedule-mark-room-removed", &Args::new().str("usual", usual.clone())),
                         (None, None) => tr.t("schedule-no-room"),
                     },
-                    Mark::Time { usual_start, usual_end } => tr.t_args(
-                        "schedule-mark-time",
-                        &Args::new().str("time", span(fmt, view.start, view.end)).str("usual", span(fmt, *usual_start, *usual_end)),
-                    ),
+                    Mark::Time { usual_start, usual_end } => tr.t_args("schedule-mark-time", &Args::new().str("time", span(fmt, view.start, view.end)).str("usual", span(fmt, *usual_start, *usual_end))),
                     Mark::Teacher { usual } => match (&view.teacher_name, usual) {
                         (Some(now), Some(usual)) => tr.t_args("schedule-mark-teacher", &Args::new().str("name", now.clone()).str("usual", usual.clone())),
                         (Some(now), None) => tr.t_args("schedule-mark-teacher-new", &Args::new().str("name", now.clone())),
@@ -134,15 +251,7 @@ pub fn row(view: &SessionView, tr: Translator, fmt: &SchoolFormat, change_href: 
 
 /// The days of `[from, to)` that have something to show (a session or a holiday), in date order, each with
 /// its holiday banner and its rows in time order. A day with nothing is left out.
-pub fn days(
-    views: &[SessionView],
-    from: NaiveDate,
-    to: NaiveDate,
-    today: NaiveDate,
-    tr: Translator,
-    fmt: &SchoolFormat,
-    change_href: impl Fn(&SessionView) -> String,
-) -> Vec<Day> {
+pub fn days(views: &[SessionView], from: NaiveDate, to: NaiveDate, today: NaiveDate, tr: Translator, fmt: &SchoolFormat, change_href: impl Fn(&SessionView) -> String) -> Vec<Day> {
     let mut by_date: BTreeMap<NaiveDate, Day> = BTreeMap::new();
     for v in views.iter().filter(|v| v.date >= from && v.date < to) {
         let day = by_date.entry(v.date).or_insert_with(|| Day {
@@ -226,7 +335,9 @@ pub async fn home_data(req: &db::context::Request<'_>) -> db::Result<Home> {
         Role::Teacher => Ok(Home::Teacher(db::timetable::reads::teacher_upcoming(&req.tx, person, 8).await?)),
         Role::Student => {
             let today = db::timetable::today(req).await?;
-            let Some(student) = db::relationships::student_of_person(&req.tx, person).await? else { return Ok(Home::Nothing) };
+            let Some(student) = db::relationships::student_of_person(&req.tx, person).await? else {
+                return Ok(Home::Nothing);
+            };
             let next = today.succ_opt().unwrap_or(today);
             let week = db::timetable::reads::family_week(&req.tx, person, db::timetable::reads::Reach::Student, student, today, today, next).await?;
             Ok(match week {
@@ -418,5 +529,34 @@ mod tests {
         // Friday and Saturday off: the week starts on Sunday (7).
         assert_eq!(week_start(&[5, 6]), 7);
         assert_eq!(week_start(&[6, 7]), 1);
+    }
+
+    #[test]
+    fn dated_grid_shades_holidays_and_partial_closures_without_losing_other_sessions() {
+        use db::timetable::reads::{CalendarDay, CalendarShade};
+        let (tr, fmt) = setup();
+        let v = view();
+        let from = v.date - chrono::Duration::days(3);
+        let calendar = vec![
+            CalendarDay {
+                date: v.date, rest: false, teaching: true, exceptions: vec![CalendarShade { kind: "closure".into(), name: "إغلاق جزئي".into(), programme: Some("حلقة القرآن".into()), programme_id: Some(Uuid::from_u128(99)) }]
+            },
+            CalendarDay { date: from + chrono::Duration::days(5), rest: true, teaching: false, exceptions: Vec::new() },
+        ];
+        let grid = week_grid(&[v.clone()], &calendar, from, v.date, Some("6"), "/week", tr, &fmt, |_| "/session".into());
+        assert_eq!(grid.days.len(), 7);
+        let day = grid.days.iter().find(|d| d.date_iso == v.date.to_string()).unwrap();
+        assert!(day.is_today && day.shade.is_some());
+        assert_eq!(day.slots.len(), 1, "a partial closure cannot hide an unaffected session");
+        assert!(day.reason.contains("حلقة القرآن"));
+        assert_eq!(grid.selected_day, 6);
+        assert!(grid.days[5].reason.contains("عطلة أسبوعية"));
+        let mut holiday = v;
+        holiday.status = "cancelled".into();
+        holiday.cancel_reason = Some("holiday".into());
+        holiday.holiday_label = Some("عطلة الشتاء".into());
+        let grid = week_grid(&[holiday.clone()], &[], from, holiday.date, None, "/week", tr, &fmt, |_| String::new());
+        assert!(grid.days[3].slots.is_empty());
+        assert!(grid.days[3].reason.contains("عطلة الشتاء"));
     }
 }

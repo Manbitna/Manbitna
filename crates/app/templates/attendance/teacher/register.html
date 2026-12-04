@@ -7,8 +7,9 @@
    `data-mark-remaining`, `data-sync-indicator`; `data-prog-*` only refresh the progress card. #}
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
+{% import "components/content.html" as content %}
 {% import "components/attendance.html" as att %}
-{% block page_head %}<script src="/js/register.js" defer></script>{% endblock %}
+{% block page_head %}<script nonce="{{ layout.nonce }}" src="/js/register.js" defer></script>{% endblock %}
 {% block page %}
 <div data-mb-register
      data-session-id="{{ session_id }}"
@@ -42,7 +43,11 @@
   {% if !roster.is_empty() %}{{ att::progress(progress.marked, progress.of_total, progress.rest, progress.cells, progress.counts) }}{% endif %}
 
   <div class="att-meta">
+    {% if can_write %}
     <span class="att-chip {{ chip_class }}{% if sync_text == status_label %} visually-hidden{% endif %}" data-testid="register-status-chip">{{ status_label }}</span>
+    {% else %}
+    <span data-testid="register-status-chip">{{ content::status("neutral", status_label, "clipboard-check") }}</span>
+    {% endif %}
     <span class="att-sync-indicator" data-sync-indicator data-sync-state="sent" data-testid="sync-indicator-top">{{ sync_text }}</span>
   </div>
 
@@ -91,18 +96,26 @@
     </div>
   </form>
   {% else %}
-  <ul class="card att-list" data-testid="roster-readonly">
+  <div class="table-responsive-wrap" data-testid="roster-readonly"><table class="table table-responsive" data-record-layout="state" role="table">
+    <caption class="visually-hidden">{{ title }}</caption>
+    <thead role="rowgroup"><tr role="row"><th scope="col">{{ tr.t("records-pupil") }}</th><th scope="col">{{ tr.t("ui-col-status") }}</th><th scope="col">{{ tr.t("ui-col-actions") }}</th></tr></thead><tbody role="rowgroup">
     {% for p in roster %}
-    <li class="att-row" data-student-row data-student-id="{{ p.student_id }}">
-      <div class="att-row-main">
-        <strong>{{ p.name }}</strong>
-        {% if p.corrected %}<span class="att-chip">{{ tr.t("register-corrected-flag") }}</span>{% endif %}
-      </div>
-      <div class="att-row-actions">
-        <span class="att-chip">{{ p.mark_label }}</span>
+    <tr role="row" id="teacher-pupil-{{ p.student_id }}" data-student-row data-student-id="{{ p.student_id }}">
+      <td role="cell"><strong><bdi>{{ p.name }}</bdi></strong>{% if p.corrected %}<span class="cell-sub">{{ tr.t("register-corrected-flag") }}</span>{% endif %}</td>
+      <td role="cell">{% if p.mark.is_empty() %}{{ content::status("unmarked", p.mark_label) }}{% else %}{{ content::status(p.mark, p.mark_label) }}{% endif %}</td>
+      <td role="cell">
         {% if can_correct %}
-        <details>
-          <summary class="btn" data-variant="secondary">{{ tr.t("register-correct-action") }}</summary>
+        <a class="btn" data-variant="secondary" href="#teacher-correct-{{ p.student_id }}" data-sheet-open="teacher-correct-{{ p.student_id }}">{{ tr.t("register-correct-action") }}</a>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody></table></div>
+  {% if can_correct %}
+  {% for p in roster %}
+  {% let sheet_id = format!("teacher-correct-{}", p.student_id) %}
+  {% call fb::sheet(sheet_id, tr.t("register-correct-action"), tr.t("action-close")) %}
+          <p class="t-body-strong"><bdi>{{ p.name }}</bdi></p>
           <form method="post" action="{{ corr_url }}" class="stack form-body" data-correction-form>
             <input type="hidden" name="student_id" value="{{ p.student_id }}">
             <input type="hidden" name="from_mark" value="{{ p.mark }}">
@@ -123,12 +136,10 @@
             </div>
             <button class="btn" data-variant="primary" type="submit">{{ tr.t("register-correct-save") }}</button>
           </form>
-        </details>
-        {% endif %}
-      </div>
-    </li>
+          <a class="cell-link link" href="#teacher-pupil-{{ p.student_id }}" data-sheet-close>{{ tr.t("action-close") }}</a>
+  {% endcall %}
     {% endfor %}
-  </ul>
+  {% endif %}
   {% endif %}
 </div>
 {% endblock %}

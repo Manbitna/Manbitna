@@ -26,7 +26,7 @@ use crate::page::Shell;
 use crate::render::SchoolFormat;
 use crate::ui::{HeaderAction, Tab};
 use crate::web::attendance_ui::{
-    allow_action, format_school_datetime, mark_label, now_utc, private_no_store, school_today,
+    allow_action, mark_label, now_utc, private_no_store, school_today,
 };
 use crate::web::students::common::{chrome, home_path};
 use crate::web::{render, see_other};
@@ -43,6 +43,7 @@ struct AbsentRow {
     student_name: String,
     group_label: String,
     mark_label: String,
+    mark: String,
     followup_label: String,
     call_href: String,
     pupil_href: String,
@@ -138,6 +139,7 @@ async fn absent_list(
             AbsentRow {
                 student_name: i.student_name.clone(),
                 group_label: i.group_label.clone(),
+                mark: i.mark.clone(),
                 mark_label: Mark::parse(&i.mark)
                     .map(|mk| mark_label(&tr, &stored.settings.mark_labels, mk))
                     .unwrap_or_else(|| i.mark.clone()),
@@ -191,7 +193,7 @@ async fn call_sheet(
     let title = tr.t("contact-call-sheet-title");
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     let root = format!("/s/{}/{}", req.actor.school.slug, req.actor.role.as_str());
-    let tz = &req.actor.school.timezone;
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
 
     let guardians = linked
         .into_iter()
@@ -219,7 +221,7 @@ async fn call_sheet(
                 .map(|o| tr.t(&format!("contact-outcome-{o}")))
                 .unwrap_or_else(|| tr.t("contact-called")),
             started_by: a.started_by.clone(),
-            started_at: format_school_datetime(a.started_at, tz),
+            started_at: fmt.datetime(a.started_at),
             note: a.note.clone().unwrap_or_default(),
             can_set_outcome: a.outcome.is_none(),
             outcome_action: format!("{root}/contact-attempts/{}/outcome", a.id),

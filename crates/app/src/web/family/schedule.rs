@@ -35,13 +35,7 @@ pub fn routes() -> Router<Config> {
     Router::new().route("/s/{slug}/{role}/child/{student_id}/schedule", get(guardian_week))
 }
 
-async fn read_and_render(
-    auth: Auth,
-    db: Db,
-    query: HashMap<String, String>,
-    role: Role,
-    student: Option<Uuid>,
-) -> Result<Response, Problem> {
+async fn read_and_render(auth: Auth, db: Db, query: HashMap<String, String>, role: Role, student: Option<Uuid>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let actor = &req.actor;
@@ -76,7 +70,11 @@ async fn read_and_render(
     for (kind, label, date) in &week.holidays {
         views.push(holiday_marker(*date, kind, label));
     }
-    let days = schedule::days(&views, w.from, w.to, w.today, tr, &fmt, |_| String::new());
+    let calendar = db::timetable::reads::week_calendar(&req, db::timetable::reads::CalendarViewer::Family { reach, student: student_id }, w.from, w.to, None).await.map_err(internal)?;
+    let grid = schedule::week_grid(&views, &calendar, w.from, w.today, query.get("day").map(String::as_str), &base, tr, &fmt, |_| match student {
+        Some(id) => format!("/s/{}/guardian/child/{id}/attendance", actor.school.slug),
+        None => format!("/s/{}/student/attendance", actor.school.slug),
+    });
     let back_href = student.map(|id| format!("/s/{}/{}/child/{id}", actor.school.slug, actor.role.as_str())).unwrap_or_default();
     let page = WeekPage {
         layout,
@@ -90,7 +88,7 @@ async fn read_and_render(
         prev_href: w.prev,
         next_href: w.next,
         empty_text: tr.t("schedule-family-empty"),
-        days,
+        grid,
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
@@ -132,12 +130,7 @@ pub async fn student_week(auth: Auth, db: Db, query: HashMap<String, String>) ->
     read_and_render(auth, db, query, Role::Student, None).await
 }
 
-async fn guardian_week(
-    auth: Auth,
-    Path(params): Path<HashMap<String, String>>,
-    Extension(db): Extension<Db>,
-    Query(query): Query<HashMap<String, String>>,
-) -> Result<Response, Problem> {
+async fn guardian_week(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     if params.get("role").and_then(|r| Role::parse(r)) != Some(Role::Guardian) {
         return Err(auth.problem(ProblemCode::NotFound));
     }

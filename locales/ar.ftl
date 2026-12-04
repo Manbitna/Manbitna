@@ -470,6 +470,39 @@ campus-name-label = اسم الفرع
 campus-added = تمت إضافة الفرع.
 campus-archived = تمت أرشفة الفرع.
 
+## 013 add actions and people
+erg-invite-action = دعوة شخص
+erg-group-add-help = تبدأ العضوية من التاريخ المحدد. لا تتغير قوائم الطلاب السابقة.
+erg-directory-subtitle = دليل الأشخاص وبياناتهم وحالة وصولهم إلى المدرسة
+erg-person-relation = العلاقة بالمدرسة
+erg-person-access = حالة الوصول
+erg-account-linked = حساب مرتبط
+erg-account-invited = بانتظار القبول
+erg-account-none = بلا حساب
+erg-account-needs-email = يحتاج بريدًا لبدء الدعوة
+erg-account-not-invited = لم تُرسل دعوة
+erg-person-added = شخص مضاف
+erg-email-hidden = البريد غير متاح لك
+erg-email-unset = لم يُضف بريد
+erg-address-unset = غير محددة
+erg-facets-label = تصفية دليل الأشخاص
+erg-filter-all = الكل ({ $count })
+erg-filter-without-email = بلا بريد إلكتروني ({ $count })
+erg-filter-address-unset = صيغة المخاطبة غير محددة ({ $count })
+erg-filter-invited = مدعوون ({ $count })
+erg-person-edit = تعديل بيانات الشخص
+erg-contact-email-help = عنوان التواصل مع الشخص لدى هذه المدرسة، وهو اختياري.
+erg-address-help = لصياغة الكلمات فقط. عند عدم التحديد تُستخدم صيغة المذكر.
+erg-contact-save-help = حفظ البيانات لا ينشئ حسابًا ولا يرسل دعوة ولا يمنح أي صلاحية. لإتاحة الدخول، أرسل دعوة منفصلة.
+erg-sign-in-unchanged = يتغير بريد التواصل لدى المدرسة فقط. عنوان الدخول يبقى بريد الحساب.
+erg-memberships-title = الأدوار والدعوات
+erg-save-contact = حفظ التغييرات
+erg-contact-saved = حُفظت بيانات الشخص.
+erg-contact-saved-person = حُفظت بيانات { $name }.
+erg-view-saved-person = عرض الشخص المحفوظ
+erg-directory-help = صيغة المخاطبة اختيارية وتحدد صياغة الكلمات فقط. إضافة البريد لا تنشئ حسابًا ولا ترسل دعوة.
+erg-stat-linked = لديهم حساب مرتبط
+
 ## Administration: school settings, logo and campuses (feature 001 US2)
 
 settings-section-contacts = بيانات التواصل
@@ -1780,6 +1813,71 @@ schedule-teacher-empty = لا حصص لك هذا الأسبوع.
 schedule-family-title = جدول الحصص
 schedule-family-empty = لا حصص هذا الأسبوع.
 schedule-error-window = يجب أن تكون الفترة بين يوم و31 يومًا.
+## 013 week tables and timetables page
+
+wg-current-week = الأسبوع الحالي
+wg-choose-day = اختر يومًا
+wg-time-axis = الوقت
+wg-today = اليوم
+wg-rest-day = عطلة أسبوعية
+wg-day-empty = لا حصص
+wg-partial-closure = { $name } (برنامج { $programme })
+wg-cancelled = ملغاة
+wg-room-changed = الغرفة معدّلة
+wg-time-changed = الوقت معدّل
+wg-cover = تعويض
+wg-substitute = المعلّم معدّل
+wg-session-details = تفاصيل الحصة
+wg-overflow =
+    { $count ->
+        [zero] لا حصص
+        [one] حصة واحدة، عرض التفاصيل
+        [two] حصتان، عرض التفاصيل
+        [few] { $count } حصص، عرض التفاصيل
+        [many] { $count } حصة، عرض التفاصيل
+       *[other] { $count } حصة، عرض التفاصيل
+    }
+tt-in-force = الجدول المعمول به الآن
+tt-no-current = لا يوجد جدول معمول به الآن.
+tt-preparing = قيد الإعداد
+tt-no-draft = لا توجد مسودة قيد الإعداد.
+tt-periods = الفترات الخاصة والمواعيد القادمة
+tt-no-periods = لا توجد فترات خاصة أو جداول قادمة.
+tt-past = الجداول السابقة
+tt-history-log = سجل النشر
+tt-prepare = إعداد جدول جديد
+tt-full = عرض الجدول الكامل
+tt-preview = معاينة قبل النشر
+tt-source-current = نسخة من الجدول المعمول به: { $name }
+tt-source-copy = نسخة من: { $name }
+tt-source-unknown = نسخة من جدول سابق
+tt-source-blank = جدول فارغ
+tt-no-source = لا يوجد جدول معمول به، ابدأ بجدول فارغ.
+tt-regular-draft = توجد مسودة عادية، أكملها أو أعدّ جدولًا لفترة خاصة.
+tt-continue-draft = متابعة المسودة
+tt-scheduled = مجدول
+tt-stats = { $sessions } · { $groups }
+tt-weekly-count =
+    { $count ->
+        [zero] لا حصص أسبوعية
+        [one] حصة أسبوعية واحدة
+        [two] حصتان أسبوعيتان
+        [few] { $count } حصص أسبوعية
+        [many] { $count } حصة أسبوعية
+       *[other] { $count } حصة أسبوعية
+    }
+tt-group-count =
+    { $count ->
+        [zero] لا مجموعات
+        [one] مجموعة واحدة
+        [two] مجموعتان
+        [few] { $count } مجموعات
+        [many] { $count } مجموعة
+       *[other] { $count } مجموعة
+    }
+tt-since = معمول به منذ { $date }
+tt-reference-week = معاينة أيام هذا الأسبوع، وليست حصصًا مؤرخة.
+
 ## Demo school (feature 010): the entrance, the demo bar and the demo's refusals
 
 demo-title = مدرسة تجريبية
@@ -2051,6 +2149,45 @@ contact-outcome-save = حفظ النتيجة
 contact-attempts-title = محاولات الاتصال السابقة
 contact-attempts-empty = لا توجد محاولات اتصال مسجّلة.
 pupil-attendance-title = سجل حضور الطالب
+
+## 013 readable records
+records-not-started = لم يبدأ السجل
+records-in-progress = السجل قيد التسجيل
+records-sent = تم إرسال السجل
+records-sent-by = أرسله
+records-submitter-unknown = اسم المرسل غير متاح
+records-not-sent-note = لم يُرسل السجل بعد.
+records-teacher = المعلّم المسؤول
+records-room = القاعة
+records-pupil = الطالب
+records-pupils = عدد الطلاب
+records-counts = الأعداد حسب الحالة
+records-counts-provisional = أعداد مؤقتة، لم يُرسل السجل بعد
+records-recorded-at = وقت التسجيل
+records-time-unrecorded = غير مسجّل
+records-late-duration-unrecorded = مدة التأخر غير مسجّلة
+records-correction-note = ملاحظة التصحيح
+records-no-note = لا توجد ملاحظة
+records-no-pupils = لا يوجد طلاب في هذه الحصة.
+records-before-after = قبل التصحيح ثم بعده
+records-corrected-by = صحّحه
+records-corrected-at = وقت التصحيح
+records-changed-to = تغيّر إلى
+records-correction-preserves-history = التصحيح سجل جديد يحفظ العلامة الأصلية واسم المصحّح والوقت والسبب.
+records-session = الحصة
+records-decision = القرار
+records-substitute = المعلّم البديل
+records-person = الشخص
+records-relationship = العلاقة
+records-when = الوقت
+records-reason = السبب
+records-original-mark = العلامة الأصلية
+records-notice = الإشعار
+records-roster-title = طلاب السجل
+records-recorded-not-arrival = وقت التسجيل ليس وقت الوصول
+records-cover-end-replaced = استُبدل بقرار جديد
+records-cover-end-absence_withdrawn = انتهى بسحب الغياب
+records-cover-end-absence_amended = انتهى بتعديل الغياب
 
 # Feature 005
 inbox-title = صندوق رسائل المدرسة

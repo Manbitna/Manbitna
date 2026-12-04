@@ -120,15 +120,19 @@
 {# Page header #21: sticky title of an inner screen. `back_href` (with `back_label`) adds the
    mirrored back button at the start; `actions` is a list of up to two ui::HeaderAction at the end;
    `home` uses the display size for home screens. #}
-{% macro page_header(title, actions, back_href="", back_label="", subtitle="", home=false) %}
-<header class="page-header lattice">
+{% macro header_action(a, labelled=false) %}
+<a class="{% if labelled %}hdr-btn header-action{% else %}hdr-btn{% endif %}" href="{{ a.href }}"{% if a.href.starts_with("#") %} data-sheet-open aria-haspopup="dialog"{% endif %}{% if !labelled %} aria-label="{{ a.label }}"{% endif %}><svg class="icon icon-lg" aria-hidden="true"><use href="#i-{{ a.icon }}"/></svg>{% if labelled %}<span>{{ a.label }}</span>{% endif %}</a>
+{% endmacro %}
+
+{% macro page_header(title, actions, back_href="", back_label="", subtitle="", home=false, labelled=false) %}
+<header class="page-header band lattice">
   {% if !back_href.is_empty() %}<a class="hdr-btn" href="{{ back_href }}" aria-label="{{ back_label }}"><svg class="icon icon-lg" aria-hidden="true" data-mirror="true"><use href="#i-arrow-left"/></svg></a>{% endif %}
-  <div class="page-titles">
+  <div class="page-titles band-titles">
     <h1 class="page-title {% if home %}t-display{% else %}t-title{% endif %}">{{ title }}</h1>
     {% if !subtitle.is_empty() %}<p class="page-sub t-small">{{ subtitle }}</p>{% endif %}
   </div>
-  {% if !actions.is_empty() %}<div class="page-actions">
-    {% for a in actions %}<a class="hdr-btn" href="{{ a.href }}" aria-label="{{ a.label }}"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-{{ a.icon }}"/></svg></a>{% endfor %}
+  {% if !actions.is_empty() %}<div class="page-actions band-actions">
+    {% for a in actions %}{{ header_action(a, labelled) }}{% endfor %}
   </div>{% endif %}
 </header>
 {% endmacro %}
@@ -136,14 +140,14 @@
 {# Header band (012 FR-004, research R3): the page title on the school colour, with the eight-point
    star lattice in the palette accent fading toward the title. `actions` is a list of up to two
    ui::HeaderAction shown as icon buttons at the end. #}
-{% macro header_band(title, subtitle, actions) %}
+{% macro header_band(title, subtitle, actions, labelled=false) %}
 <header class="band lattice">
   <div class="band-titles">
     <h1 class="band-title t-display">{{ title }}</h1>
     {% if !subtitle.is_empty() %}<p class="band-sub">{{ subtitle }}</p>{% endif %}
   </div>
   {% if !actions.is_empty() %}<div class="band-actions">
-    {% for a in actions %}<a class="icon-btn" data-variant="on_main" href="{{ a.href }}" aria-label="{{ a.label }}"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-{{ a.icon }}"/></svg></a>{% endfor %}
+    {% for a in actions %}{% if labelled %}{{ header_action(a, true) }}{% else %}<a class="icon-btn" data-variant="on_main" href="{{ a.href }}" aria-label="{{ a.label }}"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-{{ a.icon }}"/></svg></a>{% endif %}{% endfor %}
   </div>{% endif %}
 </header>
 {% endmacro %}

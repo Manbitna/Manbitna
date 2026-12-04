@@ -5,10 +5,10 @@
 {% import "components/feedback.html" as fb %}
 
 {# Status chip #24. kind: present | absent | late | excused | unmarked | neutral. The shape is
-   fixed per kind (check, cross, clock, dash in circle, dashed circle); `neutral` has none and
-   is for workflow words such as مسودة or مغلق. `label` is the word; never colour without it. #}
-{% macro status(kind, label) %}
-<span class="chip" data-kind="{{ kind }}">{% if kind == "present" %}<svg class="icon chip-icon" aria-hidden="true"><use href="#i-check"/></svg>{% else if kind == "absent" %}<svg class="icon chip-icon" aria-hidden="true"><use href="#i-x"/></svg>{% else if kind == "late" %}<svg class="icon chip-icon" aria-hidden="true"><use href="#i-clock"/></svg>{% else if kind == "excused" %}<svg class="icon chip-icon" aria-hidden="true"><use href="#i-circle-minus"/></svg>{% else if kind == "unmarked" %}<svg class="icon chip-icon" aria-hidden="true"><use href="#i-circle-dashed"/></svg>{% endif %}<span>{{ label }}</span></span>
+   fixed per kind (check, cross, clock, dash in circle, dashed circle); `neutral` optionally
+   carries a workflow icon. `count` is already school-formatted. #}
+{% macro status(kind, label, icon="", count="") %}
+<span class="chip" data-kind="{{ kind }}">{% if kind == "present" %}<svg class="icon chip-icon" aria-hidden="true"><use href="#i-check"/></svg>{% else if kind == "absent" %}<svg class="icon chip-icon" aria-hidden="true"><use href="#i-x"/></svg>{% else if kind == "late" %}<svg class="icon chip-icon" aria-hidden="true"><use href="#i-clock"/></svg>{% else if kind == "excused" %}<svg class="icon chip-icon" aria-hidden="true"><use href="#i-circle-minus"/></svg>{% else if kind == "unmarked" %}<svg class="icon chip-icon" aria-hidden="true"><use href="#i-circle-dashed"/></svg>{% else if !icon.is_empty() %}<svg class="icon chip-icon" aria-hidden="true"><use href="#i-{{ icon }}"/></svg>{% endif %}<span>{{ label }}{% if !count.is_empty() %} <bdi>{{ count }}</bdi>{% endif %}</span></span>
 {% endmacro %}
 
 {# Summary numbers (012 FR-031): up to four ui::Stat above a list, each a card with its figure in

@@ -1,13 +1,14 @@
 //! A school that looks real on any date (feature 010 T042; FR-011, quickstart V11; research R3).
 //!
 //! A copy is made around the visitor's day: its dates move by whole weeks, so the template's anchor
-//! week (a Sunday to Thursday teaching week, then the Friday and Saturday weekend) lands on the week of
+//! week (a Sunday to Thursday teaching week, then the Friday and Saturday weekend, with the Arabic
+//! programme teaching on Saturday, 013 FR-009) lands on the week of
 //! the visit. Copies made on a Sunday, a Thursday, a Friday, a day in August and a day two years ahead
 //! each have:
 //!
 //! - the visit's week as a teaching week of a term, inside an academic year whose label is recomputed;
 //! - sessions on the teaching days of that week, the same days as the template's anchor week, and none
-//!   at the weekend, in any week;
+//!   on a Friday, in any week;
 //! - the anchor week's alignment: the shifted anchor is the first day (a Sunday) of the visit's week, so
 //!   a Friday or Saturday visit gets the week just ended and the homes show the next teaching day.
 
@@ -57,7 +58,7 @@ async fn a_copy_made_on_any_day_has_a_current_teaching_week_with_sessions() {
     ];
     assert_eq!(ANCHOR.weekday(), Weekday::Sun, "the anchor week starts on a Sunday");
     let template_days = teaching_offsets(&db.owner, TEMPLATE, ANCHOR).await;
-    assert_eq!(template_days, vec![0, 1, 2, 3, 4], "the template teaches Sunday to Thursday in its anchor week");
+    assert_eq!(template_days, vec![0, 1, 2, 3, 4, 6], "the template teaches Sunday to Thursday, and the Arabic programme on Saturday (013 FR-009)");
 
     for (n, (what, today)) in days.into_iter().enumerate() {
         let copy = new_copy(&db.owner, &visit(100 + n as u32), today).await;
@@ -86,15 +87,15 @@ async fn a_copy_made_on_any_day_has_a_current_teaching_week_with_sessions() {
         assert_eq!(label, format!("{}/{}", from.year(), to.year()), "{what}: the academic year's label follows its dates");
         assert!(to.year() == from.year() + 1, "{what}: a school year spans two calendar years: {from} to {to}");
 
-        // Sessions on the same teaching days as the template's anchor week, and none at the weekend.
+        // Sessions on the same teaching days as the template's anchor week, and none on the Friday rest day.
         assert_eq!(teaching_offsets(&db.owner, copy, start).await, template_days, "{what}: the sessions of the week of {start}");
         let weekend: i64 = db
             .owner
-            .query_one("SELECT count(*) FROM sessions WHERE school_id = $1 AND extract(dow FROM session_date) IN (5, 6)", &[&copy])
+            .query_one("SELECT count(*) FROM sessions WHERE school_id = $1 AND extract(dow FROM session_date) = 5", &[&copy])
             .await
             .unwrap()
             .get(0);
-        assert_eq!(weekend, 0, "{what}: no session on a Friday or a Saturday");
+        assert_eq!(weekend, 0, "{what}: no session on a Friday");
         // The copy has as many sessions as the template: the dates moved, nothing was dropped.
         let total = |school: Uuid| {
             let c = &db.owner;

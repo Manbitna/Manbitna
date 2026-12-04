@@ -2,21 +2,25 @@
 {# Office & coordinator absence detail (feature 004 US1 T053; FR-002, FR-011). #}
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
+{% import "components/content.html" as content %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", true) }}
 {% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
 {% if let Some(err) = problem %}{{ fb::banner("error", err) }}{% endif %}
 
 <section class="stack" data-testid="absence-summary">
-  <div class="att-row">
-    <div class="att-row-main">
-      <strong>{{ staff_name }}</strong>
-      <div class="att-meta">
+  <div class="card stack">
+    <div class="record-facts">
+      <strong><bdi>{{ staff_name }}</bdi></strong>
+      <span data-testid="absence-status-chip">{% if chip_class == "att-chip--ok" %}{{ content::status("present", status_label) }}{% else if chip_class == "att-chip--warn" %}{{ content::status("late", status_label) }}{% else %}{{ content::status("neutral", status_label, "x") }}{% endif %}</span>
+    </div>
+    <div class="stack">
+      <div class="record-facts">
         <span dir="ltr"><bdi>{{ starts_label }}</bdi></span>
         <span aria-hidden="true">·</span>
         <span dir="ltr"><bdi>{{ ends_label }}</bdi></span>
       </div>
-      <div class="att-meta">
+      <div class="record-facts">
         <span>{{ reported_by_line }}</span>
         {% if !on_behalf_line.is_empty() %}<span>{{ on_behalf_line }}</span>{% endif %}
         {% if entered_after_start %}<span>{{ tr.t("absence-entered-late-note") }}</span>{% endif %}
@@ -26,7 +30,6 @@
       {% if !late_reason.is_empty() %}<p class="t-small">{{ tr.t("absence-field-late-reason") }}: {{ late_reason }}</p>{% endif %}
       {% if !withdrawn_reason.is_empty() %}<p class="t-small">{{ tr.t("absence-field-withdraw-reason") }}: {{ withdrawn_reason }}</p>{% endif %}
     </div>
-    <span class="att-chip {{ chip_class }}" data-testid="absence-status-chip">{{ status_label }}</span>
   </div>
 
   {% if can_confirm %}

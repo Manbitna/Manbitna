@@ -26,7 +26,12 @@
     el.dataset.start = fmt(s);
     el.dataset.end = fmt(e);
     const t = $(".wg-time", el);
-    if (t) t.textContent = dig(fmt(s) + "–" + fmt(e));
+    if (t) {
+      const start = document.createElement("span"), end = document.createElement("span");
+      start.textContent = dig(fmt(s));
+      end.textContent = dig(fmt(e));
+      t.replaceChildren(start, "–", end);
+    }
   };
 
   const say = (el, kind) => {

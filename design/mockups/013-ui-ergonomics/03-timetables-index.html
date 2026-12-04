@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-style="waha" data-palette="sidr" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>03 · Weekly timetables · Manbitna design study</title>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <script>
+    const mockView = new URLSearchParams(location.search).get("view");
+    if (["demo", "busy", "loading", "error", "empty"].includes(mockView)) document.documentElement.dataset.view = mockView;
+  </script>
+  <style>
+    /* PROPOSED CSS → static/css/components/timetables-index.css */
+    .tt3-presentation { direction:ltr; padding:var(--mb-space-12) var(--mb-space-8) var(--mb-space-16); max-inline-size:1536px; margin:auto; font-family:system-ui,sans-serif; }
+    .tt3-presentation h1 { font:700 40px/1.15 system-ui,sans-serif; max-inline-size:1000px; margin-block:var(--mb-space-3) var(--mb-space-5); }
+    .tt3-presentation h2 { font:650 23px/1.35 system-ui,sans-serif; margin-block-end:var(--mb-space-3); }
+    .tt3-presentation h3 { font:650 17px/1.5 system-ui,sans-serif; margin-block-end:var(--mb-space-2); }
+    .tt3-presentation p, .tt3-presentation li { line-height:1.6; }
+    .tt3-presentation p + p { margin-block-start:var(--mb-space-2); }
+    .tt3-kicker, .tt3-presentation figcaption { color:var(--mb-fg2); font:600 14px/1.5 system-ui,sans-serif; }
+    .tt3-intro { display:grid; grid-template-columns:1.15fr 1fr; gap:var(--mb-space-10); margin-block:var(--mb-space-8); }
+    .tt3-intro > div { min-inline-size:0; }
+    .tt3-intro section + section { margin-block-start:var(--mb-space-6); }
+    .tt3-presentation code { font-size:13px; overflow-wrap:anywhere; }
+    .tt3-model { padding:var(--mb-space-5); background:var(--mb-sunken); border-radius:var(--mb-radius-card); }
+    .tt3-questions { list-style:disc; padding-inline-start:var(--mb-space-5); }
+    .tt3-questions li + li { margin-block-start:var(--mb-space-2); }
+    .tt3-today { display:grid; grid-template-columns:minmax(0,540px) 1fr; gap:var(--mb-space-10); align-items:center; margin-block:var(--mb-space-10) var(--mb-space-12); }
+    .tt3-today img { inline-size:100%; border:var(--mb-hair) solid var(--mb-line-strong); border-radius:var(--mb-radius-panel); }
+    .tt3-presentation figcaption { margin-block-end:var(--mb-space-3); }
+    .tt3-review-figure { margin-block:var(--mb-space-6) var(--mb-space-12); }
+    .tt3-review-figure iframe { display:block; inline-size:1440px; max-inline-size:100%; block-size:1268px; border:var(--mb-hair) solid var(--mb-line-strong); border-radius:var(--mb-radius-panel); background:var(--mb-bg); }
+    .tt3-review-figure[data-frame="busy"] iframe { block-size:1641px; }
+    .tt3-phone-review { display:grid; grid-template-columns:390px minmax(0,570px); gap:var(--mb-space-10); align-items:start; }
+    .tt3-phone-review iframe { inline-size:390px; block-size:1372px; }
+    .tt3-review-notes { padding-block-start:var(--mb-space-10); }
+    .tt3-review-notes section + section { margin-block-start:var(--mb-space-6); }
+    .tt3-states { margin-block:var(--mb-space-8); border-block:var(--mb-hair) solid var(--mb-line-strong); padding-block:var(--mb-space-4); }
+    .tt3-states summary { cursor:pointer; padding-block:var(--mb-space-2); font-weight:600; }
+    .tt3-state-samples { display:grid; gap:var(--mb-space-4); margin-block-start:var(--mb-space-4); font-family:var(--mb-font); }
+    .tt3-gate { color:var(--mb-fg2); padding-block-start:var(--mb-space-8); border-block-start:var(--mb-hair) solid var(--mb-line-strong); }
+    .tt3-prototype { display:none; }
+    .tt3-prototype .app-shell, .tt3-prototype .app-main { min-block-size:0; }
+    @media (min-width:600px) {
+      .tt3-prototype .app-shell > .app-rail { block-size:calc(100dvh - var(--mb-space-12)); }
+    }
+    html[data-view] .tt3-presentation { display:none; }
+    html[data-view] .tt3-prototype { display:block; }
+    .tt3-demo-strip { display:flex; align-items:center; justify-content:space-between; gap:var(--mb-space-3); min-block-size:var(--mb-space-12); padding-inline:var(--mb-space-6); border-block-end:var(--mb-hair) solid var(--mb-line-strong); background:var(--mb-sunken); font-size:15px; }
+    .tt3-demo-strip .btn { font-size:15px; }
+    .tt3-busy { display:none; }
+    html[data-view="busy"] .tt3-busy { display:block; }
+    html[data-view="busy"] .btn.tt3-busy { display:inline-flex; }
+    html[data-view="busy"] .tt3-demo { display:none; }
+    .tt3-topline { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--mb-space-3); }
+    .tt3-muted { color:var(--mb-fg2); }
+    .tt3-overview { display:grid; gap:var(--mb-space-6); }
+    .tt3-current { padding:var(--mb-space-6); }
+    .tt3-card-head { display:flex; align-items:start; justify-content:space-between; gap:var(--mb-space-4); }
+    .tt3-current h2 { color:var(--mb-main-text); margin-block-end:var(--mb-space-2); font-size:var(--mb-body-size); font-weight:600; }
+    .tt3-current h3 { margin-block-end:var(--mb-space-1); }
+    .tt3-facts { display:flex; flex-wrap:wrap; gap:var(--mb-space-2) var(--mb-space-6); margin-block:var(--mb-space-4) var(--mb-space-5); color:var(--mb-fg2); }
+    .tt3-facts strong { color:var(--mb-fg); font-weight:600; }
+    .tt3-preview-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:var(--mb-space-2); margin-block-end:var(--mb-space-3); }
+    .tt3-week { border:var(--mb-hair) solid var(--mb-line-strong); border-radius:var(--mb-radius-control); overflow:clip; }
+    .tt3-week table { inline-size:100%; table-layout:fixed; font-size:15px; line-height:1.5; background:var(--mb-raised); }
+    .tt3-week .tt3-time-col { inline-size:64px; }
+    .tt3-week th { padding:var(--mb-space-2) var(--mb-space-1); font-weight:600; text-align:center; }
+    .tt3-week thead { background:var(--mb-bg); }
+    .tt3-week td, .tt3-week tbody th { border-block-start:var(--mb-hair) solid var(--mb-line); border-inline-end:var(--mb-hair) solid var(--mb-line); }
+    .tt3-week td { block-size:43px; padding:var(--mb-space-1); vertical-align:middle; }
+    .tt3-week tbody th { color:var(--mb-fg2); font-size:13px; font-weight:400; }
+    .tt3-slot { display:block; border-radius:var(--mb-radius-control); background:var(--mb-main-tint); color:var(--mb-main-text); text-align:center; padding:var(--mb-space-1) 2px; font-weight:600; }
+    .tt3-pair { display:grid; grid-template-columns:1fr 1fr; gap:2px; }
+    .tt3-week .tt3-weekend { background:var(--mb-bg); text-align:center; color:var(--mb-fg2); font-size:13px; padding:var(--mb-space-2); }
+    .tt3-weekend span { display:block; }
+    .tt3-mini-note { display:flex; align-items:center; gap:var(--mb-space-2); margin-block-start:var(--mb-space-3); color:var(--mb-fg2); font-size:15px; }
+    .tt3-phone-week { display:none; }
+    .tt3-section-title { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--mb-space-2); margin-block-end:var(--mb-space-3); }
+    .tt3-compact { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:var(--mb-space-3); padding:var(--mb-space-3) var(--mb-space-4); border:var(--mb-hair) solid var(--mb-line-strong); border-radius:var(--mb-radius-control); }
+    .tt3-compact p { flex:1 1 20rem; color:var(--mb-fg2); }
+    .tt3-draft { padding:var(--mb-space-5); }
+    .tt3-draft .tt3-muted { margin-block-start:var(--mb-space-2); }
+    .tt3-draft-footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:var(--mb-space-3); padding-block-start:var(--mb-space-3); margin-block-start:var(--mb-space-3); border-block-start:var(--mb-hair) solid var(--mb-line); }
+    .tt3-year { padding:var(--mb-space-5); background:var(--mb-surface); border:var(--mb-hair) solid var(--mb-line-strong); border-radius:var(--mb-radius-card); }
+    .tt3-year-labels { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:var(--mb-space-2); color:var(--mb-fg2); font-size:13px; margin-block-end:var(--mb-space-3); }
+    .tt3-year-track { display:grid; grid-template-columns:155fr 30fr 116fr; gap:var(--mb-space-1); }
+    .tt3-year-track div { min-block-size:var(--mb-space-12); display:grid; place-items:center; background:var(--mb-main-tint); color:var(--mb-main-text); font-size:15px; text-align:center; padding:var(--mb-space-2); border-radius:var(--mb-radius-control); }
+    .tt3-year-track .tt3-special-block { background:var(--mb-sunken); color:var(--mb-fg); outline:var(--mb-focus-width) solid var(--mb-main); outline-offset:-2px; font-weight:600; }
+    .tt3-special-detail { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:var(--mb-space-3); margin-block-start:var(--mb-space-4); }
+    .tt3-special-detail p { margin-block-start:var(--mb-space-1); }
+    .tt3-special-explain { margin-block-start:var(--mb-space-3); color:var(--mb-fg2); font-size:15px; }
+    .tt3-footlinks { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:var(--mb-space-2); padding-block-start:var(--mb-space-3); border-block-start:var(--mb-hair) solid var(--mb-line-strong); }
+    .tt3-history summary { display:flex; align-items:center; min-block-size:var(--mb-target); cursor:pointer; color:var(--mb-main-text); }
+    .tt3-history summary::marker { content:""; }
+    .tt3-history[open] { flex-basis:100%; }
+    .tt3-history-content { padding:var(--mb-space-4); border:var(--mb-hair) solid var(--mb-line-strong); border-radius:var(--mb-radius-control); }
+    .tt3-history-content p { margin-block-end:var(--mb-space-3); }
+    .tt3-loading, .tt3-error, .tt3-no-current { display:none; padding:var(--mb-space-5); }
+    html[data-view="loading"] .tt3-overview, html[data-view="error"] .tt3-overview, html[data-view="empty"] .tt3-overview { display:none; }
+    html[data-view="loading"] .tt3-loading, html[data-view="error"] .tt3-error, html[data-view="empty"] .tt3-no-current { display:block; }
+    .tt3-dialog { max-inline-size:560px; max-block-size:calc(100dvh - var(--mb-space-8)); overflow:auto; }
+    .tt3-dialog-content { display:grid; gap:var(--mb-space-4); padding:var(--mb-space-6); }
+    .tt3-dialog-head { display:flex; align-items:center; justify-content:space-between; gap:var(--mb-space-3); }
+    .tt3-form-grid { display:grid; gap:var(--mb-space-4); }
+    .tt3-dialog .field-label, .tt3-dialog .fmsg { font-size:15px; }
+    .tt3-dialog-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:var(--mb-space-2); }
+    .tt3-prototype-label { padding:var(--mb-space-2) var(--mb-space-3); background:var(--mb-bg); color:var(--mb-fg2); font-size:15px; border-radius:var(--mb-radius-control); }
+    @media (min-width:950px) {
+      .tt3-form-grid { grid-template-columns:1fr 1fr; }
+      .tt3-form-full { grid-column:1 / -1; }
+    }
+    @media (max-width:949px) and (min-width:600px) {
+      .tt3-prototype .app-shell { --mb-sidenav:210px; }
+      .tt3-current { padding:var(--mb-space-4); }
+      .tt3-week { display:none; }
+      .tt3-phone-week { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:var(--mb-space-1); text-align:center; }
+      .tt3-phone-week > div { display:grid; align-content:start; gap:var(--mb-space-2); font-size:15px; }
+      .tt3-phone-week strong { padding-block:var(--mb-space-2); border-radius:var(--mb-radius-control); background:var(--mb-main-tint); color:var(--mb-main-text); }
+      .tt3-phone-week .tt3-weekend strong { background:var(--mb-bg); color:var(--mb-fg2); font-weight:400; }
+    }
+    @media (max-width:599px) {
+      .tt3-demo-strip { padding-inline:var(--mb-space-4); }
+      .tt3-demo-strip .tt3-desktop-copy { display:none; }
+      .tt3-prototype .page-title { font-size:var(--mb-title-size); }
+      .tt3-topline .tt3-primary { inline-size:100%; }
+      .tt3-topline { gap:var(--mb-space-3); }
+      .tt3-current { padding:var(--mb-space-4); }
+      .tt3-card-head { flex-wrap:wrap; gap:var(--mb-space-2); }
+      .tt3-current h3 { font-size:var(--mb-heading-size); line-height:var(--mb-heading-line); }
+      .tt3-facts { gap:var(--mb-space-2) var(--mb-space-4); font-size:15px; margin-block:var(--mb-space-3); }
+      .tt3-preview-head { margin-block-start:var(--mb-space-4); }
+      .tt3-preview-head .btn { inline-size:100%; order:2; margin-block-start:var(--mb-space-3); }
+      .tt3-week { display:none; }
+      .tt3-phone-week { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:var(--mb-space-1); text-align:center; margin-block-start:var(--mb-space-3); }
+      .tt3-phone-week > div { display:grid; align-content:start; gap:var(--mb-space-2); font-size:12px; }
+      .tt3-phone-week strong { display:grid; place-items:center; min-block-size:var(--mb-space-10); font-size:15px; border-radius:var(--mb-radius-control); background:var(--mb-main-tint); color:var(--mb-main-text); }
+      .tt3-phone-week .tt3-weekend strong { background:var(--mb-bg); color:var(--mb-fg2); font-size:12px; font-weight:400; }
+      .tt3-mini-note { align-items:start; }
+      .tt3-section-title .t-heading { font-size:var(--mb-body-size); }
+      .tt3-compact { align-items:start; padding:var(--mb-space-3); gap:var(--mb-space-2); }
+      .tt3-compact p { flex-basis:100%; font-size:15px; }
+      .tt3-compact .btn { padding-inline:var(--mb-space-2); }
+      .tt3-overview { gap:var(--mb-space-5); }
+      .tt3-footlinks { align-items:start; flex-direction:column; }
+      .tt3-footlinks .btn { padding-inline:0; }
+      .tt3-year-track { grid-template-columns:1fr; }
+      .tt3-dialog-content { padding:var(--mb-space-4); }
+      .tt3-dialog { max-block-size:calc(100dvh - var(--mb-space-4)); }
+      .tt3-prototype .app-footer { padding-block:var(--mb-space-4); }
+      .tt3-presentation { padding-inline:var(--mb-space-4); }
+      .tt3-intro, .tt3-today, .tt3-phone-review { grid-template-columns:minmax(0,1fr); }
+      .tt3-presentation h1 { font-size:30px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="tt3-presentation" lang="en" dir="ltr">
+    <header>
+      <p class="tt3-kicker">MANBITNA / UI ERGONOMICS / 03 / DESIGN MOCKUP, NOT IMPLEMENTATION</p>
+      <h1>A timetable page that explains what is running.</h1>
+      <p>The current page gives an active timetable one table row, then devotes most of the screen to three large empty states. It never explains what creating a timetable does.</p>
+    </header>
+    <div class="tt3-intro">
+      <div>
+        <section>
+          <h2>Found in the code</h2>
+          <p><code>office/timetables.html:13–39,47–60,78–81</code> uses the same generic versions table or book-icon empty state for current, draft, special and history. <code>feedback.css:274–285</code> adds 80 px of vertical padding and a 48 px icon to each empty section.</p>
+          <p><code>office/timetable.rs:265–279</code> groups by status and kind, not by the school’s current date. “Published” does not necessarily mean “running now”, especially for a future regular replacement or a special period.</p>
+          <p>The creation form is hidden in a disclosure at <code>timetables.html:64–72</code>. Its source defaults to blank (<code>timetable.rs:290–295</code>), although cloning already exists.</p>
+        </section>
+        <section>
+          <h2>Proposal and rationale</h2>
+          <p>Lead with the timetable actually governing today, then a miniature repeat week. Keep office preparation separate from published future periods. Use one filled action: “Prepare a new timetable”, or “Continue the draft” when a regular draft exists.</p>
+          <p>Empty preparation and future-period sections become short explanations with an action. Old versions and publication records share one quiet disclosure, with different labels. A one-off-change link stays separate so a room change does not look like a new weekly timetable.</p>
+          <p>Waha/Sidr, local Kufi headings, Plex Arabic body, existing lattice, cards, buttons, chips and native dialogs are retained. The active week is the focal point; empty states have no illustration. ENERGY 1 / RHYTHM 2 / MOTION 1.</p>
+        </section>
+      </div>
+      <div>
+        <section class="tt3-model">
+          <h2>The model in five lines</h2>
+          <p>A timetable is a repeat-week template of groups, teachers, times and rooms. A dated special template replaces the regular one temporarily; afterwards the regular one resumes.</p>
+          <p>A new timetable is an office-only draft, either blank or explicitly copied. Only one regular draft may be open; special drafts are separate.</p>
+          <p>Published versions are read-only. Recurring edits need a new draft; publication checks conflicts and previews affected people before the timetable takes effect.</p>
+          <p>Version history contains superseded or withdrawn templates. The publication log records who published what, affected dates/audiences and session-generation progress.</p>
+          <p>One-off session changes and holidays use a separate draft-and-publish queue. They do not require a replacement weekly template.</p>
+        </section>
+        <section>
+          <h2>Questions, with recommended defaults</h2>
+          <ul class="tt3-questions">
+            <li>Start blank or copy? Preselect the governing regular template and show the source explicitly; retain “blank”. Do not call this editing the published timetable.</li>
+            <li>Publish from the index? No direct publish. Open the existing audience/conflict preview first; commit only there.</li>
+            <li>What qualifies as current? The school-local date and effective ranges, with an active special period taking precedence. A future regular version is “scheduled”, not “current”.</li>
+            <li>Show historical versions by default? No. One disclosure contains “Previous versions” and “Publication log”, each with a one-line definition.</li>
+          </ul>
+        </section>
+      </div>
+    </div>
+    <figure class="tt3-today">
+      <div>
+        <figcaption>Today / photo 4 / supplied screenshot</figcaption>
+        <img src="today/04-timetables-index.jpg" alt="Current Arabic weekly timetables page with one current row and three large empty states.">
+      </div>
+      <div>
+        <h2>Less scanning before the first useful action.</h2>
+        <p>The page should answer: Which week is in use? What can I prepare without changing it? Is a temporary period already scheduled?</p>
+        <p>The comparison deliberately preserves the screenshot’s 28-slot week. The current seed’s <code>GRID</code> includes Thursday morning classes, yielding 33 slots; implementation must compute counts and previews, never hard-code either value.</p>
+        <p>The busy state uses the same fictional school and staff, plus an explicitly illustrative draft and Ramadan date range. These are scenario fixtures, not a calendar prediction or saved school records.</p>
+      </div>
+    </figure>
+    <h2>Proposed</h2>
+    <figure class="tt3-review-figure">
+      <figcaption>State (a) / screenshot’s demo data / desktop 1440 px / one published regular timetable</figcaption>
+      <iframe data-mock-src="?view=demo" title="Proposed timetables index, current timetable only, desktop"></iframe>
+    </figure>
+    <figure class="tt3-review-figure" data-frame="busy">
+      <figcaption>State (b) / illustrative busy state / desktop 1440 px / current + regular draft + published upcoming special period</figcaption>
+      <iframe data-mock-src="?view=busy" title="Proposed timetables index, busy state, desktop"></iframe>
+    </figure>
+    <div class="tt3-phone-review">
+      <figure class="tt3-review-figure">
+        <figcaption>State (a) / phone 390 px / the same page reflowed</figcaption>
+        <iframe data-mock-src="?view=demo" title="Proposed timetables index, current timetable only, phone"></iframe>
+      </figure>
+      <div class="tt3-review-notes">
+        <section>
+          <h2>Phone use is required.</h2>
+          <p>The constitution VII keeps office work desktop-optimised but usable on phones. 012 FR-017 and FR-035 retain phone navigation and 44 px targets. The small preview becomes a seven-day count strip, with full names and times available through “View full timetable”. Weekends remain visible.</p>
+          <p>The real shell’s first four phone destinations are Home, Inbox, Today and Timetables; the remainder is in More. The mockup preserves this, rather than inventing another navigation model.</p>
+        </section>
+        <section>
+          <h2>Interaction scope</h2>
+          <p>This is a static design study. Prepare opens a native dialog with source, kind and dates. Form validation is native. Submitting explains the existing create-and-open-editor transition without saving. Draft preview opens a review-gate explanation, not a publish shortcut.</p>
+          <p>Navigation, full-week, editor and publication-log controls open labelled destination notes because those pages are outside this single-page mockup. History expands inline. No application request, publication or write occurs.</p>
+        </section>
+        <section>
+          <h2>Implementation boundary</h2>
+          <p>Change the index view model/template, add scoped layout CSS and Fluent copy, and add focused route/render tests. Batch-load preview slots for the governing version; classify effective dates in the school timezone. Reuse 003’s creation and publish handlers. Do not compute audience previews on the index.</p>
+          <p>No schema, permission, dependency or new domain action. Android is not mocked here; carry the hierarchy, date classification and copy into its office timetable list separately.</p>
+        </section>
+      </div>
+    </div>
+    <details class="tt3-states">
+      <summary>Supporting states: initial empty, loading and error</summary>
+      <div class="tt3-state-samples" lang="ar" dir="rtl">
+        <div class="tt3-compact"><p>لم يُنشر جدول بعد. أعدّ أول جدول ثم راجعه قبل النشر.</p><a class="btn" href="?view=empty">عرض الحالة الأولى</a></div>
+        <div class="tt3-compact" role="status"><p>جارٍ تحميل الجداول الأسبوعية…</p><a class="btn" data-variant="secondary" href="?view=loading">عرض حالة التحميل</a></div>
+        <div class="banner" data-kind="error"><p class="banner-text">تعذّر تحميل الجداول. لم يتغير الجدول المنشور.</p><a class="btn" data-variant="secondary" href="?view=error">عرض حالة الخطأ</a></div>
+      </div>
+    </details>
+    <section class="tt3-gate" id="delivery-evidence">
+      <h2>Design delivery gate</h2>
+      <p>Direction PASS: explicit Waha/Sidr brief, local production fonts and three production stylesheets. Purpose PASS: one focal current-week card, compact preparation rows, date-range track, real status words, no invented illustration or metric.</p>
+      <p>Content PASS: screenshot’s 28 slots and seed’s school/person/group names; new scenario dates and draft are labelled illustrative. No testimonials, claims or decorative statistics. Light mode only, as requested.</p>
+      <p>Static scope PASS: no production changes or writes; native dialogs, inline history, form validation, labelled destination notes and visible loading/error/initial-empty treatments are included for review.</p>
+      <p id="tt3-check-evidence">Browser verification PASS: Chromium at 320, 390, 600, 768, 949, 1024 and 1440 px has zero horizontal overflow and no visible targets smaller than 44 px. At 390 px, 200% root text still has no page overflow. Axe reports zero violations for demo at 390/1440 px and busy at 1440 px, including its text-contrast checks. Enter opens the focused primary action; Escape closes the dialog; the focus ring is a visible 2 px ink outline. No browser errors or failed resources were observed.</p>
+      <details class="tt3-states">
+        <summary>Recorded click-through and rule evidence</summary>
+        <p>Prepare, Prepare draft and Prepare special period: open the creation dialog. The copied source is explicit; blank remains available. Empty submit: native required-field validation. Special kind: last-day field becomes required. Filled submit: visible no-save feedback. Cancel, close and Escape: dismiss the dialog.</p>
+        <p>Continue draft: names the existing editor destination. Preview: explains the existing conflict/audience review gate, never publishes. Busy-state creation: the existing regular draft disables another regular draft and selects a special period. Scheduled special: opens its labelled detail destination.</p>
+        <p>Full week and one-off changes: open distinct labelled destination notes. History: expands inline. Publication log: opens its own explanation, separate from old versions. School and person: show current school/role. Search: shows the search destination. Rail destinations and demo options: show their named destination notes. Phone More: opens a sheet; its destinations open notes. Error retry: returns to the loaded demo. Supporting-state links open the empty/loading/error views.</p>
+        <p>R-02 PASS: no em dash in authored text. R-03 PASS: seven measured widths without overflow. R-17/18/36/38 PASS: source-backed comparison data, labelled hypothetical busy scenario, no testimonials or unsupported claims. R-23 PASS: no new assets; existing icon sprite and school identity.</p>
+        <p>R-24/26 PASS: all prototype actions have recorded dialog, disclosure, validation or navigation behavior; off-page destinations are explicitly labelled, never presented as implemented pages. R-25 PASS: zero axe contrast violations in the three requested screen states. R-27 PASS: initial empty, normal empty sections, loading and retryable error are present. R-28 PASS: no FAQ.</p>
+        <p>R-32 PASS: primary actions tested with Enter/Escape and a visible focus ring; native controls and dialogs preserve keyboard access. R-33 PASS: authored directly in this HTML, no script rewrites source files. R-34 PASS: no theme switch; fixed light-mode study requested. R-35 PASS: local server, screenshots viewed, control checks recorded above. R-37 PASS: explicit Waha/Sidr direction.</p>
+        <p>Purpose gate PASS: the palette, local type, lattice and relevant icons preserve the actual product; chips communicate publication/draft state. One soft current card carries the week; quieter preparation and timeline regions explain lifecycle. No new gradients, glow, glass, stock art, decorative arrows or animation.</p>
+        <p>Liveliness PASS: ENERGY 1 / RHYTHM 2 / MOTION 1; the current timetable is the focal point, spacing separates lifecycle stages, Sidr marks the primary action, and the lattice/Kufi pairing anchors the school identity. Craftsmanship PASS for this static scope: both content states, responsive reflow, empty/loading/error treatment and explicit destination boundaries were exercised. No application behavior, backend budget or human approval is claimed as tested.</p>
+      </details>
+    </section>
+  </div>
+
+  <div class="tt3-prototype">
+    <aside class="tt3-demo-strip" aria-label="خيارات النسخة التجريبية">
+      <span>نسخة تجريبية<span class="tt3-desktop-copy"> · بيانات خيالية للتجربة</span></span>
+      <button class="btn" data-variant="quiet" data-note="خيارات التجربة" data-description="تفتح خيارات التجربة لاختيار الدور أو البدء من جديد. لا تتغير بيانات المدرسة في هذا النموذج.">خيارات التجربة <svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#i-chevron-down"/></svg></button>
+    </aside>
+    <div class="app-shell">
+      <div class="app-rail">
+        <header class="school-header" data-variant="full">
+          <span class="school-mark" aria-hidden="true"><svg class="icon icon-lg"><use href="/icons.svg#i-book-open"/></svg></span>
+          <button type="button" class="school-trigger" data-open="tt3-context" aria-haspopup="dialog">
+            <span class="school-id"><span class="school-name">مدرسة النور النموذجية</span><span class="school-person">نبيلة حداد · المديرة</span><span class="visually-hidden">تبديل السياق</span></span>
+            <svg class="icon icon-md school-chevron" aria-hidden="true"><use href="/icons.svg#i-chevron-down"/></svg>
+          </button>
+        </header>
+        <form class="rail-search" role="search" aria-label="البحث في المدرسة" id="tt3-search">
+          <svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#i-search"/></svg>
+          <input type="search" placeholder="البحث في المدرسة" aria-label="البحث في المدرسة">
+        </form>
+        <nav class="side-nav" aria-label="التنقّل الرئيسي">
+          <ul class="side-items">
+            <li><a class="side-item" href="#tt3-note" data-note="الرئيسية"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-house"/></svg><span class="side-label">الرئيسية</span></a></li>
+            <li><a class="side-item" href="#tt3-note" data-note="صندوق الرسائل"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-inbox"/></svg><span class="side-label">صندوق الرسائل</span></a></li>
+          </ul>
+          <p class="side-h">اليوم والتخطيط</p>
+          <ul class="side-items">
+            <li><a class="side-item" href="#tt3-note" data-note="اليوم"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-sun"/></svg><span class="side-label">اليوم</span></a></li>
+            <li><a class="side-item" href="?view=demo" aria-current="page"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-calendar-days"/></svg><span class="side-label">الجداول الأسبوعية</span></a></li>
+            <li><a class="side-item" href="#tt3-note" data-note="التقويم المدرسي"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-calendar"/></svg><span class="side-label">التقويم المدرسي</span></a></li>
+          </ul>
+          <p class="side-h">المجتمع المدرسي</p>
+          <ul class="side-items">
+            <li><a class="side-item" href="#tt3-note" data-note="الطلاب"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-graduation-cap"/></svg><span class="side-label">الطلاب</span></a></li>
+            <li><a class="side-item" href="#tt3-note" data-note="المجموعات"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-users"/></svg><span class="side-label">المجموعات</span></a></li>
+            <li><a class="side-item" href="#tt3-note" data-note="المعلّمون والموظفون"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-user"/></svg><span class="side-label">المعلّمون والموظفون</span></a></li>
+            <li><a class="side-item" href="#tt3-note" data-note="الأشخاص والصلاحيات"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-user-plus"/></svg><span class="side-label">الأشخاص والصلاحيات</span></a></li>
+          </ul>
+          <p class="side-h">الإدارة</p>
+          <ul class="side-items">
+            <li><a class="side-item" href="#tt3-note" data-note="الرسوم"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-banknote"/></svg><span class="side-label">الرسوم</span></a></li>
+            <li><a class="side-item" href="#tt3-note" data-note="أجور المعلّمين"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-wallet"/></svg><span class="side-label">أجور المعلّمين</span></a></li>
+            <li><a class="side-item" href="#tt3-note" data-note="إعدادات المدرسة"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-settings"/></svg><span class="side-label">إعدادات المدرسة</span></a></li>
+          </ul>
+        </nav>
+        <nav class="bottom-bar" aria-label="التنقّل الرئيسي">
+          <a class="bar-item" href="#tt3-note" data-note="الرئيسية"><span class="bar-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-house"/></svg></span><span class="bar-label t-caption">الرئيسية</span></a>
+          <a class="bar-item" href="#tt3-note" data-note="صندوق الرسائل"><span class="bar-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-inbox"/></svg></span><span class="bar-label t-caption">الرسائل</span></a>
+          <a class="bar-item" href="#tt3-note" data-note="اليوم"><span class="bar-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-sun"/></svg></span><span class="bar-label t-caption">اليوم</span></a>
+          <a class="bar-item" href="?view=demo" aria-current="page"><span class="bar-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-calendar-days"/></svg></span><span class="bar-label t-caption">الجداول</span></a>
+          <a class="bar-item" href="#tt3-more" data-open="tt3-more"><span class="bar-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-ellipsis"/></svg></span><span class="bar-label t-caption">المزيد</span></a>
+        </nav>
+        <button type="button" class="rail-person" data-open="tt3-context" aria-haspopup="dialog">
+          <span class="avatar" data-size="32" aria-hidden="true">ن</span>
+          <span class="rail-person-id"><span class="rail-person-name">نبيلة حداد</span><span class="rail-person-role">المديرة</span></span>
+          <svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#i-chevron-down"/></svg>
+        </button>
+      </div>
+      <div class="app-main" data-nav="true">
+        <main class="page stack app-page" id="tt3-main">
+          <header class="page-header lattice">
+            <div class="page-titles"><h1 class="page-title t-title">الجداول الأسبوعية</h1><p class="page-sub">الجدول المتكرر والفترات الخاصة</p></div>
+          </header>
+          <div class="tt3-topline">
+            <p class="tt3-muted">العام الدراسي <bdi>2026 / 2027</bdi></p>
+            <button type="button" class="btn tt3-primary tt3-demo" data-open="tt3-create"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-plus"/></svg><span class="btn-label">إعداد جدول جديد</span></button>
+            <button type="button" class="btn tt3-primary tt3-busy" data-note="متابعة إعداد المسودة" data-description="يفتح محرر «الجدول العادي: مراجعة ديسمبر» الموجود بالفعل. تعديل المسودة لا يغيّر الجدول المعمول به حتى المعاينة والنشر."><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-pencil"/></svg><span class="btn-label">متابعة إعداد المسودة</span></button>
+          </div>
+          <div class="tt3-overview">
+            <section class="card tt3-current" aria-labelledby="tt3-current-title">
+              <div class="tt3-card-head">
+                <div><h2 id="tt3-current-title">الجدول المعمول به الآن</h2><h3 class="t-title">الجدول العادي: الفصل الأول</h3><p class="tt3-muted">يتكرر أسبوعياً منذ <bdi>6 سبتمبر 2026</bdi></p></div>
+                <span class="chip" data-kind="present"><svg class="chip-icon" aria-hidden="true"><use href="/icons.svg#i-check"/></svg>منشور</span>
+              </div>
+              <div class="tt3-facts"><span><strong><bdi>28</bdi></strong> حصة أسبوعية</span><span><strong><bdi>8</bdi></strong> مجموعات</span><span>الأحد إلى الخميس</span></div>
+              <div class="tt3-preview-head">
+                <p class="t-body-strong">الأسبوع في لمحة</p>
+                <button class="btn" data-variant="secondary" data-note="عرض الجدول الكامل" data-description="يفتح الجدول المنشور للقراءة، مع المجموعات وأوقات البداية والنهاية والمعلّمين والقاعات. على الهاتف يُعرض يوماً بيوم.">عرض الجدول الكامل <svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#i-chevron-left"/></svg></button>
+              </div>
+              <div class="tt3-week">
+                <table aria-label="معاينة أسبوعية مختصرة، أوقات بداية الحصص">
+                  <colgroup><col class="tt3-time-col"><col span="7"></colgroup>
+                  <thead><tr><th scope="col">البداية</th><th scope="col">الأحد</th><th scope="col">الاثنين</th><th scope="col">الثلاثاء</th><th scope="col">الأربعاء</th><th scope="col">الخميس</th><th scope="col">الجمعة</th><th scope="col">السبت</th></tr></thead>
+                  <tbody>
+                    <tr><th scope="row"><bdi>08:00</bdi></th><td><div class="tt3-pair"><span class="tt3-slot">الأولى أ</span><span class="tt3-slot">الأولى ب</span></div></td><td><div class="tt3-pair"><span class="tt3-slot">الأولى أ</span><span class="tt3-slot">الأولى ب</span></div></td><td><div class="tt3-pair"><span class="tt3-slot">الأولى أ</span><span class="tt3-slot">الأولى ب</span></div></td><td><div class="tt3-pair"><span class="tt3-slot">الأولى أ</span><span class="tt3-slot">الأولى ب</span></div></td><td></td><td class="tt3-weekend" rowspan="5"><span>عطلة</span><span>أسبوعية</span></td><td class="tt3-weekend" rowspan="5"><span>عطلة</span><span>أسبوعية</span></td></tr>
+                    <tr><th scope="row"><bdi>09:15</bdi></th><td><div class="tt3-pair"><span class="tt3-slot">الثانية أ</span><span class="tt3-slot">الثانية ب</span></div></td><td><div class="tt3-pair"><span class="tt3-slot">الثانية أ</span><span class="tt3-slot">الثانية ب</span></div></td><td><div class="tt3-pair"><span class="tt3-slot">الثانية أ</span><span class="tt3-slot">الثانية ب</span></div></td><td><div class="tt3-pair"><span class="tt3-slot">الثانية أ</span><span class="tt3-slot">الثانية ب</span></div></td><td></td></tr>
+                    <tr><th scope="row"><bdi>10:30</bdi></th><td><span class="tt3-slot">الثالثة أ</span></td><td><span class="tt3-slot">الثالثة أ</span></td><td><span class="tt3-slot">الثالثة أ</span></td><td><span class="tt3-slot">الثالثة أ</span></td><td></td></tr>
+                    <tr><th scope="row"><bdi>13:30</bdi></th><td><span class="tt3-slot">العربية للمبتدئين</span></td><td><span class="tt3-slot">حلقة القرآن</span></td><td><span class="tt3-slot">العربية للمبتدئين</span></td><td><span class="tt3-slot">حلقة القرآن</span></td><td><span class="tt3-slot">العربية للمبتدئين</span></td></tr>
+                    <tr><th scope="row"><bdi>14:45</bdi></th><td><span class="tt3-slot">العربية المتقدمة</span></td><td></td><td><span class="tt3-slot">العربية المتقدمة</span></td><td></td><td><span class="tt3-slot">العربية المتقدمة</span></td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="tt3-phone-week" aria-label="عدد الحصص الأسبوعية بحسب اليوم">
+                <div><span>الأحد</span><strong><bdi>7</bdi></strong></div><div><span>الاثنين</span><strong><bdi>6</bdi></strong></div><div><span>الثلاثاء</span><strong><bdi>7</bdi></strong></div><div><span>الأربعاء</span><strong><bdi>6</bdi></strong></div><div><span>الخميس</span><strong><bdi>2</bdi></strong></div><div class="tt3-weekend"><span>الجمعة</span><strong>عطلة</strong></div><div class="tt3-weekend"><span>السبت</span><strong>عطلة</strong></div>
+              </div>
+              <p class="tt3-mini-note"><svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#i-info"/></svg><span>ملخّص للأسبوع المتكرر. التغييرات الاستثنائية تظهر في حصص اليوم.</span></p>
+            </section>
+            <section aria-labelledby="tt3-drafts-title">
+              <div class="tt3-section-title"><h2 class="t-heading" id="tt3-drafts-title">قيد الإعداد</h2><button class="btn tt3-busy" data-variant="quiet" data-open="tt3-create-special"><svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#i-plus"/></svg>إعداد جدول لفترة خاصة</button></div>
+              <div class="tt3-compact tt3-demo"><p>لا توجد مسودة. إعداد جدول جديد لا يغيّر الجدول المنشور.</p><button class="btn" data-variant="quiet" data-open="tt3-create">إعداد مسودة</button></div>
+              <article class="card tt3-draft tt3-busy">
+                <div class="tt3-card-head"><div><h3 class="t-heading">الجدول العادي: مراجعة ديسمبر</h3><p class="tt3-muted">نسخة من الجدول العادي: الفصل الأول · <bdi>28</bdi> حصة</p></div><span class="chip" data-kind="late"><svg class="chip-icon" aria-hidden="true"><use href="/icons.svg#i-pencil"/></svg>مسودة</span></div>
+                <p class="tt3-muted">التطبيق المقترح من <bdi>6 ديسمبر 2026</bdi> · ظاهرة للمكتب فقط</p>
+                <div class="tt3-draft-footer"><p class="tt3-muted">الجدول الحالي مستمر حتى النشر وموعد التطبيق.</p><button class="btn" data-variant="secondary" data-open="tt3-preview"><svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#i-eye"/></svg>معاينة قبل النشر</button></div>
+              </article>
+            </section>
+            <section aria-labelledby="tt3-future-title">
+              <div class="tt3-section-title"><h2 class="t-heading" id="tt3-future-title">الفترات الخاصة القادمة</h2><span class="tt3-muted tt3-busy">خلال العام الدراسي</span></div>
+              <div class="tt3-compact tt3-demo"><p>لا توجد فترة خاصة مجدولة. سيستمر الجدول العادي.</p><button class="btn" data-variant="quiet" data-open="tt3-create-special">إعداد فترة خاصة</button></div>
+              <div class="tt3-year tt3-busy">
+                <div class="tt3-year-labels"><span>بداية العام · <bdi>6 سبتمبر 2026</bdi></span><span>نهاية العام · <bdi>3 يوليو 2027</bdi></span></div>
+                <div class="tt3-year-track" role="img" aria-label="الجدول العادي ثم فترة رمضان ثم العودة إلى الجدول العادي">
+                  <div>الجدول العادي</div><div class="tt3-special-block">رمضان</div><div>عودة إلى الجدول العادي</div>
+                </div>
+                <div class="tt3-special-detail">
+                  <div><div class="cluster"><h3 class="t-body-strong">جدول رمضان</h3><span class="chip" data-kind="present"><svg class="chip-icon" aria-hidden="true"><use href="/icons.svg#i-check"/></svg>منشور · لم يبدأ</span></div><p class="tt3-muted">من <bdi>8 فبراير</bdi> إلى <bdi>9 مارس 2027</bdi> شاملًا</p></div>
+                  <button class="btn" data-variant="secondary" data-note="عرض جدول رمضان" data-description="يفتح الجدول الخاص المنشور مع مدته. يمكن سحبه بسبب مسجل قبل بدء تطبيقه. بعد انتهائه يستأنف الجدول العادي الحاكم لتلك التواريخ.">عرض الجدول</button>
+                </div>
+                <p class="tt3-special-explain">يحلّ محل الجدول العادي خلال هذه الفترة فقط، ثم يعود الجدول العادي تلقائياً.</p>
+                <p class="tt3-special-explain">مثال توضيحي: تحدد المدرسة تواريخ رمضان الفعلية. المسودة أعلاه لم تُنشر بعد.</p>
+              </div>
+            </section>
+            <div class="tt3-footlinks">
+              <button class="btn" data-variant="quiet" data-note="التغييرات الاستثنائية على الحصص" data-description="تفتح قائمة مسودات تغييرات الحصص والعطل لمعاينتها ونشرها بصورة مستقلة. نقل حصة واحدة أو إلغاؤها لا يحتاج إلى جدول أسبوعي جديد.">تغيير حصة واحدة أو إلغاؤها</button>
+              <details class="tt3-history"><summary>الجداول السابقة وسجل النشر <svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#i-chevron-down"/></svg></summary><div class="tt3-history-content"><h3 class="t-body-strong">الجداول السابقة</h3><p class="tt3-muted">نسخ استُبدلت أو سُحبت. لا توجد نسخ سابقة في هذا المثال.</p><h3 class="t-body-strong">سجل النشر</h3><p class="tt3-muted">من نشر، ومتى، ومن تأثر، وحالة إنشاء الحصص.</p><button class="btn" data-variant="secondary" data-note="سجل النشر" data-description="يفتح سجل عمليات النشر للجدول والتغييرات الاستثنائية، مع الناشر والتاريخ والفترة والمتأثرين وحالة إنشاء الحصص. وهو مختلف عن قائمة نسخ الجداول السابقة.">فتح سجل النشر</button></div></details>
+            </div>
+          </div>
+          <section class="card tt3-loading" role="status"><p>جارٍ تحميل الجداول الأسبوعية…</p></section>
+          <section class="banner tt3-error" data-kind="error" role="alert"><h2 class="t-heading">تعذّر تحميل الجداول</h2><p>لم يتغير الجدول المنشور. تحقق من الاتصال ثم أعد المحاولة.</p><a class="btn" data-variant="secondary" href="?view=demo">إعادة المحاولة</a></section>
+          <section class="card tt3-no-current"><h2 class="t-heading">لم يُنشر جدول بعد</h2><p>ابدأ بمسودة، أضف الحصص ثم عاين المتأثرين قبل النشر.</p></section>
+        </main>
+        <footer class="app-footer t-small">بواسطة منبتنا</footer>
+      </div>
+    </div>
+
+    <dialog class="dialog tt3-dialog" id="tt3-create" aria-labelledby="tt3-create-title">
+      <form class="tt3-dialog-content" id="tt3-create-form">
+        <div class="tt3-dialog-head"><h2 class="t-heading" id="tt3-create-title">إعداد جدول جديد</h2><button type="button" class="icon-btn" data-close aria-label="إغلاق"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-x"/></svg></button></div>
+        <p>سيبقى مسودة للمكتب حتى تتم مراجعته ونشره. لن يتغير الجدول الحالي الآن.</p>
+        <div class="tt3-form-grid">
+          <div class="field tt3-form-full"><label class="field-label" for="tt3-source">ابدأ من</label><select class="field-input" id="tt3-source"><option>نسخة من الجدول العادي: الفصل الأول</option><option>جدول فارغ</option></select><p class="fmsg">تُنسخ الحصص إلى مسودة مستقلة، ويبقى المصدر كما هو.</p></div>
+          <div class="field tt3-form-full"><label class="field-label" for="tt3-kind">نوع الجدول</label><select class="field-input" id="tt3-kind"><option value="regular">جدول عادي</option><option value="special">فترة خاصة، مثل رمضان أو الامتحانات</option></select><p class="fmsg" id="tt3-existing-draft" hidden>توجد مسودة عادية مفتوحة. يمكنك إعداد فترة خاصة أو متابعة المسودة الحالية.</p></div>
+          <div class="field tt3-form-full"><label class="field-label req" for="tt3-label">اسم الجدول</label><input class="field-input" id="tt3-label" placeholder="مثال: الجدول العادي المعدّل" required></div>
+          <div class="field"><label class="field-label req" for="tt3-from">يبدأ تطبيقه في</label><input class="field-input" id="tt3-from" type="date" lang="ar" required></div>
+          <div class="field" id="tt3-until-field" hidden><label class="field-label req" for="tt3-until">آخر يوم للفترة</label><input class="field-input" id="tt3-until" type="date" lang="ar"></div>
+        </div>
+        <p class="tt3-prototype-label">نموذج توضيحي، لا يحفظ بيانات.</p>
+        <p id="tt3-create-result" role="status" hidden>في التطبيق تُنشأ المسودة ثم يفتح محرر الحصص. لم تُحفظ بيانات في هذا النموذج.</p>
+        <div class="tt3-dialog-actions"><button type="button" class="btn" data-variant="secondary" data-close>إلغاء</button><button type="submit" class="btn">إعداد المسودة</button></div>
+      </form>
+    </dialog>
+    <dialog class="dialog tt3-dialog" id="tt3-preview" aria-labelledby="tt3-preview-title">
+      <div class="tt3-dialog-content">
+        <div class="tt3-dialog-head"><h2 class="t-heading" id="tt3-preview-title">معاينة قبل النشر</h2><button class="icon-btn" data-close aria-label="إغلاق"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-x"/></svg></button></div>
+        <p>الجدول العادي: مراجعة ديسمبر · من <bdi>6 ديسمبر 2026</bdi></p>
+        <p>في التطبيق تفتح صفحة المعاينة الحالية: التعارضات، وفروق الحصص، والمعلّمون والمجموعات والطلاب والأولياء المتأثرون، وأثر النشر على التغييرات الاستثنائية.</p>
+        <p class="tt3-prototype-label">خطوة النشر النهائية موجودة في صفحة المعاينة بعد التحقق. لا يوجد نشر مباشر من قائمة الجداول.</p>
+        <button class="btn" data-variant="secondary" data-close>العودة إلى الجداول</button>
+      </div>
+    </dialog>
+    <dialog class="dialog tt3-dialog" id="tt3-note" aria-labelledby="tt3-note-title">
+      <div class="tt3-dialog-content"><div class="tt3-dialog-head"><h2 class="t-heading" id="tt3-note-title">تفاصيل الإجراء</h2><button class="icon-btn" data-close aria-label="إغلاق"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-x"/></svg></button></div><p id="tt3-note-body"></p><p class="tt3-prototype-label">هذه الوجهة خارج نطاق نموذج صفحة الجداول. لا يُرسل أي طلب إلى التطبيق.</p><button class="btn" data-variant="secondary" data-close>العودة إلى الجداول</button></div>
+    </dialog>
+    <dialog class="dialog tt3-dialog" id="tt3-context" aria-labelledby="tt3-context-title">
+      <div class="tt3-dialog-content"><div class="tt3-dialog-head"><h2 class="t-heading" id="tt3-context-title">المدرسة والدور</h2><button class="icon-btn" data-close aria-label="إغلاق"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-x"/></svg></button></div><p class="t-body-strong">مدرسة النور النموذجية</p><p>نبيلة حداد · المديرة</p><p class="tt3-muted">هذا هو السياق المعروض في النموذج. تبديل الحسابات خارج نطاقه.</p><button class="btn" data-variant="secondary" data-close>العودة إلى الجداول</button></div>
+    </dialog>
+    <dialog class="sheet" id="tt3-more" aria-labelledby="tt3-more-title">
+      <div class="sheet-handle" aria-hidden="true"></div><div class="sheet-head"><h2 class="sheet-title t-heading" id="tt3-more-title">المزيد</h2><button class="sheet-close" data-close aria-label="إغلاق"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-x"/></svg></button></div>
+      <div class="sheet-body"><ul class="switch-links"><li><a class="switch-link" href="#tt3-note" data-note="البحث في المدرسة">البحث في المدرسة</a></li><li><a class="switch-link" href="#tt3-note" data-note="التقويم المدرسي">التقويم المدرسي</a></li><li><a class="switch-link" href="#tt3-note" data-note="الطلاب">الطلاب</a></li><li><a class="switch-link" href="#tt3-note" data-note="المجموعات">المجموعات</a></li><li><a class="switch-link" href="#tt3-note" data-note="المعلّمون والموظفون">المعلّمون والموظفون</a></li><li><a class="switch-link" href="#tt3-note" data-note="الأشخاص والصلاحيات">الأشخاص والصلاحيات</a></li><li><a class="switch-link" href="#tt3-note" data-note="الرسوم">الرسوم</a></li><li><a class="switch-link" href="#tt3-note" data-note="أجور المعلّمين">أجور المعلّمين</a></li><li><a class="switch-link" href="#tt3-note" data-note="إعدادات المدرسة">إعدادات المدرسة</a></li></ul></div>
+    </dialog>
+  </div>
+  <script>
+    if (!document.documentElement.dataset.view) {
+      document.querySelectorAll("[data-mock-src]").forEach(frame => { frame.src = frame.dataset.mockSrc; });
+    } else {
+      const byId = id => document.getElementById(id);
+      const closeDialogs = () => document.querySelectorAll("dialog[open]").forEach(dialog => dialog.close());
+      const showNote = (title, description) => {
+        closeDialogs();
+        byId("tt3-note-title").textContent = title;
+        byId("tt3-note-body").textContent = description || "يفتح هذا الإجراء صفحة «" + title + "» الموجودة في التطبيق.";
+        byId("tt3-note").showModal();
+      };
+      document.addEventListener("click", event => {
+        const close = event.target.closest("[data-close]");
+        if (close) { close.closest("dialog").close(); return; }
+        const note = event.target.closest("[data-note]");
+        if (note) { event.preventDefault(); showNote(note.dataset.note, note.dataset.description); return; }
+        const open = event.target.closest("[data-open]");
+        if (!open) return;
+        event.preventDefault();
+        closeDialogs();
+        if (open.dataset.open === "tt3-create" || open.dataset.open === "tt3-create-special") {
+          const busy = document.documentElement.dataset.view === "busy";
+          byId("tt3-create-form").reset();
+          byId("tt3-create-result").hidden = true;
+          byId("tt3-kind").options[0].disabled = busy;
+          byId("tt3-kind").value = busy || open.dataset.open === "tt3-create-special" ? "special" : "regular";
+          byId("tt3-existing-draft").hidden = !busy;
+          updateKind();
+          byId("tt3-create").showModal();
+        } else byId(open.dataset.open).showModal();
+      });
+      function updateKind() {
+        const special = byId("tt3-kind").value === "special";
+        byId("tt3-until-field").hidden = !special;
+        byId("tt3-until").required = special;
+      }
+      byId("tt3-kind").addEventListener("change", updateKind);
+      byId("tt3-from").addEventListener("change", () => { byId("tt3-until").min = byId("tt3-from").value; });
+      byId("tt3-create-form").addEventListener("submit", event => { event.preventDefault(); byId("tt3-create-result").hidden = false; });
+      byId("tt3-search").addEventListener("submit", event => { event.preventDefault(); showNote("البحث في المدرسة", "يفتح البحث الموحّد نتائج ما تملك المديرة صلاحية رؤيته. البحث خارج نطاق نموذج الجداول."); });
+    }
+  </script>
+</body>
+</html>

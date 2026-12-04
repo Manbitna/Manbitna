@@ -1,7 +1,5 @@
 /* Feature 004: absence rows, cover desk, register controls, sticky submit bar (RTL logical). */
 
-.att-list,
-.att-row-main,
 /* Register rows (012 FR-028, FR-029): the name, then four labelled segments, each with its status
    icon; a set mark takes its status tint, border and word colour. Hooks stay as in research R8. */
 .att-reg-row {
@@ -269,4 +267,62 @@
 
 .reg-foot-info small {
   color: var(--mb-fg2);
+}
+
+.record-facts,
+.record-summary,
+.record-change {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-2) var(--mb-space-4);
+}
+
+.record-facts {
+  color: var(--mb-fg2);
+}
+
+.page-header .record-facts {
+  margin-block-start: var(--mb-space-2);
+  color: inherit;
+  font-size: var(--mb-small-size);
+}
+
+.record-facts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+}
+
+.record-summary {
+  padding: var(--mb-space-3) var(--mb-space-4);
+}
+
+.record-summary-title {
+  margin-inline-end: auto;
+  font-weight: var(--mb-body-strong-weight);
+}
+
+.record-summary .chip {
+  font-size: var(--mb-body-size);
+}
+
+.record-status .banner-text {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.record-status strong {
+  font-size: var(--mb-heading-size);
+  line-height: var(--mb-heading-line);
+}
+
+.record-status p {
+  margin-block-start: var(--mb-space-1);
+}
+
+@media (max-width: 599px) {
+  .record-summary-title {
+    flex-basis: 100%;
+  }
 }

@@ -197,6 +197,9 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         .str("seats", "108/136")
         .num("full", 1)
         .str("kind", "عرضي")
+        .str("programme", "العربية")
+        .num("sessions", 34)
+        .num("groups", 8)
         .gender(Gender::Female);
     for lang in Lang::ALL {
         for id in Catalog::message_ids(lang) {

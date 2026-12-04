@@ -1,7 +1,7 @@
 {# Inputs (feature 009 T046): #4 text field, #5 text area, #6 one-time code, #7 search, #8 select
    and #40 field message. Semantic HTML first; static/js/forms.js only adds behaviour.
-   Every visible string is a parameter. The control's id is its `name`, so a name must be unique
-   on a page. An empty string means "absent" for the optional text parameters. #}
+   Every visible string is a parameter. A uid prefix distinguishes repeated field names on the
+   same page. An empty string means "absent" for the optional text parameters. #}
 {% import "components/actions.html" as ui %}
 
 {# #40 Field message. kind: help | error. An error carries the cross shape, never colour alone.
@@ -17,11 +17,11 @@
              the time in the device locale; the value is always HH:MM.
      amount  as number, plus `suffix` (the school's currency code) and tabular digits.
    `error` sets aria-invalid and links the message; `help` is linked too. #}
-{% macro field(name, label, kind="text", value="", help="", error="", required=false, disabled=false, readonly=false, suffix="", inputmode="", autocomplete="", mono=false) %}
+{% macro field(name, label, kind="text", value="", help="", error="", required=false, disabled=false, readonly=false, suffix="", inputmode="", autocomplete="", mono=false, uid="") %}
 <div class="field" data-kind="{{ kind }}"{% if !error.is_empty() %} data-invalid="true"{% endif %}>
-  <label class="field-label" for="{{ name }}">{{ label }}{% if required %}<span class="req" aria-hidden="true"></span>{% endif %}</label>
+  <label class="field-label" for="{{ uid }}{{ name }}">{{ label }}{% if required %}<span class="req" aria-hidden="true"></span>{% endif %}</label>
   <span class="field-wrap">
-    <input class="field-input" id="{{ name }}" name="{{ name }}" type="{% if kind == "time" %}time{% else %}text{% endif %}" value="{{ value }}"{% if kind == "time" %} step="300"{% endif %}
+    <input class="field-input" id="{{ uid }}{{ name }}" name="{{ name }}" type="{% if kind == "time" %}time{% else %}text{% endif %}" value="{{ value }}"{% if kind == "time" %} step="300"{% endif %}
       {%- if kind == "ltr" || kind == "time" || kind == "number" || kind == "amount" %} dir="ltr" autocapitalize="off" autocorrect="off" spellcheck="false"{% endif -%}
       {%- if kind == "number" || kind == "amount" %} inputmode="numeric" data-digits="true"{% else if !inputmode.is_empty() %} inputmode="{{ inputmode }}"{% endif -%}
       {%- if !autocomplete.is_empty() %} autocomplete="{{ autocomplete }}"{% endif -%}
@@ -30,11 +30,11 @@
       {%- if disabled %} disabled{% endif -%}
       {%- if readonly %} readonly{% endif -%}
       {%- if !error.is_empty() %} aria-invalid="true"{% endif -%}
-      {%- if !help.is_empty() || !error.is_empty() %} aria-describedby="{% if !help.is_empty() %}{{ name }}-help{% endif %}{% if !help.is_empty() && !error.is_empty() %} {% endif %}{% if !error.is_empty() %}{{ name }}-error{% endif %}"{% endif %}>
+      {%- if !help.is_empty() || !error.is_empty() %} aria-describedby="{% if !help.is_empty() %}{{ uid }}{{ name }}-help{% endif %}{% if !help.is_empty() && !error.is_empty() %} {% endif %}{% if !error.is_empty() %}{{ uid }}{{ name }}-error{% endif %}"{% endif %}>
     {%- if !suffix.is_empty() %}<bdi class="field-suffix ltr">{{ suffix }}</bdi>{% endif %}
   </span>
-  {%- if !help.is_empty() %}{% call field_message(name ~ "-help", "help", help) %}{% endcall %}{% endif %}
-  {%- if !error.is_empty() %}{% call field_message(name ~ "-error", "error", error) %}{% endcall %}{% endif %}
+  {%- if !help.is_empty() %}{% call field_message(uid ~ name ~ "-help", "help", help) %}{% endcall %}{% endif %}
+  {%- if !error.is_empty() %}{% call field_message(uid ~ name ~ "-error", "error", error) %}{% endcall %}{% endif %}
 </div>
 {% endmacro %}
 

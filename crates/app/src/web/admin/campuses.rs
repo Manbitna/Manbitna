@@ -101,7 +101,7 @@ async fn respond(req: &Request<'_>, auth: &Auth, view: View, status: StatusCode)
         tr,
         shell: Shell::new(actor, tr, &memberships).at(&auth.path),
         title: tr.t("campuses-title"),
-        no_actions: Vec::new(),
+        no_actions: vec![HeaderAction { href: "#new-campus".into(), icon: "plus".into(), label: tr.t("campus-add") }],
         tabs_label: tr.t("admin-title"),
         tabs: admin_tabs(actor, tr, "campuses"),
         notice: view.notice.map(|k| tr.t(k)),

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-style="waha" data-palette="sidr" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>الطلاب · نموذج الشريط الجانبي</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/demo.css">
+  <style>
+    /* PROPOSED CSS → static/css/demo.css */
+    @media (min-width: 600px) {
+      .demo-strip:has(+ .app-shell) {
+        position: sticky;
+        inset-block-start: 0;
+        z-index: var(--mb-z-header);
+        block-size: 48px;
+      }
+
+      .demo-strip + .app-shell,
+      .demo-strip + .app-shell > .app-main {
+        min-block-size: calc(100dvh - 48px);
+      }
+
+      .demo-strip + .app-shell:has(.side-nav) > .app-rail {
+        inset-block-start: 48px;
+        block-size: calc(100dvh - 48px);
+      }
+
+      .demo-strip + .app-shell .side-h {
+        line-height: var(--mb-caption-line);
+      }
+    }
+  </style>
+  <script src="/js/ui.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#mockup-note">انتقل إلى المحتوى</a>
+<main id="main">
+  <!-- Static expansion of layouts/base.html, app.html, _app_nav.html and demo/_bar.html.
+       Fictional school, person, student names and values reproduced from today/05-rail-scroll.jpg.
+       Links lead to the mockup notice rather than pretending to implement app routes.
+       Existing Waha/Sidr identity, typography, lattice and spacing are preserved for comparison.
+       Design read: Arabic school office directory; ENERGY 1 / RHYTHM 1 / MOTION 1. -->
+  <div class="demo-strip" data-testid="demo-bar" role="region" aria-label="مدرسة تجريبية">
+    <p class="demo-strip-text t-small"><span class="demo-strip-label">مدرسة تجريبية</span><span class="demo-strip-warning">لا تُدخل بيانات حقيقية</span></p>
+    <button type="button" class="btn" data-variant="secondary" data-size="small" command="show-modal" commandfor="demo-menu" aria-haspopup="dialog" data-testid="demo-menu-open"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-menu"/></svg><span class="btn-label">قائمة المدرسة التجريبية</span></button>
+    <dialog class="sheet demo-sheet" id="demo-menu" aria-labelledby="demo-menu-title">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-head"><h2 class="sheet-title t-heading" id="demo-menu-title">قائمة المدرسة التجريبية</h2><form method="dialog"><button class="sheet-close" aria-label="إغلاق" formnovalidate><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-x"/></svg></button></form></div>
+      <div class="sheet-body stack"><p class="demo-strip-warning t-small">لا تُدخل بيانات حقيقية</p><p>هذا نموذج ثابت لفحص الشريط الجانبي، وليس نسخة تفاعلية من المدرسة.</p><form method="dialog"><button class="btn" data-variant="secondary">العودة إلى النموذج</button></form></div>
+    </dialog>
+  </div>
+  <div class="app-shell">
+    <div class="app-rail">
+      <header class="school-header" data-variant="full">
+        <span class="school-mark" aria-hidden="true"><svg class="icon icon-lg"><use href="/icons.svg#i-book-open"/></svg></span>
+        <button type="button" class="school-trigger" command="show-modal" commandfor="context-switcher" aria-haspopup="dialog"><span class="school-id"><span class="school-name">مدرسة النور النموذجية</span><span class="school-person">نبيلة حداد · المدير</span><span class="visually-hidden"> · تبديل المدرسة أو الدور</span></span><svg class="icon icon-md school-chevron" aria-hidden="true"><use href="/icons.svg#i-chevron-down"/></svg></button>
+      </header>
+      <form class="rail-search" role="search" aria-label="ابحث عن طالب أو عائلة أو موظف" method="get" action="#mockup-note"><svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#i-search"/></svg><input type="search" name="q" value="" placeholder="ابحث عن طالب أو عائلة أو موظف" aria-label="ابحث عن طالب أو عائلة أو موظف" autocomplete="off" enterkeyhint="search"></form>
+      <nav class="side-nav" aria-label="التنقل الرئيسي">
+        <ul class="side-items">
+          <li><a class="side-item" href="#mockup-note"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-house"/></svg><span class="side-label">الرئيسية</span></a></li>
+          <li><a class="side-item" href="#mockup-note"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-inbox"/></svg><span class="side-label">صندوق رسائل المدرسة</span></a></li>
+        </ul>
+        <p class="side-h">اليوم والتخطيط</p>
+        <ul class="side-items">
+          <li><a class="side-item" href="#mockup-note"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-sun"/></svg><span class="side-label">اليوم</span></a></li>
+          <li><a class="side-item" href="#mockup-note"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-calendar-days"/></svg><span class="side-label">الجداول الأسبوعية</span></a></li>
+          <li><a class="side-item" href="#mockup-note"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-calendar"/></svg><span class="side-label">التقويم والبنية</span></a></li>
+        </ul>
+        <p class="side-h">المجتمع المدرسي</p>
+        <ul class="side-items">
+          <li><a class="side-item" href="#mockup-note" aria-current="page"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-graduation-cap"/></svg><span class="side-label">الطلاب</span></a></li>
+          <li><a class="side-item" href="#mockup-note"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-users"/></svg><span class="side-label">المجموعات</span></a></li>
+          <li><a class="side-item" href="#mockup-note"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-user"/></svg><span class="side-label">الموظفون</span></a></li>
+          <li><a class="side-item" href="#mockup-note"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-user-plus"/></svg><span class="side-label">الأشخاص</span></a></li>
+        </ul>
+        <p class="side-h">الإدارة</p>
+        <ul class="side-items">
+          <li><a class="side-item" href="#mockup-note"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-banknote"/></svg><span class="side-label">الرسوم الدراسية</span></a></li>
+          <li><a class="side-item" href="#mockup-note"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-settings"/></svg><span class="side-label">إعدادات المدرسة</span></a></li>
+        </ul>
+      </nav>
+      <nav class="bottom-bar" aria-label="التنقل الرئيسي">
+        <a class="bar-item" href="#mockup-note"><span class="bar-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-house"/></svg></span><span class="bar-label t-caption">الرئيسية</span></a>
+        <a class="bar-item" href="#mockup-note"><span class="bar-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-inbox"/></svg></span><span class="bar-label t-caption">الرسائل</span></a>
+        <a class="bar-item" href="#mockup-note"><span class="bar-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-sun"/></svg></span><span class="bar-label t-caption">اليوم</span></a>
+        <a class="bar-item" href="#mockup-note"><span class="bar-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-calendar-days"/></svg></span><span class="bar-label t-caption">الجداول</span></a>
+        <a class="bar-item" href="#nav-more" data-sheet-open="nav-more" aria-current="page"><span class="bar-icon"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-ellipsis"/></svg></span><span class="bar-label t-caption">المزيد</span></a>
+      </nav>
+      <dialog class="sheet more-sheet" id="nav-more" aria-labelledby="nav-more-title"><div class="sheet-handle" aria-hidden="true"></div><div class="sheet-head"><h2 class="sheet-title t-heading" id="nav-more-title">المزيد</h2><a class="sheet-close" href="#" data-sheet-close aria-label="إغلاق"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-x"/></svg></a></div><div class="sheet-body"><ul class="switch-links"><li><a class="switch-link" href="#mockup-note">البحث في المدرسة</a></li><li><a class="switch-link" href="#mockup-note">التقويم والبنية</a></li><li><a class="switch-link" href="#mockup-note" aria-current="page">الطلاب</a></li><li><a class="switch-link" href="#mockup-note">المجموعات</a></li><li><a class="switch-link" href="#mockup-note">الموظفون</a></li><li><a class="switch-link" href="#mockup-note">الأشخاص</a></li><li><a class="switch-link" href="#mockup-note">الرسوم الدراسية</a></li><li><a class="switch-link" href="#mockup-note">إعدادات المدرسة</a></li></ul></div></dialog>
+      <button type="button" class="rail-person" command="show-modal" commandfor="context-switcher" aria-haspopup="dialog"><span class="avatar" data-size="32" aria-hidden="true">ن</span><span class="rail-person-id"><span class="rail-person-name">نبيلة حداد</span><span class="rail-person-role">المدير</span><span class="visually-hidden"> · تبديل المدرسة أو الدور</span></span><svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#i-chevron-down"/></svg></button>
+    </div>
+    <div class="app-main" data-nav="true">
+      <dialog class="sheet context-switcher" id="context-switcher" aria-labelledby="context-switcher-title"><div class="sheet-handle" aria-hidden="true"></div><div class="sheet-head"><h2 class="sheet-title t-heading" id="context-switcher-title">المدرسة والدور</h2><form method="dialog"><button class="sheet-close" aria-label="إغلاق" formnovalidate><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-x"/></svg></button></form></div><div class="sheet-body"><ul class="switch-list"><li><a class="switch-row" href="#mockup-note" aria-current="true" data-selected="true"><span class="school-mark" aria-hidden="true"><svg class="icon icon-lg"><use href="/icons.svg#i-book-open"/></svg></span><span class="switch-text"><span class="switch-school">مدرسة النور النموذجية</span><span class="switch-role">المدير · نبيلة حداد</span></span><svg class="icon icon-md switch-check" aria-hidden="true"><use href="/icons.svg#i-check"/></svg></a></li></ul><p class="switch-endorse t-caption">نموذج توضيحي ثابت</p></div></dialog>
+      <div class="page stack app-page">
+        <header class="page-header lattice"><div class="page-titles"><h1 class="page-title t-title">الطلاب</h1></div><div class="page-actions"><a class="hdr-btn" href="#mockup-note" aria-label="إضافة طالب"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-user-plus"/></svg></a><a class="hdr-btn" href="#mockup-note" aria-label="استيراد الطلاب"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-upload"/></svg></a><a class="hdr-btn" href="#mockup-note" aria-label="أولياء الأمور"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-users"/></svg></a></div></header>
+        <dl class="stats"><div class="card stat" data-kind="present"><dt class="stat-label">مسجّلون</dt><dd class="stat-value">96</dd></div><div class="card stat"><dt class="stat-label">بانتظار التسجيل</dt><dd class="stat-value">3</dd></div><div class="card stat" data-kind="late"><dt class="stat-label">يحتاجون متابعة</dt><dd class="stat-value">59</dd></div></dl>
+        <p class="t-small" id="mockup-note">نموذج توضيحي ثابت لفحص الشريط الجانبي. جميع البيانات تجريبية، والروابط تعود إلى هذا التنبيه.</p>
+        <div id="student-list" class="stack">
+          <div class="table-wrap" data-full="true" tabindex="0" role="region" aria-label="قائمة الطلاب">
+            <table class="table"><thead><tr><th scope="col">الاسم</th><th scope="col">الرقم المدرسي</th><th scope="col">الحالة</th></tr></thead><tbody>
+              <tr><td><a class="cell-link" href="#mockup-note">إبراهيم بلقاسم</a><span class="cell-sub">الأم: سمية بلقاسم · رقم غير موثّق</span></td><td><bdi>D26-040</bdi></td><td><span class="chip" data-kind="neutral"><span>مسجّل</span></span></td></tr>
+              <tr><td><a class="cell-link" href="#mockup-note">إبراهيم بن علي</a><span class="cell-sub">الأم: لينا بن علي</span></td><td><bdi>D26-013</bdi></td><td><span class="chip" data-kind="neutral"><span>مسجّل</span></span></td></tr>
+              <tr><td><a class="cell-link" href="#mockup-note">أحمد بن يحيى</a><span class="cell-sub">الأم: إيمان بن يحيى</span></td><td><bdi>D26-088</bdi></td><td><span class="chip" data-kind="neutral"><span>مسجّل</span></span></td></tr>
+              <tr><td><a class="cell-link" href="#mockup-note">آدم بلقاسم</a><span class="cell-sub">الأم: خديجة بلقاسم</span></td><td><bdi>D26-081</bdi></td><td><span class="chip" data-kind="neutral"><span>مسجّل</span></span></td></tr>
+              <tr><td><a class="cell-link" href="#mockup-note">آدم خليفي</a><span class="cell-sub">الأم: زينب خليفي</span></td><td><bdi>D26-055</bdi></td><td><span class="chip" data-kind="neutral"><span>مسجّل</span></span></td></tr>
+              <tr><td><a class="cell-link" href="#mockup-note">إسحاق لعمري</a><span class="cell-sub">الأم: شيماء لعمري · رقم غير موثّق</span></td><td><bdi>D26-080</bdi></td><td><span class="chip" data-kind="neutral"><span>مسجّل</span></span></td></tr>
+              <tr><td><a class="cell-link" href="#mockup-note">أسماء بوزيد</a><span class="cell-sub">الأم: لينا بوزيد</span></td><td><bdi>D26-077</bdi></td><td><span class="chip" data-kind="neutral"><span>مسجّلة</span></span></td></tr>
+              <tr><td><a class="cell-link" href="#mockup-note">إكرام بلعيد</a><span class="cell-sub">الأم: فاطمة بلعيد · رقم غير موثّق</span></td><td><bdi>D26-094</bdi></td><td><span class="chip" data-kind="neutral"><span>مسجّلة</span></span></td></tr>
+              <tr><td><a class="cell-link" href="#mockup-note">إكرام راشدي</a><span class="cell-sub">الأم: إيمان راشدي · رقم غير موثّق</span></td><td><bdi>D26-018</bdi></td><td><span class="chip" data-kind="neutral"><span>مسجّلة</span></span></td></tr>
+              <tr><td><a class="cell-link" href="#mockup-note">إكرام مرزوقي</a><span class="cell-sub">الأم: لينا مرزوقي</span></td><td><bdi>D26-009</bdi></td><td><span class="chip" data-kind="neutral"><span>مسجّلة</span></span></td></tr>
+              <tr><td><a class="cell-link" href="#mockup-note">إلياس عمراني</a><span class="cell-sub">الأم: لينا عمراني</span></td><td><bdi>D26-001</bdi></td><td><span class="chip" data-kind="neutral"><span>مسجّل</span></span></td></tr>
+            </tbody></table>
+          </div>
+          <ul class="rows table-list" aria-label="الطلاب على الهاتف"><li class="row"><a class="row-main" href="#mockup-note"><span class="row-text"><span class="row-primary">إبراهيم بلقاسم</span><span class="row-secondary">الأم: سمية بلقاسم · مسجّل</span></span></a></li><li class="row"><a class="row-main" href="#mockup-note"><span class="row-text"><span class="row-primary">إبراهيم بن علي</span><span class="row-secondary">الأم: لينا بن علي · مسجّل</span></span></a></li><li class="row"><a class="row-main" href="#mockup-note"><span class="row-text"><span class="row-primary">أحمد بن يحيى</span><span class="row-secondary">الأم: إيمان بن يحيى · مسجّل</span></span></a></li></ul>
+        </div>
+      </div>
+      <p class="app-footer t-small">منبتنا · إدارة المدرسة</p>
+    </div>
+  </div>
+</main>
+</body>
+</html>

@@ -13,7 +13,7 @@
 {% import "components/navigation.html" as nav %}
 {% import "components/content.html" as content %}
 {% block page %}
-{{ nav::page_header(title, actions, "", tr.t("action-back")) }}
+{{ nav::page_header(title, actions, "", tr.t("action-back"), "", false, true) }}
 {% if !stats.is_empty() %}{{ content::stat_row(stats) }}{% endif %}
 <form method="get" action="{{ action }}" class="filter-bar directory-form" role="search" data-filter-form
       hx-get="{{ action }}" hx-trigger="input changed delay:250ms, search, change" hx-sync="this:replace"

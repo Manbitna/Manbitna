@@ -230,7 +230,7 @@ async fn build(req: &Request<'_>, auth: &Auth, shown: &Shown) -> Result<GrantsPa
         layout: layout_for_actor(actor, tr, tr.t("grants-title")),
         shell: Shell::new(actor, tr, &memberships).at(&auth.path),
         title: tr.t("grants-title"),
-        no_actions: Vec::new(),
+        no_actions: vec![HeaderAction { href: "#new-grant".into(), icon: "plus".into(), label: tr.t("grant-add") }],
         admin_nav_label: tr.t("admin-nav-label"),
         admin_tabs: nav::tabs(actor, tr, "grants"),
         notice: shown.notice.map(|k| tr.t(k)),

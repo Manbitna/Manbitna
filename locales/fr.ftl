@@ -446,6 +446,39 @@ campus-name-label = Nom du site
 campus-added = Le site a été ajouté.
 campus-archived = Le site a été archivé.
 
+## 013 add actions and people
+erg-invite-action = Inviter une personne
+erg-group-add-help = L’inscription commence à la date choisie. Les listes précédentes restent inchangées.
+erg-directory-subtitle = Annuaire des personnes, de leurs coordonnées et de leur accès à l’école
+erg-person-relation = Relation avec l’école
+erg-person-access = Accès
+erg-account-linked = Compte lié
+erg-account-invited = En attente d’acceptation
+erg-account-none = Sans compte
+erg-account-needs-email = Une adresse est nécessaire pour inviter
+erg-account-not-invited = Aucune invitation envoyée
+erg-person-added = Personne ajoutée
+erg-email-hidden = Adresse non accessible
+erg-email-unset = Aucune adresse ajoutée
+erg-address-unset = Non précisée
+erg-facets-label = Filtrer l’annuaire
+erg-filter-all = Tous ({ $count })
+erg-filter-without-email = Sans adresse e-mail ({ $count })
+erg-filter-address-unset = Forme d’adresse non précisée ({ $count })
+erg-filter-invited = Invités ({ $count })
+erg-person-edit = Modifier les coordonnées
+erg-contact-email-help = Adresse de contact auprès de cette école, facultative.
+erg-address-help = Pour la formulation uniquement. Sans choix, la forme masculine est utilisée.
+erg-contact-save-help = Enregistrer ne crée aucun compte, n’envoie aucune invitation et ne donne aucun droit. Envoyez une invitation séparée pour autoriser l’accès.
+erg-sign-in-unchanged = Seule l’adresse de contact de l’école change. La connexion utilise toujours l’adresse du compte.
+erg-memberships-title = Rôles et invitations
+erg-save-contact = Enregistrer les modifications
+erg-contact-saved = Coordonnées enregistrées.
+erg-contact-saved-person = Coordonnées de { $name } enregistrées.
+erg-view-saved-person = Voir la personne enregistrée
+erg-directory-help = La forme d’adresse est facultative et ne concerne que la formulation. Ajouter une adresse ne crée aucun compte et n’envoie aucune invitation.
+erg-stat-linked = Avec un compte lié
+
 ## Administration: school settings, logo and campuses (feature 001 US2)
 
 settings-section-contacts = Coordonnées
@@ -1740,6 +1773,55 @@ schedule-teacher-empty = Vous n'avez aucune séance cette semaine.
 schedule-family-title = Emploi du temps des cours
 schedule-family-empty = Aucune séance cette semaine.
 schedule-error-window = La période doit durer de un à 31 jours.
+## 013 week tables and timetables page
+
+wg-current-week = Semaine actuelle
+wg-choose-day = Choisir un jour
+wg-time-axis = Heure
+wg-today = Aujourd’hui
+wg-rest-day = Repos hebdomadaire
+wg-day-empty = Aucun cours
+wg-partial-closure = { $name } (programme { $programme })
+wg-cancelled = Annulé
+wg-room-changed = Salle modifiée
+wg-time-changed = Horaire modifié
+wg-cover = Remplacement
+wg-substitute = Enseignant modifié
+wg-session-details = Détails du cours
+wg-overflow = { $count } cours, voir les détails
+tt-in-force = Emploi du temps en vigueur
+tt-no-current = Aucun emploi du temps en vigueur.
+tt-preparing = En préparation
+tt-no-draft = Aucun brouillon en préparation.
+tt-periods = Périodes spéciales et dates à venir
+tt-no-periods = Aucune période spéciale ni emploi du temps à venir.
+tt-past = Emplois du temps précédents
+tt-history-log = Historique des publications
+tt-prepare = Préparer un emploi du temps
+tt-full = Voir l’emploi du temps complet
+tt-preview = Aperçu avant publication
+tt-source-current = Copie de l’emploi du temps en vigueur : { $name }
+tt-source-copy = Copie de : { $name }
+tt-source-unknown = Copie d’un emploi du temps précédent
+tt-source-blank = Emploi du temps vide
+tt-no-source = Aucun emploi du temps en vigueur, commencez avec un brouillon vide.
+tt-regular-draft = Un brouillon régulier existe. Continuez-le ou préparez une période spéciale.
+tt-continue-draft = Continuer le brouillon
+tt-scheduled = Planifié
+tt-stats = { $sessions } · { $groups }
+tt-weekly-count =
+    { $count ->
+        [one] { $count } cours hebdomadaire
+       *[other] { $count } cours hebdomadaires
+    }
+tt-group-count =
+    { $count ->
+        [one] { $count } groupe
+       *[other] { $count } groupes
+    }
+tt-since = En vigueur depuis le { $date }
+tt-reference-week = Aperçu des jours de cette semaine, pas de séances datées.
+
 ## Demo school (feature 010): the entrance, the demo bar and the demo's refusals
 
 demo-title = École de démonstration
@@ -2011,6 +2093,45 @@ contact-outcome-save = Enregistrer le résultat
 contact-attempts-title = Appels précédents
 contact-attempts-empty = Aucun appel enregistré.
 pupil-attendance-title = Présences de l'élève
+
+## 013 readable records
+records-not-started = Appel non commencé
+records-in-progress = Appel en cours
+records-sent = Appel envoyé
+records-sent-by = Envoyé par
+records-submitter-unknown = Nom de l’expéditeur indisponible
+records-not-sent-note = L’appel n’a pas encore été envoyé.
+records-teacher = Enseignant responsable
+records-room = Salle
+records-pupil = Élève
+records-pupils = Nombre d’élèves
+records-counts = Effectifs par état
+records-counts-provisional = Effectifs provisoires, appel non envoyé
+records-recorded-at = Heure de saisie
+records-time-unrecorded = Non renseignée
+records-late-duration-unrecorded = Durée du retard non renseignée
+records-correction-note = Note de correction
+records-no-note = Aucune note
+records-no-pupils = Aucun élève pour cette séance.
+records-before-after = Avant puis après correction
+records-corrected-by = Corrigé par
+records-corrected-at = Date de correction
+records-changed-to = Devient
+records-correction-preserves-history = La correction crée une nouvelle entrée qui conserve la marque originale, son auteur, la date et le motif.
+records-session = Séance
+records-decision = Décision
+records-substitute = Remplaçant
+records-person = Personne
+records-relationship = Relation
+records-when = Date et heure
+records-reason = Motif
+records-original-mark = Marque originale
+records-notice = Message
+records-roster-title = Élèves du registre
+records-recorded-not-arrival = Heure de saisie, pas heure d’arrivée
+records-cover-end-replaced = Remplacée par une nouvelle décision
+records-cover-end-absence_withdrawn = Terminée après retrait de l’absence
+records-cover-end-absence_amended = Terminée après modification de l’absence
 
 # Feature 005
 inbox-title = Boîte de réception de l’école

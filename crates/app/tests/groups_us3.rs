@@ -449,6 +449,7 @@ async fn the_office_pages_list_create_fill_over_capacity_and_transfer_with_forms
     assert_eq!(list.body.matches(r#"<tr data-testid="group-row""#).count(), 5);
     assert!(list.body.contains("الأولى أ") && list.body.contains("25 من 30") && list.body.contains("أمينة بوزيد"), "{}", list.body);
     assert!(!list.body.contains("+213"));
+    assert!(list.body.contains(r##"href="#new-group" data-sheet-open"##));
     let archived_filter = site.get(&format!("{DIRECTOR}?q={}", enc("القرآن")), &cookie).await;
     assert_eq!(archived_filter.body.matches(r#"<tr data-testid="group-row""#).count(), 1);
 
@@ -464,11 +465,14 @@ async fn the_office_pages_list_create_fill_over_capacity_and_transfer_with_forms
         .form(DIRECTOR, &cookie, &[("create_programme_id", &cal::SIDR_QURAN.to_string()), ("create_term_id", &cal::SIDR_TERM_1.to_string()), ("create_label", "حلقة المساء"), ("create_capacity", "abc")])
         .await;
     assert_eq!(again.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(again.body.contains(r#"id="new-group" aria-labelledby="new-group-title" open"#));
     assert!(again.body.contains("أدخل عددًا صحيحًا موجبًا") && again.body.contains("حلقة المساء"), "the typed value and the message are shown");
 
     // The group page; add two students (capacity 2), then the third needs a reason.
     let page = site.get(&format!("{DIRECTOR}/{group}?notice=created"), &cookie).await;
     assert_eq!(page.status, StatusCode::OK);
+    assert!(page.body.contains(r##"href="#add-pupil" data-sheet-open"##));
+    assert!(page.body.find(r##"href="#add-pupil""##) < page.body.find(r#"data-testid="group-roster""#));
     assert!(page.body.contains("أُضيفت المجموعة") && page.body.contains(r#"data-testid="group-roster""#));
     let free = free_students(&site, &[gid::SIDR_QURAN_CIRCLE], 4).await;
     let today = iso(0);
@@ -480,6 +484,7 @@ async fn the_office_pages_list_create_fill_over_capacity_and_transfer_with_forms
     let third = free[2].to_string();
     let refused = site.form(&format!("{DIRECTOR}/{group}/enrolments"), &cookie, &[("add_student_id", &third), ("add_starts_on", &today)]).await;
     assert_eq!(refused.status, StatusCode::CONFLICT);
+    assert!(refused.body.contains(r#"id="add-pupil" aria-labelledby="add-pupil-title" open"#));
     assert!(refused.body.contains("المجموعة ممتلئة") && refused.body.contains("add_capacity_override_reason"), "warning banner and the required reason field");
     assert!(refused.body.contains(&third), "the chosen student stays an option");
     let overridden = site

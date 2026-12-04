@@ -40,12 +40,12 @@ test('V8 to V12 the director drafts a week, is refused a clash, assigns a teache
     withLock(port, 'groups', async () => {
       // A group of this run, so that assigning a teacher touches nothing seeded.
       await page.goto(GROUPS);
-      const details = page.locator('[data-testid=group-create] details');
-      if ((await details.getAttribute('open')) === null) await details.locator('summary').click();
+      // 013 FR-016/FR-017: create from the header action's sheet, not an inline disclosure.
+      await page.locator('.band-actions a[href="#new-group"]').click();
       await page.locator('#create_programme_id').selectOption(FULL_TIME);
       await page.locator('#create_term_id').selectOption(TERM_1);
       await page.locator('#create_label').fill(`جدول ${stamp}`);
-      await page.locator('[data-testid=group-create] form').getByRole('button', { name: 'إضافة' }).click();
+      await page.getByTestId('group-create').getByRole('button', { name: 'إضافة' }).click();
       const group = /\/office\/groups\/([0-9a-f-]{36})/.exec(page.url())![1];
 
       let editor = '';
@@ -59,14 +59,14 @@ test('V8 to V12 the director drafts a week, is refused a clash, assigns a teache
         await expectRtl(page);
         // The days start at the school's first teaching day: Sunday first, and Saturday for the Arabic programme.
         // (A wide screen with JavaScript hides the tabs behind the grid, so they are found by class, not by role.)
-        const tabs = page.locator('.tabs .tab');
+        const tabs = page.locator('.wg-head');
         await expect(tabs.first()).toHaveText('الأحد');
-        if (phone) await expect(page.locator('[data-testid=tt-days]')).toBeVisible();
+        if (phone) await expect(page.locator('.wg-head:visible')).toHaveCount(1);
 
         // V8: Amina at 08:00, then a clash for her at 08:30 names what is booked and when.
         await addSlot(page, editor, { group: FIRST_A, day: SUNDAY, start: '08:00', end: '09:00', teacher: AMINA, room: ROOM_1 });
         await expect(page.locator('.banner').first()).toContainText('أُضيفت الحصة');
-        const row = page.locator('[data-testid=tt-slot]');
+        const row = page.locator('.wg-slot');
         await expect(row).toHaveCount(1);
         await expect(row).toContainText('الأولى أ');
         await expect(row).toContainText('أمينة');
@@ -91,9 +91,7 @@ test('V8 to V12 the director drafts a week, is refused a clash, assigns a teache
 
         // A stale revision: change the slot from two pages; the second save is refused.
         // On a wide screen the grid replaces the day list: its block is the link to the slot's form.
-        const edit = phone
-          ? page.locator('[data-testid=tt-slot]', { hasText: 'هند' }).getByRole('link', { name: 'تعديل' })
-          : page.locator('.wg-slot', { hasText: `جدول ${stamp}` });
+        const edit = page.locator('.wg-slot', { hasText: `جدول ${stamp}` });
         await edit.click();
         await expect(page.locator('#slot-sheet')).toBeVisible();
         const other = await page.context().newPage();

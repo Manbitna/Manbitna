@@ -140,6 +140,19 @@ pub enum EmailOutcome {
 /// Adds or corrects a person's email address before an invitation is sent (and audits it,
 /// `person.updated`). A blank address removes it.
 pub async fn set_email(req: &Request<'_>, person_id: Uuid, email: Option<&str>) -> Result<EmailOutcome, db::Error> {
+    if !crate::page::may(&req.actor, domain::Action::ManagePeople) {
+        return Ok(EmailOutcome::Refused("problem-forbidden"));
+    }
+    let Some(person) = db::persons::get_person(&req.tx, person_id).await? else {
+        return Ok(EmailOutcome::NoSuchPerson);
+    };
+    if person.is_guardian() && !req.actor.has_permission(Permission::ContactVisibility) {
+        return Ok(EmailOutcome::Refused("problem-forbidden"));
+    }
+    write_email(req, person_id, email).await
+}
+
+async fn write_email(req: &Request<'_>, person_id: Uuid, email: Option<&str>) -> Result<EmailOutcome, db::Error> {
     let email = match email.map(str::trim).filter(|e| !e.is_empty()) {
         None => None,
         Some(raw) => match normalise_email(raw) {
@@ -160,6 +173,47 @@ pub async fn set_email(req: &Request<'_>, person_id: Uuid, email: Option<&str>) 
             db::audit::audit(&req.tx, req, req.request_id, &event).await?;
             Ok(EmailOutcome::Saved)
         }
+    }
+}
+
+pub enum ContactOutcome {
+    Saved,
+    NoSuchPerson,
+    Forbidden,
+    Invalid(FieldErrors),
+}
+
+/// FR-034: the caller commits only Saved; every other outcome must roll back the request.
+/// An omitted email is unchanged, so someone without contact visibility can edit the address form.
+pub async fn update_contact(req: &Request<'_>, person_id: Uuid, email: Option<&str>, form_of_address: Option<&str>) -> Result<ContactOutcome, db::Error> {
+    if !crate::page::may(&req.actor, domain::Action::ManagePeople) {
+        return Ok(ContactOutcome::Forbidden);
+    }
+    let mut errors = FieldErrors::new();
+    let address = match parse_form_of_address(form_of_address.unwrap_or_default()) {
+        Ok(value) => value,
+        Err(key) => { errors.insert("form_of_address", key); None }
+    };
+    if let Some(email) = email.filter(|e| !e.trim().is_empty()) && normalise_email(email.trim()).is_none() {
+        errors.insert("email", "validation-email-invalid");
+    }
+    if !errors.is_empty() { return Ok(ContactOutcome::Invalid(errors)); }
+    let Some(person) = db::persons::get_person(&req.tx, person_id).await? else { return Ok(ContactOutcome::NoSuchPerson); };
+    if email.is_some() && person.is_guardian() && !req.actor.has_permission(Permission::ContactVisibility) {
+        return Ok(ContactOutcome::Forbidden);
+    }
+    if let Some(email) = email {
+        match write_email(req, person_id, Some(email)).await? {
+            EmailOutcome::Saved => {},
+            EmailOutcome::NoSuchPerson => return Ok(ContactOutcome::NoSuchPerson),
+            EmailOutcome::Refused("problem-forbidden") => return Ok(ContactOutcome::Forbidden),
+            EmailOutcome::Refused(key) => return Ok(ContactOutcome::Invalid(FieldErrors::from([("email", key)]))),
+        }
+    }
+    match set_form_of_address(req, person_id, address).await? {
+        FormOfAddressOutcome::Saved => Ok(ContactOutcome::Saved),
+        FormOfAddressOutcome::NoSuchPerson => Ok(ContactOutcome::NoSuchPerson),
+        FormOfAddressOutcome::Refused => Ok(ContactOutcome::Forbidden),
     }
 }
 

@@ -446,6 +446,39 @@ campus-name-label = Campus name
 campus-added = The campus was added.
 campus-archived = The campus was archived.
 
+## 013 add actions and people
+erg-invite-action = Invite a person
+erg-group-add-help = Membership starts on the chosen date. Earlier rosters stay unchanged.
+erg-directory-subtitle = People, their contact details and their access to the school
+erg-person-relation = School relationship
+erg-person-access = Access
+erg-account-linked = Account linked
+erg-account-invited = Awaiting acceptance
+erg-account-none = No account
+erg-account-needs-email = Needs an email to invite
+erg-account-not-invited = No invitation sent
+erg-person-added = Added person
+erg-email-hidden = Email not available to you
+erg-email-unset = No email added
+erg-address-unset = Not set
+erg-facets-label = Filter the directory
+erg-filter-all = All ({ $count })
+erg-filter-without-email = Without email ({ $count })
+erg-filter-address-unset = Form of address not set ({ $count })
+erg-filter-invited = Invited ({ $count })
+erg-person-edit = Edit person details
+erg-contact-email-help = Optional contact address held by this school.
+erg-address-help = For wording only. The masculine form is used when not set.
+erg-contact-save-help = Saving does not create an account, send an invitation or grant access. Send a separate invitation to allow sign-in.
+erg-sign-in-unchanged = Only the school’s contact email changes. Sign-in still uses the account’s address.
+erg-memberships-title = Roles and invitations
+erg-save-contact = Save changes
+erg-contact-saved = Person details saved.
+erg-contact-saved-person = Details saved for { $name }.
+erg-view-saved-person = View saved person
+erg-directory-help = Form of address is optional and affects wording only. Adding an email does not create an account or send an invitation.
+erg-stat-linked = With a linked account
+
 ## Administration: school settings, logo and campuses (feature 001 US2)
 
 settings-section-contacts = Contact details
@@ -1740,6 +1773,59 @@ schedule-teacher-empty = You have no session this week.
 schedule-family-title = Class timetable
 schedule-family-empty = No sessions this week.
 schedule-error-window = The period must be between one and 31 days.
+## 013 week tables and timetables page
+
+wg-current-week = Current week
+wg-choose-day = Choose a day
+wg-time-axis = Time
+wg-today = Today
+wg-rest-day = Weekly rest day
+wg-day-empty = No sessions
+wg-partial-closure = { $name } ({ $programme } programme)
+wg-cancelled = Cancelled
+wg-room-changed = Room changed
+wg-time-changed = Time changed
+wg-cover = Cover
+wg-substitute = Teacher changed
+wg-session-details = Session details
+wg-overflow =
+    { $count ->
+        [one] One session, show details
+       *[other] { $count } sessions, show details
+    }
+tt-in-force = Timetable in force now
+tt-no-current = No timetable is in force now.
+tt-preparing = In preparation
+tt-no-draft = No draft in preparation.
+tt-periods = Special periods and upcoming dates
+tt-no-periods = No special periods or upcoming timetables.
+tt-past = Past timetables
+tt-history-log = Publication log
+tt-prepare = Prepare a new timetable
+tt-full = View the full timetable
+tt-preview = Preview before publishing
+tt-source-current = Copy of the timetable in force: { $name }
+tt-source-copy = Copy of: { $name }
+tt-source-unknown = Copy of a previous timetable
+tt-source-blank = Blank timetable
+tt-no-source = No timetable is in force. Start with a blank draft.
+tt-regular-draft = A regular draft already exists. Continue it or prepare a special period.
+tt-continue-draft = Continue the draft
+tt-scheduled = Scheduled
+tt-stats = { $sessions } · { $groups }
+tt-weekly-count =
+    { $count ->
+        [one] One weekly session
+       *[other] { $count } weekly sessions
+    }
+tt-group-count =
+    { $count ->
+        [one] One group
+       *[other] { $count } groups
+    }
+tt-since = In force since { $date }
+tt-reference-week = Preview of this week’s days, not dated sessions.
+
 ## Demo school (feature 010): the entrance, the demo bar and the demo's refusals
 
 demo-title = Demo school
@@ -2011,6 +2097,45 @@ contact-outcome-save = Save outcome
 contact-attempts-title = Previous contact attempts
 contact-attempts-empty = No contact attempts recorded.
 pupil-attendance-title = Pupil attendance
+
+## 013 readable records
+records-not-started = Register not started
+records-in-progress = Register in progress
+records-sent = Register sent
+records-sent-by = Sent by
+records-submitter-unknown = Sender’s name unavailable
+records-not-sent-note = The register has not been sent yet.
+records-teacher = Teacher of record
+records-room = Room
+records-pupil = Pupil
+records-pupils = Pupil count
+records-counts = Counts by state
+records-counts-provisional = Provisional counts, register not sent
+records-recorded-at = Recorded at
+records-time-unrecorded = Not recorded
+records-late-duration-unrecorded = Late duration not recorded
+records-correction-note = Correction note
+records-no-note = No note
+records-no-pupils = No pupils in this session.
+records-before-after = Before then after correction
+records-corrected-by = Corrected by
+records-corrected-at = Correction time
+records-changed-to = Changed to
+records-correction-preserves-history = A correction creates a new record preserving the original mark, the actor, time and reason.
+records-session = Session
+records-decision = Decision
+records-substitute = Substitute
+records-person = Person
+records-relationship = Relationship
+records-when = When
+records-reason = Reason
+records-original-mark = Original mark
+records-notice = Notice
+records-roster-title = Register pupils
+records-recorded-not-arrival = Recording time, not arrival time
+records-cover-end-replaced = Replaced by a new decision
+records-cover-end-absence_withdrawn = Ended when the absence was withdrawn
+records-cover-end-absence_amended = Ended when the absence was amended
 
 # Feature 005
 inbox-title = School inbox

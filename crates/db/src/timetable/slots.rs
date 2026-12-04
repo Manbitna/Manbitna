@@ -47,16 +47,7 @@ pub struct SlotRow {
 impl SlotRow {
     /// The slot as the pure rules see it.
     pub fn data(&self) -> domain::timetable::SlotData {
-        domain::timetable::SlotData {
-            id: self.id,
-            slot_key: self.slot_key,
-            group_id: self.group_id,
-            weekday: self.weekday,
-            start: self.start_time,
-            end: self.end_time,
-            teacher_id: self.teacher_id,
-            room_id: self.room_id,
-        }
+        domain::timetable::SlotData { id: self.id, slot_key: self.slot_key, group_id: self.group_id, weekday: self.weekday, start: self.start_time, end: self.end_time, teacher_id: self.teacher_id, room_id: self.room_id }
     }
 }
 
@@ -92,20 +83,37 @@ pub(crate) fn slot_of(r: &tokio_postgres::Row) -> Result<SlotRow> {
 
 /// The slots of a version (not removed), by day and time.
 pub async fn list(tx: &impl GenericClient, timetable_id: Uuid) -> Result<Vec<SlotRow>> {
+    let rows = tx.query_typed(&format!("SELECT {SLOT_COLUMNS} {SLOT_FROM} WHERE sl.timetable_id = $1 AND sl.removed_at IS NULL ORDER BY sl.weekday, sl.start_time, g.label, sl.id"), &[(&timetable_id, Type::UUID)]).await?;
+    rows.iter().map(slot_of).collect()
+}
+
+#[derive(Clone, Debug)]
+pub struct PreviewSlot {
+    pub slot: SlotRow,
+    pub programme_id: Uuid,
+    pub term_from: NaiveDate,
+    pub term_to: NaiveDate,
+}
+
+/// All preview slots in one round trip, retaining the term and programme for dated-day filtering.
+pub async fn list_many(tx: &impl GenericClient, ids: &[Uuid]) -> Result<Vec<PreviewSlot>> {
     let rows = tx
         .query_typed(
-            &format!("SELECT {SLOT_COLUMNS} {SLOT_FROM} WHERE sl.timetable_id = $1 AND sl.removed_at IS NULL ORDER BY sl.weekday, sl.start_time, g.label, sl.id"),
-            &[(&timetable_id, Type::UUID)],
+            &format!(
+                "SELECT {SLOT_COLUMNS}, g.programme_id, t.starts_on, t.ends_on {SLOT_FROM} \
+           JOIN terms t ON t.school_id = g.school_id AND t.id = g.term_id \
+           WHERE sl.school_id = (SELECT app.current_school_id()) AND sl.timetable_id = ANY($1::uuid[]) AND sl.removed_at IS NULL \
+           ORDER BY sl.timetable_id, sl.weekday, sl.start_time, g.label, sl.id"
+            ),
+            &[(&ids, Type::UUID_ARRAY)],
         )
         .await?;
-    rows.iter().map(slot_of).collect()
+    rows.iter().map(|r| Ok(PreviewSlot { slot: slot_of(r)?, programme_id: r.try_get(14)?, term_from: r.try_get(15)?, term_to: r.try_get(16)? })).collect()
 }
 
 /// One slot that has not been removed.
 pub async fn get(tx: &impl GenericClient, id: Uuid) -> Result<Option<SlotRow>> {
-    let rows = tx
-        .query_typed(&format!("SELECT {SLOT_COLUMNS} {SLOT_FROM} WHERE sl.id = $1 AND sl.removed_at IS NULL"), &[(&id, Type::UUID)])
-        .await?;
+    let rows = tx.query_typed(&format!("SELECT {SLOT_COLUMNS} {SLOT_FROM} WHERE sl.id = $1 AND sl.removed_at IS NULL"), &[(&id, Type::UUID)]).await?;
     rows.first().map(slot_of).transpose()
 }
 
@@ -189,33 +197,13 @@ SELECT t.status::text, t.effective_from, t.effective_to, \
    FOR SHARE OF t";
 
 #[allow(clippy::too_many_arguments)]
-async fn context(
-    tx: &impl GenericClient,
-    timetable_id: Uuid,
-    group_id: Uuid,
-    teacher_id: Option<Uuid>,
-    room_id: Option<Uuid>,
-    weekday: i16,
-    start: NaiveTime,
-    end: NaiveTime,
-    exclude: Option<Uuid>,
-) -> Result<Option<Context>> {
+async fn context(tx: &impl GenericClient, timetable_id: Uuid, group_id: Uuid, teacher_id: Option<Uuid>, room_id: Option<Uuid>, weekday: i16, start: NaiveTime, end: NaiveTime, exclude: Option<Uuid>) -> Result<Option<Context>> {
     let rows = tx
-        .query_typed(
-            CONTEXT_SQL,
-            &[
-                (&timetable_id, Type::UUID),
-                (&group_id, Type::UUID),
-                (&teacher_id, Type::UUID),
-                (&room_id, Type::UUID),
-                (&weekday, Type::INT2),
-                (&start, Type::TIME),
-                (&end, Type::TIME),
-                (&exclude, Type::UUID),
-            ],
-        )
+        .query_typed(CONTEXT_SQL, &[(&timetable_id, Type::UUID), (&group_id, Type::UUID), (&teacher_id, Type::UUID), (&room_id, Type::UUID), (&weekday, Type::INT2), (&start, Type::TIME), (&end, Type::TIME), (&exclude, Type::UUID)])
         .await?;
-    let Some(r) = rows.first() else { return Ok(None) };
+    let Some(r) = rows.first() else {
+        return Ok(None);
+    };
     Ok(Some(Context {
         status: r.try_get(0)?,
         effective_from: r.try_get(1)?,
@@ -294,12 +282,7 @@ impl Context {
 }
 
 /// The rows a booking clashes with, one entry per clashing resource and slot, named for the message.
-async fn clash_rows(
-    tx: &impl GenericClient,
-    timetable_id: Uuid,
-    v: &Values,
-    exclude: Option<Uuid>,
-) -> Result<Vec<Clash>> {
+async fn clash_rows(tx: &impl GenericClient, timetable_id: Uuid, v: &Values, exclude: Option<Uuid>) -> Result<Vec<Clash>> {
     let rows = tx
         .query_typed(
             &format!(
@@ -308,34 +291,14 @@ async fn clash_rows(
                    AND (sl.group_id = $6 OR (sl.room_id IS NOT NULL AND sl.room_id = $7) OR (sl.teacher_id IS NOT NULL AND sl.teacher_id = $8)) \
                  ORDER BY sl.start_time, sl.id"
             ),
-            &[
-                (&timetable_id, Type::UUID),
-                (&v.weekday, Type::INT2),
-                (&exclude, Type::UUID),
-                (&v.start, Type::TIME),
-                (&v.end, Type::TIME),
-                (&v.group_id, Type::UUID),
-                (&v.room_id, Type::UUID),
-                (&v.teacher_id, Type::UUID),
-            ],
+            &[(&timetable_id, Type::UUID), (&v.weekday, Type::INT2), (&exclude, Type::UUID), (&v.start, Type::TIME), (&v.end, Type::TIME), (&v.group_id, Type::UUID), (&v.room_id, Type::UUID), (&v.teacher_id, Type::UUID)],
         )
         .await?;
     let mut out = Vec::new();
     for r in &rows {
         let other = slot_of(r)?;
         let mut push = |resource, resource_id, resource_name: String| {
-            out.push(Clash {
-                resource,
-                resource_id,
-                resource_name,
-                slot_id: Some(other.id),
-                session_id: None,
-                group_label: other.group_label.clone(),
-                weekday: other.weekday,
-                date: None,
-                start: other.start_time,
-                end: other.end_time,
-            });
+            out.push(Clash { resource, resource_id, resource_name, slot_id: Some(other.id), session_id: None, group_label: other.group_label.clone(), weekday: other.weekday, date: None, start: other.start_time, end: other.end_time });
         };
         if other.group_id == v.group_id {
             push(ClashResource::Group, Some(other.group_id), other.group_label.clone());
@@ -365,9 +328,7 @@ fn classify(e: tokio_postgres::Error) -> Refusal {
 /// unknown room, and `slot_clash` naming what is booked. Warnings (availability, student overlap, no
 /// teacher or room, …) come back with the slot and never block.
 pub async fn create(req: &Request<'_>, today: NaiveDate, new: &NewSlot) -> Outcome<Saved> {
-    let ctx = context(&req.tx, new.timetable_id, new.group_id, new.teacher_id, new.room_id, new.weekday, new.start_time, new.end_time, None)
-        .await?
-        .ok_or(Refusal::NotFound)?;
+    let ctx = context(&req.tx, new.timetable_id, new.group_id, new.teacher_id, new.room_id, new.weekday, new.start_time, new.end_time, None).await?.ok_or(Refusal::NotFound)?;
     let values = Values { group_id: new.group_id, weekday: new.weekday, start: new.start_time, end: new.end_time, teacher_id: new.teacher_id, room_id: new.room_id };
     if let Some(refusal) = ctx.refuse(&values, false) {
         return Err(refusal);
@@ -446,9 +407,7 @@ pub async fn update(req: &Request<'_>, today: NaiveDate, id: Uuid, revision: i32
     if values.start >= values.end {
         return Err(Refusal::Invalid("end_time", "timetable-error-time-order"));
     }
-    let ctx = context(&req.tx, old.timetable_id, values.group_id, values.teacher_id, values.room_id, values.weekday, values.start, values.end, Some(id))
-        .await?
-        .ok_or(Refusal::NotFound)?;
+    let ctx = context(&req.tx, old.timetable_id, values.group_id, values.teacher_id, values.room_id, values.weekday, values.start, values.end, Some(id)).await?.ok_or(Refusal::NotFound)?;
     if let Some(refusal) = ctx.refuse(&values, values.room_id == old.room_id) {
         return Err(refusal);
     }
@@ -460,10 +419,7 @@ pub async fn update(req: &Request<'_>, today: NaiveDate, id: Uuid, revision: i32
         // A new group is a new slot: remove the old one (checking the revision), add the new one.
         let removed = req
             .tx
-            .execute_typed(
-                "UPDATE timetable_slots SET removed_at = now(), updated_by = $3 WHERE id = $1 AND revision = $2 AND removed_at IS NULL",
-                &[(&id, Type::UUID), (&revision, Type::INT4), (&by, Type::UUID)],
-            )
+            .execute_typed("UPDATE timetable_slots SET removed_at = now(), updated_by = $3 WHERE id = $1 AND revision = $2 AND removed_at IS NULL", &[(&id, Type::UUID), (&revision, Type::INT4), (&by, Type::UUID)])
             .await
             .map_err(classify)?;
         if removed == 0 {
@@ -489,16 +445,7 @@ pub async fn update(req: &Request<'_>, today: NaiveDate, id: Uuid, revision: i32
         .execute_typed(
             "UPDATE timetable_slots SET weekday = $3, start_time = $4, end_time = $5, teacher_id = $6, room_id = $7, updated_by = $8 \
               WHERE id = $1 AND revision = $2 AND removed_at IS NULL",
-            &[
-                (&id, Type::UUID),
-                (&revision, Type::INT4),
-                (&values.weekday, Type::INT2),
-                (&values.start, Type::TIME),
-                (&values.end, Type::TIME),
-                (&values.teacher_id, Type::UUID),
-                (&values.room_id, Type::UUID),
-                (&by, Type::UUID),
-            ],
+            &[(&id, Type::UUID), (&revision, Type::INT4), (&values.weekday, Type::INT2), (&values.start, Type::TIME), (&values.end, Type::TIME), (&values.teacher_id, Type::UUID), (&values.room_id, Type::UUID), (&by, Type::UUID)],
         )
         .await
         .map_err(classify)?;
@@ -520,10 +467,7 @@ pub async fn remove(req: &Request<'_>, id: Uuid, revision: i32) -> Outcome<()> {
     let by = req.actor.membership_id;
     let removed = req
         .tx
-        .execute_typed(
-            "UPDATE timetable_slots SET removed_at = now(), updated_by = $3 WHERE id = $1 AND revision = $2 AND removed_at IS NULL",
-            &[(&id, Type::UUID), (&revision, Type::INT4), (&by, Type::UUID)],
-        )
+        .execute_typed("UPDATE timetable_slots SET removed_at = now(), updated_by = $3 WHERE id = $1 AND revision = $2 AND removed_at IS NULL", &[(&id, Type::UUID), (&revision, Type::INT4), (&by, Type::UUID)])
         .await
         .map_err(classify)?;
     if removed == 0 {
@@ -535,11 +479,6 @@ pub async fn remove(req: &Request<'_>, id: Uuid, revision: i32) -> Outcome<()> {
 /// The week a draft covers, from the school's first teaching day: the weekdays of the slots and of the
 /// programmes in view, for the editor's tabs. Weekend days appear only when a slot or a programme uses them.
 pub async fn programme_days(tx: &impl GenericClient) -> Result<Vec<i16>> {
-    let rows = tx
-        .query_typed(
-            "SELECT DISTINCT d FROM programmes p, LATERAL unnest(coalesce(p.teaching_days, '{}')) AS d WHERE p.enabled",
-            &[],
-        )
-        .await?;
+    let rows = tx.query_typed("SELECT DISTINCT d FROM programmes p, LATERAL unnest(coalesce(p.teaching_days, '{}')) AS d WHERE p.enabled", &[]).await?;
     rows.iter().map(|r| Ok(r.try_get::<_, i16>(0)?)).collect()
 }

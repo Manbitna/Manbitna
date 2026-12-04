@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manbitna 013 · UI ergonomics mockups</title>
+<style>
+  body { margin: 0; padding: 48px 24px; background: #F6F2EA; color: #221E18; font: 16px/1.6 system-ui, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 1.8rem; margin: 0 0 4px; }
+  p { color: #575044; margin: 0 0 24px; }
+  ol { padding: 0; list-style: none; display: grid; gap: 10px; }
+  a { display: block; padding: 14px 18px; background: #FFFDF9; border: 1px solid #ECE4D6; border-radius: 12px; color: inherit; text-decoration: none; }
+  a:hover { border-color: #0F5A50; }
+  small { display: block; color: #575044; }
+</style>
+</head>
+<body>
+<main>
+  <h1>UI ergonomics mockups</h1>
+  <p>Proposals for six founder-reported problems. They use the app's real stylesheets, so serve them with the
+    app's <code>static/</code> at the root and this folder at <code>/mockups/</code>. Screenshots of today are in <code>today/</code>.</p>
+  <ol>
+    <li><a href="01-timetables.html">1 · Every timetable as a 7-day week table<small>Teacher, family and office schedules; weekends included</small></a></li>
+    <li><a href="02-readable-lists.html">2 · Readable data lists<small>Office register and other stacked name/value lists</small></a></li>
+    <li><a href="03-timetables-index.html">3 · The weekly timetables page<small>Current, draft, special periods, history</small></a></li>
+    <li><a href="04-rail-before.html">4a · Rail scroll bug, before</a></li>
+    <li><a href="04-rail-after.html">4b · Rail with the person card pinned, after</a></li>
+    <li><a href="05-add-actions.html">5 · Add actions in the header, forms in a dialog<small>Group roster, people, and every list with a form below it</small></a></li>
+    <li><a href="06-people-page.html">6 · The people page<small>One table instead of per-person email cards</small></a></li>
+  </ol>
+  <h2>After</h2>
+  <p>Demo captures from the integrated 013 implementation, 4 December 2026. Desktop viewports are
+    1440×900; the teacher phone viewport is 390×844. JPEG copies are resized to at most 1400 px
+    and each is below 200 KB. All data is fictional.</p>
+  <ol>
+    <li><a href="after/01-teacher-schedule.jpg">1 · Teacher week<small>Seven day columns, Friday rest and Saturday Arabic session</small></a></li>
+    <li><a href="after/01-teacher-schedule-phone.jpg">1 · Teacher week on a phone<small>Full day names and Saturday selected on the time axis</small></a></li>
+    <li><a href="after/02-office-week-grid.jpg">2 · Published office timetable<small>Seven columns and concurrent sessions in separate lanes</small></a></li>
+    <li><a href="after/03-office-register.jpg">3 · Sent office register<small>Sender, counts and pupil states in the same rows</small></a></li>
+    <li><a href="after/04-timetables-index.jpg">4 · Weekly timetables<small>Timetable in force with its seven-day preview and header action</small></a></li>
+    <li><a href="after/05-rail-scroll.jpg">5 · Director rail<small>Navigation fits below the demo strip; person card stays visible</small></a></li>
+    <li><a href="after/06-group-add-student.jpg">6 · Add a pupil to a group<small>Side panel with a searched pupil and persistent save action</small></a></li>
+    <li><a href="after/07-people-add-invite.jpg">7 · Invite a person<small>Side panel over the directory; no permission preselected</small></a></li>
+    <li><a href="after/08-people-email-cards.jpg">8 · Edit a person's contact details<small>One dialog for email and form of address over the filtered directory</small></a></li>
+  </ol>
+</main>
+</body>
+</html>

@@ -12,49 +12,55 @@
 {% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
 {% import "components/content.html" as content %}
 {% block page %}
-{{ nav::page_header(title, no_actions) }}
-{% if !stats.is_empty() %}{{ content::stat_row(stats) }}{% endif %}
+{{ nav::page_header(title, no_actions, "", "", tr.t("erg-directory-subtitle"), false, true) }}
+<div class="people-summary" id="people-summary">{{ content::stat_row(stats) }}</div>
 {{ nav::tabs(admin_nav_label, admin_tabs) }}
-{% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", close_label) }}{% endif %}
+{% if let Some(text) = notice %}{% if saved_href.is_empty() %}{{ fb::banner("success", text, "", "", close_label) }}{% else %}{{ fb::banner("success", text, tr.t("erg-view-saved-person"), saved_href, close_label) }}{% endif %}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 
 <section class="stack" aria-labelledby="people-h">
-  <h2 class="t-heading" id="people-h">{{ title }}</h2>
-  <nav class="people-filter" aria-label="{{ filter_label }}">
-    {% for f in filters %}<a class="btn" data-variant="{% if f.current %}primary{% else %}secondary{% endif %}" href="{{ f.href }}"{% if f.current %} aria-current="true"{% endif %}>{{ f.label }}</a>{% endfor %}
-  </nav>
-  <form method="get" action="{{ people_action }}" class="filter-bar" role="search">
-    <input type="hidden" name="show" value="{{ show }}">
+  <h2 class="t-heading visually-hidden" id="people-h">{{ list_label }}</h2>
+  <form method="get" action="{{ people_action }}" class="filter-bar people-search" role="search" hx-get="{{ people_action }}" hx-target="#people-list" hx-trigger="change, submit" hx-push-url="true" hx-sync="this:replace">
+    <input type="hidden" name="filter" value="{{ filter }}">
     {{ inputs::search("q", search_label, "#people-list", people_action, q, clear_label) }}
+    {% call inputs::select("show", filter_label, audiences, show) %}{% endcall %}
   </form>
   <div class="stack" id="people-list">
     {% include "admin/_people_rows.html" %}
   </div>
-  {% if let Some(href) = next_href %}<a class="btn" data-variant="secondary" href="{{ href }}">{{ next_label }}</a>{% endif %}
 </section>
+{% if can_edit %}
+<dialog class="sheet people-editor" data-person-editor id="person-editor" aria-labelledby="person-edit-title">
+  <div id="person-edit-body"></div>
+</dialog>
+{% endif %}
+<p class="t-small">{{ tr.t("erg-directory-help") }}</p>
 
-<form method="post" action="{{ people_action }}" class="stack form-body" novalidate aria-labelledby="add-h">
+{% if can_add %}
+{% call fb::sheet("add-person", person_form_title, close_label, "action", person_open, people_action) %}
+<form method="post" action="{{ people_action }}" class="stack" novalidate aria-labelledby="add-h">
   <h2 class="t-heading visually-hidden" id="add-h">{{ person_form_title }}</h2>
-  {% call inputs::section(person_form_title, 2) %}
+  {% call inputs::section(person_form_title, 1) %}
     {% call inputs::field("name_ar", name_ar_label, "text", person.name_ar, "", person.errors.name_ar) %}{% endcall %}
     {% call inputs::field("name_latin", name_latin_label, "ltr", person.name_latin, "", person.errors.name_latin) %}{% endcall %}
     {% call inputs::field("email", email_label, "ltr", person.email, "", person.errors.email, false, false, false, "", "email", "email") %}{% endcall %}
     {% call choices::radio_group("form_of_address", tr.t("field-form-of-address"), forms_of_address, person.form_of_address) %}{% endcall %}
   {% endcall %}
-  <div class="task-foot">{% call actions::button(add_label, "primary", "submit") %}{% endcall %}</div>
+  <div class="sheet-actions">{% call actions::button(add_label, "primary", "submit") %}{% endcall %}<a class="btn" data-variant="secondary" href="{{ people_action }}" data-sheet-close>{{ tr.t("action-cancel") }}</a></div>
 </form>
+{% endcall %}
+{% endif %}
 
-{% if !invite.people.is_empty() %}
-<section class="stack form-body home-section" aria-labelledby="invite-h">
-  <h2 class="t-heading" id="invite-h">{{ invite_form_title }}</h2>
-  <form method="get" action="{{ invite.picker.action }}" class="filter-bar picker" role="search">
-    <input type="hidden" name="q" value="{{ invite.picker.keep_q }}">
-    <input type="hidden" name="show" value="{{ invite.picker.keep_show }}">
+{% if can_invite %}
+{% call fb::sheet("invite-person", invite_form_title, close_label, "action", invite_open, people_action) %}
+<div class="stack">
+  <form method="post" action="{{ invitations_action }}" class="stack picker" novalidate>
+  <div class="filter-bar" role="search">
+    {% for c in list_context %}<input type="hidden" id="invite-list-{{ c.value }}" name="{{ c.value }}" value="{{ c.label }}">{% endfor %}
     {% call inputs::select("pshow", invite.picker.show_label, invite.picker.shows, invite.picker.show) %}{% endcall %}
     {{ inputs::search("pq", invite.picker.search_label, "", "", invite.picker.q, "") }}
-    {% call actions::button(invite.picker.submit_label, "secondary", "submit") %}{% endcall %}
-  </form>
-  <form method="post" action="{{ invitations_action }}" class="stack" novalidate>
+    <button class="btn" data-variant="secondary" type="submit" formmethod="get" formaction="{{ invite.picker.action }}" formnovalidate>{{ invite.picker.submit_label }}</button>
+  </div>
     {% call inputs::select("person_id", person_label, invite.people, invite.person_id, "", invite.errors.person_id, true) %}{% endcall %}
     {% if !invite.picker.more_note.is_empty() %}<p class="t-small person-hint">{{ invite.picker.more_note }}</p>{% endif %}
     {% call inputs::select("role", role_label, invite.roles, invite.role, "", invite.errors.role, true) %}{% endcall %}
@@ -64,8 +70,9 @@
     </fieldset>
     {% call dates::date("starts_on", starts_label, date_cfg, invite.starts_on, false, "", "", invite.errors.starts_on) %}{% endcall %}
     {% call dates::date("ends_on", ends_label, date_cfg, invite.ends_on, false, "", ends_help, invite.errors.ends_on) %}{% endcall %}
-    {% call actions::button(invite_submit, "primary", "submit") %}{% endcall %}
+    <div class="sheet-actions">{% call actions::button(invite_submit, "primary", "submit") %}{% endcall %}<a class="btn" data-variant="secondary" href="{{ people_action }}" data-sheet-close>{{ tr.t("action-cancel") }}</a></div>
   </form>
-</section>
+</div>
+{% endcall %}
 {% endif %}
 {% endblock %}

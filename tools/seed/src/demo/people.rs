@@ -68,6 +68,9 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
             ends_on,
             windows: spec.window.0.iter().map(|d| (*d, spec.window.1, spec.window.2)).collect(),
         });
+        if i == TEACHER_1 {
+            r.staff.last_mut().expect("teacher inserted").windows.push((6, "08:00", "12:00"));
+        }
         // Fictional mobile numbers in a run that belongs to no one: +213 555 01 00 NN.
         r.numbers.push(Number { person: person.id, e164: format!("+2135550100{:02}", i + 1), verified: i % 3 != 2 });
         r.persons.push(person);

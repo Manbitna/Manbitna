@@ -29,10 +29,11 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
         Term { id: ids.id(), label: "الفصل الثالث", range: TERM_3 },
     ];
     // Teaching days: the full-time programme follows the school (Sunday to Thursday); the two
-    // afternoon programmes choose their own, none on a weekend day.
+    // afternoon programmes choose their own; Arabic also teaches on Saturday, a weekly rest day, so
+    // the week tables show a weekend session (013 FR-009).
     r.programmes = vec![
         Programme { id: ids.id(), name: "الأقسام الكاملة", days: None },
-        Programme { id: ids.id(), name: "العربية", days: Some(vec![7, 2, 4]) },
+        Programme { id: ids.id(), name: "العربية", days: Some(vec![7, 2, 4, 6]) },
         Programme { id: ids.id(), name: "حلقة القرآن", days: Some(vec![1, 3]) },
     ];
     r.rooms = vec![

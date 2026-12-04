@@ -12,7 +12,7 @@
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
 {% block page %}
-{{ nav::page_header(title, no_actions, "", tr.t("action-back")) }}
+{{ nav::page_header(title, no_actions, "", tr.t("action-back"), "", false, true) }}
 {% if !stats.is_empty() %}{{ content::stat_row(stats) }}{% endif %}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
@@ -34,19 +34,16 @@
   </div>
 </section>
 {% if manage %}
-<section class="stack" aria-labelledby="new-group-h" data-testid="group-create">
-  <details class="disclosure-card form-body"{% if create_open %} open{% endif %}>
-    <summary class="t-heading" id="new-group-h">{{ tr.t("groups-add") }}</summary>
-    <form method="post" action="{{ create.action }}" class="stack disclosure-body" novalidate>
-      <div class="form-section-body" data-cols="2">
+{% call fb::sheet("new-group", tr.t("groups-add"), tr.t("action-close"), "action", create_open, search_action) %}
+    <form method="post" action="{{ create.action }}" class="stack" novalidate data-testid="group-create">
+      <div class="form-section-body">
       {% call inputs::select(create.name("programme_id"), tr.t("groups-field-programme"), create_programmes, create.v("programme_id"), "", create.e("programme_id"), true) %}{% endcall %}
       {% call inputs::select(create.name("term_id"), tr.t("groups-field-term"), create_terms, create.v("term_id"), "", create.e("term_id"), true) %}{% endcall %}
       {% call inputs::field(create.name("label"), tr.t("groups-field-label"), "text", create.v("label"), "", create.e("label"), true) %}{% endcall %}
       {% call inputs::field(create.name("capacity"), tr.t("groups-field-capacity"), "text", create.v("capacity"), tr.t("groups-capacity-help"), create.e("capacity"), false, false, false, "", "numeric", "off") %}{% endcall %}
       </div>
-      <div class="task-foot">{% call actions::button(tr.t("action-add"), "primary", "submit") %}{% endcall %}</div>
+      <div class="sheet-actions">{% call actions::button(tr.t("action-add"), "primary", "submit") %}{% endcall %}<a class="btn" data-variant="secondary" href="{{ search_action }}" data-sheet-close>{{ tr.t("action-cancel") }}</a></div>
     </form>
-  </details>
-</section>
+{% endcall %}
 {% endif %}
 {% endblock %}
