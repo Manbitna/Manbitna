@@ -61,3 +61,24 @@ async fn the_database_holds_only_f_or_m() {
         .unwrap_err();
     assert_eq!(sqlstate(&err).as_deref(), Some("23514"));
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn people_013_omitted_hidden_email_is_unchanged_and_refused_updates_roll_back() {
+    use app::people::{ContactOutcome, update_contact};
+    let Some(db) = TestDb::start().await else { return };
+    let mut conn = db.app().await;
+    let req = db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    assert!(matches!(update_contact(&req, ids::PERSON_SIDR_AMINA, Some("changed@example.test"), Some("invalid")).await.unwrap(), ContactOutcome::Invalid(_)));
+    drop(req);
+    assert_eq!(stored(&db, ids::PERSON_SIDR_AMINA).await, None);
+    db.owner.execute("UPDATE permission_grants SET revoked_at=now(), revoked_reason='test' WHERE membership_id=$1 AND permission='contact_visibility'", &[&ids::MEMBERSHIP_SIDR_DIRECTOR]).await.unwrap();
+    let req = db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    assert!(matches!(update_contact(&req, ids::PERSON_SIDR_AMINA, Some("changed@example.test"), Some("f")).await.unwrap(), ContactOutcome::Forbidden));
+    drop(req);
+    let req = db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    assert!(matches!(update_contact(&req, ids::PERSON_SIDR_AMINA, None, Some("f")).await.unwrap(), ContactOutcome::Saved));
+    req.commit().await.unwrap();
+    assert_eq!(stored(&db, ids::PERSON_SIDR_AMINA).await.as_deref(), Some("f"));
+    let email: String = db.owner.query_one("SELECT email::text FROM persons WHERE id=$1", &[&ids::PERSON_SIDR_AMINA]).await.unwrap().get(0);
+    assert_eq!(email, "amina@example.test");
+}

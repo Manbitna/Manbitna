@@ -1,0 +1,55 @@
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+<form class="stack people-edit-form" method="post" action="{{ edit.action }}" novalidate{% if edit.enhanced %} hx-post="{{ edit.action }}" hx-target="#person-edit-body" hx-swap="innerHTML"{% endif %}>
+  <div class="sheet-head">
+    <h2 class="sheet-title t-heading" id="person-edit-title">{{ tr.t("erg-person-edit") }}</h2>
+    <a class="sheet-close" href="{{ edit.return_href }}"{% if edit.enhanced %} data-sheet-close{% endif %} aria-label="{{ tr.t("action-close") }}"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-x"/></svg></a>
+  </div>
+  <div class="sheet-body stack">
+    <h3 class="t-title"><bdi>{{ edit.person.name }}</bdi></h3>
+    {% if !edit.person.latin.is_empty() %}<bdi class="ltr">{{ edit.person.latin }}</bdi>{% endif %}
+    <p>{{ edit.person.relation }} · {{ content::status(edit.person.access_kind, edit.person.access_label) }}</p>
+    {% for c in edit.context %}<input type="hidden" name="{{ c.value }}" value="{{ c.label }}">{% endfor %}
+    {% if !edit.person.email_hidden %}
+    {% call inputs::field("email", tr.t("field-email"), "ltr", edit.email, tr.t("erg-contact-email-help"), edit.email_error, false, false, false, "", "email", "email", false, "edit-") %}{% endcall %}
+    {% else %}<p>{{ tr.t("erg-email-hidden") }}</p>{% endif %}
+    {% call inputs::select("form_of_address", tr.t("field-form-of-address"), edit.address_choices, edit.form_of_address, tr.t("erg-address-help"), edit.address_error, false, false, "edit-") %}{% endcall %}
+    {{ fb::banner("info", tr.t("erg-contact-save-help")) }}
+    {% if edit.has_account %}{{ fb::banner("info", tr.t("erg-sign-in-unchanged")) }}{% endif %}
+    {% if !edit.person.memberships.is_empty() %}
+    <details class="disclosure-card">
+      <summary>{{ tr.t("erg-memberships-title") }}</summary>
+      <ul class="person-memberships disclosure-body">
+        {% for m in edit.person.memberships %}
+        <li class="person-membership" data-membership="{{ m.id }}">
+          {{ content::status(m.kind, m.status) }}
+          <span>{{ m.role }}</span>
+          {% if !m.window.is_empty() %}<span class="t-small">{{ m.window }}</span>{% endif %}
+          {% if !m.grants.is_empty() %}<span class="t-small person-grants">{{ m.grants }}</span>{% endif %}
+          {% if let Some(i) = m.invitation %}
+          <span class="t-small person-invitation" data-invitation="{{ i.id }}" data-state="{{ i.state }}">{{ i.label }}{% if !i.note.is_empty() %} · {{ i.note }}{% endif %}</span>
+          {% if i.can_act %}<span class="person-actions"><button class="btn" data-variant="secondary" type="submit" form="resend-{{ i.id }}">{{ i.resend_label }}</button>{% if i.can_revoke %}{{ fb::dialog_open(i.dialog_id, i.revoke_label, "quiet") }}{% endif %}</span>{% endif %}
+          {% endif %}
+          {% if let Some(d) = m.end_role %}{{ fb::dialog_open(d.dialog_id, d.open_label, "quiet") }}{% endif %}
+          {% if let Some(d) = m.end_sessions %}{{ fb::dialog_open(d.dialog_id, d.open_label, "quiet") }}{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+  </div>
+  <div class="sheet-actions">
+    {% call actions::button(tr.t("erg-save-contact"), "primary", "submit") %}{% endcall %}
+    <a class="btn" data-variant="secondary" href="{{ edit.return_href }}"{% if edit.enhanced %} data-sheet-close{% endif %}>{{ tr.t("action-cancel") }}</a>
+  </div>
+</form>
+{% for m in edit.person.memberships %}
+  {% if let Some(i) = m.invitation %}
+    {% if i.can_act %}<form id="resend-{{ i.id }}" method="post" action="{{ i.resend_action }}"></form>{% endif %}
+    {% if i.can_revoke %}{{ fb::dialog(i.dialog_id, i.revoke_title, i.revoke_body, i.revoke_confirm, i.cancel_label, i.revoke_action, true, i.reason_label, "", true) }}{% endif %}
+  {% endif %}
+  {% if let Some(d) = m.end_role %}{{ fb::dialog(d.dialog_id, d.title, d.body, d.confirm, d.cancel_label, d.action, true, d.reason_label, "", true) }}{% endif %}
+  {% if let Some(d) = m.end_sessions %}{{ fb::dialog(d.dialog_id, d.title, d.body, d.confirm, d.cancel_label, d.action, true, d.reason_label, "", true) }}{% endif %}
+{% endfor %}
