@@ -91,7 +91,7 @@ async fn context(
 ) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let request = auth.begin(&mut conn).await?;
-    let body = context_json(&request.actor, &services.settings.app_origin);
+    let body = context_json(&request.actor, &services.settings.app_origin.for_school(&request.actor.school.slug));
     request.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &body))
 }

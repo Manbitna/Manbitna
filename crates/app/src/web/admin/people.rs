@@ -764,7 +764,7 @@ async fn build(
         stats,
         layout: layout_for_actor(actor, tr, tr.t("people-title")),
         tr,
-        shell: Shell::new(actor, tr, &memberships).at(&auth.path),
+        shell: Shell::new(actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path),
         title: tr.t("people-title"),
         no_actions: [
             (Action::ManagePeople, "#add-person", "plus", "people-add"),

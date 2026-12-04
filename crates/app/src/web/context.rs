@@ -1,7 +1,8 @@
 //! The context chooser (feature 001 T066; US4, FR-013, FR-014; web-routes.md "Signed-in, any
 //! context"; components #16 and #17).
 //!
-//! `GET /choose` lists every usable membership of the signed-in account as "school · role · person".
+//! `GET /choose` lists the account's usable memberships as "school · role · person", limited to
+//! the requested school when opened on a school host.
 //! Choosing one is following its link: the context is the URL (`/s/{slug}/{role}/`), and each
 //! request re-checks the membership at `app.begin_request`, so nothing of the context a person left
 //! stays behind. The same list is the header's switcher (`crate::page::Shell`), which opens in one
@@ -55,8 +56,12 @@ async fn choose(session: Session, Extension(db): Extension<Db>) -> Result<Respon
     let Some(account) = db::account::my_account(&*conn, &hash).await.map_err(|e| session.internal(e))? else {
         return Err(session.problem(ProblemCode::Unauthenticated));
     };
-    let memberships = my_memberships(&*conn, &hash).await.map_err(|e| session.internal(e))?;
+    let mut memberships = my_memberships(&*conn, &hash).await.map_err(|e| session.internal(e))?;
     drop(conn);
+    if let Some(host) = &session.school_host {
+        memberships.retain(|m| host.includes(m));
+        if memberships.is_empty() { return Err(session.problem(ProblemCode::Forbidden)); }
+    }
 
     let tr = translator_for_account(account.preferred_language.as_deref(), session.translator);
     let usable: Vec<_> = memberships

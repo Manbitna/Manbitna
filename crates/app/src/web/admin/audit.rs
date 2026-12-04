@@ -238,7 +238,7 @@ async fn page(
     let column = |key: &str| Column { label: tr.t(key), ..Column::default() };
     let page = AuditPage {
         layout: layout_for_actor(&actor, tr, tr.t("audit-title")),
-        shell: Shell::new(&actor, tr, &memberships).at(&format!("/s/{}/{}/admin/audit", actor.school.slug, actor.role.as_str())),
+        shell: Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).at(&format!("/s/{}/{}/admin/audit", actor.school.slug, actor.role.as_str())),
         title: tr.t("audit-title"),
         no_actions: vec![HeaderAction {
             icon: "users".into(),

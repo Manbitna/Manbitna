@@ -141,6 +141,7 @@ pub enum Target {
 pub struct Auth {
     pub token: Token,
     pub target: Target,
+    pub school_host: Option<crate::school_host::SchoolHost>,
     pub request_id: Uuid,
     pub surface: Surface,
     /// The path of the request, for the page to mark its entry in the navigation.
@@ -191,6 +192,7 @@ impl<S: Send + Sync> FromRequestParts<S> for Auth {
         Ok(Auth {
             token,
             target,
+            school_host: parts.extensions.get::<crate::school_host::SchoolHost>().cloned(),
             request_id,
             surface,
             path: parts.uri.path().to_string(),
@@ -221,6 +223,14 @@ impl Auth {
                 db::context::begin_request_for_role(client, &hash, slug, *role, self.request_id).await
             }
             Target::Membership(id) => {
+                // Inbox links name a membership, not a slug. Check the host before entering it.
+                if let Some(host) = &self.school_host {
+                    let rows = db::context::my_memberships(&*client, &hash).await.map_err(|e| self.internal(e))?;
+                    if rows.is_empty() { return Err(self.problem(ProblemCode::Unauthenticated)); }
+                    if !rows.iter().any(|m| m.membership_id == Some(*id) && host.includes(m)) {
+                        return Err(self.problem(ProblemCode::NotFound));
+                    }
+                }
                 db::context::begin_request_diagnosed(client, &hash, *id, self.request_id).await
             }
         }

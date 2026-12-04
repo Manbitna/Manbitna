@@ -33,13 +33,13 @@ use crate::http::{Db, Problem, ProblemCode, Surface, translator_for};
 use crate::layout::Layout;
 use crate::mail::render_sign_in_code;
 use crate::page::{home_path, layout_public};
+use crate::school_host::SchoolHost;
 use crate::services::Services;
 use crate::web::{client_key, device_label, no_store, problem, render, see_other, see_other_with_cookie};
 
 pub fn routes() -> Router<Config> {
     let router = Router::new();
-    // The product has no front page: the address of a school's site leads to the sign-in. A demo
-    // build answers `/` with its entrance instead (feature 010).
+    // The demo serves its own entrance at `/` (010).
     #[cfg(not(feature = "demo"))]
     let router = router.route("/", get(root));
     router
@@ -48,10 +48,11 @@ pub fn routes() -> Router<Config> {
         .route("/account/sign-out", get(sign_out_page).post(sign_out))
 }
 
-/// `GET /`: to the sign-in page.
+/// A school bookmark with a session resumes at the local role chooser.
 #[cfg(not(feature = "demo"))]
-async fn root() -> Response {
-    see_other("/sign-in")
+async fn root(parts: Parts) -> Response {
+    let local_session = parts.extensions.get::<SchoolHost>().is_some() && session_token(&parts, Surface::Web).is_some();
+    no_store(see_other(if local_session { "/choose" } else { "/sign-in" }))
 }
 
 #[derive(Template)]
@@ -189,6 +190,7 @@ pub fn landing(memberships: &[MembershipChoice]) -> String {
 
 async fn code_submit(
     headers: HeaderMap,
+    host: Option<Extension<SchoolHost>>,
     Extension(db): Extension<Db>,
     Extension(services): Extension<Services>,
     body: Bytes,
@@ -210,12 +212,19 @@ async fn code_submit(
 
     let hmac = code_hmac(&services.settings.otp_pepper, &email, &code);
     let token = Token::generate();
-    let internal = |_| problem(ProblemCode::Internal, &headers);
+    let internal = |e: db::Error| problem(ProblemCode::Internal, &headers).with_cause(e);
     let conn = db.lease().await.map_err(internal)?;
-    let rows = verify_sign_in_code(&*conn, &email, &hmac, &token.hash(), ClientKind::Web, Some(&device_label(&headers)))
+    let mut rows = verify_sign_in_code(&*conn, &email, &hmac, &token.hash(), ClientKind::Web, Some(&device_label(&headers)))
         .await
         .map_err(internal)?;
     if !rows.is_empty() {
+        if let Some(Extension(host)) = host {
+            rows.retain(|m| host.includes(m));
+            if rows.is_empty() {
+                db::auth::sign_out(&*conn, &token.hash()).await.map_err(internal)?;
+                return Err(problem(ProblemCode::Forbidden, &headers));
+            }
+        }
         let cookie = session_cookie(&token, SESSION_COOKIE_MAX_AGE_SECONDS);
         let path = super::inbox::resume_link(&headers).unwrap_or_else(|| landing(&rows));
         return Ok(no_store(see_other_with_cookie(&path, &cookie)));
@@ -252,12 +261,13 @@ async fn sign_out_page(
     };
     let back_href = {
         let conn = db.lease().await.map_err(|_| problem(ProblemCode::Internal, &parts.headers))?;
-        let memberships = db::context::my_memberships(&*conn, &token.hash())
+        let mut memberships = db::context::my_memberships(&*conn, &token.hash())
             .await
             .map_err(|_| problem(ProblemCode::Internal, &parts.headers))?;
         if memberships.is_empty() {
             return Ok(see_other("/sign-in"));
         }
+        if let Some(host) = parts.extensions.get::<SchoolHost>() { memberships.retain(|m| host.includes(m)); }
         landing(&memberships)
     };
     let page = SignOutPage {

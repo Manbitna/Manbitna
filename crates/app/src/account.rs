@@ -29,6 +29,7 @@ pub const APPEARANCES: [&str; 3] = ["system", "light", "dark"];
 #[derive(Clone, Debug)]
 pub struct Session {
     pub token: Token,
+    pub school_host: Option<crate::school_host::SchoolHost>,
     pub surface: Surface,
     pub request_id: Uuid,
     /// From `Accept-Language`, until the person's own language is known.
@@ -45,7 +46,18 @@ impl<S: Send + Sync> FromRequestParts<S> for Session {
             return Err(Problem::new(ProblemCode::Unauthenticated, surface, translator));
         };
         let request_id = parts.extensions.get::<RequestId>().map_or_else(Uuid::nil, |r| r.0);
-        Ok(Session { token, surface, request_id, translator })
+        let school_host = parts.extensions.get::<crate::school_host::SchoolHost>().cloned();
+        let session = Session { token, school_host, surface, request_id, translator };
+        if let Some(host) = &session.school_host
+            && parts.uri.path().starts_with("/account")
+        {
+            let db = parts.extensions.get::<crate::http::Db>().ok_or_else(|| session.internal("DB missing"))?;
+            let conn = db.lease().await.map_err(|e| session.internal(e))?;
+            let memberships = db::context::my_memberships(&*conn, &session.token.hash()).await.map_err(|e| session.internal(e))?;
+            if memberships.is_empty() { return Err(session.problem(ProblemCode::Unauthenticated)); }
+            if !memberships.iter().any(|m| host.includes(m)) { return Err(session.problem(ProblemCode::Forbidden)); }
+        }
+        Ok(session)
     }
 }
 

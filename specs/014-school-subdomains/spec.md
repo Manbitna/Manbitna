@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-04
 
-**Status**: Draft
+**Status**: Approved for planning (2026-12-04)
 
 **Input**: “We want to make schools be reachable using slug.manbitna.com URLS.” The school address
 stays in the browser for sign-in and school pages. Each school has its own browser session.

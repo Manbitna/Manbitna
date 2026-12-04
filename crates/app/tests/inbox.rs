@@ -438,8 +438,8 @@ async fn teacher_can_preview_and_publish_from_a_plain_html_form() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn delivery_retries_the_same_dispatch_then_skips_a_reminder_acknowledged_after_fanout() {
     use access_tests::inbox as fixtures;
-    use app::inbox::delivery::{self, InboxEmail, Outbound, Push, PushAlert, ScopedEmail, Work};
-    use app::mail::MailError;
+    use app::inbox::delivery::{self, MailTransport, Outbound, Push, PushAlert, Work};
+    use app::mail::{DevMailer, MailError};
     use app::services::Settings;
     use db::inbox::{self, ReceiptEvent, dispatch};
     use domain::inbox::{Flags, Selection};
@@ -471,13 +471,6 @@ async fn delivery_retries_the_same_dispatch_then_skips_a_reminder_acknowledged_a
         }
     }
 
-    struct NoEmail;
-    impl InboxEmail for NoEmail {
-        fn send<'a>(&'a self, _: &'a ScopedEmail<'_>) -> BoxFuture<'a, Result<(), MailError>> {
-            Box::pin(async { panic!("no email should be attempted for a recipient with push") })
-        }
-    }
-
     let Some(db) = TestDb::start().await else {
         return;
     };
@@ -488,6 +481,9 @@ async fn delivery_retries_the_same_dispatch_then_skips_a_reminder_acknowledged_a
     dispatch::register(&req, dispatch::Device::Fcm("fictional-token"), new_id())
         .await
         .unwrap();
+    dispatch::set_email(&req, true, new_id()).await.unwrap();
+    req.commit().await.unwrap();
+    let req = db.act_as(&mut conn, family::MEMBERSHIP_SIDR_KARIM).await;
     dispatch::set_email(&req, true, new_id()).await.unwrap();
     req.commit().await.unwrap();
 
@@ -507,13 +503,14 @@ async fn delivery_retries_the_same_dispatch_then_skips_a_reminder_acknowledged_a
         .unwrap();
     req.commit().await.unwrap();
     let push = Arc::new(FakePush::default());
+    let mailer = Arc::new(DevMailer::new(|_| {}));
     let ports = Outbound {
         push: push.clone(),
-        email: Arc::new(NoEmail),
+        email: Arc::new(MailTransport(mailer.clone())),
     };
     let source = Db::new(FromTestDb(db.clone()));
     let settings = Settings {
-        app_origin: "https://sidr.example.test".into(),
+        app_origin: app::school_host::WebOrigin::production("https://example.test", true).unwrap(),
         otp_pepper: "fictional-pepper".into(),
     };
     let now = (app::Config::default().now_ms)();
@@ -537,6 +534,11 @@ async fn delivery_retries_the_same_dispatch_then_skips_a_reminder_acknowledged_a
     }
     let ids = push.0.lock().unwrap().clone();
     assert_eq!(ids.len(), 1, "duplicate jobs respect due time");
+    let recipient = fixtures::notice_recipient(&db, notice.id, family::MEMBERSHIP_SIDR_KARIM).await;
+    let link = format!("https://sidr.example.test/inbox/open/{}", delivery::locator(family::MEMBERSHIP_SIDR_KARIM, recipient));
+    let emails = mailer.outbox();
+    assert_eq!(emails.len(), 1, "no duplicate or fallback email for the recipient with push");
+    assert!(emails[0].html.contains(&link) && emails[0].text.contains(&link));
     db.owner
         .execute(
             "UPDATE inbox_dispatches SET due_at = now() WHERE id = $1",

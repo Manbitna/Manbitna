@@ -225,7 +225,7 @@ async fn an_invitation_is_single_use_and_accepting_it_is_audited_once() {
         invite(&db, &mut app, "hala@example.test", Role::Teacher, &[]).await;
 
     // Before it is opened, anyone with the link may see which school and role it offers.
-    let preview = invitation_preview(&app, &token_hash).await.unwrap().expect("a pending link has a preview");
+    let preview = invitation_preview(&app, &token_hash, Some("sidr")).await.unwrap().expect("a pending link has a preview");
     assert_eq!((preview.school_slug.as_str(), preview.role.as_str()), ("sidr", "teacher"));
     assert_eq!(preview.person_name_ar.as_deref(), Some("هالة رشيد"));
 
@@ -233,7 +233,7 @@ async fn an_invitation_is_single_use_and_accepting_it_is_audited_once() {
     assert_eq!(status_of(&db, invitation_id).await, "accepted");
     assert_eq!(membership_status(&db, membership_id).await, "active");
     assert_eq!(accept(&app, &token_hash).await, 0, "a second use does nothing");
-    assert!(invitation_preview(&app, &token_hash).await.unwrap().is_none(), "a used link has no preview");
+    assert!(invitation_preview(&app, &token_hash, None).await.unwrap().is_none(), "a used link has no preview");
 
     let events = events(&db, invitation_id).await;
     let actions: Vec<&str> = events.iter().map(|e| e.action.as_str()).collect();
@@ -260,7 +260,7 @@ async fn an_invitation_past_seven_days_cannot_be_accepted() {
         )
         .await
         .unwrap();
-    assert!(invitation_preview(&app, &token_hash).await.unwrap().is_none());
+    assert!(invitation_preview(&app, &token_hash, None).await.unwrap().is_none());
     assert_eq!(accept(&app, &token_hash).await, 0);
     assert_eq!(status_of(&db, invitation_id).await, "expired", "marked when the link was opened");
     assert_eq!(membership_status(&db, membership_id).await, "invited", "nobody got in");
@@ -294,7 +294,7 @@ async fn a_revoked_invitation_stops_working_and_is_audited_once_with_its_reason(
     req.commit().await.unwrap();
 
     assert_eq!(status_of(&db, invitation_id).await, "revoked");
-    assert!(invitation_preview(&app, &token_hash).await.unwrap().is_none());
+    assert!(invitation_preview(&app, &token_hash, None).await.unwrap().is_none());
     assert_eq!(accept(&app, &token_hash).await, 0, "the link no longer works");
     assert_eq!(membership_status(&db, membership_id).await, "ended", "no invitation left for the membership");
 

@@ -228,7 +228,7 @@ async fn build(req: &Request<'_>, auth: &Auth, shown: &Shown) -> Result<GrantsPa
 
     Ok(GrantsPage {
         layout: layout_for_actor(actor, tr, tr.t("grants-title")),
-        shell: Shell::new(actor, tr, &memberships).at(&auth.path),
+        shell: Shell::new(actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path),
         title: tr.t("grants-title"),
         no_actions: vec![HeaderAction { href: "#new-grant".into(), icon: "plus".into(), label: tr.t("grant-add") }],
         admin_nav_label: tr.t("admin-nav-label"),

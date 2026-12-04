@@ -8,9 +8,10 @@
 # committed (it is in .gitignore) and holds no secret: the `deploy` output carries ids and names only.
 # Worker secrets come from the sensitive `worker_secrets` output, pushed by the deploy workflow.
 #
-# The custom domain is rendered as a route with `custom_domain: true`. `wrangler deploy` creates it
+# The exact custom domain is rendered as a route with `custom_domain: true`. `wrangler deploy` creates it
 # together with the DNS record, after the Worker script exists. OpenTofu cannot create a Workers
-# custom domain before the script exists, so it does not own it (infra/README.md).
+# custom domain before the script exists, so it does not own it (infra/README.md). Production may
+# also emit a wildcard zone route, after OpenTofu installs its DNS and no-script exclusions.
 set -euo pipefail
 
 if ! command -v jq >/dev/null 2>&1; then
@@ -42,6 +43,20 @@ jq -e '.deploy.value | (.timetable_queue and .timetable_dlq and .timetable_consu
   exit 1
 }
 
+# Older state has no school_host_route and remains apex-only until the production infra apply.
+jq -e '.deploy.value |
+  if .school_host_route == null then true
+  else
+    .environment == "production"
+    and .app_origin == ("https://" + .worker_hostname)
+    and (.school_host_route | type == "object")
+    and .school_host_route.pattern == ("*." + .worker_hostname + "/*")
+    and (.school_host_route.zone_id | type == "string" and length > 0)
+  end' >/dev/null <<<"$outputs" || {
+  echo "render-wrangler.sh: invalid school host route (production apex and explicit zone_id required)" >&2
+  exit 1
+}
+
 echo "// Rendered from OpenTofu outputs by tools/deploy/render-wrangler.sh. Do not edit, do not commit."
 jq --arg main "$worker_main" --arg assets "$assets_dir" '
   .deploy.value as $d
@@ -52,11 +67,15 @@ jq --arg main "$worker_main" --arg assets "$assets_dir" '
       compatibility_date: $d.compatibility_date,
       workers_dev: false,
       preview_urls: false,
-      routes: [ { pattern: $d.worker_hostname, custom_domain: true } ],
+      routes: [ { pattern: $d.worker_hostname, custom_domain: true } ]
+        + (if $d.school_host_route != null then [{
+            pattern: $d.school_host_route.pattern,
+            zone_id: $d.school_host_route.zone_id
+          }] else [] end),
       vars: {
         ENVIRONMENT: $d.environment,
         APP_ORIGIN: $d.app_origin
-      },
+      } + (if $d.school_host_route != null then { SCHOOL_HOSTS_ENABLED: "true" } else {} end),
       hyperdrive: [ { binding: "DB", id: $d.hyperdrive_id } ],
       r2_buckets: [ { binding: "LOGOS", bucket_name: $d.logos_bucket } ],
       queues: {

@@ -1,8 +1,8 @@
 name: deploy
 
-# Application deploy: build the Worker, render wrangler.jsonc from the OpenTofu outputs, deploy code and
-# static assets, push Worker secrets, run migrations. It never creates infrastructure (constitution
-# v1.5.0): it reads the outputs of infra/envs/<environment> and fails if they are missing.
+# Application deploy: build the Worker, render wrangler.jsonc from the OpenTofu outputs, validate/migrate
+# the database, deploy code and static assets, then push Worker secrets. It never creates infrastructure
+# (constitution v1.5.0): it reads the outputs of infra/envs/<environment> and fails if they are missing.
 #
 # Called by infra.yml after a successful apply, and runnable by hand for a code-only release.
 
@@ -52,6 +52,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Offline deploy contract checks
+        run: python3 tools/deploy/test-render-wrangler.py
+
       - uses: opentofu/setup-opentofu@v1
         with:
           tofu_version_file: infra/.opentofu-version
@@ -100,7 +103,32 @@ jobs:
         with:
           node-version: "22"
 
-      - name: wrangler deploy (code, static assets, custom domain)
+      # 014: slug validation must succeed before wrangler can expose the school wildcard.
+      # A Worker build must run this gate even if the migrator manifest is accidentally missing.
+      - name: Migrations (tools/migrate up, owner role, direct connection)
+        if: steps.code.outputs.worker == 'true' || steps.code.outputs.migrate == 'true'
+        run: |
+          DATABASE_URL_OWNER="$(jq -r '.owner_database_url.value' "$RUNNER_TEMP/outputs.json")"
+          export DATABASE_URL_OWNER
+          cargo run --release --locked -p migrate -- up
+
+      - name: The app role cannot bypass row-level security (001 R15)
+        if: steps.code.outputs.worker == 'true' || steps.code.outputs.migrate == 'true'
+        run: |
+          sudo apt-get install -y -qq postgresql-client >/dev/null
+          DATABASE_URL_OWNER="$(jq -r '.owner_database_url.value' "$RUNNER_TEMP/outputs.json")"
+          unsafe="$(psql "$DATABASE_URL_OWNER" -tA -v ON_ERROR_STOP=1 -c "
+            SELECT count(*) FROM pg_roles r
+             WHERE r.rolname = 'manbitna_app'
+               AND (r.rolsuper OR r.rolbypassrls OR r.rolcreaterole OR r.rolcreatedb OR r.rolreplication
+                    OR pg_has_role(r.oid, 'neon_superuser', 'MEMBER'))")"
+          if [ "$unsafe" != "0" ]; then
+            echo "::error::manbitna_app can bypass row-level security or holds admin powers: the deploy stops here."
+            exit 1
+          fi
+          echo "manbitna_app: no SUPERUSER, BYPASSRLS, CREATEROLE, CREATEDB, REPLICATION or neon_superuser."
+
+      - name: wrangler deploy (code, static assets, custom domain and routes)
         if: steps.code.outputs.worker == 'true'
         run: npx --yes wrangler@"$WRANGLER_VERSION" deploy --config wrangler.jsonc
 
@@ -119,29 +147,6 @@ jobs:
             "$RUNNER_TEMP/outputs.json" > "$RUNNER_TEMP/worker-secrets.json"
           npx --yes wrangler@"$WRANGLER_VERSION" secret bulk "$RUNNER_TEMP/worker-secrets.json" --config wrangler.jsonc
           rm -f "$RUNNER_TEMP/worker-secrets.json"
-
-      - name: Migrations (tools/migrate up, owner role, direct connection)
-        if: steps.code.outputs.migrate == 'true'
-        run: |
-          DATABASE_URL_OWNER="$(jq -r '.owner_database_url.value' "$RUNNER_TEMP/outputs.json")"
-          export DATABASE_URL_OWNER
-          cargo run --release --locked -p migrate -- up
-
-      - name: The app role cannot bypass row-level security (001 R15)
-        if: steps.code.outputs.migrate == 'true'
-        run: |
-          sudo apt-get install -y -qq postgresql-client >/dev/null
-          DATABASE_URL_OWNER="$(jq -r '.owner_database_url.value' "$RUNNER_TEMP/outputs.json")"
-          unsafe="$(psql "$DATABASE_URL_OWNER" -tA -v ON_ERROR_STOP=1 -c "
-            SELECT count(*) FROM pg_roles r
-             WHERE r.rolname = 'manbitna_app'
-               AND (r.rolsuper OR r.rolbypassrls OR r.rolcreaterole OR r.rolcreatedb OR r.rolreplication
-                    OR pg_has_role(r.oid, 'neon_superuser', 'MEMBER'))")"
-          if [ "$unsafe" != "0" ]; then
-            echo "::error::manbitna_app can bypass row-level security or holds admin powers: the deploy stops here."
-            exit 1
-          fi
-          echo "manbitna_app: no SUPERUSER, BYPASSRLS, CREATEROLE, CREATEDB, REPLICATION or neon_superuser."
 
       - name: Clean up
         if: always()
@@ -171,6 +176,9 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Offline deploy contract checks
+        run: python3 tools/deploy/test-render-wrangler.py
 
       - uses: opentofu/setup-opentofu@v1
         with:

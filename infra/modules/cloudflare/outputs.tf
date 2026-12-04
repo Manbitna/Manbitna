@@ -21,9 +21,14 @@ output "deploy" {
     # The custom domain is created by `wrangler deploy` from this hostname: the Worker script must
     # exist before a custom domain can point at it (infra/README.md, "Worker domain ordering").
     worker_hostname = local.worker_hostname
-    cron_schedules  = values(var.cron_schedules)
-    code_limiter    = var.code_limiter
-    observability   = var.observability
+    # Wrangler installs this only after the DNS record and its no-script exclusions are applied.
+    school_host_route = var.enable_school_hosts ? {
+      pattern = "${cloudflare_dns_record.school_hosts[0].name}/*"
+      zone_id = local.zone_id
+    } : null
+    cron_schedules = values(var.cron_schedules)
+    code_limiter   = var.code_limiter
+    observability  = var.observability
   }
 }
 

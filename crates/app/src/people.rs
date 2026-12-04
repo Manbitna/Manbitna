@@ -284,7 +284,7 @@ pub struct Sent {
     pub message: QueuedInvitation,
 }
 
-/// The school of the actor, as an invitation email shows it. `origin` is `APP_ORIGIN`.
+/// The school of the actor, with its logo on the same origin as the invitation.
 pub fn school_identity(actor: &Actor, origin: &str) -> SchoolIdentity {
     let school = &actor.school;
     SchoolIdentity {
@@ -305,20 +305,21 @@ async fn message_for(
     req: &Request<'_>,
     record: &InvitationRecord,
     token: &Token,
-    origin: &str,
+    origin: &crate::school_host::WebOrigin,
     now_ms: u64,
 ) -> Result<QueuedInvitation, InviteError> {
     let person = db::persons::get_person(&req.tx, record.person_id)
         .await?
         .ok_or(InviteError::NotFound)?;
     let actor = &req.actor;
+    let origin = origin.for_school(&actor.school.slug);
     Ok(QueuedInvitation {
         school_id: actor.school_id,
         invitation_id: record.invitation_id,
         to: record.email.clone(),
         content: InvitationContent {
             recipient_name: display_name(person.name_ar.as_deref(), person.name_latin.as_deref()),
-            school: school_identity(actor, origin),
+            school: school_identity(actor, &origin),
             role: record.role.as_str().to_string(),
             link: format!("{}/i/{}", origin.trim_end_matches('/'), token.encode()),
             expires_in_days: INVITATION_VALIDITY_DAYS,
@@ -339,7 +340,7 @@ fn now_utc(now_ms: u64) -> DateTime<Utc> {
 pub async fn invite(
     req: &Request<'_>,
     input: &InviteInput,
-    origin: &str,
+    origin: &crate::school_host::WebOrigin,
     now_ms: u64,
 ) -> Result<Sent, InviteError> {
     let token = Token::generate();
@@ -367,7 +368,7 @@ pub async fn invite(
 pub async fn resend(
     req: &Request<'_>,
     invitation_id: Uuid,
-    origin: &str,
+    origin: &crate::school_host::WebOrigin,
     now_ms: u64,
 ) -> Result<Sent, InviteError> {
     let token = Token::generate();

@@ -14,8 +14,8 @@ use crate::mail::{InvitationSender, Mailer};
 /// from code, never printed.
 #[derive(Clone)]
 pub struct Settings {
-    /// `APP_ORIGIN`: the origin links in emails point to, for example `https://manbitna.com`.
-    pub app_origin: String,
+    /// `APP_ORIGIN`: production letters link to the sender's school host; other builds use this origin directly.
+    pub app_origin: crate::school_host::WebOrigin,
     /// `OTP_PEPPER`: the HMAC key of sign-in codes (research R4).
     pub otp_pepper: String,
 }

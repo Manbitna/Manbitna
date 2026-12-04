@@ -205,13 +205,34 @@ pub async fn demo_guard(db: &Db) -> Result<(), String> {
 }
 
 /// The router, built once per isolate: the environment does not change while it lives.
-pub fn router(env: &Env) -> Router {
-    ROUTER.with(|cell| cell.get_or_init(|| app::router(config(env))).clone())
+pub fn router(env: &Env) -> worker::Result<Router> {
+    ROUTER.with(|cell| {
+        if let Some(router) = cell.get() {
+            return Ok(router.clone());
+        }
+        let origin = web_origin(env)?;
+        Ok(cell.get_or_init(|| app::router_for_origin(config(env), &origin)).clone())
+    })
+}
+
+fn web_origin(env: &Env) -> worker::Result<app::school_host::WebOrigin> {
+    let origin = setting(env, "APP_ORIGIN")?;
+    if setting(env, "ENVIRONMENT")? == "production" {
+        // Older deploy outputs have no wildcard. Do not send links to an uninstalled route.
+        let enabled = match env.var("SCHOOL_HOSTS_ENABLED").ok().map(|v| v.to_string()).as_deref() {
+            None | Some("false") => false,
+            Some("true") => true,
+            Some(_) => return Err(worker::Error::RustError("invalid SCHOOL_HOSTS_ENABLED".into())),
+        };
+        app::school_host::WebOrigin::production(&origin, enabled).map_err(|e| worker::Error::RustError(e.into()))
+    } else {
+        Ok(origin.into())
+    }
 }
 
 pub fn settings(env: &Env) -> worker::Result<Settings> {
     Ok(Settings {
-        app_origin: setting(env, "APP_ORIGIN")?,
+        app_origin: web_origin(env)?,
         otp_pepper: setting(env, "OTP_PEPPER")?,
     })
 }

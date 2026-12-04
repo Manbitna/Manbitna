@@ -164,7 +164,7 @@ pub async fn page(session: Session, Extension(db): Extension<Db>) -> Result<Resp
         .collect();
     let page = MailboxPage {
         layout: layout_for_actor(&actor, tr, tr.t("demo-mailbox-title")),
-        shell: Shell::new(&actor, tr, &memberships).at("/demo/mailbox"),
+        shell: Shell::new(&actor, tr, &memberships, None).at("/demo/mailbox"),
         title: tr.t("demo-mailbox-title"),
         no_actions: Vec::new(),
         intro: tr.t("demo-mailbox-intro"),
@@ -193,7 +193,7 @@ pub async fn message(session: Session, headers: HeaderMap, Path(id): Path<Uuid>,
     }
     let page = MessagePage {
         layout: layout_for_actor(&actor, tr, found.subject.clone()),
-        shell: Shell::new(&actor, tr, &memberships).at("/demo/mailbox"),
+        shell: Shell::new(&actor, tr, &memberships, None).at("/demo/mailbox"),
         title: tr.t("demo-mailbox-message"),
         no_actions: Vec::new(),
         back_href: "/demo/mailbox".to_string(),

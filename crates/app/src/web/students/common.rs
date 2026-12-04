@@ -79,7 +79,7 @@ pub fn date_cfg(actor: &Actor, tr: Translator) -> DateCfg {
 pub async fn chrome(req: &Request<'_>, auth: &Auth, title: &str) -> Result<(Translator, Layout, Shell), Problem> {
     let tr = translator_for_actor(&req.actor);
     let memberships = db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
-    let shell = Shell::new(&req.actor, tr, &memberships);
+    let shell = Shell::new(&req.actor, tr, &memberships, auth.school_host.as_ref());
     Ok((tr, layout_for_actor(&req.actor, tr, title), shell.at(&auth.path)))
 }
 

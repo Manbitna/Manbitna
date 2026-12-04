@@ -114,6 +114,30 @@ fn post_req(uri: &str, headers: &[(&str, &str)]) -> Request<Body> {
     b.body(Body::empty()).unwrap()
 }
 
+#[cfg(not(feature = "demo"))]
+#[tokio::test]
+async fn school_routing_accepts_only_the_authoritative_apex_or_one_school_label() {
+    let origin = app::school_host::WebOrigin::production("https://manbitna.com", true).unwrap();
+    let app = app::router_for_origin(Config::default(), &origin);
+    for (uri, host) in [
+        ("/", "demo.manbitna.com"), ("/", "staging.manbitna.com"), ("/", "send.manbitna.com"),
+        ("/", "nested.sidr.manbitna.com"), ("/", "badmanbitna.com"), ("/", "sidr.manbitna.com.example.test"),
+        ("https://sidr.manbitna.com/", "manbitna.com"),
+    ] {
+        let (res, _) = send(&app, get_req(uri, &[("host", host), ("x-forwarded-host", "manbitna.com")])).await;
+        assert_eq!(res.status(), StatusCode::NOT_FOUND, "{uri} {host}");
+        assert!(res.headers().contains_key("content-security-policy"));
+    }
+    let (apex, _) = send(&app, get_req("/", &[("host", "MANBITNA.COM:443")])).await;
+    assert_eq!(header_of(&apex, "location"), "/sign-in");
+    let (school, _) = send(&app, get_req("/", &[("host", "SIDR.MANBITNA.COM")])).await;
+    assert_eq!(school.status(), StatusCode::INTERNAL_SERVER_ERROR, "missing school database must not fall through to apex sign-in");
+    let off = app::school_host::WebOrigin::production("https://manbitna.com", false).unwrap();
+    assert_eq!(off.for_school("sidr"), "https://manbitna.com");
+    let (school, _) = send(&app::router_for_origin(Config::default(), &off), get_req("https://sidr.manbitna.com/", &[])).await;
+    assert_eq!(school.status(), StatusCode::NOT_FOUND);
+}
+
 /// A live session of the membership's account with a token we know (as the owner role does at
 /// sign-in), returning the token.
 async fn session(db: &TestDb, membership: Uuid) -> Token {

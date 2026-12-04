@@ -312,7 +312,7 @@ async fn deliver(
                 return Ok(None);
             }
         }
-        let url = format!("{}{}", settings.app_origin.trim_end_matches('/'), path);
+        let url = format!("{}{}", settings.app_origin.for_school(&target.school_slug).trim_end_matches('/'), path);
         let email = render_email(&target, &target.school, &prompt, tr, &url)?;
         let request = serde_json::json!([
             email.to,
@@ -495,6 +495,7 @@ pub fn link_auth(
         Auth {
             token,
             target: Target::Membership(membership),
+            school_host: parts.extensions.get::<crate::school_host::SchoolHost>().cloned(),
             request_id: parts
                 .extensions
                 .get::<RequestId>()

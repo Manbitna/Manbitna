@@ -243,6 +243,21 @@ pub async fn my_memberships(
     rows.iter().map(MembershipChoice::from_row).collect()
 }
 
+/// Resolves one exact nonclosed school address (014 FR-001, FR-006). Returns no school profile
+/// and does not establish access or a request context.
+pub async fn school_host_id(
+    client: &impl tokio_postgres::GenericClient,
+    slug: &str,
+) -> Result<Option<Uuid>> {
+    let rows = client
+        .query_typed("SELECT app.school_host_id($1)", &[(&slug, Type::TEXT)])
+        .await?;
+    let row = rows
+        .first()
+        .ok_or_else(|| Error::Data("app.school_host_id returned no scalar row".into()))?;
+    Ok(row.try_get(0)?)
+}
+
 /// How [`begin_request_diagnosed`] and [`begin_request_for_role`] ended.
 // One value per request, returned once and matched at once: boxing the open request would only add
 // an allocation.

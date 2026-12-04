@@ -112,6 +112,54 @@ so it is still declared by code and never set by hand. Because the record is mad
 `dns_records` must not contain the Worker hostname. The drift job does not see this domain; the deploy job
 re-applies it.
 
+### Production school hosts (014 FR-001, FR-005)
+
+`enable_school_hosts = true` in the production root provisions a proxied wildcard `A` record,
+`*.manbitna.com`, pointing to the documentation-only address `192.0.2.1` (no origin server).
+Wrangler attaches `*.manbitna.com/*` as a **zone route** with `zone_id`, never a wildcard custom domain.
+It preserves the school hostname rather than redirecting to the apex.
+
+Production OpenTofu owns exact **no-script** zone routes for `demo`, `staging`, `send`, `rsend` and
+`www`, each ending in `/*`. These take precedence over the wildcard, preserving independent Custom
+Domains and DNS origins for all paths, queries and both HTTP schemes. Exact DNS records alone would
+not protect Custom Domains from a wildcard route
+([Cloudflare route precedence](https://developers.cloudflare.com/workers/configuration/routing/routes/#matching-behavior)).
+The wildcard DNS record depends on these exclusions; the deploy output references that record.
+Wrangler uploads the script before attaching its route, and does not own the DNS or exclusions.
+
+The apex retains its exact custom domain. Staging and demo retain only their respective exact custom
+domains and receive no wildcard. All environments keep their existing `ENVIRONMENT` and `APP_ORIGIN`
+values; production still uses `production` and `https://manbitna.com`. Only a validated production
+wildcard causes the renderer to emit `SCHOOL_HOSTS_ENABLED="true"`. Disabled or older outputs omit it,
+so the Worker rejects school hosts and generates apex links until routing is ready.
+
+**Rollout:** the existing manual production CI apply is the human gate. The product deploy runs
+`migrate up` and the app-role safety check before `wrangler deploy` can enable wildcard traffic,
+including when a Worker exists but the migrator manifest is missing (then it fails). A conflicting
+slug fails migration, never gets renamed. Demo migration ordering is unchanged. Check school/apex,
+demo/staging and reserved-host behavior during the separately approved live rollout.
+
+**Rollback:** set `enable_school_hosts = false` in code and use production CI. The apply removes
+wildcard DNS; the following deploy removes its route and omits the flag. No-script exclusions remain,
+protecting independent hosts even if deployment fails or DNS is cached. Existing apex and mail records
+stay intact.
+
+**Free TLS:** this full-setup zone's [Universal SSL](https://developers.cloudflare.com/ssl/edge-certificates/universal-ssl/limitations/#hostname-coverage)
+covers the apex and proxied first-level school hosts without a paid wildcard feature. DNS/routes may
+match deeper names, but free TLS does not cover them; the application must reject them.
+
+**Offline checks** (one fictional routing/flag/pipeline fixture check, also run by both deploy jobs):
+
+```bash
+python3 tools/deploy/test-render-wrangler.py
+bash -n tools/deploy/render-wrangler.sh
+shellcheck tools/deploy/render-wrangler.sh
+actionlint .github/workflows/deploy.yml
+tofu fmt -check -recursive infra
+```
+
+These checks do not inspect deployed infrastructure, TLS issuance or DNS propagation.
+
 ### Secrets and state
 
 - State is on the R2 bucket `manbitna-tofu-state` (key per environment), encrypted client-side. State and

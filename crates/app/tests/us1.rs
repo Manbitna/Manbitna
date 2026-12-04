@@ -12,7 +12,7 @@ use app::auth::Token;
 use app::http::{BoxFuture, Db, Holder, Lease, Source};
 use app::mail::{DevMailer, EmailQueue, InvitationSender, Mailer, QueueError, QueuedInvitation, Quota, render_invitation};
 use app::services::{Inline, MemoryLogoStore, MemoryRateLimiter, RateLimiter, Services, Settings, Unlimited};
-use app::{Config, router};
+use app::{Config, router_for_origin, school_host::WebOrigin};
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Method, Request, Response, StatusCode};
@@ -56,6 +56,8 @@ impl EmailQueue for InlineQueue {
 struct Site {
     app: Router,
     mailer: DevMailer,
+    #[cfg_attr(feature = "demo", allow(dead_code))]
+    logos: Arc<MemoryLogoStore>,
     db: Arc<TestDb>,
 }
 
@@ -64,21 +66,27 @@ async fn site() -> Option<Site> {
 }
 
 async fn site_with(code_limiter: Arc<dyn RateLimiter>) -> Option<Site> {
+    site_at(code_limiter, "http://localhost:8787".into()).await
+}
+
+async fn site_at(code_limiter: Arc<dyn RateLimiter>, origin: WebOrigin) -> Option<Site> {
     let db = Arc::new(TestDb::start().await?);
     let mailer = DevMailer::new(|_| {});
+    let logos = Arc::new(MemoryLogoStore::default());
+    let app = router_for_origin(Config::default(), &origin);
     let services = Services {
-        settings: Settings { app_origin: "http://localhost:8787".into(), otp_pepper: "test-pepper".into() },
+        settings: Settings { app_origin: origin, otp_pepper: "test-pepper".into() },
         mailer: Arc::new(mailer.clone()),
         inbox: None,
         invitations: InvitationSender::new(Arc::new(InlineQueue(mailer.clone())), Quota::default()),
-        logos: Arc::new(MemoryLogoStore::default()),
+        logos: logos.clone(),
         code_limiter,
         background: Arc::new(Inline),
     };
-    let app = router(Config::default())
+    let app = app
         .layer(axum::Extension(Db::new(TestSource(db.clone()))))
         .layer(axum::Extension(services));
-    Some(Site { app, mailer, db })
+    Some(Site { app, mailer, logos, db })
 }
 
 struct Reply {
@@ -181,6 +189,110 @@ impl Site {
 
 fn enc(s: &str) -> String {
     app::forms::url_encode(s)
+}
+
+#[cfg(not(feature = "demo"))]
+#[tokio::test]
+async fn school_hosts_keep_sign_in_roles_and_bookmarks_on_the_requested_school() {
+    let Some(site) = site_at(Arc::new(Unlimited), WebOrigin::production("https://manbitna.com", true).unwrap()).await else { return };
+    let sidr = "https://sidr.manbitna.com";
+    let nour = "https://nour.manbitna.com";
+    assert_eq!(site.get(sidr, "").await.header("location"), "/sign-in");
+    assert_eq!(site.get("https://unassigned.manbitna.com/", "").await.status, StatusCode::NOT_FOUND);
+    for path in ["/ops/", "/api/v1/me", "/s/nour/teacher/"] {
+        assert_eq!(site.get(&format!("{sidr}{path}"), "").await.status, StatusCode::NOT_FOUND);
+    }
+
+    let email = enc(seed::YUSUF_EMAIL); // Administrator in Sidr, teacher in Nour.
+    let mut cookies = Vec::new();
+    for (host, home) in [(sidr, "/s/sidr/administrator/"), (nour, "/s/nour/teacher/")] {
+        assert_eq!(site.get(&format!("{host}{home}"), "").await.header("location"), "/sign-in");
+        site.form(&format!("{host}/sign-in"), "", &format!("email={email}")).await;
+        let code = site.last_code(seed::YUSUF_EMAIL);
+        let signed = site.form(&format!("{host}/sign-in/code"), "", &format!("email={email}&code={code}")).await;
+        assert_eq!(signed.header("location"), home);
+        assert!(!signed.header("set-cookie").to_ascii_lowercase().contains("domain="));
+        let cookie = signed.cookie();
+        let landing = site.get(host, &cookie).await.header("location");
+        let landing = if landing == "/choose" { site.get(&format!("{host}/choose"), &cookie).await.header("location") } else { landing };
+        assert_eq!(landing, home);
+        let page = site.get(&format!("{host}{home}"), &cookie).await;
+        assert_eq!(page.status, StatusCode::OK);
+        if host == sidr {
+            assert!(page.body.contains(r#"href="https://nour.manbitna.com/s/nour/teacher/""#));
+        }
+        cookies.push(cookie);
+    }
+    let foreign = site.get(&format!("{sidr}/s/nour/teacher/"), &cookies[0]).await;
+    assert_eq!(foreign.status, StatusCode::NOT_FOUND);
+    assert!(!foreign.body.contains("مدرسة النور"));
+    let amina = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let roles = site.get(&format!("{sidr}/choose"), &amina).await;
+    assert_eq!(roles.status, StatusCode::OK);
+    assert!(roles.body.contains(r#"href="/s/sidr/teacher/""#) && roles.body.contains(r#"href="/s/sidr/guardian/""#));
+    let sibling_post = Request::post(format!("{nour}/account/sign-out"))
+        .header("host", "nour.manbitna.com").header("origin", sidr).header("cookie", &cookies[1])
+        .body(Body::empty()).unwrap();
+    assert_eq!(site.send(sibling_post).await.status, StatusCode::FORBIDDEN);
+    site.form(&format!("{sidr}/account/sign-out"), &cookies[0], "").await;
+    assert_eq!(site.get(&format!("{nour}/s/nour/teacher/"), &cookies[1]).await.status, StatusCode::OK);
+    let apex = site.cookie_for(ids::MEMBERSHIP_NOUR_YUSUF).await;
+    assert_eq!(site.get("https://manbitna.com/s/nour/teacher/", &apex).await.status, StatusCode::OK);
+}
+
+#[cfg(not(feature = "demo"))]
+#[tokio::test]
+async fn wrong_school_host_cannot_consume_an_invitation_or_sign_in_a_nonmember() {
+    use app::services::LogoStore as _;
+    let Some(site) = site_at(Arc::new(Unlimited), WebOrigin::production("https://manbitna.com", true).unwrap()).await else { return };
+    let token = seed::ids::INVITATION_TOKEN_SIDR;
+    let wrong = format!("https://nour.manbitna.com/i/{token}");
+    let preview = site.get(&wrong, "").await;
+    assert_eq!(preview.status, StatusCode::GONE);
+    assert!(!preview.body.contains("سلمى قاسم"));
+    assert_eq!(site.form(&wrong, "", "").await.status, StatusCode::GONE);
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let revoke = format!("https://nour.manbitna.com/s/sidr/director/admin/invitations/{}/revoke", ids::INVITATION_SIDR);
+    assert_eq!(site.form(&revoke, &director, "reason=wrong+school").await.status, StatusCode::NOT_FOUND);
+    assert_eq!(site.get(&format!("https://manbitna.com/i/{token}"), "").await.status, StatusCode::OK);
+    let logo = format!("{}-0000000000000001.png", ids::SIDR);
+    site.logos.put(&logo, vec![1], "image/png").await.unwrap();
+    assert_eq!(site.get(&format!("https://sidr.manbitna.com/logos/{logo}"), "").await.status, StatusCode::OK);
+    assert_eq!(site.get(&format!("https://nour.manbitna.com/logos/{logo}"), "").await.status, StatusCode::NOT_FOUND);
+    let resend = format!("https://sidr.manbitna.com/s/sidr/director/admin/invitations/{}/resend", ids::INVITATION_SIDR);
+    assert_eq!(site.form(&resend, &director, "").await.status, StatusCode::SEE_OTHER);
+    let mail = site.mailer.outbox().pop().unwrap();
+    let new_token = site.last_link_token(&mail.to);
+    let url = format!("https://sidr.manbitna.com/i/{new_token}");
+    assert!(mail.text.contains(&url) && mail.html.contains(&url));
+    assert_eq!(site.form(&url, "", "").await.header("location"), "/s/sidr/teacher/");
+    let email = enc(seed::SIDR_DIRECTOR_EMAIL);
+    site.form("https://nour.manbitna.com/sign-in", "", &format!("email={email}")).await;
+    let code = site.last_code(seed::SIDR_DIRECTOR_EMAIL);
+    let denied = site.form("https://nour.manbitna.com/sign-in/code", "", &format!("email={email}&code={code}")).await;
+    assert_eq!(denied.status, StatusCode::FORBIDDEN);
+    assert!(denied.header("set-cookie").is_empty());
+}
+
+#[cfg(not(feature = "demo"))]
+#[tokio::test]
+async fn school_notice_locator_only_opens_on_the_recipients_school_host() {
+    use access_tests::{inbox as fixtures, seed::students::ids::MEMBERSHIP_SIDR_FATIMA};
+    use domain::inbox::{Flags, Selection};
+    let Some(site) = site_at(Arc::new(Unlimited), WebOrigin::production("https://manbitna.com", true).unwrap()).await else { return };
+    fixtures::verify_sidr_guardians(&site.db).await;
+    let mut conn = site.db.app().await;
+    let req = site.db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let notice = fixtures::publish(&req, Selection::AllGuardians, Flags::default()).await;
+    req.commit().await.unwrap();
+    let recipient = fixtures::notice_recipient(&site.db, notice.id, MEMBERSHIP_SIDR_FATIMA).await;
+    let link = app::inbox::delivery::locator(MEMBERSHIP_SIDR_FATIMA, recipient);
+    let cookie = site.cookie_for(MEMBERSHIP_SIDR_FATIMA).await;
+    let wrong = site.get(&format!("https://nour.manbitna.com/inbox/open/{link}"), &cookie).await;
+    assert_eq!(wrong.status, StatusCode::NOT_FOUND);
+    assert!(wrong.header("location").is_empty());
+    let right = site.get(&format!("https://sidr.manbitna.com/inbox/open/{link}"), &cookie).await;
+    assert_eq!(right.header("location"), format!("/s/sidr/guardian/inbox/notices/{}", notice.id));
 }
 
 // ---------------------------------------------------------------------------------------------

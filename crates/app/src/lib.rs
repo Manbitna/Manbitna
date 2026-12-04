@@ -62,6 +62,7 @@ pub mod ops;
 pub mod render;
 pub mod schedule;
 pub mod school;
+pub mod school_host;
 pub mod services;
 pub mod staff;
 pub mod students;
@@ -130,6 +131,14 @@ async fn not_found(uri: axum::http::Uri, headers: axum::http::HeaderMap) -> axum
 /// check, security headers). Serve it with `Extension<http::Db>` layered on top when routes need
 /// the database.
 pub fn router(config: Config) -> Router {
+    build_router(config, None)
+}
+
+pub fn router_for_origin(config: Config, origin: &school_host::WebOrigin) -> Router {
+    build_router(config, origin.zone())
+}
+
+fn build_router(config: Config, school_zone: Option<(&str, bool)>) -> Router {
     let mut app = Router::new();
     if config.design_reference {
         app = app.merge(design::routes());
@@ -143,6 +152,9 @@ pub fn router(config: Config) -> Router {
     #[cfg(feature = "demo")]
     {
         app = app.merge(demo::routes()).layer(axum::middleware::from_fn(demo::intercept));
+    }
+    if let Some((zone, enabled)) = school_zone {
+        app = app.layer(from_fn_with_state((zone.to_owned(), enabled), school_host::route));
     }
     app.layer(from_fn_with_state(config, http::secure))
         .with_state(config)
