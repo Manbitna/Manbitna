@@ -24,7 +24,7 @@ work"): **A** timetables (US1, US5), **B** records (US2), **C** actions and peop
 
 ## Phase 1: Setup
 
-- [ ] T001 [D] Start a PostgreSQL 17 server for tests (`docker run -d --rm --name pg17 -p 5432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17`), export `DATABASE_URL_OWNER`, run `cargo test --workspace --exclude access-tests` and `MANBITNA_REQUIRE_DB=1 cargo test -p access-tests` once on the untouched branch and record pre-existing failures in `specs/013-ui-ergonomics/checklists/validation.md`
+- [X] T001 [D] Start a PostgreSQL 17 server for tests (`docker run -d --rm --name pg17 -p 5432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17`), export `DATABASE_URL_OWNER`, run `cargo test --workspace --exclude access-tests` and `MANBITNA_REQUIRE_DB=1 cargo test -p access-tests` once on the untouched branch and record pre-existing failures in `specs/013-ui-ergonomics/checklists/validation.md`
 
 ---
 
@@ -179,8 +179,8 @@ state, counts, submitter and corrections clearly.
 
 **Independent Test**: spec US6 Independent Test; quickstart step 5.
 
-- [ ] T057 [P] [US6] [D] Extend `tests/e2e/demo/entrance.spec.ts` (demo project) with rail geometry at 1440×900 (no document overflow from the rail, person card inside the viewport) and 1440×640 (nav scrolls, school/search/person boxes unchanged), no-JS; extend `tests/e2e/auth/navigation.spec.ts` to assert non-demo geometry unchanged (FR-037–FR-039, SC-008)
-- [ ] T058 [US6] [D] Apply the desktop-only correction in `static/css/demo.css` after `.demo-strip` (research 04 R-04-02, R-04-03; contracts/ui-screens.md "Rail")
+- [X] T057 [P] [US6] [D] Extend `tests/e2e/demo/entrance.spec.ts` (demo project) with rail geometry at 1440×900 (no document overflow from the rail, person card inside the viewport) and 1440×640 (nav scrolls, school/search/person boxes unchanged), no-JS; extend `tests/e2e/auth/navigation.spec.ts` to assert non-demo geometry unchanged (FR-037–FR-039, SC-008)
+- [X] T058 [US6] [D] Apply the desktop-only correction in `static/css/demo.css` after `.demo-strip` (research 04 R-04-02, R-04-03; contracts/ui-screens.md "Rail")
 
 **Checkpoint**: US6 complete; quickstart step 5 passes.
 
