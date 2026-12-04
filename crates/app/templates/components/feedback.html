@@ -56,12 +56,12 @@
 {# Bottom sheet #36. A native <dialog class="sheet">; the content is the call block:
    {% call(...) fb::sheet(id, title, close_label) %}…{% endcall %}. Phone: bottom edge with a
    grab handle, up to 90% of the screen height. From 600 px it becomes a centred dialog. #}
-{% macro sheet(id, title, close_label) %}
-<dialog class="sheet" id="{{ id }}"{% if !title.is_empty() %} aria-labelledby="{{ id }}-title"{% else %} aria-label="{{ close_label }}"{% endif %}>
+{% macro sheet(id, title, close_label, variant="default", open=false) %}
+<dialog class="sheet{% if variant == "action" %} action-sheet{% endif %}" id="{{ id }}"{% if !title.is_empty() %} aria-labelledby="{{ id }}-title"{% else %} aria-label="{{ close_label }}"{% endif %}{% if open %} open{% endif %}>
   <div class="sheet-handle" aria-hidden="true"></div>
   <div class="sheet-head">
     <h2 class="sheet-title t-heading" id="{{ id }}-title">{{ title }}</h2>
-    <form method="dialog"><button class="sheet-close" aria-label="{{ close_label }}" formnovalidate><svg class="icon icon-lg" aria-hidden="true"><use href="#i-x"/></svg></button></form>
+    {% if variant == "action" %}<a class="sheet-close" href="#" data-sheet-close aria-label="{{ close_label }}"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-x"/></svg></a>{% else %}<form method="dialog"><button class="sheet-close" aria-label="{{ close_label }}" formnovalidate><svg class="icon icon-lg" aria-hidden="true"><use href="#i-x"/></svg></button></form>{% endif %}
   </div>
   <div class="sheet-body">{{ caller() }}</div>
 </dialog>

@@ -32,10 +32,10 @@ work"): **A** timetables (US1, US5), **B** records (US2), **C** actions and peop
 
 **⚠️ Blocks US3, US4 and US5's create sheet.** US1, US2 and US6 can start immediately.
 
-- [ ] T002 [C] Add an optional labelled variant to the header band action in `crates/app/templates/components/navigation.html` (`page_header`/`header_band`, icon + word inside the existing `.band-actions`, which already sits at the inline end; research X5) and its style in `static/css/components/navigation.css`
-- [ ] T003 [C] Add an `action` variant and an `open` flag to the `sheet` macro in `crates/app/templates/components/feedback.html` (`<dialog class="sheet action-sheet">`, side panel at the inline end ≥ 600 px, bottom sheet below, scrolling body, persistent footer actions) with styles in `static/css/components/feedback.css`; keep the existing `dialog.sheet:target` no-JS rule working for it (research X1; data-model.md "Header action")
-- [ ] T004 [C] In `static/js/ui.js`, open a sheet rendered with `open` as a modal on load, focus its first invalid field, restore focus to the opener on close; no inline handlers, existing nonce plumbing (research X1, R05.3)
-- [ ] T005 [C] Extend `crates/app/tests/design_components.rs` (or the existing navigation/feedback component tests) for the labelled action and the action sheet markup (ids, `aria-labelledby`, `open` rendering)
+- [X] T002 [C] Add an optional labelled variant to the header band action in `crates/app/templates/components/navigation.html` (`page_header`/`header_band`, icon + word inside the existing `.band-actions`, which already sits at the inline end; research X5) and its style in `static/css/components/navigation.css`
+- [X] T003 [C] Add an `action` variant and an `open` flag to the `sheet` macro in `crates/app/templates/components/feedback.html` (`<dialog class="sheet action-sheet">`, side panel at the inline end ≥ 600 px, bottom sheet below, scrolling body, persistent footer actions) with styles in `static/css/components/feedback.css`; keep the existing `dialog.sheet:target` no-JS rule working for it (research X1; data-model.md "Header action")
+- [X] T004 [C] In `static/js/ui.js`, open a sheet rendered with `open` as a modal on load, focus its first invalid field, restore focus to the opener on close; no inline handlers, existing nonce plumbing (research X1, R05.3)
+- [X] T005 [C] Extend `crates/app/tests/design_components.rs` (or the existing navigation/feedback component tests) for the labelled action and the action sheet markup (ids, `aria-labelledby`, `open` rendering)
 
 **Checkpoint**: header action + action sheet available to every stream.
 

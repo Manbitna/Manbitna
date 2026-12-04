@@ -13,11 +13,25 @@
      only when htmx is not on the page: with htmx the form's own hx-trigger reloads the rows;
    - the selected tab is scrolled into view. */
 (() => {
+  const openers = new WeakMap();
+  const focusError = (root) =>
+    root.querySelector('[aria-invalid="true"]')?.focus();
+  const modal = (sheet, opener) => {
+    if (opener) openers.set(sheet, opener);
+    if (!sheet.matches(":modal")) {
+      sheet.removeAttribute("open");
+      sheet.showModal();
+    }
+    focusError(sheet);
+  };
   const gate = (area) => {
     const ok = area.closest("dialog")?.querySelector("[data-confirm]");
     if (ok) ok.disabled = area.value.trim().length < 3;
   };
   const init = (root) => {
+    root.querySelectorAll("dialog.sheet[open]").forEach((d) =>
+      modal(d, document.querySelector(`[href="#${CSS.escape(d.id)}"]`)),
+    );
     root.querySelectorAll("[data-reason]").forEach(gate);
     root.querySelectorAll('.tab[aria-selected="true"]').forEach((t) =>
       t.scrollIntoView({ inline: "center", block: "nearest" }),
@@ -42,10 +56,12 @@
       else if (d && c === "close") d.close();
     }
     const open = t.closest?.("[data-call-open],[data-sheet-open]");
-    const sheet = open && document.getElementById(open.dataset.callOpen ?? open.dataset.sheetOpen);
+    const sheet = open && document.getElementById(
+      open.dataset.callOpen || open.dataset.sheetOpen || open.hash.slice(1),
+    );
     if (sheet?.showModal) {
       e.preventDefault();
-      sheet.showModal();
+      modal(sheet, open);
     }
     const shut = t.closest?.("[data-sheet-close]");
     if (shut) {
@@ -58,13 +74,32 @@
   });
   document.addEventListener(
     "close",
-    (e) =>
+    (e) => {
+      openers.get(e.target)?.focus();
       e.target.querySelectorAll?.("[data-reason]").forEach((a) => {
         a.value = "";
         gate(a);
-      }),
+      });
+      openers.delete(e.target);
+    },
     true,
   );
-  document.addEventListener("htmx:afterSwap", (e) => init(e.target));
+  document.addEventListener("htmx:beforeSwap", (e) => {
+    if (e.detail.xhr.status === 422 && e.detail.target.closest("[data-person-editor]")) {
+      e.detail.shouldSwap = true;
+      e.detail.isError = false;
+    }
+  });
+  document.addEventListener("htmx:beforeRequest", (e) => {
+    if (e.detail.elt.matches("[data-person-edit]")) {
+      const d = document.querySelector("dialog[data-person-editor]");
+      if (d) openers.set(d, e.detail.elt);
+    }
+  });
+  document.addEventListener("htmx:afterSwap", (e) => {
+    init(e.target);
+    const d = e.target.closest("dialog[data-person-editor]");
+    if (d) modal(d);
+  });
   init(document);
 })();

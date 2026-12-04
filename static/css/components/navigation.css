@@ -536,6 +536,16 @@
   text-decoration: none;
 }
 
+.header-action {
+  display: inline-flex;
+  gap: var(--mb-space-2);
+  inline-size: auto;
+  block-size: auto;
+  min-block-size: var(--mb-target);
+  padding: var(--mb-space-2) var(--mb-space-3);
+  font-weight: 600;
+}
+
 @media (hover: hover) {
   .hdr-btn:hover {
     background-color: color-mix(in srgb, var(--mb-on-main) 20%, transparent);
