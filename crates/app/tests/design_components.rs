@@ -175,6 +175,35 @@ async fn navigation_marks_the_current_item_and_labels_icon_buttons() {
     assert!(html.contains(r#"class="bottom-bar""#));
 }
 
+#[test]
+fn action_components_keep_legacy_calls_and_render_labelled_sheets() {
+    #[derive(Template)]
+    #[template(
+        source = r#"{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{{ nav::header_band("Title", "", actions, true) }}
+{% call fb::sheet("action", "Add", "Close", "action", true) %}<form></form>{% endcall %}
+{% call fb::sheet("legacy", "Legacy", "Close") %}<p></p>{% endcall %}"#,
+        ext = "html"
+    )]
+    struct Components {
+        actions: Vec<app::ui::HeaderAction>,
+    }
+    let html = Components {
+        actions: vec![app::ui::HeaderAction {
+            href: "#action".into(),
+            icon: "plus".into(),
+            label: "Add".into(),
+        }],
+    }
+    .render()
+    .unwrap();
+    assert!(html.contains(r##"href="#action" data-sheet-open aria-haspopup="dialog""##));
+    assert!(html.contains("</svg><span>Add</span>"));
+    assert!(html.contains(r#"class="sheet action-sheet" id="action" aria-labelledby="action-title" open"#));
+    assert!(html.contains(r#"class="sheet" id="legacy" aria-labelledby="legacy-title">"#));
+}
+
 #[tokio::test]
 async fn notices_show_the_acknowledgement_block_in_each_state() {
     let html = page("messages").await;

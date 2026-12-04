@@ -8,7 +8,7 @@
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
 {% block page %}
-{{ nav::page_header(title, no_actions) }}
+{{ nav::page_header(title, no_actions, "", "", "", false, true) }}
 {{ nav::tabs(tabs_label, tabs) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", close_label) }}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
@@ -30,11 +30,10 @@
   {% endif %}
 </section>
 
-<section class="stack" aria-labelledby="add-campus-h">
-  <h2 class="t-heading" id="add-campus-h">{{ add_title }}</h2>
+{% call fb::sheet("new-campus", add_title, close_label, "action", !name_error.is_empty(), add_action) %}
   <form method="post" action="{{ add_action }}" class="stack" novalidate>
     {% call inputs::field("name", name_label, "text", name_value, "", name_error, true) %}{% endcall %}
-    {% call actions::button(add_label, "primary", "submit") %}{% endcall %}
+    <div class="sheet-actions">{% call actions::button(add_label, "primary", "submit") %}{% endcall %}<a class="btn" data-variant="secondary" href="{{ add_action }}" data-sheet-close>{{ tr.t("action-cancel") }}</a></div>
   </form>
-</section>
+{% endcall %}
 {% endblock %}

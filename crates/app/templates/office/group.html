@@ -13,9 +13,10 @@
 {% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
+{% import "office/groups/_roster.html" as roster_forms %}
 {% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
 {% block page %}
-{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", false, true) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 
@@ -90,27 +91,32 @@
     {% call dates::date("on", tr.t("groups-roster-on"), date_cfg, on) %}{% endcall %}
     {% call actions::button(tr.t("groups-roster-show"), "secondary", "submit") %}{% endcall %}
   </form>
+  {% let manage = manage_enrolments %}
   {% include "office/groups/_roster.html" %}
 </section>
 
-{% if manage && !archived %}
-<section class="stack" aria-labelledby="add-h" data-testid="group-add">
-  <h2 class="t-heading" id="add-h">{{ tr.t("groups-add-student-title") }}</h2>
-  <form method="get" action="{{ picker_action }}" class="filter-bar form-body picker" role="search">
+{% if manage_enrolments && !archived %}
+{% call fb::sheet("add-pupil", tr.t("groups-add-student-title"), tr.t("action-close"), "action", add_open, picker_action) %}
+<div class="stack" data-testid="group-add">
+  <p class="t-small">{{ roster.group_label }}</p>
+  <form method="post" action="{{ add.action }}" class="stack form-body picker" novalidate data-testid="add-form" role="search">
+  <input type="hidden" name="add_pq" value="{{ pq }}">
+  <div class="filter-bar">
     {{ inputs::search("pq", tr.t("groups-student-search"), "", "", pq, "") }}
-    {% call actions::button(tr.t("action-search"), "secondary", "submit") %}{% endcall %}
-  </form>
+    <button class="btn" data-variant="secondary" type="submit" formmethod="get" formaction="{{ picker_action }}" formnovalidate>{{ tr.t("action-search") }}</button>
+  </div>
   {% if let Some(text) = over %}{{ fb::banner("warning", text) }}{% endif %}
-  <form method="post" action="{{ add.action }}" class="stack form-body" novalidate data-testid="add-form">
     {% call inputs::select(add.name("student_id"), tr.t("groups-student-field"), student_choices, add.v("student_id"), "", add.e("student_id"), true) %}{% endcall %}
     {% if !more_note.is_empty() %}<p class="t-small person-hint">{{ more_note }}</p>{% endif %}
     {% call dates::date(add.name("starts_on"), tr.t("groups-add-from"), date_cfg, add.v("starts_on"), false, "", "", add.e("starts_on"), true) %}{% endcall %}
     {% if over.is_some() || !add.e("capacity_override_reason").is_empty() %}
     {% call inputs::field(add.name("capacity_override_reason"), tr.t("groups-override-reason"), "text", add.v("capacity_override_reason"), tr.t("sched-reason-hint"), add.e("capacity_override_reason"), true) %}{% endcall %}
     {% endif %}
-    {% call actions::button(tr.t("groups-add-button"), "primary", "submit") %}{% endcall %}
+    <p class="t-small person-hint">{{ tr.t("erg-group-add-help") }}</p>
+    <div class="sheet-actions">{% call actions::button(tr.t("groups-add-button"), "primary", "submit", "plus") %}{% endcall %}<a class="btn" data-variant="secondary" href="{{ picker_action }}" data-sheet-close>{{ tr.t("action-cancel") }}</a></div>
   </form>
-</section>
+</div>
+{% endcall %}
 {% endif %}
 
 <details class="disclosure-card"{% if history_open %} open{% endif %}>
@@ -125,7 +131,7 @@
       <th scope="col">{{ tr.t("ui-col-name") }}</th>
       <th scope="col">{{ tr.t("ui-col-period") }}</th>
       <th scope="col">{{ tr.t("ui-col-details") }}</th>
-      {% if manage %}<th scope="col">{{ tr.t("ui-col-actions") }}</th>{% endif %}
+      {% if manage_enrolments %}<th scope="col">{{ tr.t("ui-col-actions") }}</th>{% endif %}
     </tr></thead>
     <tbody>
     {% for h in history %}
@@ -138,19 +144,20 @@
         {% if !h.override_reason.is_empty() %}<span class="cell-sub">{{ tr.t("groups-membership-override") }}: {{ h.override_reason }}</span>{% endif %}
         {% if !h.transfer_note && h.reason.is_empty() && h.override_reason.is_empty() %}{{ tr.t("ui-empty-cell") }}{% endif %}
       </td>
-      {% if manage %}
+      {% if manage_enrolments %}
       <td data-label="{{ tr.t("ui-col-actions") }}">
         <div class="td-actions">
-          {% if !h.transfer_href.is_empty() %}<a class="link" href="{{ h.transfer_href }}">{{ tr.t("groups-transfer") }}</a>{% endif %}
+          {% if let Some(f) = h.transfer %}{{ roster_forms::transfer_sheet(f, tr, date_cfg, to_groups, title, roster.transfer_stays, picker_action, h.student) }}{% endif %}
           {% if let Some(end) = h.end %}
-          <details class="sched-edit"{% if !end.errors.is_empty() %} open{% endif %}>
-            <summary class="t-small">{{ tr.t("groups-membership-end") }}</summary>
+          <a class="link" href="#{{ end.name("sheet") }}" data-sheet-open>{{ tr.t("groups-membership-end") }}</a>
+          {% call fb::sheet(end.name("sheet"), tr.t("groups-membership-end"), tr.t("action-close"), "action", !end.errors.is_empty(), picker_action) %}
             <form method="post" action="{{ end.action }}" class="stack form-body" novalidate>
+              <p class="t-body-strong"><bdi>{{ h.student }}</bdi></p>
               {% call dates::date(end.name("effective_on"), tr.t("groups-end-from"), date_cfg, end.v("effective_on"), false, "", tr.t("groups-end-from-help"), end.e("effective_on"), true) %}{% endcall %}
               {% call inputs::field(end.name("reason"), tr.t("field-reason-required"), "text", end.v("reason"), tr.t("sched-reason-hint"), end.e("reason"), true) %}{% endcall %}
-              {% call actions::button(tr.t("groups-membership-end"), "danger", "submit") %}{% endcall %}
+              <div class="sheet-actions">{% call actions::button(tr.t("groups-membership-end"), "danger", "submit") %}{% endcall %}<a class="btn" data-variant="secondary" href="{{ picker_action }}" data-sheet-close>{{ tr.t("action-cancel") }}</a></div>
             </form>
-          </details>
+          {% endcall %}
           {% endif %}
         </div>
       </td>

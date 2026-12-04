@@ -524,6 +524,16 @@ async fn the_director_adds_a_person_invites_them_and_they_sign_in() {
     assert_eq!(page.status, StatusCode::OK);
     assert!(page.body.contains("أمينة بوزيد") && page.body.contains("Amina Bouzid"));
     assert!(page.body.contains("amina@example.test"));
+    assert!(page.body.contains(r##"href="#add-person" data-sheet-open"##));
+    assert!(page.body.contains(r##"href="#invite-person" data-sheet-open"##));
+    let invitation = page.body.split(r#"id="invite-person""#).nth(1).unwrap();
+    assert!(!invitation.split("</dialog>").next().unwrap().contains(" checked"));
+    let searched = site.get("/s/sidr/director/admin/people?pq=Amina&role=teacher&grants=tuition&grants=salary_visibility&starts_on=2027-01-01", &director).await;
+    assert_eq!(searched.status, StatusCode::OK);
+    let invitation = searched.body.split(r#"id="invite-person""#).nth(1).unwrap().split("</dialog>").next().unwrap();
+    assert!(invitation.contains(r#"aria-labelledby="invite-person-title" open"#));
+    assert!(invitation.contains(r#"value="teacher" selected"#));
+    assert_eq!(invitation.matches(" checked").count(), 2, "picker search retains explicitly chosen grants");
     // Search with and without diacritics, as a fragment too.
     let found = site.send(
         Request::builder()
@@ -540,6 +550,7 @@ async fn the_director_adds_a_person_invites_them_and_they_sign_in() {
     // A new person, then an invitation.
     let bad = site.form("/s/sidr/director/admin/people", &director, "name_ar=&name_latin=&email=oops").await;
     assert_eq!(bad.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(bad.body.contains(r#"id="add-person" aria-labelledby="add-person-title" open"#));
     assert!(bad.body.contains("أدخل الاسم") && bad.body.contains("أدخل بريدًا إلكترونيًا صحيحًا"));
     let added = site
         .form("/s/sidr/director/admin/people", &director, &format!("name_ar={}&email=hala%40example.test", enc("هالة رشيد")))

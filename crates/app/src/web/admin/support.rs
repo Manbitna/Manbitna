@@ -197,7 +197,7 @@ async fn build(req: &Request<'_>, auth: &Auth, shown: &Shown) -> Result<SupportP
         layout: layout_for_actor(actor, tr, tr.t("support-title")),
         shell: Shell::new(actor, tr, &memberships).at(&auth.path),
         title: tr.t("support-title"),
-        no_actions: Vec::new(),
+        no_actions: vec![HeaderAction { href: "#new-support".into(), icon: "plus".into(), label: tr.t("support-submit") }],
         admin_nav_label: tr.t("admin-nav-label"),
         admin_tabs: nav::tabs(actor, tr, "support"),
         notice: shown.notice.map(|k| tr.t(k)),

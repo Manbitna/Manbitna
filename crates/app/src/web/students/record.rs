@@ -640,7 +640,9 @@ async fn record(auth: Auth, headers: HeaderMap, db: Db, student_id: Uuid, tab: &
         tr,
         shell,
         title: student_name(r.name_ar.as_deref(), r.name_latin.as_deref()),
-        no_actions: Vec::new(),
+        no_actions: if guardians.add_href.is_empty() { Vec::new() } else {
+            vec![HeaderAction { href: guardians.add_href.clone(), icon: "user-plus".into(), label: tr.t("guardians-add-action") }]
+        },
         back_href: home_path(actor),
         notice: query.get("notice").and_then(|n| notice_key(n)).map(|k| tr.t(k)),
         warnings: warning_texts(query.get("warn").map_or("", String::as_str), tr),

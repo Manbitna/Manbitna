@@ -69,15 +69,15 @@ test('a student sees only their own space', async ({ browser, baseURL }, info) =
     const office = await staff.newPage();
     // The person picker lists students on request (the people list defaults to staff).
     await office.goto('/s/sidr/director/admin/people?show=students&q=' + encodeURIComponent('عمر الشريف'));
-    const row = office.locator('section.person', { hasText: 'عمر الشريف' });
+    const row = office.locator('tr[data-person]', { hasText: 'عمر الشريف' });
     await expect(row).toHaveCount(1);
-    if (await row.locator('.person-membership', { hasText: 'الطالب' }).count()) {
+    if (await row.locator('.people-access', { hasText: 'حساب مرتبط' }).count()) {
       return null; // an earlier run on this database already invited him
     }
     // No email yet: the office is told one is needed, adds it, then invites.
-    await expect(row.locator('.person-hint')).toBeVisible();
-    await row.locator('.person-email-form input').fill(email);
-    await row.locator('.person-email-form').getByRole('button').click();
+    await row.getByRole('link', { name: 'تعديل', exact: true }).click();
+    await office.locator('#person-editor input[name="email"]').fill(email);
+    await office.locator('#person-editor').getByRole('button', { name: 'حفظ التغييرات' }).click();
     await expect(office.locator('.banner')).toBeVisible();
     await pickPerson(office, 'عمر الشريف', 'students');
     await office.locator('#role').selectOption('student');

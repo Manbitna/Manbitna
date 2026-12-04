@@ -446,6 +446,39 @@ campus-name-label = Nom du site
 campus-added = Le site a été ajouté.
 campus-archived = Le site a été archivé.
 
+## 013 add actions and people
+erg-invite-action = Inviter une personne
+erg-group-add-help = L’inscription commence à la date choisie. Les listes précédentes restent inchangées.
+erg-directory-subtitle = Annuaire des personnes, de leurs coordonnées et de leur accès à l’école
+erg-person-relation = Relation avec l’école
+erg-person-access = Accès
+erg-account-linked = Compte lié
+erg-account-invited = En attente d’acceptation
+erg-account-none = Sans compte
+erg-account-needs-email = Une adresse est nécessaire pour inviter
+erg-account-not-invited = Aucune invitation envoyée
+erg-person-added = Personne ajoutée
+erg-email-hidden = Adresse non accessible
+erg-email-unset = Aucune adresse ajoutée
+erg-address-unset = Non précisée
+erg-facets-label = Filtrer l’annuaire
+erg-filter-all = Tous ({ $count })
+erg-filter-without-email = Sans adresse e-mail ({ $count })
+erg-filter-address-unset = Forme d’adresse non précisée ({ $count })
+erg-filter-invited = Invités ({ $count })
+erg-person-edit = Modifier les coordonnées
+erg-contact-email-help = Adresse de contact auprès de cette école, facultative.
+erg-address-help = Pour la formulation uniquement. Sans choix, la forme masculine est utilisée.
+erg-contact-save-help = Enregistrer ne crée aucun compte, n’envoie aucune invitation et ne donne aucun droit. Envoyez une invitation séparée pour autoriser l’accès.
+erg-sign-in-unchanged = Seule l’adresse de contact de l’école change. La connexion utilise toujours l’adresse du compte.
+erg-memberships-title = Rôles et invitations
+erg-save-contact = Enregistrer les modifications
+erg-contact-saved = Coordonnées enregistrées.
+erg-contact-saved-person = Coordonnées de { $name } enregistrées.
+erg-view-saved-person = Voir la personne enregistrée
+erg-directory-help = La forme d’adresse est facultative et ne concerne que la formulation. Ajouter une adresse ne crée aucun compte et n’envoie aucune invitation.
+erg-stat-linked = Avec un compte lié
+
 ## Administration: school settings, logo and campuses (feature 001 US2)
 
 settings-section-contacts = Coordonnées

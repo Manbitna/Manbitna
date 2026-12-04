@@ -36,6 +36,22 @@ struct WireCounter {
     _task: tokio::task::JoinHandle<()>,
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn people_013_directory_round_trips_are_constant_for_thirty_rows() {
+    let Some(db) = TestDb::start().await else { return };
+    let mut wire = WireCounter::connect(db.app_config()).await;
+    let req = db.act_as(&mut wire.client, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let mut measured = Vec::new();
+    for limit in [1, 30] {
+        wire.trips.store(0, Ordering::SeqCst);
+        let (rows, facets) = db::persons::list_people_with_facets(&req.tx, &db::persons::PeopleQuery { limit, ..Default::default() }).await.unwrap();
+        assert_eq!(rows.len() as i64, limit);
+        assert!(facets.all >= 30);
+        measured.push(wire.trips.load(Ordering::SeqCst));
+    }
+    assert_eq!(measured, vec![3, 3], "counts/page, memberships, grants: no per-row read");
+}
+
 impl WireCounter {
     async fn connect(base: &Config) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind proxy");

@@ -446,6 +446,39 @@ campus-name-label = Campus name
 campus-added = The campus was added.
 campus-archived = The campus was archived.
 
+## 013 add actions and people
+erg-invite-action = Invite a person
+erg-group-add-help = Membership starts on the chosen date. Earlier rosters stay unchanged.
+erg-directory-subtitle = People, their contact details and their access to the school
+erg-person-relation = School relationship
+erg-person-access = Access
+erg-account-linked = Account linked
+erg-account-invited = Awaiting acceptance
+erg-account-none = No account
+erg-account-needs-email = Needs an email to invite
+erg-account-not-invited = No invitation sent
+erg-person-added = Added person
+erg-email-hidden = Email not available to you
+erg-email-unset = No email added
+erg-address-unset = Not set
+erg-facets-label = Filter the directory
+erg-filter-all = All ({ $count })
+erg-filter-without-email = Without email ({ $count })
+erg-filter-address-unset = Form of address not set ({ $count })
+erg-filter-invited = Invited ({ $count })
+erg-person-edit = Edit person details
+erg-contact-email-help = Optional contact address held by this school.
+erg-address-help = For wording only. The masculine form is used when not set.
+erg-contact-save-help = Saving does not create an account, send an invitation or grant access. Send a separate invitation to allow sign-in.
+erg-sign-in-unchanged = Only the school’s contact email changes. Sign-in still uses the account’s address.
+erg-memberships-title = Roles and invitations
+erg-save-contact = Save changes
+erg-contact-saved = Person details saved.
+erg-contact-saved-person = Details saved for { $name }.
+erg-view-saved-person = View saved person
+erg-directory-help = Form of address is optional and affects wording only. Adding an email does not create an account or send an invitation.
+erg-stat-linked = With a linked account
+
 ## Administration: school settings, logo and campuses (feature 001 US2)
 
 settings-section-contacts = Contact details

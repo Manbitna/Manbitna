@@ -11,7 +11,7 @@
 {% import "components/actions.html" as actions %}
 {% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
 {% block page %}
-{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", false, true) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
 {% for w in warnings %}{{ fb::banner("warning", w) }}{% endfor %}
 {% include "students/_record_header.html" %}

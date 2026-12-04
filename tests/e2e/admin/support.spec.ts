@@ -47,6 +47,7 @@ test('V14: refused without a grant, allowed and audited under one, refused after
 
     // The director grants two hours for a stated purpose.
     await page.goto('/s/sidr/director/admin/support');
+    await page.locator('.band-actions a[href="#new-support"]').click();
     await expect(page.getByRole('heading', { name: 'وصول الدعم', level: 1 })).toBeVisible();
     const option = page.locator('#operator option', { hasText: OPERATOR });
     await page.locator('#operator').selectOption((await option.getAttribute('value'))!);

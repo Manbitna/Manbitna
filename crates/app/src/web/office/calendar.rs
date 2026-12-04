@@ -191,6 +191,7 @@ pub struct DayOption {
 #[template(path = "office/calendar.html")]
 #[allow(dead_code)]
 struct CalendarPage {
+    sheet_close_href: String,
     layout: Layout,
     tr: Translator,
     shell: Shell,
@@ -418,11 +419,20 @@ async fn build(req: &Request<'_>, auth: &Auth, view: &View) -> Result<CalendarPa
     campus_choices.extend(active_campuses.iter().map(|c| Choice::new(c.id.to_string(), c.name.clone())));
 
     Ok(CalendarPage {
+        sheet_close_href: format!("{cal}?tab={}", view.tab),
         layout,
         tr,
         shell,
         title: tr.t("calendar-title"),
-        no_actions: Vec::new(),
+        no_actions: if manage {
+            let (id, key) = match view.tab {
+                "years" => ("new-year", "calendar-year-add"),
+                "exceptions" => ("new-exception", "calendar-exception-add"),
+                "programmes" => ("new-programme", "calendar-programme-add"),
+                _ => ("new-room", "calendar-room-add"),
+            };
+            vec![HeaderAction { href: format!("#{id}"), icon: "plus".into(), label: tr.t(key) }]
+        } else { Vec::new() },
         back_href: String::new(),
         tabs,
         notice: view.notice.map(|k| tr.t(&format!("calendar-notice-{k}"))),

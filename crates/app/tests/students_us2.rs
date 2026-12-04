@@ -879,7 +879,9 @@ async fn the_staff_and_people_forms_record_the_form_of_address() {
 
     // An existing person is edited from their row: the director becomes «المديرة» (FR-019).
     let path = format!("/s/sidr/director/admin/people/{}/form-of-address", ids::PERSON_SIDR_DIRECTOR);
-    assert!(people.body.contains(&path), "each row offers the change");
+    let edit_path = format!("/s/sidr/director/admin/people/{}/edit", ids::PERSON_SIDR_DIRECTOR);
+    assert!(people.body.contains(&edit_path), "each row offers the combined editor");
+    assert!(site.get(&edit_path, &director).await.body.contains(r#"name="form_of_address""#));
     assert_eq!(site.form(&path, &director, &[("form_of_address", "f")]).await.status, StatusCode::SEE_OTHER);
     assert!(site.get("/s/sidr/director/", &director).await.body.contains("المديرة"));
     // A teacher cannot edit a person (403), and a value outside f/m is refused.
