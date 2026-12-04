@@ -127,4 +127,20 @@ async fn attendance_office_corrections_late_submit_and_add_pupil_after_submit() 
     let hist = site.api(Who::Director, Method::GET, &format!("/sessions/{s1}/register/history"), None).await;
     assert_eq!(hist.status, StatusCode::OK);
     assert_eq!(hist.json().as_array().unwrap().len(), 1);
+    // 013 FR-013: submitter is school-scoped, distinct from teacher, and retained after membership ends.
+    let submitter_name: String = site.db.owner.query_one(
+        "SELECT coalesce(p.name_ar, p.name_latin) FROM persons p JOIN memberships m ON m.person_id = p.id AND m.school_id = p.school_id WHERE m.id = $1",
+        &[&Who::DeskAdmin.membership()],
+    ).await.unwrap().get(0);
+    site.db.owner.execute(
+        "UPDATE memberships SET status = 'ended', ends_on = current_date, ended_reason = 'نهاية التكليف' WHERE id = $1",
+        &[&Who::DeskAdmin.membership()],
+    ).await.unwrap();
+    let office = site.web(Who::Director, Method::GET, &format!("/s/sidr/director/sessions/{s1}/register"), None).await;
+    assert_eq!(office.status, StatusCode::OK, "{}", office.body);
+    let banner = office.body.split("data-testid=\"register-submitter\"").nth(1).unwrap().split("</span>").next().unwrap();
+    assert!(banner.contains(&submitter_name));
+    let other_school = site.web(Who::NourDirector, Method::GET, &format!("/s/nour/director/sessions/{s1}/register"), None).await;
+    assert_eq!(other_school.status, StatusCode::NOT_FOUND);
+    assert!(!other_school.body.contains(&submitter_name));
 }

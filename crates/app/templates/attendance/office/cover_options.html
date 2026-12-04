@@ -1,5 +1,6 @@
 {% import "components/feedback.html" as fb %}
 {% import "components/choices.html" as choices %}
+{% import "components/content.html" as content %}
 {# Cover options bottom-sheet / standalone page (feature 004 US2 T074). #}
 <section class="stack" data-testid="cover-options" aria-labelledby="cover-opt-h">
   <h2 class="t-heading" id="cover-opt-h">{{ tr.t("cover-options-title") }} · {{ group_label }} (<span dir="ltr"><bdi>{{ time_label }}</bdi></span>)</h2>
@@ -17,7 +18,7 @@
         <input class="radio-input" type="radio" name="substitute_staff_id" value="{{ c.staff_id }}">
         <span class="radio-text">
           <strong class="radio-label">{{ c.name }}</strong>
-          {% if !c.has_account %}<span class="att-chip">{{ tr.t("cover-options-no-account") }}</span>{% endif %}
+          {% if !c.has_account %}{{ content::status("neutral", tr.t("cover-options-no-account"), "user") }}{% endif %}
         </span>
       </label>
       {% endfor %}
@@ -32,7 +33,7 @@
         <span class="radio-text">
           <strong class="radio-label">{{ c.name }}</strong>
           <span class="t-small">{{ c.flags_label }}</span>
-          {% if !c.has_account %}<span class="att-chip">{{ tr.t("cover-options-no-account") }}</span>{% endif %}
+          {% if !c.has_account %}{{ content::status("neutral", tr.t("cover-options-no-account"), "user") }}{% endif %}
         </span>
       </label>
       {% endfor %}
@@ -46,14 +47,11 @@
     {% if !blocked.is_empty() %}
     <details class="stack" data-testid="candidates-blocked">
       <summary class="field-label">{{ tr.t("cover-options-blocked") }}</summary>
-      {% for c in blocked %}
-      <div class="att-row" aria-disabled="true" data-testid="candidate-blocked">
-        <span class="att-row-main">
-          <strong>{{ c.name }}</strong>
-          <span class="t-small">{{ c.reasons_label }}</span>
-        </span>
-      </div>
-      {% endfor %}
+      <div class="table-responsive-wrap"><table class="table table-responsive" data-record-layout="state" role="table">
+        <caption class="visually-hidden">{{ tr.t("cover-options-blocked") }}</caption>
+        <thead><tr><th scope="col">{{ tr.t("records-person") }}</th><th scope="col">{{ tr.t("records-reason") }}</th></tr></thead><tbody>
+        {% for c in blocked %}<tr aria-disabled="true" data-testid="candidate-blocked"><td><strong><bdi>{{ c.name }}</bdi></strong></td><td>{{ c.reasons_label }}</td></tr>{% endfor %}
+      </tbody></table></div>
     </details>
     {% endif %}
 
@@ -76,7 +74,7 @@
       <div class="field-wrap"><input class="field-input" id="note" name="note" type="text" maxlength="280"></div>
     </div>
 
-    <div class="att-row-actions">
+    <div class="cluster">
       <button class="btn" data-variant="primary" type="submit" name="kind" value="assigned" data-testid="btn-assign">{{ tr.t("cover-action-assign") }}</button>
       <button class="btn" data-variant="secondary" type="submit" name="kind" value="uncovered" data-testid="btn-uncovered">{{ tr.t("cover-action-uncovered") }}</button>
       <button class="btn" data-variant="danger" type="submit" name="kind" value="cancelled" data-testid="btn-cancel">{{ tr.t("cover-action-cancel") }}</button>

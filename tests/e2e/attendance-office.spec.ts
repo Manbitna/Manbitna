@@ -20,6 +20,9 @@ test.describe('004 US4: office outstanding registers and corrections', () => {
       await page.goto(path);
       await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
       await expect(page.getByTestId('outstanding-totals')).toBeVisible();
+      if (await page.getByTestId('outstanding-list').count()) {
+        await expect(page.getByTestId('outstanding-list')).toHaveAttribute('data-record-layout', 'state');
+      }
       await ctx.close();
     }
   });

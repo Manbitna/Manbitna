@@ -2,6 +2,7 @@
 {# Teacher's own absences list ("غياباتي", feature 004 US1 T052; web-routes.md "Teacher and substitute"). #}
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
+{% import "components/content.html" as content %}
 {% block page %}
 {{ nav::page_header(title, header_actions, back_href, tr.t("action-back"), "", true) }}
 {% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
@@ -10,15 +11,15 @@
 {{ fb::empty(tr.t("absence-empty"), "", "", "", "calendar") }}
 {% else %}
 <div class="table-responsive-wrap">
-<table class="table table-responsive" data-testid="my-absences-list">
-  <thead><tr><th scope="col">{{ tr.t("absence-field-starts") }}</th><th scope="col">{{ tr.t("absence-field-ends") }}</th><th scope="col">{{ tr.t("absence-field-reason") }}</th><th scope="col">{{ tr.t("ui-col-status") }}</th></tr></thead>
+<table class="table table-responsive" data-record-layout="state" data-testid="my-absences-list">
+  <thead><tr><th scope="col">{{ tr.t("absence-field-starts") }}</th><th scope="col">{{ tr.t("ui-col-status") }}</th><th scope="col">{{ tr.t("absence-field-ends") }}</th><th scope="col">{{ tr.t("absence-field-reason") }}</th></tr></thead>
   <tbody>
   {% for r in rows %}
   <tr data-testid="my-absence-row">
-    <td><a class="link" href="{{ r.href }}"><bdi dir="ltr">{{ r.starts_label }}</bdi></a></td>
+    <td><a class="cell-link link" href="{{ r.href }}"><bdi dir="ltr">{{ r.starts_label }}</bdi></a></td>
+    <td>{% if r.chip_class == "att-chip--ok" %}{{ content::status("present", r.status_label) }}{% else if r.chip_class == "att-chip--warn" %}{{ content::status("late", r.status_label) }}{% else %}{{ content::status("neutral", r.status_label, "x") }}{% endif %}</td>
     <td data-label="{{ tr.t("absence-field-ends") }}"><bdi dir="ltr">{{ r.ends_label }}</bdi></td>
     <td>{% if !r.reason.is_empty() %}{{ r.reason }}{% else %}{{ tr.t("ui-empty-cell") }}{% endif %}</td>
-    <td><span class="att-chip {{ r.chip_class }}">{{ r.status_label }}</span></td>
   </tr>
   {% endfor %}
   </tbody>

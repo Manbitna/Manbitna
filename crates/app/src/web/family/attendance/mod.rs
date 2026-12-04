@@ -39,6 +39,7 @@ struct FamilyRow {
     date_label: String,
     time_label: String,
     mark_label: String,
+    mark: String,
     corrected: bool,
 }
 
@@ -81,10 +82,11 @@ async fn render_family(
             group_label: e.group_label.clone(),
             date_label: fmt.date(e.register_date),
             time_label: match (e.start_time, e.end_time) {
-                (Some(s), Some(en)) => format!("{}-{}", s.format("%H:%M"), en.format("%H:%M")),
+                (Some(s), Some(en)) => fmt.digits(&format!("{}-{}", s.format("%H:%M"), en.format("%H:%M"))),
                 _ => String::new(),
             },
             mark_label: mark_label(&tr, &view.labels, e.mark),
+            mark: e.mark.as_str().to_string(),
             corrected: e.corrected,
         })
         .collect();

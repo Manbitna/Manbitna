@@ -1,6 +1,7 @@
 {% extends "layouts/app.html" %}
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
+{% import "components/content.html" as content %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back, tr.t("action-back")) }}
 {% if let Some((command, revision)) = reminder %}
@@ -13,17 +14,13 @@
 {% if rows.is_empty() %}
 {{ fb::empty(tr.t("inbox-no-recipients"), "", "", "", "users") }}
 {% else %}
-<ul class="sched-rows">
+<div class="table-responsive-wrap"><table class="table table-responsive" data-record-layout="state" role="table">
+  <caption class="visually-hidden">{{ title }}</caption>
+  <thead role="rowgroup"><tr role="row"><th scope="col">{{ tr.t("records-person") }}</th><th scope="col">{{ tr.t("ui-col-status") }}</th><th scope="col">{{ tr.t("records-relationship") }}</th></tr></thead><tbody role="rowgroup">
   {% for row in rows %}
-  <li class="sched-row">
-    <div class="sched-row-main">
-      <span class="row-primary"><bdi>{{ row.name }}</bdi></span>
-      <span class="row-secondary">{{ row.role }}</span>
-    </div>
-    <span class="att-chip">{{ row.status }}</span>
-  </li>
+  <tr role="row"><td role="cell"><bdi>{{ row.name }}</bdi></td><td role="cell">{{ content::status("neutral", row.status, "mail") }}</td><td role="cell" data-label="{{ tr.t("records-relationship") }}">{{ row.role }}</td></tr>
   {% endfor %}
-</ul>
+</tbody></table></div>
 {% endif %}
 {% if let Some(href) = next %}<a class="btn" data-variant="quiet" href="{{ href }}">{{ tr.t("inbox-more") }}</a>{% endif %}
 {% endblock %}

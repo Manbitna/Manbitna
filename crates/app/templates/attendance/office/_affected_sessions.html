@@ -1,29 +1,25 @@
 {# Affected sessions list fragment (feature 004 US1 T053): returned standalone for HTMX confirm. #}
+{% import "components/content.html" as content %}
 <section class="stack" id="affected-sessions" data-testid="affected-sessions" aria-labelledby="affected-h">
   <h2 class="t-heading" id="affected-h">{{ tr.t("absence-affected-title") }}</h2>
   {% if affected.is_empty() %}
   <p class="t-small">{{ tr.t("absence-affected-empty") }}</p>
   {% else %}
-  <ul class="att-list">
+  <div class="table-responsive-wrap"><table class="table table-responsive" data-record-layout="state" role="table">
+    <caption class="visually-hidden">{{ tr.t("absence-affected-title") }}</caption>
+    <thead role="rowgroup"><tr role="row"><th scope="col">{{ tr.t("records-session") }}</th><th scope="col">{{ tr.t("records-decision") }}</th><th scope="col">{{ tr.t("records-substitute") }}</th><th scope="col">{{ tr.t("ui-col-actions") }}</th></tr></thead><tbody role="rowgroup">
     {% for s in affected %}
-    <li class="att-row" data-testid="affected-session-row" data-state="{{ s.state }}">
-      <div class="att-row-main">
-        <strong>{{ s.group_label }}</strong>
-        <div class="att-meta">
-          <span>{{ s.date_label }}</span>
-          <span dir="ltr"><bdi>{{ s.time_label }}</bdi></span>
-          {% if !s.room_label.is_empty() %}<span>{{ s.room_label }}</span>{% endif %}
-          {% if !s.substitute_label.is_empty() %}<span>{{ s.substitute_label }}</span>{% endif %}
-        </div>
-      </div>
-      <div class="att-row-actions">
-        <span class="att-chip {{ s.chip_class }}" data-testid="session-state-chip">{{ s.state_label }}</span>
+    <tr role="row" data-testid="affected-session-row" data-state="{{ s.state }}">
+      <td role="cell"><strong><bdi>{{ s.group_label }}</bdi></strong><span class="cell-sub"><bdi>{{ s.date_label }}</bdi> · <bdi dir="ltr">{{ s.time_label }}</bdi>{% if !s.room_label.is_empty() %} · <bdi>{{ s.room_label }}</bdi>{% endif %}</span></td>
+      <td role="cell"><span data-testid="session-state-chip">{{ content::status(s.chip_kind, s.state_label, s.chip_icon) }}</span></td>
+      <td role="cell" data-label="{{ tr.t("records-substitute") }}">{% if s.substitute_label.is_empty() %}{{ tr.t("ui-empty-cell") }}{% else %}<bdi>{{ s.substitute_label }}</bdi>{% endif %}</td>
+      <td role="cell">
         {% if !s.decide_href.is_empty() %}
         <a class="btn" data-variant="secondary" href="{{ s.decide_href }}">{{ tr.t("absence-action-decide") }}</a>
         {% endif %}
-      </div>
-    </li>
+      </td>
+    </tr>
     {% endfor %}
-  </ul>
+  </tbody></table></div>
   {% endif %}
 </section>
