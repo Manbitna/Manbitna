@@ -23,10 +23,10 @@ export function inDays(days: number): string {
 /** Creates a special timetable (the last covered day is asked for, as the form does); returns its editor path. */
 export async function createSpecial(page: Page, label: string, fromDays: number, lastDays: number): Promise<string> {
   await page.goto(TIMETABLES);
-  const details = page.locator('[data-testid=tt-create] details');
-  if ((await details.getAttribute('open')) === null) await details.locator('summary').click();
-  const form = details.locator('form');
+  await page.locator('.band-actions a[href="#prepare-sheet"]').click();
+  const form = page.locator('#prepare-sheet form');
   await form.locator('#create_kind').selectOption('special');
+  await form.locator('#create_clone_from_id').selectOption('');
   await form.locator('#create_label').fill(label);
   await form.locator('#create_effective_from').fill(inDays(fromDays));
   await form.locator('#create_effective_to').fill(inDays(lastDays));

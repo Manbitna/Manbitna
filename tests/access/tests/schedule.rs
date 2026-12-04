@@ -77,10 +77,7 @@ async fn site() -> Option<Site> {
         background: Arc::new(Inline),
     };
     let shared: TimetableQueue = Arc::new(MemoryTimetableQueue::default());
-    let app = router(Config::default())
-        .layer(axum::Extension(Db::new(TestSource(db.clone()))))
-        .layer(axum::Extension(services))
-        .layer(axum::Extension(shared));
+    let app = router(Config::default()).layer(axum::Extension(Db::new(TestSource(db.clone())))).layer(axum::Extension(services)).layer(axum::Extension(shared));
     Some(Site { app, db })
 }
 
@@ -108,17 +105,7 @@ impl Site {
 
     async fn form(&self, uri: &str, cookie: &str, fields: &[(&str, &str)]) -> Reply {
         let body: String = fields.iter().map(|(k, v)| format!("{}={}", app::forms::url_encode(k), app::forms::url_encode(v))).collect::<Vec<_>>().join("&");
-        self.send(
-            Request::builder()
-                .method(Method::POST)
-                .uri(uri)
-                .header("content-type", "application/x-www-form-urlencoded")
-                .header("sec-fetch-site", "same-origin")
-                .header("cookie", cookie)
-                .body(Body::from(body))
-                .unwrap(),
-        )
-        .await
+        self.send(Request::builder().method(Method::POST).uri(uri).header("content-type", "application/x-www-form-urlencoded").header("sec-fetch-site", "same-origin").header("cookie", cookie).body(Body::from(body)).unwrap()).await
     }
 
     async fn api(&self, method: Method, uri: &str, token: &str, body: Option<Value>) -> Reply {
@@ -205,10 +192,7 @@ async fn a_teacher_sees_only_the_sessions_they_teach_through_the_teacher_of_reco
     let expected: i64 = site
         .db
         .owner
-        .query_one(
-            "SELECT count(*) FROM sessions s JOIN app.session_teacher_of_record r ON r.session_id = s.id WHERE r.staff_id = $1 AND s.session_date >= $2 AND s.session_date < $3",
-            &[&staff::STAFF_SIDR_AMINA, &from, &to],
-        )
+        .query_one("SELECT count(*) FROM sessions s JOIN app.session_teacher_of_record r ON r.session_id = s.id WHERE r.staff_id = $1 AND s.session_date >= $2 AND s.session_date < $3", &[&staff::STAFF_SIDR_AMINA, &from, &to])
         .await
         .unwrap()
         .get(0);
@@ -218,11 +202,17 @@ async fn a_teacher_sees_only_the_sessions_they_teach_through_the_teacher_of_reco
     let cookie = site.cookie_for(m).await;
     let page = site.get(&format!("/s/sidr/teacher/schedule?week={from}"), &cookie).await;
     assert_eq!(page.status, StatusCode::OK);
+    assert!(page.body.contains("<table class=\"wg\""));
+    assert_eq!(page.body.matches("scope=\"col\" class=\"wg-head").count(), 7);
     assert!(page.body.contains("الأولى أ") && !page.body.contains("الثانية ب"), "her week shows her groups only");
+    let tampered = site.get(&format!("/s/sidr/teacher/schedule?week={from}&day=99"), &cookie).await;
+    assert_eq!(tampered.status, StatusCode::OK);
+    assert!(!tampered.body.contains("الثانية ب"));
     assert!(site.get("/s/sidr/director/schedule", &cookie).await.status.is_client_error(), "the week page belongs to a teacher or a student");
     for path in [format!("/sessions?from={from}&to={to}"), "/today".to_string()] {
         assert_eq!(site.api(Method::GET, &api(m, &path), &token, None).await.status, StatusCode::FORBIDDEN, "{path}: the office's reads are not a teacher's");
     }
+
     // A colleague's session is not hers to read one by one either.
     let colleague = session_id(&site.db, keys["second_sun"], from).await;
     assert_eq!(site.api(Method::GET, &api(m, &format!("/sessions/{colleague}")), &token, None).await.status, StatusCode::FORBIDDEN);
@@ -236,6 +226,39 @@ async fn a_teacher_sees_only_the_sessions_they_teach_through_the_teacher_of_reco
 
 // ---------------------------------------------------------------------------------------------
 // Families
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn week_calendar_limits_programme_exceptions_to_the_viewers_relationships() {
+    use db::timetable::reads::{CalendarViewer, week_calendar};
+    let Some(site) = site().await else { return };
+    let (_, _, from, _) = published_sidr_week(&site.db, 0).await;
+    let to = from + Duration::days(7);
+    let programme: Uuid = site.db.owner.query_one("SELECT programme_id FROM groups WHERE id = $1", &[&gid::SIDR_ARABIC_BEGINNERS]).await.unwrap().get(0);
+    let exception = new_id();
+    site.db
+        .owner
+        .execute(
+            "INSERT INTO calendar_exceptions (id, school_id, kind, label, starts_on, ends_on, programme_id, status, created_by) \
+         VALUES ($6, $1, 'closure', 'برنامج لا تدرّسه أمينة', $2, $3, $4, 'draft', $5)",
+            &[&ids::SIDR, &from, &to, &programme, &ids::MEMBERSHIP_SIDR_DIRECTOR, &exception],
+        )
+        .await
+        .unwrap();
+    let director = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let published = site.api(Method::POST, &api(ids::MEMBERSHIP_SIDR_DIRECTOR, "/changes/publish"), &director, Some(json!({ "calendar_exception_ids": [exception] }))).await;
+    assert_eq!(published.status, StatusCode::OK, "{}", published.body);
+    let mut app = site.db.app().await;
+    let req = site.db.act_as(&mut app, ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let calendar = week_calendar(&req, CalendarViewer::Teacher, from, to, None).await.unwrap();
+    assert_eq!(calendar.len(), 7);
+    assert!(calendar.iter().all(|d| { d.exceptions.iter().all(|e| e.name != "برنامج لا تدرّسه أمينة") }));
+    assert!(calendar.iter().any(|d| d.rest));
+    assert!(week_calendar(&req, CalendarViewer::Office, from, to, None).await.unwrap().is_empty());
+    drop(req);
+    let req = site.db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let calendar = week_calendar(&req, CalendarViewer::Office, from, to, None).await.unwrap();
+    assert!(calendar.iter().any(|d| { d.exceptions.iter().any(|e| e.name == "برنامج لا تدرّسه أمينة") }));
+}
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn families_see_published_sessions_with_their_marks_and_a_holiday_as_a_banner_never_as_a_row() {
@@ -262,9 +285,7 @@ async fn families_see_published_sessions_with_their_marks_and_a_holiday_as_a_ban
 
     // A draft is invisible: the family reads published sessions only.
     let sid = session_id(&site.db, keys["second_sun"], day).await;
-    let drafted = site
-        .api(Method::POST, &api(ids::MEMBERSHIP_SIDR_DIRECTOR, "/session-changes"), &director, Some(json!({ "kind": "room", "session_id": sid, "room_id": cal::SIDR_ROOM_3, "reason": "الغرفة ٢ في الصيانة" })))
-        .await;
+    let drafted = site.api(Method::POST, &api(ids::MEMBERSHIP_SIDR_DIRECTOR, "/session-changes"), &director, Some(json!({ "kind": "room", "session_id": sid, "room_id": cal::SIDR_ROOM_3, "reason": "الغرفة ٢ في الصيانة" }))).await;
     assert_eq!(drafted.status, StatusCode::CREATED, "{}", drafted.body);
     let draft_id = drafted.json()["id"].as_str().unwrap().to_string();
     let still = site.api(Method::GET, &api(guardian, &sessions_path(salma)), &g_token, None).await.json();
@@ -282,10 +303,14 @@ async fn families_see_published_sessions_with_their_marks_and_a_holiday_as_a_ban
     // The student's own page and the guardian's child page carry the word and the usual value.
     let cookie_s = site.cookie_for(student).await;
     let page = site.get(&format!("/s/sidr/student/schedule?week={day}"), &cookie_s).await;
+    assert!(page.body.contains("<table class=\"wg\""));
+    assert_eq!(page.body.matches("scope=\"col\" class=\"wg-head").count(), 7);
     assert_eq!(page.status, StatusCode::OK, "{}", page.body);
     assert!(page.body.contains("معدّلة") && page.body.contains("غرفة ٣") && page.body.contains("غرفة ٢"), "the word and both rooms");
     let cookie_g = site.cookie_for(guardian).await;
     let child = site.get(&format!("/s/sidr/guardian/child/{salma}/schedule?week={day}"), &cookie_g).await;
+    assert!(child.body.contains("<table class=\"wg\""));
+    assert_eq!(child.body.matches("scope=\"col\" class=\"wg-head").count(), 7);
     assert_eq!(child.status, StatusCode::OK);
     assert!(child.body.contains("معدّلة"));
 
@@ -311,9 +336,7 @@ async fn families_see_published_sessions_with_their_marks_and_a_holiday_as_a_ban
         .await;
     assert_eq!(exception.status, StatusCode::CREATED, "{}", exception.body);
     let exception_id = exception.json()["id"].as_str().unwrap().to_string();
-    let published = site
-        .api(Method::POST, &api(ids::MEMBERSHIP_SIDR_DIRECTOR, "/changes/publish"), &director, Some(json!({ "calendar_exception_ids": [exception_id] })))
-        .await;
+    let published = site.api(Method::POST, &api(ids::MEMBERSHIP_SIDR_DIRECTOR, "/changes/publish"), &director, Some(json!({ "calendar_exception_ids": [exception_id] }))).await;
     assert_eq!(published.status, StatusCode::OK, "{}", published.body);
     let family = site.api(Method::GET, &api(guardian, &sessions_path(salma)), &g_token, None).await.json();
     assert!(family.as_array().unwrap().iter().all(|s| s["session_date"] != holiday_day.to_string()), "no holiday-cancelled row for a family");
@@ -349,14 +372,7 @@ async fn an_unrelated_child_a_sibling_or_an_ended_link_answers_403_and_the_links
         assert!(!w.body.contains("ليلى") && !w.body.contains("أمين بن علي"), "the 403 page names no child");
     }
     // The link is checked on every request: end it, and the very next read is refused.
-    site.db
-        .owner
-        .execute(
-            "UPDATE guardian_links SET ends_on = current_date, ended_reason = 'اختبار' WHERE guardian_id = $1 AND student_id = $2",
-            &[&seed::students::ids::GUARDIAN_AMINA, &people::STUDENT_SALMA],
-        )
-        .await
-        .unwrap();
+    site.db.owner.execute("UPDATE guardian_links SET ends_on = current_date, ended_reason = 'اختبار' WHERE guardian_id = $1 AND student_id = $2", &[&seed::students::ids::GUARDIAN_AMINA, &people::STUDENT_SALMA]).await.unwrap();
     assert_eq!(site.api(Method::GET, &api(guardian, &path(people::STUDENT_SALMA)), &token, None).await.status, StatusCode::FORBIDDEN, "the ended link reaches nothing");
     assert_eq!(site.get(&format!("/s/sidr/guardian/child/{}/schedule", people::STUDENT_SALMA), &cookie).await.status, StatusCode::FORBIDDEN);
 
@@ -369,13 +385,13 @@ async fn an_unrelated_child_a_sibling_or_an_ended_link_answers_403_and_the_links
     // Amina as a teacher: her groups; a group she does not teach, and one whose assignment ended, are 403.
     let teacher = ids::MEMBERSHIP_SIDR_AMINA_TEACHER;
     let t_cookie = site.cookie_for(teacher).await;
-    assert_eq!(site.get(&format!("/s/sidr/teacher/groups/{}", gid::SIDR_FIRST_A), &t_cookie).await.status, StatusCode::OK);
+    let group = site.get(&format!("/s/sidr/teacher/groups/{}", gid::SIDR_FIRST_A), &t_cookie).await;
+    assert_eq!(group.status, StatusCode::OK);
+    assert!(group.body.contains("<table class=\"wg\""));
+    assert_eq!(group.body.matches("scope=\"col\" class=\"wg-head").count(), 7);
+    assert!(!group.body.contains("الثانية ب"), "the group page never substitutes an unrestricted office schedule read");
     assert_eq!(site.get(&format!("/s/sidr/teacher/groups/{}", gid::SIDR_SECOND_B), &t_cookie).await.status, StatusCode::FORBIDDEN, "another group's roster");
-    site.db
-        .owner
-        .execute("UPDATE teaching_assignments SET ends_on = current_date, ended_reason = 'اختبار' WHERE group_id = $1 AND staff_id = $2", &[&gid::SIDR_THIRD_A, &staff::STAFF_SIDR_AMINA])
-        .await
-        .unwrap();
+    site.db.owner.execute("UPDATE teaching_assignments SET ends_on = current_date, ended_reason = 'اختبار' WHERE group_id = $1 AND staff_id = $2", &[&gid::SIDR_THIRD_A, &staff::STAFF_SIDR_AMINA]).await.unwrap();
     assert_eq!(site.get(&format!("/s/sidr/teacher/groups/{}", gid::SIDR_THIRD_A), &t_cookie).await.status, StatusCode::FORBIDDEN, "an ended assignment reaches no roster");
     // As a teacher she cannot read a child's schedule through her guardian role, and as a guardian not a group's.
     assert_eq!(site.api(Method::GET, &api(teacher, &path(people::STUDENT_SALMA)), &site.token_for(teacher).await, None).await.status, StatusCode::FORBIDDEN, "never mixed");
@@ -448,9 +464,7 @@ async fn a_teacher_a_student_and_a_guardian_cannot_read_or_create_a_draft_change
     let director = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let sid = session_id(&site.db, keys["first_sun"], from).await;
     // A draft change and a draft exception of Sidr's (the fixtures hold the exception), and a publication.
-    let drafted = site
-        .api(Method::POST, &api(ids::MEMBERSHIP_SIDR_DIRECTOR, "/session-changes"), &director, Some(json!({ "kind": "cancel", "session_id": sid, "reason": "سبب سري للمسودة" })))
-        .await;
+    let drafted = site.api(Method::POST, &api(ids::MEMBERSHIP_SIDR_DIRECTOR, "/session-changes"), &director, Some(json!({ "kind": "cancel", "session_id": sid, "reason": "سبب سري للمسودة" }))).await;
     assert_eq!(drafted.status, StatusCode::CREATED);
     let change = drafted.json()["id"].as_str().unwrap().to_string();
     let student = site.salma().await;
@@ -461,11 +475,7 @@ async fn a_teacher_a_student_and_a_guardian_cannot_read_or_create_a_draft_change
         (r.get(0), r.get(1))
     };
 
-    for (who, membership, role) in [
-        ("teacher", ids::MEMBERSHIP_SIDR_AMINA_TEACHER, "teacher"),
-        ("guardian", ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN, "guardian"),
-        ("student", student, "student"),
-    ] {
+    for (who, membership, role) in [("teacher", ids::MEMBERSHIP_SIDR_AMINA_TEACHER, "teacher"), ("guardian", ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN, "guardian"), ("student", student, "student")] {
         let cookie = site.cookie_for(membership).await;
         for path in [
             format!("/s/sidr/{role}/office/changes"),
@@ -503,9 +513,7 @@ async fn a_teacher_a_student_and_a_guardian_cannot_read_or_create_a_draft_change
             (Method::GET, api(m, &format!("/publications/{publication}"))),
             (Method::GET, api(m, "/calendar-exceptions?status=draft")),
         ] {
-            let r = site
-                .api(method.clone(), &path, &token, Some(json!({ "kind": "cancel", "session_id": sid, "reason": "محاولة", "session_change_ids": [change] })))
-                .await;
+            let r = site.api(method.clone(), &path, &token, Some(json!({ "kind": "cancel", "session_id": sid, "reason": "محاولة", "session_change_ids": [change] }))).await;
             assert_eq!(r.status, StatusCode::FORBIDDEN, "{who} {method} {path}: {}", r.body);
             assert!(!r.body.contains("سبب سري للمسودة"));
         }

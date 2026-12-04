@@ -50,6 +50,12 @@ async fn every_003_table_holds_rows_of_both_schools_and_each_actor_sees_only_its
         let seen: i64 = request.tx.query_one("SELECT count(*) FROM app.session_teacher_of_record", &[]).await.unwrap().get(0);
         let own: i64 = db.owner.query_one("SELECT count(*) FROM sessions WHERE school_id = $1", &[&school]).await.unwrap().get(0);
         assert_eq!(seen, own, "{who}: the teacher-of-record view shows exactly its own school's sessions");
+        if matches!(request.actor.role, domain::Role::Director | domain::Role::Administrator) {
+            let from = request.actor.school.today;
+            let calendar = db::timetable::reads::week_calendar(&request, db::timetable::reads::CalendarViewer::Office,
+                from, from + chrono::Duration::days(7), None).await.unwrap();
+            assert_eq!(calendar.len(), 7, "{who}: seven tenant-local calendar days");
+        }
     }
 }
 
