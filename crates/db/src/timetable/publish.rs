@@ -328,6 +328,7 @@ pub async fn withdraw(req: &Request<'_>, id: Uuid, publication_id: Uuid, today: 
     let after = versions::get(&req.tx, id).await?.ok_or(Refusal::NotFound)?;
     let plan = Plan {
         timetable: timetable.clone(),
+        slots: Vec::new(),
         replaces: predecessor,
         affected_from: from,
         affected_to: to,

@@ -51,7 +51,7 @@ test('V18 V20 the teacher, the guardian and the director each see their own time
     const teacher = await browser.newContext({ ...info.project.use, baseURL, storageState: undefined });
     await teacher.addCookies(await sessionCookies(browser, baseURL!, AMINA_EMAIL));
     const t = await teacher.newPage();
-    await t.goto(`/s/sidr/teacher/schedule?week=${monday}`);
+    await t.goto(`/s/sidr/teacher/schedule?week=${monday}&day=1`);
     await expectRtl(t);
     const mine = t.locator('[data-testid=session-row]', { hasText: 'الأولى أ' }).filter({ hasText: 'معدّلة' });
     await expect(mine).toHaveCount(1);
@@ -73,7 +73,7 @@ test('V18 V20 the teacher, the guardian and the director each see their own time
     await g.goto(`/s/sidr/guardian/child/${SALMA}`);
     await g.getByRole('link', { name: 'جدول الأسبوع' }).click();
     await expect(g).toHaveURL(new RegExp(`/guardian/child/${SALMA}/schedule`));
-    await g.goto(`/s/sidr/guardian/child/${SALMA}/schedule?week=${sunday}`);
+    await g.goto(`/s/sidr/guardian/child/${SALMA}/schedule?week=${sunday}&day=7`);
     await expectRtl(g);
     await expect(g.locator('h1')).toContainText('جدول الحصص');
     const child = g.locator('[data-testid=session-row]', { hasText: 'الثانية ب' }).filter({ hasText: 'معدّلة' });

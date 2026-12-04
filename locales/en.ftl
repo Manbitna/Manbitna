@@ -1740,6 +1740,59 @@ schedule-teacher-empty = You have no session this week.
 schedule-family-title = Class timetable
 schedule-family-empty = No sessions this week.
 schedule-error-window = The period must be between one and 31 days.
+## 013 week tables and timetables page
+
+wg-current-week = Current week
+wg-choose-day = Choose a day
+wg-time-axis = Time
+wg-today = Today
+wg-rest-day = Weekly rest day
+wg-day-empty = No sessions
+wg-partial-closure = { $name } ({ $programme } programme)
+wg-cancelled = Cancelled
+wg-room-changed = Room changed
+wg-time-changed = Time changed
+wg-cover = Cover
+wg-substitute = Teacher changed
+wg-session-details = Session details
+wg-overflow =
+    { $count ->
+        [one] One session, show details
+       *[other] { $count } sessions, show details
+    }
+tt-in-force = Timetable in force now
+tt-no-current = No timetable is in force now.
+tt-preparing = In preparation
+tt-no-draft = No draft in preparation.
+tt-periods = Special periods and upcoming dates
+tt-no-periods = No special periods or upcoming timetables.
+tt-past = Past timetables
+tt-history-log = Publication log
+tt-prepare = Prepare a new timetable
+tt-full = View the full timetable
+tt-preview = Preview before publishing
+tt-source-current = Copy of the timetable in force: { $name }
+tt-source-copy = Copy of: { $name }
+tt-source-unknown = Copy of a previous timetable
+tt-source-blank = Blank timetable
+tt-no-source = No timetable is in force. Start with a blank draft.
+tt-regular-draft = A regular draft already exists. Continue it or prepare a special period.
+tt-continue-draft = Continue the draft
+tt-scheduled = Scheduled
+tt-stats = { $sessions } · { $groups }
+tt-weekly-count =
+    { $count ->
+        [one] One weekly session
+       *[other] { $count } weekly sessions
+    }
+tt-group-count =
+    { $count ->
+        [one] One group
+       *[other] { $count } groups
+    }
+tt-since = In force since { $date }
+tt-reference-week = Preview of this week’s days, not dated sessions.
+
 ## Demo school (feature 010): the entrance, the demo bar and the demo's refusals
 
 demo-title = Demo school

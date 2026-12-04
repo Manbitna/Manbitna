@@ -1,12 +1,6 @@
 {% extends "layouts/app.html" %}
-{# The timetable editor (feature 003 US4 T085; web-routes.md "The editor, in detail"; FR-011, FR-012): the facts of
-   the version, the blocking items and warnings of its check (#33; every warning is an icon and a word), the week
-   grid and the day-by-day list. Without JavaScript and on a phone the day tabs (#18) and the list of the chosen
-   day are the editor, and the slot form is a sheet (#36) opened through its anchor; on a wide screen with
-   JavaScript the island (`static/js/timetable-grid.js`, loaded on this page only) makes the grid draggable and
-   hides the list. A clash is shown on the form naming what is booked; a teacher with no assignment offers
-   "assign this teacher and continue". A version that is not a draft is shown read-only, and a published one that
-   has not started can be withdrawn with a reason (#35). Drafts are the office's. #}
+{# 013 FR-001–FR-008: the same semantic seven-day table with or without the optional editing island.
+   Slot forms and removal keep their guarded POST paths and revision checks. #}
 {% import "components/inputs.html" as inputs %}
 {% import "components/date.html" as dates %}
 {% import "components/actions.html" as actions %}
@@ -14,7 +8,7 @@
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
 {% import "components/week_grid.html" as wg %}
-{% block page_head %}<script src="/js/toast.js" defer></script><script src="/js/timetable-grid.js" defer></script>{% endblock %}
+{% block page_head %}<script nonce="{{ layout.nonce }}" src="/js/toast.js" defer></script><script nonce="{{ layout.nonce }}" src="/js/timetable-grid.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
@@ -62,20 +56,18 @@
 {{ fb::toast_region() }}
 {{ wg::week_grid(grid) }}
 
-<section class="tt-days stack" aria-labelledby="tt-days-h" data-testid="tt-days">
-  <h2 class="t-heading visually-hidden" id="tt-days-h">{{ tr.t("timetable-days-title") }}</h2>
-  {{ nav::tabs(tr.t("timetable-days-title"), tabs, "day-panel") }}
-  <div id="day-panel">{% include "office/timetable_day.html" %}</div>
-</section>
-
 {% if let Some(s) = sheet %}
 <dialog class="sheet" id="slot-sheet" aria-labelledby="slot-sheet-title"{% if s.open %} open{% endif %} data-testid="slot-sheet">
   <div class="sheet-handle" aria-hidden="true"></div>
   <div class="sheet-head">
     <h2 class="sheet-title t-heading" id="slot-sheet-title">{{ s.title }}</h2>
-    <form method="dialog"><button class="sheet-close" aria-label="{{ tr.t("action-close") }}" formnovalidate><svg class="icon icon-lg" aria-hidden="true"><use href="#i-x"/></svg></button></form>
+    {% if s.readonly %}<a class="sheet-close" href="{{ s.close_href }}" aria-label="{{ tr.t("action-close") }}">{% call actions::sym("x", "lg") %}{% endcall %}</a>
+    {% else %}<form method="dialog"><button class="sheet-close" aria-label="{{ tr.t("action-close") }}" formnovalidate><svg class="icon icon-lg" aria-hidden="true"><use href="#i-x"/></svg></button></form>{% endif %}
   </div>
   <div class="sheet-body">
+    {% if s.readonly %}
+    {{ content::details(&s.facts) }}
+    {% else %}
     <form method="post" action="{{ s.form.action }}" class="stack form-body tt-form" novalidate>
       {% if !s.clashes.is_empty() %}
       <div data-testid="slot-clashes">
@@ -95,6 +87,13 @@
         {% if s.offer_assign && !s.editing %}{% call actions::button(tr.t("timetable-assign-continue"), "secondary", "submit", "", "default", false, false, false, s.form.name("assign_first"), "1") %}{% endcall %}{% endif %}
       </div>
     </form>
+    {% if s.editing %}
+    <form method="post" action="{{ s.remove_action }}">
+      <input type="hidden" name="revision" value="{{ s.revision }}">
+      {% call actions::button(tr.t("timetable-slot-remove"), "secondary", "submit") %}{% endcall %}
+    </form>
+    {% endif %}
+    {% endif %}
   </div>
 </dialog>
 {% endif %}

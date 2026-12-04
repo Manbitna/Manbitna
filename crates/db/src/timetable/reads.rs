@@ -20,6 +20,90 @@ use uuid::Uuid;
 use super::name_of;
 use crate::Result;
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CalendarShade {
+    pub kind: String,
+    pub name: String,
+    pub programme: Option<String>,
+    pub programme_id: Option<Uuid>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct CalendarDay {
+    pub date: NaiveDate,
+    pub rest: bool,
+    pub teaching: bool,
+    pub exceptions: Vec<CalendarShade>,
+}
+
+#[derive(Clone, Copy)]
+pub enum CalendarViewer {
+    Office,
+    Teacher,
+    Family { reach: Reach, student: Uuid },
+}
+
+/// One bounded read of the calendar visible through this request's relationships. A programme-specific
+/// exception never escapes its audience, including weeks without materialised sessions.
+pub async fn week_calendar(req: &crate::context::Request<'_>, viewer: CalendarViewer, from: NaiveDate, to: NaiveDate, group: Option<Uuid>) -> Result<Vec<CalendarDay>> {
+    let (role, student) = match viewer {
+        CalendarViewer::Office if matches!(req.actor.role, domain::Role::Director | domain::Role::Administrator) => ("office", None),
+        CalendarViewer::Teacher if req.actor.role == domain::Role::Teacher => ("teacher", None),
+        CalendarViewer::Family { reach: Reach::Guardian, student } if req.actor.role == domain::Role::Guardian => ("guardian", Some(student)),
+        CalendarViewer::Family { reach: Reach::Student, student } if req.actor.role == domain::Role::Student => ("student", Some(student)),
+        _ => return Ok(Vec::new()),
+    };
+    let rows = req
+        .tx
+        .query_typed(
+            "WITH dates AS (SELECT d::date AS day FROM generate_series($1::date, $2::date - 1, interval '1 day') d), \
+         visible AS (SELECT d.day, p.id, p.name, p.teaching_days FROM dates d CROSS JOIN programmes p \
+           WHERE p.school_id = (SELECT app.current_school_id()) AND ( \
+             $3::text = 'office' OR EXISTS ( \
+               SELECT FROM groups g WHERE g.school_id = p.school_id AND g.programme_id = p.id \
+                 AND ($7::uuid IS NULL OR g.id = $7) AND ( \
+                   ($3 = 'teacher' AND (EXISTS (SELECT FROM teaching_assignments a JOIN staff st ON st.school_id = a.school_id AND st.id = a.staff_id \
+                      WHERE a.school_id = g.school_id AND a.group_id = g.id AND st.person_id = $4 \
+                        AND a.starts_on <= d.day AND (a.ends_on IS NULL OR d.day < a.ends_on)) \
+                     OR EXISTS (SELECT FROM sessions s JOIN app.session_teacher_of_record sor ON sor.school_id = s.school_id AND sor.session_id = s.id \
+                       JOIN staff st ON st.school_id = sor.school_id AND st.id = sor.staff_id \
+                       WHERE s.school_id = g.school_id AND s.group_id = g.id AND s.session_date = d.day AND s.status <> 'withdrawn' AND st.person_id = $4))) \
+                   OR ($3 IN ('guardian', 'student') AND EXISTS (SELECT FROM group_enrolments e \
+                       WHERE e.school_id = g.school_id AND e.group_id = g.id AND e.student_id = $5 AND e.starts_on <= d.day AND (e.ends_on IS NULL OR d.day < e.ends_on)) \
+                     AND (($3 = 'student' AND EXISTS (SELECT FROM students st WHERE st.school_id = g.school_id AND st.id = $5 AND st.person_id = $4)) \
+                       OR ($3 = 'guardian' AND EXISTS (SELECT FROM guardian_links l JOIN guardians gd ON gd.school_id = l.school_id AND gd.id = l.guardian_id \
+                         WHERE l.school_id = g.school_id AND l.student_id = $5 AND gd.person_id = $4 AND l.starts_on <= $6 AND (l.ends_on IS NULL OR $6 < l.ends_on))))) \
+                 )))) \
+         SELECT d.day, EXTRACT(isodow FROM d.day)::smallint = ANY(sc.weekend_days), \
+                COALESCE(EXTRACT(isodow FROM d.day)::smallint = ANY(v.teaching_days), \
+                  NOT (EXTRACT(isodow FROM d.day)::smallint = ANY(sc.weekend_days))) AND v.id IS NOT NULL, \
+                ce.kind::text, ce.label, CASE WHEN ce.programme_id IS NOT NULL THEN v.name END, ce.programme_id \
+           FROM dates d JOIN schools sc ON sc.id = (SELECT app.current_school_id()) \
+           LEFT JOIN visible v ON v.day = d.day LEFT JOIN calendar_exceptions ce ON ce.school_id = sc.id \
+             AND ce.status = 'published' AND ce.starts_on <= d.day AND d.day < ce.ends_on \
+             AND v.id IS NOT NULL AND (ce.programme_id IS NULL OR ce.programme_id = v.id) \
+           ORDER BY d.day, v.id, ce.id",
+            &[(&from, Type::DATE), (&to, Type::DATE), (&role, Type::TEXT), (&req.actor.person_id, Type::UUID), (&student, Type::UUID), (&req.actor.school.today, Type::DATE), (&group, Type::UUID)],
+        )
+        .await?;
+    let mut days: Vec<CalendarDay> = Vec::new();
+    for r in rows {
+        let date = r.try_get(0)?;
+        if days.last().is_none_or(|d| d.date != date) {
+            days.push(CalendarDay { date, rest: r.try_get(1)?, ..CalendarDay::default() });
+        }
+        let day = days.last_mut().expect("day inserted");
+        day.teaching |= r.try_get::<_, bool>(2)?;
+        if let Some(kind) = r.try_get::<_, Option<String>>(3)? {
+            let shade = CalendarShade { kind, name: r.try_get(4)?, programme: r.try_get(5)?, programme_id: r.try_get(6)? };
+            if !day.exceptions.contains(&shade) {
+                day.exceptions.push(shade);
+            }
+        }
+    }
+    Ok(days)
+}
+
 /// A session as the schedule pages and the API show it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SessionView {
@@ -184,14 +268,7 @@ pub async fn office_sessions(tx: &impl GenericClient, from: NaiveDate, to: Naive
                     AND ($5::uuid IS NULL OR s.room_id = $5) AND ($6::text IS NULL OR s.status::text = $6) \
                   {ORDER} LIMIT 500"
             ),
-            &[
-                (&from, Type::DATE),
-                (&to, Type::DATE),
-                (&filter.group_id, Type::UUID),
-                (&filter.teacher_id, Type::UUID),
-                (&filter.room_id, Type::UUID),
-                (&filter.status, Type::TEXT),
-            ],
+            &[(&from, Type::DATE), (&to, Type::DATE), (&filter.group_id, Type::UUID), (&filter.teacher_id, Type::UUID), (&filter.room_id, Type::UUID), (&filter.status, Type::TEXT)],
         )
         .await?;
     rows.iter().map(view_of).collect()
@@ -199,12 +276,7 @@ pub async fn office_sessions(tx: &impl GenericClient, from: NaiveDate, to: Naive
 
 /// One session, for the office (any), as the API shows it.
 pub async fn office_session(tx: &impl GenericClient, id: Uuid) -> Result<Option<SessionView>> {
-    let rows = tx
-        .query_typed(
-            &format!("SELECT {COLUMNS} FROM {FROM} WHERE s.school_id = (SELECT app.current_school_id()) AND s.id = $1 AND s.status <> 'withdrawn'"),
-            &[(&id, Type::UUID)],
-        )
-        .await?;
+    let rows = tx.query_typed(&format!("SELECT {COLUMNS} FROM {FROM} WHERE s.school_id = (SELECT app.current_school_id()) AND s.id = $1 AND s.status <> 'withdrawn'"), &[(&id, Type::UUID)]).await?;
     rows.first().map(view_of).transpose()
 }
 
@@ -262,15 +334,7 @@ pub struct FamilyWeek {
 /// folded into the query and re-checked on every read. A guardian needs a link to the child that covers
 /// `today`; a student needs the record to be their own. Neither staff nor another family reaches it
 /// through this function (the office reads the sessions of a group, not a child's schedule).
-pub async fn family_week(
-    tx: &impl GenericClient,
-    person_id: Uuid,
-    reach: Reach,
-    student_id: Uuid,
-    today: NaiveDate,
-    from: NaiveDate,
-    to: NaiveDate,
-) -> Result<Option<FamilyWeek>> {
+pub async fn family_week(tx: &impl GenericClient, person_id: Uuid, reach: Reach, student_id: Uuid, today: NaiveDate, from: NaiveDate, to: NaiveDate) -> Result<Option<FamilyWeek>> {
     let rows = tx
         .query_typed(
             &format!(
@@ -294,17 +358,12 @@ pub async fn family_week(
                                        AND e.starts_on <= s.session_date AND (e.ends_on IS NULL OR s.session_date < e.ends_on)) \
                       {ORDER}) v ON r.ok"
             ),
-            &[
-                (&student_id, Type::UUID),
-                (&person_id, Type::UUID),
-                (&reach.as_str(), Type::TEXT),
-                (&today, Type::DATE),
-                (&from, Type::DATE),
-                (&to, Type::DATE),
-            ],
+            &[(&student_id, Type::UUID), (&person_id, Type::UUID), (&reach.as_str(), Type::TEXT), (&today, Type::DATE), (&from, Type::DATE), (&to, Type::DATE)],
         )
         .await?;
-    let Some(first) = rows.first() else { return Ok(None) };
+    let Some(first) = rows.first() else {
+        return Ok(None);
+    };
     if !first.try_get::<_, bool>(0)? {
         return Ok(None);
     }

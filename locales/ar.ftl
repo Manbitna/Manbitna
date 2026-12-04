@@ -1780,6 +1780,71 @@ schedule-teacher-empty = لا حصص لك هذا الأسبوع.
 schedule-family-title = جدول الحصص
 schedule-family-empty = لا حصص هذا الأسبوع.
 schedule-error-window = يجب أن تكون الفترة بين يوم و31 يومًا.
+## 013 week tables and timetables page
+
+wg-current-week = الأسبوع الحالي
+wg-choose-day = اختر يومًا
+wg-time-axis = الوقت
+wg-today = اليوم
+wg-rest-day = عطلة أسبوعية
+wg-day-empty = لا حصص
+wg-partial-closure = { $name } (برنامج { $programme })
+wg-cancelled = ملغاة
+wg-room-changed = الغرفة معدّلة
+wg-time-changed = الوقت معدّل
+wg-cover = تعويض
+wg-substitute = المعلّم معدّل
+wg-session-details = تفاصيل الحصة
+wg-overflow =
+    { $count ->
+        [zero] لا حصص
+        [one] حصة واحدة، عرض التفاصيل
+        [two] حصتان، عرض التفاصيل
+        [few] { $count } حصص، عرض التفاصيل
+        [many] { $count } حصة، عرض التفاصيل
+       *[other] { $count } حصة، عرض التفاصيل
+    }
+tt-in-force = الجدول المعمول به الآن
+tt-no-current = لا يوجد جدول معمول به الآن.
+tt-preparing = قيد الإعداد
+tt-no-draft = لا توجد مسودة قيد الإعداد.
+tt-periods = الفترات الخاصة والمواعيد القادمة
+tt-no-periods = لا توجد فترات خاصة أو جداول قادمة.
+tt-past = الجداول السابقة
+tt-history-log = سجل النشر
+tt-prepare = إعداد جدول جديد
+tt-full = عرض الجدول الكامل
+tt-preview = معاينة قبل النشر
+tt-source-current = نسخة من الجدول المعمول به: { $name }
+tt-source-copy = نسخة من: { $name }
+tt-source-unknown = نسخة من جدول سابق
+tt-source-blank = جدول فارغ
+tt-no-source = لا يوجد جدول معمول به، ابدأ بجدول فارغ.
+tt-regular-draft = توجد مسودة عادية، أكملها أو أعدّ جدولًا لفترة خاصة.
+tt-continue-draft = متابعة المسودة
+tt-scheduled = مجدول
+tt-stats = { $sessions } · { $groups }
+tt-weekly-count =
+    { $count ->
+        [zero] لا حصص أسبوعية
+        [one] حصة أسبوعية واحدة
+        [two] حصتان أسبوعيتان
+        [few] { $count } حصص أسبوعية
+        [many] { $count } حصة أسبوعية
+       *[other] { $count } حصة أسبوعية
+    }
+tt-group-count =
+    { $count ->
+        [zero] لا مجموعات
+        [one] مجموعة واحدة
+        [two] مجموعتان
+        [few] { $count } مجموعات
+        [many] { $count } مجموعة
+       *[other] { $count } مجموعة
+    }
+tt-since = معمول به منذ { $date }
+tt-reference-week = معاينة أيام هذا الأسبوع، وليست حصصًا مؤرخة.
+
 ## Demo school (feature 010): the entrance, the demo bar and the demo's refusals
 
 demo-title = مدرسة تجريبية

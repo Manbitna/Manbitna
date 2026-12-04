@@ -69,6 +69,7 @@ pub struct Plan {
     /// Exclusive.
     pub affected_to: NaiveDate,
     pub changes: Vec<SlotChangeRow>,
+    pub slots: Vec<SlotRow>,
     pub teachers: Vec<Named>,
     pub groups: Vec<Named>,
     pub students: i64,
@@ -257,6 +258,7 @@ pub(crate) async fn plan(req: &Request<'_>, id: Uuid, publication_id: Uuid, toda
         affected_from: from,
         affected_to: to,
         changes,
+        slots: slot_rows,
         teachers,
         groups,
         students,

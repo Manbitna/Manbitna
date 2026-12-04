@@ -275,14 +275,82 @@ pub struct GridSlot {
     pub flagged: bool,
     pub marks: Vec<String>,
     pub selected: bool,
+    pub session_marks: Vec<SessionMark>,
+    pub notes: Vec<String>,
+    pub cancelled: bool,
 }
 
-/// One column of the week grid, a teaching day.
+impl GridSlot {
+    pub fn range_start(&self) -> &str {
+        self.time.split_once('–').map_or(self.time.as_str(), |(start, _)| start)
+    }
+    pub fn range_end(&self) -> &str {
+        self.time.split_once('–').map_or("", |(_, end)| end)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SessionMark {
+    Cancelled,
+    RoomChanged,
+    TimeChanged,
+    Cover,
+    Substitute,
+}
+
+impl SessionMark {
+    pub fn key(&self) -> &'static str {
+        match self {
+            Self::Cancelled => "wg-cancelled",
+            Self::RoomChanged => "wg-room-changed",
+            Self::TimeChanged => "wg-time-changed",
+            Self::Cover => "wg-cover",
+            Self::Substitute => "wg-substitute",
+        }
+    }
+    pub fn icon(&self) -> &'static str {
+        match self {
+            Self::Cancelled => "x",
+            Self::RoomChanged => "edit",
+            Self::TimeChanged => "clock",
+            Self::Cover | Self::Substitute => "users",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DayShade {
+    RestDay,
+    Holiday { name: String },
+    Closure { name: String, programmes: Vec<String> },
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct GridOverflow {
+    pub classes: String,
+    pub slots: Vec<GridSlot>,
+}
+
+impl GridOverflow {
+    pub fn label(&self, tr: &i18n::Translator) -> String {
+        tr.t_args("wg-overflow", &i18n::Args::new().num("count", self.slots.len() as i64))
+    }
+}
+
+/// A display day, including days on which no teaching takes place.
 #[derive(Clone, Debug, Default)]
 pub struct GridDay {
     pub weekday: i16,
     pub name: String,
     pub slots: Vec<GridSlot>,
+    pub date: String,
+    pub date_iso: String,
+    pub date_day: String,
+    pub is_today: bool,
+    pub shade: Option<DayShade>,
+    pub reason: String,
+    pub href: String,
+    pub overflow: Vec<GridOverflow>,
 }
 
 /// One hour label of the time axis.
@@ -312,28 +380,46 @@ pub struct WeekGrid {
     pub resized_text: String,
     /// `latn` or `arab`: the school's digit style, for the times the island rewrites.
     pub digits: &'static str,
+    pub selected_day: i16,
+    pub week: Option<WeekNav>,
 }
 
-/// The first and last hour a grid shows for slots between `first` and `last` minutes of the day, at least
-/// 06:00 to 18:00 and at most the whole day.
+#[derive(Clone, Debug, Default)]
+pub struct WeekNav {
+    pub label: String,
+    pub previous: String,
+    pub next: String,
+    pub current: String,
+}
+
+/// Bound the axis to the visible sessions; retain 06:00–18:00 for an empty week.
 pub fn grid_hours(first: Option<u32>, last: Option<u32>) -> (u32, u32) {
-    let from = first.map_or(6, |m| (m / 60).min(6));
-    let to = last.map_or(18, |m| m.div_ceil(60).max(18)).min(24);
+    let from = first.map_or(6, |m| (m / 60).min(23));
+    let to = last.map_or(18, |m| m.div_ceil(60)).min(24).max(from + 1);
     (from, (to - from).clamp(1, 24))
 }
 
 impl WeekGrid {
+    pub fn weekdays(weekend_days: &[i16]) -> Vec<i16> {
+        let start = domain::calendar::week_start(weekend_days);
+        (0..7).map(|offset| (start - 1 + offset) % 7 + 1).collect()
+    }
+
+    pub fn selected(param: Option<&str>, today: i16) -> i16 {
+        param.and_then(|v| v.parse().ok()).filter(|d| (1..=7).contains(d)).unwrap_or(today)
+    }
     /// The classes that place a block from `start` to `end` minutes of the day (5-minute steps).
     pub fn place(start: u32, end: u32) -> String {
         let (len, h, m) = (end.saturating_sub(start), start / 60, (start % 60) / 5);
-        format!("wg-h{h} wg-m{m} wg-lh{} wg-lm{}", (len / 60).min(15), (len % 60) / 5)
+        format!("wg-h{h} wg-m{m} wg-lh{} wg-lm{}", (len / 60).min(24), (len % 60) / 5)
     }
 
     /// Assigns non-overlapping horizontal lane classes (`wg-c{lanes}-{lane}`, `lanes` in `2..=4`)
     /// to concurrent slots on each day so parallel classes sit side by side without inline styles.
     pub fn assign_lanes(&mut self) {
         for day in &mut self.days {
-            assign_day_lanes(&mut day.slots);
+            for overflow in day.overflow.drain(..) { day.slots.extend(overflow.slots); }
+            day.overflow = assign_day_lanes(&mut day.slots);
         }
     }
 }
@@ -345,16 +431,15 @@ fn parse_hhmm(s: &str) -> Option<u32> {
     (h <= 24 && m < 60).then_some(h * 60 + m)
 }
 
-fn assign_day_lanes(slots: &mut [GridSlot]) {
-    if slots.len() < 2 {
-        return;
-    }
+fn assign_day_lanes(slots: &mut Vec<GridSlot>) -> Vec<GridOverflow> {
+    let mut overflow = Vec::new();
+    let mut hidden = std::collections::BTreeSet::new();
     let mut items: Vec<(usize, u32, u32)> = slots
         .iter()
         .enumerate()
         .map(|(idx, s)| {
             let start = parse_hhmm(&s.start).unwrap_or(0);
-            let end = parse_hhmm(&s.end).unwrap_or(start + 5).max(start + 5);
+            let end = parse_hhmm(&s.end).unwrap_or(start + 60).max(start + 60);
             (idx, start, end)
         })
         .collect();
@@ -362,10 +447,7 @@ fn assign_day_lanes(slots: &mut [GridSlot]) {
 
     let mut cluster: Vec<(usize, u32, u32)> = Vec::new();
     let mut cluster_end = 0u32;
-    let flush = |cluster: &[(usize, u32, u32)], slots: &mut [GridSlot]| {
-        if cluster.len() < 2 {
-            return;
-        }
+    let mut flush = |cluster: &[(usize, u32, u32)], slots: &mut [GridSlot]| {
         let mut lane_ends: Vec<u32> = Vec::new();
         let mut assigned: Vec<(usize, usize)> = Vec::with_capacity(cluster.len());
         for &(idx, start, end) in cluster {
@@ -374,21 +456,37 @@ fn assign_day_lanes(slots: &mut [GridSlot]) {
                     lane_ends[l] = end;
                     l
                 }
-                None if lane_ends.len() < 4 => {
+                None => {
                     let l = lane_ends.len();
                     lane_ends.push(end);
-                    l
-                }
-                None => {
-                    // More than 4 simultaneous classes: reuse the earliest-finishing lane.
-                    let (l, _) = lane_ends.iter().enumerate().min_by_key(|&(_, &le)| le).unwrap_or((0, &0));
-                    lane_ends[l] = end.max(lane_ends[l]);
                     l
                 }
             };
             assigned.push((idx, lane));
         }
         let lanes = lane_ends.len();
+        let too_short = cluster.iter().any(|&(idx, _, _)| parse_hhmm(&slots[idx].end).unwrap_or(0).saturating_sub(parse_hhmm(&slots[idx].start).unwrap_or(0)) < 60);
+        // Narrow lanes retain the words and time, not only the coloured rectangle.
+        let dense = cluster.iter().any(|&(idx, _, _)| {
+            let s = &slots[idx];
+            let text = s.title.chars().count() + s.sub.chars().count();
+            (lanes == 4 && text > 8) || (lanes == 3 && text > 24) || s.session_marks.len() > 1
+        });
+        if lanes > 4 || too_short || dense {
+            if let Some(&(_, start, _)) = cluster.first() {
+                overflow.push(GridOverflow {
+                    classes: WeekGrid::place(start, cluster.iter().map(|i| i.2).max().unwrap_or(start + 60)),
+                    slots: cluster
+                        .iter()
+                        .map(|&(i, _, _)| {
+                            hidden.insert(i);
+                            slots[i].clone()
+                        })
+                        .collect(),
+                });
+            }
+            return;
+        }
         if lanes >= 2 {
             for (idx, lane) in assigned {
                 let c = &mut slots[idx].classes;
@@ -408,16 +506,19 @@ fn assign_day_lanes(slots: &mut [GridSlot]) {
         cluster.push(item);
     }
     flush(&cluster, slots);
+    let mut index = 0;
+    slots.retain(|_| {
+        let keep = !hidden.contains(&index);
+        index += 1;
+        keep
+    });
+    overflow
 }
 
 /// The text shown in a count badge: the count, or `99+` above 99. Callers that need another
 /// number style format the count themselves and pass the string to the macro.
 pub fn badge_text(count: u32) -> String {
-    if count > 99 {
-        "99+".to_string()
-    } else {
-        count.to_string()
-    }
+    if count > 99 { "99+".to_string() } else { count.to_string() }
 }
 
 /// Summary numbers of a list (`content::stat_row`, 012 FR-031): label keys and counts already in the
@@ -438,30 +539,55 @@ mod tests {
     }
 
     #[test]
+    fn display_week_keeps_all_seven_days_in_school_order() {
+        assert_eq!(WeekGrid::weekdays(&[5, 6]), vec![7, 1, 2, 3, 4, 5, 6]);
+        assert_eq!(WeekGrid::weekdays(&[6, 7]), vec![1, 2, 3, 4, 5, 6, 7]);
+        assert_eq!(WeekGrid::selected(None, 6), 6);
+        assert_eq!(WeekGrid::selected(Some("7"), 2), 7);
+        assert_eq!(WeekGrid::selected(Some("99"), 2), 2);
+    }
+
+    #[test]
+    fn hours_follow_the_sessions_and_empty_weeks_have_a_default() {
+        assert_eq!(super::grid_hours(Some(8 * 60), Some(11 * 60 + 15)), (8, 4));
+        assert_eq!(super::grid_hours(Some(3 * 60), Some(23 * 60 + 30)), (3, 21));
+        assert_eq!(super::grid_hours(None, None), (6, 12));
+        assert!(WeekGrid::place(0, 23 * 60).contains("wg-lh23"));
+    }
+
+    #[test]
+    fn excessive_or_short_clusters_have_selectable_overflow_not_reused_lanes() {
+        for (count, end) in [(5, "09:00"), (1, "08:05")] {
+            let slots = (0..count).map(|i| GridSlot { id: i.to_string(), href: format!("/session/{i}"), start: "08:00".into(), end: end.into(), classes: WeekGrid::place(480, 540), ..GridSlot::default() }).collect();
+            let mut g = WeekGrid { days: vec![GridDay { slots, ..GridDay::default() }], ..WeekGrid::default() };
+            g.assign_lanes();
+            assert_eq!(g.days[0].overflow.len(), 1);
+            assert_eq!(g.days[0].overflow[0].slots.len(), count);
+            assert!(g.days[0].slots.is_empty());
+        }
+    }
+
+    #[test]
+    fn three_and_four_concurrent_sessions_have_distinct_lanes() {
+        for count in [3, 4] {
+            let slots = (0..count).map(|i| GridSlot { id: i.to_string(), start: "08:00".into(), end: "09:00".into(), classes: WeekGrid::place(480, 540), ..GridSlot::default() }).collect();
+            let mut g = WeekGrid { days: vec![GridDay { slots, ..GridDay::default() }], ..WeekGrid::default() };
+            g.assign_lanes();
+            for (i, s) in g.days[0].slots.iter().enumerate() {
+                assert!(s.classes.contains(&format!("wg-c{count}-{i}")));
+            }
+            assert!(g.days[0].overflow.is_empty());
+        }
+    }
+
+    #[test]
     fn assign_lanes_splits_overlapping_slots_and_leaves_sequential_slots_full_width() {
-        let slot = |id: &str, start: &str, end: &str| GridSlot {
-            id: id.into(),
-            start: start.into(),
-            end: end.into(),
-            classes: "wg-h8 wg-m0 wg-lh1 wg-lm0".into(),
-            ..GridSlot::default()
-        };
-        let mut grid = WeekGrid {
-            days: vec![GridDay {
-                weekday: 0,
-                name: "الأحد".into(),
-                slots: vec![
-                    slot("a", "08:00", "09:00"),
-                    slot("b", "08:00", "09:00"),
-                    slot("c", "09:00", "10:00"),
-                ],
-            }],
-            ..WeekGrid::default()
-        };
+        let slot = |id: &str, start: &str, end: &str| GridSlot { id: id.into(), start: start.into(), end: end.into(), classes: "wg-h8 wg-m0 wg-lh1 wg-lm0".into(), ..GridSlot::default() };
+        let mut grid =
+            WeekGrid { days: vec![GridDay { weekday: 0, name: "الأحد".into(), slots: vec![slot("a", "08:00", "09:00"), slot("b", "08:00", "09:00"), slot("c", "09:00", "10:00")], ..GridDay::default() }], ..WeekGrid::default() };
         grid.assign_lanes();
         assert!(grid.days[0].slots[0].classes.contains("wg-c2-0"));
         assert!(grid.days[0].slots[1].classes.contains("wg-c2-1"));
         assert!(!grid.days[0].slots[2].classes.contains("wg-c"), "back-to-back 09:00 is not overlapping");
     }
 }
-

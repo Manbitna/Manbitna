@@ -46,7 +46,8 @@ test('the island drags, resizes and moves slots by keyboard, shows a clash as a 
       await page.goto(editor);
       await expect(page.locator('script[src$="timetable-grid.js"]')).toHaveCount(1);
       await expect(page.locator('.wg-wrap')).toHaveAttribute('data-ready', '');
-      await expect(page.locator('[data-testid=tt-days]')).toBeHidden();
+      await expect(page.locator('.wg-head')).toHaveCount(7);
+      await expect(page.locator('.tt-days')).toHaveCount(0);
       await page.goto('/s/sidr/director/office/timetables');
       await expect(page.locator('script[src$="timetable-grid.js"]')).toHaveCount(0);
 

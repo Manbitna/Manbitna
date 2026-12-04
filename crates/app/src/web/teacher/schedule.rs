@@ -25,8 +25,8 @@ use crate::http::{Db, Problem, ProblemCode};
 use crate::layout::Layout;
 use crate::page::Shell;
 use crate::render::SchoolFormat;
-use crate::schedule::{self, Day};
-use crate::ui::HeaderAction;
+use crate::schedule;
+use crate::ui::{HeaderAction, WeekGrid};
 use crate::web::students::common::{allow, chrome};
 use crate::web::{no_store, render};
 
@@ -50,7 +50,7 @@ pub struct WeekPage {
     pub prev_href: String,
     pub next_href: String,
     pub empty_text: String,
-    pub days: Vec<Day>,
+    pub grid: WeekGrid,
 }
 
 /// The pieces of a week page that do not depend on whose week it is.
@@ -80,12 +80,7 @@ pub fn window(actor: &db::context::Actor, tr: Translator, today: chrono::NaiveDa
     }
 }
 
-async fn week(
-    auth: Auth,
-    Path(params): Path<HashMap<String, String>>,
-    Extension(db): Extension<Db>,
-    Query(query): Query<HashMap<String, String>>,
-) -> Result<Response, Problem> {
+async fn week(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     match params.get("role").and_then(|r| Role::parse(r)) {
         Some(Role::Teacher) => teacher_week(auth, db, query).await,
         Some(Role::Student) => crate::web::family::schedule::student_week(auth, db, query).await,
@@ -105,7 +100,8 @@ async fn teacher_week(auth: Auth, db: Db, query: HashMap<String, String>) -> Res
     let base = format!("/s/{}/{}/schedule", actor.school.slug, actor.role.as_str());
     let w = window(actor, tr, today, query.get("week").map(String::as_str), &base);
     let views = db::timetable::reads::teacher_sessions(&req.tx, actor.person_id, w.from, w.to).await.map_err(|e| auth.internal(e))?;
-    let days = schedule::days(&views, w.from, w.to, w.today, tr, &fmt, |_| String::new());
+    let calendar = db::timetable::reads::week_calendar(&req, db::timetable::reads::CalendarViewer::Teacher, w.from, w.to, None).await.map_err(|e| auth.internal(e))?;
+    let grid = schedule::week_grid(&views, &calendar, w.from, w.today, query.get("day").map(String::as_str), &base, tr, &fmt, |v| format!("/s/{}/teacher/sessions/{}/register", actor.school.slug, v.id));
     let page = WeekPage {
         layout,
         tr,
@@ -118,7 +114,7 @@ async fn teacher_week(auth: Auth, db: Db, query: HashMap<String, String>) -> Res
         prev_href: w.prev,
         next_href: w.next,
         empty_text: tr.t("schedule-teacher-empty"),
-        days,
+        grid,
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }

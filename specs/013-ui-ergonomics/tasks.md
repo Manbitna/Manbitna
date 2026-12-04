@@ -49,24 +49,24 @@ work"): **A** timetables (US1, US5), **B** records (US2), **C** actions and peop
 
 ### Tests for US1
 
-- [ ] T006 [P] [US1] [A] Unit tests in `crates/app/src/ui.rs` (`#[cfg(test)]`): seven days in school week order from `domain::calendar::week_start`; shaded rest day, holiday and partial closure keep uncancelled slots (FR-003); lanes for 2–4 overlaps and overflow count beyond 4 or for too-short sessions (FR-006); hours bounded by the week's sessions; `selected_day` default and `?day=` (data-model.md WeekGrid.days, WeekGrid.overflow, WeekGrid.selected_day)
-- [ ] T007 [P] [US1] [A] New `crates/app/tests/week_tables_013.rs`: teacher week, teacher group (own sessions only), guardian child, student and office timetable render a `<table class="wg">` with seven `th[scope=col]`, today `aria-current="date"`, Saturday session present, no day-list markup (FR-001, FR-002, FR-004)
-- [ ] T008 [P] [US1] [A] Extend `tests/access/tests/schedule.rs` and `tests/access/tests/timetable_isolation.rs`: the calendar metadata read returns only the viewer's programmes; another school's or another family's sessions never appear; `?week=`/`?day=` tampering cannot widen scope
-- [ ] T009 [P] [US1] [A] New `tests/e2e/timetable/week-tables.spec.ts`: each role at 1280 and 390 px; phone switcher full day names, Saturday selectable, shaded Friday; week arrows; no-JS; 200 % text; axe; update selectors in `tests/e2e/timetable/schedule.spec.ts`, `editor.spec.ts`, `grid-island.spec.ts`, `groups.spec.ts` that relied on the day list or five columns
+- [X] T006 [P] [US1] [A] Unit tests in `crates/app/src/ui.rs` (`#[cfg(test)]`): seven days in school week order from `domain::calendar::week_start`; shaded rest day, holiday and partial closure keep uncancelled slots (FR-003); lanes for 2–4 overlaps and overflow count beyond 4 or for too-short sessions (FR-006); hours bounded by the week's sessions; `selected_day` default and `?day=` (data-model.md WeekGrid.days, WeekGrid.overflow, WeekGrid.selected_day)
+- [X] T007 [P] [US1] [A] New `crates/app/tests/week_tables_013.rs`: teacher week, teacher group (own sessions only), guardian child, student and office timetable render a `<table class="wg">` with seven `th[scope=col]`, today `aria-current="date"`, Saturday session present, no day-list markup (FR-001, FR-002, FR-004)
+- [X] T008 [P] [US1] [A] Extend `tests/access/tests/schedule.rs` and `tests/access/tests/timetable_isolation.rs`: the calendar metadata read returns only the viewer's programmes; another school's or another family's sessions never appear; `?week=`/`?day=` tampering cannot widen scope
+- [X] T009 [P] [US1] [A] New `tests/e2e/timetable/week-tables.spec.ts`: each role at 1280 and 390 px; phone switcher full day names, Saturday selectable, shaded Friday; week arrows; no-JS; 200 % text; axe; update selectors in `tests/e2e/timetable/schedule.spec.ts`, `editor.spec.ts`, `grid-island.spec.ts`, `groups.spec.ts` that relied on the day list or five columns
 
 ### Implementation for US1
 
-- [ ] T010 [US1] [A] Add the role-scoped week calendar metadata read in `crates/db/src/timetable/reads.rs` (rest days, published exceptions with scope, teaching programmes per weekday for the viewer; one query) (data-model.md "Reads added", Week calendar metadata)
-- [ ] T011 [US1] [A] Extend `WeekGrid`, `GridDay`, `GridSlot` in `crates/app/src/ui.rs`: seven display days (X4, never touching `teaching_days_for`), `DayShade`, typed `SessionMark`s, overflow clusters, bounded hours, `selected_day`, optional `WeekNav` (data-model.md WeekGrid.days, WeekGrid.overflow, WeekGrid.hours, WeekGrid.selected_day, WeekGrid.week, GridDay.shade, GridSlot.marks)
-- [ ] T012 [US1] [A] Add a dated-grid adapter in `crates/app/src/schedule.rs` building `WeekGrid` from `SessionView` rows + calendar metadata; keep `days`/`row` for home and queue consumers
-- [ ] T013 [US1] [A] Rewrite `crates/app/templates/components/week_grid.html`: semantic table per contracts/ui-screens.md, shaded days with reason, marks as icon + word, overflow `<details>`, week navigation and phone day switcher macros (ordinary links)
-- [ ] T014 [US1] [A] Update `static/css/components/schedule.css`: `.wg*` seven columns, shaded day, marks, overflow, phone single-day view keyed on the server-selected day, remove the rule that hides grids on phones; keep CSP (no inline styles)
-- [ ] T015 [US1] [A] Teacher week: `crates/app/src/web/teacher/schedule.rs` (`window`, `teacher_week`, `?week=&day=`) and `crates/app/templates/schedule/week.html` render the grid instead of the list macro
-- [ ] T016 [P] [US1] [A] Family and student weeks: `crates/app/src/web/family/schedule.rs` (`read_and_render`) through the same template, guardianship checks unchanged
-- [ ] T017 [P] [US1] [A] Teacher group: `crates/app/src/web/teacher/groups.rs` (`one`) and `crates/app/templates/schedule/teacher_group.html`, own sessions of the group only (FR-001)
-- [ ] T018 [US1] [A] Office: `crates/app/src/web/office/timetable.rs` (`grid_of`, `build_editor`, `day_response`, `grid_response`, `build_preview`) and `crates/app/templates/office/{timetable_editor,timetable_day,_grid,publish_preview}.html` with seven days; preview built from the plan's retained slots in `crates/db/src/timetable/preview.rs` (`Plan.slots`); keep drag enhancement in `static/js/timetable-grid.js` optional
-- [ ] T019 [US1] [A] Demo seed (FR-009): Saturday teaching for the Arabic programme in `tools/seed/src/demo/school.rs`, a Saturday "العربية للمبتدئين" slot taught by Amina Bouzid in `tools/seed/src/demo/timetable.rs`, a demo guardian's child enrolled in `tools/seed/src/demo/people.rs`, `group_days` beyond five days in `tools/seed/src/demo/attendance.rs`; extend `tests/access/tests/demo_template.rs` to assert the weekend session reaches teacher, guardian and office reads
-- [ ] T020 [US1] [A] Add `## 013 week tables` keys to `locales/ar.ftl`, `locales/fr.ftl`, `locales/en.ftl` (shade reasons, session marks, week navigation, overflow count); reuse the existing full day-name keys
+- [X] T010 [US1] [A] Add the role-scoped week calendar metadata read in `crates/db/src/timetable/reads.rs` (rest days, published exceptions with scope, teaching programmes per weekday for the viewer; one query) (data-model.md "Reads added", Week calendar metadata)
+- [X] T011 [US1] [A] Extend `WeekGrid`, `GridDay`, `GridSlot` in `crates/app/src/ui.rs`: seven display days (X4, never touching `teaching_days_for`), `DayShade`, typed `SessionMark`s, overflow clusters, bounded hours, `selected_day`, optional `WeekNav` (data-model.md WeekGrid.days, WeekGrid.overflow, WeekGrid.hours, WeekGrid.selected_day, WeekGrid.week, GridDay.shade, GridSlot.marks)
+- [X] T012 [US1] [A] Add a dated-grid adapter in `crates/app/src/schedule.rs` building `WeekGrid` from `SessionView` rows + calendar metadata; keep `days`/`row` for home and queue consumers
+- [X] T013 [US1] [A] Rewrite `crates/app/templates/components/week_grid.html`: semantic table per contracts/ui-screens.md, shaded days with reason, marks as icon + word, overflow `<details>`, week navigation and phone day switcher macros (ordinary links)
+- [X] T014 [US1] [A] Update `static/css/components/schedule.css`: `.wg*` seven columns, shaded day, marks, overflow, phone single-day view keyed on the server-selected day, remove the rule that hides grids on phones; keep CSP (no inline styles)
+- [X] T015 [US1] [A] Teacher week: `crates/app/src/web/teacher/schedule.rs` (`window`, `teacher_week`, `?week=&day=`) and `crates/app/templates/schedule/week.html` render the grid instead of the list macro
+- [X] T016 [P] [US1] [A] Family and student weeks: `crates/app/src/web/family/schedule.rs` (`read_and_render`) through the same template, guardianship checks unchanged
+- [X] T017 [P] [US1] [A] Teacher group: `crates/app/src/web/teacher/groups.rs` (`one`) and `crates/app/templates/schedule/teacher_group.html`, own sessions of the group only (FR-001)
+- [X] T018 [US1] [A] Office: `crates/app/src/web/office/timetable.rs` (`grid_of`, `build_editor`, `day_response`, `grid_response`, `build_preview`) and `crates/app/templates/office/{timetable_editor,timetable_day,_grid,publish_preview}.html` with seven days; preview built from the plan's retained slots in `crates/db/src/timetable/preview.rs` (`Plan.slots`); keep drag enhancement in `static/js/timetable-grid.js` optional
+- [X] T019 [US1] [A] Demo seed (FR-009): Saturday teaching for the Arabic programme in `tools/seed/src/demo/school.rs`, a Saturday "العربية للمبتدئين" slot taught by Amina Bouzid in `tools/seed/src/demo/timetable.rs`, a demo guardian's child enrolled in `tools/seed/src/demo/people.rs`, `group_days` beyond five days in `tools/seed/src/demo/attendance.rs`; extend `tests/access/tests/demo_template.rs` to assert the weekend session reaches teacher, guardian and office reads
+- [X] T020 [US1] [A] Add `## 013 week tables` keys to `locales/ar.ftl`, `locales/fr.ftl`, `locales/en.ftl` (shade reasons, session marks, week navigation, overflow count); reuse the existing full day-name keys
 
 **Checkpoint**: US1 complete; quickstart steps 1–2 pass.
 
@@ -158,16 +158,16 @@ state, counts, submitter and corrections clearly.
 
 ### Tests for US5
 
-- [ ] T050 [P] [US5] [A] Unit tests for the date-aware classifier in `crates/app/src/web/office/timetable.rs` (`#[cfg(test)]`): superseded predecessor still in force until its replacement starts, special before regular, published future = scheduled, discarded drafts excluded (FR-024)
-- [ ] T051 [P] [US5] [A] Extend `tests/access/tests/timetable.rs` and `tests/access/tests/budget.rs`: page states with isolated fixtures (current only; current + draft + published future special period), default copy source and blank, refusal keeps values, open regular draft explained, constant query count with many versions (FR-025–FR-028)
-- [ ] T052 [P] [US5] [A] New `tests/e2e/timetable/index.spec.ts`: both states, folded history, preview links, prepare sheet with and without JS, phone, axe; update `tests/e2e/timetable/editor.spec.ts` creation entry
+- [X] T050 [P] [US5] [A] Unit tests for the date-aware classifier in `crates/app/src/web/office/timetable.rs` (`#[cfg(test)]`): superseded predecessor still in force until its replacement starts, special before regular, published future = scheduled, discarded drafts excluded (FR-024)
+- [X] T051 [P] [US5] [A] Extend `tests/access/tests/timetable.rs` and `tests/access/tests/budget.rs`: page states with isolated fixtures (current only; current + draft + published future special period), default copy source and blank, refusal keeps values, open regular draft explained, constant query count with many versions (FR-025–FR-028)
+- [X] T052 [P] [US5] [A] New `tests/e2e/timetable/index.spec.ts`: both states, folded history, preview links, prepare sheet with and without JS, phone, axe; update `tests/e2e/timetable/editor.spec.ts` creation entry
 
 ### Implementation for US5
 
-- [ ] T053 [US5] [A] Batched preview slots `list_many` in `crates/db/src/timetable/slots.rs` (data-model.md "Reads added", Preview slots)
-- [ ] T054 [US5] [A] Classifier and view model in `crates/app/src/web/office/timetable.rs` (`VersionView`, `ListPage`, `build_list`, `list`, `create` refusal) (data-model.md Timetables page.in_force, .preparing, .scheduled, .past, .create)
-- [ ] T055 [US5] [A] Rewrite `crates/app/templates/office/timetables.html`: in-force card with compact `week_grid` preview, preparing cards, special periods list by academic year, one-line empty states, prepare action in the header opening the T003 action sheet with "copy of the timetable in force" preselected, history and publication log in `<details>`; scoped styles in `static/css/components/schedule.css` (`.tt-index*`)
-- [ ] T056 [US5] [A] Add `## 013 timetables page` keys to `locales/{ar,fr,en}.ftl`
+- [X] T053 [US5] [A] Batched preview slots `list_many` in `crates/db/src/timetable/slots.rs` (data-model.md "Reads added", Preview slots)
+- [X] T054 [US5] [A] Classifier and view model in `crates/app/src/web/office/timetable.rs` (`VersionView`, `ListPage`, `build_list`, `list`, `create` refusal) (data-model.md Timetables page.in_force, .preparing, .scheduled, .past, .create)
+- [X] T055 [US5] [A] Rewrite `crates/app/templates/office/timetables.html`: in-force card with compact `week_grid` preview, preparing cards, special periods list by academic year, one-line empty states, prepare action in the header opening the T003 action sheet with "copy of the timetable in force" preselected, history and publication log in `<details>`; scoped styles in `static/css/components/schedule.css` (`.tt-index*`)
+- [X] T056 [US5] [A] Add `## 013 timetables page` keys to `locales/{ar,fr,en}.ftl`
 
 **Checkpoint**: US5 complete; quickstart step 3 passes.
 
