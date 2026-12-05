@@ -263,6 +263,29 @@ pub async fn school_host_id(
     Ok(row.try_get(0)?)
 }
 
+#[derive(Clone, Debug)]
+pub struct SchoolEmailIdentity {
+    pub id: Uuid,
+    pub name_ar: String,
+    pub name_latin: Option<String>,
+    pub palette_id: String,
+    pub logo_object_key: Option<String>,
+}
+
+pub async fn school_email_identity(
+    client: &impl tokio_postgres::GenericClient,
+    slug: &str,
+) -> Result<Option<SchoolEmailIdentity>> {
+    let rows = client.query_typed("SELECT * FROM app.school_email_identity($1)", &[(&slug, Type::TEXT)]).await?;
+    rows.first().map(|row| Ok(SchoolEmailIdentity {
+        id: row.try_get("id")?,
+        name_ar: row.try_get("name_ar")?,
+        name_latin: row.try_get("name_latin")?,
+        palette_id: row.try_get("palette_id")?,
+        logo_object_key: row.try_get("logo_object_key")?,
+    })).transpose()
+}
+
 /// How [`begin_request_diagnosed`] and [`begin_request_for_role`] ended.
 // One value per request, returned once and matched at once: boxing the open request would only add
 // an allocation.

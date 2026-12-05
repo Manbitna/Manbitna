@@ -253,8 +253,11 @@ pub fn generate(root: &Path) -> Result<Vec<Output>, String> {
     let white_mark = recolour(&master, WHITE, WHITE, None)?;
     put("brand/export/mark.svg", svg(ink_mark.clone()));
     put("brand/export/mark-white.svg", svg(white_mark.clone()));
+    put("static/brand/mark-ink.png", r.png(&ink_mark, 96)?);
     for p in &palettes {
-        put(&format!("brand/export/mark-school-{}.svg", p.id), svg(recolour(&master, &p.main, &p.second, None)?));
+        let mark = recolour(&master, &p.main, &p.second, None)?;
+        put(&format!("static/brand/mark-{}.png", p.id), r.png(&mark, 96)?);
+        put(&format!("brand/export/mark-school-{}.svg", p.id), svg(mark));
     }
 
     // 2. mark-<size>.png, ink and white.

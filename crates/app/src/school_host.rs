@@ -39,6 +39,10 @@ impl WebOrigin {
             _ => self.base.clone(),
         }
     }
+
+    pub fn base(&self) -> &str {
+        &self.base
+    }
 }
 
 impl From<String> for WebOrigin {
@@ -65,9 +69,22 @@ fn school_origin(zone: &str, slug: &str) -> String {
 pub struct SchoolHost {
     pub slug: String,
     zone: String,
+    email_identity: Option<db::context::SchoolEmailIdentity>,
 }
 
 impl SchoolHost {
+    pub(crate) fn email_identity(&self, origin: &WebOrigin) -> Option<crate::mail::SchoolIdentity> {
+        self.email_identity.as_ref().map(|school| crate::mail::SchoolIdentity {
+            name_ar: school.name_ar.clone(),
+            name_latin: school.name_latin.clone(),
+            palette_id: school.palette_id.clone(),
+            logo_url: school.logo_object_key.as_ref().map(|key| format!("{}/logos/{key}", origin.for_school(&self.slug).trim_end_matches('/'))),
+            contact_phone: None,
+            contact_email: None,
+            contact_address: None,
+        })
+    }
+
     pub(crate) fn includes(&self, membership: &db::context::MembershipChoice) -> bool {
         membership.membership_id.is_some() && membership.school_slug.as_deref() == Some(&self.slug)
     }
@@ -159,6 +176,7 @@ pub(crate) async fn route(
         return Ok(Redirect::permanent(&target).into_response());
     }
 
+    let mut email_identity = None;
     if let Some(rest) = path.strip_prefix("/s/") {
         if rest.split('/').next() != Some(slug) {
             return Err(missing());
@@ -185,19 +203,21 @@ pub(crate) async fn route(
         })?;
         let internal = |e: db::Error| problem(ProblemCode::Internal).with_cause(e);
         let conn = db.lease().await.map_err(internal)?;
-        let school = db::context::school_host_id(&*conn, slug)
+        let school = db::context::school_email_identity(&*conn, slug)
             .await
             .map_err(internal)?
             .ok_or_else(missing)?;
         if let Some(key) = path.strip_prefix("/logos/")
-            && !key.starts_with(&format!("{school}-"))
+            && !key.starts_with(&format!("{}-", school.id))
         {
             return Err(missing());
         }
+        email_identity = Some(school);
     }
     req.extensions_mut().insert(SchoolHost {
         slug: slug.into(),
         zone,
+        email_identity,
     });
     Ok(next.run(req).await)
 }

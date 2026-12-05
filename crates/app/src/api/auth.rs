@@ -103,7 +103,10 @@ async fn code_request(
             .await
             .map_err(|_| problem(ProblemCode::Internal, &headers))?
     };
-    if send && let Ok(message) = render_sign_in_code(&email, &code, CODE_VALIDITY_MINUTES, tr) {
+    let message = render_sign_in_code(
+        &email, &code, CODE_VALIDITY_MINUTES, tr, None, services.settings.app_origin.base(),
+    ).map_err(|e| problem(ProblemCode::Internal, &headers).with_cause(e))?;
+    if send {
         let mailer = services.mailer.clone();
         services
             .background

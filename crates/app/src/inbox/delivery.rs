@@ -61,7 +61,6 @@ pub struct Outbound {
     pub email: Arc<dyn InboxEmail>,
 }
 
-use askama::Template;
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use db::context::begin_job;
 use db::inbox::dispatch::{self, Completion, Target};
@@ -226,47 +225,30 @@ pub fn decode_locator(value: &str) -> Option<(Uuid, Uuid)> {
     ))
 }
 
-#[derive(Template)]
-#[template(path = "email/inbox.html")]
-struct InboxMail<'a> {
-    school: &'a str,
-    prompt: &'a str,
-    url: &'a str,
-    open: &'a str,
-    lang: &'a str,
-    dir: &'a str,
-}
-
 fn render_email(
     target: &Target,
     title: &str,
     prompt: &str,
     tr: i18n::Translator,
     url: &str,
+    origin: &str,
 ) -> Result<Email, JobError> {
     let address = if cfg!(feature = "demo") {
         &target.demo_label
     } else {
         &target.email
     };
-    let open = tr.t("inbox-alert-open");
-    let html = InboxMail {
-        school: title,
-        prompt,
-        url,
-        open: &open,
-        lang: tr.lang.code(),
-        dir: tr.lang.dir(),
-    }
-    .render()
-    .map_err(|_| JobError("inbox email rendering failed".into()))?;
-    Ok(Email {
-        to: address.to_owned(),
-        subject: title.to_owned(),
-        html,
-        text: format!("{title}\n{prompt}\n{url}"),
-        idempotency_key: Some(format!("inbox/{}", target.dispatch_id)),
-    })
+    let school = crate::mail::SchoolIdentity {
+        name_ar: target.school_name_ar.clone(),
+        name_latin: target.school_name_latin.clone(),
+        palette_id: target.palette_id.clone(),
+        logo_url: target.logo_object_key.as_ref().map(|key| format!("{}/logos/{key}", origin.trim_end_matches('/'))),
+        contact_phone: None,
+        contact_email: None,
+        contact_address: None,
+    };
+    crate::mail::render_inbox_alert(address, &school, title, prompt, tr, url, format!("inbox/{}", target.dispatch_id))
+        .map_err(|_| JobError("inbox email rendering failed".into()))
 }
 
 async fn deliver(
@@ -312,8 +294,9 @@ async fn deliver(
                 return Ok(None);
             }
         }
-        let url = format!("{}{}", settings.app_origin.for_school(&target.school_slug).trim_end_matches('/'), path);
-        let email = render_email(&target, &target.school, &prompt, tr, &url)?;
+        let origin = settings.app_origin.for_school(&target.school_slug);
+        let url = format!("{}{}", origin.trim_end_matches('/'), path);
+        let email = render_email(&target, &target.school, &prompt, tr, &url, &origin)?;
         let request = serde_json::json!([
             email.to,
             email.subject,

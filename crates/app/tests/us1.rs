@@ -204,10 +204,21 @@ async fn school_hosts_keep_sign_in_roles_and_bookmarks_on_the_requested_school()
     }
 
     let email = enc(seed::YUSUF_EMAIL); // Administrator in Sidr, teacher in Nour.
+    site.form("https://manbitna.com/sign-in", "", &format!("email={email}")).await;
+    let generic = site.mailer.outbox().pop().unwrap();
+    assert!(generic.html.contains("https://manbitna.com/brand/mark-ink.png"));
+    assert!(!generic.html.contains("مدرسة السدر") && !generic.html.contains("مدرسة النور"));
     let mut cookies = Vec::new();
     for (host, home) in [(sidr, "/s/sidr/administrator/"), (nour, "/s/nour/teacher/")] {
         assert_eq!(site.get(&format!("{host}{home}"), "").await.header("location"), "/sign-in");
         site.form(&format!("{host}/sign-in"), "", &format!("email={email}")).await;
+        let mail = site.mailer.outbox().pop().unwrap();
+        let (palette, name, other) = if host == sidr {
+            ("sidr", "مدرسة السدر", "مدرسة النور")
+        } else { ("nour", "مدرسة النور", "مدرسة السدر") };
+        assert!(mail.html.contains(name) && mail.text.contains(name));
+        assert!(!mail.html.contains(other) && !mail.text.contains(other));
+        assert!(mail.html.contains(&format!("https://manbitna.com/brand/mark-{palette}.png")));
         let code = site.last_code(seed::YUSUF_EMAIL);
         let signed = site.form(&format!("{host}/sign-in/code"), "", &format!("email={email}&code={code}")).await;
         assert_eq!(signed.header("location"), home);
@@ -268,6 +279,9 @@ async fn wrong_school_host_cannot_consume_an_invitation_or_sign_in_a_nonmember()
     assert_eq!(site.form(&url, "", "").await.header("location"), "/s/sidr/teacher/");
     let email = enc(seed::SIDR_DIRECTOR_EMAIL);
     site.form("https://nour.manbitna.com/sign-in", "", &format!("email={email}")).await;
+    let mail = site.mailer.outbox().pop().unwrap();
+    assert!(mail.html.contains("مدرسة النور") && !mail.html.contains("مدرسة السدر"),
+        "the requested host, not the recipient's only membership, determines branding");
     let code = site.last_code(seed::SIDR_DIRECTOR_EMAIL);
     let denied = site.form("https://nour.manbitna.com/sign-in/code", "", &format!("email={email}&code={code}")).await;
     assert_eq!(denied.status, StatusCode::FORBIDDEN);
