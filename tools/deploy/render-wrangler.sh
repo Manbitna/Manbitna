@@ -101,7 +101,7 @@ jq --arg main "$worker_main" --arg assets "$assets_dir" '
           invocation_logs: true
         },
         traces: {
-          enabled: false
+          enabled: true
         }
       })
     }

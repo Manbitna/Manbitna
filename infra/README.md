@@ -23,8 +23,9 @@ Related files outside `infra/`: `tools/deploy/render-wrangler.sh`, `.github/work
 
 ## How a change flows
 
-1. Push to `main` touching `infra/`: `fmt -check` and `validate` (no secrets), then `plan` for all
+1. Every push to `main`, including code-only changes: `fmt -check` and `validate` (no secrets), then `plan` for all
    environments (`staging`, `demo`, `production`), then `apply` and deploy for **staging** and **demo**.
+   No manual trigger is needed once `INFRA_READY=true`; production is only planned, not released.
 2. Production: Actions, "infra", "Run workflow", environment `production`, `apply` off. Read the plan in
    the job summary. Run it again with `apply` on. It applies exactly the plan you read (saved, encrypted
    plan file) and then deploys.
@@ -111,6 +112,20 @@ domain**. It exposes the hostname as the `worker_hostname` deploy output, and
 so it is still declared by code and never set by hand. Because the record is made by the custom domain,
 `dns_records` must not contain the Worker hostname. The drift job does not see this domain; the deploy job
 re-applies it.
+
+### Worker traces
+
+Worker traces, logs and invocation logs are enabled for staging, production and demo (001 FR-026).
+The shared Cloudflare module's `observability` default flows through its deploy output into the
+rendered `wrangler.jsonc`. Cloudflare supplies automatic instrumentation with default 100% trace
+sampling and seven-day retention; no SDK or external exporter is wired.
+
+Apply the infrastructure change through CI, then deploy each environment. A code-only deploy reads
+the saved state outputs and will keep traces disabled until that environment's infra apply updates
+them. Staging and demo apply and deploy automatically after the change reaches `main`; production
+uses the plan-review and manual apply flow above. No dashboard change or paid upgrade is needed.
+The free observability allowance is shared across logs and traces: 0.5 GB/day, after which ingestion
+stops until 00:00 UTC ([Cloudflare pricing](https://developers.cloudflare.com/observability/pricing/)).
 
 ### Secrets and state
 

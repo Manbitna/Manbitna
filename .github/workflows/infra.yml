@@ -1,6 +1,6 @@
 name: infra
 
-# Plans every push that touches infra/; applies staging automatically on main; applies production only
+# Plans every push to main; applies staging and demo automatically; applies production only
 # from a manual run (workflow_dispatch) after the plan has been read. Research R15, constitution v1.5.0.
 #
 # fmt and validate need no secret. plan and apply do (README: infra/README.md, "Bootstrap secrets").
@@ -8,9 +8,6 @@ name: infra
 on:
   push:
     branches: [main]
-    paths:
-      - "infra/**"
-      - ".github/workflows/infra.yml"
   workflow_dispatch:
     inputs:
       environment:

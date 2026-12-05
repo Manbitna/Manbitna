@@ -149,7 +149,7 @@ variable "events_consumer_enabled" {
 }
 
 variable "observability" {
-  description = "Workers Observability settings rendered into wrangler.jsonc (logs and invocation logs persisted to the dashboard, traces off)."
+  description = "Workers Observability settings rendered into wrangler.jsonc (logs, invocation logs and traces persisted to the dashboard)."
   type = object({
     logs = object({
       enabled         = bool
@@ -165,7 +165,7 @@ variable "observability" {
       invocation_logs = true
     }
     traces = {
-      enabled = false
+      enabled = true
     }
   }
 }
