@@ -58,6 +58,17 @@ pub struct Switcher {
     pub endorsement: String,
 }
 
+/// The words of the notice that static/js/ui.js shows when an enhanced form's write fails (015
+/// FR-002), rendered once per signed-in page as an inert `<template>`: a refused write says it was
+/// not saved; a lost one says it could not be confirmed and offers to check, then to send again.
+#[derive(Clone, Debug, Default)]
+pub struct FormFailure {
+    pub rejected: String,
+    pub unconfirmed: String,
+    pub check: String,
+    pub retry: String,
+}
+
 /// One tab of the tab list (#18).
 #[derive(Clone, Debug, Default)]
 pub struct Tab {
@@ -329,6 +340,12 @@ pub enum DayShade {
 pub struct GridOverflow {
     pub classes: String,
     pub slots: Vec<GridSlot>,
+    /// 0 when the cluster cannot be drawn side by side (too many, too short or too much text): the
+    /// count-and-select cell is then always what shows. Otherwise the number of lanes the cluster is
+    /// also drawn in: this cell stands in for those lanes wherever the table's container is too
+    /// narrow to read them (static/css/components/schedule.css decides by the container's width,
+    /// 015 FR-005), and its blocks are copies that carry no identity of their own.
+    pub lanes: usize,
 }
 
 impl GridOverflow {
@@ -418,7 +435,8 @@ impl WeekGrid {
     /// to concurrent slots on each day so parallel classes sit side by side without inline styles.
     pub fn assign_lanes(&mut self) {
         for day in &mut self.days {
-            for overflow in day.overflow.drain(..) { day.slots.extend(overflow.slots); }
+            // A count-and-select cell that stands in for lanes holds copies of blocks still in `slots`.
+            for overflow in day.overflow.drain(..).filter(|o| o.lanes == 0) { day.slots.extend(overflow.slots); }
             day.overflow = assign_day_lanes(&mut day.slots);
         }
     }
@@ -466,11 +484,12 @@ fn assign_day_lanes(slots: &mut Vec<GridSlot>) -> Vec<GridOverflow> {
         }
         let lanes = lane_ends.len();
         let too_short = cluster.iter().any(|&(idx, _, _)| parse_hhmm(&slots[idx].end).unwrap_or(0).saturating_sub(parse_hhmm(&slots[idx].start).unwrap_or(0)) < 60);
-        // Narrow lanes retain the words and time, not only the coloured rectangle.
+        // Narrow lanes retain the words and time, not only the coloured rectangle: a cluster whose text or
+        // marks would not fit a lane's block is a count to open instead (015 FR-005).
         let dense = cluster.iter().any(|&(idx, _, _)| {
             let s = &slots[idx];
             let text = s.title.chars().count() + s.sub.chars().count();
-            (lanes == 4 && text > 8) || (lanes == 3 && text > 24) || s.session_marks.len() > 1
+            (lanes == 4 && text > 8) || (lanes == 3 && text > 24) || (lanes == 2 && text > 48) || s.session_marks.len() + s.marks.len() > 1
         });
         if lanes > 4 || too_short || dense {
             if let Some(&(_, start, _)) = cluster.first() {
@@ -483,11 +502,21 @@ fn assign_day_lanes(slots: &mut Vec<GridSlot>) -> Vec<GridOverflow> {
                             slots[i].clone()
                         })
                         .collect(),
+                    lanes: 0,
                 });
             }
             return;
         }
         if lanes >= 2 {
+            // Also a count-and-select cell, from copies made before the lanes are written on the blocks: the
+            // table's own width decides which of the two is shown (015 FR-005).
+            if let Some(&(_, start, _)) = cluster.first() {
+                overflow.push(GridOverflow {
+                    classes: WeekGrid::place(start, cluster.iter().map(|i| i.2).max().unwrap_or(start + 60)),
+                    slots: cluster.iter().map(|&(i, _, _)| slots[i].clone()).collect(),
+                    lanes,
+                });
+            }
             for (idx, lane) in assigned {
                 let c = &mut slots[idx].classes;
                 let cleaned: Vec<&str> = c.split_whitespace().filter(|t| !t.starts_with("wg-c")).collect();
@@ -576,8 +605,23 @@ mod tests {
             for (i, s) in g.days[0].slots.iter().enumerate() {
                 assert!(s.classes.contains(&format!("wg-c{count}-{i}")));
             }
-            assert!(g.days[0].overflow.is_empty());
+            // The lanes are also offered as one count-and-select cell of copies without lane classes (015 FR-005).
+            assert_eq!(g.days[0].overflow.len(), 1);
+            assert_eq!(g.days[0].overflow[0].lanes, count);
+            assert_eq!(g.days[0].overflow[0].slots.len(), count);
+            assert!(g.days[0].overflow[0].slots.iter().all(|s| !s.classes.contains("wg-c")));
         }
+    }
+
+    #[test]
+    fn assigning_lanes_twice_keeps_each_session_once() {
+        let slots = (0..2).map(|i| GridSlot { id: i.to_string(), start: "08:00".into(), end: "09:00".into(), classes: WeekGrid::place(480, 540), ..GridSlot::default() }).collect();
+        let mut g = WeekGrid { days: vec![GridDay { slots, ..GridDay::default() }], ..WeekGrid::default() };
+        g.assign_lanes();
+        g.assign_lanes();
+        assert_eq!(g.days[0].slots.len(), 2, "the copies in the count-and-select cell are not blocks of the day");
+        assert_eq!(g.days[0].overflow.len(), 1);
+        assert_eq!(g.days[0].overflow[0].slots.len(), 2);
     }
 
     #[test]

@@ -3,6 +3,8 @@
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
 {% import "components/content.html" as content %}
+{% import "components/date.html" as dates %}
+{% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", true) }}
 {% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
@@ -33,7 +35,7 @@
   </div>
 
   {% if can_confirm %}
-  <form method="post" action="{{ confirm_action }}" class="stack form-body" hx-post="{{ confirm_action }}" hx-target="#affected-sessions" hx-swap="outerHTML">
+  <form method="post" action="{{ confirm_action }}" class="stack form-body" data-testid="confirm-absence-form">
     <button class="btn" data-variant="primary" type="submit" data-testid="confirm-absence-btn">{{ tr.t("absence-action-confirm") }}</button>
   </form>
   {% endif %}
@@ -46,14 +48,8 @@
   <h2 class="t-heading" id="edit-h">{{ tr.t("absence-action-save") }}</h2>
   <form method="post" action="{{ edit_action }}" class="stack form-body" novalidate>
     <div class="att-form-grid">
-      <div class="field">
-        <label class="field-label" for="starts_at">{{ tr.t("absence-field-starts") }}</label>
-        <div class="field-wrap"><input class="field-input" dir="ltr" id="starts_at" name="starts_at" type="datetime-local" value="{{ starts_input }}" required></div>
-      </div>
-      <div class="field">
-        <label class="field-label" for="ends_at">{{ tr.t("absence-field-ends") }}</label>
-        <div class="field-wrap"><input class="field-input" dir="ltr" id="ends_at" name="ends_at" type="datetime-local" value="{{ ends_input }}" required></div>
-      </div>
+      {{ dates::date_time("starts_at", tr.t("absence-field-starts"), date_cfg, starts_input, tr, timezone) }}
+      {{ dates::date_time("ends_at", tr.t("absence-field-ends"), date_cfg, ends_input, tr, timezone) }}
     </div>
     <div class="field">
       <label class="field-label" for="reason">{{ tr.t("absence-field-reason") }}</label>
@@ -70,14 +66,8 @@
   <h2 class="t-heading" id="amend-h">{{ tr.t("absence-action-amend") }}</h2>
   <form method="post" action="{{ amend_action }}" class="stack form-body" novalidate>
     <div class="att-form-grid">
-      <div class="field">
-        <label class="field-label" for="amend_starts_at">{{ tr.t("absence-field-starts") }}</label>
-        <div class="field-wrap"><input class="field-input" dir="ltr" id="amend_starts_at" name="starts_at" type="datetime-local" value="{{ starts_input }}" required></div>
-      </div>
-      <div class="field">
-        <label class="field-label" for="amend_ends_at">{{ tr.t("absence-field-ends") }}</label>
-        <div class="field-wrap"><input class="field-input" dir="ltr" id="amend_ends_at" name="ends_at" type="datetime-local" value="{{ ends_input }}" required></div>
-      </div>
+      {{ dates::date_time("starts_at", tr.t("absence-field-starts"), date_cfg, starts_input, tr, timezone, "amend_") }}
+      {{ dates::date_time("ends_at", tr.t("absence-field-ends"), date_cfg, ends_input, tr, timezone, "amend_") }}
     </div>
     <div class="field">
       <label class="field-label" for="amend_reason">{{ tr.t("absence-field-reason") }}</label>

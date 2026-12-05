@@ -4,7 +4,7 @@
 {% import "components/feedback.html" as fb %}
 {% import "components/content.html" as content %}
 {% block page %}
-{{ nav::page_header(title, header_actions, back_href, tr.t("action-back"), "", true) }}
+{{ nav::page_header(title, header_actions, back_href, tr.t("action-back"), "", true, true) }}
 {% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
 
 {% if rows.is_empty() %}

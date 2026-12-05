@@ -628,7 +628,8 @@ async fn the_audit_trail_lists_who_when_and_why_and_filters_on_web_and_api() {
 
     // Filters: by action, by person, by date; an impossible one finds nothing and says so.
     let by_action = site.get("/s/sidr/director/admin/audit?action=membership.ended", &director).await;
-    assert!(by_action.body.contains("انتهاء العقد") && !by_action.body.contains("school.provisioned"));
+    let (_, rows) = by_action.body.split_once("data-testid=\"audit-rows\"").expect("filtered results");
+    assert!(rows.contains("انتهاء العقد") && !rows.contains("تهيئة فضاء المدرسة"));
     let by_person = site
         .get(&format!("/s/sidr/director/admin/audit?person_id={}", ids::PERSON_SIDR_AMINA), &director)
         .await;

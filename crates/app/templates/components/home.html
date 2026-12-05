@@ -61,7 +61,7 @@
 {# Today's remaining sessions with a "now" marker (FR-021, FR-026). `t`: homes::Timeline. #}
 {% macro timeline(title, t) %}
 <section class="card home-card" data-block="timeline" aria-labelledby="home-timeline">
-  <header class="home-card-head"><h2 class="home-card-title" id="home-timeline">{{ title }}</h2><a class="home-more" href="{{ t.href }}">{{ t.more }}</a></header>
+  <header class="home-card-head"><h2 class="home-card-title" id="home-timeline">{{ title }}</h2><a class="home-more" id="home-timeline-more" aria-labelledby="home-timeline-more home-timeline" href="{{ t.href }}">{{ t.more }}</a></header>
   <ol class="timeline">
     {% if !t.done.is_empty() %}<li class="tl" data-state="done"><span class="tl-dot"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg></span><b>{{ t.done }}</b><p>{{ t.done_detail }}</p></li>{% endif %}
     <li class="tl-now"><span>{{ t.now }}</span></li>
@@ -74,7 +74,7 @@
 {# The groups as tiles with a capacity bar (FR-021, at most 8, FR-026). `g`: homes::Tiles. #}
 {% macro group_tiles(title, g, full_label) %}
 <section class="card home-card home-wide" data-block="groups" aria-labelledby="home-groups">
-  <header class="home-card-head"><h2 class="home-card-title" id="home-groups">{{ title }}</h2><span class="home-muted">{{ g.count }}</span><a class="home-more" href="{{ g.href }}">{{ g.more }}</a></header>
+  <header class="home-card-head"><h2 class="home-card-title" id="home-groups">{{ title }}</h2><span class="home-muted">{{ g.count }}</span><a class="home-more" id="home-groups-more" aria-labelledby="home-groups-more home-groups" href="{{ g.href }}">{{ g.more }}</a></header>
   <ul class="tiles">
     {% for t in g.tiles %}
     <li><a class="tile" href="{{ t.href }}"{% if t.full %} data-full="true"{% endif %}>

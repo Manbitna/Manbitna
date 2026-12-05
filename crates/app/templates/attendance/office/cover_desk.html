@@ -1,5 +1,6 @@
 {% extends "layouts/app.html" %}
-{# Cover desk (feature 004 US2 T074; web-routes.md "Office"): undecided first, counts, options sheet. #}
+{# Cover desk (feature 004 US2 T074; web-routes.md "Office"): undecided first, counts. A decision is a
+   normal link to the session's own options page (015 FR-027), not a panel loaded below this list. #}
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
 {% import "components/content.html" as content %}
@@ -31,7 +32,7 @@
     <td data-label="{{ tr.t("ui-col-time") }}"><bdi dir="ltr">{{ item.time_label }}</bdi></td>
     <td><div class="td-actions">
       {% if item.can_decide %}
-      <a class="btn" data-variant="primary" data-size="small" href="{{ item.options_href }}" hx-get="{{ item.options_href }}" hx-target="#cover-sheet-body" hx-swap="innerHTML" data-testid="decide-btn">{{ tr.t("absence-action-decide") }}</a>
+      <a class="btn" data-variant="primary" data-size="small" href="{{ item.options_href }}" data-testid="decide-btn">{{ tr.t("cover-action-decide") }}<span class="visually-hidden"> · <bdi>{{ item.group_label }}</bdi> <bdi dir="ltr">{{ item.time_label }}</bdi></span></a>
       {% endif %}
       <a class="link" href="{{ item.history_href }}">{{ tr.t("cover-action-history") }}</a>
     </div></td>
@@ -41,6 +42,4 @@
 </table>
 </div>
 {% endif %}
-
-<section id="cover-sheet-body" class="stack" data-testid="cover-sheet-body"></section>
 {% endblock %}

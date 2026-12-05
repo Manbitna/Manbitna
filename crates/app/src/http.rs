@@ -309,6 +309,31 @@ impl Surface {
             Surface::Web
         }
     }
+
+    /// The register island still uses cookie authentication and web CSRF checks. Only the
+    /// representation of its errors differs from the HTML form routes.
+    pub(crate) fn for_problem(path: &str, headers: &axum::http::HeaderMap) -> Surface {
+        if let Some(path) = path.strip_prefix("/s/") {
+            let mut segments = path.split('/');
+            if segments.nth(2) == Some("sessions") && segments.nth(1) == Some("register") {
+                let action = segments.next();
+                if segments.next().is_none()
+                    && (action == Some("sync") || (action == Some("corrections") && is_json_request(headers)))
+                {
+                    return Surface::Api;
+                }
+            }
+        }
+        Self::of_path(path)
+    }
+}
+
+pub(crate) fn is_json_request(headers: &axum::http::HeaderMap) -> bool {
+    headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.split(';').next())
+        .is_some_and(|media_type| media_type.trim().eq_ignore_ascii_case("application/json"))
 }
 
 /// The stable machine codes (`contracts/openapi.yaml`, schema `Problem`, plus the generic ones).
@@ -678,7 +703,7 @@ impl Problem {
 
     /// For the answers built from request headers alone.
     pub fn for_request(code: ProblemCode, path: &str, headers: &axum::http::HeaderMap) -> Problem {
-        Problem::new(code, Surface::of_path(path), translator_for(headers))
+        Problem::new(code, Surface::for_problem(path, headers), translator_for(headers))
     }
 
     /// The localised title.

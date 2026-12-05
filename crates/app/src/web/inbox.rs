@@ -5,8 +5,8 @@ use std::collections::HashMap;
 use askama::Template;
 use axum::body::Bytes;
 use axum::extract::{Path, Query, State};
-use axum::http::{HeaderMap, StatusCode};
-use axum::response::Response;
+use axum::http::{HeaderMap, Method, StatusCode};
+use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Extension, Router};
 use db::context::{Actor, Request};
@@ -148,7 +148,6 @@ struct NoticeRow {
     pinned: bool,
     reminded: bool,
     state_label: String,
-    opening: Option<(Uuid, i32)>,
 }
 
 async fn list(
@@ -215,8 +214,6 @@ async fn list(
                     _ => "inbox-not-opened",
                 }
             }),
-            opening: (!n.archived && n.is_recipient && n.state == "not_opened")
-                .then(|| (uuid_v7((cfg.now_ms)()), n.reference.sequence)),
         })
         .collect();
     let filter = q
@@ -300,7 +297,6 @@ async fn drafts(
             pinned: false,
             reminded: false,
             state_label: String::new(),
-            opening: None,
         })
         .collect();
     let page = DraftList {
@@ -707,18 +703,65 @@ struct NoticePage {
     staff_reply: bool,
 }
 
+/// A request a browser makes on its own guess, ahead of any tap: a prefetch or prerender from the
+/// speculation rules every page carries, or a link preview. `Sec-Purpose` is the standard header; the
+/// others are what older browsers and previewers send.
+fn is_speculative(headers: &HeaderMap) -> bool {
+    let named = |name: &str| {
+        headers
+            .get_all(name)
+            .iter()
+            .filter_map(|v| v.to_str().ok())
+            .flat_map(|v| v.split(';'))
+            .map(|token| token.trim().to_ascii_lowercase())
+            .any(|token| matches!(token.as_str(), "prefetch" | "prerender" | "preview"))
+    };
+    ["sec-purpose", "purpose", "x-purpose", "x-moz"].into_iter().any(named)
+}
+
+/// Whether this request is somebody going to the page: a `GET` (a `HEAD` shows nothing) that a browser
+/// made as a document navigation. A request that says it is a script's `fetch` or a frame is not, and
+/// a client that says nothing about itself (a browser without fetch metadata, a plain HTTP client)
+/// is taken at its word.
+fn is_navigation(method: &Method, headers: &HeaderMap) -> bool {
+    let says = |name: &str, want: &str| {
+        headers.get(name).and_then(|v| v.to_str().ok()).is_none_or(|v| v.eq_ignore_ascii_case(want))
+    };
+    *method == Method::GET && !is_speculative(headers) && says("sec-fetch-mode", "navigate") && says("sec-fetch-dest", "document")
+}
+
 async fn notice(
     auth: Auth,
     Extension(db): Extension<Db>,
     State(cfg): State<Config>,
     Path(p): Path<HashMap<String, String>>,
+    method: Method,
+    headers: HeaderMap,
 ) -> Result<Response, Problem> {
+    // A page fetched ahead of any tap is not a display. It must never become an opening, and it must
+    // not be kept to stand in for the display that is: declining it here means the real navigation
+    // always reaches this handler, which is the only place that records (015 FR-026).
+    if is_speculative(&headers) {
+        return Ok(no_store(StatusCode::TOO_EARLY.into_response()));
+    }
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    let row = inbox::get_notice(&req, path_id(&p, &auth)?)
+    let mut row = inbox::get_notice(&req, path_id(&p, &auth)?)
         .await
         .map_err(|e| problem(&auth, e))?
         .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    // Displaying the current revision to one of its recipients is what an opening is. Access was just
+    // read in this transaction and the record repeats the check, so what is recorded is what was
+    // shown; a revisit finds the opening there and writes nothing; it never acknowledges. If the
+    // revision moved on in between, this display records nothing and the next one will.
+    if is_navigation(&method, &headers) && row.is_recipient && !row.archived && row.state == "not_opened" {
+        let key = uuid_v7((cfg.now_ms)());
+        match inbox::record_receipt(&req, row.reference.id, row.reference.sequence, key, ReceiptEvent::Opened).await {
+            Ok(event) => row.state = event.as_str().to_string(),
+            Err(Refusal::Revision | Refusal::Missing | Refusal::AcknowledgementUnavailable) => {}
+            Err(e) => return Err(problem(&auth, e)),
+        }
+    }
     let (tr, layout, shell) = chrome(
         &req,
         &auth,

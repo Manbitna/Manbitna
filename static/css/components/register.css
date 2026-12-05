@@ -269,6 +269,22 @@
   color: var(--mb-fg2);
 }
 
+.register-feedback .banner-text,
+[data-correction-feedback],
+[data-proposed-mark] {
+  overflow-wrap: anywhere;
+}
+
+.register-feedback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2);
+}
+
+.register-feedback-actions:not(:has(:not([hidden]))) {
+  display: none;
+}
+
 .record-facts,
 .record-summary,
 .record-change {

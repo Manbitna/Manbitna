@@ -85,7 +85,7 @@ test('sign-in resumes a scoped email link and opening stays separate from acknow
   await expect(reader).toHaveURL(/\/sign-in\/code\?email=/);
   const [, code] = await mailTo(fresh.request, recipient.email, /\b(\d{6})\b/);
   await reader.locator('#code').fill(code);
-  await reader.locator('form button[type="submit"]').click();
+  await reader.locator('form[action="/sign-in/code"] button[type="submit"]').click();
   await expect(reader).toHaveURL(new URL(recipientNotice, baseURL!).href);
   await expect(reader.locator('form[action$="/acknowledgements"]')).toHaveCount(0);
   await page.goto(`${notice}/recipients`);

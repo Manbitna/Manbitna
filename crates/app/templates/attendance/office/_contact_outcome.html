@@ -1,0 +1,18 @@
+{# The outcome of a call as a field (feature 004 US6; 015 FR-028), shared by a guardian's row and by an open
+   attempt in the history. It has no preselected value: the person says how the call went, and nothing
+   assumes it connected. #}
+{% macro outcome_field(id, tr) %}
+<div class="field">
+  <label class="field-label" for="{{ id }}">{{ tr.t("contact-outcome-label") }}</label>
+  <div class="field-wrap select-wrap">
+  <select class="field-input" id="{{ id }}" name="outcome" required>
+    <option value="">{{ tr.t("contact-outcome-choose") }}</option>
+    <option value="reached">{{ tr.t("contact-outcome-reached") }}</option>
+    <option value="no_answer">{{ tr.t("contact-outcome-no_answer") }}</option>
+    <option value="wrong_number">{{ tr.t("contact-outcome-wrong_number") }}</option>
+    <option value="left_message">{{ tr.t("contact-outcome-left_message") }}</option>
+  </select>
+  <span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span>
+  </div>
+</div>
+{% endmacro %}

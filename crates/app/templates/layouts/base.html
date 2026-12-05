@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {% if layout.noindex %}<meta name="robots" content="noindex">
 {% endif %}
-<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"selfRequestsOnly":true,"historyCacheSize":0}'>
+<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"selfRequestsOnly":true,"historyCacheSize":0,"timeout":30000}'>
 <title>{{ layout.title }}</title>
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -29,8 +29,10 @@
 <body>
 <a class="skip-link" href="#main">{{ layout.skip_label }}</a>
 {{ layout.sprite()|safe }}
-<main id="main">
+{#- Standalone pages (sign-in, invitation, errors, /design, operator) are one main landmark. The signed-in
+    shell overrides `body` so that its main holds only the page, after the rail (015 FR-010). -#}
+{% block body %}<main id="main" tabindex="-1">
 {% block content %}{% endblock %}
-</main>
+</main>{% endblock %}
 </body>
 </html>

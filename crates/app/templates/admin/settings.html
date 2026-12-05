@@ -1,12 +1,15 @@
 {% extends "layouts/app.html" %}
 {# School settings (feature 001 T055, FR-003 to FR-005; web-routes.md "School administration").
-   Director, or administrator with manage_roles. Plain forms that work without JavaScript:
-     1. the logo (a multipart form: component #41 file picker),
-     2. the branding picker (#15: palette from the curated catalog),
-     3. the settings form (identity, contacts, calendar basics, languages, attendance mode).
-   The last block shows how dates and times now appear, with the school's own filters
-   (crate::render), so a change is visible at once. Components #4 text field, #8 select, #10
-   checkbox, #11 radio group, #1 button, #18 tabs, #33 banner, #41 file picker. #}
+   Director, or administrator with manage_roles. Plain forms that work without JavaScript, in the
+   order of use (015 FR-011): the school's details first,
+     1. the settings form (identity, contacts, calendar basics, languages, attendance mode),
+        saved by "Save school details",
+   then how dates and times now appear, with the school's own filters (crate::render), so a change
+   is visible at once, and last the appearance, each part saved on its own:
+     2. the logo (a multipart form: component #41 file picker),
+     3. the branding picker (#15: palette from the curated catalog), saved by "Save appearance".
+   Components #4 text field, #8 select, #10 checkbox, #11 radio group, #1 button, #18 tabs, #33
+   banner, #41 file picker. #}
 {% import "components/inputs.html" as inputs %}
 {% import "components/actions.html" as actions %}
 {% import "components/choices.html" as choices %}
@@ -20,32 +23,6 @@
 {{ nav::tabs(tabs_label, tabs) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", close_label) }}{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
-
-<section class="stack form-body" aria-labelledby="logo-h" id="logo-section">
-  <h2 class="t-heading" id="logo-h">{{ logo_title }}</h2>
-  <div class="logo-current">
-    {% if !logo_url.is_empty() %}
-    <img class="logo-preview" src="{{ logo_url }}" alt="{{ logo_alt }}" width="96" height="96" data-testid="logo-preview">
-    {% else %}
-    <span class="logo-preview logo-none" data-testid="logo-none">{{ brand::mark("school", 64) }}</span>
-    <p class="t-small logo-note">{{ logo_none }}</p>
-    {% endif %}
-  </div>
-  <form method="post" action="{{ logo_action }}" enctype="multipart/form-data" class="stack" novalidate>
-    {% call inputs::file_picker("logo", logo_label, logo_accept, logo_choose, logo_empty, logo_help, logo_max_bytes, logo_type_error, logo_size_error, logo_error, false, false, "", "", digits_style) %}{% endcall %}
-    {% call actions::button(logo_upload_label, "primary", "submit") %}{% endcall %}
-  </form>
-  {% if !logo_url.is_empty() %}
-  <form method="post" action="{{ logo_remove_action }}">
-    {% call actions::button(logo_remove_label, "secondary", "submit") %}{% endcall %}
-  </form>
-  {% endif %}
-</section>
-
-<section class="stack form-body" aria-labelledby="branding-h" id="branding">
-  <h2 class="t-heading" id="branding-h">{{ branding_title }}</h2>
-  {{ brandpick::branding_picker(branding) }}
-</section>
 
 <form method="post" action="{{ settings_action }}" class="stack settings-form form-body" novalidate id="settings-form">
   <input type="hidden" name="section" value="main">
@@ -107,5 +84,33 @@
     <div class="details-row"><dt class="details-label t-small">{{ months_label }}</dt><dd class="details-value" data-testid="preview-months">{{ 1|month_name(fmt) }} · {{ 8|month_name(fmt) }} · {{ 12|month_name(fmt) }}</dd></div>
     <div class="details-row"><dt class="details-label t-small">{{ digits_label }}</dt><dd class="details-value" data-testid="preview-digits">{{ "0123456789"|digits(fmt) }}</dd></div>
   </dl>
+</section>
+
+{#- Appearance comes after the school's details, each part with a Save that names what it saves
+    (015 FR-011): the logo uploads on its own, the colours save on their own. -#}
+<section class="stack form-body" aria-labelledby="logo-h" id="logo-section">
+  <h2 class="t-heading" id="logo-h">{{ logo_title }}</h2>
+  <div class="logo-current">
+    {% if !logo_url.is_empty() %}
+    <img class="logo-preview" src="{{ logo_url }}" alt="{{ logo_alt }}" width="96" height="96" data-testid="logo-preview">
+    {% else %}
+    <span class="logo-preview logo-none" data-testid="logo-none">{{ brand::mark("school", 64) }}</span>
+    <p class="t-small logo-note">{{ logo_none }}</p>
+    {% endif %}
+  </div>
+  <form method="post" action="{{ logo_action }}" enctype="multipart/form-data" class="stack" novalidate>
+    {% call inputs::file_picker("logo", logo_label, logo_accept, logo_choose, logo_empty, logo_help, logo_max_bytes, logo_type_error, logo_size_error, logo_error, false, false, "", "", digits_style) %}{% endcall %}
+    {% call actions::button(logo_upload_label, "primary", "submit") %}{% endcall %}
+  </form>
+  {% if !logo_url.is_empty() %}
+  <form method="post" action="{{ logo_remove_action }}">
+    {% call actions::button(logo_remove_label, "secondary", "submit") %}{% endcall %}
+  </form>
+  {% endif %}
+</section>
+
+<section class="stack form-body" aria-labelledby="branding-h" id="branding">
+  <h2 class="t-heading" id="branding-h">{{ branding_title }}</h2>
+  {{ brandpick::branding_picker(branding) }}
 </section>
 {% endblock %}

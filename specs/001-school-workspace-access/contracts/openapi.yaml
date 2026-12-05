@@ -326,6 +326,12 @@ paths:
           schema:
             type: string
             format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reason'
       responses:
         '200':
           description: Archived.
@@ -333,6 +339,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Campus'
+        '422':
+          $ref: '#/components/responses/Problem'
   /m/{membershipId}/admin/people:
     get:
       tags: [admin]
@@ -834,6 +842,9 @@ components:
           type: string
         name_latin:
           type: [string, 'null']
+        contact_phone:
+          type: [string, 'null']
+          description: The school's office number in an authorized membership context; not a person's contact number. May be absent from summary identities.
         logo_url:
           type: [string, 'null']
           format: uri

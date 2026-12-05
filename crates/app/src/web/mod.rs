@@ -110,15 +110,25 @@ pub fn client_key(headers: &HeaderMap) -> String {
         .unwrap_or_else(|| "unknown".to_string())
 }
 
-/// A short label for the session of this browser (`auth_sessions.device_label`): the start of the
-/// `User-Agent`, at most 80 characters, or `web`.
+/// Store browser/OS families only; versions and device identifiers are not needed to recognize a session.
 pub fn device_label(headers: &HeaderMap) -> String {
-    headers
-        .get(header::USER_AGENT)
-        .and_then(|v| v.to_str().ok())
-        .map(|ua| ua.chars().filter(|c| !c.is_control()).take(80).collect::<String>())
-        .filter(|ua| !ua.trim().is_empty())
-        .unwrap_or_else(|| "web".to_string())
+    browser_label(headers.get(header::USER_AGENT).and_then(|v| v.to_str().ok()).unwrap_or(""))
+}
+
+pub(super) fn browser_label(ua: &str) -> String {
+    let browser = [
+        ("Edg", "Edge"), ("Firefox", "Firefox"), ("FxiOS", "Firefox"), ("Chrome", "Chrome"),
+        ("CriOS", "Chrome"), ("Safari", "Safari"),
+    ].into_iter().find(|(token, _)| ua.contains(token)).map(|(_, label)| label);
+    let os = [
+        ("Android", "Android"), ("iPhone", "iOS"), ("iPad", "iPadOS"),
+        ("Mac", "macOS"), ("macOS", "macOS"), ("iOS", "iOS"), ("Windows", "Windows"), ("Linux", "Linux"),
+    ].into_iter().find(|(token, _)| ua.contains(token)).map(|(_, label)| label);
+    match (browser, os) {
+        (Some(b), Some(o)) => format!("{b} · {o}"),
+        (Some(b), None) => b.into(),
+        (None, _) => "web".into(),
+    }
 }
 
 #[cfg(test)]
@@ -140,8 +150,8 @@ mod tests {
         let mut h = HeaderMap::new();
         assert_eq!(device_label(&h), "web");
         h.insert(header::USER_AGENT, HeaderValue::from_static("Mozilla/5.0 (X11; Linux x86_64) Chrome/130"));
-        assert_eq!(device_label(&h), "Mozilla/5.0 (X11; Linux x86_64) Chrome/130");
+        assert_eq!(device_label(&h), "Chrome · Linux");
         h.insert(header::USER_AGENT, HeaderValue::from_str(&"a".repeat(300)).unwrap());
-        assert_eq!(device_label(&h).chars().count(), 80);
+        assert_eq!(device_label(&h), "web");
     }
 }

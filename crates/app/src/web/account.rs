@@ -100,13 +100,15 @@ struct Shown {
 }
 
 fn session_view(tr: Translator, s: &SessionInfo) -> SessionView {
-    let label = match s.device_label.as_deref().filter(|d| !d.trim().is_empty()) {
-        Some(device) => device.to_string(),
-        None => tr.t(if s.client == "android" { "account-session-client-android" } else { "account-session-client-web" }),
+    let label = if s.client == "android" {
+        tr.t("account-session-client-android")
+    } else {
+        let label = super::browser_label(s.device_label.as_deref().unwrap_or_default());
+        if label == "web" { tr.t("account-session-client-web") } else { label }
     };
     SessionView {
         label,
-        last_seen: localise_digits(&s.last_seen_at.format("%Y-%m-%d %H:%M").to_string(), tr.digits),
+        last_seen: localise_digits(&s.last_seen_at.format("%Y-%m-%d %H:%M UTC").to_string(), tr.digits),
         current: s.is_current,
     }
 }

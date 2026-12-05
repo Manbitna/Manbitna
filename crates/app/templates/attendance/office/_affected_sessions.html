@@ -1,4 +1,4 @@
-{# Affected sessions list fragment (feature 004 US1 T053): returned standalone for HTMX confirm. #}
+{# The affected sessions of an absence (feature 004 US1 T053), included by the office and the teacher detail pages. #}
 {% import "components/content.html" as content %}
 <section class="stack" id="affected-sessions" data-testid="affected-sessions" aria-labelledby="affected-h">
   <h2 class="t-heading" id="affected-h">{{ tr.t("absence-affected-title") }}</h2>
@@ -15,7 +15,7 @@
       <td role="cell" data-label="{{ tr.t("records-substitute") }}">{% if s.substitute_label.is_empty() %}{{ tr.t("ui-empty-cell") }}{% else %}<bdi>{{ s.substitute_label }}</bdi>{% endif %}</td>
       <td role="cell">
         {% if !s.decide_href.is_empty() %}
-        <a class="btn" data-variant="secondary" href="{{ s.decide_href }}">{{ tr.t("absence-action-decide") }}</a>
+        <a class="btn" data-variant="secondary" href="{{ s.decide_href }}" data-testid="affected-decide">{{ tr.t("cover-action-decide") }}<span class="visually-hidden"> · <bdi>{{ s.group_label }}</bdi> <bdi>{{ s.date_label }}</bdi> <bdi dir="ltr">{{ s.time_label }}</bdi></span></a>
         {% endif %}
       </td>
     </tr>

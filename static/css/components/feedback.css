@@ -62,6 +62,24 @@
   color: var(--mb-fg);
 }
 
+/* The notice of a failed write of an enhanced form (015 FR-002, static/js/ui.js): above the form's
+   buttons, with the entries still in place. Only the words and actions of its state show. */
+.form-failure {
+  flex-wrap: wrap;
+}
+
+.form-failure[data-state="rejected"] [data-when="unconfirmed"],
+.form-failure[data-state="unconfirmed"] [data-when="rejected"] {
+  display: none;
+}
+
+.form-failure-actions {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2);
+}
+
 /* ---- Toast #34: bottom centre, above the tab bar, one at a time ---- */
 .toast-region {
   position: fixed;

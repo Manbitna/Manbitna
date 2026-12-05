@@ -320,6 +320,7 @@ async fn add(
             Ok(reply(StatusCode::CREATED, &body))
         }
         Err(CampusError::NameTaken) => Err(refused("campus-name-taken")),
+        Err(CampusError::InvalidReason(key)) => Err(auth.internal(key)),
         Err(CampusError::NotFound) => Err(auth.problem(ProblemCode::NotFound)),
         Err(CampusError::Db(e)) => Err(auth.internal(e)),
     }
@@ -329,6 +330,8 @@ async fn archive(
     auth: Auth,
     Path(params): Path<HashMap<String, String>>,
     Extension(db): Extension<Db>,
+    headers: HeaderMap,
+    body: axum::body::Bytes,
 ) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
@@ -337,13 +340,22 @@ async fn archive(
         .get("campusId")
         .and_then(|p| Uuid::parse_str(p).ok())
         .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
-    match archive_campus(&req, id).await {
+    #[derive(Deserialize)]
+    struct Archive { reason: String }
+    let archive: Archive = read_json(&headers, &body)?;
+    match archive_campus(&req, id, &archive.reason).await {
         Ok(campus) => {
             let body = campus_json(&campus);
             req.commit().await.map_err(|e| auth.internal(e))?;
             Ok(reply(StatusCode::OK, &body))
         }
         Err(CampusError::NotFound | CampusError::NameTaken) => Err(auth.problem(ProblemCode::NotFound)),
+        Err(CampusError::InvalidReason(key)) => {
+            let mut problem = auth.problem(ProblemCode::ValidationFailed);
+            problem.translator = translator_for_actor(&req.actor);
+            problem.errors.insert("reason".into(), problem.translator.t(key));
+            Err(problem)
+        }
         Err(CampusError::Db(e)) => Err(auth.internal(e)),
     }
 }

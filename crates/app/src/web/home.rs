@@ -329,10 +329,22 @@ async fn home(
     let person = crate::page::display_name_for(tr.lang, actor.person_name_ar.as_deref(), actor.person_name_latin.as_deref());
     let greeting_key = if fmt.local(now).hour() < 12 { "home-greeting-morning" } else { "home-greeting-evening" };
     let date = format!("{} {}", tr.t(&format!("weekday-{}", today.weekday().number_from_monday())), fmt.date(today));
-    let greeting = tr.t_args(greeting_key, &Args::new().str("name", person.split_whitespace().next().unwrap_or_default().to_string()));
+    // The whole display name, never its first word (015 FR-035): a compound name is not cut at a space.
+    let greeting = tr.t_args(greeting_key, &Args::new().str("name", person));
+    // 013 FR-013: a teacher who is ill finds "Report my absence" on the home itself, with its words.
+    let band_actions = if may(&actor, Action::ReportAbsence) {
+        vec![crate::homes::BandAction {
+            label: tr.t("home-action-report-absence"),
+            icon: "calendar",
+            href: format!("/s/{}/teacher/absences/new", actor.school.slug),
+            variant: "sand",
+        }]
+    } else {
+        Vec::new()
+    };
     let response = render(
         StatusCode::OK,
-        &TeacherHome { layout, tr, shell, title, actions, sections, areas, no_access, queue, queue_href, date, greeting, band_actions: Vec::new() },
+        &TeacherHome { layout, tr, shell, title, actions, sections, areas, no_access, queue, queue_href, date, greeting, band_actions },
         &headers,
     )?;
     Ok(no_store(response))
@@ -566,7 +578,7 @@ fn fill_outstanding(
         return;
     }
     if let Some(section) = sections.iter_mut().find(|s| matches!(s.id, "missing_registers" | "registers_due")) {
-        section.link_label = tr.t("action-open");
+        section.link_label = tr.t("home-open-outstanding");
         section.link_href = format!(
             "/s/{}/{}/registers/outstanding?from={}&to={}",
             actor.school.slug,
@@ -632,7 +644,7 @@ pub fn fill_notices(
     }
     if let Some(section) = sections.iter_mut().find(|s| matches!(s.id, "notices" | "office_inbox")) {
         section.link_href = format!("/s/{}/{}/inbox", actor.school.slug, actor.role.as_str());
-        section.link_label = tr.t("action-open");
+        section.link_label = tr.t("home-open-inbox");
         section.has_content = !notices.is_empty();
         section.notice_links = notices;
     }

@@ -146,12 +146,18 @@ async fn build_page(
         shell,
         title,
         no_actions: Vec::new(),
-        tabs: super::cover::daily_tabs(&req.actor, tr, "settings"),
+        tabs: crate::web::office::daily_ops_tabs(&req.actor, tr, "settings"),
         back_href: home_path(&req.actor),
         notice,
         problem,
         mode: req.actor.school.attendance_mode.clone(),
-        school_settings_href: format!("{root}/admin/settings"),
+        // The same permission as the rail and the page itself (015 FR-015): an administrator without
+        // `manage_roles` is not sent to a page that would refuse them. The page still refuses a direct visit.
+        school_settings_href: if crate::page::may(&req.actor, Action::ManageSettings) {
+            format!("{root}/admin/settings")
+        } else {
+            String::new()
+        },
         action: format!("{root}/admin/attendance-settings"),
         release_policy: s.release_policy.as_str().to_string(),
         window_days: s.correction_window_teaching_days.to_string(),

@@ -194,6 +194,8 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         .str("total", "10")
         .num("opened", 61)
         .num("families", 76)
+        .num("first", 1)
+        .num("last", 10)
         .str("seats", "108/136")
         .num("full", 1)
         .str("kind", "عرضي")

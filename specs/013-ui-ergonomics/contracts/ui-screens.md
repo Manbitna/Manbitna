@@ -25,6 +25,8 @@ Grid markup contract:
 - Shaded day: class `wg-day--shaded` plus a visible reason; never colour alone.
 - Session: link with group, `<bdi>` time range, room, marks as icon + word.
 - Below 600 px only the selected day's column and the switcher are displayed (CSS, server-selected).
+  Feature 015 extends this to narrow timetable containers; overlap counts offer access to each
+  lesson when lanes cannot fit, without reducing which days a role may see.
 
 ## Readable records (US2)
 

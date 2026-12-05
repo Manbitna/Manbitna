@@ -8,6 +8,7 @@
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", true) }}
 
 {% if items.is_empty() %}
+<div data-mb-registers-list hidden></div>
 {{ fb::empty(tr.t("register-empty"), "", "", "", "clipboard-check") }}
 {% else %}
 <div class="table-responsive-wrap">

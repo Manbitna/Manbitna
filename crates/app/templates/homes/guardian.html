@@ -20,10 +20,12 @@
 {% if let Some(f) = family %}
 <section class="card home-card fam-today" data-block="today" aria-label="{{ f.today_title }}">
   <div class="fam-who"><span><b>{{ f.name }}</b><small><bdi>{{ f.meta }}</bdi></small></span>{% if !f.note.is_empty() %}{% call content::status("neutral", f.note) %}{% endcall %}{% endif %}<a class="home-more" href="{{ f.profile_href }}">{{ tr.t("family-profile-title") }}</a></div>
+  {% if f.show_attendance %}
   <p class="fam-over">{{ f.today_title }}</p>
-  <div class="fam-status" data-testid="today-status">{% call content::status(f.today_kind, f.today_word) %}{% endcall %}<p>{{ f.today_text }}</p></div>
+  <div class="fam-status" data-testid="today-status">{% if !f.today_word.is_empty() %}{% call content::status(f.today_kind, f.today_word) %}{% endcall %}{% endif %}<p>{{ f.today_text }}</p></div>
   <div class="fam-week-head"><p class="fam-over">{{ f.week_title }}</p><span>{{ f.week_summary }}</span></div>
   {{ fam::week_strip(&f.week, f.week_title) }}
+  {% endif %}
 </section>
 <div class="fam-acts">{% for a in actions %}<a class="btn" data-variant="secondary" href="{{ a.value }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ a.kind }}"/></svg><span class="btn-label">{{ a.label }}</span></a>{% endfor %}</div>
 {% if let Some(n) = notice %}

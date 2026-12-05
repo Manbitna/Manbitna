@@ -55,6 +55,7 @@ pub fn context_json(actor: &Actor, origin: &str) -> Value {
             "name_ar": s.name_ar,
             "name_latin": s.name_latin,
             "logo_url": logo_url(s.logo_object_key.as_deref()),
+            "contact_phone": s.contact_phone,
             "palette": palette_json(&s.palette_id),
             "typeface": s.typeface,
         },

@@ -298,6 +298,30 @@ async fn school_notice_locator_only_opens_on_the_recipients_school_host() {
 // ---------------------------------------------------------------------------------------------
 // Sign-in (T041, T043)
 
+#[tokio::test]
+async fn family_home_distinguishes_no_class_unpublished_and_hidden_attendance() {
+    let Some(site) = site().await else { return };
+    let cookie = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN).await;
+    let url = "/s/sidr/guardian/";
+    let rest = site.get(url, &cookie).await;
+    assert_eq!(rest.status, StatusCode::OK);
+    assert!(rest.body.contains("لا توجد حصص اليوم."), "a day without a scheduled class");
+    site.db.owner.execute(
+        "INSERT INTO sessions(id,school_id,group_id,session_date,start_time,end_time,status,source) \
+         VALUES(app.uuid_v7(),$1,$2,(now() AT TIME ZONE 'Africa/Algiers')::date,'08:00','09:00','scheduled','one_off')",
+        &[&ids::SIDR, &seed::scheduling::groups::ids::SIDR_SECOND_B],
+    ).await.unwrap();
+    let scheduled = site.get(url, &cookie).await;
+    assert!(scheduled.body.contains("لم يُنشر حضور اليوم بعد") && !scheduled.body.contains("لا توجد حصص اليوم."));
+    site.db.owner.execute(
+        "UPDATE guardian_links SET receives_attendance=false WHERE guardian_id=$1 AND student_id=$2",
+        &[&seed::students::ids::GUARDIAN_AMINA, &seed::students::ids::STUDENT_SALMA],
+    ).await.unwrap();
+    let hidden = site.get(url, &cookie).await;
+    assert!(!hidden.body.contains("data-testid=\"today-status\""));
+    assert!(hidden.body.contains("سلمى بوزيد"), "other authorized information remains");
+}
+
 /// T083: code requests are limited per client address, before the database is asked, on web and API.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn code_requests_are_limited_per_client_address() {
@@ -347,6 +371,18 @@ async fn the_answer_to_a_code_request_is_the_same_for_known_and_unknown_addresse
     );
     let sent: Vec<String> = site.mailer.outbox().into_iter().map(|m| m.to).collect();
     assert_eq!(sent, [seed::AMINA_EMAIL], "only the known address got a code");
+
+    let known = site.form("/sign-in", "", &format!("email={}&resend=1", enc(seed::AMINA_EMAIL))).await;
+    let unknown = site.form("/sign-in", "", &format!("email={}&resend=1", enc("nobody@example.test"))).await;
+    for (r, email) in [(known, seed::AMINA_EMAIL), (unknown, "nobody@example.test")] {
+        assert_eq!(r.status, StatusCode::SEE_OTHER);
+        assert!(r.header("location").starts_with(&format!("/sign-in/code?email={}&resent=", enc(email))));
+        let code = site.get(&r.header("location"), "").await;
+        assert!(code.body.contains("أحدث رمز") && code.body.contains("data-resend-wait"));
+    }
+    assert_eq!(site.mailer.outbox().iter().filter(|m| m.to == seed::AMINA_EMAIL).count(), 2);
+    let elapsed = site.get("/sign-in/code?email=nobody%40example.test&resent=1", "").await;
+    assert!(!elapsed.body.contains("data-resend-wait"), "refreshing an old page must not restart its cooldown");
 
     // The same on the API: 202 and the same body.
     let a = site.api(Method::POST, "/api/v1/auth/code/request", "", Some(json!({"email": seed::YUSUF_EMAIL}))).await;

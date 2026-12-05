@@ -7,8 +7,8 @@
 {% if people.is_empty() %}
 <p class="people-empty t-body">{{ empty_text }}</p>
 {% else %}
-<div class="table-responsive-wrap">
-<table class="table table-responsive people-directory" aria-label="{{ list_label }}">
+<div class="table-responsive-wrap people-directory-wrap">
+<table class="table people-directory" aria-label="{{ list_label }}">
   <thead><tr>
     <th scope="col">{{ tr.t("people-col-name") }}</th>
     <th scope="col">{{ tr.t("erg-person-relation") }}</th>

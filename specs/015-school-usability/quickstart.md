@@ -21,3 +21,26 @@ use a distinct `MANBITNA_PORT` per run. Use the demo separately for its seven pe
 5. Run targeted Rust and Playwright suites, DB and Android regression checks, token verification/
    budgets and Fluent export parity. Retain the distinction between local results, CI and
    pilot-staff/hardware observations.
+
+## Web register upgrade from v1
+
+- Before rollout, ask teachers to reconnect in their usual browser profile and school address,
+  verify the marks on the school's register from a fresh signed-in page, and report any
+  discrepancy to the office. Do not rely on the v1 local display as proof of delivery.
+- For each previously used origin, close older register tabs and open My Registers online.
+  The new worker deletes only the obsolete `registers-v1` private HTML cache and updates the
+  `/s/` worker in place so the same push registration survives. Visit the needed registers
+  online once to refresh eligible offline copies. Do not clear browser/site data, unregister
+  the old scope, or move data between the apex and school addresses to force an upgrade.
+- The legacy `marks` and `batches` stores do not prove account or membership ownership. They
+  stay quarantined in the same browser; no mark, name, or batch is used by v2. The generic
+  notice reports only that data from the earlier version exists, not that any mark is still
+  unsent. The new server also rejects unbound JSON writes from a v1 tab that remains open.
+  If a browser tab holds the old database open, close that tab and use **Try again** while
+  keeping the current register open.
+- If marks are missing, have the teacher and office reconcile against the school register and
+  an independently verified source such as the paper register. Enter verified missing marks
+  through the authorized draft or append-only correction flow. Do not inspect, export, or
+  resend unowned records, even if a pupil or register ID matches. If there is no independent
+  evidence, treat them as unrecoverable through the app and escalate to the office. Leave the
+  quarantined records untouched pending the school's retention decision.

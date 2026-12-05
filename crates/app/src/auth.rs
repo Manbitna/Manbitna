@@ -156,8 +156,9 @@ impl<S: Send + Sync> FromRequestParts<S> for Auth {
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Auth, Problem> {
         let surface = Surface::of_path(parts.uri.path());
+        let problem_surface = Surface::for_problem(parts.uri.path(), &parts.headers);
         let translator = translator_for(&parts.headers);
-        let problem = |code| Problem::new(code, surface, translator);
+        let problem = |code| Problem::new(code, problem_surface, translator);
 
         let Some(token) = session_token(parts, surface) else {
             return Err(problem(ProblemCode::Unauthenticated));
@@ -194,7 +195,7 @@ impl<S: Send + Sync> FromRequestParts<S> for Auth {
             target,
             school_host: parts.extensions.get::<crate::school_host::SchoolHost>().cloned(),
             request_id,
-            surface,
+            surface: problem_surface,
             path: parts.uri.path().to_string(),
             translator,
         })

@@ -94,7 +94,7 @@ async fn show(
         shell,
         title,
         no_actions: Vec::new(),
-        tabs: super::cover::daily_tabs(&req.actor, tr, "release"),
+        tabs: crate::web::office::daily_ops_tabs(&req.actor, tr, "release"),
         back_href: home_path(&req.actor),
         notice: query.get("notice").map(|k| tr.t(k)),
         items,

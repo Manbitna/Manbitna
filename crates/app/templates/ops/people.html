@@ -6,10 +6,14 @@
 {% block ops_page %}
 <a class="btn" data-variant="quiet" href="{{ back_href }}">{{ back_label }}</a>
 {{ fb::banner("info", banner) }}
-{% if people.is_empty() %}{{ fb::empty(empty_text) }}{% endif %}
+{% if people.is_empty() %}{{ fb::empty(empty_text) }}{% else %}<p class="t-small">{{ count }}</p>{% endif %}
 <ul class="rows" data-testid="people">
   {% for p in people %}
   {{ content::row(p.name, p.roles) }}
   {% endfor %}
 </ul>
+<div class="cluster">
+  {% if let Some(start) = previous %}<a class="btn" data-variant="secondary" rel="prev" href="?offset={{ start }}">{{ tr.t("ops-people-previous") }}</a>{% endif %}
+  {% if let Some(start) = next %}<a class="btn" data-variant="secondary" rel="next" href="?offset={{ start }}">{{ tr.t("ops-people-next") }}</a>{% endif %}
+</div>
 {% endblock %}

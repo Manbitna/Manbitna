@@ -424,7 +424,9 @@ async fn build_record(req: &db::context::Request<'_>, auth: &Auth, guardian_id: 
         identity_label: tr.t(if loaded.row.identity.is_some() { "guardians-identity-verified" } else { "guardians-identity-unverified" }),
         identity_by,
         details,
-        invite_href: format!("{base}/admin/people"),
+        // The People list needs the same permission as the rail's entry (015 FR-015); without it the page
+        // says who can do the task instead of linking to a refusal.
+        invite_href: if crate::page::may(actor, domain::Action::ViewPeople) { format!("{base}/admin/people") } else { String::new() },
         children,
         contact: loaded.contact,
         write: loaded.write,

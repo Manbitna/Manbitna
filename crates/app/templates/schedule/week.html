@@ -4,7 +4,7 @@
 {% import "components/navigation.html" as nav %}
 {% import "components/week_grid.html" as wg %}
 {% block page %}
-{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), subtitle) }}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), subtitle, false, true) }}
 <section class="stack" aria-labelledby="week-h" data-testid="week">
   <h2 class="t-heading visually-hidden" id="week-h">{{ title }}</h2>
   {% call wg::week_grid(grid) %}{% endcall %}

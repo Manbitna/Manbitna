@@ -145,12 +145,13 @@ pub async fn guardian_home(auth: &Auth, req: Request<'_>, child: Option<&str>, n
     {
         let (entries, sessions) = child_day(&req, id, db::timetable::reads::Reach::Guardian, c.attendance, today).await.map_err(|e| auth.internal(e))?;
         let name = display_name(c.record.name_ar.as_deref(), c.record.name_latin.as_deref());
-        let mut v = home::view(name, &c.record.school_number, format!("{root}child/{id}"), &entries, &sessions, today, &actor.school.weekend_days, c.record.sex.is_female(), &fmt, tr);
+        let mut v = home::view(name, &c.record.school_number, format!("{root}child/{id}"), c.attendance, &entries, &sessions, today, &actor.school.weekend_days, c.record.sex.is_female(), &fmt, tr);
         if !is_current(c.record.status) {
             v.note = tr.t("family-not-enrolled");
         }
         family = Some(v);
     }
+    let enquiry_child = enquiry_for(&req, auth, chosen).await?;
     req.commit().await.map_err(|e| auth.internal(e))?;
 
     let children = linked
@@ -169,13 +170,19 @@ pub async fn guardian_home(auth: &Auth, req: Request<'_>, child: Option<&str>, n
     let sub = format!(
         "{} · {}",
         crate::page::role_title(tr, actor.role, actor.form_of_address.as_deref()),
-        children.iter().map(|c| c.name.split_whitespace().next().unwrap_or_default()).collect::<Vec<_>>().join("، ")
+        children.iter().map(|c| c.name.as_str()).collect::<Vec<_>>().join("، ")
     );
-    page(auth, &actor, tr, &memberships, person, if children.is_empty() { String::new() } else { sub }, children, family, notice_rows, tr.t("empty-child-chooser"), now)
+    page(auth, &actor, tr, &memberships, person, if children.is_empty() { String::new() } else { sub }, children, family, enquiry_child, notice_rows, tr.t("empty-child-chooser"), now)
+}
+
+async fn enquiry_for(req: &Request<'_>, auth: &Auth, child: Option<Uuid>) -> Result<Option<Uuid>, Problem> {
+    let Some(child) = child else { return Ok(None) };
+    let allowed = db::inbox::question_children(req).await.map_err(|e| crate::inbox::problem(auth, e))?;
+    Ok(allowed.iter().any(|c| c.id == child).then_some(child))
 }
 
 /// The released marks of the child's week (when the link or the student receives attendance) and
-/// the sessions of the week after today, each through its own guarded read.
+/// the sessions from today onward, each through its own guarded read.
 async fn child_day(
     req: &Request<'_>,
     student: Uuid,
@@ -196,7 +203,7 @@ async fn child_day(
         reach,
         student,
         today,
-        today + chrono::Duration::days(1),
+        today,
         today + chrono::Duration::days(8),
     )
     .await?
@@ -215,6 +222,7 @@ fn page(
     sub: String,
     children: Vec<home::ChildTab>,
     family: Option<home::FamilyView>,
+    enquiry_child: Option<Uuid>,
     notices: Vec<crate::web::home::NoticeLink>,
     empty: String,
     now: chrono::DateTime<chrono::Utc>,
@@ -225,12 +233,12 @@ fn page(
     let page = FamilyHome {
         layout: layout_for_actor(actor, tr, tr.t("home-title")),
         shell: Shell::new(actor, tr, memberships, auth.school_host.as_ref()).at(&auth.path),
-        greeting: tr.t_args(greeting_key, &Args::new().str("name", person.split_whitespace().next().unwrap_or_default().to_string())),
+        greeting: tr.t_args(greeting_key, &Args::new().str("name", person)),
         sub,
         switch_label: tr.t("section-child-chooser"),
         children,
         family,
-        actions: if may(actor, domain::Action::ViewInbox) { home::actions(actor.school.contact_phone.as_deref(), &root, tr) } else { Vec::new() },
+        actions: if may(actor, domain::Action::ViewInbox) { home::actions(actor.school.contact_phone.as_deref(), &root, enquiry_child, tr) } else { Vec::new() },
         notice: notices.into_iter().next(),
         notices_href: format!("{root}/inbox"),
         empty,
@@ -255,11 +263,12 @@ pub async fn student_home(auth: &Auth, req: Request<'_>, now: chrono::DateTime<c
         let (entries, sessions) = child_day(&req, record.student_id, db::timetable::reads::Reach::Student, true, today).await.map_err(|e| auth.internal(e))?;
         let name = display_name(record.name_ar.as_deref(), record.name_latin.as_deref());
         let profile = format!("{}profile", home_path(&actor.school.slug, actor.role));
-        family = Some(home::view(name, &record.school_number, profile, &entries, &sessions, today, &actor.school.weekend_days, record.sex.is_female(), &fmt, tr));
+        family = Some(home::view(name, &record.school_number, profile, true, &entries, &sessions, today, &actor.school.weekend_days, record.sex.is_female(), &fmt, tr));
     }
+    let enquiry_child = enquiry_for(&req, auth, own.as_ref().map(|o| o.record.student_id)).await?;
     req.commit().await.map_err(|e| auth.internal(e))?;
     let person = crate::page::display_name_for(tr.lang, actor.person_name_ar.as_deref(), actor.person_name_latin.as_deref());
-    page(auth, &actor, tr, &memberships, person, String::new(), Vec::new(), family, notices, tr.t("home-no-access"), now)
+    page(auth, &actor, tr, &memberships, person, String::new(), Vec::new(), family, enquiry_child, notices, tr.t("home-no-access"), now)
 }
 
 /// The details list of a student record, for the family pages.

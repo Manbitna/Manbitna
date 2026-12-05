@@ -35,12 +35,12 @@ Arabic error pages.
 | Method & path | Purpose | API operation | Spec |
 |---|---|---|---|
 | `GET /s/{slug}/teacher/registers` | "سجلاتي": registers the teacher may take for today and the next two teaching days, each as a list row (#22) with a status chip (#24: لم يبدأ · قيد التسجيل · مُرسل), the cover badge for cover sessions, and the sync indicator (#39). Asks the service worker to cache today's and tomorrow's register pages | `listMyRegisters` | FR-012, FR-015, US3 |
-| `GET /s/{slug}/teacher/sessions/{sessionId}/register` | The register: header with group, time, room; sync indicator under the header; one row per pupil with the attendance control (#14); "الباقون حاضرون"; submit button with the sync indicator beside it. After submission the rows are read-only unless inside the correction window | `getRegister` | FR-012–FR-016, FR-020 |
+| `GET /s/{slug}/teacher/sessions/{sessionId}/register` | The register: header with group, time, room; sync indicator under the header; one row per pupil with the attendance control (#14); "الباقون حاضرون"; submit button with the sync indicator beside it. After submission the rows and counts come from the school; corrections are separate actions inside the correction window | `getRegister` | FR-012–FR-016, FR-020 |
 | `POST /s/{slug}/teacher/sessions/{sessionId}/register` | **No-JS submit**: the whole register in one form post (all marks plus `submit`). Re-renders the page with a toast (#34 "أُرسل السجل") or the Arabic problem (`roster_incomplete` lists the unmarked pupils) | `syncRegister` | FR-014, FR-016 |
-| `POST /s/{slug}/teacher/sessions/{sessionId}/register/sync` | **Island endpoint**: JSON body identical to `SyncRequest`, JSON response identical to `SyncResult`. Same handler as the API; `Origin` checked; the sign-in cookie authenticates | `syncRegister` | FR-016 |
+| `POST /s/{slug}/teacher/sessions/{sessionId}/register/sync` | **Island endpoint**: accepts `SyncRequest`, adds a localized `receipt_text` to `SyncResult`, and returns structured problems, including 401 rather than a sign-in redirect. The sign-in cookie authenticates, the origin is checked, and `X-Mb-Register-Scope` must match the current account, school, and membership | `syncRegister` | FR-016, 015 FR-024/025 |
 | `POST /s/{slug}/teacher/sessions/{sessionId}/register/mark-remaining` | No-JS fallback for "الباقون حاضرون": sets only unmarked pupils to present and re-renders with a toast whose undo form posts `…/register/clear` with the affected ids | `syncRegister` | FR-014 |
 | `POST /s/{slug}/teacher/sessions/{sessionId}/register/clear` | Clears the named pupils back to unmarked (the undo) | `syncRegister` | FR-014 |
-| `POST /s/{slug}/{role}/sessions/{sessionId}/register/corrections` | Correct marks (teacher of record inside the window; office at any time). A dialog (#35) with the mandatory reason; the island also posts JSON (`CorrectionRequest`) here when offline-queued | `correctRegister` | FR-017, US3-3, US4-2 |
+| `POST /s/{slug}/{role}/sessions/{sessionId}/register/corrections` | Correct marks (teacher of record inside the window; office at any time). A dialog (#35) names the pupil, shows the current mark and requires a new mark and reason. JSON `CorrectionRequest` posts require the same queue binding and return a result or structured problem. A form refusal reopens the pupil's correction; success returns to that pupil | `correctRegister` | FR-017, US3-3, US4-2, 015 FR-036 |
 | `GET /s/{slug}/teacher/absences` | "غياباتي": the teacher's own reports with their status (مُبلَّغ · مؤكَّد · مسحوب) | `listAbsences` | FR-001 |
 | `GET /s/{slug}/teacher/absences/new` · `POST …` | Report an absence: start, end, optional reason with the hint not to write health details. On success a toast and the absence detail | `reportAbsence` | FR-001, US1 |
 | `GET /s/{slug}/teacher/absences/{absenceId}` | The absence and, once confirmed, its affected sessions with their cover state | `getAbsence` | FR-002 |
@@ -92,19 +92,26 @@ Attendance notifications (FR-023) are inbox items and push, delivered by 005 fro
 |---|---|
 | `/static/js/register.js` | The offline register island, at most 6 KB gzip, loaded only on register pages and "سجلاتي" |
 | `/static/js/contact.js` | The call-tracking island, at most 0.5 KB gzip: on tap of a `tel:` link carrying `data-attempt` it sends `navigator.sendBeacon` to log the attempt. Loaded only on the call sheet and the absent-pupils list, never on register pages; counted in the 30 KB page budget |
-| `/sw.js` | Service worker dispatcher created by 004: it only `importScripts('/static/sw/register.js')` (005 later adds `/static/sw/push.js` to the same dispatcher). The register module `/static/sw/register.js` (at most 3 KB gzip) caches the shell and the register pages of today and tomorrow (network first, cache fallback), evicts after 72 hours and on the `signed-out` message, and handles the Background Sync tag `register-flush`. Registered with scope `/s/` |
+| `/sw.js` | Service worker dispatcher for registers and web push. The register module (at most 3 KB gzip) caches shell assets and eligible teacher register pages, network first. HTML expires after 72 hours. Root scope lets it invalidate private HTML on same-host sign-in, sign-out and other session changes, and deliver Background Sync `register-flush` messages to open pages. |
 
 The island's behaviour, states and flush triggers are in research R3 and R5; its page-level contract:
 
 - **Enhancement only.** Without JavaScript the page still works as a normal form; with it, each tap is
   saved to IndexedDB first, then sent.
-- **Indicator** (#39) under the page header and beside the submit button, with the wording in
-  components.md: `saved_local`, `sending`, `sent` (with the server time) and `failed` (with a retry).
-- **Submitted on this phone, not yet received** is shown instead of the "submitted" chip until the server
-  has answered 200.
-- **Conflicts** from `SyncResult.conflicts` and `register_submitted` are shown in a banner (#33) that
-  names the pupils and offers "تصحيح" with a reason.
-- **Sign-out** posts `signed-out` to the worker, which clears the caches and the IndexedDB stores.
+- **Indicator** (#39) distinguishes local edits and a local final-submit intent, sending,
+  an acknowledged draft, a confirmed final register, and a refusal or unconfirmed receipt. The
+  receipt time uses the school's clock and digits.
+- **Conflicts** from `SyncResult.conflicts` adopt the school's draft marks without overwriting a newer
+  local tap. A `register_submitted` problem puts the school's effective marks in the read-only view
+  and offers differing local marks as proposals on their pupil rows. Save a correction only after a
+  deliberate new mark and reason.
+- **Offline isolation.** Private HTML is invalidated on session transitions. Pending edits are
+  associated with the account, school, membership and register within that origin. Another account
+  cannot restore or replay them; returning to the same authorized membership can. Expired sign-in
+  pauses delivery. Discard targets only the current register's pending marks and requires
+  confirmation. The upgrade retires the `registers-v1` private cache and updates the existing
+  `/s/` worker without unregistering it. Legacy unowned operations are isolated rather than
+  replayed or shown; see [015's rollout and recovery](../../015-school-usability/quickstart.md#web-register-upgrade-from-v1).
 
 ## Web ↔ API ↔ Android parity
 

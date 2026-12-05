@@ -5,12 +5,12 @@ use std::collections::{BTreeMap, HashMap};
 
 use askama::Template;
 use axum::body::Bytes;
-use axum::extract::{Path, Query, State};
-use axum::http::{HeaderMap, StatusCode, header};
+use axum::extract::{Path, Query, State, rejection::BytesRejection};
+use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Extension, Router};
-use chrono::Duration;
+use chrono::{DateTime, Duration, Utc};
 use db::registers::{
     self, CorrectionBatchInput, CorrectionOpInput, MarkOpInput, Refusal, RegisterView, SubmitInput,
     SyncBatchInput,
@@ -28,7 +28,7 @@ use crate::api::reply;
 use crate::api::staff::object;
 use crate::auth::Auth;
 use crate::forms::Form;
-use crate::http::{Db, Problem, ProblemCode, uuid_v7};
+use crate::http::{Db, Problem, ProblemCode, is_json_request, uuid_v7};
 use crate::layout::Layout;
 use crate::page::Shell;
 use crate::render::SchoolFormat;
@@ -38,6 +38,57 @@ use crate::web::attendance_ui::{
 };
 use crate::web::students::common::{chrome, home_path};
 use crate::web::{render, see_other};
+
+const REGISTER_SCOPE: &str = "x-mb-register-scope";
+
+pub(crate) fn register_scope(actor: &db::context::Actor) -> String {
+    format!("{}:{}:{}", actor.account_id, actor.school_id, actor.membership_id)
+}
+
+fn check_queue_scope(headers: &HeaderMap, auth: &Auth, actor: &db::context::Actor) -> Result<(), Problem> {
+    if headers.get(REGISTER_SCOPE).and_then(|value| value.to_str().ok())
+        != Some(register_scope(actor).as_str())
+    {
+        let mut problem = auth.problem(ProblemCode::Forbidden);
+        problem.translator = crate::page::translator_for_actor(actor);
+        return Err(problem);
+    }
+    Ok(())
+}
+
+async fn recheck_replay(
+    req: &db::context::Request<'_>,
+    auth: &Auth,
+    session_id: Uuid,
+    now: DateTime<Utc>,
+) -> Result<(), Problem> {
+    // A receipt predates any change to the teacher's assignment. It is not a read grant.
+    registers::get_register(&req.tx, req.actor.membership_id, req.actor.role, session_id, now)
+        .await
+        .map(|_| ())
+        .map_err(|refusal| map_register_refusal(refusal, auth))
+}
+
+fn cacheable_register(mut response: Response, scope: &str) -> Response {
+    if let Ok(value) = HeaderValue::from_str(scope) {
+        response.headers_mut().insert(REGISTER_SCOPE, value);
+    }
+    private_no_store(response)
+}
+
+#[derive(Default)]
+pub(crate) struct CorrectionFeedback {
+    pub student_id: String,
+    pub message: String,
+    pub reason: String,
+    pub replacement: String,
+}
+
+impl CorrectionFeedback {
+    pub(crate) fn replacement_for(&self, student_id: &str) -> &str {
+        if self.student_id == student_id { &self.replacement } else { "" }
+    }
+}
 
 pub fn routes() -> Router<Config> {
     Router::new()
@@ -100,16 +151,17 @@ struct RegisterPage {
     chip_class: &'static str,
     scope: String,
     scope_label: String,
+    queue_scope: String,
+    auth_session: Uuid,
     sync_text: String,
+    sync_state: &'static str,
     notice: Option<String>,
     problem: Option<String>,
+    correction: CorrectionFeedback,
+    corrected_id: String,
     undo_ids: String,
     can_write: bool,
     can_correct: bool,
-    lbl_present: String,
-    lbl_absent: String,
-    lbl_late: String,
-    lbl_excused: String,
     roster: Vec<PupilRow>,
     /// 012 FR-028: the header band's over-title and chips, the progress card and the two sections.
     over: String,
@@ -254,7 +306,7 @@ async fn list_mine(
         back_href: home_path(&req.actor),
         items,
     };
-    Ok(private_no_store(render(StatusCode::OK, &page, &headers)?))
+    Ok(cacheable_register(render(StatusCode::OK, &page, &headers)?, &register_scope(&req.actor)))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -265,6 +317,8 @@ async fn render_register_page(
     notice: Option<String>,
     problem: Option<String>,
     undo_ids: String,
+    correction: Option<CorrectionFeedback>,
+    corrected_id: String,
     status: StatusCode,
     headers: &HeaderMap,
 ) -> Result<Response, Problem> {
@@ -301,6 +355,14 @@ async fn render_register_page(
     }
     chips.push(("clock", fmt.digits(&format!("{}–{}", view.session.start_time.format("%H:%M"), view.session.end_time.format("%H:%M")))));
     chips.push(("users", tr.t_args("register-pupils", &i18n::Args::new().str("count", fmt.digits(&roster.len().to_string())))));
+    let (sync_state, sync_text) = match view.status {
+        RegisterState::Untouched => ("idle", tr.t(view.status.message_key())),
+        RegisterState::InProgress => ("sent", tr.t("register-draft-received")),
+        RegisterState::Submitted => ("submitted", view.submitted_at.map_or_else(
+            || tr.t("register-submitted-toast"),
+            |at| receipt_text(tr, &fmt, "register-final-received-at", at),
+        )),
+    };
     let page = RegisterPage {
         layout,
         tr,
@@ -319,16 +381,17 @@ async fn render_register_page(
         chip_class: state_chip(view.status),
         scope: view.scope.as_str().to_string(),
         scope_label: scope_label(tr, view.scope),
-        sync_text: tr.t(view.status.message_key()),
+        queue_scope: register_scope(&req.actor),
+        auth_session: req.actor.session_id,
+        sync_text,
+        sync_state,
         notice,
         problem,
+        correction: correction.unwrap_or_default(),
+        corrected_id,
         undo_ids,
         can_write: view.can.write,
         can_correct: view.can.correct,
-        lbl_present: words.present.clone(),
-        lbl_absent: words.absent.clone(),
-        lbl_late: words.late.clone(),
-        lbl_excused: words.excused.clone(),
         roster,
         over: tr.t_args("register-over", &i18n::Args::new().str("date", format!("{weekday} {}", fmt.date(view.session.session_date)))),
         chips,
@@ -341,7 +404,18 @@ async fn render_register_page(
         group_href: format!("/s/{slug}/teacher/groups"),
         digits: req.actor.school.digit_system.clone(),
     };
-    Ok(private_no_store(render(status, &page, headers)?))
+    let response = render(status, &page, headers)?;
+    Ok(if status.is_success() {
+        cacheable_register(response, &page.queue_scope)
+    } else {
+        private_no_store(response)
+    })
+}
+
+pub(crate) fn corrected_pupil(query: &HashMap<String, String>) -> String {
+    query.get("corrected")
+        .and_then(|id| Uuid::parse_str(id).ok())
+        .map_or_else(String::new, |id| id.to_string())
 }
 
 pub(crate) async fn show(
@@ -362,7 +436,7 @@ pub(crate) async fn show(
     let tr = crate::page::translator_for_actor(&req.actor);
     let notice = query.get("notice").map(|k| tr.t(k));
     let undo_ids = query.get("undo").cloned().unwrap_or_default();
-    render_register_page(&req, &auth, &view, notice, None, undo_ids, StatusCode::OK, &headers).await
+    render_register_page(&req, &auth, &view, notice, None, undo_ids, None, corrected_pupil(&query), StatusCode::OK, &headers).await
 }
 
 pub(crate) async fn submit_nojs(
@@ -430,7 +504,7 @@ pub(crate) async fn submit_nojs(
             let msg = format!("{} ({})", tr.t("problem-roster-incomplete"), names.join("، "));
             let mut updated_view = view;
             updated_view.roster = roster;
-            render_register_page(&req, &auth, &updated_view, None, Some(msg), String::new(), StatusCode::UNPROCESSABLE_ENTITY, &headers).await
+            render_register_page(&req, &auth, &updated_view, None, Some(msg), String::new(), None, String::new(), StatusCode::UNPROCESSABLE_ENTITY, &headers).await
         }
         Err(r) => Err(map_register_refusal(r, &auth)),
     }
@@ -545,54 +619,97 @@ async fn clear_nojs(
     ))))
 }
 
-/// JSON island endpoint: identical body and response to API `syncRegister` (web-routes.md).
+/// The island uses the API batch format and adds the school-formatted receipt text.
 async fn sync_island(
     auth: Auth,
     State(config): State<Config>,
     Path(params): Path<HashMap<String, String>>,
     Extension(db): Extension<Db>,
     headers: HeaderMap,
-    body: Bytes,
+    body: Result<Bytes, BytesRejection>,
 ) -> Result<Response, Problem> {
     let session_id = parse_session_id(&params, &auth)?;
-    let input = object(&headers, &body)?;
+    let body = body.map_err(|_| auth.problem(ProblemCode::ValidationFailed))?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
+    check_queue_scope(&headers, &auth, &req.actor)?;
+    let input = object(&headers, &body)?;
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
     let now = now_utc(&config);
     let batch = parse_sync_request(session_id, &input, &config, now, &auth)?;
     let res = registers::sync_batch(&req, &batch)
         .await
-        .map_err(|r| map_register_refusal(r, &auth))?;
+        .map_err(|r| {
+            let mut problem = map_register_refusal(r, &auth);
+            problem.translator = tr;
+            problem
+        })?;
+    if res.replayed {
+        recheck_replay(&req, &auth, session_id, now).await?;
+    }
     req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(reply(StatusCode::OK, &sync_result_json(&res)))
+    let mut result = sync_result_json(&res);
+    let key = if res.register.status == "submitted" { "register-final-received-at" } else { "register-draft-received-at" };
+    result["receipt_text"] = receipt_text(tr, &fmt, key, res.received_at).into();
+    Ok(reply(StatusCode::OK, &result))
 }
 
-/// Corrections endpoint shared by teacher & office web forms AND the offline island JSON posts.
+fn receipt_text(tr: Translator, fmt: &SchoolFormat, key: &str, at: DateTime<Utc>) -> String {
+    tr.t_args(key, &i18n::Args::new().str("time", fmt.time(at)))
+}
+
+fn correction_rejection_title(tr: Translator, reason: &str) -> String {
+    tr.t(match reason {
+        "mark_changed" => "problem-mark-changed",
+        "correction_window_closed" => "problem-correction-window-closed",
+        "forbidden" | "excuse_not_permitted" => "problem-forbidden",
+        _ => "problem-validation-failed",
+    })
+}
+
+/// Corrections for teacher and office HTML forms and the JSON island.
 async fn corrections(
     auth: Auth,
     State(config): State<Config>,
     Path(params): Path<HashMap<String, String>>,
     Extension(db): Extension<Db>,
     headers: HeaderMap,
-    body: Bytes,
+    body: Result<Bytes, BytesRejection>,
 ) -> Result<Response, Problem> {
     let session_id = parse_session_id(&params, &auth)?;
-    let is_json = headers
-        .get(header::CONTENT_TYPE)
-        .and_then(|v| v.to_str().ok())
-        .is_some_and(|ct| ct.contains("application/json"));
+    let body = body.map_err(|_| auth.problem(ProblemCode::ValidationFailed))?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     let now = now_utc(&config);
+    let tr = crate::page::translator_for_actor(&req.actor);
 
-    if is_json {
+    if is_json_request(&headers) {
+        check_queue_scope(&headers, &auth, &req.actor)?;
         let input = object(&headers, &body)?;
         let batch = parse_correction_request(session_id, &input, now, &auth)?;
+        if batch.corrections.iter().any(|op| op.from_mark == Some(op.to_mark)) {
+            let mut p = auth.problem(ProblemCode::ValidationFailed);
+            p.translator = tr;
+            p.errors.insert("to_mark".into(), tr.t("register-correct-unchanged"));
+            return Err(p);
+        }
         let res = registers::correct_batch(&req, &batch)
             .await
-            .map_err(|r| map_register_refusal(r, &auth))?;
+            .map_err(|r| {
+                let mut problem = map_register_refusal(r, &auth);
+                problem.translator = tr;
+                problem
+            })?;
+        if res.replayed {
+            recheck_replay(&req, &auth, session_id, now).await?;
+        }
         req.commit().await.map_err(|e| auth.internal(e))?;
-        return Ok(reply(StatusCode::OK, &correction_result_json(&res)));
+        let mut result = correction_result_json(&res);
+        for (i, rejected) in res.rejected.iter().enumerate() {
+            result["rejected"][i]["title"] = correction_rejection_title(tr, &rejected.reason).into();
+        }
+        return Ok(reply(StatusCode::OK, &result));
     }
 
     let form = Form::parse(&body);
@@ -600,34 +717,83 @@ async fn corrections(
         .get("student_id")
         .and_then(|s| Uuid::parse_str(s.trim()).ok())
         .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
-    let from_mark = form.get("from_mark").filter(|s| !s.trim().is_empty()).and_then(Mark::parse);
-    let to_mark = form
-        .get("to_mark")
-        .and_then(Mark::parse)
-        .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
-    let reason = form.get("reason").unwrap_or("").to_string();
-    let batch = CorrectionBatchInput {
-        session_id,
-        batch_id: uuid_v7((config.now_ms)()),
-        corrections: vec![CorrectionOpInput {
-            op_id: uuid_v7((config.now_ms)()),
-            student_id,
-            from_mark,
-            to_mark,
-            reason,
-            marked_at: now,
-        }],
-        now,
+    let from = form.get("from_mark").unwrap_or("");
+    let from_mark = Mark::parse(from);
+    let to_mark = form.get("to_mark").and_then(Mark::parse);
+    let reason = form.get("reason").unwrap_or("").trim();
+    let mut replacement = to_mark.map(|mark| mark.as_str()).unwrap_or_default();
+    let mut status = StatusCode::UNPROCESSABLE_ENTITY;
+    let message = if let Some(to_mark) = to_mark.filter(|mark| Some(*mark) != from_mark)
+        && (from.is_empty() || from_mark.is_some())
+        && (3..=280).contains(&reason.chars().count())
+    {
+        let batch = CorrectionBatchInput {
+            session_id,
+            batch_id: uuid_v7((config.now_ms)()),
+            corrections: vec![CorrectionOpInput {
+                op_id: uuid_v7((config.now_ms)()),
+                student_id,
+                from_mark,
+                to_mark,
+                reason: reason.into(),
+                marked_at: now,
+            }],
+            now,
+        };
+        match registers::correct_batch(&req, &batch).await {
+            Ok(result) if !result.applied.is_empty() => {
+                let slug = &req.actor.school.slug;
+                let role = req.actor.role.as_str();
+                let row = if req.actor.role.is_office() { "pupil" } else { "teacher-pupil" };
+                let location = format!("/s/{slug}/{role}/sessions/{session_id}/register?corrected={student_id}#{row}-{student_id}");
+                req.commit().await.map_err(|e| auth.internal(e))?;
+                return Ok(private_no_store(see_other(&location)));
+            }
+            Ok(result) => {
+                let code = result.rejected.first().map_or("", |op| op.reason.as_str());
+                if code == "mark_changed" {
+                    status = StatusCode::CONFLICT;
+                    replacement = "";
+                }
+                correction_rejection_title(tr, code)
+            }
+            Err(refusal) => {
+                let p = map_register_refusal(refusal, &auth);
+                if p.code == ProblemCode::Internal {
+                    return Err(p);
+                }
+                status = p.code.status();
+                tr.t(p.code.title_key())
+            }
+        }
+    } else if to_mark.is_none() {
+        tr.t("register-correct-choose")
+    } else if from_mark == to_mark {
+        replacement = "";
+        tr.t("register-correct-unchanged")
+    } else if !(3..=280).contains(&reason.chars().count()) {
+        tr.t("problem-reason-required")
+    } else {
+        tr.t("problem-validation-failed")
     };
-    let _res = registers::correct_batch(&req, &batch)
+    let view = registers::get_register(&req.tx, req.actor.membership_id, req.actor.role, session_id, now)
         .await
         .map_err(|r| map_register_refusal(r, &auth))?;
-    let slug = req.actor.school.slug.clone();
-    let role = req.actor.role.as_str().to_string();
-    req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(private_no_store(see_other(&format!(
-        "/s/{slug}/{role}/sessions/{session_id}/register"
-    ))))
+    if !view.roster.iter().any(|pupil| pupil.student_id == student_id) {
+        return Err(auth.problem(ProblemCode::NotFound));
+    }
+    let correction = CorrectionFeedback {
+        student_id: student_id.to_string(),
+        message,
+        reason: reason.chars().take(280).collect(),
+        replacement: replacement.into(),
+    };
+    if req.actor.role.is_office() {
+        return crate::web::office::attendance::registers::render_register_page(
+            &req, &auth, &view, None, Some(correction), String::new(), status, &headers,
+        ).await;
+    }
+    render_register_page(&req, &auth, &view, None, None, String::new(), Some(correction), String::new(), status, &headers).await
 }
 
 #[cfg(test)]

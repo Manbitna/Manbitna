@@ -22,11 +22,11 @@ use crate::layout::Layout;
 use crate::page::Shell;
 use crate::ui::HeaderAction;
 use crate::web::attendance_ui::{
-    absence_status_chip, allow_action, format_datetime_local, format_school_datetime, now_utc,
+    absence_status_chip, allow_action, date_time_input, format_datetime_local, format_school_datetime, now_utc,
     parse_school_datetime, private_no_store, school_today,
 };
 use crate::web::office::attendance::absences::{AffectedRow, affected_rows};
-use crate::web::students::common::{chrome, home_path};
+use crate::web::students::common::{chrome, date_cfg, home_path};
 use crate::web::{render, see_other};
 
 /// Teacher absence handlers are dispatched from `office::attendance::absences` on `/s/{slug}/{role}/absences…`
@@ -60,6 +60,8 @@ struct MyAbsencesPage {
 #[derive(Template)]
 #[template(path = "attendance/teacher/absence_new.html")]
 struct NewTeacherAbsencePage {
+    date_cfg: crate::ui_forms::DateCfg,
+    timezone: String,
     layout: Layout,
     tr: Translator,
     shell: Shell,
@@ -76,6 +78,8 @@ struct NewTeacherAbsencePage {
 #[derive(Template)]
 #[template(path = "attendance/teacher/absence_detail.html")]
 struct TeacherDetailPage {
+    date_cfg: crate::ui_forms::DateCfg,
+    timezone: String,
     layout: Layout,
     tr: Translator,
     shell: Shell,
@@ -183,6 +187,8 @@ pub(crate) async fn new_form(
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     let base = format!("/s/{}/teacher/absences", req.actor.school.slug);
     let page = NewTeacherAbsencePage {
+        date_cfg: date_cfg(&req.actor, tr),
+        timezone: req.actor.school.timezone.clone(),
         layout,
         tr,
         shell,
@@ -215,8 +221,8 @@ pub(crate) async fn create(
     let form = Form::parse(&body);
     let tr = crate::page::translator_for_actor(&req.actor);
     let tz = req.actor.school.timezone.clone();
-    let starts_s = form.get("starts_at").unwrap_or("").to_string();
-    let ends_s = form.get("ends_at").unwrap_or("").to_string();
+    let starts_s = date_time_input(&form, "starts_at");
+    let ends_s = date_time_input(&form, "ends_at");
     let reason_s = form.get("reason").unwrap_or("").to_string();
     let base = format!("/s/{}/teacher/absences", req.actor.school.slug);
 
@@ -252,6 +258,8 @@ pub(crate) async fn create(
             let title = tr.t("absence-new-title");
             let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
             let page = NewTeacherAbsencePage {
+                date_cfg: date_cfg(&req.actor, tr),
+                timezone: tz,
                 layout,
                 tr,
                 shell,
@@ -284,6 +292,8 @@ async fn render_teacher_detail(
     let base = format!("/s/{}/teacher/absences", req.actor.school.slug);
     let tz = &req.actor.school.timezone;
     let page = TeacherDetailPage {
+        date_cfg: date_cfg(&req.actor, tr),
+        timezone: tz.clone(),
         layout,
         tr,
         shell,
@@ -355,8 +365,11 @@ pub(crate) async fn edit(
     let form = Form::parse(&body);
     let tz = req.actor.school.timezone.clone();
     let tr = crate::page::translator_for_actor(&req.actor);
-    let starts_at = form.get("starts_at").and_then(|s| parse_school_datetime(s, &tz));
-    let ends_at = form.get("ends_at").and_then(|s| parse_school_datetime(s, &tz));
+    let starts_at = parse_school_datetime(&date_time_input(&form, "starts_at"), &tz);
+    let ends_at = parse_school_datetime(&date_time_input(&form, "ends_at"), &tz);
+    if (form.get("starts_at").is_some() && starts_at.is_none()) || (form.get("ends_at").is_some() && ends_at.is_none()) {
+        return render_teacher_detail(&req, &auth, &existing, None, Some(tr.t("problem-validation-failed")), StatusCode::UNPROCESSABLE_ENTITY, &headers).await;
+    }
     let reason = form.get("reason").map(|s| if s.trim().is_empty() { None } else { Some(s) });
     let base = format!("/s/{}/teacher/absences", req.actor.school.slug);
     match absences::update(&req, id, starts_at, ends_at, reason).await {

@@ -46,6 +46,7 @@ pub struct NextSession {
 #[derive(Clone, Debug, Default)]
 pub struct FamilyView {
     pub name: String,
+    pub show_attendance: bool,
     /// «غير مسجّل» for a child no longer enrolled (history only); empty otherwise.
     pub note: String,
     pub meta: String,
@@ -105,13 +106,13 @@ pub fn school_week(today: NaiveDate, weekend: &[i16]) -> Vec<NaiveDate> {
 }
 
 /// Builds a family view from what the guarded reads returned. `entries` are released marks of the
-/// week (none when the link does not receive attendance); `sessions` are the child's sessions after
-/// today.
+/// week; `sessions` include today and the next school days.
 #[allow(clippy::too_many_arguments)]
 pub fn view(
     name: String,
     school_number: &str,
     profile_href: String,
+    show_attendance: bool,
     entries: &[db::registers::FamilyEntry],
     sessions: &[db::timetable::reads::SessionView],
     today: NaiveDate,
@@ -134,7 +135,11 @@ pub fn view(
             // A daily register has no session time; a session register shows when it started.
             (kind(e.mark), word(e.mark), if time.is_empty() { text } else { format!("{text} · {time}") })
         }
-        None => ("unmarked", tr.t("mark-unmarked"), tr.t("family-today-none")),
+        None => ("neutral", String::new(), tr.t(if sessions.iter().any(|s| s.date == today && s.status != "cancelled") {
+            "family-today-not-published"
+        } else {
+            "family-today-no-class"
+        })),
     };
     let mut counts = [0usize; 4];
     let week: Vec<Day> = school_week(today, weekend)
@@ -175,6 +180,7 @@ pub fn view(
         .unwrap_or_default();
     FamilyView {
         name,
+        show_attendance,
         note: String::new(),
         meta: fmt.digits(school_number),
         profile_href,
@@ -198,12 +204,14 @@ pub fn selected(linked: &[db::relationships::LinkedChild], asked: Option<&str>) 
 }
 
 /// Quick actions (FR-023): call the school when it has a phone, message it (a new private enquiry).
-pub fn actions(contact_phone: Option<&str>, root: &str, tr: Translator) -> Vec<Stat> {
+pub fn actions(contact_phone: Option<&str>, root: &str, enquiry_child: Option<Uuid>, tr: Translator) -> Vec<Stat> {
     let mut list = Vec::new();
     if let Some(phone) = contact_phone.filter(|p| !p.trim().is_empty()) {
         list.push(Stat { kind: "phone".into(), label: tr.t("family-call"), value: format!("tel:{}", phone.replace(' ', "")) });
     }
-    list.push(Stat { kind: "message-circle".into(), label: tr.t("family-message"), value: format!("{root}/inbox/threads") });
+    if let Some(child) = enquiry_child {
+        list.push(Stat { kind: "message-circle".into(), label: tr.t("family-message"), value: format!("{root}/inbox/threads?child={child}#office-enquiry") });
+    }
     list
 }
 

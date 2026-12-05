@@ -70,7 +70,8 @@
 
   const init = () => {
     wrap = $('[data-island="timetable-grid"]');
-    if (wrap && matchMedia("(min-width: 900px)").matches) wrap.dataset.ready = "";
+    // Only while the whole week shows: a narrow container shows one day (015 FR-005) and a block must not be sent to a day that is not there.
+    if (wrap && matchMedia("(min-width: 900px)").matches && cols().every((c) => c.offsetParent)) wrap.dataset.ready = "";
   };
 
   const target = (e) => {

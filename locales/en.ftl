@@ -32,6 +32,10 @@ search-none-kind = No one.
 search-guardians = Guardians
 search-all = View all
 language-direction-note = The page reads from right to left
+form-failed-rejected = Not saved. This change was not accepted. Check the fields, then save again.
+form-failed-unconfirmed = We could not confirm that this was saved. What you entered is still here. Check first, so nothing is done twice.
+form-failed-check = Check what was saved
+form-failed-retry = Send again
 
 ## Common actions
 
@@ -142,6 +146,7 @@ sign-in-code-intro =
 sign-in-code-label = Code
 sign-in-code-submit = Confirm code
 sign-in-code-resend = Resend code
+sign-in-code-requested = If this address is registered, check your inbox and use the latest code you received.
 sign-in-code-resend-wait =
     { $count ->
         [one] You can resend the code in { $count } second.
@@ -429,6 +434,8 @@ setting-attendance-mode = Attendance mode
 attendance-daily = One register per day
 attendance-per-session = One register per session
 settings-saved = Settings saved.
+settings-save-details = Save school details
+settings-save-appearance = Save appearance
 weekday-1 = Monday
 weekday-2 = Tuesday
 weekday-3 = Wednesday
@@ -443,6 +450,8 @@ campuses-title = Campuses
 campuses-empty = No campuses added.
 campus-add = Add a campus
 campus-name-label = Campus name
+campus-archive-confirm = Archive { $name }?
+campus-archive-effect = This campus will no longer be an active choice. Its past records will be kept.
 campus-added = The campus was added.
 campus-archived = The campus was archived.
 
@@ -801,7 +810,7 @@ import-open-resume = Open it
 import-file-label = File
 import-file-choose = Choose a file
 import-file-empty = No file chosen
-import-file-help = CSV (UTF-8 or Windows-1256) or XLSX (first sheet only), up to { $max } rows. In Excel, use "Save as" to make a CSV.
+import-file-help = Choose an Excel workbook (XLSX) or CSV. We read only the first sheet, up to { $max } rows.
 import-file-type-error = Choose a CSV or XLSX file.
 import-file-size-error = The file is larger than 5 MB. Remove the empty rows and columns, or split it.
 import-mapping-title = Match the columns
@@ -834,7 +843,7 @@ import-progress-analyse = Analysing the rows…
 import-progress-apply = Handled { $done } of { $total } rows.
 import-error-open = An import is already open. Finish or cancel it first.
 import-error-large = The file has more rows than one import can take.
-import-error-unreadable = The file could not be read. Save it as CSV or XLSX and try again.
+import-error-unreadable = The file could not be read. Try an Excel workbook (XLSX) or a CSV saved as UTF-8 or Windows-1256.
 import-error-failed = The operation could not be completed. Try again.
 import-history-title = Previous imports
 import-history-empty = No import yet.
@@ -1035,9 +1044,9 @@ ops-metric-hyperdrive-queries = Database queries
 ops-metric-emails-sent = Emails sent
 ops-metric-queue-ops = Queue operations
 area-tuition-title = Tuition
-area-tuition-empty = No tuition balances yet.
+area-tuition-empty = Tuition balances are not available in this version.
 area-pay-title = Teacher pay
-area-pay-empty = No pay records yet.
+area-pay-empty = Teacher pay records are not available in this version.
 area-back = Back to the home page
 
 ## Staff, groups and timetable: foundation and calendar (feature 003)
@@ -1849,7 +1858,7 @@ demo-persona-student = The student
 demo-persona-adult_learner = The adult learner
 demo-persona-director-line = Runs the school: calendar, staff, groups, the timetable and everyone's access.
 demo-persona-administrator-line = Enrols students, imports rosters, organises groups and follows the families.
-demo-persona-finance_officer-line = Sees only what concerns finance, never the students' records.
+demo-persona-finance_officer-line = Can look up students in the limited directory available to finance staff.
 demo-persona-teacher-line = Sees only her three groups, her timetable and her students.
 demo-persona-guardian-line = Sees her two children: their timetable and records, and nobody else's.
 demo-persona-student-line = Sees only his own timetable, groups and record.
@@ -1945,6 +1954,21 @@ sync-sent = Received by the school at { $time }
 sync-failed = Sending failed. The marks stay saved on this phone.
 sync-submitted-local = Register submitted from this phone, not yet received by the school
 sync-retry = Try again
+offline-issue-title = Can't reach the school
+offline-issue-offline = This phone is not connected to the internet. Check the connection, then try again.
+offline-issue-timeout = The school did not answer in time. Try again in a moment.
+offline-issue-server = The school's service is not available right now. Try again in a moment.
+offline-issue-unrecognized = An unexpected answer came back. If the Wi-Fi asks you to sign in, open it first, then try again.
+offline-banner = No connection to the school: this screen shows what is saved on this phone, and new marks stay on it until they arrive.
+offline-signout-title = Marks have not reached the school
+offline-signout-body =
+    { $count ->
+        [one] One mark is saved only on this phone and has not reached the school. Signing out deletes it from this phone.
+       *[other] { $n } marks are saved only on this phone and have not reached the school. Signing out deletes them from this phone.
+    }
+offline-signout-confirm = Delete them and sign out
+offline-ended-role-body = Marks for { $group } on { $date } did not reach the school before this role ended. Give them to the school office, then delete them from this phone.
+offline-ended-role-discard = Delete from this phone
 attendance-labels-error-key = Only the wording of the four marks can be changed: present, absent, late and excused.
 attendance-labels-error-length = The wording is longer than allowed (24 characters).
 attendance-settings-error-window = The correction window is from zero to five teaching days.
@@ -1993,6 +2017,9 @@ desk-state-uncovered = Uncovered · decided
 home-uncovered-count = Sessions without a decision: { $count }
 home-pending-confirmation-count = Absences awaiting confirmation: { $count }
 home-open-cover-desk = Open cover desk
+home-open-inbox = Open inbox
+home-open-outstanding = Open outstanding registers
+home-marks-details = Attendance details
 attendance-settings-title = Attendance & cover settings
 attendance-settings-saved = Attendance settings saved.
 attendance-settings-mode-label = Attendance mode
@@ -2065,6 +2092,24 @@ register-submitted-elsewhere-banner = This register was already submitted elsewh
 register-correct-action = Correct
 register-correct-reason = Reason for correction
 register-correct-save = Save correction
+register-draft-received = The school received the marks. The register is still open.
+register-draft-received-at = The school received the marks at { $time }. The register is still open.
+register-final-received-at = The school received the final register at { $time }.
+register-sync-auth = Your sign-in expired. Sign in with the same account, then try again. Your marks are still on this phone.
+register-sync-unconfirmed = The school’s receipt could not be confirmed. Try again when you’re connected.
+register-sync-storage = This phone couldn’t save your changes. Keep this page open and try again.
+register-legacy-help = This browser has data from the previous version. We couldn’t verify which account saved it, so it hasn’t been shown or sent. If you’re missing marks, check the school’s register and contact the office before clearing browser data.
+register-sync-not-on-roster = Marks for pupils who are no longer on the roster are still on this phone.
+register-sync-review-roster = Refresh the roster
+register-discard-pending = Discard unsent marks
+register-discard-confirm = Discard unsent marks for this register from this phone?
+register-proposed-mark = Unsent mark:
+register-proposed-ask-office = The register was already submitted. Some marks are still on this phone. Ask the office to correct them.
+register-correct-current = Current mark
+register-correct-replacement = New mark
+register-correct-choose = Choose the new mark
+register-correct-unchanged = Choose a different mark from the current one.
+register-correct-success = Correction saved.
 register-corrected-flag = Corrected
 register-history-title = Correction history
 register-history-empty = No corrections on this register.
@@ -2186,7 +2231,7 @@ inbox-filter = Filter
 inbox-mark-opened = Mark as opened
 inbox-acknowledge = Acknowledge
 inbox-acknowledged = Acknowledged
-problem-inbox-acknowledgement-unavailable = Open the current notice before acknowledging it.
+problem-inbox-acknowledgement-unavailable = This notice cannot be acknowledged now.
 inbox-threads = Private threads
 inbox-thread = Private thread
 inbox-no-threads = No private threads
@@ -2412,7 +2457,7 @@ home-notice-title = Latest notice
 home-notice-read = Read by { $opened } of { $families } families
 home-contracts-title = Contracts ending soon
 home-contract-ends = { $kind } contract · ends { $date }
-home-finance-empty = Tuition and pay figures will appear here once your school turns them on.
+home-finance-empty = Tuition and pay figures are not available in this version.
 home-details = Details
 home-view-all = View all ({ $count })
 
@@ -2481,11 +2526,52 @@ list-pair = { $who } and { $name }
 family-today-overline = Today, { $date }
 family-today-detail = { $group } session · { $time }
 family-today-not-published = Today’s attendance is not published yet
+family-today-no-class = No classes today.
+ops-people-range = Showing { $first } to { $last } of { $total } people.
+ops-people-previous = Previous page
+ops-people-next = Next page
+android-report-my-absence = Report my absence
+android-family-records = My children’s records
+android-my-school-record = My school record
+android-own-staff-record = My staff record
+android-school-work-unavailable = Could not load this page.
 family-not-published-short = Not yet
 family-this-week = This week
 family-today-short = Today
 family-action-call = Call the school
 family-action-message = Message the school
+
+## 015 Android: dates, failures, family, absences and timetables (native presentation)
+android-date-choose = Choose a date
+android-selected = Selected
+android-unread-count = { $count } unread
+android-failure-session = Your session has ended. Sign in again.
+android-failure-denied = Your current role cannot open this page.
+android-home-unreadable = Some items cannot be shown in this version.
+android-family-unavailable = Today’s details could not be loaded. Try again.
+android-family-no-class-short = No class
+android-absence-span-label = Duration
+android-absence-all-day = All day
+android-absence-hours = Specific hours
+android-absence-start-date = Start date
+android-absence-end-date = End date
+android-absence-start-time = Start time
+android-absence-end-time = End time
+android-absence-zone-note = School time zone: { $zone }
+android-absence-error-order = The end must be after the start.
+android-absence-error-late-reason = Write why the absence is entered after it started.
+## end 015 Android native presentation, part 1
+
+## 015 Android: inbox, enquiry, register and account (native presentation)
+android-enquiry-unavailable = There is no child you can write to the school about.
+android-enquiry-about = About which child?
+android-enquiry-about-one = About: { $name }
+android-notification-settings = Open notification settings
+android-register-missing = Still to mark: { $names }
+android-register-needs-mark = Needs a mark
+android-register-role-ended = You can no longer send this register. Give the marks to the school office, then delete them from this phone.
+android-correction-reason-required = Write a reason of at least three characters.
+## end 015 Android native presentation, part 2
 family-notice-title = Notice from the school
 family-notice-new = New notice from the school
 family-notice-open = Read
@@ -2502,3 +2588,29 @@ register-pupil-count =
         [one] { $n } pupil
        *[other] { $n } pupils
     }
+
+# 015 T006: office daily work, cover choices, calls and notices (FR-013, FR-026 to FR-029)
+home-action-report-absence = Report my absence
+cover-action-decide = Decide cover
+cover-options-intro = Choose what happens to this session while its teacher is away: assign a substitute, leave it uncovered with a note, or cancel it.
+cover-options-current = Current decision: { $status }
+cover-options-none-free = No teacher is available without an exception.
+cover-section-assign = Assign a substitute
+cover-section-uncovered = Leave it uncovered
+cover-section-uncovered-hint = The session stays on the cover desk as still needing cover. A note is required.
+cover-section-cancel = Cancel the session
+cover-section-cancel-hint = Use this when the session will not take place. You are asked to confirm on the next step.
+cover-cancel-confirm-title = Confirm the cancellation
+cover-cancel-confirm-what = Cancel { $group } on { $date } ({ $time })?
+cover-cancel-confirm-note = The cancellation is recorded with your name and the time, and stays in the decision history. Nothing changes until you confirm.
+cover-cancel-confirm-action = Cancel the session
+cover-cancel-keep = Keep the session
+problem-absence-confirm-refused = This absence can no longer be confirmed. Its current state is shown on this page.
+attendance-settings-mode-ask = Ask the director to change it.
+guardians-invitation-ask = The director can invite this person and manage the account.
+contact-outcome-label = How the call went
+contact-outcome-choose = Choose the outcome
+contact-record-outcome = Record the outcome
+contact-pending-outcome = Called at { $time } · outcome not recorded yet
+contact-col-guardian = Guardian
+contact-saved-toast = Call saved.

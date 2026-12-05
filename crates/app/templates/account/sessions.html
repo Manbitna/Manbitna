@@ -8,6 +8,7 @@
 {% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
+{% block head %}<script src="/js/ui.js" defer></script>{% endblock %}
 {% block content %}
 <div class="page page-reading stack" data-page="account">
   {{ nav::page_header(title, no_actions, back_href, back_label) }}
@@ -34,7 +35,7 @@
     <ul class="stack" data-testid="sessions">
       {% for s in sessions %}
       <li class="t-body"{% if s.current %} data-current="true"{% endif %}>
-        <span class="t-body-strong">{{ s.label }}</span>
+        <bdi class="t-body-strong">{{ s.label }}</bdi>
         {% if s.current %}{{ content::status("present", current_label) }}{% endif %}
         <span class="t-small">{{ last_seen_label }}: <bdi class="ltr">{{ s.last_seen }}</bdi></span>
       </li>

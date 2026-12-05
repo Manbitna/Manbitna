@@ -49,6 +49,16 @@
 
   const codes = () => document.querySelectorAll('input[data-code]');
 
+  const resend = document.querySelector('button[data-resend-wait]');
+  if (resend) {
+    resend.disabled = true;
+    setTimeout(() => {
+      resend.disabled = false;
+      document.getElementById('resend-wait')?.remove();
+      resend.removeAttribute('aria-describedby');
+    }, Number(resend.dataset.resendWait) * 1000);
+  }
+
   document.addEventListener('input', (e) => {
     const t = e.target;
     if (!(t instanceof HTMLInputElement) || !t.matches('[data-code]')) return;

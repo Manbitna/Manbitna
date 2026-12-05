@@ -62,6 +62,12 @@ test.describe('the account appearance', () => {
 
     // The person chooses light: light tokens apply even though the device is dark.
     await saveAppearance(page, 'فاتح');
+    await page.locator('.banner-close').click();
+    await expect(page.locator('.banner')).toHaveCount(0);
+    await page.locator('[commandfor="sign-out-all"]').click();
+    await expect(page.locator('#sign-out-all')).toBeVisible();
+    await page.locator('#sign-out-all [formmethod="dialog"]').click();
+    await expect(page.locator('#sign-out-all')).not.toBeVisible();
     await page.goto('/s/sidr/teacher/');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     expect(await tokens(page)).toEqual({ bg: LIGHT.bg, main: LIGHT.sidrMain });
