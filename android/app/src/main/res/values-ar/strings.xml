@@ -138,7 +138,7 @@
     <string name="section_notices">الإشعارات</string>
     <string name="empty_notices">لا توجد إشعارات.</string>
     <string name="section_authorised_balances">الأرصدة المتاحة لك</string>
-    <string name="empty_authorised_balances">لا توجد أرصدة لعرضها.</string>
+    <string name="empty_authorised_balances">عرض الأرصدة غير متاح في هذا الإصدار.</string>
     <string name="section_enrolment_queue">طلبات التسجيل</string>
     <string name="empty_enrolment_queue">لا توجد طلبات تسجيل.</string>
     <string name="section_timetable">الجدول الزمني</string>
@@ -168,11 +168,11 @@
     <string name="family_profile_title">البيانات</string>
     <string name="student_record_title">سجلّي</string>
     <string name="section_due_instalments">الأقساط المستحقة</string>
-    <string name="empty_due_instalments">لا توجد أقساط مستحقة.</string>
+    <string name="empty_due_instalments">متابعة الأقساط غير متاحة في هذا الإصدار.</string>
     <string name="section_receipts">الإيصالات</string>
-    <string name="empty_receipts">لا توجد إيصالات.</string>
+    <string name="empty_receipts">عرض الإيصالات غير متاح في هذا الإصدار.</string>
     <string name="section_open_pay_records">سجلّات الأجور المفتوحة</string>
-    <string name="empty_open_pay_records">لا توجد سجلّات أجور مفتوحة.</string>
+    <string name="empty_open_pay_records">عرض سجلّات الأجور غير متاح في هذا الإصدار.</string>
     <string name="forbidden_title">تعذّر فتح هذه الصفحة</string>
     <string name="forbidden_body">دورك الحالي لا يتيح الوصول إلى هذه الصفحة. عُد إلى الرئيسية أو بدّل الدور.</string>
     <string name="not_found_title">الصفحة غير موجودة</string>
@@ -2342,6 +2342,7 @@
     <string name="android_failure_other">حدث خطأ ما. حاول مرة أخرى بعد قليل.</string>
     <string name="android_invite_start_date">تاريخ البدء</string>
     <string name="android_date_clear">إزالة التاريخ</string>
+    <string name="android_support_time_unclear">تتغيّر ساعة المدرسة في ذلك اليوم، فهذا الوقت إمّا محذوف أو يتكرّر مرّتين. اختر وقتًا آخر.</string>
     <string name="family_notice_title">إعلان من المدرسة</string>
     <string name="family_notice_new">إعلان جديد من المدرسة</string>
     <string name="family_notice_open">قراءة</string>

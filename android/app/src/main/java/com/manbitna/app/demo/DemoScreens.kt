@@ -37,6 +37,7 @@ import androidx.core.os.LocaleListCompat
 import com.manbitna.api.demo.DemoMailboxMessage
 import com.manbitna.api.demo.DemoPersona
 import com.manbitna.app.R
+import com.manbitna.app.ui.FailureKind
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbBottomSheet
@@ -45,6 +46,7 @@ import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbDialog
 import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbListRow
+import com.manbitna.app.ui.failureRes
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
@@ -131,9 +133,10 @@ fun DemoEntranceScreen(
                     text = stringResource(bannerText),
                 )
             }
-        } else if (!state.errorTitle.isNullOrBlank()) {
+        } else if (!state.errorTitle.isNullOrBlank() || state.failure != null) {
             item {
-                MbBanner(kind = MbBannerKind.Error, text = state.errorTitle)
+                // The school's own sentence, or a translated line for the kind of failure; never exception text.
+                MbBanner(kind = MbBannerKind.Error, text = demoFailureText(state.errorTitle, state.failure).orEmpty())
             }
         } else if (state.hasCopy) {
             item {
@@ -243,10 +246,10 @@ fun DemoBar(
                 )
             }
         }
-        if (!state.errorTitle.isNullOrBlank()) {
+        demoFailureText(state.errorTitle, state.failure)?.let { text ->
             MbBanner(
                 kind = MbBannerKind.Error,
-                text = state.errorTitle,
+                text = text,
                 modifier = Modifier.padding(horizontal = space.s3, vertical = space.s1),
             )
         }
@@ -323,8 +326,8 @@ fun DemoMailboxScreen(
             text = stringResource(R.string.demo_mailbox_intro),
             style = type.small.copy(color = colors.fg2),
         )
-        if (!state.mailboxError.isNullOrBlank()) {
-            MbBanner(kind = MbBannerKind.Error, text = state.mailboxError)
+        demoFailureText(state.mailboxError, state.mailboxFailure)?.let { text ->
+            MbBanner(kind = MbBannerKind.Error, text = text)
         }
 
         when {
@@ -417,3 +420,12 @@ private fun mailboxKindLabel(kind: String): String = when (kind) {
     "inbox_email" -> stringResource(R.string.demo_mailbox_kind_inbox_email)
     else -> kind
 }
+
+/**
+ * The words for a failed demo request: the demo school's own sentence when it sent one, otherwise a
+ * translated line for the kind of failure. Null when nothing failed. Never exception text, which
+ * can carry a network address (015 FR-039).
+ */
+@Composable
+private fun demoFailureText(sentence: String?, failure: FailureKind?): String? =
+    sentence?.takeIf { it.isNotBlank() } ?: failure?.let { stringResource(failureRes(it)) }

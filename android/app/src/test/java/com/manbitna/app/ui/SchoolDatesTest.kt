@@ -19,6 +19,8 @@ class SchoolDatesTest {
         assertEquals("٠١٢٣٤٥٦٧٨٩", MbDigits(arabicIndic = true).format("0123456789"))
         assertEquals("١٤:٣٠", MbDigits(arabicIndic = true).format("14:30"))
         assertEquals("14:30", MbDigits().format("14:30"))
+        assertEquals("03:59", MbDigits.of("latn").format("٠٣:٥٩"))
+        assertEquals("٠٣:٥٩", MbDigits.of("arab").format("۰۳:۵۹"))
     }
 
     @Test

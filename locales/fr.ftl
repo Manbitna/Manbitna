@@ -177,7 +177,7 @@ empty-missing-registers = Aucun registre de présence manquant.
 section-notices = Avis
 empty-notices = Aucun avis.
 section-authorised-balances = Soldes autorisés
-empty-authorised-balances = Aucun solde à afficher.
+empty-authorised-balances = Les soldes ne sont pas disponibles dans cette version.
 
 section-enrolment-queue = Demandes d'inscription
 empty-enrolment-queue = Aucune demande d'inscription.
@@ -212,11 +212,11 @@ family-profile-title = Informations
 student-record-title = Mon dossier
 
 section-due-instalments = Échéances à payer
-empty-due-instalments = Aucune échéance à payer.
+empty-due-instalments = Le suivi des échéances n’est pas disponible dans cette version.
 section-receipts = Reçus
-empty-receipts = Aucun reçu.
+empty-receipts = Les reçus ne sont pas disponibles dans cette version.
 section-open-pay-records = Fiches de paie ouvertes
-empty-open-pay-records = Aucune fiche de paie ouverte.
+empty-open-pay-records = Les fiches de paie ne sont pas disponibles dans cette version.
 
 ## Error pages
 
@@ -2578,6 +2578,7 @@ android-schedule-unavailable = Impossible de charger l'emploi du temps.
 android-failure-other = Un problème est survenu. Réessayez dans un instant.
 android-invite-start-date = Date de début
 android-date-clear = Retirer la date
+android-support-time-unclear = Les horloges de l'école changent ce jour-là : cette heure est sautée ou se produit deux fois. Choisissez une autre heure.
 ## end 015 Android native presentation, part 3
 family-notice-title = Annonce de l’école
 family-notice-new = Nouvelle annonce de l’école

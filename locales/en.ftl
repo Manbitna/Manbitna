@@ -177,7 +177,7 @@ empty-missing-registers = No missing registers.
 section-notices = Notices
 empty-notices = No notices.
 section-authorised-balances = Balances you can see
-empty-authorised-balances = No balances to show.
+empty-authorised-balances = Balances are not available in this version.
 
 section-enrolment-queue = Enrolment requests
 empty-enrolment-queue = No enrolment requests.
@@ -212,11 +212,11 @@ family-profile-title = Details
 student-record-title = My record
 
 section-due-instalments = Instalments due
-empty-due-instalments = No instalments due.
+empty-due-instalments = Instalments are not available in this version.
 section-receipts = Receipts
-empty-receipts = No receipts.
+empty-receipts = Receipts are not available in this version.
 section-open-pay-records = Open pay records
-empty-open-pay-records = No open pay records.
+empty-open-pay-records = Pay records are not available in this version.
 
 ## Error pages
 
@@ -2582,6 +2582,7 @@ android-schedule-unavailable = The timetable could not be loaded.
 android-failure-other = Something went wrong. Try again in a moment.
 android-invite-start-date = Start date
 android-date-clear = Remove the date
+android-support-time-unclear = The school's clocks change that day, so this time is skipped or happens twice. Choose another time.
 ## end 015 Android native presentation, part 3
 family-notice-title = Notice from the school
 family-notice-new = New notice from the school

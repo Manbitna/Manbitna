@@ -130,7 +130,7 @@
     <string name="section_notices">Notices</string>
     <string name="empty_notices">No notices.</string>
     <string name="section_authorised_balances">Balances you can see</string>
-    <string name="empty_authorised_balances">No balances to show.</string>
+    <string name="empty_authorised_balances">Balances are not available in this version.</string>
     <string name="section_enrolment_queue">Enrolment requests</string>
     <string name="empty_enrolment_queue">No enrolment requests.</string>
     <string name="section_timetable">Timetable</string>
@@ -160,11 +160,11 @@
     <string name="family_profile_title">Details</string>
     <string name="student_record_title">My record</string>
     <string name="section_due_instalments">Instalments due</string>
-    <string name="empty_due_instalments">No instalments due.</string>
+    <string name="empty_due_instalments">Instalments are not available in this version.</string>
     <string name="section_receipts">Receipts</string>
-    <string name="empty_receipts">No receipts.</string>
+    <string name="empty_receipts">Receipts are not available in this version.</string>
     <string name="section_open_pay_records">Open pay records</string>
-    <string name="empty_open_pay_records">No open pay records.</string>
+    <string name="empty_open_pay_records">Pay records are not available in this version.</string>
     <string name="forbidden_title">This page cannot be opened</string>
     <string name="forbidden_body">Your current role does not allow access to this page. Go back to home or switch role.</string>
     <string name="not_found_title">Page not found</string>
@@ -2294,6 +2294,7 @@
     <string name="android_failure_other">Something went wrong. Try again in a moment.</string>
     <string name="android_invite_start_date">Start date</string>
     <string name="android_date_clear">Remove the date</string>
+    <string name="android_support_time_unclear">The school\'s clocks change that day, so this time is skipped or happens twice. Choose another time.</string>
     <string name="family_notice_title">Notice from the school</string>
     <string name="family_notice_new">New notice from the school</string>
     <string name="family_notice_open">Read</string>

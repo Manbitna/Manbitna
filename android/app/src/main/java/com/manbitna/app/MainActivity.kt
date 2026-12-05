@@ -610,6 +610,7 @@ private fun SignedInSchool(
                                 api, membership, modifier,
                                 timeZone = context.settings.timezone,
                                 monthNames = context.settings.monthNames,
+                                weekendDays = context.settings.weekendDays,
                             )
                             SchoolPage.Correction -> {
                                 if (state.offline) {

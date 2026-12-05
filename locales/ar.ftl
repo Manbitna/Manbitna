@@ -193,7 +193,7 @@ empty-missing-registers = لا توجد سجلّات حضور ناقصة.
 section-notices = الإشعارات
 empty-notices = لا توجد إشعارات.
 section-authorised-balances = الأرصدة المتاحة لك
-empty-authorised-balances = لا توجد أرصدة لعرضها.
+empty-authorised-balances = عرض الأرصدة غير متاح في هذا الإصدار.
 
 section-enrolment-queue = طلبات التسجيل
 empty-enrolment-queue = لا توجد طلبات تسجيل.
@@ -228,11 +228,11 @@ family-profile-title = البيانات
 student-record-title = سجلّي
 
 section-due-instalments = الأقساط المستحقة
-empty-due-instalments = لا توجد أقساط مستحقة.
+empty-due-instalments = متابعة الأقساط غير متاحة في هذا الإصدار.
 section-receipts = الإيصالات
-empty-receipts = لا توجد إيصالات.
+empty-receipts = عرض الإيصالات غير متاح في هذا الإصدار.
 section-open-pay-records = سجلّات الأجور المفتوحة
-empty-open-pay-records = لا توجد سجلّات أجور مفتوحة.
+empty-open-pay-records = عرض سجلّات الأجور غير متاح في هذا الإصدار.
 
 ## Error pages
 
@@ -2638,6 +2638,7 @@ android-schedule-unavailable = تعذّر تحميل الجدول.
 android-failure-other = حدث خطأ ما. حاول مرة أخرى بعد قليل.
 android-invite-start-date = تاريخ البدء
 android-date-clear = إزالة التاريخ
+android-support-time-unclear = تتغيّر ساعة المدرسة في ذلك اليوم، فهذا الوقت إمّا محذوف أو يتكرّر مرّتين. اختر وقتًا آخر.
 ## end 015 Android native presentation, part 3
 family-notice-title = إعلان من المدرسة
 family-notice-new = إعلان جديد من المدرسة

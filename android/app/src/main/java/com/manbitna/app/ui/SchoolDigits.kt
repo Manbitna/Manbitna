@@ -10,12 +10,13 @@ import androidx.compose.runtime.staticCompositionLocalOf
  */
 @Immutable
 data class MbDigits(val arabicIndic: Boolean = false) {
-    /** Replaces ASCII digits with Arabic-Indic digits when the school prefers them. */
+    /** A device-localized clock can already contain Arabic or Persian digits. */
     fun format(text: String): String {
-        if (!arabicIndic) return text
+        val zero = if (arabicIndic) '\u0660' else '0'
         return buildString(text.length) {
             for (ch in text) {
-                if (ch in '0'..'9') append('\u0660' + (ch - '0')) else append(ch)
+                val digit = ch.digitToIntOrNull()
+                append(if (digit == null) ch else zero + digit)
             }
         }
     }

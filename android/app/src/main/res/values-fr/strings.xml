@@ -130,7 +130,7 @@
     <string name="section_notices">Avis</string>
     <string name="empty_notices">Aucun avis.</string>
     <string name="section_authorised_balances">Soldes autorisés</string>
-    <string name="empty_authorised_balances">Aucun solde à afficher.</string>
+    <string name="empty_authorised_balances">Les soldes ne sont pas disponibles dans cette version.</string>
     <string name="section_enrolment_queue">Demandes d\'inscription</string>
     <string name="empty_enrolment_queue">Aucune demande d\'inscription.</string>
     <string name="section_timetable">Emploi du temps</string>
@@ -160,11 +160,11 @@
     <string name="family_profile_title">Informations</string>
     <string name="student_record_title">Mon dossier</string>
     <string name="section_due_instalments">Échéances à payer</string>
-    <string name="empty_due_instalments">Aucune échéance à payer.</string>
+    <string name="empty_due_instalments">Le suivi des échéances n’est pas disponible dans cette version.</string>
     <string name="section_receipts">Reçus</string>
-    <string name="empty_receipts">Aucun reçu.</string>
+    <string name="empty_receipts">Les reçus ne sont pas disponibles dans cette version.</string>
     <string name="section_open_pay_records">Fiches de paie ouvertes</string>
-    <string name="empty_open_pay_records">Aucune fiche de paie ouverte.</string>
+    <string name="empty_open_pay_records">Les fiches de paie ne sont pas disponibles dans cette version.</string>
     <string name="forbidden_title">Cette page n\'est pas accessible</string>
     <string name="forbidden_body">Votre rôle actuel ne permet pas d\'ouvrir cette page. Retournez à l\'accueil ou changez de rôle.</string>
     <string name="not_found_title">Page introuvable</string>
@@ -2291,6 +2291,7 @@
     <string name="android_failure_other">Un problème est survenu. Réessayez dans un instant.</string>
     <string name="android_invite_start_date">Date de début</string>
     <string name="android_date_clear">Retirer la date</string>
+    <string name="android_support_time_unclear">Les horloges de l\'école changent ce jour-là : cette heure est sautée ou se produit deux fois. Choisissez une autre heure.</string>
     <string name="family_notice_title">Annonce de l’école</string>
     <string name="family_notice_new">Nouvelle annonce de l’école</string>
     <string name="family_notice_open">Lire</string>
