@@ -20,7 +20,7 @@
   the demo build are in scope; store listing, review and public release are a later spec.
 - Q: The constitution defers iOS and allows no cost beyond the Play registration and the domain.
   → A: Amend the constitution (`/speckit-constitution`) so iOS is no longer deferred and the Apple
-  developer membership is an accepted cost. Done in constitution 1.7.0 (2026-12-05).
+  developer membership is an accepted cost. Done in constitution 1.7.0; 1.7.1 records Swift and SwiftUI (founder decision, 2026-12-05).
 
 ## Context
 
@@ -97,8 +97,9 @@ receives nothing.
 4. **Given** a guardian of two children under different payers, **When** she switches child,
    **Then** she sees attendance, timetable and receipts only for what her verified relationships
    allow, and the selected child is visible on every screen.
-5. **Given** a receipt she may see, **When** she opens it, **Then** it shows the school's identity,
-   number, amounts and digits as issued, and she can print it or share it through the phone.
+5. **Given** a receipt she may see (once feature 006 provides receipts), **When** she opens it,
+   **Then** it shows the school's identity, number, amounts and digits as issued, and she can print
+   it or share it through the phone.
 
 ---
 
@@ -276,8 +277,9 @@ verify every action is reachable, labelled and in the right direction.
   record one contact attempt with an explicitly chosen outcome (004, 015 FR-028).
 - **FR-022**: Roster import MUST read CSV and Excel files chosen from the phone's files, on the
   phone, with the same results as the web and Android parsers (002).
-- **FR-023**: Receipts MUST be viewable and printable or shareable through the phone, keeping the
-  original receipt number and content (006, constitution V).
+- **FR-023**: When feature 006 provides receipts, they MUST be viewable and printable or shareable
+  through the phone, keeping the original receipt number and content (006, constitution V). Until
+  then this requirement has nothing to show and is checked with 006.
 
 **Language, accessibility and branding**
 
@@ -355,3 +357,5 @@ No new school data. The app uses the records of 001–016. Two device-side conce
 - Notifications use Apple's push service behind the existing push adapter of 005; it is free.
 - No iPad layout, Apple Watch, widgets, Siri, Sign in with Apple, in-app purchases or analytics.
 - Existing iPhone users of the installed web app are not migrated; they sign in once in the app.
+- Feature 006 (tuition and receipts) is not built yet; the iPhone receipt screen arrives with it, as
+  the Android one will.

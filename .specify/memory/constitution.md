@@ -200,8 +200,8 @@ the stack favours few moving parts, strong compile-time checks and no servers to
   the domain crates directly; likely next pages are preloaded with Speculation Rules.
 - **Android**: native Kotlin with Jetpack Compose. Registers work offline (stored on the phone,
   synced in the background); push through Firebase Cloud Messaging.
-- **iPhone**: a native iOS app for iPhone only (on iPad it runs in its iPhone layout); its stack
-  is chosen in 017's plan. Registers work offline as on Android; push through Apple Push
+- **iPhone**: native Swift with SwiftUI, iPhone only (on iPad it runs in its iPhone layout).
+  Registers work offline as on Android; push through Apple Push
   Notification service behind the same push adapter. The installed web app with web push keeps
   working for iPhones the app does not support.
 - **Parity**: the Android and iPhone apps each cover every school role's functions, including school
@@ -291,4 +291,4 @@ the stack favours few moving parts, strong compile-time checks and no servers to
 - Compliance is reviewed at each plan's Constitution Check and at code review. Unjustified
   complexity or an unjustified principle violation blocks merge.
 
-**Version**: 1.7.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-05
+**Version**: 1.7.1 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-05
