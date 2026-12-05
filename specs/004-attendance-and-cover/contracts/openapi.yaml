@@ -679,8 +679,11 @@ paths:
       operationId: startContactAttempt
       summary: Record that the office is calling a guardian, and get the tel URI
       description: |
-        Requires `contact_visibility`. Idempotent by the client-generated `client_id` (a repeated id returns the
-        same attempt). The attempt references the number dialled; it never stores it. `tel` is null when the
+        Requires `contact_visibility`. Idempotent by the client-generated `client_id`: a repeated id returns the
+        same attempt, and a repeat that carries an `outcome` records it on that attempt when it has none yet (one
+        call is one attempt, 015 FR-028) while a different outcome on an attempt that has one is
+        `409 outcome_already_recorded`. An id that belongs to another student or guardian is `422`.
+        The attempt references the number dialled; it never stores it. `tel` is null when the
         request already carries an `outcome` (recording a call made earlier, the web form without JavaScript).
         `409 guardian_link_ended` if the guardian no longer has a current link to the student.
       parameters:

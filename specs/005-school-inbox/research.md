@@ -49,14 +49,16 @@ when a class has no active devices. Store notice revisions and archive history a
 Revisions preserve recipient identity, paths and source. Significant corrections are visibly
 timestamped and queue a discreet alert. A fresh acknowledgement changes the acknowledgement
 epoch only when explicitly selected on a significant correction. Minor corrections preserve
-the epoch. Open and acknowledgement receipts are separate explicit mutations and keyed by
-epoch. For an acknowledgement require that the requester submitted the currently rendered
+the epoch. Open and acknowledgement receipts are separate events keyed by epoch; an
+acknowledgement also records the opening it implies (015 FR-026). For an acknowledgement
+require that the requester submitted the currently rendered
 revision. A stale correction or edit conflict returns the current resource or a route
 to reload it. Pinned notices remain on top through the school-local pin date.
 
 **Alternatives considered.** Comparing counts would miss roster swaps. Updating a sent row in
-place would destroy reviewable history. Tracking opens in GET would count background preview
-and link scanning.
+place would destroy reviewable history. Tracking opens in any GET would count background preview
+and link scanning; 015 FR-026 records an opening only in the answer to a real navigation to the
+notice page, never for a prefetch, `HEAD`, scripted fetch or link resolution.
 
 ## R3. Private participation and urgent follow-up
 

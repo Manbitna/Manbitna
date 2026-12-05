@@ -40,6 +40,8 @@ use crate::web::students::common::{chrome, home_path};
 use crate::web::{render, see_other};
 
 const REGISTER_SCOPE: &str = "x-mb-register-scope";
+const OFFLINE_AT: &str = "x-mb-register-offline-at";
+const OFFLINE_UNTIL: &str = "x-mb-register-offline-until";
 
 pub(crate) fn register_scope(actor: &db::context::Actor) -> String {
     format!("{}:{}:{}", actor.account_id, actor.school_id, actor.membership_id)
@@ -69,9 +71,17 @@ async fn recheck_replay(
         .map_err(|refusal| map_register_refusal(refusal, auth))
 }
 
-fn cacheable_register(mut response: Response, scope: &str) -> Response {
-    if let Ok(value) = HeaderValue::from_str(scope) {
-        response.headers_mut().insert(REGISTER_SCOPE, value);
+fn cacheable_register(
+    mut response: Response,
+    scope: &str,
+    checked_at: DateTime<Utc>,
+    expires_at: DateTime<Utc>,
+) -> Response {
+    if expires_at > checked_at && let Ok(value) = HeaderValue::from_str(scope) {
+        let headers = response.headers_mut();
+        headers.insert(REGISTER_SCOPE, value);
+        headers.insert(OFFLINE_AT, checked_at.timestamp_millis().into());
+        headers.insert(OFFLINE_UNTIL, expires_at.timestamp_millis().into());
     }
     private_no_store(response)
 }
@@ -306,7 +316,13 @@ async fn list_mine(
         back_href: home_path(&req.actor),
         items,
     };
-    Ok(cacheable_register(render(StatusCode::OK, &page, &headers)?, &register_scope(&req.actor)))
+    let response = render(StatusCode::OK, &page, &headers)?;
+    // A cached index can otherwise continue to list a temporary cover after it is removed.
+    Ok(if raw.iter().any(|item| item.cover) {
+        private_no_store(response)
+    } else {
+        cacheable_register(response, &register_scope(&req.actor), now, now + Duration::hours(72))
+    })
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -405,8 +421,8 @@ async fn render_register_page(
         digits: req.actor.school.digit_system.clone(),
     };
     let response = render(status, &page, headers)?;
-    Ok(if status.is_success() {
-        cacheable_register(response, &page.queue_scope)
+    Ok(if let Some(until) = view.offline_until.filter(|_| status.is_success()) {
+        cacheable_register(response, &page.queue_scope, view.server_time, until)
     } else {
         private_no_store(response)
     })

@@ -28,9 +28,7 @@ async function evictExpired() {
   const context = await cacheContext(c);
   await Promise.all(keys.map(async (req) => {
     if (req.url === CONTEXT) return;
-    const res = await c.match(req);
-    const ts = Number(res && res.headers.get('X-Mb-Cached-At') || '0');
-    if (now - ts > TTL_MS || res?.headers.get('X-Mb-Cache-Context') !== context) await c.delete(req);
+    if (!usable(await c.match(req), now, context)) await c.delete(req);
   }));
 }
 
@@ -39,14 +37,34 @@ async function cacheContext(cache) {
   return marker ? marker.text() : 'initial';
 }
 
-async function putStamped(cache, req, res, context) {
-  if (context.startsWith('pending:') || !res.ok || res.redirected || !res.headers.has('X-Mb-Register-Scope')) return;
+function usable(res, now, context) {
+  const cachedAt = Number(res?.headers.get('X-Mb-Cached-At'));
+  const until = Number(res?.headers.get('X-Mb-Cached-Until'));
+  return cachedAt > 0 && cachedAt <= now && now < until
+    && now < Number(res.headers.get('X-Mb-Register-Offline-Until'))
+    && res.headers.get('X-Mb-Cache-Context') === context;
+}
+
+async function updatePrivateCache(cache, key, res, context, started) {
+  if (context.startsWith('pending:') || await cacheContext(cache) !== context || res.status >= 500) return;
+  const issued = Number(res.headers.get('X-Mb-Register-Offline-At'));
+  const expires = Number(res.headers.get('X-Mb-Register-Offline-Until'));
+  // Use only time the server granted, measured from the start of this fetch; never extend it on receipt.
+  const until = Math.min(expires, started + Math.min(TTL_MS, expires - issued));
+  const cachedAt = Date.now();
+  if (!res.ok || res.redirected || !res.headers.has('X-Mb-Register-Scope')
+      || !Number.isSafeInteger(issued) || !Number.isSafeInteger(expires) || issued <= 0
+      || started > cachedAt || !(cachedAt < until)) {
+    await cache.delete(key);
+    return;
+  }
   const headers = new Headers(res.headers);
-  headers.set('X-Mb-Cached-At', String(Date.now()));
+  headers.set('X-Mb-Cached-At', String(cachedAt));
+  headers.set('X-Mb-Cached-Until', String(until));
   headers.set('X-Mb-Cache-Context', context);
   const body = await res.clone().arrayBuffer();
   if (await cacheContext(cache) === context) {
-    await cache.put(req, new Response(body, { status: res.status, statusText: res.statusText, headers }));
+    await cache.put(key, new Response(body, { status: res.status, statusText: res.statusText, headers }));
   }
 }
 
@@ -85,21 +103,18 @@ self.addEventListener('fetch', (e) => {
       const cache = await caches.open(REG_CACHE).catch(() => null);
       if (!cache) return fetch(req);
       const context = await cacheContext(cache);
+      const key = url.origin + url.pathname;
+      const started = Date.now();
       let net;
       try {
         net = await fetch(req);
       } catch {
-        const hit = await cache.match(url.origin + url.pathname);
-        const time = Number(hit?.headers.get('X-Mb-Cached-At'));
-        if (hit && Date.now() - time <= TTL_MS && hit.headers.get('X-Mb-Cache-Context') === await cacheContext(cache)) return hit;
+        const hit = await cache.match(key);
+        if (usable(hit, Date.now(), await cacheContext(cache))) return hit;
+        if (hit) await cache.delete(key).catch(() => {});
         return Response.error();
       }
-      const key = url.origin + url.pathname;
-      if (net.ok && !net.redirected && net.headers.has('X-Mb-Register-Scope')) {
-        await putStamped(cache, key, net, context).catch(() => {});
-      } else if (net.status < 500) {
-        await cache.delete(key).catch(() => {});
-      }
+      await updatePrivateCache(cache, key, net, context, started).catch(() => {});
       return net;
     })());
     return;
@@ -130,8 +145,9 @@ self.addEventListener('message', (e) => {
         try {
           const url = new URL(u);
           if (url.origin !== self.location.origin || !registerPage.test(url.pathname)) continue;
-          const req = new Request(url, { credentials: 'same-origin', redirect: 'error' });
-          await putStamped(cache, req, await fetch(req), context);
+          const started = Date.now();
+          const res = await fetch(url, { credentials: 'same-origin' });
+          await updatePrivateCache(cache, url.origin + url.pathname, res, context, started);
         } catch {}
       }
     })());

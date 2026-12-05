@@ -246,6 +246,86 @@ test.describe('004 US3: offline register island & service worker', () => {
     }
   });
 
+  test('015 FR-025: offline HTML requires an unexpired school window, but expiry does not remove queued edits', async ({ browser, baseURL }, info) => {
+    const url = baseURL!;
+    test.skip(browser.browserType().name() !== 'chromium', 'Needs Chromium service worker routing');
+    const ctx = await browser.newContext({ ...info.project.use, baseURL: url });
+    const page = await ctx.newPage();
+    try {
+      await withTeacherRegister(browser, page, url, async ({ href, unmarkedIds }) => {
+        await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+        const pupil = unmarkedIds[0];
+        const mark = page.locator(`input[name="mark_${pupil}"][value="late"]`);
+        const ttl = 72 * 3600_000;
+        const now = await page.evaluate(() => Date.now());
+        const expires = now + 60_000;
+        let policy: 'missing' | 'past' | 'long' | 'window' = 'missing';
+        let network = true;
+        await ctx.route(`**${href}`, async route => {
+          if (!network) return route.abort();
+          if (!route.request().serviceWorker()) return route.continue();
+          const response = await route.fetch();
+          const headers = response.headers();
+          delete headers['x-mb-register-offline-until'];
+          delete headers['x-mb-register-offline-at'];
+          if (policy !== 'missing') {
+            headers['x-mb-register-offline-at'] = String(now);
+            headers['x-mb-register-offline-until'] = String(policy === 'past' ? now - 60_000
+              : policy === 'long' ? now + 2 * ttl : expires);
+          }
+          await route.fulfill({ response, headers });
+        });
+        const read = async () => await page.evaluate(async path => {
+          try { return (await fetch(path)).ok; } catch { return false; }
+        }, href);
+
+        for (const kind of ['missing', 'past'] as const) {
+          policy = kind;
+          await page.reload();
+          await expect(mark).toBeVisible();
+          network = false;
+          expect(await read()).toBe(false);
+          network = true;
+        }
+
+        policy = 'long';
+        await page.reload();
+        network = false;
+        expect(await read()).toBe(true);
+        const [worker] = ctx.serviceWorkers();
+        await worker.evaluate(time => { Date.now = () => time; }, now + ttl + 60_000);
+        expect(await read()).toBe(false);
+        await worker.evaluate(() => { Date.now = () => new Date().getTime(); });
+        network = true;
+
+        policy = 'window';
+        await page.reload();
+        await mark.check();
+        await ctx.setOffline(true);
+        network = false;
+        await expect(page.getByTestId('sync-indicator-top')).toHaveAttribute('data-sync-state', 'saved_local');
+        expect(await read()).toBe(true);
+        await worker.evaluate(time => { Date.now = () => time; }, expires + 100);
+        expect(await read()).toBe(false);
+
+        const synced = page.waitForResponse(r => r.url().endsWith(`${href}/sync`) && r.ok());
+        try {
+          await ctx.setOffline(false);
+          expect(await (await synced).json()).toMatchObject({ register: { status: 'in_progress' } });
+          await expect(page.getByTestId('sync-indicator-top')).toHaveAttribute('data-sync-state', 'sent');
+        } finally {
+          const clear = await page.request.post(`${href}/clear`, {
+            headers: { origin: new URL(url).origin }, form: { student_ids: pupil },
+            maxRedirects: 0,
+          });
+          expect(clear.status()).toBe(303);
+        }
+      });
+    } finally {
+      await ctx.close();
+    }
+  });
+
   test('015 upgrade retires the legacy register worker behavior, not its registration or unsent records', async ({ browser, baseURL }, info) => {
     const url = baseURL!;
     test.skip(browser.browserType().name() === 'webkit', 'Uses Chromium service worker registration assertions');
