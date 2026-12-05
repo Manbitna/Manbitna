@@ -319,6 +319,16 @@ access appears in the school's audit trail and stops after expiry.
   screens are optimised for desktop on the web and for one-handed use in the app. The platform
   operator console is web-only.
 
+**Worker observability**
+
+- **FR-026**: Cloudflare Worker traces MUST be enabled in staging, production and demo through
+  the infrastructure and deployment configuration, preserving existing logs and invocation logs.
+  Use Cloudflare's default trace sampling and retention; no custom spans, external exporter or
+  paid-plan upgrade is required.
+- **FR-027**: Every push to `main`, including code-only changes, MUST automatically deploy
+  staging and demo after their infrastructure applies succeed. Production MUST remain a manual
+  release. Automatic deployment remains gated on the configured infrastructure being ready.
+
 ### Key Entities
 
 - **School**: an independent customer workspace; owns all of its records. Attributes: name,

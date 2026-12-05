@@ -26,6 +26,15 @@ Technical approach (constitution v1.3.0):
   enforces tenant isolation in the database (research R2).
 - **Portability**: business rules and SQL live in plain Rust crates. The same axum router
   runs natively for tests and as a fallback host.
+- **Worker traces (FR-026)**: enable the shared Cloudflare module's `observability.traces.enabled`
+  default and the deploy renderer's fallback for staging, production and demo. Existing logs remain
+  enabled. Apply infrastructure outputs before deploying each Worker through CI; a code-only deploy
+  still reads the saved outputs. Use automatic instrumentation with Cloudflare's default 100% sampling
+  and seven-day retention, no SDK or exporter. The free account's shared observability ingestion
+  allowance is 0.5 GB/day; ingestion stops at the cap rather than requiring a paid upgrade.
+- **Automatic releases (FR-027)**: remove the `infra.yml` push path filter so the existing
+  plan, staging/demo apply and reusable deploy jobs run for every push to `main`. Reuse the existing
+  readiness gate and per-environment concurrency; production apply/deploy remain manual.
 
 ## Technical Context
 

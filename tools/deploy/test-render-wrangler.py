@@ -60,6 +60,13 @@ def main():
             variables["SCHOOL_HOSTS_ENABLED"] = "true"
         assert config["routes"] == routes
         assert config["vars"] == variables
+        observability = {
+            "logs": {"enabled": True, "invocation_logs": True},
+            "traces": {"enabled": True},
+        }
+        assert config["observability"] == observability
+        deploy["observability"] = observability
+        assert render(deploy)["observability"] == observability
 
     for absent in (True, False):
         deploy = fixture("production")
