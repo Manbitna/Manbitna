@@ -86,10 +86,11 @@ self.addEventListener('fetch', (e) => {
       } finally {
         if (cache) await cache.put(CONTEXT, new Response(context)).catch(() => {});
       }
-      if (net.type === 'opaqueredirect' || net.redirected || net.status === 303) {
+      const signedOut = url.pathname.startsWith('/account/sign-out');
+      if (net.type === 'opaqueredirect' || net.redirected || net.status === 303 || (signedOut && net.ok)) {
         await Promise.allSettled([evictExpired(), caches.delete(LEGACY_REG_CACHE)]);
         const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-        for (const client of clients) client.postMessage({ type: 'register-context-ended' });
+        for (const client of clients) client.postMessage({ type: 'register-context-ended', signedOut });
       }
       return net;
     });

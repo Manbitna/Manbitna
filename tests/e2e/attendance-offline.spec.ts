@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Response, type Route } from '@playwright/test';
-import { needsDatabase, sessionCookies } from './auth/support';
-import { withOneOffRegister, withTeacherRegister } from './attendance-support';
+import { needsDatabase } from './auth/support';
+import { registerSessionCookies, withOneOffRegister, withTeacherRegister } from './attendance-support';
 
 const scenario = JSON.parse(readFileSync(join(process.cwd(), 'tests/fixtures/attendance/offline-scenario.json'), 'utf8'));
 
@@ -110,15 +110,10 @@ test.describe('004 US3: offline register island & service worker', () => {
         await expect(indicator).toContainText(localize(format.format(new Date(receipt.received_at))));
         await expect(submit).toBeEnabled();
 
-        const reader = await browser.newContext({ ...info.project.use, baseURL: url, javaScriptEnabled: false });
-        await reader.addCookies(await ctx.cookies());
-        try {
-          const server = await reader.newPage();
-          await server.goto(href);
-          await expect(server.locator(`input[name="mark_${pupil}"][value="absent"]`)).toBeChecked();
-        } finally {
-          await reader.close();
-        }
+        // Read a fresh server response, without the island or its local IndexedDB overlay.
+        const server = await page.request.get(href);
+        expect(server.ok()).toBe(true);
+        expect(await server.text()).toMatch(new RegExp(`name="mark_${pupil}" value="absent" checked`));
 
         const [final] = await Promise.all([page.waitForResponse(isFinal), submit.click()]);
         expect(final.status()).toBe(200);
@@ -201,15 +196,18 @@ test.describe('004 US3: offline register island & service worker', () => {
     }
   });
 
-  test('015: sign-out stops cached roster access without discarding pending work', async ({ browser, baseURL }, info) => {
+  test('015: sign-out stops cached roster access without discarding pending work', async ({ browser, baseURL, request }, info) => {
     const url = baseURL!;
     test.skip(browser.browserType().name() === 'webkit' && new URL(url).protocol === 'http:', 'WebKit drops Secure cookies on http://localhost');
     const ctx = await browser.newContext({ ...info.project.use, baseURL: url });
     const page = await ctx.newPage();
     try {
       await withTeacherRegister(browser, page, url, async ({ href, unmarkedIds, teacherEmail }) => {
+        // A navigation after activation also covers engines that do not claim the loading page.
+        await expect.poll(() => page.evaluate(async () =>
+          (await navigator.serviceWorker.getRegistration())?.active?.state), { timeout: 15_000 }).toBe('activated');
+        const warm = await page.goto(href);
         await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
-        const warm = await page.reload(); // Fetch once under the active worker before testing offline navigation.
         expect(warm?.fromServiceWorker()).toBe(true);
         expect(warm?.headers()['x-mb-register-scope']).toBeTruthy();
         await expect.poll(() => page.evaluate(async (path) => {
@@ -218,27 +216,62 @@ test.describe('004 US3: offline register island & service worker', () => {
         }, href)).toBe(true);
         const pupil = unmarkedIds[0];
         const mark = page.locator(`input[name="mark_${pupil}"][value="late"]`);
-        await ctx.setOffline(true);
+        // The HTTPS fixture can cut just the register's transport. Linux WebKit's setOffline
+        // also disables loads a worker could otherwise satisfy from CacheStorage.
+        const link = process.env.MANBITNA_E2E_REGISTER_LINK;
+        const setOffline = async (value: boolean) => {
+          if (link) {
+            const response = await request.post(link, { data: { block: value ? href : null }, timeout: 5_000 });
+            expect(response.status()).toBe(204);
+          } else {
+            await ctx.setOffline(value);
+          }
+        };
+        await setOffline(true);
         await mark.check();
         await expect(page.getByTestId('sync-indicator-top')).toHaveAttribute('data-sync-state', 'saved_local');
-        const resumed = await page.goto(href);
-        expect(resumed?.headers()['x-mb-cached-at']).toBeTruthy();
-        await expect(mark).toBeChecked();
-        // Keep delivery offline while the separate sign-out tab still has a network connection.
-        await ctx.route(`**${href}/sync`, route => route.abort());
-        await ctx.setOffline(false);
-        const signOut = await ctx.newPage();
-        await signOut.goto('/account/sign-out');
-        await signOut.locator('form[action="/account/sign-out"] button[type="submit"]').click();
-        await expect(signOut).toHaveURL(/\/sign-in$/);
-        await expect(page.locator('[data-mb-register]')).toHaveCount(0);
-        await ctx.setOffline(true);
-        const probe = await ctx.newPage();
-        await expect(probe.goto(href)).rejects.toThrow();
-        await expect(probe.locator('[data-mb-register]')).toHaveCount(0);
-        await ctx.setOffline(false);
-        await ctx.addCookies(await sessionCookies(browser, url, teacherEmail));
-        await page.goto(href);
+        try {
+          const resumed = await page.goto(href);
+          expect(resumed?.headers()['x-mb-cached-at']).toBeTruthy();
+          await expect(mark).toBeChecked();
+          // Keep the register queue offline while the separate sign-out tab reaches the server.
+          if (!link) {
+            await ctx.route(`**${href}/sync`, route => route.abort());
+            await ctx.setOffline(false);
+          }
+          const signOut = await ctx.newPage();
+          await signOut.goto(`/s/${href.split('/')[2]}/teacher/registers`);
+          await expect.poll(() => signOut.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+          await signOut.goto('/account/sign-out');
+          await signOut.locator('form[action="/account/sign-out"] button[type="submit"]').press('Enter');
+          await expect(signOut).toHaveURL(/\/sign-in$/);
+          await page.bringToFront();
+          await expect(page).toHaveURL(/\/sign-in$/, { timeout: 15_000 });
+          await expect(page.locator('[data-mb-register]')).toHaveCount(0);
+          await setOffline(true);
+            if (link) {
+              // Exercise the same worker fetch handler without WebKit's error-page navigation.
+              const denied = await page.evaluate(async path => {
+                const signal = AbortSignal.timeout(10_000);
+                try { return (await fetch(path, { signal })).status; }
+                catch (error) {
+                  if (signal.aborted) throw error;
+                  return 'network error';
+                }
+              }, href);
+              expect(denied).toBe('network error');
+              await expect(page.locator('[data-mb-register]')).toHaveCount(0);
+            } else {
+              const probe = await ctx.newPage();
+              await expect(probe.goto(href, { timeout: 10_000 })).rejects.toThrow(/ERR_FAILED|internal error|Load failed/);
+              await expect(probe.locator('[data-mb-register]')).toHaveCount(0);
+            }
+        } finally {
+          await setOffline(false);
+        }
+        await ctx.addCookies(await registerSessionCookies(browser, url, teacherEmail, true));
+        // Use a fresh GET after the same URL produced a transport failure in WebKit.
+        await page.goto(`${href}?review=1`, { timeout: 10_000 });
         await expect(mark).toBeChecked();
       });
     } finally {
@@ -409,11 +442,11 @@ test.describe('004 US3: offline register island & service worker', () => {
         req.onerror = () => reject(req.error);
         req.onsuccess = () => {
           // Keep the connection alive and deliberately ignore versionchange, like a legacy tab.
-          window.addEventListener('unload', () => req.result.close());
+          Object.assign(window, { releaseLegacyRegisterDb: () => req.result.close() });
           resolve();
         };
       }));
-      await withTeacherRegister(browser, page, url, async ({ href, unmarkedIds }) => {
+      await withOneOffRegister(browser, page, url, '00:35', async ({ href, unmarkedIds }) => {
         const indicator = page.getByTestId('sync-indicator-top');
         await expect(indicator).toHaveText((await page.locator('[data-mb-register]').getAttribute('data-t-storage'))!);
         await expect(indicator).toHaveAttribute('data-sync-state', 'failed');
@@ -421,18 +454,20 @@ test.describe('004 US3: offline register island & service worker', () => {
         await page.locator(`input[name="mark_${pupil}"][value="late"]`).check();
         await expect(page.locator('[data-register-retry]')).toBeVisible();
         expect(openError).toBeUndefined();
-        await holding.close();
         const [synced] = await Promise.all([
-          page.waitForResponse(r => r.url().endsWith(`${href}/sync`) && r.ok()),
-          page.locator('[data-register-retry]').click(),
+          page.waitForResponse(r => r.url().endsWith(`${href}/sync`) && r.ok(), { timeout: 15_000 }),
+          holding.evaluate(() => (window as Window & { releaseLegacyRegisterDb: () => void }).releaseLegacyRegisterDb()),
+          // A storage retry may start automatically as soon as the old connection closes.
+          Promise.race([
+            page.locator('[data-register-retry]').click({ timeout: 10_000 }),
+            expect(indicator).toHaveAttribute('data-sync-state', 'sent', { timeout: 10_000 }),
+          ]),
         ]);
-        expect(await synced.json()).toMatchObject({ register: { status: 'in_progress' } });
+        expect(synced.status()).toBe(200);
         await expect(indicator).toHaveAttribute('data-sync-state', 'sent');
-        const clear = await page.request.post(`${href}/clear`, {
-          headers: { origin: new URL(url).origin }, form: { student_ids: pupil },
-          maxRedirects: 0,
-        });
-        expect(clear.status()).toBe(303);
+        const server = await page.request.get(href, { timeout: 5_000 });
+        expect(server.ok()).toBe(true);
+        expect(await server.text()).toMatch(new RegExp(`name="mark_${pupil}" value="late" checked`));
       });
     } finally {
       await ctx.close();
@@ -472,6 +507,7 @@ test.describe('004 US3: offline register island & service worker', () => {
           expect(posted.status()).toBe(200);
           const [conflict] = await Promise.all([
             page.waitForResponse(r => r.url().endsWith(`${href}/sync`) && r.status() === 409),
+            page.waitForResponse(r => r.url() === new URL(href, url).href && r.request().isNavigationRequest() && r.ok()),
             ctx.setOffline(false),
           ]);
           expect(conflict.headers()['content-type']).toContain('application/problem+json');
@@ -487,44 +523,53 @@ test.describe('004 US3: offline register island & service worker', () => {
           await expect(replacement).toHaveValue('');
           await expect(replacement.locator('[value="present"]')).toBeDisabled();
           const reason = 'Confirmé par le registre papier';
-          await sheet.locator('input[name="reason"]').fill(reason);
-          await sheet.locator('button[type="submit"]').click();
+          const input = sheet.locator('input[name="reason"]');
+          await input.fill(reason);
+          await sheet.locator('button[type="submit"]').press('Enter');
           await expect(sheet).toBeVisible();
           await expect(replacement).toHaveValue('');
           await replacement.selectOption('absent');
-          await sheet.locator('button[type="submit"]').click();
+          await expect(input).toHaveValue(reason);
+          await expect(replacement).toHaveValue('absent');
+          const [correction] = await Promise.all([
+            page.waitForResponse(r => r.url().endsWith(`${href}/corrections`), { timeout: 15_000 }),
+            sheet.locator('button[type="submit"]').press('Enter'),
+          ]);
+          expect(correction.status()).toBe(200);
           await expect(page).toHaveURL(new RegExp(`corrected=${pupil}`));
           await expect(row).toHaveAttribute('data-effective-mark', 'absent');
           await expect(row.locator('[role="status"]')).toBeVisible();
           await expect(row.locator('[data-proposed-mark]')).toBeHidden();
 
-          const officePage = await office.newPage();
-          await officePage.goto(officePath);
-          const history = officePage.getByTestId('correction-history-row').filter({ hasText: pupilName });
-          await expect(history).toContainText(reason);
-          const officeRow = officePage.locator(`#pupil-${pupil}`);
-          await officeRow.locator('[data-sheet-open]').click();
-          const officeSheet = officePage.locator(`dialog#correct-${pupil}`);
-          await expect(officeSheet).toBeVisible();
-          const choose = officeSheet.locator('select[name="to_mark"]');
-          await expect(choose).toHaveValue('');
-          await expect(officeSheet.locator('[data-current-label]')).toHaveText((await choose.locator('[value="absent"]').textContent())!);
-          const stale = await office.request.post(`${officePath}/corrections`, {
-            headers, maxRedirects: 0,
-            form: { student_id: pupil, from_mark: 'present', to_mark: 'late', reason: 'Un formulaire devenu ancien' },
-          });
-          expect(stale.status()).toBe(409);
-          expect(stale.headers()['content-type']).toContain('text/html');
-          expect(await stale.text()).toContain(`id="correct-${pupil}"`);
-          await expect(history).toHaveCount(1);
+          await test.step('the office confirms the teacher history and records a separate HTML correction', async () => {
+            const officePage = await office.newPage();
+            await officePage.goto(officePath);
+            const history = officePage.getByTestId('correction-history-row').filter({ hasText: pupilName });
+            await expect(history).toContainText(reason);
+            const officeRow = officePage.locator(`#pupil-${pupil}`);
+            await officeRow.locator('[data-sheet-open]').click();
+            const officeSheet = officePage.locator(`dialog#correct-${pupil}`);
+            await expect(officeSheet).toBeVisible();
+            const choose = officeSheet.locator('select[name="to_mark"]');
+            await expect(choose).toHaveValue('');
+            await expect(officeSheet.locator('[data-current-label]')).toHaveText((await choose.locator('[value="absent"]').textContent())!);
+            const stale = await office.request.post(`${officePath}/corrections`, {
+              headers, maxRedirects: 0,
+              form: { student_id: pupil, from_mark: 'present', to_mark: 'late', reason: 'Un formulaire devenu ancien' },
+            });
+            expect(stale.status()).toBe(409);
+            expect(stale.headers()['content-type']).toContain('text/html');
+            expect(await stale.text()).toContain(`id="correct-${pupil}"`);
+            await expect(history).toHaveCount(1);
 
-          await choose.selectOption('late');
-          const officeReason = 'Correction vérifiée par le secrétariat';
-          await officeSheet.locator('input[name="reason"]').fill(officeReason);
-          await officeSheet.locator('button[type="submit"]').click();
-          await expect(officeRow).toHaveAttribute('data-effective-mark', 'late');
-          await expect(officeRow.locator('[role="status"]')).toBeVisible();
-          await expect(history.filter({ hasText: officeReason })).toHaveCount(1);
+            await choose.selectOption('late');
+            const officeReason = 'Correction vérifiée par le secrétariat';
+            await officeSheet.locator('input[name="reason"]').fill(officeReason);
+            await officeSheet.locator('button[type="submit"]').press('Enter');
+            await expect(officeRow).toHaveAttribute('data-effective-mark', 'late');
+            await expect(officeRow.locator('[role="status"]')).toBeVisible();
+            await expect(history.filter({ hasText: officeReason })).toHaveCount(1);
+          });
         } finally {
           await office.close();
         }

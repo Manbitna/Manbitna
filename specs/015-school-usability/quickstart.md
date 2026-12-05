@@ -45,6 +45,26 @@ use a distinct `MANBITNA_PORT` per run. Use the demo separately for its seven pe
   evidence, treat them as unrecoverable through the app and escalate to the office. Leave the
   quarantined records untouched pending the school's retention decision.
 
+## Linux WebKit register check
+
+Use the official Playwright image matching `package-lock.json`. Start a fresh native product
+fixture on port `19493`, reachable as `host.docker.internal`, with its fictional dev mailer.
+In the container, mount the checkout at `/repo` and a writable results directory at `/results`.
+Use a test certificate for `localhost` and trust its CA in the container and Node; do not set
+`ignoreHTTPSErrors`. From `/repo`, set `DATABASE_URL_OWNER=fixture` (a gate for the browser suite,
+not a DB address), `MANBITNA_E2E_TLS_CERT` and `MANBITNA_E2E_TLS_KEY`, then run:
+
+```sh
+node tests/fixtures/attendance/https-register-link.cjs
+```
+
+The fixture cuts the register's transport for the cache navigation check. Playwright's
+`setOffline(true)` in Linux WebKit also blocks a minimal service worker from answering a
+navigation from CacheStorage. The transport cut exercises the real worker without that
+emulation limitation. The test still checks the controlled page, cached HTML, sign-out refusal
+and same-account recovery. Two other worker scenarios use Chromium-only worker APIs. This is
+Linux WebKit coverage, not a physical iPhone test.
+
 ## Android register store upgrade from v1
 
 - Before rollout, ask teachers who took registers offline on the earlier app to reconnect, open

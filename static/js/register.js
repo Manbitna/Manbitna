@@ -330,7 +330,7 @@
     refresh();
     if (form && data.register.status === 'submitted') {
       setState('submitted', receipt);
-      location.replace(location.pathname);
+      location.reload();
       return false;
     }
     return true;
@@ -346,7 +346,7 @@
       if (p.code === 'register_submitted') delete batches.submit;
     });
     if (p.code === 'register_submitted' && form) {
-      location.replace(location.pathname);
+      location.reload();
       return false;
     }
     await queue(showQueue, 'readonly');
@@ -505,7 +505,8 @@
     if (data?.type === 'register-flush') void flush();
     if (data?.type === 'register-context-ended') {
       ended = true;
-      location.reload();
+      root.remove();
+      data.signedOut ? location.replace('/sign-in') : location.reload();
     }
   });
   setInterval(() => { if (navigator.onLine) void flush(); }, 30_000);

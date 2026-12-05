@@ -1,9 +1,46 @@
-import { expect, type Browser, type Page } from '@playwright/test';
+import { expect, request, type Browser, type Page, type Cookie } from '@playwright/test';
 import { AMINA, YUSUF, sessionCookies } from './auth/support';
 import { portOf, withLock } from './locks';
 
 type RegisterFixture = { href: string; unmarkedIds: string[]; dir: 'rtl' | 'ltr'; teacherEmail: string };
 type OneOffRegister = RegisterFixture & { officeCookies: Awaited<ReturnType<typeof sessionCookies>> };
+
+export async function registerSessionCookies(browser: Browser, baseURL: string, email: string, renew = false): Promise<Cookie[]> {
+  if (browser.browserType().name() !== 'webkit' || new URL(baseURL).protocol !== 'https:') {
+    return sessionCookies(browser, baseURL, email);
+  }
+  // Keep the HTTPS Safari journey authenticated without opening a second automation context for OTP.
+  return withLock(portOf(baseURL), 'register-signin', async () => {
+    const key = `${baseURL}|${email}`;
+    if (!renew && fixtureSessions.has(key)) return fixtureSessions.get(key)!;
+    const jar = await request.newContext({ baseURL, extraHTTPHeaders: { origin: new URL(baseURL).origin } });
+    try {
+      const readCodes = async () => {
+        const outbox = await jar.get('/dev/outbox', { timeout: 5_000 });
+        const mails: Array<{ to: string; text: string }> = await outbox.json();
+        return mails.filter(mail => mail.to === email).flatMap(mail => {
+          const code = /\b\d{6}\b/.exec(mail.text)?.[0];
+          return code ? [code] : [];
+        });
+      };
+      const count = (await readCodes()).length;
+      const start = await jar.post('/sign-in', { form: { email }, maxRedirects: 0 });
+      expect(start.status()).toBe(303);
+      await expect.poll(async () => (await readCodes()).length).toBeGreaterThan(count);
+      const code = (await readCodes()).at(-1)!;
+      const attempt = await jar.post('/sign-in/code', { form: { email, code }, maxRedirects: 0 });
+      expect(attempt.status()).toBe(303);
+      const { cookies } = await jar.storageState();
+      expect(cookies.some(c => c.name === '__Host-mb_session' && c.secure && c.httpOnly)).toBe(true);
+      fixtureSessions.set(key, cookies);
+      return cookies;
+    } finally {
+      await jar.dispose();
+    }
+  });
+}
+
+const fixtureSessions = new Map<string, Cookie[]>();
 
 // Submitting is permanent. Give each final-submit scenario its own one-off session in the
 // per-session school, so it cannot consume the only ordinary fixture on a weekend.
@@ -11,14 +48,14 @@ export async function withOneOffRegister(
   browser: Browser,
   page: Page,
   baseURL: string,
-  start: '00:05' | '00:20',
+  start: '00:05' | '00:20' | '00:35',
   run: (fixture: OneOffRegister) => Promise<void>,
 ): Promise<void> {
   await withLock(portOf(baseURL), 'nour-settings', async () => {
     const teacher = '01930000-0000-7000-8000-000000003012';
     const director = '01930000-0000-7000-8000-000000003011';
     const bearer = async (email: string) => {
-      const cookies = await sessionCookies(browser, baseURL, email);
+      const cookies = await registerSessionCookies(browser, baseURL, email);
       return { cookies, headers: { authorization: `Bearer ${cookies.find(c => c.name === '__Host-mb_session')!.value}` } };
     };
     const day = new Intl.DateTimeFormat('sv-SE', {
@@ -32,7 +69,8 @@ export async function withOneOffRegister(
         kind: 'add', reason: 'Séance fictive pour vérifier le registre',
         group_id: '01930000-0000-7000-8000-0000000c0031',
         teacher_id: '01930000-0000-7000-8000-0000000b0031',
-        session_date: day, start_time: start, end_time: start === '00:05' ? '00:15' : '00:30',
+        session_date: day, start_time: start,
+        end_time: { '00:05': '00:15', '00:20': '00:30', '00:35': '00:45' }[start],
       },
     });
     expect(draft.status(), await draft.text()).toBe(201);
@@ -51,7 +89,9 @@ export async function withOneOffRegister(
     await page.context().addCookies(t.cookies);
     await page.goto('/s/nour/teacher/registers');
     await page.locator(`[data-testid="my-register-row"] a[href="${href}"]`).click();
-    const unmarkedIds = await page.locator('[data-student-row]').evaluateAll(rows =>
+    const roster = page.getByTestId('register-form').locator('[data-student-row]');
+    await expect(roster.first()).toBeVisible();
+    const unmarkedIds = await roster.evaluateAll(rows =>
       rows.map(row => (row as HTMLElement).dataset.studentId!));
     await run({ href, unmarkedIds, dir: 'ltr', teacherEmail: YUSUF, officeCookies: office.cookies });
   });
@@ -74,7 +114,7 @@ export async function withTeacherRegister(
       ];
       for (const [email, school, membership] of teachers) {
         await page.context().clearCookies();
-        const cookies = await sessionCookies(browser, baseURL, email);
+        const cookies = await registerSessionCookies(browser, baseURL, email);
         await page.context().addCookies(cookies);
         const token = cookies.find(cookie => cookie.name === '__Host-mb_session')!.value;
         const headers = { authorization: `Bearer ${token}` };
