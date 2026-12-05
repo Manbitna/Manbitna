@@ -97,6 +97,15 @@ examples: every effective date must be today or later (V7), so use dates relativ
 
 ## Done when
 
+**V29 (FR-022, FR-023):** In two fictional schools, exercise Add employee in Arabic on
+desktop and mobile. Submit a new and an existing person with a role using the demo/local
+mailbox, check acceptance and the resulting role, and add another employee without login.
+Reject a combined submission with missing email, without invitation permission, or
+with the other school's person ID. Simulate a failed and an ambiguous enqueue; replay the
+same form and verify no duplicate records or enqueue, no claim of delivery, and a usable
+route to resend the existing invitation. Check combined, standalone and resend handoff
+with a Worker-style single database connection, not just the devserver pool.
+
 All scenarios V1–V28 pass. The access-matrix, isolation and timetable negative suites are green in CI, the
 JavaScript budget check passes on the editor page, and the Constitution Check items are re-confirmed in
 `checklists/validation.md` (the project pushes to `main` without pull requests).

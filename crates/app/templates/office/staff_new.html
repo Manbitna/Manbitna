@@ -22,6 +22,8 @@
   </form>
 </section>
 <form method="post" action="{{ form.action }}" class="stack form-body" novalidate>
+  <input type="hidden" name="submission_id" value="{{ form.v("submission_id") }}">
+  <input type="hidden" name="pq" value="{{ pq }}">
   {% call inputs::section(tr.t("staff-person-section")) %}
     <p class="t-small">{{ tr.t("staff-person-new-help") }}</p>
     {% call inputs::select(form.name("person_id"), tr.t("staff-person-existing"), people, form.v("person_id"), "", form.e("person_id")) %}{% endcall %}
@@ -34,9 +36,16 @@
   {% call inputs::section(title, 2) %}
     {% call inputs::select(form.name("kind"), tr.t("staff-kind-label"), kinds, form.v("kind"), "", form.e("kind"), true) %}{% endcall %}
     {% call inputs::field(form.name("title"), tr.t("staff-title-label"), "text", form.v("title"), "", form.e("title")) %}{% endcall %}
-    {% call dates::date(form.name("starts_on"), tr.t("staff-starts-label"), date_cfg, form.v("starts_on"), false, "", "", form.e("starts_on"), true) %}{% endcall %}
+    {% call dates::date(form.name("starts_on"), tr.t("staff-starts-label"), date_cfg, form.v("starts_on"), false, "", tr.t("problem-effective-date-in-past"), form.e("starts_on"), true) %}{% endcall %}
     {% call dates::date(form.name("ends_on"), tr.t("staff-ends-label"), date_cfg, form.v("ends_on"), false, "", tr.t("staff-ends-help"), form.e("ends_on")) %}{% endcall %}
   {% endcall %}
+  {% if !access_roles.is_empty() %}
+  {% call inputs::section(tr.t("staff-access-role"), 3) %}
+    {% call inputs::select(form.name("access_role"), tr.t("staff-access-role"), access_roles, form.v("access_role"), tr.t("staff-access-help"), form.e("access_role")) %}{% endcall %}
+  {% endcall %}
+  {% else %}
+  <p class="t-small">{{ tr.t("staff-add-without-login") }}</p>
+  {% endif %}
   <div class="task-foot">{% call actions::button(tr.t("action-add"), "primary", "submit") %}{% endcall %}</div>
 </form>
 {% endblock %}

@@ -117,7 +117,7 @@ async fn fetch(
                     timing.0
                 );
             }
-            if response.status().is_server_error() {
+            if response.status().is_server_error() || response.extensions().get::<app::http::InternalCause>().is_some() {
                 let req_id = response
                     .headers()
                     .get("x-request-id")

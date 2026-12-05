@@ -450,6 +450,11 @@ Staff 1─* PayAgreement                               (feature 007)
 
 ## Other features' use of these tables
 
+For FR-023, the Add employee form carries a submission key. Derive `Staff.id` from this key,
+`Staff.school_id` and `Staff.created_by` to scope replay recognition. The new staff record and
+feature 001's pending membership and invitation share the existing person and school. There
+are no changes to stored fields or invitation state transitions.
+
 | Feature | Uses | How |
 |---|---|---|
 | 002 | `group_enrolments` | Student's group history (`EnrolmentPort::list_for_student`); its transfer and withdrawal call 003's `db::groups::transfer` and `db::groups::end_enrolments_for_student`; 002 never writes the table |

@@ -16,6 +16,10 @@
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
 {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
+{% if let Some(text) = invite_recovery %}
+  {% if invite_recovery_href.is_empty() %}{{ fb::banner("warning", text) }}
+  {% else %}{{ fb::banner("warning", text, tr.t("staff-invite-review"), invite_recovery_href) }}{% endif %}
+{% endif %}
 {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 
 <section class="stack" aria-labelledby="facts-h" data-testid="staff-facts">

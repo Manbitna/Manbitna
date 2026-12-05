@@ -355,6 +355,13 @@ Repository root, as in [plan.md](plan.md) → Source Code: `crates/`, `migration
 
 ---
 
+## Staff onboarding amendment (US2)
+
+- [x] T127 [US2] Update the shared mail dispatch lease handoff in `crates/app/src/people.rs` and its web/API callers in `crates/app/src/{web,api}/admin/people.rs`, preserving the existing invitation and resend routes (FR-022).
+- [x] T128 [US2] Add replay serialization in `crates/db/src/staff/stints.rs` (`data-model.md`: `Staff.id`, `Staff.school_id`, `Staff.created_by`) and implement the combined transaction and post-commit feedback in `crates/app/src/web/office/staff.rs`, with cause logging in `crates/worker/src/lib.rs` (FR-022, FR-023; after T127).
+- [x] T129 [US2] Render localized access choices and recovery in `crates/app/templates/office/staff_new.html`, `crates/app/templates/office/staff_detail.html`, and `locales/{ar,fr,en}.ftl` using existing RTL components (FR-022, FR-023; after T128).
+- [x] T130 [US2] Verify single-connection handoff, transactional refusal, retry and tenant isolation with fictional data in `crates/app/tests/us4_us5.rs`, and exercise Arabic onboarding in `tests/e2e/auth/staff-invite.spec.ts` (V29; after T127–T129).
+
 ## Dependencies & Execution Order
 
 ### Dependencies on other features

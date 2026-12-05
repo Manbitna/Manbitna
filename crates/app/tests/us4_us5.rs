@@ -10,6 +10,7 @@
 #![allow(dead_code)]
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU8, Ordering};
 
 use access_tests::seed::{self, ids};
 use access_tests::TestDb;
@@ -46,14 +47,22 @@ impl Source for TestSource {
 }
 
 /// Sends an invitation at once through the dev mailer (no queue, no quota), like the devserver.
-struct InlineQueue(DevMailer);
+struct InlineQueue(DevMailer, Arc<AtomicU8>);
 
 impl EmailQueue for InlineQueue {
     fn enqueue<'a>(&'a self, m: &'a QueuedInvitation, _delay: u32) -> BoxFuture<'a, Result<(), QueueError>> {
         Box::pin(async move {
+            let failure = self.1.swap(0, Ordering::Relaxed);
+            if failure == 1 {
+                return Err(QueueError("fixture queue rejected the message".into()));
+            }
             let email = render_invitation(&m.to, &m.content, Some(m.invitation_id.to_string()))
                 .map_err(|e| QueueError(e.to_string()))?;
-            self.0.send(&email).await.map_err(|e| QueueError(e.to_string()))
+            self.0.send(&email).await.map_err(|e| QueueError(e.to_string()))?;
+            if failure == 2 {
+                return Err(QueueError("fixture queue accepted the message but lost its response".into()));
+            }
+            Ok(())
         })
     }
 }
@@ -65,20 +74,28 @@ struct Site {
 }
 
 async fn site() -> Option<Site> {
+    site_with_queue(false, Arc::default()).await
+}
+
+async fn site_with_queue(single: bool, failure: Arc<AtomicU8>) -> Option<Site> {
     let db = Arc::new(TestDb::start().await?);
     let mailer = DevMailer::new(|_| {});
     let services = Services {
         settings: Settings { app_origin: "http://localhost:8787".into(), otp_pepper: "test-pepper".into() },
         mailer: Arc::new(mailer.clone()),
         inbox: None,
-        invitations: InvitationSender::new(Arc::new(InlineQueue(mailer.clone())), Quota::default()),
+        invitations: InvitationSender::new(Arc::new(InlineQueue(mailer.clone(), failure)), Quota::default()),
         logos: Arc::new(MemoryLogoStore::default()),
         code_limiter: Arc::new(Unlimited),
         background: Arc::new(Inline),
     };
-    let app = router(Config::default())
-        .layer(axum::Extension(Db::new(TestSource(db.clone()))))
-        .layer(axum::Extension(services));
+    let source = if single {
+        let test_db = db.clone();
+        Db::single(move || Box::pin(async move { Ok(test_db.app().await) }))
+    } else {
+        Db::new(TestSource(db.clone()))
+    };
+    let app = router(Config::default()).layer(axum::Extension(source)).layer(axum::Extension(services));
     Some(Site { app, mailer, db })
 }
 
@@ -182,6 +199,104 @@ impl Site {
 
 fn enc(s: &str) -> String {
     app::forms::url_encode(s)
+}
+
+#[tokio::test]
+async fn staff_onboarding_recovers_without_recreating_or_requeuing_on_a_single_connection() {
+    let failure = Arc::new(AtomicU8::new(0));
+    let Some(site) = site_with_queue(true, failure.clone()).await else { return };
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let nour = site.cookie_for(ids::MEMBERSHIP_NOUR_DIRECTOR).await;
+    let administrator = site.cookie_for(ids::MEMBERSHIP_SIDR_YUSUF).await;
+    let today: chrono::NaiveDate = site.db.owner.query_one("SELECT current_date + 1", &[]).await.unwrap().get(0);
+    let staff = "/s/sidr/director/office/staff";
+    let page = site.get(&format!("{staff}/new"), &director).await;
+    assert!(page.body.contains("إضافة دون تسجيل الدخول"));
+    let key = page.body.split(r#"name="submission_id" value=""#).nth(1).unwrap().split('"').next().unwrap();
+    let body = format!("submission_id={key}&name_ar=Test+Clerk&kind=regular&starts_on={today}");
+    let invalid = site.form(staff, &director, &format!("{body}&access_role=teacher")).await;
+    assert_eq!(invalid.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(invalid.body.contains(key), "field refusal preserves the submission key");
+    let admin_staff = "/s/sidr/administrator/office/staff";
+    assert!(!site.get(&format!("{admin_staff}/new"), &administrator).await.body.contains("name=\"access_role\""));
+    assert_eq!(site.form(admin_staff, &administrator, &format!("{body}&access_role=teacher")).await.status, StatusCode::FORBIDDEN);
+
+    for mode in [1, 2] {
+        let email = format!("staff-retry-{mode}@example.test");
+        let key = if mode == 1 { key.to_string() } else { app::http::uuid_v7(1).to_string() };
+        let body = format!("submission_id={key}&name_ar=Test+Clerk&kind=regular&starts_on={today}&email={email}&access_role=teacher");
+        failure.store(mode, Ordering::Relaxed);
+        let before = site.mailer.outbox().len();
+        let added = site.form(staff, &director, &body).await;
+        assert_eq!(added.status, StatusCode::SEE_OTHER, "{}", added.body);
+        let href = added.header("location");
+        assert!(href.ends_with("notice=invite-unconfirmed"), "{href}");
+        let replay = site.form(staff, &director, &body).await;
+        assert_eq!(replay.header("location"), href.replace("invite-unconfirmed", "invite-replayed"));
+        assert_eq!(site.mailer.outbox().len(), before + usize::from(mode == 2));
+        let row = site.db.owner.query_one(
+            "SELECT p.id, i.id FROM persons p JOIN staff s ON s.person_id=p.id \
+             JOIN memberships m ON m.person_id=p.id AND m.role='teacher' AND m.status='invited' \
+             JOIN invitations i ON i.membership_id=m.id WHERE p.email::text=$1",
+            &[&email],
+        ).await.unwrap();
+        let person: Uuid = row.get(0);
+        let invitation: Uuid = row.get(1);
+        let recover = format!("/s/sidr/director/admin/people/{person}/edit");
+        assert!(site.get(&href, &director).await.body.contains(&recover));
+        let resend = format!("/s/sidr/director/admin/invitations/{invitation}/resend");
+        assert!(site.get(&recover, &director).await.body.contains(&resend));
+        if mode == 1 {
+            let foreign = format!("submission_id={key}&person_id={person}&kind=regular&starts_on={today}&access_role=teacher");
+            let response = site.form("/s/nour/director/office/staff", &nour, &foreign).await;
+            assert!(!response.status.is_success() && !response.status.is_redirection(), "foreign person must be refused");
+        }
+        let sent = site.form(&resend, &director, "").await;
+        assert_eq!(sent.status, StatusCode::SEE_OTHER, "{}", sent.body);
+        assert!(sent.header("location").ends_with("notice=invite-resent"));
+        assert_eq!(site.mailer.outbox().len(), before + usize::from(mode == 2) + 1);
+    }
+    assert_eq!(site.db.owner.query_one("SELECT count(*) FROM persons WHERE name_ar='Test Clerk'", &[]).await.unwrap().get::<_, i64>(0), 2);
+
+    let people = "/s/nour/director/admin/people";
+    assert_eq!(site.form(people, &nour, "name_ar=Existing+Employee&email=nour-staff@example.test").await.status, StatusCode::SEE_OTHER);
+    let existing: Uuid = site.db.owner.query_one("SELECT id FROM persons WHERE email::text='nour-staff@example.test'", &[]).await.unwrap().get(0);
+    let existing_body = format!("submission_id={key}&person_id={existing}&kind=regular&starts_on={today}&access_role=finance_officer");
+    let saved = site.form("/s/nour/director/office/staff", &nour, &existing_body).await;
+    assert!(saved.header("location").ends_with("notice=invite-submitted"), "{}", saved.body);
+    assert_eq!(site.mailer.outbox().last().unwrap().to, "nour-staff@example.test");
+    let count: i64 = site.db.owner.query_one(
+        "SELECT count(*) FROM staff s JOIN memberships m ON s.person_id=m.person_id AND s.school_id=m.school_id \
+         WHERE s.person_id=$1 AND s.school_id=$2 AND m.role='finance_officer' AND m.status='invited'",
+        &[&existing, &ids::NOUR],
+    ).await.unwrap().get(0);
+    assert_eq!(count, 1);
+}
+
+#[tokio::test]
+async fn standalone_invite_and_resend_keep_working_with_one_connection_on_web_and_api() {
+    let Some(site) = site_with_queue(true, Arc::default()).await else { return };
+    let cookie = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let token = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let web = "/s/sidr/director/admin/invitations";
+    let api = format!("/api/v1/m/{}/admin/invitations", ids::MEMBERSHIP_SIDR_DIRECTOR);
+    let person = ids::PERSON_SIDR_DIRECTOR;
+    let added = site.form(web, &cookie, &format!("person_id={person}&role=teacher")).await;
+    assert!(added.header("location").ends_with("notice=invite-sent"), "{}", added.body);
+    let web_id: Uuid = site.db.owner.query_one(
+        "SELECT i.id FROM invitations i JOIN memberships m ON m.id=i.membership_id WHERE m.person_id=$1 AND m.role='teacher'",
+        &[&person],
+    ).await.unwrap().get(0);
+    assert!(site.form(&format!("{web}/{web_id}/resend"), &cookie, "").await.header("location").ends_with("notice=invite-resent"));
+    let added = site.api(Method::POST, &api, &token, Some(json!({"person_id": person, "role": "finance_officer"}))).await;
+    assert_eq!(added.status, StatusCode::CREATED, "{}", added.body);
+    let api_id: Uuid = site.db.owner.query_one(
+        "SELECT i.id FROM invitations i JOIN memberships m ON m.id=i.membership_id WHERE m.person_id=$1 AND m.role='finance_officer'",
+        &[&person],
+    ).await.unwrap().get(0);
+    let resent = site.api(Method::POST, &format!("{api}/{api_id}/resend"), &token, None).await;
+    assert_eq!(resent.status, StatusCode::CREATED, "{}", resent.body);
+    assert_eq!(site.mailer.outbox().len(), 4);
 }
 
 const MEMBERSHIP_BODY: &str = "reason=%D8%A7%D9%86%D8%AA%D9%87%D8%A7%D8%A1+%D8%A7%D9%84%D8%B9%D9%82%D8%AF";

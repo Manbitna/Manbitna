@@ -1060,6 +1060,14 @@
     <string name="staff_contact_save">Enregistrer le numéro</string>
     <string name="staff_planned_end_reason">Durée limitée fixée à l\'ajout</string>
     <string name="staff_notice_added">Le membre du personnel a été ajouté.</string>
+    <string name="staff_add_without_login">Ajouter sans accès à l’application</string>
+    <string name="staff_access_role">Rôle dans l’application</string>
+    <string name="staff_access_help">Choisissez un rôle pour inviter cette personne à son adresse e-mail.</string>
+    <string name="staff_invite_submitted">Membre du personnel ajouté. L’invitation est prise en charge pour envoi.</string>
+    <string name="staff_invite_held">Membre du personnel ajouté. L’invitation sera envoyée plus tard : la limite quotidienne d’e-mails est atteinte.</string>
+    <string name="staff_invite_unconfirmed">Membre du personnel ajouté, mais l’envoi de l’invitation n’a pas pu être confirmé. Vérifiez l’invitation existante et renvoyez-la si nécessaire.</string>
+    <string name="staff_invite_replayed">Le membre du personnel a déjà été ajouté. Vérifiez l’invitation existante avant de la renvoyer.</string>
+    <string name="staff_invite_review">Vérifier l’invitation</string>
     <string name="staff_notice_saved">Les informations ont été enregistrées.</string>
     <string name="staff_notice_ended">Le travail a pris fin. Séances suivantes sans enseignant : %1$d.</string>
     <string name="staff_notice_availability">Les disponibilités ont été enregistrées.</string>

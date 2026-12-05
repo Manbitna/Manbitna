@@ -58,6 +58,7 @@ impl EmailQueue for InlineQueue {
 struct Site {
     app: Router,
     db: Arc<TestDb>,
+    services: Services,
 }
 
 async fn site() -> Option<Site> {
@@ -72,8 +73,8 @@ async fn site() -> Option<Site> {
         code_limiter: Arc::new(Unlimited),
         background: Arc::new(Inline),
     };
-    let app = router(Config::default()).layer(axum::Extension(Db::new(TestSource(db.clone())))).layer(axum::Extension(services));
-    Some(Site { app, db })
+    let app = router(Config::default()).layer(axum::Extension(Db::new(TestSource(db.clone())))).layer(axum::Extension(services.clone()));
+    Some(Site { app, db, services })
 }
 
 struct Reply {
@@ -856,7 +857,9 @@ async fn staff_save_refusal_and_commit_failure_do_not_leave_partial_records() {
     let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let route = "/s/sidr/director/office/staff";
     let name = "معلّمة تجريبية";
-    let starts = |date| [("name_ar", name), ("kind", "regular"), ("starts_on", date)];
+    let page = site.get(&format!("{route}/new"), &director).await;
+    let submission = page.body.split(r#"name="submission_id" value=""#).nth(1).unwrap().split('"').next().unwrap();
+    let starts = |date| [("submission_id", submission), ("name_ar", name), ("kind", "regular"), ("starts_on", date)];
     let refused = site.form(route, &director, &starts("2000-01-01")).await;
     assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
     assert!(refused.body.contains("يجب أن يكون تاريخ السريان اليوم أو بعده."));
@@ -866,8 +869,11 @@ async fn staff_save_refusal_and_commit_failure_do_not_leave_partial_records() {
     let terminated = dead.simple_query("SELECT pg_terminate_backend(pg_backend_pid())").await.unwrap_err();
     assert_eq!(terminated.code().map(|code| code.code()), Some("57P01"));
     let dead_site = Site {
-        app: router(Config::default()).layer(axum::Extension(Db::single(move || Box::pin(async { Ok(dead) })))),
+        app: router(Config::default())
+            .layer(axum::Extension(Db::single(move || Box::pin(async { Ok(dead) }))))
+            .layer(axum::Extension(site.services.clone())),
         db: site.db.clone(),
+        services: site.services.clone(),
     };
     let closed = tokio::time::timeout(
         std::time::Duration::from_secs(3),
@@ -928,12 +934,13 @@ async fn the_staff_and_people_forms_record_the_form_of_address() {
     let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let page = site.get("/s/sidr/director/office/staff/new", &director).await;
     assert!(page.body.contains(r#"name="form_of_address""#) && page.body.contains("form-section") && page.body.contains("task-foot"));
+    let submission = page.body.split(r#"name="submission_id" value=""#).nth(1).unwrap().split('"').next().unwrap();
     let tomorrow: chrono::NaiveDate = site.db.owner.query_one("SELECT current_date + 1", &[]).await.unwrap().get(0);
     let added = site
         .form(
             "/s/sidr/director/office/staff",
             &director,
-            &[("person_id", ""), ("name_ar", "مريم المعلّمة الجديدة"), ("kind", "regular"), ("starts_on", &tomorrow.to_string()), ("form_of_address", "f")],
+            &[("submission_id", submission), ("person_id", ""), ("name_ar", "مريم المعلّمة الجديدة"), ("kind", "regular"), ("starts_on", &tomorrow.to_string()), ("form_of_address", "f")],
         )
         .await;
     assert_eq!(added.status, StatusCode::SEE_OTHER, "{}", added.body);
