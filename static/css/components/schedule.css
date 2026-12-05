@@ -341,9 +341,9 @@
    follows the text size, so larger text asks for more room. Seven days need about 8 rem each to keep a
    lesson's group, time and room readable: below 56 rem the table shows one day at a time, chosen from the
    seven (the phone rule, now for any narrow container). Wider, it is the whole week.
-   Lanes need 6.5 rem each. Where a day is not that wide for the lanes of a cluster, the cluster is a count to
-   open and choose from instead (ui::GridOverflow, `data-alt`): in the week for every cluster until a day
-   can hold two lanes, in a single day when the container is under 3.25 rem (the time axis) plus the lanes.
+   Lanes need 6.5 rem each and a taller block than a week row gives a block with a mark. So in the week a
+   cluster of overlapping lessons is a count to open and choose from (ui::GridOverflow, `data-alt`), and in
+   a single day the lanes stay until the container is narrower than the time axis (3.25 rem) plus the lanes.
    The preview of the timetables page is a glance, not a table to read, and keeps its own rules. */
 .wg-wrap {
   container: wg / inline-size;
@@ -414,16 +414,6 @@
 
   .wg-overflow[data-alt] {
     display: block;
-  }
-}
-
-@container wg (min-width: 96rem) {
-  .wg-slot[class*=" wg-c2-"] {
-    display: flex;
-  }
-
-  .wg-overflow[data-lanes="2"] {
-    display: none;
   }
 }
 

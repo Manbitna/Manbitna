@@ -6,7 +6,7 @@
 //         every tab in full and never covers the last action of a page.
 // The spec sets its own phone viewport; it runs on the desktop project only.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { AMINA, DIRECTOR, needsDatabase, sessionCookies } from '../auth/support';
+import { AMINA, DIRECTOR, YUSUF, needsDatabase, sessionCookies } from '../auth/support';
 
 needsDatabase(test.skip);
 
@@ -172,6 +172,89 @@ test('at 200% text the last action of a long form is not covered by the bar', as
   const [s, b] = await Promise.all([save.boundingBox(), page.locator('.bottom-bar').boundingBox()]);
   expect(s!.y + s!.height, 'the last Save ends above the bar').toBeLessThanOrEqual(b!.y + 0.5);
   await save.click({ trial: true });
+});
+
+test('French mirrors it: destinations wrap from the left, the bar keeps its names, the failure words are French', async ({ browser, baseURL, page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'this spec sets its own phone viewport');
+  await signIn(browser, baseURL!, page, YUSUF);
+  await page.goto('/s/sidr/administrator/office/today');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+
+  const nav = page.locator('main nav.tabs').first();
+  await expect(nav).toBeVisible();
+  const all = await boxes(nav.locator('a.tab'));
+  expect(all.length).toBeGreaterThan(2);
+  expect(await nav.evaluate((el) => el.scrollWidth - el.clientWidth), 'the row does not scroll').toBeLessThanOrEqual(1);
+  for (let i = 0; i < all.length; i++) {
+    const b = all[i];
+    expect(b.x, `${b.name} inside the screen`).toBeGreaterThanOrEqual(-0.5);
+    expect(b.x + b.w, `${b.name} inside the screen`).toBeLessThanOrEqual(PHONE.width + 0.5);
+    // Reading order from the start edge, which is the left in French.
+    if (i > 0) expect(b.y > all[i - 1].y + 4 || b.x > all[i - 1].x, `${b.name} follows ${all[i - 1].name}`).toBe(true);
+  }
+
+  await largeText(page);
+  for (const item of await page.locator('.bottom-bar .bar-item').all()) {
+    const label = item.locator('.bar-label');
+    expect(await label.evaluate((el) => el.scrollWidth - el.clientWidth), `${(await label.innerText()).trim()} is whole`).toBeLessThanOrEqual(1);
+    const box = (await item.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(PHONE.width + 0.5);
+  }
+  const text = await page.locator('template#form-failure').evaluate((t: HTMLTemplateElement) => t.content.textContent!.replace(/\s+/g, ' '));
+  expect(text).toContain('Non enregistré');
+  expect(text).toContain('Impossible de confirmer');
+  expect(text).toContain('Renvoyer');
+});
+
+test('on a very narrow phone at 200% text the bar wraps onto more rows, names whole, and the page still ends above it', async ({ browser, baseURL, page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'this spec sets its own phone viewport');
+  await page.context().addCookies(await sessionCookies(browser, baseURL!, AMINA));
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/s/sidr/teacher/groups');
+  const bar = page.locator('.bottom-bar');
+  const oneRow = (await bar.boundingBox())!.height;
+  await largeText(page);
+
+  const tops = new Set<number>();
+  for (const item of await bar.locator('.bar-item').all()) {
+    const box = (await item.boundingBox())!;
+    tops.add(Math.round(box.y));
+    const label = item.locator('.bar-label');
+    expect(await label.evaluate((el) => el.scrollWidth - el.clientWidth), 'a label is whole').toBeLessThanOrEqual(1);
+    expect(box.x, 'inside the screen').toBeGreaterThanOrEqual(-0.5);
+    expect(box.x + box.width, 'inside the screen').toBeLessThanOrEqual(320.5);
+  }
+  expect(tops.size, 'the tabs take more than one row instead of being cut').toBeGreaterThan(1);
+  const tall = (await bar.boundingBox())!;
+  expect(tall.height, 'and the bar is as tall as its rows').toBeGreaterThan(oneRow * 1.5);
+
+  // The page reserves exactly that height: its end is above the bar, whatever the bar's height.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const [footerEnd, barTop] = await page.evaluate(() => [
+    document.querySelector('.app-footer')!.getBoundingClientRect().bottom,
+    document.querySelector('.bottom-bar')!.getBoundingClientRect().top,
+  ]);
+  expect(footerEnd).toBeLessThanOrEqual(barTop + 0.5);
+
+  // Large text does not make stacked table cells run over each other: each cell is as tall as its text.
+  const overlaps = await page.evaluate(() => {
+    const cells = [...document.querySelectorAll<HTMLElement>('.table-responsive td')];
+    const bad: string[] = [];
+    for (const td of cells) {
+      const box = td.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(td);
+      const text = range.getBoundingClientRect();
+      if (text.height > 0 && text.bottom > box.bottom + 1) bad.push(`${td.textContent!.trim().slice(0, 30)} runs ${Math.round(text.bottom - box.bottom)}px past its cell`);
+    }
+    for (let i = 1; i < cells.length; i++) {
+      const [a, b] = [cells[i - 1].getBoundingClientRect(), cells[i].getBoundingClientRect()];
+      if (b.top < a.bottom - 1 && b.top > a.top - 1) bad.push(`cell ${i} starts inside cell ${i - 1}`);
+    }
+    return bad;
+  });
+  expect(overlaps, overlaps.join('; ')).toEqual([]);
 });
 
 test('a child switcher shows both names whole at 200% text', async ({ browser, baseURL, page }, info) => {

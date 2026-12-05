@@ -545,6 +545,13 @@ a.row-main:active,
     border-block-end: 0;
   }
 
+  /* A stacked cell is at least 56 px and grows with its text: at large text a longer value no longer
+     runs over the next line (015 FR-023). The state tables above size their own cells. */
+  .table-responsive:not([data-record-layout]) td {
+    block-size: auto;
+    min-block-size: 56px;
+  }
+
   .table-responsive td.is-num {
     text-align: start;
   }

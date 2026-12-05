@@ -1308,6 +1308,10 @@ a.row-main:active,
     padding-inline: 0;
     border-block-end: 0;
   }
+  .table-responsive:not([data-record-layout]) td {
+    block-size: auto;
+    min-block-size: 56px;
+  }
   .table-responsive td.is-num {
     text-align: start;
   }
@@ -4807,14 +4811,6 @@ nav.tabs .tab {
   }
   .wg-overflow[data-alt] {
     display: block;
-  }
-}
-@container wg (min-width: 96rem) {
-  .wg-slot[class*=" wg-c2-"] {
-    display: flex;
-  }
-  .wg-overflow[data-lanes="2"] {
-    display: none;
   }
 }
 @media (max-width: 599px) {
