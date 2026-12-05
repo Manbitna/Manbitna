@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.manbitna.api.students.ContactLanguage
@@ -19,6 +20,7 @@ import com.manbitna.api.students.StudentDetail
 import com.manbitna.api.students.StudentStatus
 import com.manbitna.api.students.VerificationDocument
 import com.manbitna.app.R
+import com.manbitna.app.home.studentRequest
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbButton
@@ -37,6 +39,7 @@ import com.manbitna.app.ui.components.MbTextField
 import com.manbitna.app.ui.components.MbTopBar
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
+import kotlinx.coroutines.launch
 
 /**
  * Student enrolment screen (002 T045; US1, FR-001..FR-008):
@@ -54,6 +57,7 @@ fun EnrolStudentScreen(
     val state = viewModel.uiState
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(state.created) {
         state.created?.let(onEnrolled)
@@ -81,7 +85,7 @@ fun EnrolStudentScreen(
             MbSectionHeader(text = stringResource(R.string.students_search_before_add))
             MbSearchField(
                 query = state.searchQuery,
-                onQueryChange = viewModel::updateSearch,
+                onQueryChange = { text -> scope.launch { studentRequest { viewModel.updateSearch(text) } } },
                 label = stringResource(R.string.students_search_label),
                 clearLabel = stringResource(R.string.action_close),
             )
@@ -201,7 +205,7 @@ fun EnrolStudentScreen(
                 text = stringResource(R.string.students_submit_enrol),
                 size = MbButtonSize.Wide,
                 loading = state.submitting,
-                onClick = viewModel::submit,
+                onClick = { scope.launch { studentRequest { viewModel.submit() } } },
             )
         }
     }

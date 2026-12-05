@@ -3,7 +3,7 @@ package com.manbitna.app.schedule
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +15,12 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
@@ -22,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import com.manbitna.app.R
 import com.manbitna.app.api.SessionChangeMark
 import com.manbitna.app.api.SessionView
+import com.manbitna.app.ui.LocalMbDigits
+import com.manbitna.app.ui.MbDigits
 import com.manbitna.app.ui.components.BidiTimeText
 import com.manbitna.app.ui.components.MbBandButton
 import com.manbitna.app.ui.components.MbBandMeta
@@ -36,22 +44,29 @@ import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbSectionHeader
+import com.manbitna.app.ui.components.MbSkeleton
 import com.manbitna.app.ui.components.MbStatusChip
 import com.manbitna.app.ui.components.MbStatusKind
 import com.manbitna.app.ui.components.MbTopBar
-import com.manbitna.app.ui.components.MbWeekGrid
-import com.manbitna.app.ui.components.MbWeekGridBlock
-import com.manbitna.app.ui.components.MbWeekGridDay
+import com.manbitna.app.ui.failureText
+import com.manbitna.app.ui.formatDayDate
+import com.manbitna.app.ui.formatFullDate
+import com.manbitna.app.ui.formatShortDate
+import com.manbitna.app.ui.problemText
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
 import com.manbitna.app.ui.theme.MbTokens
+import com.manbitna.app.ui.uiLanguage
+import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
 
 /**
- * US6 Teacher home screen (SC-005, FR-018):
- * - Next session card FIRST (group, time, room)
- * - Week list with room/time/teacher changes and cancellations visibly marked with usual values
- * - Read-only [MbWeekGrid] on tablets (≥ 600 dp)
+ * US6 Teacher home screen (SC-005, FR-018; 015 FR-033):
+ * - Next session card FIRST (group, date, time, room)
+ * - The week as a seven-day time-axis table (never a list grouped by weekday), with changes and
+ *   cancellations marked by a word and each lesson selectable for its details
+ * - [scheduleActions]: the shell's links (report an absence, my absences, …) right under it
  */
 @Composable
 fun TeacherHomeScreen(
@@ -68,20 +83,43 @@ fun TeacherHomeScreen(
     onOpenAccount: (() -> Unit)? = null,
     registersDue: (@Composable () -> Unit)? = null,
     onSwitchContext: (() -> Unit)? = null,
+    scheduleActions: (@Composable () -> Unit)? = null,
+    weekendDays: List<Int>? = null,
+    monthNames: String? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
     val type = LocalMbType.current
+    val language = uiLanguage()
+    val digits = if (arabicIndic) MbDigits(arabicIndic = true) else LocalMbDigits.current
+    val today = remember(nowDate) { runCatching { LocalDate.parse(nowDate) }.getOrNull() }
+    // The week the table shows: the school week that holds today, when the school's week is known.
+    val weekDays = remember(today, from, weekendDays) {
+        val anchor = today ?: runCatching { LocalDate.parse(from) }.getOrNull()
+        when {
+            anchor != null && weekendDays != null -> schoolWeekDays(anchor, weekendDays)
+            anchor != null -> (0L until 7L).map { anchor.plusDays(it) }
+            else -> emptyList()
+        }
+    }
+    var failure by remember(vm) { mutableStateOf<Throwable?>(null) }
+    var attempt by remember(vm) { mutableStateOf(0) }
 
-    LaunchedEffect(vm, from, to) {
-        if (vm.teacherSessions.isEmpty()) {
-            vm.loadTeacherSchedule(from, to, nowDate, nowTime)
+    LaunchedEffect(vm, from, to, weekDays, attempt) {
+        failure = null
+        try {
+            if (vm.teacherSessions.isEmpty() || attempt > 0) vm.loadTeacherSchedule(from, to, nowDate, nowTime)
+            if (weekendDays != null && weekDays.isNotEmpty()) {
+                vm.loadTeacherWeek(weekDays.first().toString(), weekDays.last().plusDays(1).toString())
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            failure = error
         }
     }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize().background(colors.bg)) {
-        val isTablet = maxWidth >= 600.dp
-
+    Box(modifier = modifier.fillMaxSize().background(colors.bg)) {
         Column(modifier = Modifier.fillMaxSize()) {
             // 012 FR-022: header band with greeting, then next session, registers due and the week.
             MbHeaderBand {
@@ -109,9 +147,18 @@ fun TeacherHomeScreen(
             vm.problem?.let { p ->
                 MbBanner(
                     kind = MbBannerKind.Error,
-                    text = p.title,
+                    text = problemText(p),
                     onClose = vm::clearProblem,
                     closeLabel = stringResource(R.string.action_close),
+                    modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2),
+                )
+            }
+            failure?.let { error ->
+                MbBanner(
+                    kind = MbBannerKind.Error,
+                    text = failureText(error),
+                    actionLabel = stringResource(R.string.sync_retry),
+                    onAction = { attempt++ },
                     modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2),
                 )
             }
@@ -127,6 +174,7 @@ fun TeacherHomeScreen(
                 MbSectionHeader(text = stringResource(R.string.section_next_session))
                 val next = vm.nextSession
                 if (next != null) {
+                    val nextDate = runCatching { LocalDate.parse(next.sessionDate) }.getOrNull()
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -136,35 +184,55 @@ fun TeacherHomeScreen(
                         verticalArrangement = Arrangement.spacedBy(space.s2),
                     ) {
                         BasicText(text = next.group.label, style = type.title.copy(color = colors.fg))
-                        BidiTimeText("${next.startTime}–${next.endTime}", arabicIndic = arabicIndic)
+                        if (nextDate != null && nextDate != today) {
+                            BasicText(
+                                text = formatDayDate(nextDate, language, monthNames, digits),
+                                style = type.body.copy(color = colors.fg),
+                            )
+                        }
+                        BidiTimeText("${next.startTime}–${next.endTime}", arabicIndic = digits.arabicIndic)
                         next.room?.name?.let { room ->
                             BasicText(text = room, style = type.body.copy(color = colors.fg2))
                         }
                     }
+                } else if (vm.loading) {
+                    MbSkeleton(rows = 1, modifier = Modifier.padding(horizontal = space.s4))
                 } else {
                     MbEmptyState(text = stringResource(R.string.schedule_teacher_empty))
+                }
+
+                // The shell's own links (report my absence, my absences, …), where the teacher looks first.
+                scheduleActions?.let { actions ->
+                    Column(Modifier.fillMaxWidth().padding(horizontal = space.s4)) { actions() }
                 }
 
                 registersDue?.invoke()
 
-                if (isTablet && vm.teacherSessions.isNotEmpty()) {
-                    SessionsTabletGrid(sessions = vm.teacherSessions, arabicIndic = arabicIndic)
-                }
-
                 MbSectionHeader(text = stringResource(R.string.schedule_week_link))
-                if (vm.teacherSessions.isEmpty()) {
-                    MbEmptyState(text = stringResource(R.string.schedule_teacher_empty))
-                } else {
-                    vm.teacherSessions.forEach { s ->
-                        SessionRowItem(session = s, arabicIndic = arabicIndic)
-                    }
+                val weekSessions = if (weekendDays != null) vm.teacherWeek else vm.teacherSessions
+                when {
+                    weekSessions.isNotEmpty() && weekDays.isNotEmpty() -> SessionWeekTable(
+                        sessions = weekSessions,
+                        days = weekDays,
+                        today = today,
+                        weekendDays = weekendDays.orEmpty(),
+                        monthNames = monthNames,
+                        digits = digits,
+                        modifier = Modifier.padding(horizontal = space.s4),
+                    )
+                    vm.loading -> MbSkeleton(rows = 3, modifier = Modifier.padding(horizontal = space.s4))
+                    failure == null && vm.problem == null -> MbEmptyState(text = stringResource(R.string.schedule_teacher_empty))
                 }
             }
         }
     }
 }
 
-/** US6 Student or Guardian child week screen with changes marked and tablet read-only grid. */
+/**
+ * US6 Student or Guardian child week (015 FR-033, FR-035): the child's week as a seven-day
+ * time-axis table (a day switcher on phones), previous, next and current week, the child's full
+ * stored name on the destination, and loading, empty and unavailable told apart.
+ */
 @Composable
 fun FamilyWeekScreen(
     vm: ScheduleViewModel,
@@ -175,50 +243,99 @@ fun FamilyWeekScreen(
     arabicIndic: Boolean = false,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    today: LocalDate? = null,
+    weekendDays: List<Int>? = null,
+    monthNames: String? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
+    val language = uiLanguage()
+    val digits = if (arabicIndic) MbDigits(arabicIndic = true) else LocalMbDigits.current
+    var weekOffset by rememberSaveable(studentId) { mutableIntStateOf(0) }
+    val anchor = remember(today, from) { today ?: runCatching { LocalDate.parse(from) }.getOrNull() }
+    val weekDays = remember(anchor, weekendDays, weekOffset) {
+        val base = when {
+            anchor == null -> emptyList()
+            weekendDays != null -> schoolWeekDays(anchor, weekendDays)
+            else -> (0L until 7L).map { anchor.plusDays(it) }
+        }
+        base.map { it.plusDays(7L * weekOffset) }
+    }
+    var failure by remember(vm, studentId) { mutableStateOf<Throwable?>(null) }
+    var attempt by remember(vm, studentId) { mutableStateOf(0) }
 
-    LaunchedEffect(vm, studentId, from, to) {
-        vm.loadChildWeek(studentId, from, to)
+    LaunchedEffect(vm, studentId, weekDays, attempt) {
+        failure = null
+        val first = weekDays.firstOrNull()?.toString() ?: from
+        val after = weekDays.lastOrNull()?.plusDays(1)?.toString() ?: to
+        try {
+            vm.loadChildWeek(studentId, first, after)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            failure = error
+        }
     }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize().background(colors.bg)) {
-        val isTablet = maxWidth >= 600.dp
-
-        Column(modifier = Modifier.fillMaxSize()) {
-            MbTopBar(
-                title = stringResource(R.string.schedule_family_title),
-                subtitle = studentName,
-                onBack = onBack,
-                backLabel = stringResource(R.string.action_back),
+    Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
+        MbTopBar(
+            title = stringResource(R.string.schedule_family_title),
+            subtitle = studentName,
+            onBack = onBack,
+            backLabel = stringResource(R.string.action_back),
+        )
+        vm.problem?.let { p ->
+            MbBanner(
+                kind = MbBannerKind.Error,
+                text = problemText(p),
+                actionLabel = stringResource(R.string.sync_retry),
+                onAction = { attempt++ },
+                onClose = vm::clearProblem,
+                closeLabel = stringResource(R.string.action_close),
+                modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2),
             )
-            vm.problem?.let { p ->
-                MbBanner(
-                    kind = MbBannerKind.Error,
-                    text = p.title,
-                    onClose = vm::clearProblem,
-                    closeLabel = stringResource(R.string.action_close),
-                    modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2),
+        }
+        failure?.let { error ->
+            MbBanner(
+                kind = MbBannerKind.Error,
+                text = failureText(error),
+                actionLabel = stringResource(R.string.sync_retry),
+                onAction = { attempt++ },
+                modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2),
+            )
+        }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = space.s6),
+            verticalArrangement = Arrangement.spacedBy(space.s3),
+        ) {
+            if (weekDays.isNotEmpty()) {
+                WeekNavigator(
+                    label = stringResource(
+                        R.string.schedule_week_label,
+                        formatShortDate(weekDays.first(), language, monthNames, digits),
+                        formatShortDate(weekDays.last(), language, monthNames, digits),
+                    ),
+                    onPrevious = { weekOffset-- },
+                    onNext = { weekOffset++ },
+                    onCurrent = { weekOffset = 0 }.takeIf { weekOffset != 0 },
+                    modifier = Modifier.padding(horizontal = space.s4),
                 )
             }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(bottom = space.s6),
-                verticalArrangement = Arrangement.spacedBy(space.s3),
-            ) {
-                if (isTablet && vm.childSessions.isNotEmpty()) {
-                    SessionsTabletGrid(sessions = vm.childSessions, arabicIndic = arabicIndic)
-                }
-                if (vm.childSessions.isEmpty()) {
-                    MbEmptyState(text = stringResource(R.string.schedule_family_empty))
-                } else {
-                    vm.childSessions.forEach { s ->
-                        SessionRowItem(session = s, arabicIndic = arabicIndic)
-                    }
-                }
+            when {
+                vm.childSessions.isNotEmpty() && weekDays.isNotEmpty() -> SessionWeekTable(
+                    sessions = vm.childSessions,
+                    days = weekDays,
+                    today = today,
+                    weekendDays = weekendDays.orEmpty(),
+                    monthNames = monthNames,
+                    digits = digits,
+                    modifier = Modifier.padding(horizontal = space.s4),
+                )
+                vm.loading -> MbSkeleton(rows = 4, modifier = Modifier.padding(horizontal = space.s4))
+                failure == null && vm.problem == null -> MbEmptyState(text = stringResource(R.string.schedule_family_empty))
             }
         }
     }
@@ -233,25 +350,51 @@ fun OfficeTodayScreen(
     onOpenSessionChange: ((String) -> Unit)? = null,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    monthNames: String? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
+    val language = uiLanguage()
+    val digits = if (arabicIndic) MbDigits(arabicIndic = true) else LocalMbDigits.current
+    var failure by remember(vm) { mutableStateOf<Throwable?>(null) }
+    var attempt by remember(vm) { mutableStateOf(0) }
 
-    LaunchedEffect(vm, date) { vm.loadOfficeToday(date) }
+    LaunchedEffect(vm, date, attempt) {
+        failure = null
+        try {
+            vm.loadOfficeToday(date)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            failure = error
+        }
+    }
 
     val today = vm.officeToday
 
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
         MbTopBar(
             title = stringResource(R.string.today_title),
-            subtitle = today?.date,
+            // The day as a date in the school's language and digits, not `2026-12-04`.
+            subtitle = today?.date?.let { raw ->
+                runCatching { LocalDate.parse(raw) }.getOrNull()?.let { formatFullDate(it, language, monthNames, digits) }
+            },
             onBack = onBack,
             backLabel = stringResource(R.string.action_back),
         )
+        failure?.let { error ->
+            MbBanner(
+                kind = MbBannerKind.Error,
+                text = failureText(error),
+                actionLabel = stringResource(R.string.sync_retry),
+                onAction = { attempt++ },
+                modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2),
+            )
+        }
         vm.problem?.let { p ->
             MbBanner(
                 kind = MbBannerKind.Error,
-                text = p.title,
+                text = problemText(p),
                 onClose = vm::clearProblem,
                 closeLabel = stringResource(R.string.action_close),
                 modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2),
@@ -348,7 +491,7 @@ private fun SessionRowItem(
 }
 
 @Composable
-private fun formatMark(session: SessionView, mark: SessionChangeMark): String = when (mark.field) {
+internal fun formatMark(session: SessionView, mark: SessionChangeMark): String = when (mark.field) {
     "room" -> {
         val now = session.room?.name
         val usual = mark.usualRoom
@@ -374,25 +517,4 @@ private fun formatMark(session: SessionView, mark: SessionChangeMark): String = 
             else -> stringResource(R.string.schedule_no_teacher)
         }
     }
-}
-
-@Composable
-private fun SessionsTabletGrid(sessions: List<SessionView>, arabicIndic: Boolean) {
-    val space = LocalMbSpacing.current
-    val days = sessions.groupBy { it.sessionDate }.entries.mapIndexed { idx, (date, list) ->
-        MbWeekGridDay(
-            weekday = idx + 1,
-            label = date,
-            blocks = list.map { s ->
-                MbWeekGridBlock(
-                    id = s.id,
-                    title = s.group.label,
-                    subtitle = listOfNotNull(s.room?.name, s.teacher?.name).joinToString(" · "),
-                    timeRange = "${s.startTime}–${s.endTime}",
-                    flagged = s.changes.isNotEmpty() || s.status == "cancelled",
-                )
-            },
-        )
-    }
-    MbWeekGrid(days = days, arabicIndic = arabicIndic, modifier = Modifier.padding(horizontal = space.s4))
 }

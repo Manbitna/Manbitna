@@ -32,6 +32,9 @@ interface SessionStore {
     suspend fun saveDemoVisitToken(token: String?) = Unit
     suspend fun readDemoPersona(): String? = null
     suspend fun saveDemoPersona(persona: String?) = Unit
+    /** The last [VerifiedIdentity] as JSON (015 FR-030); [clear] removes it with the token. */
+    suspend fun readVerifiedIdentity(): String? = null
+    suspend fun saveVerifiedIdentity(json: String?) = Unit
     suspend fun clear()
 }
 
@@ -47,6 +50,7 @@ class AndroidSessionStore(private val context: Context) : SessionStore {
     private val membershipKey = stringPreferencesKey("active_membership_id")
     private val demoVisitKey = stringPreferencesKey("demo_visit_gcm")
     private val demoPersonaKey = stringPreferencesKey("demo_persona")
+    private val verifiedIdentityKey = stringPreferencesKey("verified_identity")
 
     override val tokenFlow: Flow<String?> = context.sessionDataStore.data.map { prefs ->
         prefs[tokenKey]?.let(::decryptOrNull)
@@ -92,11 +96,21 @@ class AndroidSessionStore(private val context: Context) : SessionStore {
         }
     }
 
+    override suspend fun readVerifiedIdentity(): String? =
+        context.sessionDataStore.data.map { prefs -> prefs[verifiedIdentityKey] }.first()
+
+    override suspend fun saveVerifiedIdentity(json: String?) {
+        context.sessionDataStore.edit { prefs ->
+            if (json == null) prefs.remove(verifiedIdentityKey) else prefs[verifiedIdentityKey] = json
+        }
+    }
+
     override suspend fun clear() {
         context.sessionDataStore.edit { prefs ->
             prefs.remove(tokenKey)
             prefs.remove(membershipKey)
             prefs.remove(demoPersonaKey)
+            prefs.remove(verifiedIdentityKey)
         }
     }
 

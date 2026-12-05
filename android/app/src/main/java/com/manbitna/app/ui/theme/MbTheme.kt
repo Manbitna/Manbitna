@@ -28,6 +28,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import com.manbitna.app.ui.LocalMbDigits
+import com.manbitna.app.ui.MbDigits
 
 /** Person's appearance preference (accounts.appearance, 009 FR-019). */
 enum class MbAppearance(val apiValue: String) {
@@ -243,6 +245,7 @@ fun MbTheme(
     isSystemDark: Boolean = isSystemInDarkTheme(),
     reducedMotion: Boolean? = null,
     layoutDirection: LayoutDirection = LayoutDirection.Rtl,
+    digitSystem: String? = null,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -324,6 +327,7 @@ fun MbTheme(
             LocalMbReducedMotion provides reduceMotion,
             LocalMbPaletteId provides paletteId,
             LocalMbStyle provides style,
+            LocalMbDigits provides MbDigits.of(digitSystem),
             LocalLayoutDirection provides layoutDirection,
             LocalIndication provides NoRippleIndication,
             content = content,

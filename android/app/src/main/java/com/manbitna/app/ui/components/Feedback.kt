@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -78,7 +79,7 @@ fun MbBanner(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
     onClose: (() -> Unit)? = null,
-    closeLabel: String = "إغلاق",
+    closeLabel: String = stringResource(R.string.action_close),
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
@@ -211,12 +212,12 @@ fun MbDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    cancelLabel: String = "إلغاء",
+    cancelLabel: String = stringResource(R.string.action_cancel),
     destructive: Boolean = false,
     reasonRequired: Boolean = false,
     reason: String = "",
     onReasonChange: ((String) -> Unit)? = null,
-    reasonLabel: String = "السبب (مطلوب)",
+    reasonLabel: String = stringResource(R.string.field_reason_required),
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -247,12 +248,12 @@ internal fun MbDialogContent(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    cancelLabel: String = "إلغاء",
+    cancelLabel: String = stringResource(R.string.action_cancel),
     destructive: Boolean = false,
     reasonRequired: Boolean = false,
     reason: String = "",
     onReasonChange: ((String) -> Unit)? = null,
-    reasonLabel: String = "السبب (مطلوب)",
+    reasonLabel: String = stringResource(R.string.field_reason_required),
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current

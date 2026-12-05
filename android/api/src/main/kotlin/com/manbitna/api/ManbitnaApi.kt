@@ -52,7 +52,7 @@ interface ManbitnaApi {
     suspend fun deleteLogo(membershipId: String): SchoolIdentity
     suspend fun campuses(membershipId: String): List<Campus>
     suspend fun createCampus(membershipId: String, name: String): Campus
-    suspend fun archiveCampus(membershipId: String, campusId: String): Campus
+    suspend fun archiveCampus(membershipId: String, campusId: String, reason: String): Campus
 
     // People & invitations
     suspend fun people(
@@ -238,9 +238,11 @@ class KtorManbitnaApi(
             setBody(CampusCreate(name))
         })
 
-    override suspend fun archiveCampus(membershipId: String, campusId: String): Campus =
+    override suspend fun archiveCampus(membershipId: String, campusId: String, reason: String): Campus =
         decode(client.post("$base/m/$membershipId/admin/campuses/$campusId/archive") {
             applyHeaders(authenticated = true)
+            contentType(ContentType.Application.Json)
+            setBody(ReasonBody(reason))
         })
 
     override suspend fun people(

@@ -21,6 +21,7 @@ import com.manbitna.api.students.ApiResult
 import com.manbitna.api.students.GuardianDetail
 import com.manbitna.api.students.StudentsApi
 import com.manbitna.app.R
+import com.manbitna.app.home.studentRequest
 import com.manbitna.app.students.StudentLabels
 import com.manbitna.app.ui.MbCallSheet
 import com.manbitna.app.ui.components.MbBanner
@@ -32,6 +33,7 @@ import com.manbitna.app.ui.components.MbDetails
 import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbSectionHeader
+import com.manbitna.app.ui.components.MbSkeleton
 import com.manbitna.app.ui.components.MbStatusChip
 import com.manbitna.app.ui.components.MbStatusKind
 import com.manbitna.app.ui.components.MbTopBar
@@ -65,7 +67,7 @@ fun GuardianRecordScreen(
     }
 
     LaunchedEffect(guardianId) {
-        when (val r = api.getGuardian(membershipId, guardianId)) {
+        when (val r = studentRequest { api.getGuardian(membershipId, guardianId) }) {
             is ApiResult.Ok -> detail = r.value
             is ApiResult.Err -> error = r.problem.title
         }
@@ -79,6 +81,7 @@ fun GuardianRecordScreen(
             backLabel = stringResource(R.string.action_back),
         )
         if (error != null) MbBanner(kind = MbBannerKind.Error, text = error!!, modifier = Modifier.padding(space.s4))
+        if (error == null && current == null) MbSkeleton(modifier = Modifier.padding(space.s4))
 
         if (current != null) {
             Column(

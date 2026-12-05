@@ -26,6 +26,9 @@ class ScheduleViewModel(private val api: SchedulingApi) {
         private set
     var officeToday by mutableStateOf<OfficeToday?>(null)
         private set
+    /** The teacher's sessions for the whole school week shown on the home timetable (015 FR-033). */
+    var teacherWeek by mutableStateOf<List<SessionView>>(emptyList())
+        private set
     var problem by mutableStateOf<ApiProblem?>(null)
         private set
 
@@ -71,6 +74,12 @@ class ScheduleViewModel(private val api: SchedulingApi) {
 
     suspend fun loadOfficeToday(date: String? = null) = runCatchingProblem {
         officeToday = api.getOfficeToday(date)
+    }
+
+    /** Loads the teacher's sessions for the week `[from, to)` shown as a week table. */
+    suspend fun loadTeacherWeek(from: String, to: String) = runCatchingProblem {
+        teacherWeek = api.getMySessions(from, to)
+            .sortedWith(compareBy<SessionView> { it.sessionDate }.thenBy { it.startTime })
     }
 
     private suspend fun runCatchingProblem(block: suspend () -> Unit): Boolean {

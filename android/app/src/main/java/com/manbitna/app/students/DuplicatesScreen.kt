@@ -15,11 +15,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.manbitna.api.students.DuplicatePair
 import com.manbitna.app.R
+import com.manbitna.app.home.studentRequest
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbButton
@@ -30,6 +32,7 @@ import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbTopBar
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
+import kotlinx.coroutines.launch
 import com.manbitna.app.ui.theme.LocalMbType
 
 /** Advisory duplicate review screen (002 T116; US5, FR-014, research R7). */
@@ -47,7 +50,8 @@ fun DuplicatesScreen(
     var pending by remember { mutableStateOf<Pair<DuplicatePair, String>?>(null) }
     var reason by remember { mutableStateOf("") }
 
-    LaunchedEffect(Unit) { viewModel.load() }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { studentRequest { viewModel.load() } }
 
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
         MbTopBar(
@@ -129,8 +133,10 @@ fun DuplicatesScreen(
             onReasonChange = { reason = it },
             reasonLabel = stringResource(R.string.field_reason_required),
             onConfirm = {
-                viewModel.resolve(pair, resolution, reason)
-                pending = null
+                scope.launch {
+                    studentRequest { viewModel.resolve(pair, resolution, reason) }
+                    pending = null
+                }
             },
             onDismiss = { pending = null },
         )

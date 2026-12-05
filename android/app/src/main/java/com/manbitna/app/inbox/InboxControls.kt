@@ -161,9 +161,12 @@ internal fun InboxChoice(label: String, selected: Boolean, onClick: () -> Unit) 
 @Composable
 internal fun inboxDate(timestamp: String, zone: String): String {
     val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val digits = com.manbitna.app.ui.LocalMbDigits.current
     return runCatching {
-        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
-            .withLocale(locale)
-            .format(OffsetDateTime.parse(timestamp).atZoneSameInstant(ZoneId.of(zone)))
+        digits.format(
+            DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+                .withLocale(locale)
+                .format(OffsetDateTime.parse(timestamp).atZoneSameInstant(ZoneId.of(zone))),
+        )
     }.getOrDefault(timestamp)
 }

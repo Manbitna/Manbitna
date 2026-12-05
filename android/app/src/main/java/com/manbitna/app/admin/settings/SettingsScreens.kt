@@ -36,6 +36,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.manbitna.api.SettingsUpdate
 import com.manbitna.app.R
+import com.manbitna.app.ui.components.MbDialog
 import com.manbitna.app.ui.theme.MbTokens
 
 /**
@@ -347,7 +349,25 @@ fun CampusesScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsState()
-    var newName by remember { mutableStateOf("") }
+    var newName by rememberSaveable { mutableStateOf("") }
+    var archiveId by rememberSaveable { mutableStateOf<String?>(null) }
+    var archiveReason by rememberSaveable(archiveId) { mutableStateOf("") }
+
+    state.campuses.find { it.campusId == archiveId && it.archivedAt == null }?.let { campus ->
+        MbDialog(
+            title = stringResource(R.string.campus_archive_confirm, campus.name),
+            body = stringResource(R.string.campus_archive_effect),
+            confirmLabel = stringResource(R.string.action_archive),
+            cancelLabel = stringResource(R.string.action_cancel),
+            reasonLabel = stringResource(R.string.field_reason_required),
+            reasonRequired = true,
+            destructive = true,
+            reason = archiveReason,
+            onReasonChange = { archiveReason = it },
+            onDismiss = { archiveId = null },
+            onConfirm = { viewModel.archiveCampus(campus.campusId, archiveReason); archiveId = null },
+        )
+    }
 
     LaunchedEffect(viewModel) { viewModel.load() }
 
@@ -400,7 +420,7 @@ fun CampusesScreen(
                         }
                     }
                     if (campus.archivedAt == null) {
-                        TextButton(onClick = { viewModel.archiveCampus(campus.campusId) }) {
+                        TextButton(onClick = { archiveId = campus.campusId }) {
                             Text(stringResource(R.string.action_archive))
                         }
                     }

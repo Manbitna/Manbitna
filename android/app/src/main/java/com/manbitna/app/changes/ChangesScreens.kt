@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -22,6 +23,7 @@ import com.manbitna.app.R
 import com.manbitna.app.api.GroupRef
 import com.manbitna.app.api.NamedRef
 import com.manbitna.app.api.SessionView
+import com.manbitna.app.home.rememberScreenDraft
 import com.manbitna.app.ui.components.BidiTimeText
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
@@ -52,12 +54,14 @@ fun ChangesScreen(
     rooms: List<NamedRef> = emptyList(),
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    initialSessionId: String? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
     val scope = rememberCoroutineScope()
-    var sheetSession by remember { mutableStateOf<SessionView?>(null) }
-    var sheetOpen by remember { mutableStateOf(false) }
+    var sessionId by rememberSaveable(initialSessionId) { mutableStateOf(initialSessionId) }
+    var sheetOpen by rememberSaveable(initialSessionId) { mutableStateOf(initialSessionId != null) }
+    val sheetSession = vm.sessions.firstOrNull { it.id == sessionId }
 
     LaunchedEffect(vm, from, to) { vm.load(from, to) }
 
@@ -70,7 +74,7 @@ fun ChangesScreen(
                 MbButton(
                     text = stringResource(R.string.changes_new_session),
                     onClick = {
-                        sheetSession = null
+                        sessionId = null
                         sheetOpen = true
                     },
                     variant = MbButtonVariant.Quiet,
@@ -105,7 +109,7 @@ fun ChangesScreen(
                     secondary = listOfNotNull(s.sessionDate, s.room?.name, s.teacher?.name).joinToString(" · "),
                     trailing = { BidiTimeText("${s.startTime}–${s.endTime}") },
                     onClick = {
-                        sheetSession = s
+                        sessionId = s.id
                         sheetOpen = true
                     },
                 )
@@ -173,7 +177,7 @@ fun ChangesScreen(
         }
     }
 
-    if (sheetOpen) {
+    if (sheetOpen && (sessionId == null || sheetSession != null)) {
         ChangeDraftSheet(
             vm = vm,
             session = sheetSession,
@@ -196,14 +200,14 @@ private fun ChangeDraftSheet(
 ) {
     val space = LocalMbSpacing.current
     val scope = rememberCoroutineScope()
-    var kind by remember(session) { mutableStateOf(if (session == null) "add" else "room") }
-    var reason by remember { mutableStateOf("") }
-    var roomId by remember(session) { mutableStateOf(session?.room?.id.orEmpty()) }
-    var teacherId by remember(session) { mutableStateOf(session?.teacher?.id.orEmpty()) }
-    var startTime by remember(session) { mutableStateOf(session?.startTime ?: "08:00") }
-    var endTime by remember(session) { mutableStateOf(session?.endTime ?: "09:00") }
-    var groupId by remember(session) { mutableStateOf(session?.group?.id ?: groups.firstOrNull()?.id.orEmpty()) }
-    var sessionDate by remember(session) { mutableStateOf(session?.sessionDate.orEmpty()) }
+    var kind by rememberSaveable(session?.id) { mutableStateOf(if (session == null) "add" else "room") }
+    var reason by rememberScreenDraft("session-change-reason/${session?.id.orEmpty()}") { mutableStateOf("") }
+    var roomId by rememberSaveable(session?.id) { mutableStateOf(session?.room?.id.orEmpty()) }
+    var teacherId by rememberSaveable(session?.id) { mutableStateOf(session?.teacher?.id.orEmpty()) }
+    var startTime by rememberSaveable(session?.id) { mutableStateOf(session?.startTime ?: "08:00") }
+    var endTime by rememberSaveable(session?.id) { mutableStateOf(session?.endTime ?: "09:00") }
+    var groupId by rememberSaveable(session?.id) { mutableStateOf(session?.group?.id ?: groups.firstOrNull()?.id.orEmpty()) }
+    var sessionDate by rememberSaveable(session?.id) { mutableStateOf(session?.sessionDate.orEmpty()) }
 
     val availableKinds = if (session == null) listOf("add") else listOf("room", "time", "teacher", "cancel", "restore")
 

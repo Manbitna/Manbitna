@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -24,6 +26,7 @@ import com.manbitna.api.students.StudentDetail
 import com.manbitna.api.students.StudentsApi
 import com.manbitna.api.students.VerificationDocument
 import com.manbitna.app.R
+import com.manbitna.app.home.studentRequest
 import com.manbitna.app.students.StudentLabels
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
@@ -38,6 +41,7 @@ import com.manbitna.app.ui.components.MbSearchField
 import com.manbitna.app.ui.components.MbSelect
 import com.manbitna.app.ui.components.MbTextField
 import com.manbitna.app.ui.theme.LocalMbSpacing
+import kotlinx.coroutines.launch
 
 /**
  * Add-guardian bottom sheet (002 T045; US1-2, FR-006): searches existing guardians and school
@@ -54,6 +58,7 @@ fun AddGuardianSheet(
     modifier: Modifier = Modifier,
 ) {
     val space = LocalMbSpacing.current
+    val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
     var candidates by remember { mutableStateOf<List<GuardianCandidate>>(emptyList()) }
     var picked by remember { mutableStateOf<GuardianCandidate?>(null) }
@@ -68,6 +73,16 @@ fun AddGuardianSheet(
     var needsSharedPhone by remember { mutableStateOf(false) }
     var confirmSharedPhone by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var adding by remember { mutableStateOf(false) }
+
+    LaunchedEffect(query) {
+        candidates = if (query.isBlank()) emptyList() else {
+            when (val result = studentRequest { api.listGuardianCandidates(membershipId, query.trim()) }) {
+                is ApiResult.Ok -> result.value
+                is ApiResult.Err -> emptyList()
+            }
+        }
+    }
 
     MbBottomSheet(
         onDismiss = onDismiss,
@@ -84,17 +99,7 @@ fun AddGuardianSheet(
             if (error != null) MbBanner(kind = MbBannerKind.Error, text = error!!)
             MbSearchField(
                 query = query,
-                onQueryChange = { q ->
-                    query = q
-                    candidates = if (q.trim().isEmpty()) {
-                        emptyList()
-                    } else {
-                        when (val r = api.listGuardianCandidates(membershipId, q.trim())) {
-                            is ApiResult.Ok -> r.value
-                            is ApiResult.Err -> emptyList()
-                        }
-                    }
-                },
+                onQueryChange = { query = it },
                 label = stringResource(R.string.guardians_search_label),
                 clearLabel = stringResource(R.string.action_close),
             )
@@ -176,14 +181,22 @@ fun AddGuardianSheet(
                             confirmations = if (confirmSharedPhone) Confirmations(sharedPhone = true) else null,
                         )
                     }
-                    when (val res = api.addStudentGuardian(membershipId, studentId, req)) {
-                        is ApiResult.Ok -> onAdded(res.value)
-                        is ApiResult.Err -> {
-                            needsSharedPhone = res.problem.status == 409 && "shared_phone" in res.problem.needs
-                            error = res.problem.title
+                    adding = true
+                    scope.launch {
+                        try {
+                            when (val res = studentRequest { api.addStudentGuardian(membershipId, studentId, req) }) {
+                                is ApiResult.Ok -> onAdded(res.value)
+                                is ApiResult.Err -> {
+                                    needsSharedPhone = res.problem.status == 409 && "shared_phone" in res.problem.needs
+                                    error = res.problem.title
+                                }
+                            }
+                        } finally {
+                            adding = false
                         }
                     }
                 },
+                loading = adding,
             )
         }
     }

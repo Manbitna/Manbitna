@@ -25,12 +25,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.manbitna.app.R
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
@@ -70,6 +72,7 @@ fun MbButton(
     val pressed by interactionSource.collectIsPressedAsState()
     val interactive = enabled && !loading
     val shape = RoundedCornerShape(LocalMbSpacing.current.radiusControl)
+    val loadingWord = stringResource(R.string.loading)
 
     val bg = when {
         !enabled -> colors.surface
@@ -121,7 +124,7 @@ fun MbButton(
                 onClick = onClick,
             )
             .semantics {
-                if (loading) stateDescription = "جارٍ التحميل"
+                if (loading) stateDescription = loadingWord
             }
             .padding(horizontal = space.s4, vertical = space.s2),
         verticalAlignment = Alignment.CenterVertically,

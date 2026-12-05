@@ -136,10 +136,10 @@ class SettingsViewModel(
         }
     }
 
-    fun archiveCampus(campusId: String) {
+    fun archiveCampus(campusId: String, reason: String) {
         scope.launch {
             _state.update { it.copy(loading = true, errorTitle = null, noticeCode = null) }
-            runCatching { api.archiveCampus(membershipId, campusId) }
+            runCatching { api.archiveCampus(membershipId, campusId, reason) }
                 .onSuccess { archived ->
                     _state.update {
                         it.copy(

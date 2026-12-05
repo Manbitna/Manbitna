@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -118,6 +119,7 @@ fun MbAttendanceControl(
  * Register row · سطر في السجل (012 FR-029): the pupil's name over four labelled segments, each
  * one tap, each with its fixed colour, icon and word. The selected segment fills with its colour.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MbRegisterRow(
     studentName: String,
@@ -143,10 +145,17 @@ fun MbRegisterRow(
         BasicText(
             text = studentName,
             style = type.bodyStrong.copy(color = if (enabled) colors.fg else colors.stone),
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        // At large text the four marks sit two by two, so no word is cut to a few letters (015 FR-034).
+        val largeText = LocalDensity.current.fontScale >= 1.3f
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            maxItemsInEachRow = if (largeText) 2 else 4,
+        ) {
             MbAttendanceMark.entries.forEach { value ->
                 val isSelected = mark == value
                 val word = words.labelOf(value)

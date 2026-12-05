@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -22,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -50,21 +52,21 @@ fun MbChildSwitcher(
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(17.dp))
-            .background(Color.Black.copy(alpha = 0.16f))
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
+    // Whole names wrap onto a second line. With more than two children, or at large text, the
+    // children stack one under another so every name stays readable and tappable (015 FR-035).
+    val stacked = children.size > 2 || LocalDensity.current.fontScale >= 1.3f
+    val track = modifier
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(17.dp))
+        .background(Color.Black.copy(alpha = 0.16f))
+        .padding(4.dp)
+    val chips: @Composable (Modifier) -> Unit = { chipModifier ->
         children.forEach { child ->
             val on = child.id == selectedId
             val shape = RoundedCornerShape(13.dp)
             Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(54.dp)
+                modifier = chipModifier
+                    .defaultMinSize(minHeight = 54.dp)
                     .then(if (on) Modifier.shadow(2.dp, shape) else Modifier)
                     .clip(shape)
                     .background(if (on) colors.raised else Color.Transparent)
@@ -73,7 +75,7 @@ fun MbChildSwitcher(
                         selected = on
                         contentDescription = child.name
                     }
-                    .padding(horizontal = 8.dp),
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -93,7 +95,7 @@ fun MbChildSwitcher(
                     BasicText(
                         child.name,
                         style = type.bodyStrong.copy(color = if (on) colors.fg else colors.onMain),
-                        maxLines = 1,
+                        maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                     )
                     child.detail?.let {
@@ -106,6 +108,12 @@ fun MbChildSwitcher(
                 }
             }
         }
+    }
+    if (stacked) {
+        Column(modifier = track, verticalArrangement = Arrangement.spacedBy(4.dp)) { chips(Modifier.fillMaxWidth()) }
+    } else {
+        // Each child takes an equal share of the row; the row is as tall as its tallest chip.
+        Row(modifier = track, horizontalArrangement = Arrangement.spacedBy(4.dp)) { chips(Modifier.weight(1f)) }
     }
 }
 

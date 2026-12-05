@@ -75,6 +75,7 @@ data class SchoolIdentity(
     @SerialName("logo_url") val logoUrl: String? = null,
     val palette: PaletteDto,
     val typeface: String,
+    @SerialName("contact_phone") val contactPhone: String? = null,
 )
 
 @Serializable

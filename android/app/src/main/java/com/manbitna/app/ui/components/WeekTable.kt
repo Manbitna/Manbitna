@@ -1,0 +1,495 @@
+package com.manbitna.app.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.manbitna.app.R
+import com.manbitna.app.ui.LocalMbDigits
+import com.manbitna.app.ui.isolate
+import com.manbitna.app.ui.theme.LocalMbColors
+import com.manbitna.app.ui.theme.LocalMbSpacing
+import com.manbitna.app.ui.theme.LocalMbType
+import kotlin.math.ceil
+
+/** A day of the week a table shows, in the school's week order. */
+data class MbWeekTableDay(
+    /** The full day name, never abbreviated: it is what the switcher and the headers read. */
+    val label: String,
+    /** The date in a dated week, in the school's digits; null for a recurring week. */
+    val dateLabel: String? = null,
+    val isToday: Boolean = false,
+    /** A weekly rest day, shaded with its reason. Lessons on it (a weekend programme) still show. */
+    val restDay: Boolean = false,
+)
+
+private val WIDE_FROM = 600.dp
+private val TARGET = 44.dp
+private val MIN_LANE = 96.dp
+private val HOUR = 64.dp
+
+/**
+ * Week table · جدول الأسبوع (013 FR-001..FR-007; 015 FR-033): all seven days on one time axis.
+ * From 600 dp up every day is a column. Below it, one day is shown on the axis with a switcher
+ * of the seven days (full names, dates, shaded rest days; today selected first), which wraps
+ * instead of scrolling so no day is hidden. Overlapping lessons sit side by side and each is a
+ * 44 dp target that opens its details; when more overlap than fit, the cell says how many and
+ * opens them all. The axis grows with the user's text size so nothing is cut off.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun MbWeekTable(
+    days: List<MbWeekTableDay>,
+    lessons: List<MbLesson>,
+    modifier: Modifier = Modifier,
+    /** Identifies the week; changing it resets the selected day and lesson. */
+    weekKey: String = "",
+    initialDay: Int? = null,
+) {
+    if (days.isEmpty()) return
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+    val fontScale = LocalDensity.current.fontScale.coerceIn(1f, 2f)
+    val hourHeight = HOUR * fontScale
+    val minMinutes = ceil(TARGET.value / (hourHeight.value / 60f)).toInt()
+    val byDay = remember(days.size, lessons, minMinutes) {
+        days.indices.associateWith { d -> placeLessons(lessons.filter { it.dayIndex == d }, minMinutes) }
+    }
+    val hours = remember(byDay) { axisHours(byDay.values.flatten()) }
+    val firstShown = initialDay
+        ?: days.indexOfFirst { it.isToday }.takeIf { it >= 0 }
+        ?: days.indices.firstOrNull { byDay[it].orEmpty().isNotEmpty() }
+        ?: 0
+    var dayIndex by rememberSaveable(weekKey) { mutableIntStateOf(firstShown.coerceIn(days.indices)) }
+    var selection by rememberSaveable(weekKey) { mutableStateOf<String?>(null) }
+
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val wide = maxWidth >= WIDE_FROM
+        Column(verticalArrangement = Arrangement.spacedBy(space.s3)) {
+            if (wide) {
+                WideTable(days, byDay, hours, hourHeight, selection) { selection = it }
+            } else {
+                BasicText(
+                    stringResource(R.string.wg_choose_day),
+                    modifier = Modifier.semantics { heading() },
+                    style = type.caption.copy(color = colors.fg2),
+                )
+                DaySwitcher(days, byDay.mapValues { it.value.size }, dayIndex) { dayIndex = it; selection = null }
+                val day = days[dayIndex.coerceIn(days.indices)]
+                val placed = byDay[dayIndex].orEmpty()
+                if (placed.isEmpty()) {
+                    EmptyDay(day)
+                } else {
+                    Row(Modifier.fillMaxWidth()) {
+                        TimeAxis(hours, hourHeight)
+                        DayBody(
+                            dayIndex = dayIndex,
+                            placed = placed,
+                            hours = hours,
+                            hourHeight = hourHeight,
+                            shaded = day.restDay,
+                            today = day.isToday,
+                            selection = selection,
+                            onSelect = { selection = it },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+            val shown = selectedLessons(selection, byDay)
+            if (shown.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(space.s2)) {
+                    shown.forEach { lesson -> LessonDetails(lesson) }
+                }
+            }
+        }
+    }
+}
+
+/** The lessons a selection stands for: one lesson, or every lesson of an overflow cell. */
+private fun selectedLessons(selection: String?, byDay: Map<Int, List<PlacedLesson>>): List<MbLesson> {
+    if (selection == null) return emptyList()
+    if (selection.startsWith(CLUSTER_PREFIX)) {
+        val parts = selection.removePrefix(CLUSTER_PREFIX).split(':')
+        val day = parts.getOrNull(0)?.toIntOrNull() ?: return emptyList()
+        val cluster = parts.getOrNull(1)?.toIntOrNull() ?: return emptyList()
+        return clusterOf(byDay[day].orEmpty(), cluster)
+    }
+    return byDay.values.flatten().firstOrNull { it.lesson.id == selection }?.lesson?.let(::listOf).orEmpty()
+}
+
+private const val CLUSTER_PREFIX = "cluster:"
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DaySwitcher(days: List<MbWeekTableDay>, counts: Map<Int, Int>, selectedIndex: Int, onSelect: (Int) -> Unit) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+    val shape = RoundedCornerShape(space.radiusControl)
+    val today = stringResource(R.string.wg_today)
+    val rest = stringResource(R.string.wg_rest_day)
+    val none = stringResource(R.string.wg_day_empty)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        days.forEachIndexed { index, day ->
+            val on = index == selectedIndex
+            val lessonsToday = counts[index] ?: 0
+            val spoken = listOfNotNull(
+                day.label, day.dateLabel,
+                today.takeIf { day.isToday },
+                rest.takeIf { day.restDay },
+                none.takeIf { lessonsToday == 0 },
+            ).joinToString("، ")
+            Column(
+                modifier = Modifier
+                    .defaultMinSize(minWidth = TARGET, minHeight = TARGET)
+                    .clip(shape)
+                    .background(
+                        when {
+                            on -> colors.main
+                            day.restDay -> colors.surface
+                            else -> colors.raised
+                        },
+                    )
+                    .border(if (day.isToday) 2.dp else space.hair, if (day.isToday) colors.main else colors.line, shape)
+                    .clickable(role = Role.Tab) { onSelect(index) }
+                    .semantics(mergeDescendants = true) {
+                        selected = on
+                        contentDescription = spoken
+                    }
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                BasicText(
+                    day.label,
+                    style = type.small.copy(color = if (on) colors.onMain else if (day.restDay) colors.fg2 else colors.fg, fontWeight = FontWeight(600)),
+                    maxLines = 1,
+                )
+                day.dateLabel?.let {
+                    BasicText(it, style = type.caption.copy(color = if (on) colors.onMain else colors.fg2), maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyDay(day: MbWeekTableDay) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(space.radiusControl))
+            .background(if (day.restDay) colors.surface else colors.raised)
+            .border(space.hair, colors.line, RoundedCornerShape(space.radiusControl))
+            .padding(space.s4),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        BasicText(day.label, style = type.bodyStrong.copy(color = colors.fg))
+        BasicText(
+            stringResource(if (day.restDay) R.string.wg_rest_day else R.string.wg_day_empty),
+            style = type.small.copy(color = colors.fg2),
+        )
+    }
+}
+
+@Composable
+private fun TimeAxis(hours: IntRange, hourHeight: Dp) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val digits = LocalMbDigits.current
+    val fontScale = LocalDensity.current.fontScale.coerceIn(1f, 2f)
+    val axisLabel = stringResource(R.string.wg_time_axis)
+    Box(
+        Modifier
+            .width((44f * fontScale).dp)
+            .height(hourHeight * (hours.last - hours.first))
+            .semantics { contentDescription = axisLabel },
+    ) {
+        for (h in hours.first until hours.last) {
+            BasicText(
+                digits.format("%02d:00".format(h)),
+                modifier = Modifier.offset(y = hourHeight * (h - hours.first)).padding(top = 2.dp),
+                style = type.caption.copy(color = colors.fg2, fontFeatureSettings = "tnum"),
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+    }
+}
+
+@Composable
+private fun WideTable(
+    days: List<MbWeekTableDay>,
+    byDay: Map<Int, List<PlacedLesson>>,
+    hours: IntRange,
+    hourHeight: Dp,
+    selection: String?,
+    onSelect: (String?) -> Unit,
+) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+    val fontScale = LocalDensity.current.fontScale.coerceIn(1f, 2f)
+    val today = stringResource(R.string.wg_today)
+    val rest = stringResource(R.string.wg_rest_day)
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth()) {
+            Spacer(Modifier.width((44f * fontScale).dp))
+            days.forEachIndexed { index, day ->
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .background(if (day.restDay) colors.surface else colors.bg)
+                        .padding(horizontal = 2.dp, vertical = 4.dp)
+                        .semantics(mergeDescendants = true) {
+                            contentDescription = listOfNotNull(day.label, day.dateLabel, today.takeIf { day.isToday }, rest.takeIf { day.restDay })
+                                .joinToString("، ")
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    BasicText(
+                        day.label,
+                        style = type.small.copy(color = if (day.isToday) colors.mainText else colors.fg, fontWeight = FontWeight(600), textAlign = TextAlign.Center),
+                        maxLines = 2,
+                    )
+                    day.dateLabel?.let { BasicText(it, style = type.caption.copy(color = colors.fg2), maxLines = 1) }
+                    if (day.isToday) BasicText(today, style = type.caption.copy(color = colors.mainText), maxLines = 1)
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth()) {
+            TimeAxis(hours, hourHeight)
+            days.forEachIndexed { index, day ->
+                DayBody(
+                    dayIndex = index,
+                    placed = byDay[index].orEmpty(),
+                    hours = hours,
+                    hourHeight = hourHeight,
+                    shaded = day.restDay,
+                    today = day.isToday,
+                    selection = selection,
+                    onSelect = onSelect,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        Spacer(Modifier.height(space.s1))
+    }
+}
+
+/** One day's lessons on the shared axis: hour lines, then each lesson in its lane or its overflow cell. */
+@Composable
+private fun DayBody(
+    dayIndex: Int,
+    placed: List<PlacedLesson>,
+    hours: IntRange,
+    hourHeight: Dp,
+    shaded: Boolean,
+    today: Boolean,
+    selection: String?,
+    onSelect: (String?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalMbColors.current
+    val space = LocalMbSpacing.current
+    val totalHeight = hourHeight * (hours.last - hours.first)
+    val perMinute = hourHeight / 60f
+    val shape = RoundedCornerShape(space.radiusControl)
+    BoxWithConstraints(
+        modifier
+            .height(totalHeight)
+            .background(if (shaded) colors.surface else colors.bg)
+            .then(if (today) Modifier.border(1.5.dp, colors.main) else Modifier.border(space.hair, colors.line)),
+    ) {
+        val fit = (maxWidth / MIN_LANE).toInt().coerceAtLeast(1)
+        for (h in hours.first until hours.last) {
+            Box(
+                Modifier
+                    .offset(y = hourHeight * (h - hours.first))
+                    .fillMaxWidth()
+                    .height(space.hair)
+                    .background(colors.line),
+            )
+        }
+        val clusters = placed.groupBy { it.cluster }
+        clusters.forEach { (cluster, members) ->
+            val lanes = members.first().lanes
+            if (lanes <= fit) {
+                members.forEach { p ->
+                    val laneWidth = maxWidth / lanes
+                    LessonBlock(
+                        placed = p,
+                        selected = selection == p.lesson.id,
+                        onClick = { onSelect(if (selection == p.lesson.id) null else p.lesson.id) },
+                        modifier = Modifier
+                            .offset(x = laneWidth * p.lane, y = perMinute * (p.lesson.startMinute - hours.first * 60))
+                            .size(laneWidth, perMinute * (p.visualEnd - p.lesson.startMinute)),
+                    )
+                }
+            } else {
+                val start = members.minOf { it.lesson.startMinute }
+                val end = members.maxOf { it.visualEnd }
+                val key = "$CLUSTER_PREFIX$dayIndex:$cluster"
+                OverflowCell(
+                    count = members.size,
+                    selected = selection == key,
+                    shape = shape,
+                    onClick = { onSelect(if (selection == key) null else key) },
+                    modifier = Modifier
+                        .offset(y = perMinute * (start - hours.first * 60))
+                        .fillMaxWidth()
+                        .height(perMinute * (end - start)),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LessonBlock(placed: PlacedLesson, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+    val lesson = placed.lesson
+    val shape = RoundedCornerShape(space.radiusControl)
+    val spoken = listOfNotNull(lesson.group, lesson.timeLabel, lesson.room, lesson.teacher, lesson.statusWord).joinToString("، ")
+    val flagged = lesson.statusWord != null
+    Column(
+        modifier = modifier
+            .padding(1.dp)
+            .clip(shape)
+            .background(if (lesson.cancelled) colors.surface else colors.mainTint)
+            .border(
+                if (selected) 2.dp else if (flagged) 1.5.dp else space.hair,
+                if (selected) colors.main else if (flagged) colors.late else colors.line,
+                shape,
+            )
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                this.selected = selected
+                contentDescription = spoken
+            }
+            .padding(horizontal = 4.dp, vertical = 2.dp),
+    ) {
+        BasicText(
+            lesson.group,
+            style = type.small.copy(
+                color = if (lesson.cancelled) colors.fg2 else colors.mainText,
+                fontWeight = FontWeight(600),
+                textDecoration = if (lesson.cancelled) TextDecoration.LineThrough else TextDecoration.None,
+            ),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        BasicText(
+            isolate(lesson.timeLabel),
+            style = type.caption.copy(color = colors.fg2, fontFeatureSettings = "tnum"),
+            maxLines = 1,
+        )
+        lesson.room?.let { BasicText(it, style = type.caption.copy(color = colors.fg2), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        lesson.statusWord?.let { BasicText(it, style = type.caption.copy(color = colors.fg, fontWeight = FontWeight(600)), maxLines = 1) }
+    }
+}
+
+@Composable
+private fun OverflowCell(count: Int, selected: Boolean, shape: RoundedCornerShape, onClick: () -> Unit, modifier: Modifier) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val label = pluralStringResource(R.plurals.wg_overflow, count, count)
+    Box(
+        modifier = modifier
+            .padding(1.dp)
+            .clip(shape)
+            .background(colors.mainTint)
+            .border(if (selected) 2.dp else 1.5.dp, if (selected) colors.main else colors.late, shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                this.selected = selected
+                contentDescription = label
+            }
+            .padding(4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        BasicText(label, style = type.small.copy(color = colors.mainText, fontWeight = FontWeight(600), textAlign = TextAlign.Center))
+    }
+}
+
+@Composable
+private fun LessonDetails(lesson: MbLesson) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .mbCard()
+            .padding(space.s4),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        BasicText(
+            stringResource(R.string.wg_session_details),
+            modifier = Modifier.semantics { heading() },
+            style = type.caption.copy(color = colors.fg2),
+        )
+        BasicText(lesson.group, style = type.heading.copy(color = colors.fg))
+        lesson.statusWord?.let { MbStatusChip(MbStatusKind.Neutral, it) }
+        BasicText(isolate(lesson.timeLabel), style = type.body.copy(color = colors.fg, fontFeatureSettings = "tnum"))
+        lesson.room?.let { DetailLine(stringResource(R.string.timetable_field_room), it) }
+        lesson.teacher?.let { DetailLine(stringResource(R.string.timetable_field_teacher), it) }
+        lesson.notes.forEach { BasicText(it, style = type.small.copy(color = colors.fg2)) }
+    }
+}
+
+@Composable
+private fun DetailLine(label: String, value: String) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        BasicText(label, style = type.small.copy(color = colors.fg2))
+        BasicText(value, style = type.small.copy(color = colors.fg, fontWeight = FontWeight(600)))
+    }
+}

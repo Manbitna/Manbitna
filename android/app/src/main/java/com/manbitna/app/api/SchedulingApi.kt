@@ -118,36 +118,44 @@ class HttpSchedulingApi(
     private val baseUrl: String,
     private val membershipId: String,
     private val bearerToken: String,
+    private val language: () -> String? = { null },
 ) : SchedulingApi {
 
     private fun prefix(): String = "${baseUrl.trimEnd('/')}/api/v1/m/$membershipId"
 
+    /**
+     * One HTTP exchange; returns the 2xx body (JSON text) or throws the server's problem. Offline,
+     * timeouts and non-JSON answers fail as a [TransportFailure] problem (015 FR-030, FR-039).
+     */
     private suspend fun request(method: String, path: String, body: JSONObject? = null): String =
         withContext(Dispatchers.IO) {
-            val conn = (URL("${prefix()}$path").openConnection() as HttpURLConnection).apply {
-                requestMethod = method
-                connectTimeout = 10_000
-                readTimeout = 15_000
-                setRequestProperty("Accept", "application/json")
-                setRequestProperty("Authorization", "Bearer $bearerToken")
-                if (body != null) {
-                    doOutput = true
-                    setRequestProperty("Content-Type", "application/json")
+            translatingTransport {
+                val conn = (URL("${prefix()}$path").openConnection() as HttpURLConnection).apply {
+                    requestMethod = method
+                    connectTimeout = CONNECT_TIMEOUT_MS
+                    readTimeout = READ_TIMEOUT_MS
+                    setRequestProperty("Accept", "application/json")
+                    setRequestProperty("Authorization", "Bearer $bearerToken")
+                    language()?.takeIf { it.isNotBlank() }?.let { setRequestProperty("Accept-Language", it) }
+                    if (body != null) {
+                        doOutput = true
+                        setRequestProperty("Content-Type", "application/json")
+                    }
                 }
-            }
-            try {
-                if (body != null) {
-                    conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                try {
+                    if (body != null) {
+                        conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                    }
+                    val code = conn.responseCode
+                    val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                    val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                    if (code !in 200..299) {
+                        throw ProblemException(parseProblem(code, text))
+                    }
+                    requireJsonBody(text)
+                } finally {
+                    conn.disconnect()
                 }
-                val code = conn.responseCode
-                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-                val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-                if (code !in 200..299) {
-                    throw ProblemException(parseProblem(code, text))
-                }
-                text
-            } finally {
-                conn.disconnect()
             }
         }
 
@@ -643,14 +651,15 @@ internal fun parseProblem(status: Int, body: String): ApiProblem = try {
     ApiProblem(
         status = o.optInt("status", status),
         code = o.optString("code", "http_$status"),
-        title = o.optString("title", body.ifBlank { "HTTP $status" }),
+        // Never the raw body: an HTML error page is not a message for the person (015 FR-039).
+        title = o.optString("title", ""),
         detail = o.optNullableString("detail"),
         errors = errors,
         clashes = clashes,
         canOverride = o.optBoolean("can_override", false),
     )
 } catch (_: Throwable) {
-    ApiProblem(status = status, code = "http_$status", title = body.ifBlank { "HTTP $status" })
+    ApiProblem(status = status, code = "http_$status", title = "")
 }
 
 private fun JSONObject.optNullableString(key: String): String? =

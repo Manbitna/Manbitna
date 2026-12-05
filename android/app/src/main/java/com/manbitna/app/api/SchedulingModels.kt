@@ -12,6 +12,9 @@ data class ApiProblem(
     val errors: Map<String, String> = emptyMap(),
     val clashes: List<TimetableClash> = emptyList(),
     val canOverride: Boolean = false,
+    /** `roster_incomplete` (004 R3): the pupils still without a mark and the roster the school holds. */
+    val missing: List<String> = emptyList(),
+    val roster: List<RosterEntryDto> = emptyList(),
 )
 
 class ProblemException(val problem: ApiProblem) : Exception(problem.title)

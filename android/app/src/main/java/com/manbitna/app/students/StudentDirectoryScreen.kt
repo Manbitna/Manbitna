@@ -10,11 +10,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.manbitna.api.students.Attention
 import com.manbitna.api.students.StudentSummary
 import com.manbitna.app.R
+import com.manbitna.app.home.studentRequest
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbButton
@@ -32,6 +34,10 @@ import com.manbitna.app.ui.components.MbStatusKind
 import com.manbitna.app.ui.components.MbTopBar
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import androidx.compose.runtime.remember
 
 /** Student directory screen (002 T065; US2, FR-009, FR-010): search, filters, list rows. */
 @Composable
@@ -47,9 +53,12 @@ fun StudentDirectoryScreen(
     val state = viewModel.uiState
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
+    val scope = rememberCoroutineScope()
+    val requests = remember { Mutex() }
+    fun runQuery(block: () -> Unit) { scope.launch { requests.withLock { studentRequest(block) } } }
 
     LaunchedEffect(Unit) {
-        if (state.items.isEmpty() && !state.loading) viewModel.refresh()
+        if (state.items.isEmpty() && !state.loading) requests.withLock { studentRequest { viewModel.refresh() } }
     }
 
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
@@ -86,7 +95,7 @@ fun StudentDirectoryScreen(
         ) {
             MbSearchField(
                 query = state.query,
-                onQueryChange = viewModel::setQuery,
+                onQueryChange = { q -> runQuery { viewModel.setQuery(q) } },
                 label = stringResource(
                     if (state.hasContactVisibility) R.string.students_directory_search_label_contact
                     else R.string.students_directory_search_label,
@@ -101,7 +110,7 @@ fun StudentDirectoryScreen(
                     MbOption("all", stringResource(R.string.students_filter_all)),
                 ),
                 selectedId = state.statusFilter,
-                onSelect = viewModel::setStatusFilter,
+                onSelect = { filter -> runQuery { viewModel.setStatusFilter(filter) } },
             )
             if (state.isOffice) {
                 val attentionOptions = buildList {
@@ -113,7 +122,7 @@ fun StudentDirectoryScreen(
                 MbSelect(
                     options = attentionOptions,
                     selectedId = state.attention?.wire.orEmpty(),
-                    onSelect = { id -> viewModel.setAttention(Attention.fromWire(id.ifEmpty { null })) },
+                    onSelect = { id -> runQuery { viewModel.setAttention(Attention.fromWire(id.ifEmpty { null })) } },
                     label = stringResource(R.string.students_filter_attention_label),
                 )
             }
@@ -122,7 +131,7 @@ fun StudentDirectoryScreen(
             }
         }
 
-        if (state.items.isEmpty() && !state.loading) {
+        if (state.items.isEmpty() && !state.loading && state.error == null) {
             val emptyText = when {
                 state.query.isNotBlank() -> stringResource(R.string.students_empty_query, state.query)
                 state.statusFilter != "current" || state.attention != null -> stringResource(R.string.students_empty_filter)
@@ -150,7 +159,7 @@ fun StudentDirectoryScreen(
                             text = stringResource(R.string.students_more),
                             variant = MbButtonVariant.Secondary,
                             size = MbButtonSize.Wide,
-                            onClick = viewModel::loadMore,
+                            onClick = { runQuery { viewModel.loadMore() } },
                             modifier = Modifier.padding(space.s4),
                         )
                     }

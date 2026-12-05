@@ -296,7 +296,8 @@ data class OutstandingItemDto(
     val status: String,
     val dueAt: String,
     val overdue: Boolean,
-    val teacher: StaffRef,
+    /** Null when the session has no teacher of record to remind (the API sends `teacher.id: null`). */
+    val teacher: StaffRef?,
     val cover: Boolean,
     val lastRemindedAt: String? = null,
 )

@@ -1,198 +1,139 @@
 package com.manbitna.app.students
 
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.manbitna.api.students.ApiResult
 import com.manbitna.api.students.StudentDetail
 import com.manbitna.api.students.StudentsApi
+import com.manbitna.app.R
 import com.manbitna.app.family.ChildProfileScreen
 import com.manbitna.app.guardians.GuardianListScreen
 import com.manbitna.app.guardians.GuardianRecordScreen
+import com.manbitna.app.home.SchoolAccess
+import com.manbitna.app.home.SchoolPage
+import com.manbitna.app.home.SchoolRoute
 import com.manbitna.app.home.family.FamilyHomeScreen
+import com.manbitna.app.home.rememberScreenDraft
+import com.manbitna.app.home.studentRequest
 import com.manbitna.app.imports.ImportHistoryScreen
 import com.manbitna.app.imports.ImportWizardScreen
 import com.manbitna.app.imports.ImportWizardViewModel
 
-/** Navigation destinations for feature 002 (T007; parity table in plan.md). */
-sealed interface StudentsRoute {
-    data object Directory : StudentsRoute
-    data object Enrol : StudentsRoute
-    data class Record(val studentId: String) : StudentsRoute
-    data class Edit(val initial: StudentDetail) : StudentsRoute
-    data object GuardianList : StudentsRoute
-    data class GuardianRecord(val guardianId: String) : StudentsRoute
-    data object Duplicates : StudentsRoute
-    data class ImportWizard(val resumeBatchId: String? = null) : StudentsRoute
-    data object ImportHistory : StudentsRoute
-    data object FamilyHome : StudentsRoute
-    data class ChildProfile(val studentId: String) : StudentsRoute
-    data object OwnStudentProfile : StudentsRoute
-}
+internal val studentPages = setOf(
+    SchoolPage.Students, SchoolPage.Enrol, SchoolPage.StudentRecord, SchoolPage.EditStudent,
+    SchoolPage.Guardians, SchoolPage.GuardianRecord, SchoolPage.Duplicates,
+    SchoolPage.Import, SchoolPage.ImportHistory, SchoolPage.FamilyProfiles,
+    SchoolPage.ChildProfile, SchoolPage.OwnStudentProfile,
+)
 
-/**
- * Self-contained Compose navigation graph for all feature 002 screens (T007).
- * Uses a plain Compose back-stack with zero extra navigation library dependencies.
- */
+/** Feature 002 routes use the same scoped Back stack as the role shell. */
 @Composable
-fun StudentsNavGraph(
+internal fun StudentsNavGraph(
     api: StudentsApi,
     membershipId: String,
-    isOffice: Boolean,
-    hasContactVisibility: Boolean,
-    startDestination: StudentsRoute = StudentsRoute.Directory,
+    access: SchoolAccess,
+    route: SchoolRoute,
+    open: (SchoolRoute) -> Unit,
+    back: () -> Unit,
+    replace: (SchoolRoute) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val backStack = remember(startDestination) { mutableStateListOf<StudentsRoute>(startDestination) }
-    val current = backStack.last()
-
-    fun push(route: StudentsRoute) {
-        backStack.add(route)
-    }
-
-    fun pop() {
-        if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
-    }
-
-    when (current) {
-        StudentsRoute.Directory -> {
-            val vm = remember(api, membershipId, isOffice, hasContactVisibility) {
-                StudentDirectoryViewModel(api, membershipId, isOffice = isOffice, hasContactVisibility = hasContactVisibility)
+    if (!access.allows(route.page)) return
+    when (route.page) {
+        SchoolPage.Students -> {
+            val vm = remember(api, membershipId, access) {
+                StudentDirectoryViewModel(api, membershipId, isOffice = access.office, hasContactVisibility = access.contacts)
             }
             StudentDirectoryScreen(
                 viewModel = vm,
-                onOpenStudent = { push(StudentsRoute.Record(it)) },
-                onEnrolStudent = { push(StudentsRoute.Enrol) },
-                onOpenImport = { push(StudentsRoute.ImportWizard()) },
-                onOpenDuplicates = { push(StudentsRoute.Duplicates) },
-                onBack = if (backStack.size > 1) ::pop else null,
+                onOpenStudent = { open(SchoolRoute(SchoolPage.StudentRecord, it)) },
+                onEnrolStudent = { open(SchoolRoute(SchoolPage.Enrol)) },
+                onOpenImport = { open(SchoolRoute(SchoolPage.Import)) },
+                onOpenDuplicates = { open(SchoolRoute(SchoolPage.Duplicates)) },
+                onBack = back,
                 modifier = modifier,
             )
         }
-
-        StudentsRoute.Enrol -> {
-            val vm = remember(api, membershipId, hasContactVisibility) {
-                EnrolStudentViewModel(api, membershipId, canEnterPhone = hasContactVisibility)
+        SchoolPage.Enrol -> {
+            val vm = rememberScreenDraft("enrol") {
+                EnrolStudentViewModel(api, membershipId, canEnterPhone = access.contacts)
             }
             EnrolStudentScreen(
                 viewModel = vm,
-                onEnrolled = { created ->
-                    pop()
-                    push(StudentsRoute.Record(created.studentId))
-                },
-                onOpenExistingStudent = { push(StudentsRoute.Record(it)) },
-                onBack = ::pop,
+                onEnrolled = { replace(SchoolRoute(SchoolPage.StudentRecord, it.studentId)) },
+                onOpenExistingStudent = { open(SchoolRoute(SchoolPage.StudentRecord, it)) },
+                onBack = back,
                 modifier = modifier,
             )
         }
-
-        is StudentsRoute.Record -> {
-            StudentRecordScreen(
-                api = api,
-                membershipId = membershipId,
-                studentId = current.studentId,
-                onEditStudent = { push(StudentsRoute.Edit(it)) },
-                onOpenGuardian = { push(StudentsRoute.GuardianRecord(it)) },
-                onBack = ::pop,
-                modifier = modifier,
-            )
-        }
-
-        is StudentsRoute.Edit -> {
-            EditStudentScreen(
-                api = api,
-                membershipId = membershipId,
-                initial = current.initial,
-                onSaved = { pop() },
-                onBack = ::pop,
-                modifier = modifier,
-            )
-        }
-
-        StudentsRoute.GuardianList -> {
-            GuardianListScreen(
-                api = api,
-                membershipId = membershipId,
-                hasContactVisibility = hasContactVisibility,
-                onOpenGuardian = { push(StudentsRoute.GuardianRecord(it)) },
-                onBack = if (backStack.size > 1) ::pop else null,
-                modifier = modifier,
-            )
-        }
-
-        is StudentsRoute.GuardianRecord -> {
-            GuardianRecordScreen(
-                api = api,
-                membershipId = membershipId,
-                guardianId = current.guardianId,
-                hasContactVisibility = hasContactVisibility,
-                onOpenStudent = { push(StudentsRoute.Record(it)) },
-                onBack = ::pop,
-                modifier = modifier,
-            )
-        }
-
-        StudentsRoute.Duplicates -> {
-            val vm = remember(api, membershipId) { DuplicatesViewModel(api, membershipId) }
-            DuplicatesScreen(
-                viewModel = vm,
-                onOpenStudent = { push(StudentsRoute.Record(it)) },
-                onBack = ::pop,
-                modifier = modifier,
-            )
-        }
-
-        is StudentsRoute.ImportWizard -> {
-            val vm = remember(api, membershipId, hasContactVisibility, current.resumeBatchId) {
-                ImportWizardViewModel(api, membershipId, withPhone = hasContactVisibility).also {
-                    current.resumeBatchId?.let(it::resumeBatch)
+        SchoolPage.StudentRecord -> StudentRecordScreen(
+            api = api,
+            membershipId = membershipId,
+            studentId = route.requiredId,
+            onEditStudent = { open(SchoolRoute(SchoolPage.EditStudent, it.studentId)) },
+            onOpenGuardian = if (access.office) ({ open(SchoolRoute(SchoolPage.GuardianRecord, it)) }) else null,
+            onOpenAttendance = if (access.allows(SchoolPage.PupilAttendance)) {
+                { open(SchoolRoute(SchoolPage.PupilAttendance, route.requiredId)) }
+            } else null,
+            onBack = back,
+            modifier = modifier,
+        )
+        SchoolPage.EditStudent -> {
+            val studentId = route.requiredId
+            var result by remember(studentId) { mutableStateOf<ApiResult<StudentDetail>?>(null) }
+            LaunchedEffect(api, membershipId, studentId) { result = studentRequest { api.getStudent(membershipId, studentId) } }
+            when (val loaded = result) {
+                is ApiResult.Ok -> if (loaded.value.permissions.canEdit) {
+                    EditStudentScreen(api, membershipId, loaded.value, { back() }, back, modifier)
+                } else {
+                    Text(stringResource(R.string.problem_forbidden), modifier)
                 }
+                is ApiResult.Err -> Text(loaded.problem.title, modifier)
+                null -> CircularProgressIndicator(modifier)
             }
-            ImportWizardScreen(
-                viewModel = vm,
-                onOpenHistory = { push(StudentsRoute.ImportHistory) },
-                onBack = ::pop,
-                modifier = modifier,
-            )
         }
-
-        StudentsRoute.ImportHistory -> {
-            ImportHistoryScreen(
-                api = api,
-                membershipId = membershipId,
-                onOpenBatch = { push(StudentsRoute.ImportWizard(resumeBatchId = it)) },
-                onBack = ::pop,
-                modifier = modifier,
-            )
+        SchoolPage.Guardians -> GuardianListScreen(
+            api, membershipId, access.contacts, { open(SchoolRoute(SchoolPage.GuardianRecord, it)) }, back, modifier,
+        )
+        SchoolPage.GuardianRecord -> GuardianRecordScreen(
+            api = api,
+            membershipId = membershipId,
+            guardianId = route.requiredId,
+            hasContactVisibility = access.contacts,
+            onOpenStudent = { open(SchoolRoute(SchoolPage.StudentRecord, it)) },
+            onBack = back,
+            modifier = modifier,
+        )
+        SchoolPage.Duplicates -> {
+            val vm = remember(api, membershipId) { DuplicatesViewModel(api, membershipId) }
+            DuplicatesScreen(vm, { open(SchoolRoute(SchoolPage.StudentRecord, it)) }, back, modifier)
         }
-
-        StudentsRoute.FamilyHome -> {
-            FamilyHomeScreen(
-                api = api,
-                membershipId = membershipId,
-                onOpenChild = { push(StudentsRoute.ChildProfile(it)) },
-                modifier = modifier,
-            )
+        SchoolPage.Import -> {
+            val vm = rememberScreenDraft("import") { ImportWizardViewModel(api, membershipId, withPhone = access.contacts) }
+            LaunchedEffect(vm, route.id) { route.id?.let { studentRequest { vm.resumeBatch(it) } } }
+            ImportWizardScreen(vm, { open(SchoolRoute(SchoolPage.ImportHistory)) }, back, modifier)
         }
-
-        is StudentsRoute.ChildProfile -> {
-            ChildProfileScreen(
-                api = api,
-                membershipId = membershipId,
-                studentId = current.studentId,
-                onBack = ::pop,
-                modifier = modifier,
-            )
-        }
-
-        StudentsRoute.OwnStudentProfile -> {
-            ChildProfileScreen(
-                api = api,
-                membershipId = membershipId,
-                studentId = null,
-                onBack = if (backStack.size > 1) ::pop else null,
-                modifier = modifier,
-            )
-        }
+        SchoolPage.ImportHistory -> ImportHistoryScreen(
+            api, membershipId, { open(SchoolRoute(SchoolPage.Import, it)) }, back, modifier,
+        )
+        SchoolPage.FamilyProfiles -> FamilyHomeScreen(
+            api = api,
+            membershipId = membershipId,
+            onOpenChild = { open(SchoolRoute(SchoolPage.ChildProfile, it)) },
+            onBack = back,
+            modifier = modifier,
+        )
+        SchoolPage.ChildProfile, SchoolPage.OwnStudentProfile -> ChildProfileScreen(
+            api, membershipId, route.id, back, modifier,
+        )
+        else -> error("Not a student destination: ${route.page}")
     }
 }

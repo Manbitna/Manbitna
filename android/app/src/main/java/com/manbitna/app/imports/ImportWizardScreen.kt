@@ -18,12 +18,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.manbitna.api.students.ImportDateFormat
 import com.manbitna.app.R
+import com.manbitna.app.home.studentRequest
 import com.manbitna.app.students.StudentLabels
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
@@ -46,6 +48,7 @@ import com.manbitna.app.ui.components.MbTopBar
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
+import kotlinx.coroutines.launch
 
 /**
  * Spreadsheet import wizard (002 T086; US3, FR-013..FR-015):
@@ -64,16 +67,20 @@ fun ImportWizardScreen(
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
     val state = viewModel.uiState
+    val scope = rememberCoroutineScope()
+    fun runImport(block: () -> Unit) { scope.launch { studentRequest(block) } }
     var showConfirmDialog by remember { mutableStateOf(false) }
     var showCancelDialog by remember { mutableStateOf(false) }
 
     val openDoc = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
-        val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-            if (c.moveToFirst()) c.getString(0) else null
-        } ?: "roster.csv"
-        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@rememberLauncherForActivityResult
-        viewModel.onFilePicked(name, bytes)
+        runImport {
+            val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) else null
+            } ?: "roster.csv"
+            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            if (bytes != null) viewModel.onFilePicked(name, bytes)
+        }
     }
 
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
@@ -171,7 +178,7 @@ fun ImportWizardScreen(
                             text = stringResource(R.string.import_start),
                             size = MbButtonSize.Wide,
                             loading = state.busy,
-                            onClick = viewModel::uploadAndAnalyse,
+                            onClick = { runImport(viewModel::uploadAndAnalyse) },
                         )
                     }
                 }
@@ -204,7 +211,7 @@ fun ImportWizardScreen(
                                 MbOption("error", stringResource(R.string.import_filter_error)),
                             ),
                             selectedId = state.rowFilter,
-                            onSelect = { viewModel.loadRows(filter = it) },
+                            onSelect = { filter -> runImport { viewModel.loadRows(filter = filter) } },
                         )
                         state.rows.forEach { row ->
                             val notes = row.issues.joinToString(" · ") { it.message }
@@ -220,12 +227,12 @@ fun ImportWizardScreen(
                                     MbButton(
                                         text = stringResource(R.string.import_decision_create),
                                         variant = if (row.decision == "create") MbButtonVariant.Primary else MbButtonVariant.Secondary,
-                                        onClick = { viewModel.decide(row.rowNo, "create") },
+                                        onClick = { runImport { viewModel.decide(row.rowNo, "create") } },
                                     )
                                     MbButton(
                                         text = stringResource(R.string.import_decision_skip),
                                         variant = if (row.decision == "skip") MbButtonVariant.Primary else MbButtonVariant.Secondary,
-                                        onClick = { viewModel.decide(row.rowNo, "skip") },
+                                        onClick = { runImport { viewModel.decide(row.rowNo, "skip") } },
                                     )
                                 }
                             }
@@ -257,7 +264,7 @@ fun ImportWizardScreen(
                         text = stringResource(R.string.import_resume),
                         size = MbButtonSize.Wide,
                         loading = state.busy,
-                        onClick = viewModel::applyRemainingChunks,
+                        onClick = { runImport(viewModel::applyRemainingChunks) },
                     )
                 }
 
@@ -294,7 +301,7 @@ fun ImportWizardScreen(
             cancelLabel = stringResource(R.string.action_back),
             onConfirm = {
                 showConfirmDialog = false
-                viewModel.confirmAndApply(skipErrors = true)
+                runImport { viewModel.confirmAndApply(skipErrors = true) }
             },
             onDismiss = { showConfirmDialog = false },
         )
@@ -308,7 +315,7 @@ fun ImportWizardScreen(
             destructive = true,
             onConfirm = {
                 showCancelDialog = false
-                viewModel.cancel()
+                runImport(viewModel::cancel)
             },
             onDismiss = { showCancelDialog = false },
         )
