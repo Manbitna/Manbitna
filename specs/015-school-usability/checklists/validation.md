@@ -29,11 +29,9 @@ Fluent export, generated CSS, component parity, stylelint and the existing byte 
 An Arabic-speaking pilot-school wording/usability review and a physical-handset check are
 separate from automated browser, emulator and rendering checks; no such review is implied here.
 
-The full PostgreSQL access run passed 429 checks. The remaining calendar reconciliation test
-also failed, unchanged, on the `main` baseline (`bfc289d`). It requires four days between the
-start of a term and the next Europe/Paris clock change; the fixture term starts on March 25,
-2027, three days before the March 28 change. No scheduling behavior or test threshold was
-changed to hide that result.
+All 430 PostgreSQL access checks passed. The previously failing reconciliation fixture now keeps
+the group's term open across the Paris clock change. It verifies that lessons stay at 08:00–09:00
+local time on both sides while their UTC start time changes; no production scheduling code changed.
 
 The hosted GitHub Actions jobs did not start because of the repository’s billing/spending limit;
 the checks above ran locally. No CI approval, merge or deployment is implied.
