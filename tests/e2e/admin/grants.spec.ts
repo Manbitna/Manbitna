@@ -37,7 +37,7 @@ test('V12: tuition without salary visibility opens the tuition area only, and re
 
   // Before any grant: both areas are refused, and the refusal shows nothing of the area.
   expect((await person.page.goto(tuition))?.status()).toBe(403);
-  await expect(person.page.locator('body')).not.toContainText('لا توجد أرصدة رسوم');
+  await expect(person.page.locator('body')).not.toContainText('متابعة الرسوم غير متاحة');
 
   await page.context().addCookies(director);
   // A reason is required: the form answers with its Arabic message and grants nothing.
@@ -59,7 +59,7 @@ test('V12: tuition without salary visibility opens the tuition area only, and re
   await expect(row.locator('.chip')).toContainText('سارية');
 
   expect((await person.page.goto(tuition))?.status()).toBe(200);
-  await expect(person.page.locator('[data-area="tuition"]')).toBeVisible();
+  await expect(person.page.locator('[data-area="tuition"]')).toContainText('متابعة الرسوم غير متاحة في هذا الإصدار');
   expect((await person.page.goto(pay))?.status()).toBe(403);
   await expect(person.page.getByRole('heading', { name: 'تعذّر فتح هذه الصفحة' })).toBeVisible();
   await person.page.goto('/s/sidr/administrator/');
@@ -113,7 +113,7 @@ test('V12: a director never sees pay by default, and salary visibility is a sepa
       await page.goto('/s/nour/director/');
       await expect(page.locator('[data-area="pay"]')).toBeVisible();
       expect((await page.goto('/s/nour/director/finance/pay'))?.status()).toBe(200);
-      await expect(page.locator('[data-area="pay"]')).toContainText('لا توجد سجلّات رواتب');
+      await expect(page.locator('[data-area="pay"]')).toContainText('متابعة أجور المعلّمين غير متاحة في هذا الإصدار');
     } finally {
       await page.goto('/s/nour/director/admin/grants');
       const row = page.locator('li.person[data-grant][data-state="present"]', { hasText: 'الاطّلاع على الرواتب' });

@@ -46,7 +46,7 @@ conventions every page follows.
 |---|---|---|
 | `GET /` | Main site: go to sign-in. School subdomain: go to local sign-in or, with a session, local role selection. | The demo keeps its own entrance. |
 | `GET /sign-in` | Email form | |
-| `POST /sign-in` | Request a one-time code | Same response for any email; rate-limited; redirects to `/sign-in/code` |
+| `POST /sign-in` | Request a one-time code, including Resend from the code screen | Same response for any email; rate-limited; redirects to `/sign-in/code`. A resend (`resend=1`) returns neutral feedback and a retry interval without asking for the address again. |
 | `GET /sign-in/code` | 6-digit code form | Accepts Arabic-Indic digits |
 | `POST /sign-in/code` | Verify the code | Success: sets the cookie, then redirects to `/choose` (several memberships) or the single home |
 | `GET /i/{token}` | Invitation landing | Shows the school, role and invited name; asks to confirm. Expired/used/revoked → 410 page |
@@ -111,7 +111,7 @@ Every function below also exists in the Android app via `openapi.yaml` `/m/{memb
 | `GET /s/{slug}/{role}/admin/settings` | Identity (name, logo, palette and typeface chosen from the catalog, contacts), calendar basics, digits, month names, calendar display, languages, attendance mode | FR-003–FR-005 |
 | `POST /s/{slug}/{role}/admin/settings` | Save; a palette or typeface outside the catalog is refused; audited | FR-003, FR-020 |
 | `POST /s/{slug}/{role}/admin/settings/logo` | Upload a logo (≤ 512 KB; PNG/SVG/WebP) to R2 | FR-004 |
-| `GET /s/{slug}/{role}/admin/campuses` · `POST …` | List, add and archive campuses | FR-002 |
+| `GET /s/{slug}/{role}/admin/campuses` · `POST …` | List and add campuses. Archiving posts a required reason (3–500 trimmed characters) to `…/{id}/archive` after naming the campus and confirming; history is retained. | FR-002, 015 FR-022 |
 | `GET /s/{slug}/{role}/admin/people` | People with roles, status and grants; Arabic search | FR-011, FR-017 |
 | `POST /s/{slug}/{role}/admin/people` | Create a person (name, optional Latin name, email) | FR-006 |
 | `POST /s/{slug}/{role}/admin/people/{personId}/email` | Add, correct or remove a person's email before inviting them | FR-008, FR-009 |
@@ -133,7 +133,7 @@ context explicit.
 |---|---|---|
 | `GET /ops/` | Schools: setup status, subscription status, support requests, service status. No school records. | FR-021 |
 | `GET /ops/schools/{schoolId}` | School metadata. Records visible only under an active support grant; every request audited in that school | FR-022 |
-| `GET /ops/schools/{schoolId}/people` | Under an active support grant: the school's people (names and roles, read only); 403 without one; one `support.access` audit event per request | FR-022 |
+| `GET /ops/schools/{schoolId}/people` | Under an active support grant: 50 people per page (`?offset=`), visible range and total, names and roles only. Every page rechecks the grant and records one `support.access` event; 403 without the grant. | FR-022, 015 FR-020 |
 | `GET /ops/usage` | Free-tier figures against their daily limits; alert at 70% | FR-021, research R14 |
 | `POST /ops/sign-out` | Ends the operator's session | |
 

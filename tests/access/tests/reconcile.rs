@@ -273,46 +273,18 @@ async fn publishing_from_next_week_leaves_earlier_sessions_and_a_taught_session_
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_special_timetable_across_a_daylight_saving_change_keeps_eight_oclock_on_both_sides() {
     let Some(db) = TestDb::start().await else { return };
-    // The next Europe/Paris change of the clock after today.
-    let dst: NaiveDate = db
-        .owner
-        .query_one(
-            "SELECT d::date FROM generate_series(current_date + 2, current_date + 400, interval '1 day') AS g (d) \
-              WHERE ((d + interval '1 day')::timestamp AT TIME ZONE 'Europe/Paris') - (d::timestamp AT TIME ZONE 'Europe/Paris') <> interval '24 hours' \
-              ORDER BY d LIMIT 1",
-            &[],
-        )
-        .await
-        .unwrap()
-        .get(0);
-    // A term that holds the change with room around it: the one that holds it, extended if it ends too soon.
-    let term: (Uuid, NaiveDate, NaiveDate, Uuid) = {
-        let r = db
-            .owner
-            .query_one("SELECT id, starts_on, ends_on, programme FROM (SELECT t.id, t.starts_on, t.ends_on, $2::uuid AS programme FROM terms t WHERE t.school_id = $1 AND t.starts_on <= $3 AND $3 < t.ends_on) x", &[&ids::NOUR, &cal::NOUR_PROGRAMME, &dst])
-            .await
-            .expect("a Nour term holds the next change of the clock");
-        (r.get(0), r.get(1), r.get(2), r.get(3))
-    };
-    assert!(term.1 <= dst - Duration::days(4), "the change is not in the first days of its term");
-    if term.2 < dst + Duration::days(8) {
-        let new_end = dst + Duration::days(8);
-        db.owner.execute("UPDATE terms SET starts_on = $2 WHERE school_id = $1 AND starts_on = $3", &[&ids::NOUR, &new_end, &term.2]).await.unwrap();
-        db.owner.execute("UPDATE terms SET ends_on = $2 WHERE id = $1", &[&term.0, &new_end]).await.unwrap();
-    }
-    let group = new_id();
-    db.owner
-        .execute(
-            "INSERT INTO groups (id, school_id, programme_id, term_id, label, capacity, created_by) VALUES ($1, $2, $3, $4, 'فوج الاختبار', 10, $5)",
-            &[&group, &ids::NOUR, &cal::NOUR_PROGRAMME, &term.0, &ids::MEMBERSHIP_NOUR_DIRECTOR],
-        )
-        .await
-        .unwrap();
-
     let mut app = db.app().await;
     let req = db.act_as(&mut app, ids::MEMBERSHIP_NOUR_DIRECTOR).await;
     let today_ = today(&req).await.unwrap();
+    let dst = seed::scheduling::timetable::next_dst_change(today_ + Duration::days(2));
     let (s_from, s_to) = (dst - Duration::days(3), dst + Duration::days(4));
+    // Keep the seeded group's first term open for the whole test week, even if the clock
+    // change coincides with the term boundary. Move the second term first to avoid overlap.
+    db.owner.execute("UPDATE terms SET starts_on = $1 WHERE school_id = $2 AND id = $3 AND starts_on < $1",
+        &[&s_to, &ids::NOUR, &cal::NOUR_TERM_2]).await.unwrap();
+    db.owner.execute("UPDATE terms SET ends_on = $1 WHERE school_id = $2 AND id = $3 AND ends_on < $1",
+        &[&s_to, &ids::NOUR, &cal::NOUR_TERM_1]).await.unwrap();
+    let group = gid::NOUR_FIRST;
     let special = draft(&req, today_, Kind::Special, "رمضان", s_from, Some(s_to), None).await;
     for weekday in 1..=5 {
         add_slot(&req, today_, new_slot(special.id, group, weekday, "08:00", "09:00", None, Some(cal::NOUR_ROOM))).await;
@@ -321,16 +293,22 @@ async fn a_special_timetable_across_a_daylight_saving_change_keeps_eight_oclock_
     req.commit().await.unwrap();
     run_windows(&db, ids::NOUR, s_from, s_to).await;
 
-    let rows: Vec<(NaiveDate, NaiveTime, NaiveTime)> = db
+    let rows: Vec<(NaiveDate, NaiveTime, NaiveTime, NaiveTime)> = db
         .owner
-        .query("SELECT session_date, start_time, end_time FROM sessions WHERE school_id = $1 AND group_id = $2 ORDER BY session_date", &[&ids::NOUR, &group])
+        .query(
+            "SELECT session_date, start_time, end_time, \
+             ((session_date + start_time) AT TIME ZONE 'Europe/Paris' AT TIME ZONE 'UTC')::time \
+             FROM sessions WHERE school_id = $1 AND group_id = $2 AND session_date >= $3 AND session_date < $4 ORDER BY session_date",
+            &[&ids::NOUR, &group, &s_from, &s_to],
+        )
         .await
         .unwrap()
         .iter()
-        .map(|r| (r.get(0), r.get(1), r.get(2)))
+        .map(|r| (r.get(0), r.get(1), r.get(2), r.get(3)))
         .collect();
     assert!(rows.iter().any(|r| r.0 < dst) && rows.iter().any(|r| r.0 >= dst), "sessions on both sides of {dst}: {rows:?}");
     assert!(rows.iter().all(|r| r.1 == t("08:00") && r.2 == t("09:00")), "08:00 local on both sides: {rows:?}");
+    assert_ne!(rows.first().unwrap().3, rows.last().unwrap().3, "the same local start crosses a real UTC offset change");
 }
 
 // ---------------------------------------------------------------------------------------------

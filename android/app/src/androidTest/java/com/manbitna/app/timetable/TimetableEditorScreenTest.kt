@@ -1,10 +1,24 @@
 package com.manbitna.app.timetable
 
+import android.content.res.Configuration
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.manbitna.app.R
 import com.manbitna.app.api.AcademicYear
 import com.manbitna.app.api.ApiProblem
 import com.manbitna.app.api.AvailabilityWindow
@@ -37,8 +51,9 @@ import com.manbitna.app.api.TimetableSlot
 import com.manbitna.app.api.TimetableSummary
 import com.manbitna.app.ui.theme.MbAppearance
 import com.manbitna.app.ui.theme.MbTheme
+import java.util.Locale
 import kotlinx.coroutines.runBlocking
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,7 +63,7 @@ import org.junit.runner.RunWith
 class TimetableEditorScreenTest {
 
     @get:Rule
-    val rule = createComposeRule()
+    val rule = createAndroidComposeRule<ComponentActivity>()
 
     @Test
     fun showsDayTabsFromFirstTeachingDaySlotListGapsAndInlineProblem() {
@@ -62,29 +77,41 @@ class TimetableEditorScreenTest {
         val api = StubTimetableApi(detail)
         val vm = TimetableEditorViewModel(api)
         runBlocking { vm.openVersion(id) }
+        val host = rule.activity
+        val config = Configuration(host.resources.configuration).apply { setLocale(Locale.forLanguageTag("ar")) }
+        val arabic = host.createConfigurationContext(config)
 
         rule.setContent {
-            MbTheme(paletteId = "sidr", appearance = MbAppearance.Light, reducedMotion = true) {
-                TimetableEditorScreen(
-                    vm = vm,
-                    timetableId = id,
-                    groups = listOf(GroupRef("g-1", "الأولى أ")),
-                    teachers = listOf(NamedRef("st-1", "أمينة")),
-                    rooms = listOf(NamedRef("rm-1", "غرفة ١")),
-                )
+            CompositionLocalProvider(LocalContext provides arabic, LocalConfiguration provides config) {
+                MbTheme(paletteId = "sidr", appearance = MbAppearance.Light, reducedMotion = true) {
+                    TimetableEditorScreen(
+                        vm = vm,
+                        timetableId = id,
+                        groups = listOf(GroupRef("g-1", "الأولى أ")),
+                        teachers = listOf(NamedRef("st-1", "أمينة")),
+                        rooms = listOf(NamedRef("rm-1", "غرفة ١")),
+                    )
+                }
             }
         }
 
-        rule.onNodeWithText("الأحد").assertIsDisplayed()
-        rule.onNodeWithText("الأولى أ").assertIsDisplayed()
-        rule.onNodeWithText("09:00–10:00").assertIsDisplayed()
+        rule.onNode(hasText("الأحد") and hasClickAction()).assertIsSelected().assertIsDisplayed()
+        rule.onNode(hasText("الأولى أ") and hasClickAction()).assertIsDisplayed()
+        rule.onNodeWithText("09:00–10:00").performScrollTo().assertIsDisplayed()
+        rule.onNode(hasText("الثالثة أ") and hasClickAction()).performScrollTo().assertIsDisplayed()
 
-        runBlocking {
-            vm.openNewSlotSheet()
-            vm.saveSlot("g-1", 7, "08:00", "09:00", "st-1", "rm-1")
-        }
-        rule.waitForIdle()
-        assertTrue(rule.onAllNodesWithText("تعارض في القاعة").fetchSemanticsNodes().isNotEmpty())
+        // Material3 creates the sheet from the Activity's view context, not the page's Arabic override.
+        val none = host.getString(R.string.timetable_none)
+        val dropdown = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.DropdownList)
+        rule.onNodeWithText(arabic.getString(R.string.timetable_slot_add)).performClick()
+        rule.onNode(dropdown and hasContentDescription("${host.getString(R.string.timetable_field_teacher)}: $none"))
+            .performScrollTo().assertIsDisplayed().performClick()
+        rule.onNode(hasText("أمينة") and hasClickAction()).performClick()
+        rule.onNode(dropdown and hasContentDescription("${host.getString(R.string.timetable_field_room)}: $none"))
+            .performScrollTo().assertIsDisplayed().performClick()
+        rule.onNode(hasText("غرفة ١") and hasClickAction()).performClick()
+        rule.onNodeWithText(host.getString(R.string.action_save)).performScrollTo().performClick()
+        rule.onNodeWithText("تعارض في القاعة").performScrollTo().assertIsDisplayed()
     }
 }
 
@@ -99,7 +126,16 @@ private class StubTimetableApi(private val detail: TimetableDetail) : Scheduling
         endTime: String,
         teacherId: String?,
         roomId: String?,
-    ): SavedSlot = throw ProblemException(ApiProblem(409, "slot_clash", "تعارض في القاعة"))
+    ): SavedSlot {
+        assertEquals(detail.summary.id, timetableId)
+        assertEquals("g-1", groupId)
+        assertEquals(7, weekday)
+        assertEquals("08:00", startTime)
+        assertEquals("09:00", endTime)
+        assertEquals("st-1", teacherId)
+        assertEquals("rm-1", roomId)
+        throw ProblemException(ApiProblem(409, "slot_clash", "تعارض في القاعة"))
+    }
 
     override suspend fun listAcademicYears(): List<AcademicYear> = emptyList()
     override suspend fun createAcademicYear(label: String, startsOn: String, endsOn: String): AcademicYear = error("unused")

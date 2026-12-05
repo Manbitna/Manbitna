@@ -22,11 +22,11 @@
   function ledger(entries, balance) {
     const rows = [...entries].reverse().map(entry => `
       <tr>
-        <td><bdi>${entry.id}</bdi></td>
-        <td>${entry.date}</td>
-        <td>${entry.method}</td>
-        <td>${money(entry.amount)}</td>
-        <td>${money(entry.balance)}</td>
+        <td data-label="رقم الوصل"><bdi>${entry.id}</bdi></td>
+        <td data-label="التاريخ">${entry.date}</td>
+        <td data-label="طريقة الدفع">${entry.method}</td>
+        <td data-label="المبلغ المدفوع">${money(entry.amount)}</td>
+        <td data-label="الرصيد بعد الدفع">${money(entry.balance)}</td>
         <td><button type="button" class="fin-link" data-fin-receipt="${entry.id}">عرض الوصل</button></td>
       </tr>`).join('');
 

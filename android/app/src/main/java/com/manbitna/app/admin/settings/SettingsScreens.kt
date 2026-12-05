@@ -36,6 +36,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,7 +48,12 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.manbitna.api.SettingsUpdate
 import com.manbitna.app.R
+import com.manbitna.app.ui.LocalMbDigits
+import com.manbitna.app.ui.components.MbDialog
+import com.manbitna.app.ui.components.MbSelect
+import com.manbitna.app.ui.failureRes
 import com.manbitna.app.ui.theme.MbTokens
+import com.manbitna.app.ui.uiLanguage
 
 /**
  * School settings and branding screen (feature 001 T058; US2, FR-003, FR-004, FR-025).
@@ -65,28 +71,38 @@ fun SchoolSettingsScreen(
     LaunchedEffect(viewModel) { viewModel.load() }
 
     val settings = state.settings
-    var nameAr by remember(settings) { mutableStateOf(settings?.nameAr.orEmpty()) }
-    var nameLatin by remember(settings) { mutableStateOf(settings?.nameLatin.orEmpty()) }
-    var paletteId by remember(settings) { mutableStateOf(settings?.palette?.id.orEmpty()) }
-    var timezone by remember(settings) { mutableStateOf(settings?.timezone.orEmpty()) }
-    var currency by remember(settings) { mutableStateOf(settings?.currency.orEmpty()) }
-    var digitSystem by remember(settings) { mutableStateOf(settings?.digitSystem ?: "latn") }
-    var monthNames by remember(settings) { mutableStateOf(settings?.monthNames ?: "maghreb") }
-    var calendarDisplay by remember(settings) { mutableStateOf(settings?.calendarDisplay ?: "gregorian") }
-    var attendanceMode by remember(settings) { mutableStateOf(settings?.attendanceMode ?: "daily") }
-    var defaultLanguage by remember(settings) { mutableStateOf(settings?.defaultLanguage ?: "ar") }
-    var enabledLanguages by remember(settings) { mutableStateOf(settings?.enabledLanguages?.toSet() ?: setOf("ar")) }
-    var weekendDays by remember(settings) { mutableStateOf(settings?.weekendDays?.toSet() ?: setOf(5, 6)) }
-    var phoneRegion by remember(settings) { mutableStateOf(settings?.phoneRegion ?: "DZ") }
-    var contactPhone by remember(settings) { mutableStateOf(settings?.contactPhone.orEmpty()) }
-    var contactEmail by remember(settings) { mutableStateOf(settings?.contactEmail.orEmpty()) }
-    var contactAddress by remember(settings) { mutableStateOf(settings?.contactAddress.orEmpty()) }
+    // Drafts survive a rotation (015 FR-034); a saved or reloaded school starts them afresh.
+    var nameAr by rememberSaveable(settings) { mutableStateOf(settings?.nameAr.orEmpty()) }
+    var nameLatin by rememberSaveable(settings) { mutableStateOf(settings?.nameLatin.orEmpty()) }
+    var paletteId by rememberSaveable(settings) { mutableStateOf(settings?.palette?.id.orEmpty()) }
+    var timezone by rememberSaveable(settings) { mutableStateOf(settings?.timezone.orEmpty()) }
+    var currency by rememberSaveable(settings) { mutableStateOf(settings?.currency.orEmpty()) }
+    var digitSystem by rememberSaveable(settings) { mutableStateOf(settings?.digitSystem ?: "latn") }
+    var monthNames by rememberSaveable(settings) { mutableStateOf(settings?.monthNames ?: "maghreb") }
+    var calendarDisplay by rememberSaveable(settings) { mutableStateOf(settings?.calendarDisplay ?: "gregorian") }
+    var attendanceMode by rememberSaveable(settings) { mutableStateOf(settings?.attendanceMode ?: "daily") }
+    var defaultLanguage by rememberSaveable(settings) { mutableStateOf(settings?.defaultLanguage ?: "ar") }
+    var enabledLanguages by rememberSaveable(settings) { mutableStateOf(settings?.enabledLanguages?.toSet() ?: setOf("ar")) }
+    var weekendDays by rememberSaveable(settings) { mutableStateOf(settings?.weekendDays?.toSet() ?: setOf(5, 6)) }
+    var phoneRegion by rememberSaveable(settings) { mutableStateOf(settings?.phoneRegion ?: "DZ") }
+    var contactPhone by rememberSaveable(settings) { mutableStateOf(settings?.contactPhone.orEmpty()) }
+    var contactEmail by rememberSaveable(settings) { mutableStateOf(settings?.contactEmail.orEmpty()) }
+    var contactAddress by rememberSaveable(settings) { mutableStateOf(settings?.contactAddress.orEmpty()) }
+    // Which action the outcome on screen belongs to, so it is shown beside that action (015 FR-041).
+    var lastAction by rememberSaveable { mutableStateOf("save") }
+    val language = uiLanguage()
+    val digits = LocalMbDigits.current
+    // The school's own choices, always including the value it has now (it is never taken away).
+    val zoneChoices = remember(settings?.timezone, language, digits) { timeZoneOptions(settings?.timezone.orEmpty(), language, digits) }
+    val currencyChoices = remember(settings?.currency, language) { currencyOptions(settings?.currency.orEmpty(), language) }
+    val regionChoices = remember(settings?.phoneRegion, language) { regionOptions(settings?.phoneRegion.orEmpty(), language) }
 
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
         if (uri != null) {
             val mime = context.contentResolver.getType(uri) ?: "image/png"
             val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             if (bytes != null) {
+                lastAction = "logo"
                 viewModel.uploadLogo(bytes, mime)
             }
         }
@@ -98,31 +114,20 @@ fun SchoolSettingsScreen(
             .padding(MbTokens.Space.s4),
         verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s3),
     ) {
-        if (state.loading && settings == null) {
-            item(key = "loading") { CircularProgressIndicator() }
-            return@LazyColumn
-        }
-
-        state.noticeCode?.let { code ->
-            item(key = "notice") {
-                val res = when (code) {
-                    "logo_saved" -> R.string.logo_saved
-                    "logo_removed" -> R.string.logo_removed
-                    else -> R.string.settings_saved
-                }
-                Text(stringResource(res), color = MaterialTheme.colorScheme.primary)
-            }
-        }
-
-        state.errorTitle?.let { msg ->
-            item(key = "error") {
-                Column {
-                    Text(msg, color = MaterialTheme.colorScheme.error)
-                    state.fieldErrors.values.forEach { err ->
-                        Text(err, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+        if (settings == null) {
+            // Not loaded yet: a spinner. Not loaded at all: why, and a retry, never an empty form.
+            item(key = "loading") {
+                val why = state.errorTitle ?: state.failure?.let { stringResource(failureRes(it)) }
+                if (!state.loading && why != null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s2)) {
+                        Text(why, color = MaterialTheme.colorScheme.error)
+                        OutlinedButton(onClick = { viewModel.load() }) { Text(stringResource(R.string.sync_retry)) }
                     }
+                } else {
+                    CircularProgressIndicator()
                 }
             }
+            return@LazyColumn
         }
 
         // Identity
@@ -135,6 +140,8 @@ fun SchoolSettingsScreen(
                         onValueChange = { nameAr = it },
                         label = { Text(stringResource(R.string.setting_name_ar)) },
                         singleLine = true,
+                        isError = state.fieldErrors["name_ar"] != null,
+                        supportingText = state.fieldErrors["name_ar"]?.let { err -> { Text(err) } },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -143,6 +150,8 @@ fun SchoolSettingsScreen(
                             onValueChange = { nameLatin = it },
                             label = { Text(stringResource(R.string.setting_name_latin)) },
                             singleLine = true,
+                            isError = state.fieldErrors["name_latin"] != null,
+                            supportingText = state.fieldErrors["name_latin"]?.let { err -> { Text(err) } },
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -182,11 +191,16 @@ fun SchoolSettingsScreen(
                             Text(stringResource(R.string.logo_choose))
                         }
                         if (settings?.logoUrl != null) {
-                            TextButton(onClick = viewModel::removeLogo) {
+                            TextButton(onClick = {
+                                lastAction = "logo"
+                                viewModel.removeLogo()
+                            }) {
                                 Text(stringResource(R.string.logo_remove))
                             }
                         }
                     }
+                    // The outcome of a logo change is shown with the logo controls.
+                    if (lastAction == "logo") SettingsOutcome(state, ignoreFields = emptySet())
                 }
             }
         }
@@ -196,29 +210,28 @@ fun SchoolSettingsScreen(
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(MbTokens.Space.s4), verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s2)) {
                     Text(stringResource(R.string.settings_section_calendar), style = MaterialTheme.typography.titleMedium)
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        OutlinedTextField(
-                            value = timezone,
-                            onValueChange = { timezone = it },
-                            label = { Text(stringResource(R.string.setting_timezone)) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        OutlinedTextField(
-                            value = currency,
-                            onValueChange = { currency = it.uppercase() },
-                            label = { Text(stringResource(R.string.setting_currency)) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        OutlinedTextField(
-                            value = phoneRegion,
-                            onValueChange = { phoneRegion = it.uppercase() },
-                            label = { Text(stringResource(R.string.setting_phone_region)) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
+                    // Chosen from lists, not typed: the time zones the school supports, every ISO currency and every ISO region.
+                    MbSelect(
+                        options = zoneChoices,
+                        selectedId = timezone.ifBlank { null },
+                        onSelect = { timezone = it },
+                        label = stringResource(R.string.setting_timezone),
+                        error = state.fieldErrors["timezone"],
+                    )
+                    MbSelect(
+                        options = currencyChoices,
+                        selectedId = currency.ifBlank { null },
+                        onSelect = { currency = it },
+                        label = stringResource(R.string.setting_currency),
+                        error = state.fieldErrors["currency"],
+                    )
+                    MbSelect(
+                        options = regionChoices,
+                        selectedId = phoneRegion.ifBlank { null },
+                        onSelect = { phoneRegion = it },
+                        label = stringResource(R.string.setting_phone_region),
+                        error = state.fieldErrors["phone_region"],
+                    )
 
                     Text(stringResource(R.string.setting_weekend_days), style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(MbTokens.Space.s1)) {
@@ -240,9 +253,10 @@ fun SchoolSettingsScreen(
                             )
                         }
                     }
+                    state.fieldErrors["weekend_days"]?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
 
                     Text(stringResource(R.string.setting_digit_system), style = MaterialTheme.typography.labelLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(MbTokens.Space.s2)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(MbTokens.Space.s2)) {
                         FilterChip(selected = digitSystem == "latn", onClick = { digitSystem = "latn" }, label = { Text(stringResource(R.string.digit_latn)) })
                         FilterChip(selected = digitSystem == "arab", onClick = { digitSystem = "arab" }, label = { Text(stringResource(R.string.digit_arab)) })
                     }
@@ -299,43 +313,98 @@ fun SchoolSettingsScreen(
 
                     Text(stringResource(R.string.settings_section_contacts), style = MaterialTheme.typography.titleMedium)
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        OutlinedTextField(value = contactPhone, onValueChange = { contactPhone = it }, label = { Text(stringResource(R.string.setting_contact_phone)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = contactEmail, onValueChange = { contactEmail = it }, label = { Text(stringResource(R.string.setting_contact_email)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(
+                            value = contactPhone, onValueChange = { contactPhone = it },
+                            label = { Text(stringResource(R.string.setting_contact_phone)) }, singleLine = true,
+                            isError = state.fieldErrors["contact_phone"] != null,
+                            supportingText = state.fieldErrors["contact_phone"]?.let { err -> { Text(err) } },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = contactEmail, onValueChange = { contactEmail = it },
+                            label = { Text(stringResource(R.string.setting_contact_email)) }, singleLine = true,
+                            isError = state.fieldErrors["contact_email"] != null,
+                            supportingText = state.fieldErrors["contact_email"]?.let { err -> { Text(err) } },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
-                    OutlinedTextField(value = contactAddress, onValueChange = { contactAddress = it }, label = { Text(stringResource(R.string.setting_contact_address)) }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(
+                        value = contactAddress, onValueChange = { contactAddress = it },
+                        label = { Text(stringResource(R.string.setting_contact_address)) },
+                        isError = state.fieldErrors["contact_address"] != null,
+                        supportingText = state.fieldErrors["contact_address"]?.let { err -> { Text(err) } },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
         }
 
         item(key = "save") {
-            Button(
-                onClick = {
-                    viewModel.saveSettings(
-                        SettingsUpdate(
-                            nameAr = nameAr.trim(),
-                            nameLatin = nameLatin.trim().ifBlank { null },
-                            paletteId = paletteId.ifBlank { null },
-                            timezone = timezone.trim(),
-                            currency = currency.trim(),
-                            weekendDays = weekendDays.sorted(),
-                            digitSystem = digitSystem,
-                            monthNames = monthNames,
-                            calendarDisplay = calendarDisplay,
-                            attendanceMode = attendanceMode,
-                            phoneRegion = phoneRegion.trim(),
-                            defaultLanguage = defaultLanguage,
-                            enabledLanguages = enabledLanguages.toList(),
-                            contactPhone = contactPhone.trim().ifBlank { null },
-                            contactEmail = contactEmail.trim().ifBlank { null },
-                            contactAddress = contactAddress.trim().ifBlank { null },
-                        ),
-                    )
-                },
-                enabled = !state.loading,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.action_save))
+            Column(verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s2)) {
+                // The outcome of the save sits right above the button that caused it (015 FR-041).
+                // Refusals of a field are shown by that field; the rest is shown here.
+                if (lastAction == "save") SettingsOutcome(state, ignoreFields = SETTINGS_FIELDS_SHOWN_IN_PLACE)
+                Button(
+                    onClick = {
+                        lastAction = "save"
+                        viewModel.saveSettings(
+                            SettingsUpdate(
+                                nameAr = nameAr.trim(),
+                                nameLatin = nameLatin.trim().ifBlank { null },
+                                paletteId = paletteId.ifBlank { null },
+                                timezone = timezone.trim(),
+                                currency = currency.trim(),
+                                weekendDays = weekendDays.sorted(),
+                                digitSystem = digitSystem,
+                                monthNames = monthNames,
+                                calendarDisplay = calendarDisplay,
+                                attendanceMode = attendanceMode,
+                                phoneRegion = phoneRegion.trim(),
+                                defaultLanguage = defaultLanguage,
+                                enabledLanguages = enabledLanguages.toList(),
+                                contactPhone = contactPhone.trim().ifBlank { null },
+                                contactEmail = contactEmail.trim().ifBlank { null },
+                                contactAddress = contactAddress.trim().ifBlank { null },
+                            ),
+                        )
+                    },
+                    enabled = !state.loading,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.action_save))
+                }
             }
+        }
+    }
+}
+
+/** The fields that show their own refusal beside the control, so the outcome above Save does not repeat them. */
+private val SETTINGS_FIELDS_SHOWN_IN_PLACE = setOf(
+    "name_ar", "name_latin", "timezone", "currency", "phone_region", "weekend_days",
+    "contact_phone", "contact_email", "contact_address",
+)
+
+/**
+ * What the last action came to, in the school's language: "saved", the school's refusal, or a
+ * translated line when the school did not answer. Never exception text (015 FR-039, FR-041).
+ */
+@Composable
+private fun SettingsOutcome(state: SettingsUiState, ignoreFields: Set<String>) {
+    val failureText = state.errorTitle ?: state.failure?.let { stringResource(failureRes(it)) }
+    when {
+        failureText != null -> Column {
+            Text(failureText, color = MaterialTheme.colorScheme.error)
+            state.fieldErrors.filterKeys { it !in ignoreFields }.values.forEach { err ->
+                Text(err, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        state.noticeCode != null -> {
+            val res = when (state.noticeCode) {
+                "logo_saved" -> R.string.logo_saved
+                "logo_removed" -> R.string.logo_removed
+                else -> R.string.settings_saved
+            }
+            Text(stringResource(res), color = MaterialTheme.colorScheme.primary)
         }
     }
 }
@@ -347,7 +416,25 @@ fun CampusesScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsState()
-    var newName by remember { mutableStateOf("") }
+    var newName by rememberSaveable { mutableStateOf("") }
+    var archiveId by rememberSaveable { mutableStateOf<String?>(null) }
+    var archiveReason by rememberSaveable(archiveId) { mutableStateOf("") }
+
+    state.campuses.find { it.campusId == archiveId && it.archivedAt == null }?.let { campus ->
+        MbDialog(
+            title = stringResource(R.string.campus_archive_confirm, campus.name),
+            body = stringResource(R.string.campus_archive_effect),
+            confirmLabel = stringResource(R.string.action_archive),
+            cancelLabel = stringResource(R.string.action_cancel),
+            reasonLabel = stringResource(R.string.field_reason_required),
+            reasonRequired = true,
+            destructive = true,
+            reason = archiveReason,
+            onReasonChange = { archiveReason = it },
+            onDismiss = { archiveId = null },
+            onConfirm = { viewModel.archiveCampus(campus.campusId, archiveReason); archiveId = null },
+        )
+    }
 
     LaunchedEffect(viewModel) { viewModel.load() }
 
@@ -377,8 +464,11 @@ fun CampusesScreen(
                 }
             }
         }
-        state.errorTitle?.let { msg ->
-            item(key = "error") { Text(msg, color = MaterialTheme.colorScheme.error) }
+        if (state.errorTitle != null || state.failure != null) {
+            item(key = "error") {
+                val why = state.errorTitle ?: state.failure?.let { stringResource(failureRes(it)) }.orEmpty()
+                Text(why, color = MaterialTheme.colorScheme.error)
+            }
         }
         if (state.campuses.isEmpty() && !state.loading) {
             item(key = "empty") { Text(stringResource(R.string.campuses_empty)) }
@@ -400,7 +490,7 @@ fun CampusesScreen(
                         }
                     }
                     if (campus.archivedAt == null) {
-                        TextButton(onClick = { viewModel.archiveCampus(campus.campusId) }) {
+                        TextButton(onClick = { archiveId = campus.campusId }) {
                             Text(stringResource(R.string.action_archive))
                         }
                     }

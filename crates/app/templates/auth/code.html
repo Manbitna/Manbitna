@@ -5,17 +5,24 @@
 {% import "components/inputs.html" as inputs %}
 {% import "components/actions.html" as actions %}
 {% import "components/brand.html" as brand %}
+{% import "components/feedback.html" as fb %}
 {% block head %}<script src="/js/forms.js" defer></script>{% endblock %}
 {% block content %}
 <div class="page page-reading auth stack" data-page="sign-in-code">
   <div class="auth-mark">{{ brand::mark("manbitna", 48) }}</div>
   <h1 class="t-title">{{ tr.t("sign-in-code-title") }}</h1>
   <p class="t-body">{{ intro }}</p>
+  {% if !resend_notice.is_empty() %}{{ fb::banner("info", resend_notice) }}{% endif %}
   <p class="t-small"><bdi class="ltr">{{ email }}</bdi> · <a class="link" href="{{ change_href }}">{{ tr.t("sign-in-change-email") }}</a></p>
   <form method="post" action="/sign-in/code" class="stack" novalidate>
     <input type="hidden" name="email" value="{{ email }}">
-    {% call inputs::code_input("code", tr.t("sign-in-code-label"), "", error, locked, locked_message, "", tr.t("sign-in-code-resend"), resend_href) %}{% endcall %}
+    {% call inputs::code_input("code", tr.t("sign-in-code-label"), "", error, locked, locked_message) %}{% endcall %}
     {% call actions::button(tr.t("sign-in-code-submit"), "primary", "submit", "", "wide", false, locked) %}{% endcall %}
+  </form>
+  <form method="post" action="/sign-in" class="stack">
+    <input type="hidden" name="email" value="{{ email }}"><input type="hidden" name="resend" value="1">
+    {% if !wait.is_empty() %}<p role="status" class="t-small" id="resend-wait">{{ wait }}</p>{% endif %}
+    <button class="btn code-resend" type="submit" data-variant="secondary"{% if !wait.is_empty() %} data-resend-wait="{{ cooldown }}" aria-describedby="resend-wait"{% endif %}>{{ tr.t("sign-in-code-resend") }}</button>
   </form>
 </div>
 {% endblock %}

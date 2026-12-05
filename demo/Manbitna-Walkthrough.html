@@ -516,6 +516,13 @@
   .fin-kpi > span, .fin-kpi small { font-size: .69rem; }
   .fin-students { grid-template-columns: 1fr; }
   .fin-card { padding: 12px; }
+  .fin-history .fin-table tbody { display: block; }
+  .fin-history .fin-table thead { position: absolute; clip-path: inset(50%); inline-size: 1px; block-size: 1px; overflow: hidden; }
+  .fin-history .fin-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; padding: 8px; border-block-end: 1px solid var(--line); }
+  .fin-history .fin-table td { border: 0; padding: 4px; white-space: normal; }
+  .fin-history td[data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-size: .75rem; }
+  .fin-history td:nth-child(4), .fin-history td:last-child { order: 2; }
+  .fin-history .fin-link { min-block-size: 44px; }
 }
 
 @media (max-width: 360px) {
@@ -1074,11 +1081,11 @@
   function ledger(entries, balance) {
     const rows = [...entries].reverse().map(entry => `
       <tr>
-        <td><bdi>${entry.id}</bdi></td>
-        <td>${entry.date}</td>
-        <td>${entry.method}</td>
-        <td>${money(entry.amount)}</td>
-        <td>${money(entry.balance)}</td>
+        <td data-label="رقم الوصل"><bdi>${entry.id}</bdi></td>
+        <td data-label="التاريخ">${entry.date}</td>
+        <td data-label="طريقة الدفع">${entry.method}</td>
+        <td data-label="المبلغ المدفوع">${money(entry.amount)}</td>
+        <td data-label="الرصيد بعد الدفع">${money(entry.balance)}</td>
         <td><button type="button" class="fin-link" data-fin-receipt="${entry.id}">عرض الوصل</button></td>
       </tr>`).join('');
 

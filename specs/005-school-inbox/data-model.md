@@ -79,7 +79,7 @@ Generated notices require both a valid saved path and the 004 source-specific ru
 | Field | Constraints |
 |---|---|
 | RecipientReceipt.recipient | Required recipient whose active role performed the action. |
-| RecipientReceipt.epoch_and_event | Positive acknowledgement epoch plus opened/acknowledged, unique per recipient and event. Acknowledgement requires the current notice sequence, a required acknowledgement and a prior open in that epoch. |
+| RecipientReceipt.epoch_and_event | Positive acknowledgement epoch plus opened/acknowledged, unique per recipient and event. Acknowledgement requires the current notice sequence and a notice that requests it; it records the opened receipt of that epoch with it when none exists (015 FR-026), in the same transaction, so an acknowledgement never lacks an opening. An opening never records an acknowledgement. |
 | RecipientReceipt.actor_at | Active membership and timestamp of the first matching action, immutable. |
 
 ### Thread · `inbox_threads`

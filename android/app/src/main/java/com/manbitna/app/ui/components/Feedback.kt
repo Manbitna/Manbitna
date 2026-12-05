@@ -44,8 +44,10 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -78,12 +80,13 @@ fun MbBanner(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
     onClose: (() -> Unit)? = null,
-    closeLabel: String = "إغلاق",
+    closeLabel: String = stringResource(R.string.action_close),
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
     val shape = RoundedCornerShape(LocalMbSpacing.current.radiusControl)
+    val stackAction = LocalDensity.current.fontScale >= 1.3f && actionLabel != null && onAction != null
 
     val (accent, iconRes) = when (kind) {
         MbBannerKind.Info -> colors.excused to R.drawable.ic_info
@@ -123,12 +126,15 @@ fun MbBanner(
                 tint = accent,
                 modifier = Modifier.size(MbTokens.Size.iconMd),
             )
-            BasicText(
-                text = text,
-                style = type.small.copy(color = colors.fg),
-                modifier = Modifier.weight(1f),
-            )
-            if (!actionLabel.isNullOrEmpty() && onAction != null) {
+            if (stackAction) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(space.s1)) {
+                    BasicText(text, style = type.small.copy(color = colors.fg))
+                    MbButton(text = actionLabel, onClick = onAction, variant = MbButtonVariant.Quiet)
+                }
+            } else {
+                BasicText(text, style = type.small.copy(color = colors.fg), modifier = Modifier.weight(1f))
+            }
+            if (!stackAction && !actionLabel.isNullOrEmpty() && onAction != null) {
                 MbButton(
                     text = actionLabel,
                     onClick = onAction,
@@ -211,12 +217,12 @@ fun MbDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    cancelLabel: String = "إلغاء",
+    cancelLabel: String = stringResource(R.string.action_cancel),
     destructive: Boolean = false,
     reasonRequired: Boolean = false,
     reason: String = "",
     onReasonChange: ((String) -> Unit)? = null,
-    reasonLabel: String = "السبب (مطلوب)",
+    reasonLabel: String = stringResource(R.string.field_reason_required),
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -247,12 +253,12 @@ internal fun MbDialogContent(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    cancelLabel: String = "إلغاء",
+    cancelLabel: String = stringResource(R.string.action_cancel),
     destructive: Boolean = false,
     reasonRequired: Boolean = false,
     reason: String = "",
     onReasonChange: ((String) -> Unit)? = null,
-    reasonLabel: String = "السبب (مطلوب)",
+    reasonLabel: String = stringResource(R.string.field_reason_required),
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current

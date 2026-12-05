@@ -272,10 +272,12 @@ async fn campuses_are_per_school_unique_among_active_and_audited() {
     // Archive, then the name is free again; an archived or unknown campus cannot be archived twice.
     let mut app = db.app().await;
     let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
-    let archived = archive_campus(&req, east).await.unwrap();
+    let reason = "انتهى العمل في هذا المقر";
+    assert!(matches!(archive_campus(&req, east, " ").await, Err(CampusError::InvalidReason(_))));
+    let archived = archive_campus(&req, east, reason).await.unwrap();
     assert!(archived.archived_at.is_some());
-    assert!(matches!(archive_campus(&req, east).await, Err(CampusError::NotFound)));
-    assert!(matches!(archive_campus(&req, ids::CAMPUS_NOUR).await, Err(CampusError::NotFound)), "another school's campus");
+    assert!(matches!(archive_campus(&req, east, reason).await, Err(CampusError::NotFound)));
+    assert!(matches!(archive_campus(&req, ids::CAMPUS_NOUR, reason).await, Err(CampusError::NotFound)), "another school's campus");
     let east_again = new_id();
     assert!(add_campus(&req, east_again, "الفرع الشرقي").await.is_ok());
     let all = list_campuses(&req.tx).await.unwrap();
@@ -283,6 +285,8 @@ async fn campuses_are_per_school_unique_among_active_and_audited() {
     assert!(all[..2].iter().all(|c| c.archived_at.is_none()) && all[2].archived_at.is_some(), "active first");
     req.commit().await.unwrap();
 
+    let archived_reason: String = db.owner.query_one("SELECT reason FROM audit_events WHERE entity_id=$1 AND action='campus.archived'", &[&east]).await.unwrap().get(0);
+    assert_eq!(archived_reason, reason);
     let events: Vec<(String, Uuid)> = db
         .owner
         .query(
@@ -308,6 +312,6 @@ async fn campuses_are_per_school_unique_among_active_and_audited() {
         drop(req);
         let mut app = db.app().await;
         let req = db.act_as(&mut app, membership).await;
-        assert!(matches!(archive_campus(&req, east_again).await, Err(CampusError::NotFound)), "{membership}: no row is visible to update");
+        assert!(matches!(archive_campus(&req, east_again, reason).await, Err(CampusError::NotFound)), "{membership}: no row is visible to update");
     }
 }

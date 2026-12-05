@@ -39,17 +39,7 @@
   <thead role="rowgroup"><tr role="row"><th scope="col">{{ tr.t("records-notice") }}</th><th scope="col">{{ tr.t("ui-col-status") }}</th><th scope="col">{{ tr.t("records-person") }}</th><th scope="col">{{ tr.t("records-when") }}</th></tr></thead><tbody role="rowgroup">
   {% for row in rows %}
   <tr role="row">
-    <td role="cell">
-      {% if let Some((command, revision)) = row.opening %}
-      <form method="post" action="{{ row.href }}/opened">
-        <input type="hidden" name="command" value="{{ command }}">
-        <input type="hidden" name="revision" value="{{ revision }}">
-        <button class="btn" data-variant="quiet" type="submit"><bdi>{{ row.label }}</bdi></button>
-      </form>
-      {% else %}
-      <a class="cell-link link" href="{{ row.href }}"><bdi>{{ row.label }}</bdi></a>
-      {% endif %}
-    </td>
+    <td role="cell"><a class="cell-link link" href="{{ row.href }}"><bdi>{{ row.label }}</bdi></a></td>
     <td role="cell"><div class="cluster">
       {{ content::status("neutral", row.state_label, "mail") }}
       {% if row.reminded %}{{ content::badge(tr.t("inbox-reminded"), "") }}{% endif %}

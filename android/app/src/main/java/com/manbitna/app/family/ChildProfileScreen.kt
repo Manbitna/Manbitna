@@ -20,6 +20,7 @@ import com.manbitna.api.students.ApiResult
 import com.manbitna.api.students.ChildProfile
 import com.manbitna.api.students.StudentsApi
 import com.manbitna.app.R
+import com.manbitna.app.home.studentRequest
 import com.manbitna.app.students.StudentLabels
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
@@ -27,6 +28,7 @@ import com.manbitna.app.ui.components.MbDetailRow
 import com.manbitna.app.ui.components.MbDetails
 import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbSectionHeader
+import com.manbitna.app.ui.components.MbSkeleton
 import com.manbitna.app.ui.components.MbStatusChip
 import com.manbitna.app.ui.components.MbStatusKind
 import com.manbitna.app.ui.components.MbTopBar
@@ -53,10 +55,9 @@ fun ChildProfileScreen(
     var error by remember(membershipId, studentId) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(membershipId, studentId) {
-        val res = if (studentId != null) {
-            api.getChildProfile(membershipId, studentId)
-        } else {
-            api.getOwnStudentProfile(membershipId)
+        val res = studentRequest {
+            if (studentId != null) api.getChildProfile(membershipId, studentId)
+            else api.getOwnStudentProfile(membershipId)
         }
         when (res) {
             is ApiResult.Ok -> profile = res.value
@@ -74,6 +75,7 @@ fun ChildProfileScreen(
             backLabel = stringResource(R.string.action_back),
         )
         if (error != null) MbBanner(kind = MbBannerKind.Error, text = error!!, modifier = Modifier.padding(space.s4))
+        if (error == null && current == null) MbSkeleton(modifier = Modifier.padding(space.s4))
 
         if (current != null) {
             Column(

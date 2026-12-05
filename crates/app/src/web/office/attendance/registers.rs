@@ -27,6 +27,7 @@ use crate::web::attendance_ui::{
     attendance_words, mark_label, now_utc, private_no_store, school_today,
 };
 use crate::web::students::common::{chrome, home_path};
+use crate::web::teacher::attendance::registers::{CorrectionFeedback, corrected_pupil, register_scope};
 use crate::web::render;
 
 pub fn routes() -> Router<Config> {
@@ -112,11 +113,13 @@ struct OfficeRegisterPage {
     submitted_at: String,
     counts: Vec<MarkCount>,
     is_submitted: bool,
+    session_id: Uuid,
+    queue_scope: String,
+    auth_session: Uuid,
     corr_url: String,
-    lbl_present: String,
-    lbl_absent: String,
-    lbl_late: String,
-    lbl_excused: String,
+    words: crate::ui::AttendanceWords,
+    correction: CorrectionFeedback,
+    corrected_id: String,
     roster: Vec<OfficePupilRow>,
     history: Vec<HistRow>,
 }
@@ -185,6 +188,25 @@ async fn show_register(
     )
     .await
     .map_err(|r| map_register_refusal(r, &auth))?;
+    let tr = crate::page::translator_for_actor(&req.actor);
+    render_register_page(
+        &req, &auth, &view, query.get("notice").map(|k| tr.t(k)), None,
+        corrected_pupil(&query), StatusCode::OK, &headers,
+    ).await
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn render_register_page(
+    req: &db::context::Request<'_>,
+    auth: &Auth,
+    view: &registers::RegisterView,
+    notice: Option<String>,
+    correction: Option<CorrectionFeedback>,
+    corrected_id: String,
+    status: StatusCode,
+    headers: &HeaderMap,
+) -> Result<Response, Problem> {
+    let session_id = view.session.id;
     let hist = registers::history(&req.tx, session_id)
         .await
         .map_err(|e| auth.internal(e))?;
@@ -205,7 +227,7 @@ async fn show_register(
         view.session.start_time.format("%H:%M"),
         view.session.end_time.format("%H:%M")
     ));
-    let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
+    let (tr, layout, shell) = chrome(req, auth, &title).await?;
     let latest: HashMap<_, _> = hist
         .iter()
         .map(|c| (c.student_id, c.reason.as_str()))
@@ -285,7 +307,7 @@ async fn show_register(
         date_label,
         time_label,
         back_href: format!("{root}/registers/outstanding"),
-        notice: query.get("notice").map(|k| tr.t(k)),
+        notice,
         scope_label: scope_lbl,
         status_label: tr.t(match view.status {
             RegisterState::Untouched => "records-not-started",
@@ -298,7 +320,7 @@ async fn show_register(
         } else {
             "info"
         },
-        teacher_name: view.teacher_of_record_name,
+        teacher_name: view.teacher_of_record_name.clone(),
         room_name: view
             .session
             .room_name
@@ -307,6 +329,7 @@ async fn show_register(
         pupil_count: fmt.digits(&view.roster.len().to_string()),
         submitted_by: view
             .submitted_by_name
+            .clone()
             .unwrap_or_else(|| tr.t("records-submitter-unknown")),
         submitted_at: view
             .submitted_at
@@ -314,15 +337,17 @@ async fn show_register(
             .unwrap_or_else(|| tr.t("records-time-unrecorded")),
         counts,
         is_submitted: view.status == RegisterState::Submitted,
+        session_id,
+        queue_scope: register_scope(&req.actor),
+        auth_session: req.actor.session_id,
         corr_url: format!("{root}/sessions/{session_id}/register/corrections"),
-        lbl_present: words.present,
-        lbl_absent: words.absent,
-        lbl_late: words.late,
-        lbl_excused: words.excused,
+        words,
+        correction: correction.unwrap_or_default(),
+        corrected_id,
         roster,
         history,
     };
-    Ok(private_no_store(render(StatusCode::OK, &page, &headers)?))
+    Ok(private_no_store(render(status, &page, headers)?))
 }
 
 async fn show_pupil(

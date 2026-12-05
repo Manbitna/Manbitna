@@ -341,7 +341,7 @@ fn build(req: &Request<'_>, memberships: &[db::context::MembershipChoice], auth:
             button: tr.t("branding-preview-button"),
         chip: tr.t("mark-present"),
             notice: tr.t("branding-preview-notice"),
-            save: tr.t("action-save"),
+            save: tr.t("settings-save-appearance"),
         },
     );
     branding.method = "post";
@@ -411,7 +411,7 @@ fn build(req: &Request<'_>, memberships: &[db::context::MembershipChoice], auth:
         attendance_title: tr.t("settings-section-attendance"),
         attendance_label: tr.t("setting-attendance-mode"),
         attendance_options: choices(&ATTENDANCE_MODES, "attendance"),
-        save_label: tr.t("action-save"),
+        save_label: tr.t("settings-save-details"),
         fmt,
         today,
         now,

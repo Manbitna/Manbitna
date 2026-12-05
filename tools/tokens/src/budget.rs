@@ -65,7 +65,7 @@ pub const PRODUCT_PAGES: [(&str, &str); 6] = [
     ("/students/import/{batchId}", "crates/app/templates/students/import_batch.html"),
     ("/office/timetables/{id} (the editor)", "crates/app/templates/office/timetable_editor.html"),
     ("/teacher/sessions/{id}/register (004)", "crates/app/templates/attendance/teacher/register.html"),
-    ("/attendance/absent (004)", "crates/app/templates/attendance/office/absent.html"),
+    ("/students/{id}/contact (004)", "crates/app/templates/attendance/office/call_sheet.html"),
     ("/inbox/drafts/{id}", "crates/app/templates/inbox/compose.html"),
 ];
 

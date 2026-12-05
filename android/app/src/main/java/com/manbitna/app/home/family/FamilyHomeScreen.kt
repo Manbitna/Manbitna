@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -19,6 +20,7 @@ import com.manbitna.api.students.ApiResult
 import com.manbitna.api.students.ChildSummary
 import com.manbitna.api.students.StudentsApi
 import com.manbitna.app.R
+import com.manbitna.app.home.studentRequest
 import com.manbitna.app.students.StudentLabels
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
@@ -41,24 +43,33 @@ fun FamilyHomeScreen(
     membershipId: String,
     onOpenChild: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
     var children by remember(membershipId) { mutableStateOf<List<ChildSummary>>(emptyList()) }
     var error by remember(membershipId) { mutableStateOf<String?>(null) }
+    var loading by remember(membershipId) { mutableStateOf(true) }
 
     LaunchedEffect(membershipId) {
-        when (val r = api.listChildren(membershipId)) {
+        when (val r = studentRequest { api.listChildren(membershipId) }) {
             is ApiResult.Ok -> children = r.value
             is ApiResult.Err -> error = r.problem.title
         }
+        loading = false
     }
 
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
-        MbTopBar(title = stringResource(R.string.home_title), home = true)
+        MbTopBar(
+            title = stringResource(R.string.android_family_records),
+            onBack = onBack,
+            backLabel = stringResource(R.string.action_back),
+        )
         MbSectionHeader(text = stringResource(R.string.section_child_chooser))
         if (error != null) MbBanner(kind = MbBannerKind.Error, text = error!!, modifier = Modifier.padding(space.s4))
-        if (children.isEmpty()) {
+        if (loading) {
+            CircularProgressIndicator(Modifier.padding(space.s4))
+        } else if (children.isEmpty() && error == null) {
             MbEmptyState(text = stringResource(R.string.empty_child_chooser))
         } else {
             LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {

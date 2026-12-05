@@ -31,6 +31,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -454,7 +455,7 @@ fun MbSelect(
     onSelect: (String) -> Unit,
     label: String,
     modifier: Modifier = Modifier,
-    placeholder: String = "اختر",
+    placeholder: String = stringResource(R.string.action_choose),
     error: String? = null,
     enabled: Boolean = true,
 ) {
@@ -532,14 +533,17 @@ fun MbSelect(
                     MbSearchField(
                         query = search,
                         onQueryChange = { search = it },
-                        label = "بحث في الخيارات",
+                        label = stringResource(R.string.action_search),
                         modifier = Modifier.padding(horizontal = space.s4),
                     )
                 }
                 val filtered = if (search.isBlank()) {
                     options
                 } else {
-                    options.filter { it.label.contains(search.trim(), ignoreCase = true) }
+                    options.filter {
+                        it.label.contains(search.trim(), ignoreCase = true) ||
+                            it.detail?.contains(search.trim(), ignoreCase = true) == true
+                    }
                 }
                 filtered.forEach { option ->
                     MbListRow(
@@ -551,7 +555,7 @@ fun MbSelect(
                             {
                                 Icon(
                                     painter = painterResource(R.drawable.ic_check),
-                                    contentDescription = "محدد",
+                                    contentDescription = stringResource(R.string.android_selected),
                                     tint = colors.mainText,
                                     modifier = Modifier.size(MbTokens.Size.iconMd),
                                 )

@@ -13,7 +13,7 @@ use std::collections::HashMap;
 
 use askama::Template;
 use axum::body::Bytes;
-use axum::extract::Query;
+use axum::extract::{Query, State};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
@@ -75,7 +75,9 @@ struct CodePage {
     locked: bool,
     locked_message: String,
     change_href: String,
-    resend_href: String,
+    resend_notice: String,
+    wait: String,
+    cooldown: u32,
 }
 
 #[derive(Template)]
@@ -104,6 +106,7 @@ async fn sign_in_page(headers: HeaderMap, Query(query): Query<HashMap<String, St
 
 async fn sign_in_submit(
     headers: HeaderMap,
+    State(config): State<Config>,
     Extension(db): Extension<Db>,
     Extension(services): Extension<Services>,
     body: Bytes,
@@ -116,6 +119,11 @@ async fn sign_in_submit(
     };
     // The per-IP limit depends on the client, not on the address: it reveals nothing about accounts.
     if !services.code_limiter.allow(&format!("code:{}", client_key(&headers))).await {
+        if form.get("resend") == Some("1") {
+            let mut response = code_form(&headers, &email, String::new(), false, StatusCode::TOO_MANY_REQUESTS, CODE_RESEND_AFTER_SECONDS)?;
+            response.headers_mut().insert(axum::http::header::RETRY_AFTER, CODE_RESEND_AFTER_SECONDS.into());
+            return Ok(response);
+        }
         let mut p = problem(ProblemCode::RateLimited, &headers);
         p.retry_after = Some(CODE_RESEND_AFTER_SECONDS);
         return Err(p);
@@ -143,7 +151,10 @@ async fn sign_in_submit(
                 .await;
         }
     }
-    Ok(see_other(&format!("/sign-in/code?email={}", url_encode(&email))))
+    let resent = if form.get("resend") == Some("1") {
+        format!("&resent={}", (config.now_ms)() / 1000)
+    } else { String::new() };
+    Ok(see_other(&format!("/sign-in/code?email={}{resent}", url_encode(&email))))
 }
 
 fn code_form(
@@ -152,25 +163,37 @@ fn code_form(
     error: String,
     locked: bool,
     status: StatusCode,
+    cooldown: u32,
 ) -> Result<Response, Problem> {
     let tr = translator_for(headers);
     let page = CodePage {
         layout: layout_public(tr, tr.t("sign-in-code-title")),
         tr,
         email: email.to_string(),
-        intro: tr.t_args("sign-in-code-intro", &Args::new().num("count", CODE_VALIDITY_MINUTES)),
+        intro: if status == StatusCode::TOO_MANY_REQUESTS {
+            tr.t("problem-rate-limited")
+        } else {
+            tr.t_args("sign-in-code-intro", &Args::new().num("count", CODE_VALIDITY_MINUTES))
+        },
         error,
         locked,
         locked_message: if locked { tr.t("problem-code-locked") } else { String::new() },
         change_href: format!("/sign-in?email={}", url_encode(email)),
-        resend_href: format!("/sign-in?email={}", url_encode(email)),
+        resend_notice: if cooldown > 0 && status.is_success() { tr.t("sign-in-code-requested") } else { String::new() },
+        wait: if cooldown > 0 {
+            tr.t_args("sign-in-code-resend-wait", &Args::new().num("count", i64::from(cooldown)))
+        } else { String::new() },
+        cooldown,
     };
     Ok(no_store(render(status, &page, headers)?))
 }
 
-async fn code_page(headers: HeaderMap, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+async fn code_page(headers: HeaderMap, State(config): State<Config>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+    let cooldown = query.get("resent").and_then(|v| v.parse::<u64>().ok())
+        .and_then(|sent| ((config.now_ms)() / 1000).checked_sub(sent)).map_or(0, |age|
+            u64::from(CODE_RESEND_AFTER_SECONDS).saturating_sub(age) as u32);
     match query.get("email").and_then(|e| normalise_email(e)) {
-        Some(email) => code_form(&headers, &email, String::new(), false, StatusCode::OK),
+        Some(email) => code_form(&headers, &email, String::new(), false, StatusCode::OK, cooldown),
         None => Ok(see_other("/sign-in")),
     }
 }
@@ -207,6 +230,7 @@ async fn code_submit(
             tr.t("validation-code-format"),
             false,
             StatusCode::UNPROCESSABLE_ENTITY,
+            0,
         );
     };
 
@@ -248,7 +272,7 @@ async fn code_submit(
         }
         _ => (tr.t("problem-code-invalid"), false, StatusCode::BAD_REQUEST),
     };
-    code_form(&headers, &email, if locked { String::new() } else { message }, locked, http)
+    code_form(&headers, &email, if locked { String::new() } else { message }, locked, http, 0)
 }
 
 async fn sign_out_page(

@@ -148,7 +148,7 @@ paths:
   /m/{membershipId}/inbox/notices/{noticeId}:
     get:
       operationId: getInboxNotice
-      description: "Read only. Recheck live relationship and addressed context; archived history remains scoped. No recipient lists or contact details."
+      description: "Read only; an API read records no receipt, so a client that shows the notice calls openInboxNotice when it does. Recheck live relationship and addressed context; archived history remains scoped. No recipient lists or contact details."
       parameters:
         - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
         - {"name":"noticeId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
@@ -174,7 +174,7 @@ paths:
   /m/{membershipId}/inbox/notices/{noticeId}/opened:
     post:
       operationId: openInboxNotice
-      description: "Invoked after deliberate opening; retries are idempotent and do not acknowledge. A stale sequence requires reload."
+      description: "Invoked when the client displays the current revision to its recipient (not for a list row, preview or prefetch); retries are idempotent and do not acknowledge. A stale sequence requires reload. The web notice page records the same receipt itself when a person navigates to it."
       parameters:
         - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
         - {"name":"noticeId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
@@ -191,7 +191,7 @@ paths:
   /m/{membershipId}/inbox/notices/{noticeId}/acknowledgements:
     post:
       operationId: acknowledgeInboxNotice
-      description: "Explicit acknowledgement after opening the current epoch. Stale revision cannot complete acknowledgement."
+      description: "Explicit acknowledgement of the current revision, opened or not: when no opening is recorded for it, the opening is recorded with it in the same transaction (one receipt per kind, revision and recipient). Stale revision cannot complete acknowledgement; an archived notice or one that does not request acknowledgement is acknowledgement_unavailable."
       parameters:
         - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
         - {"name":"noticeId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
@@ -644,8 +644,8 @@ components:
       properties:
         item: {"$ref":"#/components/schemas/NoticeItem"}
         body: {"type":"string"}
-        canAcknowledge: {"type":"boolean"}
-        canOpen: {"type":"boolean"}
+        canAcknowledge: {"type":"boolean","description":"True for a recipient of the current, unarchived revision that requests acknowledgement and is not yet acknowledged, whether or not it was opened."}
+        canOpen: {"type":"boolean","description":"True when displaying this version to the current recipient should record an opening. It does not grant acknowledgement."}
         canViewStatus: {"type":"boolean"}
         canCorrect: {"type":"boolean"}
         canArchive: {"type":"boolean"}

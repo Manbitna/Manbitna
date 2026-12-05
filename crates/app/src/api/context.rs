@@ -55,6 +55,7 @@ pub fn context_json(actor: &Actor, origin: &str) -> Value {
             "name_ar": s.name_ar,
             "name_latin": s.name_latin,
             "logo_url": logo_url(s.logo_object_key.as_deref()),
+            "contact_phone": s.contact_phone,
             "palette": palette_json(&s.palette_id),
             "typeface": s.typeface,
         },
@@ -108,6 +109,7 @@ async fn home(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Prob
 /// openapi `Me`: the account and its usable memberships across schools.
 pub fn me_json(account: &Account, memberships: &[MembershipChoice]) -> Value {
     json!({
+        "account_id": account.account_id,
         "email": account.email,
         "preferred_language": account.preferred_language,
         "appearance": account.appearance,

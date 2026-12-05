@@ -6,6 +6,9 @@ import com.manbitna.api.ManbitnaApi
 import com.manbitna.api.Person
 import com.manbitna.api.PersonCreate
 import com.manbitna.api.ProblemException
+import com.manbitna.app.ui.FailureKind
+import com.manbitna.app.ui.classifyFailure
+import com.manbitna.app.ui.failureTitle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,7 +22,10 @@ data class PeopleUiState(
     val recentInvitations: List<Invitation> = emptyList(),
     val loading: Boolean = false,
     val noticeCode: String? = null,
+    /** The school's own localized sentence for a refusal the person can fix; never exception text. */
     val errorTitle: String? = null,
+    /** Why a request failed when the school sent no sentence of its own (015 FR-039). */
+    val failure: FailureKind? = null,
     val fieldErrors: Map<String, String> = emptyMap(),
 )
 
@@ -35,7 +41,7 @@ class PeopleViewModel(
     val state: StateFlow<PeopleUiState> = _state.asStateFlow()
 
     fun load(q: String = _state.value.query) {
-        _state.update { it.copy(query = q, loading = true, errorTitle = null, fieldErrors = emptyMap()) }
+        _state.update { it.copy(query = q, loading = true, errorTitle = null, failure = null, fieldErrors = emptyMap()) }
         scope.launch {
             runCatching { api.people(membershipId, q = q.takeIf { it.isNotBlank() }) }
                 .onSuccess { page -> _state.update { it.copy(loading = false, people = page.items) } }
@@ -45,7 +51,7 @@ class PeopleViewModel(
 
     fun createPerson(nameAr: String, nameLatin: String, email: String) {
         scope.launch {
-            _state.update { it.copy(loading = true, errorTitle = null, noticeCode = null, fieldErrors = emptyMap()) }
+            _state.update { it.copy(loading = true, errorTitle = null, failure = null, noticeCode = null, fieldErrors = emptyMap()) }
             runCatching {
                 api.createPerson(
                     membershipId,
@@ -66,7 +72,7 @@ class PeopleViewModel(
 
     fun updateEmail(personId: String, email: String) {
         scope.launch {
-            _state.update { it.copy(loading = true, errorTitle = null, noticeCode = null, fieldErrors = emptyMap()) }
+            _state.update { it.copy(loading = true, errorTitle = null, failure = null, noticeCode = null, fieldErrors = emptyMap()) }
             runCatching { api.updatePersonEmail(membershipId, personId, email.trim().takeIf { it.isNotEmpty() }) }
                 .onSuccess {
                     _state.update { it.copy(noticeCode = "saved") }
@@ -78,7 +84,7 @@ class PeopleViewModel(
 
     fun invite(personId: String, role: String, grants: List<String>, startsOn: String?, endsOn: String?) {
         scope.launch {
-            _state.update { it.copy(loading = true, errorTitle = null, noticeCode = null, fieldErrors = emptyMap()) }
+            _state.update { it.copy(loading = true, errorTitle = null, failure = null, noticeCode = null, fieldErrors = emptyMap()) }
             runCatching {
                 api.createInvitation(
                     membershipId,
@@ -107,7 +113,7 @@ class PeopleViewModel(
 
     fun revokeInvitation(invitationId: String, reason: String) {
         scope.launch {
-            _state.update { it.copy(loading = true, errorTitle = null, noticeCode = null) }
+            _state.update { it.copy(loading = true, errorTitle = null, failure = null, noticeCode = null) }
             runCatching { api.revokeInvitation(membershipId, invitationId, reason.trim()) }
                 .onSuccess { updated ->
                     _state.update {
@@ -127,7 +133,7 @@ class PeopleViewModel(
 
     fun resendInvitation(invitationId: String) {
         scope.launch {
-            _state.update { it.copy(loading = true, errorTitle = null, noticeCode = null) }
+            _state.update { it.copy(loading = true, errorTitle = null, failure = null, noticeCode = null) }
             runCatching { api.resendInvitation(membershipId, invitationId) }
                 .onSuccess { replacement ->
                     _state.update {
@@ -146,10 +152,12 @@ class PeopleViewModel(
 
     private fun handleError(err: Throwable) {
         val problem = (err as? ProblemException)?.problem
+        val sentence = failureTitle(err)
         _state.update {
             it.copy(
                 loading = false,
-                errorTitle = problem?.title ?: err.message,
+                errorTitle = sentence,
+                failure = if (sentence == null) classifyFailure(err) else null,
                 fieldErrors = problem?.errors ?: emptyMap(),
             )
         }

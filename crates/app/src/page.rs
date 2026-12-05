@@ -14,7 +14,7 @@ use i18n::{Args, Gender, Lang, Translator};
 use crate::http::request_nonce;
 use crate::layout::Layout;
 use crate::nav::{self, NavView};
-use crate::ui::{Membership, Switcher};
+use crate::ui::{FormFailure, Membership, Switcher};
 
 /// The language and digits of a signed-in person: their own language preference, else the
 /// school's default language, else Arabic; the school's digit system (research R10).
@@ -134,6 +134,8 @@ pub struct Shell {
     pub search_q: String,
     pub switch_label: String,
     pub switcher: Switcher,
+    /// The notice of a failed enhanced write, for static/js/ui.js (015 FR-002).
+    pub form_failure: FormFailure,
     /// The small Manbitna endorsement of the footer (FR-004).
     pub endorsement: String,
     pub admin_label: String,
@@ -207,6 +209,12 @@ impl Shell {
             search_title: tr.t("search-title"),
             search_q: String::new(),
             switch_label: tr.t("nav-switch-context"),
+            form_failure: FormFailure {
+                rejected: tr.t("form-failed-rejected"),
+                unconfirmed: tr.t("form-failed-unconfirmed"),
+                check: tr.t("form-failed-check"),
+                retry: tr.t("form-failed-retry"),
+            },
             switcher: Switcher {
                 id: "switcher".to_string(),
                 title: tr.t("choose-title"),

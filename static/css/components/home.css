@@ -102,6 +102,10 @@
 }
 
 .home-more {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--mb-target);
+  min-inline-size: var(--mb-target);
   margin-inline-start: auto;
   font-size: var(--mb-small-size);
   font-weight: 600;
@@ -394,22 +398,31 @@
 .kids {
   display: flex;
   flex-basis: 100%;
+  flex-wrap: wrap;
   gap: var(--mb-space-2);
-  overflow: auto hidden;
-  scrollbar-width: none;
 }
 
+/* A child's whole name always shows: the pills hug their names on one row, and when a name is longer
+   than the row (large text) its pill takes the row and the name wraps inside (015 FR-023). */
 .kid {
   display: flex;
-  flex: none;
+  flex: 0 1 auto;
   align-items: center;
   gap: var(--mb-space-2);
+  min-inline-size: 0;
   min-block-size: var(--mb-target);
-  padding: var(--mb-space-1) var(--mb-space-4) var(--mb-space-1) var(--mb-space-1);
+  padding-block: var(--mb-space-1);
+  padding-inline: var(--mb-space-1) var(--mb-space-4);
   border: var(--mb-hair) solid color-mix(in srgb, var(--mb-on-main) 24%, transparent);
-  border-radius: var(--mb-radius-pill);
+  border-radius: calc(var(--mb-target) / 2);
   color: var(--mb-on-main);
   text-decoration: none;
+}
+
+.kid b,
+.kid small {
+  min-inline-size: 0;
+  overflow-wrap: break-word;
 }
 
 .kid[aria-current] {

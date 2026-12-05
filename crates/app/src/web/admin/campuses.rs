@@ -20,7 +20,7 @@ use db::context::{Actor, Request};
 use db::settings::{CampusError, add_campus, archive_campus, list_campuses};
 use domain::Action;
 use domain::settings::campus_name;
-use i18n::Translator;
+use i18n::{Args, Translator};
 use uuid::Uuid;
 
 use crate::Config;
@@ -45,6 +45,8 @@ pub struct CampusView {
     pub name: String,
     pub archived: bool,
     pub archive_action: String,
+    pub dialog_id: String,
+    pub confirm_title: String,
 }
 
 #[derive(Template)]
@@ -78,6 +80,7 @@ struct View {
     notice: Option<&'static str>,
     name_value: String,
     name_error: String,
+    archive_error: Option<&'static str>,
 }
 
 fn base(actor: &Actor) -> String {
@@ -105,7 +108,7 @@ async fn respond(req: &Request<'_>, auth: &Auth, view: View, status: StatusCode)
         tabs_label: tr.t("admin-title"),
         tabs: admin_tabs(actor, tr, "campuses"),
         notice: view.notice.map(|k| tr.t(k)),
-        problem: (!view.name_error.is_empty()).then(|| tr.t("problem-validation-failed")),
+        problem: view.archive_error.map(|key| tr.t(key)).or_else(|| (!view.name_error.is_empty()).then(|| tr.t("problem-validation-failed"))),
         close_label: tr.t("action-close"),
         empty_text: tr.t("campuses-empty"),
         campuses: campuses
@@ -114,6 +117,8 @@ async fn respond(req: &Request<'_>, auth: &Auth, view: View, status: StatusCode)
                 name: c.name.clone(),
                 archived: c.archived_at.is_some(),
                 archive_action: format!("{b}/{}/archive", c.id),
+                dialog_id: format!("archive-{}", c.id),
+                confirm_title: tr.t_args("campus-archive-confirm", &Args::new().str("name", c.name.clone())),
             })
             .collect(),
         archived_label: tr.t("campus-archived-badge"),
@@ -170,6 +175,7 @@ async fn add(
             respond(&req, &auth, refuse("campus-name-taken"), StatusCode::UNPROCESSABLE_ENTITY).await
         }
         Err(CampusError::NotFound) => Err(auth.problem(ProblemCode::NotFound)),
+        Err(CampusError::InvalidReason(key)) => Err(auth.internal(key)),
         Err(CampusError::Db(e)) => Err(auth.internal(e)),
     }
 }
@@ -178,6 +184,7 @@ async fn archive(
     auth: Auth,
     Path(params): Path<HashMap<String, String>>,
     Extension(db): Extension<Db>,
+    body: Bytes,
 ) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
@@ -186,13 +193,14 @@ async fn archive(
         .get("campus_id")
         .and_then(|p| Uuid::parse_str(p).ok())
         .ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
-    match archive_campus(&req, id).await {
+    match archive_campus(&req, id, &Form::parse(&body).text("reason")).await {
         Ok(_) => {
             let actor = req.actor.clone();
             req.commit().await.map_err(|e| auth.internal(e))?;
             Ok(see_other(&format!("{}?notice=campus-archived", base(&actor))))
         }
         Err(CampusError::NotFound | CampusError::NameTaken) => Err(auth.problem(ProblemCode::NotFound)),
+        Err(CampusError::InvalidReason(key)) => respond(&req, &auth, View { archive_error: Some(key), ..View::default() }, StatusCode::UNPROCESSABLE_ENTITY).await,
         Err(CampusError::Db(e)) => Err(auth.internal(e)),
     }
 }

@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -15,6 +16,7 @@ import com.manbitna.api.students.GuardianLinkView
 import com.manbitna.api.students.Relationship
 import com.manbitna.api.students.StudentDetail
 import com.manbitna.app.R
+import com.manbitna.app.home.studentRequest
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbBottomSheet
@@ -28,6 +30,7 @@ import com.manbitna.app.ui.components.MbSelect
 import com.manbitna.app.ui.components.MbTextArea
 import com.manbitna.app.ui.components.MbTextField
 import com.manbitna.app.ui.theme.LocalMbSpacing
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 /** Effective-dated guardian link change sheet (002 T103; FR-007, US4-2). */
@@ -40,6 +43,7 @@ fun ChangeLinkSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val scope = rememberCoroutineScope()
     val space = LocalMbSpacing.current
     val state = viewModel.uiState
     var effectiveOn by remember(link) { mutableStateOf(LocalDate.now().toString()) }
@@ -89,17 +93,21 @@ fun ChangeLinkSheet(
                 loading = state.busy,
                 enabled = reason.trim().length >= 3,
                 onClick = {
-                    viewModel.changeLink(
-                        studentId = studentId,
-                        guardianId = link.guardianId,
-                        effectiveOn = effectiveOn,
-                        reason = reason,
-                        relationship = relationship,
-                        receivesAttendance = receivesAttendance,
-                        canSeeCharges = canSeeCharges,
-                        isPayer = isPayer,
-                    )
-                    viewModel.uiState.updatedStudent?.let(onUpdated)
+                    scope.launch {
+                        studentRequest {
+                            viewModel.changeLink(
+                                studentId = studentId,
+                                guardianId = link.guardianId,
+                                effectiveOn = effectiveOn,
+                                reason = reason,
+                                relationship = relationship,
+                                receivesAttendance = receivesAttendance,
+                                canSeeCharges = canSeeCharges,
+                                isPayer = isPayer,
+                            )
+                        }
+                        viewModel.uiState.updatedStudent?.let(onUpdated)
+                    }
                 },
             )
         }
@@ -116,6 +124,7 @@ fun EndLinkSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val scope = rememberCoroutineScope()
     val space = LocalMbSpacing.current
     val state = viewModel.uiState
     var endsOn by remember(link) { mutableStateOf(LocalDate.now().toString()) }
@@ -162,8 +171,10 @@ fun EndLinkSheet(
                 loading = state.busy,
                 enabled = reason.trim().length >= 3 && (!state.needsLastGuardianConfirmation || confirmLast),
                 onClick = {
-                    viewModel.endLink(studentId, link.guardianId, endsOn, reason, confirmLast)
-                    viewModel.uiState.updatedStudent?.let(onUpdated)
+                    scope.launch {
+                        studentRequest { viewModel.endLink(studentId, link.guardianId, endsOn, reason, confirmLast) }
+                        viewModel.uiState.updatedStudent?.let(onUpdated)
+                    }
                 },
             )
         }

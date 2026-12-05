@@ -1,6 +1,6 @@
 {
   "type": "about:blank",
-  "title": "Open the current notice before acknowledging it.",
+  "title": "This notice cannot be acknowledged now.",
   "status": 409,
   "code": "acknowledgement_unavailable"
 }

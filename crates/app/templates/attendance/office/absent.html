@@ -1,9 +1,9 @@
 {% extends "layouts/app.html" %}
-{# Office absent pupils follow-up list (feature 004 US6 T138; loads contact.js ONLY here). #}
+{# Office absent pupils follow-up list (feature 004 US6 T138). Call is a normal link to the pupil's call sheet
+   page (015 FR-027); the call-tracking script belongs to that page, not to this list. #}
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
 {% import "components/content.html" as content %}
-{% block page_head %}<script nonce="{{ layout.nonce }}" src="/js/contact.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), date_label, true) }}
 {{ nav::tabs(tr.t("daily-ops-nav-label"), tabs) }}
@@ -24,12 +24,12 @@
   <thead><tr><th scope="col">{{ tr.t("ui-col-name") }}</th><th scope="col">{{ tr.t("ui-col-status") }}</th><th scope="col">{{ tr.t("ui-col-group") }}</th><th scope="col">{{ tr.t("ui-col-actions") }}</th></tr></thead>
   <tbody>
   {% for item in items %}
-  <tr data-testid="absent-pupil-row">
+  <tr id="pupil-{{ item.student_id }}" data-testid="absent-pupil-row">
     <td><strong>{{ item.student_name }}</strong></td>
     <td>{{ content::status(item.mark, item.mark_label) }}<p class="t-small">{{ item.followup_label }}</p></td>
     <td data-label="{{ tr.t("ui-col-group") }}">{{ item.group_label }}</td>
     <td><div class="td-actions">
-      <a class="btn" data-variant="primary" data-size="small" href="{{ item.call_href }}" hx-get="{{ item.call_href }}" hx-target="#call-sheet-host" hx-swap="innerHTML" data-testid="btn-open-call-sheet">{{ tr.t("contact-call-action") }}</a>
+      <a class="btn" data-variant="primary" data-size="small" href="{{ item.call_href }}" data-testid="btn-open-call-sheet">{{ tr.t("contact-call-action") }}<span class="visually-hidden"> · <bdi>{{ item.student_name }}</bdi></span></a>
       <a class="link" href="{{ item.pupil_href }}">{{ tr.t("pupil-attendance-title") }}</a>
     </div></td>
   </tr>
@@ -38,6 +38,4 @@
 </table>
 </div>
 {% endif %}
-
-<section id="call-sheet-host" class="stack" data-testid="call-sheet-host"></section>
 {% endblock %}

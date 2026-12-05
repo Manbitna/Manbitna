@@ -233,6 +233,12 @@
     transform: none;
   }
 
+  /* The skip link moves focus to the page's main landmark (tabindex="-1"); the ring belongs to the
+     controls inside it, not to the whole page (015 FR-010). */
+  main:focus-visible {
+    outline: none;
+  }
+
   /* Reduced motion: every duration becomes 0 and nothing slides (spec, Motion). */
   @media (prefers-reduced-motion: reduce) {
     :root {

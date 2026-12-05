@@ -1,9 +1,15 @@
 package com.manbitna.app.schedule
 
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasNoClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.manbitna.app.api.FakeSchedulingApi
 import com.manbitna.app.api.GroupRef
 import com.manbitna.app.api.NamedRef
@@ -51,9 +57,18 @@ class TeacherHomeScreenRobolectricTest {
             }
         }
 
-        // Next session card + week list with changed chip and usual room text.
-        assertTrue(rule.onAllNodesWithText("الأولى أ").fetchSemanticsNodes().size >= 2)
-        rule.onNodeWithText("غرفة ٣").assertIsDisplayed()
-        rule.onNodeWithText("معدّلة").assertIsDisplayed()
+        val nextRoom = rule.onNode(hasText("غرفة ٣") and hasNoClickAction())
+        val weekLesson = rule.onNode(hasText("الأولى أ") and hasClickAction())
+        rule.onNode(hasText("الأولى أ") and hasNoClickAction()).assertIsDisplayed()
+        nextRoom.assertIsDisplayed()
+        assertTrue(
+            "The upcoming room appears above the weekly lesson",
+            nextRoom.getUnclippedBoundsInRoot().bottom < weekLesson.getUnclippedBoundsInRoot().top,
+        )
+
+        weekLesson.performScrollTo().assertIsDisplayed()
+            .assert(hasText("غرفة ٣") and hasText("معدّلة"))
+            .performClick()
+        rule.onNodeWithText("غرفة ٣ بدل غرفة ١").performScrollTo().assertIsDisplayed()
     }
 }

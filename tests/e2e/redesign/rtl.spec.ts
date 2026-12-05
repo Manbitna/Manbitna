@@ -94,11 +94,14 @@ test.describe('012: Waha screens are right to left and mirror to French', () => 
     }
   });
 
-  test('an unknown address is the not-found page in Arabic', async ({ page }) => {
+  test('a signed-in director recovers from an unknown address without requesting a new code', async ({ page, browser, baseURL }) => {
+    await page.context().addCookies(await sessionCookies(browser, baseURL!, DIRECTOR));
     const res = await page.goto('/s/sidr/director/no-such-page');
     expect(res?.status()).toBe(404);
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('الصفحة غير موجودة');
+    await page.getByRole('link', { name: 'العودة إلى الرئيسية' }).click();
+    await expect(page).toHaveURL(/\/s\/sidr\/director\/$/);
   });
 
   test('French mirrors the layout to left to right', async ({ browser, baseURL }, info) => {

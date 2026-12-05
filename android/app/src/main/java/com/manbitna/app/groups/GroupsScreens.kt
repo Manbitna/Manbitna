@@ -15,10 +15,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.manbitna.app.R
+import com.manbitna.app.api.NamedRef
+import com.manbitna.app.home.rememberScreenDraft
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbButton
@@ -29,6 +32,7 @@ import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbFieldKind
 import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.components.MbOption
+import com.manbitna.app.ui.components.MbSearchField
 import com.manbitna.app.ui.components.MbSectionHeader
 import com.manbitna.app.ui.components.MbSelect
 import com.manbitna.app.ui.components.MbStatusChip
@@ -98,20 +102,37 @@ fun GroupDetailScreen(
     teacherMode: Boolean = false,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    onOpenStudent: ((String) -> Unit)? = null,
+    searchStudents: (suspend (String) -> List<NamedRef>?)? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
     val scope = rememberCoroutineScope()
-    var onDate by remember { mutableStateOf("") }
-    var studentId by remember { mutableStateOf("") }
-    var startsOn by remember { mutableStateOf("") }
-    var overrideReason by remember { mutableStateOf("") }
-    var transferTargetId by remember { mutableStateOf("") }
-    var transferDate by remember { mutableStateOf("") }
-    var transferReason by remember { mutableStateOf("") }
+    var onDate by rememberSaveable { mutableStateOf("") }
+    var query by rememberScreenDraft("group-student-search") { mutableStateOf("") }
+    var studentChoices by remember { mutableStateOf<List<NamedRef>?>(emptyList()) }
+    var searching by remember { mutableStateOf(false) }
+    var selectedStudentId by rememberSaveable { mutableStateOf<String?>(null) }
+    var startsOn by rememberSaveable { mutableStateOf("") }
+    var overrideReason by rememberScreenDraft("group-override") { mutableStateOf("") }
+    var transferStudentId by rememberSaveable { mutableStateOf<String?>(null) }
+    var transferTargetId by rememberSaveable { mutableStateOf("") }
+    var transferDate by rememberSaveable { mutableStateOf("") }
+    var transferReason by rememberScreenDraft("group-transfer") { mutableStateOf("") }
 
     LaunchedEffect(vm, groupId, teacherMode) {
-        vm.loadGroup(groupId, office = !teacherMode)
+        val loaded = vm.loadGroup(groupId, onDate = onDate.ifBlank { null }, office = !teacherMode)
+        if (loaded && !teacherMode) vm.loadGroups()
+    }
+    LaunchedEffect(query, searchStudents != null) {
+        if (searchStudents != null && query.isNotBlank()) {
+            searching = true
+            studentChoices = searchStudents(query.trim())
+            searching = false
+        } else {
+            studentChoices = emptyList()
+            searching = false
+        }
     }
 
     val group = vm.currentGroup
@@ -174,7 +195,7 @@ fun GroupDetailScreen(
                 )
             }
             vm.roster?.entries.orEmpty().forEach { entry ->
-                MbListRow(primary = entry.name)
+                MbListRow(primary = entry.name, onClick = onOpenStudent?.let { open -> { open(entry.studentId) } })
             }
 
             if (!teacherMode) {
@@ -189,36 +210,59 @@ fun GroupDetailScreen(
                     MbListRow(primary = a.staffName, secondary = range)
                 }
 
-                // Add student (with capacity warning → override reason).
-                MbSectionHeader(text = stringResource(R.string.groups_add_student_title))
-                Column(
-                    modifier = Modifier.padding(horizontal = space.s4),
-                    verticalArrangement = Arrangement.spacedBy(space.s2),
-                ) {
-                    vm.capacityWarning?.let { w ->
-                        MbBanner(kind = MbBannerKind.Warning, text = w.title)
-                        MbTextField(
-                            value = overrideReason,
-                            onValueChange = { overrideReason = it },
-                            label = stringResource(R.string.groups_override_reason),
-                            required = true,
+                vm.capacityWarning?.let { w ->
+                    MbBanner(kind = MbBannerKind.Warning, text = w.title)
+                    MbTextField(
+                        value = overrideReason,
+                        onValueChange = { overrideReason = it },
+                        label = stringResource(R.string.groups_override_reason),
+                        required = true,
+                    )
+                }
+                if (searchStudents != null) {
+                    MbSectionHeader(text = stringResource(R.string.groups_add_student_title))
+                    Column(
+                        modifier = Modifier.padding(horizontal = space.s4),
+                        verticalArrangement = Arrangement.spacedBy(space.s2),
+                    ) {
+                        MbSearchField(
+                            query = query,
+                            onQueryChange = { query = it; selectedStudentId = null },
+                            label = stringResource(R.string.students_directory_search_label),
+                            clearLabel = stringResource(R.string.action_close),
+                            loading = searching,
+                        )
+                        val matches = studentChoices
+                        if (matches == null) {
+                            MbBanner(kind = MbBannerKind.Error, text = stringResource(R.string.android_school_work_unavailable))
+                        } else if (matches.isNotEmpty() && !searching) {
+                            MbSelect(
+                                options = matches.map { MbOption(it.id, it.name) },
+                                selectedId = selectedStudentId,
+                                onSelect = { selectedStudentId = it },
+                                label = stringResource(R.string.groups_student_field),
+                            )
+                        } else if (query.isNotBlank() && !searching) {
+                            MbEmptyState(text = stringResource(R.string.students_empty_query, query))
+                        }
+                        MbTextField(startsOn, { startsOn = it }, label = stringResource(R.string.groups_add_from), kind = MbFieldKind.Ltr)
+                        MbButton(
+                            text = stringResource(R.string.groups_add_button),
+                            onClick = {
+                                val student = matches?.firstOrNull { it.id == selectedStudentId } ?: return@MbButton
+                                scope.launch {
+                                    val reason = overrideReason.ifBlank { null }
+                                    if (vm.addStudent(groupId, student.id, startsOn, reason)) {
+                                        query = ""
+                                        selectedStudentId = null
+                                        overrideReason = ""
+                                    }
+                                }
+                            },
+                            enabled = !searching && startsOn.isNotBlank() && matches?.any { it.id == selectedStudentId } == true,
+                            loading = vm.loading,
                         )
                     }
-                    MbTextField(studentId, { studentId = it }, label = stringResource(R.string.groups_student_field), kind = MbFieldKind.Ltr)
-                    MbTextField(startsOn, { startsOn = it }, label = stringResource(R.string.groups_add_from), kind = MbFieldKind.Ltr)
-                    MbButton(
-                        text = stringResource(R.string.groups_add_button),
-                        onClick = {
-                            scope.launch {
-                                val reason = overrideReason.ifBlank { null }
-                                if (vm.addStudent(groupId, studentId, startsOn, reason)) {
-                                    studentId = ""
-                                    overrideReason = ""
-                                }
-                            }
-                        },
-                        loading = vm.loading,
-                    )
                 }
 
                 // Transfer section.
@@ -227,27 +271,40 @@ fun GroupDetailScreen(
                     modifier = Modifier.padding(horizontal = space.s4),
                     verticalArrangement = Arrangement.spacedBy(space.s2),
                 ) {
-                    val otherGroups = vm.groups.filter { it.id != groupId }.map { MbOption(it.id, it.label) }
-                    if (otherGroups.isNotEmpty()) {
+                    val otherGroups = vm.groups.filter { it.id != groupId && !it.archived }.map { MbOption(it.id, it.label) }
+                    val eligibleStudents = vm.enrolments.filter { it.endsOn == null }.distinctBy { it.studentId }
+                    if (otherGroups.isNotEmpty() && eligibleStudents.isNotEmpty()) {
+                        MbSelect(
+                            options = eligibleStudents.map { MbOption(it.studentId, it.studentName) },
+                            selectedId = transferStudentId,
+                            onSelect = { transferStudentId = it },
+                            label = stringResource(R.string.groups_student_field),
+                        )
                         MbSelect(
                             options = otherGroups,
                             selectedId = transferTargetId.ifBlank { null },
                             onSelect = { transferTargetId = it },
                             label = stringResource(R.string.groups_transfer_to),
                         )
+                        MbTextField(transferDate, { transferDate = it }, label = stringResource(R.string.groups_transfer_date), kind = MbFieldKind.Ltr)
+                        MbTextField(transferReason, { transferReason = it }, label = stringResource(R.string.groups_membership_reason))
+                        MbButton(
+                            text = stringResource(R.string.groups_transfer_button),
+                            onClick = {
+                                val pupil = eligibleStudents.firstOrNull { it.studentId == transferStudentId } ?: return@MbButton
+                                scope.launch {
+                                    if (vm.transferStudent(pupil.studentId, groupId, transferTargetId, transferDate, transferReason, overrideReason.ifBlank { null })) {
+                                        transferStudentId = null
+                                        overrideReason = ""
+                                    }
+                                }
+                            },
+                            enabled = eligibleStudents.any { it.studentId == transferStudentId } &&
+                                otherGroups.any { it.id == transferTargetId } && transferDate.isNotBlank() && transferReason.trim().length >= 3,
+                            variant = MbButtonVariant.Secondary,
+                            loading = vm.loading,
+                        )
                     }
-                    MbTextField(transferDate, { transferDate = it }, label = stringResource(R.string.groups_transfer_date), kind = MbFieldKind.Ltr)
-                    MbTextField(transferReason, { transferReason = it }, label = stringResource(R.string.groups_membership_reason))
-                    MbButton(
-                        text = stringResource(R.string.groups_transfer_button),
-                        onClick = {
-                            scope.launch {
-                                vm.transferStudent(studentId, groupId, transferTargetId, transferDate, transferReason)
-                            }
-                        },
-                        variant = MbButtonVariant.Secondary,
-                        loading = vm.loading,
-                    )
                 }
 
                 // Enrolment history.

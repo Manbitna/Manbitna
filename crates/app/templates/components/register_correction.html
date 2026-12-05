@@ -1,0 +1,58 @@
+{% import "components/feedback.html" as fb %}
+
+{% macro queue_messages(tr) %}
+data-t-saved="{{ tr.t("sync-saved-local") }}"
+data-t-sending="{{ tr.t("sync-sending") }}"
+data-t-failed="{{ tr.t("sync-failed") }}"
+data-t-auth="{{ tr.t("register-sync-auth") }}"
+data-t-uncertain="{{ tr.t("register-sync-unconfirmed") }}"
+data-t-storage="{{ tr.t("register-sync-storage") }}"
+data-t-discard="{{ tr.t("register-discard-confirm") }}"
+data-t-stale="{{ tr.t("register-stale-unsent") }}"
+data-t-unchanged="{{ tr.t("register-correct-unchanged") }}"
+{% endmacro %}
+
+{% macro option(value, label, old_mark, selected) %}
+<option value="{{ value }}"{% if value == old_mark %} disabled{% else if value == selected %} selected{% endif %}>{{ label }}</option>
+{% endmacro %}
+
+{% macro sheet(sheet_id, row_id, p, words, corr_url, feedback, tr) %}
+{% let failed = feedback.student_id == p.student_id %}
+{% let selected = feedback.replacement_for(p.student_id.as_str()) %}
+{% call fb::sheet(sheet_id, tr.t("register-correct-action"), tr.t("action-close"), "default", failed) %}
+  <p class="t-body-strong"><bdi>{{ p.name }}</bdi></p>
+  <p class="t-small" data-current-mark>{{ tr.t("register-correct-current") }}: <strong data-current-label>{{ p.mark_label }}</strong></p>
+  <p class="t-small">{{ tr.t("records-correction-preserves-history") }}</p>
+  <form method="post" action="{{ corr_url }}" class="stack form-body" data-correction-form>
+    <input type="hidden" name="student_id" value="{{ p.student_id }}">
+    <input type="hidden" name="from_mark" value="{% if p.mark != "unmarked" %}{{ p.mark }}{% endif %}">
+    <div class="register-feedback stack">
+      <p class="banner" data-kind="error" data-correction-feedback data-register-message role="status"{% if !failed %} hidden{% endif %}>{% if failed %}{{ feedback.message }}{% endif %}</p>
+      <div class="register-feedback-actions">
+        <a class="btn" data-variant="secondary" href="/sign-in" target="_blank" rel="noopener" data-register-action="auth" hidden>{{ tr.t("sign-in-title") }}</a>
+        <button class="btn" data-variant="secondary" type="button" data-register-action="retry" hidden>{{ tr.t("sync-retry") }}</button>
+        <a class="btn" data-variant="secondary" href="?review=1#{{ sheet_id }}" data-register-action="reload" hidden>{{ tr.t("register-sync-review-roster") }}</a>
+      </div>
+    </div>
+    <div class="field">
+      <label class="field-label" for="{{ sheet_id }}-mark">{{ tr.t("register-correct-replacement") }}</label>
+      <div class="field-wrap select-wrap">
+        <select class="field-input" id="{{ sheet_id }}-mark" name="to_mark" required>
+          <option value="" disabled{% if selected.is_empty() || selected == p.mark %} selected{% endif %}>{{ tr.t("register-correct-choose") }}</option>
+          {{ option("present", words.present, p.mark, selected) }}
+          {{ option("absent", words.absent, p.mark, selected) }}
+          {{ option("late", words.late, p.mark, selected) }}
+          {{ option("excused", words.excused, p.mark, selected) }}
+        </select>
+        <span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span>
+      </div>
+    </div>
+    <div class="field">
+      <label class="field-label" for="{{ sheet_id }}-reason">{{ tr.t("register-correct-reason") }}</label>
+      <div class="field-wrap"><input class="field-input" id="{{ sheet_id }}-reason" name="reason" type="text" minlength="3" maxlength="280" {% if failed %}value="{{ feedback.reason }}"{% endif %} required></div>
+    </div>
+    <button class="btn" data-variant="primary" type="submit">{{ tr.t("register-correct-save") }}</button>
+  </form>
+  <a class="link cell-link" href="#{{ row_id }}" data-sheet-close>{{ tr.t("action-close") }}</a>
+{% endcall %}
+{% endmacro %}

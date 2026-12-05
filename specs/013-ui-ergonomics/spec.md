@@ -286,6 +286,9 @@ card stays visible while the navigation scrolls.
 - **FR-007**: Below 600 px, week tables MUST show one day on the time axis with a switcher of the
   seven days, each with its full day name (and its date in dated weeks); today MUST be selected by
   default in dated weeks, and a shaded day MUST look shaded in the switcher.
+  When the navigation rail leaves a tablet's timetable too narrow for the week, the same
+  day view may be used. In the full week, use FR-006's count and selection rather than clipping
+  lesson details in narrow overlap lanes (015 FR-005).
 - **FR-008**: Whether a recurring slot may be created on a weekly rest day stays governed by 003;
   showing a day MUST NOT make it a teaching day.
 - **FR-009**: The demo school MUST include a programme that teaches on a weekly rest day, with a

@@ -2,6 +2,8 @@
 {# Office on-behalf absence entry (feature 004 US1 T053; FR-001, FR-011). #}
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
+{% import "components/date.html" as dates %}
+{% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", true) }}
 {% if let Some(err) = problem %}{{ fb::banner("error", err) }}{% endif %}
@@ -20,14 +22,8 @@
     </div>
   </div>
   <div class="att-form-grid">
-    <div class="field">
-      <label class="field-label" for="starts_at">{{ tr.t("absence-field-starts") }}</label>
-      <div class="field-wrap"><input class="field-input" dir="ltr" id="starts_at" name="starts_at" type="datetime-local" value="{{ starts_at }}" required></div>
-    </div>
-    <div class="field">
-      <label class="field-label" for="ends_at">{{ tr.t("absence-field-ends") }}</label>
-      <div class="field-wrap"><input class="field-input" dir="ltr" id="ends_at" name="ends_at" type="datetime-local" value="{{ ends_at }}" required></div>
-    </div>
+    {{ dates::date_time("starts_at", tr.t("absence-field-starts"), date_cfg, starts_at, tr, timezone) }}
+    {{ dates::date_time("ends_at", tr.t("absence-field-ends"), date_cfg, ends_at, tr, timezone) }}
   </div>
   <div class="field">
     <label class="field-label" for="reason">{{ tr.t("absence-field-reason") }}</label>

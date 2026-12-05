@@ -18,8 +18,15 @@
   display: none;
 }
 
-/* On phones the school header sits on the school colour, above the page's header band. */
+/* On phones the school header sits on the school colour, above the page's header band. The shell is a
+   column: school header, page, then the bottom bar in the flow (layouts/app.html), so the page always
+   ends above the bar's real height, which grows when the text does (015 FR-023). */
 @media (max-width: 599px) {
+  .app-shell {
+    display: flex;
+    flex-direction: column;
+  }
+
   .app-rail > .school-header {
     background-color: var(--mb-main);
     border: 0;
@@ -297,7 +304,10 @@
   text-align: center;
 }
 
-/* ---- Tabs #18 ---- */
+/* ---- Tabs #18 ----
+   The tabs of a panel (`role="tablist"`) stay on one line and scroll sideways. Page-level navigation
+   (`<nav class="tabs">`, the office and inbox destinations) wraps in reading order instead: nothing
+   hides off the edge for someone who never learned to swipe it (015 FR-007). */
 .tabs {
   display: flex;
   overflow: auto hidden;
@@ -307,6 +317,11 @@
 
 .tabs::-webkit-scrollbar {
   display: none;
+}
+
+nav.tabs {
+  flex-wrap: wrap;
+  overflow: visible;
 }
 
 .tab {
@@ -323,7 +338,15 @@
   white-space: nowrap;
 }
 
-.tab[aria-selected="true"] {
+nav.tabs .tab {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  box-shadow: inset 0 calc(-1 * var(--mb-hair)) 0 var(--mb-line);
+  white-space: normal;
+}
+
+.tab[aria-selected="true"],
+.tab[aria-current="page"] {
   border-block-end-color: var(--mb-main);
   color: var(--mb-fg);
   font-weight: 600;
@@ -339,13 +362,15 @@
   outline-offset: -2px;
 }
 
-/* ---- Bottom tab bar #19: phone widths only ---- */
+/* ---- Bottom tab bar #19: phone widths only. It follows the page in the flow and sticks to the bottom
+   edge (layouts/app.html). A label never truncates: at large text the items wrap onto more rows and
+   the page above keeps ending where the bar begins (015 FR-023). ---- */
 .bottom-bar {
-  position: fixed;
+  position: sticky;
   inset-block-end: 0;
-  inset-inline: 0;
   z-index: var(--mb-z-header);
   display: flex;
+  flex-wrap: wrap;
   padding-block-end: env(safe-area-inset-bottom);
   background-color: var(--mb-bg);
   border-block-start: var(--mb-hair) solid var(--mb-line);
@@ -354,13 +379,12 @@
 .bar-item {
   position: relative;
   display: grid;
-  flex: 1;
+  flex: 1 1 0;
   justify-items: center;
   align-content: center;
   gap: 2px;
-  min-inline-size: 0;
   min-block-size: 56px;
-  padding-block: var(--mb-space-1);
+  padding: var(--mb-space-1);
   color: var(--mb-fg2);
   text-decoration: none;
 }
@@ -395,9 +419,8 @@
 
 .bar-label {
   max-inline-size: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-align: center;
+  overflow-wrap: break-word;
 }
 
 @media (min-width: 600px) {

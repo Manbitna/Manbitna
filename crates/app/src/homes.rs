@@ -352,10 +352,6 @@ pub fn mark_word(tr: Translator, kind: &str) -> String {
     if kind == "excused" { tr.t("mark-excused-short") } else { tr.t(&format!("mark-{kind}")) }
 }
 
-fn first_name(name: &str) -> &str {
-    name.split_whitespace().next().unwrap_or(name)
-}
-
 fn hhmm(fmt: &SchoolFormat, t: &str) -> String {
     fmt.digits(t)
 }
@@ -552,7 +548,7 @@ pub fn office_view(
 
     OfficeHomeView {
         date: format!("{weekday} {}", fmt.date(today)),
-        greeting: tr.t_args(greeting_key, &Args::new().str("name", first_name(person).to_string())),
+        greeting: tr.t_args(greeting_key, &Args::new().str("name", person.to_string())),
         sub: if home.uncovered == 0 && access.cover { tr.t("home-decision-uncovered-none") } else { String::new() },
         now: tr.t_args("home-now", &Args::new().str("time", fmt.time(now))),
         actions,

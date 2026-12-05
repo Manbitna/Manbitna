@@ -14,6 +14,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -23,6 +25,7 @@ import com.manbitna.api.students.StudentDetail
 import com.manbitna.api.students.StudentStatus
 import com.manbitna.api.students.StudentsApi
 import com.manbitna.app.R
+import com.manbitna.app.home.studentRequest
 import com.manbitna.app.guardians.AddGuardianSheet
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
@@ -33,6 +36,7 @@ import com.manbitna.app.ui.components.MbDetails
 import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbIconButton
 import com.manbitna.app.ui.components.MbListRow
+import com.manbitna.app.ui.components.MbSkeleton
 import com.manbitna.app.ui.components.MbStatusChip
 import com.manbitna.app.ui.components.MbStatusKind
 import com.manbitna.app.ui.components.MbTabItem
@@ -40,6 +44,7 @@ import com.manbitna.app.ui.components.MbTabs
 import com.manbitna.app.ui.components.MbTopBar
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
+import kotlinx.coroutines.launch
 
 /**
  * Student record screen (002 T046, T103, T116; US1, US2, US4, US5):
@@ -53,16 +58,18 @@ fun StudentRecordScreen(
     membershipId: String,
     studentId: String,
     onEditStudent: (StudentDetail) -> Unit,
-    onOpenGuardian: (String) -> Unit,
+    onOpenGuardian: ((String) -> Unit)?,
     onTransferGroup: ((groupEnrolmentId: String) -> Unit)? = null,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenAttendance: (() -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
     var detail by remember(studentId) { mutableStateOf<StudentDetail?>(null) }
     var error by remember(studentId) { mutableStateOf<String?>(null) }
-    var selectedTab by remember(studentId) { mutableStateOf("overview") }
+    var selectedTab by rememberSaveable(studentId) { mutableStateOf("overview") }
+    val scope = rememberCoroutineScope()
     var callTarget by remember { mutableStateOf<GuardianLinkView?>(null) }
     var changeTarget by remember { mutableStateOf<GuardianLinkView?>(null) }
     var endTarget by remember { mutableStateOf<GuardianLinkView?>(null) }
@@ -72,7 +79,7 @@ fun StudentRecordScreen(
     val statusVm = remember(api, membershipId) { StatusSheetViewModel(api, membershipId) }
 
     LaunchedEffect(studentId) {
-        when (val r = api.getStudent(membershipId, studentId)) {
+        when (val r = studentRequest { api.getStudent(membershipId, studentId) }) {
             is ApiResult.Ok -> detail = r.value
             is ApiResult.Err -> error = r.problem.title
         }
@@ -101,6 +108,7 @@ fun StudentRecordScreen(
         if (error != null) {
             MbBanner(kind = MbBannerKind.Error, text = error!!, modifier = Modifier.padding(space.s4))
         }
+        if (error == null && current == null) MbSkeleton(modifier = Modifier.padding(space.s4))
 
         if (current != null) {
             // Header chips & status transitions
@@ -154,7 +162,12 @@ fun StudentRecordScreen(
                 modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
             ) {
                 when (selectedTab) {
-                    "overview" -> OverviewTab(current)
+                    "overview" -> {
+                        OverviewTab(current)
+                        onOpenAttendance?.let {
+                            MbButton(stringResource(R.string.pupil_attendance_title), it, modifier = Modifier.padding(space.s4))
+                        }
+                    }
                     "guardians" -> GuardiansTab(
                         detail = current,
                         onCall = { callTarget = it },
@@ -163,8 +176,10 @@ fun StudentRecordScreen(
                         onChangeLink = { changeTarget = it },
                         onEndLink = { endTarget = it },
                         onMove = { idx, delta ->
-                            linkVm.moveGuardian(current.studentId, current.guardians, idx, delta)
-                            linkVm.uiState.updatedStudent?.let { detail = it }
+                            scope.launch {
+                                studentRequest { linkVm.moveGuardian(current.studentId, current.guardians, idx, delta) }
+                                linkVm.uiState.updatedStudent?.let { detail = it }
+                            }
                         },
                     )
                     "groups" -> GroupsTab(detail = current, onTransfer = onTransferGroup)
@@ -253,7 +268,7 @@ private fun OverviewTab(detail: StudentDetail) {
 private fun GuardiansTab(
     detail: StudentDetail,
     onCall: (GuardianLinkView) -> Unit,
-    onOpenGuardian: (String) -> Unit,
+    onOpenGuardian: ((String) -> Unit)?,
     onAddGuardian: () -> Unit,
     onChangeLink: (GuardianLinkView) -> Unit,
     onEndLink: (GuardianLinkView) -> Unit,
@@ -286,7 +301,11 @@ private fun GuardiansTab(
             MbListRow(
                 primary = g.displayName,
                 secondary = secondary,
-                onClick = if (canDial) ({ onCall(g) }) else if (detail.permissions.canEdit) ({ onOpenGuardian(g.guardianId) }) else null,
+                onClick = when {
+                    onOpenGuardian != null -> ({ onOpenGuardian(g.guardianId) })
+                    canDial -> ({ onCall(g) })
+                    else -> null
+                },
                 trailing = {
                     Row(horizontalArrangement = Arrangement.spacedBy(space.s1)) {
                         if (canDial) {

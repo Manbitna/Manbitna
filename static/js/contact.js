@@ -1,12 +1,9 @@
-// Call-tracking beacon island (feature 004 US6 T140; research R13; <= 0.5 KB gzip).
-// Loaded ONLY on the call sheet and absent-pupils list, never on register pages.
+// Call beacon (004 US6, 015 FR-028): logs the dial under the row's call id, opens its outcome form.
 document.addEventListener('click', (e) => {
-  const a = e.target && e.target.closest ? e.target.closest('a[data-attempt]') : null;
+  const a = e.target.closest && e.target.closest('a[data-attempt]');
   if (!a) return;
-  const url = a.getAttribute('data-attempt');
-  const gid = a.getAttribute('data-guardian') || '';
-  const mid = a.getAttribute('data-mark') || '';
-  const cid = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
-  const body = new URLSearchParams({ client_id: cid, guardian_id: gid, purpose: 'absence_follow_up', ...(mid ? { attendance_mark_id: mid } : {}) });
-  if (navigator.sendBeacon) navigator.sendBeacon(url, body);
+  const d = a.dataset;
+  const f = document.getElementById('outcome-' + d.guardian);
+  if (navigator.sendBeacon) navigator.sendBeacon(d.attempt, new URLSearchParams({ client_id: d.client, guardian_id: d.guardian, purpose: 'absence_follow_up' }));
+  if (f) f.open = true;
 });

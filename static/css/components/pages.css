@@ -83,10 +83,12 @@
   min-inline-size: 0;
 }
 
-/* The bottom tab bar is fixed: the last row of a page must clear it and the safe area. */
+/* On phones the shell is a column (navigation.css) and the bottom tab bar is its last row, so the page
+   takes the height that is left and no padding has to guess the bar's size (015 FR-023). */
 @media (max-width: 599px) {
-  .app-main[data-nav] {
-    padding-block-end: calc(56px + var(--mb-hair) + env(safe-area-inset-bottom));
+  .app-main {
+    flex: 1 0 auto;
+    min-block-size: 0;
   }
 }
 
@@ -96,10 +98,6 @@
 }
 
 @media (max-width: 599px) {
-  .app-shell[data-task] .app-main[data-nav] {
-    padding-block-end: 0;
-  }
-
   .app-shell[data-task] .app-rail > .school-header,
   .app-shell[data-task] .app-footer {
     display: none;
@@ -193,16 +191,57 @@
   }
 }
 
-@media (max-width: 599px) {
+/* The directory stacks each person into a row when its own container cannot hold six columns and an
+   explicit Edit (015 FR-006): beside the tablet rail as on a phone. The name stays a shortcut to the
+   same editor. Its wrapper measures the width (rem follows the text size), so no other table changes. */
+.people-directory-wrap {
+  container: people / inline-size;
+}
+
+@container people (max-width: 57.99rem) {
+  .people-directory,
+  .people-directory tbody,
+  .people-directory tr,
+  .people-directory td {
+    display: block;
+    inline-size: 100%;
+  }
+
+  .people-directory thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
   .people-directory tbody tr {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--mb-space-2);
+    padding-block: var(--mb-space-3);
+    padding-inline: var(--mb-space-4);
+    border-block-end: var(--mb-hair) solid var(--mb-line);
+  }
+
+  .people-directory tbody tr:last-child {
+    border-block-end: 0;
   }
 
   .people-directory td {
-    min-inline-size: 0;
     grid-column: 1 / -1;
+    block-size: auto;
+    min-block-size: 0;
+    min-inline-size: 0;
+    padding-block: 2px;
+    padding-inline: 0;
+    border-block-end: 0;
+  }
+
+  .people-directory td[data-label]::before {
+    content: attr(data-label) ": ";
+    color: var(--mb-fg2);
+    font-size: var(--mb-small-size);
   }
 
   .people-directory .people-name {

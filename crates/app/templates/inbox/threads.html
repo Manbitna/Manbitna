@@ -30,14 +30,14 @@
 {% endif %}
 {% if let Some(href) = families_next %}<a class="btn" data-variant="quiet" href="{{ href }}">{{ tr.t("inbox-more") }}</a>{% endif %}
 {% if !children.is_empty() %}
-<form method="post" action="{{ action }}" class="stack form-body">
+<form method="post" action="{{ action }}" class="stack form-body" id="office-enquiry" tabindex="-1">
   <h2 class="t-heading">{{ tr.t("inbox-office-enquiry") }}</h2>
   <input type="hidden" name="command" value="{{ command }}">
   <div class="field">
   <label class="field-label" for="enquiry-child">{{ tr.t("inbox-filter-child") }}</label>
   <div class="field-wrap select-wrap">
   <select class="field-input" name="child" id="enquiry-child" required>
-    {% for child in children %}<option value="{{ child.value }}">{{ child.label }}</option>{% endfor %}
+    {% for child in children %}<option value="{{ child.value }}"{% if child.checked %} selected{% endif %}>{{ child.label }}</option>{% endfor %}
   </select>
   <span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span>
   </div></div>

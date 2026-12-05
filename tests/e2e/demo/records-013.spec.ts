@@ -58,8 +58,10 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
   const draftDate = await page.getByTestId('register-session-date').textContent();
   const draftPupil = (await page.getByTestId('office-pupil-row').first().getAttribute('id'))!.replace('pupil-', '');
   // Fixture construction through the existing JSON port, not a new office UI action.
+  const queueScope = await page.locator('[data-mb-register]').getAttribute('data-queue-scope');
+  expect(queueScope).toBeTruthy();
   const draft = await page.request.post(`${untouched}/sync`, {
-    headers: { 'sec-fetch-site': 'same-origin' },
+    headers: { 'sec-fetch-site': 'same-origin', 'X-Mb-Register-Scope': queueScope! },
     data: { batch_id: randomUUID(), ops: [{ op_id: randomUUID(), student_id: draftPupil, mark: 'late', marked_at: new Date().toISOString() }] },
   });
   expect(draft.status()).toBe(200);
@@ -102,9 +104,14 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
   const dialog = page.locator('dialog.sheet:visible');
   await expect(dialog).toHaveCount(1);
   const form = dialog.locator('form[action$="/corrections"]');
+  const replacement = form.locator('select[name="to_mark"]');
+  await expect(replacement).toHaveValue('');
+  await form.locator('button[type="submit"]').click();
+  await expect(replacement).toBeFocused();
+  const oldMark = await form.locator('[name="from_mark"]').inputValue();
+  await replacement.selectOption(oldMark === 'excused' ? 'present' : 'excused');
   await form.locator('button[type="submit"]').click();
   await expect(form.locator('[name="reason"]')).toBeFocused();
-  await form.locator('select').selectOption(await form.locator('select').inputValue() === 'excused' ? 'present' : 'excused');
   await form.locator('[name="reason"]').fill('قدّمت الأسرة عذرًا مكتوبًا');
   await form.locator('button[type="submit"]').click();
   await expect(page.getByTestId('register-history')).toContainText('قدّمت الأسرة عذرًا مكتوبًا');
@@ -133,8 +140,9 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
   await shot('affected');
   await page.goto(absences[1]);
   await paired(page);
-  const coverHref = await page.getByTestId('affected-session-row').locator('a[href*="/cover?date="]').first().getAttribute('href');
-  await page.goto(coverHref!);
+  await page.getByTestId('affected-decide').first().click();
+  await expect(page.getByTestId('cover-options')).toBeVisible();
+  await page.locator('.app-page .page-header a.hdr-btn').first().click();
   const coverRow = page.getByTestId('cover-desk-row').first();
   const historyHref = await coverRow.locator('a[href$="/history"]').getAttribute('href');
   const optionsHref = await coverRow.getByTestId('decide-btn').getAttribute('href');
@@ -211,7 +219,8 @@ test('013 correction sheet opens and closes without JavaScript', async ({ browse
   await page.locator('a[data-sheet-open^="correct-"]').first().click();
   await expect(page.locator('dialog.sheet:visible')).toHaveCount(1);
   const form = page.locator('dialog.sheet:visible form[action$="/corrections"]');
-  await form.locator('select').selectOption(await form.locator('select').inputValue() === 'excused' ? 'present' : 'excused');
+  await expect(form.locator('select')).toHaveValue('');
+  await form.locator('select').selectOption(await form.locator('[name="from_mark"]').inputValue() === 'excused' ? 'present' : 'excused');
   await form.locator('[name="reason"]').fill('تصحيح نموذج دون جافاسكربت');
   await form.locator('button[type="submit"]').click();
   await expect(page.getByTestId('register-history')).toContainText('تصحيح نموذج دون جافاسكربت');

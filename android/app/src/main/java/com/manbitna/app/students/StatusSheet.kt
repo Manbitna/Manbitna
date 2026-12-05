@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -16,6 +17,7 @@ import com.manbitna.api.students.Sex
 import com.manbitna.api.students.StudentDetail
 import com.manbitna.api.students.StudentStatus
 import com.manbitna.app.R
+import com.manbitna.app.home.studentRequest
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbBottomSheet
@@ -29,6 +31,7 @@ import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 
 /** Student lifecycle status sheet (002 T116; US5, FR-017, FR-018): activate, withdraw, graduate, re-enrol. */
 @Composable
@@ -44,6 +47,7 @@ fun StatusSheet(
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
     val state = viewModel.uiState
+    val scope = rememberCoroutineScope()
     val female = student.sex == Sex.Female
     var effectiveOn by remember(student.studentId, targetStatus) { mutableStateOf(LocalDate.now().toString()) }
     var reason by remember(student.studentId, targetStatus) { mutableStateOf("") }
@@ -110,8 +114,10 @@ fun StatusSheet(
                 loading = state.busy,
                 enabled = reason.trim().length >= 3,
                 onClick = {
-                    viewModel.submit(student.studentId, targetStatus, effectiveOn, reason)
-                    viewModel.uiState.updatedStudent?.let(onUpdated)
+                    scope.launch {
+                        studentRequest { viewModel.submit(student.studentId, targetStatus, effectiveOn, reason) }
+                        viewModel.uiState.updatedStudent?.let(onUpdated)
+                    }
                 },
             )
         }

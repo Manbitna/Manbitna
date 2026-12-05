@@ -290,6 +290,7 @@ async fn me_lists_the_accounts_contexts_and_a_context_is_one_request() {
     let me = site.api(Method::GET, "/api/v1/me", &token, None).await;
     assert_eq!(me.status, StatusCode::OK);
     let body = me.json();
+    assert_eq!(body["account_id"], ids::ACCOUNT_YUSUF.to_string());
     assert_eq!(body["email"], seed::YUSUF_EMAIL);
     assert_eq!(body["preferred_language"], "fr");
     assert_eq!(body["appearance"], "system");
@@ -628,7 +629,8 @@ async fn the_audit_trail_lists_who_when_and_why_and_filters_on_web_and_api() {
 
     // Filters: by action, by person, by date; an impossible one finds nothing and says so.
     let by_action = site.get("/s/sidr/director/admin/audit?action=membership.ended", &director).await;
-    assert!(by_action.body.contains("انتهاء العقد") && !by_action.body.contains("school.provisioned"));
+    let (_, rows) = by_action.body.split_once("data-testid=\"audit-rows\"").expect("filtered results");
+    assert!(rows.contains("انتهاء العقد") && !rows.contains("تهيئة فضاء المدرسة"));
     let by_person = site
         .get(&format!("/s/sidr/director/admin/audit?person_id={}", ids::PERSON_SIDR_AMINA), &director)
         .await;

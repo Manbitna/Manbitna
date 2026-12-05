@@ -160,13 +160,13 @@ fun MbBandChip(text: String, @DrawableRes icon: Int, modifier: Modifier = Modifi
 
 /** Overline / meta text on the band. */
 @Composable
-fun MbBandMeta(text: String, modifier: Modifier = Modifier) {
+fun MbBandMeta(text: String, modifier: Modifier = Modifier, maxLines: Int = 2) {
     val colors = LocalMbColors.current
     BasicText(
         text = text,
         modifier = modifier,
         style = LocalMbType.current.small.copy(color = colors.onMain.copy(alpha = BAND_MUTED_ALPHA)),
-        maxLines = 2,
+        maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
     )
 }

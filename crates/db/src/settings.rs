@@ -248,6 +248,7 @@ pub enum CampusError {
     NameTaken,
     /// No such active campus in this school.
     NotFound,
+    InvalidReason(&'static str),
     Db(Error),
 }
 
@@ -301,7 +302,8 @@ pub async fn add_campus(req: &Request<'_>, id: Uuid, name: &str) -> std::result:
 }
 
 /// Archives an active campus (`campus.archived`). Its name becomes free again.
-pub async fn archive_campus(req: &Request<'_>, id: Uuid) -> std::result::Result<Campus, CampusError> {
+pub async fn archive_campus(req: &Request<'_>, id: Uuid, reason: &str) -> std::result::Result<Campus, CampusError> {
+    let reason = domain::groups::reason(reason).map_err(CampusError::InvalidReason)?;
     let rows = req
         .tx
         .query_typed(
@@ -314,7 +316,7 @@ pub async fn archive_campus(req: &Request<'_>, id: Uuid) -> std::result::Result<
         return Err(CampusError::NotFound);
     };
     let campus = Campus::from_row(row)?;
-    let event = AuditEvent::new(CAMPUS_ARCHIVED, "campus", id).change("name", json!(campus.name), Value::Null);
+    let event = AuditEvent::new(CAMPUS_ARCHIVED, "campus", id).reason(&reason).change("name", json!(campus.name), Value::Null);
     audit(&req.tx, req, req.request_id, &event).await?;
     Ok(campus)
 }

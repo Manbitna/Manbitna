@@ -13,36 +13,43 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.manbitna.app.R
+import com.manbitna.app.api.ApiProblem
 import com.manbitna.app.api.MyRegisterItemDto
 import com.manbitna.app.api.RegisterViewDto
 import com.manbitna.app.attendance.sync.SyncIndicatorState
+import com.manbitna.app.home.rememberScreenDraft
+import com.manbitna.app.ui.LocalMbDigits
+import com.manbitna.app.ui.MbDigits
 import com.manbitna.app.ui.components.MbAttendanceMark
 import com.manbitna.app.ui.components.MbAttendanceWords
 import com.manbitna.app.ui.components.MbBandButton
@@ -56,23 +63,32 @@ import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.ui.components.MbButtonSize
 import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbEmptyState
+import com.manbitna.app.ui.components.MbFieldMessage
 import com.manbitna.app.ui.components.MbHeaderBand
+import com.manbitna.app.ui.components.MbOption
+import com.manbitna.app.ui.components.MbRadioGroup
 import com.manbitna.app.ui.components.MbRegisterProgress
 import com.manbitna.app.ui.components.MbRegisterRow
 import com.manbitna.app.ui.components.MbStatusChip
 import com.manbitna.app.ui.components.MbStatusKind
 import com.manbitna.app.ui.components.MbTaskScaffold
+import com.manbitna.app.ui.components.MbTextArea
 import com.manbitna.app.ui.components.attendanceWords
 import com.manbitna.app.ui.components.mbCard
 import com.manbitna.app.ui.components.pullUp
 import com.manbitna.app.ui.components.statusKind
 import com.manbitna.app.ui.formatDayDate
 import com.manbitna.app.ui.isolate
+import com.manbitna.app.ui.joinNamesWithAnd
+import com.manbitna.app.ui.problemText
+import com.manbitna.app.ui.uiLanguage
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.time.ZoneId
 
 /** How far the progress card rides up into the header band (reference: 34 px). */
 private val PROGRESS_OVERLAP = 34.dp
@@ -85,35 +101,48 @@ fun MyRegistersScreen(
     to: String,
     onOpenRegister: (String) -> Unit,
     modifier: Modifier = Modifier,
+    monthNames: String? = null,
 ) {
-    LaunchedEffect(from, to) { vm.loadMine(from, to) }
-    MyRegistersContent(vm.myRegisters, onOpenRegister, modifier)
-}
-
-@Composable
-fun MyRegistersContent(
-    registers: List<MyRegisterItemDto>,
-    onOpenRegister: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
+    var attempt by remember { mutableStateOf(0) }
+    var loaded by remember(vm, from, to, attempt) { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(vm, from, to, attempt) { loaded = vm.loadMine(from, to) }
+    val registers = vm.myRegisters
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
+    val language = uiLanguage()
+    val digits = LocalMbDigits.current
     LazyColumn(modifier.fillMaxSize().background(colors.bg)) {
         item(key = "band") {
             MbHeaderBand { MbBandTitle(stringResource(R.string.register_my_title), Modifier.padding(top = space.s4)) }
         }
-        if (registers.isEmpty()) {
-            item(key = "empty") { MbEmptyState(text = stringResource(R.string.register_empty)) }
-        }
-        items(registers, key = { it.session.id }) { item ->
-            RegisterDueCard(item, onOpen = { onOpenRegister(item.session.id) }, Modifier.padding(start = space.s4, end = space.s4, top = space.s3))
+        when (loaded) {
+            null -> item { MbSkeleton(rows = 3, modifier = Modifier.padding(space.s4)) }
+            false -> item {
+                MbEmptyState(
+                    text = vm.problem?.let { problemText(it) } ?: stringResource(R.string.android_school_work_unavailable),
+                    actionLabel = stringResource(R.string.sync_retry),
+                    onAction = { attempt++ },
+                )
+            }
+            true -> if (registers.isEmpty()) {
+                item { MbEmptyState(text = stringResource(R.string.register_empty)) }
+            } else {
+                items(registers, key = { it.session.id }) { item ->
+                    val date = runCatching { LocalDate.parse(item.session.sessionDate) }.getOrNull()
+                    RegisterDueCard(
+                        item, { onOpenRegister(item.session.id) }, Modifier.padding(start = space.s4, end = space.s4, top = space.s3),
+                        dateLabel = date?.let { formatDayDate(it, language, monthNames, digits) }
+                            ?: stringResource(R.string.android_register_date_unavailable),
+                    )
+                }
+            }
         }
     }
 }
 
 /** One register waiting for the teacher: group, time, state chip; opens the register. */
 @Composable
-fun RegisterDueCard(item: MyRegisterItemDto, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+fun RegisterDueCard(item: MyRegisterItemDto, onOpen: () -> Unit, modifier: Modifier = Modifier, dateLabel: String? = null) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
@@ -129,9 +158,10 @@ fun RegisterDueCard(item: MyRegisterItemDto, onOpen: () -> Unit, modifier: Modif
         horizontalArrangement = Arrangement.spacedBy(space.s3),
     ) {
         Column(Modifier.weight(1f)) {
-            BasicText(item.session.group.label, style = type.bodyStrong.copy(color = colors.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(item.session.group.label, style = type.bodyStrong.copy(color = colors.fg))
+            dateLabel?.let { BasicText(it, style = type.small.copy(color = colors.fg2)) }
             BasicText(
-                "$scopeWord · ${isolate("${item.session.startTime}–${item.session.endTime}")}",
+                "$scopeWord · ${isolate(LocalMbDigits.current.format("${item.session.startTime}–${item.session.endTime}"))}",
                 style = type.small.copy(color = colors.fg2),
             )
         }
@@ -157,6 +187,10 @@ private fun registerStatusLabel(status: String): String = when (status) {
  * Attendance register (004 T109/T150, restyled for 012 US2): focused task frame, progress card,
  * unmarked pupils first, four one-tap marks per pupil, sticky send. Marks, undo, sync and
  * submit go through [RegisterViewModel] unchanged (FR-030).
+ *
+ * 015 FR-024/FR-025: the three delivery states (saved on this phone, received as a draft, submitted)
+ * read differently, and every refusal has its own recovery text: the pupils still to mark by name,
+ * an expired sign-in, a role that ended, a register submitted elsewhere, a lost connection.
  */
 @Composable
 fun RegisterScreen(
@@ -167,31 +201,44 @@ fun RegisterScreen(
     language: String = "ar",
     monthNames: String? = null,
     modifier: Modifier = Modifier,
+    timezone: String? = null,
 ) {
     val scope = rememberCoroutineScope()
-    // Reopening the register the view model already holds keeps the marks made on this phone:
-    // they reach the server only when the register is sent (004).
+    val digits = LocalMbDigits.current
     LaunchedEffect(sessionId) { if (vm.register?.session?.id != sessionId) vm.open(sessionId) }
     val reg = vm.register?.takeIf { it.session.id == sessionId }
     if (reg == null) {
-        RegisterLoading(problem = vm.problem?.let { it.title.ifBlank { it.code } }, onBack = onBack, modifier = modifier)
+        RegisterLoading(
+            problem = vm.problem?.let { problemText(it) },
+            onRetry = { scope.launch { vm.open(sessionId) } },
+            onBack = onBack,
+            modifier = modifier,
+            // The school refused this register and marks made on this phone cannot be sent any more.
+            unsendable = vm.syncState == SyncIndicatorState.NEEDS_DISCARD_CONFIRM && vm.unsentMarks > 0,
+            onDiscard = { scope.launch { vm.discardUnsent() } },
+        )
         return
     }
-    // Order is fixed when the register opens so rows never move under the teacher's finger.
-    val order = remember(reg.session.id, reg.revision) { registerOrder(reg.roster, vm.marks).map { it.studentId } }
-    val unmarkedAtOpen = remember(order) { order.count { vm.marks[it] == null } }
+    // Keep rows steady while marking. Rebuild both sections when the school makes the roster read-only.
+    val rosterIds = remember(reg.roster) { reg.roster.map { it.studentId } }
+    val (order, unmarkedAtOpen) = remember(reg.session.id, rosterIds, reg.can.write) {
+        val marks = if (reg.can.write) vm.marks else reg.roster.associate { it.studentId to it.mark }
+        val ordered = registerOrder(reg.roster, marks).map { it.studentId }
+        ordered to ordered.count { marks[it] == null }
+    }
     val date = runCatching { LocalDate.parse(reg.session.sessionDate) }.getOrNull()
+    val names = remember(reg.roster) { reg.roster.associate { it.studentId to it.name } }
+    val receivedAt = vm.lastReceivedAt?.let { clockOf(it, timezone, digits) }
 
     RegisterContent(
         reg = reg,
         marks = vm.marks,
         order = order,
         unmarkedAtOpen = unmarkedAtOpen,
-        dateLabel = date?.let { formatDayDate(it, language, monthNames) } ?: reg.session.sessionDate,
+        dateLabel = date?.let { formatDayDate(it, language, monthNames, digits) } ?: reg.session.sessionDate,
         // Nothing sent yet: the bar shows progress instead of a sync state.
-        syncLabel = if (vm.syncState == SyncIndicatorState.SENT && vm.lastReceivedAt == null && reg.status != "submitted") null
-        else syncIndicatorLabel(vm.syncState),
-        problem = vm.problem?.let { p -> if (p.code == "roster_incomplete") stringResource(R.string.problem_roster_incomplete) else p.title.ifBlank { p.code } },
+        syncLabel = registerSyncLabel(vm.syncState, reg.status == "submitted", receivedAt, vm.lastReceivedAt != null),
+        problem = null,
         canUndo = vm.undoIds.isNotEmpty(),
         onBack = onBack,
         onMark = { id, code -> scope.launch { vm.setMark(id, code) } },
@@ -201,12 +248,111 @@ fun RegisterScreen(
         onSubmit = { scope.launch { if (vm.submit()) vm.open(sessionId) } },
         onCorrect = onCorrectPupil,
         modifier = modifier,
+        banners = registerBanners(vm, reg, names, onRetry = { scope.launch { vm.retrySend() } }, onDiscard = { scope.launch { vm.discardUnsent() } }),
+        needsMark = vm.missingStudentIds.toSet(),
     )
 }
 
-/** Task frame while the register loads, or with the reason it could not open. */
+/** "14:30" for a server timestamp, in the school's time zone (the phone's when none is given). */
+internal fun clockOf(timestamp: String, timezone: String?, digits: MbDigits): String? {
+    val zone = timezone?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: ZoneId.systemDefault()
+    val moment = runCatching { OffsetDateTime.parse(timestamp).atZoneSameInstant(zone) }.getOrNull() ?: return null
+    return digits.format("%02d:%02d".format(moment.hour, moment.minute))
+}
+
+/** A message above the pupils, with an optional action that resolves it. */
+data class RegisterBanner(
+    val kind: MbBannerKind,
+    val text: String,
+    val actionLabel: String? = null,
+    val onAction: (() -> Unit)? = null,
+)
+
+/**
+ * The banners for the view model's delivery and refusal states (015 FR-024, FR-025). Each state
+ * has its own text and, where there is one, its own recovery: named pupils to mark, sign in again,
+ * discard what can no longer be sent, try again after a lost connection. Raw codes never show.
+ */
 @Composable
-private fun RegisterLoading(problem: String?, onBack: () -> Unit, modifier: Modifier = Modifier) {
+internal fun registerBanners(
+    vm: RegisterViewModel,
+    reg: RegisterViewDto,
+    names: Map<String, String>,
+    onRetry: () -> Unit,
+    onDiscard: () -> Unit,
+): List<RegisterBanner> = buildList {
+    val problem = vm.problem
+    if (vm.savedCopyAtMs != null) add(RegisterBanner(MbBannerKind.Info, stringResource(R.string.offline_banner)))
+    if (vm.missingStudentIds.isNotEmpty()) {
+        val missing = joinNamesWithAnd(vm.missingStudentIds.mapNotNull { names[it] })
+        add(RegisterBanner(MbBannerKind.Error, stringResource(R.string.android_register_missing, missing)))
+    } else if (problem?.code == "roster_incomplete") {
+        add(RegisterBanner(MbBannerKind.Error, stringResource(R.string.problem_roster_incomplete)))
+    }
+    when {
+        vm.syncState == SyncIndicatorState.NEEDS_SIGN_IN -> add(RegisterBanner(MbBannerKind.Warning, stringResource(R.string.register_sync_auth)))
+        vm.syncState == SyncIndicatorState.NEEDS_DISCARD_CONFIRM -> add(
+            RegisterBanner(
+                MbBannerKind.Error,
+                stringResource(R.string.android_register_role_ended),
+                stringResource(R.string.register_discard_pending),
+                onDiscard,
+            ),
+        )
+        vm.syncState == SyncIndicatorState.FAILED -> add(
+            RegisterBanner(MbBannerKind.Warning, stringResource(R.string.sync_failed), stringResource(R.string.sync_retry), onRetry),
+        )
+    }
+    if (vm.staleUnsent) add(RegisterBanner(MbBannerKind.Warning, stringResource(R.string.register_stale_unsent), stringResource(R.string.register_discard_pending), onDiscard))
+    if (problem?.code == "register_submitted") {
+        add(RegisterBanner(MbBannerKind.Info, stringResource(R.string.register_submitted_elsewhere_banner)))
+    }
+    if (vm.proposedCorrections.isNotEmpty()) add(RegisterBanner(MbBannerKind.Info, stringResource(R.string.register_proposed_ask_office)))
+    if (vm.conflicts.isNotEmpty()) add(RegisterBanner(MbBannerKind.Info, stringResource(R.string.register_conflict_banner)))
+    // Any other refusal: the school's own sentence, or the translated transport/service message.
+    val handled = setOf("roster_incomplete", "register_submitted", "unauthenticated")
+    if (problem != null && problem.code !in handled && vm.syncState != SyncIndicatorState.NEEDS_DISCARD_CONFIRM) {
+        add(RegisterBanner(MbBannerKind.Error, problemText(problem)))
+    }
+}
+
+/**
+ * What the sticky bar says about delivery. The three states are told apart (015 FR-024): marks
+ * saved on this phone, marks the school received while the register is still open, and a final
+ * register the school accepted. "Submitted" is never said for a draft.
+ */
+@Composable
+internal fun registerSyncLabel(state: SyncIndicatorState, submitted: Boolean, receivedAt: String?, hasReceipt: Boolean): String? = when (state) {
+    SyncIndicatorState.SAVED_LOCAL -> stringResource(R.string.sync_saved_local)
+    SyncIndicatorState.SUBMITTED_LOCAL -> stringResource(R.string.sync_submitted_local)
+    SyncIndicatorState.SENDING -> stringResource(R.string.sync_sending)
+    SyncIndicatorState.SENT -> when {
+        submitted && receivedAt != null -> stringResource(R.string.register_final_received_at, receivedAt)
+        submitted -> stringResource(R.string.register_status_submitted)
+        hasReceipt && receivedAt != null -> stringResource(R.string.register_draft_received_at, receivedAt)
+        hasReceipt -> stringResource(R.string.register_draft_received)
+        // Nothing sent yet: the bar shows progress instead of a delivery state.
+        else -> null
+    }
+    SyncIndicatorState.FAILED -> stringResource(R.string.sync_failed)
+    SyncIndicatorState.NEEDS_SIGN_IN -> stringResource(R.string.register_sync_auth)
+    SyncIndicatorState.NEEDS_DISCARD_CONFIRM -> stringResource(R.string.android_register_role_ended)
+}
+
+/**
+ * Task frame while the register loads, or with the reason it could not open. When the school
+ * refused the register and marks made on this phone can no longer be sent (the role ended), the
+ * way out is here too: those marks are shown as unsendable with the action to delete them.
+ */
+@Composable
+private fun RegisterLoading(
+    problem: String?,
+    onRetry: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    unsendable: Boolean = false,
+    onDiscard: () -> Unit = {},
+) {
     val space = LocalMbSpacing.current
     Column(modifier.fillMaxSize().background(LocalMbColors.current.bg)) {
         MbHeaderBand {
@@ -215,8 +361,22 @@ private fun RegisterLoading(problem: String?, onBack: () -> Unit, modifier: Modi
                 MbBandTitle(stringResource(R.string.register_scope_session), Modifier.padding(horizontal = space.s3))
             }
         }
-        if (problem != null) {
-            MbBanner(kind = MbBannerKind.Error, text = problem, modifier = Modifier.padding(space.s4))
+        if (unsendable) {
+            MbBanner(
+                kind = MbBannerKind.Error,
+                text = stringResource(R.string.android_register_role_ended),
+                actionLabel = stringResource(R.string.register_discard_pending),
+                onAction = onDiscard,
+                modifier = Modifier.padding(space.s4),
+            )
+        } else if (problem != null) {
+            MbBanner(
+                kind = MbBannerKind.Error,
+                text = problem,
+                actionLabel = stringResource(R.string.sync_retry),
+                onAction = onRetry,
+                modifier = Modifier.padding(space.s4),
+            )
         } else {
             MbSkeleton(rows = 4, modifier = Modifier.padding(space.s4))
         }
@@ -242,10 +402,16 @@ fun RegisterContent(
     onSubmit: () -> Unit,
     onCorrect: (studentId: String, current: String?) -> Unit,
     modifier: Modifier = Modifier,
+    banners: List<RegisterBanner> = emptyList(),
+    needsMark: Set<String> = emptySet(),
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
+    val digits = LocalMbDigits.current
+    // At large text the sticky bar stacks its words over a full-width button, so nothing is squeezed
+    // into a letter-per-line column and the action stays reachable (015 FR-034).
+    val largeText = LocalDensity.current.fontScale >= LARGE_TEXT
     val words = MbAttendanceWords(
         present = reg.labels.present,
         absent = reg.labels.absent,
@@ -255,8 +421,8 @@ fun RegisterContent(
     )
     val byId = remember(reg.roster) { reg.roster.associateBy { it.studentId } }
     val counts = registerCounts(reg.roster, marks)
-    val remainingLabel = if (counts.unmarked > 0) stringResource(R.string.register_remaining, counts.unmarked) else stringResource(R.string.register_all_marked)
-    val markedOfTotal = stringResource(R.string.register_marked_of_total, counts.marked, counts.total)
+    val remainingLabel = if (counts.unmarked > 0) stringResource(R.string.register_remaining, digits.format(counts.unmarked)) else stringResource(R.string.register_all_marked)
+    val markedOfTotal = stringResource(R.string.register_marked_of_total, digits.format(counts.marked), digits.format(counts.total))
     val scopeTitle = stringResource(if (reg.scope == "day") R.string.register_scope_day else R.string.register_scope_session)
 
     MbTaskScaffold(
@@ -273,17 +439,27 @@ fun RegisterContent(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 reg.session.room?.let { MbBandChip(it.name, R.drawable.ic_school) }
-                MbBandChip(isolate("${reg.session.startTime}–${reg.session.endTime}"), R.drawable.ic_clock)
-                MbBandChip(pluralStringResource(R.plurals.register_pupil_count, reg.roster.size, reg.roster.size, isolate(reg.roster.size.toString())), R.drawable.ic_users)
+                MbBandChip(isolate(digits.format("${reg.session.startTime}–${reg.session.endTime}")), R.drawable.ic_clock)
+                MbBandChip(pluralStringResource(R.plurals.register_pupil_count, reg.roster.size, reg.roster.size, isolate(digits.format(reg.roster.size))), R.drawable.ic_users)
                 if (reg.scope == "day") MbBandChip(scopeTitle, R.drawable.ic_calendar)
             }
         },
         actionBar = {
-            Column(Modifier.weight(1f)) {
-                BasicText(remainingLabel, style = type.bodyStrong.copy(color = colors.fg), maxLines = 1)
-                BasicText(syncLabel ?: markedOfTotal, style = type.caption.copy(color = colors.fg2), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(space.s2)) {
+                Column {
+                    BasicText(remainingLabel, style = type.bodyStrong.copy(color = colors.fg), maxLines = if (largeText) 3 else 1)
+                    BasicText(syncLabel ?: markedOfTotal, style = type.caption.copy(color = colors.fg2), maxLines = if (largeText) 6 else 2, overflow = TextOverflow.Ellipsis)
+                }
+                if (largeText && reg.can.submit) {
+                    MbButton(
+                        text = stringResource(R.string.register_submit),
+                        onClick = onSubmit,
+                        icon = R.drawable.ic_send,
+                        size = MbButtonSize.Wide,
+                    )
+                }
             }
-            if (reg.can.submit) {
+            if (!largeText && reg.can.submit) {
                 MbButton(text = stringResource(R.string.register_submit), onClick = onSubmit, icon = R.drawable.ic_send)
             }
         },
@@ -302,13 +478,22 @@ fun RegisterContent(
                 MbBanner(kind = MbBannerKind.Error, text = text, modifier = Modifier.padding(start = space.s4, end = space.s4, top = space.s3))
             }
         }
+        itemsIndexed(banners, key = { index, banner -> "banner-$index-${banner.text.hashCode()}" }) { _, banner ->
+            MbBanner(
+                kind = banner.kind,
+                text = banner.text,
+                actionLabel = banner.actionLabel,
+                onAction = banner.onAction,
+                modifier = Modifier.padding(start = space.s4, end = space.s4, top = space.s3),
+            )
+        }
         val firstSection = order.take(unmarkedAtOpen)
         val secondSection = order.drop(unmarkedAtOpen)
         if (firstSection.isNotEmpty()) {
             item(key = "head-unmarked") {
                 SectionHead(
-                    title = stringResource(R.string.register_section_unmarked),
-                    count = counts.unmarked.takeIf { it > 0 },
+                    title = stringResource(if (counts.unmarked == firstSection.size) R.string.register_section_unmarked else R.string.students_list_label),
+                    count = counts.unmarked.takeIf { it == firstSection.size },
                 ) {
                     when {
                         reg.can.write && counts.unmarked > 0 -> MbButton(
@@ -327,7 +512,7 @@ fun RegisterContent(
                 }
             }
             items(firstSection, key = { "u-$it" }) { id ->
-                PupilRow(byId.getValue(id).name, id, marks[id], reg, words, onMark, onCorrect, last = id == firstSection.last())
+                PupilRow(byId.getValue(id).name, id, marks[id], reg, words, onMark, onCorrect, last = id == firstSection.last(), needsMark = id in needsMark)
             }
         }
         if (secondSection.isNotEmpty()) {
@@ -337,40 +522,54 @@ fun RegisterContent(
                 }
             }
             items(secondSection, key = { "m-$it" }) { id ->
-                PupilRow(byId.getValue(id).name, id, marks[id], reg, words, onMark, onCorrect, last = id == secondSection.last())
+                PupilRow(
+                    byId.getValue(id).name, id, marks[id], reg, words, onMark, onCorrect,
+                    last = id == secondSection.last(), needsMark = id in needsMark, corrected = byId.getValue(id).corrected,
+                )
             }
         }
         item(key = "end") { Spacer(Modifier.height(space.s6)) }
     }
 }
 
+/** At or above this font scale the register stacks its actions instead of squeezing them (FR-034). */
+private const val LARGE_TEXT = 1.3f
+
+/**
+ * A register section's heading with its count and its action. The action wraps below the heading
+ * when the two do not fit on one line, at full width, so a large font never breaks its words.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SectionHead(title: String, count: Int?, trailing: @Composable () -> Unit) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
-    Row(
+    val digits = LocalMbDigits.current
+    FlowRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = space.s4, end = space.s4, top = space.s5, bottom = space.s1)
             .defaultMinSize(minHeight = space.touchTarget),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(space.s2),
         horizontalArrangement = Arrangement.spacedBy(space.s2),
     ) {
-        BasicText(title, modifier = Modifier.semantics { heading() }, style = type.heading.copy(color = colors.fg))
-        count?.let {
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(space.radiusPill))
-                    .background(colors.line)
-                    .padding(horizontal = 9.dp, vertical = 2.dp),
-            ) { BasicText(isolate(it.toString()), style = type.caption.copy(color = colors.fg2)) }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s2)) {
+            BasicText(title, modifier = Modifier.semantics { heading() }, style = type.heading.copy(color = colors.fg))
+            count?.let {
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(space.radiusPill))
+                        .background(colors.line)
+                        .padding(horizontal = 9.dp, vertical = 2.dp),
+                ) { BasicText(isolate(digits.format(it)), style = type.caption.copy(color = colors.fg2)) }
+            }
         }
-        Spacer(Modifier.weight(1f))
         trailing()
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PupilRow(
     name: String,
@@ -381,32 +580,47 @@ private fun PupilRow(
     onMark: (String, String) -> Unit,
     onCorrect: (String, String?) -> Unit,
     last: Boolean,
+    needsMark: Boolean = false,
+    corrected: Boolean = false,
 ) {
     val space = LocalMbSpacing.current
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
     val mark = MbAttendanceMark.fromCode(current)
     if (reg.can.write) {
-        // A tap on the selected mark keeps it: clearing a mark is not a register action (004).
-        MbRegisterRow(
-            studentName = name,
-            mark = mark,
-            onMark = { m -> if (m != null) onMark(studentId, m.code) },
-            words = words,
-            showDivider = !last,
-            modifier = Modifier.padding(horizontal = space.s4),
-        )
+        Column {
+            // A tap on the selected mark keeps it: clearing a mark is not a register action (004).
+            MbRegisterRow(
+                studentName = name,
+                mark = mark,
+                onMark = { m -> if (m != null) onMark(studentId, m.code) },
+                words = words,
+                showDivider = !last,
+                modifier = Modifier.padding(horizontal = space.s4),
+            )
+            // The school still needs this pupil's mark before it takes the register (015 FR-025).
+            if (needsMark && mark == null) {
+                BasicText(
+                    stringResource(R.string.android_register_needs_mark),
+                    modifier = Modifier.padding(horizontal = space.s4),
+                    style = type.small.copy(color = colors.absent, fontWeight = FontWeight(600)),
+                )
+            }
+        }
     } else {
-        val colors = LocalMbColors.current
-        val type = LocalMbType.current
-        Row(
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 56.dp)
-                .padding(horizontal = space.s4),
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(horizontal = space.s4, vertical = space.s2),
+            verticalArrangement = Arrangement.spacedBy(space.s2),
             horizontalArrangement = Arrangement.spacedBy(space.s2),
         ) {
-            BasicText(name, modifier = Modifier.weight(1f), style = type.bodyStrong.copy(color = colors.fg))
-            MbStatusChip(kind = mark.statusKind(), label = words.labelOf(mark))
+            BasicText(name, modifier = Modifier.weight(1f).align(Alignment.CenterVertically), style = type.bodyStrong.copy(color = colors.fg))
+            MbStatusChip(kind = mark.statusKind(), label = words.labelOf(mark), modifier = Modifier.align(Alignment.CenterVertically))
+            if (corrected) {
+                MbStatusChip(kind = MbStatusKind.Neutral, label = stringResource(R.string.register_corrected_flag), modifier = Modifier.align(Alignment.CenterVertically))
+            }
             if (reg.can.correct) {
                 MbButton(
                     text = stringResource(R.string.register_correct_action),
@@ -418,50 +632,134 @@ private fun PupilRow(
     }
 }
 
-/** Correction sheet reused by teachers (inside window) and office (any time) (T109, T121). */
+/**
+ * Correction of one pupil's mark (004 T109, T121; 015 FR-036). It names the pupil and the mark
+ * the school has, starts with no replacement chosen (the pupil is never marked present by
+ * opening and confirming), needs a different mark and a reason, and shows a refusal beside the
+ * button: a mark someone else changed, a closed window, a lost connection. Success returns to
+ * the register, where the pupil's row shows the new mark with its "corrected" flag.
+ */
 @Composable
 fun CorrectionSheet(
     vm: RegisterViewModel,
     sessionId: String,
     studentId: String,
-    fromMark: String?,
+    fromMark: String? = null,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    var toMark by remember { mutableStateOf("present") }
-    var reason by remember { mutableStateOf("") }
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
     val words = attendanceWords()
+    // The reason may name the child or the circumstances: kept for this screen's life, not in the OS bundle.
+    var reason by rememberScreenDraft("correction-reason-$sessionId-$studentId") { mutableStateOf("") }
+    var toMark by rememberSaveable(sessionId, studentId) { mutableStateOf<String?>(null) }
+    var tried by rememberSaveable(sessionId, studentId) { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
 
-    Column(modifier = modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(stringResource(R.string.register_correct_action))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            MbAttendanceMark.entries.forEach { m ->
-                OutlinedButton(onClick = { toMark = m.code }) { Text(words.labelOf(m)) }
+    // After a recreation the register may not be loaded yet; the pupil and mark come from it.
+    LaunchedEffect(sessionId) { if (vm.register?.session?.id != sessionId) vm.open(sessionId) }
+    val register = vm.register?.takeIf { it.session.id == sessionId }
+    val entry = register?.roster?.firstOrNull { it.studentId == studentId }
+    if (register == null || entry == null) {
+        Column(modifier.fillMaxWidth().padding(space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
+            val problem = vm.problem
+            if (problem != null) {
+                MbBanner(
+                    kind = MbBannerKind.Error,
+                    text = problemText(problem),
+                    actionLabel = stringResource(R.string.sync_retry),
+                    onAction = { scope.launch { vm.open(sessionId) } },
+                )
+            } else if (register != null) {
+                MbBanner(kind = MbBannerKind.Error, text = stringResource(R.string.android_school_work_unavailable))
+            } else {
+                MbSkeleton(rows = 3)
             }
         }
-        OutlinedTextField(
+        return
+    }
+
+    val from = fromMark ?: vm.marks[studentId] ?: entry.mark
+    val fromWord = words.labelOf(MbAttendanceMark.fromCode(from))
+    val choices = MbAttendanceMark.entries.filter { it.code != from }
+    val chosen = toMark?.takeIf { code -> choices.any { it.code == code } }
+    val reasonOk = reason.trim().length >= 3
+    val problem = vm.problem
+    // A refusal for this correction, in words, beside the action.
+    val refusal = problem?.let { correctionProblemText(it, words) }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .imePadding()
+            .padding(space.s4),
+        verticalArrangement = Arrangement.spacedBy(space.s3),
+    ) {
+        // Who and what is being corrected: the pupil's whole name and the mark on record.
+        Column(
+            Modifier.fillMaxWidth().mbCard().padding(space.s4),
+            verticalArrangement = Arrangement.spacedBy(space.s2),
+        ) {
+            BasicText(entry.name, modifier = Modifier.semantics { heading() }, style = type.heading.copy(color = colors.fg))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s2)) {
+                BasicText(stringResource(R.string.register_correct_current), style = type.small.copy(color = colors.fg2))
+                MbStatusChip(kind = MbAttendanceMark.fromCode(from).statusKind(), label = fromWord)
+            }
+        }
+        MbRadioGroup(
+            options = choices.map { MbOption(it.code, words.labelOf(it)) },
+            selectedId = chosen,
+            onSelect = { toMark = it },
+            legend = stringResource(R.string.register_correct_replacement),
+        )
+        if (tried && chosen == null) {
+            MbFieldMessage(text = stringResource(R.string.register_correct_choose), isError = true)
+        }
+        MbTextArea(
             value = reason,
             onValueChange = { reason = it },
-            label = { Text(stringResource(R.string.register_correct_reason)) },
-            modifier = Modifier.fillMaxWidth(),
+            label = stringResource(R.string.register_correct_reason),
+            required = true,
+            error = stringResource(R.string.android_correction_reason_required).takeIf { tried && !reasonOk },
         )
-        Button(
-            enabled = reason.trim().length >= 3,
+        refusal?.let { MbBanner(kind = MbBannerKind.Error, text = it) }
+        MbButton(
+            text = stringResource(R.string.register_correct_save),
+            size = MbButtonSize.Wide,
+            loading = saving,
             onClick = {
+                tried = true
+                val replacement = chosen
+                if (replacement == null || !reasonOk) return@MbButton
+                saving = true
                 scope.launch {
-                    if (vm.correct(sessionId, studentId, fromMark, toMark, reason)) onDone()
+                    val saved = vm.correct(sessionId, studentId, from, replacement, reason)
+                    if (saved && vm.problem == null) {
+                        // Read the register back so the row shows the correction the school recorded.
+                        vm.open(sessionId)
+                        onDone()
+                    }
+                    saving = false
                 }
             },
-        ) { Text(stringResource(R.string.register_correct_save)) }
+        )
     }
 }
 
+/** The words for a refused correction; the school's `current_mark` is named when it came with the refusal. */
 @Composable
-private fun syncIndicatorLabel(state: SyncIndicatorState): String = when (state) {
-    SyncIndicatorState.SAVED_LOCAL -> stringResource(R.string.sync_saved_local)
-    SyncIndicatorState.SUBMITTED_LOCAL -> stringResource(R.string.sync_submitted_local)
-    SyncIndicatorState.SENDING -> stringResource(R.string.sync_sending)
-    SyncIndicatorState.SENT -> stringResource(R.string.register_submitted_toast)
-    SyncIndicatorState.FAILED, SyncIndicatorState.NEEDS_SIGN_IN, SyncIndicatorState.NEEDS_DISCARD_CONFIRM -> stringResource(R.string.sync_failed)
+internal fun correctionProblemText(problem: ApiProblem, words: MbAttendanceWords): String = when {
+    problem.code == "mark_changed" -> {
+        val current = problem.errors["current_mark"]?.let { words.labelOf(MbAttendanceMark.fromCode(it)) }
+        val base = stringResource(R.string.problem_mark_changed)
+        if (current != null) "$base ${stringResource(R.string.register_correct_current)}: $current" else base
+    }
+    problem.code == "correction_window_closed" || problem.status == 423 -> stringResource(R.string.problem_correction_window_closed)
+    problem.code == "register_not_submitted" -> stringResource(R.string.problem_register_not_submitted)
+    problem.code == "reason_required" && problem.title.isBlank() -> stringResource(R.string.android_correction_reason_required)
+    else -> problemText(problem)
 }

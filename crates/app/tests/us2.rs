@@ -516,12 +516,14 @@ async fn campuses_are_added_listed_and_archived_per_school() {
     let prefix = r#"action="/s/sidr/director/admin/campuses/"#;
     let at = page.find(prefix).expect("an archive button") + prefix.len();
     let id = &page[at..at + 36];
-    let archived = site.form(&format!("{url}/{id}/archive"), &cookie, "").await;
+    let empty_reason = site.form(&format!("{url}/{id}/archive"), &cookie, "").await;
+    assert_eq!(empty_reason.status, StatusCode::UNPROCESSABLE_ENTITY);
+    let archived = site.form(&format!("{url}/{id}/archive"), &cookie, "reason=Relocation").await;
     assert_eq!(archived.status, StatusCode::SEE_OTHER);
     let page = site.get(url, &cookie).await.body();
     assert!(page.contains("مؤرشف"));
     // Another school's campus id is not found.
-    let other = site.form(&format!("{url}/{}/archive", ids::CAMPUS_NOUR), &cookie, "").await;
+    let other = site.form(&format!("{url}/{}/archive", ids::CAMPUS_NOUR), &cookie, "reason=Relocation").await;
     assert_eq!(other.status, StatusCode::NOT_FOUND);
     let events: Vec<String> = site
         .db
@@ -660,10 +662,14 @@ async fn the_api_uploads_and_removes_the_logo_and_manages_campuses() {
     assert!(dup.json()["errors"]["name"].as_str().unwrap().contains("يوجد فرع نشط"));
     let blank = site.api(Method::POST, &format!("{base}/campuses"), &token, Some(json!({"name": " "}))).await;
     assert_eq!(blank.status, StatusCode::UNPROCESSABLE_ENTITY);
-    let archived = site.api(Method::POST, &format!("{base}/campuses/{id}/archive"), &token, None).await;
+    let archive_reason = json!({"reason":"Relocation"});
+    let no_reason = site.api(Method::POST, &format!("{base}/campuses/{id}/archive"), &token, Some(json!({"reason":"  "}))).await;
+    assert_eq!(no_reason.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(no_reason.json()["errors"]["reason"].is_string());
+    let archived = site.api(Method::POST, &format!("{base}/campuses/{id}/archive"), &token, Some(archive_reason.clone())).await;
     assert_eq!(archived.status, StatusCode::OK);
     assert!(archived.json()["archived_at"].is_string());
-    let again = site.api(Method::POST, &format!("{base}/campuses/{id}/archive"), &token, None).await;
+    let again = site.api(Method::POST, &format!("{base}/campuses/{id}/archive"), &token, Some(archive_reason)).await;
     assert_eq!(again.status, StatusCode::NOT_FOUND);
     let list = site.api(Method::GET, &format!("{base}/campuses"), &token, None).await.json();
     assert_eq!(list.as_array().unwrap().len(), 2);

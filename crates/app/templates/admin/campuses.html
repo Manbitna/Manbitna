@@ -23,7 +23,10 @@
     <li class="campus" data-state="{% if c.archived %}archived{% else %}active{% endif %}">
       <span class="campus-name">{{ c.name }}</span>
       {% if c.archived %}<span class="campus-badge t-small">{{ archived_label }}</span>
-      {% else %}<form method="post" action="{{ c.archive_action }}">{% call actions::button(archive_label, "secondary", "submit", "", "default") %}{% endcall %}</form>{% endif %}
+      {% else %}
+      {{ fb::dialog_open(c.dialog_id, archive_label, "secondary") }}
+      {{ fb::dialog(c.dialog_id, c.confirm_title, tr.t("campus-archive-effect"), archive_label, tr.t("action-cancel"), c.archive_action, true, tr.t("field-reason-required"), "", true) }}
+      {% endif %}
     </li>
     {% endfor %}
   </ul>

@@ -1,0 +1,428 @@
+package com.manbitna.app.home
+
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.manbitna.api.students.ApiResult
+import com.manbitna.api.students.StudentDetail
+import com.manbitna.api.students.StudentStatus
+import com.manbitna.api.students.StudentsApi
+import com.manbitna.app.R
+import com.manbitna.app.absence.AbsenceDetailScreen
+import com.manbitna.app.absence.AbsencesScreen
+import com.manbitna.app.absence.AbsencesViewModel
+import com.manbitna.app.absence.MyAbsencesScreen
+import com.manbitna.app.absence.ReportAbsenceScreen
+import com.manbitna.app.absence.ReportAbsenceViewModel
+import com.manbitna.app.admin.attendance.AttendanceSettingsScreen
+import com.manbitna.app.admin.attendance.AttendanceSettingsViewModel
+import com.manbitna.app.api.AttendanceApi
+import com.manbitna.app.api.DeskItemDto
+import com.manbitna.app.api.GroupRef
+import com.manbitna.app.api.NamedRef
+import com.manbitna.app.api.SchedulingApi
+import com.manbitna.app.calendar.CalendarScreen
+import com.manbitna.app.calendar.CalendarViewModel
+import com.manbitna.app.changes.ChangesScreen
+import com.manbitna.app.changes.ChangesViewModel
+import com.manbitna.app.cover.CoverDeskScreen
+import com.manbitna.app.cover.CoverDeskViewModel
+import com.manbitna.app.cover.CoverHistoryScreen
+import com.manbitna.app.cover.CoverOptionsSheet
+import com.manbitna.app.cover.CoverOptionsViewModel
+import com.manbitna.app.followup.AbsentPupilsScreen
+import com.manbitna.app.followup.AbsentPupilsViewModel
+import com.manbitna.app.followup.CallSheet
+import com.manbitna.app.followup.CallSheetViewModel
+import com.manbitna.app.followup.OutstandingRegistersScreen
+import com.manbitna.app.followup.OutstandingRegistersViewModel
+import com.manbitna.app.followup.PupilAttendanceScreen
+import com.manbitna.app.followup.PupilAttendanceViewModel
+import com.manbitna.app.followup.ReleaseQueueScreen
+import com.manbitna.app.followup.ReleaseQueueViewModel
+import com.manbitna.app.groups.GroupDetailScreen
+import com.manbitna.app.groups.GroupsListScreen
+import com.manbitna.app.groups.GroupsViewModel
+import com.manbitna.app.schedule.OfficeTodayScreen
+import com.manbitna.app.schedule.ScheduleViewModel
+import com.manbitna.app.staff.StaffDetailScreen
+import com.manbitna.app.staff.StaffDirectoryScreen
+import com.manbitna.app.staff.StaffViewModel
+import com.manbitna.app.timetable.TimetableEditorScreen
+import com.manbitna.app.timetable.TimetableEditorViewModel
+import com.manbitna.app.timetable.TimetableVersionsScreen
+import com.manbitna.app.ui.components.MbButton
+import com.manbitna.app.ui.components.MbButtonVariant
+import com.manbitna.app.ui.components.MbEmptyState
+import com.manbitna.app.ui.components.MbSectionHeader
+import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+
+internal val schedulingPages = setOf(
+    SchoolPage.Today, SchoolPage.Staff, SchoolPage.StaffDetail, SchoolPage.OwnStaff,
+    SchoolPage.Calendar, SchoolPage.Groups, SchoolPage.GroupDetail, SchoolPage.Timetables,
+    SchoolPage.Timetable, SchoolPage.Changes,
+)
+
+@Composable
+internal fun OfficeWorkShortcuts(access: SchoolAccess, open: (SchoolRoute) -> Unit) {
+    val sections = listOf(
+        R.string.daily_ops_nav_label to listOf(
+            SchoolPage.Today to R.string.today_title,
+            SchoolPage.OfficeAbsences to R.string.absence_office_title,
+            SchoolPage.CoverDesk to R.string.cover_desk_title,
+            SchoolPage.AbsentPupils to R.string.contact_absent_title,
+            SchoolPage.Outstanding to R.string.outstanding_title,
+            SchoolPage.ReleaseQueue to R.string.release_queue_title,
+        ),
+        R.string.nav_section_community to listOf(
+            SchoolPage.Students to R.string.students_directory_title,
+            SchoolPage.Guardians to R.string.guardians_directory_title,
+            SchoolPage.Staff to R.string.staff_title,
+            SchoolPage.Groups to R.string.groups_title,
+        ),
+        R.string.nav_section_today to listOf(
+            SchoolPage.Timetables to R.string.timetable_title,
+            SchoolPage.Calendar to R.string.calendar_title,
+            SchoolPage.Changes to R.string.changes_title,
+            SchoolPage.AttendanceSettings to R.string.attendance_settings_title,
+        ),
+    )
+    sections.forEach { (label, entries) ->
+        val visible = entries.filter { access.allows(it.first) }
+        if (visible.isNotEmpty()) {
+            MbSectionHeader(text = stringResource(label))
+            WorkLinks(visible, open)
+        }
+    }
+    if (access.role == "finance_officer") WorkLinks(listOf(SchoolPage.OwnStaff to R.string.android_own_staff_record), open)
+}
+
+@Composable
+internal fun TeacherWorkShortcuts(access: SchoolAccess, open: (SchoolRoute) -> Unit) {
+    WorkLinks(
+        listOf(
+            SchoolPage.ReportMyAbsence to R.string.android_report_my_absence,
+            SchoolPage.MyAbsences to R.string.absence_my_title,
+            SchoolPage.Groups to R.string.groups_teacher_title,
+            SchoolPage.OwnStaff to R.string.android_own_staff_record,
+            SchoolPage.CoverDesk to R.string.cover_desk_title,
+            SchoolPage.OfficeAbsences to R.string.absence_office_title,
+        ).filter { access.allows(it.first) },
+        open,
+    )
+}
+
+@Composable
+@OptIn(ExperimentalLayoutApi::class)
+internal fun WorkLinks(entries: List<Pair<SchoolPage, Int>>, open: (SchoolRoute) -> Unit) {
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        entries.forEach { (page, name) ->
+            MbButton(
+                text = stringResource(name),
+                onClick = { open(SchoolRoute(page)) },
+                variant = MbButtonVariant.Quiet,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun SchedulingDestination(
+    api: SchedulingApi,
+    students: StudentsApi,
+    membershipId: String,
+    route: SchoolRoute,
+    access: SchoolAccess,
+    today: LocalDate,
+    arabicIndic: Boolean,
+    open: (SchoolRoute) -> Unit,
+    back: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    when (route.page) {
+        SchoolPage.Today -> {
+            val vm = remember(api) { ScheduleViewModel(api) }
+            OfficeTodayScreen(
+                vm, today.toString(), arabicIndic,
+                onOpenSessionChange = { open(SchoolRoute(SchoolPage.Changes, id = it, date = today.toString())) },
+                onBack = back,
+                modifier = modifier,
+            )
+        }
+        SchoolPage.Staff -> {
+            val vm = remember(api) { StaffViewModel(api) }
+            StaffDirectoryScreen(vm, { open(SchoolRoute(SchoolPage.StaffDetail, it)) }, back, modifier)
+        }
+        SchoolPage.StaffDetail, SchoolPage.OwnStaff -> {
+            val vm = remember(api) { StaffViewModel(api) }
+            StaffDetailScreen(vm, route.id, route.page == SchoolPage.OwnStaff, back, modifier, today = today)
+        }
+        SchoolPage.Groups -> {
+            val vm = remember(api) { GroupsViewModel(api) }
+            GroupsListScreen(vm, !access.office, { open(SchoolRoute(SchoolPage.GroupDetail, it)) }, back, modifier)
+        }
+        SchoolPage.GroupDetail -> {
+            val vm = remember(api) { GroupsViewModel(api) }
+            GroupDetailScreen(
+                vm, route.requiredId, !access.office, back, modifier,
+                onOpenStudent = { open(SchoolRoute(SchoolPage.StudentRecord, it)) },
+                searchStudents = if (!access.office) null else { query ->
+                    val result = studentRequest { students.listStudents(membershipId, q = query, statuses = listOf(StudentStatus.Enrolled), limit = 25) }
+                    when (result) {
+                        is ApiResult.Ok -> result.value.items.map { NamedRef(it.studentId, "${it.displayName} · \u2066${it.schoolNumber}\u2069") }
+                        is ApiResult.Err -> null
+                    }
+                },
+            )
+        }
+        SchoolPage.Calendar -> {
+            val vm = remember(api) { CalendarViewModel(api) }
+            CalendarScreen(vm, back, modifier)
+        }
+        SchoolPage.Timetables -> {
+            val vm = remember(api) { TimetableEditorViewModel(api) }
+            TimetableVersionsScreen(vm, { open(SchoolRoute(SchoolPage.Timetable, it)) }, back, modifier)
+        }
+        SchoolPage.Timetable, SchoolPage.Changes -> LoadForRoute(
+            key = api,
+            load = { loadSchedulingChoices(api) },
+            onBack = back,
+        ) { choices ->
+            if (route.page == SchoolPage.Timetable) {
+                val vm = remember(api) { TimetableEditorViewModel(api) }
+                TimetableEditorScreen(
+                    vm, route.requiredId, choices.groups, choices.teachers, choices.rooms, arabicIndic, back, modifier,
+                )
+            } else {
+                val vm = remember(api) { ChangesViewModel(api) }
+                val from = route.date?.let(LocalDate::parse) ?: today
+                ChangesScreen(
+                    vm, from.toString(), from.plusDays(7).toString(),
+                    choices.groups, choices.teachers, choices.rooms, back, modifier,
+                    initialSessionId = route.id,
+                )
+            }
+        }
+        else -> error("Not a scheduling destination: ${route.page}")
+    }
+}
+
+private data class SchedulingChoices(val groups: List<GroupRef>, val teachers: List<NamedRef>, val rooms: List<NamedRef>)
+
+private suspend fun loadSchedulingChoices(api: SchedulingApi): SchedulingChoices = coroutineScope {
+    val groups = async { api.listGroups().map { GroupRef(it.id, it.label) } }
+    val teachers = async { api.listStaff().map { NamedRef(it.id, it.name) } }
+    val rooms = async { api.listRooms().map { NamedRef(it.id, it.name) } }
+    SchedulingChoices(groups.await(), teachers.await(), rooms.await())
+}
+
+@Composable
+internal fun AttendanceWorkDestination(
+    api: AttendanceApi,
+    scheduling: SchedulingApi,
+    schoolTimeZone: String,
+    route: SchoolRoute,
+    access: SchoolAccess,
+    open: (SchoolRoute) -> Unit,
+    back: () -> Unit,
+    replace: (SchoolRoute) -> Unit,
+    modifier: Modifier = Modifier,
+    weekendDays: List<Int> = emptyList(),
+    monthNames: String? = null,
+    loadStudentContact: suspend (String) -> ApiResult<StudentDetail>,
+) {
+    val reviewCover: (DeskItemDto) -> Unit = {
+        open(
+            if (it.absenceStatus == "confirmed") SchoolRoute(SchoolPage.CoverOptions, it.session.id, it.absenceId, it.session.sessionDate)
+            else SchoolRoute(SchoolPage.CoverHistory, it.session.id),
+        )
+    }
+    when (route.page) {
+        SchoolPage.ReportMyAbsence, SchoolPage.ReportTeacherAbsence -> {
+            val vm = remember(api) { ReportAbsenceViewModel(api) }
+            val reported: (String) -> Unit = { id ->
+                replace(SchoolRoute(if (route.id == null) SchoolPage.MyAbsence else SchoolPage.OfficeAbsence, id))
+            }
+            if (route.id == null) {
+                ReportAbsenceScreen(
+                    vm, onReported = reported, modifier = modifier, schoolTimeZone = schoolTimeZone,
+                    weekendDays = weekendDays, monthNames = monthNames,
+                )
+            } else {
+                LoadForRoute(route.requiredId, { scheduling.getStaff(route.requiredId) }) { staff ->
+                    ReportAbsenceScreen(
+                        vm, staff.id, reported, modifier, staffName = staff.name, schoolTimeZone = schoolTimeZone,
+                        weekendDays = weekendDays, monthNames = monthNames,
+                    )
+                }
+            }
+        }
+        SchoolPage.MyAbsences -> LoadForRoute(scheduling, { scheduling.getMyStaff() }) { ownStaff ->
+            val vm = remember(api) { AbsencesViewModel(api) }
+            MyAbsencesScreen(
+                vm,
+                onOpenAbsence = { open(SchoolRoute(SchoolPage.MyAbsence, it)) },
+                onNewAbsence = { open(SchoolRoute(SchoolPage.ReportMyAbsence)) },
+                modifier = modifier,
+                staffId = ownStaff.id,
+                zone = schoolTimeZone,
+                monthNames = monthNames,
+            )
+        }
+        SchoolPage.OfficeAbsences -> {
+            val vm = remember(api) { AbsencesViewModel(api) }
+            AbsencesScreen(
+                vm, { open(SchoolRoute(SchoolPage.OfficeAbsence, it)) },
+                onEnterOnBehalf = if (access.office) ({ open(SchoolRoute(SchoolPage.PickAbsentTeacher)) }) else null,
+                modifier = modifier,
+                zone = schoolTimeZone,
+                monthNames = monthNames,
+            )
+        }
+        SchoolPage.PickAbsentTeacher -> {
+            val vm = remember(scheduling) { StaffViewModel(scheduling) }
+            StaffDirectoryScreen(
+                vm, { open(SchoolRoute(SchoolPage.ReportTeacherAbsence, it)) }, back, modifier, selectionOnly = true,
+            )
+        }
+        SchoolPage.MyAbsence, SchoolPage.OfficeAbsence -> {
+            val vm = remember(api) { AbsencesViewModel(api) }
+            AbsenceDetailScreen(
+                vm, route.requiredId, canConfirm = route.page == SchoolPage.OfficeAbsence,
+                onOpenCoverDesk = null,
+                modifier = modifier,
+                onReviewCover = reviewCover.takeIf { access.coverDesk },
+                zone = schoolTimeZone,
+                monthNames = monthNames,
+            )
+        }
+        SchoolPage.CoverDesk -> {
+            val vm = remember(api) { CoverDeskViewModel(api) }
+            CoverDeskScreen(
+                vm, route.date,
+                onOpenOptions = reviewCover,
+                onOpenHistory = { open(SchoolRoute(SchoolPage.CoverHistory, it)) },
+                modifier = modifier,
+            )
+        }
+        SchoolPage.CoverOptions -> LoadForRoute(route, {
+            api.getCoverDesk(route.date).firstOrNull {
+                it.session.id == route.id && it.absenceId == route.relatedId && it.absenceStatus == "confirmed"
+            } ?: throw NoSuchElementException()
+        }) { item ->
+            val vm = remember(api) { CoverOptionsViewModel(api) }
+            CoverOptionsSheet(vm, item, back, modifier)
+        }
+        SchoolPage.CoverHistory -> {
+            val vm = remember(api) { CoverOptionsViewModel(api) }
+            CoverHistoryScreen(vm, route.requiredId, modifier)
+        }
+        SchoolPage.Outstanding -> {
+            val vm = remember(api) { OutstandingRegistersViewModel(api) }
+            OutstandingRegistersScreen(vm, { open(SchoolRoute(SchoolPage.Register, it)) }, modifier)
+        }
+        SchoolPage.ReleaseQueue -> {
+            val vm = remember(api) { ReleaseQueueViewModel(api) }
+            ReleaseQueueScreen(vm, modifier, onOpenRegister = { open(SchoolRoute(SchoolPage.Register, it)) })
+        }
+        SchoolPage.AbsentPupils -> {
+            val vm = remember(api) { AbsentPupilsViewModel(api) }
+            AbsentPupilsScreen(vm, { student, mark ->
+                open(if (access.allows(SchoolPage.CallGuardian)) SchoolRoute(SchoolPage.CallGuardian, student, mark)
+                else SchoolRoute(SchoolPage.PupilAttendance, student))
+            }, modifier)
+        }
+        SchoolPage.CallGuardian -> {
+            val androidContext = LocalContext.current
+            val vm = rememberScreenDraft("call") { CallSheetViewModel(api) }
+            val dial: (String) -> Unit = { uri ->
+                val target = Uri.parse(uri)
+                if (target.scheme == "tel") {
+                    try {
+                        androidContext.startActivity(Intent(Intent.ACTION_DIAL, target))
+                    } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(androidContext, R.string.inbox_dialer_unavailable, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            LoadForRoute(route.requiredId, {
+                when (val result = loadStudentContact(route.requiredId)) {
+                    is ApiResult.Ok -> result.value.takeIf { it.permissions.canCall } ?: throw NoSuchElementException()
+                    is ApiResult.Err -> throw NoSuchElementException()
+                }
+            }) { student ->
+                CallSheet(vm, route.requiredId, route.relatedId, dial, modifier, student)
+            }
+        }
+        SchoolPage.PupilAttendance -> {
+            val vm = remember(api) { PupilAttendanceViewModel(api, loadContactAttempts = access.office && access.contacts) }
+            PupilAttendanceScreen(vm, route.requiredId, modifier, showContactAttempts = access.office && access.contacts)
+        }
+        SchoolPage.AttendanceSettings -> {
+            val vm = remember(api) { AttendanceSettingsViewModel(api) }
+            AttendanceSettingsScreen(vm, modifier)
+        }
+        else -> error("Not an attendance destination: ${route.page}")
+    }
+}
+
+/** Required route input is fetched within the active membership, including on restoration. */
+@Composable
+internal fun <T> LoadForRoute(
+    key: Any,
+    load: suspend () -> T,
+    onBack: (() -> Unit)? = null,
+    content: @Composable (T) -> Unit,
+) {
+    var retry by remember(key) { mutableIntStateOf(0) }
+    val result by produceState<Result<T>?>(null, key, retry) {
+        value = null
+        value = try {
+            Result.success(load())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
+    }
+    val loaded = result
+    if (loaded == null) {
+        Column(Modifier.padding(16.dp)) {
+            onBack?.let { MbButton(stringResource(R.string.action_back), it, variant = MbButtonVariant.Quiet) }
+            CircularProgressIndicator()
+        }
+    } else if (loaded.isFailure) {
+        Column(Modifier.padding(16.dp)) {
+            onBack?.let { MbButton(stringResource(R.string.action_back), it, variant = MbButtonVariant.Quiet) }
+            MbEmptyState(text = stringResource(R.string.android_school_work_unavailable))
+            MbButton(text = stringResource(R.string.sync_retry), onClick = { retry++ })
+        }
+    } else {
+        content(loaded.getOrThrow())
+    }
+}

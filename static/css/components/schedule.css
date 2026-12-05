@@ -336,6 +336,87 @@
   overflow: visible;
 }
 
+/* ---- What the table really has (015 FR-005) ----
+   The grid measures its own container, which is what is left beside the rail, not the screen; `rem` there
+   follows the text size, so larger text asks for more room. Seven days need about 8 rem each to keep a
+   lesson's group, time and room readable: below 56 rem the table shows one day at a time, chosen from the
+   seven (the phone rule, now for any narrow container). Wider, it is the whole week.
+   Lanes need 6.5 rem each and a taller block than a week row gives a block with a mark. So in the week a
+   cluster of overlapping lessons is a count to open and choose from (ui::GridOverflow, `data-alt`), and in
+   a single day the lanes stay until the container is narrower than the time axis (3.25 rem) plus the lanes.
+   The preview of the timetables page is a glance, not a table to read, and keeps its own rules. */
+.wg-wrap {
+  container: wg / inline-size;
+}
+
+.tt-index-preview .wg-wrap {
+  container-type: normal;
+}
+
+.wg-overflow[data-alt] {
+  display: none;
+}
+
+@container wg (max-width: 55.99rem) {
+  /* One day has the width to itself and only its height to spare: rows are taller, so a block that
+     carries a name, a time, a teacher, a room and a mark is not cut off at its edge. */
+  .wg {
+    --wg-row: calc(var(--mb-body-size) * 0.85);
+  }
+
+  .wg-day-picker {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(var(--mb-target), 5rem)), 1fr));
+    max-inline-size: 100%;
+    min-inline-size: 0;
+  }
+
+  .wg-head:not([data-active]),
+  .wg-col:not([data-active]) {
+    display: none;
+  }
+}
+
+@container wg (max-width: 16.24rem) {
+  .wg-slot[class*=" wg-c2-"] {
+    display: none;
+  }
+
+  .wg-overflow[data-lanes="2"] {
+    display: block;
+  }
+}
+
+@container wg (max-width: 22.74rem) {
+  .wg-slot[class*=" wg-c3-"] {
+    display: none;
+  }
+
+  .wg-overflow[data-lanes="3"] {
+    display: block;
+  }
+}
+
+@container wg (max-width: 29.24rem) {
+  .wg-slot[class*=" wg-c4-"] {
+    display: none;
+  }
+
+  .wg-overflow[data-lanes="4"] {
+    display: block;
+  }
+}
+
+@container wg (min-width: 56rem) {
+  .wg-slot[class*=" wg-c"] {
+    display: none;
+  }
+
+  .wg-overflow[data-alt] {
+    display: block;
+  }
+}
+
 @media (max-width: 599px) {
   .wg-slot,
   .wg-range,

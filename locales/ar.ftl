@@ -40,6 +40,10 @@ search-none-kind = لا أحد.
 search-guardians = أولياء الأمور
 search-all = عرض الكل
 language-direction-note = اتجاه الصفحة من اليمين إلى اليسار
+form-failed-rejected = لم يُحفظ التعديل لأن الطلب لم يُقبل. راجع الحقول ثم احفظ من جديد.
+form-failed-unconfirmed = تعذّر التأكد من أن التعديل قد حُفظ. ما أدخلته ما زال في مكانه. تحقّق أولًا حتى لا يُنفَّذ مرتين.
+form-failed-check = تحقّق مما حُفظ
+form-failed-retry = إعادة الإرسال
 
 ## Common actions
 
@@ -154,6 +158,7 @@ sign-in-code-intro =
 sign-in-code-label = الرمز
 sign-in-code-submit = تأكيد الرمز
 sign-in-code-resend = إعادة إرسال الرمز
+sign-in-code-requested = إن كان البريد مسجّلًا، فتحقّق من صندوق الوارد واستخدم أحدث رمز وصلك.
 sign-in-code-resend-wait =
     { $count ->
         [zero] يمكنك إعادة الإرسال الآن.
@@ -188,7 +193,7 @@ empty-missing-registers = لا توجد سجلّات حضور ناقصة.
 section-notices = الإشعارات
 empty-notices = لا توجد إشعارات.
 section-authorised-balances = الأرصدة المتاحة لك
-empty-authorised-balances = لا توجد أرصدة لعرضها.
+empty-authorised-balances = عرض الأرصدة غير متاح في هذا الإصدار.
 
 section-enrolment-queue = طلبات التسجيل
 empty-enrolment-queue = لا توجد طلبات تسجيل.
@@ -223,11 +228,11 @@ family-profile-title = البيانات
 student-record-title = سجلّي
 
 section-due-instalments = الأقساط المستحقة
-empty-due-instalments = لا توجد أقساط مستحقة.
+empty-due-instalments = متابعة الأقساط غير متاحة في هذا الإصدار.
 section-receipts = الإيصالات
-empty-receipts = لا توجد إيصالات.
+empty-receipts = عرض الإيصالات غير متاح في هذا الإصدار.
 section-open-pay-records = سجلّات الأجور المفتوحة
-empty-open-pay-records = لا توجد سجلّات أجور مفتوحة.
+empty-open-pay-records = عرض سجلّات الأجور غير متاح في هذا الإصدار.
 
 ## Error pages
 
@@ -453,6 +458,8 @@ setting-attendance-mode = نمط الحضور
 attendance-daily = سجلّ يومي واحد
 attendance-per-session = سجلّ لكل حصة
 settings-saved = تم حفظ الإعدادات.
+settings-save-details = حفظ بيانات المدرسة
+settings-save-appearance = حفظ المظهر
 weekday-1 = الاثنين
 weekday-2 = الثلاثاء
 weekday-3 = الأربعاء
@@ -469,6 +476,8 @@ campus-add = إضافة فرع
 campus-name-label = اسم الفرع
 campus-added = تمت إضافة الفرع.
 campus-archived = تمت أرشفة الفرع.
+campus-archive-confirm = أرشفة فرع «{ $name }»؟
+campus-archive-effect = لن يظهر الفرع في الخيارات النشطة. تبقى سجلاته السابقة محفوظة.
 
 ## 013 add actions and people
 erg-invite-action = دعوة شخص
@@ -841,7 +850,7 @@ import-open-resume = فتح الاستيراد
 import-file-label = الملف
 import-file-choose = اختيار ملف
 import-file-empty = لم يُختر ملف
-import-file-help = CSV (بترميز UTF-8 أو Windows-1256) أو XLSX (الورقة الأولى فقط)، حتى { $max } صف. في Excel استخدم «حفظ باسم» لإنشاء ملف CSV.
+import-file-help = اختر ملف Excel ‏(XLSX) أو CSV. سنقرأ الورقة الأولى فقط، حتى { $max } صف.
 import-file-type-error = اختر ملف CSV أو XLSX.
 import-file-size-error = حجم الملف أكبر من 5 ميغابايت. احذف الصفوف والأعمدة الفارغة أو قسّمه.
 import-mapping-title = ربط الأعمدة
@@ -874,7 +883,7 @@ import-progress-analyse = جارٍ تحليل الصفوف…
 import-progress-apply = عولج { $done } من { $total } صفًا.
 import-error-open = يوجد استيراد مفتوح. أكمله أو ألغِه أولًا.
 import-error-large = عدد صفوف الملف أكبر مما يحتمله استيراد واحد.
-import-error-unreadable = تعذّرت قراءة الملف. احفظه بصيغة CSV أو XLSX ثم أعد المحاولة.
+import-error-unreadable = تعذّرت قراءة الملف. جرّب ملف Excel ‏(XLSX)، أو ملف CSV بترميز UTF-8 أو Windows-1256.
 import-error-failed = تعذّر إكمال العملية. أعد المحاولة.
 import-history-title = عمليات الاستيراد السابقة
 import-history-empty = لا توجد عمليات استيراد بعد.
@@ -1057,6 +1066,14 @@ ops-back = العودة إلى المدارس
 ops-people-title = أشخاص المدرسة
 ops-people-banner = وصول دعم بغرض: { $purpose }. ينتهي في { $time }. يُسجَّل كل طلب في سجلّ تدقيق المدرسة.
 ops-people-empty = لا يوجد أشخاص في هذه المدرسة.
+ops-people-range = عرض { $first } إلى { $last } من أصل { $total }.
+ops-people-previous = الصفحة السابقة
+ops-people-next = الصفحة التالية
+android-report-my-absence = الإبلاغ عن غيابي
+android-family-records = ملفات الأبناء
+android-my-school-record = ملفّي المدرسي
+android-own-staff-record = ملفّي الوظيفي
+android-school-work-unavailable = تعذّر تحميل هذه الصفحة.
 ops-usage-title = استهلاك الخدمة
 ops-usage-intro = الحدود المجانية اليومية. يظهر تنبيه عند ٧٠٪ أو أكثر من أي حدّ، وهو الإشارة إلى قرار الترقية.
 ops-usage-col-metric = المقياس
@@ -1075,9 +1092,9 @@ ops-metric-hyperdrive-queries = استعلامات قاعدة البيانات
 ops-metric-emails-sent = الرسائل المرسلة
 ops-metric-queue-ops = عمليات الطابور
 area-tuition-title = الرسوم الدراسية
-area-tuition-empty = لا توجد أرصدة رسوم بعد.
+area-tuition-empty = متابعة الرسوم غير متاحة في هذا الإصدار.
 area-pay-title = رواتب المعلّمين
-area-pay-empty = لا توجد سجلّات رواتب بعد.
+area-pay-empty = متابعة أجور المعلّمين غير متاحة في هذا الإصدار.
 area-back = رجوع إلى الرئيسية
 
 ## Staff, groups and timetable: foundation and calendar (feature 003)
@@ -1713,12 +1730,12 @@ changes-new-title = إضافة حصة إضافية
 changes-change-session = تعديل
 changes-change-title = تعديل حصة
 changes-form-title = ما الذي يتغيّر؟
-changes-choose-group = اختر فوجًا
+changes-choose-group = اختر مجموعة
 changes-no-teacher = بلا معلّم
 changes-no-room = بلا غرفة
 changes-discard = تجاهل
 changes-draft-action = حفظ المسودّة
-changes-error-outside-term = التاريخ خارج فصل الفوج.
+changes-error-outside-term = التاريخ خارج فصل المجموعة.
 changes-error-empty = اختر مسودّة واحدة على الأقل للنشر.
 changes-exception-withdraw = سحب
 changes-exception-withdraw-title = سحب هذه العطلة أو هذا الإغلاق؟
@@ -1727,7 +1744,7 @@ changes-exceptions-edit = تعديل المسودّات في التقويم
 changes-field-kind = ماذا تريد أن تفعل؟
 changes-field-room = الغرفة
 changes-field-teacher = المعلّم
-changes-field-group = الفوج
+changes-field-group = المجموعة
 changes-field-date = التاريخ
 changes-field-start = وقت البداية
 changes-field-end = وقت النهاية
@@ -1767,22 +1784,22 @@ sessions-filter = التصفية
 sessions-filter-apply = عرض
 sessions-field-from = من
 sessions-field-to-help = آخر يوم معروض، بحدّ أقصى 31 يومًا.
-sessions-field-group = الفوج
+sessions-field-group = المجموعة
 sessions-field-teacher = المعلّم
 sessions-field-room = الغرفة
 sessions-field-status = الحالة
-sessions-all-groups = كل الأفواج
+sessions-all-groups = كل المجموعات
 sessions-all-teachers = كل المعلّمين
 sessions-all-rooms = كل الغرف
 sessions-all-statuses = كل الحالات
 today-title = اليوم
-today-groups = الأفواج التي تجتمع اليوم
-today-groups-count = يجتمع اليوم { $count } أفواج.
+today-groups = المجموعات التي تجتمع اليوم
+today-groups-count = عدد المجموعات التي تجتمع اليوم: { $count }.
 today-needs-teacher = تحتاج إلى معلّم
 today-needs-count = { $count } حصص تحتاج إلى معلّم.
 today-needs-none = لكل حصة اليوم معلّم.
 today-counts = { $scheduled } مجدولة، { $changed } معدّلة، { $cancelled } ملغاة
-today-empty = لا يجتمع أي فوج اليوم.
+today-empty = لا تجتمع أي مجموعة اليوم.
 today-all-sessions = كل حصص اليوم
 schedule-chip-changed = معدّلة
 schedule-chip-cancelled = ملغاة
@@ -1901,7 +1918,7 @@ demo-persona-student = التلميذ
 demo-persona-adult_learner = المتعلّم البالغ
 demo-persona-director-line = تدير المدرسة: التقويم والموظفون والمجموعات والجدول وصلاحيات الجميع.
 demo-persona-administrator-line = تسجّل التلاميذ وتستورد القوائم وتنظّم المجموعات وتتابع الأسر.
-demo-persona-finance_officer-line = تطّلع على ما يخصّ المالية وحدها، ولا ترى سجلات التلاميذ.
+demo-persona-finance_officer-line = ترى دليل الطلاب بالقدر المسموح لدورها المالي.
 demo-persona-teacher-line = ترى مجموعاتها الثلاث وجدولها وتلاميذها فقط.
 demo-persona-guardian-line = ترى طفليها: جدولهما وسجلاتهما، ولا ترى غيرهما.
 demo-persona-student-line = يرى جدوله ومجموعاته وسجلّه الخاص فقط.
@@ -1928,6 +1945,7 @@ demo-mailbox-message = الرسالة
 demo-mailbox-to = إلى
 demo-mailbox-kind = النوع
 demo-mailbox-time = الوقت
+demo-mailbox-time-unavailable = الوقت غير متاح
 demo-mailbox-kind-invitation = دعوة
 demo-mailbox-kind-sign-in-code = رمز الدخول
 demo-try-title = ما يمكن تجربته
@@ -1937,14 +1955,14 @@ demo-try-today = اطّلع على حصص اليوم وما يحتاج إلى ا
 demo-try-enrol = سجّل تلميذًا مع وليّين
 demo-try-import = استورد قائمة من ملف نموذجي
 demo-try-duplicates = راجع التلاميذ المحتمل تكرارهم
-demo-try-groups = افتح فوجًا وانقل تلميذًا إلى فوج آخر
+demo-try-groups = افتح مجموعة وانقل تلميذًا إلى مجموعة أخرى
 demo-try-timetable = افتح جدول الأسبوع
 demo-try-invite = ادعُ معلّمًا، ثم اقرأ الدعوة في صندوق الرسائل التجريبي
 demo-try-audit = اقرأ سجل ما جرى
 demo-try-tuition = افتح قسم الرسوم الدراسية
 demo-try-students = تصفّح دليل التلاميذ
 demo-try-my-week = اطّلع على أسبوعي
-demo-try-my-groups = افتح أفواجي
+demo-try-my-groups = افتح مجموعاتي
 demo-try-my-record = افتح ملفي الوظيفي
 demo-try-home-children = اطّلع على أبنائي
 demo-try-profile = افتح ملفي الشخصي
@@ -1997,6 +2015,27 @@ sync-sent = وصل إلى المدرسة في { $time }
 sync-failed = تعذّر الإرسال. تبقى العلامات محفوظة على هذا الهاتف.
 sync-submitted-local = أُرسل السجل من هذا الهاتف ولم تستلمه المدرسة بعد
 sync-retry = إعادة المحاولة
+offline-issue-title = تعذّر الوصول إلى المدرسة
+offline-issue-offline = هذا الهاتف غير متصل بالإنترنت. تحقّق من الاتصال ثم أعد المحاولة.
+offline-issue-timeout = لم تُجب المدرسة في الوقت المعتاد. أعد المحاولة بعد قليل.
+offline-issue-server = خدمة المدرسة غير متاحة الآن. أعد المحاولة بعد قليل.
+offline-issue-unrecognized = وصل رد غير متوقع. إن طلبت شبكة الواي فاي تسجيل الدخول فافتحها أولًا، ثم أعد المحاولة.
+offline-banner = لا اتصال بالمدرسة: تعرض الشاشة ما حُفظ على هذا الهاتف، وتبقى العلامات الجديدة محفوظة عليه حتى تصل.
+offline-signout-title = علامات لم تصل إلى المدرسة
+offline-signout-all-unconfirmed = لم تؤكّد المدرسة تسجيل الخروج من جميع الأجهزة. أعد المحاولة عند عودة الاتصال، أو سجّل الخروج من هذا الهاتف فقط.
+offline-signout-unknown = تعذّر التحقّق من وصول كل علامات الحضور إلى المدرسة. سيحذف تسجيل الخروج أي علامات محفوظة على هذا الهاتف وحده. يمكنك الإلغاء للاحتفاظ بها ومراجعة السجل أولًا.
+offline-signout-body =
+    { $count ->
+        [zero] لا توجد علامات محفوظة على هذا الهاتف وحده.
+        [one] علامة واحدة محفوظة على هذا الهاتف وحده ولم تصل إلى المدرسة. تسجيل الخروج يحذفها من الهاتف.
+        [two] علامتان محفوظتان على هذا الهاتف وحده ولم تصلا إلى المدرسة. تسجيل الخروج يحذفهما من الهاتف.
+        [few] { $n } علامات محفوظة على هذا الهاتف وحده ولم تصل إلى المدرسة. تسجيل الخروج يحذفها من الهاتف.
+        [many] { $n } علامةً محفوظة على هذا الهاتف وحده ولم تصل إلى المدرسة. تسجيل الخروج يحذفها من الهاتف.
+       *[other] { $n } علامة محفوظة على هذا الهاتف وحده ولم تصل إلى المدرسة. تسجيل الخروج يحذفها من الهاتف.
+    }
+offline-signout-confirm = حذفها وتسجيل الخروج
+offline-ended-role-body = علامات { $group } ليوم { $date } لم تصل إلى المدرسة قبل انتهاء هذا الدور. سلّمها إلى مكتب المدرسة، ثم احذفها من هذا الهاتف.
+offline-ended-role-discard = حذفها من هذا الهاتف
 attendance-labels-error-key = يمكن تغيير تسمية العلامات الأربع فقط: حاضر وغائب ومتأخر وغائب بعذر.
 attendance-labels-error-length = التسمية أطول من الحدّ المسموح (٢٤ حرفًا).
 attendance-settings-error-window = مهلة التصحيح من صفر إلى خمسة أيام تدريس.
@@ -2045,6 +2084,9 @@ desk-state-uncovered = غير مغطّاة · تم القرار
 home-uncovered-count = جلسات بلا قرار: { $count }
 home-pending-confirmation-count = غيابات بانتظار التأكيد: { $count }
 home-open-cover-desk = فتح مكتب التعويض
+home-open-inbox = فتح صندوق الرسائل
+home-open-outstanding = فتح السجلات الناقصة
+home-marks-details = تفاصيل الحضور
 attendance-settings-title = إعدادات الحضور والتعويض
 attendance-settings-saved = تم حفظ إعدادات الحضور.
 attendance-settings-mode-label = نظام تسجيل الحضور
@@ -2075,7 +2117,7 @@ cover-options-override = آخرون (يتطلب سبب تجاوز)
 cover-options-blocked = غير متاحين
 cover-options-no-account = بلا حساب
 cover-options-invite-email = بريد إلكتروني لدعوة البديل لفترة التعويض
-cover-options-allow-announcements = السماح بإرسال إعلانات لهذا الفوج
+cover-options-allow-announcements = السماح بإرسال إعلانات لهذه المجموعة
 cover-options-override-reason = سبب التجاوز
 cover-options-change-reason = سبب تغيير القرار
 cover-options-uncovered-note = ملاحظة ترك الحصة غير مغطّاة
@@ -2096,6 +2138,7 @@ cover-blocked-not_active = غير نشط في هذا التاريخ
 ## Feature 004 US3–US7: registers, outstanding, release, family, contact & modes
 register-my-title = سجلاتي
 register-empty = لا توجد سجلات مستحقة في هذه الفترة.
+android-register-date-unavailable = تاريخ السجل غير متاح
 register-scope-day = سجل اليوم
 register-scope-session = سجل الحصة
 register-mark-remaining = الباقون حاضرون
@@ -2117,6 +2160,25 @@ register-submitted-elsewhere-banner = أُرسل هذا السجل من جهاز
 register-correct-action = تصحيح
 register-correct-reason = سبب التصحيح
 register-correct-save = حفظ التصحيح
+register-draft-received = وصلت العلامات إلى المدرسة. السجل ما زال مفتوحًا.
+register-draft-received-at = وصلت العلامات إلى المدرسة الساعة { $time }. السجل ما زال مفتوحًا.
+register-final-received-at = استلمت المدرسة السجل النهائي الساعة { $time }.
+register-sync-auth = انتهت جلسة الدخول. سجّل الدخول بالحساب نفسه ثم أعد المحاولة. بقيت العلامات على هذا الهاتف.
+register-sync-unconfirmed = لم نتأكد من وصول العلامات إلى المدرسة. أعد المحاولة عند عودة الاتصال.
+register-sync-storage = تعذّر الحفظ على هذا الهاتف. أبقِ الصفحة مفتوحة وأعد المحاولة.
+register-legacy-help = احتفظ هذا المتصفح ببيانات من النسخة السابقة. لم نتمكن من التحقق من الحساب الذي حفظها، لذلك لم نعرضها أو نرسلها. إن كنت تنتظر علامات قديمة، فتحقّق من سجل المدرسة واتصل بالإدارة قبل مسح بيانات المتصفح.
+android-register-legacy-help = احتفظ هذا الهاتف ببيانات سجلات من النسخة السابقة من التطبيق. لم نتمكن من التحقق من الحساب الذي حفظها، لذلك لم نعرضها أو نرسلها. إن كنت تنتظر علامات قديمة، فتحقّق من سجل المدرسة واتصل بالإدارة قبل مسح بيانات التطبيق أو حذفه.
+register-sync-not-on-roster = بقيت على هذا الهاتف علامات لتلاميذ لم يعودوا في قائمة السجل.
+register-sync-review-roster = تحديث قائمة التلاميذ
+register-discard-pending = حذف العلامات غير المرسلة
+register-discard-confirm = هل تريد حذف العلامات غير المرسلة لهذا السجل من هذا الهاتف؟
+register-proposed-mark = العلامة غير المرسلة:
+register-proposed-ask-office = أُرسل السجل بالفعل. بقيت علامات لم تُرسل على هذا الهاتف. راجع الإدارة لتصحيحها.
+register-correct-current = العلامة الحالية
+register-correct-replacement = العلامة الجديدة
+register-correct-choose = اختر العلامة الجديدة
+register-correct-unchanged = اختر علامة تختلف عن العلامة الحالية.
+register-correct-success = تم حفظ التصحيح.
 register-corrected-flag = عُدِّل
 register-history-title = سجل التصحيحات
 register-history-empty = لا توجد تصحيحات على هذا السجل.
@@ -2205,8 +2267,8 @@ inbox-new-draft = مسودة جديدة
 inbox-compose = كتابة إعلان
 inbox-body = نص الإعلان
 inbox-audience = المستلمون
-inbox-groups = الأفواج
-inbox-group-recipients = مستلمو الإعلان في الأفواج
+inbox-groups = المجموعات
+inbox-group-recipients = مستلمو الإعلان في المجموعات
 inbox-guardians = الأولياء
 inbox-students = التلاميذ
 inbox-both = الأولياء والتلاميذ
@@ -2238,7 +2300,7 @@ inbox-filter = تصفية
 inbox-mark-opened = تسجيل فتح الإعلان
 inbox-acknowledge = أؤكّد الاطّلاع
 inbox-acknowledged = تم تأكيد الاطّلاع
-problem-inbox-acknowledgement-unavailable = افتح الإصدار الحالي قبل تأكيد الاطّلاع.
+problem-inbox-acknowledgement-unavailable = لا يمكن تأكيد الاطّلاع على هذا الإعلان الآن.
 inbox-threads = المحادثات الخاصة
 inbox-thread = محادثة خاصة
 inbox-no-threads = لا توجد محادثات خاصة
@@ -2464,7 +2526,7 @@ home-notice-title = آخر إعلان
 home-notice-read = قرأته { $opened } من { $families } عائلة
 home-contracts-title = عقود تنتهي قريبًا
 home-contract-ends = عقد { $kind } · ينتهي { $date }
-home-finance-empty = ستظهر هنا أرقام الرسوم والرواتب حين تُفعَّل في مدرستك.
+home-finance-empty = متابعة الرسوم والأجور غير متاحة في هذا الإصدار.
 home-details = التفاصيل
 home-view-all = عرض الكل ({ $count })
 
@@ -2533,11 +2595,52 @@ list-pair = { $who } و{ $name }
 family-today-overline = اليوم، { $date }
 family-today-detail = حصة { $group } · { $time }
 family-today-not-published = لم يُنشر حضور اليوم بعد
+family-today-no-class = لا توجد حصص اليوم.
 family-not-published-short = لم يُنشر
 family-this-week = هذا الأسبوع
 family-today-short = اليوم
 family-action-call = اتصال بالمدرسة
 family-action-message = مراسلة المدرسة
+
+## 015 Android: dates, failures, family, absences and timetables (native presentation)
+android-date-choose = اختر تاريخًا
+android-selected = محدد
+android-unread-count = { $count } غير مقروءة
+android-failure-session = انتهت جلستك. سجّل الدخول من جديد.
+android-failure-denied = لا يتيح لك دورك الحالي فتح هذه الصفحة.
+android-home-unreadable = تعذّر عرض بعض العناصر في هذا الإصدار.
+android-family-unavailable = تعذّر تحميل بيانات اليوم. أعد المحاولة.
+android-family-no-class-short = لا حصة
+android-absence-span-label = المدة
+android-absence-all-day = يوم كامل
+android-absence-hours = ساعات محددة
+android-absence-start-date = تاريخ البداية
+android-absence-end-date = تاريخ النهاية
+android-absence-start-time = وقت البداية
+android-absence-end-time = وقت النهاية
+android-absence-zone-note = التوقيت حسب توقيت المدرسة: { $zone }
+android-absence-error-order = يجب أن تكون النهاية بعد البداية.
+android-absence-error-late-reason = اكتب سبب تسجيل الغياب بعد بدايته.
+## end 015 Android native presentation, part 1
+
+## 015 Android: inbox, enquiry, register and account (native presentation)
+android-enquiry-unavailable = لا يوجد ابن يمكنك مراسلة المدرسة بشأنه.
+android-enquiry-about = بخصوص أي من الأبناء؟
+android-enquiry-about-one = بخصوص: { $name }
+android-notification-settings = فتح إعدادات الإشعارات
+android-register-missing = ما زال يلزم تسجيل: { $names }
+android-register-needs-mark = يحتاج إلى تسجيل
+android-register-role-ended = لم يعد بإمكانك إرسال هذا السجل. سلّم العلامات إلى مكتب المدرسة، ثم احذفها من هذا الهاتف.
+android-correction-reason-required = اكتب سببًا من ثلاثة أحرف على الأقل.
+## end 015 Android native presentation, part 2
+
+## 015 Android: unavailable data and failures (native presentation)
+android-schedule-unavailable = تعذّر تحميل الجدول.
+android-failure-other = حدث خطأ ما. حاول مرة أخرى بعد قليل.
+android-invite-start-date = تاريخ البدء
+android-date-clear = إزالة التاريخ
+android-support-time-unclear = تتغيّر ساعة المدرسة في ذلك اليوم، فهذا الوقت إمّا محذوف أو يتكرّر مرّتين. اختر وقتًا آخر.
+## end 015 Android native presentation, part 3
 family-notice-title = إعلان من المدرسة
 family-notice-new = إعلان جديد من المدرسة
 family-notice-open = قراءة
@@ -2558,3 +2661,29 @@ register-pupil-count =
         [many] { $n } تلميذًا
        *[other] { $n } تلميذ
     }
+
+# 015 T006: office daily work, cover choices, calls and notices (FR-013, FR-026 to FR-029)
+home-action-report-absence = الإبلاغ عن غيابي
+cover-action-decide = قرار التعويض
+cover-options-intro = اختر ما يحدث لهذه الحصة أثناء غياب معلّمها: تكليف بديل، أو تركها بلا تغطية مع ملاحظة، أو إلغاؤها.
+cover-options-current = القرار الحالي: { $status }
+cover-options-none-free = لا يوجد معلّم متاح دون استثناء.
+cover-section-assign = تكليف بديل
+cover-section-uncovered = تركها بلا تغطية
+cover-section-uncovered-hint = تبقى الحصة في مكتب التعويض على أنها تحتاج إلى تغطية. الملاحظة مطلوبة.
+cover-section-cancel = إلغاء الحصة
+cover-section-cancel-hint = استخدم هذا الخيار إذا لن تُعقد الحصة. سيُطلب منك التأكيد في الخطوة التالية.
+cover-cancel-confirm-title = تأكيد إلغاء الحصة
+cover-cancel-confirm-what = هل تريد إلغاء حصة { $group } يوم { $date } ({ $time })؟
+cover-cancel-confirm-note = يُسجَّل قرار الإلغاء باسمك وبوقته ويبقى في سجل القرارات. لا يتغيّر شيء قبل التأكيد.
+cover-cancel-confirm-action = تأكيد إلغاء الحصة
+cover-cancel-keep = إبقاء الحصة
+problem-absence-confirm-refused = لم يعد من الممكن تأكيد هذا الغياب. حالته الحالية معروضة في هذه الصفحة.
+attendance-settings-mode-ask = اطلب من المدير تغييره.
+guardians-invitation-ask = يستطيع المدير دعوة هذا الشخص وإدارة حسابه.
+contact-outcome-label = نتيجة الاتصال
+contact-outcome-choose = اختر نتيجة الاتصال
+contact-record-outcome = تسجيل نتيجة الاتصال
+contact-pending-outcome = اتُّصل في { $time } · لم تُسجَّل النتيجة بعد
+contact-col-guardian = وليّ الأمر
+contact-saved-toast = تم حفظ الاتصال.

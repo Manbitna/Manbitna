@@ -108,7 +108,12 @@ async fn teacher_week(auth: Auth, db: Db, query: HashMap<String, String>) -> Res
         shell,
         title: tr.t("schedule-teacher-title"),
         subtitle: String::new(),
-        no_actions: Vec::new(),
+        // 013 FR-013: the teacher's reports of absence are one tap from the week, with a word.
+        no_actions: vec![HeaderAction {
+            icon: "calendar".into(),
+            label: tr.t("absence-my-title"),
+            href: format!("/s/{}/teacher/absences", actor.school.slug),
+        }],
         back_href: String::new(),
         week_label: w.label,
         prev_href: w.prev,

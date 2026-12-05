@@ -570,6 +570,9 @@ li > a:not([class]):active,
   align-items: center;
   gap: var(--mb-space-4);
 }
+.pv-body .btn {
+  pointer-events: none;
+}
 .pv-notice {
   display: flex;
   align-items: center;
@@ -1305,6 +1308,10 @@ a.row-main:active,
     padding-inline: 0;
     border-block-end: 0;
   }
+  .table-responsive:not([data-record-layout]) td {
+    block-size: auto;
+    min-block-size: 56px;
+  }
   .table-responsive td.is-num {
     text-align: start;
   }
@@ -1750,6 +1757,19 @@ th[aria-sort="descending"] .th-sort {
   border-radius: var(--mb-radius-pill);
   color: var(--mb-fg);
 }
+.form-failure {
+  flex-wrap: wrap;
+}
+.form-failure[data-state="rejected"] [data-when="unconfirmed"],
+.form-failure[data-state="unconfirmed"] [data-when="rejected"] {
+  display: none;
+}
+.form-failure-actions {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2);
+}
 .toast-region {
   position: fixed;
   inset-inline: 0;
@@ -2176,6 +2196,10 @@ dialog.sheet.action-sheet:not([open]):target {
   font-weight: 600;
 }
 .home-more {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--mb-target);
+  min-inline-size: var(--mb-target);
   margin-inline-start: auto;
   font-size: var(--mb-small-size);
   font-weight: 600;
@@ -2419,21 +2443,27 @@ dialog.sheet.action-sheet:not([open]):target {
 .kids {
   display: flex;
   flex-basis: 100%;
+  flex-wrap: wrap;
   gap: var(--mb-space-2);
-  overflow: auto hidden;
-  scrollbar-width: none;
 }
 .kid {
   display: flex;
-  flex: none;
+  flex: 0 1 auto;
   align-items: center;
   gap: var(--mb-space-2);
+  min-inline-size: 0;
   min-block-size: var(--mb-target);
-  padding: var(--mb-space-1) var(--mb-space-4) var(--mb-space-1) var(--mb-space-1);
+  padding-block: var(--mb-space-1);
+  padding-inline: var(--mb-space-1) var(--mb-space-4);
   border: var(--mb-hair) solid color-mix(in srgb, var(--mb-on-main) 24%, transparent);
-  border-radius: var(--mb-radius-pill);
+  border-radius: calc(var(--mb-target) / 2);
   color: var(--mb-on-main);
   text-decoration: none;
+}
+.kid b,
+.kid small {
+  min-inline-size: 0;
+  overflow-wrap: break-word;
 }
 .kid[aria-current] {
   background-color: var(--mb-surface);
@@ -3270,6 +3300,10 @@ dialog.sheet.action-sheet:not([open]):target {
   display: none;
 }
 @media (max-width: 599px) {
+  .app-shell {
+    display: flex;
+    flex-direction: column;
+  }
   .app-rail > .school-header {
     background-color: var(--mb-main);
     border: 0;
@@ -3511,6 +3545,10 @@ dialog.sheet.action-sheet:not([open]):target {
 .tabs::-webkit-scrollbar {
   display: none;
 }
+nav.tabs {
+  flex-wrap: wrap;
+  overflow: visible;
+}
 .tab {
   display: inline-flex;
   flex: none;
@@ -3524,7 +3562,14 @@ dialog.sheet.action-sheet:not([open]):target {
   text-decoration: none;
   white-space: nowrap;
 }
-.tab[aria-selected="true"] {
+nav.tabs .tab {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  box-shadow: inset 0 calc(-1 * var(--mb-hair)) 0 var(--mb-line);
+  white-space: normal;
+}
+.tab[aria-selected="true"],
+.tab[aria-current="page"] {
   border-block-end-color: var(--mb-main);
   color: var(--mb-fg);
   font-weight: 600;
@@ -3538,11 +3583,11 @@ dialog.sheet.action-sheet:not([open]):target {
   outline-offset: -2px;
 }
 .bottom-bar {
-  position: fixed;
+  position: sticky;
   inset-block-end: 0;
-  inset-inline: 0;
   z-index: var(--mb-z-header);
   display: flex;
+  flex-wrap: wrap;
   padding-block-end: env(safe-area-inset-bottom);
   background-color: var(--mb-bg);
   border-block-start: var(--mb-hair) solid var(--mb-line);
@@ -3550,13 +3595,12 @@ dialog.sheet.action-sheet:not([open]):target {
 .bar-item {
   position: relative;
   display: grid;
-  flex: 1;
+  flex: 1 1 0;
   justify-items: center;
   align-content: center;
   gap: 2px;
-  min-inline-size: 0;
   min-block-size: 56px;
-  padding-block: var(--mb-space-1);
+  padding: var(--mb-space-1);
   color: var(--mb-fg2);
   text-decoration: none;
 }
@@ -3585,9 +3629,8 @@ dialog.sheet.action-sheet:not([open]):target {
 }
 .bar-label {
   max-inline-size: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-align: center;
+  overflow-wrap: break-word;
 }
 @media (min-width: 600px) {
   .bottom-bar {
@@ -3885,17 +3928,15 @@ dialog.sheet.action-sheet:not([open]):target {
   min-inline-size: 0;
 }
 @media (max-width: 599px) {
-  .app-main[data-nav] {
-    padding-block-end: calc(56px + var(--mb-hair) + env(safe-area-inset-bottom));
+  .app-main {
+    flex: 1 0 auto;
+    min-block-size: 0;
   }
 }
 .app-shell[data-task] .bottom-bar {
   display: none;
 }
 @media (max-width: 599px) {
-  .app-shell[data-task] .app-main[data-nav] {
-    padding-block-end: 0;
-  }
   .app-shell[data-task] .app-rail > .school-header,
   .app-shell[data-task] .app-footer {
     display: none;
@@ -3971,15 +4012,48 @@ dialog.sheet.action-sheet:not([open]):target {
     max-inline-size: 560px;
   }
 }
-@media (max-width: 599px) {
+.people-directory-wrap {
+  container: people / inline-size;
+}
+@container people (max-width: 57.99rem) {
+  .people-directory,
+  .people-directory tbody,
+  .people-directory tr,
+  .people-directory td {
+    display: block;
+    inline-size: 100%;
+  }
+  .people-directory thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
   .people-directory tbody tr {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--mb-space-2);
+    padding-block: var(--mb-space-3);
+    padding-inline: var(--mb-space-4);
+    border-block-end: var(--mb-hair) solid var(--mb-line);
+  }
+  .people-directory tbody tr:last-child {
+    border-block-end: 0;
   }
   .people-directory td {
-    min-inline-size: 0;
     grid-column: 1 / -1;
+    block-size: auto;
+    min-block-size: 0;
+    min-inline-size: 0;
+    padding-block: 2px;
+    padding-inline: 0;
+    border-block-end: 0;
+  }
+  .people-directory td[data-label]::before {
+    content: attr(data-label) ": ";
+    color: var(--mb-fg2);
+    font-size: var(--mb-small-size);
   }
   .people-directory .people-name {
     grid-column: 1;
@@ -4339,6 +4413,19 @@ dialog.sheet.action-sheet:not([open]):target {
 .reg-foot-info small {
   color: var(--mb-fg2);
 }
+.register-feedback .banner-text,
+[data-correction-feedback],
+[data-proposed-mark] {
+  overflow-wrap: anywhere;
+}
+.register-feedback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2);
+}
+.register-feedback-actions:not(:has(:not([hidden]))) {
+  display: none;
+}
 .record-facts,
 .record-summary,
 .record-change {
@@ -4669,6 +4756,62 @@ dialog.sheet.action-sheet:not([open]):target {
   block-size: auto;
   margin: var(--mb-space-1);
   overflow: visible;
+}
+.wg-wrap {
+  container: wg / inline-size;
+}
+.tt-index-preview .wg-wrap {
+  container-type: normal;
+}
+.wg-overflow[data-alt] {
+  display: none;
+}
+@container wg (max-width: 55.99rem) {
+  .wg {
+    --wg-row: calc(var(--mb-body-size) * 0.85);
+  }
+  .wg-day-picker {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(var(--mb-target), 5rem)), 1fr));
+    max-inline-size: 100%;
+    min-inline-size: 0;
+  }
+  .wg-head:not([data-active]),
+  .wg-col:not([data-active]) {
+    display: none;
+  }
+}
+@container wg (max-width: 16.24rem) {
+  .wg-slot[class*=" wg-c2-"] {
+    display: none;
+  }
+  .wg-overflow[data-lanes="2"] {
+    display: block;
+  }
+}
+@container wg (max-width: 22.74rem) {
+  .wg-slot[class*=" wg-c3-"] {
+    display: none;
+  }
+  .wg-overflow[data-lanes="3"] {
+    display: block;
+  }
+}
+@container wg (max-width: 29.24rem) {
+  .wg-slot[class*=" wg-c4-"] {
+    display: none;
+  }
+  .wg-overflow[data-lanes="4"] {
+    display: block;
+  }
+}
+@container wg (min-width: 56rem) {
+  .wg-slot[class*=" wg-c"] {
+    display: none;
+  }
+  .wg-overflow[data-alt] {
+    display: block;
+  }
 }
 @media (max-width: 599px) {
   .wg-slot,

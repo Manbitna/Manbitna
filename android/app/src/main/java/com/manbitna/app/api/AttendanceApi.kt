@@ -3,6 +3,7 @@ package com.manbitna.app.api
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -69,71 +70,86 @@ interface AttendanceApi {
 
 /**
  * Stdlib [HttpURLConnection] + `org.json` client for 004 endpoints.
- * Zero extra Gradle dependencies (matches [HttpSchedulingApi]).
+ * Zero extra Gradle dependencies (matches [HttpSchedulingApi]). A request that gets no usable
+ * answer (offline, timeout, a page that is not JSON) fails as a [ProblemException] with a
+ * [TransportFailure] code (015 FR-030, FR-039), never as a raw I/O exception.
  */
 class HttpAttendanceApi(
     private val baseUrl: String,
     private val membershipId: String,
     private val bearerToken: String,
+    private val language: () -> String? = { null },
 ) : AttendanceApi {
 
     private suspend fun request(method: String, path: String, body: JSONObject? = null): JSONObject? =
         withContext(Dispatchers.IO) {
-            val url = URL("${baseUrl.trimEnd('/')}/api/v1/m/$membershipId$path")
-            val conn = (url.openConnection() as HttpURLConnection).apply {
-                requestMethod = method
-                setRequestProperty("Authorization", "Bearer $bearerToken")
-                setRequestProperty("Accept", "application/json")
-                if (body != null) {
-                    doOutput = true
-                    setRequestProperty("Content-Type", "application/json")
-                    outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-                }
-            }
-            val status = conn.responseCode
-            val stream = if (status in 200..299) conn.inputStream else conn.errorStream
-            val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
-            if (status !in 200..299) {
-                val obj = runCatching { JSONObject(text) }.getOrNull()
-                val errs = buildMap {
-                    val eo = obj?.optJSONObject("errors")
-                    if (eo != null) {
-                        val keys = eo.keys()
-                        while (keys.hasNext()) {
-                            val k = keys.next()
-                            put(k, eo.optString(k))
-                        }
-                    }
-                }
-                throw ProblemException(
-                    ApiProblem(
-                        status = status,
-                        code = obj?.optString("code", "http_$status") ?: "http_$status",
-                        title = obj?.optString("title", "") ?: "",
-                        errors = errs,
-                    )
-                )
-            }
-            if (text.isBlank()) null else JSONObject(text)
+            val text = exchange(method, path, body)
+            if (text.isBlank()) null else parseBody { JSONObject(text) }
         }
 
     private suspend fun requestArray(path: String): JSONArray = withContext(Dispatchers.IO) {
+        val text = exchange("GET", path, null)
+        if (text.isBlank()) JSONArray() else parseBody { JSONArray(text) }
+    }
+
+    /** One HTTP exchange; returns the 2xx body or throws the server's problem or a transport failure. */
+    private fun exchange(method: String, path: String, body: JSONObject?): String = translatingTransport {
         val url = URL("${baseUrl.trimEnd('/')}/api/v1/m/$membershipId$path")
         val conn = (url.openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
+            requestMethod = method
+            connectTimeout = CONNECT_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
             setRequestProperty("Authorization", "Bearer $bearerToken")
             setRequestProperty("Accept", "application/json")
+            language()?.takeIf { it.isNotBlank() }?.let { setRequestProperty("Accept-Language", it) }
+            if (body != null) {
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+            }
         }
-        val status = conn.responseCode
-        val stream = if (status in 200..299) conn.inputStream else conn.errorStream
-        val text = stream?.bufferedReader()?.use { it.readText() } ?: "[]"
-        if (status !in 200..299) {
-            val obj = runCatching { JSONObject(text) }.getOrNull()
-            throw ProblemException(
-                ApiProblem(status, obj?.optString("code", "http_$status") ?: "http_$status", obj?.optString("title", "") ?: "")
-            )
+        try {
+            if (body != null) conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val status = conn.responseCode
+            val stream = if (status in 200..299) conn.inputStream else conn.errorStream
+            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            if (status !in 200..299) throw ProblemException(parseProblem(status, text))
+            requireJsonBody(text)
+        } finally {
+            conn.disconnect()
         }
-        JSONArray(text)
+    }
+
+    /** A 2xx body that does not parse is an unrecognised answer, not a crash. */
+    private inline fun <T> parseBody(parse: () -> T): T = try {
+        parse()
+    } catch (_: JSONException) {
+        throw ProblemException(TransportFailure.Unrecognized.problem())
+    }
+
+    private fun parseProblem(status: Int, text: String): ApiProblem {
+        val obj = runCatching { JSONObject(text) }.getOrNull()
+        val errs = buildMap {
+            val eo = obj?.optJSONObject("errors")
+            if (eo != null) {
+                val keys = eo.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    put(k, eo.optString(k))
+                }
+            }
+        }
+        return ApiProblem(
+            status = status,
+            code = obj?.optString("code", "http_$status") ?: "http_$status",
+            title = obj?.optString("title", "") ?: "",
+            errors = errs,
+            missing = obj?.optJSONArray("missing")?.let { a ->
+                runCatching { List(a.length()) { a.getString(it) } }.getOrNull()
+            }.orEmpty(),
+            roster = obj?.optJSONArray("roster")?.let { a ->
+                runCatching { List(a.length()) { parseRosterEntry(a.getJSONObject(it)) } }.getOrNull()
+            }.orEmpty(),
+        )
     }
 
     private fun q(vararg pairs: Pair<String, String?>): String {
@@ -455,7 +471,7 @@ class HttpAttendanceApi(
             List(a.length()) {
                 val x = a.getJSONObject(it)
                 val t = x.getJSONObject("teacher")
-                OutstandingItemDto(parseSessionRef(x.getJSONObject("session")), x.getString("scope"), x.getString("status"), x.getString("due_at"), x.getBoolean("overdue"), StaffRef(t.getString("id"), t.getString("name")), x.getBoolean("cover"), optStr(x, "last_reminded_at"))
+                OutstandingItemDto(parseSessionRef(x.getJSONObject("session")), x.getString("scope"), x.getString("status"), x.getString("due_at"), x.getBoolean("overdue"), optStr(t, "id")?.let { StaffRef(it, t.optString("name")) }, x.getBoolean("cover"), optStr(x, "last_reminded_at"))
             }
         }
         val tot = o.getJSONObject("totals")

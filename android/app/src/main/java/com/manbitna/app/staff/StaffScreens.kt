@@ -15,20 +15,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.manbitna.app.R
 import com.manbitna.app.api.AvailabilityWindow
+import com.manbitna.app.home.rememberScreenDraft
 import com.manbitna.app.ui.components.BidiTimeText
 import com.manbitna.app.ui.components.MbAvatar
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
+import com.manbitna.app.ui.components.MbBottomSheet
 import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbDetailRow
 import com.manbitna.app.ui.components.MbDetails
-import com.manbitna.app.ui.components.MbDialog
+import com.manbitna.app.ui.components.MbDatePicker
 import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbFieldKind
 import com.manbitna.app.ui.components.MbListRow
@@ -40,11 +43,13 @@ import com.manbitna.app.ui.components.MbSelect
 import com.manbitna.app.ui.components.MbStatusChip
 import com.manbitna.app.ui.components.MbStatusKind
 import com.manbitna.app.ui.components.MbTextField
+import com.manbitna.app.ui.components.MbTextArea
 import com.manbitna.app.ui.components.MbTopBar
 import com.manbitna.app.ui.components.weekdayStringRes
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 /** US2 Staff directory screen with Arabic search, kind filter and add-staff form. */
 @Composable
@@ -53,26 +58,27 @@ fun StaffDirectoryScreen(
     onOpenStaff: (String) -> Unit,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    selectionOnly: Boolean = false,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
     val scope = rememberCoroutineScope()
-    var showAdd by remember { mutableStateOf(false) }
+    var showAdd by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(vm) { vm.search() }
 
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
         MbTopBar(
-            title = stringResource(R.string.staff_title),
+            title = stringResource(if (selectionOnly) R.string.absence_field_teacher else R.string.staff_title),
             onBack = onBack,
             backLabel = stringResource(R.string.action_back),
-            actions = {
+            actions = if (!selectionOnly) ({
                 MbButton(
                     text = stringResource(R.string.staff_add),
                     onClick = { showAdd = !showAdd },
                     variant = MbButtonVariant.Quiet,
                 )
-            },
+            }) else null,
         )
 
         vm.problem?.let { p ->
@@ -133,11 +139,11 @@ fun StaffDirectoryScreen(
 private fun AddStaffForm(vm: StaffViewModel, onCreated: (String) -> Unit) {
     val space = LocalMbSpacing.current
     val scope = rememberCoroutineScope()
-    var nameAr by remember { mutableStateOf("") }
-    var kind by remember { mutableStateOf("regular") }
-    var title by remember { mutableStateOf("") }
-    var startsOn by remember { mutableStateOf("") }
-    var endsOn by remember { mutableStateOf("") }
+    var nameAr by rememberScreenDraft("staff-add-name") { mutableStateOf("") }
+    var kind by rememberSaveable { mutableStateOf("regular") }
+    var title by rememberScreenDraft("staff-add-title") { mutableStateOf("") }
+    var startsOn by rememberSaveable { mutableStateOf("") }
+    var endsOn by rememberSaveable { mutableStateOf("") }
     val errors = vm.problem?.errors.orEmpty()
 
     Column(
@@ -179,16 +185,18 @@ fun StaffDetailScreen(
     selfView: Boolean = false,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    today: LocalDate = LocalDate.now(),
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
     val scope = rememberCoroutineScope()
-    var endDialogOpen by remember { mutableStateOf(false) }
-    var endDate by remember { mutableStateOf("") }
-    var endReason by remember { mutableStateOf("") }
-    var newDay by remember { mutableStateOf("7") }
-    var newStart by remember { mutableStateOf("08:00") }
-    var newEnd by remember { mutableStateOf("12:00") }
+    var endDialogOpen by rememberSaveable { mutableStateOf(false) }
+    var endDate by rememberSaveable { mutableStateOf<String?>(null) }
+    var endReason by rememberScreenDraft("staff-end-reason") { mutableStateOf("") }
+    var newDay by rememberSaveable { mutableStateOf("7") }
+    var newStart by rememberSaveable { mutableStateOf("08:00") }
+    var newEnd by rememberSaveable { mutableStateOf("12:00") }
+    val parsedEndDate = endDate?.let(LocalDate::parse)
 
     LaunchedEffect(vm, staffId, selfView) {
         if (selfView) vm.loadMyRecord() else if (staffId != null) vm.loadDetail(staffId)
@@ -333,26 +341,46 @@ fun StaffDetailScreen(
         }
     }
 
-    if (endDialogOpen) {
-        MbDialog(
+    if (endDialogOpen && detail != null && !selfView) {
+        MbBottomSheet(
             title = stringResource(R.string.staff_end_title),
-            body = stringResource(R.string.staff_end_body),
-            confirmLabel = stringResource(R.string.staff_end),
-            cancelLabel = stringResource(R.string.action_cancel),
-            destructive = true,
-            reasonRequired = true,
-            reason = endReason,
-            onReasonChange = { endReason = it },
-            onConfirm = {
-                scope.launch {
-                    if (vm.endStint(endDate.ifBlank { detail?.startsOn.orEmpty() }, endReason)) {
-                        endDialogOpen = false
-                        endReason = ""
-                    }
-                }
-            },
             onDismiss = { endDialogOpen = false },
-        )
+        ) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()).padding(space.s4),
+                verticalArrangement = Arrangement.spacedBy(space.s3),
+            ) {
+                MbListRow(primary = detail.name, secondary = stringResource(R.string.staff_end_body))
+                MbDatePicker(
+                    label = stringResource(R.string.staff_end_date),
+                    value = parsedEndDate,
+                    onChange = { endDate = it.toString() },
+                    today = today,
+                )
+                MbTextArea(
+                    value = endReason,
+                    onValueChange = { endReason = it },
+                    label = stringResource(R.string.field_reason_required),
+                )
+                vm.problem?.let { MbBanner(kind = MbBannerKind.Error, text = it.title.ifBlank { stringResource(R.string.server_error_title) }) }
+                MbButton(
+                    text = stringResource(R.string.staff_end),
+                    variant = MbButtonVariant.Danger,
+                    enabled = parsedEndDate != null && endReason.trim().length >= 3,
+                    loading = vm.loading,
+                    onClick = {
+                        val selectedEnd = parsedEndDate ?: return@MbButton
+                        scope.launch {
+                            if (vm.endStint(selectedEnd.toString(), endReason.trim())) {
+                                endDialogOpen = false
+                                endReason = ""
+                                endDate = null
+                            }
+                        }
+                    },
+                )
+            }
+        }
     }
 }
 

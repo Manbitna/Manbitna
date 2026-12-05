@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -46,6 +48,7 @@ import com.manbitna.app.api.FamilyEntryDto
 import com.manbitna.app.api.SchoolClients
 import com.manbitna.app.api.SessionView
 import com.manbitna.app.context.roleLabel
+import com.manbitna.app.ui.LocalMbDigits
 import com.manbitna.app.ui.components.MbAttendanceMark
 import com.manbitna.app.ui.components.MbBandButton
 import com.manbitna.app.ui.components.MbBandMeta
@@ -57,6 +60,7 @@ import com.manbitna.app.ui.components.MbChild
 import com.manbitna.app.ui.components.MbChildSwitcher
 import com.manbitna.app.ui.components.MbHeaderBand
 import com.manbitna.app.ui.components.MbMarkCounts
+import com.manbitna.app.ui.components.MbSkeleton
 import com.manbitna.app.ui.components.MbStatusChip
 import com.manbitna.app.ui.components.MbWeekDay
 import com.manbitna.app.ui.components.MbWeekStrip
@@ -73,6 +77,7 @@ import com.manbitna.app.ui.theme.LocalMbType
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
 
 /** The latest notice on a family home (005), reduced to what the card shows. */
 data class FamilyNotice(val id: String, val summary: String, val published: LocalDate?, val unread: Boolean)
@@ -95,12 +100,22 @@ data class FamilyHomeData(
     val schoolPhone: String?,
     val language: String,
     val monthNames: String?,
-    val problem: String? = null,
+    /** True when the child's attendance or classes could not be read; never carries error text. */
+    val unavailable: Boolean = false,
+    /**
+     * The child's sessions today; null until they are read. Empty means no class is scheduled
+     * (a closure, a rest day, a cancelled class), which is not the same as an unpublished mark.
+     */
+    val todaySessions: List<SessionView>? = null,
+    /** The child's sessions this week, so each day of the strip can say "no class" or "not yet". */
+    val weekSessions: List<SessionView> = emptyList(),
 )
 
 /**
  * Guardian home (012 US3, FR-023): school, greeting and child switcher in the band; today's mark
  * with the arrival session, the week strip, actions, the latest notice, the next school day.
+ * "Message the school" opens a private enquiry for the selected child ([onMessageSchool], 015
+ * FR-040); dialling appears only when the school's own number is known.
  */
 @Composable
 fun GuardianHomeScreen(
@@ -117,8 +132,10 @@ fun GuardianHomeScreen(
     onSwitchContext: (() -> Unit)?,
     language: String,
     modifier: Modifier = Modifier,
+    onMessageSchool: (childId: String?) -> Unit = onOpenMessages,
+    onOpenProfile: (() -> Unit)? = null,
 ) {
-    val data = rememberFamilyData(
+    val load = rememberFamilyData(
         api = api,
         clients = clients,
         session = session,
@@ -127,6 +144,8 @@ fun GuardianHomeScreen(
         language = language,
         loadAttendance = { id, from, to -> clients.attendance.getChildAttendance(id, from, to).entries },
     )
+    val data = load.data
+    val dial = rememberSchoolDialer()
     FamilyHomeContent(
         data = data.copy(children = children, selectedChildId = selectedChild?.studentId, childName = selectedChild?.name.orEmpty()),
         onSelectChild = onSelectChild,
@@ -134,7 +153,10 @@ fun GuardianHomeScreen(
         onOpenMessages = onOpenMessages,
         onOpenAccount = onOpenAccount,
         onSwitchContext = onSwitchContext,
-        onCall = null,
+        onCall = dial,
+        onMessageSchool = { onMessageSchool(selectedChild?.studentId) },
+        onOpenProfile = onOpenProfile,
+        onRetry = load.retry,
         modifier = modifier,
     )
 }
@@ -152,9 +174,11 @@ fun StudentHomeScreen(
     onSwitchContext: (() -> Unit)?,
     language: String,
     modifier: Modifier = Modifier,
+    onMessageSchool: (childId: String?) -> Unit = onOpenMessages,
+    onOpenProfile: (() -> Unit)? = null,
 ) {
     var ownId by remember(context.membershipId) { mutableStateOf<String?>(null) }
-    val data = rememberFamilyData(
+    val load = rememberFamilyData(
         api = api,
         clients = clients,
         session = session,
@@ -164,6 +188,8 @@ fun StudentHomeScreen(
         loadAttendance = { _, from, to -> clients.attendance.getMyAttendance(from, to).also { ownId = it.student.id }.entries },
         ownStudentId = { ownId },
     )
+    val data = load.data
+    val dial = rememberSchoolDialer()
     FamilyHomeContent(
         data = data.copy(childName = context.personName),
         onSelectChild = {},
@@ -171,13 +197,19 @@ fun StudentHomeScreen(
         onOpenMessages = onOpenMessages,
         onOpenAccount = onOpenAccount,
         onSwitchContext = onSwitchContext,
-        onCall = null,
+        onCall = dial,
+        onMessageSchool = { onMessageSchool(null) },
+        onOpenProfile = onOpenProfile,
+        onRetry = load.retry,
         modifier = modifier,
     )
 }
 
 /** Marker for "the signed-in student's own record" in [rememberFamilyData]. */
 private const val OWN_RECORD = "me"
+
+/** The home's data and the action that reads it again after a failure. */
+private class FamilyLoad(val data: FamilyHomeData, val retry: () -> Unit)
 
 @Composable
 private fun rememberFamilyData(
@@ -189,32 +221,42 @@ private fun rememberFamilyData(
     language: String,
     loadAttendance: suspend (id: String, from: String, to: String) -> List<FamilyEntryDto>,
     ownStudentId: () -> String? = { studentId },
-): FamilyHomeData {
+): FamilyLoad {
     val zone = remember(context.settings.timezone) { runCatching { ZoneId.of(context.settings.timezone) }.getOrDefault(ZoneId.systemDefault()) }
     val today = remember(zone) { LocalDate.now(zone) }
-    val week = remember(today, context.settings.weekendDays) { schoolWeek(today, context.settings.weekendDays) }
+    val week = remember(today, context.settings.weekendDays) { fullSchoolWeek(today, context.settings.weekendDays) }
     var entries by remember(context.membershipId, studentId) { mutableStateOf<List<FamilyEntryDto>>(emptyList()) }
-    var sessions by remember(context.membershipId, studentId) { mutableStateOf<List<SessionView>>(emptyList()) }
+    var sessions by remember(context.membershipId, studentId) { mutableStateOf<List<SessionView>?>(null) }
     var notice by remember(context.membershipId, studentId) { mutableStateOf<FamilyNotice?>(null) }
-    var problem by remember(context.membershipId, studentId) { mutableStateOf<String?>(null) }
+    var unavailable by remember(context.membershipId, studentId) { mutableStateOf(false) }
+    var attempt by remember(context.membershipId, studentId) { mutableStateOf(0) }
 
-    LaunchedEffect(context.membershipId, studentId) {
+    LaunchedEffect(context.membershipId, studentId, attempt) {
         val id = studentId ?: return@LaunchedEffect
-        problem = null
-        // 004 windows are [from, to): the day after the last school day closes the week.
-        runCatching { loadAttendance(id, week.first().toString(), week.last().plusDays(1).toString()) }
-            .onSuccess { entries = it }
-            .onFailure { problem = it.message }
+        unavailable = false
+        var failed = false
+        // 004 windows are [from, to): the day after the last day closes the week.
+        try {
+            entries = loadAttendance(id, week.first().toString(), week.last().plusDays(1).toString())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            failed = true
+        }
         val sessionsOf = ownStudentId()
         if (sessionsOf != null) {
-            runCatching {
-                clients.scheduling.getStudentSessions(sessionsOf, today.plusDays(1).toString(), today.plusDays(8).toString())
-            }.onSuccess { list -> sessions = list.filter { it.status != "cancelled" } }
+            try {
+                // The week so far, today and the coming days: today's classes decide what "nothing yet" means.
+                sessions = clients.scheduling.getStudentSessions(sessionsOf, week.first().toString(), today.plusDays(8).toString())
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                failed = true
+            }
         }
-        runCatching {
+        try {
             val child = id.takeUnless { it == OWN_RECORD }
-            api.inbox.withSession(session).forMembership(context.membershipId).notices("received", child).items.firstOrNull()
-        }.onSuccess { item ->
+            val item = api.inbox.withSession(session).forMembership(context.membershipId).notices("received", child).items.firstOrNull()
             notice = item?.let {
                 FamilyNotice(
                     id = it.id,
@@ -223,10 +265,21 @@ private fun rememberFamilyData(
                     unread = it.state.value == "not_opened",
                 )
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // The notice card is optional; its absence is not a failure of the child's day.
         }
+        unavailable = failed
     }
 
-    return FamilyHomeData(
+    val todayText = today.toString()
+    val known = sessions
+    val active = remember(entries, known) {
+        (entries.mapNotNull { runCatching { LocalDate.parse(it.registerDate) }.getOrNull() } +
+            known.orEmpty().filter { it.status != "cancelled" }.mapNotNull { runCatching { LocalDate.parse(it.sessionDate) }.getOrNull() }).toSet()
+    }
+    val data = FamilyHomeData(
         schoolName = context.school.nameAr,
         personName = context.personName,
         formOfAddress = context.person?.formOfAddress,
@@ -236,18 +289,22 @@ private fun rememberFamilyData(
         childName = "",
         today = today,
         now = LocalTime.now(zone),
-        weekDays = week,
+        weekDays = stripDays(week, context.settings.weekendDays, active),
         entries = entries,
         notice = notice,
-        nextSessions = sessions,
-        schoolPhone = null,
+        nextSessions = known.orEmpty().filter { it.status != "cancelled" && it.sessionDate > todayText },
+        schoolPhone = context.school.contactPhone?.trim()?.takeIf { it.isNotEmpty() },
         language = language,
         monthNames = context.settings.monthNames,
-        problem = problem,
+        unavailable = unavailable,
+        todaySessions = known?.filter { it.sessionDate == todayText },
+        weekSessions = known.orEmpty(),
     )
+    return FamilyLoad(data, retry = { attempt++ })
 }
 
 /** Stateless family home, shared by both loaders and the screenshot tests. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FamilyHomeContent(
     data: FamilyHomeData,
@@ -258,20 +315,35 @@ fun FamilyHomeContent(
     onCall: ((String) -> Unit)?,
     modifier: Modifier = Modifier,
     onSwitchContext: (() -> Unit)? = null,
+    onMessageSchool: (() -> Unit)? = null,
+    onOpenProfile: (() -> Unit)? = null,
+    onRetry: (() -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
     val words = attendanceWords()
+    val digits = LocalMbDigits.current
     val byDay = remember(data.entries) { entriesByDay(data.entries) }
+    val sessionDays = remember(data.weekSessions) {
+        data.weekSessions.filter { it.status != "cancelled" }.mapNotNull { runCatching { LocalDate.parse(it.sessionDate) }.getOrNull() }.toSet()
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize().background(colors.bg),
         verticalArrangement = Arrangement.spacedBy(space.s3),
     ) {
         item(key = "band") { FamilyBand(data, onSelectChild, onOpenAccount, onSwitchContext) }
-        data.problem?.let { text ->
-            item(key = "problem") { MbBanner(kind = MbBannerKind.Error, text = text, modifier = Modifier.padding(horizontal = space.s4)) }
+        if (data.unavailable) {
+            item(key = "problem") {
+                MbBanner(
+                    kind = MbBannerKind.Warning,
+                    text = stringResource(R.string.android_family_unavailable),
+                    actionLabel = stringResource(R.string.sync_retry).takeIf { onRetry != null },
+                    onAction = onRetry,
+                    modifier = Modifier.padding(horizontal = space.s4),
+                )
+            }
         }
         item(key = "today") {
             Column(
@@ -280,33 +352,42 @@ fun FamilyHomeContent(
                     .mbCard()
                     .padding(horizontal = space.s4, vertical = 14.dp),
             ) {
+                // The selected child's full stored name: it wraps instead of being cut off.
                 BasicText(
                     data.childName,
                     modifier = Modifier.semantics { heading() },
                     style = type.heading.copy(color = colors.fg),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
                 Rule()
-                Overline(stringResource(R.string.family_today_overline, formatDayDate(data.today, data.language, data.monthNames)))
+                Overline(stringResource(R.string.family_today_overline, formatDayDate(data.today, data.language, data.monthNames, digits)))
                 val todayEntries = byDay[data.today].orEmpty()
                 val todayMark = dayMark(todayEntries)
+                val status = todayStatus(todayEntries, data.todaySessions, data.unavailable)
                 Row(
                     Modifier.padding(top = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    if (todayEntries.isEmpty()) {
-                        MbStatusChip(kind = null.statusKind(), label = stringResource(R.string.family_not_published_short))
-                        BasicText(stringResource(R.string.family_today_not_published), style = type.body.copy(color = colors.fg2))
-                    } else {
-                        MbStatusChip(kind = todayMark.statusKind(), label = words.labelOf(todayMark))
-                        arrivalEntry(todayEntries)?.let { e ->
-                            BasicText(
-                                stringResource(R.string.family_today_detail, e.groupLabel, isolate(e.startTime.orEmpty())),
-                                style = type.body.copy(color = colors.fg),
-                            )
+                    when (status) {
+                        TodayStatus.Marked -> {
+                            MbStatusChip(kind = todayMark.statusKind(), label = words.labelOf(todayMark))
+                            arrivalEntry(todayEntries)?.let { e ->
+                                BasicText(
+                                    stringResource(R.string.family_today_detail, e.groupLabel, isolate(digits.format(e.startTime.orEmpty()))),
+                                    style = type.body.copy(color = colors.fg),
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
                         }
+                        // A scheduled class whose mark is not released: never read as absent or present.
+                        TodayStatus.NotPublished -> {
+                            MbStatusChip(kind = null.statusKind(), label = stringResource(R.string.family_not_published_short))
+                            BasicText(stringResource(R.string.family_today_not_published), style = type.body.copy(color = colors.fg2), modifier = Modifier.weight(1f))
+                        }
+                        // A closure, a rest day or a cancelled class: nothing was scheduled, so nothing is missing.
+                        TodayStatus.NoClass -> BasicText(stringResource(R.string.family_today_no_class), style = type.body.copy(color = colors.fg), modifier = Modifier.weight(1f))
+                        TodayStatus.Loading -> MbSkeleton(rows = 1, modifier = Modifier.weight(1f))
+                        TodayStatus.Unavailable -> BasicText(stringResource(R.string.android_family_unavailable), style = type.body.copy(color = colors.fg2), modifier = Modifier.weight(1f))
                     }
                 }
                 Rule()
@@ -316,10 +397,11 @@ fun FamilyHomeContent(
                     Overline(stringResource(R.string.family_this_week), Modifier.weight(1f))
                     BasicText(
                         MbAttendanceMark.entries.filter { counts.of(it) > 0 }
-                            .joinToString(" · ") { "${isolate(counts.of(it).toString())} ${words.labelOf(it)}" },
+                            .joinToString(" · ") { "${isolate(digits.format(counts.of(it)))} ${words.labelOf(it)}" },
                         style = type.small.copy(color = colors.fg2),
                     )
                 }
+                val sessionsKnown = data.todaySessions != null
                 MbWeekStrip(
                     days = data.weekDays.map { day ->
                         val mark = dayMark(byDay[day].orEmpty())
@@ -329,6 +411,7 @@ fun FamilyHomeContent(
                             word = when {
                                 mark != null -> words.labelOf(mark)
                                 day.isAfter(data.today) -> "–"
+                                sessionsKnown && day !in sessionDays -> stringResource(R.string.android_family_no_class_short)
                                 else -> stringResource(R.string.family_not_published_short)
                             },
                             isToday = day == data.today,
@@ -345,11 +428,22 @@ fun FamilyHomeContent(
             }
         }
         item(key = "actions") {
-            Row(Modifier.padding(horizontal = space.s4), horizontalArrangement = Arrangement.spacedBy(space.s2)) {
-                if (data.schoolPhone != null && onCall != null) {
-                    ActionTile(R.drawable.ic_phone, stringResource(R.string.family_action_call), { onCall(data.schoolPhone) }, Modifier.weight(1f))
+            FlowRow(
+                Modifier.padding(horizontal = space.s4),
+                horizontalArrangement = Arrangement.spacedBy(space.s2),
+                verticalArrangement = Arrangement.spacedBy(space.s2),
+                maxItemsInEachRow = 3,
+            ) {
+                // Dial only the school's own number, when the school supplied one (015 FR-040).
+                if (dialTarget(data.schoolPhone) != null && onCall != null) {
+                    ActionTile(R.drawable.ic_phone, stringResource(R.string.family_action_call), { onCall(requireNotNull(data.schoolPhone)) }, Modifier.weight(1f))
                 }
-                ActionTile(R.drawable.ic_message_circle, stringResource(R.string.family_action_message), { onOpenMessages(null) }, Modifier.weight(1f))
+                // Straight to a private enquiry for the selected child, not to the inbox list.
+                ActionTile(R.drawable.ic_message_circle, stringResource(R.string.family_action_message), { (onMessageSchool ?: { onOpenMessages(null) })() }, Modifier.weight(1f))
+                onOpenProfile?.let { open ->
+                    val label = stringResource(if (data.role == "guardian") R.string.android_family_records else R.string.android_my_school_record)
+                    ActionTile(R.drawable.ic_user, label, open, Modifier.weight(1f))
+                }
             }
         }
         data.notice?.let { n ->
@@ -367,7 +461,7 @@ fun FamilyHomeContent(
                             modifier = Modifier.weight(1f),
                             style = type.small.copy(color = colors.mainText, fontWeight = FontWeight(600)),
                         )
-                        n.published?.let { BasicText(formatShortDate(it, data.language, data.monthNames), style = type.small.copy(color = colors.fg2)) }
+                        n.published?.let { BasicText(formatShortDate(it, data.language, data.monthNames, digits), style = type.small.copy(color = colors.fg2)) }
                     }
                     BasicText(
                         n.summary,
@@ -400,7 +494,7 @@ fun FamilyHomeContent(
                     BasicText(stringResource(R.string.family_no_next_sessions), style = type.body.copy(color = colors.fg2))
                 } else {
                     BasicText(
-                        stringResource(R.string.family_next_sessions_title, formatDayDate(day, data.language, data.monthNames)),
+                        stringResource(R.string.family_next_sessions_title, formatDayDate(day, data.language, data.monthNames, digits)),
                         modifier = Modifier.semantics { heading() },
                         style = type.heading.copy(color = colors.fg),
                     )
@@ -412,13 +506,15 @@ fun FamilyHomeContent(
                             horizontalArrangement = Arrangement.spacedBy(space.s3),
                         ) {
                             BasicText(
-                                isolate("${s.startTime}–${s.endTime}"),
+                                isolate(digits.format("${s.startTime}–${s.endTime}")),
                                 modifier = Modifier.width(96.dp),
                                 style = type.small.copy(color = colors.fg2, fontWeight = FontWeight(600)),
                             )
                             Column(Modifier.weight(1f)) {
                                 BasicText(s.group.label, style = type.bodyStrong.copy(color = colors.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                s.teacher?.name?.let { BasicText(it, style = type.small.copy(color = colors.fg2), maxLines = 1) }
+                                listOfNotNull(s.room?.name, s.teacher?.name).takeIf { it.isNotEmpty() }?.let { places ->
+                                    BasicText(places.joinToString(" · "), style = type.small.copy(color = colors.fg2), maxLines = 2)
+                                }
                             }
                         }
                     }
@@ -453,9 +549,10 @@ private fun FamilyBand(data: FamilyHomeData, onSelectChild: (String) -> Unit, on
             }
             MbBandButton(icon = R.drawable.ic_user, contentDescription = stringResource(R.string.nav_account), onClick = onOpenAccount)
         }
-        val firstName = data.personName.trim().substringBefore(' ')
+        // The stored names, whole: the first word of «عبد الرحمن» and «عبد الله» is the same (015 FR-035).
+        val fullName = data.personName.trim()
         BasicText(
-            stringResource(if (data.now.hour < 12) R.string.greeting_morning else R.string.greeting_evening, firstName),
+            stringResource(if (data.now.hour < 12) R.string.greeting_morning else R.string.greeting_evening, fullName),
             modifier = Modifier.padding(top = space.s2).semantics { heading() },
             style = type.title.copy(color = colors.onMain),
         )
@@ -465,15 +562,16 @@ private fun FamilyBand(data: FamilyHomeData, onSelectChild: (String) -> Unit, on
                 stringResource(
                     if (data.formOfAddress == "f") R.string.family_guardian_of_female else R.string.family_guardian_of_male,
                     data.formOfAddress.orEmpty(),
-                    joinNames(data.children.map { it.name.trim().substringBefore(' ') }),
+                    joinNames(data.children.map { it.name.trim() }),
                 )
             } else {
                 roleLabel(data.role, data.formOfAddress)
             },
+            maxLines = Int.MAX_VALUE,
         )
         if (data.children.size > 1) {
             MbChildSwitcher(
-                children = data.children.map { MbChild(it.studentId, it.name.trim().substringBefore(' ')) },
+                children = data.children.map { MbChild(it.studentId, it.name.trim()) },
                 selectedId = data.selectedChildId,
                 onSelect = onSelectChild,
                 modifier = Modifier.padding(top = 14.dp),

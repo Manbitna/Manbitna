@@ -44,7 +44,8 @@
       <span class="pv-name"><span class="t-body-strong">{{ b.text.school_name }}</span><span class="t-small pv-role">{{ b.text.school_role }}</span></span>
     </div>
     <div class="pv-body">
-      {% call ui::button(b.text.button, "primary") %}{% endcall %}
+      {#- An example of the button, not a control: it takes no focus and does nothing (015 FR-011). -#}
+      <span class="btn" data-variant="primary" data-size="default"><span class="btn-label">{{ b.text.button }}</span></span>
       <p class="pv-notice"><span class="pv-dot" aria-hidden="true"></span><span>{{ b.text.notice }}</span></p>
     </div>
   </div>

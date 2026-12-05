@@ -1,66 +1,22 @@
 {% import "components/feedback.html" as fb %}
 {% import "components/choices.html" as choices %}
 {% import "components/content.html" as content %}
-{# Cover options bottom-sheet / standalone page (feature 004 US2 T074). #}
+{# The cover options of one session (feature 004 US2 T074; 015 FR-027), the body of
+   `cover_options_page.html`: a page of its own, reached by a normal link from the desk or from an absence.
+   The three decisions stand side by side: assign a substitute, leave the session uncovered with a note, or
+   cancel it. Cancelling does not happen here: its button only asks, and the next page names the class and
+   the time before anything is written. #}
 <section class="stack" data-testid="cover-options" aria-labelledby="cover-opt-h">
-  <h2 class="t-heading" id="cover-opt-h">{{ tr.t("cover-options-title") }} · {{ group_label }} (<span dir="ltr"><bdi>{{ time_label }}</bdi></span>)</h2>
+  <h2 class="t-heading" id="cover-opt-h">{{ tr.t("cover-options-title") }} · <bdi>{{ group_label }}</bdi> (<span dir="ltr"><bdi>{{ time_label }}</bdi></span>)</h2>
+  <p class="t-small" data-testid="cover-options-when"><bdi>{{ date_label }}</bdi></p>
   {% if let Some(err) = problem %}{{ fb::banner("error", err) }}{% endif %}
+  {% if !current_line.is_empty() %}<p class="t-body" data-testid="cover-options-current">{{ current_line }}</p>{% endif %}
+  <p class="t-body">{{ tr.t("cover-options-intro") }}</p>
 
   <form method="post" action="{{ decide_action }}" class="stack form-body" data-testid="cover-decide-form" novalidate>
     <input type="hidden" name="absence_id" value="{{ absence_id }}">
     <input type="hidden" name="expected_decision_id" value="{{ expected_decision_id }}">
     <input type="hidden" name="date" value="{{ date_input }}">
-
-    <fieldset class="stack">
-      <legend class="field-label">{{ tr.t("cover-options-free") }}</legend>
-      {% for c in free %}
-      <label class="radio" data-testid="candidate-free">
-        <input class="radio-input" type="radio" name="substitute_staff_id" value="{{ c.staff_id }}">
-        <span class="radio-text">
-          <strong class="radio-label">{{ c.name }}</strong>
-          {% if !c.has_account %}{{ content::status("neutral", tr.t("cover-options-no-account"), "user") }}{% endif %}
-        </span>
-      </label>
-      {% endfor %}
-    </fieldset>
-
-    {% if !override_list.is_empty() %}
-    <details class="stack" data-testid="candidates-override">
-      <summary class="field-label">{{ tr.t("cover-options-override") }}</summary>
-      {% for c in override_list %}
-      <label class="radio" data-testid="candidate-override">
-        <input class="radio-input" type="radio" name="substitute_staff_id" value="{{ c.staff_id }}">
-        <span class="radio-text">
-          <strong class="radio-label">{{ c.name }}</strong>
-          <span class="t-small">{{ c.flags_label }}</span>
-          {% if !c.has_account %}{{ content::status("neutral", tr.t("cover-options-no-account"), "user") }}{% endif %}
-        </span>
-      </label>
-      {% endfor %}
-      <div class="field">
-        <label class="field-label" for="override_reason">{{ tr.t("cover-options-override-reason") }}</label>
-        <div class="field-wrap"><input class="field-input" id="override_reason" name="override_reason" type="text" maxlength="280"></div>
-      </div>
-    </details>
-    {% endif %}
-
-    {% if !blocked.is_empty() %}
-    <details class="stack" data-testid="candidates-blocked">
-      <summary class="field-label">{{ tr.t("cover-options-blocked") }}</summary>
-      <div class="table-responsive-wrap"><table class="table table-responsive" data-record-layout="state" role="table">
-        <caption class="visually-hidden">{{ tr.t("cover-options-blocked") }}</caption>
-        <thead><tr><th scope="col">{{ tr.t("records-person") }}</th><th scope="col">{{ tr.t("records-reason") }}</th></tr></thead><tbody>
-        {% for c in blocked %}<tr aria-disabled="true" data-testid="candidate-blocked"><td><strong><bdi>{{ c.name }}</bdi></strong></td><td>{{ c.reasons_label }}</td></tr>{% endfor %}
-      </tbody></table></div>
-    </details>
-    {% endif %}
-
-    <div class="field">
-      <label class="field-label" for="invite_email">{{ tr.t("cover-options-invite-email") }}</label>
-      <div class="field-wrap"><input class="field-input" dir="ltr" id="invite_email" name="invite_email" type="email"></div>
-    </div>
-
-    {% call choices::checkbox("allow_announcements", tr.t("cover-options-allow-announcements")) %}{% endcall %}
 
     {% if has_current %}
     <div class="field">
@@ -69,15 +25,77 @@
     </div>
     {% endif %}
 
-    <div class="field">
-      <label class="field-label" for="note">{{ tr.t("cover-options-uncovered-note") }}</label>
-      <div class="field-wrap"><input class="field-input" id="note" name="note" type="text" maxlength="280"></div>
-    </div>
+    <section class="stack" aria-labelledby="cover-assign-h" data-testid="cover-choice-assign">
+      <h3 class="t-heading" id="cover-assign-h">{{ tr.t("cover-section-assign") }}</h3>
+      <fieldset class="stack">
+        <legend class="field-label">{{ tr.t("cover-options-free") }}</legend>
+        {% for c in free %}
+        <label class="radio" data-testid="candidate-free">
+          <input class="radio-input" type="radio" name="substitute_staff_id" value="{{ c.staff_id }}">
+          <span class="radio-text">
+            <strong class="radio-label">{{ c.name }}</strong>
+            {% if !c.has_account %}{{ content::status("neutral", tr.t("cover-options-no-account"), "user") }}{% endif %}
+          </span>
+        </label>
+        {% endfor %}
+        {% if free.is_empty() %}<p class="t-small">{{ tr.t("cover-options-none-free") }}</p>{% endif %}
+      </fieldset>
 
-    <div class="cluster">
-      <button class="btn" data-variant="primary" type="submit" name="kind" value="assigned" data-testid="btn-assign">{{ tr.t("cover-action-assign") }}</button>
-      <button class="btn" data-variant="secondary" type="submit" name="kind" value="uncovered" data-testid="btn-uncovered">{{ tr.t("cover-action-uncovered") }}</button>
-      <button class="btn" data-variant="danger" type="submit" name="kind" value="cancelled" data-testid="btn-cancel">{{ tr.t("cover-action-cancel") }}</button>
-    </div>
+      {% if !override_list.is_empty() %}
+      <details class="stack" data-testid="candidates-override">
+        <summary class="field-label">{{ tr.t("cover-options-override") }}</summary>
+        {% for c in override_list %}
+        <label class="radio" data-testid="candidate-override">
+          <input class="radio-input" type="radio" name="substitute_staff_id" value="{{ c.staff_id }}">
+          <span class="radio-text">
+            <strong class="radio-label">{{ c.name }}</strong>
+            <span class="t-small">{{ c.flags_label }}</span>
+            {% if !c.has_account %}{{ content::status("neutral", tr.t("cover-options-no-account"), "user") }}{% endif %}
+          </span>
+        </label>
+        {% endfor %}
+        <div class="field">
+          <label class="field-label" for="override_reason">{{ tr.t("cover-options-override-reason") }}</label>
+          <div class="field-wrap"><input class="field-input" id="override_reason" name="override_reason" type="text" maxlength="280"></div>
+        </div>
+      </details>
+      {% endif %}
+
+      {% if !blocked.is_empty() %}
+      <details class="stack" data-testid="candidates-blocked">
+        <summary class="field-label">{{ tr.t("cover-options-blocked") }}</summary>
+        <div class="table-responsive-wrap"><table class="table table-responsive" data-record-layout="state" role="table">
+          <caption class="visually-hidden">{{ tr.t("cover-options-blocked") }}</caption>
+          <thead><tr><th scope="col">{{ tr.t("records-person") }}</th><th scope="col">{{ tr.t("records-reason") }}</th></tr></thead><tbody>
+          {% for c in blocked %}<tr aria-disabled="true" data-testid="candidate-blocked"><td><strong><bdi>{{ c.name }}</bdi></strong></td><td>{{ c.reasons_label }}</td></tr>{% endfor %}
+        </tbody></table></div>
+      </details>
+      {% endif %}
+
+      <div class="field">
+        <label class="field-label" for="invite_email">{{ tr.t("cover-options-invite-email") }}</label>
+        <div class="field-wrap"><input class="field-input" dir="ltr" id="invite_email" name="invite_email" type="email"></div>
+      </div>
+
+      {% call choices::checkbox("allow_announcements", tr.t("cover-options-allow-announcements")) %}{% endcall %}
+
+      <div><button class="btn" data-variant="primary" type="submit" name="kind" value="assigned" data-testid="btn-assign">{{ tr.t("cover-action-assign") }}</button></div>
+    </section>
+
+    <section class="stack" aria-labelledby="cover-uncovered-h" data-testid="cover-choice-uncovered">
+      <h3 class="t-heading" id="cover-uncovered-h">{{ tr.t("cover-section-uncovered") }}</h3>
+      <p class="t-small">{{ tr.t("cover-section-uncovered-hint") }}</p>
+      <div class="field">
+        <label class="field-label" for="note">{{ tr.t("cover-options-uncovered-note") }}</label>
+        <div class="field-wrap"><input class="field-input" id="note" name="note" type="text" maxlength="280"></div>
+      </div>
+      <div><button class="btn" data-variant="secondary" type="submit" name="kind" value="uncovered" data-testid="btn-uncovered">{{ tr.t("cover-action-uncovered") }}</button></div>
+    </section>
+
+    <section class="stack" aria-labelledby="cover-cancel-h" data-testid="cover-choice-cancel">
+      <h3 class="t-heading" id="cover-cancel-h">{{ tr.t("cover-section-cancel") }}</h3>
+      <p class="t-small">{{ tr.t("cover-section-cancel-hint") }}</p>
+      <div><button class="btn" data-variant="danger" type="submit" name="kind" value="cancelled" data-testid="btn-cancel">{{ tr.t("cover-action-cancel") }}</button></div>
+    </section>
   </form>
 </section>

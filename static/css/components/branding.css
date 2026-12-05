@@ -125,6 +125,11 @@
   gap: var(--mb-space-4);
 }
 
+/* The sample button is an example: no pointer feedback, nothing to press. */
+.pv-body .btn {
+  pointer-events: none;
+}
+
 .pv-notice {
   display: flex;
   align-items: center;

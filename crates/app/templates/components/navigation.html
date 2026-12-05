@@ -53,17 +53,29 @@
 </dialog>
 {% endmacro %}
 
-{# Tabs #18: links in a tablist; with htmx each one reloads the panel (`panel` is the id of the
-   fragment it controls, hx-target). Never wraps: it scrolls sideways, and static/js/ui.js scrolls
-   the selected tab into view. `tabs` is a list of ui::Tab. #}
+{# Tabs #18. With a `panel` (the id of the fragment they control, hx-target) the links are real tabs in a
+   tablist: each one reloads the panel with htmx. It never wraps: it scrolls sideways, and
+   static/js/ui.js scrolls the selected tab into view. Without a `panel` the links go to other pages, so
+   they are ordinary navigation (`<nav>`, `aria-current="page"`) and wrap in reading order on narrow
+   screens instead of hiding off the edge (015 FR-007). `tabs` is a list of ui::Tab. #}
 {% macro tabs(label, tabs, panel="") %}
+{% if panel.is_empty() %}
+<nav class="tabs" aria-label="{{ label }}">
+  {% for t in tabs %}
+  <a class="tab" href="{{ t.href }}"{% if t.selected %} aria-current="page" data-selected="true"{% endif %}>
+    <span>{{ t.label }}</span>{% if !t.badge.is_empty() %}<span class="badge" aria-hidden="true">{{ t.badge }}</span>{% endif %}
+  </a>
+  {% endfor %}
+</nav>
+{% else %}
 <div class="tabs" role="tablist" aria-label="{{ label }}">
   {% for t in tabs %}
-  <a class="tab" role="tab" href="{{ t.href }}" aria-selected="{% if t.selected %}true{% else %}false{% endif %}"{% if !panel.is_empty() %} aria-controls="{{ panel }}" hx-get="{{ t.href }}" hx-target="#{{ panel }}" hx-push-url="true"{% endif %}{% if t.selected %} data-selected="true"{% endif %}>
+  <a class="tab" role="tab" href="{{ t.href }}" aria-selected="{% if t.selected %}true{% else %}false{% endif %}" aria-controls="{{ panel }}" hx-get="{{ t.href }}" hx-target="#{{ panel }}" hx-push-url="true"{% if t.selected %} data-selected="true"{% endif %}>
     <span>{{ t.label }}</span>{% if !t.badge.is_empty() %}<span class="badge" aria-hidden="true">{{ t.badge }}</span>{% endif %}
   </a>
   {% endfor %}
 </div>
+{% endif %}
 {% endmacro %}
 
 {# Bottom tab bar #19: phone widths only (hidden from 600 px, where the side navigation takes

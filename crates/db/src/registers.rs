@@ -189,6 +189,8 @@ pub struct RegisterView {
     pub submitted_at: Option<DateTime<Utc>>,
     pub released_at: Option<DateTime<Utc>>,
     pub correction_window_ends_at: DateTime<Utc>,
+    /// An offline upper bound from the caller's non-cover read authority, if any.
+    pub offline_until: Option<DateTime<Utc>>,
     pub submitted_by_name: Option<String>,
     pub can: RegisterCan,
     pub server_time: DateTime<Utc>,
@@ -293,6 +295,7 @@ struct SessionContext {
     is_submitter: bool,
     teaches_group: bool,
     had_ended_cover: bool,
+    membership_ends_at: Option<DateTime<Utc>>,
 }
 
 /// Loads session, register, settings, mode/anchor and caller access in **one query** (research R16).
@@ -308,7 +311,7 @@ async fn load_context(
         .query_typed(
             &format!(
                 "WITH m AS ( \
-                     SELECT mm.id, mm.school_id, mm.person_id, mm.role \
+                     SELECT mm.id, mm.school_id, mm.person_id, mm.role, mm.ends_on \
                        FROM memberships mm \
                       WHERE mm.school_id = (SELECT app.current_school_id()) AND mm.id = $1) \
                  SELECT s.id, s.group_id, g.label, s.session_date, s.start_time, s.end_time, \
@@ -336,7 +339,8 @@ async fn load_context(
                                  WHERE m.role = 'teacher'), \
                         EXISTS (SELECT 1 FROM m JOIN staff st ON st.school_id = s.school_id AND st.person_id = m.person_id \
                                   JOIN cover_assignments ca ON ca.school_id = st.school_id AND ca.session_id = s.id AND ca.substitute_staff_id = st.id AND ca.ended_at IS NOT NULL), \
-                        submitter.name_ar, submitter.name_latin \
+                        submitter.name_ar, submitter.name_latin, \
+                        (SELECT m.ends_on::timestamp AT TIME ZONE sc.timezone FROM m) \
                    FROM sessions s \
                    JOIN schools sc ON sc.id = s.school_id \
                    JOIN attendance_settings att ON att.school_id = s.school_id \
@@ -405,6 +409,7 @@ async fn load_context(
         is_submitter: r.try_get::<_, Option<bool>>(27)?.unwrap_or(false),
         teaches_group: r.try_get(28)?,
         had_ended_cover: r.try_get(29)?,
+        membership_ends_at: r.try_get(32)?,
     })
 }
 
@@ -506,6 +511,16 @@ pub async fn get_register(
     let can_correct = is_submitted && (is_office || teacher_can_write);
     let can_release = is_office && is_submitted && ctx.released_at.is_none();
     let can_submit_late = is_office && !is_submitted && !window_open;
+    // Cover can be withdrawn before the correction window ends. In particular, a former
+    // substitute who submitted can still read online while the source now says "regular".
+    let regular_access = ctx.teacher_of_record_source == "regular" && (ctx.teaches_group || ctx.is_teacher_of_record);
+    let offline_until = if role == Role::Teacher && regular_access {
+        ctx.window_end
+            .map(|until| ctx.membership_ends_at.map_or(until, |end| end.min(until)))
+            .filter(|until| *until > now)
+    } else {
+        None
+    };
 
     Ok(RegisterView {
         register_id: ctx.register_id,
@@ -524,6 +539,7 @@ pub async fn get_register(
         submitted_by_name: ctx.submitted_by_name,
         released_at: ctx.released_at,
         correction_window_ends_at: ctx.window_end.unwrap_or(now),
+        offline_until,
         can: RegisterCan {
             write: can_write,
             submit: can_submit,

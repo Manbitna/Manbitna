@@ -1,0 +1,54 @@
+package com.manbitna.app.absence
+
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** 015 FR-041: an absence keeps both its start and its end; an hours absence is never widened to a day. */
+class AbsenceWindowTest {
+    private val algiers = ZoneId.of("Africa/Algiers") // UTC+1 all year
+    private val day = LocalDate.of(2026, 12, 6)
+
+    @Test
+    fun aWholeDayRunsFromTheStartOfItsFirstDayToTheStartOfTheDayAfterItsLast() {
+        val window = absenceWindow(AbsenceSpan.AllDay, day, day.plusDays(1), null, null, algiers)!!
+
+        assertEquals(Instant.parse("2026-12-05T23:00:00Z"), window.startsAt)
+        assertEquals(Instant.parse("2026-12-07T23:00:00Z"), window.endsAt)
+    }
+
+    @Test
+    fun anHoursAbsenceKeepsTheChosenStartAndEndInTheSchoolsZone() {
+        val window = absenceWindow(AbsenceSpan.Hours, day, day, LocalTime.of(10, 0), LocalTime.of(12, 15), algiers)!!
+
+        assertEquals(Instant.parse("2026-12-06T09:00:00Z"), window.startsAt)
+        assertEquals(Instant.parse("2026-12-06T11:15:00Z"), window.endsAt)
+    }
+
+    @Test
+    fun anEndThatDoesNotComeAfterTheStartIsRefused() {
+        assertNull(absenceWindow(AbsenceSpan.Hours, day, day, LocalTime.of(12, 0), LocalTime.of(12, 0), algiers))
+        assertNull(absenceWindow(AbsenceSpan.Hours, day, day, LocalTime.of(12, 0), LocalTime.of(9, 0), algiers))
+        assertNull("the end day before the start day", absenceWindow(AbsenceSpan.AllDay, day, day.minusDays(1), null, null, algiers))
+    }
+
+    @Test
+    fun aMissingDateOrTimeGivesNoWindowInsteadOfAGuess() {
+        assertNull(absenceWindow(AbsenceSpan.AllDay, null, day, null, null, algiers))
+        assertNull(absenceWindow(AbsenceSpan.Hours, day, day, null, LocalTime.of(12, 0), algiers))
+        assertNull(absenceWindow(AbsenceSpan.Hours, day, day, LocalTime.of(9, 0), null, algiers))
+    }
+
+    @Test
+    fun theHourChoicesAreEveryQuarterOfTheDayAndNoneNeedsTyping() {
+        assertEquals(96, QUARTER_HOURS.size)
+        assertEquals(LocalTime.MIDNIGHT, QUARTER_HOURS.first())
+        assertEquals(LocalTime.of(23, 45), QUARTER_HOURS.last())
+        assertTrue(QUARTER_HOURS.all { it.minute % 15 == 0 })
+    }
+}
