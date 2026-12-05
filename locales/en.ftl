@@ -1885,6 +1885,7 @@ demo-mailbox-message = Message
 demo-mailbox-to = To
 demo-mailbox-kind = Kind
 demo-mailbox-time = Time
+demo-mailbox-time-unavailable = Time unavailable
 demo-mailbox-kind-invitation = Invitation
 demo-mailbox-kind-sign-in-code = Sign-in code
 demo-try-title = Things to try

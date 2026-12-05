@@ -1642,6 +1642,7 @@
     <string name="demo_mailbox_to">À</string>
     <string name="demo_mailbox_kind">Type</string>
     <string name="demo_mailbox_time">Heure</string>
+    <string name="demo_mailbox_time_unavailable">Heure indisponible</string>
     <string name="demo_mailbox_kind_invitation">Invitation</string>
     <string name="demo_mailbox_kind_sign_in_code">Code de connexion</string>
     <string name="demo_try_title">À essayer</string>

@@ -1879,6 +1879,7 @@ demo-mailbox-message = Message
 demo-mailbox-to = À
 demo-mailbox-kind = Type
 demo-mailbox-time = Heure
+demo-mailbox-time-unavailable = Heure indisponible
 demo-mailbox-kind-invitation = Invitation
 demo-mailbox-kind-sign-in-code = Code de connexion
 demo-try-title = À essayer

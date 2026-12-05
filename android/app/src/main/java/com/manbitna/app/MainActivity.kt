@@ -563,7 +563,8 @@ private fun SignedInSchool(
                                 AccountScreen(it, state.errorTitle, updatePreferences, onSignOut, modifier, state.signOutAllUnconfirmed)
                             }
                             SchoolPage.DemoMailbox -> DemoMailboxScreen(
-                                demoState, { onRefreshMailbox(true) }, { onRefreshMailbox(false) }, modifier,
+                                demoState, { onRefreshMailbox(true) }, { onRefreshMailbox(false) },
+                                context.settings.timezone, context.settings.monthNames, modifier,
                             )
                             SchoolPage.PeopleAdmin -> {
                                 val vm = remember(api, membership) { PeopleViewModel(api, membership, scope) }

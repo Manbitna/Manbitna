@@ -1647,6 +1647,7 @@
     <string name="demo_mailbox_to">To</string>
     <string name="demo_mailbox_kind">Kind</string>
     <string name="demo_mailbox_time">Time</string>
+    <string name="demo_mailbox_time_unavailable">Time unavailable</string>
     <string name="demo_mailbox_kind_invitation">Invitation</string>
     <string name="demo_mailbox_kind_sign_in_code">Sign-in code</string>
     <string name="demo_try_title">Things to try</string>

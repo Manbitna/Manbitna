@@ -1945,6 +1945,7 @@ demo-mailbox-message = الرسالة
 demo-mailbox-to = إلى
 demo-mailbox-kind = النوع
 demo-mailbox-time = الوقت
+demo-mailbox-time-unavailable = الوقت غير متاح
 demo-mailbox-kind-invitation = دعوة
 demo-mailbox-kind-sign-in-code = رمز الدخول
 demo-try-title = ما يمكن تجربته

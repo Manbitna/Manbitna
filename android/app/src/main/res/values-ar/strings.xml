@@ -1699,6 +1699,7 @@
     <string name="demo_mailbox_to">إلى</string>
     <string name="demo_mailbox_kind">النوع</string>
     <string name="demo_mailbox_time">الوقت</string>
+    <string name="demo_mailbox_time_unavailable">الوقت غير متاح</string>
     <string name="demo_mailbox_kind_invitation">دعوة</string>
     <string name="demo_mailbox_kind_sign_in_code">رمز الدخول</string>
     <string name="demo_try_title">ما يمكن تجربته</string>
