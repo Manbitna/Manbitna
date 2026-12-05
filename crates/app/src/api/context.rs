@@ -109,6 +109,7 @@ async fn home(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Prob
 /// openapi `Me`: the account and its usable memberships across schools.
 pub fn me_json(account: &Account, memberships: &[MembershipChoice]) -> Value {
     json!({
+        "account_id": account.account_id,
         "email": account.email,
         "preferred_language": account.preferred_language,
         "appearance": account.appearance,

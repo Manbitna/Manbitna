@@ -781,8 +781,12 @@ components:
           description: The membership activated by invitation acceptance, when the response is from the accept endpoint.
     Me:
       type: object
-      required: [email, appearance, memberships]
+      required: [account_id, email, appearance, memberships]
       properties:
+        account_id:
+          type: string
+          format: uuid
+          description: The authenticated account's stable id. Email addresses are not account identifiers.
         email:
           type: string
           format: email

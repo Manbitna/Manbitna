@@ -290,6 +290,7 @@ async fn me_lists_the_accounts_contexts_and_a_context_is_one_request() {
     let me = site.api(Method::GET, "/api/v1/me", &token, None).await;
     assert_eq!(me.status, StatusCode::OK);
     let body = me.json();
+    assert_eq!(body["account_id"], ids::ACCOUNT_YUSUF.to_string());
     assert_eq!(body["email"], seed::YUSUF_EMAIL);
     assert_eq!(body["preferred_language"], "fr");
     assert_eq!(body["appearance"], "system");

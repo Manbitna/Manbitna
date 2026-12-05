@@ -100,6 +100,7 @@ data class Me(
     @SerialName("preferred_language") val preferredLanguage: String? = null,
     val appearance: String = "system",
     val memberships: List<MembershipSummary> = emptyList(),
+    @SerialName("account_id") val accountId: String? = null,
 )
 
 @Serializable
