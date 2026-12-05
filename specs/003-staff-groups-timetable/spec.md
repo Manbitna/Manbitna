@@ -59,6 +59,18 @@ colleagues' phone numbers.
    show their name.
 2. **Given** a teacher available only Sunday–Tuesday mornings, **When** the office assigns them a
    Wednesday slot, **Then** the system warns that it is outside their availability.
+3. **Given** an operator who may add staff and manage invitations, **When** they open Add employee
+   (إضافة موظف), enter a new person or select an existing person, and choose one app access role,
+   **Then** one submission adds the employee and requests the invitation. The account is created
+   or linked only through the existing invitation acceptance flow (feature 001).
+4. **Given** an operator who may add staff, **When** they choose Add without login, **Then** the
+   employee is added without an invitation or a new app role.
+5. **Given** an invalid invitation or missing authorization, **When** the operator submits the
+   combined action, **Then** neither the employee nor the invitation is added.
+6. **Given** the employee and invitation were saved but mail submission failed or cannot be
+   confirmed, **Then** the operator sees that the employee was added and can recover using the
+   existing invitation's Resend action. Repeating the same Add employee submission does not add
+   another employee or send another invitation.
 
 ---
 
@@ -190,6 +202,17 @@ correct sessions for today and this week, including a one-off room change.
 - **FR-006**: System MUST support occasional or external substitute teachers as staff records with
   limited active dates (used by feature 004).
 - **FR-007**: Staff compensation MUST NOT appear in the staff directory.
+- **FR-022**: Add employee MUST let an operator enter or select a person once and either add them
+  without login or add them and request an invitation in one submission. The app access role
+  MUST be chosen explicitly and independently of employment type and job title. The combined
+  action MUST require both staff management and invitation management permissions, use only
+  people from the current school, and preserve the existing invitation and acceptance rules.
+  The standalone invitation flow MUST remain available for people already in the directory.
+- **FR-023**: The combined action MUST save the employee and invitation together or neither.
+  After saving, feedback MUST distinguish mail accepted for processing, held by the quota,
+  and mail submission not confirmed. It MUST NOT claim inbox delivery. A repeat of the same
+  submission MUST NOT create another person, staff record or invitation. If submission is not
+  confirmed, recovery MUST target the existing invitation without re-adding the employee.
 
 **Groups and memberships**
 
@@ -265,6 +288,10 @@ correct sessions for today and this week, including a one-off room change.
   remain attributable to the original group.
 - **SC-005**: A teacher finds their next session (group, time, room) on a phone within 5 seconds of
   opening the app.
+- **SC-006**: In two fictional schools, an authorized operator can add and invite a new or existing
+  person in one submission, selecting the access role once. Repeating that submission after an
+  unconfirmed mail handoff leaves exactly one employee and one invitation; neither school can
+  act on the other's people or invitations.
 
 ## Assumptions
 
@@ -274,3 +301,5 @@ correct sessions for today and this week, including a one-off room change.
 - Group capacity is advisory.
 - Teacher pay basis and amounts live in feature 007; absence and cover live in feature 004.
 - Notifications about published changes are sent through the inbox (feature 005).
+- The combined action does not change first-director provisioning or how invitation links are
+  accepted. People who already have a staff record can still be invited from the people directory.

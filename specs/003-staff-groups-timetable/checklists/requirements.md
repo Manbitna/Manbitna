@@ -34,3 +34,6 @@
 - Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`
 - All open questions were answered by the founder on 2026-11-30 (question page) and recorded with `/speckit-clarify`. Ready for `/speckit-plan`.
 - Validated on 2026-11-30 during conversion from `docs/Manbitna-Product-Spec.md`; all other items pass on the first iteration.
+- Rechecked on 2026-12-05 for FR-022 and FR-023. US2 scenarios 3–6 cover the combined action,
+  add without login, denied or invalid submissions, and mail recovery. SC-006 covers a single
+  submission, retry, and the second school. No clarification markers remain.
