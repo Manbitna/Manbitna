@@ -2,7 +2,6 @@ package com.manbitna.app.admin.audit
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -22,17 +22,27 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
 import com.manbitna.api.AuditEvent
 import com.manbitna.api.ManbitnaApi
-import com.manbitna.api.ProblemException
 import com.manbitna.app.R
+import com.manbitna.app.ui.LocalMbDigits
+import com.manbitna.app.ui.components.MbDatePicker
+import com.manbitna.app.ui.components.monthStyleOf
+import com.manbitna.app.ui.failureText
+import com.manbitna.app.ui.formatMoment
 import com.manbitna.app.ui.theme.MbTokens
+import com.manbitna.app.ui.uiLanguage
 import kotlinx.coroutines.launch
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.ZoneId
 
 /** Audit trail screen with filters and cursor pagination (feature 001 T074; FR-020, FR-025). */
 @Composable
@@ -40,26 +50,39 @@ fun AuditTrailScreen(
     api: ManbitnaApi,
     membershipId: String,
     modifier: Modifier = Modifier,
+    timeZone: String? = null,
+    monthNames: String? = null,
+    weekendDays: List<Int> = emptyList(),
 ) {
     val scope = rememberCoroutineScope()
-    var actionFilter by remember { mutableStateOf("") }
-    var fromFilter by remember { mutableStateOf("") }
-    var toFilter by remember { mutableStateOf("") }
+    val language = uiLanguage()
+    val digits = LocalMbDigits.current
+    val zone = timeZone ?: ZoneId.systemDefault().id
+    var actionFilter by rememberSaveable { mutableStateOf("") }
+    // The period is chosen on a calendar in the school's language and digits; none means no limit.
+    var fromFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    var toFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var items by remember { mutableStateOf<List<AuditEvent>>(emptyList()) }
     var nextCursor by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var failure by remember { mutableStateOf<Throwable?>(null) }
+    val from = fromFilter?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    val to = toFilter?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    val pickerWeekend = remember(weekendDays) {
+        weekendDays.mapNotNull { runCatching { DayOfWeek.of(it) }.getOrNull() }.toSet()
+            .ifEmpty { setOf(DayOfWeek.FRIDAY, DayOfWeek.SATURDAY) }
+    }
 
     fun load(cursor: String? = null, append: Boolean = false) {
         scope.launch {
             loading = true
-            error = null
+            failure = null
             runCatching {
                 api.audit(
                     membershipId = membershipId,
                     action = actionFilter.trim().ifBlank { null },
-                    from = fromFilter.trim().ifBlank { null },
-                    to = toFilter.trim().ifBlank { null },
+                    from = fromFilter,
+                    to = toFilter,
                     cursor = cursor,
                 )
             }
@@ -67,7 +90,7 @@ fun AuditTrailScreen(
                     items = if (append) items + page.items else page.items
                     nextCursor = page.nextCursor
                 }
-                .onFailure { err -> error = (err as? ProblemException)?.problem?.title ?: err.message }
+                .onFailure { err -> failure = err }
             loading = false
         }
     }
@@ -90,32 +113,39 @@ fun AuditTrailScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(MbTokens.Space.s2)) {
-                        OutlinedTextField(
-                            value = fromFilter,
-                            onValueChange = { fromFilter = it },
-                            label = { Text(stringResource(R.string.audit_filter_from)) },
-                            placeholder = { Text("YYYY-MM-DD") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f),
-                        )
-                        OutlinedTextField(
-                            value = toFilter,
-                            onValueChange = { toFilter = it },
-                            label = { Text(stringResource(R.string.audit_filter_to)) },
-                            placeholder = { Text("YYYY-MM-DD") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
                 }
-                Button(onClick = { load() }, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
+                MbDatePicker(
+                    label = stringResource(R.string.audit_filter_from),
+                    value = from,
+                    onChange = { fromFilter = it.toString() },
+                    weekendDays = pickerWeekend,
+                    monthStyle = monthStyleOf(monthNames),
+                )
+                if (from != null) {
+                    TextButton(onClick = { fromFilter = null }) { Text(stringResource(R.string.android_date_clear)) }
+                }
+                MbDatePicker(
+                    label = stringResource(R.string.audit_filter_to),
+                    value = to,
+                    onChange = { toFilter = it.toString() },
+                    weekendDays = pickerWeekend,
+                    monthStyle = monthStyleOf(monthNames),
+                    error = stringResource(R.string.android_absence_error_order).takeIf { from != null && to != null && to.isBefore(from) },
+                )
+                if (to != null) {
+                    TextButton(onClick = { toFilter = null }) { Text(stringResource(R.string.android_date_clear)) }
+                }
+                Button(
+                    onClick = { load() },
+                    enabled = !loading && !(from != null && to != null && to.isBefore(from)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
                     Text(stringResource(R.string.action_search))
                 }
             }
         }
 
-        error?.let { msg -> item(key = "error") { Text(msg, color = MaterialTheme.colorScheme.error) } }
+        failure?.let { err -> item(key = "error") { Text(failureText(err), color = MaterialTheme.colorScheme.error) } }
         if (loading && items.isEmpty()) {
             item(key = "loading") { CircularProgressIndicator() }
         }
@@ -130,8 +160,12 @@ fun AuditTrailScreen(
                         "system" -> stringResource(R.string.audit_actor_system)
                         else -> ev.actorName.orEmpty()
                     }
-                    Text(text = ev.action, style = MaterialTheme.typography.titleMedium)
-                    Text(text = "$who · ${ev.occurredAt}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(text = auditActionLabel(ev.action), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = "$who · ${formatMoment(ev.occurredAt, zone, language, monthNames, digits)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     ev.reason?.takeIf { it.isNotBlank() }?.let { r ->
                         Text(text = r, style = MaterialTheme.typography.bodyMedium)
                     }
@@ -150,4 +184,17 @@ fun AuditTrailScreen(
             }
         }
     }
+}
+
+/**
+ * An audit action in words: `membership.ended` reads as its Fluent label. An action this version
+ * has no label for (a later feature's) is shown as the school wrote it, like the web page does.
+ */
+@Composable
+private fun auditActionLabel(action: String): String {
+    val context = LocalContext.current
+    val id = remember(action) {
+        context.resources.getIdentifier("audit_action_" + action.replace('.', '_').replace('-', '_'), "string", context.packageName)
+    }
+    return if (id != 0) stringResource(id) else action
 }

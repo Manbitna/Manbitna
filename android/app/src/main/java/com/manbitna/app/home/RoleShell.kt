@@ -189,6 +189,7 @@ internal fun RoleShell(
                     from = today.minusDays(6).toString(),
                     to = today.plusDays(1).toString(),
                     onOpenRegister = { open(SchoolRoute(SchoolPage.Register, it)) },
+                    monthNames = context.settings.monthNames,
                 )
                 SchoolPage.FamilyAttendance, SchoolPage.FamilyWeek -> Box(plain) {
                     val routeChild = if (route.id == null) child else children.firstOrNull { it.studentId == route.id }

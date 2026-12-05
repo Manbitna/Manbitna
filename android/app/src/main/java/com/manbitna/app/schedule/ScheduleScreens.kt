@@ -144,19 +144,16 @@ fun TeacherHomeScreen(
                 }
             }
 
-            vm.problem?.let { p ->
+            // One banner for any failure, with the retry beside it. What the sections below can say
+            // about a week the school never answered for is decided by the answers, not by this banner.
+            val unavailable = vm.teacherScheduleAnswer == Answer.Unavailable ||
+                (weekendDays != null && vm.teacherWeekAnswer == Answer.Unavailable)
+            if (vm.problem != null || failure != null || unavailable) {
                 MbBanner(
                     kind = MbBannerKind.Error,
-                    text = problemText(p),
-                    onClose = vm::clearProblem,
-                    closeLabel = stringResource(R.string.action_close),
-                    modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2),
-                )
-            }
-            failure?.let { error ->
-                MbBanner(
-                    kind = MbBannerKind.Error,
-                    text = failureText(error),
+                    text = vm.problem?.let { problemText(it) }
+                        ?: failure?.let { failureText(it) }
+                        ?: stringResource(R.string.android_schedule_unavailable),
                     actionLabel = stringResource(R.string.sync_retry),
                     onAction = { attempt++ },
                     modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2),
@@ -195,10 +192,15 @@ fun TeacherHomeScreen(
                             BasicText(text = room, style = type.body.copy(color = colors.fg2))
                         }
                     }
-                } else if (vm.loading) {
-                    MbSkeleton(rows = 1, modifier = Modifier.padding(horizontal = space.s4))
-                } else {
+                } else if (vm.teacherScheduleAnswer == Answer.Received) {
+                    // The school answered and there is nothing: the only case that may say so.
                     MbEmptyState(text = stringResource(R.string.schedule_teacher_empty))
+                } else if (vm.teacherScheduleAnswer == Answer.Unavailable) {
+                    // No answer and nothing known (for example the first start without a connection):
+                    // unavailable, never "no sessions". The retry is in the banner above.
+                    MbEmptyState(text = stringResource(R.string.android_schedule_unavailable))
+                } else {
+                    MbSkeleton(rows = 1, modifier = Modifier.padding(horizontal = space.s4))
                 }
 
                 // The shell's own links (report my absence, my absences, …), where the teacher looks first.
@@ -210,6 +212,7 @@ fun TeacherHomeScreen(
 
                 MbSectionHeader(text = stringResource(R.string.schedule_week_link))
                 val weekSessions = if (weekendDays != null) vm.teacherWeek else vm.teacherSessions
+                val weekAnswer = if (weekendDays != null) vm.teacherWeekAnswer else vm.teacherScheduleAnswer
                 when {
                     weekSessions.isNotEmpty() && weekDays.isNotEmpty() -> SessionWeekTable(
                         sessions = weekSessions,
@@ -220,8 +223,9 @@ fun TeacherHomeScreen(
                         digits = digits,
                         modifier = Modifier.padding(horizontal = space.s4),
                     )
-                    vm.loading -> MbSkeleton(rows = 3, modifier = Modifier.padding(horizontal = space.s4))
-                    failure == null && vm.problem == null -> MbEmptyState(text = stringResource(R.string.schedule_teacher_empty))
+                    weekAnswer == Answer.Received -> MbEmptyState(text = stringResource(R.string.schedule_teacher_empty))
+                    weekAnswer == Answer.Unavailable -> MbEmptyState(text = stringResource(R.string.android_schedule_unavailable))
+                    else -> MbSkeleton(rows = 3, modifier = Modifier.padding(horizontal = space.s4))
                 }
             }
         }
@@ -284,21 +288,12 @@ fun FamilyWeekScreen(
             onBack = onBack,
             backLabel = stringResource(R.string.action_back),
         )
-        vm.problem?.let { p ->
+        if (vm.problem != null || failure != null) {
             MbBanner(
                 kind = MbBannerKind.Error,
-                text = problemText(p),
-                actionLabel = stringResource(R.string.sync_retry),
-                onAction = { attempt++ },
-                onClose = vm::clearProblem,
-                closeLabel = stringResource(R.string.action_close),
-                modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2),
-            )
-        }
-        failure?.let { error ->
-            MbBanner(
-                kind = MbBannerKind.Error,
-                text = failureText(error),
+                text = vm.problem?.let { problemText(it) }
+                    ?: failure?.let { failureText(it) }
+                    ?: stringResource(R.string.android_schedule_unavailable),
                 actionLabel = stringResource(R.string.sync_retry),
                 onAction = { attempt++ },
                 modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2),
@@ -334,8 +329,10 @@ fun FamilyWeekScreen(
                     digits = digits,
                     modifier = Modifier.padding(horizontal = space.s4),
                 )
-                vm.loading -> MbSkeleton(rows = 4, modifier = Modifier.padding(horizontal = space.s4))
-                failure == null && vm.problem == null -> MbEmptyState(text = stringResource(R.string.schedule_family_empty))
+                // Only an answer from the school may say the week is empty; no answer says unavailable.
+                vm.childWeekAnswer == Answer.Received -> MbEmptyState(text = stringResource(R.string.schedule_family_empty))
+                vm.childWeekAnswer == Answer.Unavailable -> MbEmptyState(text = stringResource(R.string.android_schedule_unavailable))
+                else -> MbSkeleton(rows = 4, modifier = Modifier.padding(horizontal = space.s4))
             }
         }
     }

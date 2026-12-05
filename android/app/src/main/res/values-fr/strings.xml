@@ -1824,6 +1824,7 @@
     <string name="cover_blocked_not_active">Inactif à cette date</string>
     <string name="register_my_title">Mes registres</string>
     <string name="register_empty">Aucun registre prévu sur cette période.</string>
+    <string name="android_register_date_unavailable">Date du registre indisponible</string>
     <string name="register_scope_day">Registre du jour</string>
     <string name="register_scope_session">Registre de séance</string>
     <string name="register_mark_remaining">Marquer les autres présents</string>
@@ -2288,6 +2289,8 @@
     <string name="android_correction_reason_required">Écrivez un motif d’au moins trois caractères.</string>
     <string name="android_schedule_unavailable">Impossible de charger l\'emploi du temps.</string>
     <string name="android_failure_other">Un problème est survenu. Réessayez dans un instant.</string>
+    <string name="android_invite_start_date">Date de début</string>
+    <string name="android_date_clear">Retirer la date</string>
     <string name="family_notice_title">Annonce de l’école</string>
     <string name="family_notice_new">Nouvelle annonce de l’école</string>
     <string name="family_notice_open">Lire</string>

@@ -80,6 +80,7 @@ import com.manbitna.app.context.OfflineBanner
 import com.manbitna.app.context.SchoolLogo
 import com.manbitna.app.context.SchoolRoleTopBar
 import com.manbitna.app.context.UnsentSignOutDialog
+import com.manbitna.app.context.LegacyRegisterDataNotice
 import com.manbitna.app.demo.DemoBar
 import com.manbitna.app.demo.DemoEntranceScreen
 import com.manbitna.app.demo.DemoMailboxScreen
@@ -329,7 +330,10 @@ private fun ManbitnaAppRoot(
             else -> {
                 var choosing by rememberSaveable(scopeId) { mutableStateOf(false) }
                 if (choosing && context != null) BackHandler { choosing = false }
-                val showSessionBanner = state.offline || state.unsentForEndedRoles.isNotEmpty()
+                var legacyDismissed by rememberSaveable(scopeId) { mutableStateOf(false) }
+                val showLegacy = state.legacyRegisterData && !legacyDismissed && !choosing && !state.showChooser &&
+                    navigation?.current?.route?.page in setOf(SchoolPage.Registers, SchoolPage.Register, SchoolPage.Outstanding)
+                val showSessionBanner = state.offline || state.unsentForEndedRoles.isNotEmpty() || showLegacy
                 Column(Modifier.fillMaxSize()) {
                     if (demoState.isDemoServer) {
                         DemoBar(
@@ -345,6 +349,7 @@ private fun ManbitnaAppRoot(
                         val bannerInsets = if (demoState.isDemoServer) Modifier else Modifier.windowInsetsPadding(WindowInsets.statusBars)
                         Column(bannerInsets) {
                             if (state.offline) OfflineBanner(state.connectionIssue, onRetry = contextVm::retry)
+                            if (showLegacy) LegacyRegisterDataNotice(onClose = { legacyDismissed = true })
                             if (state.unsentForEndedRoles.isNotEmpty()) {
                                 EndedRoleUnsentNotice(state.unsentForEndedRoles, onDiscard = contextVm::discardUnsentForEndedRole)
                             }
@@ -565,6 +570,8 @@ private fun SignedInSchool(
                                 PeopleAdminScreen(
                                     vm, { person, target -> open(SchoolRoute(SchoolPage.MembershipManage, person.personId, target.membershipId)) },
                                     modifier,
+                                    monthNames = context.settings.monthNames,
+                                    weekendDays = context.settings.weekendDays,
                                 )
                             }
                             SchoolPage.MembershipManage -> LoadForRoute(route, {
@@ -578,7 +585,11 @@ private fun SignedInSchool(
                                 } while (cursor != null)
                                 throw NoSuchElementException()
                             }) { (person, target) ->
-                                ManageMembershipScreen(api, membership, person, target, ::back, modifier)
+                                ManageMembershipScreen(
+                                    api, membership, person, target, ::back, modifier,
+                                    monthNames = context.settings.monthNames,
+                                    weekendDays = context.settings.weekendDays,
+                                )
                             }
                             SchoolPage.Settings -> {
                                 val vm = remember(api, membership) { SettingsViewModel(api, membership, scope, onBrandingChanged = refreshContext) }
@@ -589,8 +600,17 @@ private fun SignedInSchool(
                                 CampusesScreen(vm, modifier)
                             }
                             SchoolPage.Grants -> GrantsScreen(api, membership, modifier)
-                            SchoolPage.Audit -> AuditTrailScreen(api, membership, modifier)
-                            SchoolPage.Support -> SupportGrantsScreen(api, membership, modifier)
+                            SchoolPage.Audit -> AuditTrailScreen(
+                                api, membership, modifier,
+                                timeZone = context.settings.timezone,
+                                monthNames = context.settings.monthNames,
+                                weekendDays = context.settings.weekendDays,
+                            )
+                            SchoolPage.Support -> SupportGrantsScreen(
+                                api, membership, modifier,
+                                timeZone = context.settings.timezone,
+                                monthNames = context.settings.monthNames,
+                            )
                             SchoolPage.Correction -> {
                                 if (state.offline) {
                                     MbEmptyState(text = stringResource(R.string.android_school_work_unavailable), modifier = modifier)

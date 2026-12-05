@@ -32,9 +32,13 @@ internal fun NoticeScreen(
     val actions = rememberInboxActions()
     val scope = rememberCoroutineScope()
     var reload by remember { mutableStateOf(0) }
-    // The version whose opening this screen has recorded (015 FR-026). One record per version:
-    // a rotation, a revisit or a reload never records it again.
+    // The version whose opening the school has confirmed (015 FR-026). It is saved, so a rotation,
+    // a revisit or a reload of a confirmed opening never records it again.
     var openedSequence by rememberSaveable(id) { mutableStateOf<Int?>(null) }
+    // The version whose opening is being sent right now. It is not saved: a request that was still
+    // out when the screen was recreated is gone, so the new screen sends it again. The school
+    // records an opening once, so a repeat of an unconfirmed one is harmless and a lost one is not.
+    var sending by remember(id) { mutableStateOf<Int?>(null) }
     InboxPage(R.string.inbox_notice, modifier, back) {
         androidx.compose.runtime.key(reload) {
             val load = rememberInboxActions()
@@ -43,16 +47,19 @@ internal fun NoticeScreen(
                 // Opening is what the person actually saw: it is recorded when this notice is on screen,
                 // independently of acknowledging. A list, a prefetch or a preview never reaches here.
                 LifecycleResumeEffect(id, item.sequence, notice.canOpen) {
-                    if (notice.canOpen == true && openedSequence != item.sequence) {
-                        openedSequence = item.sequence
+                    if (notice.canOpen == true && openedSequence != item.sequence && sending != item.sequence) {
+                        sending = item.sequence
                         scope.launch {
                             try {
                                 membership.opened(id, item.sequence, inboxCommandKey())
+                                openedSequence = item.sequence
                                 reload++
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (_: Exception) {
-                                openedSequence = null
+                                // Unconfirmed: it is sent again the next time this notice is on screen.
+                            } finally {
+                                sending = null
                             }
                         }
                     }

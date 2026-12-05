@@ -81,6 +81,7 @@ import com.manbitna.app.ui.formatDayDate
 import com.manbitna.app.ui.isolate
 import com.manbitna.app.ui.joinNamesWithAnd
 import com.manbitna.app.ui.problemText
+import com.manbitna.app.ui.uiLanguage
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
@@ -100,35 +101,48 @@ fun MyRegistersScreen(
     to: String,
     onOpenRegister: (String) -> Unit,
     modifier: Modifier = Modifier,
+    monthNames: String? = null,
 ) {
-    LaunchedEffect(from, to) { vm.loadMine(from, to) }
-    MyRegistersContent(vm.myRegisters, onOpenRegister, modifier)
-}
-
-@Composable
-fun MyRegistersContent(
-    registers: List<MyRegisterItemDto>,
-    onOpenRegister: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
+    var attempt by remember { mutableStateOf(0) }
+    var loaded by remember(vm, from, to, attempt) { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(vm, from, to, attempt) { loaded = vm.loadMine(from, to) }
+    val registers = vm.myRegisters
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
+    val language = uiLanguage()
+    val digits = LocalMbDigits.current
     LazyColumn(modifier.fillMaxSize().background(colors.bg)) {
         item(key = "band") {
             MbHeaderBand { MbBandTitle(stringResource(R.string.register_my_title), Modifier.padding(top = space.s4)) }
         }
-        if (registers.isEmpty()) {
-            item(key = "empty") { MbEmptyState(text = stringResource(R.string.register_empty)) }
-        }
-        items(registers, key = { it.session.id }) { item ->
-            RegisterDueCard(item, onOpen = { onOpenRegister(item.session.id) }, Modifier.padding(start = space.s4, end = space.s4, top = space.s3))
+        when (loaded) {
+            null -> item { MbSkeleton(rows = 3, modifier = Modifier.padding(space.s4)) }
+            false -> item {
+                MbEmptyState(
+                    text = vm.problem?.let { problemText(it) } ?: stringResource(R.string.android_school_work_unavailable),
+                    actionLabel = stringResource(R.string.sync_retry),
+                    onAction = { attempt++ },
+                )
+            }
+            true -> if (registers.isEmpty()) {
+                item { MbEmptyState(text = stringResource(R.string.register_empty)) }
+            } else {
+                items(registers, key = { it.session.id }) { item ->
+                    val date = runCatching { LocalDate.parse(item.session.sessionDate) }.getOrNull()
+                    RegisterDueCard(
+                        item, { onOpenRegister(item.session.id) }, Modifier.padding(start = space.s4, end = space.s4, top = space.s3),
+                        dateLabel = date?.let { formatDayDate(it, language, monthNames, digits) }
+                            ?: stringResource(R.string.android_register_date_unavailable),
+                    )
+                }
+            }
         }
     }
 }
 
 /** One register waiting for the teacher: group, time, state chip; opens the register. */
 @Composable
-fun RegisterDueCard(item: MyRegisterItemDto, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+fun RegisterDueCard(item: MyRegisterItemDto, onOpen: () -> Unit, modifier: Modifier = Modifier, dateLabel: String? = null) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
@@ -144,7 +158,8 @@ fun RegisterDueCard(item: MyRegisterItemDto, onOpen: () -> Unit, modifier: Modif
         horizontalArrangement = Arrangement.spacedBy(space.s3),
     ) {
         Column(Modifier.weight(1f)) {
-            BasicText(item.session.group.label, style = type.bodyStrong.copy(color = colors.fg), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(item.session.group.label, style = type.bodyStrong.copy(color = colors.fg))
+            dateLabel?.let { BasicText(it, style = type.small.copy(color = colors.fg2)) }
             BasicText(
                 "$scopeWord · ${isolate(LocalMbDigits.current.format("${item.session.startTime}–${item.session.endTime}"))}",
                 style = type.small.copy(color = colors.fg2),
@@ -190,8 +205,6 @@ fun RegisterScreen(
 ) {
     val scope = rememberCoroutineScope()
     val digits = LocalMbDigits.current
-    // Reopening the register the view model already holds keeps the marks made on this phone:
-    // they reach the server only when the register is sent (004).
     LaunchedEffect(sessionId) { if (vm.register?.session?.id != sessionId) vm.open(sessionId) }
     val reg = vm.register?.takeIf { it.session.id == sessionId }
     if (reg == null) {
@@ -200,12 +213,19 @@ fun RegisterScreen(
             onRetry = { scope.launch { vm.open(sessionId) } },
             onBack = onBack,
             modifier = modifier,
+            // The school refused this register and marks made on this phone cannot be sent any more.
+            unsendable = vm.syncState == SyncIndicatorState.NEEDS_DISCARD_CONFIRM && vm.unsentMarks > 0,
+            onDiscard = { scope.launch { vm.discardUnsent() } },
         )
         return
     }
-    // Order is fixed when the register opens so rows never move under the teacher's finger.
-    val order = remember(reg.session.id, reg.revision) { registerOrder(reg.roster, vm.marks).map { it.studentId } }
-    val unmarkedAtOpen = remember(order) { order.count { vm.marks[it] == null } }
+    // Keep rows steady while marking. Rebuild both sections when the school makes the roster read-only.
+    val rosterIds = remember(reg.roster) { reg.roster.map { it.studentId } }
+    val (order, unmarkedAtOpen) = remember(reg.session.id, rosterIds, reg.can.write) {
+        val marks = if (reg.can.write) vm.marks else reg.roster.associate { it.studentId to it.mark }
+        val ordered = registerOrder(reg.roster, marks).map { it.studentId }
+        ordered to ordered.count { marks[it] == null }
+    }
     val date = runCatching { LocalDate.parse(reg.session.sessionDate) }.getOrNull()
     val names = remember(reg.roster) { reg.roster.associate { it.studentId to it.name } }
     val receivedAt = vm.lastReceivedAt?.let { clockOf(it, timezone, digits) }
@@ -319,9 +339,20 @@ internal fun registerSyncLabel(state: SyncIndicatorState, submitted: Boolean, re
     SyncIndicatorState.NEEDS_DISCARD_CONFIRM -> stringResource(R.string.android_register_role_ended)
 }
 
-/** Task frame while the register loads, or with the reason it could not open. */
+/**
+ * Task frame while the register loads, or with the reason it could not open. When the school
+ * refused the register and marks made on this phone can no longer be sent (the role ended), the
+ * way out is here too: those marks are shown as unsendable with the action to delete them.
+ */
 @Composable
-private fun RegisterLoading(problem: String?, onRetry: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
+private fun RegisterLoading(
+    problem: String?,
+    onRetry: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    unsendable: Boolean = false,
+    onDiscard: () -> Unit = {},
+) {
     val space = LocalMbSpacing.current
     Column(modifier.fillMaxSize().background(LocalMbColors.current.bg)) {
         MbHeaderBand {
@@ -330,7 +361,15 @@ private fun RegisterLoading(problem: String?, onRetry: () -> Unit, onBack: () ->
                 MbBandTitle(stringResource(R.string.register_scope_session), Modifier.padding(horizontal = space.s3))
             }
         }
-        if (problem != null) {
+        if (unsendable) {
+            MbBanner(
+                kind = MbBannerKind.Error,
+                text = stringResource(R.string.android_register_role_ended),
+                actionLabel = stringResource(R.string.register_discard_pending),
+                onAction = onDiscard,
+                modifier = Modifier.padding(space.s4),
+            )
+        } else if (problem != null) {
             MbBanner(
                 kind = MbBannerKind.Error,
                 text = problem,
@@ -453,8 +492,8 @@ fun RegisterContent(
         if (firstSection.isNotEmpty()) {
             item(key = "head-unmarked") {
                 SectionHead(
-                    title = stringResource(R.string.register_section_unmarked),
-                    count = counts.unmarked.takeIf { it > 0 },
+                    title = stringResource(if (counts.unmarked == firstSection.size) R.string.register_section_unmarked else R.string.students_list_label),
+                    count = counts.unmarked.takeIf { it == firstSection.size },
                 ) {
                     when {
                         reg.can.write && counts.unmarked > 0 -> MbButton(

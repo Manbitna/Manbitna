@@ -2073,6 +2073,7 @@ cover-blocked-not_active = Not active on this date
 ## Feature 004 US3–US7: registers, outstanding, release, family, contact & modes
 register-my-title = My registers
 register-empty = No registers due in this range.
+android-register-date-unavailable = Register date unavailable
 register-scope-day = Daily register
 register-scope-session = Session register
 register-mark-remaining = Mark remaining present
@@ -2579,6 +2580,8 @@ android-correction-reason-required = Write a reason of at least three characters
 ## 015 Android: unavailable data and failures (native presentation)
 android-schedule-unavailable = The timetable could not be loaded.
 android-failure-other = Something went wrong. Try again in a moment.
+android-invite-start-date = Start date
+android-date-clear = Remove the date
 ## end 015 Android native presentation, part 3
 family-notice-title = Notice from the school
 family-notice-new = New notice from the school

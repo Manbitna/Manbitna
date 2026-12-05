@@ -540,7 +540,10 @@ fun MbSelect(
                 val filtered = if (search.isBlank()) {
                     options
                 } else {
-                    options.filter { it.label.contains(search.trim(), ignoreCase = true) }
+                    options.filter {
+                        it.label.contains(search.trim(), ignoreCase = true) ||
+                            it.detail?.contains(search.trim(), ignoreCase = true) == true
+                    }
                 }
                 filtered.forEach { option ->
                     MbListRow(

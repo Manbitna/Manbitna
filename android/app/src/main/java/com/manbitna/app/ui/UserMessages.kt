@@ -90,5 +90,5 @@ fun failureRes(kind: FailureKind): Int = when (kind) {
     FailureKind.SessionEnded -> R.string.android_failure_session
     FailureKind.Denied -> R.string.android_failure_denied
     FailureKind.Server -> R.string.offline_issue_server
-    FailureKind.Other -> R.string.android_school_work_unavailable
+    FailureKind.Other -> R.string.android_failure_other
 }

@@ -156,10 +156,11 @@ fun EndedRoleUnsentNotice(
  * take registers, while [AppContextState.legacyRegisterData] is true.
  */
 @Composable
-fun LegacyRegisterDataNotice(modifier: Modifier = Modifier) {
+fun LegacyRegisterDataNotice(onClose: () -> Unit, modifier: Modifier = Modifier) {
     MbBanner(
         kind = MbBannerKind.Info,
         text = stringResource(R.string.android_register_legacy_help),
+        onClose = onClose,
         modifier = modifier.padding(horizontal = LocalMbSpacing.current.s4, vertical = LocalMbSpacing.current.s2),
     )
 }

@@ -1829,6 +1829,7 @@
     <string name="cover_blocked_not_active">Not active on this date</string>
     <string name="register_my_title">My registers</string>
     <string name="register_empty">No registers due in this range.</string>
+    <string name="android_register_date_unavailable">Register date unavailable</string>
     <string name="register_scope_day">Daily register</string>
     <string name="register_scope_session">Session register</string>
     <string name="register_mark_remaining">Mark remaining present</string>
@@ -2291,6 +2292,8 @@
     <string name="android_correction_reason_required">Write a reason of at least three characters.</string>
     <string name="android_schedule_unavailable">The timetable could not be loaded.</string>
     <string name="android_failure_other">Something went wrong. Try again in a moment.</string>
+    <string name="android_invite_start_date">Start date</string>
+    <string name="android_date_clear">Remove the date</string>
     <string name="family_notice_title">Notice from the school</string>
     <string name="family_notice_new">New notice from the school</string>
     <string name="family_notice_open">Read</string>

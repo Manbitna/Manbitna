@@ -1885,6 +1885,7 @@
     <string name="cover_blocked_not_active">غير نشط في هذا التاريخ</string>
     <string name="register_my_title">سجلاتي</string>
     <string name="register_empty">لا توجد سجلات مستحقة في هذه الفترة.</string>
+    <string name="android_register_date_unavailable">تاريخ السجل غير متاح</string>
     <string name="register_scope_day">سجل اليوم</string>
     <string name="register_scope_session">سجل الحصة</string>
     <string name="register_mark_remaining">الباقون حاضرون</string>
@@ -2339,6 +2340,8 @@
     <string name="android_correction_reason_required">اكتب سببًا من ثلاثة أحرف على الأقل.</string>
     <string name="android_schedule_unavailable">تعذّر تحميل الجدول.</string>
     <string name="android_failure_other">حدث خطأ ما. حاول مرة أخرى بعد قليل.</string>
+    <string name="android_invite_start_date">تاريخ البدء</string>
+    <string name="android_date_clear">إزالة التاريخ</string>
     <string name="family_notice_title">إعلان من المدرسة</string>
     <string name="family_notice_new">إعلان جديد من المدرسة</string>
     <string name="family_notice_open">قراءة</string>

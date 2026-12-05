@@ -32,11 +32,11 @@ import com.manbitna.api.Grant
 import com.manbitna.api.GrantCreate
 import com.manbitna.api.ManbitnaApi
 import com.manbitna.api.Person
-import com.manbitna.api.ProblemException
 import com.manbitna.app.R
 import com.manbitna.app.admin.people.ReasonDialog
 import com.manbitna.app.admin.people.permissionLabel
 import com.manbitna.app.context.roleLabel
+import com.manbitna.app.ui.failureText
 import com.manbitna.app.ui.theme.MbTokens
 import kotlinx.coroutines.launch
 
@@ -60,29 +60,30 @@ fun GrantsScreen(
     var people by remember { mutableStateOf<List<Person>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<Int?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var failure by remember { mutableStateOf<Throwable?>(null) }
     var showCreate by remember { mutableStateOf(false) }
     var revokeTarget by remember { mutableStateOf<Grant?>(null) }
 
     fun load() {
         scope.launch {
             loading = true
-            error = null
+            failure = null
             runCatching {
                 val g = api.grants(membershipId)
                 val p = api.people(membershipId).items
                 g to p
             }
                 .onSuccess { (g, p) -> grants = g; people = p }
-                .onFailure { err -> error = (err as? ProblemException)?.problem?.title ?: err.message }
+                .onFailure { err -> failure = err }
             loading = false
         }
     }
 
     LaunchedEffect(membershipId) { load() }
 
-    val holderNames = remember(people) {
-        people.flatMap { p -> p.memberships.map { m -> m.membershipId to "${p.displayName} (${m.role})" } }.toMap()
+    // Who holds a grant: their name and role, the role in words (never the raw code or an id).
+    val holders = remember(people) {
+        people.flatMap { p -> p.memberships.map { m -> m.membershipId to (p.displayName to m.role) } }.toMap()
     }
 
     LazyColumn(
@@ -100,7 +101,7 @@ fun GrantsScreen(
             }
         }
         notice?.let { res -> item(key = "notice") { Text(stringResource(res), color = MaterialTheme.colorScheme.primary) } }
-        error?.let { msg -> item(key = "error") { Text(msg, color = MaterialTheme.colorScheme.error) } }
+        failure?.let { err -> item(key = "error") { Text(failureText(err), color = MaterialTheme.colorScheme.error) } }
         if (loading && grants.isEmpty()) {
             item(key = "loading") { CircularProgressIndicator() }
         }
@@ -112,12 +113,18 @@ fun GrantsScreen(
                 Column(modifier = Modifier.padding(MbTokens.Space.s4), verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s1)) {
                     Text(permissionLabel(grant.permission), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        text = holderNames[grant.membershipId] ?: grant.membershipId,
+                        text = holders[grant.membershipId]?.let { (name, role) -> "$name (${roleLabel(role)})" }
+                            ?: stringResource(R.string.audit_actor_unknown),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     grant.reason?.let { r -> Text(r, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    val stateRes = when (grant.state ?: if (grant.revokedAt == null) "active" else "revoked") {
+                        "expired" -> R.string.grant_state_expired
+                        "revoked" -> R.string.grant_state_revoked
+                        else -> R.string.grant_state_active
+                    }
                     Text(
-                        text = grant.state ?: if (grant.revokedAt == null) "active" else "revoked",
+                        text = stringResource(stateRes),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -139,7 +146,7 @@ fun GrantsScreen(
                 showCreate = false
                 scope.launch {
                     loading = true
-                    error = null
+                    failure = null
                     notice = null
                     runCatching { api.createGrant(membershipId, GrantCreate(targetMembershipId, permission, reason.trim())) }
                         .onSuccess {
@@ -147,7 +154,7 @@ fun GrantsScreen(
                             load()
                         }
                         .onFailure { err ->
-                            error = (err as? ProblemException)?.problem?.title ?: err.message
+                            failure = err
                             loading = false
                         }
                 }
@@ -163,7 +170,7 @@ fun GrantsScreen(
                 revokeTarget = null
                 scope.launch {
                     loading = true
-                    error = null
+                    failure = null
                     notice = null
                     runCatching { api.revokeGrant(membershipId, grant.grantId, reason.trim()) }
                         .onSuccess {
@@ -171,7 +178,7 @@ fun GrantsScreen(
                             load()
                         }
                         .onFailure { err ->
-                            error = (err as? ProblemException)?.problem?.title ?: err.message
+                            failure = err
                             loading = false
                         }
                 }
