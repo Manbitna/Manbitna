@@ -184,6 +184,8 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         .str("covers", "الهوية")
         // Attendance and cover (feature 004).
         .str("by", "يوسف")
+        .str("zone", "Africa/Algiers")
+        .str("names", "أمينة، يوسف")
         .num("on_time", 4)
         .num("expected", 5)
         // The Waha homes, register and search (feature 012).

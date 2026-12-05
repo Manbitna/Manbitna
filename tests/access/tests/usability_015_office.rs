@@ -443,3 +443,65 @@ async fn a_dial_and_its_chosen_outcome_are_one_attempt_on_a_page_that_reads_like
     let other_school = site.web(Who::NourDirector, Method::GET, &sheet.replace("/s/sidr/administrator", "/s/nour/director"), None).await;
     assert_eq!(other_school.status, StatusCode::NOT_FOUND);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_absent_list_links_to_the_call_sheet_page_which_alone_loads_the_call_script() {
+    // FR-027: Call is a normal link to a page, and the call script is that page's, not the list's.
+    let Some(site) = AttendanceSite::start().await else { return };
+    let today = school_today(&site).await;
+    let (first, _) = site.seed_amina_sessions(today).await;
+    // Amina submits her register: the first pupil absent, the second late, the rest present.
+    let register = site.api(Who::Amina, Method::GET, &format!("/sessions/{first}/register"), None).await;
+    let roster: Vec<String> = register.json()["roster"].as_array().unwrap().iter().map(|r| r["student_id"].as_str().unwrap().to_string()).collect();
+    let now = Utc::now().to_rfc3339();
+    let ops: Vec<_> = roster
+        .iter()
+        .enumerate()
+        .map(|(i, student)| {
+            let mark = ["absent", "late"].get(i).copied().unwrap_or("present");
+            json!({"op_id": new_id(), "student_id": student, "mark": mark, "marked_at": now})
+        })
+        .collect();
+    let submitted = site
+        .api(
+            Who::Amina,
+            Method::POST,
+            &format!("/sessions/{first}/register/sync"),
+            Some(json!({"batch_id": new_id(), "ops": ops, "submit": {"submitted_at": now, "student_ids": roster}})),
+        )
+        .await;
+    assert_eq!(submitted.status, StatusCode::OK, "{}", submitted.body);
+
+    let list_url = format!("/s/sidr/director/attendance/absent?date={today}");
+    let list = site.web(Who::Director, Method::GET, &list_url, None).await;
+    assert_eq!(list.status, StatusCode::OK);
+    assert!(!list.body.contains("/js/contact.js") && !list.body.contains("call-sheet-host"), "nothing of the call is on the list");
+    let rows: Vec<&str> = list.body.split(r#"<tr id="pupil-"#).skip(1).collect();
+    assert_eq!(rows.len(), 2, "the absent and the late pupil");
+    let row = rows[0];
+    let student = &row[..36];
+    let anchor = between(row, "<a class=\"btn\" data-variant=\"primary\" data-size=\"small\" ", ">").unwrap();
+    assert!(anchor.contains(&format!(r#"href="/s/sidr/director/students/{student}/contact?date={today}""#)), "{anchor}");
+    assert!(!anchor.contains("hx-"), "a plain link, nothing swapped into the list: {anchor}");
+    assert!(row.contains("لم يُتَّصل"), "not called yet");
+
+    // Following it is a navigation to the page that carries the script and returns to this pupil's row.
+    let sheet = format!("/s/sidr/director/students/{student}/contact?date={today}");
+    let page = site.web(Who::Director, Method::GET, &sheet, None).await;
+    assert_eq!(page.status, StatusCode::OK);
+    assert_eq!(page.body.matches(r#"src="/js/contact.js""#).count(), 1);
+    assert!(page.body.contains(&format!(r#"href="{list_url}#pupil-{student}""#)), "the back arrow returns to the row");
+    // One dial and its outcome from that page: the list then says so, and there is one attempt.
+    let guardian = between(&page.body, r#"data-guardian=""#, "\"").unwrap().to_string();
+    let call = between(&page.body, r#"data-client=""#, "\"").unwrap().to_string();
+    let dial = format!("client_id={call}&guardian_id={guardian}&purpose=absence_follow_up");
+    assert_eq!(post(&site, Who::Director, &format!("/s/sidr/director/students/{student}/contact-attempts"), &dial).await.status, StatusCode::SEE_OTHER);
+    let chosen = format!("{dial}&date={today}&outcome=no_answer");
+    let saved = post(&site, Who::Director, &format!("/s/sidr/director/students/{student}/contact-attempts"), &chosen).await;
+    assert_eq!(saved.status, StatusCode::SEE_OTHER);
+    let attempts = count(&site, "SELECT count(*) FROM family_contact_attempts WHERE school_id = $1 AND student_id = $2", &[&ids::SIDR, &student.parse::<Uuid>().unwrap()]).await;
+    assert_eq!(attempts, 1, "a dial and its outcome count once");
+    let list = site.web(Who::Director, Method::GET, &list_url, None).await;
+    let row = list.body.split(r#"<tr id="pupil-"#).find(|r| r.starts_with(student)).unwrap();
+    assert!(row.contains("اتُّصل: لا رد"), "the list shows the outcome that was chosen: {row}");
+}
