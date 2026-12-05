@@ -44,7 +44,7 @@ Constitution 1.7.1. Pre-design and post-design results are the same.
 | Data protection | Pass. No new personal-data field; the APNs token is a routing credential like the FCM token, covered by 001/005's pending data-handling decision. Lock-screen alerts carry no personal data. Keychain and files excluded from backups. Privacy manifest declares only the APIs used. |
 | Demo and mailbox | Pass. The demo build registers `demo` devices only; a demo server refuses `apns`; `demo_mailbox.rs` still finds no real sender. No new school data, so no demo template rows. |
 | Technology constraints | Pass. Swift and SwiftUI per 1.7.1; client generated from OpenAPI; one translation catalog; usable home ≤ 2 s and < 15 MB; Apple membership is the accepted cost. |
-| Infrastructure as code | Pass. APNs values follow the FCM path (GitHub environment values forwarded by `deploy.yml`); Apple console steps get a runbook in `infra/README.md`. |
+| Infrastructure as code | Pass. The APNs settings and `IOS_APP_IDS` are declared as GitHub environment variables and secrets in OpenTofu (`infra/envs/{staging,production}/main.tf` through `infra/modules/github`), secret values supplied from CI, and passed to the Worker by `deploy.yml`. Apple console steps get a runbook in `infra/README.md`. |
 
 ## Project Structure
 
@@ -90,6 +90,7 @@ ios/
 | Server | `migrations/` (CHECK widening), `crates/app/src/inbox/delivery.rs`, `crates/app/src/api/inbox.rs`, `crates/worker/src/push.rs`, `crates/worker/src/push.js`, `crates/worker/src/runtime.rs`, `crates/app/src/web/well_known.rs`, `crates/app/src/school_host.rs` (AASA path on school hosts), `crates/devserver/src/main.rs` (`IOS_APP_IDS`), `tests/access/` |
 | Contracts | `specs/005-school-inbox/contracts/openapi.yaml`, `specs/005-school-inbox/contracts/delivery.md`, and any 001–004/010 contract found to lag the server |
 | Generators | `tools/tokens/src/gen_swift.rs`, `gen_icons.rs`, `parity.rs`, `check.rs`; `tools/i18n-export/src/main.rs` |
+| Infrastructure | `infra/envs/staging/main.tf`, `infra/envs/production/main.tf` and their `variables.tf` (`INBOX_APNS_*`, `IOS_APP_IDS`), `.github/workflows/infra.yml` (secret inputs) |
 | Delivery | `.github/workflows/ci.yml` (`ios` job), `.github/workflows/deploy.yml` (`INBOX_APNS_*` already forwarded by the `INBOX_` filter; `IOS_APP_IDS` forwarded explicitly; not in the demo job), `infra/README.md` (Apple runbook, inbox delivery table) |
 
 **Structure decision**: a top-level `ios/` beside `android/`, one app target, generated code kept out
@@ -99,10 +100,11 @@ of git (API) or regenerated and checked (tokens, strings), as Android does.
 
 - **Phase 0**: [research.md](research.md). **Phase 1**: [data model](data-model.md),
   [contracts](contracts/), [quickstart](quickstart.md).
-- **Milestone M1, foundations and the teacher (US1, US5 basics)**: Apple runbook and membership;
-  generators (Swift tokens, fonts, icons, String Catalog); Xcode project and CI job; API package
-  and contract tests; sign-in, context, navigation port, Home; offline register and sync; RTL,
-  Dynamic Type and accessibility audit on these screens; demo build entrance so UI tests have data.
+- **Milestone M1, foundations and the teacher (US1)**: Apple runbook and membership; generators
+  (Swift tokens, fonts, icons, String Catalog); Xcode project and CI job (demo and both fixture
+  schools); API package and contract tests; sign-in, context, navigation port, Home; offline
+  register and sync; accessibility audit and RTL check on the register; demo build entrance so UI
+  tests have data. The full US5 pass across every screen comes in M3.
 - **Milestone M2, families and notifications (US2, US4)**: server `apns` kind, APNs sender and the
   staging spike (first task of M2, it gates the rest of push); universal links; inbox, notices,
   acknowledgement, enquiries, family attendance and week; demo mailbox and start over.

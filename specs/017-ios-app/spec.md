@@ -194,9 +194,8 @@ verify every action is reachable, labelled and in the right direction.
   re-checked when the content is read.
 - **Notification for another school or role**: tapping it switches context explicitly and shows
   which school and role is now active, or asks first when the person is mid-task.
-- **School address links**: a link to a school page (014), such as an invitation or an inbox
-  alert, opens the matching screen in the app when installed, otherwise the web, for the right
-  school.
+- **School address links**: an invitation or inbox-alert link on a school address (014) opens the
+  matching screen in the app when installed, otherwise the web, for the right school.
 - **System ends the app in the background**: reopening restores the authorized screen and safe
   draft state; marks never depend on the visible screen (015 FR-038).
 - **School changes palette or style**: the app shows the new look the next time it loads the
@@ -204,8 +203,8 @@ verify every action is reachable, labelled and in the right direction.
 - **Phone language differs from the school language**: one effective language per person, as on
   Android (015 FR-037).
 - **iPad**: the app runs in its iPhone layout; every function works.
-- **Older iPhone below the supported system version**: the person is told to use the web app; the
-  web app keeps working for iPhone users.
+- **Older iPhone below the supported system version**: the app cannot be installed there; the
+  school's instructions point those users to the web app, which keeps working for iPhone users.
 - **Notification permission refused or switched off later**: the inbox still holds every notice;
   notifications are an accelerator, never the only channel (constitution VII).
 
@@ -235,8 +234,9 @@ verify every action is reachable, labelled and in the right direction.
   the server revokes it.
 - **FR-008**: The current school and role MUST always be visible; changing them MUST be explicit
   (001, constitution III).
-- **FR-009**: Links to school addresses (014) MUST open the corresponding screen in the app for
-  the right school when the app is installed, and the web otherwise.
+- **FR-009**: Invitation and inbox-alert links, on the main address and on school addresses (014),
+  MUST open the corresponding screen in the app for the right school when the app is installed, and
+  the web otherwise. Other school-page links open the web, as on Android.
 
 **Tenant isolation and access**
 

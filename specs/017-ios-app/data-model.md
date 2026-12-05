@@ -4,13 +4,15 @@ The iPhone app adds **no school data**. Every school record, permission and audi
 specified in 001–016. This file lists the one server-side change and the records the app keeps on
 the phone.
 
-## Server: device registration gains the `apns` kind
+## Server
+
+### DeviceRegistration (`inbox_devices`, gains the `apns` kind)
 
 Table `inbox_devices` (migration `0055_inbox_dispatch.sql`, feature 005).
 
 | Change | Rule |
 |---|---|
-| `kind` CHECK becomes `('fcm', 'web_push', 'apns', 'demo')` | New migration in the range given to the build session (`docs/SESSIONS.md`). No new column, table or SQL function, so no `APP_CALLABLE_FUNCTIONS` change and no demo template rows. |
+| `kind`: CHECK becomes `('fcm', 'web_push', 'apns', 'demo')` | New migration in the range given to the build session (`docs/SESSIONS.md`). No new column, table or SQL function, so no `APP_CALLABLE_FUNCTIONS` change and no demo template rows. |
 | `destination` for `apns` | The APNs device token as lowercase hex, 64 to 200 characters (`[0-9a-f]`). Validated in `crates/app/src/inbox/delivery.rs` (`valid_apns_token`, beside `valid_fcm_token`). |
 | `p256dh`, `auth_key` | NULL, as for `fcm` (existing CHECK). |
 | Lifecycle | Unchanged: tied to the auth session (`ON DELETE CASCADE`), revoked at sign-out, on `DESTINATION_EXPIRED`, and when the membership ends. |
@@ -40,7 +42,7 @@ Nothing stored under one owner or scope is ever read under another.
 
 Removed at sign-out, sign-out everywhere, a `401`, expiry, and on the first launch after a reinstall.
 
-### Verified context (file, per owner)
+### VerifiedContext (file, per owner)
 
 | Field | Notes |
 |---|---|
@@ -52,7 +54,7 @@ Removed at sign-out, sign-out everywhere, a `401`, expiry, and on the first laun
 Replaced whenever the school confirms the context again; deleted at explicit sign-out and when the
 membership is reported ended.
 
-### Offline register (file, per owner and register)
+### OfflineRegister (file, per owner and register)
 
 `Application Support/offline/<account>/<school>/<membership>/<register>.json`, file protection
 `completeUntilFirstUserAuthentication`, excluded from backup, rewritten atomically on every change.
@@ -72,12 +74,13 @@ sealed batch is removed only after the server's receipt for its `batchId`; an un
 keeps it and retries the same body; a `401` moves it to `needsSignIn` until the same account signs in
 again. The file is deleted once it holds no unsent work and its roster clock has run out.
 
-### Notice draft (encrypted file, per session scope)
+### NoticeDraft (encrypted file, per session scope)
 
-Ported from `android/.../inbox/DraftRecovery.kt`: the draft being written, encrypted with a key held
-in the Keychain, expires after 24 hours (005).
+Fields `content`, `noticeId`, `revision`, `dirty`, `savedAt`, ported from `android/.../inbox/DraftRecovery.kt`
+(`DraftEdit`): encrypted with a key held in the Keychain, scoped to the session scope, expires 24
+hours after `savedAt` (005).
 
-### Push registration (`UserDefaults`, per session scope)
+### PushRegistration (`UserDefaults`, per session scope)
 
 | Field | Notes |
 |---|---|
@@ -85,13 +88,13 @@ in the Keychain, expires after 24 hours (005).
 | `tokenHash` | SHA-256 of the APNs token, to notice a changed token. The token itself is not stored. |
 | `registeredAt` | Re-register when older than a day (server keeps 30 days), when the token changes, or after a failure. |
 
-### Navigation snapshot (`SceneStorage`, per session scope)
+### NavigationSnapshot (`SceneStorage`, per session scope)
 
-The `SchoolRoute` stack (page plus identifier or ISO-date arguments only, never names, phone numbers
+Fields `scope` (session digest, school, membership, role) and `stack`: the `SchoolRoute` stack (page plus identifier or ISO-date arguments only, never names, phone numbers
 or drafts). Restored only when the scope matches and the stack validates (R14); losing it costs only
 the position.
 
 ### Preferences (`UserDefaults`)
 
-Install marker (for the Keychain wipe), last chosen school and membership, appearance (light, dark,
+Fields `installMarker`, `lastContext`, `appearance`. Install marker (for the Keychain wipe), last chosen school and membership, appearance (light, dark,
 system) as on Android (`account/AppearanceSetting.kt`). No personal data.

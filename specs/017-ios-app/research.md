@@ -305,10 +305,15 @@ frame and is recorded only as a secondary number.
 **Decision**: the Apple Developer Program membership (constitution 1.7.0) gives the team ID, the
 APNs authentication key (`.p8`), the App IDs with Push Notifications and Associated Domains, and
 development provisioning. These are console steps: add a runbook "Apple developer account" to
-`infra/README.md` (“Things no provider can manage”). The APNs values follow the FCM ones exactly:
-optional GitHub environment variables and secrets per environment, listed in the "School inbox
-delivery" table of `infra/README.md`, passed by the `wrangler secret bulk` step of
-`.github/workflows/deploy.yml` (which already forwards every `INBOX_*` value). `IOS_APP_IDS` is not an
+`infra/README.md` (“Things no provider can manage”). The APNs settings and `IOS_APP_IDS` are
+declared as code (constitution: GitHub Actions variables and secrets belong to OpenTofu): GitHub
+environment variables (`INBOX_APNS_TEAM_ID`, `INBOX_APNS_KEY_ID`, `INBOX_APNS_TOPIC`,
+`INBOX_APNS_HOST`, `IOS_APP_IDS`) and one environment secret (`INBOX_APNS_PRIVATE_KEY`, its value
+supplied to OpenTofu from a CI secret, like `email_api_key`) in `infra/envs/{staging,production}/main.tf`
+through `infra/modules/github`. They are listed in the "School inbox delivery" table of
+`infra/README.md` and passed to the Worker by the `wrangler secret bulk` step of
+`.github/workflows/deploy.yml` (which already forwards every `INBOX_*` value). The FCM values are
+still set by hand today; moving them into OpenTofu belongs to 005, not here. `IOS_APP_IDS` is not an
 `INBOX_*` value, so the same step forwards it explicitly as a GitHub environment variable (it is
 public, not a secret). The demo deployment receives neither. Nothing is created by hand beyond the
 runbook. Note: `ANDROID_APP_CERT_SHA256` is read by the Worker but not forwarded by `deploy.yml`
