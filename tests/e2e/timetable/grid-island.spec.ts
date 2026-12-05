@@ -48,6 +48,12 @@ test('the island drags, resizes and moves slots by keyboard, shows a clash as a 
       await expect(page.locator('.wg-wrap')).toHaveAttribute('data-ready', '');
       await expect(page.locator('.wg-head')).toHaveCount(7);
       await expect(page.locator('.tt-days')).toHaveCount(0);
+      const wide = page.viewportSize()!;
+      await page.setViewportSize({ width: 768, height: wide.height });
+      await expect(page.locator('.wg-col:visible')).toHaveCount(1);
+      await expect(page.locator('.wg-wrap')).not.toHaveAttribute('data-ready', '');
+      await page.setViewportSize(wide);
+      await expect(page.locator('.wg-wrap')).toHaveAttribute('data-ready', '');
       await page.goto('/s/sidr/director/office/timetables');
       await expect(page.locator('script[src$="timetable-grid.js"]')).toHaveCount(0);
 

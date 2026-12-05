@@ -28,8 +28,8 @@ async function openEditor(context: BrowserContext, info: { project: { name: stri
 
 const isSave = (method: string, url: string) => method === 'POST' && /\/admin\/people\/[0-9a-f-]{36}$/.test(new URL(url).pathname);
 
-/** Counts the saves the page sends, and answers each as the test says. */
-async function watchSaves(page: Page, answer: (n: number) => 'continue' | 'abort' | { status: number }) {
+/** Counts the saves the page sends, and answers each as the test says ('hang' gives no answer within the page's wait). */
+async function watchSaves(page: Page, answer: (n: number) => 'continue' | 'abort' | 'hang' | { status: number }) {
   const seen: number[] = [];
   await page.route((url) => /\/admin\/people\/[0-9a-f-]{36}$/.test(url.pathname), async (route) => {
     if (!isSave(route.request().method(), route.request().url())) return route.continue();
@@ -37,10 +37,18 @@ async function watchSaves(page: Page, answer: (n: number) => 'continue' | 'abort
     const reply = answer(seen.length);
     if (reply === 'continue') return route.continue();
     if (reply === 'abort') return route.abort('connectionreset');
+    if (reply === 'hang') {
+      // By then the page has given up on its own; ending the request late is not part of what is under test.
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      return route.abort('timedout').catch(() => undefined);
+    }
     return route.fulfill({ status: reply.status, contentType: 'text/plain', body: 'no' });
   });
   return seen;
 }
+
+/** The page waits 30 s for a save (the layout's htmx-config); a test shortens the wait, never the behaviour. */
+const setSaveWait = (page: Page, ms: number) => page.evaluate((wait) => { (window as unknown as { htmx: { config: { timeout: number } } }).htmx.config.timeout = wait; }, ms);
 
 test('a refused save says it was not saved, keeps what was typed and sends nothing again', async ({ browser, baseURL }, info) => {
   const context = await browser.newContext({ ...info.project.use, baseURL });
@@ -123,6 +131,49 @@ for (const [label, reply] of [
     await context.close();
   });
 }
+
+test('no answer within the page\'s wait is also unconfirmed: the form stays, nothing is sent again until the tap', async ({ browser, baseURL }, info) => {
+  const context = await browser.newContext({ ...info.project.use, baseURL });
+  await context.addCookies(await sessionCookies(browser, baseURL!, DIRECTOR));
+  const { page, dialog } = await openEditor(context, info);
+  const saves = await watchSaves(page, (n) => (n === 1 ? 'hang' : 'continue'));
+  const email = `timeout.${Date.now()}@example.test`;
+  await setSaveWait(page, 300);
+  // Which way the page learned of the failure is part of the claim: htmx's own timeout, not a reset or an error status.
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    (window as unknown as { __htmxFailures: string[] }).__htmxFailures = seen;
+    for (const name of ['htmx:timeout', 'htmx:sendError', 'htmx:responseError']) document.addEventListener(name, () => seen.push(name));
+  });
+  const failures = () => page.evaluate(() => (window as unknown as { __htmxFailures: string[] }).__htmxFailures);
+
+  await dialog.locator('[name="email"]').fill(email);
+  await dialog.getByRole('button', { name: 'حفظ التغييرات' }).click();
+
+  const notice = dialog.locator('.form-failure');
+  await expect(notice).toHaveCount(1);
+  await expect(notice).toHaveAttribute('data-state', 'unconfirmed');
+  await expect(notice).toBeFocused();
+  await expect(notice).toContainText('تعذّر التأكد', { useInnerText: true });
+  await expect(notice).not.toContainText('لم يُحفظ التعديل', { useInnerText: true });
+  await expect(dialog.locator('[name="email"]')).toHaveValue(email);
+  await expect(dialog).toBeVisible();
+  expect(await failures()).toEqual(['htmx:timeout']);
+
+  // The request is over for the page, and nothing starts another one behind the person's back.
+  await page.waitForTimeout(1800);
+  expect(saves.length, 'the request was not sent again on its own').toBe(1);
+  expect(await failures(), 'the late end of the held request is not a second failure').toEqual(['htmx:timeout']);
+  await expect(dialog.locator('.form-failure')).toHaveCount(1);
+
+  // The ordinary wait is back before the tap, so the second request is judged as any save is.
+  await setSaveWait(page, 30_000);
+  await notice.getByRole('button', { name: 'إعادة الإرسال' }).click();
+  await expect(page).toHaveURL(/notice=contact-saved/);
+  expect(saves.length, 'one more request, on the tap').toBe(2);
+  await expect(page.getByTestId('person-row')).toContainText(email);
+  await context.close();
+});
 
 test('a stale failure notice is replaced by the real validation message of the next try', async ({ browser, baseURL }, info) => {
   const context = await browser.newContext({ ...info.project.use, baseURL });

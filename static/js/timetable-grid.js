@@ -7,7 +7,7 @@
    data attributes carry them. Without JavaScript, or on a phone, the day-by-day list is the editor. */
 (() => {
   const STEP = 5;
-  let wrap, drag, busy, timer, quiet;
+  let wrap, drag, busy, timer, quiet, observer;
   const $ = (s, r = document) => r.querySelector(s);
   const pad = (n) => String(n).padStart(2, "0");
   const fmt = (m) => pad(Math.floor(m / 60)) + ":" + pad(m % 60);
@@ -69,14 +69,20 @@
   };
 
   const init = () => {
+    observer?.disconnect();
     wrap = $('[data-island="timetable-grid"]');
-    // Only while the whole week shows: a narrow container shows one day (015 FR-005) and a block must not be sent to a day that is not there.
-    if (wrap && matchMedia("(min-width: 900px)").matches && cols().every((c) => c.offsetParent)) wrap.dataset.ready = "";
+    if (!wrap) return;
+    const size = () => wrap.toggleAttribute("data-ready", matchMedia("(min-width: 900px)").matches && cols().every(c => c.offsetParent));
+    size();
+    if (window.ResizeObserver) {
+      observer = new ResizeObserver(size);
+      observer.observe(wrap);
+    }
   };
 
   const target = (e) => {
     const el = e.target.closest?.(".wg-slot[data-slot]");
-    return el && wrap?.hasAttribute("data-ready") && wrap.contains(el) && !busy ? el : null;
+    return el && el.parentElement?.matches(".wg-col") && wrap?.hasAttribute("data-ready") && wrap.contains(el) && !busy ? el : null;
   };
 
   document.addEventListener("pointerdown", (e) => {
