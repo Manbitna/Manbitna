@@ -1,9 +1,6 @@
-<!doctype html>
-<html lang="{{ lang }}" dir="{{ dir }}">
-<head><meta charset="utf-8"><title>{{ school }}</title></head>
-<body>
-  <h1>{{ school }}</h1>
-  <p>{{ prompt }}</p>
-  <p><a href="{{ url }}">{{ open }}</a></p>
-</body>
-</html>
+{% extends "email/base.html" %}
+{% block content %}
+<h1 style="margin:0 0 24px;font:600 24px/1.8 'Noto Kufi Arabic',Tahoma,Arial,sans-serif;">{{ prompt }}</h1>
+<p style="margin:0 0 24px;"><a href="{{ url }}" style="display:inline-block;padding:14px 24px;border-radius:10px;background:{{ frame.main }};color:{{ frame.on_main }};font-weight:600;line-height:1.6;text-decoration:none;">{{ open }}</a></p>
+<p style="margin:0;color:{{ frame.fg2 }};font-size:13px;line-height:1.8;word-break:break-all;"><bdi dir="ltr">{{ url }}</bdi></p>
+{% endblock %}

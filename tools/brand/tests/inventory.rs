@@ -179,6 +179,18 @@ fn email_headers_are_600_wide_one_per_palette_plus_ink() {
 }
 
 #[test]
+fn email_marks_are_public_png_exports_of_the_existing_artwork() {
+    assert_eq!(bytes("static/brand/mark-ink.png"), bytes("brand/export/mark-96.png"));
+    let renderer = brand::Renderer::new(root()).unwrap();
+    for palette in palettes(root()).unwrap() {
+        let rel = format!("static/brand/mark-{}.png", palette.id);
+        assert_eq!(png_size(&rel), (96, 86));
+        let source = text(&format!("brand/export/mark-school-{}.svg", palette.id));
+        assert_eq!(bytes(&rel), renderer.png(&source, 96).unwrap(), "{rel}");
+    }
+}
+
+#[test]
 fn android_adaptive_icon_layers() {
     let fg = text("brand/export/android/ic_launcher_foreground.xml");
     let bg = text("brand/export/android/ic_launcher_background.xml");

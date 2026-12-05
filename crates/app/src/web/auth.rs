@@ -109,6 +109,7 @@ async fn sign_in_submit(
     State(config): State<Config>,
     Extension(db): Extension<Db>,
     Extension(services): Extension<Services>,
+    school_host: Option<Extension<SchoolHost>>,
     body: Bytes,
 ) -> Result<Response, Problem> {
     let tr = translator_for(&headers);
@@ -137,19 +138,21 @@ async fn sign_in_submit(
             .await
             .map_err(|_| problem(ProblemCode::Internal, &headers))?
     };
+    let school = school_host.as_ref().and_then(|host| host.email_identity(&services.settings.app_origin));
+    let message = render_sign_in_code(
+        &email, &code, CODE_VALIDITY_MINUTES, tr, school.as_ref(), services.settings.app_origin.base(),
+    ).map_err(|e| problem(ProblemCode::Internal, &headers).with_cause(e))?;
     if send {
         // A failed send is not reported: the answer must not depend on whether the address exists.
         // A person who got no email asks again.
         // Off the response path on the Worker, so the time taken does not tell the two cases apart.
-        if let Ok(message) = render_sign_in_code(&email, &code, CODE_VALIDITY_MINUTES, tr) {
-            let mailer = services.mailer.clone();
-            services
-                .background
-                .defer(Box::pin(async move {
-                    let _ = mailer.send(&message).await;
-                }))
-                .await;
-        }
+        let mailer = services.mailer.clone();
+        services
+            .background
+            .defer(Box::pin(async move {
+                let _ = mailer.send(&message).await;
+            }))
+            .await;
     }
     let resent = if form.get("resend") == Some("1") {
         format!("&resent={}", (config.now_ms)() / 1000)

@@ -664,6 +664,8 @@ async fn delivery_retries_the_same_dispatch_then_skips_a_reminder_acknowledged_a
     };
     let db = Arc::new(db);
     fixtures::verify_sidr_guardians(&db).await;
+    let logo = format!("{}-fictional-email.png", ids::SIDR);
+    db.owner.execute("UPDATE schools SET logo_object_key=$1 WHERE id=$2", &[&logo, &ids::SIDR]).await.unwrap();
     let mut conn = db.app().await;
     let req = db.act_as(&mut conn, family::MEMBERSHIP_SIDR_FATIMA).await;
     dispatch::register(&req, dispatch::Device::Fcm("fictional-token"), new_id())
@@ -727,6 +729,10 @@ async fn delivery_retries_the_same_dispatch_then_skips_a_reminder_acknowledged_a
     let emails = mailer.outbox();
     assert_eq!(emails.len(), 1, "no duplicate or fallback email for the recipient with push");
     assert!(emails[0].html.contains(&link) && emails[0].text.contains(&link));
+    assert!(emails[0].html.contains(design::palette("sidr").unwrap().light.main));
+    assert!(emails[0].html.contains(&format!("https://sidr.example.test/logos/{logo}")));
+    assert!(emails[0].html.contains("بدعم من منبتنا"));
+    assert!(!emails[0].html.contains("مدرسة النور"));
     db.owner
         .execute(
             "UPDATE inbox_dispatches SET due_at = now() WHERE id = $1",

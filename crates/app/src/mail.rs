@@ -6,7 +6,7 @@
 //!   further adapters.
 //! - [`render_invitation`] and [`render_sign_in_code`] build the Arabic (or French, English)
 //!   messages from Fluent and `templates/email/`. The invitation carries the school's identity with
-//!   a small Manbitna endorsement (FR-004); the sign-in code email is Manbitna's own, in ink.
+//!   a small Manbitna endorsement (FR-004). Codes use only validated school-host identity (016).
 //! - Invitations travel through a queue ([`EmailQueue`], the Worker's `EMAIL_QUEUE`) so a burst
 //!   stays inside the provider's daily cap. [`InvitationSender::submit`] enqueues, with a delay
 //!   when the quota of the day is used; [`decide`] is what the queue consumer asks before each
@@ -20,7 +20,7 @@ use std::sync::{Arc, Mutex};
 
 use arabic::DigitSystem;
 use askama::Template;
-use design::{Colours, INK, NEUTRALS_LIGHT, PALETTES, Palette};
+use design::{INK, NEUTRALS_LIGHT, PALETTES, Palette};
 use domain::Role;
 use i18n::{Args, Lang, Translator};
 use serde::{Deserialize, Serialize};
@@ -238,8 +238,7 @@ pub struct SchoolIdentity {
     pub name_latin: Option<String>,
     /// Catalog palette id; an unknown one falls back to ink.
     pub palette_id: String,
-    /// Absolute URL of the logo, when the school has one. Without it the email shows the first
-    /// letter of the name on the palette's colour.
+    /// Absolute URL of the school logo. Without it the catalog-coloured provider mark is used.
     pub logo_url: Option<String>,
     pub contact_phone: Option<String>,
     pub contact_email: Option<String>,
@@ -252,28 +251,67 @@ impl SchoolIdentity {
     }
 }
 
-fn colours(palette: &'static Palette) -> &'static Colours {
-    &palette.light
+struct EmailFrame {
+    lang: &'static str,
+    dir: &'static str,
+    align: &'static str,
+    image_padding: &'static str,
+    subject: String,
+    bg: &'static str,
+    paper: &'static str,
+    line: &'static str,
+    fg: &'static str,
+    fg2: &'static str,
+    main: &'static str,
+    on_main: &'static str,
+    tint: &'static str,
+    name: String,
+    name_latin: Option<String>,
+    logo_url: Option<String>,
+    mark_url: String,
+    school_branded: bool,
+    endorsement: String,
+}
+
+impl EmailFrame {
+    fn new(tr: Translator, subject: &str, school: Option<&SchoolIdentity>, url: &str) -> askama::Result<Self> {
+        let uri: axum::http::Uri = url.parse().map_err(|e| askama::Error::Custom(Box::new(e)))?;
+        let invalid_origin = || askama::Error::Custom(Box::new(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput, "email branding requires an absolute HTTP origin",
+        )));
+        let scheme = uri.scheme_str().filter(|s| matches!(*s, "http" | "https")).ok_or_else(invalid_origin)?;
+        let host = uri.authority().ok_or_else(invalid_origin)?;
+        let palette = school.map_or(&INK, SchoolIdentity::palette);
+        let c = &palette.light;
+        let n = NEUTRALS_LIGHT;
+        Ok(Self {
+            lang: tr.lang.code(),
+            dir: tr.lang.dir(),
+            align: if tr.lang.dir() == "rtl" { "right" } else { "left" },
+            image_padding: if tr.lang.dir() == "rtl" { "0 0 0 24px" } else { "0 24px 0 0" },
+            subject: subject.to_owned(),
+            bg: n.bg,
+            paper: n.surface,
+            line: n.line,
+            fg: n.fg,
+            fg2: n.fg2,
+            main: c.main,
+            on_main: c.on_main,
+            tint: c.main_tint,
+            name: school.map_or_else(|| tr.t("app-name"), |s| s.name_ar.clone()),
+            name_latin: school.and_then(|s| s.name_latin.clone()),
+            logo_url: school.and_then(|s| s.logo_url.clone()),
+            mark_url: format!("{scheme}://{host}/brand/mark-{}.png", palette.id),
+            school_branded: school.is_some(),
+            endorsement: tr.t("provider-endorsement"),
+        })
+    }
 }
 
 #[derive(Template)]
 #[template(path = "email/invitation.html")]
 struct InvitationHtml {
-    lang: &'static str,
-    dir: &'static str,
-    subject: String,
-    bg: &'static str,
-    raised: &'static str,
-    line: &'static str,
-    fg: &'static str,
-    fg2: &'static str,
-    stone: &'static str,
-    main: &'static str,
-    on_main: &'static str,
-    school_name: String,
-    school_name_latin: Option<String>,
-    logo_url: Option<String>,
-    initial: String,
+    frame: EmailFrame,
     greeting: String,
     body: String,
     button: String,
@@ -287,24 +325,12 @@ struct InvitationHtml {
     email: Option<String>,
     address_label: String,
     address: Option<String>,
-    endorsement: String,
 }
 
 #[derive(Template)]
 #[template(path = "email/sign_in_code.html")]
 struct SignInCodeHtml {
-    lang: &'static str,
-    dir: &'static str,
-    subject: String,
-    bg: &'static str,
-    raised: &'static str,
-    line: &'static str,
-    fg: &'static str,
-    fg2: &'static str,
-    ink: &'static str,
-    on_ink: &'static str,
-    tint: &'static str,
-    app_name: String,
+    frame: EmailFrame,
     greeting: String,
     body_before: String,
     code: String,
@@ -346,8 +372,6 @@ pub fn render_invitation(
 ) -> askama::Result<Email> {
     let tr = content.translator();
     let school = &content.school;
-    let c = colours(school.palette());
-    let n = NEUTRALS_LIGHT;
     let role_name = Role::parse(&content.role).map_or_else(String::new, |r| tr.t(r.message_key()));
 
 
@@ -388,21 +412,7 @@ pub fn render_invitation(
     text.push(endorsement.clone());
 
     let html = InvitationHtml {
-        lang: tr.lang.code(),
-        dir: tr.lang.dir(),
-        subject: subject.clone(),
-        bg: n.surface,
-        raised: n.raised,
-        line: n.line,
-        fg: n.fg,
-        fg2: n.fg2,
-        stone: n.stone,
-        main: c.main,
-        on_main: c.on_main,
-        school_name: school.name_ar.clone(),
-        school_name_latin: school.name_latin.clone(),
-        logo_url: school.logo_url.clone(),
-        initial: school.name_ar.chars().next().map_or_else(String::new, |ch| ch.to_string()),
+        frame: EmailFrame::new(tr, &subject, Some(school), &content.link)?,
         greeting,
         body,
         button,
@@ -418,7 +428,6 @@ pub fn render_invitation(
         email: school.contact_email.clone(),
         address_label: tr.t("setting-contact-address"),
         address: school.contact_address.clone(),
-        endorsement,
     }
     .render()?;
     Ok(Email {
@@ -430,15 +439,16 @@ pub fn render_invitation(
     })
 }
 
-/// The sign-in code email: Manbitna's own, in ink, with no school identity. `code` is shown as
-/// given (Western digits, so it can be copied as typed; the form also accepts Arabic-Indic).
+/// `school` is public branding from a validated school host, never a recipient's memberships.
+/// The code stays in Western digits so it can be copied into either client.
 pub fn render_sign_in_code(
     to: &str,
     code: &str,
     valid_minutes: i64,
     tr: Translator,
+    school: Option<&SchoolIdentity>,
+    origin: &str,
 ) -> askama::Result<Email> {
-    let n = NEUTRALS_LIGHT;
     let subject = tr.t("email-code-subject");
     let greeting = tr.t("email-code-greeting");
     let body = tr.t_args("email-code-body", &Args::new().str("code", code));
@@ -449,18 +459,7 @@ pub fn render_sign_in_code(
     let expiry = tr.t_args("email-code-expiry", &Args::new().num("count", valid_minutes));
     let ignore = tr.t("email-code-ignore");
     let html = SignInCodeHtml {
-        lang: tr.lang.code(),
-        dir: tr.lang.dir(),
-        subject: subject.clone(),
-        bg: n.surface,
-        raised: n.raised,
-        line: n.line,
-        fg: n.fg,
-        fg2: n.fg2,
-        ink: INK.light.main,
-        on_ink: INK.light.on_main,
-        tint: INK.light.main_tint,
-        app_name: tr.t("app-name"),
+        frame: EmailFrame::new(tr, &subject, school, origin)?,
         greeting: greeting.clone(),
         body_before,
         code: code.to_string(),
@@ -468,12 +467,50 @@ pub fn render_sign_in_code(
         ignore: ignore.clone(),
     }
     .render()?;
+    let mut text = vec![greeting, body, expiry, ignore];
+    if let Some(school) = school {
+        text.insert(0, school.name_ar.clone());
+        text.push(tr.t("provider-endorsement"));
+    }
     Ok(Email {
         to: to.to_string(),
         subject,
         html,
-        text: [greeting, body, expiry, ignore].join("\n\n"),
+        text: text.join("\n\n"),
         idempotency_key: None,
+    })
+}
+
+#[derive(Template)]
+#[template(path = "email/inbox.html")]
+struct InboxMail<'a> {
+    frame: EmailFrame,
+    prompt: &'a str,
+    url: &'a str,
+    open: String,
+}
+
+pub(crate) fn render_inbox_alert(
+    to: &str,
+    school: &SchoolIdentity,
+    subject: &str,
+    prompt: &str,
+    tr: Translator,
+    url: &str,
+    idempotency_key: String,
+) -> askama::Result<Email> {
+    let html = InboxMail {
+        frame: EmailFrame::new(tr, subject, Some(school), url)?,
+        prompt,
+        url,
+        open: tr.t("inbox-alert-open"),
+    }.render()?;
+    Ok(Email {
+        to: to.to_owned(),
+        subject: subject.to_owned(),
+        html,
+        text: format!("{subject}\n{prompt}\n{}\n{url}", tr.t("provider-endorsement")),
+        idempotency_key: Some(idempotency_key),
     })
 }
 
@@ -687,7 +724,7 @@ mod tests {
         assert!(email.html.contains("مدرسة السدر"));
         assert!(email.html.contains("Sidr School"));
         assert!(email.html.contains(design::palette("sidr").unwrap().light.main), "the school's main colour");
-        assert!(email.html.contains(">م</div>"), "coloured initial when there is no logo");
+        assert!(email.html.contains("/brand/mark-sidr.png"), "existing school-coloured mark without a logo");
         assert!(email.html.contains("المعلّم"), "role from Fluent");
         assert!(email.html.contains("قبول الدعوة"));
         assert!(email.html.contains(r#"href="https://manbitna.com/i/AbCdEf""#));
@@ -727,6 +764,23 @@ mod tests {
     }
 
     #[test]
+    fn invitations_share_the_sending_schools_brand_without_an_invented_logo() {
+        for palette in ["sidr", "nour"] {
+            let mut c = content();
+            c.school.palette_id = palette.into();
+            c.school.name_ar = format!("مدرسة {palette}");
+            c.school.name_latin = None;
+            c.link = format!("https://{palette}.example.test/i/token");
+            let email = render_invitation("a@example.test", &c, None).unwrap();
+            assert!(email.html.contains(&format!("https://{palette}.example.test/brand/mark-{palette}.png")));
+            assert!(email.html.contains(design::palette(palette).unwrap().light.main));
+            assert!(email.html.contains("Noto Kufi Arabic"));
+            assert!(!email.html.contains(">م</div>"), "the fallback is the existing mark, not an initial logo");
+            assert!(email.text.contains(&c.school.name_ar));
+        }
+    }
+
+    #[test]
     fn hostile_names_are_escaped() {
         let mut c = content();
         c.recipient_name = "<script>alert(1)</script>".into();
@@ -739,7 +793,7 @@ mod tests {
     #[test]
     fn sign_in_code_email_is_manbitnas_own_in_ink() {
         let tr = Translator::new(Lang::Ar, DigitSystem::Latn);
-        let email = render_sign_in_code("a@example.test", "482913", 10, tr).unwrap();
+        let email = render_sign_in_code("a@example.test", "482913", 10, tr, None, "https://example.test").unwrap();
         assert_eq!(email.subject, "رمز الدخول إلى منبتنا");
         assert!(email.html.contains(r#"<html lang="ar" dir="rtl">"#));
         assert!(email.html.contains(r#"<bdi dir="ltr""#) && email.html.contains("482913"));
@@ -748,6 +802,65 @@ mod tests {
         assert!(email.text.contains("رمز الدخول الخاص بك هو 482913"));
         assert!(email.text.contains("10 دقائق"));
         assert!(email.idempotency_key.is_none(), "a code email is never retried blindly");
+    }
+
+    #[test]
+    fn school_codes_keep_the_code_copyable_and_hide_contacts() {
+        for palette in ["sidr", "nour"] {
+            let mut school = school();
+            school.name_ar = format!("مدرسة {palette}");
+            school.palette_id = palette.into();
+            school.logo_url = Some(format!("https://{palette}.example.test/logos/school.png"));
+            let tr = Translator::new(Lang::Ar, DigitSystem::Arab);
+            let email = render_sign_in_code("a@example.test", "482913", 10, tr, Some(&school), "https://example.test").unwrap();
+            assert!(email.html.contains(&school.name_ar) && email.text.contains(&school.name_ar));
+            assert!(email.html.contains(school.logo_url.as_ref().unwrap()));
+            assert!(email.html.contains(&format!("/brand/mark-{palette}.png")));
+            assert!(email.html.contains("482913") && email.text.contains("482913"));
+            assert!(email.html.contains(r#"<bdi dir="ltr""#));
+            assert!(!email.html.contains("office@sidr.example") && !email.text.contains("office@sidr.example"));
+            assert!(email.html.contains("بدعم من منبتنا"));
+        }
+    }
+
+    #[test]
+    fn inbox_alerts_use_the_shared_school_frame_without_private_content() {
+        let tr = Translator::new(Lang::Fr, DigitSystem::Latn);
+        let mut school = school();
+        school.name_ar = "مدرسة النور".into();
+        school.name_latin = Some("École Nour".into());
+        school.palette_id = "nour".into();
+        let prompt = tr.t("inbox-alert-prompt");
+        let url = "https://nour.example.test/inbox/open/locator";
+        let email = render_inbox_alert("a@example.test", &school, "École Nour", &prompt, tr, url, "inbox/fictional".into()).unwrap();
+        assert!(email.html.contains(r#"<html lang="fr" dir="ltr">"#));
+        assert!(email.html.contains("/brand/mark-nour.png"));
+        assert!(email.html.contains(design::palette("nour").unwrap().light.main));
+        assert!(email.html.contains(&prompt) && email.text.contains(&prompt));
+        assert!(email.html.contains(&format!(r#"href="{url}""#)) && email.text.contains(url));
+        assert!(!email.html.contains("office@sidr.example") && !email.text.contains("office@sidr.example"));
+        assert!(email.html.contains(&school.name_ar));
+        assert_eq!(email.subject, "École Nour");
+        assert!(email.text.ends_with(url), "the existing notice locator stays at the end of the plain-text message");
+        assert_eq!(email.idempotency_key.as_deref(), Some("inbox/fictional"));
+    }
+
+    #[test]
+    fn email_frame_contrast_and_invalid_origins_are_checked() {
+        let tr = Translator::new(Lang::Ar, DigitSystem::Latn);
+        for palette in PALETTES.iter().chain([&INK]) {
+            let mut school = school();
+            school.palette_id = palette.id.into();
+            let frame = EmailFrame::new(tr, "subject", Some(&school), "https://example.test").unwrap();
+            for (text, background) in [
+                (frame.fg, frame.paper), (frame.fg2, frame.paper),
+                (frame.main, frame.paper), (frame.on_main, frame.main),
+            ] {
+                assert!(design::contrast_ratio(text, background).unwrap() >= 4.5, "{}", palette.id);
+            }
+            assert!(design::contrast_ratio(frame.main, frame.tint).unwrap() >= 3.0, "large code: {}", palette.id);
+        }
+        assert!(render_sign_in_code("a@example.test", "482913", 10, tr, None, "/relative").is_err());
     }
 
     // --- adapters ---

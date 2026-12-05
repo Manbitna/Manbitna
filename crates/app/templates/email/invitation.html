@@ -1,45 +1,17 @@
-<!doctype html>
-{# Invitation email (feature 001 T029, FR-004). The school's identity leads: name, logo or a
-   coloured initial in the school's palette, contacts. The small Manbitna endorsement closes it.
-   Email clients ignore external CSS and strip scripts and SVG, so styles are inline and the
-   colours are the palette's literal values. Text is Arabic from Fluent, right to left by default;
-   emails, links and phone numbers are isolated with <bdi>. #}
-<html lang="{{ lang }}" dir="{{ dir }}">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light">
-<title>{{ subject }}</title>
-</head>
-<body style="margin:0;padding:0;background:{{ bg }};">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{{ bg }};">
-<tr><td align="center" style="padding:24px 12px;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:{{ raised }};border:1px solid {{ line }};border-radius:12px;">
-<tr><td style="padding:20px 24px;background:{{ main }};border-radius:12px 12px 0 0;">
-<table role="presentation" cellpadding="0" cellspacing="0"><tr>
-<td style="padding-inline-end:12px;vertical-align:middle;">
-{% if let Some(url) = logo_url %}<img src="{{ url }}" alt="" width="44" height="44" style="display:block;width:44px;height:44px;border-radius:10px;background:{{ on_main }};">
-{% else %}<div aria-hidden="true" style="width:44px;height:44px;line-height:44px;border-radius:10px;background:{{ on_main }};color:{{ main }};font:700 22px/44px sans-serif;text-align:center;">{{ initial }}</div>{% endif %}
-</td>
-<td style="vertical-align:middle;color:{{ on_main }};font:700 20px/1.4 sans-serif;">{{ school_name }}{% if let Some(latin) = school_name_latin %}<br><bdi dir="ltr" style="font:400 14px/1.4 sans-serif;">{{ latin }}</bdi>{% endif %}</td>
-</tr></table>
-</td></tr>
-<tr><td style="padding:24px;color:{{ fg }};font:400 16px/1.8 sans-serif;">
+{% extends "email/base.html" %}
+{% block content %}
+<h1 style="margin:0 0 20px;font:600 24px/1.8 'Noto Kufi Arabic',Tahoma,Arial,sans-serif;">{{ frame.subject }}</h1>
 <p style="margin:0 0 12px;">{{ greeting }}</p>
-<p style="margin:0 0 20px;">{{ body }}</p>
-<p style="margin:0 0 20px;"><a href="{{ link }}" style="display:inline-block;padding:12px 24px;border-radius:8px;background:{{ main }};color:{{ on_main }};font:700 16px/1.4 sans-serif;text-decoration:none;">{{ button }}</a></p>
-<p style="margin:0 0 20px;color:{{ fg2 }};font:400 13px/1.6 sans-serif;word-break:break-all;"><bdi dir="ltr">{{ link }}</bdi></p>
+<p style="margin:0 0 24px;">{{ body }}</p>
+<p style="margin:0 0 24px;"><a href="{{ link }}" style="display:inline-block;padding:14px 24px;border-radius:10px;background:{{ frame.main }};color:{{ frame.on_main }};font-weight:600;line-height:1.6;text-decoration:none;">{{ button }}</a></p>
+<p style="margin:0 0 24px;color:{{ frame.fg2 }};font-size:13px;line-height:1.8;word-break:break-all;"><bdi dir="ltr">{{ link }}</bdi></p>
 <p style="margin:0 0 8px;">{{ expiry }}</p>
-<p style="margin:0;color:{{ fg2 }};font:400 14px/1.6 sans-serif;">{{ ignore }}</p>
-</td></tr>
-{% if has_contacts %}<tr><td style="padding:16px 24px;border-top:1px solid {{ line }};color:{{ fg2 }};font:400 14px/1.8 sans-serif;">
+<p style="margin:0;color:{{ frame.fg2 }};font-size:14px;line-height:1.8;">{{ ignore }}</p>
+{% endblock %}
+{% block contacts %}
+{% if has_contacts %}<tr><td align="{{ frame.align }}" style="padding:20px 24px;border-top:1px solid {{ frame.line }};color:{{ frame.fg2 }};font-size:14px;line-height:1.9;overflow-wrap:anywhere;">
 {% if let Some(phone) = phone %}{{ phone_label }}: <bdi dir="ltr">{{ phone }}</bdi><br>{% endif %}
 {% if let Some(email) = email %}{{ email_label }}: <bdi dir="ltr">{{ email }}</bdi><br>{% endif %}
-{% if let Some(address) = address %}{{ address_label }}: {{ address }}{% endif %}
+{% if let Some(address) = address %}{{ address_label }}: <bdi dir="auto">{{ address }}</bdi>{% endif %}
 </td></tr>{% endif %}
-<tr><td style="padding:12px 24px;border-top:1px solid {{ line }};color:{{ stone }};font:400 12px/1.6 sans-serif;text-align:center;">{{ endorsement }}</td></tr>
-</table>
-</td></tr>
-</table>
-</body>
-</html>
+{% endblock %}

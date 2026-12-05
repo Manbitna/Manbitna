@@ -1,5 +1,6 @@
 WITH job_school AS (
     SELECT s.id, s.slug, s.name_ar, s.name_latin, s.default_language, s.enabled_languages, s.digit_system,
+           s.palette_id, s.logo_object_key,
            (now() AT TIME ZONE s.timezone)::date AS school_day
     FROM schools s WHERE s.id = app.current_school_id() AND app.current_actor_kind() = 'system'
       AND s.status = 'active'

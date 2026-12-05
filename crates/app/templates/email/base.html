@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="{{ frame.lang }}" dir="{{ frame.dir }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>{{ frame.subject }}</title>
+</head>
+<body style="margin:0;padding:0;background:{{ frame.bg }};color:{{ frame.fg }};font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="{{ frame.bg }}">
+<tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" dir="{{ frame.dir }}" width="100%" cellpadding="0" cellspacing="0" bgcolor="{{ frame.paper }}" style="max-width:560px;border:1px solid {{ frame.line }};border-radius:20px;table-layout:fixed;">
+<tr><td align="{{ frame.align }}" style="padding:32px 24px 24px;border-bottom:1px solid {{ frame.line }};">
+<table role="presentation" dir="{{ frame.dir }}" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;"><tr>
+<td width="72" style="padding:{{ frame.image_padding }};vertical-align:middle;">
+{% if let Some(url) = frame.logo_url %}<img src="{{ url }}" alt="" width="48" style="display:block;width:48px;height:auto;">
+{% else %}<img src="{{ frame.mark_url }}" alt="" width="48" height="43" style="display:block;width:48px;height:43px;">{% endif %}
+</td>
+<td align="{{ frame.align }}" style="vertical-align:middle;overflow-wrap:anywhere;word-break:break-word;">
+<p style="margin:0;color:{{ frame.main }};font:600 20px/1.8 'Noto Kufi Arabic',Tahoma,Arial,sans-serif;">{{ frame.name }}</p>
+{% if let Some(latin) = frame.name_latin %}<p style="margin:4px 0 0;color:{{ frame.fg2 }};font-size:14px;line-height:1.6;"><bdi dir="ltr">{{ latin }}</bdi></p>{% endif %}
+</td>
+</tr></table>
+</td></tr>
+<tr><td align="{{ frame.align }}" style="padding:28px 24px 32px;color:{{ frame.fg }};font-size:16px;line-height:1.9;overflow-wrap:anywhere;word-break:break-word;">
+{% block content %}{% endblock %}
+</td></tr>
+{% block contacts %}{% endblock %}
+{% if frame.school_branded %}<tr><td align="center" style="padding:20px 24px;border-top:1px solid {{ frame.line }};color:{{ frame.fg2 }};font-size:12px;line-height:1.8;">
+<img src="{{ frame.mark_url }}" alt="" width="24" height="22" style="display:block;width:24px;height:22px;margin:0 auto 8px;">
+{{ frame.endorsement }}
+</td></tr>{% endif %}
+</table>
+</td></tr>
+</table>
+</body>
+</html>
