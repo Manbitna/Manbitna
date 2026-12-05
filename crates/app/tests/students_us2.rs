@@ -80,6 +80,7 @@ struct Reply {
     status: StatusCode,
     headers: axum::http::HeaderMap,
     body: String,
+    extensions: axum::http::Extensions,
 }
 
 impl Reply {
@@ -95,7 +96,12 @@ impl Site {
     async fn send(&self, req: Request<Body>) -> Reply {
         let res: Response<Body> = self.app.clone().oneshot(req).await.unwrap();
         let (parts, body) = res.into_parts();
-        Reply { status: parts.status, headers: parts.headers, body: String::from_utf8_lossy(&body.collect().await.unwrap().to_bytes()).into_owned() }
+        Reply {
+            status: parts.status,
+            headers: parts.headers,
+            body: String::from_utf8_lossy(&body.collect().await.unwrap().to_bytes()).into_owned(),
+            extensions: parts.extensions,
+        }
     }
 
     async fn get(&self, uri: &str, cookie: &str) -> Reply {
@@ -842,6 +848,76 @@ async fn the_people_page_omits_a_guardians_email_without_contact_visibility() {
     let api_without = site.api(Method::GET, &format!("/api/v1/m/{y}/admin/people?show=guardians&q=Fatima"), &yusuf_token, None).await;
     assert_eq!(api_without.status, StatusCode::OK, "{}", api_without.body);
     assert!(!api_without.body.contains("fatima.benali") && !api_without.body.contains(r#""email""#));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn staff_save_refusal_and_commit_failure_do_not_leave_partial_records() {
+    let Some(site) = site().await else { return };
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let route = "/s/sidr/director/office/staff";
+    let name = "معلّمة تجريبية";
+    let starts = |date| [("name_ar", name), ("kind", "regular"), ("starts_on", date)];
+    let refused = site.form(route, &director, &starts("2000-01-01")).await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(refused.body.contains("يجب أن يكون تاريخ السريان اليوم أو بعده."));
+    assert!(refused.body.contains(name));
+
+    let dead = site.db.app().await;
+    let terminated = dead.simple_query("SELECT pg_terminate_backend(pg_backend_pid())").await.unwrap_err();
+    assert_eq!(terminated.code().map(|code| code.code()), Some("57P01"));
+    let dead_site = Site {
+        app: router(Config::default()).layer(axum::Extension(Db::single(move || Box::pin(async { Ok(dead) })))),
+        db: site.db.clone(),
+    };
+    let closed = tokio::time::timeout(
+        std::time::Duration::from_secs(3),
+        dead_site.form(route, &director, &starts("2000-01-01")),
+    ).await.expect("a terminated connection must fail promptly");
+    assert_eq!(closed.status, StatusCode::INTERNAL_SERVER_ERROR);
+    let phases = |reply: &Reply| {
+        reply.extensions.get::<app::web::office::staff::StaffSaveTiming>().unwrap().0.clone()
+    };
+    assert_eq!(phases(&closed).iter().map(|(phase, _)| *phase).collect::<Vec<_>>(), ["lease", "begin"]);
+    assert!(!closed.body.contains("لم نتمكّن من تأكيد الحفظ."));
+
+    site.db.owner.batch_execute(
+        "CREATE SEQUENCE staff_commit_attempts; \
+         GRANT USAGE ON SEQUENCE staff_commit_attempts TO manbitna_app; \
+         CREATE FUNCTION fail_staff_commit() RETURNS trigger LANGUAGE plpgsql AS $$ \
+         BEGIN \
+             IF NEW.title = 'Fail commit' THEN \
+                 PERFORM nextval('staff_commit_attempts'); \
+                 PERFORM pg_sleep(0.15); \
+                 RAISE SQLSTATE '58000' USING MESSAGE = 'injected commit fault'; \
+             END IF; \
+             PERFORM pg_sleep(1.05); \
+             RETURN NULL; \
+         END; $$; \
+         CREATE CONSTRAINT TRIGGER fail_staff_commit AFTER INSERT ON staff \
+         DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION fail_staff_commit();",
+    ).await.unwrap();
+    let tomorrow: chrono::NaiveDate = site.db.owner.query_one("SELECT current_date + 1", &[]).await.unwrap().get(0);
+    let tomorrow = tomorrow.to_string();
+    let mut fail = starts(&tomorrow).to_vec();
+    fail.push(("title", "Fail commit"));
+    let failed = site.form(route, &director, &fail).await;
+    assert_eq!(failed.status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert!(failed.body.contains("تحقّق من دليل الموظفين قبل المحاولة مجددًا."));
+    assert!(!failed.body.contains("injected commit fault"));
+    let timing = phases(&failed);
+    assert_eq!(timing.iter().map(|(phase, _)| *phase).collect::<Vec<_>>(), ["lease", "begin", "save", "commit"]);
+    assert!(timing[3].1 >= 100, "the injected delay belongs to commit: {timing:?}");
+    let row = site.db.owner.query_one(
+        "SELECT last_value, is_called, (SELECT count(*) FROM persons WHERE name_ar = $1) FROM staff_commit_attempts",
+        &[&name],
+    ).await.unwrap();
+    assert_eq!(row.get::<_, i64>(0), 1, "the failed submission was not replayed");
+    assert!(row.get::<_, bool>(1));
+    assert_eq!(row.get::<_, i64>(2), 0, "the person rolled back with the stint");
+
+    let slow = site.form(route, &director, &starts(&tomorrow)).await;
+    assert_eq!(slow.status, StatusCode::SEE_OTHER);
+    assert!(matches!(phases(&slow).last(), Some(("commit", ms)) if *ms >= 1_000));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

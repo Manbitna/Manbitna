@@ -230,6 +230,7 @@ rate-limited-title = Too many requests
 rate-limited-body = Wait a moment, then try again.
 server-error-title = The request did not go through
 server-error-body = Try again in a moment. If it keeps happening, contact the school office.
+staff-save-unconfirmed = We couldn’t confirm the save. Check the staff directory before trying again.
 
 ## Invitation landing (FR-006, FR-007)
 

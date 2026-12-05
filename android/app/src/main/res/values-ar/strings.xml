@@ -183,6 +183,7 @@
     <string name="rate_limited_body">انتظر قليلًا ثم أعد المحاولة.</string>
     <string name="server_error_title">تعذّر إكمال الطلب</string>
     <string name="server_error_body">أعد المحاولة بعد قليل. إن تكرّر الأمر فتواصل مع مكتب المدرسة.</string>
+    <string name="staff_save_unconfirmed">لم نتمكّن من تأكيد الحفظ. تحقّق من دليل الموظفين قبل المحاولة مجددًا.</string>
     <string name="invitation_title">دعوة للانضمام</string>
     <string name="invitation_intro">دعتك %1$s للانضمام بصفة %2$s.</string>
     <string name="invitation_name">الاسم: %1$s</string>

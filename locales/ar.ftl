@@ -246,6 +246,7 @@ rate-limited-title = طلبات كثيرة
 rate-limited-body = انتظر قليلًا ثم أعد المحاولة.
 server-error-title = تعذّر إكمال الطلب
 server-error-body = أعد المحاولة بعد قليل. إن تكرّر الأمر فتواصل مع مكتب المدرسة.
+staff-save-unconfirmed = لم نتمكّن من تأكيد الحفظ. تحقّق من دليل الموظفين قبل المحاولة مجددًا.
 
 ## Invitation landing (FR-006, FR-007)
 

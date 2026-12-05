@@ -351,6 +351,7 @@ Repository root, as in [plan.md](plan.md) → Source Code: `crates/`, `migration
 - [x] T123 [P] Run `tools/i18n-export` with its lint over `locales/ar.ftl`, `locales/fr.ftl`, `locales/en.ftl` and confirm `android/app/src/main/res/values-ar/strings.xml` is current and no 003 page or screen hard-codes a user-facing string **Verified:** `cargo run -p i18n-export -- --check` and `cargo test -p i18n -p i18n-export` (21/21) pass; audit of all 003 web templates/handlers/`timetable-grid.js` AND all 003 Android Compose screens confirmed zero hard-coded user-facing strings.
 - [ ] T124 Run the quickstart V1–V28 in `specs/003-staff-groups-timetable/quickstart.md` against a fresh `migrate up` and `seed fixtures`, and record the results and the re-confirmed Constitution Check items in `specs/003-staff-groups-timetable/checklists/validation.md` (V1–V26 + Android JVM/Robolectric tests green and recorded in `checklists/validation.md`; V27 live device/emulator walk & V28 Arabic staff review pending)
 - [ ] T125 Update `specs/README.md` to show 003 as implemented once T124 is green (waiting on V27/V28 to close T124)
+- [x] T126 [US2] Diagnose web staff save failures (FR-004): log scoped phase timings, handle unconfirmed commits without replay, and exercise refusal, terminated connections and commit failure against fictional PostgreSQL fixtures.
 
 ---
 
