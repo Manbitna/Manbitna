@@ -230,6 +230,7 @@ rate-limited-title = Trop de demandes
 rate-limited-body = Patientez un instant, puis réessayez.
 server-error-title = La demande n'a pas abouti
 server-error-body = Réessayez dans un instant. Si le problème continue, contactez le secrétariat de l'école.
+staff-save-unconfirmed = Nous n’avons pas pu confirmer l’enregistrement. Vérifiez l’annuaire du personnel avant de réessayer.
 
 ## Invitation landing (FR-006, FR-007)
 

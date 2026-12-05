@@ -676,6 +676,7 @@ pub struct Problem {
     /// `roster_incomplete` (openapi `Problem`). Never overrides a standard property.
     pub details: serde_json::Map<String, serde_json::Value>,
     internal_cause: Option<String>,
+    page_body_key: Option<&'static str>,
 }
 
 impl Problem {
@@ -692,12 +693,18 @@ impl Problem {
             can_override: false,
             details: serde_json::Map::new(),
             internal_cause: None,
+            page_body_key: None,
         }
     }
 
     /// Attaches a server-side cause for logging. Never exposed in the HTTP response body or headers.
     pub fn with_cause(mut self, cause: impl std::fmt::Display) -> Problem {
         self.internal_cause = Some(cause.to_string());
+        self
+    }
+
+    pub(crate) fn with_page_body(mut self, key: &'static str) -> Problem {
+        self.page_body_key = Some(key);
         self
     }
 
@@ -808,6 +815,7 @@ fn status_is_forbidden(code: ProblemCode) -> bool {
 impl Problem {
     fn page(&self) -> askama::Result<Response> {
         let (title_key, body_key) = self.code.page_keys();
+        let body_key = self.page_body_key.unwrap_or(body_key);
         let tr = self.translator;
         let mut layout = Layout::arabic(tr.t(title_key), request_nonce(), tr.t("skip-to-content"));
         layout.lang = tr.lang.code();

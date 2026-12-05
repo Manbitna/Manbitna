@@ -18,7 +18,7 @@ use askama::Template;
 use axum::body::Bytes;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
-use axum::response::Response;
+use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Extension, Router};
 use chrono::NaiveDate;
@@ -498,20 +498,62 @@ macro_rules! begin {
     };
 }
 
-async fn create(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
-    begin!(auth, db, conn, req, Action::ManageStaff);
-    let form = Form::parse(&body);
-    let id = uuid_v7((config.now_ms)());
-    match staff::create(&req, (config.now_ms)(), id, &staff_form_of(&form)).await {
-        Ok(row) => {
-            req.commit().await.map_err(|e| auth.internal(e))?;
-            Ok(see_other(&format!("{}/{}?notice=added", base_of(&auth), row.id)))
-        }
-        Err(refused) => {
-            drop(req);
-            refuse(&auth, &mut conn, refused, Back::New, Typed { key: String::new(), form, errors: BTreeMap::new() }).await
-        }
+/// Wall-clock phase durations in milliseconds, for the Worker's logs only.
+#[derive(Clone, Debug)]
+pub struct StaffSaveTiming(pub Vec<(&'static str, u64)>);
+
+async fn create(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, body: Bytes) -> Response {
+    let started = (config.now_ms)();
+    let mut previous = started;
+    let mut phases = Vec::with_capacity(5);
+    let mut mark = |phase| {
+        let now = (config.now_ms)();
+        phases.push((phase, now.saturating_sub(previous)));
+        previous = now;
+    };
+    let result: Result<Response, Problem> = async {
+        let lease = db.lease().await;
+        mark("lease");
+        let mut conn = lease.map_err(|e| auth.internal(e))?;
+        let (form, refused) = {
+            let entered = auth.begin(&mut conn).await;
+            mark("begin");
+            let req = entered?;
+            allow(&auth, &req.actor, Action::ManageStaff)?;
+
+            let form = Form::parse(&body);
+            let now = (config.now_ms)();
+            let saved = staff::create(&req, now, uuid_v7(now), &staff_form_of(&form)).await;
+            mark("save");
+            match saved {
+                Ok(row) => {
+                    let tr = crate::page::translator_for_actor(&req.actor);
+                    let committed = req.commit().await;
+                    mark("commit");
+                    committed.map_err(|e| Problem::new(ProblemCode::Internal, auth.surface, tr)
+                        .with_cause(e)
+                        .with_page_body("staff-save-unconfirmed"))?;
+                    return Ok(see_other(&format!("{}/{}?notice=added", base_of(&auth), row.id)));
+                }
+                Err(Refused::Internal(cause)) => return Err(auth.internal(cause)),
+                Err(Refused::NotFound) => return Err(auth.problem(ProblemCode::NotFound)),
+                Err(refused) => {
+                    let rolled_back = req.tx.rollback().await;
+                    mark("rollback");
+                    rolled_back.map_err(|e| auth.internal(e))?;
+                    (form, refused)
+                }
+            }
+        };
+        let response = refuse(&auth, &mut conn, refused, Back::New, Typed { key: String::new(), form, errors: BTreeMap::new() }).await;
+        mark("redisplay");
+        response
+    }.await;
+    let mut response = result.unwrap_or_else(IntoResponse::into_response);
+    if response.status().is_server_error() || previous.saturating_sub(started) >= 1_000 {
+        response.extensions_mut().insert(StaffSaveTiming(phases));
     }
+    response
 }
 
 /// `/s/{slug}/{role}/office/staff` of the request's target.

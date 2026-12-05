@@ -185,7 +185,9 @@ correct sessions for today and this week, including a one-off room change.
 **Staff**
 
 - **FR-004**: System MUST keep a staff directory with name, contact details, active dates, roles,
-  teaching assignments and weekly availability.
+  teaching assignments and weekly availability. A web staff save MUST commit the person, staff stint
+  and audit entries together. If commit cannot be confirmed, the page MUST direct the user to check
+  the directory before trying again, and the server MUST NOT replay the submission.
 - **FR-005**: Staff contact details MUST be visible only to staff with the contact permission.
 - **FR-006**: System MUST support occasional or external substitute teachers as staff records with
   limited active dates (used by feature 004).
