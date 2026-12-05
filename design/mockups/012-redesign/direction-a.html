@@ -1,0 +1,840 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manbitna · Direction A · Waha</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Noto+Kufi+Arabic:wght@500;600;700&family=Figtree:ital,wght@0,400..700;1,400..700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Per-school tokens: the only values a school changes (plus its mark, recoloured from these). */
+  --school:#0F5A50;
+  --school-strong:#0A453D;
+  --school-tint:#E2EEEA;
+  --school-accent:#C4913A;
+
+  /* Fixed tokens, identical in every school. */
+  --paper:#F6F2EA;
+  --sand:#EFE8DB;
+  --surface:#FFFDF9;
+  --sunken:#F5F0E7;
+  --line:#ECE4D6;
+  --line-2:#DDD3C2;
+  --ink:#221E18;
+  --ink-2:#575044;
+  --ink-3:#6E6556;
+
+  --present:#2E6F1F; --present-bg:#E6F1DE;
+  --absent:#AE372B;  --absent-bg:#F9E4DF;
+  --late:#8C5A00;    --late-bg:#FAEDD2; --late-bar:#C98A12;
+  --excused:#44558B; --excused-bg:#E6E9F4;
+
+  --r-sm:10px; --r-md:14px; --r-lg:20px;
+  --shadow:0 1px 2px rgba(74,54,24,.05),0 12px 32px -14px rgba(74,54,24,.16);
+  --edge:1px solid rgba(74,54,24,.07);
+  --display:'Noto Kufi Arabic','IBM Plex Sans Arabic',system-ui,sans-serif;
+  --ui:'IBM Plex Sans Arabic',system-ui,sans-serif;
+  --latin:'Figtree',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+  /* 8-point star (khatam) lattice, white hairlines; opacity is set where it is used. */
+  --pattern:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56'%3E%3Cg fill='none' stroke='%23fff' stroke-width='1'%3E%3Cpath d='M28 14 42 28 28 42 14 28Z M18.1 18.1h19.8v19.8H18.1Z'/%3E%3Cpath d='M28 0v14M28 42v14M0 28h14M42 28h14M0 0l18.1 18.1M56 0 37.9 18.1M0 56l18.1-18.1M56 56 37.9 37.9M0 8 8 0M48 0l8 8M56 48l-8 8M8 56l-8-8'/%3E%3C/g%3E%3C/svg%3E");
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:#E4E3E0}
+body{font-family:var(--ui);color:var(--ink);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+ul,ol{list-style:none}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.flip{transform:scaleX(-1)}
+
+/* ---------- presentation chrome (English) ---------- */
+.canvas{padding:44px 40px 72px}
+.intro{max-width:1720px;margin:0 auto 44px;font-family:var(--latin);color:#26231F}
+.kicker{font:600 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:#5C564D}
+.intro h1{font:700 40px/1.2 var(--latin);display:flex;align-items:baseline;gap:16px;margin-top:12px}
+.intro h1 .ar{font-family:var(--display);font-weight:700;color:var(--school)}
+.intro h1 em{font-weight:400;font-size:22px;color:#5C564D}
+.rationale{font-size:17px;line-height:1.6;max-width:960px;color:#3A362F;margin-top:12px}
+.tokens{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px;align-items:stretch}
+.tk{background:#F7F6F3;border:1px solid #D6D4CF;border-radius:14px;padding:14px 16px}
+.tk h4{font:600 11.5px/1 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:#5C564D;margin-bottom:12px;display:flex;gap:8px;align-items:center}
+.tk h4 span{font:500 11.5px/1 var(--latin);text-transform:none;letter-spacing:0;color:#fff;background:var(--school);border-radius:99px;padding:3px 8px}
+.sw{display:flex;gap:8px}
+.sw div{width:78px}
+.sw i{display:block;height:44px;border-radius:10px;border:1px solid rgba(0,0,0,.07)}
+.sw code{display:block;font:500 11px/1.45 var(--mono);color:#4A463F;margin-top:6px}
+.sw b{display:block;font:600 12px/1.3 var(--latin);color:#26231F;margin-top:6px}
+.type-s p{line-height:1.5}
+.type-s .k{font:700 26px/1.4 var(--display)}
+.type-s .b{font:400 15px/1.6 var(--ui)}
+.type-s code{font:500 11px/1.4 var(--mono);color:#5C564D;display:block;direction:ltr;text-align:right}
+.rad{display:flex;gap:10px;align-items:flex-end}
+.rad div{background:var(--surface);border:1px solid var(--line-2);width:46px;height:46px}
+.rad code{display:block;font:500 11px/1 var(--mono);color:#5C564D;margin-top:6px;text-align:center}
+.comp{display:flex;flex-direction:column;gap:10px}
+.comp .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+
+.frames{max-width:1720px;margin:0 auto;display:flex;flex-wrap:wrap;gap:64px 64px;justify-content:center;align-items:flex-start}
+figure{margin:0}
+figcaption{font:600 13px/1 var(--latin);color:#57534C;margin-bottom:18px;display:flex;gap:10px;align-items:center}
+figcaption b{font:600 11.5px/1 var(--mono);color:#fff;background:#57534C;border-radius:6px;padding:4px 6px}
+.ph-fig figcaption{margin-bottom:30px}
+
+.notes{width:520px;font-family:var(--latin);color:#2E2A25;font-size:15px;line-height:1.6;padding-top:40px}
+.notes h3{font:600 11.5px/1 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:#5C564D;margin:22px 0 8px}
+.notes h3:first-child{margin-top:0}
+.notes p{margin-bottom:6px}
+.notes code{font:500 12.5px/1 var(--mono);background:#F1F0EC;border:1px solid #D6D4CF;border-radius:5px;padding:2px 5px}
+
+/* ---------- shared product components ---------- */
+.chip{display:inline-flex;align-items:center;gap:5px;height:28px;padding-inline:8px 11px;border-radius:999px;font:500 14px/1 var(--ui);white-space:nowrap}
+.chip .ic{width:15px;height:15px;stroke-width:2.3}
+.chip.sm{height:26px;font-size:13px;padding-inline:7px 9px}
+.present{background:var(--present-bg);color:var(--present)}
+.absent{background:var(--absent-bg);color:var(--absent)}
+.late{background:var(--late-bg);color:var(--late)}
+.excused{background:var(--excused-bg);color:var(--excused)}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border-radius:12px;font:600 14.5px/1 var(--ui);border:1px solid transparent;white-space:nowrap;transition:background .15s,border-color .15s}
+.btn .ic{width:18px;height:18px}
+.btn-primary{background:var(--school);color:#fff}
+.btn-primary:hover{background:var(--school-strong)}
+.btn-tint{background:var(--school-tint);color:var(--school)}
+.btn-tint:hover{background:#D3E5DF}
+.btn-line{background:var(--surface);border-color:var(--line-2);color:var(--ink)}
+.btn-line:hover{border-color:#C9BEAA}
+.btn-sand{background:#F3E4C2;color:var(--ink)}
+.btn-sand:hover{background:#F7EBD0}
+.btn-ghost-w{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.24);color:#fff}
+.btn-ghost-w:hover{background:rgba(255,255,255,.18)}
+.btn.lg{height:52px;padding:0 22px;font-size:16px;border-radius:14px}
+
+.av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font:600 16px/1 var(--ui);background:#EEE2CC;color:#5E4A26;flex:none}
+.av.t2{background:var(--school-tint);color:var(--school)}
+.av.t3{background:#F3DED6;color:#7C3F2C}
+.av.t4{background:#E2E9D5;color:#46562E}
+.av.t5{background:#E4E3F0;color:#47457A}
+
+.card{background:var(--surface);border-radius:18px;box-shadow:var(--shadow);border:var(--edge)}
+.card-h{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.card-h h2{font:600 16.5px/1.5 var(--display)}
+.card-h .muted{font-size:14px;color:var(--ink-3)}
+.more{margin-inline-start:auto;display:inline-flex;align-items:center;gap:3px;color:var(--school);font-size:14px;font-weight:600;white-space:nowrap}
+.more .ic{width:16px;height:16px;stroke-width:2.2}
+.more:hover{text-decoration:underline;text-underline-offset:4px}
+
+.pat{position:relative;isolation:isolate;overflow:hidden}
+.pat::before{content:"";position:absolute;inset:0;z-index:-1;background-image:var(--pattern);background-size:56px 56px;background-position:center;opacity:.12;
+  -webkit-mask-image:linear-gradient(to left,transparent 18%,#000 78%);mask-image:linear-gradient(to left,transparent 18%,#000 78%)}
+
+.cap{height:6px;border-radius:99px;background:var(--line);overflow:hidden;flex:1}
+.cap i{display:block;height:100%;border-radius:inherit;background:var(--school)}
+
+/* ---------- 1 · director desktop ---------- */
+.desk{width:1280px;height:800px;border-radius:16px;overflow:hidden;background:var(--paper);display:grid;grid-template-columns:252px minmax(0,1fr);
+  box-shadow:0 1px 2px rgba(0,0,0,.06),0 30px 70px -30px rgba(40,28,10,.35)}
+.side{background:var(--sand);border-inline-end:1px solid var(--line-2);display:flex;flex-direction:column;padding:20px 14px 14px;min-height:0}
+.school{display:flex;align-items:center;gap:11px;padding:0 6px 16px}
+.mark{width:42px;height:42px;border-radius:13px;background:var(--surface);display:grid;place-items:center;box-shadow:var(--shadow);flex:none}
+.mark svg{width:27px;height:25px}
+.bk{fill:var(--school)} .pg{fill:var(--school-accent)}
+.school b{display:block;font:600 15px/1.45 var(--display)}
+.school small{font-size:13px;color:var(--ink-3)}
+.search{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line-2);color:var(--ink-3);font-size:14px;margin:0 2px 8px}
+.search .ic{width:17px;height:17px}
+.dnav a{display:flex;align-items:center;gap:11px;height:38px;padding:0 12px;border-radius:11px;color:var(--ink-2);font-size:15px;font-weight:500}
+.dnav a:hover{background:rgba(255,253,249,.65)}
+.dnav a.on{background:var(--surface);color:var(--school);font-weight:600;box-shadow:var(--shadow)}
+.dnav .ic{width:19px;height:19px;color:var(--ink-3)}
+.dnav a.on .ic{color:var(--school)}
+.dnav .badge{margin-inline-start:auto;font:600 12px/1 var(--ui);background:var(--school);color:#fff;border-radius:99px;padding:4px 7px}
+.nav-h{font-size:12.5px;font-weight:600;color:var(--ink-3);padding:12px 12px 4px}
+.me{margin-top:auto;display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:14px;background:var(--surface);border:var(--edge)}
+.me b{display:block;font-size:14.5px;font-weight:600;line-height:1.4}
+.me small{font-size:13px;color:var(--ink-3)}
+.me .ic{margin-inline-start:auto;width:16px;height:16px;color:var(--ink-3)}
+
+.d-main{overflow-y:auto;padding:18px 24px 32px;scrollbar-width:none;min-height:0}
+.d-main::-webkit-scrollbar{display:none}
+.hero{background:var(--school);color:#fff;border-radius:var(--r-lg);padding:16px 26px 18px;display:flex;justify-content:space-between;align-items:flex-end;gap:24px}
+.hero-date{display:flex;align-items:center;gap:7px;color:#EBD6A9;font-size:14px;font-weight:500}
+.hero-date .ic{width:17px;height:17px}
+.hero h1{font:700 28px/1.5 var(--display);margin-top:2px}
+.hero-sub{color:rgba(255,255,255,.84);font-size:15px}
+.hero-side{display:flex;flex-direction:column;align-items:flex-end;gap:12px}
+.now-pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:99px;background:rgba(255,255,255,.12);font-size:13.5px;color:#fff}
+.now-pill .ic{width:15px;height:15px}
+.hero-actions{display:flex;gap:8px;align-items:center}
+.icon-btn{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;position:relative;flex:none}
+.hero .icon-btn{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.24);color:#fff}
+.dot{position:absolute;top:8px;inset-inline-end:9px;width:8px;height:8px;border-radius:50%;background:#F0B55A;box-shadow:0 0 0 2px var(--school)}
+
+.d-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px}
+.d-grid .card{padding:16px 20px 16px}
+.span2{grid-column:span 2}
+
+.need{display:grid;grid-template-columns:50px minmax(0,1fr) auto;gap:14px;align-items:center;padding:11px 0;border-top:1px solid var(--line)}
+.need:first-of-type{border-top:0;padding-top:0}
+.need:last-child{padding-bottom:0}
+.tile{width:50px;height:50px;border-radius:14px;display:grid;place-items:center;font:700 21px/1 var(--display)}
+.tone-late{background:var(--late-bg);color:var(--late)}
+.tone-school{background:var(--school-tint);color:var(--school)}
+.tone-ok{background:var(--present-bg);color:var(--present)}
+.need h3{font-size:15.5px;font-weight:600;line-height:1.5}
+.need p{font-size:15px;color:var(--ink-2);line-height:1.6}
+.need .names{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.id{font-size:13px;color:var(--ink-3)}
+.flag{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:500;color:var(--late);background:var(--late-bg);border-radius:8px;padding:2px 8px;line-height:1.6}
+.flag .ic{width:14px;height:14px;stroke-width:2.2}
+.avs{display:inline-flex}
+.avs .av{width:26px;height:26px;font-size:12px;border:2px solid var(--surface);margin-inline-start:-7px}
+.avs .av:first-child{margin-inline-start:0}
+
+.att-big{display:flex;align-items:baseline;gap:10px;margin:0 0 12px}
+.att-big span{font-size:15px;color:var(--ink-2)}
+.att-big .big{font:700 44px/1.1 var(--display);color:var(--ink)}
+.sbar{display:flex;gap:3px;height:10px;border-radius:99px;overflow:hidden;margin-bottom:14px}
+.sbar i{display:block;height:100%}
+.sbar .p{background:var(--present)} .sbar .l{background:var(--late-bar)} .sbar .a{background:var(--absent)} .sbar .e{background:var(--excused)}
+.att-legend{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.att-legend div{display:flex;align-items:center;justify-content:space-between;padding:8px 8px 8px 12px;border-radius:12px;background:var(--sunken)}
+.att-legend b{font:700 18px/1 var(--display)}
+.col{display:flex;flex-direction:column}
+.card-foot{margin-top:auto;padding-top:12px;border-top:1px solid var(--line);display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink-2)}
+.card-foot .more{margin-inline-start:auto}
+.col .card-foot{margin-top:auto}
+.spacer{flex:1;min-height:12px}
+
+.tl{position:relative;padding-inline-start:34px}
+.tl::before{content:"";position:absolute;inset-inline-start:11px;top:10px;bottom:60px;width:2px;background:var(--line)}
+.tl li{position:relative;padding:3px 0 10px}
+.tl li:last-child{padding-bottom:0}
+.tl .dot2{position:absolute;inset-inline-start:-34px;top:4px;width:24px;height:24px;border-radius:50%;background:var(--surface);border:2px solid var(--line-2);display:grid;place-items:center}
+.tl .done .dot2{background:var(--sunken);color:var(--ink-3)}
+.tl .done .dot2 .ic{width:13px;height:13px;stroke-width:2.6}
+.tl .next .dot2{border-color:var(--school);box-shadow:0 0 0 4px var(--school-tint)}
+.tl .next .dot2::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--school)}
+.tl b{font-size:15px;font-weight:600;display:block;line-height:1.5}
+.tl p{font-size:15px;color:var(--ink-2);line-height:1.55}
+.tl .done b{color:var(--ink-2)}
+.tl .t{font:600 14px/1.6 var(--display);color:var(--ink);display:flex;gap:8px;align-items:center}
+.soon{font:600 12.5px/1 var(--ui);color:var(--school);background:var(--school-tint);padding:4px 8px;border-radius:99px}
+.tl .now{display:flex;align-items:center;gap:8px;margin-inline-start:-34px;padding:0 0 12px}
+.now-tag{background:var(--school);color:#fff;font-size:12.5px;font-weight:600;padding:3px 9px;border-radius:99px;white-space:nowrap}
+.tl .now::after{content:"";flex:1;border-top:1.5px dashed var(--school);opacity:.4}
+
+.g-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.g{background:var(--sunken);border-radius:14px;padding:11px 13px 12px;border:1px solid transparent;transition:background .15s,border-color .15s;display:block}
+.g:hover{border-color:var(--line-2);background:var(--surface)}
+.g-top{display:flex;align-items:center;gap:6px}
+.g b{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.5}
+.g p{font-size:13.5px;color:var(--ink-3);margin:0 0 9px;line-height:1.5}
+.g-cap{display:flex;align-items:center;gap:8px}
+.g-cap span{font:600 13px/1 var(--display);color:var(--ink-2)}
+.g.full .cap i{background:var(--school-accent)}
+.tag-full{font:600 12px/1 var(--ui);color:#7A5512;background:#F6E7C9;border-radius:99px;padding:4px 7px;margin-inline-start:auto;white-space:nowrap}
+
+.quote{font-size:15px;line-height:1.7;color:var(--ink)}
+.meta{font-size:13.5px;color:var(--ink-3);margin-top:6px}
+.read{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:14px;color:var(--ink-2);white-space:nowrap}
+.money{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.money b{font:700 26px/1.3 var(--display)}
+.money span{font-size:14px;color:var(--ink-2)}
+.fee-row{display:flex;align-items:center;gap:10px;margin:10px 0 12px;font-size:14px;color:var(--ink-2);white-space:nowrap}
+.contracts li{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.contracts li:first-child{border-top:0;padding-top:0}
+.contracts b{display:block;font-size:15px;font-weight:600;line-height:1.5}
+.contracts p{font-size:13.5px;color:var(--ink-3)}
+
+/* ---------- phones ---------- */
+.phone{width:390px;height:844px;border-radius:54px;position:relative;overflow:hidden;background:var(--paper);flex:none;
+  box-shadow:0 0 0 10px #1C1915,0 0 0 11px #4A443B,0 40px 80px -28px rgba(40,28,10,.5)}
+.island{position:absolute;top:11px;left:50%;margin-left:-62px;width:124px;height:36px;border-radius:20px;background:#0A0A09;z-index:30}
+.home-ind{position:absolute;bottom:8px;left:50%;margin-left:-67px;width:134px;height:5px;border-radius:3px;background:#1C1915;z-index:30}
+.ph-scroll{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none}
+.ph-scroll::-webkit-scrollbar{display:none}
+.sb{height:54px;display:flex;align-items:center;justify-content:space-between;padding:4px 34px 0;color:#fff;font:600 16px/1 var(--latin)}
+.sb-icons{display:flex;gap:6px;align-items:center}
+.ph-head{background:var(--school);color:#fff;padding:0 16px 22px}
+.ph-head.pat::before{opacity:.09}
+.ph-top{display:flex;align-items:center;gap:10px;min-height:48px}
+.hbtn{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:rgba(255,255,255,.12);color:#fff;position:relative;flex:none}
+.hbtn .ic{width:21px;height:21px}
+.hbtn .dot{top:9px;inset-inline-end:10px}
+.over{flex:1;font-size:14px;color:rgba(255,255,255,.84);font-weight:500}
+.ph-head h1{font:700 23px/1.5 var(--display);margin-top:8px}
+.mchips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.mchips span{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 10px;border-radius:99px;background:rgba(255,255,255,.12);font-size:13.5px;color:#fff}
+.mchips .ic{width:15px;height:15px}
+
+/* teacher */
+.t-head{padding-bottom:46px}
+.t-title{flex:1;min-width:0}
+.t-title .over{font-size:13.5px}
+.t-head .t-title h1{font-size:21px;line-height:1.45;margin-top:0}
+.t-head .mchips{margin-top:10px}
+.prog{margin:-34px 16px 0;position:relative;z-index:2;background:var(--surface);border-radius:18px;box-shadow:var(--shadow);border:var(--edge);padding:14px 16px}
+.prog-top{display:flex;align-items:baseline;gap:6px}
+.prog-top b{font:700 22px/1.2 var(--display)}
+.prog-top span{font-size:15px;color:var(--ink-2)}
+.prog-top .rest{margin-inline-start:auto;font-size:14px;font-weight:600;color:var(--ink-2)}
+.cells{display:flex;gap:4px;margin:11px 0 12px}
+.cells i{flex:1;height:8px;border-radius:4px;background:var(--line)}
+.cells .p{background:var(--present)} .cells .a{background:var(--absent)} .cells .l{background:var(--late-bar)}
+.prog-leg{display:flex;gap:6px}
+.ph-sec{padding:18px 16px 132px}
+.sec-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 2px 10px}
+.sec-h h2{font:600 16px/1.5 var(--display);display:flex;align-items:center;gap:8px}
+.count{font:600 13px/1 var(--ui);background:var(--line);color:var(--ink-2);border-radius:99px;padding:4px 9px}
+.sec-h .hint{font-size:13px;color:var(--ink-3)}
+.sec-h .btn{height:44px;padding:0 14px}
+.plist{background:var(--surface);border-radius:16px;box-shadow:var(--shadow);border:var(--edge);padding:0 12px}
+.pupil{padding:10px 0 12px;border-top:1px solid var(--line)}
+.pupil:first-child{border-top:0}
+.p-row{display:flex;align-items:center;gap:10px;margin-bottom:8px;padding-inline-start:2px}
+.p-row b{font-size:16px;font-weight:600}
+.p-row small{margin-inline-start:auto;font-size:13px;color:var(--ink-3)}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.seg button{height:44px;border-radius:12px;border:1px solid var(--line-2);background:var(--surface);font:500 15px/1 var(--ui);color:var(--ink);display:flex;align-items:center;justify-content:center;gap:5px;transition:background .15s}
+.seg button:hover{background:var(--sunken)}
+.seg .ic{width:17px;height:17px;stroke-width:2.3}
+.seg .s-p{border-color:#BCD3AF;background:#F6FAF2}
+.seg .s-p .ic{color:var(--present)} .seg .s-a .ic{color:var(--absent)} .seg .s-l .ic{color:var(--late)} .seg .s-e .ic{color:var(--excused)}
+.sec-2{margin-top:18px}
+.mlist{background:var(--surface);border-radius:16px;box-shadow:var(--shadow);border:var(--edge);padding:0 12px}
+.m-row{display:flex;align-items:center;gap:10px;min-height:62px;border-top:1px solid var(--line)}
+.m-row:first-child{border-top:0}
+.m-row .who{flex:1;min-width:0}
+.m-row b{font-size:15.5px;font-weight:600;display:block;line-height:1.45}
+.m-row small{font-size:13px;color:var(--ink-3)}
+.chipbtn{min-height:44px;display:flex;align-items:center}
+.chipbtn .chip{height:32px;gap:5px}
+.chipbtn .chip .dn{width:13px;height:13px;opacity:.7;margin-inline-start:1px}
+.ph-bar{position:absolute;inset-inline:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -14px 30px -20px rgba(74,54,24,.3);padding:12px 16px 34px;display:flex;align-items:center;gap:12px;z-index:10}
+.bar-info{flex:1}
+.bar-info b{display:block;font-size:15.5px;font-weight:600;line-height:1.4}
+.bar-info small{font-size:13px;color:var(--ink-3)}
+
+/* parent */
+.school-id{flex:1;display:flex;align-items:center;gap:9px;font-size:15px;font-weight:600}
+.school-id svg{width:25px;height:23px}
+.school-id .bk{fill:#fff}
+.p-head h1{margin-top:6px;font-size:22px}
+.p-head .sub{font-size:15px;color:rgba(255,255,255,.84)}
+.kids{display:flex;gap:4px;margin-top:14px;padding:4px;background:rgba(0,0,0,.16);border-radius:17px}
+.kid{flex:1;display:flex;align-items:center;gap:10px;height:54px;padding:0 8px;border-radius:13px;color:#fff}
+.kid.on{background:var(--surface);color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.14)}
+.kid .av{width:36px;height:36px;font-size:18px;background:rgba(255,255,255,.16);color:#fff}
+.kid.on .av{background:var(--school-tint);color:var(--school)}
+.kid b{display:block;font-size:15px;font-weight:600;line-height:1.35}
+.kid small{font-size:12.5px;color:rgba(255,255,255,.82)}
+.kid.on small{color:var(--ink-3)}
+.ph-body{padding:16px 16px 112px;display:flex;flex-direction:column;gap:12px}
+.today{padding:14px 16px 16px}
+.who-row{display:flex;align-items:center;gap:10px}
+.who-row b{display:block;font:600 17px/1.45 var(--display)}
+.who-row small{display:block;font-size:13px;color:var(--ink-3)}
+.who-row .more{min-height:44px}
+.hr{height:1px;background:var(--line);margin:9px 0}
+.over-d{font-size:13.5px;color:var(--ink-3);font-weight:500}
+.status{display:flex;align-items:center;gap:10px;margin-top:6px}
+.status p{font-size:15px;line-height:1.5}
+.note .ic{margin-top:3px}
+.wk-h{display:flex;align-items:center;justify-content:space-between}
+.wk-h span{font-size:13.5px;color:var(--ink-2)}
+.week{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:10px}
+.day{display:flex;flex-direction:column;align-items:center;gap:4px;padding:7px 0;border-radius:12px;background:var(--sunken)}
+.day.now{background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--school)}
+.day .d{font-size:12.5px;color:var(--ink-3);font-weight:500}
+.day.now .d{color:var(--school);font-weight:600}
+.day .s{width:30px;height:30px;border-radius:50%;display:grid;place-items:center}
+.day .s .ic{width:16px;height:16px;stroke-width:2.4}
+.day .w{font-size:14px;font-weight:600}
+.day .w.present,.day .w.late{background:none}
+.note{display:flex;align-items:flex-start;gap:8px;margin-top:10px;font-size:15px;color:var(--ink-2);line-height:1.5}
+.note .ic{width:17px;height:17px;color:var(--ink-3)}
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.act{background:var(--surface);border-radius:16px;box-shadow:var(--shadow);border:var(--edge);padding:12px 2px 11px;display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;font-size:15px;font-weight:600;line-height:1.35;min-height:88px;transition:background .15s}
+.act:hover{background:#FFFFFF}
+.act .ci{width:38px;height:38px;border-radius:12px;background:var(--school-tint);color:var(--school);display:grid;place-items:center}
+.p-notice{padding:14px 16px}
+.new-h{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;color:var(--school)}
+.new-h i{width:8px;height:8px;border-radius:50%;background:var(--school-accent)}
+.new-h span{margin-inline-start:auto;font-weight:500;color:var(--ink-3)}
+.p-notice .quote{margin-top:6px}
+.p-notice .foot{display:flex;align-items:center;justify-content:space-between;margin-top:10px}
+.p-notice .foot .btn{height:44px;padding:0 14px;font-size:14px}
+.tt{padding:14px 16px}
+.tt li{display:flex;align-items:center;gap:12px;min-height:54px;border-top:1px solid var(--line)}
+.tt li:first-child{border-top:0}
+.tt .tm{font:600 13.5px/1.4 var(--display);color:var(--ink-2);width:94px;flex:none}
+.tt b{display:block;font-size:15px;font-weight:600;line-height:1.45}
+.tt small{font-size:13px;color:var(--ink-3)}
+.fees{padding:14px 16px}
+.paid{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;color:var(--school);background:var(--school-tint);border-radius:99px;padding:4px 9px 4px 10px}
+.paid .ic{width:14px;height:14px;stroke-width:2.4}
+.fee-line{display:flex;align-items:baseline;gap:8px;margin-top:8px}
+.fee-line b{font:700 20px/1.3 var(--display)}
+.fee-line span{font-size:14px;color:var(--ink-2)}
+.tabbar{position:absolute;bottom:0;inset-inline:0;height:88px;background:var(--surface);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:6px 8px 32px;z-index:10}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:500;color:var(--ink-3);min-height:48px;position:relative}
+.tab.on{color:var(--school);font-weight:600}
+.tab .ic{width:23px;height:23px}
+.tab .tdot{position:absolute;top:4px;inset-inline-end:calc(50% - 16px);width:8px;height:8px;border-radius:50%;background:var(--school-accent);box-shadow:0 0 0 2px var(--surface)}
+</style>
+</head>
+<body>
+
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9v11a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+  <symbol id="i-table" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></symbol>
+  <symbol id="i-cap" viewBox="0 0 24 24"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></symbol>
+  <symbol id="i-briefcase" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2M2 13h20"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-contact" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M8 17a4 4 0 0 1 8 0"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V5a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v3h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2"/><path d="M3 6v13a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7.5"/><path d="m20.5 20.5-4-4"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-megaphone" viewBox="0 0 24 24"><path d="m3 11 18-5v12L3 14z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-checks" viewBox="0 0 24 24"><path d="M17 6 7 16l-5-5"/><path d="m22 10-7.5 7.5L13 16"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v5l3.5 2"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8"/></symbol>
+  <symbol id="i-chev-l" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-chev-d" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-arrow-r" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
+  <symbol id="i-msg" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
+  <symbol id="i-calx" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M10 14l4 4M14 14l-4 4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="sb-sig" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="currentColor"/><rect x="5" y="5.5" width="3" height="6.5" rx="1" fill="currentColor"/><rect x="10" y="3" width="3" height="9" rx="1" fill="currentColor"/><rect x="15" y="0" width="3" height="12" rx="1" fill="currentColor"/></symbol>
+  <symbol id="sb-wifi" viewBox="0 0 16 12"><path d="M8 11.6 5.7 9.2a3.3 3.3 0 0 1 4.6 0Z" fill="currentColor"/><path d="M3.4 6.9a6.5 6.5 0 0 1 9.2 0M1 4.4a9.9 9.9 0 0 1 14 0" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="sb-bat" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" stroke="currentColor" stroke-opacity=".5" fill="none"/><rect x="2.5" y="2.5" width="16" height="8" rx="2" fill="currentColor"/><path d="M25 4.5v4c.8-.3 1.5-1 1.5-2s-.7-1.7-1.5-2Z" fill="currentColor" fill-opacity=".5"/></symbol>
+</svg>
+
+<main class="canvas">
+
+  <!-- ===================== presentation header (English) ===================== -->
+  <header class="intro" lang="en" dir="ltr">
+    <p class="kicker">Manbitna redesign · Direction A</p>
+    <h1><span class="ar" lang="ar" dir="rtl">واحة</span> Waha <em>warm and calm</em></h1>
+    <p class="rationale">Waha treats Manbitna like a well-kept school office: warm paper instead of white, one deep school colour that carries every main action, soft cards and room to breathe. Each home screen is ordered by what needs that person today, then the day itself, with reference lists summarised behind “view all”. The only ornament is a faint eight-point star lattice in headers.</p>
+
+    <div class="tokens">
+      <div class="tk">
+        <h4>School colour <span>changes per school</span></h4>
+        <div class="sw">
+          <div><i style="background:var(--school)"></i><b>--school</b><code>#0F5A50</code></div>
+          <div><i style="background:var(--school-strong)"></i><b>--school-strong</b><code>#0A453D</code></div>
+          <div><i style="background:var(--school-tint)"></i><b>--school-tint</b><code>#E2EEEA</code></div>
+          <div><i style="background:var(--school-accent)"></i><b>--school-accent</b><code>#C4913A</code></div>
+        </div>
+      </div>
+      <div class="tk">
+        <h4>Fixed surfaces and ink</h4>
+        <div class="sw">
+          <div><i style="background:var(--paper)"></i><b>paper</b><code>#F6F2EA</code></div>
+          <div><i style="background:var(--sand)"></i><b>sand</b><code>#EFE8DB</code></div>
+          <div><i style="background:var(--surface)"></i><b>surface</b><code>#FFFDF9</code></div>
+          <div><i style="background:var(--ink)"></i><b>ink</b><code>#221E18</code></div>
+          <div><i style="background:var(--ink-3)"></i><b>ink-3</b><code>#6E6556</code></div>
+        </div>
+      </div>
+      <div class="tk type-s">
+        <h4>Type</h4>
+        <p class="k" lang="ar" dir="rtl">87 حاضرًا من 98</p>
+        <code>Noto Kufi Arabic 700 · headings, figures</code>
+        <p class="b" lang="ar" dir="rtl" style="margin-top:6px">سجلات حضور لم تُرسل هذا الأسبوع</p>
+        <code>IBM Plex Sans Arabic 400–600 · UI, body ≥ 15px</code>
+      </div>
+      <div class="tk">
+        <h4>Radius</h4>
+        <div class="rad">
+          <span><div style="border-radius:10px"></div><code>10</code></span>
+          <span><div style="border-radius:14px"></div><code>14</code></span>
+          <span><div style="border-radius:20px"></div><code>20</code></span>
+        </div>
+      </div>
+      <div class="tk comp">
+        <h4>Components</h4>
+        <div class="row" lang="ar" dir="rtl">
+          <a class="btn btn-primary" href="#"><svg class="ic flip"><use href="#i-send"/></svg>إرسال السجل</a>
+          <a class="btn btn-line" href="#">عرض الكل</a>
+        </div>
+        <div class="row" lang="ar" dir="rtl">
+          <span class="chip present"><svg class="ic"><use href="#i-check"/></svg>حاضر</span>
+          <span class="chip absent"><svg class="ic"><use href="#i-x"/></svg>غائب</span>
+          <span class="chip late"><svg class="ic"><use href="#i-clock"/></svg>متأخر</span>
+          <span class="chip excused"><svg class="ic"><use href="#i-note"/></svg>بعذر</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <section class="frames" dir="ltr">
+
+    <!-- ===================== 1 · Director home, desktop ===================== -->
+    <figure>
+      <figcaption lang="en" dir="ltr"><b>01</b> Director home · desktop 1280 × 800 · scrolls</figcaption>
+      <div class="desk" lang="ar" dir="rtl">
+        <aside class="side">
+          <div class="school">
+            <span class="mark"><svg viewBox="7 13 50 45" aria-hidden="true"><path class="bk" d="M7 13c9 0 17.2 4 23.5 10.1v5.1C25.1 31.7 21 36.3 21 42v8.1C16.9 47.4 12.2 46 7 46V13Zm50 0c-9 0-17.2 4-23.5 10.1v5.1C38.9 31.7 43 36.3 43 42v8.1C47.1 47.4 51.8 46 57 46V13Z"/><path class="pg" d="M7 50c5.2 0 9.9 1.5 14 4.4V58c-4.1-2.9-8.8-4.4-14-4.4V50Zm50 0c-5.2 0-9.9 1.5-14 4.4V58c4.1-2.9 8.8-4.4 14-4.4V50Z"/></svg></span>
+            <div><b>مدرسة النور النموذجية</b><small>السنة الدراسية <bdi>2026–2027</bdi></small></div>
+          </div>
+          <div class="search"><svg class="ic"><use href="#i-search"/></svg>ابحث عن طالب أو عائلة</div>
+          <nav class="dnav">
+            <a class="on" href="#"><svg class="ic"><use href="#i-home"/></svg>الرئيسية</a>
+            <a href="#"><svg class="ic"><use href="#i-inbox"/></svg>صندوق رسائل المدرسة</a>
+            <p class="nav-h">اليوم والتخطيط</p>
+            <a href="#"><svg class="ic"><use href="#i-sun"/></svg>اليوم</a>
+            <a href="#"><svg class="ic"><use href="#i-table"/></svg>الجداول الأسبوعية</a>
+            <a href="#"><svg class="ic"><use href="#i-calendar"/></svg>التقويم والبنية</a>
+            <p class="nav-h">المجتمع المدرسي</p>
+            <a href="#"><svg class="ic"><use href="#i-cap"/></svg>الطلاب</a>
+            <a href="#"><svg class="ic"><use href="#i-layers"/></svg>المجموعات</a>
+            <a href="#"><svg class="ic"><use href="#i-briefcase"/></svg>الموظفون</a>
+            <a href="#"><svg class="ic"><use href="#i-contact"/></svg>الأشخاص</a>
+            <p class="nav-h">الإدارة</p>
+            <a href="#"><svg class="ic"><use href="#i-wallet"/></svg>الرسوم الدراسية</a>
+            <a href="#"><svg class="ic"><use href="#i-sliders"/></svg>إعدادات المدرسة</a>
+          </nav>
+          <div class="me">
+            <span class="av t2">ن</span>
+            <div><b>نبيلة حداد</b><small>المديرة</small></div>
+            <svg class="ic"><use href="#i-chev-d"/></svg>
+          </div>
+        </aside>
+
+        <div class="d-main">
+          <section class="hero pat">
+            <div>
+              <p class="hero-date"><svg class="ic"><use href="#i-calendar"/></svg>الخميس 3 ديسمبر 2026</p>
+              <h1>مساء الخير، نبيلة</h1>
+              <p class="hero-sub">بقيت حصتان بعد الظهر في المكتبة، ولكل حصص اليوم معلّم.</p>
+            </div>
+            <div class="hero-side">
+              <span class="now-pill"><svg class="ic"><use href="#i-clock"/></svg>الآن <bdi>13:05</bdi></span>
+              <div class="hero-actions">
+                <a class="btn btn-ghost-w" href="#"><svg class="ic"><use href="#i-plus"/></svg>تسجيل طالب</a>
+                <a class="btn btn-sand" href="#"><svg class="ic"><use href="#i-megaphone"/></svg>إعلان جديد</a>
+                <a class="icon-btn" href="#" aria-label="التنبيهات"><svg class="ic"><use href="#i-bell"/></svg><span class="dot"></span></a>
+              </div>
+            </div>
+          </section>
+
+          <div class="d-grid">
+            <!-- what needs you today -->
+            <section class="card span2">
+              <header class="card-h"><h2>ما يحتاجك اليوم</h2><span class="muted">أمران بانتظار قرارك</span></header>
+              <div class="need">
+                <span class="tile tone-late">28</span>
+                <div>
+                  <h3>سجلات حضور لم تُرسل هذا الأسبوع</h3>
+                  <p>أقدمها الأولى أ · 2 ديسمبر · <bdi>08:00–09:00</bdi>، ثم الأولى ب والثالثة أ</p>
+                </div>
+                <a class="btn btn-line" href="#">مراجعة السجلات</a>
+              </div>
+              <div class="need">
+                <span class="tile tone-school">3</span>
+                <div>
+                  <div class="names"><h3>طلبات تسجيل بانتظار موافقتك</h3><span class="flag"><svg class="ic"><use href="#i-alert"/></svg>رقم الأم رنا زيتوني غير مؤكد</span></div>
+                  <p>بلال بن يحيى <bdi class="id">D26-070</bdi> · رياض زيتوني <bdi class="id">D26-072</bdi> · وليد بن يحيى <bdi class="id">D26-073</bdi></p>
+                </div>
+                <a class="btn btn-primary" href="#">مراجعة الطلبات</a>
+              </div>
+              <div class="need">
+                <span class="tile tone-ok">0</span>
+                <div>
+                  <h3>حصص غير مغطاة</h3>
+                  <p>لكل حصص اليوم معلّم، لا شيء يحتاج تعويضًا.</p>
+                </div>
+                <a class="more" href="#">مكتب التعويض<svg class="ic"><use href="#i-chev-l"/></svg></a>
+              </div>
+            </section>
+
+            <!-- attendance today -->
+            <section class="card col">
+              <header class="card-h"><h2>حضور اليوم</h2><a class="more" href="#">التفاصيل<svg class="ic"><use href="#i-chev-l"/></svg></a></header>
+              <div class="att-big"><span class="big">87</span><span>حاضرًا من <bdi>98</bdi> متوقعًا</span></div>
+              <div class="sbar" aria-hidden="true"><i class="p" style="flex:87"></i><i class="l" style="flex:3"></i><i class="a" style="flex:6"></i><i class="e" style="flex:2"></i></div>
+              <div class="att-legend">
+                <div><span class="chip present"><svg class="ic"><use href="#i-check"/></svg>حاضر</span><b>87</b></div>
+                <div><span class="chip late"><svg class="ic"><use href="#i-clock"/></svg>متأخر</span><b>3</b></div>
+                <div><span class="chip absent"><svg class="ic"><use href="#i-x"/></svg>غائب</span><b>6</b></div>
+                <div><span class="chip excused"><svg class="ic"><use href="#i-note"/></svg>بعذر</span><b>2</b></div>
+              </div>
+              <div class="spacer"></div>
+              <div class="card-foot">6 غيابات بلا عذر<a class="more" href="#">قائمة الغائبين<svg class="ic"><use href="#i-chev-l"/></svg></a></div>
+            </section>
+
+            <!-- today's sessions -->
+            <section class="card">
+              <header class="card-h"><h2>حصص اليوم</h2><a class="more" href="#">اليوم<svg class="ic"><use href="#i-chev-l"/></svg></a></header>
+              <ol class="tl">
+                <li class="done"><span class="dot2"><svg class="ic"><use href="#i-check"/></svg></span>
+                  <b>انتهت 5 حصص صباحية</b>
+                  <p>الأولى أ وب، الثانية أ وب، الثالثة أ</p>
+                </li>
+                <li class="now"><span class="now-tag">الآن <bdi>13:05</bdi></span></li>
+                <li class="next"><span class="dot2"></span>
+                  <p class="t"><bdi>13:30–14:30</bdi><span class="soon">بعد 25 دقيقة</span></p>
+                  <b>العربية للمبتدئين</b>
+                  <p>المكتبة · أمينة بوزيد</p>
+                </li>
+                <li><span class="dot2"></span>
+                  <p class="t"><bdi>14:45–15:45</bdi></p>
+                  <b>العربية المتقدمة</b>
+                  <p>المكتبة · نادية حمدي</p>
+                </li>
+              </ol>
+            </section>
+
+            <!-- groups -->
+            <section class="card span2 col">
+              <header class="card-h"><h2>المجموعات</h2><span class="muted">8 مجموعات</span><a class="more" href="#">كل المجموعات<svg class="ic"><use href="#i-chev-l"/></svg></a></header>
+              <div class="g-grid">
+                <a class="g" href="#"><div class="g-top"><b>الأولى أ</b></div><p>أمينة بوزيد</p><div class="g-cap"><div class="cap"><i style="width:80%"></i></div><span><bdi>16/20</bdi></span></div></a>
+                <a class="g" href="#"><div class="g-top"><b>الأولى ب</b></div><p>خالد بن صالح</p><div class="g-cap"><div class="cap"><i style="width:80%"></i></div><span><bdi>16/20</bdi></span></div></a>
+                <a class="g" href="#"><div class="g-top"><b>الثانية أ</b></div><p>أمينة بوزيد</p><div class="g-cap"><div class="cap"><i style="width:80%"></i></div><span><bdi>16/20</bdi></span></div></a>
+                <a class="g" href="#"><div class="g-top"><b>الثانية ب</b></div><p>هند راشدي</p><div class="g-cap"><div class="cap"><i style="width:80%"></i></div><span><bdi>16/20</bdi></span></div></a>
+                <a class="g full" href="#"><div class="g-top"><b>الثالثة أ</b><span class="tag-full">ممتلئة</span></div><p>سعيد قدّور</p><div class="g-cap"><div class="cap"><i style="width:100%"></i></div><span><bdi>14/14</bdi></span></div></a>
+                <a class="g" href="#"><div class="g-top"><b>العربية للمبتدئين</b></div><p>أمينة بوزيد</p><div class="g-cap"><div class="cap"><i style="width:71%"></i></div><span><bdi>10/14</bdi></span></div></a>
+                <a class="g" href="#"><div class="g-top"><b>العربية المتقدمة</b></div><p>نادية حمدي</p><div class="g-cap"><div class="cap"><i style="width:67%"></i></div><span><bdi>8/12</bdi></span></div></a>
+                <a class="g" href="#"><div class="g-top"><b>حلقة القرآن</b></div><p>رشيد زيتوني</p><div class="g-cap"><div class="cap"><i style="width:75%"></i></div><span><bdi>12/16</bdi></span></div></a>
+              </div>
+              <div class="spacer"></div>
+              <div class="card-foot">المقاعد المشغولة <bdi>108/136</bdi> · مجموعة واحدة ممتلئة<a class="more" href="#">إضافة مجموعة<svg class="ic"><use href="#i-plus"/></svg></a></div>
+            </section>
+
+            <!-- below the fold -->
+            <section class="card">
+              <header class="card-h"><h2>آخر إعلان</h2><a class="more" href="#">الإعلانات<svg class="ic"><use href="#i-chev-l"/></svg></a></header>
+              <p class="quote">«ستبدأ حصص يوم الأربعاء بعد التجمع الصباحي في القاعات»</p>
+              <p class="meta">إدارة المدرسة · 29 نوفمبر 2026 · <bdi>09:00</bdi></p>
+              <div class="read"><div class="cap"><i style="width:82%"></i></div>قرأته 61 من 74 عائلة</div>
+            </section>
+            <section class="card">
+              <header class="card-h"><h2>الرسوم · ديسمبر</h2><a class="more" href="#">التفاصيل<svg class="ic"><use href="#i-chev-l"/></svg></a></header>
+              <p class="money"><b><bdi>412&#8239;000</bdi></b><span>د.ج محصّلة من <bdi>540&#8239;000</bdi> د.ج</span></p>
+              <div class="fee-row"><div class="cap"><i style="width:76%"></i></div><bdi>76%</bdi></div>
+              <span class="flag"><svg class="ic"><use href="#i-alert"/></svg>9 عائلات متأخرة في الدفع</span>
+            </section>
+            <section class="card contracts">
+              <header class="card-h"><h2>عقود تنتهي قريبًا</h2><a class="more" href="#">الموظفون<svg class="ic"><use href="#i-chev-l"/></svg></a></header>
+              <ul>
+                <li><span class="av t3">ر</span><div><b>رشيدة العمراني</b><p>عقد خارجي · ينتهي 27 مارس 2027</p></div></li>
+                <li><span class="av t4">ر</span><div><b>رشيد زيتوني</b><p>عقد عرضي · ينتهي 26 جوان 2027</p></div></li>
+              </ul>
+            </section>
+          </div>
+        </div>
+      </div>
+    </figure>
+
+    <!-- ===================== 2 · Teacher register, phone ===================== -->
+    <figure class="ph-fig">
+      <figcaption lang="en" dir="ltr"><b>02</b> Teacher taking the register · phone 390 × 844 · scrolls</figcaption>
+      <div class="phone" lang="ar" dir="rtl">
+        <span class="island"></span>
+        <div class="ph-scroll">
+          <header class="ph-head t-head pat">
+            <div class="sb"><span dir="ltr">13:41</span><span class="sb-icons" dir="ltr"><svg width="18" height="12"><use href="#sb-sig"/></svg><svg width="16" height="12"><use href="#sb-wifi"/></svg><svg width="27" height="13"><use href="#sb-bat"/></svg></span></div>
+            <div class="ph-top">
+              <a class="hbtn" href="#" aria-label="رجوع"><svg class="ic"><use href="#i-arrow-r"/></svg></a>
+              <div class="t-title"><p class="over">سجل الحضور · الخميس 3 ديسمبر</p><h1>العربية للمبتدئين</h1></div>
+              <a class="hbtn" href="#" aria-label="المزيد"><svg class="ic"><use href="#i-more"/></svg></a>
+            </div>
+            <div class="mchips">
+              <span><svg class="ic"><use href="#i-pin"/></svg>المكتبة</span>
+              <span><svg class="ic"><use href="#i-clock"/></svg><bdi>13:30–14:30</bdi></span>
+              <span><svg class="ic"><use href="#i-users"/></svg>10 تلاميذ</span>
+            </div>
+          </header>
+
+          <div class="prog">
+            <div class="prog-top"><b>7</b><span>من 10 سُجّلوا</span><span class="rest">بقي 3</span></div>
+            <div class="cells" aria-hidden="true"><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i><i class="a"></i><i class="l"></i><i></i><i></i><i></i></div>
+            <div class="prog-leg">
+              <span class="chip sm present"><svg class="ic"><use href="#i-check"/></svg>حاضر 5</span>
+              <span class="chip sm absent"><svg class="ic"><use href="#i-x"/></svg>غائب 1</span>
+              <span class="chip sm late"><svg class="ic"><use href="#i-clock"/></svg>متأخر 1</span>
+            </div>
+          </div>
+
+          <section class="ph-sec">
+            <div class="sec-h">
+              <h2>لم يُسجَّلوا بعد <span class="count">3</span></h2>
+              <a class="btn btn-tint" href="#"><svg class="ic"><use href="#i-checks"/></svg>الباقون حاضرون</a>
+            </div>
+
+            <div class="plist">
+            <div class="pupil">
+              <div class="p-row"><b>ليلى بن سالم</b></div>
+              <div class="seg">
+                <button class="s-p"><svg class="ic"><use href="#i-check"/></svg>حاضر</button>
+                <button class="s-a"><svg class="ic"><use href="#i-x"/></svg>غائب</button>
+                <button class="s-l"><svg class="ic"><use href="#i-clock"/></svg>متأخر</button>
+                <button class="s-e"><svg class="ic"><use href="#i-note"/></svg>بعذر</button>
+              </div>
+            </div>
+            <div class="pupil">
+              <div class="p-row"><b>محمد بلعيد</b></div>
+              <div class="seg">
+                <button class="s-p"><svg class="ic"><use href="#i-check"/></svg>حاضر</button>
+                <button class="s-a"><svg class="ic"><use href="#i-x"/></svg>غائب</button>
+                <button class="s-l"><svg class="ic"><use href="#i-clock"/></svg>متأخر</button>
+                <button class="s-e"><svg class="ic"><use href="#i-note"/></svg>بعذر</button>
+              </div>
+            </div>
+            <div class="pupil">
+              <div class="p-row"><b>ياسين بوعلام</b></div>
+              <div class="seg">
+                <button class="s-p"><svg class="ic"><use href="#i-check"/></svg>حاضر</button>
+                <button class="s-a"><svg class="ic"><use href="#i-x"/></svg>غائب</button>
+                <button class="s-l"><svg class="ic"><use href="#i-clock"/></svg>متأخر</button>
+                <button class="s-e"><svg class="ic"><use href="#i-note"/></svg>بعذر</button>
+              </div>
+            </div>
+
+            </div>
+
+            <div class="sec-h sec-2">
+              <h2>تم تسجيلهم <span class="count">7</span></h2>
+              <span class="hint">الغياب والتأخر أولًا</span>
+            </div>
+            <div class="mlist">
+              <div class="m-row"><span class="av t3">ن</span><div class="who"><b>نبيل العربي</b></div><span class="chipbtn"><span class="chip absent"><svg class="ic"><use href="#i-x"/></svg>غائب<svg class="ic dn"><use href="#i-chev-d"/></svg></span></span></div>
+              <div class="m-row"><span class="av t2">ر</span><div class="who"><b>رنا بن يحيى</b></div><span class="chipbtn"><span class="chip late"><svg class="ic"><use href="#i-clock"/></svg>متأخر<svg class="ic dn"><use href="#i-chev-d"/></svg></span></span></div>
+              <div class="m-row"><span class="av">أ</span><div class="who"><b>أسماء بوزيد</b></div><span class="chipbtn"><span class="chip present"><svg class="ic"><use href="#i-check"/></svg>حاضر<svg class="ic dn"><use href="#i-chev-d"/></svg></span></span></div>
+              <div class="m-row"><span class="av t5">أ</span><div class="who"><b>أميرة بن علي</b></div><span class="chipbtn"><span class="chip present"><svg class="ic"><use href="#i-check"/></svg>حاضر<svg class="ic dn"><use href="#i-chev-d"/></svg></span></span></div>
+              <div class="m-row"><span class="av t4">س</span><div class="who"><b>سلمى قادري</b></div><span class="chipbtn"><span class="chip present"><svg class="ic"><use href="#i-check"/></svg>حاضر<svg class="ic dn"><use href="#i-chev-d"/></svg></span></span></div>
+              <div class="m-row"><span class="av t2">ع</span><div class="who"><b>عمر مرابط</b></div><span class="chipbtn"><span class="chip present"><svg class="ic"><use href="#i-check"/></svg>حاضر<svg class="ic dn"><use href="#i-chev-d"/></svg></span></span></div>
+              <div class="m-row"><span class="av t3">ل</span><div class="who"><b>لينا حداد</b></div><span class="chipbtn"><span class="chip present"><svg class="ic"><use href="#i-check"/></svg>حاضر<svg class="ic dn"><use href="#i-chev-d"/></svg></span></span></div>
+            </div>
+          </section>
+        </div>
+        <div class="ph-bar">
+          <div class="bar-info"><b>بقي 3 تلاميذ</b><small>7 من 10 سُجّلوا</small></div>
+          <a class="btn btn-primary lg" href="#"><svg class="ic flip"><use href="#i-send"/></svg>إرسال السجل</a>
+        </div>
+        <span class="home-ind"></span>
+      </div>
+    </figure>
+
+    <!-- ===================== 3 · Parent child view, phone ===================== -->
+    <figure class="ph-fig">
+      <figcaption lang="en" dir="ltr"><b>03</b> Parent viewing their child · phone 390 × 844 · scrolls</figcaption>
+      <div class="phone" lang="ar" dir="rtl">
+        <span class="island"></span>
+        <div class="ph-scroll">
+          <header class="ph-head p-head pat">
+            <div class="sb"><span dir="ltr">16:20</span><span class="sb-icons" dir="ltr"><svg width="18" height="12"><use href="#sb-sig"/></svg><svg width="16" height="12"><use href="#sb-wifi"/></svg><svg width="27" height="13"><use href="#sb-bat"/></svg></span></div>
+            <div class="ph-top">
+              <span class="school-id"><svg viewBox="7 13 50 45" aria-hidden="true"><path class="bk" d="M7 13c9 0 17.2 4 23.5 10.1v5.1C25.1 31.7 21 36.3 21 42v8.1C16.9 47.4 12.2 46 7 46V13Zm50 0c-9 0-17.2 4-23.5 10.1v5.1C38.9 31.7 43 36.3 43 42v8.1C47.1 47.4 51.8 46 57 46V13Z"/><path class="pg" d="M7 50c5.2 0 9.9 1.5 14 4.4V58c-4.1-2.9-8.8-4.4-14-4.4V50Zm50 0c-5.2 0-9.9 1.5-14 4.4V58c4.1-2.9 8.8-4.4 14-4.4V50Z"/></svg>مدرسة النور النموذجية</span>
+              <a class="hbtn" href="#" aria-label="التنبيهات"><svg class="ic"><use href="#i-bell"/></svg><span class="dot"></span></a>
+            </div>
+            <h1>مساء الخير، لينا</h1>
+            <p class="sub">وليّة أمر إلياس وسعاد</p>
+            <div class="kids">
+              <a class="kid on" href="#"><span class="av">إ</span><span><b>إلياس</b><small>الأولى أ</small></span></a>
+              <a class="kid" href="#"><span class="av">س</span><span><b>سعاد</b><small>الثانية ب</small></span></a>
+            </div>
+          </header>
+
+          <div class="ph-body">
+            <section class="card today">
+              <div class="who-row">
+                <div><b>إلياس عمراني</b><small><bdi>D26-001</bdi> · مواليد 28 أكتوبر 2019</small></div>
+                <a class="more" href="#">الملف<svg class="ic"><use href="#i-chev-l"/></svg></a>
+              </div>
+              <div class="hr"></div>
+              <p class="over-d">اليوم، الخميس 3 ديسمبر</p>
+              <div class="status">
+                <span class="chip present"><svg class="ic"><use href="#i-check"/></svg>حاضر</span>
+                <p>وصل في الموعد، الحصة الأولى <bdi>08:00</bdi></p>
+              </div>
+              <div class="hr"></div>
+              <div class="wk-h"><p class="over-d">هذا الأسبوع</p><span>4 حاضر · 1 متأخر</span></div>
+              <div class="week">
+                <div class="day"><span class="d">الأحد</span><span class="s present"><svg class="ic"><use href="#i-check"/></svg></span><span class="w" style="color:var(--present)">حاضر</span></div>
+                <div class="day"><span class="d">الاثنين</span><span class="s late"><svg class="ic"><use href="#i-clock"/></svg></span><span class="w" style="color:var(--late)">متأخر</span></div>
+                <div class="day"><span class="d">الثلاثاء</span><span class="s present"><svg class="ic"><use href="#i-check"/></svg></span><span class="w" style="color:var(--present)">حاضر</span></div>
+                <div class="day"><span class="d">الأربعاء</span><span class="s present"><svg class="ic"><use href="#i-check"/></svg></span><span class="w" style="color:var(--present)">حاضر</span></div>
+                <div class="day now"><span class="d">اليوم</span><span class="s present"><svg class="ic"><use href="#i-check"/></svg></span><span class="w" style="color:var(--present)">حاضر</span></div>
+              </div>
+              <p class="note"><svg class="ic"><use href="#i-moon"/></svg>لا حصص أخرى اليوم، وغدًا الجمعة عطلة.</p>
+            </section>
+
+            <div class="acts">
+              <a class="act" href="#"><span class="ci"><svg class="ic"><use href="#i-calx"/></svg></span>إبلاغ عن غياب</a>
+              <a class="act" href="#"><span class="ci"><svg class="ic"><use href="#i-phone"/></svg></span>اتصال بالمدرسة</a>
+              <a class="act" href="#"><span class="ci"><svg class="ic"><use href="#i-msg"/></svg></span>مراسلة المدرسة</a>
+            </div>
+
+            <section class="card p-notice">
+              <p class="new-h"><i></i>إعلان جديد من المدرسة<span>29 نوفمبر</span></p>
+              <p class="quote">«ستبدأ حصص يوم الأربعاء بعد التجمع الصباحي في القاعات»</p>
+              <div class="foot"><p class="meta" style="margin:0">إدارة المدرسة · <bdi>09:00</bdi></p><a class="btn btn-tint" href="#"><svg class="ic"><use href="#i-check"/></svg>اطّلعت عليه</a></div>
+            </section>
+
+            <section class="card tt">
+              <header class="card-h"><h2>الأحد 6 ديسمبر · الأولى أ</h2></header>
+              <ul>
+                <li><span class="tm"><bdi>08:00–09:00</bdi></span><div><b>العربية</b><small>أمينة بوزيد</small></div></li>
+                <li><span class="tm"><bdi>09:15–10:15</bdi></span><div><b>الرياضيات</b></div></li>
+                <li><span class="tm"><bdi>10:30–11:30</bdi></span><div><b>القرآن الكريم</b></div></li>
+              </ul>
+            </section>
+
+            <section class="card fees">
+              <header class="card-h"><h2>الرسوم الدراسية</h2><span class="paid"><svg class="ic"><use href="#i-check"/></svg>ديسمبر مدفوع</span></header>
+              <div class="fee-line"><b><bdi>8&#8239;000</bdi></b><span>د.ج · وصل <bdi>R-2026-1203</bdi></span></div>
+              <p class="meta">رسوم جانفي تُستحق في 5 جانفي 2027</p>
+            </section>
+          </div>
+        </div>
+        <nav class="tabbar">
+          <a class="tab on" href="#"><svg class="ic"><use href="#i-home"/></svg>الرئيسية</a>
+          <a class="tab" href="#"><svg class="ic"><use href="#i-inbox"/></svg>الرسائل</a>
+          <a class="tab" href="#"><svg class="ic"><use href="#i-wallet"/></svg>الرسوم</a>
+          <a class="tab" href="#"><svg class="ic"><use href="#i-user"/></svg>حسابي</a>
+        </nav>
+        <span class="home-ind"></span>
+      </div>
+    </figure>
+
+    <!-- ===================== design notes (English) ===================== -->
+    <aside class="notes" lang="en" dir="ltr">
+      <h3>01 · Director</h3>
+      <p>Opens on what needs her: 28 unsent registers, 3 enrolment requests (one with an unverified number) and a clear zero for uncovered sessions. Then today's attendance as numbers, the afternoon as a timeline with a “now” marker, and the 8 groups as capacity tiles. Notice, fees and contracts sit below the fold. Eleven flat links become three labelled sections.</p>
+      <h3>02 · Teacher</h3>
+      <p>Taking a register is a focused task, so the tab bar goes away. Unmarked pupils sit on top with one tap each; “<bdi lang="ar">الباقون حاضرون</bdi>” finishes the common case in one tap. Absences and lates are listed first among the marked, so she can check them before sending.</p>
+      <h3>03 · Parent</h3>
+      <p>Children are a switcher in the header, not tabs. The first card answers “was my child at school today?”, then the week. Reporting an absence, calling and messaging the school are one tap away; the next school day and fees follow.</p>
+      <h3>Per school</h3>
+      <p>Only <code>--school</code>, <code>--school-strong</code>, <code>--school-tint</code> and <code>--school-accent</code> change, plus the school mark (book in <code>--school</code>, pages in <code>--school-accent</code>). Paper, ink and the four attendance colours stay fixed, and every state also carries an icon and a word, so a school that picks red never reads as “absent”.</p>
+      <h3>Type</h3>
+      <p>Noto Kufi Arabic for headings and figures: its geometric strokes match the star lattice and give numbers presence. IBM Plex Sans Arabic for everything you read or tap: open shapes that stay clear at 15px.</p>
+    </aside>
+
+  </section>
+</main>
+</body>
+</html>

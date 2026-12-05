@@ -19,6 +19,7 @@ import com.manbitna.api.students.ApiResult
 import com.manbitna.api.students.ImportBatch
 import com.manbitna.api.students.StudentsApi
 import com.manbitna.app.R
+import com.manbitna.app.home.studentRequest
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbEmptyState
@@ -44,7 +45,7 @@ fun ImportHistoryScreen(
     var error by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
-        when (val r = api.listImports(membershipId)) {
+        when (val r = studentRequest { api.listImports(membershipId) }) {
             is ApiResult.Ok -> batches = r.value
             is ApiResult.Err -> error = r.problem.title
         }

@@ -11,7 +11,7 @@
 use std::collections::HashMap;
 
 use askama::Template;
-use axum::extract::Path;
+use axum::extract::{Path, Query};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use axum::routing::get;
@@ -68,20 +68,12 @@ async fn list(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension
     let actor = &req.actor;
     let tr_title = crate::page::translator_for_actor(actor).t("groups-teacher-title");
     let (tr, layout, shell) = chrome(&req, &auth, &tr_title).await?;
-    let listed = groups::list(
-        &req,
-        GroupQuery { term_id: None, programme_id: None, q: None, include_archived: false, taught_by_person: None, limit: groups::PAGE_SIZE, offset: 0 },
-    )
-    .await
-    .map_err(|e| auth.internal(e))?;
+    let listed = groups::list(&req, GroupQuery { term_id: None, programme_id: None, q: None, include_archived: false, taught_by_person: None, limit: groups::PAGE_SIZE, offset: 0 }).await.map_err(|e| auth.internal(e))?;
     let base = format!("/s/{}/{}/groups", actor.school.slug, actor.role.as_str());
     let rows = listed
         .iter()
         .map(|(g, _)| GroupRowView {
-            label: g.label.clone(),
-            href: format!("{base}/{}", g.id),
-            detail: format!("{} · {}", g.programme_name, g.term_label),
-            count: tr.t_args("groups-count-plain", &Args::new().num("count", g.student_count)),
+            label: g.label.clone(), href: format!("{base}/{}", g.id), detail: format!("{} · {}", g.programme_name, g.term_label), count: tr.t_args("groups-count-plain", &Args::new().num("count", g.student_count))
         })
         .collect();
     let page = ListPage { layout, tr, shell, title: tr.t("groups-teacher-title"), no_actions: Vec::new(), back_href: String::new(), rows };
@@ -101,9 +93,10 @@ struct OnePage {
     facts: Vec<Fact>,
     count: String,
     names: Vec<String>,
+    grid: crate::ui::WeekGrid,
 }
 
-async fn one(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+async fn one(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
     teacher_only(&auth, &params)?;
     let id = params.get("id").and_then(|p| Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
@@ -119,6 +112,13 @@ async fn one(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(
     let (tr, layout, shell) = chrome(&req, &auth, &detail.group.label).await?;
     let fmt = SchoolFormat::new(&actor.school, tr);
     let g = &detail.group;
+    let today = db::timetable::today(&req).await.map_err(|e| auth.internal(e))?;
+    let base = format!("/s/{}/teacher/groups/{id}", actor.school.slug);
+    let window = crate::web::teacher::schedule::window(actor, tr, today, query.get("week").map(String::as_str), &base);
+    let mut sessions = db::timetable::reads::teacher_sessions(&req.tx, actor.person_id, window.from, window.to).await.map_err(|e| auth.internal(e))?;
+    sessions.retain(|s| s.group_id == id);
+    let calendar = db::timetable::reads::week_calendar(&req, db::timetable::reads::CalendarViewer::Teacher, window.from, window.to, Some(id)).await.map_err(|e| auth.internal(e))?;
+    let grid = crate::schedule::week_grid(&sessions, &calendar, window.from, today, query.get("day").map(String::as_str), &base, tr, &fmt, |s| format!("/s/{}/teacher/sessions/{}/register", actor.school.slug, s.id));
     let page = OnePage {
         layout,
         tr,
@@ -126,12 +126,10 @@ async fn one(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(
         title: g.label.clone(),
         no_actions: Vec::new(),
         back_href: format!("/s/{}/{}/groups", actor.school.slug, actor.role.as_str()),
-        facts: vec![
-            Fact { label: tr.t("groups-fact-programme"), value: g.programme_name.clone(), ltr: false },
-            Fact { label: tr.t("groups-fact-term"), value: g.term_label.clone(), ltr: false },
-        ],
+        facts: vec![Fact { label: tr.t("groups-fact-programme"), value: g.programme_name.clone(), ltr: false }, Fact { label: tr.t("groups-fact-term"), value: g.term_label.clone(), ltr: false }],
         count: tr.t_args("groups-roster-count", &Args::new().num("count", detail.roster.len() as i64).str("date", fmt.date(detail.on))),
         names: detail.roster.iter().map(|r| r.name.clone()).collect(),
+        grid,
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }

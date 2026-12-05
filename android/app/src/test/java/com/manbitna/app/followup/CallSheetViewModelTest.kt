@@ -2,8 +2,10 @@ package com.manbitna.app.followup
 
 import com.manbitna.app.api.ApiProblem
 import com.manbitna.app.api.ContactOptionsDto
+import com.manbitna.app.api.ContactAttemptStartedDto
 import com.manbitna.app.api.FakeAttendanceApi
 import com.manbitna.app.api.GuardianCallOptionDto
+import com.manbitna.app.api.ProblemException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -42,5 +44,33 @@ class CallSheetViewModelTest {
         assertFalse(vm.callGuardian("p-1", "gd-1") { dialCalledOnError = true })
         assertFalse(dialCalledOnError)
         assertEquals("forbidden", vm.problem?.code)
+    }
+
+    @Test
+    fun explicitRetryAfterLostCallResponseReusesTheAttemptId() = runBlocking {
+        val api = object : FakeAttendanceApi() {
+            val submittedIds = mutableListOf<String>()
+
+            override suspend fun startContactAttempt(
+                studentId: String,
+                clientId: String,
+                guardianId: String,
+                purpose: String,
+                attendanceMarkId: String?,
+                outcome: String?,
+                note: String?,
+            ): ContactAttemptStartedDto {
+                submittedIds += clientId
+                if (submittedIds.size == 1) throw ProblemException(ApiProblem(0, "network_timeout", ""))
+                return super.startContactAttempt(studentId, clientId, guardianId, purpose, attendanceMarkId, outcome, note)
+            }
+        }
+        var minted = 0
+        val vm = CallSheetViewModel(api, uuidGen = { "attempt-${++minted}" })
+
+        assertFalse(vm.callGuardian("pupil", "guardian", "mark"))
+        assertTrue(vm.callGuardian("pupil", "guardian", "mark"))
+        assertEquals(listOf("attempt-1", "attempt-1"), api.submittedIds)
+        assertEquals("mark", vm.lastAttempt?.attendanceMarkId)
     }
 }

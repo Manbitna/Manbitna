@@ -19,7 +19,7 @@
 //! - Child profile (guardian): <= 4
 
 use std::sync::{Arc, Mutex};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::time::Duration;
 
 use access_tests::reach::{clear_fixture_reach, give_reach, today};
 use access_tests::seed::ids;
@@ -40,44 +40,23 @@ use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::oneshot;
 use tower::ServiceExt;
 use uuid::Uuid;
 
 // ---------------------------------------------------------------------------------------------
 // Counting PostgreSQL wire proxy
 
-struct WireCounts {
-    /// Statements executed on the wire (`'Q'` simple query and `'E'` extended execute).
-    statements: AtomicUsize,
-    /// Whether `COMMIT` or `ROLLBACK` was observed on the wire (a read-only handler that drops its
-    /// transaction without explicit commit still closes the transaction on PostgreSQL).
-    saw_close: AtomicBool,
-}
-
-impl WireCounts {
-    fn new() -> Arc<Self> {
-        Arc::new(Self { statements: AtomicUsize::new(0), saw_close: AtomicBool::new(false) })
-    }
-
-    /// Total statements including `BEGIN`, `begin_request`, handler queries and transaction close.
-    fn total(&self) -> usize {
-        let raw = self.statements.load(Ordering::SeqCst);
-        if raw > 0 && !self.saw_close.load(Ordering::SeqCst) { raw + 1 } else { raw }
-    }
-}
-
 /// Counts PostgreSQL v3 frontend `'Q'` and `'E'` messages as bytes stream from client to server.
+#[derive(Default)]
 struct FrontendParser {
     startup_done: bool,
     buf: Vec<u8>,
+    statements: usize,
 }
 
 impl FrontendParser {
-    fn new() -> Self {
-        Self { startup_done: false, buf: Vec::new() }
-    }
-
-    fn feed(&mut self, data: &[u8], counts: &WireCounts) {
+    fn feed(&mut self, data: &[u8]) {
         self.buf.extend_from_slice(data);
         loop {
             if !self.startup_done {
@@ -106,13 +85,7 @@ impl FrontendParser {
                 return;
             }
             if tag == b'Q' || tag == b'E' {
-                counts.statements.fetch_add(1, Ordering::SeqCst);
-            }
-            if tag == b'Q' || tag == b'P' {
-                let sql = String::from_utf8_lossy(&self.buf[5..total]).to_uppercase();
-                if sql.contains("COMMIT") || sql.contains("ROLLBACK") {
-                    counts.saw_close.store(true, Ordering::SeqCst);
-                }
+                self.statements += 1;
             }
             self.buf.drain(..total);
         }
@@ -120,8 +93,7 @@ impl FrontendParser {
 }
 
 struct CountingProxy {
-    port: u16,
-    current: Arc<Mutex<Arc<WireCounts>>>,
+    reports: Arc<Mutex<Vec<oneshot::Receiver<usize>>>>,
     app_config: db::tokio_postgres::Config,
 }
 
@@ -135,37 +107,37 @@ impl CountingProxy {
         let target_port = base.get_ports().first().copied().unwrap_or(5432);
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind proxy");
         let port = listener.local_addr().unwrap().port();
-        let current = Arc::new(Mutex::new(WireCounts::new()));
-        let current_bg = current.clone();
+        let reports = Arc::new(Mutex::new(Vec::new()));
+        let accepted = reports.clone();
         tokio::spawn(async move {
             while let Ok((client, _)) = listener.accept().await {
                 let target = format!("{target_host}:{target_port}");
-                // Bind this connection to the active request's counter so late teardown frames
-                // from earlier connections never leak into a later request's count.
-                let counts_conn = current_bg.lock().unwrap().clone();
+                let (done, report) = oneshot::channel();
+                accepted.lock().unwrap().push(report);
                 tokio::spawn(async move {
                     let Ok(server) = TcpStream::connect(&target).await else { return };
                     let (mut cr, mut cw) = client.into_split();
                     let (mut sr, mut sw) = server.into_split();
-                    let c2s = tokio::spawn(async move {
-                        let mut parser = FrontendParser::new();
+                    let c2s = async {
+                        let mut parser = FrontendParser::default();
                         let mut buf = [0u8; 8192];
-                        while let Ok(n) = cr.read(&mut buf).await {
+                        loop {
+                            let n = cr.read(&mut buf).await.expect("read PostgreSQL client frame");
                             if n == 0 {
                                 break;
                             }
-                            parser.feed(&buf[..n], &counts_conn);
-                            if sw.write_all(&buf[..n]).await.is_err() {
-                                break;
-                            }
+                            sw.write_all(&buf[..n]).await.expect("forward PostgreSQL client frame");
+                            parser.feed(&buf[..n]);
                         }
                         let _ = sw.shutdown().await;
-                    });
-                    let s2c = tokio::spawn(async move {
+                        parser.statements
+                    };
+                    let s2c = async {
                         let _ = tokio::io::copy(&mut sr, &mut cw).await;
                         let _ = cw.shutdown().await;
-                    });
-                    let _ = tokio::join!(c2s, s2c);
+                    };
+                    let (statements, ()) = tokio::join!(c2s, s2c);
+                    let _ = done.send(statements);
                 });
             }
         });
@@ -178,13 +150,19 @@ impl CountingProxy {
         if let Some(d) = base.get_dbname() {
             proxied.dbname(d);
         }
-        Self { port, current, app_config: proxied }
+        Self { reports, app_config: proxied }
     }
 
-    fn begin_scope(&self) -> Arc<WireCounts> {
-        let next = WireCounts::new();
-        *self.current.lock().unwrap() = next.clone();
-        next
+    /// Requests run sequentially. Drain all their connections, including rollbacks queued on drop.
+    async fn take_statements(&self) -> usize {
+        let reports = std::mem::take(&mut *self.reports.lock().unwrap());
+        let mut total = 0;
+        for report in reports {
+            total += tokio::time::timeout(Duration::from_secs(10), report).await
+                .expect("drop the request's clients before measuring its statements")
+                .expect("counting proxy stopped before reporting");
+        }
+        total
     }
 
     async fn connect(&self) -> Client {
@@ -194,6 +172,23 @@ impl CountingProxy {
         });
         client
     }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn wire_count_includes_late_rollbacks_but_no_close_for_a_standalone_query() {
+    let Some(db) = TestDb::start().await else { return };
+    let proxy = CountingProxy::start(&db).await;
+    let client = proxy.connect().await;
+    client.simple_query("SELECT 1").await.unwrap();
+    drop(client);
+    assert_eq!(proxy.take_statements().await, 1);
+
+    let mut client = proxy.connect().await;
+    let (statements, ()) = tokio::join!(proxy.take_statements(), async move {
+        let tx = client.transaction().await.unwrap();
+        tx.simple_query("SELECT 1").await.unwrap();
+    });
+    assert_eq!(statements, 3, "BEGIN, SELECT and the rollback on drop");
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -303,7 +298,6 @@ impl BudgetHarness {
     }
 
     async fn call(&self, method: Method, uri: &str, auth: &str, body: Option<Value>) -> (StatusCode, Value, usize) {
-        let scope = self.proxy.begin_scope();
         let mut req = Request::builder().method(method).uri(uri).header("authorization", auth);
         let body = match body {
             Some(v) => {
@@ -316,7 +310,7 @@ impl BudgetHarness {
         let status = res.status();
         let bytes = res.into_body().collect().await.unwrap().to_bytes();
         let json: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
-        let statements = scope.total();
+        let statements = self.proxy.take_statements().await;
         (status, json, statements)
     }
 }
@@ -350,7 +344,6 @@ fn fifty_import_rows() -> Value {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn every_002_endpoint_stays_within_statement_budget_and_makes_no_other_subrequest() {
     let Some(h) = BudgetHarness::start().await else { return };
-    let _ = h.proxy.port;
     let director_auth = h.bearer_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let fatima_auth = h.bearer_for(sids::MEMBERSHIP_SIDR_FATIMA).await;
     let teacher_auth = h.bearer_for(sids::MEMBERSHIP_SIDR_TEACHER2).await;
@@ -411,7 +404,6 @@ async fn every_002_endpoint_stays_within_statement_budget_and_makes_no_other_sub
 
     // 4a. Verify (budget <= 5)
     {
-        let scope = h.proxy.begin_scope();
         let mut conn = h.proxy.connect().await;
         let req = h.db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
         let v = db::guardians::verify(
@@ -430,13 +422,13 @@ async fn every_002_endpoint_stays_within_statement_budget_and_makes_no_other_sub
         .unwrap();
         assert!(v.is_some());
         req.commit().await.unwrap();
-        let stmts = scope.total();
+        drop(conn);
+        let stmts = h.proxy.take_statements().await;
         assert!(stmts <= 5, "verify link used {stmts} statements (budget <= 5)");
     }
 
     // 4b. Change a link (db transaction: BEGIN + begin_request + lock/periods + close + insert+audit + COMMIT = 6)
     {
-        let scope = h.proxy.begin_scope();
         let mut conn = h.proxy.connect().await;
         let req = h.db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
         let mut id_gen = new_id;
@@ -457,13 +449,13 @@ async fn every_002_endpoint_stays_within_statement_budget_and_makes_no_other_sub
         .await
         .unwrap();
         req.commit().await.unwrap();
-        let stmts = scope.total();
+        drop(conn);
+        let stmts = h.proxy.take_statements().await;
         assert!(stmts <= 6, "change link used {stmts} statements (budget <= 6; 5 + 1 for non-deferrable GiST exclusion)");
     }
 
     // 4c. End a link (budget <= 5)
     {
-        let scope = h.proxy.begin_scope();
         let mut conn = h.proxy.connect().await;
         let req = h.db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
         db::links::end_at(
@@ -482,7 +474,8 @@ async fn every_002_endpoint_stays_within_statement_budget_and_makes_no_other_sub
         .await
         .unwrap();
         req.commit().await.unwrap();
-        let stmts = scope.total();
+        drop(conn);
+        let stmts = h.proxy.take_statements().await;
         assert!(stmts <= 5, "end link used {stmts} statements (budget <= 5)");
     }
 

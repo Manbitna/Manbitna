@@ -173,6 +173,35 @@ impl AttendanceSite {
         }
     }
 
+    /// A web request with the headers a browser adds on its own: a prefetch's `Sec-Purpose`, a
+    /// navigation's fetch metadata, `HX-Request`.
+    pub async fn web_with(&self, who: Who, method: Method, path: &str, extra: &[(&str, &str)], form_body: Option<&str>) -> HttpReply {
+        let cookie = self.web_cookie_for(who).await;
+        let mut builder = Request::builder()
+            .method(method)
+            .uri(path)
+            .header("cookie", cookie)
+            .header("origin", "http://localhost:8787");
+        for (name, value) in extra {
+            builder = builder.header(*name, *value);
+        }
+        let req_body = if let Some(f) = form_body {
+            builder = builder.header("content-type", "application/x-www-form-urlencoded");
+            Body::from(f.to_string())
+        } else {
+            Body::empty()
+        };
+        let resp = self.app.clone().oneshot(builder.body(req_body).unwrap()).await.unwrap();
+        let status = resp.status();
+        let headers = resp.headers().clone();
+        let bytes = resp.into_body().collect().await.unwrap().to_bytes();
+        HttpReply {
+            status,
+            body: String::from_utf8_lossy(&bytes).into_owned(),
+            headers,
+        }
+    }
+
     /// Inserts Amina's Sunday pair (08:00 «الأولى أ», 10:00 «الثالثة أ») on `date`.
     pub async fn seed_amina_sessions(&self, date: NaiveDate) -> (Uuid, Uuid) {
         let s1 = new_id();

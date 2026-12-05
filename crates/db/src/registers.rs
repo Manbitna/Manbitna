@@ -189,6 +189,9 @@ pub struct RegisterView {
     pub submitted_at: Option<DateTime<Utc>>,
     pub released_at: Option<DateTime<Utc>>,
     pub correction_window_ends_at: DateTime<Utc>,
+    /// An offline upper bound from the caller's non-cover read authority, if any.
+    pub offline_until: Option<DateTime<Utc>>,
+    pub submitted_by_name: Option<String>,
     pub can: RegisterCan,
     pub server_time: DateTime<Utc>,
 }
@@ -277,6 +280,7 @@ struct SessionContext {
     scope: Scope,
     due_at: DateTime<Utc>,
     submitted_at: Option<DateTime<Utc>>,
+    submitted_by_name: Option<String>,
     released_at: Option<DateTime<Utc>>,
     teacher_of_record_id: Option<Uuid>,
     teacher_of_record_name: String,
@@ -291,6 +295,7 @@ struct SessionContext {
     is_submitter: bool,
     teaches_group: bool,
     had_ended_cover: bool,
+    membership_ends_at: Option<DateTime<Utc>>,
 }
 
 /// Loads session, register, settings, mode/anchor and caller access in **one query** (research R16).
@@ -306,7 +311,7 @@ async fn load_context(
         .query_typed(
             &format!(
                 "WITH m AS ( \
-                     SELECT mm.id, mm.school_id, mm.person_id, mm.role \
+                     SELECT mm.id, mm.school_id, mm.person_id, mm.role, mm.ends_on \
                        FROM memberships mm \
                       WHERE mm.school_id = (SELECT app.current_school_id()) AND mm.id = $1) \
                  SELECT s.id, s.group_id, g.label, s.session_date, s.start_time, s.end_time, \
@@ -333,7 +338,9 @@ async fn load_context(
                                    AND ta.starts_on <= s.session_date AND (ta.ends_on IS NULL OR s.session_date < ta.ends_on) \
                                  WHERE m.role = 'teacher'), \
                         EXISTS (SELECT 1 FROM m JOIN staff st ON st.school_id = s.school_id AND st.person_id = m.person_id \
-                                  JOIN cover_assignments ca ON ca.school_id = st.school_id AND ca.session_id = s.id AND ca.substitute_staff_id = st.id AND ca.ended_at IS NOT NULL) \
+                                  JOIN cover_assignments ca ON ca.school_id = st.school_id AND ca.session_id = s.id AND ca.substitute_staff_id = st.id AND ca.ended_at IS NOT NULL), \
+                        submitter.name_ar, submitter.name_latin, \
+                        (SELECT m.ends_on::timestamp AT TIME ZONE sc.timezone FROM m) \
                    FROM sessions s \
                    JOIN schools sc ON sc.id = s.school_id \
                    JOIN attendance_settings att ON att.school_id = s.school_id \
@@ -343,6 +350,8 @@ async fn load_context(
                    LEFT JOIN staff ts ON ts.school_id = s.school_id AND ts.id = sor.staff_id \
                    LEFT JOIN persons tp ON tp.school_id = ts.school_id AND tp.id = ts.person_id \
                    LEFT JOIN registers r ON r.school_id = s.school_id AND r.session_id = s.id \
+                   LEFT JOIN memberships sm ON sm.school_id = r.school_id AND sm.id = r.submitted_by \
+                   LEFT JOIN persons submitter ON submitter.school_id = sm.school_id AND submitter.id = sm.person_id \
                   WHERE s.school_id = (SELECT app.current_school_id()) AND s.id = $2 AND s.status <> 'withdrawn'{lock}"
             ),
             &[(&membership_id, Type::UUID), (&session_id, Type::UUID), (&now, Type::TIMESTAMPTZ)],
@@ -381,6 +390,11 @@ async fn load_context(
         scope: parse_scope(&r.try_get::<_, String>(12)?)?,
         due_at: r.try_get(13)?,
         submitted_at: r.try_get(14)?,
+        submitted_by_name: {
+            let ar: Option<String> = r.try_get(30)?;
+            let latin: Option<String> = r.try_get(31)?;
+            (ar.is_some() || latin.is_some()).then(|| display_name(ar, latin))
+        },
         released_at: r.try_get(15)?,
         teacher_of_record_id: r.try_get(16)?,
         teacher_of_record_name: display_name(r.try_get(17)?, r.try_get(18)?),
@@ -395,6 +409,7 @@ async fn load_context(
         is_submitter: r.try_get::<_, Option<bool>>(27)?.unwrap_or(false),
         teaches_group: r.try_get(28)?,
         had_ended_cover: r.try_get(29)?,
+        membership_ends_at: r.try_get(32)?,
     })
 }
 
@@ -496,6 +511,16 @@ pub async fn get_register(
     let can_correct = is_submitted && (is_office || teacher_can_write);
     let can_release = is_office && is_submitted && ctx.released_at.is_none();
     let can_submit_late = is_office && !is_submitted && !window_open;
+    // Cover can be withdrawn before the correction window ends. In particular, a former
+    // substitute who submitted can still read online while the source now says "regular".
+    let regular_access = ctx.teacher_of_record_source == "regular" && (ctx.teaches_group || ctx.is_teacher_of_record);
+    let offline_until = if role == Role::Teacher && regular_access {
+        ctx.window_end
+            .map(|until| ctx.membership_ends_at.map_or(until, |end| end.min(until)))
+            .filter(|until| *until > now)
+    } else {
+        None
+    };
 
     Ok(RegisterView {
         register_id: ctx.register_id,
@@ -511,8 +536,10 @@ pub async fn get_register(
         labels: ctx.labels,
         roster,
         submitted_at: ctx.submitted_at,
+        submitted_by_name: ctx.submitted_by_name,
         released_at: ctx.released_at,
         correction_window_ends_at: ctx.window_end.unwrap_or(now),
+        offline_until,
         can: RegisterCan {
             write: can_write,
             submit: can_submit,
@@ -2062,4 +2089,59 @@ pub async fn student_id_for_person(tx: &impl GenericClient, person_id: Uuid) -> 
         )
         .await?;
     rows.first().map(|r| Ok(r.try_get(0)?)).transpose()
+}
+
+// ---------------------------------------------------------------------------------------------
+// Today's marks across the school (012 T023, research R7): the director home's attendance block
+// ---------------------------------------------------------------------------------------------
+
+/// The CTEs of today's marks, shared by [`today_marks`] and the director home statement
+/// (`crate::homes`): `$1` is the school's date, `$2` the current instant. `today_marks` counts the
+/// effective mark (corrections applied) of every submitted register of the day; `today_expected`
+/// counts the enrolled pupils of the day's expected registers whose session has started. Both stay in
+/// the request's school through `app.current_school_id()` and row-level security.
+pub(crate) const TODAY_MARKS_CTE: &str = "\
+    today_marks AS ( \
+        SELECT count(*) FILTER (WHERE x.effective_mark = 'present') AS present, \
+               count(*) FILTER (WHERE x.effective_mark = 'absent') AS absent, \
+               count(*) FILTER (WHERE x.effective_mark = 'late') AS late, \
+               count(*) FILTER (WHERE x.effective_mark = 'excused') AS excused \
+          FROM student_attendance_effective x \
+         WHERE x.school_id = (SELECT app.current_school_id()) AND x.register_date = $1), \
+    today_expected AS ( \
+        SELECT count(*) AS expected \
+          FROM app.expected_registers($1, $1 + 1) e \
+          JOIN sessions s ON s.school_id = (SELECT app.current_school_id()) AND s.id = e.session_id \
+          JOIN schools sc ON sc.id = s.school_id \
+          JOIN group_enrolments ge ON ge.school_id = s.school_id AND ge.group_id = e.group_id \
+                                  AND ge.starts_on <= $1 AND (ge.ends_on IS NULL OR $1 < ge.ends_on) \
+          JOIN students st ON st.school_id = ge.school_id AND st.id = ge.student_id AND st.status = 'enrolled' \
+         WHERE (s.session_date + s.start_time) AT TIME ZONE sc.timezone <= $2)";
+
+/// Today's attendance across the school: each mark's count and the pupils expected so far.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TodayMarks {
+    pub present: i64,
+    pub absent: i64,
+    pub late: i64,
+    pub excused: i64,
+    pub expected: i64,
+}
+
+impl TodayMarks {
+    pub fn marked(&self) -> i64 {
+        self.present + self.absent + self.late + self.excused
+    }
+}
+
+/// Today's marks of the request's school (`today` is the school's date). Office homes only: the
+/// caller checks the role, the database keeps it inside the school.
+pub async fn today_marks(tx: &impl GenericClient, today: NaiveDate, now: DateTime<Utc>) -> Result<TodayMarks> {
+    let sql = format!(
+        "WITH {TODAY_MARKS_CTE} \
+         SELECT m.present, m.absent, m.late, m.excused, e.expected FROM today_marks m, today_expected e"
+    );
+    let row = tx.query_typed(&sql, &[(&today, Type::DATE), (&now, Type::TIMESTAMPTZ)]).await?;
+    let r = &row[0];
+    Ok(TodayMarks { present: r.try_get(0)?, absent: r.try_get(1)?, late: r.try_get(2)?, excused: r.try_get(3)?, expected: r.try_get(4)? })
 }

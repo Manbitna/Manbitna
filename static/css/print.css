@@ -82,6 +82,18 @@
     widows: 3;
   }
 
+  /* The header band prints as plain black text, without the decorative lattice (012 edge case). */
+  .page-header,
+  .band {
+    padding: 0;
+    background: none;
+    color: inherit;
+  }
+
+  .lattice::before {
+    display: none;
+  }
+
   /* Links in a printed page are plain text. */
   a {
     color: inherit;

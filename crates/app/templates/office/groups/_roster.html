@@ -5,6 +5,27 @@
 {% import "components/inputs.html" as inputs %}
 {% import "components/date.html" as dates %}
 {% import "components/actions.html" as actions %}
+{% macro transfer_sheet(f, tr, date_cfg, to_groups, from_label, stays, close_href, student_name) %}
+<a class="link" href="#{{ f.name("sheet") }}" data-sheet-open>{{ tr.t("groups-transfer") }}</a>
+{% call fb::sheet(f.name("sheet"), tr.t("groups-transfer-title"), tr.t("action-close"), "action", !f.errors.is_empty(), close_href) %}
+<form method="post" action="{{ f.action }}" class="stack" novalidate>
+  <p class="t-body-strong"><bdi>{{ student_name }}</bdi></p>
+  <p data-testid="transfer-from">{{ tr.t("groups-transfer-from") }}: {{ from_label }}</p>
+  <p class="t-small" data-testid="transfer-stays">{{ stays }}</p>
+  <input type="hidden" name="sheet_enrolment" value="{{ f.v("enrolment_id") }}">
+  <input type="hidden" name="{{ f.name("enrolment_id") }}" value="{{ f.v("enrolment_id") }}">
+  <input type="hidden" name="{{ f.name("student_id") }}" value="{{ f.v("student_id") }}">
+  <input type="hidden" name="{{ f.name("from_group_id") }}" value="{{ f.v("from_group_id") }}">
+  {% call inputs::select(f.name("to_group_id"), tr.t("groups-transfer-to"), to_groups, f.v("to_group_id"), "", f.e("to_group_id"), true) %}{% endcall %}
+  {% call dates::date(f.name("effective_on"), tr.t("groups-transfer-date"), date_cfg, f.v("effective_on"), false, "", tr.t("groups-transfer-date-help"), f.e("effective_on"), true) %}{% endcall %}
+  {% call inputs::field(f.name("reason"), tr.t("field-reason-required"), "text", f.v("reason"), tr.t("sched-reason-hint"), f.e("reason"), true) %}{% endcall %}
+  {% if !f.e("capacity_override_reason").is_empty() %}
+  {% call inputs::field(f.name("capacity_override_reason"), tr.t("groups-override-reason"), "text", f.v("capacity_override_reason"), "", f.e("capacity_override_reason"), true) %}{% endcall %}
+  {% endif %}
+  <div class="sheet-actions">{% call actions::button(tr.t("groups-transfer-button"), "primary", "submit") %}{% endcall %}  <a class="btn" data-variant="secondary" href="{{ close_href }}" data-sheet-close>{{ tr.t("action-cancel") }}</a></div>
+</form>
+{% endcall %}
+{% endmacro %}
 <div id="roster" data-testid="roster">
   <p class="t-small" data-testid="roster-count">{{ roster.count }}</p>
   {% if roster.rows.is_empty() %}
@@ -32,18 +53,19 @@
       {% if manage %}
       <td data-label="{{ tr.t("ui-col-actions") }}">
         <div class="td-actions">
-          <a class="link" href="{{ r.transfer_href }}">{{ tr.t("groups-transfer") }}</a>
           {% if let Some(h) = r.membership %}
+          {% if let Some(f) = h.transfer %}{{ transfer_sheet(f, tr, date_cfg, to_groups, roster.group_label, roster.transfer_stays, roster.group_href, r.name) }}{% endif %}
           {% if let Some(end) = h.end %}
           <div data-testid="history-row">
-            <details class="sched-edit"{% if !end.errors.is_empty() %} open{% endif %}>
-              <summary class="t-small">{{ tr.t("groups-membership-end") }}</summary>
+            <a class="link" href="#{{ end.name("sheet") }}" data-sheet-open>{{ tr.t("groups-membership-end") }}</a>
+            {% call fb::sheet(end.name("sheet"), tr.t("groups-membership-end"), tr.t("action-close"), "action", !end.errors.is_empty(), roster.group_href) %}
               <form method="post" action="{{ end.action }}" class="stack form-body" novalidate>
+                <p class="t-body-strong"><bdi>{{ r.name }}</bdi></p>
                 {% call dates::date(end.name("effective_on"), tr.t("groups-end-from"), date_cfg, end.v("effective_on"), false, "", tr.t("groups-end-from-help"), end.e("effective_on"), true) %}{% endcall %}
                 {% call inputs::field(end.name("reason"), tr.t("field-reason-required"), "text", end.v("reason"), tr.t("sched-reason-hint"), end.e("reason"), true) %}{% endcall %}
-                {% call actions::button(tr.t("groups-membership-end"), "danger", "submit") %}{% endcall %}
+                <div class="sheet-actions">{% call actions::button(tr.t("groups-membership-end"), "danger", "submit") %}{% endcall %}                <a class="btn" data-variant="secondary" href="{{ roster.group_href }}" data-sheet-close>{{ tr.t("action-cancel") }}</a></div>
               </form>
-            </details>
+            {% endcall %}
           </div>
           {% endif %}
           {% endif %}

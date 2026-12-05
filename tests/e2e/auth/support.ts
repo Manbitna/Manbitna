@@ -117,6 +117,7 @@ export async function inviteAndAccept(
   const name = `موظفة ${stamp}`;
   const email = `staff.${stamp}@example.test`;
   await office.goto('/s/sidr/director/admin/people');
+  await office.locator('.band-actions a[href="#add-person"]').click();
   await office.fill('#name_ar', name);
   await office.fill('#email', email);
   await office.getByRole('button', { name: 'إضافة شخص' }).click();
@@ -154,6 +155,9 @@ export function peopleFor(name: string): string {
  * JavaScript): search for the name, then choose the match in the list it returns.
  */
 export async function pickPerson(page: Page, name: string, show = 'staff'): Promise<void> {
+  if (!await page.locator('#invite-person').isVisible()) {
+    await page.locator('.band-actions a[href="#invite-person"]').click();
+  }
   await page.locator('#pshow').selectOption(show);
   await page.locator('#pq').fill(name);
   await Promise.all([page.waitForURL(/[?&]pq=/), page.locator('form.picker').getByRole('button', { name: 'بحث' }).click()]);
@@ -161,6 +165,9 @@ export async function pickPerson(page: Page, name: string, show = 'staff'): Prom
 }
 
 /** The person's row on the people page, as the director sees it. */
-export function personRow(page: Page, name: string) {
-  return page.locator('li.person', { hasText: name });
+export async function personRow(page: Page, name: string) {
+  await page.locator('tr[data-person]', { hasText: name }).getByRole('link', { name: 'تعديل', exact: true }).click();
+  const editor = page.locator('.people-edit-form');
+  await editor.locator('details > summary').click();
+  return editor;
 }

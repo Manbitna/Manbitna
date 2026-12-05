@@ -176,3 +176,394 @@ mod tests {
         }
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// The office home in the Waha layout (012 T026, T027; FR-021, FR-025 to FR-027)
+// ---------------------------------------------------------------------------------------------
+
+use chrono::{DateTime, Datelike, NaiveDate, Timelike, Utc};
+use db::homes::OfficeHome;
+use i18n::{Args, Translator};
+
+use crate::render::SchoolFormat;
+use crate::ui::Stat;
+
+/// One part of a proportional bar, drawn as an SVG rectangle (CSP-safe: no inline style).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Segment {
+    pub kind: &'static str,
+    pub x: i64,
+    pub w: i64,
+}
+
+/// The parts of `parts` laid end to end, empty parts left out.
+pub fn segments(parts: &[(&'static str, i64)]) -> Vec<Segment> {
+    let mut x = 0;
+    parts
+        .iter()
+        .filter(|(_, w)| *w > 0)
+        .map(|&(kind, w)| {
+            let s = Segment { kind, x, w };
+            x += w;
+            s
+        })
+        .collect()
+}
+
+/// A decision of the director (FR-021): a count on a tile, what it is, one detail line, one action.
+#[derive(Clone, Debug, Default)]
+pub struct Decision {
+    pub id: &'static str,
+    pub count: String,
+    /// `late` (needs attention), `school` (waits for a decision) or `ok` (good news).
+    pub tone: &'static str,
+    pub title: String,
+    pub detail: String,
+    pub flag: String,
+    pub action_label: String,
+    pub action_href: String,
+    /// Primary (filled) for the decision only the viewer can take; otherwise outlined.
+    pub primary: bool,
+}
+
+/// Today's attendance block.
+#[derive(Clone, Debug, Default)]
+pub struct MarksBlock {
+    pub present: String,
+    pub of_expected: String,
+    pub total: i64,
+    pub bar: Vec<Segment>,
+    pub chips: Vec<Stat>,
+    pub foot: String,
+    pub details_href: String,
+    pub absent_label: String,
+    pub absent_href: String,
+    pub empty: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct TimelineRow {
+    pub time: String,
+    pub title: String,
+    pub detail: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Timeline {
+    pub done: String,
+    pub done_detail: String,
+    pub now: String,
+    pub rows: Vec<TimelineRow>,
+    pub empty: String,
+    pub more: String,
+    pub href: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Tile {
+    pub label: String,
+    pub teacher: String,
+    pub ratio: String,
+    pub enrolled: i64,
+    pub capacity: i64,
+    pub full: bool,
+    pub href: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Tiles {
+    pub count: String,
+    pub tiles: Vec<Tile>,
+    pub foot: String,
+    pub more: String,
+    pub href: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct NoticeCard {
+    pub quote: String,
+    pub meta: String,
+    pub read: String,
+    pub opened: i64,
+    pub families: i64,
+    pub href: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct PersonLine {
+    pub name: String,
+    pub detail: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ContractsCard {
+    pub rows: Vec<PersonLine>,
+    pub more: String,
+    pub href: String,
+}
+
+/// A labelled action of the header band.
+#[derive(Clone, Debug, Default)]
+pub struct BandAction {
+    pub label: String,
+    pub icon: &'static str,
+    pub href: String,
+    /// `sand` (the accent, the main action) or `ghost` (outlined on the school colour).
+    pub variant: &'static str,
+}
+
+/// What the office home page shows, in FR-021 order.
+#[derive(Clone, Debug, Default)]
+pub struct OfficeHomeView {
+    pub date: String,
+    pub greeting: String,
+    pub sub: String,
+    pub now: String,
+    pub actions: Vec<BandAction>,
+    pub decisions_title: String,
+    pub decisions: Vec<Decision>,
+    /// The calm "nothing needs you now" state when every decision is zero (edge case).
+    pub calm: String,
+    pub marks_title: String,
+    pub marks: Option<MarksBlock>,
+    pub timeline_title: String,
+    pub timeline: Option<Timeline>,
+    pub groups_title: String,
+    pub groups: Option<Tiles>,
+    pub notice_title: String,
+    pub notice: Option<NoticeCard>,
+    pub contracts_title: String,
+    pub contracts: Option<ContractsCard>,
+}
+
+/// What the viewer may see on the office home (FR-027): the caller decides from the policy.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct OfficeAccess {
+    pub registers: bool,
+    pub enrolment: bool,
+    pub cover: bool,
+    pub groups: bool,
+    pub staff: bool,
+    pub inbox: bool,
+}
+
+/// The short word of a mark (حاضر، غائب، متأخر، بعذر).
+pub fn mark_word(tr: Translator, kind: &str) -> String {
+    if kind == "excused" { tr.t("mark-excused-short") } else { tr.t(&format!("mark-{kind}")) }
+}
+
+fn hhmm(fmt: &SchoolFormat, t: &str) -> String {
+    fmt.digits(t)
+}
+
+/// Builds the office home from its one-statement read. `root` is `/s/{slug}/{role}`.
+#[allow(clippy::too_many_arguments)]
+pub fn office_view(
+    home: &OfficeHome,
+    access: OfficeAccess,
+    person: &str,
+    root: &str,
+    today: NaiveDate,
+    now: DateTime<Utc>,
+    fmt: &SchoolFormat,
+    tr: Translator,
+) -> OfficeHomeView {
+    let n = |v: i64| fmt.digits(&v.to_string());
+    let local = fmt.local(now);
+    let greeting_key = if local.hour() < 12 { "home-greeting-morning" } else { "home-greeting-evening" };
+    let weekday = tr.t(&format!("weekday-{}", today.weekday().number_from_monday()));
+    let mut actions = Vec::new();
+    if access.enrolment {
+        actions.push(BandAction { label: tr.t("home-action-enrol"), icon: "user-plus", href: format!("{root}/students/new"), variant: "ghost" });
+    }
+    if access.inbox {
+        actions.push(BandAction { label: tr.t("home-action-new-notice"), icon: "bell", href: format!("{root}/inbox/drafts"), variant: "sand" });
+    }
+
+    let mut decisions = Vec::new();
+    if access.registers {
+        let detail = home.oldest_outstanding.as_ref().map(|o| {
+            tr.t_args(
+                "home-decision-registers-oldest",
+                &Args::new().str("group", o.group.clone()).str("date", fmt.date(o.date)).str("time", format!("\u{2066}{}\u{2069}", fmt.digits(&format!("{}–{}", o.start, o.end)))),
+            )
+        });
+        decisions.push(Decision {
+            id: "registers",
+            count: n(home.outstanding),
+            tone: if home.outstanding > 0 { "late" } else { "ok" },
+            title: tr.t("home-decision-registers"),
+            detail: detail.unwrap_or_else(|| tr.t("home-decision-registers-none")),
+            action_label: tr.t("home-decision-registers-action"),
+            action_href: format!("{root}/registers/outstanding?from={}&to={}", today - chrono::Duration::days(6), today + chrono::Duration::days(1)),
+            ..Decision::default()
+        });
+    }
+    if access.enrolment {
+        decisions.push(Decision {
+            id: "enrolment",
+            count: n(home.applicants),
+            tone: if home.applicants > 0 { "school" } else { "ok" },
+            title: tr.t("home-decision-enrolment"),
+            detail: if home.applicant_names.is_empty() { tr.t("home-decision-enrolment-none") } else { home.applicant_names.join(" · ") },
+            flag: if home.applicants_unverified > 0 {
+                tr.t_args("home-decision-enrolment-unverified", &Args::new().num("count", home.applicants_unverified))
+            } else {
+                String::new()
+            },
+            action_label: tr.t("home-decision-enrolment-action"),
+            action_href: format!("{root}/students"),
+            primary: home.applicants > 0,
+        });
+    }
+    if access.cover {
+        decisions.push(Decision {
+            id: "uncovered",
+            count: n(home.uncovered),
+            tone: if home.uncovered > 0 { "late" } else { "ok" },
+            title: tr.t("home-decision-uncovered"),
+            detail: tr.t(if home.uncovered > 0 { "home-decision-uncovered-some" } else { "home-decision-uncovered-none" }),
+            action_label: tr.t("home-decision-uncovered-action"),
+            action_href: format!("{root}/cover"),
+            ..Decision::default()
+        });
+    }
+    if let Some(r) = home.reach.as_ref().filter(|r| !r.archived && r.families > r.opened) {
+        decisions.push(Decision {
+            id: "notice",
+            count: n(r.families - r.opened),
+            tone: "school",
+            title: tr.t("home-decision-notice"),
+            detail: tr.t_args("home-notice-read", &Args::new().num("opened", r.opened).num("families", r.families)),
+            action_label: tr.t("home-decision-notice-action"),
+            action_href: format!("{root}/inbox/notices/{}/recipients", r.notice_id),
+            ..Decision::default()
+        });
+    }
+    if access.staff && home.contracts_total > 0 {
+        decisions.push(Decision {
+            id: "contracts",
+            count: n(home.contracts_total),
+            tone: "school",
+            title: tr.t("home-decision-contracts"),
+            detail: home.contracts.iter().map(|c| c.name.clone()).collect::<Vec<_>>().join(" · "),
+            action_label: tr.t("home-decision-contracts-action"),
+            action_href: format!("{root}/office/staff"),
+            ..Decision::default()
+        });
+    }
+    let calm = if !decisions.is_empty() && decisions.iter().all(|d| d.tone == "ok") { tr.t("home-decisions-calm") } else { String::new() };
+
+    let m = &home.marks;
+    let marks = access.registers.then(|| MarksBlock {
+        present: n(m.present),
+        of_expected: tr.t_args("home-marks-of", &Args::new().num("expected", m.expected.max(m.marked()))),
+        total: m.expected.max(m.marked()).max(1),
+        bar: segments(&[("present", m.present), ("late", m.late), ("absent", m.absent), ("excused", m.excused)]),
+        chips: [("present", m.present), ("late", m.late), ("absent", m.absent), ("excused", m.excused)]
+            .into_iter()
+            .map(|(k, v)| Stat { kind: k.into(), label: mark_word(tr, k), value: n(v) })
+            .collect(),
+        foot: tr.t_args("home-marks-unexcused", &Args::new().num("count", m.absent)),
+        details_href: format!("{root}/office/today"),
+        absent_label: tr.t("home-marks-absent-list"),
+        absent_href: format!("{root}/attendance/absent"),
+        empty: if m.marked() == 0 { tr.t("home-marks-empty") } else { String::new() },
+    });
+
+    let timeline = access.groups.then(|| Timeline {
+        done: if home.done > 0 { tr.t_args("home-timeline-done", &Args::new().num("count", home.done)) } else { String::new() },
+        done_detail: home.done_groups.join("، "),
+        now: tr.t_args("home-now", &Args::new().str("time", fmt.time(now))),
+        rows: home
+            .upcoming
+            .iter()
+            .map(|s| TimelineRow {
+                time: format!("{}–{}", hhmm(fmt, &s.start), hhmm(fmt, &s.end)),
+                title: s.group.clone(),
+                detail: [s.room.clone(), s.teacher.clone()].into_iter().flatten().collect::<Vec<_>>().join(" · "),
+            })
+            .collect(),
+        empty: if home.upcoming.is_empty() { tr.t("home-timeline-empty") } else { String::new() },
+        more: if home.upcoming_total > home.upcoming.len() as i64 {
+            tr.t_args("home-view-all", &Args::new().num("count", home.upcoming_total))
+        } else {
+            tr.t("today-title")
+        },
+        href: format!("{root}/office/today"),
+    });
+
+    let groups = (access.groups && home.groups_total > 0).then(|| Tiles {
+        count: tr.t_args("home-groups-count", &Args::new().num("count", home.groups_total)),
+        tiles: home
+            .groups
+            .iter()
+            .map(|g| {
+                let cap = g.capacity.unwrap_or(0);
+                Tile {
+                    label: g.label.clone(),
+                    teacher: g.teacher.clone().unwrap_or_default(),
+                    ratio: if cap > 0 { fmt.digits(&format!("{}/{}", g.enrolled, cap)) } else { n(g.enrolled) },
+                    enrolled: g.enrolled.min(cap.max(g.enrolled)),
+                    capacity: cap.max(g.enrolled).max(1),
+                    full: cap > 0 && g.enrolled >= cap,
+                    href: format!("{root}/office/groups/{}", g.id),
+                }
+            })
+            .collect(),
+        foot: tr.t_args(
+            "home-groups-seats",
+            &Args::new().str("seats", fmt.digits(&format!("{}/{}", home.seats_taken, home.seats_total))).num("full", home.groups_full),
+        ),
+        more: tr.t_args("home-view-all", &Args::new().num("count", home.groups_total)),
+        href: format!("{root}/office/groups"),
+    });
+
+    let notice = home.reach.as_ref().filter(|r| !r.archived).and_then(|r| {
+        Some(NoticeCard {
+            quote: r.body.clone()?.chars().take(160).collect(),
+            meta: fmt.datetime(r.published_at),
+            read: tr.t_args("home-notice-read", &Args::new().num("opened", r.opened).num("families", r.families)),
+            opened: r.opened,
+            families: r.families.max(1),
+            href: format!("{root}/inbox/notices/{}", r.notice_id),
+        })
+    });
+
+    let contracts = (access.staff && home.contracts_total > 0).then(|| ContractsCard {
+        rows: home
+            .contracts
+            .iter()
+            .map(|c| PersonLine {
+                name: c.name.clone(),
+                detail: tr.t_args(
+                    "home-contract-ends",
+                    &Args::new().str("kind", tr.t(&format!("staff-kind-{}", c.kind))).str("date", fmt.date(c.ends_on)),
+                ),
+            })
+            .collect(),
+        more: tr.t_args("home-view-all", &Args::new().num("count", home.contracts_total)),
+        href: format!("{root}/office/staff"),
+    });
+
+    OfficeHomeView {
+        date: format!("{weekday} {}", fmt.date(today)),
+        greeting: tr.t_args(greeting_key, &Args::new().str("name", person.to_string())),
+        sub: if home.uncovered == 0 && access.cover { tr.t("home-decision-uncovered-none") } else { String::new() },
+        now: tr.t_args("home-now", &Args::new().str("time", fmt.time(now))),
+        actions,
+        decisions_title: tr.t("home-decisions-title"),
+        decisions,
+        calm,
+        marks_title: tr.t("home-marks-title"),
+        marks,
+        timeline_title: tr.t("home-timeline-title"),
+        timeline,
+        groups_title: tr.t("groups-title"),
+        groups,
+        notice_title: tr.t("home-notice-title"),
+        notice,
+        contracts_title: tr.t("home-contracts-title"),
+        contracts,
+    }
+}

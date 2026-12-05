@@ -26,5 +26,5 @@ test('004 JS islands and service worker stay within their gzipped budgets', () =
     })
     .reduce((a, b) => a + b, 0);
   expect(baseScripts + registerIsland, 'register page total JS <= 30 KB gzip').toBeLessThanOrEqual(30 * KB);
-  expect(baseScripts + contactIsland, 'absent list page total JS <= 30 KB gzip').toBeLessThanOrEqual(30 * KB);
+  expect(baseScripts + contactIsland, 'call sheet page total JS <= 30 KB gzip').toBeLessThanOrEqual(30 * KB);
 });

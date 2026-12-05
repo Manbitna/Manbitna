@@ -46,8 +46,8 @@ test('the director: the navigation is there, marks the page, and a click reaches
   await expect(shown.locator('[aria-current="page"]')).toHaveAttribute('href', '/s/sidr/director/');
 
   if (!phone(info)) {
-    // The side navigation sits at the start edge: the right in right-to-left, beside the page.
-    const side = (await shown.boundingBox())!;
+    // The rail with the side navigation sits at the start edge: the right in right-to-left, beside the page.
+    const side = (await page.locator('.app-rail').boundingBox())!;
     const main = (await page.locator('.app-main').boundingBox())!;
     expect(side.x + side.width, 'at the right edge').toBeGreaterThan(page.viewportSize()!.width - 2);
     expect(main.x + main.width, 'the page ends where the navigation starts').toBeLessThanOrEqual(side.x + 1);
@@ -127,9 +127,9 @@ test('the teacher: only their own pages, current page marked, a click reaches th
   await expect(shown).toBeVisible();
   await expect(hidden).toBeHidden();
 
-  // Home, inbox, my week, my details, my groups: nothing of the office.
+  // Home, inbox, my week, my groups, my details (012 FR-015 order): nothing of the office.
   const hrefs = await shown.locator('a[href^="/s/"]').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
-  expect(hrefs).toEqual(['/s/sidr/teacher/', '/s/sidr/teacher/inbox', '/s/sidr/teacher/schedule', '/s/sidr/teacher/me', '/s/sidr/teacher/groups']);
+  expect(hrefs).toEqual(['/s/sidr/teacher/', '/s/sidr/teacher/inbox', '/s/sidr/teacher/schedule', '/s/sidr/teacher/groups', '/s/sidr/teacher/me']);
   await expect(shown.locator('[aria-current="page"]')).toHaveAttribute('href', '/s/sidr/teacher/');
 
   await shown.getByRole('link', { name: 'مجموعاتي' }).click();

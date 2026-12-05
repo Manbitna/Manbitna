@@ -1,75 +1,115 @@
 {% extends "layouts/app.html" %}
 {# Office read-only register view with per-pupil correction and history (feature 004 US4 T116). #}
-{% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
+{% import "components/content.html" as content %}
+{% import "components/register_correction.html" as correct %}
+{% block page_head %}{% if is_submitted %}<script nonce="{{ layout.nonce }}" src="/js/register.js" defer></script>{% endif %}{% endblock %}
 {% block page %}
-{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), subtitle, true) }}
+<header class="page-header lattice">
+  <a class="hdr-btn" href="{{ back_href }}" aria-label="{{ tr.t("action-back") }}"><svg class="icon icon-lg" aria-hidden="true" data-mirror="true"><use href="#i-arrow-left"/></svg></a>
+  <div class="page-titles">
+    <h1 class="page-title t-title">{{ title }}</h1>
+    <p class="page-sub t-small"><bdi data-testid="register-session-date">{{ date_label }}</bdi> · <bdi dir="ltr" data-testid="register-session-time">{{ time_label }}</bdi></p>
+    <div class="record-facts">
+  <span>{{ scope_label }}</span>
+  <span data-testid="register-teacher"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-user"/></svg>{{ tr.t("records-teacher") }}: <bdi>{{ teacher_name }}</bdi></span>
+  <span><svg class="icon icon-sm" aria-hidden="true"><use href="#i-book-open"/></svg>{{ tr.t("records-room") }}: <bdi>{{ room_name }}</bdi></span>
+  <span><svg class="icon icon-sm" aria-hidden="true"><use href="#i-users"/></svg>{{ tr.t("records-pupils") }}: <bdi>{{ pupil_count }}</bdi></span>
+    </div>
+  </div>
+</header>
 {% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
 
-<div class="att-meta">
-  <span class="att-chip">{{ scope_label }}</span>
-  <span class="att-chip">{{ status_label }}</span>
-  <span>{{ teacher_name }}</span>
+<div class="banner record-status" data-kind="{{ banner_kind }}" data-register-state="{{ status }}" data-testid="register-state" role="status">
+  <svg class="icon banner-icon" aria-hidden="true"><use href="#i-{% if is_submitted %}check{% else %}clock{% endif %}"/></svg>
+  <div class="banner-text">
+    <strong>{{ status_label }}</strong>
+    {% if is_submitted %}
+    <p><span data-testid="register-submitter">{{ tr.t("records-sent-by") }}: <bdi>{{ submitted_by }}</bdi></span> · <bdi>{{ submitted_at }}</bdi></p>
+    {% else %}
+    <p>{{ tr.t("records-teacher") }}: <bdi>{{ teacher_name }}</bdi>. {{ tr.t("records-not-sent-note") }}</p>
+    {% endif %}
+  </div>
 </div>
 
-<ul class="att-list" data-testid="office-register-roster">
-  {% for p in roster %}
-  <li class="att-row" data-testid="office-pupil-row">
-    <div class="att-row-main">
-      <a class="link" href="{{ p.pupil_href }}"><strong>{{ p.name }}</strong></a>
-      {% if p.corrected %}<span class="att-chip">{{ tr.t("register-corrected-flag") }}</span>{% endif %}
-    </div>
-    <div class="att-row-actions">
-      <span class="att-chip">{{ p.mark_label }}</span>
-      {% if is_submitted %}
-      <details>
-        <summary class="btn" data-variant="secondary">{{ tr.t("register-correct-action") }}</summary>
-        <form method="post" action="{{ corr_url }}" class="stack form-body">
-          <input type="hidden" name="student_id" value="{{ p.student_id }}">
-          <input type="hidden" name="from_mark" value="{{ p.mark }}">
-          <div class="field">
-          <label class="field-label" for="office-mark-{{ p.student_id }}">{{ tr.t("ui-col-status") }}</label>
-          <div class="field-wrap select-wrap">
-          <select class="field-input" id="office-mark-{{ p.student_id }}" name="to_mark" required>
-            <option value="present">{{ lbl_present }}</option>
-            <option value="absent">{{ lbl_absent }}</option>
-            <option value="late">{{ lbl_late }}</option>
-            <option value="excused">{{ lbl_excused }}</option>
-          </select>
-          <span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span>
-          </div></div>
-          <div class="field">
-            <label class="field-label" for="office-reason-{{ p.student_id }}">{{ tr.t("register-correct-reason") }}</label>
-            <div class="field-wrap"><input class="field-input" id="office-reason-{{ p.student_id }}" name="reason" type="text" minlength="3" maxlength="280" placeholder="{{ tr.t("register-correct-reason") }}" required></div>
-          </div>
-          <button class="btn" data-variant="primary" type="submit">{{ tr.t("register-correct-save") }}</button>
-        </form>
-      </details>
-      {% endif %}
-    </div>
-  </li>
+<div class="card record-summary" data-testid="register-counts" data-provisional="{% if is_submitted %}false{% else %}true{% endif %}">
+  <p class="record-summary-title">{% if is_submitted %}{{ tr.t("records-counts") }}{% else %}{{ tr.t("records-counts-provisional") }}{% endif %}</p>
+  {% for c in counts %}
+  <span data-count="{{ c.kind }}" data-value="{{ c.value }}">{{ content::status(c.kind, c.label, "", c.formatted) }}</span>
   {% endfor %}
-</ul>
+</div>
+
+<div class="stack" data-mb-register data-status="{{ status }}" data-session-id="{{ session_id }}"
+     data-row-prefix="pupil" data-queue-scope="{{ queue_scope }}" data-auth-session="{{ auth_session }}"
+     data-corr-url="{{ corr_url }}" {{ correct::queue_messages(tr) }}>
+<p class="banner" data-kind="warning" data-register-legacy data-testid="register-legacy-help" role="status" hidden>{{ tr.t("register-legacy-help") }}</p>
+<section class="stack" aria-labelledby="roster-h">
+<div class="section-head">
+  <h2 class="t-heading" id="roster-h">{{ tr.t("records-roster-title") }}</h2>
+  <p class="t-small record-note">{{ tr.t("records-recorded-not-arrival") }}</p>
+</div>
+<div class="table-responsive-wrap" data-testid="office-register-roster">
+<table class="table table-responsive" data-record-layout="state" role="table">
+  <caption class="visually-hidden">{{ tr.t("records-pupils") }}</caption>
+  <colgroup><col class="record-identity"><col class="record-state"><col class="record-time"><col class="record-detail"><col class="record-action-col"></colgroup>
+  <thead role="rowgroup"><tr role="row">
+    <th scope="col">{{ tr.t("records-pupil") }}</th>
+    <th scope="col">{{ tr.t("ui-col-status") }}</th>
+    <th scope="col">{{ tr.t("records-recorded-at") }}</th>
+    <th scope="col">{{ tr.t("records-correction-note") }}</th>
+    <th scope="col">{{ tr.t("ui-col-actions") }}</th>
+  </tr></thead>
+  <tbody role="rowgroup">
+    {% for p in roster %}
+    <tr role="row" id="pupil-{{ p.student_id }}" data-testid="office-pupil-row" data-student-id="{{ p.student_id }}" data-student-row data-effective-mark="{{ p.mark }}">
+      <td role="cell"><a class="cell-link link" href="{{ p.pupil_href }}"><bdi>{{ p.name }}</bdi></a>{% if p.corrected %}<span class="cell-sub">{{ tr.t("register-corrected-flag") }}</span>{% endif %}</td>
+      <td role="cell">{{ content::status(p.mark, p.mark_label) }}</td>
+      <td role="cell" data-label="{{ tr.t("records-recorded-at") }}"><bdi>{{ p.recorded_at }}</bdi>{% if p.mark == "late" %}<span class="cell-sub">{{ tr.t("records-late-duration-unrecorded") }}</span>{% endif %}</td>
+      <td role="cell" class="record-note{% if p.correction_reason.is_empty() %} record-empty-note{% endif %}" data-label="{{ tr.t("records-correction-note") }}">{% if p.correction_reason.is_empty() %}{{ tr.t("records-no-note") }}{% else %}{{ p.correction_reason }}{% endif %}</td>
+      <td role="cell" class="record-action">{% if is_submitted %}<a class="btn" data-variant="secondary" href="#correct-{{ p.student_id }}" data-sheet-open="correct-{{ p.student_id }}">{{ tr.t("register-correct-action") }}</a>{% endif %}
+        {% if p.student_id == corrected_id && p.corrected %}<span class="cell-sub" role="status">{{ tr.t("register-correct-success") }}</span>{% endif %}
+        {% if !is_submitted && correction.student_id == p.student_id %}<p role="status">{{ correction.message }}</p>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    {% if roster.is_empty() %}<tr role="row"><td role="cell" colspan="5" data-testid="register-roster-empty">{{ tr.t("records-no-pupils") }}</td></tr>{% endif %}
+  </tbody>
+</table>
+</div>
+</section>
+
+{% if is_submitted %}
+{% for p in roster %}
+{% let sheet_id = format!("correct-{}", p.student_id) %}
+{% let row_id = format!("pupil-{}", p.student_id) %}
+{{ correct::sheet(sheet_id, row_id, p, words, corr_url, correction, tr) }}
+{% endfor %}
+{% endif %}
+</div>
 
 <section class="stack" aria-labelledby="hist-h" data-testid="register-history">
   <h2 class="t-heading" id="hist-h">{{ tr.t("register-history-title") }}</h2>
   {% if history.is_empty() %}
   <p class="t-small">{{ tr.t("register-history-empty") }}</p>
   {% else %}
-  <ul class="att-list">
+  <div class="table-responsive-wrap">
+  <table class="table table-responsive" data-record-layout="state" role="table">
+    <caption class="visually-hidden">{{ tr.t("register-history-title") }}</caption>
+    <thead role="rowgroup"><tr role="row">
+      <th scope="col">{{ tr.t("records-pupil") }}</th><th scope="col">{{ tr.t("records-before-after") }}</th>
+      <th scope="col">{{ tr.t("records-corrected-by") }}</th><th scope="col">{{ tr.t("records-corrected-at") }}</th>
+      <th scope="col">{{ tr.t("register-correct-reason") }}</th>
+    </tr></thead><tbody role="rowgroup">
     {% for c in history %}
-    <li class="att-row" data-testid="correction-history-row">
-      <div class="att-row-main">
-        <strong>{{ c.student_name }}: {{ c.from_label }} → {{ c.to_label }}</strong>
-        <div class="att-meta">
-          <span>{{ c.corrected_by }}</span>
-          <span dir="ltr"><bdi>{{ c.corrected_at }}</bdi></span>
-        </div>
-        <p class="t-small">{{ c.reason }}</p>
-      </div>
-    </li>
+    <tr role="row" data-testid="correction-history-row">
+      <td role="cell"><bdi>{{ c.student_name }}</bdi></td>
+      <td role="cell"><div class="record-change">{{ content::status(c.from_mark, c.from_label) }}<svg class="icon icon-sm" role="img" data-mirror="true" aria-label="{{ tr.t("records-changed-to") }}"><use href="#i-arrow-right"/></svg>{{ content::status(c.to_mark, c.to_label) }}</div></td>
+      <td role="cell" data-label="{{ tr.t("records-corrected-by") }}"><bdi>{{ c.corrected_by }}</bdi></td>
+      <td role="cell" data-label="{{ tr.t("records-corrected-at") }}"><bdi>{{ c.corrected_at }}</bdi></td>
+      <td role="cell" class="record-note" data-label="{{ tr.t("register-correct-reason") }}">{{ c.reason }}</td>
+    </tr>
     {% endfor %}
-  </ul>
+    </tbody></table></div>
   {% endif %}
 </section>
 {% endblock %}

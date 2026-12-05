@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -20,6 +21,7 @@ import com.manbitna.api.students.ApiResult
 import com.manbitna.api.students.GuardianSummary
 import com.manbitna.api.students.StudentsApi
 import com.manbitna.app.R
+import com.manbitna.app.home.studentRequest
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbButton
@@ -33,6 +35,7 @@ import com.manbitna.app.ui.components.MbStatusKind
 import com.manbitna.app.ui.components.MbTopBar
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
+import kotlinx.coroutines.launch
 
 /** Guardian search & directory screen (002 T066; FR-009, FR-012). */
 @Composable
@@ -46,16 +49,19 @@ fun GuardianListScreen(
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
+    val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
     var items by remember { mutableStateOf<List<GuardianSummary>>(emptyList()) }
     var nextCursor by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    fun load(q: String = query, cursor: String? = null) {
+    suspend fun load(q: String = query, cursor: String? = null) {
         loading = true
         error = null
-        when (val r = api.listGuardians(membershipId, q = q.trim().ifEmpty { null }, cursor = cursor, limit = 25)) {
+        val r = studentRequest { api.listGuardians(membershipId, q = q.trim().ifEmpty { null }, cursor = cursor, limit = 25) }
+        if (q != query) return
+        when (r) {
             is ApiResult.Ok -> {
                 items = if (cursor == null) r.value.items else items + r.value.items
                 nextCursor = r.value.nextCursor
@@ -68,7 +74,7 @@ fun GuardianListScreen(
         }
     }
 
-    LaunchedEffect(Unit) { load() }
+    LaunchedEffect(query) { load(query) }
 
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
         MbTopBar(
@@ -78,10 +84,7 @@ fun GuardianListScreen(
         )
         MbSearchField(
             query = query,
-            onQueryChange = {
-                query = it
-                load(q = it, cursor = null)
-            },
+            onQueryChange = { query = it },
             label = stringResource(
                 if (hasContactVisibility) R.string.guardians_directory_search_label_contact
                 else R.string.guardians_directory_search_label,
@@ -123,7 +126,7 @@ fun GuardianListScreen(
                             text = stringResource(R.string.students_more),
                             variant = MbButtonVariant.Secondary,
                             size = MbButtonSize.Wide,
-                            onClick = { load(query, nextCursor) },
+                            onClick = { if (!loading) scope.launch { load(query, nextCursor) } },
                             modifier = Modifier.padding(space.s4),
                         )
                     }

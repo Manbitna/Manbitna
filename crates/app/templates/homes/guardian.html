@@ -1,33 +1,47 @@
 {% extends "layouts/app.html" %}
-{# Guardian home (feature 001 T060, FR-015, US3): the child chooser. Only the children the guardian
-   is linked to today are listed (the access policy decided, never a shared surname or phone); with
-   none, the Arabic empty state tells them to contact the office. Components #21 page header, #23
-   section header, #22 list row, #37 empty state. #}
-{% import "components/navigation.html" as nav %}
+{# Guardian, student and adult-learner home (012 US3, FR-017, FR-023, FR-024): the band with the
+   greeting and, for a guardian of several children, the child switcher; then, for the selected child
+   (or the student's own record), today's mark with the arrival session, the week strip, the quick
+   actions, the latest notice and the next school day's sessions. Fees stay hidden until 006 exists.
+   Variables: `greeting`, `sub`, `switch_label`, `children` (ChildTab), `family`
+   (Option<FamilyView>), `actions` (ui::Stat: icon, label, href), `notice` (Option<NoticeLink>),
+   `notices_href`, `empty`, `tr`. #}
+{% import "components/family.html" as fam %}
 {% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
 {% block page %}
-{{ nav::page_header(title, actions, "", "", "", true) }}
-<section class="home-section" data-section="children" aria-label="{{ children_title }}">
-  {{ content::section_header(children_title, "", "", "") }}
-  {% if children.is_empty() %}
-  {{ fb::empty(empty, "", "", "", "users") }}
-  {% else %}
-  <ul class="rows">
-    {% for c in children %}{{ content::row(c.name, c.secondary, c.href, "", c.name, "", "neutral", c.status, true) }}{% endfor %}
-  </ul>
+<header class="page-header lattice fam-band">
+  <div class="page-titles">
+    <h1 class="page-title t-display">{{ greeting }}</h1>
+    {% if !sub.is_empty() %}<p class="page-sub">{{ sub }}</p>{% endif %}
+  </div>
+  {% if children.len() > 1 %}{{ fam::child_switcher(&children, switch_label) }}{% endif %}
+</header>
+{% if let Some(f) = family %}
+<section class="card home-card fam-today" data-block="today" aria-label="{{ f.today_title }}">
+  <div class="fam-who"><span><b>{{ f.name }}</b><small><bdi>{{ f.meta }}</bdi></small></span>{% if !f.note.is_empty() %}{% call content::status("neutral", f.note) %}{% endcall %}{% endif %}<a class="home-more" href="{{ f.profile_href }}">{{ tr.t("family-profile-title") }}</a></div>
+  {% if f.show_attendance %}
+  <p class="fam-over">{{ f.today_title }}</p>
+  <div class="fam-status" data-testid="today-status">{% if !f.today_word.is_empty() %}{% call content::status(f.today_kind, f.today_word) %}{% endcall %}{% endif %}<p>{{ f.today_text }}</p></div>
+  <div class="fam-week-head"><p class="fam-over">{{ f.week_title }}</p><span>{{ f.week_summary }}</span></div>
+  {{ fam::week_strip(&f.week, f.week_title) }}
   {% endif %}
 </section>
-{% if let Some(s) = notices %}
-<section class="home-section" data-section="{{ s.id }}" aria-label="{{ s.title }}">
-  {{ content::section_header(s.title, "", s.link_label, s.link_href) }}
-  {% if s.notice_links.is_empty() %}
-  <p class="t-small">{{ s.empty }}</p>
-  {% else %}
-  <ul class="rows">
-    {% for nl in s.notice_links %}{{ content::row(nl.primary, nl.secondary, nl.href, "bell", "", "", "", "", true) }}{% endfor %}
-  </ul>
+<div class="fam-acts">{% for a in actions %}<a class="btn" data-variant="secondary" href="{{ a.value }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ a.kind }}"/></svg><span class="btn-label">{{ a.label }}</span></a>{% endfor %}</div>
+{% if let Some(n) = notice %}
+<section class="card home-card" data-block="notice" aria-labelledby="fam-notice">
+  <header class="home-card-head"><h2 class="home-card-title" id="fam-notice">{{ tr.t("home-notice-title") }}</h2><a class="home-more" href="{{ notices_href }}">{{ tr.t("inbox-title") }}</a></header>
+  <a class="home-quote fam-notice" href="{{ n.href }}">{{ n.primary }}</a>
+  <p class="home-muted">{{ n.secondary }}</p>
+</section>
+{% endif %}
+<section class="card home-card" data-block="next-day" aria-labelledby="fam-next">
+  <h2 class="home-card-title" id="fam-next">{{ f.next_title }}</h2>
+  {% if f.next.is_empty() %}<p class="home-muted">{{ f.next_empty }}</p>{% else %}
+  <ul class="fam-next">{% for s in f.next %}<li><span class="tl-time"><bdi>{{ s.time }}</bdi></span><span><b>{{ s.group }}</b>{% if !s.detail.is_empty() %}<small>{{ s.detail }}</small>{% endif %}</span></li>{% endfor %}</ul>
   {% endif %}
 </section>
+{% else %}
+{{ fb::empty(empty, "", "", "", "users") }}
 {% endif %}
 {% endblock %}

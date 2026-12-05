@@ -82,6 +82,9 @@ module "cloudflare" {
   dns_records      = var.email_dns_records
   worker_subdomain = null
 
+  # 014: production CI approval gates rollout; deploy validates slugs before attaching the route.
+  enable_school_hosts = true
+
   # Enable when feature 004's audience projectors and cutover are ready.
   events_consumer_enabled = false
 

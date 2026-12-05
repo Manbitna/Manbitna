@@ -121,6 +121,7 @@ async fn list(
         audience: query.get("show").and_then(|s| db::persons::Audience::parse(s)).unwrap_or_default(),
         limit: PAGE_SIZE + 1,
         offset,
+        filter: None,
     };
     let mut entries = db::persons::list_people(&req.tx, &q).await.map_err(|e| auth.internal(e))?;
     let more = entries.len() as i64 > PAGE_SIZE;

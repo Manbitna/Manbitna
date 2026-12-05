@@ -134,7 +134,7 @@ async fn show(
         shell,
         title,
         no_actions: Vec::new(),
-        tabs: super::cover::daily_tabs(&req.actor, tr, "outstanding"),
+        tabs: crate::web::office::daily_ops_tabs(&req.actor, tr, "outstanding"),
         back_href: home_path(&req.actor),
         notice,
         problem,

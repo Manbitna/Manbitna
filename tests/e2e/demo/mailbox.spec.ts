@@ -29,16 +29,20 @@ test('V10: an invitation is readable in the demo mailbox, in a sheet and as a pa
 
   // The empty mailbox says where messages appear; the bar leads to it.
   await openBar(page);
-  await page.getByTestId(info.project.name === 'demo-phone' ? 'demo-mailbox-menu' : 'demo-mailbox-bar').click();
+  await page.getByTestId('demo-mailbox-bar').click();
   await expect(page).toHaveURL(/\/demo\/mailbox$/);
   await expect(page.getByTestId('demo-mailbox-empty')).toContainText('لا توجد رسائل بعد');
   await expect(page.getByTestId('demo-bar')).toBeVisible();
 
   // The director adds a person and invites them as a teacher.
   await page.goto(`/s/${slug}/director/admin/people`);
-  await page.fill('#name_ar', name);
-  await page.fill('#email', email);
-  await page.getByRole('button', { name: 'إضافة شخص' }).click();
+  // 013 FR-016/FR-017: the header action opens the add-person sheet.
+  await page.locator('.band-actions a[href="#add-person"]').click();
+  const addPerson = page.locator('#add-person');
+  await expect(addPerson).toBeVisible();
+  await addPerson.locator('#name_ar').fill(name);
+  await addPerson.locator('#email').fill(email);
+  await addPerson.getByRole('button', { name: 'إضافة شخص' }).click();
   await expect(page.locator('.banner')).toContainText('تمت إضافة الشخص');
   await pickPerson(page, name);
   await page.locator('#role').selectOption('teacher');

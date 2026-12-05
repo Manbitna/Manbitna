@@ -6,6 +6,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -30,6 +32,40 @@ private sealed interface InboxRoute {
     data object Settings : InboxRoute
 }
 
+/** Ids are UUIDs, so `:` never occurs inside one; nothing but the route's identity is kept. */
+private fun InboxRoute.encode(): String = when (this) {
+    InboxRoute.List -> "list"
+    InboxRoute.Drafts -> "drafts"
+    is InboxRoute.Compose -> "compose:${id.orEmpty()}"
+    is InboxRoute.Notice -> "notice:$id"
+    is InboxRoute.History -> "history:$id"
+    is InboxRoute.Status -> "status:$id"
+    InboxRoute.Threads -> "threads"
+    is InboxRoute.Thread -> "thread:$id:$review:$canAssign"
+    InboxRoute.Preferences -> "preferences"
+    InboxRoute.Settings -> "settings"
+}
+
+private fun decodeInboxRoute(saved: String): InboxRoute {
+    val parts = saved.split(':')
+    val id = parts.getOrNull(1).orEmpty()
+    return when (parts.first()) {
+        "drafts" -> InboxRoute.Drafts
+        "compose" -> InboxRoute.Compose(id.ifEmpty { null })
+        "notice" -> InboxRoute.Notice(id)
+        "history" -> InboxRoute.History(id)
+        "status" -> InboxRoute.Status(id)
+        "threads" -> InboxRoute.Threads
+        "thread" -> InboxRoute.Thread(id, parts.getOrNull(2) == "true", parts.getOrNull(3) == "true")
+        "preferences" -> InboxRoute.Preferences
+        "settings" -> InboxRoute.Settings
+        else -> InboxRoute.List
+    }
+}
+
+/** Keeps the inbox's own position across rotation and recreation, without any content. */
+private val InboxRouteSaver = Saver<InboxRoute, String>(save = { it.encode() }, restore = ::decodeInboxRoute)
+
 enum class NoticeView(val query: String, val label: Int) {
     Received("received", R.string.inbox_received),
     Sent("sent", R.string.inbox_sent),
@@ -52,17 +88,20 @@ fun InboxScreen(
     val recovery = remember(token, context.membershipId) {
         DraftRecovery(androidContext, token, context.membershipId)
     }
-    var route by remember(initialNotice) {
+    var route by rememberSaveable(initialNotice, stateSaver = InboxRouteSaver) {
         mutableStateOf<InboxRoute>(initialNotice?.let { InboxRoute.Notice(it) } ?: InboxRoute.List)
     }
-    var view by remember { mutableStateOf(NoticeView.Received) }
-    var child by remember { mutableStateOf<String?>(null) }
-    var threadView by remember { mutableStateOf(ThreadView.Mine) }
+    var view by rememberSaveable { mutableStateOf(NoticeView.Received) }
+    var child by rememberSaveable { mutableStateOf<String?>(null) }
+    var threadView by rememberSaveable { mutableStateOf(ThreadView.Mine) }
     val office = context.role == "director" || context.role == "administrator"
     val canCompose = office || context.role == "teacher"
     val back: () -> Unit = {
         route = when (val current = route) {
             is InboxRoute.Compose -> InboxRoute.Drafts
+            // A notice opened from outside the inbox (Home, a link, a push) returns to where it came from,
+            // not to an inbox list the person never visited.
+            is InboxRoute.Notice -> if (current.id == initialNotice) { onExit(); current } else InboxRoute.List
             is InboxRoute.History -> InboxRoute.Notice(current.id)
             is InboxRoute.Status -> InboxRoute.Notice(current.id)
             is InboxRoute.Thread -> InboxRoute.Threads

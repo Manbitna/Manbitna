@@ -1,6 +1,8 @@
-// A school's palette and typeface drive every control; outside a school everything is ink
+// A school's palette and style drive every control; outside a school actions and marks are ink and
+// the accent is the style's sand (012 research R5)
 // (009 T031, quickstart D3, D4). Light theme is forced so the expected values are the light ones.
 import { test, expect, type Page } from '@playwright/test';
+import { dark, light, rgb } from './catalog';
 
 const probe = (page: Page) =>
   page.evaluate(() => {
@@ -24,50 +26,55 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
 });
 
-test('sidr + Readex Pro: its own colours and typeface', async ({ page }) => {
-  await page.goto('/design/school?palette=sidr&typeface=readex_pro&theme=light');
+test('sidr + Waha: its own colours and the style\'s face', async ({ page }) => {
+  await page.goto('/design/school?palette=sidr&style=waha&theme=light');
   const p = await probe(page);
-  expect(p.button).toBe('rgb(29, 92, 74)'); // main #1D5C4A
-  expect(p.tab).toBe('rgb(29, 92, 74)');
-  expect(p.book).toBe('rgb(29, 92, 74)');
-  expect(p.pages).toBe('rgb(201, 162, 39)'); // second #C9A227
-  expect(p.dot).toBe('rgb(179, 142, 20)'); // second_ui #B38E14
-  expect(p.link).toBe('rgb(29, 92, 74)');
-  expect(p.font).toContain('Readex Pro');
-  expect(p.font).not.toContain('Rubik');
+  const sidr = light('sidr');
+  expect(p.button).toBe(rgb(sidr.main));
+  expect(p.tab).toBe(rgb(sidr.main));
+  expect(p.book).toBe(rgb(sidr.main));
+  expect(p.pages).toBe(rgb(sidr.second));
+  expect(p.dot).toBe(rgb(sidr.second_ui));
+  expect(p.link).toBe(rgb(sidr.main));
+  expect(p.font).toContain('IBM Plex Sans Arabic');
 });
 
-test('nour + Rubik shows only its own look', async ({ page }) => {
-  await page.goto('/design/school?palette=nour&typeface=rubik&theme=light');
+test('nour shows only its own look', async ({ page }) => {
+  await page.goto('/design/school?palette=nour&theme=light');
   const p = await probe(page);
-  expect(p.button).toBe('rgb(47, 62, 158)'); // main #2F3E9E
-  expect(p.tab).toBe('rgb(47, 62, 158)');
-  expect(p.book).toBe('rgb(47, 62, 158)');
-  expect(p.pages).toBe('rgb(232, 118, 92)'); // second #E8765C
-  expect(p.dot).toBe('rgb(227, 113, 88)'); // second_ui #E37158
-  expect(p.font).toContain('Rubik');
-  expect(p.font).not.toContain('Readex Pro');
+  const nour = light('nour');
+  expect(p.button).toBe(rgb(nour.main));
+  expect(p.tab).toBe(rgb(nour.main));
+  expect(p.book).toBe(rgb(nour.main));
+  expect(p.pages).toBe(rgb(nour.second));
+  expect(p.dot).toBe(rgb(nour.second_ui));
+  expect(p.font).toContain('IBM Plex Sans Arabic');
   // Nothing of sidr is left on the page.
-  expect(JSON.stringify(p)).not.toContain('rgb(29, 92, 74)');
+  expect(JSON.stringify(p)).not.toContain(rgb(light('sidr').main));
 });
 
-test('outside a school every action, mark and dot is ink', async ({ page }) => {
+const rootToken = (page: Page, name: string) =>
+  page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name);
+
+test('outside a school every action and mark is ink; the accent is the style\'s sand', async ({ page }) => {
   await page.goto('/design/school?theme=light');
   await expect(page.locator('html')).not.toHaveAttribute('data-palette', /.+/);
   const p = await probe(page);
-  const ink = 'rgb(18, 20, 23)'; // #121417
-  for (const k of ['button', 'ink', 'tab', 'dot', 'book', 'pages', 'link'] as const) {
+  const ink = rgb(await rootToken(page, '--mb-ink'));
+  for (const k of ['button', 'ink', 'tab', 'book', 'link'] as const) {
     expect(p[k], k).toBe(ink);
   }
+  expect(p.pages).toBe(rgb(await rootToken(page, '--mb-second')));
+  expect(p.dot).toBe(rgb(await rootToken(page, '--mb-second-ui')));
 });
 
 test('the ink button stays ink inside a school', async ({ page }) => {
   await page.goto('/design/school?palette=nour&theme=light');
-  expect((await probe(page)).ink).toBe('rgb(18, 20, 23)');
+  expect((await probe(page)).ink).toBe(rgb(await rootToken(page, '--mb-ink')));
 });
 
 test('dark mode uses the palette dark main (layl)', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/design/school?palette=layl&theme=dark');
-  expect((await probe(page)).button).toBe('rgb(81, 96, 125)'); // dark main #51607D
+  expect((await probe(page)).button).toBe(rgb(dark('layl', 'main')));
 });

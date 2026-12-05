@@ -1,45 +1,48 @@
 {% extends "layouts/app.html" %}
-{# Call sheet for a student's guardians (feature 004 US6 T138; FR-024; phone numbers inside <bdi>). #}
+{# The call sheet of a pupil's guardians (feature 004 US6 T138; 015 FR-027, FR-028): a page of its own, opened by
+   a normal link from the absent list. Each guardian is shown the way the student record's call sheet shows
+   them: the relationship in words with the name, the number in national form in a left-to-right isolate and
+   whether it is verified. A call is one attempt. The dial link and the outcome form of a row carry the same
+   attempt id (`client_id`), so the outcome is recorded on the attempt the dial opened; the person chooses it
+   (nothing is preselected and nothing assumes the call connected). Phone numbers appear here only, inside <bdi>. #}
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
-{% block page_head %}<script src="/js/contact.js" defer></script>{% endblock %}
+{% import "components/content.html" as content %}
+{% import "attendance/office/_contact_outcome.html" as oc %}
+{% block page_head %}<script nonce="{{ layout.nonce }}" src="/js/contact.js" defer></script>{% endblock %}
 {% block page %}
-{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", true) }}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
 {% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
 
-<ul class="att-list" data-testid="call-sheet-guardians">
+{% if guardians.is_empty() %}
+{{ fb::empty(tr.t("guardians-empty"), "", "", "", "users") }}
+{% else %}
+<ul class="guardian-rows" data-testid="call-sheet-guardians">
   {% for g in guardians %}
-  <li class="att-row" data-testid="call-sheet-guardian">
-    <div class="att-row-main">
-      <strong>{{ g.name }}</strong>
-      <div class="att-meta">
-        <span>{{ g.relationship }}</span>
-        {% if !g.verified %}<span class="att-chip att-chip--warn" data-testid="unverified-badge">{{ tr.t("contact-unverified") }}</span>{% endif %}
+  <li class="guardian-row" id="guardian-{{ g.guardian_id }}" data-testid="call-sheet-guardian">
+    <div class="guardian-row-main">
+      {% if let Some(c) = g.sheet %}
+      <div class="guardian-row-name" data-testid="call-who">{{ c.who }}</div>
+      <div class="guardian-row-detail">
+        <bdi dir="ltr" data-testid="call-number">{{ c.number }}</bdi>
+        <span class="verified-chip" data-verified="{{ c.verified }}"{% if !c.verified %} data-testid="unverified-badge"{% endif %}>{% if c.verified %}<svg class="icon verified-chip-icon" aria-hidden="true"><use href="#i-check"/></svg>{% endif %}{{ c.verified_label }}</span>
       </div>
-      {% if !g.tel_display.is_empty() %}
-      <p class="t-body"><bdi dir="ltr">{{ g.tel_display }}</bdi></p>
+      {% else %}
+      <div class="guardian-row-name" data-testid="call-who"><bdi>{{ g.name }}</bdi></div>
+      <div class="guardian-row-detail"><span>{{ g.relationship }}</span></div>
+      <div class="guardian-row-detail" data-testid="call-no-number">{{ tr.t("call-no-number") }}</div>
       {% endif %}
-    </div>
-    <div class="att-row-actions">
-      {% if !g.tel_href.is_empty() %}
-      <a class="btn" data-variant="primary" href="{{ g.tel_href }}" data-attempt="{{ attempt_action }}" data-guardian="{{ g.guardian_id }}" data-testid="btn-dial">{{ tr.t("contact-call-action") }}</a>
-      {% endif %}
-      <details>
-        <summary class="btn" data-variant="secondary">{{ tr.t("contact-log-action") }}</summary>
-        <form method="post" action="{{ attempt_action }}" class="stack form-body">
+      {% if !g.pending.is_empty() %}<div class="guardian-row-detail" data-testid="call-pending">{{ g.pending }}</div>{% endif %}
+      {% if g.sheet.is_some() %}
+      <details class="stack" id="outcome-{{ g.guardian_id }}"{% if !g.pending.is_empty() %} open{% endif %} data-testid="call-outcome">
+        <summary class="btn" data-variant="secondary">{% if g.pending.is_empty() %}{{ tr.t("contact-log-action") }}{% else %}{{ tr.t("contact-record-outcome") }}{% endif %}</summary>
+        <form method="post" action="{{ attempt_action }}" class="stack form-body" data-testid="call-outcome-form">
           <input type="hidden" name="guardian_id" value="{{ g.guardian_id }}">
+          <input type="hidden" name="client_id" value="{{ g.client_id }}">
           <input type="hidden" name="purpose" value="absence_follow_up">
-          <div class="field">
-          <label class="field-label" for="call-outcome-{{ g.guardian_id }}">{{ tr.t("ui-col-status") }}</label>
-          <div class="field-wrap select-wrap">
-          <select class="field-input" id="call-outcome-{{ g.guardian_id }}" name="outcome" required>
-            <option value="reached">{{ tr.t("contact-outcome-reached") }}</option>
-            <option value="no_answer">{{ tr.t("contact-outcome-no_answer") }}</option>
-            <option value="wrong_number">{{ tr.t("contact-outcome-wrong_number") }}</option>
-            <option value="left_message">{{ tr.t("contact-outcome-left_message") }}</option>
-          </select>
-          <span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span>
-          </div></div>
+          <input type="hidden" name="date" value="{{ date_input }}">
+          {% let outcome_id = format!("call-outcome-{}", g.guardian_id) %}
+          {% call oc::outcome_field(outcome_id, tr) %}{% endcall %}
           <div class="field">
             <label class="field-label" for="call-note-{{ g.guardian_id }}">{{ tr.t("ui-col-details") }}</label>
             <div class="field-wrap"><input class="field-input" id="call-note-{{ g.guardian_id }}" name="note" type="text" maxlength="280"></div>
@@ -47,46 +50,43 @@
           <button class="btn" data-variant="primary" type="submit">{{ tr.t("contact-outcome-save") }}</button>
         </form>
       </details>
+      {% endif %}
     </div>
+    {% if let Some(c) = g.sheet %}
+    <a class="btn" data-variant="primary" href="tel:{{ c.tel }}" data-attempt="{{ attempt_action }}" data-guardian="{{ g.guardian_id }}" data-client="{{ g.client_id }}" aria-label="{{ c.open_aria }}" data-testid="btn-dial"><svg class="icon icon-md" aria-hidden="true"><use href="#i-phone"/></svg><span class="btn-label">{{ c.call_label }}</span></a>
+    {% endif %}
   </li>
   {% endfor %}
 </ul>
+{% endif %}
 
 <section class="stack" aria-labelledby="att-hist-h">
   <h2 class="t-heading" id="att-hist-h">{{ tr.t("contact-attempts-title") }}</h2>
   {% if attempts.is_empty() %}
   <p class="t-small">{{ tr.t("contact-attempts-empty") }}</p>
   {% else %}
-  <ul class="att-list">
+  <div class="table-responsive-wrap"><table class="table table-responsive" data-record-layout="state" role="table">
+    <caption class="visually-hidden">{{ tr.t("contact-attempts-title") }}</caption>
+    <thead role="rowgroup"><tr role="row"><th scope="col">{{ tr.t("contact-col-guardian") }}</th><th scope="col">{{ tr.t("ui-col-status") }}</th><th scope="col">{{ tr.t("records-person") }}</th><th scope="col">{{ tr.t("records-when") }}</th><th scope="col">{{ tr.t("ui-col-details") }}</th><th scope="col">{{ tr.t("ui-col-actions") }}</th></tr></thead><tbody role="rowgroup">
     {% for a in attempts %}
-    <li class="att-row" data-testid="contact-attempt-row">
-      <div class="att-row-main">
-        <strong>{{ a.outcome_label }}</strong>
-        <div class="att-meta">
-          <span>{{ a.started_by }}</span>
-          <span dir="ltr"><bdi>{{ a.started_at }}</bdi></span>
-        </div>
-        {% if !a.note.is_empty() %}<p class="t-small">{{ a.note }}</p>{% endif %}
-      </div>
+    <tr role="row" data-testid="contact-attempt-row">
+      <td role="cell"><strong><bdi>{{ a.guardian_name }}</bdi></strong></td>
+      <td role="cell">{{ content::status("neutral", a.outcome_label, "phone") }}</td>
+      <td role="cell" data-label="{{ tr.t("records-person") }}"><bdi>{{ a.started_by }}</bdi></td>
+      <td role="cell" data-label="{{ tr.t("records-when") }}"><bdi>{{ a.started_at }}</bdi></td>
+      <td role="cell" class="record-note" data-label="{{ tr.t("ui-col-details") }}">{{ a.note }}</td>
+      <td role="cell">
       {% if a.can_set_outcome %}
       <form method="post" action="{{ a.outcome_action }}" class="filter-bar form-body">
-        <div class="field">
-        <label class="field-label" for="attempt-outcome-{{ loop.index }}">{{ tr.t("ui-col-status") }}</label>
-        <div class="field-wrap select-wrap">
-        <select class="field-input" id="attempt-outcome-{{ loop.index }}" name="outcome" required>
-          <option value="reached">{{ tr.t("contact-outcome-reached") }}</option>
-          <option value="no_answer">{{ tr.t("contact-outcome-no_answer") }}</option>
-          <option value="wrong_number">{{ tr.t("contact-outcome-wrong_number") }}</option>
-          <option value="left_message">{{ tr.t("contact-outcome-left_message") }}</option>
-        </select>
-        <span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span>
-        </div></div>
+        <input type="hidden" name="date" value="{{ date_input }}">
+        {% call oc::outcome_field(a.field_id, tr) %}{% endcall %}
         <button class="btn" data-variant="secondary" type="submit">{{ tr.t("contact-outcome-save") }}</button>
       </form>
       {% endif %}
-    </li>
+      </td>
+    </tr>
     {% endfor %}
-  </ul>
+  </tbody></table></div>
   {% endif %}
 </section>
 {% endblock %}

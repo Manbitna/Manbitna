@@ -5,11 +5,15 @@
 {% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
+{% import "components/week_grid.html" as wg %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back")) }}
 <section class="stack" aria-labelledby="facts-h">
   <h2 class="t-heading visually-hidden" id="facts-h">{{ title }}</h2>
   {{ content::details(facts) }}
+</section>
+<section aria-label="{{ tr.t("timetable-grid-label") }}">
+{% call wg::week_grid(grid) %}{% endcall %}
 </section>
 <section class="stack" aria-labelledby="roster-h" data-testid="teacher-roster">
   <h2 class="t-heading" id="roster-h">{{ tr.t("groups-roster-title") }}</h2>

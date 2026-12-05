@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.manbitna.app.R
+import com.manbitna.app.ui.LocalMbDigits
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
@@ -56,7 +57,7 @@ fun formatDigits(text: String, arabicIndic: Boolean): String {
 fun BidiTimeText(
     text: String,
     modifier: Modifier = Modifier,
-    arabicIndic: Boolean = false,
+    arabicIndic: Boolean = LocalMbDigits.current.arabicIndic,
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
@@ -106,7 +107,7 @@ fun MbWeekGrid(
         horizontalArrangement = Arrangement.spacedBy(space.s2),
     ) {
         days.forEach { day ->
-            val shape = RoundedCornerShape(MbTokens.Radius.control)
+            val shape = RoundedCornerShape(LocalMbSpacing.current.radiusControl)
             Column(
                 modifier = Modifier
                     .width(148.dp)

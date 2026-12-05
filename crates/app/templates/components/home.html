@@ -1,0 +1,89 @@
+{# Home blocks (012 FR-021 to FR-027; contracts/ui-screens.md "Blocks"): the header band of a home,
+   the decision list, today's marks, the timeline with its "now" marker and the group tiles. Every
+   visible string is a parameter (crate::homes view models). Proportions are drawn as SVG rectangles
+   so the strict CSP needs no inline style; times and ratios are bidi-isolated. #}
+{% import "components/content.html" as content %}
+
+{# The band of a home: the date, the greeting, one line, the time now and up to two labelled
+   actions (`actions`: homes::BandAction). #}
+{% macro band(date, title, sub, now, actions) %}
+<header class="page-header home-band lattice">
+  <div class="page-titles">
+    {% if !date.is_empty() %}<p class="home-date"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-calendar"/></svg>{{ date }}</p>{% endif %}
+    <h1 class="page-title t-display">{{ title }}</h1>
+    {% if !sub.is_empty() %}<p class="page-sub">{{ sub }}</p>{% endif %}
+  </div>
+  <div class="home-band-side">
+    {% if !now.is_empty() %}<span class="home-now"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-clock"/></svg>{{ now }}</span>{% endif %}
+    {% if !actions.is_empty() %}<div class="page-actions">{% for a in actions %}<a class="btn" data-variant="{{ a.variant }}" href="{{ a.href }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-{{ a.icon }}"/></svg><span class="btn-label">{{ a.label }}</span></a>{% endfor %}</div>{% endif %}
+  </div>
+</header>
+{% endmacro %}
+
+{# The decisions (FR-021): a count tile, what it is, a detail line and one action each; the calm
+   state replaces them when nothing needs the viewer. `items`: homes::Decision. #}
+{% macro decisions(title, items, calm) %}
+<section class="card home-card home-wide" data-block="decisions" aria-labelledby="home-decisions">
+  <h2 class="home-card-title" id="home-decisions">{{ title }}</h2>
+  {% if !calm.is_empty() %}
+  <p class="home-calm"><svg class="icon icon-md" aria-hidden="true"><use href="#i-check"/></svg>{{ calm }}</p>
+  {% else %}
+  <ul class="decisions">
+    {% for d in items %}
+    <li class="decision" data-decision="{{ d.id }}">
+      <span class="decision-count" data-tone="{{ d.tone }}">{{ d.count }}</span>
+      <div class="decision-text">
+        <h3 class="decision-title">{{ d.title }}</h3>
+        {% if !d.flag.is_empty() %}<span class="decision-flag"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-triangle-alert"/></svg>{{ d.flag }}</span>{% endif %}
+        <p class="decision-detail">{{ d.detail }}</p>
+      </div>
+      <a class="btn" data-variant="{% if d.primary %}primary{% else %}secondary{% endif %}" data-size="small" href="{{ d.action_href }}">{{ d.action_label }}</a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endmacro %}
+
+{# Today's marks (FR-021, FR-036): present of expected, a bar of the four marks, each mark's chip
+   (colour, icon, word) with its count. `m`: homes::MarksBlock. #}
+{% macro today_marks(title, m, details_label) %}
+<section class="card home-card" data-block="today-marks" aria-labelledby="home-marks">
+  <header class="home-card-head"><h2 class="home-card-title" id="home-marks">{{ title }}</h2><a class="home-more" href="{{ m.details_href }}">{{ details_label }}</a></header>
+  {% if !m.empty.is_empty() %}<p class="home-muted">{{ m.empty }}</p>{% endif %}
+  <p class="marks-big"><b>{{ m.present }}</b><span>{{ m.of_expected }}</span></p>
+  <svg class="bar" viewBox="0 0 {{ m.total }} 1" preserveAspectRatio="none" aria-hidden="true">{% for s in m.bar %}<rect data-kind="{{ s.kind }}" x="{{ s.x }}" width="{{ s.w }}" height="1"/>{% endfor %}</svg>
+  <dl class="marks-legend">{% for c in m.chips %}<div><dt>{% call content::status(c.kind, c.label) %}{% endcall %}</dt><dd>{{ c.value }}</dd></div>{% endfor %}</dl>
+  <p class="home-card-foot"><span>{{ m.foot }}</span><a class="home-more" href="{{ m.absent_href }}">{{ m.absent_label }}</a></p>
+</section>
+{% endmacro %}
+
+{# Today's remaining sessions with a "now" marker (FR-021, FR-026). `t`: homes::Timeline. #}
+{% macro timeline(title, t) %}
+<section class="card home-card" data-block="timeline" aria-labelledby="home-timeline">
+  <header class="home-card-head"><h2 class="home-card-title" id="home-timeline">{{ title }}</h2><a class="home-more" id="home-timeline-more" aria-labelledby="home-timeline-more home-timeline" href="{{ t.href }}">{{ t.more }}</a></header>
+  <ol class="timeline">
+    {% if !t.done.is_empty() %}<li class="tl" data-state="done"><span class="tl-dot"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg></span><b>{{ t.done }}</b><p>{{ t.done_detail }}</p></li>{% endif %}
+    <li class="tl-now"><span>{{ t.now }}</span></li>
+    {% for r in t.rows %}<li class="tl"{% if loop.first %} data-state="next"{% endif %}><span class="tl-dot"></span><p class="tl-time"><bdi>{{ r.time }}</bdi></p><b>{{ r.title }}</b>{% if !r.detail.is_empty() %}<p>{{ r.detail }}</p>{% endif %}</li>{% endfor %}
+    {% if !t.empty.is_empty() %}<li class="tl"><span class="tl-dot"></span><p>{{ t.empty }}</p></li>{% endif %}
+  </ol>
+</section>
+{% endmacro %}
+
+{# The groups as tiles with a capacity bar (FR-021, at most 8, FR-026). `g`: homes::Tiles. #}
+{% macro group_tiles(title, g, full_label) %}
+<section class="card home-card home-wide" data-block="groups" aria-labelledby="home-groups">
+  <header class="home-card-head"><h2 class="home-card-title" id="home-groups">{{ title }}</h2><span class="home-muted">{{ g.count }}</span><a class="home-more" id="home-groups-more" aria-labelledby="home-groups-more home-groups" href="{{ g.href }}">{{ g.more }}</a></header>
+  <ul class="tiles">
+    {% for t in g.tiles %}
+    <li><a class="tile" href="{{ t.href }}"{% if t.full %} data-full="true"{% endif %}>
+      <span class="tile-top"><b>{{ t.label }}</b>{% if t.full %}<span class="tile-full">{{ full_label }}</span>{% endif %}</span>
+      <span class="tile-teacher">{{ t.teacher }}</span>
+      <span class="tile-cap"><svg class="bar" viewBox="0 0 {{ t.capacity }} 1" preserveAspectRatio="none" aria-hidden="true"><rect x="0" width="{{ t.enrolled }}" height="1"/></svg><bdi>{{ t.ratio }}</bdi></span>
+    </a></li>
+    {% endfor %}
+  </ul>
+  <p class="home-card-foot">{{ g.foot }}</p>
+</section>
+{% endmacro %}

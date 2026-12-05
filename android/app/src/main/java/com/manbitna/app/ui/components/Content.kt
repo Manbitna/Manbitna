@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -37,6 +38,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -192,7 +194,7 @@ internal fun statusIconRes(kind: MbStatusKind): Int = when (kind) {
     MbStatusKind.Neutral -> R.drawable.ic_info
 }
 
-/** #24 Status chip · وسم الحالة. Never colour without word; unmarked text uses fg2. */
+/** #24 Status chip · وسم الحالة. Tinted pill with icon and word (012 FR-031, FR-036); never colour alone. */
 @Composable
 fun MbStatusChip(
     kind: MbStatusKind,
@@ -203,7 +205,7 @@ fun MbStatusChip(
     val type = LocalMbType.current
     val shape = RoundedCornerShape(MbTokens.Radius.pill)
 
-    val strokeColor = when (kind) {
+    val statusColor = when (kind) {
         MbStatusKind.Present -> colors.present
         MbStatusKind.Absent -> colors.absent
         MbStatusKind.Late -> colors.late
@@ -211,29 +213,33 @@ fun MbStatusChip(
         MbStatusKind.Unmarked -> colors.unmarked
         MbStatusKind.Neutral -> colors.fg2
     }
-    val textColor = if (kind == MbStatusKind.Unmarked) colors.fg2 else strokeColor
+    val textColor = if (kind == MbStatusKind.Unmarked || kind == MbStatusKind.Neutral) colors.fg2 else statusColor
 
     Row(
         modifier = modifier
             .clip(shape)
-            .background(colors.bg)
-            .border(MbTokens.Size.hair, strokeColor, shape)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .background(statusColor.copy(alpha = CHIP_TINT_ALPHA).compositeOver(colors.raised))
+            .defaultMinSize(minHeight = 28.dp)
+            .padding(start = 8.dp, end = 11.dp, top = 3.dp, bottom = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Icon(
             painter = painterResource(statusIconRes(kind)),
             contentDescription = null,
-            tint = strokeColor,
-            modifier = Modifier.size(13.dp),
+            tint = statusColor,
+            modifier = Modifier.size(15.dp),
         )
         BasicText(
             text = label,
-            style = type.caption.copy(color = textColor),
+            style = type.small.copy(color = textColor, fontWeight = FontWeight(600)),
+            maxLines = 1,
         )
     }
 }
+
+/** Status tint strength behind a chip's icon and word. */
+private const val CHIP_TINT_ALPHA = 0.12f
 
 /** #25 Count badge · عدّاد. Count pill in main/onMain ("99+" cap), or 8 dp secondUi dot. */
 @Composable
@@ -394,12 +400,13 @@ fun MbTable(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .border(space.hair, colors.line, RoundedCornerShape(MbTokens.Radius.control)),
+            .clip(RoundedCornerShape(space.radiusCard))
+            .background(colors.raised)
+            .border(space.hair, colors.line, RoundedCornerShape(space.radiusCard))
+            .horizontalScroll(rememberScrollState()),
     ) {
         Row(
             modifier = Modifier
-                .background(colors.surface)
                 .defaultMinSize(minHeight = 44.dp)
                 .padding(horizontal = space.s3, vertical = space.s2),
             verticalAlignment = Alignment.CenterVertically,
@@ -450,8 +457,7 @@ fun MbTable(
             )
             Row(
                 modifier = Modifier
-                    .background(colors.bg)
-                    .defaultMinSize(minHeight = 44.dp)
+                    .defaultMinSize(minHeight = 48.dp)
                     .padding(horizontal = space.s3, vertical = space.s2),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

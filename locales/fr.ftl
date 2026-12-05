@@ -18,7 +18,24 @@ nav-administration = Administration de l'école
 nav-label = Navigation principale
 nav-more = Plus
 nav-more-title = Autres pages
+nav-inbox-short = Messages
+nav-timetable-short = Horaires
+nav-calendar-short = Calendrier
+nav-section-today = Aujourd'hui et planning
+nav-section-community = Communauté scolaire
+nav-section-admin = Administration
+search-label = Chercher un élève, une famille ou un employé
+search-title = Recherche
+search-hint = Tapez au moins deux caractères d'un nom ou d'un numéro.
+search-none = Aucun résultat pour cette recherche.
+search-none-kind = Personne.
+search-guardians = Responsables légaux
+search-all = Tout voir
 language-direction-note = La page s'affiche de droite à gauche
+form-failed-rejected = Non enregistré. La modification n’a pas été acceptée. Vérifiez les champs, puis enregistrez de nouveau.
+form-failed-unconfirmed = Impossible de confirmer l’enregistrement. Votre saisie est toujours là. Vérifiez d’abord, pour ne rien faire en double.
+form-failed-check = Vérifier ce qui a été enregistré
+form-failed-retry = Renvoyer
 
 ## Common actions
 
@@ -80,6 +97,29 @@ role-student-gendered =
         [female] Élève (fille)
        *[male] Élève (garçon)
     }
+field-form-of-address = Forme d'adresse
+form-of-address-f = Au féminin (directrice, enseignante)
+form-of-address-m = Au masculin (directeur, enseignant)
+role-director-gendered =
+    { $gender ->
+        [female] Directrice
+       *[male] Directeur
+    }
+role-administrator-gendered =
+    { $gender ->
+        [female] Responsable administrative
+       *[male] Responsable administratif
+    }
+role-guardian-gendered =
+    { $gender ->
+        [female] Responsable légale
+       *[male] Responsable légal
+    }
+role-finance-officer-gendered =
+    { $gender ->
+        [female] Responsable financière
+       *[male] Responsable financier
+    }
 
 ## Sensitive permissions (FR-017)
 
@@ -106,6 +146,7 @@ sign-in-code-intro =
 sign-in-code-label = Code
 sign-in-code-submit = Valider le code
 sign-in-code-resend = Renvoyer le code
+sign-in-code-requested = Si cette adresse est enregistrée, consultez votre boîte de réception et utilisez le dernier code reçu.
 sign-in-code-resend-wait =
     { $count ->
         [one] Vous pourrez renvoyer le code dans { $count } seconde.
@@ -136,7 +177,7 @@ empty-missing-registers = Aucun registre de présence manquant.
 section-notices = Avis
 empty-notices = Aucun avis.
 section-authorised-balances = Soldes autorisés
-empty-authorised-balances = Aucun solde à afficher.
+empty-authorised-balances = Les soldes ne sont pas disponibles dans cette version.
 
 section-enrolment-queue = Demandes d'inscription
 empty-enrolment-queue = Aucune demande d'inscription.
@@ -171,11 +212,11 @@ family-profile-title = Informations
 student-record-title = Mon dossier
 
 section-due-instalments = Échéances à payer
-empty-due-instalments = Aucune échéance à payer.
+empty-due-instalments = Le suivi des échéances n’est pas disponible dans cette version.
 section-receipts = Reçus
-empty-receipts = Aucun reçu.
+empty-receipts = Les reçus ne sont pas disponibles dans cette version.
 section-open-pay-records = Fiches de paie ouvertes
-empty-open-pay-records = Aucune fiche de paie ouverte.
+empty-open-pay-records = Les fiches de paie ne sont pas disponibles dans cette version.
 
 ## Error pages
 
@@ -189,6 +230,7 @@ rate-limited-title = Trop de demandes
 rate-limited-body = Patientez un instant, puis réessayez.
 server-error-title = La demande n'a pas abouti
 server-error-body = Réessayez dans un instant. Si le problème continue, contactez le secrétariat de l'école.
+staff-save-unconfirmed = Nous n’avons pas pu confirmer l’enregistrement. Vérifiez l’annuaire du personnel avant de réessayer.
 
 ## Invitation landing (FR-006, FR-007)
 
@@ -239,6 +281,7 @@ admin-nav-support = Accès du support
 ## Administration: people
 
 people-title = Personnes
+people-list-label = Liste des personnes
 people-search-label = Recherche par nom
 people-empty = Aucune personne ne correspond.
 people-col-name = Nom
@@ -368,9 +411,6 @@ setting-logo = Logo
 setting-logo-hint = PNG, SVG ou WebP, 512 Ko au maximum.
 setting-palette = Palette de couleurs
 setting-palette-hint = Choisissez uniquement parmi les palettes proposées.
-setting-typeface = Police
-typeface-readex-pro = Readex Pro
-typeface-rubik = Rubik
 setting-contact-phone = Téléphone de l'école
 setting-contact-email = E-mail de l'école
 setting-contact-address = Adresse de l'école
@@ -395,6 +435,8 @@ setting-attendance-mode = Mode de présence
 attendance-daily = Un registre par jour
 attendance-per-session = Un registre par séance
 settings-saved = Paramètres enregistrés.
+settings-save-details = Enregistrer les informations de l’école
+settings-save-appearance = Enregistrer l’apparence
 weekday-1 = Lundi
 weekday-2 = Mardi
 weekday-3 = Mercredi
@@ -411,6 +453,39 @@ campus-add = Ajouter un site
 campus-name-label = Nom du site
 campus-added = Le site a été ajouté.
 campus-archived = Le site a été archivé.
+
+## 013 add actions and people
+erg-invite-action = Inviter une personne
+erg-group-add-help = L’inscription commence à la date choisie. Les listes précédentes restent inchangées.
+erg-directory-subtitle = Annuaire des personnes, de leurs coordonnées et de leur accès à l’école
+erg-person-relation = Relation avec l’école
+erg-person-access = Accès
+erg-account-linked = Compte lié
+erg-account-invited = En attente d’acceptation
+erg-account-none = Sans compte
+erg-account-needs-email = Une adresse est nécessaire pour inviter
+erg-account-not-invited = Aucune invitation envoyée
+erg-person-added = Personne ajoutée
+erg-email-hidden = Adresse non accessible
+erg-email-unset = Aucune adresse ajoutée
+erg-address-unset = Non précisée
+erg-facets-label = Filtrer l’annuaire
+erg-filter-all = Tous ({ $count })
+erg-filter-without-email = Sans adresse e-mail ({ $count })
+erg-filter-address-unset = Forme d’adresse non précisée ({ $count })
+erg-filter-invited = Invités ({ $count })
+erg-person-edit = Modifier les coordonnées
+erg-contact-email-help = Adresse de contact auprès de cette école, facultative.
+erg-address-help = Pour la formulation uniquement. Sans choix, la forme masculine est utilisée.
+erg-contact-save-help = Enregistrer ne crée aucun compte, n’envoie aucune invitation et ne donne aucun droit. Envoyez une invitation séparée pour autoriser l’accès.
+erg-sign-in-unchanged = Seule l’adresse de contact de l’école change. La connexion utilise toujours l’adresse du compte.
+erg-memberships-title = Rôles et invitations
+erg-save-contact = Enregistrer les modifications
+erg-contact-saved = Coordonnées enregistrées.
+erg-contact-saved-person = Coordonnées de { $name } enregistrées.
+erg-view-saved-person = Voir la personne enregistrée
+erg-directory-help = La forme d’adresse est facultative et ne concerne que la formulation. Ajouter une adresse ne crée aucun compte et n’envoie aucune invitation.
+erg-stat-linked = Avec un compte lié
 
 ## Administration: school settings, logo and campuses (feature 001 US2)
 
@@ -474,7 +549,6 @@ validation-name-required = Saisissez le nom en arabe ou en lettres latines.
 validation-reason-required = Indiquez le motif.
 validation-code-format = Saisissez le code à six chiffres.
 validation-palette-not-offered = Cette palette n'est pas disponible. Choisissez une palette de la liste.
-validation-typeface-not-offered = Cette police n'est pas disponible. Choisissez Readex Pro ou Rubik.
 validation-language-not-enabled = La langue par défaut doit faire partie des langues disponibles.
 validation-date-invalid = Saisissez une date valide.
 validation-support-max-days = La durée de l'accès ne peut pas dépasser sept jours.
@@ -735,7 +809,7 @@ import-open-resume = L'ouvrir
 import-file-label = Fichier
 import-file-choose = Choisir un fichier
 import-file-empty = Aucun fichier choisi
-import-file-help = CSV (UTF-8 ou Windows-1256) ou XLSX (première feuille seulement), jusqu'à { $max } lignes. Dans Excel, utilisez « Enregistrer sous » pour créer un CSV.
+import-file-help = Choisissez un fichier Excel (XLSX) ou CSV. Seule la première feuille est lue, dans la limite de { $max } lignes.
 import-file-type-error = Choisissez un fichier CSV ou XLSX.
 import-file-size-error = Le fichier dépasse 5 Mo. Supprimez les lignes et colonnes vides, ou découpez-le.
 import-mapping-title = Associer les colonnes
@@ -768,7 +842,7 @@ import-progress-analyse = Analyse des lignes…
 import-progress-apply = { $done } lignes traitées sur { $total }.
 import-error-open = Un import est déjà ouvert. Terminez-le ou annulez-le d'abord.
 import-error-large = Le fichier a plus de lignes qu'un import ne peut en accepter.
-import-error-unreadable = Le fichier n'a pas pu être lu. Enregistrez-le en CSV ou XLSX et réessayez.
+import-error-unreadable = Impossible de lire le fichier. Essayez un fichier Excel (XLSX) ou un CSV encodé en UTF-8 ou Windows-1256.
 import-error-failed = L'opération n'a pas pu aboutir. Réessayez.
 import-history-title = Imports précédents
 import-history-empty = Aucun import pour le moment.
@@ -969,9 +1043,9 @@ ops-metric-hyperdrive-queries = Requêtes à la base de données
 ops-metric-emails-sent = Courriels envoyés
 ops-metric-queue-ops = Opérations de file
 area-tuition-title = Frais de scolarité
-area-tuition-empty = Aucun solde de frais pour l'instant.
+area-tuition-empty = Le suivi des frais de scolarité n’est pas disponible dans cette version.
 area-pay-title = Paie des enseignants
-area-pay-empty = Aucun dossier de paie pour l'instant.
+area-pay-empty = Le suivi de la rémunération des enseignants n’est pas disponible dans cette version.
 area-back = Retour à l'accueil
 
 ## Staff, groups and timetable: foundation and calendar (feature 003)
@@ -1076,6 +1150,7 @@ calendar-error-kind-invalid = Choisissez congé ou fermeture.
 calendar-error-days-invalid = Choisissez des jours valides de la semaine.
 
 staff-title = Personnel
+staff-list-label = Liste du personnel
 staff-add = Ajouter un membre du personnel
 staff-add-title = Ajouter un membre du personnel
 staff-search-label = Rechercher par nom
@@ -1152,6 +1227,7 @@ staff-me-title = Mes informations
 staff-me-help = Ce sont vos informations uniquement : vous ne voyez pas celles de vos collègues.
 
 groups-title = Groupes
+groups-list-label = Liste des groupes
 groups-add = Ajouter un groupe
 groups-search-label = Rechercher par nom de groupe
 groups-filter-term = Trimestre
@@ -1705,6 +1781,55 @@ schedule-teacher-empty = Vous n'avez aucune séance cette semaine.
 schedule-family-title = Emploi du temps des cours
 schedule-family-empty = Aucune séance cette semaine.
 schedule-error-window = La période doit durer de un à 31 jours.
+## 013 week tables and timetables page
+
+wg-current-week = Semaine actuelle
+wg-choose-day = Choisir un jour
+wg-time-axis = Heure
+wg-today = Aujourd’hui
+wg-rest-day = Repos hebdomadaire
+wg-day-empty = Aucun cours
+wg-partial-closure = { $name } (programme { $programme })
+wg-cancelled = Annulé
+wg-room-changed = Salle modifiée
+wg-time-changed = Horaire modifié
+wg-cover = Remplacement
+wg-substitute = Enseignant modifié
+wg-session-details = Détails du cours
+wg-overflow = { $count } cours, voir les détails
+tt-in-force = Emploi du temps en vigueur
+tt-no-current = Aucun emploi du temps en vigueur.
+tt-preparing = En préparation
+tt-no-draft = Aucun brouillon en préparation.
+tt-periods = Périodes spéciales et dates à venir
+tt-no-periods = Aucune période spéciale ni emploi du temps à venir.
+tt-past = Emplois du temps précédents
+tt-history-log = Historique des publications
+tt-prepare = Préparer un emploi du temps
+tt-full = Voir l’emploi du temps complet
+tt-preview = Aperçu avant publication
+tt-source-current = Copie de l’emploi du temps en vigueur : { $name }
+tt-source-copy = Copie de : { $name }
+tt-source-unknown = Copie d’un emploi du temps précédent
+tt-source-blank = Emploi du temps vide
+tt-no-source = Aucun emploi du temps en vigueur, commencez avec un brouillon vide.
+tt-regular-draft = Un brouillon régulier existe. Continuez-le ou préparez une période spéciale.
+tt-continue-draft = Continuer le brouillon
+tt-scheduled = Planifié
+tt-stats = { $sessions } · { $groups }
+tt-weekly-count =
+    { $count ->
+        [one] { $count } cours hebdomadaire
+       *[other] { $count } cours hebdomadaires
+    }
+tt-group-count =
+    { $count ->
+        [one] { $count } groupe
+       *[other] { $count } groupes
+    }
+tt-since = En vigueur depuis le { $date }
+tt-reference-week = Aperçu des jours de cette semaine, pas de séances datées.
+
 ## Demo school (feature 010): the entrance, the demo bar and the demo's refusals
 
 demo-title = École de démonstration
@@ -1728,7 +1853,7 @@ demo-persona-student = L'élève
 demo-persona-adult_learner = L'apprenant adulte
 demo-persona-director-line = Elle dirige l'école : calendrier, personnel, groupes, emploi du temps et droits de chacun.
 demo-persona-administrator-line = Il inscrit les élèves, importe les listes, organise les groupes et suit les familles.
-demo-persona-finance_officer-line = Elle ne voit que ce qui touche aux finances, jamais les dossiers des élèves.
+demo-persona-finance_officer-line = Elle peut consulter l’annuaire des élèves dans les limites de son rôle financier.
 demo-persona-teacher-line = Elle ne voit que ses trois groupes, son emploi du temps et ses élèves.
 demo-persona-guardian-line = Elle voit ses deux enfants : leur emploi du temps et leurs dossiers, et personne d'autre.
 demo-persona-student-line = Il ne voit que son emploi du temps, ses groupes et son propre dossier.
@@ -1755,6 +1880,7 @@ demo-mailbox-message = Message
 demo-mailbox-to = À
 demo-mailbox-kind = Type
 demo-mailbox-time = Heure
+demo-mailbox-time-unavailable = Heure indisponible
 demo-mailbox-kind-invitation = Invitation
 demo-mailbox-kind-sign-in-code = Code de connexion
 demo-try-title = À essayer
@@ -1824,6 +1950,23 @@ sync-sent = Reçu par l'école à { $time }
 sync-failed = L'envoi a échoué. Les marques restent enregistrées sur ce téléphone.
 sync-submitted-local = Registre envoyé depuis ce téléphone, pas encore reçu par l'école
 sync-retry = Réessayer
+offline-issue-title = Impossible de joindre l'école
+offline-issue-offline = Ce téléphone n'est pas connecté à Internet. Vérifiez la connexion, puis réessayez.
+offline-issue-timeout = L'école n'a pas répondu à temps. Réessayez dans un instant.
+offline-issue-server = Le service de l'école n'est pas disponible pour le moment. Réessayez dans un instant.
+offline-issue-unrecognized = Une réponse inattendue est arrivée. Si le Wi-Fi demande de se connecter, ouvrez-le d'abord, puis réessayez.
+offline-banner = Pas de connexion à l'école : l'écran montre ce qui est enregistré sur ce téléphone, et les nouvelles marques y restent jusqu'à leur arrivée.
+offline-signout-title = Des marques ne sont pas arrivées à l'école
+offline-signout-all-unconfirmed = L’école n’a pas confirmé la déconnexion de tous les appareils. Réessayez une fois en ligne ou déconnectez uniquement ce téléphone.
+offline-signout-unknown = Ce téléphone ne peut pas vérifier que l’école a reçu toutes les présences. La déconnexion effacera celles qui ne sont enregistrées qu’ici. Annulez pour les garder et vérifier d’abord le registre.
+offline-signout-body =
+    { $count ->
+        [one] Une marque est enregistrée uniquement sur ce téléphone et n'est pas arrivée à l'école. La déconnexion la supprime du téléphone.
+       *[other] { $n } marques sont enregistrées uniquement sur ce téléphone et ne sont pas arrivées à l'école. La déconnexion les supprime du téléphone.
+    }
+offline-signout-confirm = Les supprimer et se déconnecter
+offline-ended-role-body = Les marques de { $group } du { $date } ne sont pas arrivées à l'école avant la fin de ce rôle. Transmettez-les au secrétariat de l'école, puis supprimez-les de ce téléphone.
+offline-ended-role-discard = Les supprimer de ce téléphone
 attendance-labels-error-key = Seul le libellé des quatre marques peut être changé : présent, absent, en retard et absent excusé.
 attendance-labels-error-length = Le libellé dépasse la longueur permise (24 caractères).
 attendance-settings-error-window = Le délai de correction va de zéro à cinq jours d'enseignement.
@@ -1872,6 +2015,9 @@ desk-state-uncovered = Non couverte · décidé
 home-uncovered-count = Séances sans décision : { $count }
 home-pending-confirmation-count = Absences à confirmer : { $count }
 home-open-cover-desk = Ouvrir le bureau de remplacement
+home-open-inbox = Ouvrir la boîte de réception
+home-open-outstanding = Ouvrir les registres manquants
+home-marks-details = Détails de la présence
 attendance-settings-title = Paramètres de présence et remplacement
 attendance-settings-saved = Paramètres enregistrés.
 attendance-settings-mode-label = Mode de registre
@@ -1923,9 +2069,20 @@ cover-blocked-not_active = Inactif à cette date
 ## Feature 004 US3–US7: registers, outstanding, release, family, contact & modes
 register-my-title = Mes registres
 register-empty = Aucun registre prévu sur cette période.
+android-register-date-unavailable = Date du registre indisponible
 register-scope-day = Registre du jour
 register-scope-session = Registre de séance
 register-mark-remaining = Marquer les autres présents
+register-over = Appel · { $date }
+register-pupils = Élèves : { $count }
+register-progress-of = sur { $total } notés
+register-progress-rest = Reste { $count }
+register-progress-done = Tout le monde est noté
+register-progress-marked = { $marked } sur { $total } notés
+register-unmarked-title = Pas encore notés
+register-marked-title = Déjà notés
+register-marked-hint = Absences et retards d'abord
+register-empty-roster = Aucun élève n'est encore inscrit dans ce groupe, il n'y a donc rien à noter. Ajoutez d'abord des élèves au groupe.
 register-undo = Annuler
 register-submit = Envoyer le registre
 register-submitted-toast = Registre envoyé.
@@ -1934,6 +2091,25 @@ register-submitted-elsewhere-banner = Ce registre a déjà été envoyé ailleur
 register-correct-action = Corriger
 register-correct-reason = Motif de la correction
 register-correct-save = Enregistrer la correction
+register-draft-received = L’école a reçu les marques. Le registre reste ouvert.
+register-draft-received-at = L’école a reçu les marques à { $time }. Le registre reste ouvert.
+register-final-received-at = L’école a reçu le registre définitif à { $time }.
+register-sync-auth = Votre session a expiré. Reconnectez-vous avec le même compte, puis réessayez. Les marques restent sur ce téléphone.
+register-sync-unconfirmed = La réception des marques par l’école n’est pas confirmée. Réessayez quand la connexion revient.
+register-sync-storage = Impossible d’enregistrer sur ce téléphone. Gardez cette page ouverte et réessayez.
+register-legacy-help = Ce navigateur conserve des données de l’ancienne version. Nous n’avons pas pu vérifier le compte qui les a enregistrées, donc elles ne sont ni affichées ni envoyées. Si vous attendiez des marques, vérifiez le registre de l’école et contactez le secrétariat avant d’effacer les données du navigateur.
+android-register-legacy-help = Ce téléphone conserve des données de registre de l’ancienne version de l’application. Nous n’avons pas pu vérifier le compte qui les a enregistrées, donc elles ne sont ni affichées ni envoyées. Si vous attendiez des marques, vérifiez le registre de l’école et contactez le secrétariat avant d’effacer les données de l’application ou de la désinstaller.
+register-sync-not-on-roster = Les marques des élèves qui ne figurent plus sur la liste restent sur ce téléphone.
+register-sync-review-roster = Actualiser la liste des élèves
+register-discard-pending = Supprimer les marques non envoyées
+register-discard-confirm = Supprimer de ce téléphone les marques non envoyées pour ce registre ?
+register-proposed-mark = Marque non envoyée :
+register-proposed-ask-office = Le registre a déjà été envoyé. Des marques restent sur ce téléphone. Demandez au secrétariat de les corriger.
+register-correct-current = Marque actuelle
+register-correct-replacement = Nouvelle marque
+register-correct-choose = Choisissez la nouvelle marque
+register-correct-unchanged = Choisissez une marque différente de la marque actuelle.
+register-correct-success = Correction enregistrée.
 register-corrected-flag = Corrigé
 register-history-title = Historique des corrections
 register-history-empty = Aucune correction sur ce registre.
@@ -1966,6 +2142,45 @@ contact-outcome-save = Enregistrer le résultat
 contact-attempts-title = Appels précédents
 contact-attempts-empty = Aucun appel enregistré.
 pupil-attendance-title = Présences de l'élève
+
+## 013 readable records
+records-not-started = Appel non commencé
+records-in-progress = Appel en cours
+records-sent = Appel envoyé
+records-sent-by = Envoyé par
+records-submitter-unknown = Nom de l’expéditeur indisponible
+records-not-sent-note = L’appel n’a pas encore été envoyé.
+records-teacher = Enseignant responsable
+records-room = Salle
+records-pupil = Élève
+records-pupils = Nombre d’élèves
+records-counts = Effectifs par état
+records-counts-provisional = Effectifs provisoires, appel non envoyé
+records-recorded-at = Heure de saisie
+records-time-unrecorded = Non renseignée
+records-late-duration-unrecorded = Durée du retard non renseignée
+records-correction-note = Note de correction
+records-no-note = Aucune note
+records-no-pupils = Aucun élève pour cette séance.
+records-before-after = Avant puis après correction
+records-corrected-by = Corrigé par
+records-corrected-at = Date de correction
+records-changed-to = Devient
+records-correction-preserves-history = La correction crée une nouvelle entrée qui conserve la marque originale, son auteur, la date et le motif.
+records-session = Séance
+records-decision = Décision
+records-substitute = Remplaçant
+records-person = Personne
+records-relationship = Relation
+records-when = Date et heure
+records-reason = Motif
+records-original-mark = Marque originale
+records-notice = Message
+records-roster-title = Élèves du registre
+records-recorded-not-arrival = Heure de saisie, pas heure d’arrivée
+records-cover-end-replaced = Remplacée par une nouvelle décision
+records-cover-end-absence_withdrawn = Terminée après retrait de l’absence
+records-cover-end-absence_amended = Terminée après modification de l’absence
 
 # Feature 005
 inbox-title = Boîte de réception de l’école
@@ -2016,7 +2231,7 @@ inbox-filter = Filtrer
 inbox-mark-opened = Marquer comme ouvert
 inbox-acknowledge = Confirmer la lecture
 inbox-acknowledged = Lecture confirmée
-problem-inbox-acknowledgement-unavailable = Ouvrez la version actuelle avant de confirmer la lecture.
+problem-inbox-acknowledgement-unavailable = Cet avis ne peut pas être confirmé pour le moment.
 inbox-threads = Conversations privées
 inbox-thread = Conversation privée
 inbox-no-threads = Aucune conversation privée
@@ -2201,3 +2416,211 @@ audit-action-inbox-settings-updated = Modification des paramètres de messagerie
 audit-action-student-enrolled = Inscription active d’un élève
 audit-action-student-withdrawn = Retrait d’un élève
 audit-action-school-provisioned = Initialisation de l’école
+
+## Homes in the Waha layout (012 FR-021 to FR-027)
+
+home-greeting-morning = Bonjour, { $name }
+home-greeting-evening = Bonsoir, { $name }
+home-now = Maintenant { $time }
+home-action-enrol = Inscrire un élève
+home-action-new-notice = Nouvelle annonce
+home-decisions-title = Ce qui vous attend aujourd'hui
+home-decisions-calm = Rien ne vous attend pour l'instant, tout va bien.
+home-decision-registers = Registres d'appel non envoyés cette semaine
+home-decision-registers-oldest = Le plus ancien : { $group } · { $date } · { $time }
+home-decision-registers-none = Tous les registres de la semaine sont envoyés.
+home-decision-registers-action = Revoir les registres
+home-decision-enrolment = Demandes d'inscription en attente de votre accord
+home-decision-enrolment-none = Aucune nouvelle demande d'inscription.
+home-decision-enrolment-unverified = Numéros non vérifiés : { $count }
+home-decision-enrolment-action = Revoir les demandes
+home-decision-uncovered = Séances sans enseignant
+home-decision-uncovered-none = Chaque séance du jour a un enseignant, rien à remplacer.
+home-decision-uncovered-some = Des séances du jour attendent un remplaçant.
+home-decision-uncovered-action = Bureau des remplacements
+home-decision-notice = Familles qui n'ont pas lu la dernière annonce
+home-decision-notice-action = Suivre la lecture
+home-decision-contracts = Contrats qui se terminent sous 120 jours
+home-decision-contracts-action = Personnel
+home-marks-title = Présences du jour
+home-marks-of = présents sur { $expected } attendus
+home-marks-unexcused = Absences non justifiées : { $count }
+home-marks-absent-list = Liste des absents
+home-marks-empty = Aucun registre envoyé aujourd'hui pour l'instant.
+home-timeline-title = Séances du jour
+home-timeline-done = Séances terminées aujourd'hui : { $count }
+home-timeline-empty = Plus aucune séance aujourd'hui.
+home-groups-count = Groupes : { $count }
+home-groups-full = Complet
+home-groups-seats = Places occupées { $seats } · groupes complets : { $full }
+home-notice-title = Dernière annonce
+home-notice-read = Lue par { $opened } familles sur { $families }
+home-contracts-title = Contrats bientôt terminés
+home-contract-ends = Contrat { $kind } · fin le { $date }
+home-finance-empty = Le suivi des frais et des rémunérations n’est pas disponible dans cette version.
+home-details = Détails
+home-view-all = Tout voir ({ $count })
+
+## Family homes (012 FR-023, FR-024)
+
+family-today-title = Aujourd'hui, { $date }
+family-today-word = Aujourd'hui
+family-today-present =
+    { $gender ->
+        [female] Arrivée à l'heure en { $group }.
+       *[male] Arrivé à l'heure en { $group }.
+    }
+family-today-late =
+    { $gender ->
+        [female] Arrivée en retard en { $group }.
+       *[male] Arrivé en retard en { $group }.
+    }
+family-today-absent =
+    { $gender ->
+        [female] Absente en { $group }.
+       *[male] Absent en { $group }.
+    }
+family-today-excused =
+    { $gender ->
+        [female] Absence justifiée en { $group }.
+       *[male] Absence justifiée en { $group }.
+    }
+family-today-none = Pas encore de présence notée aujourd'hui.
+family-week-title = Cette semaine
+family-next-title = Prochain jour d'école
+family-next-none = Aucune séance prévue dans les prochains jours.
+family-call = Appeler l'école
+family-message = Écrire à l'école
+
+## List summaries (012 FR-031)
+
+students-stat-enrolled = Inscrits
+students-stat-applicants = En attente d'inscription
+students-stat-attention = À suivre
+staff-stat-active = Personnel actuel
+staff-stat-limited = Occasionnels et externes
+staff-stat-ending = Contrats finissant sous 120 jours
+staff-stat-starting = Arrivent bientôt
+groups-stat-open = Groupes ouverts
+groups-stat-seats = Places occupées
+groups-stat-full = Groupes complets
+people-stat-persons = Personnes enregistrées
+people-stat-active = Avec un rôle actif
+people-stat-invited = Invitations en attente
+
+# 012 android: register, family and teacher homes, bottom bar (feature 012 US2, US3, US6)
+register-overline = Registre · { $date }
+register-marked-of-total = { $done } sur { $total } marqués
+register-remaining = Restants : { $n }
+register-all-marked = Tous sont marqués
+register-section-unmarked = Pas encore marqués
+register-section-marked = Marqués
+register-section-marked-hint = Absences et retards d’abord
+nav-registers = Registres
+nav-week = Semaine
+nav-attendance = Présence
+nav-messages = Messages
+greeting-morning = Bonjour { $name }
+greeting-evening = Bonsoir { $name }
+list-pair = { $who } et { $name }
+family-today-overline = Aujourd’hui, { $date }
+family-today-detail = Séance { $group } · { $time }
+family-today-not-published = La présence du jour n’est pas encore publiée
+family-today-no-class = Aucun cours aujourd’hui.
+campus-archive-confirm = Archiver le site « { $name } » ?
+campus-archive-effect = Ce site ne sera plus proposé dans les choix actifs. Son historique sera conservé.
+ops-people-range = Personnes { $first } à { $last } sur { $total }.
+ops-people-previous = Page précédente
+ops-people-next = Page suivante
+android-report-my-absence = Signaler mon absence
+android-family-records = Dossiers de mes enfants
+android-my-school-record = Mon dossier scolaire
+android-own-staff-record = Mon dossier professionnel
+android-school-work-unavailable = Impossible de charger cette page.
+family-not-published-short = Non publié
+family-this-week = Cette semaine
+family-today-short = Aujourd’hui
+family-action-call = Appeler l’école
+family-action-message = Écrire à l’école
+
+## 015 Android: dates, failures, family, absences and timetables (native presentation)
+android-date-choose = Choisir une date
+android-selected = Sélectionné
+android-unread-count = { $count } non lus
+android-failure-session = Votre session est terminée. Connectez-vous de nouveau.
+android-failure-denied = Votre rôle actuel ne permet pas d’ouvrir cette page.
+android-home-unreadable = Certains éléments ne peuvent pas être affichés dans cette version.
+android-family-unavailable = Impossible de charger les données du jour. Réessayez.
+android-family-no-class-short = Pas de cours
+android-absence-span-label = Durée
+android-absence-all-day = Journée entière
+android-absence-hours = Heures précises
+android-absence-start-date = Date de début
+android-absence-end-date = Date de fin
+android-absence-start-time = Heure de début
+android-absence-end-time = Heure de fin
+android-absence-zone-note = Heure de l’école : { $zone }
+android-absence-error-order = La fin doit être après le début.
+android-absence-error-late-reason = Indiquez pourquoi l’absence est saisie après son début.
+## end 015 Android native presentation, part 1
+
+## 015 Android: inbox, enquiry, register and account (native presentation)
+android-enquiry-unavailable = Aucun enfant ne peut faire l’objet d’un message à l’école.
+android-enquiry-about = À propos de quel enfant ?
+android-enquiry-about-one = À propos de : { $name }
+android-notification-settings = Ouvrir les réglages de notification
+android-register-missing = Reste à marquer : { $names }
+android-register-needs-mark = À marquer
+android-register-role-ended = Vous ne pouvez plus envoyer ce registre. Remettez les marques au secrétariat de l’école, puis supprimez-les de ce téléphone.
+android-correction-reason-required = Écrivez un motif d’au moins trois caractères.
+## end 015 Android native presentation, part 2
+
+## 015 Android: unavailable data and failures (native presentation)
+android-schedule-unavailable = Impossible de charger l'emploi du temps.
+android-failure-other = Un problème est survenu. Réessayez dans un instant.
+android-invite-start-date = Date de début
+android-date-clear = Retirer la date
+android-support-time-unclear = Les horloges de l'école changent ce jour-là : cette heure est sautée ou se produit deux fois. Choisissez une autre heure.
+## end 015 Android native presentation, part 3
+family-notice-title = Annonce de l’école
+family-notice-new = Nouvelle annonce de l’école
+family-notice-open = Lire
+family-next-sessions-title = Prochaines séances · { $date }
+family-no-next-sessions = Aucune séance dans les prochains jours
+family-all-attendance = Toute la présence
+family-guardian-of =
+    { $gender ->
+        [female] Responsable légale de { $who }
+       *[male] Responsable légal de { $who }
+    }
+register-pupil-count =
+    { $count ->
+        [one] { $n } élève
+       *[other] { $n } élèves
+    }
+
+# 015 T006: office daily work, cover choices, calls and notices (FR-013, FR-026 to FR-029)
+home-action-report-absence = Signaler mon absence
+cover-action-decide = Décider du remplacement
+cover-options-intro = Choisissez ce qu'il advient de cette séance pendant l'absence de son enseignant : affecter un remplaçant, la laisser sans remplacement avec une note, ou l'annuler.
+cover-options-current = Décision actuelle : { $status }
+cover-options-none-free = Aucun enseignant n'est disponible sans dérogation.
+cover-section-assign = Affecter un remplaçant
+cover-section-uncovered = La laisser sans remplacement
+cover-section-uncovered-hint = La séance reste sur le bureau comme ayant encore besoin d'un remplacement. Une note est requise.
+cover-section-cancel = Annuler la séance
+cover-section-cancel-hint = À utiliser si la séance n'aura pas lieu. Une confirmation vous est demandée à l'étape suivante.
+cover-cancel-confirm-title = Confirmer l'annulation
+cover-cancel-confirm-what = Annuler la séance { $group } le { $date } ({ $time }) ?
+cover-cancel-confirm-note = L'annulation est enregistrée à votre nom, avec l'heure, et reste dans l'historique des décisions. Rien ne change avant votre confirmation.
+cover-cancel-confirm-action = Annuler la séance
+cover-cancel-keep = Garder la séance
+problem-absence-confirm-refused = Cette absence ne peut plus être confirmée. Son état actuel est affiché sur cette page.
+attendance-settings-mode-ask = Demandez à la direction de le modifier.
+guardians-invitation-ask = La direction peut inviter cette personne et gérer son compte.
+contact-outcome-label = Résultat de l'appel
+contact-outcome-choose = Choisir le résultat
+contact-record-outcome = Enregistrer le résultat
+contact-pending-outcome = Appel à { $time } · résultat non enregistré
+contact-col-guardian = Responsable
+contact-saved-toast = Appel enregistré.

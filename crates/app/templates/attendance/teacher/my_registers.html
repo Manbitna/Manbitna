@@ -2,31 +2,30 @@
 {# Teacher "My registers" ("سجلاتي", feature 004 US3 T098, US7 T148). #}
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
-{% block page_head %}<script src="/js/register.js" defer></script>{% endblock %}
+{% import "components/content.html" as content %}
+{% block page_head %}<script nonce="{{ layout.nonce }}" src="/js/register.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", true) }}
 
 {% if items.is_empty() %}
+<div data-mb-registers-list hidden></div>
 {{ fb::empty(tr.t("register-empty"), "", "", "", "clipboard-check") }}
 {% else %}
 <div class="table-responsive-wrap">
-<table class="table table-responsive" data-mb-registers-list data-testid="my-registers-list">
-  <thead><tr><th scope="col">{{ tr.t("ui-col-group") }}</th><th scope="col">{{ tr.t("ui-col-date") }}</th><th scope="col">{{ tr.t("ui-col-time") }}</th><th scope="col">{{ tr.t("ui-col-status") }}</th></tr></thead>
+<table class="table table-responsive" data-record-layout="state" data-mb-registers-list data-testid="my-registers-list">
+  <thead><tr><th scope="col">{{ tr.t("ui-col-group") }}</th><th scope="col">{{ tr.t("ui-col-status") }}</th><th scope="col">{{ tr.t("ui-col-date") }}</th><th scope="col">{{ tr.t("ui-col-time") }}</th></tr></thead>
   <tbody>
   {% for item in items %}
   <tr data-testid="my-register-row" data-scope="{{ item.scope }}">
     <td>
-      <a class="link" href="{{ item.href }}" data-prefetch-register>
+      <a class="cell-link link" href="{{ item.href }}" data-prefetch-register>
         <strong>{{ item.group_label }}</strong>
       </a>
       <p class="t-small">{{ item.scope_label }}</p>
     </td>
+    <td><span data-testid="register-status-chip">{% if item.chip_class == "att-chip--ok" %}{{ content::status("present", item.status_label) }}{% else %}{{ content::status("neutral", item.status_label, "clipboard-check") }}{% endif %}</span>{% if item.cover %}<span data-testid="cover-badge">{{ content::status("neutral", tr.t("cover-badge"), "users") }}</span>{% endif %}</td>
     <td data-label="{{ tr.t("ui-col-date") }}">{{ item.date_label }}</td>
     <td data-label="{{ tr.t("ui-col-time") }}"><bdi dir="ltr">{{ item.time_label }}</bdi></td>
-    <td>
-      {% if item.cover %}<span class="att-chip att-chip--warn" data-testid="cover-badge">{{ tr.t("cover-badge") }}</span>{% endif %}
-      <span class="att-chip {{ item.chip_class }}" data-testid="register-status-chip">{{ item.status_label }}</span>
-    </td>
   </tr>
   {% endfor %}
   </tbody>

@@ -19,14 +19,14 @@ use std::collections::HashMap;
 
 use arabic::digits::localise_digits;
 use askama::Template;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Extension, Router};
 use chrono::{Days, NaiveDate};
 use db::operator::{OperatorSchool, begin_console, begin_school_access, schools};
-use db::persons::{PeopleQuery, list_people};
+use db::persons::{PeopleQuery, list_people_with_facets};
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
@@ -121,6 +121,7 @@ ops_page!(SchoolPage, "ops/school.html", {
 });
 ops_page!(PeoplePage, "ops/people.html", {
     back_href: String, back_label: String, banner: String, people: Vec<PersonRow>, empty_text: String,
+    count: String, previous: Option<i64>, next: Option<i64>,
 });
 ops_page!(UsagePage, "ops/usage.html", {
     intro: String, alerts: Vec<String>, caption: String, columns: Vec<Column>, rows: Vec<TableRow>, empty_text: String,
@@ -276,6 +277,7 @@ async fn school_page(
 async fn people_page(
     session: Session,
     Path(params): Path<HashMap<String, String>>,
+    Query(query): Query<HashMap<String, String>>,
     Extension(db): Extension<Db>,
 ) -> Result<Response, Problem> {
     let id = school_id(&session, &params)?;
@@ -288,13 +290,27 @@ async fn people_page(
     else {
         return Err(refused(&session, &conn).await);
     };
-    let people = list_people(&access.tx, &PeopleQuery { limit: 500, ..PeopleQuery::default() })
-        .await
-        .map_err(|e| session.internal(e))?;
+    const LIMIT: i64 = 50;
+    let offset = query
+        .get("offset")
+        .map(|v| v.parse::<u32>())
+        .transpose()
+        .map_err(|_| session.problem(ProblemCode::ValidationFailed))?
+        .map_or(0, i64::from);
+    let page = PeopleQuery { limit: LIMIT, offset, ..PeopleQuery::default() };
+    let (people, facets) = list_people_with_facets(&access.tx, &page).await.map_err(|e| session.internal(e))?;
     let (purpose, ends_at) = (access.purpose.clone(), access.ends_at);
     access.commit().await.map_err(|e| session.internal(e))?;
 
     let tr = session.translator;
+    if offset > 0 && people.is_empty() {
+        let last = (facets.all.saturating_sub(1) / LIMIT) * LIMIT;
+        return Ok(no_store(crate::web::see_other(&format!("/ops/schools/{id}/people?offset={last}"))));
+    }
+    let count = tr.t_args(
+        "ops-people-range",
+        &Args::new().num("first", offset + 1).num("last", offset + people.len() as i64).num("total", facets.all),
+    );
     let rows = people
         .iter()
         .map(|p| PersonRow {
@@ -311,6 +327,9 @@ async fn people_page(
         ),
         people: rows,
         empty_text: tr.t("ops-people-empty"),
+        count: count,
+        previous: (offset > 0).then(|| (offset - LIMIT).max(0)),
+        next: (offset + LIMIT < facets.all).then_some(offset + LIMIT),
     });
     Ok(no_store(render(StatusCode::OK, &page, &axum::http::HeaderMap::new())?))
 }

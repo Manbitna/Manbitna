@@ -9,7 +9,9 @@
 //!   `guardian_links` row (`GuardianLinkEnded` otherwise); reads the guardian's current number ONLY
 //!   through 002's `db::numbers::reveal_number` (`app.reveal_contact_number`) to build the `tel:`
 //!   URI and stores ONLY `contact_number_id` (never the digits); audited as `contact.attempted`
-//!   without the number.
+//!   without the number. A repeat that carries an outcome for an attempt still open records the
+//!   outcome on that attempt, so a dial and its explicitly chosen outcome are one attempt
+//!   (015 FR-028); no outcome is ever inferred.
 //! - [`record_outcome`]: sets `outcome` + optional `note` once (`OutcomeAlreadyRecorded` if already set).
 
 use chrono::{DateTime, NaiveDate, Utc};
@@ -163,9 +165,13 @@ pub struct ContactAttemptRow {
     pub id: Uuid,
     pub student_id: Uuid,
     pub guardian_id: Uuid,
+    /// The guardian called, as stored (never the number).
+    pub guardian_name: String,
     pub attendance_mark_id: Option<Uuid>,
     pub purpose: String,
     pub started_by: String,
+    /// The membership that started the attempt, so a page can tell whose open attempt is whose.
+    pub started_by_membership: Uuid,
     pub started_at: DateTime<Utc>,
     pub outcome: Option<String>,
     pub outcome_at: Option<DateTime<Utc>>,
@@ -180,10 +186,13 @@ pub struct ContactOptions {
 
 const SELECT_ATTEMPT: &str = "\
     SELECT f.id, f.student_id, f.guardian_id, f.attendance_mark_id, f.purpose::text, \
-           sp.name_ar, sp.name_latin, f.started_at, f.outcome::text, f.outcome_at, f.note \
+           sp.name_ar, sp.name_latin, f.started_at, f.outcome::text, f.outcome_at, f.note, \
+           gp.name_ar, gp.name_latin, f.started_by \
       FROM family_contact_attempts f \
       JOIN memberships sm ON sm.school_id = f.school_id AND sm.id = f.started_by \
       JOIN persons sp ON sp.school_id = sm.school_id AND sp.id = sm.person_id \
+      JOIN guardians gd ON gd.school_id = f.school_id AND gd.id = f.guardian_id \
+      JOIN persons gp ON gp.school_id = gd.school_id AND gp.id = gd.person_id \
      WHERE f.school_id = (SELECT app.current_school_id())";
 
 fn attempt_of(r: &tokio_postgres::Row) -> Result<ContactAttemptRow> {
@@ -191,9 +200,11 @@ fn attempt_of(r: &tokio_postgres::Row) -> Result<ContactAttemptRow> {
         id: r.try_get(0)?,
         student_id: r.try_get(1)?,
         guardian_id: r.try_get(2)?,
+        guardian_name: display_name(r.try_get(11)?, r.try_get(12)?),
         attendance_mark_id: r.try_get(3)?,
         purpose: r.try_get(4)?,
         started_by: display_name(r.try_get(5)?, r.try_get(6)?),
+        started_by_membership: r.try_get(13)?,
         started_at: r.try_get(7)?,
         outcome: r.try_get(8)?,
         outcome_at: r.try_get(9)?,
@@ -210,6 +221,23 @@ pub async fn list_attempts_for_student(tx: &impl GenericClient, student_id: Uuid
         )
         .await?;
     rows.iter().map(attempt_of).collect()
+}
+
+/// The student's sex, for the words of the call sheet ("the student herself", agreeing with it);
+/// `None` when no student of this school has the id.
+pub async fn student_sex(tx: &impl GenericClient, student_id: Uuid) -> Result<Option<domain::students::Sex>> {
+    let rows = tx
+        .query_typed(
+            "SELECT sex::text FROM students WHERE school_id = (SELECT app.current_school_id()) AND id = $1",
+            &[(&student_id, Type::UUID)],
+        )
+        .await?;
+    rows.first()
+        .map(|r| {
+            let sex: String = r.try_get(0)?;
+            domain::students::Sex::parse(&sex).ok_or_else(|| Error::Data(format!("unknown sex `{sex}`")))
+        })
+        .transpose()
 }
 
 /// Guardians in priority order (no phone numbers returned!) + past attempts.
@@ -330,17 +358,16 @@ pub async fn start_attempt(
         None
     };
 
-    // 3. Idempotent insert on `client_id`.
+    // 3. Idempotent on `client_id`. A dial that is logged twice (a beacon that fires again, a double
+    //    tap) is one attempt, and the outcome chosen afterwards belongs to the attempt that opened the
+    //    dialler: it is recorded on that attempt, never on a second one (015 FR-028). Nothing infers
+    //    an outcome: it is only ever what the caller names.
     let existing = req
         .tx
         .query_typed(&format!("{SELECT_ATTEMPT} AND f.id = $1"), &[(&inp.client_id, Type::UUID)])
         .await?;
     if let Some(er) = existing.first() {
-        return Ok(StartedAttempt {
-            attempt: attempt_of(er)?,
-            tel,
-            already_existed: true,
-        });
+        return replay(req, inp, attempt_of(er)?, tel).await;
     }
 
     let (outcome_by, outcome_at) = if inp.outcome.is_some() {
@@ -348,13 +375,15 @@ pub async fn start_attempt(
     } else {
         (None, None)
     };
-    req.tx
+    let inserted = req
+        .tx
         .execute_typed(
             "INSERT INTO family_contact_attempts \
                 (id, school_id, student_id, guardian_id, contact_number_id, purpose, attendance_mark_id, \
                  started_by, started_at, outcome, outcome_by, outcome_at, note) \
              VALUES ($1, (SELECT app.current_school_id()), $2, $3, $4, $5::text::contact_purpose, $6, \
-                     $7, $8, $9::text::contact_outcome, $10, $11, $12)",
+                     $7, $8, $9::text::contact_outcome, $10, $11, $12) \
+             ON CONFLICT (id) DO NOTHING",
             &[
                 (&inp.client_id, Type::UUID),
                 (&inp.student_id, Type::UUID),
@@ -371,6 +400,18 @@ pub async fn start_attempt(
             ],
         )
         .await?;
+    if inserted == 0 {
+        // A concurrent request logged the same call first: it is that attempt. An id that no
+        // attempt of this school answers to is somebody else's, and is refused.
+        let rows = req
+            .tx
+            .query_typed(&format!("{SELECT_ATTEMPT} AND f.id = $1"), &[(&inp.client_id, Type::UUID)])
+            .await?;
+        let Some(er) = rows.first() else {
+            return Err(Refusal::ValidationFailed);
+        };
+        return replay(req, inp, attempt_of(er)?, tel).await;
+    }
 
     // Audit WITHOUT any phone digits (only ids & purpose).
     let ev = AuditEvent::new(actions::ATTEMPTED, "family_contact_attempt", inp.client_id)
@@ -388,6 +429,28 @@ pub async fn start_attempt(
         tel,
         already_existed: false,
     })
+}
+
+/// The answer for an id that already names an attempt: the same call again. The id names one call,
+/// never another student's or another guardian's. An outcome sent with it is recorded on the attempt
+/// while that is still open; the same outcome again is a replay; a different one cannot overwrite it.
+async fn replay(
+    req: &Request<'_>,
+    inp: &StartAttemptInput<'_>,
+    attempt: ContactAttemptRow,
+    tel: Option<String>,
+) -> std::result::Result<StartedAttempt, Refusal> {
+    if attempt.student_id != inp.student_id || attempt.guardian_id != inp.guardian_id {
+        return Err(Refusal::ValidationFailed);
+    }
+    match (attempt.outcome.as_deref(), inp.outcome) {
+        (None, Some(outcome)) => {
+            let updated = record_outcome(req, attempt.id, outcome, inp.note, inp.now).await?;
+            Ok(StartedAttempt { attempt: updated, tel: None, already_existed: true })
+        }
+        (Some(have), Some(outcome)) if have != outcome => Err(Refusal::OutcomeAlreadyRecorded),
+        _ => Ok(StartedAttempt { attempt, tel, already_existed: true }),
+    }
 }
 
 /// Records the outcome of a contact attempt once (`OutcomeAlreadyRecorded` if already set).

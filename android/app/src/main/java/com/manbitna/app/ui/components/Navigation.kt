@@ -31,12 +31,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.manbitna.app.R
@@ -327,8 +329,9 @@ fun MbBottomBar(
             items.forEach { item ->
                 val isSelected = item.id == selectedId
                 val itemColor = if (isSelected) colors.fg else colors.fg2
+                val unreadWord = stringResource(R.string.android_unread_count, item.badgeCount ?: 0)
                 val a11yName = item.badgeDescription ?: if (item.badgeCount != null && item.badgeCount > 0) {
-                    "${item.label}، ${item.badgeCount} غير مقروءة"
+                    "${item.label}، $unreadWord"
                 } else {
                     item.label
                 }
@@ -368,9 +371,10 @@ fun MbBottomBar(
                     Spacer(Modifier.height(2.dp))
                     BasicText(
                         text = item.label,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        style = type.caption.copy(color = itemColor),
+                        style = type.caption.copy(color = itemColor, textAlign = TextAlign.Center),
+                        modifier = Modifier.padding(horizontal = 2.dp),
                     )
                     Spacer(Modifier.height(6.dp))
                 }
@@ -485,7 +489,7 @@ fun MbTopBar(
     subtitle: String? = null,
     home: Boolean = false,
     onBack: (() -> Unit)? = null,
-    backLabel: String = "رجوع",
+    backLabel: String = stringResource(R.string.action_back),
     scrolled: Boolean = false,
     actions: (@Composable () -> Unit)? = null,
 ) {

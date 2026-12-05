@@ -14,20 +14,16 @@
   {% endif %}
   <div dir="auto" class="inbox-message-body">{{ notice.body }}</div>
   {% if notice.is_recipient && !notice.archived %}
-    {% if notice.state == "not_opened" %}
-      <form method="post" action="{{ action }}/opened" class="form-body">
-        <input type="hidden" name="command" value="{{ command }}">
-        <input type="hidden" name="revision" value="{{ notice.reference.sequence }}">
-        <button class="btn" data-variant="primary" type="submit">{{ tr.t("inbox-mark-opened") }}</button>
-      </form>
-    {% else if notice.flags.request_acknowledgement && notice.state == "opened" %}
+    {% if notice.state == "acknowledged" %}
+      <p role="status">{{ tr.t("inbox-acknowledged") }}</p>
+    {% else if notice.flags.request_acknowledgement %}
+      {# The page's own display recorded the opening (015 FR-026); this is the one explicit act, and it is only
+         ever acknowledgement. #}
       <form method="post" action="{{ action }}/acknowledgements" class="form-body">
         <input type="hidden" name="command" value="{{ command }}">
         <input type="hidden" name="revision" value="{{ notice.reference.sequence }}">
         <button class="btn" data-variant="primary" type="submit">{{ tr.t("inbox-acknowledge") }}</button>
       </form>
-    {% else if notice.state == "acknowledged" %}
-      <p role="status">{{ tr.t("inbox-acknowledged") }}</p>
     {% endif %}
   {% endif %}
   <div class="cluster">

@@ -2,26 +2,26 @@
 {# Cover decision history for one session (feature 004 US2 T074; FR-011). #}
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
+{% import "components/content.html" as content %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", true) }}
 {% if rows.is_empty() %}
 {{ fb::empty(tr.t("cover-history-empty"), "", "", "", "calendar") }}
 {% else %}
-<ul class="att-list" data-testid="cover-history-list">
+<div class="table-responsive-wrap" data-testid="cover-history-list"><table class="table table-responsive" data-record-layout="state" role="table">
+  <caption class="visually-hidden">{{ title }}</caption>
+  <thead role="rowgroup"><tr role="row"><th scope="col">{{ tr.t("records-person") }}</th><th scope="col">{{ tr.t("records-decision") }}</th><th scope="col">{{ tr.t("records-when") }}</th><th scope="col">{{ tr.t("records-reason") }}</th></tr></thead><tbody role="rowgroup">
   {% for r in rows %}
-  <li class="att-row" data-testid="cover-history-row">
-    <div class="att-row-main">
-      <strong>{{ r.kind_label }}{% if !r.substitute_name.is_empty() %} · {{ r.substitute_name }}{% endif %}</strong>
-      <div class="att-meta">
-        <span>{{ r.decided_by }}</span>
-        <span dir="ltr"><bdi>{{ r.decided_at }}</bdi></span>
-        {% if !r.end_cause.is_empty() %}<span>{{ r.end_cause }}</span>{% endif %}
-      </div>
+  <tr role="row" data-testid="cover-history-row">
+    <td role="cell"><bdi>{{ r.decided_by }}</bdi>{% if !r.substitute_name.is_empty() %}<span class="cell-sub">{{ tr.t("records-substitute") }}: <bdi>{{ r.substitute_name }}</bdi></span>{% endif %}</td>
+    <td role="cell">{{ content::status("neutral", r.kind_label, "clipboard-check") }}{% if !r.end_cause.is_empty() %}<span class="cell-sub">{{ r.end_cause }}</span>{% endif %}</td>
+    <td role="cell" data-label="{{ tr.t("records-when") }}"><bdi>{{ r.decided_at }}</bdi></td>
+    <td role="cell" class="record-note" data-label="{{ tr.t("records-reason") }}">
       {% if !r.change_reason.is_empty() %}<p class="t-small">{{ r.change_reason }}</p>{% endif %}
       {% if !r.note.is_empty() %}<p class="t-small">{{ r.note }}</p>{% endif %}
-    </div>
-  </li>
+    </td>
+  </tr>
   {% endfor %}
-</ul>
+</tbody></table></div>
 {% endif %}
 {% endblock %}

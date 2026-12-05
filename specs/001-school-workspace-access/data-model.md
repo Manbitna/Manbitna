@@ -52,7 +52,7 @@ The platform operator is not a school `role`. Operators are listed in `platform_
 | Field | Type | Rules |
 |---|---|---|
 | id | uuid | PK |
-| slug | text | Unique; `^[a-z0-9-]{3,40}$`; used in URLs `/s/{slug}/…` |
+| slug | text | Unique; used in `/s/{slug}/…` and production school hostnames. [014](../014-school-subdomains/data-model.md) adds hostname-safe ends and reserved names to the original 3–40 character rule. |
 | name_ar | text | Required; shown as entered; must fit the header beside the logo (UI truncation never cuts mid-word) |
 | name_latin | text? | Optional |
 | status | school_status | Default `provisioning` |

@@ -1,10 +1,21 @@
 package com.manbitna.app.schedule
 
+import android.content.res.Configuration
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasNoClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.manbitna.app.api.AcademicYear
 import com.manbitna.app.api.AvailabilityWindow
 import com.manbitna.app.api.CalendarException
@@ -35,7 +46,7 @@ import com.manbitna.app.api.TimetableDetail
 import com.manbitna.app.api.TimetableSummary
 import com.manbitna.app.ui.theme.MbAppearance
 import com.manbitna.app.ui.theme.MbTheme
-import com.manbitna.app.ui.theme.MbTypefaceId
+import java.util.Locale
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -63,16 +74,31 @@ class TeacherHomeScreenTest {
         )
         val vm = ScheduleViewModel(StubScheduleApi(listOf(session)))
         runBlocking { vm.loadTeacherSchedule("2026-12-06", "2026-12-13", "2026-12-06", "07:30") }
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        val config = Configuration(app.resources.configuration).apply { setLocale(Locale.forLanguageTag("ar")) }
+        val arabic = app.createConfigurationContext(config)
 
         rule.setContent {
-            MbTheme(paletteId = "sidr", typefaceId = MbTypefaceId.ReadexPro, appearance = MbAppearance.Light, reducedMotion = true) {
-                TeacherHomeScreen(vm = vm, from = "2026-12-06", to = "2026-12-13")
+            CompositionLocalProvider(LocalContext provides arabic, LocalConfiguration provides config) {
+                MbTheme(paletteId = "sidr", appearance = MbAppearance.Light, reducedMotion = true) {
+                    TeacherHomeScreen(vm = vm, from = "2026-12-06", to = "2026-12-13")
+                }
             }
         }
 
-        assertTrue(rule.onAllNodesWithText("الأولى أ").fetchSemanticsNodes().size >= 2)
-        rule.onNodeWithText("غرفة ٣").assertIsDisplayed()
-        rule.onNodeWithText("معدّلة").assertIsDisplayed()
+        val nextRoom = rule.onNode(hasText("غرفة ٣") and hasNoClickAction())
+        val weekLesson = rule.onNode(hasText("الأولى أ") and hasClickAction())
+        rule.onNode(hasText("الأولى أ") and hasNoClickAction()).assertIsDisplayed()
+        nextRoom.assertIsDisplayed()
+        assertTrue(
+            "The upcoming room appears above the weekly lesson",
+            nextRoom.getUnclippedBoundsInRoot().bottom < weekLesson.getUnclippedBoundsInRoot().top,
+        )
+
+        weekLesson.performScrollTo().assertIsDisplayed()
+            .assert(hasText("غرفة ٣") and hasText("معدّلة"))
+            .performClick()
+        rule.onNodeWithText("غرفة ٣ بدل غرفة ١").performScrollTo().assertIsDisplayed()
     }
 }
 

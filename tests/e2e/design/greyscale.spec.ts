@@ -27,7 +27,7 @@ async function pictures(locators: Locator[]): Promise<string[]> {
 const allDistinct = (xs: string[]) => new Set(xs).size === xs.length;
 
 for (const c of combos) {
-  const name = `${c.typeface} ${c.theme} ${c.palette}`;
+  const name = `${c.style} ${c.theme} ${c.palette}`;
 
   test(`status chips keep a shape and a word in greyscale: ${name}`, async ({ page }) => {
     await greyscale(page, 'content', c);

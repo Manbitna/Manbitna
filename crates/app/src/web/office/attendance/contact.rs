@@ -1,4 +1,10 @@
 //! Office absent pupils list and family call sheet web pages (feature 004 US6 T138; web-routes.md).
+//!
+//! A call is one contact attempt (015 FR-028). The dial link and the outcome form of a guardian's row
+//! carry the same attempt id, so the attempt the dial opens and the outcome chosen afterwards are one
+//! record, started and concluded by the people who did each; nothing here guesses that the call
+//! connected. The sheet speaks like the student record's call sheet (`students::call`): the
+//! relationship in words, the number in national form with the school's digits.
 
 use std::collections::HashMap;
 
@@ -12,8 +18,9 @@ use axum::{Extension, Router};
 use chrono::NaiveDate;
 use db::contact::{self, StartAttemptInput};
 use domain::attendance::Mark;
+use domain::students::Relationship;
 use domain::{Action, Resource};
-use i18n::Translator;
+use i18n::{Args, Translator};
 use uuid::Uuid;
 
 use crate::Config;
@@ -22,12 +29,13 @@ use crate::auth::Auth;
 use crate::forms::Form;
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
-use crate::page::Shell;
+use crate::page::{Shell, display_name};
 use crate::render::SchoolFormat;
 use crate::ui::{HeaderAction, Tab};
 use crate::web::attendance_ui::{
-    allow_action, format_school_datetime, mark_label, now_utc, private_no_store, school_today,
+    allow_action, mark_label, now_utc, private_no_store, school_today,
 };
+use crate::web::students::call::{CallSheet, call_sheet as guardian_sheet};
 use crate::web::students::common::{chrome, home_path};
 use crate::web::{render, see_other};
 
@@ -40,9 +48,11 @@ pub fn routes() -> Router<Config> {
 }
 
 struct AbsentRow {
+    student_id: String,
     student_name: String,
     group_label: String,
     mark_label: String,
+    mark: String,
     followup_label: String,
     call_href: String,
     pupil_href: String,
@@ -64,16 +74,26 @@ struct AbsentPage {
     items: Vec<AbsentRow>,
 }
 
+/// One guardian of the pupil on the call sheet.
 struct CallGuardianRow {
     guardian_id: String,
     name: String,
     relationship: String,
-    verified: bool,
-    tel_display: String,
-    tel_href: String,
+    /// The student record's call sheet for this guardian: who, the number in national form, the
+    /// target of the dial link and its verification. `None` when there is no number to show.
+    sheet: Option<CallSheet>,
+    /// The id of this row's call: the dial link logs it and the outcome form concludes it. It is the
+    /// id of the caller's own attempt of the day while that has no outcome, so a page reopened after
+    /// dialling still concludes that attempt instead of starting a second one.
+    client_id: String,
+    /// "Called at 10:12 · outcome not recorded yet" while the caller's attempt is open.
+    pending: String,
 }
 
 struct CallAttemptRow {
+    /// The `id` of this row's outcome field (unique on the page, for its label).
+    field_id: String,
+    guardian_name: String,
     outcome_label: String,
     started_by: String,
     started_at: String,
@@ -93,6 +113,8 @@ struct CallSheetPage {
     back_href: String,
     notice: Option<String>,
     attempt_action: String,
+    /// The day of the absent list this sheet was opened from, carried through the forms.
+    date_input: String,
     guardians: Vec<CallGuardianRow>,
     attempts: Vec<CallAttemptRow>,
 }
@@ -136,13 +158,17 @@ async fn absent_list(
                 tr.t("contact-called")
             };
             AbsentRow {
+                student_id: i.student_id.to_string(),
                 student_name: i.student_name.clone(),
                 group_label: i.group_label.clone(),
+                mark: i.mark.clone(),
                 mark_label: Mark::parse(&i.mark)
                     .map(|mk| mark_label(&tr, &stored.settings.mark_labels, mk))
                     .unwrap_or_else(|| i.mark.clone()),
                 followup_label: followup,
-                call_href: format!("{root}/students/{}/contact", i.student_id),
+                // A normal link to the call sheet page (015 FR-027): it opens where the call is, and
+                // remembers the day so that going back returns to this pupil's row.
+                call_href: format!("{root}/students/{}/contact?date={date}", i.student_id),
                 pupil_href: format!("{root}/students/{}/attendance", i.student_id),
             }
         })
@@ -156,7 +182,7 @@ async fn absent_list(
         date_input: date.to_string(),
         action: format!("{root}/attendance/absent"),
         no_actions: Vec::new(),
-        tabs: super::cover::daily_tabs(&req.actor, tr, "absent"),
+        tabs: crate::web::office::daily_ops_tabs(&req.actor, tr, "absent"),
         back_href: home_path(&req.actor),
         items,
     };
@@ -181,6 +207,10 @@ async fn call_sheet(
     if !allow_action(&req, Action::StartContactAttempt, &Resource::Student { school_id: req.actor.school_id, student_id }, today).await {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
+    // A pupil this school does not have has no call sheet (never a sheet of nobody).
+    let Some(sex) = contact::student_sex(&req.tx, student_id).await.map_err(|e| auth.internal(e))? else {
+        return Err(auth.problem(ProblemCode::NotFound));
+    };
     let linked = db::relationships::guardians_of(&req.tx, student_id, today)
         .await
         .map_err(|e| auth.internal(e))?;
@@ -191,21 +221,33 @@ async fn call_sheet(
     let title = tr.t("contact-call-sheet-title");
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     let root = format!("/s/{}/{}", req.actor.school.slug, req.actor.role.as_str());
-    let tz = &req.actor.school.timezone;
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let region = req.actor.school.phone_region.clone();
+    let gender = if sex.is_female() { i18n::Gender::Female } else { i18n::Gender::Male };
 
     let guardians = linked
-        .into_iter()
+        .iter()
         .map(|g| {
-            let num = g.contact.as_ref().and_then(|c| c.number.as_ref());
-            let tel_display = num.map(|n| n.number_e164.clone()).unwrap_or_default();
-            let tel_href = if tel_display.is_empty() { String::new() } else { format!("tel:{tel_display}") };
+            // The caller's own call of the day that has no outcome yet: the dial and the outcome form
+            // of this row go on referring to it.
+            let open = raw_attempts.iter().find(|a| {
+                a.guardian_id == g.guardian_id
+                    && a.outcome.is_none()
+                    && a.started_by_membership == req.actor.membership_id
+                    && fmt.local_date(a.started_at) == today
+            });
             CallGuardianRow {
                 guardian_id: g.guardian_id.to_string(),
-                name: g.name_ar.filter(|s| !s.trim().is_empty()).or(g.name_latin).unwrap_or_default(),
-                relationship: g.relationship,
-                verified: num.is_some_and(|n| n.verified_at.is_some()),
-                tel_display,
-                tel_href,
+                name: display_name(g.name_ar.as_deref(), g.name_latin.as_deref()),
+                relationship: tr.t_args(
+                    Relationship::parse(&g.relationship).map_or("relationship-other", Relationship::message_key),
+                    &Args::new().gender(gender),
+                ),
+                sheet: guardian_sheet(tr, sex, &region, g),
+                client_id: open.map_or_else(|| uuid_v7((config.now_ms)()), |a| a.id).to_string(),
+                pending: open
+                    .map(|a| tr.t_args("contact-pending-outcome", &Args::new().str("time", fmt.time(a.started_at))))
+                    .unwrap_or_default(),
             }
         })
         .collect();
@@ -213,32 +255,50 @@ async fn call_sheet(
     let attempts = raw_attempts
         .iter()
         .map(|a| CallAttemptRow {
+            field_id: format!("attempt-outcome-{}", a.id),
+            guardian_name: a.guardian_name.clone(),
             outcome_label: a
                 .outcome
                 .as_deref()
                 .map(|o| tr.t(&format!("contact-outcome-{o}")))
                 .unwrap_or_else(|| tr.t("contact-called")),
             started_by: a.started_by.clone(),
-            started_at: format_school_datetime(a.started_at, tz),
+            started_at: fmt.datetime(a.started_at),
             note: a.note.clone().unwrap_or_default(),
             can_set_outcome: a.outcome.is_none(),
             outcome_action: format!("{root}/contact-attempts/{}/outcome", a.id),
         })
         .collect();
 
+    let date = query.get("date").and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok());
     let page = CallSheetPage {
         layout,
         tr,
         shell,
         title,
         no_actions: Vec::new(),
-        back_href: format!("{root}/attendance/absent"),
+        back_href: format!(
+            "{root}/attendance/absent?date={}#pupil-{student_id}",
+            date.unwrap_or(today)
+        ),
         notice: query.get("notice").map(|k| tr.t(k)),
         attempt_action: format!("{root}/students/{student_id}/contact-attempts"),
+        date_input: date.unwrap_or(today).to_string(),
         guardians,
         attempts,
     };
     Ok(private_no_store(render(StatusCode::OK, &page, &headers)?))
+}
+
+/// Where a form on the call sheet returns to: the sheet again, with the day it was opened from and a
+/// word that the call was saved.
+fn sheet_path(root: &str, student_id: Uuid, form: &Form) -> String {
+    let day = form
+        .get("date")
+        .and_then(|s| NaiveDate::parse_from_str(s.trim(), "%Y-%m-%d").ok())
+        .map(|d| format!("&date={d}"))
+        .unwrap_or_default();
+    format!("{root}/students/{student_id}/contact?notice=contact-saved-toast{day}")
 }
 
 async fn log_attempt(
@@ -270,6 +330,11 @@ async fn log_attempt(
         .ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
     let purpose = form.get("purpose").unwrap_or("absence_follow_up");
     let attendance_mark_id = form.get("attendance_mark_id").and_then(|s| Uuid::parse_str(s.trim()).ok());
+    // The dial's beacon sends no `outcome` at all. A form that sends one empty chose nothing: it is
+    // refused instead of becoming an attempt that quietly has no outcome, and none is ever assumed.
+    if form.get("outcome").is_some_and(|s| s.trim().is_empty()) {
+        return Err(auth.problem(ProblemCode::ValidationFailed));
+    }
     let outcome = form.get("outcome").filter(|s| !s.trim().is_empty());
     let note = form.get("note").filter(|s| !s.trim().is_empty());
 
@@ -291,7 +356,7 @@ async fn log_attempt(
     .map_err(|r| map_contact_refusal(r, &auth))?;
     let root = format!("/s/{}/{}", req.actor.school.slug, req.actor.role.as_str());
     req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(private_no_store(see_other(&format!("{root}/students/{student_id}/contact"))))
+    Ok(private_no_store(see_other(&sheet_path(&root, student_id, &form))))
 }
 
 async fn record_outcome(
@@ -320,5 +385,5 @@ async fn record_outcome(
         .map_err(|r| map_contact_refusal(r, &auth))?;
     let root = format!("/s/{}/{}", req.actor.school.slug, req.actor.role.as_str());
     req.commit().await.map_err(|e| auth.internal(e))?;
-    Ok(private_no_store(see_other(&format!("{root}/students/{}/contact", updated.student_id))))
+    Ok(private_no_store(see_other(&sheet_path(&root, updated.student_id, &form))))
 }

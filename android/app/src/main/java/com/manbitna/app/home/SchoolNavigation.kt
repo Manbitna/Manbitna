@@ -1,0 +1,154 @@
+package com.manbitna.app.home
+
+import java.security.MessageDigest
+
+internal enum class SchoolPage {
+    Home, Account, DemoMailbox, Inbox, Enquiry, FamilyThread,
+    PeopleAdmin, Settings, Campuses, Grants, Audit, Support, MembershipManage,
+    Students, Enrol, StudentRecord, EditStudent, Guardians, GuardianRecord, Duplicates,
+    Import, ImportHistory, FamilyProfiles, ChildProfile, OwnStudentProfile,
+    Staff, StaffDetail, OwnStaff, Groups, GroupDetail, Timetables, Timetable, Calendar, Changes, Today,
+    ReportMyAbsence, MyAbsences, MyAbsence, OfficeAbsences, OfficeAbsence,
+    PickAbsentTeacher, ReportTeacherAbsence, CoverDesk, CoverOptions, CoverHistory,
+    AttendanceSettings, Outstanding, PupilAttendance, ReleaseQueue, AbsentPupils, CallGuardian,
+    Registers, Register, Correction, FamilyAttendance, FamilyWeek,
+}
+
+/** Route arguments are identifiers or ISO dates, never profiles, phone numbers, or drafts. */
+internal data class SchoolRoute(
+    val page: SchoolPage,
+    val id: String? = null,
+    val relatedId: String? = null,
+    val date: String? = null,
+) {
+    val requiredId: String get() = requireNotNull(id)
+
+    fun hasRequiredArguments(): Boolean = when (page) {
+        SchoolPage.MembershipManage, SchoolPage.Correction -> id != null && relatedId != null
+        SchoolPage.CoverOptions -> id != null && relatedId != null && date != null
+        SchoolPage.FamilyThread, SchoolPage.StudentRecord, SchoolPage.EditStudent, SchoolPage.GuardianRecord,
+        SchoolPage.ChildProfile, SchoolPage.StaffDetail, SchoolPage.GroupDetail, SchoolPage.Timetable,
+        SchoolPage.MyAbsence, SchoolPage.OfficeAbsence, SchoolPage.ReportTeacherAbsence,
+        SchoolPage.CoverHistory, SchoolPage.PupilAttendance, SchoolPage.CallGuardian, SchoolPage.Register -> id != null
+        else -> true
+    }
+}
+
+/** Mirrors the capabilities for the corresponding API reads. Record-level checks stay server-side. */
+internal data class SchoolAccess(
+    val role: String,
+    val permissions: Collection<String>,
+    val verifiedCoverCoordinator: Boolean = false,
+) {
+    val office: Boolean get() = role == "director" || role == "administrator"
+    val contacts: Boolean get() = "contact_visibility" in permissions
+    val coverDesk: Boolean get() = office || role == "teacher" && verifiedCoverCoordinator
+    private val family: Boolean get() = role == "guardian" || role == "student"
+    private val directory: Boolean get() = office || role == "teacher" || role == "finance_officer" && "tuition" in permissions
+
+    fun allows(page: SchoolPage): Boolean = when (page) {
+        SchoolPage.Home, SchoolPage.Account, SchoolPage.DemoMailbox -> true
+        SchoolPage.Inbox -> role != "operator"
+        SchoolPage.PeopleAdmin, SchoolPage.Settings, SchoolPage.Campuses, SchoolPage.Grants,
+        SchoolPage.Audit, SchoolPage.Support, SchoolPage.MembershipManage -> office && "manage_roles" in permissions
+        SchoolPage.Students, SchoolPage.StudentRecord -> directory
+        SchoolPage.Enrol, SchoolPage.EditStudent, SchoolPage.Guardians, SchoolPage.GuardianRecord,
+        SchoolPage.Duplicates, SchoolPage.Import, SchoolPage.ImportHistory,
+        SchoolPage.Staff, SchoolPage.StaffDetail, SchoolPage.Timetables, SchoolPage.Timetable, SchoolPage.Calendar,
+        SchoolPage.Changes, SchoolPage.Today, SchoolPage.PickAbsentTeacher, SchoolPage.ReportTeacherAbsence,
+        SchoolPage.AttendanceSettings, SchoolPage.Outstanding, SchoolPage.ReleaseQueue, SchoolPage.AbsentPupils -> office
+        SchoolPage.Groups, SchoolPage.GroupDetail, SchoolPage.Register, SchoolPage.Correction,
+        SchoolPage.PupilAttendance -> office || role == "teacher"
+        SchoolPage.OwnStaff -> role == "teacher" || role == "finance_officer"
+        SchoolPage.Registers, SchoolPage.ReportMyAbsence,
+        SchoolPage.MyAbsences, SchoolPage.MyAbsence -> role == "teacher"
+        SchoolPage.OfficeAbsences, SchoolPage.OfficeAbsence, SchoolPage.CoverDesk,
+        SchoolPage.CoverOptions, SchoolPage.CoverHistory -> coverDesk
+        SchoolPage.CallGuardian -> office && contacts
+        SchoolPage.FamilyProfiles, SchoolPage.ChildProfile -> role == "guardian"
+        SchoolPage.OwnStudentProfile -> role == "student"
+        SchoolPage.FamilyAttendance, SchoolPage.FamilyWeek, SchoolPage.Enquiry, SchoolPage.FamilyThread -> family
+    }
+
+    fun awaitsCoordinator(page: SchoolPage): Boolean =
+        role == "teacher" && !allows(page) && copy(verifiedCoverCoordinator = true).allows(page)
+}
+
+internal data class SchoolEntry(val key: Int, val route: SchoolRoute)
+
+/**
+ * The scope uses the exact session, not just a role: returning to the same school with another
+ * account or a new session cannot load the old navigation or its form state.
+ */
+internal fun navigationScope(session: String, schoolId: String, membershipId: String, role: String): String {
+    val digest = MessageDigest.getInstance("SHA-256").digest(session.toByteArray())
+    return "${digest.joinToString("") { "%02x".format(it.toInt() and 0xff) }}/$schoolId/$membershipId/$role"
+}
+
+internal class SchoolNavigation private constructor(
+    private val scope: String,
+    val entries: List<SchoolEntry>,
+    private val nextKey: Int,
+) {
+    constructor(scope: String) : this(scope, listOf(SchoolEntry(0, SchoolRoute(SchoolPage.Home))), 1)
+
+    val current: SchoolEntry get() = entries.last()
+    val hasPrevious: Boolean get() = entries.size > 1
+
+    fun push(route: SchoolRoute): SchoolNavigation =
+        if (current.route == route || !route.hasRequiredArguments()) this
+        else SchoolNavigation(scope, entries + SchoolEntry(nextKey, route), nextKey + 1)
+
+    fun pop(): SchoolNavigation =
+        if (hasPrevious) SchoolNavigation(scope, entries.dropLast(1), nextKey) else this
+
+    fun save(): ArrayList<String> = arrayListOf(scope, nextKey.toString()).apply {
+        entries.forEach { (key, route) ->
+            add(key.toString())
+            add(route.page.name)
+            add(route.id.orEmpty())
+            add(route.relatedId.orEmpty())
+            add(route.date.orEmpty())
+        }
+    }
+
+    companion object {
+        fun restore(scope: String, saved: List<String>): SchoolNavigation {
+            val args = saved.drop(2)
+            if (saved.firstOrNull() != scope || args.isEmpty() || args.size % 5 != 0) return SchoolNavigation(scope)
+            val nextKey = saved[1].toIntOrNull() ?: return SchoolNavigation(scope)
+            val entries = args.chunked(5).map { (key, page, id, relatedId, date) ->
+                val destination = SchoolPage.entries.firstOrNull { it.name == page } ?: return SchoolNavigation(scope)
+                val sequence = key.toIntOrNull() ?: return SchoolNavigation(scope)
+                SchoolEntry(sequence, SchoolRoute(destination, id.ifEmpty { null }, relatedId.ifEmpty { null }, date.ifEmpty { null }))
+            }
+            if (entries.first().route.page != SchoolPage.Home || entries.first().key != 0 ||
+                entries.last().key >= nextKey || entries.zipWithNext().any { (a, b) -> a.key >= b.key }
+            ) return SchoolNavigation(scope)
+            if (entries.any { !it.route.hasRequiredArguments() }) return SchoolNavigation(scope)
+            return SchoolNavigation(scope, entries, nextKey)
+        }
+    }
+}
+
+/** Identifies one live form instance, separately from the serializable navigation stack. */
+internal class ScopedEntryDrafts {
+    private var scope: String? = null
+    private val drafts = mutableMapOf<Pair<Int, String>, Any>()
+
+    fun selectScope(next: String?) {
+        if (next == scope) return
+        drafts.clear()
+        scope = next
+    }
+
+    fun drop(entry: Int) {
+        drafts.keys.removeAll { it.first == entry }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    fun <T : Any> remember(draftScope: String, entry: Int, name: String, create: () -> T): T {
+        selectScope(draftScope)
+        return drafts.getOrPut(entry to name, create) as T
+    }
+}

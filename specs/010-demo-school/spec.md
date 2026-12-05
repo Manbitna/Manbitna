@@ -30,8 +30,8 @@ mailbox shows what would have been sent), and stays within the free-tier budgets
   visitor's changes must not disturb other visitors. (Founder decision 2026-12-01.)
 - Q: Should the demo be a school inside production, reached at its own subdomain? → A: No. The demo is
   its own environment at demo.manbitna.com (its own app and database, like staging); inside it each
-  visitor's copy is an ordinary school. Per-school subdomains are not part of the product (001 R6).
-  (Founder decision 2026-12-01.)
+  visitor's copy is an ordinary school. (Founder decision 2026-12-01.) The later
+  [production school subdomains](../014-school-subdomains/spec.md) do not apply to demo copies.
 
 ## Relation to other features
 

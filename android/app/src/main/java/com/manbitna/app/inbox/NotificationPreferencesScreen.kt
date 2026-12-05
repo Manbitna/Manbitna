@@ -1,8 +1,12 @@
 package com.manbitna.app.inbox
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -63,6 +67,8 @@ internal fun NotificationPreferencesScreen(
                 (BuildConfig.INBOX_DEMO || registrations.registered(membershipId))
             if (permissionDenied || actions.error is PushUnavailable) {
                 InboxText(stringResource(R.string.inbox_push_unavailable))
+                // Only the device's settings can turn alerts back on; the inbox itself stays fully usable.
+                InboxButton(R.string.android_notification_settings) { openNotificationSettings(context) }
             }
             if (enrolled) {
                 InboxButton(R.string.inbox_push_disable, !actions.busy) {
@@ -80,6 +86,28 @@ internal fun NotificationPreferencesScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * The device's notification settings for this app, or its app details when that page is missing.
+ * Offered after a denial, because the system will not ask again (015 FR-040).
+ */
+internal fun openNotificationSettings(context: Context) {
+    val settings = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    try {
+        context.startActivity(settings)
+    } catch (_: ActivityNotFoundException) {
+        try {
+            context.startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        } catch (_: ActivityNotFoundException) {
+            // No settings app: nothing more can be offered.
         }
     }
 }

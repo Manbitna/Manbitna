@@ -7,7 +7,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.manbitna.app.ui.theme.MbAppearance
 import com.manbitna.app.ui.theme.MbTheme
-import com.manbitna.app.ui.theme.MbTypefaceId
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -32,7 +31,6 @@ class A11ySemanticsTest {
         rule.setContent {
             MbTheme(
                 paletteId = "sidr",
-                typefaceId = MbTypefaceId.ReadexPro,
                 appearance = MbAppearance.Light,
                 reducedMotion = true,
             ) {

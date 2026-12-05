@@ -1,8 +1,12 @@
 {% extends "layouts/app.html" %}
-{# Teacher home (feature 001 T045, FR-012): next session, registers due and notices. The cover desk
-   belongs to the designated cover coordinator (feature 004) and is not shown here. #}
-{% import "components/navigation.html" as nav %}
+{# Teacher home (feature 001 T045; 012 FR-022): the band with the greeting, then the next session
+   (time, group, room), the registers waiting for her with a direct link to each, and her notices.
+   The cover desk belongs to the designated cover coordinator (feature 004) and comes first when she
+   is one. #}
+{% import "components/home.html" as home %}
 {% block page %}
-{{ nav::page_header(title, actions, "", "", "", true) }}
+{{ home::band(date, greeting, "", "", band_actions) }}
+<div class="home-grid">
 {% include "homes/_sections.html" %}
+</div>
 {% endblock %}

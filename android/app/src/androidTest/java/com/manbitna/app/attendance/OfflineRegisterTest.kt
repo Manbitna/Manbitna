@@ -4,63 +4,150 @@ import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.manbitna.app.api.AttendanceApi
+import com.manbitna.app.api.AttendanceSessionRef
+import com.manbitna.app.api.GroupRef
+import com.manbitna.app.api.MarkLabelsDto
+import com.manbitna.app.api.RegisterCanDto
 import com.manbitna.app.api.RegisterSummaryDto
+import com.manbitna.app.api.RegisterViewDto
+import com.manbitna.app.api.RosterEntryDto
 import com.manbitna.app.api.SyncRequestDto
 import com.manbitna.app.api.SyncResultDto
+import com.manbitna.app.api.TeacherOfRecordDto
 import com.manbitna.app.attendance.local.RegisterDatabase
+import com.manbitna.app.attendance.sync.OfflineHousekeeping
 import com.manbitna.app.attendance.sync.RoomRegisterStore
 import com.manbitna.app.attendance.sync.SyncEngine
 import com.manbitna.app.attendance.sync.SyncIndicatorState
+import com.manbitna.app.auth.OfflineScope
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Feature 004 US3 T091 (V32): replays shared `offline-scenario.json` asset through real Room
- * persistence simulating process death (reopening DB) before reconnecting.
+ * Feature 004 US3 T091 (V32), scoped by owner since 015 (FR-031, FR-038): replays the shared
+ * `offline-scenario.json` through the device's Room store, closing the database between the
+ * offline marks and the reconnect (process death), and checks that a second account on the
+ * same phone neither sees nor sends the first account's work. Deterministic: no network, no
+ * WorkManager, fictional data only.
  */
 @RunWith(AndroidJUnit4::class)
 class OfflineRegisterTest {
+    private val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+    private val dbName = "test-offline-register.db"
+    private val teacherA = OfflineScope("acct-a", "school-sidr", "m-a-teacher", "teacher")
+    private val teacherB = OfflineScope("acct-b", "school-sidr", "m-b-teacher", "teacher")
+
+    @Before
+    fun clean() {
+        ctx.deleteDatabase(dbName)
+    }
+
+    @After
+    fun tidy() {
+        ctx.deleteDatabase(dbName)
+    }
+
+    private fun open() = Room.databaseBuilder(ctx, RegisterDatabase::class.java, dbName).build()
 
     @Test
     fun offlineBatchSurvivesDatabaseReopenAndFlushesOnReconnect() = runBlocking {
-        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         val scenarioText = InstrumentationRegistry.getInstrumentation().context.assets
             .open("offline-scenario.json").bufferedReader().use { it.readText() }
-        val scenario = JSONObject(scenarioText)
-        assertTrue(scenario.getJSONArray("steps").length() >= 5)
+        assertTrue(JSONObject(scenarioText).getJSONArray("steps").length() >= 5)
 
-        val dbName = "test-offline-register.db"
-        ctx.deleteDatabase(dbName)
-        val db1 = Room.databaseBuilder(ctx, RegisterDatabase::class.java, dbName).build()
-        val offlineApi = FailingThenSucceedingApi(fail = true)
-        val engine1 = SyncEngine(RoomRegisterStore(db1.registerDao()), offlineApi)
+        val db1 = open()
+        val engine1 = SyncEngine(RoomRegisterStore(db1), ScriptedApi(online = false), teacherA)
+        engine1.cacheView(view("s-1", "p-1", "p-2"))
         engine1.recordMark("s-1", "p-1", "absent")
         engine1.recordMark("s-1", "p-2", "present")
         engine1.sealCurrentBatch("s-1", submitRosterIds = listOf("p-1", "p-2"))
         assertEquals(SyncIndicatorState.SUBMITTED_LOCAL, engine1.flush("s-1").indicator)
         db1.close()
 
-        // Reopen database (simulating process death) with network restored.
-        val db2 = Room.databaseBuilder(ctx, RegisterDatabase::class.java, dbName).build()
-        val onlineApi = FailingThenSucceedingApi(fail = false)
-        val engine2 = SyncEngine(RoomRegisterStore(db2.registerDao()), onlineApi)
-        val outcome = engine2.flush("s-1")
-        assertEquals(SyncIndicatorState.SENT, outcome.indicator)
-        assertEquals(1, onlineApi.receivedCount)
+        // Reopen the database (process death) with the network restored.
+        val db2 = open()
+        val onlineApi = ScriptedApi(online = true)
+        val engine2 = SyncEngine(RoomRegisterStore(db2), onlineApi, teacherA)
+        assertEquals(mapOf("p-1" to "absent", "p-2" to "present"), engine2.pendingMarks("s-1"))
+        assertNotNull(engine2.cachedView("s-1"))
+        assertEquals(SyncIndicatorState.SENT, engine2.flush("s-1").indicator)
+        assertEquals(SyncIndicatorState.SENT, engine2.flush("s-1").indicator)
+        assertEquals(1, onlineApi.received.size)
+        assertEquals(listOf("p-1", "p-2"), onlineApi.received.single().ops.map { it.studentId }.sorted())
         db2.close()
-        ctx.deleteDatabase(dbName)
     }
 
-    private class FailingThenSucceedingApi(private val fail: Boolean) : AttendanceApi by UnsupportedAttendanceApi() {
-        var receivedCount = 0
+    @Test
+    fun aTapStoredBeforeARestartIsDeliveredAsADraftNotAFinalRegister() = runBlocking {
+        val db1 = open()
+        SyncEngine(RoomRegisterStore(db1), ScriptedApi(online = false), teacherA).recordMark("s-2", "p-1", "absent")
+        db1.close() // the app was killed before anything was sent
+
+        val db2 = open()
+        val api = ScriptedApi(online = true)
+        val engine = SyncEngine(RoomRegisterStore(db2), api, teacherA)
+        assertEquals(SyncIndicatorState.SAVED_LOCAL, engine.state("s-2").indicator)
+        val outcome = engine.flush("s-2")
+        assertEquals(SyncIndicatorState.SENT, outcome.indicator)
+        assertEquals("a draft the school received, not a final register", "in_progress", outcome.schoolStatus)
+        assertNull(api.received.single().submit)
+        assertEquals(listOf("p-1"), api.received.single().ops.map { it.studentId })
+        assertEquals("in_progress", engine.state("s-2").schoolStatus)
+        db2.close()
+    }
+
+    @Test
+    fun secondAccountOnTheSamePhoneCannotSeeOrSendTheWork() = runBlocking {
+        val db = open()
+        val store = RoomRegisterStore(db)
+        val api = ScriptedApi(online = true)
+        val a = SyncEngine(store, api, teacherA)
+        a.cacheView(view("s-1", "p-1"))
+        a.recordMark("s-1", "p-1", "late")
+        a.sealCurrentBatch("s-1", submitRosterIds = listOf("p-1"))
+
+        val b = SyncEngine(store, api, teacherB)
+        assertNull(b.cachedView("s-1"))
+        assertTrue(b.pendingMarks("s-1").isEmpty())
+        b.flush("s-1")
+        assertTrue(api.received.isEmpty())
+
+        OfflineHousekeeping(store).onVerified(teacherB.accountKey, setOf(teacherB.membershipId))
+        assertNull("A's roster names leave the phone when B is verified", a.cachedView("s-1"))
+        assertEquals("late", a.pendingMarks("s-1")["p-1"])
+        db.close()
+    }
+
+    private fun view(sessionId: String, vararg pupils: String) = RegisterViewDto(
+        session = AttendanceSessionRef(sessionId, GroupRef("g-1", "الأولى أ"), "2026-11-01", "08:00", "09:00"),
+        scope = "session",
+        status = "in_progress",
+        revision = 1,
+        dueAt = "2026-11-01T09:15:00Z",
+        overdue = false,
+        teacherOfRecord = TeacherOfRecordDto("st-a", "أمينة", "regular"),
+        labels = MarkLabelsDto("حاضر", "غائب", "متأخر", "بعذر"),
+        roster = pupils.map { RosterEntryDto(it, "تلميذ $it") },
+        correctionWindowEndsAt = "2030-01-01T00:00:00Z",
+        can = RegisterCanDto(write = true, submit = true, correct = false, release = false, submitLate = false),
+        serverTime = "2026-11-01T08:05:00Z",
+    )
+
+    private class ScriptedApi(private val online: Boolean) : AttendanceApi by UnsupportedAttendanceApi() {
+        val received = mutableListOf<SyncRequestDto>()
         override suspend fun syncRegister(sessionId: String, request: SyncRequestDto): SyncResultDto {
-            if (fail) throw java.io.IOException("airplane mode")
-            receivedCount += 1
-            return SyncResultDto(RegisterSummaryDto(sessionId, "submitted", 2, "2026-11-01T08:20:00Z", null), request.ops.map { it.opId }, receivedAt = "2026-11-01T08:20:00Z")
+            if (!online) throw java.io.IOException("airplane mode")
+            received += request
+            val status = if (request.submit != null) "submitted" else "in_progress"
+            return SyncResultDto(RegisterSummaryDto(sessionId, status, 2, "2026-11-01T08:20:00Z", null), request.ops.map { it.opId }, receivedAt = "2026-11-01T08:20:00Z")
         }
     }
 

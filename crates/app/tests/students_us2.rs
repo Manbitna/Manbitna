@@ -80,6 +80,7 @@ struct Reply {
     status: StatusCode,
     headers: axum::http::HeaderMap,
     body: String,
+    extensions: axum::http::Extensions,
 }
 
 impl Reply {
@@ -95,7 +96,12 @@ impl Site {
     async fn send(&self, req: Request<Body>) -> Reply {
         let res: Response<Body> = self.app.clone().oneshot(req).await.unwrap();
         let (parts, body) = res.into_parts();
-        Reply { status: parts.status, headers: parts.headers, body: String::from_utf8_lossy(&body.collect().await.unwrap().to_bytes()).into_owned() }
+        Reply {
+            status: parts.status,
+            headers: parts.headers,
+            body: String::from_utf8_lossy(&body.collect().await.unwrap().to_bytes()).into_owned(),
+            extensions: parts.extensions,
+        }
     }
 
     async fn get(&self, uri: &str, cookie: &str) -> Reply {
@@ -740,19 +746,21 @@ async fn the_office_homes_list_the_enrolment_queue_at_most_twenty_with_the_reaso
     let yusuf = site.cookie_for(yusuf_m).await;
     let home = site.get("/s/sidr/administrator/", &yusuf).await;
     assert_eq!(home.status, StatusCode::OK);
-    let queue = home.body.split("data-queue").nth(1).expect("the queue is filled");
-    let listed = queue.split("</ul>").next().unwrap();
-    assert_eq!(rows(listed), 20, "no more than twenty, here all 32 await a desk check");
-    assert!(listed.contains("رقم غير موثّق") && listed.contains("صلة غير موثّقة"), "{listed}");
+    // 012 FR-021, FR-026: the queue becomes one decision with its count and the first names, the
+    // rest one tap away in the directory.
+    assert!(home.body.contains(r#"data-decision="enrolment""#), "the enrolment decision");
     no_number(&home.body, "the administrator home");
-    // The directory is one tap from the home.
     assert!(home.body.contains(r#"href="/s/sidr/administrator/students""#));
-    // The director sees the same queue; a teacher's home has none.
     let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
-    assert!(site.get("/s/sidr/director/", &director).await.body.contains("data-queue"));
+    assert!(site.get("/s/sidr/director/", &director).await.body.contains(r#"data-decision="enrolment""#));
     let teacher = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
-    assert!(!site.get("/s/sidr/teacher/", &teacher).await.body.contains("data-queue"));
-    // An applicant is first in the queue.
+    assert!(!site.get("/s/sidr/teacher/", &teacher).await.body.contains("data-decision"));
+    let applicants = |body: &str| -> u32 {
+        let tile = body.split(r#"data-decision="enrolment""#).nth(1).unwrap().split("decision-count").nth(1).unwrap();
+        tile.split('>').nth(1).unwrap().split('<').next().unwrap().trim().parse().unwrap()
+    };
+    let before = applicants(&home.body);
+    // A new applicant is counted at once.
     let applicant = site.form(SIDR_DIRECTOR, &director, &{
         let mut f = child("متقدّم جديد", "2016-06-06", "وليّ المتقدّم");
         f.retain(|(k, _)| *k != "status");
@@ -762,8 +770,7 @@ async fn the_office_homes_list_the_enrolment_queue_at_most_twenty_with_the_reaso
     .await;
     assert_eq!(applicant.status, StatusCode::SEE_OTHER, "{}", applicant.body);
     let again = site.get("/s/sidr/administrator/", &yusuf).await;
-    let first_row = again.body.split("data-queue").nth(1).unwrap().split("</li>").next().unwrap().to_string();
-    assert!(first_row.contains("متقدّم جديد") && first_row.contains("قيد التسجيل"), "{first_row}");
+    assert_eq!(applicants(&again.body), before + 1);
     // The API fills the same section.
     let token = site.token_for(yusuf_m).await;
     let y = yusuf_m;
@@ -841,4 +848,123 @@ async fn the_people_page_omits_a_guardians_email_without_contact_visibility() {
     let api_without = site.api(Method::GET, &format!("/api/v1/m/{y}/admin/people?show=guardians&q=Fatima"), &yusuf_token, None).await;
     assert_eq!(api_without.status, StatusCode::OK, "{}", api_without.body);
     assert!(!api_without.body.contains("fatima.benali") && !api_without.body.contains(r#""email""#));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn staff_save_refusal_and_commit_failure_do_not_leave_partial_records() {
+    let Some(site) = site().await else { return };
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let route = "/s/sidr/director/office/staff";
+    let name = "معلّمة تجريبية";
+    let starts = |date| [("name_ar", name), ("kind", "regular"), ("starts_on", date)];
+    let refused = site.form(route, &director, &starts("2000-01-01")).await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(refused.body.contains("يجب أن يكون تاريخ السريان اليوم أو بعده."));
+    assert!(refused.body.contains(name));
+
+    let dead = site.db.app().await;
+    let terminated = dead.simple_query("SELECT pg_terminate_backend(pg_backend_pid())").await.unwrap_err();
+    assert_eq!(terminated.code().map(|code| code.code()), Some("57P01"));
+    let dead_site = Site {
+        app: router(Config::default()).layer(axum::Extension(Db::single(move || Box::pin(async { Ok(dead) })))),
+        db: site.db.clone(),
+    };
+    let closed = tokio::time::timeout(
+        std::time::Duration::from_secs(3),
+        dead_site.form(route, &director, &starts("2000-01-01")),
+    ).await.expect("a terminated connection must fail promptly");
+    assert_eq!(closed.status, StatusCode::INTERNAL_SERVER_ERROR);
+    let phases = |reply: &Reply| {
+        reply.extensions.get::<app::web::office::staff::StaffSaveTiming>().unwrap().0.clone()
+    };
+    assert_eq!(phases(&closed).iter().map(|(phase, _)| *phase).collect::<Vec<_>>(), ["lease", "begin"]);
+    assert!(!closed.body.contains("لم نتمكّن من تأكيد الحفظ."));
+
+    site.db.owner.batch_execute(
+        "CREATE SEQUENCE staff_commit_attempts; \
+         GRANT USAGE ON SEQUENCE staff_commit_attempts TO manbitna_app; \
+         CREATE FUNCTION fail_staff_commit() RETURNS trigger LANGUAGE plpgsql AS $$ \
+         BEGIN \
+             IF NEW.title = 'Fail commit' THEN \
+                 PERFORM nextval('staff_commit_attempts'); \
+                 PERFORM pg_sleep(0.15); \
+                 RAISE SQLSTATE '58000' USING MESSAGE = 'injected commit fault'; \
+             END IF; \
+             PERFORM pg_sleep(1.05); \
+             RETURN NULL; \
+         END; $$; \
+         CREATE CONSTRAINT TRIGGER fail_staff_commit AFTER INSERT ON staff \
+         DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION fail_staff_commit();",
+    ).await.unwrap();
+    let tomorrow: chrono::NaiveDate = site.db.owner.query_one("SELECT current_date + 1", &[]).await.unwrap().get(0);
+    let tomorrow = tomorrow.to_string();
+    let mut fail = starts(&tomorrow).to_vec();
+    fail.push(("title", "Fail commit"));
+    let failed = site.form(route, &director, &fail).await;
+    assert_eq!(failed.status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert!(failed.body.contains("تحقّق من دليل الموظفين قبل المحاولة مجددًا."));
+    assert!(!failed.body.contains("injected commit fault"));
+    let timing = phases(&failed);
+    assert_eq!(timing.iter().map(|(phase, _)| *phase).collect::<Vec<_>>(), ["lease", "begin", "save", "commit"]);
+    assert!(timing[3].1 >= 100, "the injected delay belongs to commit: {timing:?}");
+    let row = site.db.owner.query_one(
+        "SELECT last_value, is_called, (SELECT count(*) FROM persons WHERE name_ar = $1) FROM staff_commit_attempts",
+        &[&name],
+    ).await.unwrap();
+    assert_eq!(row.get::<_, i64>(0), 1, "the failed submission was not replayed");
+    assert!(row.get::<_, bool>(1));
+    assert_eq!(row.get::<_, i64>(2), 0, "the person rolled back with the stint");
+
+    let slow = site.form(route, &director, &starts(&tomorrow)).await;
+    assert_eq!(slow.status, StatusCode::SEE_OTHER);
+    assert!(matches!(phases(&slow).last(), Some(("commit", ms)) if *ms >= 1_000));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_staff_and_people_forms_record_the_form_of_address() {
+    // 012 T041, FR-019: adding a staff member or a person stores the form of address chosen in the
+    // form; the form shows the field in a titled section with a sticky footer (FR-033).
+    let Some(site) = site().await else { return };
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let page = site.get("/s/sidr/director/office/staff/new", &director).await;
+    assert!(page.body.contains(r#"name="form_of_address""#) && page.body.contains("form-section") && page.body.contains("task-foot"));
+    let tomorrow: chrono::NaiveDate = site.db.owner.query_one("SELECT current_date + 1", &[]).await.unwrap().get(0);
+    let added = site
+        .form(
+            "/s/sidr/director/office/staff",
+            &director,
+            &[("person_id", ""), ("name_ar", "مريم المعلّمة الجديدة"), ("kind", "regular"), ("starts_on", &tomorrow.to_string()), ("form_of_address", "f")],
+        )
+        .await;
+    assert_eq!(added.status, StatusCode::SEE_OTHER, "{}", added.body);
+    let stored: Option<String> = site
+        .db
+        .owner
+        .query_one("SELECT form_of_address FROM persons WHERE name_ar = 'مريم المعلّمة الجديدة'", &[])
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(stored.as_deref(), Some("f"));
+
+    let people = site.get("/s/sidr/director/admin/people", &director).await;
+    assert!(people.body.contains(r#"name="form_of_address""#));
+    let added = site.form("/s/sidr/director/admin/people", &director, &[("name_ar", "سمير الإداري"), ("form_of_address", "m")]).await;
+    assert_eq!(added.status, StatusCode::SEE_OTHER, "{}", added.body);
+    let stored: Option<String> = site.db.owner.query_one("SELECT form_of_address FROM persons WHERE name_ar = 'سمير الإداري'", &[]).await.unwrap().get(0);
+    assert_eq!(stored.as_deref(), Some("m"));
+
+    // An existing person is edited from their row: the director becomes «المديرة» (FR-019).
+    let path = format!("/s/sidr/director/admin/people/{}/form-of-address", ids::PERSON_SIDR_DIRECTOR);
+    let edit_path = format!("/s/sidr/director/admin/people/{}/edit", ids::PERSON_SIDR_DIRECTOR);
+    assert!(people.body.contains(&edit_path), "each row offers the combined editor");
+    assert!(site.get(&edit_path, &director).await.body.contains(r#"name="form_of_address""#));
+    assert_eq!(site.form(&path, &director, &[("form_of_address", "f")]).await.status, StatusCode::SEE_OTHER);
+    assert!(site.get("/s/sidr/director/", &director).await.body.contains("المديرة"));
+    // A teacher cannot edit a person (403), and a value outside f/m is refused.
+    let teacher = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let refused = site.form(&format!("/s/sidr/teacher/admin/people/{}/form-of-address", ids::PERSON_SIDR_DIRECTOR), &teacher, &[("form_of_address", "m")]).await;
+    assert_eq!(refused.status, StatusCode::FORBIDDEN);
+    assert_ne!(site.form(&path, &director, &[("form_of_address", "x")]).await.status, StatusCode::SEE_OTHER);
+    let stored: Option<String> = site.db.owner.query_one("SELECT form_of_address FROM persons WHERE id = $1", &[&ids::PERSON_SIDR_DIRECTOR]).await.unwrap().get(0);
+    assert_eq!(stored.as_deref(), Some("f"));
 }

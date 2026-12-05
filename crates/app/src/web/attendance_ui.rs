@@ -50,6 +50,7 @@ pub fn parse_school_datetime(raw: &str, tz_name: &str) -> Option<DateTime<Utc>> 
     if s.is_empty() {
         return None;
     }
+
     if let Ok(dt) = DateTime::parse_from_rfc3339(s) {
         return Some(dt.with_timezone(&Utc));
     }
@@ -58,6 +59,15 @@ pub fn parse_school_datetime(raw: &str, tz_name: &str) -> Option<DateTime<Utc>> 
         .or_else(|_| NaiveDateTime::parse_from_str(s, "%Y-%m-%dT%H:%M:%S"))
         .ok()?;
     Some(local_to_utc(tz, naive.date(), naive.time()))
+}
+
+/// Older, already-open forms still submit a single `datetime-local` value.
+pub fn date_time_input(form: &crate::forms::Form, name: &str) -> String {
+    let date = form.text(name);
+    match form.get(&format!("{name}_time")) {
+        Some(time) => format!("{date}T{}", time.trim()),
+        None => date,
+    }
 }
 
 pub fn format_school_datetime(dt: DateTime<Utc>, tz_name: &str) -> String {

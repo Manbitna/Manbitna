@@ -326,6 +326,12 @@ paths:
           schema:
             type: string
             format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reason'
       responses:
         '200':
           description: Archived.
@@ -333,6 +339,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Campus'
+        '422':
+          $ref: '#/components/responses/Problem'
   /m/{membershipId}/admin/people:
     get:
       tags: [admin]
@@ -773,8 +781,12 @@ components:
           description: The membership activated by invitation acceptance, when the response is from the accept endpoint.
     Me:
       type: object
-      required: [email, appearance, memberships]
+      required: [account_id, email, appearance, memberships]
       properties:
+        account_id:
+          type: string
+          format: uuid
+          description: The authenticated account's stable id. Email addresses are not account identifiers.
         email:
           type: string
           format: email
@@ -834,6 +846,9 @@ components:
           type: string
         name_latin:
           type: [string, 'null']
+        contact_phone:
+          type: [string, 'null']
+          description: The school's office number in an authorized membership context; not a person's contact number. May be absent from summary identities.
         logo_url:
           type: [string, 'null']
           format: uri
@@ -944,6 +959,14 @@ components:
           $ref: '#/components/schemas/Role'
         person_name:
           type: string
+        person:
+          type: object
+          description: The signed-in person (feature 012). Additive; older apps ignore it.
+          properties:
+            form_of_address:
+              type: string
+              enum: [f, m]
+              description: Grammatical form of address for gendered titles (012 FR-019). Omitted until set; then use masculine wording.
         school:
           $ref: '#/components/schemas/SchoolIdentity'
         settings:

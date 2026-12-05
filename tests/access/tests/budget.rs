@@ -36,6 +36,22 @@ struct WireCounter {
     _task: tokio::task::JoinHandle<()>,
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn people_013_directory_round_trips_are_constant_for_thirty_rows() {
+    let Some(db) = TestDb::start().await else { return };
+    let mut wire = WireCounter::connect(db.app_config()).await;
+    let req = db.act_as(&mut wire.client, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let mut measured = Vec::new();
+    for limit in [1, 30] {
+        wire.trips.store(0, Ordering::SeqCst);
+        let (rows, facets) = db::persons::list_people_with_facets(&req.tx, &db::persons::PeopleQuery { limit, ..Default::default() }).await.unwrap();
+        assert_eq!(rows.len() as i64, limit);
+        assert!(facets.all >= 30);
+        measured.push(wire.trips.load(Ordering::SeqCst));
+    }
+    assert_eq!(measured, vec![3, 3], "counts/page, memberships, grants: no per-row read");
+}
+
 impl WireCounter {
     async fn connect(base: &Config) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind proxy");
@@ -45,7 +61,9 @@ impl WireCounter {
         let counter = trips.clone();
 
         let task = tokio::spawn(async move {
-            let Ok((inbound, _)) = listener.accept().await else { return };
+            let Ok((inbound, _)) = listener.accept().await else {
+                return;
+            };
             let host = upstream.get_hosts().first().cloned().expect("postgres host");
             let port = upstream.get_ports().first().copied().unwrap_or(5432);
             match host {
@@ -55,9 +73,7 @@ impl WireCounter {
                 }
                 #[cfg(unix)]
                 Host::Unix(dir) => {
-                    let out = tokio::net::UnixStream::connect(dir.join(format!(".s.PGSQL.{port}")))
-                        .await
-                        .expect("connect upstream unix");
+                    let out = tokio::net::UnixStream::connect(dir.join(format!(".s.PGSQL.{port}"))).await.expect("connect upstream unix");
                     pump(inbound, out, counter).await;
                 }
             }
@@ -150,11 +166,7 @@ struct PilotFixture {
 /// total, so a 14-day window inside Term 1 evaluates all 200 slots and produces 300 rows).
 async fn seed_200_slot_fixture(db: &TestDb) -> PilotFixture {
     let o = &db.owner;
-    let today: NaiveDate = o
-        .query_one("SELECT (now() AT TIME ZONE timezone)::date FROM schools WHERE id = $1", &[&ids::SIDR])
-        .await
-        .unwrap()
-        .get(0);
+    let today: NaiveDate = o.query_one("SELECT (now() AT TIME ZONE timezone)::date FROM schools WHERE id = $1", &[&ids::SIDR]).await.unwrap().get(0);
     let window_from = today + Duration::days(1);
     let window_to = window_from + Duration::days(14);
 
@@ -162,12 +174,7 @@ async fn seed_200_slot_fixture(db: &TestDb) -> PilotFixture {
     let mut room_ids = Vec::with_capacity(15);
     for i in 0..15 {
         let id = new_id();
-        o.execute(
-            "INSERT INTO rooms (id, school_id, campus_id, name) VALUES ($1, $2, $3, $4)",
-            &[&id, &ids::SIDR, &ids::CAMPUS_SIDR, &format!("قاعة ميزانية {i}")],
-        )
-        .await
-        .unwrap();
+        o.execute("INSERT INTO rooms (id, school_id, campus_id, name) VALUES ($1, $2, $3, $4)", &[&id, &ids::SIDR, &ids::CAMPUS_SIDR, &format!("قاعة ميزانية {i}")]).await.unwrap();
         room_ids.push(id);
     }
 
@@ -175,15 +182,10 @@ async fn seed_200_slot_fixture(db: &TestDb) -> PilotFixture {
     for i in 1..16 {
         let (person_id, staff_id) = (new_id(), new_id());
         let name = format!("أستاذ ميزانية {i}");
-        db::persons::insert_person(o, ids::SIDR, &db::persons::NewPerson { id: person_id, name_ar: Some(&name), name_latin: None, email: None })
+        db::persons::insert_person(o, ids::SIDR, &db::persons::NewPerson { id: person_id, name_ar: Some(&name), name_latin: None, email: None }).await.unwrap();
+        o.execute("INSERT INTO staff (id, school_id, person_id, kind, starts_on, created_by) VALUES ($1, $2, $3, 'regular', $4, $5)", &[&staff_id, &ids::SIDR, &person_id, &(today - Duration::days(30)), &ids::MEMBERSHIP_SIDR_DIRECTOR])
             .await
             .unwrap();
-        o.execute(
-            "INSERT INTO staff (id, school_id, person_id, kind, starts_on, created_by) VALUES ($1, $2, $3, 'regular', $4, $5)",
-            &[&staff_id, &ids::SIDR, &person_id, &(today - Duration::days(30)), &ids::MEMBERSHIP_SIDR_DIRECTOR],
-        )
-        .await
-        .unwrap();
         teacher_ids.push(staff_id);
     }
 
@@ -256,12 +258,7 @@ async fn seed_200_slot_fixture(db: &TestDb) -> PilotFixture {
             .unwrap();
         }
     }
-    o.execute(
-        "UPDATE timetables SET status = 'published', published_at = now(), published_by = $2 WHERE id = $1",
-        &[&timetable_id, &ids::MEMBERSHIP_SIDR_DIRECTOR],
-    )
-    .await
-    .unwrap();
+    o.execute("UPDATE timetables SET status = 'published', published_at = now(), published_by = $2 WHERE id = $1", &[&timetable_id, &ids::MEMBERSHIP_SIDR_DIRECTOR]).await.unwrap();
 
     // First Sidr teaching day (Sun–Thu, ISO weekday 7 or 1..=4) inside the reconciled window.
     let mut teaching_day = window_from;
@@ -292,15 +289,12 @@ async fn session_token(db: &TestDb, membership: Uuid) -> Vec<u8> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn reconcile_and_hot_reads_stay_within_r14_budgets() {
-    let Some(db) = TestDb::start().await else { return };
+    let Some(db) = TestDb::start().await else {
+        return;
+    };
     let fx = seed_200_slot_fixture(&db).await;
 
-    let slot_count: i64 = db
-        .owner
-        .query_one("SELECT count(*) FROM timetable_slots WHERE timetable_id = $1 AND removed_at IS NULL", &[&fx.timetable_id])
-        .await
-        .unwrap()
-        .get(0);
+    let slot_count: i64 = db.owner.query_one("SELECT count(*) FROM timetable_slots WHERE timetable_id = $1 AND removed_at IS NULL", &[&fx.timetable_id]).await.unwrap().get(0);
     assert_eq!(slot_count, 200, "fixture must hold 200 weekly slots");
 
     let mut wire = WireCounter::connect(db.app_config()).await;
@@ -341,9 +335,7 @@ async fn reconcile_and_hot_reads_stay_within_r14_budgets() {
     // 3. Teacher week: R14 ≤ 4 round trips, ≤ 25 rows.
     wire.reset();
     let req = begin_request(&mut wire.client, &teacher_hash, ids::MEMBERSHIP_SIDR_AMINA_TEACHER, new_id()).await.unwrap().unwrap();
-    let week = reads::teacher_sessions(&req.tx, ids::PERSON_SIDR_AMINA, fx.window_from, fx.window_from + Duration::days(7))
-        .await
-        .unwrap();
+    let week = reads::teacher_sessions(&req.tx, ids::PERSON_SIDR_AMINA, fx.window_from, fx.window_from + Duration::days(7)).await.unwrap();
     req.commit().await.unwrap();
     assert!(!week.is_empty() && week.len() <= 25, "teacher week returned {} rows (budget 1..=25)", week.len());
     assert!((1..=4).contains(&wire.count()), "teacher week used {} round trips (budget 1..=4)", wire.count());
@@ -351,18 +343,7 @@ async fn reconcile_and_hot_reads_stay_within_r14_budgets() {
     // 4. Family week (guardian): R14 ≤ 4 round trips, ≤ 30 rows.
     wire.reset();
     let req = begin_request(&mut wire.client, &guardian_hash, ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN, new_id()).await.unwrap().unwrap();
-    let g_week = reads::family_week(
-        &req.tx,
-        ids::PERSON_SIDR_AMINA,
-        Reach::Guardian,
-        people::STUDENT_SALMA,
-        fx.today,
-        fx.window_from,
-        fx.window_from + Duration::days(7),
-    )
-    .await
-    .unwrap()
-    .expect("guardian reaches Salma");
+    let g_week = reads::family_week(&req.tx, ids::PERSON_SIDR_AMINA, Reach::Guardian, people::STUDENT_SALMA, fx.today, fx.window_from, fx.window_from + Duration::days(7)).await.unwrap().expect("guardian reaches Salma");
     req.commit().await.unwrap();
     assert!(!g_week.sessions.is_empty() && g_week.sessions.len() <= 30, "guardian week returned {} rows (budget 1..=30)", g_week.sessions.len());
     assert!((1..=4).contains(&wire.count()), "guardian week used {} round trips (budget 1..=4)", wire.count());
@@ -370,18 +351,7 @@ async fn reconcile_and_hot_reads_stay_within_r14_budgets() {
     // 5. Family week (student): R14 ≤ 4 round trips, ≤ 30 rows.
     wire.reset();
     let req = begin_request(&mut wire.client, &student_hash, fx.student_membership, new_id()).await.unwrap().unwrap();
-    let s_week = reads::family_week(
-        &req.tx,
-        people::PERSON_SALMA,
-        Reach::Student,
-        people::STUDENT_SALMA,
-        fx.today,
-        fx.window_from,
-        fx.window_from + Duration::days(7),
-    )
-    .await
-    .unwrap()
-    .expect("student reaches own week");
+    let s_week = reads::family_week(&req.tx, people::PERSON_SALMA, Reach::Student, people::STUDENT_SALMA, fx.today, fx.window_from, fx.window_from + Duration::days(7)).await.unwrap().expect("student reaches own week");
     req.commit().await.unwrap();
     assert!(!s_week.sessions.is_empty() && s_week.sessions.len() <= 30, "student week returned {} rows (budget 1..=30)", s_week.sessions.len());
     assert!((1..=4).contains(&wire.count()), "student week used {} round trips (budget 1..=4)", wire.count());
@@ -394,6 +364,43 @@ async fn reconcile_and_hot_reads_stay_within_r14_budgets() {
     assert_eq!(today_rows.len(), 30, "30 active Term-1 slots on one teaching day");
     assert!(today_rows.len() <= 60, "office today returned {} rows (budget ≤ 60)", today_rows.len());
     assert!((1..=4).contains(&wire.count()), "office today used {} round trips (budget 1..=4)", wire.count());
+
+    // 6b. Director home (012 T026, FR-040): every block in one statement, so BEGIN, begin_request,
+    // the home and COMMIT stay within 4 round trips (the shell's context switcher adds the fifth).
+    wire.reset();
+    let req = begin_request(&mut wire.client, &director_hash, ids::MEMBERSHIP_SIDR_DIRECTOR, new_id()).await.unwrap().unwrap();
+    let home = db::homes::office(&req, fx.teaching_day, chrono::Utc::now()).await.unwrap();
+    req.commit().await.unwrap();
+    assert!(home.groups.len() <= 8 && home.upcoming.len() <= 5 && home.contracts.len() <= 5, "home blocks stay summarised");
+    assert!((1..=4).contains(&wire.count()), "director home used {} round trips (budget 1..=4)", wire.count());
+
+    // 013 FR-025: batched previews and calendar metadata have constant query counts, not one per version.
+    wire.reset();
+    let req = begin_request(&mut wire.client, &director_hash, ids::MEMBERSHIP_SIDR_DIRECTOR, new_id()).await.unwrap().unwrap();
+    let preview = slots::list_many(&req.tx, &[fx.timetable_id]).await.unwrap();
+    let calendar = reads::week_calendar(&req, reads::CalendarViewer::Office, fx.window_from, fx.window_from + Duration::days(7), None).await.unwrap();
+    assert_eq!(preview.len(), 200);
+    assert_eq!(calendar.len(), 7);
+    req.commit().await.unwrap();
+    let baseline = wire.count();
+    wire.reset();
+    let req = begin_request(&mut wire.client, &director_hash, ids::MEMBERSHIP_SIDR_DIRECTOR, new_id()).await.unwrap().unwrap();
+    let many_ids: Vec<_> = std::iter::once(fx.timetable_id).chain((0..100).map(|_| new_id())).collect();
+    let new_ids: Vec<_> = many_ids.iter().skip(1).copied().collect();
+    db.owner
+        .execute(
+            "INSERT INTO timetables (id, school_id, kind, label, effective_from, effective_to, created_by) \
+         SELECT id, $2, 'special', 'مسودة اختبار 013', $4::date, $5::date, $3 FROM unnest($1::uuid[]) id",
+            &[&new_ids, &ids::SIDR, &ids::MEMBERSHIP_SIDR_DIRECTOR, &(fx.window_from + Duration::days(40)), &(fx.window_from + Duration::days(50))],
+        )
+        .await
+        .unwrap();
+    let preview = slots::list_many(&req.tx, &many_ids).await.unwrap();
+    reads::week_calendar(&req, reads::CalendarViewer::Office, fx.window_from, fx.window_from + Duration::days(7), None).await.unwrap();
+    req.commit().await.unwrap();
+    assert_eq!(preview.len(), 200);
+    assert_eq!(wire.count(), baseline, "the number of requested versions cannot add round trips");
+    assert!(baseline <= 5, "two preview projections plus transaction context/commit: {baseline}");
 
     // 7. Timetable editor load (one version): R14 ≤ 4 round trips, ≤ 250 slots.
     wire.reset();
@@ -410,28 +417,9 @@ fn editor_page_javascript_stays_within_30kb_compressed_budget() {
     let root = tokens::find_root(Path::new(env!("CARGO_MANIFEST_DIR"))).expect("repo root");
     let report = tokens::budget::measure(&root).expect("budget measurement");
 
-    let editor = report
-        .lines
-        .iter()
-        .find(|l| l.name.contains("/office/timetables/{id}"))
-        .expect("editor page JS budget line");
-    assert!(
-        editor.bytes <= tokens::budget::PAGE_JS_GZIP_MAX,
-        "editor page JS is {} bytes compressed (budget ≤ {} bytes): {}",
-        editor.bytes,
-        tokens::budget::PAGE_JS_GZIP_MAX,
-        editor.note
-    );
+    let editor = report.lines.iter().find(|l| l.name.contains("/office/timetables/{id}")).expect("editor page JS budget line");
+    assert!(editor.bytes <= tokens::budget::PAGE_JS_GZIP_MAX, "editor page JS is {} bytes compressed (budget ≤ {} bytes): {}", editor.bytes, tokens::budget::PAGE_JS_GZIP_MAX, editor.note);
 
-    let island = report
-        .lines
-        .iter()
-        .find(|l| l.name.contains(tokens::budget::GRID_ISLAND))
-        .expect("timetable-grid.js island budget line");
-    assert!(
-        island.bytes <= tokens::budget::GRID_ISLAND_GZIP_MAX,
-        "timetable-grid.js is {} bytes compressed (budget ≤ {} bytes)",
-        island.bytes,
-        tokens::budget::GRID_ISLAND_GZIP_MAX
-    );
+    let island = report.lines.iter().find(|l| l.name.contains(tokens::budget::GRID_ISLAND)).expect("timetable-grid.js island budget line");
+    assert!(island.bytes <= tokens::budget::GRID_ISLAND_GZIP_MAX, "timetable-grid.js is {} bytes compressed (budget ≤ {} bytes)", island.bytes, tokens::budget::GRID_ISLAND_GZIP_MAX);
 }

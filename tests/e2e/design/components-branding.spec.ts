@@ -1,22 +1,23 @@
 // Visual and behaviour checks for #15 branding picker (009 T042, branding group).
 import { test, expect } from '@playwright/test';
 import { looks, open, shot, noHorizontalOverflow } from './matrix-forms';
+import { light, rgb } from './catalog';
 
 const PATH = '/design/components/branding';
 
 for (const look of looks) {
-  test(`branding page ${look.typeface} ${look.theme} ${look.palette}`, async ({ page }) => {
+  test(`branding page ${look.style} ${look.theme} ${look.palette}`, async ({ page }) => {
     await open(page, PATH, look);
     await noHorizontalOverflow(page);
     await expect(page).toHaveScreenshot(shot('branding', look), { fullPage: true, animations: 'disabled' });
   });
 }
 
-test('offers only catalog palettes and typefaces: no free colour or font', async ({ page }) => {
+test('offers only catalog palettes, and no style choice while Waha is the only style', async ({ page }) => {
   await page.goto(PATH + '?palette=sidr');
   const form = page.locator('[data-branding-picker]').first();
   await expect(form.locator('input[name="palette"]')).toHaveCount(8);
-  await expect(form.locator('input[name="typeface"]')).toHaveCount(2);
+  await expect(form.locator('input[name="style"], input[name="typeface"]')).toHaveCount(0);
   await expect(page.locator('input[type="color"], input[type="file"]')).toHaveCount(0);
 });
 
@@ -25,21 +26,12 @@ test('picking a palette previews it instantly, without saving', async ({ page })
   await page.goto(PATH + '?palette=sidr&theme=light');
   const form = page.locator('[data-branding-picker]').first();
   const button = form.locator('[data-preview] .btn');
-  await expect(button).toHaveCSS('background-color', 'rgb(29, 92, 74)');
+  await expect(button).toHaveCSS('background-color', rgb(light('sidr').main));
   await form.locator('.pal', { hasText: 'النور' }).click();
-  await expect(button).toHaveCSS('background-color', 'rgb(47, 62, 158)');
-  await expect(form.locator('.pv-dot')).toHaveCSS('background-color', 'rgb(227, 113, 88)');
+  await expect(button).toHaveCSS('background-color', rgb(light('nour').main));
+  await expect(form.locator('.pv-dot')).toHaveCSS('background-color', rgb(light('nour').second_ui));
   // The rest of the page keeps the saved look.
   await expect(page.locator('html')).toHaveAttribute('data-palette', 'sidr');
-});
-
-test('picking a typeface previews it', async ({ page }) => {
-  await page.goto(PATH + '?typeface=readex_pro');
-  const form = page.locator('[data-branding-picker]').first();
-  const preview = form.locator('[data-preview]');
-  await expect(preview).toHaveCSS('font-family', /Readex Pro/);
-  await form.locator('.seg-item', { hasText: 'Rubik' }).click();
-  await expect(preview).toHaveCSS('font-family', /Rubik/);
 });
 
 test('the selected tile has a 2 px ring and tiles are 2 columns on a phone', async ({ page, isMobile }) => {

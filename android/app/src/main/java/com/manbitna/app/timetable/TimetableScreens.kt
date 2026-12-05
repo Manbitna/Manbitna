@@ -16,11 +16,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.manbitna.app.R
+import com.manbitna.app.home.rememberScreenDraft
 import com.manbitna.app.api.GroupRef
 import com.manbitna.app.api.NamedRef
 import com.manbitna.app.ui.components.BidiTimeText
@@ -62,12 +64,12 @@ fun TimetableVersionsScreen(
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
     val scope = rememberCoroutineScope()
-    var showCreate by remember { mutableStateOf(false) }
-    var kind by remember { mutableStateOf("regular") }
-    var label by remember { mutableStateOf("") }
-    var effectiveFrom by remember { mutableStateOf("") }
-    var effectiveTo by remember { mutableStateOf("") }
-    var cloneFromId by remember { mutableStateOf("") }
+    var showCreate by rememberSaveable { mutableStateOf(false) }
+    var kind by rememberSaveable { mutableStateOf("regular") }
+    var label by rememberScreenDraft("timetable-label") { mutableStateOf("") }
+    var effectiveFrom by rememberSaveable { mutableStateOf("") }
+    var effectiveTo by rememberSaveable { mutableStateOf("") }
+    var cloneFromId by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(vm) { vm.loadVersions() }
 
@@ -200,10 +202,27 @@ fun TimetableEditorScreen(
     val space = LocalMbSpacing.current
     val scope = rememberCoroutineScope()
     var confirmOrphans by remember { mutableStateOf(false) }
+    var selectedDay by rememberSaveable(timetableId) { mutableStateOf<Int?>(null) }
+    var editorTarget by rememberSaveable(timetableId) { mutableStateOf<String?>(null) }
+    var editorRevision by rememberSaveable(timetableId) { mutableStateOf<Int?>(null) }
+    var staleSlot by remember(timetableId) { mutableStateOf(false) }
 
     LaunchedEffect(vm, timetableId) {
         if (vm.detail?.summary?.id != timetableId) {
             vm.openVersion(timetableId)
+        }
+        selectedDay?.takeIf { it in vm.weekOrder }?.let(vm::selectWeekday)
+        val target = editorTarget
+        if (target != null && vm.detail?.summary?.status == "draft") {
+            if (target.isEmpty()) vm.openNewSlotSheet()
+            else {
+                val slot = vm.detail?.slots?.firstOrNull { it.id == target && it.revision == editorRevision }
+                if (slot != null) vm.openEditSlotSheet(slot)
+                else {
+                    editorTarget = null
+                    staleSlot = true
+                }
+            }
         }
     }
 
@@ -222,7 +241,11 @@ fun TimetableEditorScreen(
                     {
                         MbButton(
                             text = stringResource(R.string.timetable_slot_add),
-                            onClick = vm::openNewSlotSheet,
+                            onClick = {
+                                editorTarget = ""
+                                editorRevision = null
+                                vm.openNewSlotSheet()
+                            },
                             variant = MbButtonVariant.Quiet,
                         )
                     }
@@ -256,6 +279,13 @@ fun TimetableEditorScreen(
                     modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2),
                 )
             }
+            if (staleSlot) {
+                MbBanner(
+                    kind = MbBannerKind.Warning,
+                    text = stringResource(R.string.problem_stale_revision),
+                    modifier = Modifier.padding(horizontal = space.s4),
+                )
+            }
 
             if (vm.weekOrder.isNotEmpty()) {
                 val tabs = vm.weekOrder.map { day ->
@@ -264,7 +294,7 @@ fun TimetableEditorScreen(
                 MbTabs(
                     tabs = tabs,
                     selectedId = vm.selectedWeekday.toString(),
-                    onSelect = { id -> id.toIntOrNull()?.let(vm::selectWeekday) },
+                    onSelect = { id -> id.toIntOrNull()?.let { selectedDay = it; vm.selectWeekday(it) } },
                 )
             }
 
@@ -319,7 +349,11 @@ fun TimetableEditorScreen(
                             secondary = listOfNotNull(slot.teacherName, slot.roomName).joinToString(" · "),
                             trailing = { BidiTimeText("${slot.startTime}–${slot.endTime}", arabicIndic = arabicIndic) },
                             onClick = if (isDraft) {
-                                { vm.openEditSlotSheet(slot) }
+                                {
+                                    editorTarget = slot.id
+                                    editorRevision = slot.revision
+                                    vm.openEditSlotSheet(slot)
+                                }
                             } else null,
                         )
                     }
@@ -403,6 +437,11 @@ fun TimetableEditorScreen(
             groups = groups,
             teachers = teachers,
             rooms = rooms,
+            onClose = {
+                editorTarget = null
+                editorRevision = null
+                vm.closeSlotSheet()
+            },
         )
     }
 }
@@ -413,19 +452,20 @@ private fun SlotEditorSheet(
     groups: List<GroupRef>,
     teachers: List<NamedRef>,
     rooms: List<NamedRef>,
+    onClose: () -> Unit,
 ) {
     val space = LocalMbSpacing.current
     val scope = rememberCoroutineScope()
     val editing = vm.editingSlot
-    var groupId by remember(editing) { mutableStateOf(editing?.groupId ?: groups.firstOrNull()?.id.orEmpty()) }
-    var teacherId by remember(editing) { mutableStateOf(editing?.teacherId.orEmpty()) }
-    var roomId by remember(editing) { mutableStateOf(editing?.roomId.orEmpty()) }
-    var startTime by remember(editing) { mutableStateOf(editing?.startTime ?: "08:00") }
-    var endTime by remember(editing) { mutableStateOf(editing?.endTime ?: "09:00") }
+    var groupId by rememberSaveable(editing?.id) { mutableStateOf(editing?.groupId ?: groups.firstOrNull()?.id.orEmpty()) }
+    var teacherId by rememberSaveable(editing?.id) { mutableStateOf(editing?.teacherId.orEmpty()) }
+    var roomId by rememberSaveable(editing?.id) { mutableStateOf(editing?.roomId.orEmpty()) }
+    var startTime by rememberSaveable(editing?.id) { mutableStateOf(editing?.startTime ?: "08:00") }
+    var endTime by rememberSaveable(editing?.id) { mutableStateOf(editing?.endTime ?: "09:00") }
     val errors = vm.slotProblem?.errors.orEmpty()
 
     MbBottomSheet(
-        onDismiss = vm::closeSlotSheet,
+        onDismiss = onClose,
         title = stringResource(if (editing == null) R.string.timetable_slot_add else R.string.timetable_slot_change),
     ) {
         Column(
@@ -518,22 +558,23 @@ private fun SlotEditorSheet(
                     text = stringResource(R.string.action_save),
                     onClick = {
                         scope.launch {
-                            vm.saveSlot(
+                            if (vm.saveSlot(
                                 groupId = groupId,
                                 weekday = vm.selectedWeekday,
                                 startTime = startTime,
                                 endTime = endTime,
                                 teacherId = teacherId.ifBlank { null },
                                 roomId = roomId.ifBlank { null },
-                            )
+                            )) onClose()
                         }
                     },
+                    enabled = groupId.isNotBlank(),
                     loading = vm.loading,
                 )
                 if (editing != null) {
                     MbButton(
                         text = stringResource(R.string.timetable_slot_remove),
-                        onClick = { scope.launch { vm.removeEditingSlot() } },
+                        onClick = { scope.launch { if (vm.removeEditingSlot()) onClose() } },
                         variant = MbButtonVariant.Danger,
                         loading = vm.loading,
                     )

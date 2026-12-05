@@ -153,7 +153,7 @@ internal open class StubManbitnaApi : ManbitnaApi {
     override suspend fun deleteLogo(membershipId: String): SchoolIdentity = error("unused")
     override suspend fun campuses(membershipId: String): List<Campus> = emptyList()
     override suspend fun createCampus(membershipId: String, name: String): Campus = error("unused")
-    override suspend fun archiveCampus(membershipId: String, campusId: String): Campus = error("unused")
+    override suspend fun archiveCampus(membershipId: String, campusId: String, reason: String): Campus = error("unused")
     override suspend fun people(membershipId: String, q: String?, role: String?, status: String?, cursor: String?): PeoplePage = PeoplePage(emptyList())
     override suspend fun createPerson(membershipId: String, body: PersonCreate): Person = error("unused")
     override suspend fun updatePersonEmail(membershipId: String, personId: String, email: String?): Person = error("unused")

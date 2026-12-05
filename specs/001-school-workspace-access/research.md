@@ -308,7 +308,8 @@ account enumeration, within the free-tier CPU budget.
 leak between tabs.
 
 **Alternatives considered**:
-- **Subdomain per school**: needs wildcard DNS and certificates, and adds nothing for the pilot.
+- **Subdomain per school**: originally deferred for the pilot. [014](../014-school-subdomains/spec.md)
+  adds a production address per school without replacing the role paths or membership checks.
 - **Context stored in the session**: breaks with several tabs and makes leaks between contexts
   likelier.
 

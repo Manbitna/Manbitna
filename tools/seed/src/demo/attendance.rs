@@ -7,9 +7,12 @@
 //! **A minimal, realistic set for now.** The pages of Users Stories 1 to 6 do not exist yet, so the data is
 //! what their first versions will read; each story may extend it with its own scenario and bump the version.
 //!
-//! Dates are relative to the anchor week (Sunday 2026-11-29, the template's "this week"); the attendance
-//! history is in **past weeks only** (the two before it), so a copy that moves the template by whole weeks
-//! keeps its registers in the past. All of it is written through the paths the product uses, as the
+//! Dates are relative to the anchor week (Sunday 2026-11-29, the template's "this week"). The story below is
+//! in the two weeks before it; feature 012 (FR-043) adds the registers of every other group for last week
+//! and for the **anchor week itself**, so a home block that counts today's marks is never empty. A copy that
+//! moves the template by whole weeks keeps only the registers whose session has ended at the moment of the
+//! copy (`migrations/demo/D004_demo_registers_at_visit.sql`), so the registers of a session still to come are
+//! not there to be seen. All of it is written through the paths the product uses, as the
 //! template school's own system context: a register is created in progress, its marks are written, its
 //! session is locked (`app.lock_session`) and taught, and only then is it submitted and released, so every
 //! guard of 004 holds without a maintenance window.
@@ -27,14 +30,18 @@
 //!   have their registers for the Sunday to Wednesday of the week before last and for Sunday, Monday and
 //!   Wednesday of last week, taken by the teacher persona, submitted on time and released on submission; one
 //!   absence was converted to excused by the administrator, with a reason (a correction), and the office
-//!   phoned the guardian of another (a contact attempt with no answer).
+//!   phoned the guardian of another (a contact attempt with no answer);
+//! - feature 012: every other group-day of last week has its register too, except the two Arabic groups'
+//!   on Thursday; with the substitute's one of Tuesday, those are the three outstanding registers the director's
+//!   home counts. The anchor week has a register for every group-day, except the two groups of the teacher
+//!   persona on Wednesday: that is the day of her absence, reported and not yet confirmed, and nobody took them.
 
-use chrono::{Duration, NaiveDate};
+use chrono::{Duration, NaiveDate, NaiveTime};
 use sha2::{Digest, Sha256};
 use tokio_postgres::Transaction;
 use uuid::Uuid;
 
-use super::groups::FIRST_A;
+use super::groups::{ARABIC_BEGINNERS, FIRST_A};
 use super::people::TEACHER_1;
 use super::rng::Rng;
 use super::{ANCHOR, Ids, Rows, SCHOOL, TERM_1, ts};
@@ -44,6 +51,14 @@ use crate::Result;
 const SECOND_A: usize = 2;
 /// The external substitute's position among the staff (the last of the twelve).
 const SUBSTITUTE: usize = 11;
+/// The position of the advanced Arabic group, taught on Sunday, Tuesday and Thursday afternoons.
+const ARABIC_ADVANCED: usize = 6;
+/// Africa/Algiers is UTC+1 all year: the times of the slots are local, the stored ones are UTC.
+const LOCAL_OFFSET_HOURS: i64 = 1;
+/// A register of feature 012's weeks is created three minutes into the day's first session and submitted
+/// twenty minutes in, so it is always submitted before the session ends.
+const CREATED_AFTER_MINUTES: i64 = 3;
+const SUBMITTED_AFTER_MINUTES: i64 = 20;
 /// The seed of the attendance marks, apart from the template's so that nothing else moves.
 const SEED: u64 = 0x4154_5444_4e43_0004;
 
@@ -87,7 +102,10 @@ pub struct Register {
     pub group: usize,
     pub date: NaiveDate,
     pub batch: Uuid,
+    /// Who opened and submitted it: the teacher persona for her own groups, the desk for the others.
+    pub by: Uuid,
     pub created_at: String,
+    pub due_at: String,
     pub submitted_at: String,
     pub marks: Vec<Mark>,
 }
@@ -124,7 +142,10 @@ pub struct Data {
     pub absences: Vec<Absence>,
     pub decisions: Vec<Decision>,
     pub assignment_ids: Vec<Uuid>,
+    /// The registers of the story first, then those of feature 012's weeks.
     pub registers: Vec<Register>,
+    /// How many of them belong to the story: only those have receipts of their syncs.
+    pub story_registers: usize,
     pub corrections: Vec<Correction>,
     pub contact: Option<Contact>,
     pub events: Vec<Event>,
@@ -152,6 +173,45 @@ fn roster(r: &Rows, group: usize, date: NaiveDate) -> Vec<Uuid> {
         .filter(|e| r.students.iter().any(|s| s.id == e.student && s.status == "enrolled"))
         .map(|e| e.student)
         .collect()
+}
+
+/// The marks of a roster: mostly present, a few absent, late or excused.
+fn marks_of(r: &Rows, rng: &mut Rng, ids: &mut Ids, group: usize, date: NaiveDate) -> Vec<Mark> {
+    roster(r, group, date)
+        .iter()
+        .enumerate()
+        .map(|(i, student)| {
+            let mark = match rng.below(20) {
+                0 => "absent",
+                1 => "late",
+                2 if i % 5 == 0 => "excused",
+                _ => "present",
+            };
+            Mark { id: ids.id(), student: *student, mark }
+        })
+        .collect()
+}
+
+/// A local time of a date as the UTC text `ts` writes, `plus_minutes` later.
+fn utc(date: NaiveDate, local: &str, plus_minutes: i64) -> String {
+    let time = NaiveTime::parse_from_str(local, "%H:%M").expect("a slot time");
+    let at = date.and_time(time) + Duration::minutes(plus_minutes) - Duration::hours(LOCAL_OFFSET_HOURS);
+    ts(at.date(), &at.time().to_string())
+}
+
+/// The group-days of the week that starts on `sunday`: (group, date, start, end) of the day's first
+/// slot, which is the session a daily register is anchored on.
+fn group_days(r: &Rows, sunday: NaiveDate) -> Vec<(usize, NaiveDate, &'static str, &'static str)> {
+    let mut days = Vec::new();
+    for (g, group) in r.groups.iter().enumerate() {
+        for weekday in [7_i16, 1, 2, 3, 4, 5, 6] {
+            if let Some(slot) = r.slots.iter().filter(|s| s.group == group.id && s.weekday == weekday).min_by_key(|s| s.start) {
+                days.push((g, sunday + Duration::days(i64::from(weekday % 7)), slot.start, slot.end));
+            }
+        }
+    }
+    days.sort_by_key(|d| (d.1, d.2, d.0));
+    days
 }
 
 pub fn build(r: &mut Rows, ids: &mut Ids) {
@@ -235,32 +295,22 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
     // The registers of the history, with deterministic marks: mostly present, a few absent, late or excused.
     for date in history() {
         for (group, created, submitted) in [(FIRST_A, "07:05:00", "07:25:00"), (SECOND_A, "08:20:00", "08:40:00")] {
-            let pupils = roster(r, group, date);
-            let marks = pupils
-                .iter()
-                .enumerate()
-                .map(|(i, student)| {
-                    let roll = rng.below(20);
-                    let mark = match roll {
-                        0 => "absent",
-                        1 => "late",
-                        2 if i % 5 == 0 => "excused",
-                        _ => "present",
-                    };
-                    Mark { id: ids.id(), student: *student, mark }
-                })
-                .collect();
+            let marks = marks_of(r, &mut rng, ids, group, date);
             d.registers.push(Register {
                 id: ids.id(),
                 group,
                 date,
                 batch: ids.id(),
+                by: teacher_membership,
                 created_at: ts(date, created),
+                // The day's register is due at the cutoff, 10:00 school time (09:00 UTC).
+                due_at: ts(date, "09:00:00"),
                 submitted_at: ts(date, submitted),
                 marks,
             });
         }
     }
+    d.story_registers = d.registers.len();
     // The first register of last Sunday is the one the stories look at: its first pupil is absent, the
     // second is the one whose absence was converted, and both are in the call and the correction.
     let focus = d.registers.iter().position(|reg| reg.group == FIRST_A && reg.date == ANCHOR - Duration::days(7)).expect("last Sunday's register");
@@ -268,6 +318,39 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
     d.registers[focus].marks[1].mark = "absent";
     d.corrections = vec![Correction { id: ids.id(), register: focus, mark: 1, op: ids.id() }];
     d.contact = Some(Contact { id: ids.id(), register: focus, mark: 0 });
+
+    // Feature 012: the registers of every other group-day of last week, then of the anchor week. Last
+    // Thursday's two Arabic registers were never sent (with the substitute's of Tuesday: three outstanding).
+    // On the Wednesday of the anchor week the teacher persona's two groups have none: she is away, and
+    // her absence is still waiting for the desk.
+    let last = ANCHOR - Duration::days(7);
+    let never_sent = [(ARABIC_BEGINNERS, last + Duration::days(4)), (ARABIC_ADVANCED, last + Duration::days(4))];
+    let own_groups = [FIRST_A, SECOND_A];
+    let away = ANCHOR + Duration::days(3);
+    let teacher_staff_id = r.staff[TEACHER_1].id;
+    let wanted = group_days(r, last)
+        .into_iter()
+        // The 004 story already holds the teacher's own groups from Sunday to Wednesday.
+        .filter(|(g, date, ..)| !(own_groups.contains(g) && *date < last + Duration::days(4)) && !never_sent.contains(&(*g, *date)))
+        .chain(group_days(r, ANCHOR).into_iter().filter(|(g, date, ..)| !(own_groups.contains(g) && *date == away)));
+    let wanted: Vec<_> = wanted.collect();
+    for (group, date, start, end) in wanted {
+        let marks = marks_of(r, &mut rng, ids, group, date);
+        let by = if r.groups[group].teacher == teacher_staff_id { teacher_membership } else { administrator };
+        // The cutoff of a daily register is 10:00; a group that teaches past it is due after its last bell.
+        let due_at = if end > "10:00" { utc(date, end, 15) } else { utc(date, "10:00", 0) };
+        d.registers.push(Register {
+            id: ids.id(),
+            group,
+            date,
+            batch: ids.id(),
+            by,
+            created_at: utc(date, start, CREATED_AFTER_MINUTES),
+            due_at,
+            submitted_at: utc(date, start, SUBMITTED_AFTER_MINUTES),
+            marks,
+        });
+    }
 
     // The events the outbox announced, all processed; the keys and the payloads hold ids only.
     let reg = &d.registers[focus];
@@ -409,12 +492,11 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     for reg in &d.registers {
         let session: Uuid = session_of(tx, r.groups[reg.group].id, reg.date).await?;
         let group = r.groups[reg.group].id;
-        // The day's register is due at the cutoff, 10:00 school time (09:00 UTC).
-        let due = ts(reg.date, "09:00:00");
+        let by = reg.by;
         tx.execute(
             "INSERT INTO public.registers (id, school_id, session_id, group_id, register_date, scope, status, revision, created_at, created_by, due_at) \
              VALUES ($1, $2, $3, $4, $5, 'day', 'in_progress', 1, $6::text::timestamptz, $7, $8::text::timestamptz)",
-            &[&reg.id, &SCHOOL, &session, &group, &reg.date, &reg.created_at, &teacher_membership, &due],
+            &[&reg.id, &SCHOOL, &session, &group, &reg.date, &reg.created_at, &by, &reg.due_at],
         )
         .await?;
         let m_ids: Vec<Uuid> = reg.marks.iter().map(|m| m.id).collect();
@@ -424,7 +506,7 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
             "INSERT INTO public.attendance_marks (id, school_id, register_id, student_id, mark, marked_by, marked_at, received_at, batch_id) \
              SELECT m.id, $1, $2, m.student, m.mark::text::public.attendance_mark, $3, $4::text::timestamptz, $5::text::timestamptz, $6 \
                FROM unnest($7::uuid[], $8::uuid[], $9::text[]) AS m(id, student, mark)",
-            &[&SCHOOL, &reg.id, &teacher_membership, &reg.created_at, &reg.submitted_at, &reg.batch, &m_ids, &m_students, &m_marks],
+            &[&SCHOOL, &reg.id, &by, &reg.created_at, &reg.submitted_at, &reg.batch, &m_ids, &m_students, &m_marks],
         )
         .await?;
         tx.execute("SELECT app.lock_session($1, true)", &[&session]).await?;
@@ -433,14 +515,14 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
             "UPDATE public.registers SET status = 'submitted', revision = 2, roster_size = $3, submitted_at = $4::text::timestamptz, \
                     submitted_by = $5, submitted_batch_id = $6, released_at = $4::text::timestamptz, release_kind = 'automatic' \
               WHERE school_id = $1 AND id = $2",
-            &[&SCHOOL, &reg.id, &roster, &reg.submitted_at, &teacher_membership, &reg.batch],
+            &[&SCHOOL, &reg.id, &roster, &reg.submitted_at, &by, &reg.batch],
         )
         .await?;
         registers.push((session, reg.id));
     }
 
     // The receipts of the last two submissions of last week.
-    for (reg, (session, _)) in d.registers.iter().zip(&registers).rev().take(2) {
+    for (reg, (session, _)) in d.registers.iter().zip(&registers).take(d.story_registers).rev().take(2) {
         let hash = digest(&format!("demo-batch-{}", reg.batch));
         let response = format!("{{\"revision\": 2, \"applied\": {}, \"submitted\": true, \"replayed\": false}}", reg.marks.len());
         tx.execute(

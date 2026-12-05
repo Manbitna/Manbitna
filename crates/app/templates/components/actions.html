@@ -5,7 +5,7 @@
    base.css flips in right-to-left layouts. size: sm | md | lg (16, 20, 24). #}
 {% macro sym(name, size="md") %}<svg class="icon icon-{{ size }}" aria-hidden="true" focusable="false"{% if crate::assets::is_mirrored(name) %} data-mirror="true"{% endif %}><use href="#i-{{ name }}"/></svg>{% endmacro %}
 
-{# #1 Button. variant: primary | secondary | quiet | danger | danger-fill (the confirm button of a
+{# #1 Button. variant: primary (filled) | secondary (outlined) | tinted | quiet | danger | danger-fill (the confirm button of a
    destructive dialog). size: default | wide. `busy` keeps the label, shows a spinner and sets
    aria-busy. `disabled` uses the native attribute; `discoverable` uses aria-disabled instead, so
    the button stays focusable (forms.js blocks its activation). #}

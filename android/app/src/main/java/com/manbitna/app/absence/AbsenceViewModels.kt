@@ -78,8 +78,15 @@ class AbsencesViewModel(private val api: AttendanceApi) {
         detail = api.getAbsence(absenceId)
     }
 
-    suspend fun confirm(absenceId: String): Boolean = runCatchingProblem {
-        detail = api.confirmAbsence(absenceId)
+    suspend fun confirm(absenceId: String): Boolean {
+        val confirmed = runCatchingProblem { detail = api.confirmAbsence(absenceId) }
+        val refusal = problem
+        if (!confirmed && (refusal?.code == "absence_status_invalid" || refusal?.status == 403)) {
+            detail = null
+            loadDetail(absenceId)
+            problem = refusal
+        }
+        return confirmed
     }
 
     suspend fun withdraw(absenceId: String, reason: String): Boolean {

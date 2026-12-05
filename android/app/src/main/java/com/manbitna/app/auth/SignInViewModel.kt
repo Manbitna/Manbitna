@@ -5,6 +5,8 @@ import android.os.Build
 import com.manbitna.api.ManbitnaApi
 import com.manbitna.api.MembershipSummary
 import com.manbitna.api.ProblemException
+import com.manbitna.app.ui.FailureKind
+import com.manbitna.app.ui.classifyFailure
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,7 +23,10 @@ data class SignInUiState(
     val invitationToken: String? = null,
     val resendAfterSeconds: Int? = null,
     val loading: Boolean = false,
+    /** The school's own localized sentence for a refusal; never exception text. */
     val errorTitle: String? = null,
+    /** Why a request failed when the school sent no sentence (no connection, no answer, an unreadable answer). 015 FR-039. */
+    val failure: FailureKind? = null,
     val errorCode: String? = null,
     val attemptsLeft: Int? = null,
     val fieldErrors: Map<String, String> = emptyMap(),
@@ -68,11 +73,11 @@ class SignInViewModel(
     val state: StateFlow<SignInUiState> = _state.asStateFlow()
 
     fun setEmail(value: String) {
-        _state.update { it.copy(email = value, errorTitle = null, fieldErrors = emptyMap()) }
+        _state.update { it.copy(email = value, errorTitle = null, failure = null, fieldErrors = emptyMap()) }
     }
 
     fun setCode(value: String) {
-        _state.update { it.copy(code = value, errorTitle = null, fieldErrors = emptyMap()) }
+        _state.update { it.copy(code = value, errorTitle = null, failure = null, fieldErrors = emptyMap()) }
     }
 
     fun openInvitationLink(token: String) {
@@ -82,6 +87,7 @@ class SignInViewModel(
                 invitationToken = token,
                 signedInMemberships = null,
                 errorTitle = null,
+                failure = null,
                 errorCode = null,
                 fieldErrors = emptyMap(),
             )
@@ -95,6 +101,7 @@ class SignInViewModel(
                 code = "",
                 invitationToken = null,
                 errorTitle = null,
+                failure = null,
                 errorCode = null,
                 attemptsLeft = null,
                 fieldErrors = emptyMap(),
@@ -105,7 +112,7 @@ class SignInViewModel(
     fun requestCode() {
         val email = _state.value.email.trim()
         scope.launch {
-            _state.update { it.copy(loading = true, errorTitle = null, errorCode = null, fieldErrors = emptyMap()) }
+            _state.update { it.copy(loading = true, errorTitle = null, failure = null, errorCode = null, fieldErrors = emptyMap()) }
             runCatching { api.requestCode(email) }
                 .onSuccess { reply ->
                     _state.update {
@@ -124,7 +131,7 @@ class SignInViewModel(
         val email = _state.value.email.trim()
         val normalised = normaliseDigits(_state.value.code)
         scope.launch {
-            _state.update { it.copy(loading = true, errorTitle = null, errorCode = null, fieldErrors = emptyMap()) }
+            _state.update { it.copy(loading = true, errorTitle = null, failure = null, errorCode = null, fieldErrors = emptyMap()) }
             runCatching { api.verifyCode(email, normalised, deviceLabel) }
                 .onSuccess { session ->
                     store.saveToken(session.token)
@@ -144,7 +151,7 @@ class SignInViewModel(
     fun acceptInvitation() {
         val token = _state.value.invitationToken ?: return
         scope.launch {
-            _state.update { it.copy(loading = true, errorTitle = null, errorCode = null, fieldErrors = emptyMap()) }
+            _state.update { it.copy(loading = true, errorTitle = null, failure = null, errorCode = null, fieldErrors = emptyMap()) }
             runCatching { api.acceptInvitation(token, deviceLabel) }
                 .onSuccess { session ->
                     store.saveToken(session.token)
@@ -162,7 +169,9 @@ class SignInViewModel(
         _state.update {
             it.copy(
                 loading = false,
-                errorTitle = problem?.title ?: err.message,
+                // Only the school's own sentence is shown as written; exception text never reaches the screen.
+                errorTitle = problem?.title?.takeIf { title -> title.isNotBlank() },
+                failure = if (problem?.title.isNullOrBlank()) classifyFailure(err) else null,
                 errorCode = problem?.code,
                 attemptsLeft = problem?.attemptsLeft,
                 fieldErrors = problem?.errors ?: emptyMap(),

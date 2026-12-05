@@ -7,6 +7,9 @@ import com.manbitna.api.PaletteDto
 import com.manbitna.api.ProblemException
 import com.manbitna.api.SchoolSettings
 import com.manbitna.api.SettingsUpdate
+import com.manbitna.app.ui.FailureKind
+import com.manbitna.app.ui.classifyFailure
+import com.manbitna.app.ui.failureTitle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,7 +23,10 @@ data class SettingsUiState(
     val catalog: BrandingCatalog? = null,
     val campuses: List<Campus> = emptyList(),
     val noticeCode: String? = null,
+    /** The school's own localized sentence for a refusal the person can fix; never exception text. */
     val errorTitle: String? = null,
+    /** Why a request failed when the school sent no sentence of its own (015 FR-039). */
+    val failure: FailureKind? = null,
     val fieldErrors: Map<String, String> = emptyMap(),
 ) {
     /**
@@ -33,10 +39,6 @@ data class SettingsUiState(
             val current = settings?.palette ?: return offered
             return if (offered.any { it.id == current.id }) offered else listOf(current) + offered
         }
-
-    /** Catalog typefaces only (`readex_pro`, `rubik`). */
-    val selectableTypefaces: List<String>
-        get() = catalog?.typefaces.orEmpty()
 }
 
 /**
@@ -54,7 +56,7 @@ class SettingsViewModel(
 
     fun load() {
         scope.launch {
-            _state.update { it.copy(loading = true, errorTitle = null, fieldErrors = emptyMap()) }
+            _state.update { it.copy(loading = true, errorTitle = null, failure = null, fieldErrors = emptyMap()) }
             runCatching {
                 val catalog = api.brandingCatalog()
                 val settings = api.settings(membershipId)
@@ -77,7 +79,7 @@ class SettingsViewModel(
 
     fun saveSettings(update: SettingsUpdate) {
         scope.launch {
-            _state.update { it.copy(loading = true, errorTitle = null, noticeCode = null, fieldErrors = emptyMap()) }
+            _state.update { it.copy(loading = true, errorTitle = null, failure = null, noticeCode = null, fieldErrors = emptyMap()) }
             runCatching { api.updateSettings(membershipId, update) }
                 .onSuccess { saved ->
                     _state.update { it.copy(loading = false, settings = saved, noticeCode = "settings_saved") }
@@ -89,7 +91,7 @@ class SettingsViewModel(
 
     fun uploadLogo(bytes: ByteArray, contentType: String) {
         scope.launch {
-            _state.update { it.copy(loading = true, errorTitle = null, noticeCode = null, fieldErrors = emptyMap()) }
+            _state.update { it.copy(loading = true, errorTitle = null, failure = null, noticeCode = null, fieldErrors = emptyMap()) }
             runCatching { api.uploadLogo(membershipId, bytes, contentType) }
                 .onSuccess { identity ->
                     _state.update { cur ->
@@ -107,7 +109,7 @@ class SettingsViewModel(
 
     fun removeLogo() {
         scope.launch {
-            _state.update { it.copy(loading = true, errorTitle = null, noticeCode = null) }
+            _state.update { it.copy(loading = true, errorTitle = null, failure = null, noticeCode = null) }
             runCatching { api.deleteLogo(membershipId) }
                 .onSuccess { identity ->
                     _state.update { cur ->
@@ -125,7 +127,7 @@ class SettingsViewModel(
 
     fun addCampus(name: String) {
         scope.launch {
-            _state.update { it.copy(loading = true, errorTitle = null, noticeCode = null, fieldErrors = emptyMap()) }
+            _state.update { it.copy(loading = true, errorTitle = null, failure = null, noticeCode = null, fieldErrors = emptyMap()) }
             runCatching { api.createCampus(membershipId, name.trim()) }
                 .onSuccess { created ->
                     _state.update {
@@ -140,10 +142,10 @@ class SettingsViewModel(
         }
     }
 
-    fun archiveCampus(campusId: String) {
+    fun archiveCampus(campusId: String, reason: String) {
         scope.launch {
-            _state.update { it.copy(loading = true, errorTitle = null, noticeCode = null) }
-            runCatching { api.archiveCampus(membershipId, campusId) }
+            _state.update { it.copy(loading = true, errorTitle = null, failure = null, noticeCode = null) }
+            runCatching { api.archiveCampus(membershipId, campusId, reason) }
                 .onSuccess { archived ->
                     _state.update {
                         it.copy(
@@ -159,10 +161,12 @@ class SettingsViewModel(
 
     private fun handleError(err: Throwable) {
         val problem = (err as? ProblemException)?.problem
+        val sentence = failureTitle(err)
         _state.update {
             it.copy(
                 loading = false,
-                errorTitle = problem?.title ?: err.message,
+                errorTitle = sentence,
+                failure = if (sentence == null) classifyFailure(err) else null,
                 fieldErrors = problem?.errors ?: emptyMap(),
             )
         }

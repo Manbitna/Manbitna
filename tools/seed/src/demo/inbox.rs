@@ -1,16 +1,35 @@
 //! Fictional, already delivered inbox data (feature 005). Seeded alert intents are complete.
+//!
+//! The latest notice is addressed to every guardian the product's `all_guardians` audience reaches (a verified,
+//! current link to an enrolled student), one path per such link. About four in five of them opened it, so the
+//! director's "families who have not read it" count is neither zero nor everyone (feature 012 FR-043). A
+//! receipt is written by the membership that opened, so each guardian who opened has an active membership with
+//! a template account, like the guardian persona.
 
 use tokio_postgres::Transaction;
 use uuid::Uuid;
 
-use super::{ANCHOR, Ids, Rows, SCHOOL, ts};
+use super::{ANCHOR, Account, Ids, Membership, Rows, SCHOOL, ts};
+
+/// One recipient of the latest notice.
+pub struct Recipient {
+    pub id: Uuid,
+    pub person: Uuid,
+    /// (path id, student, guardian link).
+    pub paths: Vec<(Uuid, Uuid, Uuid)>,
+    /// (receipt id, membership that opened, minutes after the publication).
+    pub opened: Option<(Uuid, Uuid, i32)>,
+}
 
 #[derive(Default)]
 pub struct Data {
     notice: Uuid,
     revision: Uuid,
     draft: Uuid,
+    /// The guardian persona's recipient: the thread, the reminder and the dispatch point at it.
     recipient: Uuid,
+    /// Every recipient of the notice, the guardian persona's first.
+    pub recipients: Vec<Recipient>,
     path: Uuid,
     alert: Uuid,
     receipt: Uuid,
@@ -28,7 +47,67 @@ pub struct Data {
     key: Uuid,
 }
 
-pub fn build(ids: &mut Ids) -> Data {
+/// The guardians the `all_guardians` audience reaches on the anchor day, in the order of `Rows::guardians`:
+/// (person, [(student, link)]).
+fn reached(r: &Rows) -> Vec<(Uuid, Vec<(Uuid, Uuid)>)> {
+    r.guardians
+        .iter()
+        .filter_map(|g| {
+            let links: Vec<(Uuid, Uuid)> = r
+                .links
+                .iter()
+                .filter(|l| l.guardian == g.id && l.verified && l.starts_on <= ANCHOR && l.ends_on.is_none_or(|end| ANCHOR < end))
+                .filter(|l| r.students.iter().any(|s| s.id == l.student && s.status == "enrolled"))
+                .map(|l| (l.student, l.id))
+                .collect();
+            (!links.is_empty()).then_some((g.person, links))
+        })
+        .collect()
+}
+
+pub fn build(r: &mut Rows, ids: &mut Ids) -> Data {
+    let mut data = base(ids);
+    let (persona, _) = r.guardian_persona.as_ref().expect("demo guardian");
+    let persona = *persona;
+    let persona_membership = r.personas.iter().find(|row| row.0 == "guardian").expect("demo guardian membership").1;
+    let reached = reached(r);
+    let mut guardians_with_app = 0;
+    for (i, (person, links)) in reached.into_iter().enumerate() {
+        let is_persona = person == persona;
+        let id = if is_persona { data.recipient } else { ids.id() };
+        let paths = links
+            .into_iter()
+            .enumerate()
+            .map(|(k, (student, link))| (if is_persona && k == 0 { data.path } else { ids.id() }, student, link))
+            .collect();
+        // Four in five open it (the fifth, the ninth, ... do not); the persona always has.
+        let opened = if is_persona {
+            Some((data.opened, persona_membership, 25))
+        } else if i % 5 == 4 {
+            None
+        } else {
+            guardians_with_app += 1;
+            let account = Account { id: ids.id(), email: format!("template.guardian.{guardians_with_app}@demo.manbitna.invalid") };
+            let membership = Membership {
+                id: ids.id(),
+                person,
+                account: Some(account.id),
+                role: "guardian",
+                status: "active",
+                created_by: Some(r.director),
+            };
+            let at = 5 + i32::try_from(i * 13 % 600).unwrap_or(0);
+            let opened = Some((ids.id(), membership.id, at));
+            r.accounts.push(account);
+            r.memberships.push(membership);
+            opened
+        };
+        data.recipients.push(Recipient { id, person, paths, opened });
+    }
+    data
+}
+
+fn base(ids: &mut Ids) -> Data {
     Data {
         notice: ids.id(),
         revision: ids.id(),
@@ -49,6 +128,7 @@ pub fn build(ids: &mut Ids) -> Data {
         consent: ids.id(),
         dispatch: ids.id(),
         key: ids.id(),
+        recipients: Vec::new(),
     }
 }
 
@@ -92,16 +172,27 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> crate::Result<()> {
          VALUES ($1, $2, $3, 'تذكير بموعد الاجتماع القادم', 'all_guardians', '{}', '{}', false, false)",
         &[&ids.draft, &SCHOOL, &r.administrator],
     ).await?;
+    let recipient_ids: Vec<Uuid> = ids.recipients.iter().map(|x| x.id).collect();
+    let recipient_people: Vec<Uuid> = ids.recipients.iter().map(|x| x.person).collect();
     tx.execute(
         "INSERT INTO inbox_recipients (id, school_id, notice_id, person_id, addressed_role)
-         VALUES ($1, $2, $3, $4, 'guardian')",
-        &[&ids.recipient, &SCHOOL, &ids.notice, person],
+         SELECT x.id, $1, $2, x.person, 'guardian' FROM unnest($3::uuid[], $4::uuid[]) AS x(id, person)",
+        &[&SCHOOL, &ids.notice, &recipient_ids, &recipient_people],
     )
     .await?;
+    let paths: Vec<(Uuid, Uuid, Uuid, Uuid)> = ids
+        .recipients
+        .iter()
+        .flat_map(|x| x.paths.iter().map(|(path, student, link)| (*path, x.id, *student, *link)))
+        .collect();
+    let path_ids: Vec<Uuid> = paths.iter().map(|p| p.0).collect();
+    let path_recipients: Vec<Uuid> = paths.iter().map(|p| p.1).collect();
+    let path_students: Vec<Uuid> = paths.iter().map(|p| p.2).collect();
+    let path_links: Vec<Uuid> = paths.iter().map(|p| p.3).collect();
     tx.execute(
         "INSERT INTO inbox_recipient_paths (id, school_id, recipient_id, student_id, guardian_link_id)
-         VALUES ($1, $2, $3, $4, $5)",
-        &[&ids.path, &SCHOOL, &ids.recipient, &link.student, &link.id],
+         SELECT x.id, $1, x.recipient, x.student, x.link FROM unnest($2::uuid[], $3::uuid[], $4::uuid[], $5::uuid[]) AS x(id, recipient, student, link)",
+        &[&SCHOOL, &path_ids, &path_recipients, &path_students, &path_links],
     ).await?;
     tx.execute(
         "INSERT INTO inbox_alert_intents (id, school_id, notice_id, revision, kind, complete, created_at)
@@ -120,10 +211,20 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> crate::Result<()> {
         .find(|row| row.0 == "guardian")
         .expect("demo guardian membership")
         .1;
+    let opened: Vec<(Uuid, Uuid, Uuid, i32)> = ids
+        .recipients
+        .iter()
+        .filter_map(|x| x.opened.map(|(receipt, actor, minutes)| (receipt, x.id, actor, minutes)))
+        .collect();
+    let receipt_ids: Vec<Uuid> = opened.iter().map(|o| o.0).collect();
+    let receipt_recipients: Vec<Uuid> = opened.iter().map(|o| o.1).collect();
+    let receipt_actors: Vec<Uuid> = opened.iter().map(|o| o.2).collect();
+    let receipt_minutes: Vec<i32> = opened.iter().map(|o| o.3).collect();
     tx.execute(
         "INSERT INTO inbox_recipient_receipts (id, school_id, recipient_id, ack_epoch, event_kind, actor_id, recorded_at)
-         VALUES ($1, $2, $3, 1, 'opened', $4, $5::text::timestamptz)",
-        &[&ids.opened, &SCHOOL, &ids.recipient, &membership, &when],
+         SELECT x.id, $1, x.recipient, 1, 'opened', x.actor, $2::text::timestamptz + make_interval(mins => x.minutes)
+           FROM unnest($3::uuid[], $4::uuid[], $5::uuid[], $6::int4[]) AS x(id, recipient, actor, minutes)",
+        &[&SCHOOL, &when, &receipt_ids, &receipt_recipients, &receipt_actors, &receipt_minutes],
     ).await?;
 
     tx.execute(

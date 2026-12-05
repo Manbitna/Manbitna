@@ -89,6 +89,27 @@ pub async fn update_person_names(
     Ok(!rows.is_empty())
 }
 
+/// Sets a person's grammatical form of address (`f`, `m`, or `None` to clear it; 012 FR-019).
+/// Returns `None` when no such person is visible in the current school, else the previous value.
+/// Who may call it is the caller's rule (`app::people::set_form_of_address`).
+pub async fn set_form_of_address(
+    tx: &impl GenericClient,
+    person_id: Uuid,
+    value: Option<&str>,
+) -> Result<Option<Option<String>>> {
+    if value.is_some_and(|v| v != "f" && v != "m") {
+        return Err(Error::Data(format!("unknown form of address `{}`", value.unwrap_or_default())));
+    }
+    let rows = tx
+        .query_typed(
+            "UPDATE persons p SET form_of_address = $2 FROM persons old \
+              WHERE p.id = $1 AND old.school_id = p.school_id AND old.id = p.id RETURNING old.form_of_address",
+            &[(&person_id, Type::UUID), (&value, Type::TEXT)],
+        )
+        .await?;
+    rows.first().map(|r| r.try_get(0)).transpose().map_err(Into::into)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -192,6 +213,7 @@ pub struct PersonMembership {
     pub grants: Vec<PersonGrant>,
     /// The latest invitation of the membership, if any.
     pub invitation: Option<PersonInvitation>,
+    pub has_account: bool,
 }
 
 /// A grant active now (not revoked, not past `ends_at`).
@@ -220,7 +242,11 @@ pub struct PersonEntry {
     pub email: Option<String>,
     /// The person has a guardian record (feature 002), with or without an account.
     pub guardian_record: bool,
+    /// `f`, `m` or `None` (012 FR-019).
+    pub form_of_address: Option<String>,
     pub memberships: Vec<PersonMembership>,
+    pub student_record: bool,
+    pub staff_record: bool,
 }
 
 impl PersonEntry {
@@ -285,6 +311,33 @@ pub struct PeopleQuery {
     pub status: Option<String>,
     pub limit: i64,
     pub offset: i64,
+    pub filter: Option<PeopleFilter>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PeopleFilter { WithoutEmail, AddressUnset, Invited }
+
+impl PeopleFilter {
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "without-email" => Some(Self::WithoutEmail),
+            "address-unset" => Some(Self::AddressUnset),
+            "invited" => Some(Self::Invited),
+            _ => None,
+        }
+    }
+    pub fn as_str(self) -> &'static str {
+        match self { Self::WithoutEmail => "without-email", Self::AddressUnset => "address-unset", Self::Invited => "invited" }
+    }
+}
+
+#[derive(Default, Clone, Copy, Debug)]
+pub struct PeopleFacets {
+    pub all: i64,
+    pub without_email: i64,
+    pub address_unset: i64,
+    pub invited: i64,
+    pub linked: i64,
 }
 
 /// The text a search matches against `name_search` and the email: normalised, lower-cased, with the
@@ -305,7 +358,9 @@ pub fn search_pattern(q: &str) -> Option<String> {
 }
 
 const PERSON_COLUMNS: &str = "p.id, p.name_ar, p.name_latin, p.email::text, \
-    EXISTS (SELECT 1 FROM guardians g WHERE g.school_id = p.school_id AND g.person_id = p.id)";
+    EXISTS (SELECT 1 FROM guardians g WHERE g.school_id = p.school_id AND g.person_id = p.id), p.form_of_address, \
+    EXISTS (SELECT 1 FROM students s WHERE s.school_id = p.school_id AND s.person_id = p.id), \
+    EXISTS (SELECT 1 FROM staff s WHERE s.school_id = p.school_id AND s.person_id = p.id)";
 
 /// "The person is a guardian" over the alias `p`: a guardian record or a guardian membership.
 const IS_GUARDIAN: &str = "(EXISTS (SELECT 1 FROM guardians g WHERE g.school_id = p.school_id AND g.person_id = p.id) \
@@ -318,14 +373,27 @@ const MAY_SEE_CONTACTS: &str = "((SELECT app.current_actor_kind()) = 'user' \
 /// People of the school (not archived), by name, with their memberships. Request context only: the
 /// row-level policy limits every table to the actor's school.
 pub async fn list_people(tx: &impl GenericClient, query: &PeopleQuery) -> Result<Vec<PersonEntry>> {
+    Ok(list_people_with_facets(tx, query).await?.0)
+}
+
+pub async fn list_people_with_facets(tx: &impl GenericClient, query: &PeopleQuery) -> Result<(Vec<PersonEntry>, PeopleFacets)> {
     let pattern = query.q.as_deref().and_then(search_pattern);
     let role = query.role.map(Role::as_str);
     let status = query.status.as_deref();
     let audience = query.audience.as_str();
+    let filter = query.filter.map(PeopleFilter::as_str);
     let rows = tx
         .query_typed(
             &format!(
-                "SELECT {PERSON_COLUMNS} FROM persons p \
+                "WITH searched AS MATERIALIZED (SELECT p.*, \
+                    {IS_GUARDIAN} AS guardian_contact, \
+                    EXISTS (SELECT 1 FROM memberships m WHERE m.school_id=p.school_id AND m.person_id=p.id AND m.account_id IS NOT NULL) AS linked, \
+                    (NOT EXISTS (SELECT 1 FROM memberships m WHERE m.school_id=p.school_id AND m.person_id=p.id AND m.account_id IS NOT NULL) AND EXISTS (SELECT 1 FROM memberships m \
+                        JOIN LATERAL (SELECT i.status, i.expires_at, i.sent_at FROM invitations i \
+                            WHERE i.school_id=m.school_id AND i.membership_id=m.id ORDER BY i.created_at DESC LIMIT 1) i ON true \
+                        WHERE m.school_id=p.school_id AND m.person_id=p.id AND m.status='invited' \
+                          AND i.status='pending' AND i.expires_at>now() AND i.sent_at IS NOT NULL)) AS invited \
+                    FROM persons p \
                   WHERE p.archived_at IS NULL \
                     AND ($1::text IS NULL OR p.name_search ILIKE $1 \
                          OR (p.email::text ILIKE $1 AND (NOT {IS_GUARDIAN} OR {MAY_SEE_CONTACTS}))) \
@@ -346,8 +414,17 @@ pub async fn list_people(tx: &impl GenericClient, query: &PeopleQuery) -> Result
                           WHEN 'students' THEN \
                             EXISTS (SELECT 1 FROM students s WHERE s.school_id = p.school_id AND s.person_id = p.id) \
                             OR EXISTS (SELECT 1 FROM memberships m WHERE m.school_id = p.school_id AND m.person_id = p.id AND m.role::text = 'student') \
-                          ELSE true END \
-                  ORDER BY p.name_search, p.id LIMIT $4 OFFSET $5"
+                          ELSE true END), \
+                  counts AS (SELECT count(*) AS all_count, \
+                    count(*) FILTER (WHERE email IS NULL AND (NOT guardian_contact OR {MAY_SEE_CONTACTS})) AS without_email, \
+                    count(*) FILTER (WHERE form_of_address IS NULL) AS address_unset, \
+                    count(*) FILTER (WHERE invited) AS invited_count, count(*) FILTER (WHERE linked) AS linked_count FROM searched), \
+                  paged AS (SELECT * FROM searched WHERE CASE $7::text \
+                    WHEN 'without-email' THEN email IS NULL AND (NOT guardian_contact OR {MAY_SEE_CONTACTS}) \
+                    WHEN 'address-unset' THEN form_of_address IS NULL \
+                    WHEN 'invited' THEN invited ELSE true END ORDER BY name_search, id LIMIT $4 OFFSET $5) \
+                  SELECT {PERSON_COLUMNS}, counts.all_count, counts.without_email, counts.address_unset, counts.invited_count, counts.linked_count \
+                    FROM counts LEFT JOIN paged p ON true ORDER BY p.name_search, p.id"
             ),
             &[
                 (&pattern, Type::TEXT),
@@ -356,10 +433,19 @@ pub async fn list_people(tx: &impl GenericClient, query: &PeopleQuery) -> Result
                 (&query.limit, Type::INT8),
                 (&query.offset, Type::INT8),
                 (&audience, Type::TEXT),
+                (&filter, Type::TEXT),
             ],
         )
         .await?;
-    with_memberships(tx, rows).await
+    let facets = rows.first().map(|r| Ok::<_, Error>(PeopleFacets { all: r.try_get(8)?, without_email: r.try_get(9)?, address_unset: r.try_get(10)?, invited: r.try_get(11)?, linked: r.try_get(12)? })).transpose()?.unwrap_or_default();
+    let rows = rows.into_iter().filter(|r| r.get::<_, Option<Uuid>>(0).is_some()).collect();
+    Ok((with_memberships(tx, rows).await?, facets))
+}
+
+/// FR-036: name the saved person even when they no longer match the directory filter.
+pub async fn person_names(tx: &impl GenericClient, person_id: Uuid) -> Result<Option<(Option<String>, Option<String>)>> {
+    let rows = tx.query_typed("SELECT name_ar, name_latin FROM persons WHERE id=$1 AND archived_at IS NULL", &[(&person_id, Type::UUID)]).await?;
+    rows.first().map(|r| Ok((r.try_get(0)?, r.try_get(1)?))).transpose()
 }
 
 /// One person of the school, with memberships.
@@ -383,7 +469,10 @@ async fn with_memberships(tx: &impl GenericClient, people: Vec<tokio_postgres::R
                 name_latin: r.try_get(2)?,
                 email: r.try_get(3)?,
                 guardian_record: r.try_get(4)?,
+                form_of_address: r.try_get(5)?,
                 memberships: Vec::new(),
+                student_record: r.try_get(6)?,
+                staff_record: r.try_get(7)?,
             })
         })
         .collect::<Result<_>>()?;
@@ -395,7 +484,7 @@ async fn with_memberships(tx: &impl GenericClient, people: Vec<tokio_postgres::R
         .query_typed(
             "SELECT m.person_id, m.id, m.role::text, m.status::text, m.starts_on, m.ends_on, \
                     NULL::text, \
-                    i.id, i.status::text, i.expires_at, i.queued_until, i.sent_at, now() \
+                    i.id, i.status::text, i.expires_at, i.queued_until, i.sent_at, now(), m.account_id IS NOT NULL \
                FROM memberships m \
                LEFT JOIN LATERAL (SELECT * FROM invitations i WHERE i.school_id = m.school_id \
                                    AND i.membership_id = m.id ORDER BY i.created_at DESC LIMIT 1) i ON true \
@@ -454,6 +543,7 @@ async fn with_memberships(tx: &impl GenericClient, people: Vec<tokio_postgres::R
             ends_on: row.try_get(5)?,
             grants: grants.iter().filter(|(m, _)| *m == membership_id).map(|(_, g)| g.clone()).collect(),
             invitation,
+            has_account: row.try_get(13)?,
         };
         if let Some(entry) = entries.iter_mut().find(|e| e.person_id == person_id) {
             entry.memberships.push(membership);

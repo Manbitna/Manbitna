@@ -4,7 +4,7 @@
 //! plain strings and these small structs; every visible string is supplied by the caller (from
 //! the Fluent catalog in product pages), so nothing here carries user-facing words.
 
-use design::{Palette, Typeface};
+use design::{Palette, Style};
 
 /// One option of a select, radio group or segmented control.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -59,11 +59,13 @@ pub struct DateCfg {
     pub to_label: String,
 }
 
-/// The palette tiles' typeface choices, from the catalog.
-pub fn typeface_choices() -> Vec<Choice> {
-    Typeface::ALL
+/// The style choices of the catalog: the offered ones, plus `current` when it is not offered,
+/// so a school never loses the style it has.
+pub fn style_choices(current: Style) -> Vec<Choice> {
+    Style::ALL
         .iter()
-        .map(|t| Choice::new(t.id(), t.family()))
+        .filter(|s| s.offered() || **s == current)
+        .map(|s| Choice::new(s.id(), s.name_ar()))
         .collect()
 }
 
@@ -71,12 +73,14 @@ pub fn typeface_choices() -> Vec<Choice> {
 #[derive(Clone, Debug, Default)]
 pub struct BrandingText {
     pub palette_legend: String,
-    pub typeface_legend: String,
+    pub style_legend: String,
     pub preview_label: String,
     /// Sample school name and the person's role line in the preview header.
     pub school_name: String,
     pub school_role: String,
     pub button: String,
+    /// The attendance chip of each palette tile (012 FR-009).
+    pub chip: String,
     pub notice: String,
     pub save: String,
 }
@@ -91,9 +95,9 @@ pub struct BrandingPicker {
     pub method: &'static str,
     /// The school's current palette id, or empty outside a school.
     pub current_palette: String,
-    pub current_typeface: String,
+    pub current_style: String,
     pub palettes: Vec<&'static Palette>,
-    pub typefaces: Vec<Choice>,
+    pub styles: Vec<Choice>,
     pub text: BrandingText,
 }
 
@@ -104,19 +108,19 @@ impl BrandingPicker {
         action: impl Into<String>,
         catalog: &'static [Palette],
         current_palette: Option<&str>,
-        current_typeface: Typeface,
+        current_style: Style,
         text: BrandingText,
     ) -> Self {
         BrandingPicker {
             action: action.into(),
             method: "post",
             current_palette: current_palette.unwrap_or_default().to_string(),
-            current_typeface: current_typeface.id().to_string(),
+            current_style: current_style.id().to_string(),
             palettes: catalog
                 .iter()
                 .filter(|p| p.offered || Some(p.id) == current_palette)
                 .collect(),
-            typefaces: typeface_choices(),
+            styles: style_choices(current_style),
             text,
         }
     }
@@ -171,20 +175,21 @@ mod tests {
     #[test]
     fn retired_palettes_are_hidden_unless_current() {
         let t = BrandingText::default();
-        let none = BrandingPicker::new("/s", &CATALOG, Some("aaa"), Typeface::Rubik, t.clone());
+        let none = BrandingPicker::new("/s", &CATALOG, Some("aaa"), Style::Waha, t.clone());
         assert_eq!(ids(&none), ["aaa", "bbb"]);
-        let keeps = BrandingPicker::new("/s", &CATALOG, Some("old"), Typeface::Rubik, t.clone());
+        let keeps = BrandingPicker::new("/s", &CATALOG, Some("old"), Style::Waha, t.clone());
         assert_eq!(ids(&keeps), ["aaa", "old", "bbb"]);
-        let outside = BrandingPicker::new("/s", &CATALOG, None, Typeface::ReadexPro, t);
+        let outside = BrandingPicker::new("/s", &CATALOG, None, Style::Waha, t);
         assert_eq!(ids(&outside), ["aaa", "bbb"]);
         assert_eq!(outside.current_palette, "");
-        assert_eq!(outside.current_typeface, "readex_pro");
+        assert_eq!(outside.current_style, "waha");
     }
 
     #[test]
-    fn the_launch_catalog_offers_eight_palettes_and_two_typefaces() {
-        let b = BrandingPicker::new("/s", &PALETTES, None, Typeface::ReadexPro, Default::default());
+    fn the_launch_catalog_offers_eight_palettes_and_only_waha() {
+        let b = BrandingPicker::new("/s", &PALETTES, None, Style::Waha, Default::default());
         assert_eq!(b.palettes.len(), 8);
-        assert_eq!(b.typefaces.len(), 2);
+        let ids: Vec<&str> = b.styles.iter().map(|c| c.value.as_str()).collect();
+        assert_eq!(ids, ["waha"]);
     }
 }

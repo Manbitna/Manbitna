@@ -189,7 +189,7 @@ fun MbNotice(
             style = type.body.copy(color = colors.fg, textDirection = TextDirection.Content),
         )
         if (notice.requiresAck || !notice.acknowledgedAt.isNullOrEmpty()) {
-            val ackShape = RoundedCornerShape(MbTokens.Radius.control)
+            val ackShape = RoundedCornerShape(LocalMbSpacing.current.radiusControl)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -261,7 +261,7 @@ fun MbThread(
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
-    val blockShape = RoundedCornerShape(MbTokens.Radius.control)
+    val blockShape = RoundedCornerShape(LocalMbSpacing.current.radiusControl)
 
     Column(
         modifier = modifier.fillMaxWidth(),

@@ -51,6 +51,12 @@ variable "worker_subdomain" {
   default     = null
 }
 
+variable "enable_school_hosts" {
+  description = "Enable wildcard school DNS and emit the Wrangler route. Only the production zone owner on the apex can enable it, after the 014 application and slug migration are ready."
+  type        = bool
+  default     = false
+}
+
 variable "r2_location" {
   description = "R2 location hint for the buckets."
   type        = string

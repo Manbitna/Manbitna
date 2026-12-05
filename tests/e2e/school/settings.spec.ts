@@ -79,7 +79,7 @@ const look = (page: Page) =>
     const button = document.querySelector('.btn[data-variant="primary"]');
     return {
       palette: html.getAttribute('data-palette'),
-      typeface: html.getAttribute('data-typeface'),
+      style: html.getAttribute('data-style'),
       lang: html.lang,
       dir: html.dir,
       // Not every page has a primary button (the role homes have none).
@@ -112,7 +112,7 @@ async function post(page: Page, body: string): Promise<number> {
 // ---------------------------------------------------------------------------------------------
 // V6
 
-test('V6: Sidr and Nour show their own palette, typeface, digits, months, weekend and clock', async ({ page, baseURL }) => {
+test('V6: Sidr and Nour show their own palette, style, digits, months, weekend and clock', async ({ page, baseURL }) => {
   const port = await asDirector(page, baseURL, 'nour');
   await withLock(port, 'nour-settings', async () => {
     await page.goto(NOUR);
@@ -122,13 +122,13 @@ test('V6: Sidr and Nour show their own palette, typeface, digits, months, weeken
     await page.goto(SIDR);
     const sidr = { look: await look(page), preview: await preview(page) };
 
-    // Palette and typeface: each page wears only its own.
-    expect(sidr.look).toMatchObject({ palette: 'sidr', typeface: 'readex_pro', lang: 'ar', dir: 'rtl', button: 'rgb(29, 92, 74)' });
-    expect(sidr.look.font).toContain('Readex Pro');
-    expect(sidr.look.font).not.toContain('Rubik');
-    expect(nour.look).toMatchObject({ palette: 'nour', typeface: 'rubik', lang: 'ar', dir: 'rtl', button: 'rgb(47, 62, 158)' });
-    expect(nour.look.font).toContain('Rubik');
-    expect(nour.look.font).not.toContain('Readex Pro');
+    // Palette: each page wears only its own; every school wears Waha and its type (012 R13, R14).
+    expect(sidr.look).toMatchObject({ palette: 'sidr', style: 'waha', lang: 'ar', dir: 'rtl', button: 'rgb(15, 90, 80)' });
+    expect(nour.look).toMatchObject({ palette: 'nour', style: 'waha', lang: 'ar', dir: 'rtl', button: 'rgb(47, 62, 158)' });
+    for (const look of [sidr.look, nour.look]) {
+      expect(look.font).toContain('IBM Plex Sans Arabic');
+      expect(look.font).not.toContain('Readex Pro');
+    }
 
     // Digits, month names and weekend: Sidr Western digits, Maghreb months, Friday-Saturday;
     // Nour Arabic-Indic digits, Mashreq months, Saturday-Sunday.
@@ -158,20 +158,21 @@ test('the settings page is right to left, does not scroll sideways and offers on
   // Only the offered palettes are tiles, and the school's own is the one checked.
   await expect(page.locator('input[name="palette"]')).toHaveCount(8);
   await expect(page.locator('input[name="palette"]:checked')).toHaveValue('sidr');
-  await expect(page.locator('input[name="typeface"]:checked')).toHaveValue('readex_pro');
+  // 012 FR-011: no typeface choice any more; each tile previews its palette's band, button and chip.
+  await expect(page.locator('input[name="typeface"]')).toHaveCount(0);
+  await expect(page.locator('.pal-tile[data-pal] .pal-band')).toHaveCount(8);
   // A manager's other roles cannot open it: a teacher's direct link is a 403 (V3 for settings).
   const refused = await page.goto('/s/sidr/teacher/admin/settings');
   expect(refused?.status()).toBe(403);
 });
 
-test('choosing a palette and a typeface previews at once, saves for the whole school, and refuses anything outside the catalog', async ({ page, baseURL }) => {
+test('choosing a palette previews at once, saves for the whole school, and refuses anything outside the catalog', async ({ page, baseURL }) => {
   const port = await asDirector(page, baseURL, 'nour');
   await withLock(port, 'nour-settings', async () => {
     try {
       await page.goto(NOUR);
       const picker = page.locator('[data-branding-picker]');
       await page.locator('label.pal:has(input[value="layl"])').click();
-      await page.locator('.seg-item:has(input[value="readex_pro"])').click();
       // The preview shows the pick before anything is saved.
       const main = await page.locator('input[name="palette"][value="layl"]').getAttribute('data-light');
       const previewMain = await page.locator('[data-preview]').evaluate((el) => el.style.getPropertyValue('--mb-main'));
@@ -181,32 +182,30 @@ test('choosing a palette and a typeface previews at once, saves for the whole sc
       await picker.getByRole('button', { name: 'حفظ' }).click();
       await expect(page.locator('.banner')).toContainText('تم حفظ الإعدادات');
       const saved = await look(page);
-      expect(saved).toMatchObject({ palette: 'layl', typeface: 'readex_pro' });
-      expect(saved.font).toContain('Readex Pro');
+      expect(saved).toMatchObject({ palette: 'layl', style: 'waha' });
       // Every page of the school wears it.
       await page.goto('/s/nour/director/');
-      expect(await look(page)).toMatchObject({ palette: 'layl', typeface: 'readex_pro' });
+      expect(await look(page)).toMatchObject({ palette: 'layl', style: 'waha' });
       await page.goto('/s/nour/director/admin/people');
-      expect(await look(page)).toMatchObject({ palette: 'layl', typeface: 'readex_pro' });
+      expect(await look(page)).toMatchObject({ palette: 'layl', style: 'waha' });
       // The other school is unaffected.
       await page.context().clearCookies();
       await asDirector(page, baseURL, 'sidr');
       await page.goto('/s/sidr/director/');
-      expect(await look(page)).toMatchObject({ palette: 'sidr', typeface: 'readex_pro' });
+      expect(await look(page)).toMatchObject({ palette: 'sidr', style: 'waha' });
 
-      // A colour or a font that is not in the catalog is refused, in Arabic, and nothing changes.
+      // A colour that is not in the catalog is refused, in Arabic, and nothing changes.
       await page.context().clearCookies();
       await asDirector(page, baseURL, 'nour');
       await page.goto(NOUR);
       expect(await post(page, 'palette=%23FF00FF')).toBe(422);
-      expect(await post(page, 'typeface=Comic+Sans')).toBe(422);
       await page.goto(NOUR);
       await expect(page.locator('html')).toHaveAttribute('data-palette', 'layl');
     } finally {
       await page.context().clearCookies();
       await asDirector(page, baseURL, 'nour');
       await page.goto(NOUR);
-      await post(page, 'palette=nour&typeface=rubik');
+      await post(page, 'palette=nour');
     }
   });
 });
@@ -252,7 +251,7 @@ test('calendar settings change digits, months and the weekend on the page and th
         page,
         'section=main&name_ar=%D9%85%D8%AF%D8%B1%D8%B3%D8%A9+%D8%A7%D9%84%D9%86%D9%88%D8%B1&timezone=Europe%2FParis&currency=EUR&phone_region=FR' +
           '&weekend_days=6&weekend_days=7&digit_system=arab&month_names=mashreq&calendar_display=gregorian&default_language=ar' +
-          '&enabled_languages=ar&enabled_languages=fr&attendance_mode=daily',
+          '&enabled_languages=ar&enabled_languages=fr&attendance_mode=per_session',
       );
     }
   });
@@ -328,7 +327,7 @@ test('V7: a 60-character school name beside a logo stays legible in the header a
       }
       await post(page, 'section=main&name_ar=%D9%85%D8%AF%D8%B1%D8%B3%D8%A9+%D8%A7%D9%84%D9%86%D9%88%D8%B1' +
         '&timezone=Europe%2FParis&currency=EUR&phone_region=FR&weekend_days=6&weekend_days=7&digit_system=arab' +
-        '&month_names=mashreq&calendar_display=gregorian&default_language=ar&enabled_languages=ar&enabled_languages=fr&attendance_mode=daily');
+        '&month_names=mashreq&calendar_display=gregorian&default_language=ar&enabled_languages=ar&enabled_languages=fr&attendance_mode=per_session');
     }
   });
 });

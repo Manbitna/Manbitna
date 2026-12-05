@@ -471,6 +471,17 @@ async fn an_operator_sees_metadata_and_opens_a_school_only_under_a_grant_the_sch
         assert!(!open.body.contains("amina@example.test"), "names and roles only, no contact data");
         assert_eq!(site.count("SELECT count(*) FROM audit_events WHERE action = 'support.access'").await, expected);
     }
+    site.db.owner.execute(
+        "INSERT INTO persons (id,school_id,name_latin,name_search) \
+         SELECT app.uuid_v7(),$1,'Fixture '||n,'fixture '||lpad(n::text,3,'0') FROM generate_series(1,55) n",
+        &[&ids::SIDR],
+    ).await.unwrap();
+    let first = site.get(&people, &operator).await;
+    assert!(first.body.contains(r#"href="?offset=50""#));
+    let second = site.get(&format!("{people}?offset=50"), &operator).await;
+    assert_eq!(second.status, StatusCode::OK);
+    assert!(second.body.contains(r#"rel="prev" href="?offset=0""#));
+    assert!(second.body.contains("Fixture 55") && !first.body.contains("Fixture 55"));
     // The other school stays closed, and the school sees the accesses.
     assert_eq!(site.get(&format!("/ops/schools/{}/people", ids::NOUR), &operator).await.status, StatusCode::FORBIDDEN);
     let audit = site.get("/s/sidr/director/admin/audit?action=support.access", &director).await;
@@ -490,6 +501,7 @@ async fn an_operator_sees_metadata_and_opens_a_school_only_under_a_grant_the_sch
     assert_eq!(site.form(&path, &director, "reason=").await.status, StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(site.form(&path, &director, &format!("reason={}", enc("اكتملت المساعدة"))).await.status, StatusCode::SEE_OTHER);
     assert_eq!(site.get(&people, &operator).await.status, StatusCode::FORBIDDEN);
+    assert_eq!(site.get(&format!("{people}?offset=50"), &operator).await.status, StatusCode::FORBIDDEN);
     let audit = site.get("/s/sidr/director/admin/audit?action=support_grant.revoked", &director).await;
     assert!(audit.body.contains("اكتملت المساعدة"));
 

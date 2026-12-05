@@ -49,6 +49,7 @@ test.beforeEach(async ({ page }) => {
 /** The director adds a person and invites them as a teacher; returns the link's path. */
 async function invite(page: import('@playwright/test').Page, request: APIRequestContext, name: string, email: string) {
   await page.goto('/s/sidr/director/admin/people');
+  await page.locator('.band-actions a[href="#add-person"]').click();
   await page.fill('#name_ar', name);
   await page.fill('#email', email);
   await page.getByRole('button', { name: 'إضافة شخص' }).click();
@@ -110,9 +111,11 @@ test('a revoked invitation link returns 410', async ({ page, browser, baseURL, r
   const name = `زائرة ${stamp}`;
   const link = await invite(page, request, name, `visitor.${stamp}@example.test`);
 
-  const row = page.locator('li.person', { hasText: name });
+  await page.locator('tr[data-person]', { hasText: name }).getByRole('link', { name: 'تعديل', exact: true }).click();
+  const row = page.locator('.people-edit-form');
+  await row.locator('details > summary').click();
   await row.getByRole('button', { name: 'إبطال الدعوة' }).click();
-  const dialog = row.locator('dialog');
+  const dialog = page.locator('dialog[id^="revoke-"]:visible');
   await dialog.locator('textarea[name="reason"]').fill('أُرسلت بالخطأ');
   await dialog.locator('[data-confirm]').click();
   await expect(page.locator('.banner')).toContainText('أُبطلت الدعوة');

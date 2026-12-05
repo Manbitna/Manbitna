@@ -5,10 +5,11 @@
 // 9 pt, lines at least 0.5 pt, digits follow the school, and nothing interactive is printed.
 import { test, expect, type Page } from '@playwright/test';
 import { combos, open, noHorizontalOverflow } from './components-matrix';
+import { light, rgb } from './catalog';
 
 const PT = 96 / 72; // CSS px per point
-const SIDR = '/design/components/document?palette=sidr&typeface=readex_pro';
-const NOUR = '/design/components/document?palette=nour&typeface=rubik';
+const SIDR = '/design/components/document?palette=sidr';
+const NOUR = '/design/components/document?palette=nour';
 
 async function printed(page: Page, url: string) {
   const response = await page.goto(url);
@@ -31,14 +32,14 @@ async function printed(page: Page, url: string) {
 }
 
 for (const c of combos) {
-  test(`document screen preview ${c.typeface} ${c.theme} ${c.palette}`, async ({ page }) => {
+  test(`document screen preview ${c.style} ${c.theme} ${c.palette}`, async ({ page }) => {
     await open(page, 'document', c);
     await noHorizontalOverflow(page);
-    await expect(page).toHaveScreenshot(`document-${c.typeface}-${c.theme}-${c.palette}.png`, { fullPage: true });
+    await expect(page).toHaveScreenshot(`document-${c.style}-${c.theme}-${c.palette}.png`, { fullPage: true });
   });
 }
 
-test('a Sidr receipt prints in light tokens in the school identity and typeface', async ({ page }) => {
+test('a Sidr receipt prints in light tokens in the school identity and the style\'s face', async ({ page }) => {
   await printed(page, SIDR + '&theme=dark');
   const doc = page.locator('#receipt-sidr .doc');
   const look = await page.evaluate(() => {
@@ -55,19 +56,20 @@ test('a Sidr receipt prints in light tokens in the school identity and typeface'
       font: getComputedStyle(d).fontFamily,
     };
   });
+  // White paper and ink text in print, and the palette's light main, whatever the device's mode.
   expect(look.scheme).toBe('light');
   expect(look.bg).toBe('#FFFFFF');
   expect(look.fg).toBe('#121417');
-  expect(look.main).toBe('#1D5C4A'); // sidr light main, not its dark value
+  expect(look.main).toBe(light('sidr').main.toUpperCase()); // sidr light main, not its dark value
   expect(look.docColour).toBe('rgb(18, 20, 23)');
   expect(look.docBg).toBe('rgb(255, 255, 255)');
-  expect(look.book).toBe('rgb(29, 92, 74)');
-  expect(look.font).toContain('Readex Pro');
+  expect(look.book).toBe(rgb(light('sidr').main));
+  expect(look.font).toContain('IBM Plex Sans Arabic');
   await expect(doc.locator('.doc-school-name')).toHaveText('مدرسة السدر');
   await expect(doc.locator('.doc-school svg.mark')).toHaveCount(1);
 });
 
-test('a Nour receipt prints in the Nour palette and Rubik, still light', async ({ page }) => {
+test('a Nour receipt prints in the Nour palette, still light', async ({ page }) => {
   await printed(page, NOUR + '&theme=dark');
   const look = await page.evaluate(() => {
     const d = document.querySelector('#receipt-nour .doc')!;
@@ -77,9 +79,9 @@ test('a Nour receipt prints in the Nour palette and Rubik, still light', async (
       font: getComputedStyle(d).fontFamily,
     };
   });
-  expect(look.main).toBe('#2F3E9E');
+  expect(look.main).toBe(light('nour').main.toUpperCase());
   expect(look.bg).toBe('rgb(255, 255, 255)');
-  expect(look.font).toContain('Rubik');
+  expect(look.font).toContain('IBM Plex Sans Arabic');
 });
 
 test('the school identity sits at the top start and the title and number at the top end', async ({ page }) => {

@@ -44,12 +44,18 @@ pub fn context_json(actor: &Actor, origin: &str) -> Value {
         "membership_id": actor.membership_id,
         "role": actor.role.as_str(),
         "person_name": display_name(actor.person_name_ar.as_deref(), actor.person_name_latin.as_deref()),
+        // 012 FR-019, research R18: `f` or `m`, left out until set (masculine wording).
+        "person": match &actor.form_of_address {
+            Some(f) => json!({ "form_of_address": f }),
+            None => json!({}),
+        },
         "school": {
             "school_id": actor.school_id,
             "slug": s.slug,
             "name_ar": s.name_ar,
             "name_latin": s.name_latin,
             "logo_url": logo_url(s.logo_object_key.as_deref()),
+            "contact_phone": s.contact_phone,
             "palette": palette_json(&s.palette_id),
             "typeface": s.typeface,
         },
@@ -86,7 +92,7 @@ async fn context(
 ) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let request = auth.begin(&mut conn).await?;
-    let body = context_json(&request.actor, &services.settings.app_origin);
+    let body = context_json(&request.actor, &services.settings.app_origin.for_school(&request.actor.school.slug));
     request.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &body))
 }
@@ -103,6 +109,7 @@ async fn home(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Prob
 /// openapi `Me`: the account and its usable memberships across schools.
 pub fn me_json(account: &Account, memberships: &[MembershipChoice]) -> Value {
     json!({
+        "account_id": account.account_id,
         "email": account.email,
         "preferred_language": account.preferred_language,
         "appearance": account.appearance,

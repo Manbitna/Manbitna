@@ -6,7 +6,9 @@ and `cargo run -p tokens -- budget`.
 ## SQL statement counts and subrequests (`tests/access/tests/students_budget.rs`)
 
 All counts include `BEGIN`, `app.begin_request` (which computes `school_today` in the same query),
-every handler statement and `COMMIT`/`ROLLBACK`. Every request runs with panicking stubs for email,
+every handler statement and `COMMIT`/`ROLLBACK`. The test proxy counts the actual wire messages
+after each connection drains, including a rollback queued when a read handler returns.
+Every request runs with panicking stubs for email,
 queues, R2, rate limiter and background jobs, proving **0 subrequests other than PostgreSQL**.
 
 | Endpoint / operation | Plan budget | Measured | Status | Notes |

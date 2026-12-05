@@ -41,9 +41,8 @@
   </article>
   {% endfor %}
   {% if manage %}
-  <section class="stack" aria-labelledby="year-add-h">
-    <h3 class="t-title" id="year-add-h">{{ tr.t("calendar-year-add") }}</h3>
-    {% call forms::range_form(new_year, date_cfg, tr, tr.t("action-add")) %}{% endcall %}
-  </section>
+  {% call fb::sheet("new-year", tr.t("calendar-year-add"), tr.t("action-close"), "action", new_year.open, sheet_close_href) %}
+    {% call forms::range_form(new_year, date_cfg, tr, tr.t("action-add"), true, sheet_close_href) %}{% endcall %}
+  {% endcall %}
   {% endif %}
 </section>

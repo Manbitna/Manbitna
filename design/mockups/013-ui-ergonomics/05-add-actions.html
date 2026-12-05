@@ -1,0 +1,786 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-style="waha" data-palette="sidr" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Manbitna · 05 · Add actions within reach</title>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <script src="/js/date-picker.js" defer></script>
+  <script>
+    const view = new URLSearchParams(location.search).get("view");
+    if (["group", "people", "phone"].includes(view)) document.documentElement.dataset.view = view;
+  </script>
+  <style>
+    /* PROPOSED CSS → static/css/components/feedback.css */
+    /* An inverse filled action is legible on the existing school-colour band. */
+    .band-action {
+      --btn-bg: var(--mb-surface);
+      --btn-fg: var(--mb-main-text);
+      --btn-bd: var(--mb-surface);
+      --btn-bg-on: var(--mb-main-tint);
+      white-space: nowrap;
+    }
+    .band-action[data-variant="band-secondary"] {
+      --btn-bg: var(--mb-main);
+      --btn-fg: var(--mb-on-main);
+      --btn-bd: var(--mb-on-main);
+      --btn-bg-on: var(--mb-main-pressed);
+    }
+    .band-action:focus-visible { outline-color: var(--mb-on-main); }
+    .action-sheet[open],
+    .action-sheet:not([open]):target { display: flex; flex-direction: column; }
+    .action-sheet .sheet-head {
+      padding: var(--mb-space-5) var(--mb-space-6) var(--mb-space-3);
+      border-block-end: var(--mb-hair) solid var(--mb-line);
+    }
+    .action-sheet .sheet-head, .action-sheet .sheet-actions { flex: none; }
+    .action-sheet .sheet-body { flex: 1; min-block-size: 0; overflow: auto; padding: var(--mb-space-5) var(--mb-space-6) var(--mb-space-6); }
+    .action-sheet .sheet-body > form.sheet-section { margin-block-start: var(--mb-space-5); }
+    .action-sheet .sheet-actions { padding: var(--mb-space-4) var(--mb-space-6); }
+    .action-sheet .sheet-actions .btn:first-child { flex: 1; }
+    .action-sheet .btn[data-variant="secondary"] { --btn-bd: var(--mb-stone); }
+    .action-sheet .field-label,
+    .action-sheet .fmsg { font-size: var(--mb-body-size); line-height: var(--mb-body-line); }
+    .action-sheet .sheet-context { color: var(--mb-fg2); }
+    .action-sheet .sheet-section + .sheet-section {
+      margin-block-start: var(--mb-space-5);
+      padding-block-start: var(--mb-space-5);
+      border-block-start: var(--mb-hair) solid var(--mb-line);
+    }
+    .sheet-section > legend,
+    .sheet-section > h3 { margin-block-end: var(--mb-space-3); font-weight: 600; }
+    .sheet-section { padding: 0; border: 0; min-inline-size: 0; }
+    .sheet-search { display: flex; align-items: end; gap: var(--mb-space-2); }
+    .sheet-search > .field { flex: 1; min-inline-size: 0; }
+    .sheet-search .search-input { padding-inline-end: var(--mb-space-3); }
+    .sheet-field-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--mb-space-4); }
+    .sheet-note {
+      display: flex; align-items: flex-start; gap: var(--mb-space-2);
+      color: var(--mb-fg2); margin-block-start: var(--mb-space-4);
+    }
+    .sheet-note > .icon { margin-block-start: var(--mb-space-1); }
+    .sheet-grants { display: grid; gap: var(--mb-space-1); }
+    .sheet-grants .check { min-block-size: var(--mb-target); }
+    .sheet-result { padding: var(--mb-space-3); background: var(--mb-main-tint); border-radius: var(--mb-radius-control); }
+    @media (min-width: 600px) {
+      dialog.action-sheet,
+      dialog.action-sheet:not([open]):target {
+        position: fixed;
+        inset-block: 0;
+        inset-inline-start: auto;
+        inset-inline-end: 0;
+        inline-size: min(36rem, 100%);
+        max-inline-size: none;
+        max-block-size: 100dvh;
+        block-size: 100dvh;
+        margin: 0;
+        border-radius: 0;
+        border-start-start-radius: var(--mb-radius-panel);
+        border-end-start-radius: var(--mb-radius-panel);
+      }
+      .sheet-field-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    /* Mockup presentation only. All product colours and typefaces remain the app's tokens.
+       ENERGY 1 / RHYTHM 1 / MOTION 1: a familiar office workspace, not a visual redesign. */
+    .canvas { max-inline-size: 1522px; margin-inline: auto; padding: var(--mb-space-10); }
+    .presentation { direction: ltr; text-align: start; max-inline-size: 1120px; }
+    .presentation h1 { font-size: var(--mb-hero-size); line-height: 1.3; font-weight: 600; margin-block: var(--mb-space-3) var(--mb-space-4); }
+    .presentation h2 { font-size: var(--mb-title-size); line-height: var(--mb-title-line); font-weight: 600; }
+    .presentation p + p { margin-block-start: var(--mb-space-2); }
+    .presentation .index { color: var(--mb-main-text); font-weight: 600; }
+    .presentation .intro { font-size: var(--mb-heading-size); max-inline-size: 900px; }
+    .decision-notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mb-space-8); margin-block-start: var(--mb-space-6); }
+    .decision-notes h2 { font-size: var(--mb-heading-size); line-height: var(--mb-heading-line); margin-block-end: var(--mb-space-2); }
+    .decision-notes ul { list-style: disc; padding-inline-start: var(--mb-space-5); }
+    .decision-notes li + li { margin-block-start: var(--mb-space-2); }
+    .presentation code, .audit code { font: .85em var(--mb-font-mono); overflow-wrap: anywhere; }
+    .minor { color: var(--mb-fg2); }
+    .section-label { direction: ltr; font-size: var(--mb-title-size); line-height: var(--mb-title-line); font-weight: 600; margin-block: var(--mb-space-12) var(--mb-space-5); }
+    .evidence { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mb-space-6); direction: ltr; }
+    figure { margin: 0; min-inline-size: 0; }
+    figcaption { direction: ltr; margin-block-end: var(--mb-space-3); color: var(--mb-fg2); }
+    figcaption strong { color: var(--mb-fg); font-weight: 600; }
+    .evidence img { inline-size: 100%; max-block-size: 500px; object-fit: cover; object-position: bottom; border: var(--mb-hair) solid var(--mb-line-strong); border-radius: var(--mb-radius-control); }
+    .evidence small { display: block; margin-block-start: var(--mb-space-2); font-size: var(--mb-body-size); color: var(--mb-fg2); }
+    .proposal { display: grid; gap: var(--mb-space-10); }
+    .preview-controls { direction: ltr; display: flex; flex-wrap: wrap; align-items: center; gap: var(--mb-space-2); margin-block-end: var(--mb-space-4); }
+    .preview-controls button { font: inherit; }
+    .preview-controls .btn[aria-pressed="true"] { background: var(--mb-main-tint); color: var(--mb-main-text); border-color: var(--mb-main-text); }
+    .frame-scroll { inline-size: fit-content; max-inline-size: 100%; margin-inline: auto; overflow: auto; border: var(--mb-hair) solid var(--mb-line-strong); border-radius: var(--mb-radius-panel); }
+    .mock-frame {
+      position: relative; isolation: isolate; overflow: clip; inline-size: 1440px; block-size: 900px;
+      background: var(--mb-bg); color: var(--mb-fg); direction: rtl; text-align: start;
+    }
+    .mock-frame .app-shell { min-block-size: 100%; block-size: 100%; }
+    .mock-frame .app-main { min-block-size: 100%; block-size: 100%; overflow: auto; }
+    .mock-frame .app-rail { position: relative; block-size: 100%; }
+    .mock-frame .app-page { padding-inline: var(--mb-space-8); }
+    .mock-frame .rail-search { min-block-size: var(--mb-target); }
+    .mock-frame .rail-search > span { flex: 1; min-inline-size: 0; white-space: nowrap; overflow: clip; text-overflow: ellipsis; }
+    .mock-frame .school-trigger { cursor: default; }
+    .mock-frame .band { min-block-size: 108px; }
+    .mock-frame .app-footer { padding-block: var(--mb-space-4); }
+    .mock-frame .frame-shade { display: none; position: absolute; inset: 0; z-index: 20; background: var(--mb-scrim); }
+    .mock-frame:has(dialog[open]) > .frame-shade,
+    .mock-frame:has(dialog:target) > .frame-shade { display: block; }
+    /* Preset open states exist for the static board. Anchor closes still work with JS disabled. */
+    .mock-frame:has(:target) dialog[open]:not(:target) { display: none; }
+    .mock-frame:has(:target):not(:has(dialog:target)) > .frame-shade { display: none; }
+    .mock-frame dialog.action-sheet,
+    .mock-frame dialog.action-sheet:not([open]):target {
+      position: absolute; inset-block: 0; inset-inline-start: auto; inset-inline-end: 0;
+      inline-size: 520px; max-inline-size: 100%; block-size: 100%; max-block-size: 100%;
+      margin: 0; border-radius: 0; border-start-start-radius: var(--mb-radius-panel); border-end-start-radius: var(--mb-radius-panel);
+      overflow: auto; box-shadow: var(--mb-shadow-raised);
+    }
+    .mock-frame dialog.action-sheet[open],
+    .mock-frame dialog.action-sheet:not([open]):target { display: flex; flex-direction: column; }
+    .mock-frame dialog.action-sheet .sheet-head,
+    .mock-frame dialog.action-sheet .sheet-actions { flex: none; }
+    .mock-frame dialog.action-sheet .sheet-body { flex: 1; overflow: auto; min-block-size: 0; }
+    .mock-frame dialog.action-sheet .sheet-actions { position: static; }
+    .mock-frame .sheet-handle { display: none; }
+    .mock-frame .sheet-close { color: var(--mb-fg); }
+    .mock-frame .t-small { font-size: var(--mb-body-size); }
+    .group-facts { margin-block: var(--mb-space-5); }
+    .group-facts .details { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .group-facts .details-row { display: block; border: 0; padding: var(--mb-space-2) var(--mb-space-4); }
+    .group-facts .details-value { margin: 0; }
+    .roster-title { display: flex; justify-content: space-between; align-items: center; gap: var(--mb-space-3); }
+    .roster-tools { display: flex; align-items: end; gap: var(--mb-space-2); }
+    .roster-tools > .field { inline-size: 205px; }
+    .mock-frame .table th { font-size: var(--mb-body-size); }
+    .mock-frame .table td { padding-block: var(--mb-space-2); }
+    .mock-frame .td-actions { flex-wrap: nowrap; justify-content: end; }
+    .mock-frame .td-actions .btn { font-size: var(--mb-body-size); padding-inline: var(--mb-space-2); }
+    #group-screen .table th:last-child { text-align: end; }
+    .roster-period { color: var(--mb-fg2); }
+    .source-note { margin-block-start: var(--mb-space-3); color: var(--mb-fg2); direction: ltr; }
+    .people-preview { block-size: 1040px; }
+    .people-preview .person { background: var(--mb-surface); border: var(--mb-hair) solid var(--mb-line); border-radius: var(--mb-radius-card); padding: var(--mb-space-4); }
+    .people-preview .person + .person { margin-block-start: var(--mb-space-3); }
+    .people-preview .people-filter { display: flex; gap: var(--mb-space-2); }
+    .people-preview .person-head { display: flex; align-items: center; gap: var(--mb-space-3); }
+    .people-preview .person-email { color: var(--mb-fg2); }
+    .people-preview .invite-date-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mb-space-3); }
+    .people-preview .sheet-head { padding-block-start: var(--mb-space-4); padding-block-end: var(--mb-space-2); }
+    .people-preview .sheet-body { padding-block-start: var(--mb-space-3); }
+    .people-preview .sheet-section + .sheet-section { margin-block-start: var(--mb-space-4); padding-block-start: var(--mb-space-4); }
+    .phone-composition { display: grid; grid-template-columns: 392px minmax(0, 1fr); gap: var(--mb-space-10); align-items: start; direction: ltr; }
+    .phone-composition > .frame-scroll { max-inline-size: 100%; }
+    .phone { inline-size: 390px; block-size: 844px; max-inline-size: 100%; }
+    .phone .app-shell { display: block; }
+    .phone .app-rail { display: contents; }
+    .phone .side-nav, .phone .rail-search, .phone .rail-person { display: none; }
+    .phone .school-header { background: var(--mb-main); color: var(--mb-on-main); border: 0; padding: var(--mb-space-3) var(--mb-space-4); }
+    .phone .school-trigger, .phone .school-chevron { color: var(--mb-on-main); }
+    .phone .school-mark { background: var(--mb-surface); border-radius: var(--mb-radius-control); }
+    .phone .school-name { font-size: var(--mb-body-size); }
+    .phone .app-main { block-size: auto; overflow: visible; }
+    .phone .app-page { padding: 0 var(--mb-space-4) var(--mb-space-4); }
+    .phone .band { margin-inline: calc(-1 * var(--mb-space-4)); border-radius: 0; padding: var(--mb-space-3) var(--mb-space-4) var(--mb-space-5); min-block-size: 0; }
+    .phone .band-title { font-size: var(--mb-title-size); line-height: var(--mb-title-line); }
+    .phone .group-facts .details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .phone .group-facts .details-row { padding-inline: 0; }
+    .phone .roster-card { background: var(--mb-surface); padding: var(--mb-space-3); border-radius: var(--mb-radius-card); }
+    .phone dialog.action-sheet,
+    .phone dialog.action-sheet:not([open]):target {
+      inset-block-start: auto; inset-block-end: 0; inset-inline: 0;
+      inline-size: 100%; block-size: auto; max-block-size: 90%;
+      border-radius: var(--mb-radius-sheet) var(--mb-radius-sheet) 0 0;
+    }
+    .phone .sheet-handle { display: block; flex: none; }
+    .phone .action-sheet .sheet-head { padding: var(--mb-space-2) var(--mb-space-4) var(--mb-space-3); }
+    .phone .action-sheet .sheet-body { padding: var(--mb-space-4); }
+    .phone .action-sheet .sheet-actions { padding: var(--mb-space-4); padding-block-end: max(var(--mb-space-5), env(safe-area-inset-bottom)); }
+    .phone .sheet-field-grid { grid-template-columns: minmax(0, 1fr); }
+    .phone .sheet-title { font-size: var(--mb-heading-size); }
+    .phone .sheet-search .btn { padding-inline: var(--mb-space-3); }
+    .phone .sheet-note { margin-block-start: var(--mb-space-4); }
+    .phone .sheet-search + .sheet-section { margin-block-start: var(--mb-space-4); }
+    .phone .sheet-section + .sheet-section { margin-block-start: var(--mb-space-4); padding-block-start: var(--mb-space-4); }
+    .phone-notes { max-inline-size: 700px; padding-block-start: var(--mb-space-6); }
+    .phone-notes h3 { font-size: var(--mb-heading-size); font-weight: 600; margin-block: var(--mb-space-5) var(--mb-space-2); }
+    .phone-notes h3:first-child { margin-block-start: 0; }
+    .phone-notes ul { padding-inline-start: var(--mb-space-5); list-style: disc; }
+    .phone-notes li + li { margin-block-start: var(--mb-space-3); }
+    .preview-state[hidden] { display: none; }
+    .preview-state { margin-block: var(--mb-space-3); padding: var(--mb-space-3); background: var(--mb-sunken); border-radius: var(--mb-radius-control); }
+    .preview-state[data-kind="error"], .capacity-warning { border: var(--mb-hair) solid var(--mb-absent); }
+    .audit { direction: ltr; margin-block-start: var(--mb-space-12); }
+    .audit h2 { font-size: var(--mb-title-size); line-height: var(--mb-title-line); margin-block-end: var(--mb-space-4); font-weight: 600; }
+    .audit table { inline-size: 100%; text-align: start; background: var(--mb-surface); }
+    .audit th, .audit td { text-align: start; padding: var(--mb-space-3); border-block-end: var(--mb-hair) solid var(--mb-line-strong); vertical-align: top; }
+    .audit th { background: var(--mb-sunken); font-weight: 600; }
+    .audit th:first-child { inline-size: 43%; }
+    .audit p { margin-block: var(--mb-space-3); }
+    .gate { margin-block: var(--mb-space-10); padding-block: var(--mb-space-5); border-block: var(--mb-hair) solid var(--mb-line-strong); }
+    .gate p + p { margin-block-start: var(--mb-space-2); }
+    [data-view] .review-only { display: none; }
+    [data-view="group"] .proposal > figure:not(#group-figure),
+    [data-view="people"] .proposal > figure:not(#people-figure),
+    [data-view="phone"] .proposal > figure:not(#phone-figure) { display: none; }
+    [data-view] .canvas { padding: var(--mb-space-6); }
+    [data-view="phone"] .canvas { max-inline-size: 460px; }
+    [data-view="phone"] .phone-composition { display: block; }
+    [data-view="phone"] .phone-notes { display: none; }
+    @media (max-width: 700px) {
+      .canvas { padding: var(--mb-space-4); }
+      .presentation h1 { font-size: var(--mb-display-size); }
+      .decision-notes, .evidence, .phone-composition { grid-template-columns: minmax(0, 1fr); }
+      .audit th:first-child { inline-size: auto; }
+      .audit-table { overflow: auto; }
+      .audit table { min-inline-size: 680px; }
+    }
+  </style>
+</head>
+<body>
+<svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-calendar-days" viewBox="0 0 24 24"><use href="/icons.svg#i-calendar-days"/></symbol>
+  <symbol id="i-chevron-left" viewBox="0 0 24 24"><use href="/icons.svg#i-chevron-left"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><use href="/icons.svg#i-chevron-right"/></symbol>
+</svg>
+<main class="canvas">
+  <header class="presentation review-only" lang="en" dir="ltr">
+    <p class="index">05 / UI ergonomics · Design mockup, not implementation</p>
+    <h1>Add actions within reach.</h1>
+    <p class="intro">Adding a student or inviting a person should not require scrolling past everyone already there. Put the action at the header band's end edge, like the existing header actions; keep the form separate from the list.</p>
+    <div class="decision-notes">
+      <section>
+        <h2>Found in the code</h2>
+        <p><code>office/group.html:97–117</code> places student search and enrolment after the whole roster. <code>admin/people.html:36–70</code> places both create and invite below the people list (up to 30 people per page).</p>
+        <p>The existing header macros render actions as icon-only links, <code>components/navigation.html:131,146</code>. Neither form can currently be promoted as a labelled action without extending that small contract.</p>
+      </section>
+      <section>
+        <h2>One pattern, existing components</h2>
+        <p>A labelled, icon-plus-word action in the existing Waha header. It opens <code>dialog.sheet.action-sheet</code>: a logical-end side panel on desktop, the existing bottom sheet on phone. Secondary actions stay outlined.</p>
+        <p>Reuse <code>.sheet-head</code>, <code>.sheet-body</code>, <code>.sheet-actions</code>, native fields and <code>ui.js</code>. Keep ordinary GET search and POST validation. Use the existing anchor / <code>:target</code> fallback, not a new route family.</p>
+      </section>
+      <section>
+        <h2>Why this is the smallest useful change</h2>
+        <p>Same fields, permissions, effective dates and server checks. No new picker, dependency or data model. The list stops competing with a permanently expanded form. A plain jump-to-form would be cheaper but would still send the user to the bottom.</p>
+        <p>Keep “نقل” visible. Replace the row-expanding end-membership disclosure with a labelled sheet action that still asks for date and reason. No new three-dot menu.</p>
+      </section>
+      <section>
+        <h2>Open decisions (recommended defaults)</h2>
+        <ul>
+          <li><strong>Which desktop edge?</strong> Logical end (left in Arabic), opposite the rail. The page title stays visible.</li>
+          <li><strong>Long flows?</strong> Keep enrolment, staff creation and notice composition on their existing dedicated task pages; label their header links. Do not force every form into a sheet.</li>
+          <li><strong>Invite defaults?</strong> Preserve role selection and date rules; no sensitive permission preselected. Never auto-send after creating a person.</li>
+        </ul>
+      </section>
+    </div>
+    <p class="minor source-note">Reading this as an Arabic school-office workspace in the established Waha / Sidr style. ENERGY 1 / RHYTHM 1 / MOTION 1. The lattice, warm paper, Arabic type and spacing are the real app's. No new visual assets. Content is fictional demo content sourced from the seed and supplied screenshots; roster excerpts are illustrative, not live data. Shell navigation is static. Form controls below simulate the proposal and never send data.</p>
+  </header>
+
+  <h2 class="section-label review-only" lang="en" dir="ltr">Today</h2>
+  <section class="evidence review-only" lang="en" dir="ltr" aria-label="Current screenshots">
+    <figure>
+      <figcaption><strong>06 / Group.</strong> The add form starts only after the roster.</figcaption>
+      <img src="today/06-group-add-student.jpg" alt="Current group page, scrolled to its bottom to reach the add-student form.">
+      <small>The row's inline membership disclosure can also expand inside the table.</small>
+    </figure>
+    <figure>
+      <figcaption><strong>07 / People.</strong> Create, then invite, both below the list.</figcaption>
+      <img src="today/07-people-add-invite.jpg" alt="Current people page with add-person and invitation forms below the people list.">
+      <small>A sticky submit button helps only once the user has found the form.</small>
+    </figure>
+  </section>
+
+  <h2 class="section-label review-only" lang="en" dir="ltr">Proposed / one app-wide action pattern</h2>
+  <section class="proposal">
+    <figure id="group-figure">
+      <figcaption lang="en"><strong>Group / Desktop · 1440 px.</strong> The add action is visible before the roster; a short task opens beside it.</figcaption>
+      <div class="preview-controls review-only" lang="en" aria-label="Group search preview states">
+        <span>Inspect form states:</span>
+        <button type="button" class="btn" data-variant="secondary" data-group-state="ready" aria-pressed="true">Ready</button>
+        <button type="button" class="btn" data-variant="secondary" data-group-state="loading" aria-pressed="false">Loading</button>
+        <button type="button" class="btn" data-variant="secondary" data-group-state="empty" aria-pressed="false">No results</button>
+        <button type="button" class="btn" data-variant="secondary" data-group-state="error" aria-pressed="false">Search error</button>
+        <button type="button" class="btn" data-variant="secondary" data-group-state="capacity" aria-pressed="false">Capacity warning</button>
+      </div>
+      <div class="frame-scroll">
+        <div class="mock-frame" id="group-screen" lang="ar" dir="rtl">
+          <div class="app-shell">
+            <div class="app-rail">
+              <header class="school-header" data-variant="full">
+                <span class="school-mark" aria-hidden="true"><svg class="icon icon-lg"><use href="/icons.svg#i-book-open"/></svg></span>
+                <div class="school-trigger"><span class="school-id"><span class="school-name">مدرسة النور النموذجية</span></span><svg class="icon icon-md school-chevron" aria-hidden="true"><use href="/icons.svg#i-chevron-down"/></svg></div>
+              </header>
+              <div class="rail-search"><svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#i-search"/></svg><span>ابحث عن طالب أو عائلة أو موظف</span></div>
+              <nav class="side-nav" aria-label="التنقّل">
+                <ul class="side-items">
+                  <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-house"/></svg><span class="side-label">الرئيسية</span></span></li>
+                  <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-inbox"/></svg><span class="side-label">صندوق رسائل المدرسة</span></span></li>
+                </ul>
+                <p class="side-h">اليوم والتخطيط</p>
+                <ul class="side-items">
+                  <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-sun"/></svg><span class="side-label">اليوم</span></span></li>
+                  <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-calendar-days"/></svg><span class="side-label">الجداول الأسبوعية</span></span></li>
+                  <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-calendar"/></svg><span class="side-label">التقويم والبنية</span></span></li>
+                </ul>
+                <p class="side-h">المجتمع المدرسي</p>
+                <ul class="side-items">
+                  <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-graduation-cap"/></svg><span class="side-label">الطلاب</span></span></li>
+                  <li><span class="side-item" aria-current="page"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-users"/></svg><span class="side-label">المجموعات</span></span></li>
+                  <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-user"/></svg><span class="side-label">الموظفون</span></span></li>
+                  <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-user-plus"/></svg><span class="side-label">الأشخاص</span></span></li>
+                </ul>
+                <p class="side-h">الإدارة</p>
+                <ul class="side-items">
+                  <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-banknote"/></svg><span class="side-label">الرسوم الدراسية</span></span></li>
+                  <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-settings"/></svg><span class="side-label">إعدادات المدرسة</span></span></li>
+                </ul>
+              </nav>
+              <div class="rail-person"><span class="avatar" data-size="32" aria-hidden="true">ن</span><span class="rail-person-id"><span class="rail-person-name">نبيلة حداد</span><span class="rail-person-role">المديرة</span></span><svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#i-chevron-down"/></svg></div>
+            </div>
+            <div class="app-main">
+              <div class="page stack app-page">
+                <header class="band lattice">
+                  <span class="hdr-btn" aria-hidden="true"><svg class="icon icon-lg" data-mirror="true"><use href="/icons.svg#i-arrow-left"/></svg></span>
+                  <div class="band-titles"><h1 class="band-title t-title">الأولى أ</h1><p class="band-sub">الأقسام الكاملة · الفصل الأول</p></div>
+                  <div class="band-actions"><a class="btn band-action" href="#group-add" data-sheet-open="group-add" id="group-add-trigger"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-user-plus"/></svg><span>إضافة طالب</span></a></div>
+                </header>
+                <section class="group-facts" aria-label="بيانات المجموعة">
+                  <dl class="details">
+                    <div class="details-row"><dt class="details-label t-small">المعلّمة</dt><dd class="details-value">أمينة بوزيد</dd></div>
+                    <div class="details-row"><dt class="details-label t-small">الطلاب</dt><dd class="details-value"><bdi>16</bdi> طالبًا</dd></div>
+                    <div class="details-row"><dt class="details-label t-small">السعة</dt><dd class="details-value"><bdi>20</bdi> طالبًا</dd></div>
+                  </dl>
+                </section>
+                <section class="stack" aria-labelledby="group-roster-h">
+                  <div class="roster-title"><h2 class="t-heading" id="group-roster-h">قائمة الطلاب</h2><div class="roster-tools"><span class="roster-period">في <bdi>4 ديسمبر 2026</bdi></span></div></div>
+                  <div class="table-responsive-wrap">
+                    <table class="table table-responsive">
+                      <thead><tr><th scope="col">الاسم</th><th scope="col">الفترة</th><th scope="col">الإجراءات</th></tr></thead>
+                      <tbody>
+                        <tr><td>أنس حداد</td><td class="roster-period">منذ <bdi>6 سبتمبر 2026</bdi></td><td><div class="td-actions"><a class="btn" data-variant="quiet" href="#transfer-student" data-sheet-open="transfer-student">نقل</a><a class="btn" data-variant="quiet" href="#end-membership" data-sheet-open="end-membership">إنهاء العضوية</a></div></td></tr>
+                        <tr><td>بشرى بن يحيى</td><td class="roster-period">منذ <bdi>6 سبتمبر 2026</bdi></td><td><div class="td-actions"><span class="btn" data-variant="quiet">نقل</span><span class="btn" data-variant="quiet">إنهاء العضوية</span></div></td></tr>
+                        <tr><td>زكرياء قادري</td><td class="roster-period">منذ <bdi>6 سبتمبر 2026</bdi></td><td><div class="td-actions"><span class="btn" data-variant="quiet">نقل</span><span class="btn" data-variant="quiet">إنهاء العضوية</span></div></td></tr>
+                        <tr><td>سارة فاسي</td><td class="roster-period">منذ <bdi>6 سبتمبر 2026</bdi></td><td><div class="td-actions"><span class="btn" data-variant="quiet">نقل</span><span class="btn" data-variant="quiet">إنهاء العضوية</span></div></td></tr>
+                        <tr><td>سليم بن عيسى</td><td class="roster-period">منذ <bdi>6 سبتمبر 2026</bdi></td><td><div class="td-actions"><span class="btn" data-variant="quiet">نقل</span><span class="btn" data-variant="quiet">إنهاء العضوية</span></div></td></tr>
+                        <tr><td>سمية رحماني</td><td class="roster-period">منذ <bdi>6 سبتمبر 2026</bdi></td><td><div class="td-actions"><span class="btn" data-variant="quiet">نقل</span><span class="btn" data-variant="quiet">إنهاء العضوية</span></div></td></tr>
+                        <tr><td>طارق بوشامة</td><td class="roster-period">منذ <bdi>6 سبتمبر 2026</bdi></td><td><div class="td-actions"><span class="btn" data-variant="quiet">نقل</span><span class="btn" data-variant="quiet">إنهاء العضوية</span></div></td></tr>
+                        <tr><td>عبد الرحمن حفصي</td><td class="roster-period">منذ <bdi>6 سبتمبر 2026</bdi></td><td><div class="td-actions"><span class="btn" data-variant="quiet">نقل</span><span class="btn" data-variant="quiet">إنهاء العضوية</span></div></td></tr>
+                        <tr><td>عمر بوزيد</td><td class="roster-period">منذ <bdi>6 سبتمبر 2026</bdi></td><td><div class="td-actions"><span class="btn" data-variant="quiet">نقل</span><span class="btn" data-variant="quiet">إنهاء العضوية</span></div></td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+                <details class="disclosure-card"><summary>سجل العضوية</summary><div class="disclosure-body"><p>تبقى العضويات السابقة محفوظة بتواريخها وأسباب تغييرها.</p></div></details>
+              </div>
+              <p class="app-footer t-small">بدعم من منبتنا</p>
+            </div>
+          </div>
+          <div class="frame-shade" aria-hidden="true"></div>
+          <dialog open class="sheet action-sheet" id="group-add" aria-labelledby="group-add-title" aria-describedby="group-add-context">
+            <div class="sheet-handle" aria-hidden="true"></div>
+            <header class="sheet-head"><div><h2 class="sheet-title t-title" id="group-add-title">إضافة طالب</h2><p class="sheet-context" id="group-add-context">الأولى أ · الفصل الأول</p></div><a class="sheet-close" href="#group-add-trigger" data-sheet-close aria-label="إغلاق إضافة طالب"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-x"/></svg></a></header>
+            <div class="sheet-body">
+              <form class="sheet-search" method="get" action="#group-add" data-preview-search="group-add">
+                <div class="field"><label class="field-label" for="group-student-search">ابحث عن طالب</label><div class="search"><span class="search-icon"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-search"/></svg></span><input class="search-input" type="search" id="group-student-search" name="pq" placeholder="الاسم أو الرقم المدرسي" autocomplete="off"></div></div>
+                <button class="btn" data-variant="secondary" type="submit">بحث</button>
+              </form>
+              <p class="preview-state" data-state-message role="status" hidden></p>
+              <form id="group-add-form" class="sheet-section stack" method="get" action="#group-add" data-preview-save>
+                <div class="field"><label class="field-label req" for="group-student">الطالب</label><div class="field-wrap select-wrap"><select class="field-input" id="group-student" name="student_id" required><option value="">اختر طالبًا…</option><option value="ilyes" selected>إلياس عمراني</option><option value="adam">آدم خليفي</option><option value="ikram">إكرام بلعيد</option></select><span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="/icons.svg#i-chevron-down"/></svg></span></div></div>
+                <div class="date" data-date-picker data-weekend="5,6" data-first-day="0" data-locale="ar-DZ" data-digits-style="latn" data-calendar="gregory" data-label-open="فتح التقويم" data-label-prev="الشهر السابق" data-label-next="الشهر التالي"><div class="field"><label class="field-label req" for="group-start">ينضم من</label><bdi class="field-wrap" dir="ltr"><input class="field-input date-input" type="date" id="group-start" name="starts_on" value="2026-12-04" min="2026-12-04" required></bdi></div></div>
+                <div class="preview-state capacity-warning" data-capacity hidden><p>بلغت المجموعة سعتها. يلزم ذكر سبب لإضافة طالب آخر.</p><div class="field"><label class="field-label req" for="capacity-reason">سبب تجاوز السعة</label><input class="field-input" id="capacity-reason" name="capacity_override_reason" minlength="3" disabled></div></div>
+                <p class="sheet-note"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-info"/></svg><span>تبدأ العضوية من التاريخ المحدد. لا تتغير قوائم الطلاب السابقة.</span></p>
+                <p class="sheet-result" role="status" hidden>هذه معاينة فقط. لم تتغير أي بيانات.</p>
+              </form>
+            </div>
+            <footer class="sheet-actions"><button class="btn" type="submit" form="group-add-form"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-plus"/></svg>إضافة الطالب</button><a class="btn" data-variant="secondary" href="#group-add-trigger" data-sheet-close>إلغاء</a></footer>
+          </dialog>
+          <dialog class="sheet action-sheet" id="end-membership" aria-labelledby="end-membership-title">
+            <header class="sheet-head"><h2 class="sheet-title t-title" id="end-membership-title">إنهاء العضوية</h2><a class="sheet-close" href="#group-add-trigger" data-sheet-close aria-label="إغلاق"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-x"/></svg></a></header>
+            <div class="sheet-body"><p class="sheet-context">أنس حداد · الأولى أ</p><form class="stack" id="end-form" action="#end-membership" data-preview-save><div class="date" data-date-picker data-weekend="5,6" data-first-day="0" data-locale="ar-DZ" data-digits-style="latn" data-label-open="فتح التقويم" data-label-prev="الشهر السابق" data-label-next="الشهر التالي"><div class="field"><label class="field-label req" for="end-from">تنتهي من</label><bdi class="field-wrap" dir="ltr"><input class="field-input date-input" id="end-from" name="effective_on" type="date" value="2026-12-04" min="2026-12-04" required></bdi><p class="fmsg">أول يوم لا يكون فيه الطالب عضوًا في المجموعة.</p></div></div><div class="field"><label class="field-label req" for="end-reason">السبب</label><textarea class="field-input" id="end-reason" rows="3" minlength="3" required></textarea></div><p class="sheet-result" role="status" hidden>هذه معاينة فقط. لم تتغير أي بيانات.</p></form></div>
+            <footer class="sheet-actions"><button class="btn" data-variant="danger" form="end-form" type="submit">إنهاء العضوية</button><a class="btn" data-variant="secondary" href="#group-add-trigger" data-sheet-close>إلغاء</a></footer>
+          </dialog>
+          <dialog class="sheet action-sheet" id="transfer-student" aria-labelledby="transfer-title">
+            <header class="sheet-head"><h2 class="sheet-title t-title" id="transfer-title">نقل طالب</h2><a class="sheet-close" href="#group-add-trigger" data-sheet-close aria-label="إغلاق"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-x"/></svg></a></header>
+            <div class="sheet-body"><p class="sheet-context">أنس حداد · من الأولى أ</p><form class="stack" id="transfer-form" action="#transfer-student" data-preview-save><div class="field"><label class="field-label req" for="transfer-to">إلى المجموعة</label><select class="field-input" id="transfer-to" required><option value="">اختر…</option><option value="b">الأولى ب</option><option value="arabic">العربية للمبتدئين</option></select></div><div class="date" data-date-picker data-weekend="5,6" data-first-day="0" data-locale="ar-DZ" data-digits-style="latn" data-label-open="فتح التقويم" data-label-prev="الشهر السابق" data-label-next="الشهر التالي"><div class="field"><label class="field-label req" for="transfer-on">من تاريخ</label><bdi class="field-wrap" dir="ltr"><input class="field-input date-input" id="transfer-on" name="effective_on" type="date" value="2026-12-04" required></bdi></div></div><div class="field"><label class="field-label req" for="transfer-reason">السبب</label><input class="field-input" id="transfer-reason" minlength="3" required></div><p class="sheet-note">تبقى العضوية السابقة محفوظة حتى تاريخ النقل.</p><p class="sheet-result" role="status" hidden>هذه معاينة فقط. لم تتغير أي بيانات.</p></form></div>
+            <footer class="sheet-actions"><button class="btn" type="submit" form="transfer-form">نقل الطالب</button><a class="btn" data-variant="secondary" href="#group-add-trigger" data-sheet-close>إلغاء</a></footer>
+          </dialog>
+        </div>
+      </div>
+      <p class="source-note review-only" lang="en">The form is out of the roster flow. Close it to inspect the header or first-row transfer/end actions. Remaining rows are static illustration. The panel stays at logical end; the list is not permanently narrowed.</p>
+    </figure>
+
+    <figure id="people-figure">
+      <figcaption lang="en"><strong>People / Desktop · 1440 px.</strong> “Add person” is primary; “Invite” is separate, with its own explicit send action.</figcaption>
+      <div class="frame-scroll">
+        <div class="mock-frame people-preview" id="people-screen" lang="ar" dir="rtl">
+          <div class="app-shell">
+            <div class="app-rail">
+              <header class="school-header" data-variant="full"><span class="school-mark" aria-hidden="true"><svg class="icon icon-lg"><use href="/icons.svg#i-book-open"/></svg></span><div class="school-trigger"><span class="school-id"><span class="school-name">مدرسة النور النموذجية</span></span><svg class="icon icon-md school-chevron" aria-hidden="true"><use href="/icons.svg#i-chevron-down"/></svg></div></header>
+              <div class="rail-search"><svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#i-search"/></svg><span>ابحث عن طالب أو عائلة أو موظف</span></div>
+              <nav class="side-nav" aria-label="التنقّل">
+                <ul class="side-items"><li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-house"/></svg><span class="side-label">الرئيسية</span></span></li><li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-inbox"/></svg><span class="side-label">صندوق رسائل المدرسة</span></span></li></ul>
+                <p class="side-h">اليوم والتخطيط</p>
+                <ul class="side-items"><li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-sun"/></svg><span class="side-label">اليوم</span></span></li><li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-calendar-days"/></svg><span class="side-label">الجداول الأسبوعية</span></span></li><li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-calendar"/></svg><span class="side-label">التقويم والبنية</span></span></li></ul>
+                <p class="side-h">المجتمع المدرسي</p>
+                <ul class="side-items"><li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-graduation-cap"/></svg><span class="side-label">الطلاب</span></span></li><li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-users"/></svg><span class="side-label">المجموعات</span></span></li><li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-user"/></svg><span class="side-label">الموظفون</span></span></li><li><span class="side-item" aria-current="page"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-user-plus"/></svg><span class="side-label">الأشخاص</span></span></li></ul>
+                <p class="side-h">الإدارة</p>
+                <ul class="side-items"><li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-banknote"/></svg><span class="side-label">الرسوم الدراسية</span></span></li><li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-settings"/></svg><span class="side-label">إعدادات المدرسة</span></span></li></ul>
+              </nav>
+              <div class="rail-person"><span class="avatar" data-size="32" aria-hidden="true">ن</span><span class="rail-person-id"><span class="rail-person-name">نبيلة حداد</span><span class="rail-person-role">المديرة</span></span><svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#i-chevron-down"/></svg></div>
+            </div>
+            <div class="app-main">
+              <div class="page stack app-page">
+                <header class="band lattice">
+                  <div class="band-titles"><h1 class="band-title t-title">الأشخاص</h1></div>
+                  <div class="band-actions">
+                    <a class="btn band-action" href="#person-add" data-sheet-open="person-add" id="person-add-trigger"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-user-plus"/></svg><span>إضافة شخص</span></a>
+                    <a class="btn band-action" data-variant="band-secondary" href="#people-invite" data-sheet-open="people-invite" id="people-invite-trigger"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-mail"/></svg><span>دعوة</span></a>
+                  </div>
+                </header>
+                <div class="tabs" aria-label="إدارة المدرسة"><span class="tab" data-selected="true">الأشخاص</span><span class="tab">الصلاحيات</span><span class="tab">سجل التغييرات</span><span class="tab">الدعم</span></div>
+                <div class="people-filter"><span class="btn">الموظفون</span><span class="btn" data-variant="secondary">أولياء الأمور</span><span class="btn" data-variant="secondary">الكل</span></div>
+                <section class="stack" aria-label="قائمة الأشخاص">
+                  <h2 class="t-heading">الأشخاص</h2>
+                  <div class="people-cards">
+                    <article class="person"><div class="person-head"><span class="t-body-strong">نبيلة حداد</span><span class="chip">المديرة</span></div><p class="person-email">صيغة المخاطبة: بالمؤنث</p></article>
+                    <article class="person"><div class="person-head"><span class="t-body-strong">سمير بوشامة</span><span class="chip">مسؤول الإدارة</span></div><p class="person-email">صيغة المخاطبة: بالمذكّر</p></article>
+                    <article class="person"><div class="person-head"><span class="t-body-strong">حورية خليفي</span><span class="chip">مسؤولة المالية</span></div><p class="person-email">صيغة المخاطبة: بالمؤنث</p></article>
+                    <article class="person"><div class="person-head"><span class="t-body-strong">أمينة بوزيد</span><span class="chip">المعلّمة</span></div><p class="person-email">صيغة المخاطبة: بالمؤنث</p></article>
+                    <article class="person"><div class="person-head"><span class="t-body-strong">خالد بن صالح</span><span class="chip">المعلّم</span></div><p class="person-email">صيغة المخاطبة: بالمذكّر</p></article>
+                  </div>
+                </section>
+              </div>
+              <p class="app-footer t-small">بدعم من منبتنا</p>
+            </div>
+          </div>
+          <div class="frame-shade" aria-hidden="true"></div>
+          <dialog open class="sheet action-sheet" id="people-invite" aria-labelledby="invite-title" aria-describedby="invite-context">
+            <div class="sheet-handle" aria-hidden="true"></div>
+            <header class="sheet-head"><div><h2 class="sheet-title t-title" id="invite-title">دعوة شخص</h2><p class="sheet-context" id="invite-context">إلى مدرسة النور النموذجية</p></div><a class="sheet-close" href="#people-invite-trigger" data-sheet-close aria-label="إغلاق الدعوة"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-x"/></svg></a></header>
+            <div class="sheet-body">
+              <form method="get" action="#people-invite" class="sheet-search" data-preview-search="people-invite">
+                <div class="field"><label class="field-label" for="invite-audience">عرض</label><select class="field-input" id="invite-audience" name="pshow"><option>الموظفون</option><option>أولياء الأمور</option><option>الكل</option></select></div>
+                <div class="field"><label class="field-label" for="invite-search">ابحث عن شخص</label><div class="search"><span class="search-icon"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-search"/></svg></span><input class="search-input" id="invite-search" name="pq" type="search" placeholder="الاسم أو البريد"></div></div>
+                <button class="btn" data-variant="secondary" type="submit">بحث</button>
+              </form>
+              <p class="preview-state" data-state-message role="status" hidden></p>
+              <form id="invite-form" class="sheet-section" action="#people-invite" method="get" data-preview-save>
+                <section class="sheet-section stack" aria-label="الشخص والدور">
+                  <div class="field"><label class="field-label req" for="invite-person">الشخص</label><div class="field-wrap select-wrap"><select class="field-input" id="invite-person" name="person_id" required><option value="">اختر…</option><option value="rachida" selected>رشيدة العمراني</option><option value="samir">سمير بوشامة</option><option value="mouna">منى لعمري</option></select><span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="/icons.svg#i-chevron-down"/></svg></span></div></div>
+                  <div class="field"><label class="field-label req" for="invite-role">الدور</label><div class="field-wrap select-wrap"><select class="field-input" id="invite-role" name="role" required><option value="">اختر…</option><option value="director">مديرة المدرسة</option><option value="administrator">مسؤولة الإدارة</option><option value="teacher" selected>المعلّمة</option><option value="guardian">وليّة الأمر</option><option value="student">الطالبة</option><option value="finance">مسؤولة المالية</option></select><span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="/icons.svg#i-chevron-down"/></svg></span></div></div>
+                </section>
+                <fieldset class="sheet-section sheet-grants">
+                  <legend>الصلاحيات الأولية</legend>
+                  <label class="check"><input class="check-input" type="checkbox" name="grants" value="manage_roles"><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm"><use href="/icons.svg#i-check"/></svg></span><span class="check-label">إدارة الأدوار والصلاحيات</span></label>
+                  <label class="check"><input class="check-input" type="checkbox" name="grants" value="tuition"><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm"><use href="/icons.svg#i-check"/></svg></span><span class="check-label">التعامل مع الرسوم الدراسية</span></label>
+                  <div><label class="check"><input class="check-input" type="checkbox" name="grants" value="salary_visibility" aria-describedby="salary-help"><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm"><use href="/icons.svg#i-check"/></svg></span><span class="check-label">الاطلاع على الرواتب</span></label><p class="fmsg" id="salary-help">لا تُمنح تلقائيًا لأي دور حتى المدير.</p></div>
+                  <div><label class="check"><input class="check-input" type="checkbox" name="grants" value="contact_visibility" aria-describedby="contact-help"><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm"><use href="/icons.svg#i-check"/></svg></span><span class="check-label">الاطلاع على أرقام الهواتف</span></label><p class="fmsg" id="contact-help">أرقام هواتف أولياء الأمور والموظفين.</p></div>
+                  <label class="check"><input class="check-input" type="checkbox" name="grants" value="cover_announcements"><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm"><use href="/icons.svg#i-check"/></svg></span><span class="check-label">نشر إعلانات التغطية</span></label>
+                </fieldset>
+                <section class="sheet-section" aria-label="مدة الدور">
+                  <div class="invite-date-grid">
+                    <div class="date" data-date-picker data-weekend="5,6" data-first-day="0" data-locale="ar-DZ" data-digits-style="latn" data-label-open="فتح التقويم" data-label-prev="الشهر السابق" data-label-next="الشهر التالي"><div class="field"><label class="field-label" for="invite-start">يبدأ الدور في (اختياري)</label><bdi class="field-wrap" dir="ltr"><input class="field-input date-input" type="date" name="starts_on" id="invite-start"></bdi></div></div>
+                    <div class="date" data-date-picker data-weekend="5,6" data-first-day="0" data-locale="ar-DZ" data-digits-style="latn" data-label-open="فتح التقويم" data-label-prev="الشهر السابق" data-label-next="الشهر التالي"><div class="field"><label class="field-label" for="invite-end">ينتهي الدور في (اختياري)</label><bdi class="field-wrap" dir="ltr"><input class="field-input date-input" type="date" name="ends_on" id="invite-end"></bdi></div></div>
+                  </div>
+                  <p class="fmsg">تاريخ النهاية هو أول يوم لا يشغل فيه الشخص هذا الدور.</p>
+                </section>
+                <p class="sheet-result" role="status" hidden>هذه معاينة فقط. لم تُرسل أي دعوة.</p>
+              </form>
+            </div>
+            <footer class="sheet-actions"><button class="btn" form="invite-form" type="submit"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-send"/></svg>إرسال الدعوة</button><a class="btn" data-variant="secondary" href="#people-invite-trigger" data-sheet-close>إلغاء</a></footer>
+          </dialog>
+          <dialog class="sheet action-sheet" id="person-add" aria-labelledby="person-title">
+            <header class="sheet-head"><h2 class="sheet-title t-title" id="person-title">إضافة شخص</h2><a class="sheet-close" href="#person-add-trigger" data-sheet-close aria-label="إغلاق إضافة شخص"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-x"/></svg></a></header>
+            <div class="sheet-body"><form id="person-form" class="stack" action="#person-add" method="get" data-preview-save>
+              <section class="sheet-section stack" aria-label="بيانات الشخص">
+                <div class="field"><label class="field-label" for="new-name-ar">الاسم بالعربية</label><input class="field-input" id="new-name-ar" name="name_ar" dir="auto"></div>
+                <div class="field"><label class="field-label" for="new-name-latin">الاسم بالحروف اللاتينية</label><input class="field-input" id="new-name-latin" name="name_latin" dir="ltr"></div>
+                <div class="field"><label class="field-label" for="new-email">البريد الإلكتروني</label><input class="field-input" id="new-email" name="email" type="email" dir="ltr" autocomplete="email"></div>
+                <fieldset class="sheet-section"><legend>صيغة المخاطبة</legend><label class="check"><input type="radio" name="form_of_address" value="f"><span>بالمؤنث (المديرة، المعلّمة)</span></label><label class="check"><input type="radio" name="form_of_address" value="m"><span>بالمذكّر (المدير، المعلّم)</span></label></fieldset>
+              </section>
+              <p class="sheet-note">إضافة الشخص لا ترسل دعوة. يمكن دعوته بعد حفظ بياناته وإضافة بريده الإلكتروني.</p><p class="sheet-result" role="status" hidden>هذه معاينة فقط. لم يُضف أي شخص.</p>
+            </form></div>
+            <footer class="sheet-actions"><button class="btn" type="submit" form="person-form">إضافة شخص</button><a class="btn" data-variant="secondary" href="#person-add-trigger" data-sheet-close>إلغاء</a></footer>
+          </dialog>
+        </div>
+      </div>
+      <p class="source-note review-only" lang="en">People-list excerpt is context only, not a competing list redesign. All five existing grant controls stay explicit. Fields scroll inside a long panel; its send/cancel footer does not scroll away. No invitation is sent from this mockup.</p>
+    </figure>
+
+    <figure id="phone-figure">
+      <figcaption lang="en"><strong>Group / Phone · 390 px.</strong> The same short form becomes a bottom sheet, not a shrunken side panel.</figcaption>
+      <div class="phone-composition">
+        <div class="frame-scroll">
+          <div class="mock-frame phone" id="phone-screen" lang="ar" dir="rtl">
+            <div class="app-shell">
+              <div class="app-rail">
+                <header class="school-header" data-variant="full"><span class="school-mark" aria-hidden="true"><svg class="icon icon-lg"><use href="/icons.svg#i-book-open"/></svg></span><div class="school-trigger"><span class="school-id"><span class="school-name">مدرسة النور النموذجية</span></span><svg class="icon icon-md school-chevron" aria-hidden="true"><use href="/icons.svg#i-chevron-down"/></svg></div></header>
+              </div>
+              <div class="app-main">
+                <div class="page stack app-page">
+                  <header class="band lattice"><div class="band-titles"><h1 class="band-title t-title">الأولى أ</h1><p class="band-sub">الأقسام الكاملة · الفصل الأول</p></div><div class="band-actions"><a class="btn band-action" href="#phone-add" data-sheet-open="phone-add" id="phone-add-trigger"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-user-plus"/></svg><span>إضافة طالب</span></a></div></header>
+                  <section class="group-facts" aria-label="بيانات المجموعة"><dl class="details"><div class="details-row"><dt class="details-label t-small">المعلّمة</dt><dd class="details-value">أمينة بوزيد</dd></div><div class="details-row"><dt class="details-label t-small">الطلاب / السعة</dt><dd class="details-value"><bdi>16 / 20</bdi></dd></div></dl></section>
+                  <h2 class="t-heading">قائمة الطلاب</h2>
+                  <ul class="stack"><li class="roster-card"><p>أنس حداد</p><p class="roster-period">منذ <bdi>6 سبتمبر 2026</bdi></p></li><li class="roster-card"><p>بشرى بن يحيى</p><p class="roster-period">منذ <bdi>6 سبتمبر 2026</bdi></p></li><li class="roster-card"><p>سارة فاسي</p><p class="roster-period">منذ <bdi>6 سبتمبر 2026</bdi></p></li></ul>
+                </div>
+              </div>
+            </div>
+            <div class="frame-shade" aria-hidden="true"></div>
+            <dialog open class="sheet action-sheet" id="phone-add" aria-labelledby="phone-add-title" aria-describedby="phone-add-context">
+              <div class="sheet-handle" aria-hidden="true"></div>
+              <header class="sheet-head"><div><h2 class="sheet-title t-title" id="phone-add-title">إضافة طالب</h2><p class="sheet-context" id="phone-add-context">الأولى أ · الفصل الأول</p></div><a class="sheet-close" href="#phone-add-trigger" data-sheet-close aria-label="إغلاق إضافة طالب"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-x"/></svg></a></header>
+              <div class="sheet-body">
+                <form class="sheet-search" method="get" action="#phone-add" data-preview-search="phone-add"><div class="field"><label class="field-label" for="phone-search">ابحث عن طالب</label><div class="search"><span class="search-icon"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-search"/></svg></span><input class="search-input" type="search" name="pq" id="phone-search" placeholder="الاسم أو الرقم المدرسي" autocomplete="off"></div></div><button class="btn" type="submit" data-variant="secondary">بحث</button></form>
+                <p class="preview-state" data-state-message role="status" hidden></p>
+                <form class="stack sheet-section" id="phone-add-form" action="#phone-add" method="get" data-preview-save>
+                  <div class="field"><label class="field-label req" for="phone-student">الطالب</label><div class="field-wrap select-wrap"><select class="field-input" id="phone-student" name="student_id" required><option value="">اختر طالبًا…</option><option value="ilyes" selected>إلياس عمراني</option><option value="adam">آدم خليفي</option><option value="ikram">إكرام بلعيد</option></select><span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="/icons.svg#i-chevron-down"/></svg></span></div></div>
+                  <div class="date" data-date-picker data-weekend="5,6" data-first-day="0" data-locale="ar-DZ" data-digits-style="latn" data-label-open="فتح التقويم" data-label-prev="الشهر السابق" data-label-next="الشهر التالي"><div class="field"><label class="field-label req" for="phone-start">ينضم من</label><bdi class="field-wrap" dir="ltr"><input class="field-input date-input" id="phone-start" name="starts_on" type="date" value="2026-12-04" min="2026-12-04" required></bdi></div></div>
+                  <p class="sheet-note"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-info"/></svg><span>تبدأ العضوية من التاريخ المحدد. لا تتغير قوائم الطلاب السابقة.</span></p>
+                  <p class="sheet-result" role="status" hidden>هذه معاينة فقط. لم تتغير أي بيانات.</p>
+                </form>
+              </div>
+              <footer class="sheet-actions"><button class="btn" form="phone-add-form" type="submit"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-plus"/></svg>إضافة الطالب</button><a class="btn" data-variant="secondary" href="#phone-add-trigger" data-sheet-close>إلغاء</a></footer>
+            </dialog>
+          </div>
+        </div>
+        <aside class="phone-notes presentation" lang="en" dir="ltr">
+          <h3>One action, before any scrolling</h3>
+          <p>On phone, the labelled header action uses the same end-edge placement and wrapping as the existing header actions. It does not become an unexplained plus icon. The page remains recognisable above the sheet.</p>
+          <h3>Use the sheet already in the app</h3>
+          <ul>
+            <li>44 px or larger controls, 16 px reading text. One column for the search, selection and effective date.</li>
+            <li>Close and cancel remain available. A sticky action area clears the safe area; the body can scroll above an on-screen keyboard.</li>
+            <li>Production enhancement: native <code>showModal()</code>, Escape, focus containment and return to the opener via existing <code>ui.js</code>. After a validation response, reopen that sheet and focus the first invalid field or error summary.</li>
+            <li>No JavaScript: follow <code>href="#…"</code> and the existing <code>dialog.sheet:not([open]):target</code> rule. The close link returns to the opener. This is a visible anchored sheet, not an ARIA-modal substitute. GET search retains the anchor; POST failures reopen the same form.</li>
+          </ul>
+          <h3>Do not lose work during search</h3>
+          <p>Keep selected person/student, role, grants and dates when updating the picker. Use a scoped htmx fragment where available; a plain GET must preserve those non-sensitive values too. Never fetch the whole directory just to open a panel.</p>
+          <h3>Android impact</h3>
+          <p>No Android files change here. Apply the same visible primary entry point with the existing Compose sheet or dedicated task screen in the implementation plan.</p>
+          <h3>Prototype limits</h3>
+          <p>This file uses frame-local preview controls, not production form handlers. Search simulates results from the displayed fictional options. Saving shows a “preview only” message. The shell is static; no request is sent to the app.</p>
+        </aside>
+      </div>
+    </figure>
+  </section>
+
+  <section class="audit review-only" lang="en" dir="ltr">
+    <h2>Rollout audit / all below-list create, add and invite entry points</h2>
+    <p>Paths are relative to <code>crates/app/templates/</code>. Risk describes how much content can grow before the entry point, not measured usage. Same pattern; no new fields or permission changes.</p>
+    <div class="audit-table">
+      <table>
+        <thead><tr><th>Page and evidence</th><th>List-length risk</th><th>Apply the pattern</th></tr></thead>
+        <tbody>
+          <tr><td><code>office/group.html:97,104</code></td><td>High: entire unbounded roster.</td><td>“إضافة طالب” in the header; the short search/select/date form in a sheet.</td></tr>
+          <tr><td><code>office/group.html:74,77</code></td><td>Usually low: assigned teachers, but no template bound.</td><td>“إسناد معلّم” beside the teachers section heading; same sheet, not a primary page action.</td></tr>
+          <tr><td><code>admin/people.html:36,48,57</code></td><td>High: up to 30 people per page, including per-person forms.</td><td>“إضافة شخص” primary and “دعوة” secondary in the header, separate sheets.</td></tr>
+          <tr><td><code>office/groups.html:37,40</code></td><td>High: all matching groups.</td><td>Promote the existing create disclosure to “إضافة مجموعة” in the header.</td></tr>
+          <tr><td><code>office/calendar/_rooms.html:29,31</code></td><td>Medium: room list includes archived rooms.</td><td>“إضافة قاعة” in the active tab's header; reuse <code>room_form</code>.</td></tr>
+          <tr><td><code>office/calendar/_programmes.html:28,30</code></td><td>Usually low: few programmes, no template bound.</td><td>“إضافة برنامج” in the active tab's header; reuse <code>programme_form</code>.</td></tr>
+          <tr><td><code>office/calendar/_years.html:44,46</code></td><td>High over time: every year, with nested terms.</td><td>“إضافة سنة دراسية” in the tab's header.</td></tr>
+          <tr><td><code>office/calendar/_years.html:36,38</code></td><td>Usually low per year; the year itself may be far down-page.</td><td>“إضافة فصل” at that year's heading, with the year retained in the sheet context.</td></tr>
+          <tr><td><code>admin/campuses.html:33,35</code></td><td>Usually low: a few campuses, including archived ones.</td><td>“إضافة مقر” in the active administration header.</td></tr>
+          <tr><td><code>admin/grants.html:43,45</code></td><td>High over time: grant history grows.</td><td>Header grant action; keep holder, permission, reason, expiry and permission checks unchanged.</td></tr>
+          <tr><td><code>admin/support.html:38,40</code></td><td>High over time: support-grant history grows.</td><td>Header support-grant action; preserve purpose, duration and scope.</td></tr>
+          <tr><td><code>office/timetables.html:63,66</code></td><td>Medium/high: current, draft and special version lists precede it. History follows it.</td><td>“إنشاء جدول” in the header; keep regular/special/clone fields in the sheet.</td></tr>
+          <tr><td><code>students/_tab_guardians.html:55,56</code></td><td>Usually low: guardian list. Entry link, not an inline form.</td><td>Move the labelled add-guardian link beside the tab heading. Keep its existing dedicated form page.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h2 class="section-label">Checked / do not blindly move these forms</h2>
+    <div class="audit-table">
+      <table>
+        <thead><tr><th>Page and evidence</th><th>Finding</th><th>Decision</th></tr></thead>
+        <tbody>
+          <tr><td><code>students/index.html:16</code>, <code>office/staff.html:15</code></td><td>Already header actions leading to <code>students/new.html</code> and <code>office/staff_new.html</code>.</td><td>Label the primary action; retain those long, dedicated task pages. No buried employee-create form was found on the staff index.</td></tr>
+          <tr><td><code>office/timetable_editor.html:30,72</code></td><td>Day toolbar already opens <code>#slot-sheet</code> before the grid. Existing anchor + sheet precedent.</td><td>Reuse it, not another sheet implementation.</td></tr>
+          <tr><td><code>students/_add_guardian_sheet.html:1,20,27</code></td><td>Despite the filename, it extends the app layout and is a standalone page, not a native dialog.</td><td>Keep it for the longer guardian flow; do not claim a ready-made add-guardian modal exists.</td></tr>
+          <tr><td><code>office/staff_detail.html:68,97</code></td><td>Availability follows assignments; contact editing follows that grid. Medium growth risk, but both are contextual edits, not staff creation.</td><td>Section-heading edit actions can use the sheet. Do not turn either into the page's primary “add” action.</td></tr>
+          <tr><td><code>students/guardian_record.html:71–110</code></td><td>Phone change, verification and correction below history. High growth risk, but audit-sensitive edits.</td><td>Contextual labelled section actions; retain reason and verification forms. Separate from creating a guardian.</td></tr>
+          <tr><td><code>inbox/list.html:9</code>, <code>inbox/threads.html:14,33</code></td><td>New notice/thread forms already precede the lists.</td><td>No buried-create issue. A new notice remains a full-page focused task.</td></tr>
+          <tr><td><code>inbox/notice.html:40</code>, <code>inbox/thread.html:18,29,39,53</code></td><td>Question/reply/review/assignment/resolve follow notice or conversation content. Length can be high.</td><td>Intentional contextual work: keep the composer by the conversation; do not hide replies in a generic add sheet.</td></tr>
+          <tr><td><code>attendance/office/register_office.html:27</code>, <code>attendance/teacher/register.html:106</code>, <code>inbox/history.html:16</code></td><td>Corrections follow a roster/history. Not record creation or invitation.</td><td>Keep as audited correction flows; a contextual correction trigger can open the same dialog pattern later.</td></tr>
+          <tr><td><code>office/groups/_roster.html:35,39–45</code>, <code>office/group.html:143–155</code></td><td>Transfer is a link; ending membership expands a whole form inside a row.</td><td>Keep transfer visible; use a date-and-reason sheet for ending membership, including history rows. No new menu component.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 class="section-label">Implementation handoff / no app changes in this file</h2>
+    <p><strong>Initial slice, roughly 300–500 changed lines plus focused tests:</strong> keep <code>ui::HeaderAction</code> as-is, it already has the label, icon and href. Add an optional labelled-actions flag to the two navigation macros and derive <code>data-sheet-open</code> from an anchor href, as the existing bottom-bar macro does. Add the band-button modifier in <code>static/css/components/navigation.css</code> and <code>.action-sheet</code> in <code>feedback.css</code>; extract current group-add, person-add and invite field bodies into partials; move their triggers to the band. Update <code>web/office/groups.rs</code> and <code>web/admin/people.rs</code> only to carry open-form state and preserve picker values. A small <code>static/js/ui.js</code> addition must promote server-open error sheets to native modals and focus the first invalid field, without replacing the existing click/close helpers. Rebuild the CSS bundle with the existing tooling.</p>
+    <p><strong>Follow-on migration, roughly 20–50 lines per entry point:</strong> reuse the same trigger and sheet wrapper for each audit row. Do not duplicate form bodies. Keep long dedicated task pages. Add Fluent labels, browser coverage for open/close/focus/search/errors/no-JS, and existing access tests for hidden/forbidden actions. No schema, new library or bulk-fetch dependency. Native dialog opening needs no server work; retain the bounded picker queries and measure budgets rather than claiming a new CPU result.</p>
+    <p><strong>Existing requirements:</strong> 001 FR-006–008, FR-011 and FR-017 (invitation identity, roles and explicit grants); 002 FR-006 and FR-009 (guardian entry and directory navigation); 003 FR-008–010 (capacity and effective-dated group membership); 011 FR-014, FR-017–018 (structured people forms and form geometry); 012 FR-004, FR-014, FR-032–035, FR-037–039 (Waha shell, hierarchy, forms, accessibility, RTL, translations and budget).</p>
+    <p><strong>Proposed new ergonomics requirement, not yet added to a spec:</strong> every list workspace exposes its authorised primary create/add/invite action as a labelled icon-plus-word control in the header, before the list, on desktop and phone. Short forms use the shared logical-end / bottom sheet with a labelled context, persistent actions, focus return and an anchor fallback; search and validation preserve input and reopen the same form. Existing long tasks may navigate to dedicated pages. Empty states repeat the same action. Secondary contextual changes must not expand data-table rows.</p>
+    <p>Amend 011 FR-014 to include sheets, and clarify 012 FR-032 for inverse filled actions on a school-colour band and progressively enhanced anchor triggers. Before production work: <code>/speckit-specify</code> amendment → plan → tasks → analyze. This mockup does not amend specs.</p>
+    <div class="gate">
+      <p><strong>Design reasons:</strong> real Sidr colours and fonts preserve school identity; the existing lattice identifies the page header; the inverse filled action stands apart from the band; the end-edge sheet leaves the RTL title visible; the sticky footer protects the final action; explicit row links avoid inventing a menu.</p>
+      <p><strong>Preview checks:</strong> this section records the checks completed during mockup review below. This is a static design artefact, not a production accessibility or performance certification.</p>
+      <p id="review-record">Local design review completed in Chromium: all three requested frames captured and viewed; no page overflow at 390 / 768 / 1024 / 1600 px; the phone interior is 390 px, all visible form targets at least 44 px. Also checked 200% text and a reduced-height frame: the body scrolls and the footer stays inside. Tested no-JS anchor open/close, native-date fallback and a closed dialog's :target fallback. No physical Android keyboard, screen reader or production CPU measurement was run.</p>
+      <details class="disclosure-card">
+        <summary>Delivery gate / evidence, not human approval</summary>
+        <div class="disclosure-body">
+          <h3>Hard gates</h3>
+          <p>R-02 PASS: source scan finds no em dash in authored copy.</p>
+          <p>R-03 PASS: no document overflow at four viewport widths; the 390 px phone frame and 200% text have no horizontal overflow.</p>
+          <p>R-17 PASS: the illustrative 16 / 20 group size comes from FULL_TIME_SIZES and the n + 4 capacity rule in tools/seed/src/demo/groups.rs.</p>
+          <p>R-18 PASS: no testimonials, invented reviews or profile photographs.</p>
+          <p>R-23 PASS: no new assets; existing app fonts, SVG symbols, lattice and supplied screenshots only.</p>
+          <p>R-24 PASS: shell navigation is explicitly static; every interactive anchor resolves to an existing ID, verified in the browser.</p>
+          <p>R-25 PASS: computed text contrasts include foreground/raised 16.58:1, secondary/raised 7.97:1, school-text/surface 7.95:1, on-main/main 8.08:1. Input/secondary-button boundaries use stone/surface at 5.65:1.</p>
+          <p>R-26 PASS: header open, close, cancel, backdrop, search, selectors, forms, grants, calendar, history and preview-state controls have behaviour. Static example rows are identified as such.</p>
+          <p>R-27 PASS: the shared group-picker specimen exposes ready, loading, empty, error and capacity states; loading/error/empty disable submission. Unchanged list states are outside this improvement.</p>
+          <p>R-28 PASS: no FAQ is present.</p>
+          <p>R-32 PASS: keyboard checks exercised initial search focus, Tab/Shift+Tab containment, Escape and opener focus return. Production keeps native dialog semantics, not the frame simulator.</p>
+          <p>R-33 PASS: the HTML and inline proposal were edited directly; no script patched app or stylesheet files.</p>
+          <p>R-34 PASS: only the explicitly requested light-theme specimen is shown; there is no non-working theme toggle.</p>
+          <p>R-35 PASS: rendered on the supplied server; screenshots viewed. Click-through: header → sheet; close/cancel/Escape → opener; blank required field → validation; save → preview-only feedback; search → filtered options / empty recovery; state buttons → named states; first-row transfer/end → date-and-reason sheets; history → expansion; add person → separate form; invite → separate form; checkbox → selection; calendar day → retained ISO date. No console errors, failed assets or non-GET requests in the completed checks.</p>
+          <p>R-36 PASS: no new security, customer or performance claims; production budgets are not claimed as measured.</p>
+          <p>R-37 PASS: explicit Manbitna Waha / Sidr direction supplied by the brief; the Design Read is recorded above.</p>
+          <p>R-38 PASS: names and context are identified as seed/screenshot-derived fictional demo excerpts, not real school records.</p>
+          <h3>Purpose gates</h3>
+          <p>R-01 PASS: no new colour palette or decorative gradients; real school tokens provide hierarchy.</p>
+          <p>R-04 PASS: person-plus means add; mail means invite; calendar means date; info marks the effective-date explanation. All use the app sprite.</p>
+          <p>R-06 PASS: the app's Noto Kufi / IBM Plex Arabic pair preserves existing school identity and readable Arabic.</p>
+          <p>R-07 PASS: the only patterned surface is the existing Waha lattice in the page header.</p>
+          <p>R-08 PASS: no decorative CTA arrows; the static back symbol reproduces a detail-page affordance.</p>
+          <p>R-09 PASS: no invented promotional badges; role chips are existing contextual labels.</p>
+          <p>R-10 PASS: no glass or blur layers.</p>
+          <p>R-12 PASS: existing card shadows remain; the raised sheet shadow denotes the foreground task.</p>
+          <p>R-13 PASS: no decorative glow.</p>
+          <p>R-14 PASS: no feature-card grid; people cards are simplified unchanged context, not a new layout proposal.</p>
+          <p>R-19 PASS: no entrance, looping or scroll animation; inherited hover and focus feedback only.</p>
+          <p>R-22 PASS: no new illustrations.</p>
+          <h3>Liveliness</h3>
+          <p>Dials PASS: ENERGY 1 / RHYTHM 1 / MOTION 1 is explicit and matches a calm repeatable office workflow.</p>
+          <p>Consistency PASS: the same title/action/form hierarchy appears in both desktop workspaces and the phone sheet.</p>
+          <p>Focal point PASS: the open form and its filled final action dominate each requested state.</p>
+          <p>Whitespace PASS: sections separate search, identity, grants and effective dates; the body can grow without moving the final action away.</p>
+          <p>Accent PASS: school colour distinguishes actionable elements; the palette accent stays in the inherited lattice.</p>
+          <p>Identity PASS: real Waha typography, warm surfaces, right-hand rail and school lattice recur.</p>
+          <p>Design Read PASS: recorded before the Today / Proposed figures.</p>
+          <h3>Craftsmanship and quality locks</h3>
+          <p>C-1 PASS: the colour, layout, type, spacing, elevation and icon reasons are recorded above.</p>
+          <p>C-2 PASS: feature controls were exercised; the static shell and illustrative repeated row actions are not links.</p>
+          <p>C-3 PASS: every section answers the assigned add-action problem or documents its rollout and limits.</p>
+          <p>C-4 PASS for this specimen: checked empty/error/loading/capacity, light mode, keyboard, 200% text and no-JS anchors. Real device, screen-reader and production focus integration remain implementation acceptance work.</p>
+          <p>C-5 PASS: no testimonial, performance metric or customer claim was fabricated.</p>
+          <p>R-05 PASS: existing office content drives the layout; no landing-page or dashboard template was introduced.</p>
+          <p>R-11 PASS: panel, input, card and pill radii come from the existing component tokens.</p>
+          <p>R-15 PASS: actions name the task: add student/person, invite, transfer or end membership.</p>
+          <p>R-16 PASS: no marketing buzzwords in the proposal.</p>
+          <p>R-20 PASS: the screens reproduce Manbitna's supplied visual language, not an anonymous dashboard shell.</p>
+          <p>R-21 PASS: light mode was explicitly requested; no unrequested theme system was added.</p>
+          <p>R-29 PASS: only existing Waha / Sidr neutrals, school main, accent and the established warning token.</p>
+          <p>R-30 PASS: no other product was used as a visual template.</p>
+          <p>R-31 PASS: each major decision has a written reason in this document.</p>
+        </div>
+      </details>
+    </div>
+  </section>
+</main>
+<script>
+  /* Frame-local mockup plumbing only. Production uses ui.js + native showModal(), not this script. */
+  (() => {
+    let activeSheet = null;
+    const openers = new WeakMap();
+    const frameOf = (sheet) => sheet.closest(".mock-frame");
+    document.querySelectorAll("dialog[open]").forEach((sheet) => {
+      openers.set(sheet, frameOf(sheet).querySelector('[data-sheet-open="' + sheet.id + '"]'));
+      frameOf(sheet).querySelector(".app-shell").inert = true;
+    });
+    const closeSheet = (sheet) => {
+      if (!sheet) return;
+      sheet.removeAttribute("open");
+      if (location.hash === "#" + sheet.id) history.replaceState(null, "", location.pathname + location.search);
+      frameOf(sheet).querySelector(".app-shell").inert = false;
+      activeSheet = null;
+      openers.get(sheet)?.focus({ preventScroll: true });
+    };
+    const openSheet = (sheet, opener) => {
+      frameOf(sheet).querySelectorAll("dialog[open]").forEach((other) => other.removeAttribute("open"));
+      frameOf(sheet).querySelector(".app-shell").inert = true;
+      sheet.setAttribute("open", "");
+      openers.set(sheet, opener);
+      activeSheet = sheet;
+      const initial = sheet.querySelector("[aria-invalid=true]") || sheet.querySelector("input:not([type=hidden]), select, textarea") || sheet.querySelector(".sheet-close");
+      initial?.focus({ preventScroll: true });
+    };
+    document.addEventListener("click", (event) => {
+      const opener = event.target.closest("[data-sheet-open]");
+      if (opener) {
+        event.preventDefault();
+        openSheet(document.getElementById(opener.dataset.sheetOpen), opener);
+      }
+      const closer = event.target.closest("[data-sheet-close]");
+      if (closer) { event.preventDefault(); closeSheet(closer.closest("dialog")); }
+      const scrim = event.target.closest(".frame-shade");
+      if (scrim) closeSheet(scrim.parentElement.querySelector("dialog[open]"));
+      const state = event.target.closest("[data-group-state]");
+      if (state) applyState(state.dataset.groupState);
+    });
+    document.addEventListener("focusin", (event) => {
+      const sheet = event.target.closest("dialog[open]");
+      if (sheet) activeSheet = sheet;
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.defaultPrevented) return;
+      if (!activeSheet?.hasAttribute("open")) return;
+      if (event.key === "Escape") { event.preventDefault(); closeSheet(activeSheet); }
+      if (event.key === "Tab") {
+        const items = [...activeSheet.querySelectorAll("a[href], button, input, select, textarea")].filter((el) => !el.disabled && el.getClientRects().length);
+        const first = items[0], last = items[items.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      }
+    });
+    const stateWords = {
+      loading: "جارٍ البحث عن الطلاب…",
+      empty: "لم يُعثر على طالب. جرّب اسمًا آخر أو الرقم المدرسي.",
+      error: "تعذّر تحميل الطلاب. أعد البحث، مع الاحتفاظ بالتاريخ والاختيار.",
+      capacity: ""
+    };
+    function applyState(state) {
+      document.querySelectorAll("[data-group-state]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.groupState === state)));
+      const sheet = document.getElementById("group-add");
+      if (!sheet.open) openSheet(sheet, document.getElementById("group-add-trigger"));
+      const message = sheet.querySelector("[data-state-message]");
+      message.textContent = stateWords[state] || "";
+      message.hidden = !message.textContent;
+      message.dataset.kind = state === "error" ? "error" : "help";
+      message.setAttribute("role", state === "error" ? "alert" : "status");
+      const unavailable = ["loading", "empty", "error"].includes(state);
+      sheet.querySelector("select").disabled = unavailable;
+      sheet.querySelector(".sheet-actions button").disabled = unavailable;
+      sheet.querySelector("[data-capacity]").hidden = state !== "capacity";
+      const reason = document.getElementById("capacity-reason");
+      reason.disabled = state !== "capacity";
+      reason.required = state === "capacity";
+      sheet.querySelector(".sheet-result").hidden = true;
+    }
+    document.querySelectorAll("[data-preview-search]").forEach((form) => form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const sheet = form.closest("dialog");
+      const query = form.querySelector('input[type="search"]').value.trim();
+      const select = sheet.querySelector('select[name$="_id"]');
+      let matches = 0;
+      [...select.options].forEach((option) => {
+        option.hidden = Boolean(option.value && query && !option.textContent.includes(query));
+        if (option.value && !option.hidden) matches++;
+      });
+      if (sheet.id === "group-add") applyState(matches ? "ready" : "empty");
+      const message = sheet.querySelector("[data-state-message]");
+      message.textContent = matches ? "اختر الشخص المطلوب من النتائج أدناه." : "لا توجد نتائج. جرّب اسمًا آخر.";
+      message.hidden = false;
+      if (select.selectedOptions[0]?.hidden) select.value = "";
+      select.disabled = !matches;
+      sheet.querySelector(".sheet-actions button").disabled = !matches;
+    }));
+    document.querySelectorAll("[data-preview-save]").forEach((form) => form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      form.querySelector(".sheet-result").hidden = false;
+      form.querySelector(".sheet-result").scrollIntoView({ block: "nearest" });
+    }));
+  })();
+</script>
+</body>
+</html>

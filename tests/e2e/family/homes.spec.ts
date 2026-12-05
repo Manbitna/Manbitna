@@ -24,17 +24,17 @@ test('a guardian lands on the child chooser, opens a linked child, and is refuse
   await context.addCookies(await sessionCookies(browser, baseURL!, AMINA));
   const page = await context.newPage();
 
-  // The chooser lists the linked child, and only her.
+  // 012 US3: the home opens on her one linked child's day (no switcher for a single child).
   const home = await page.goto('/s/sidr/guardian/');
   expect(home?.status()).toBe(200);
-  const chooser = page.locator('[data-section="children"]');
+  const chooser = page.locator('[data-block="today"]');
   await expect(chooser).toContainText('سلمى بوزيد');
-  await expect(chooser.locator('li.row')).toHaveCount(1);
+  await expect(page.locator('.kids')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText('أمين بن علي');
   await expect(page.locator('body')).not.toContainText('ليلى سعدي');
 
   // The child page: her details, the notices section, and the statement because Amina is the payer.
-  await chooser.getByRole('link', { name: /سلمى بوزيد/ }).click();
+  await chooser.getByRole('link', { name: 'البيانات' }).click();
   await expect(page).toHaveURL(new RegExp(`/s/sidr/guardian/child/${SALMA}$`));
   await expect(page.locator('h1')).toContainText('سلمى بوزيد');
   await expect(page.locator('[data-section="child-profile"]')).toContainText('S26-');
@@ -69,15 +69,15 @@ test('a student sees only their own space', async ({ browser, baseURL }, info) =
     const office = await staff.newPage();
     // The person picker lists students on request (the people list defaults to staff).
     await office.goto('/s/sidr/director/admin/people?show=students&q=' + encodeURIComponent('عمر الشريف'));
-    const row = office.locator('li.person', { hasText: 'عمر الشريف' });
+    const row = office.locator('tr[data-person]', { hasText: 'عمر الشريف' });
     await expect(row).toHaveCount(1);
-    if (await row.locator('.person-membership', { hasText: 'الطالب' }).count()) {
+    if (await row.locator('.people-access', { hasText: 'حساب مرتبط' }).count()) {
       return null; // an earlier run on this database already invited him
     }
     // No email yet: the office is told one is needed, adds it, then invites.
-    await expect(row.locator('.person-hint')).toBeVisible();
-    await row.locator('.person-email-form input').fill(email);
-    await row.locator('.person-email-form').getByRole('button').click();
+    await row.getByRole('link', { name: 'تعديل', exact: true }).click();
+    await office.locator('#person-editor input[name="email"]').fill(email);
+    await office.locator('#person-editor').getByRole('button', { name: 'حفظ التغييرات' }).click();
     await expect(office.locator('.banner')).toBeVisible();
     await pickPerson(office, 'عمر الشريف', 'students');
     await office.locator('#role').selectOption('student');

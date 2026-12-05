@@ -1,0 +1,6 @@
+{% extends "layouts/app.html" %}
+{# A focused task (012 FR-018: taking a register, enrolling a student, writing a notice): the shell
+   without the bottom bar, and on phones without the school header, so the page's header band (with
+   its back action) opens the screen. The page ends with `task-foot`, the sticky primary action in
+   thumb reach. Child templates fill `page` like any app page. #}
+{% block shell_attrs %} data-task="true"{% endblock %}

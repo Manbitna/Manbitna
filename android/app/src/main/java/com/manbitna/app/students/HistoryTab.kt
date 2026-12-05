@@ -8,6 +8,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -15,6 +16,7 @@ import com.manbitna.api.students.ApiResult
 import com.manbitna.api.students.HistoryEvent
 import com.manbitna.api.students.StudentsApi
 import com.manbitna.app.R
+import com.manbitna.app.home.studentRequest
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbButton
@@ -23,6 +25,7 @@ import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.theme.LocalMbSpacing
+import kotlinx.coroutines.launch
 
 /** Student readable history tab (002 T103; FR-019): status, links, masked numbers, verifications. */
 @Composable
@@ -33,12 +36,13 @@ fun HistoryTab(
     modifier: Modifier = Modifier,
 ) {
     val space = LocalMbSpacing.current
+    val scope = rememberCoroutineScope()
     var events by remember(studentId) { mutableStateOf<List<HistoryEvent>>(emptyList()) }
     var nextCursor by remember(studentId) { mutableStateOf<String?>(null) }
     var error by remember(studentId) { mutableStateOf<String?>(null) }
 
-    fun load(cursor: String? = null) {
-        when (val r = api.getStudentHistory(membershipId, studentId, cursor = cursor, limit = 25)) {
+    suspend fun load(cursor: String? = null) {
+        when (val r = studentRequest { api.getStudentHistory(membershipId, studentId, cursor = cursor, limit = 25) }) {
             is ApiResult.Ok -> {
                 events = if (cursor == null) r.value.items else events + r.value.items
                 nextCursor = r.value.nextCursor
@@ -68,7 +72,7 @@ fun HistoryTab(
                 text = stringResource(R.string.history_more),
                 variant = MbButtonVariant.Secondary,
                 size = MbButtonSize.Wide,
-                onClick = { load(nextCursor) },
+                onClick = { scope.launch { load(nextCursor) } },
                 modifier = Modifier.padding(space.s4),
             )
         }

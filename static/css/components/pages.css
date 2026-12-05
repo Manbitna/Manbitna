@@ -7,6 +7,60 @@
   padding-block: var(--mb-space-10);
 }
 
+.people-summary .stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.people-summary .stat {
+  padding: var(--mb-space-2);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+}
+
+.filter-bar.people-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 9rem);
+  align-items: end;
+}
+
+.filter-bar.people-search .search,
+.filter-bar.people-search .field {
+  min-inline-size: 0;
+}
+
+.people-editor .people-edit-form {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  max-block-size: 90dvh;
+}
+
+.sheet.people-editor {
+  block-size: min(90dvh, 740px);
+  overflow: hidden;
+}
+
+.people-editor #person-edit-body {
+  block-size: 100%;
+}
+
+.people-editor .sheet-head,
+.people-editor .sheet-actions {
+  flex: none;
+}
+
+.people-editor .sheet-body {
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
+}
+
+.people-editor .sheet-actions {
+  position: static;
+}
+
 .auth-mark {
   display: flex;
   justify-content: center;
@@ -29,17 +83,55 @@
   min-inline-size: 0;
 }
 
-/* The bottom tab bar is fixed: the last row of a page must clear it and the safe area. */
+/* On phones the shell is a column (navigation.css) and the bottom tab bar is its last row, so the page
+   takes the height that is left and no padding has to guess the bar's size (015 FR-023). */
 @media (max-width: 599px) {
-  .app-main[data-nav] {
-    padding-block-end: calc(56px + var(--mb-hair) + env(safe-area-inset-bottom));
+  .app-main {
+    flex: 1 0 auto;
+    min-block-size: 0;
   }
 }
 
-/* The side navigation already ends with the endorsement. */
-@media (min-width: 600px) {
-  .app-main[data-nav] .app-footer {
+/* A focused task (layouts/task.html, FR-018): no bottom bar; on phones the band opens the screen. */
+.app-shell[data-task] .bottom-bar {
+  display: none;
+}
+
+@media (max-width: 599px) {
+  .app-shell[data-task] .app-rail > .school-header,
+  .app-shell[data-task] .app-footer {
     display: none;
+  }
+}
+
+/* The sticky primary action of a task, kept in thumb reach above the safe area. */
+.task-foot {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: var(--mb-z-header);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mb-space-3);
+  padding: var(--mb-space-3) var(--mb-gutter) calc(var(--mb-space-3) + env(safe-area-inset-bottom));
+  margin-inline: calc(-1 * var(--mb-gutter));
+  background-color: var(--mb-surface);
+  border-block-start: var(--mb-hair) solid var(--mb-line);
+  box-shadow: var(--mb-shadow-raised);
+}
+
+/* On a page that keeps the bottom bar (the people form), the footer sticks above the bar. */
+@media (max-width: 599px) {
+  .app-shell:not([data-task]) .task-foot {
+    inset-block-end: calc(56px + var(--mb-hair) + env(safe-area-inset-bottom));
+  }
+}
+
+@media (min-width: 600px) {
+  .task-foot {
+    margin-inline: 0;
+    border: var(--mb-hair) solid var(--mb-line);
+    border-radius: var(--mb-radius-card);
   }
 }
 
@@ -75,6 +167,99 @@
   border-block-end: var(--mb-hair) solid var(--mb-line);
 }
 
+.people-directory tr {
+  scroll-margin-block-start: var(--mb-space-6);
+}
+
+.people-directory tr:target,
+.people-filter [aria-current="true"] {
+  outline: var(--mb-focus-width) solid var(--mb-main);
+  outline-offset: 2px;
+}
+
+.people-editor .sheet-body {
+  padding: var(--mb-space-4);
+}
+
+.people-edit-form {
+  max-inline-size: 560px;
+}
+
+@media (min-width: 600px) {
+  .sheet.people-editor {
+    max-inline-size: 560px;
+  }
+}
+
+/* The directory stacks each person into a row when its own container cannot hold six columns and an
+   explicit Edit (015 FR-006): beside the tablet rail as on a phone. The name stays a shortcut to the
+   same editor. Its wrapper measures the width (rem follows the text size), so no other table changes. */
+.people-directory-wrap {
+  container: people / inline-size;
+}
+
+@container people (max-width: 57.99rem) {
+  .people-directory,
+  .people-directory tbody,
+  .people-directory tr,
+  .people-directory td {
+    display: block;
+    inline-size: 100%;
+  }
+
+  .people-directory thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .people-directory tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--mb-space-2);
+    padding-block: var(--mb-space-3);
+    padding-inline: var(--mb-space-4);
+    border-block-end: var(--mb-hair) solid var(--mb-line);
+  }
+
+  .people-directory tbody tr:last-child {
+    border-block-end: 0;
+  }
+
+  .people-directory td {
+    grid-column: 1 / -1;
+    block-size: auto;
+    min-block-size: 0;
+    min-inline-size: 0;
+    padding-block: 2px;
+    padding-inline: 0;
+    border-block-end: 0;
+  }
+
+  .people-directory td[data-label]::before {
+    content: attr(data-label) ": ";
+    color: var(--mb-fg2);
+    font-size: var(--mb-small-size);
+  }
+
+  .people-directory .people-name {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .people-directory .people-access {
+    grid-column: 2;
+    grid-row: 1;
+    max-inline-size: 10rem;
+  }
+
+  .people-directory .people-access::before {
+    display: none;
+  }
+}
+
 .person-head,
 .person-membership {
   display: flex;
@@ -98,17 +283,11 @@
   color: var(--mb-fg2);
 }
 
-.person-actions,
-.person-email-form {
+.person-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--mb-space-2);
-}
-
-.person-email-form .field-input {
-  flex: 1;
-  min-inline-size: 12rem;
 }
 
 .invite-grants {
@@ -217,7 +396,6 @@
     column-gap: var(--mb-space-6);
   }
 
-  .person > .person-email-form,
   .person > .person-hint {
     grid-column: 1 / -1;
     max-inline-size: 28rem;

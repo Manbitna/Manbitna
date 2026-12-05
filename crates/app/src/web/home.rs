@@ -11,7 +11,7 @@ use axum::http::StatusCode;
 use axum::response::Response;
 use axum::routing::get;
 use axum::{Extension, Router};
-use chrono::{DateTime, NaiveDate, NaiveTime, Utc};
+use chrono::{DateTime, Datelike, NaiveDate, NaiveTime, Timelike, Utc};
 use domain::attendance::RegisterState;
 use domain::{Action, Role};
 use i18n::{Args, Translator};
@@ -19,7 +19,7 @@ use i18n::{Args, Translator};
 use crate::Config;
 use crate::auth::Auth;
 use crate::homes::{SectionDef, areas, sections};
-use crate::http::{Db, Problem, ProblemCode};
+use crate::http::{Db, Problem};
 use crate::layout::Layout;
 use crate::page::{Shell, layout_for_actor, may, translator_for_actor};
 use crate::render::SchoolFormat;
@@ -152,22 +152,77 @@ macro_rules! home_page {
             queue: Vec<QueueRow>,
             /// Where the queue's heading goes (the directory); empty when there is none.
             queue_href: String,
+            /// The band (012 FR-022): the date and the greeting.
+            date: String,
+            greeting: String,
+            band_actions: Vec<crate::homes::BandAction>,
         }
     };
 }
-home_page!(DirectorHome, "homes/director.html");
-home_page!(AdministratorHome, "homes/administrator.html");
 home_page!(TeacherHome, "homes/teacher.html");
-home_page!(FinanceHome, "homes/finance_officer.html");
 
-async fn home(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+/// The director's, administrator's and finance officer's home (012 US1, FR-021, FR-025).
+#[derive(Template)]
+#[template(path = "homes/director.html")]
+struct OfficeHomePage {
+    layout: Layout,
+    tr: Translator,
+    shell: Shell,
+    v: crate::homes::OfficeHomeView,
+    areas: Vec<AreaView>,
+}
+
+/// The office home: one statement for every block (`db::homes::office`), only for office roles; a
+/// finance officer reads none of it and sees only the areas its grants open (FR-027).
+async fn office_home(auth: &Auth, config: &Config, request: db::context::Request<'_>) -> Result<Response, Problem> {
+    let actor = request.actor.clone();
+    let now = now_utc(config);
+    let today = school_today(&actor, now);
+    let memberships = db::context::my_memberships(&request.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
+    let data = if actor.role.is_office() {
+        db::homes::office(&request, today, now).await.map_err(|e| auth.internal(e))?
+    } else {
+        db::homes::OfficeHome::default()
+    };
+    request.commit().await.map_err(|e| auth.internal(e))?;
+    let tr = translator_for_actor(&actor);
+    let fmt = SchoolFormat::new(&actor.school, tr);
+    let office = actor.role.is_office();
+    let access = crate::homes::OfficeAccess {
+        registers: office,
+        enrolment: office && may(&actor, Action::ListStudents),
+        cover: office && may(&actor, Action::CoverDesk),
+        groups: office && may(&actor, Action::ViewGroups),
+        staff: office && may(&actor, Action::ViewStaffDirectory),
+        inbox: office && may(&actor, Action::ViewInbox),
+    };
+    let person = crate::page::display_name_for(tr.lang, actor.person_name_ar.as_deref(), actor.person_name_latin.as_deref());
+    let root = format!("/s/{}/{}", actor.school.slug, actor.role.as_str());
+    let v = crate::homes::office_view(&data, access, &person, &root, today, now, &fmt, tr);
+    let page = OfficeHomePage {
+        layout: layout_for_actor(&actor, tr, tr.t("home-title")),
+        shell: Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path),
+        areas: area_views(&actor, tr),
+        tr,
+        v,
+    };
+    Ok(no_store(render(StatusCode::OK, &page, &axum::http::HeaderMap::new())?))
+}
+
+async fn home(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    axum::extract::Query(query): axum::extract::Query<std::collections::HashMap<String, String>>,
+) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let request = auth.begin(&mut conn).await?;
     // The family homes ask the relationship policy for their data (feature 001 T060).
     match request.actor.role {
-        Role::Guardian => return crate::web::family::guardian_home(&auth, request).await,
-        Role::Student => return crate::web::family::student_home(&auth, request).await,
-        _ => {}
+        Role::Guardian => return crate::web::family::guardian_home(&auth, request, query.get("child").map(String::as_str), now_utc(&config)).await,
+        Role::Student => return crate::web::family::student_home(&auth, request, now_utc(&config)).await,
+        Role::Director | Role::Administrator | Role::FinanceOfficer => return office_home(&auth, &config, request).await,
+        Role::Teacher => {}
     }
     let actor = request.actor.clone();
     let now = now_utc(&config);
@@ -213,7 +268,7 @@ async fn home(auth: Auth, State(config): State<Config>, Extension(db): Extension
     let queue: Vec<QueueRow> = queued.iter().map(|h| row_of(h, tr, &actor, true)).collect();
     let queue_href = if queued.is_empty() { String::new() } else { format!("/s/{}/{}/students", actor.school.slug, actor.role.as_str()) };
     let headers = axum::http::HeaderMap::new();
-    let shell = Shell::new(&actor, tr, &memberships).at(&auth.path);
+    let shell = Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path);
     let layout = layout_for_actor(&actor, tr, tr.t("home-title"));
     let areas = area_views(&actor, tr);
     let mut section_defs = sections(actor.role, &actor.permissions);
@@ -267,30 +322,31 @@ async fn home(auth: Auth, State(config): State<Config>, Extension(db): Extension
             href: shell.settings_href.clone(),
         });
     }
-    let response = match actor.role {
-        Role::Director => render(
-            StatusCode::OK,
-            &DirectorHome { layout, tr, shell, title, actions, sections, areas, no_access, queue, queue_href },
-            &headers,
-        ),
-        Role::Administrator => render(
-            StatusCode::OK,
-            &AdministratorHome { layout, tr, shell, title, actions, sections, areas, no_access, queue, queue_href },
-            &headers,
-        ),
-        Role::Teacher => render(
-            StatusCode::OK,
-            &TeacherHome { layout, tr, shell, title, actions, sections, areas, no_access, queue, queue_href },
-            &headers,
-        ),
-        Role::FinanceOfficer => render(
-            StatusCode::OK,
-            &FinanceHome { layout, tr, shell, title, actions, sections, areas, no_access, queue, queue_href },
-            &headers,
-        ),
-        // Answered above by `web::family`.
-        Role::Student | Role::Guardian => Err(auth.problem(ProblemCode::Internal)),
-    }?;
+    // 012 FR-022: the teacher's home opens on her next session, then her registers and notices.
+    let order = |id: &str| ["next_session", "registers_due", "notices"].iter().position(|s| *s == id).unwrap_or(9);
+    sections.sort_by_key(|s| order(s.id));
+    let fmt = SchoolFormat::new(&actor.school, tr);
+    let person = crate::page::display_name_for(tr.lang, actor.person_name_ar.as_deref(), actor.person_name_latin.as_deref());
+    let greeting_key = if fmt.local(now).hour() < 12 { "home-greeting-morning" } else { "home-greeting-evening" };
+    let date = format!("{} {}", tr.t(&format!("weekday-{}", today.weekday().number_from_monday())), fmt.date(today));
+    // The whole display name, never its first word (015 FR-035): a compound name is not cut at a space.
+    let greeting = tr.t_args(greeting_key, &Args::new().str("name", person));
+    // 013 FR-013: a teacher who is ill finds "Report my absence" on the home itself, with its words.
+    let band_actions = if may(&actor, Action::ReportAbsence) {
+        vec![crate::homes::BandAction {
+            label: tr.t("home-action-report-absence"),
+            icon: "calendar",
+            href: format!("/s/{}/teacher/absences/new", actor.school.slug),
+            variant: "sand",
+        }]
+    } else {
+        Vec::new()
+    };
+    let response = render(
+        StatusCode::OK,
+        &TeacherHome { layout, tr, shell, title, actions, sections, areas, no_access, queue, queue_href, date, greeting, band_actions },
+        &headers,
+    )?;
     Ok(no_store(response))
 }
 
@@ -427,11 +483,7 @@ fn fill_teacher_registers(
                     secondary: format!(
                         "{} · {}{}",
                         fmt.date(item.session.session_date),
-                        fmt.digits(&format!(
-                            "{}–{}",
-                            item.session.start_time.format("%H:%M"),
-                            item.session.end_time.format("%H:%M")
-                        )),
+                        time_range(&fmt, item.session.start_time, item.session.end_time),
                         badge
                     ),
                     chip_kind: register_chip(item.status),
@@ -441,6 +493,11 @@ fn fill_teacher_registers(
             section.has_content = !section.register_links.is_empty();
         }
     }
+}
+
+/// Start–end inside U+2066/U+2069 so Arabic text does not flip it to end–start (FR-037).
+fn time_range(fmt: &SchoolFormat, start: NaiveTime, end: NaiveTime) -> String {
+    format!("\u{2066}{}\u{2069}", fmt.digits(&format!("{}–{}", start.format("%H:%M"), end.format("%H:%M"))))
 }
 
 fn register_chip(status: RegisterState) -> &'static str {
@@ -500,7 +557,7 @@ async fn outstanding_home(
             secondary: format!(
                 "{} · {}",
                 fmt.date(date),
-                fmt.digits(&format!("{}–{}", start.format("%H:%M"), end.format("%H:%M")))
+                time_range(&fmt, start, end)
             ),
             chip_kind: register_chip(status),
             chip_label: tr.t(status.message_key()),
@@ -521,7 +578,7 @@ fn fill_outstanding(
         return;
     }
     if let Some(section) = sections.iter_mut().find(|s| matches!(s.id, "missing_registers" | "registers_due")) {
-        section.link_label = tr.t("action-open");
+        section.link_label = tr.t("home-open-outstanding");
         section.link_href = format!(
             "/s/{}/{}/registers/outstanding?from={}&to={}",
             actor.school.slug,
@@ -587,7 +644,7 @@ pub fn fill_notices(
     }
     if let Some(section) = sections.iter_mut().find(|s| matches!(s.id, "notices" | "office_inbox")) {
         section.link_href = format!("/s/{}/{}/inbox", actor.school.slug, actor.role.as_str());
-        section.link_label = tr.t("action-open");
+        section.link_label = tr.t("home-open-inbox");
         section.has_content = !notices.is_empty();
         section.notice_links = notices;
     }

@@ -26,9 +26,8 @@
     {% endfor %}
   </ul>
   {% if manage %}
-  <section class="stack" aria-labelledby="room-add-h">
-    <h3 class="t-title" id="room-add-h">{{ tr.t("calendar-room-add") }}</h3>
-    {% call forms::room_form(new_room, tr, campus_choices, has_campuses, tr.t("action-add")) %}{% endcall %}
-  </section>
+  {% call fb::sheet("new-room", tr.t("calendar-room-add"), tr.t("action-close"), "action", new_room.open, sheet_close_href) %}
+    {% call forms::room_form(new_room, tr, campus_choices, has_campuses, tr.t("action-add"), true, sheet_close_href) %}{% endcall %}
+  {% endcall %}
   {% endif %}
 </section>

@@ -7,14 +7,15 @@
 // (MANBITNA_REQUIRE_DB=1 makes that a failure). The `layl` check needs no database.
 import { test, expect, type Page } from '@playwright/test';
 import { DIRECTOR, inviteAndAccept, haveDb, sessionCookies } from '../auth/support';
+import { dark, light, neutrals, rgb } from './catalog';
 
 if (!haveDb && process.env.MANBITNA_REQUIRE_DB === '1') {
   throw new Error('DATABASE_URL_OWNER is not set, and MANBITNA_REQUIRE_DB=1 makes a missing database a failure');
 }
 
-// The values of design/catalog.json (data-model.md "Palette") and tokens.css.
-const LIGHT = { bg: '#FFFFFF', sidrMain: '#1D5C4A' };
-const DARK = { bg: '#0E1012', sidrMain: '#2D6A57' };
+// The values of design/catalog.json (data-model.md "Palette", Waha neutrals) and tokens.css.
+const LIGHT = { bg: neutrals('waha', 'light').bg.toUpperCase(), sidrMain: light('sidr').main.toUpperCase() };
+const DARK = { bg: neutrals('waha', 'dark').bg.toUpperCase(), sidrMain: dark('sidr', 'main').toUpperCase() };
 
 const token = (page: Page, name: string) =>
   page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim().toUpperCase(), name);
@@ -61,6 +62,12 @@ test.describe('the account appearance', () => {
 
     // The person chooses light: light tokens apply even though the device is dark.
     await saveAppearance(page, 'فاتح');
+    await page.locator('.banner-close').click();
+    await expect(page.locator('.banner')).toHaveCount(0);
+    await page.locator('[commandfor="sign-out-all"]').click();
+    await expect(page.locator('#sign-out-all')).toBeVisible();
+    await page.locator('#sign-out-all [formmethod="dialog"]').click();
+    await expect(page.locator('#sign-out-all')).not.toBeVisible();
     await page.goto('/s/sidr/teacher/');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     expect(await tokens(page)).toEqual({ bg: LIGHT.bg, main: LIGHT.sidrMain });
@@ -82,9 +89,9 @@ test.describe('the account appearance', () => {
     await expect(page.locator('html')).not.toHaveAttribute('data-theme', /.+/);
     expect(await tokens(page)).toEqual({ bg: LIGHT.bg, main: LIGHT.sidrMain });
 
-    // Printing is always light (research R7): the print stylesheet resets to light tokens.
+    // Printing is always light (research R7) and on white paper, not the Waha ground (012 M0).
     await page.emulateMedia({ colorScheme: 'dark', media: 'print' });
-    expect((await tokens(page)).bg).toBe(LIGHT.bg);
+    expect((await tokens(page)).bg).toBe('#FFFFFF');
     await person.context.close();
   });
 
@@ -109,16 +116,16 @@ test.describe('the account appearance', () => {
 
 test('layl in dark mode: the main colour stands out from the page and holds white text', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
-  await page.goto('/design/school?palette=layl&typeface=readex_pro&theme=dark');
+  await page.goto('/design/school?palette=layl&style=waha&theme=dark');
   const main = await token(page, '--mb-main');
   const bg = await token(page, '--mb-bg');
   const onMain = await token(page, '--mb-on-main');
-  expect(main).toBe('#51607D'); // data-model.md Palette.dark.main
+  expect(main).toBe(dark('layl', 'main').toUpperCase()); // derived Palette.dark.main
   expect(contrast(main, bg), 'main against the dark page, at least 3:1').toBeGreaterThanOrEqual(3);
   expect(contrast(onMain, main), 'white text on the main colour, at least 4.5:1').toBeGreaterThanOrEqual(4.5);
   const button = await page.evaluate(() => {
     const el = document.querySelector('[data-testid="primary-button"] .btn')!;
     return getComputedStyle(el).backgroundColor;
   });
-  expect(button).toBe('rgb(81, 96, 125)');
+  expect(button).toBe(rgb(main));
 });

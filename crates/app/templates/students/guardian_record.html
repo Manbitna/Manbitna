@@ -25,7 +25,7 @@
 <section class="stack" aria-labelledby="g-details-h">
   <h2 class="t-heading" id="g-details-h">{{ tr.t("guardians-section-details") }}</h2>
   {{ content::details(details) }}
-  <p><a class="link" href="{{ invite_href }}">{{ tr.t("guardians-invitation-link") }}</a></p>
+  <p>{% if invite_href.is_empty() %}<span data-testid="guardian-invite-ask">{{ tr.t("guardians-invitation-ask") }}</span>{% else %}<a class="link" href="{{ invite_href }}">{{ tr.t("guardians-invitation-link") }}</a>{% endif %}</p>
 </section>
 
 <section class="stack" aria-labelledby="g-children-h">

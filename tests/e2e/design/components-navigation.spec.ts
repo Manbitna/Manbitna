@@ -3,10 +3,10 @@ import { test, expect } from '@playwright/test';
 import { combos, open, noHorizontalOverflow } from './components-matrix';
 
 for (const c of combos) {
-  test(`navigation ${c.typeface} ${c.theme} ${c.palette}`, async ({ page }) => {
+  test(`navigation ${c.style} ${c.theme} ${c.palette}`, async ({ page }) => {
     await open(page, 'navigation', c);
     await noHorizontalOverflow(page);
-    await expect(page).toHaveScreenshot(`navigation-${c.typeface}-${c.theme}-${c.palette}.png`, { fullPage: true });
+    await expect(page).toHaveScreenshot(`navigation-${c.style}-${c.theme}-${c.palette}.png`, { fullPage: true });
   });
 }
 

@@ -31,3 +31,15 @@
   {%- if !error.is_empty() %}{% call inputs::field_message(name ~ "-error", "error", error) %}{% endcall %}{% endif %}
 </div>
 {% endmacro %}
+
+{% macro date_time(name, label, cfg, value, tr, timezone, uid="") %}
+{% let (day, time) = value.split_once("T").unwrap_or_default() %}
+<fieldset class="stack">
+  <legend class="field-label">{{ label }}</legend>
+  {{ date(name, tr.t("field-date"), cfg, day, false, "", "", "", true, false, uid) }}
+  <div class="field">
+    <label class="field-label" for="{{ uid }}{{ name }}_time">{{ tr.t("ui-col-time") }} · <bdi>{{ timezone }}</bdi></label>
+    <input class="field-input" type="time" dir="ltr" id="{{ uid }}{{ name }}_time" name="{{ name }}_time" value="{{ time }}" required>
+  </div>
+</fieldset>
+{% endmacro %}

@@ -2,21 +2,27 @@
 {# Office & coordinator absence detail (feature 004 US1 T053; FR-002, FR-011). #}
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
+{% import "components/content.html" as content %}
+{% import "components/date.html" as dates %}
+{% block page_head %}<script src="/js/date-picker.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", true) }}
 {% if let Some(msg) = notice %}{{ fb::banner("success", msg) }}{% endif %}
 {% if let Some(err) = problem %}{{ fb::banner("error", err) }}{% endif %}
 
 <section class="stack" data-testid="absence-summary">
-  <div class="att-row">
-    <div class="att-row-main">
-      <strong>{{ staff_name }}</strong>
-      <div class="att-meta">
+  <div class="card stack">
+    <div class="record-facts">
+      <strong><bdi>{{ staff_name }}</bdi></strong>
+      <span data-testid="absence-status-chip">{% if chip_class == "att-chip--ok" %}{{ content::status("present", status_label) }}{% else if chip_class == "att-chip--warn" %}{{ content::status("late", status_label) }}{% else %}{{ content::status("neutral", status_label, "x") }}{% endif %}</span>
+    </div>
+    <div class="stack">
+      <div class="record-facts">
         <span dir="ltr"><bdi>{{ starts_label }}</bdi></span>
         <span aria-hidden="true">·</span>
         <span dir="ltr"><bdi>{{ ends_label }}</bdi></span>
       </div>
-      <div class="att-meta">
+      <div class="record-facts">
         <span>{{ reported_by_line }}</span>
         {% if !on_behalf_line.is_empty() %}<span>{{ on_behalf_line }}</span>{% endif %}
         {% if entered_after_start %}<span>{{ tr.t("absence-entered-late-note") }}</span>{% endif %}
@@ -26,11 +32,10 @@
       {% if !late_reason.is_empty() %}<p class="t-small">{{ tr.t("absence-field-late-reason") }}: {{ late_reason }}</p>{% endif %}
       {% if !withdrawn_reason.is_empty() %}<p class="t-small">{{ tr.t("absence-field-withdraw-reason") }}: {{ withdrawn_reason }}</p>{% endif %}
     </div>
-    <span class="att-chip {{ chip_class }}" data-testid="absence-status-chip">{{ status_label }}</span>
   </div>
 
   {% if can_confirm %}
-  <form method="post" action="{{ confirm_action }}" class="stack form-body" hx-post="{{ confirm_action }}" hx-target="#affected-sessions" hx-swap="outerHTML">
+  <form method="post" action="{{ confirm_action }}" class="stack form-body" data-testid="confirm-absence-form">
     <button class="btn" data-variant="primary" type="submit" data-testid="confirm-absence-btn">{{ tr.t("absence-action-confirm") }}</button>
   </form>
   {% endif %}
@@ -43,14 +48,8 @@
   <h2 class="t-heading" id="edit-h">{{ tr.t("absence-action-save") }}</h2>
   <form method="post" action="{{ edit_action }}" class="stack form-body" novalidate>
     <div class="att-form-grid">
-      <div class="field">
-        <label class="field-label" for="starts_at">{{ tr.t("absence-field-starts") }}</label>
-        <div class="field-wrap"><input class="field-input" dir="ltr" id="starts_at" name="starts_at" type="datetime-local" value="{{ starts_input }}" required></div>
-      </div>
-      <div class="field">
-        <label class="field-label" for="ends_at">{{ tr.t("absence-field-ends") }}</label>
-        <div class="field-wrap"><input class="field-input" dir="ltr" id="ends_at" name="ends_at" type="datetime-local" value="{{ ends_input }}" required></div>
-      </div>
+      {{ dates::date_time("starts_at", tr.t("absence-field-starts"), date_cfg, starts_input, tr, timezone) }}
+      {{ dates::date_time("ends_at", tr.t("absence-field-ends"), date_cfg, ends_input, tr, timezone) }}
     </div>
     <div class="field">
       <label class="field-label" for="reason">{{ tr.t("absence-field-reason") }}</label>
@@ -67,14 +66,8 @@
   <h2 class="t-heading" id="amend-h">{{ tr.t("absence-action-amend") }}</h2>
   <form method="post" action="{{ amend_action }}" class="stack form-body" novalidate>
     <div class="att-form-grid">
-      <div class="field">
-        <label class="field-label" for="amend_starts_at">{{ tr.t("absence-field-starts") }}</label>
-        <div class="field-wrap"><input class="field-input" dir="ltr" id="amend_starts_at" name="starts_at" type="datetime-local" value="{{ starts_input }}" required></div>
-      </div>
-      <div class="field">
-        <label class="field-label" for="amend_ends_at">{{ tr.t("absence-field-ends") }}</label>
-        <div class="field-wrap"><input class="field-input" dir="ltr" id="amend_ends_at" name="ends_at" type="datetime-local" value="{{ ends_input }}" required></div>
-      </div>
+      {{ dates::date_time("starts_at", tr.t("absence-field-starts"), date_cfg, starts_input, tr, timezone, "amend_") }}
+      {{ dates::date_time("ends_at", tr.t("absence-field-ends"), date_cfg, ends_input, tr, timezone, "amend_") }}
     </div>
     <div class="field">
       <label class="field-label" for="amend_reason">{{ tr.t("absence-field-reason") }}</label>

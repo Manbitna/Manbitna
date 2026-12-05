@@ -62,6 +62,24 @@
   color: var(--mb-fg);
 }
 
+/* The notice of a failed write of an enhanced form (015 FR-002, static/js/ui.js): above the form's
+   buttons, with the entries still in place. Only the words and actions of its state show. */
+.form-failure {
+  flex-wrap: wrap;
+}
+
+.form-failure[data-state="rejected"] [data-when="unconfirmed"],
+.form-failure[data-state="unconfirmed"] [data-when="rejected"] {
+  display: none;
+}
+
+.form-failure-actions {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: var(--mb-space-2);
+}
+
 /* ---- Toast #34: bottom centre, above the tab bar, one at a time ---- */
 .toast-region {
   position: fixed;
@@ -271,6 +289,65 @@ body:has(.bottom-bar) .toast-region {
 }
 
 /* ---- Empty state #37 ---- */
+.action-sheet[open],
+dialog.sheet.action-sheet:not([open]):target {
+  display: flex;
+  flex-direction: column;
+}
+
+.action-sheet .sheet-body {
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
+  padding: var(--mb-space-4);
+}
+
+.action-sheet .sheet-body > .stack,
+.action-sheet .sheet-body > .stack > form.stack {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-block-size: 100%;
+}
+
+.action-sheet .sheet-head {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background-color: var(--mb-raised);
+  flex: none;
+}
+
+.action-sheet .sheet-actions {
+  flex: none;
+  margin-block-start: auto;
+  margin-inline: calc(-1 * var(--mb-space-4));
+  margin-block-end: calc(-1 * var(--mb-space-4));
+}
+
+.action-sheet .sheet-actions .btn[data-variant="primary"] {
+  flex: 1;
+}
+
+@media (min-width: 600px) {
+  .sheet.action-sheet {
+    inline-size: min(480px, 100%);
+    max-inline-size: none;
+    block-size: 100dvh;
+    max-block-size: 100dvh;
+    margin-block: 0;
+    margin-inline: auto 0;
+    border-radius: 0;
+  }
+
+  dialog.sheet.action-sheet:not([open]):target {
+    inset-block: 0;
+    inset-inline: auto 0;
+    margin: 0;
+    block-size: 100dvh;
+  }
+}
+
 .empty {
   display: grid;
   justify-items: center;

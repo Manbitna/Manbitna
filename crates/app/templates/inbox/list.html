@@ -3,14 +3,18 @@
 {% import "components/feedback.html" as fb %}
 {% import "components/content.html" as content %}
 {% block page %}
-{{ nav::page_header(title, no_actions, "", tr.t("action-back")) }}
-{{ nav::tabs(title, tabs) }}
-{% if can_compose %}
-<form method="post" action="{{ base }}/drafts" class="form-body">
+<header class="page-header band lattice">
+  <div class="band-titles"><h1 class="page-title t-title">{{ title }}</h1></div>
+{% if can_compose || !no_actions.is_empty() %}
+<div class="band-actions">
+{% for a in no_actions %}{{ nav::header_action(a) }}{% endfor %}
+{% if can_compose %}<form method="post" action="{{ base }}/drafts">
   <input type="hidden" name="command" value="{{ new_draft_command }}">
-  <button class="btn" data-variant="primary" type="submit">{{ tr.t("inbox-new-notice") }}</button>
-</form>
+  <button class="hdr-btn header-action" type="submit"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-plus"/></svg><span>{{ tr.t("inbox-new-notice") }}</span></button>
+</form>{% endif %}</div>
 {% endif %}
+</header>
+{{ nav::tabs(title, tabs) }}
 {% if !children.is_empty() %}
 <form method="get" action="{{ base }}" class="filter-bar">
   <input type="hidden" name="view" value="{{ current_view }}">
@@ -30,30 +34,23 @@
 {% if rows.is_empty() %}
 {{ fb::empty(tr.t("inbox-no-notices"), "", "", "", "inbox") }}
 {% else %}
-<ul class="sched-rows" data-testid="inbox-notices">
+<div class="table-responsive-wrap" data-testid="inbox-notices"><table class="table table-responsive" data-record-layout="state" role="table">
+  <caption class="visually-hidden">{{ title }}</caption>
+  <thead role="rowgroup"><tr role="row"><th scope="col">{{ tr.t("records-notice") }}</th><th scope="col">{{ tr.t("ui-col-status") }}</th><th scope="col">{{ tr.t("records-person") }}</th><th scope="col">{{ tr.t("records-when") }}</th></tr></thead><tbody role="rowgroup">
   {% for row in rows %}
-  <li class="sched-row">
-    <div class="sched-row-main">
-      {% if let Some((command, revision)) = row.opening %}
-      <form method="post" action="{{ row.href }}/opened">
-        <input type="hidden" name="command" value="{{ command }}">
-        <input type="hidden" name="revision" value="{{ revision }}">
-        <button class="btn row-primary" data-variant="quiet" type="submit"><bdi>{{ row.label }}</bdi></button>
-      </form>
-      {% else %}
-      <a class="row-primary link" href="{{ row.href }}"><bdi>{{ row.label }}</bdi></a>
-      {% endif %}
-      <span class="row-secondary"><bdi>{{ row.by }}</bdi> · {{ row.when }}</span>
-    </div>
-    <div class="cluster">
-      <span class="att-chip">{{ row.state_label }}</span>
+  <tr role="row">
+    <td role="cell"><a class="cell-link link" href="{{ row.href }}"><bdi>{{ row.label }}</bdi></a></td>
+    <td role="cell"><div class="cluster">
+      {{ content::status("neutral", row.state_label, "mail") }}
       {% if row.reminded %}{{ content::badge(tr.t("inbox-reminded"), "") }}{% endif %}
       {% if row.pinned %}{{ content::badge(tr.t("inbox-pinned"), "") }}{% endif %}
       {% if row.important %}{{ content::badge(tr.t("inbox-important"), "") }}{% endif %}
-    </div>
-  </li>
+    </div></td>
+    <td role="cell" data-label="{{ tr.t("records-person") }}"><bdi>{{ row.by }}</bdi></td>
+    <td role="cell" data-label="{{ tr.t("records-when") }}"><bdi>{{ row.when }}</bdi></td>
+  </tr>
   {% endfor %}
-</ul>
+</tbody></table></div>
 {% endif %}
 {% if let Some(href) = next %}<a class="btn" data-variant="quiet" href="{{ href }}">{{ tr.t("inbox-more") }}</a>{% endif %}
 {% endblock %}

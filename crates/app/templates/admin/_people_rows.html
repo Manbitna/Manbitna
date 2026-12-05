@@ -1,56 +1,38 @@
-{# The people of the school (feature 001 T044): the rows of the list, also served alone as the htmx
-   fragment of the search box. Variables: `people` (Vec<PersonView>), `empty_text`. Every word is
-   a field of the view; emails and Latin names are left-to-right isolates (FR-024). Components #24
-   status chip, #35 dialog. #}
 {% import "components/content.html" as content %}
-{% import "components/feedback.html" as fb %}
-{% import "components/actions.html" as actions %}
+{% if fragment_only %}<div class="people-summary" id="people-summary" hx-swap-oob="true">{{ content::stat_row(stats) }}</div>{% endif %}
+{% if fragment_only && can_invite %}{% for c in list_context %}<input type="hidden" id="invite-list-{{ c.value }}" name="{{ c.value }}" value="{{ c.label }}" hx-swap-oob="true">{% endfor %}{% endif %}
+<nav class="people-filter" aria-label="{{ tr.t("erg-facets-label") }}">
+  {% for f in facets %}<a class="btn" data-variant="secondary" href="{{ f.href }}"{% if f.current %} aria-current="true"{% endif %}>{{ f.label }}</a>{% endfor %}
+</nav>
 {% if people.is_empty() %}
-<li class="people-empty t-body">{{ empty_text }}</li>
+<p class="people-empty t-body">{{ empty_text }}</p>
+{% else %}
+<div class="table-responsive-wrap people-directory-wrap">
+<table class="table people-directory" aria-label="{{ list_label }}">
+  <thead><tr>
+    <th scope="col">{{ tr.t("people-col-name") }}</th>
+    <th scope="col">{{ tr.t("erg-person-relation") }}</th>
+    <th scope="col">{{ tr.t("erg-person-access") }}</th>
+    <th scope="col">{{ tr.t("ui-col-email") }}</th>
+    <th scope="col">{{ tr.t("field-form-of-address") }}</th>
+    {% if can_edit %}<th scope="col">{{ tr.t("action-edit") }}</th>{% endif %}
+  </tr></thead>
+  <tbody>
+  {% for p in people %}
+    <tr id="person-{{ p.id }}" data-person="{{ p.id }}" data-testid="person-row">
+      <td class="people-name">
+        {% if can_edit %}<a class="link" href="{{ p.edit_href }}" hx-get="{{ p.edit_href }}" hx-target="#person-edit-body" hx-swap="innerHTML" data-person-edit><bdi>{{ p.name }}</bdi></a>{% else %}<bdi>{{ p.name }}</bdi>{% endif %}
+        {% if !p.latin.is_empty() %}<bdi class="cell-sub ltr">{{ p.latin }}</bdi>{% endif %}
+      </td>
+      <td data-label="{{ tr.t("erg-person-relation") }}">{{ p.relation }}</td>
+      <td class="people-access" data-label="{{ tr.t("erg-person-access") }}">{{ content::status(p.access_kind, p.access_label) }}{% if !p.access_reason.is_empty() %}<span class="cell-sub">{{ p.access_reason }}</span>{% endif %}</td>
+      <td data-label="{{ tr.t("ui-col-email") }}">{% if p.email_hidden %}{{ tr.t("erg-email-hidden") }}{% else if p.email.is_empty() %}{{ tr.t("erg-email-unset") }}{% else %}<bdi class="ltr">{{ p.email }}</bdi>{% endif %}</td>
+      <td data-label="{{ tr.t("field-form-of-address") }}">{% if p.form_of_address == "f" %}{{ tr.t("form-of-address-f") }}{% else if p.form_of_address == "m" %}{{ tr.t("form-of-address-m") }}{% else %}{{ tr.t("erg-address-unset") }}{% endif %}</td>
+      {% if can_edit %}<td class="people-edit"><a class="btn" data-variant="quiet" href="{{ p.edit_href }}" hx-get="{{ p.edit_href }}" hx-target="#person-edit-body" hx-swap="innerHTML" data-person-edit><svg class="icon icon-md" aria-hidden="true"><use href="#i-pencil"/></svg><span>{{ tr.t("action-edit") }}</span></a></td>{% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
 {% endif %}
-{% for p in people %}
-<li class="person" data-person="{{ p.id }}">
-  <div class="person-head stack">
-    <span class="t-body-strong">{{ p.name }}</span>
-    {% if !p.latin.is_empty() %}<bdi class="ltr t-small">{{ p.latin }}</bdi>{% endif %}
-    {% if !p.email.is_empty() %}<bdi class="ltr t-small person-email">{{ p.email }}</bdi>{% endif %}
-  </div>
-  {% if p.needs_email %}
-  <form class="person-email-form" method="post" action="{{ p.email_action }}">
-    <label class="visually-hidden" for="email-{{ p.id }}">{{ p.email_label }}</label>
-    <input class="field-input" id="email-{{ p.id }}" name="email" type="text" dir="ltr" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="{{ p.email_label }}" required>
-    {{ actions::button(p.email_save, "secondary", "submit") }}
-  </form>
-  <p class="t-small person-hint">{{ p.email_hint }}</p>
-  {% endif %}
-  <ul class="person-memberships">
-    {% for m in p.memberships %}
-    <li class="person-membership" data-membership="{{ m.id }}">
-      {{ content::status(m.kind, m.status) }}
-      <span class="t-body">{{ m.role }}</span>
-      {% if !m.window.is_empty() %}<span class="t-small">{{ m.window }}</span>{% endif %}
-      {% if !m.grants.is_empty() %}<span class="t-small person-grants">{{ m.grants }}</span>{% endif %}
-      {% if let Some(i) = m.invitation %}
-      <span class="t-small person-invitation" data-invitation="{{ i.id }}" data-state="{{ i.state }}">{{ i.label }}{% if !i.note.is_empty() %} · {{ i.note }}{% endif %}</span>
-      {% if i.can_act %}
-      <span class="person-actions">
-        <form method="post" action="{{ i.resend_action }}">{{ actions::button(i.resend_label, "secondary", "submit") }}</form>
-        {% if i.can_revoke %}{{ fb::dialog_open(i.dialog_id, i.revoke_label, "quiet") }}{% endif %}
-      </span>
-      {% if i.can_revoke %}{{ fb::dialog(i.dialog_id, i.revoke_title, i.revoke_body, i.revoke_confirm, i.cancel_label, i.revoke_action, true, i.reason_label, "", true) }}{% endif %}
-      {% endif %}
-      {% endif %}
-      {# Ending a role and ending a person's sessions (feature 001 T071, T072): each asks for a reason. #}
-      {% if m.end_role.is_some() || m.end_sessions.is_some() %}
-      <span class="person-actions">
-        {% if let Some(d) = m.end_role %}{{ fb::dialog_open(d.dialog_id, d.open_label, "quiet") }}{% endif %}
-        {% if let Some(d) = m.end_sessions %}{{ fb::dialog_open(d.dialog_id, d.open_label, "quiet") }}{% endif %}
-      </span>
-      {% if let Some(d) = m.end_role %}{{ fb::dialog(d.dialog_id, d.title, d.body, d.confirm, d.cancel_label, d.action, true, d.reason_label, "", true) }}{% endif %}
-      {% if let Some(d) = m.end_sessions %}{{ fb::dialog(d.dialog_id, d.title, d.body, d.confirm, d.cancel_label, d.action, true, d.reason_label, "", true) }}{% endif %}
-      {% endif %}
-    </li>
-    {% endfor %}
-  </ul>
-</li>
-{% endfor %}
+{% if let Some(href) = next_href %}<a class="btn" data-variant="secondary" href="{{ href }}">{{ next_label }}</a>{% endif %}

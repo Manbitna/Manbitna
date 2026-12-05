@@ -1,48 +1,61 @@
 {% extends "layouts/base.html" %}
-{# The entrance of the demo school (feature 010 T015; contracts/web-routes.md): the name and what this
-   is, the warning not to type real data (banner #33), the language switch and the personas as list
-   rows (#22). A persona is a button in a form, so the pick works without JavaScript; the notice is a
-   banner. Every string is a Fluent message (constitution I). #}
+{# The entrance of the demo school (feature 010 T015; contracts/web-routes.md), in Waha with Manbitna's
+   own palette (012 FR-012: ink main, sand accent): a full-width ink band with the sand lattice, the
+   Arabic lockup, the title and what this is; the warning not to type real data as a calm note (#33);
+   the language pills; the personas as a grid of cards, each a button in a form so the pick works
+   without JavaScript; and what to try with each role. Every string is a Fluent message (constitution I). #}
 {% import "components/feedback.html" as fb %}
-{% import "components/content.html" as content %}
+{% import "components/brand.html" as brand %}
 {% block content %}
-<div class="page page-reading auth stack demo-entrance" data-page="demo-entrance">
-  <div class="auth-mark"><span class="school-mark" aria-hidden="true"><svg class="icon icon-lg"><use href="#i-book-open"/></svg></span></div>
-  <h1 class="t-title">{{ title }}</h1>
-  <p class="t-body">{{ intro }}</p>
-  {% call fb::banner("warning", warning) %}{% endcall %}
-  {% if let Some(n) = notice %}{% call fb::banner(n.kind, n.text) %}{% endcall %}{% endif %}
-  {% if !continue_text.is_empty() %}{% call fb::banner("success", continue_text) %}{% endcall %}{% endif %}
-  <nav aria-label="{{ lang_label }}">
-    <ul class="demo-langs" data-testid="languages">
-      {% for l in langs %}<li><a class="demo-lang" href="{{ l.href }}" lang="{{ l.code }}" hreflang="{{ l.code }}"{% if l.current %} aria-current="true"{% endif %}>{{ l.label }}</a></li>{% endfor %}
+<div class="demo-entrance" data-page="demo-entrance">
+  <header class="demo-hero lattice">
+    <div class="demo-hero-inner">
+      {% call brand::mark("lockup_ar", 40, "منبتنا", "", "مَنبِتنا") %}{% endcall %}
+      <h1 class="t-display demo-hero-title">{{ title }}</h1>
+      <p class="demo-hero-intro">{{ intro }}</p>
+    </div>
+  </header>
+  <div class="demo-entrance-body stack">
+    {% call fb::banner("warning", warning) %}{% endcall %}
+    {% if let Some(n) = notice %}{% call fb::banner(n.kind, n.text) %}{% endcall %}{% endif %}
+    {% if !continue_text.is_empty() %}{% call fb::banner("success", continue_text) %}{% endcall %}{% endif %}
+    <nav aria-label="{{ lang_label }}">
+      <ul class="demo-langs" data-testid="languages">
+        {% for l in langs %}<li><a class="demo-lang" href="{{ l.href }}" lang="{{ l.code }}" hreflang="{{ l.code }}"{% if l.current %} aria-current="true"{% endif %}>{{ l.label }}</a></li>{% endfor %}
+      </ul>
+    </nav>
+    <h2 class="t-title demo-section-title">{{ pick }}</h2>
+    <ul class="demo-personas" data-testid="personas" aria-label="{{ roles_label }}">
+      {% for p in personas %}
+      <li class="demo-persona" data-pal="{{ p.palette }}">
+        <form class="demo-persona-form" method="post" action="/demo/enter">
+          <input type="hidden" name="persona" value="{{ p.key }}">
+          <input type="hidden" name="lang" value="{{ lang_code }}">
+          <button type="submit" class="demo-persona-main" data-testid="persona-{{ p.key }}">
+            <span class="demo-persona-avatar" aria-hidden="true">{% if let Some(c) = p.name.chars().next() %}{{ c }}{% endif %}</span>
+            <span class="demo-persona-text">
+              <span class="demo-persona-role">{{ p.label }}</span>
+              <span class="demo-persona-name">{{ p.name }}</span>
+              <span class="demo-persona-line">{{ p.line }}</span>
+            </span>
+            <svg class="icon icon-md demo-persona-go" aria-hidden="true" data-mirror="true"><use href="#i-chevron-right"/></svg>
+          </button>
+        </form>
+      </li>
+      {% endfor %}
     </ul>
-  </nav>
-  <h2 class="t-heading">{{ pick }}</h2>
-  <ul class="demo-personas rows" data-testid="personas" aria-label="{{ roles_label }}">
-    {% for p in personas %}
-    <li class="row" data-lead="true">
-      <form class="demo-persona-form" method="post" action="/demo/enter">
-        <input type="hidden" name="persona" value="{{ p.key }}">
-        <input type="hidden" name="lang" value="{{ lang_code }}">
-        <button type="submit" class="row-main demo-persona-main" data-testid="persona-{{ p.key }}">
-          {% call content::avatar(p.name, 40) %}{% endcall %}
-          <span class="row-text"><span class="row-primary">{{ p.label }}</span><span class="row-secondary">{{ p.name }} · {{ p.line }}</span></span>
-          <span class="row-trail"><svg class="icon icon-md" aria-hidden="true" data-mirror="true"><use href="#i-chevron-right"/></svg></span>
-        </button>
-      </form>
-    </li>
-    {% endfor %}
-  </ul>
-  <section class="stack" aria-labelledby="demo-try-h" data-testid="demo-try">
-    <h2 class="t-heading" id="demo-try-h">{{ try_title }}</h2>
-    <p class="t-small">{{ try_intro }}</p>
-    {% for p in personas %}
-    <details class="demo-try disclosure-card" data-testid="demo-try-{{ p.key }}">
-      <summary>{{ p.label }}</summary>
-      <div class="disclosure-body"><ul class="demo-try-list">{% for t in p.tries %}<li class="t-body">{{ t }}</li>{% endfor %}</ul></div>
-    </details>
-    {% endfor %}
-  </section>
+    <section class="stack" aria-labelledby="demo-try-h" data-testid="demo-try">
+      <h2 class="t-title demo-section-title" id="demo-try-h">{{ try_title }}</h2>
+      <p class="t-body demo-try-intro">{{ try_intro }}</p>
+      <div class="demo-tries">
+        {% for p in personas %}
+        <details class="demo-try disclosure-card" data-testid="demo-try-{{ p.key }}" data-pal="{{ p.palette }}">
+          <summary><span class="demo-persona-avatar demo-try-avatar" aria-hidden="true">{% if let Some(c) = p.name.chars().next() %}{{ c }}{% endif %}</span><span>{{ p.label }}</span></summary>
+          <div class="disclosure-body"><ul class="demo-try-list">{% for t in p.tries %}<li class="t-body">{{ t }}</li>{% endfor %}</ul></div>
+        </details>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
 </div>
 {% endblock %}

@@ -118,8 +118,8 @@ const R2: [(&str, &str, &str, &str, &str, f64, f64); 8] = [
 #[test]
 fn derivation_reproduces_the_r2_table() {
     for (id, main, second, mark, dark_main, white_on_dark, vs_page) in R2 {
-        assert_eq!(to_hex(second_ui_light(hex(second), hex(WHITE))), mark, "{id} mark shade");
-        assert_eq!(to_hex(main_dark(hex(main), hex(DARK_PAGE))), dark_main, "{id} dark main");
+        assert_eq!(to_hex(second_ui_light(hex(second), &[hex(WHITE)])), mark, "{id} mark shade");
+        assert_eq!(to_hex(main_dark(hex(main), &[hex(DARK_PAGE)])), dark_main, "{id} dark main");
         let w = contrast_hex(WHITE, dark_main).unwrap();
         let p = contrast_hex(dark_main, DARK_PAGE).unwrap();
         assert!((w - white_on_dark).abs() < 0.006, "{id}: white on dark main {w:.3}");
@@ -131,7 +131,7 @@ fn derivation_reproduces_the_r2_table() {
 
 #[test]
 fn sidr_dark_main_is_the_task_example() {
-    let d = to_hex(main_dark(hex("#1D5C4A"), hex(DARK_PAGE)));
+    let d = to_hex(main_dark(hex("#1D5C4A"), &[hex(DARK_PAGE)]));
     assert_eq!(d, "#2D6A57");
     assert!((contrast_hex(WHITE, &d).unwrap() - 6.34).abs() < 0.005);
     assert!((contrast_hex(&d, DARK_PAGE).unwrap() - 3.01).abs() < 0.005);
@@ -139,7 +139,7 @@ fn sidr_dark_main_is_the_task_example() {
 
 #[test]
 fn derived_values_tuple_and_dark_second_equals_light_second() {
-    let [su, dm, ds, dsu] = derived_values("#1D5C4A", "#C9A227", hex(WHITE), hex(DARK_PAGE)).unwrap();
+    let [su, dm, ds, dsu] = derived_values("#1D5C4A", "#C9A227", &[hex(WHITE)], &[hex(DARK_PAGE)]).unwrap();
     assert_eq!((su.as_str(), dm.as_str()), ("#B38E14", "#2D6A57"));
     assert_eq!(ds, "#C9A227");
     assert_eq!(dsu, ds);
@@ -148,9 +148,9 @@ fn derived_values_tuple_and_dark_second_equals_light_second() {
 #[test]
 fn derivation_is_a_no_op_for_colours_that_already_pass() {
     // Already dark enough against white (>= 3.05): unchanged.
-    assert_eq!(second_ui_light(hex("#1D5C4A"), hex(WHITE)), hex("#1D5C4A"));
+    assert_eq!(second_ui_light(hex("#1D5C4A"), &[hex(WHITE)]), hex("#1D5C4A"));
     // Already stands out from the dark page: unchanged.
-    assert_eq!(main_dark(hex("#6BA6D9"), hex(DARK_PAGE)), hex("#6BA6D9"));
+    assert_eq!(main_dark(hex("#6BA6D9"), &[hex(DARK_PAGE)]), hex("#6BA6D9"));
 }
 
 #[test]

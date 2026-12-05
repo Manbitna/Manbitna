@@ -42,7 +42,7 @@ test('V1: the entrance shows the warning, the language switch and seven roles, i
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('جرّب مدرسة منبتنا');
   await expect(page.locator('.banner[data-kind="warning"]')).toContainText('لا تُدخل بيانات شخصية حقيقية');
-  const personas = page.locator('[data-testid="personas"] .row');
+  const personas = page.locator('[data-testid="personas"] > li');
   await expect(personas).toHaveCount(7);
   await expect(personas.first()).toContainText('المديرة');
   // Each row says who the role is and what it sees: a fictional name and one line.
@@ -131,4 +131,40 @@ test('the sign-in page is closed and leads back to the entrance', async ({ page 
   await page.goto('/sign-in');
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByTestId('personas')).toBeVisible();
+});
+
+// 013 US6 (FR-037–FR-039, SC-008): under the demo strip the rail fits the viewport, its person card
+// stays visible at the foot, and when the window is too short only the navigation scrolls.
+test('the rail fits under the demo strip and keeps the person card pinned', async ({ browser, baseURL }, info) => {
+  test.skip(info.project.name !== 'demo', 'desktop rail only');
+  const { context, page } = await enter(browser, baseURL, { ...info.project.use, viewport: { width: 1440, height: 900 } }, 'director');
+  const box = (selector: string) => page.locator(selector).first().boundingBox();
+  const person = '.app-rail .rail-person';
+
+  const fits = await page.evaluate(() => {
+    const nav = document.querySelector('.app-rail > .side-nav')!;
+    return { rail: document.querySelector('.app-rail')!.getBoundingClientRect().bottom, nav: nav.scrollHeight - nav.clientHeight };
+  });
+  expect(fits.rail, 'the rail ends at the bottom of the viewport').toBeLessThanOrEqual(900);
+  expect(fits.nav, 'the director navigation fits at 900 px').toBe(0);
+  expect((await box(person))!.y + (await box(person))!.height).toBeLessThanOrEqual(900);
+
+  // Scrolling the page keeps the strip and the rail in place.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  expect((await box('[data-testid="demo-bar"]'))!.y).toBe(0);
+  expect((await box(person))!.y + (await box(person))!.height).toBeLessThanOrEqual(900);
+
+  // A short window: the navigation scrolls; the school, the search and the person do not move.
+  await page.setViewportSize({ width: 1440, height: 640 });
+  const before = await Promise.all(['.app-rail > .school-header', '.app-rail .rail-search', person].map(box));
+  expect(before[2]!.y + before[2]!.height, 'person card visible').toBeLessThanOrEqual(640);
+  const scrolled = await page.evaluate(() => {
+    const nav = document.querySelector('.app-rail > .side-nav')!;
+    nav.scrollTop = nav.scrollHeight;
+    return nav.scrollTop;
+  });
+  expect(scrolled, 'the navigation scrolls').toBeGreaterThan(0);
+  const after = await Promise.all(['.app-rail > .school-header', '.app-rail .rail-search', person].map(box));
+  expect(after.map((b) => b!.y)).toEqual(before.map((b) => b!.y));
+  await context.close();
 });

@@ -1,6 +1,7 @@
 package com.manbitna.api.students
 
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -17,6 +18,8 @@ class HttpStudentsApi(
     private val bearerTokenProvider: () -> String,
     private val connectTimeoutMs: Int = 10_000,
     private val readTimeoutMs: Int = 15_000,
+    private val language: () -> String? = { null },
+    private val unavailableTitle: () -> String = { "network_error" },
 ) : StudentsApi {
 
     private val root = baseUrl.trimEnd('/')
@@ -34,11 +37,17 @@ class HttpStudentsApi(
         body: JSONObject? = null,
         parse: (String) -> T,
     ): ApiResult<T> {
-        val conn = (URL("$root$path").openConnection() as HttpURLConnection).apply {
+        val conn = try {
+            URL("$root$path").openConnection() as HttpURLConnection
+        } catch (_: IOException) {
+            return ApiResult.Err(ApiProblem(title = unavailableTitle(), status = 0, code = "network_error"))
+        }
+        conn.apply {
             requestMethod = method
             connectTimeout = connectTimeoutMs
             readTimeout = readTimeoutMs
             setRequestProperty("Accept", "application/json, application/problem+json")
+            language()?.let { setRequestProperty("Accept-Language", it) }
             val token = bearerTokenProvider()
             if (token.isNotEmpty()) {
                 setRequestProperty("Authorization", "Bearer $token")
@@ -60,8 +69,10 @@ class HttpStudentsApi(
             } else {
                 ApiResult.Err(parseProblem(code, text))
             }
-        } catch (e: IOException) {
-            ApiResult.Err(ApiProblem(title = e.message ?: "network_error", status = 0, code = "network_error"))
+        } catch (_: IOException) {
+            ApiResult.Err(ApiProblem(title = unavailableTitle(), status = 0, code = "network_error"))
+        } catch (_: JSONException) {
+            ApiResult.Err(ApiProblem(title = unavailableTitle(), status = 0, code = "unrecognized_response"))
         } finally {
             conn.disconnect()
         }
@@ -472,7 +483,7 @@ class HttpStudentsApi(
         }
         ApiProblem(
             type = o.optString("type", "about:blank"),
-            title = o.optString("title", "HTTP $status"),
+            title = o.optString("title").ifBlank(unavailableTitle),
             status = o.optInt("status", status),
             code = o.optString("code", "http_$status"),
             errors = errors,
@@ -480,7 +491,7 @@ class HttpStudentsApi(
             matches = matches,
         )
     } catch (_: Exception) {
-        ApiProblem(title = text.ifBlank { "HTTP $status" }, status = status, code = "http_$status")
+        ApiProblem(title = unavailableTitle(), status = status, code = "http_$status")
     }
 
     private fun parseGuardianBrief(o: JSONObject): GuardianBrief = GuardianBrief(

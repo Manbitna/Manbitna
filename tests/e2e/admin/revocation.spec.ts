@@ -24,9 +24,9 @@ test('V10: the end-role dialog needs a reason, the role is refused on the next r
 
   await page.context().addCookies(director);
   await page.goto(peopleFor(person.name));
-  const row = personRow(page, person.name).locator('.person-membership', { hasText: 'المعلّم' });
+  const row = (await personRow(page, person.name)).locator('.person-membership', { hasText: 'المعلّم' });
   await row.getByRole('button', { name: 'إنهاء الدور' }).click();
-  const dialog = row.locator('dialog[id^="end-"]');
+  const dialog = page.locator('dialog[id^="end-"]:visible');
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText('سيفقد الشخص الوصول المرتبط بهذا الدور');
   // The reason is required: the confirm button waits for it (009 #35), whatever the browser does.
@@ -39,7 +39,7 @@ test('V10: the end-role dialog needs a reason, the role is refused on the next r
   await confirm.click();
   await expect(page.locator('.banner')).toContainText('انتهى الدور.');
   await page.goto(peopleFor(person.name)); // the redirect lands on the first page of the list
-  await expect(personRow(page, person.name).locator('.person-membership', { hasText: 'المعلّم' })).toContainText('منتهٍ');
+  await expect((await personRow(page, person.name)).locator('.person-membership', { hasText: 'المعلّم' })).toContainText('منتهٍ');
 
   // The next request of the teacher is refused with the Arabic page and nothing of the home...
   const refused = await person.page.goto('/s/sidr/teacher/');
@@ -65,9 +65,9 @@ test('V10: the end-role dialog needs a reason, the role is refused on the next r
 test('V11: the last manager cannot be removed, and the page explains why in Arabic', async ({ browser, baseURL, page }) => {
   await page.context().addCookies(await sessionCookies(browser, baseURL!, DIRECTOR));
   await page.goto(peopleFor('ليلى بن علي'));
-  const row = personRow(page, 'ليلى بن علي').locator('.person-membership', { hasText: 'مدير المدرسة' });
+  const row = (await personRow(page, 'ليلى بن علي')).locator('.person-membership', { hasText: 'مدير المدرسة' });
   await row.getByRole('button', { name: 'إنهاء الدور' }).click();
-  const dialog = row.locator('dialog[id^="end-"]');
+  const dialog = page.locator('dialog[id^="end-"]:visible');
   await dialog.locator('textarea[name="reason"]').fill('محاولة إنهاء دور المديرة');
   await dialog.locator('[data-confirm]').click();
   await expect(page.locator('.banner[data-kind="error"]')).toContainText(
@@ -87,9 +87,9 @@ test('ending all sessions of a person signs them out on the next request', async
 
   await page.context().addCookies(director);
   await page.goto(peopleFor(person.name));
-  const row = personRow(page, person.name).locator('.person-membership', { hasText: 'المعلّم' });
+  const row = (await personRow(page, person.name)).locator('.person-membership', { hasText: 'المعلّم' });
   await row.getByRole('button', { name: 'إنهاء جلسات الشخص' }).click();
-  const dialog = row.locator('dialog[id^="sessions-"]');
+  const dialog = page.locator('dialog[id^="sessions-"]:visible');
   await expect(dialog.locator('[data-confirm]')).toBeDisabled();
   await dialog.locator('textarea[name="reason"]').fill('فقدان الهاتف');
   await dialog.locator('[data-confirm]').click();

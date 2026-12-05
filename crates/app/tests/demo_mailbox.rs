@@ -330,7 +330,7 @@ async fn a_demo_build_wires_no_outbound_sender_that_is_not_the_demo_mailbox() {
     // feature's new port does not compile until it is listed, and then fails here until it is demo.
     let (mailer, invitations, inbox) = app::demo::mailer::outbound(Db::new(TestSource(site.db.clone())), clock);
     let demo = Services {
-        settings: ServiceSettings { app_origin: String::new(), otp_pepper: String::new() },
+        settings: ServiceSettings { app_origin: String::new().into(), otp_pepper: String::new() },
         mailer,
         inbox: Some(inbox),
         invitations,

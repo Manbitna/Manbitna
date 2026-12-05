@@ -73,7 +73,7 @@ async function smallTargets(page: Page): Promise<Offender[]> {
 
 for (const path of ALL_PAGES) {
   for (const c of combos) {
-    const name = `${path} ${c.typeface} ${c.theme} ${c.palette}`;
+    const name = `${path} ${c.style} ${c.theme} ${c.palette}`;
 
     test(`axe: ${name}`, async ({ page }) => {
       await open(page, path, c);
@@ -104,7 +104,7 @@ const OVERLAYS: { group: string; trigger: string }[] = [
 
 for (const { group, trigger } of OVERLAYS) {
   for (const c of combos) {
-    test(`opened overlays, axe and targets: ${group} ${c.typeface} ${c.theme} ${c.palette}`, async ({ page }) => {
+    test(`opened overlays, axe and targets: ${group} ${c.style} ${c.theme} ${c.palette}`, async ({ page }) => {
       await open(page, `/design/components/${group}`, c);
       const count = await page.locator(trigger).count();
       expect(count, `${group} has overlay triggers`).toBeGreaterThan(0);

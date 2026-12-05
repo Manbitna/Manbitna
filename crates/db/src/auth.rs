@@ -127,6 +127,8 @@ pub struct InvitationPreview {
     pub school_name_ar: String,
     pub school_name_latin: Option<String>,
     pub palette_id: String,
+    /// The retired 009 typeface choice: an opaque stored string, returned to installed apps and
+    /// otherwise ignored (012 research R13).
     pub typeface: String,
     pub default_language: String,
     pub digit_system: String,
@@ -138,15 +140,16 @@ pub struct InvitationPreview {
     pub logo_object_key: Option<String>,
 }
 
-/// `app.invitation_preview`: `None` when the link is unknown, used, expired or revoked.
+/// `None` when the link is unknown, used, expired, revoked or belongs to a different requested school.
 pub async fn invitation_preview(
     client: &impl GenericClient,
     invitation_token_hash: &[u8],
+    school: Option<&str>,
 ) -> Result<Option<InvitationPreview>> {
     let rows = client
         .query_typed(
-            "SELECT * FROM app.invitation_preview($1)",
-            &[(&invitation_token_hash, Type::BYTEA)],
+            "SELECT * FROM app.invitation_preview($1) WHERE $2::text IS NULL OR school_slug = $2",
+            &[(&invitation_token_hash, Type::BYTEA), (&school, Type::TEXT)],
         )
         .await?;
     rows.first()

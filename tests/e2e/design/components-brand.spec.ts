@@ -1,11 +1,12 @@
 // Visual and behaviour checks for #27 mark (009 T042, brand group).
 import { test, expect } from '@playwright/test';
 import { looks, open, shot, noHorizontalOverflow } from './matrix-forms';
+import { light, rgb } from './catalog';
 
 const PATH = '/design/components/brand';
 
 for (const look of looks) {
-  test(`brand page ${look.typeface} ${look.theme} ${look.palette}`, async ({ page }) => {
+  test(`brand page ${look.style} ${look.theme} ${look.palette}`, async ({ page }) => {
     await open(page, PATH, look);
     await noHorizontalOverflow(page);
     await expect(page).toHaveScreenshot(shot('brand', look), { fullPage: true, animations: 'disabled' });
@@ -21,14 +22,15 @@ const fills = (page: import('@playwright/test').Page, sel: string) =>
 test('inside a school the book is main and the page lines second; the Manbitna mark stays ink', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto(PATH + '?palette=sidr&theme=light');
-  expect(await fills(page, '[data-testid="mark-school"] svg')).toEqual({ book: 'rgb(29, 92, 74)', pages: 'rgb(201, 162, 39)' });
+  expect(await fills(page, '[data-testid="mark-school"] svg')).toEqual({ book: rgb(light('sidr').main), pages: rgb(light('sidr').second) });
   expect(await fills(page, '[data-testid="mark-manbitna"] svg')).toEqual({ book: 'rgb(18, 20, 23)', pages: 'rgb(18, 20, 23)' });
 });
 
-test('outside a school the icon is ink', async ({ page }) => {
+test('outside a school the book is ink and the page lines the style\'s sand', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto(PATH + '?theme=light');
-  expect(await fills(page, '[data-testid="mark-school"] svg')).toEqual({ book: 'rgb(18, 20, 23)', pages: 'rgb(18, 20, 23)' });
+  const root = (n: string) => page.evaluate((v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim(), n);
+  expect(await fills(page, '[data-testid="mark-school"] svg')).toEqual({ book: rgb(await root('--mb-ink')), pages: rgb(await root('--mb-second')) });
 });
 
 test('below 24 px the icon is drawn in one colour', async ({ page }) => {

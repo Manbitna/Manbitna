@@ -74,10 +74,7 @@ async fn site() -> Option<Site> {
     };
     let queue = MemoryTimetableQueue::default();
     let shared: TimetableQueue = Arc::new(queue.clone());
-    let app = router(Config::default())
-        .layer(axum::Extension(Db::new(TestSource(db.clone()))))
-        .layer(axum::Extension(services))
-        .layer(axum::Extension(shared));
+    let app = router(Config::default()).layer(axum::Extension(Db::new(TestSource(db.clone())))).layer(axum::Extension(services)).layer(axum::Extension(shared));
     Some(Site { app, db, queue })
 }
 
@@ -105,17 +102,7 @@ impl Site {
 
     async fn form(&self, uri: &str, cookie: &str, fields: &[(&str, &str)]) -> Reply {
         let body: String = fields.iter().map(|(k, v)| format!("{}={}", app::forms::url_encode(k), app::forms::url_encode(v))).collect::<Vec<_>>().join("&");
-        self.send(
-            Request::builder()
-                .method(Method::POST)
-                .uri(uri)
-                .header("content-type", "application/x-www-form-urlencoded")
-                .header("sec-fetch-site", "same-origin")
-                .header("cookie", cookie)
-                .body(Body::from(body))
-                .unwrap(),
-        )
-        .await
+        self.send(Request::builder().method(Method::POST).uri(uri).header("content-type", "application/x-www-form-urlencoded").header("sec-fetch-site", "same-origin").header("cookie", cookie).body(Body::from(body)).unwrap()).await
     }
 
     async fn api(&self, method: Method, uri: &str, token: &str, body: Option<Value>) -> Reply {
@@ -186,6 +173,76 @@ async fn draft_in_sidr(site: &Site) -> (Uuid, Uuid) {
 // Negative access (constitution III)
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn overview_separates_current_preparing_and_published_future_and_preserves_the_copy_choice() {
+    let Some(site) = site().await else { return };
+    let current = new_id();
+    let publication = new_id();
+    site.db
+        .owner
+        .execute(
+            "INSERT INTO timetables (id, school_id, kind, label, effective_from, created_by) \
+         VALUES ($1, $2, 'regular', 'الجدول الحالي 013', current_date - 30, $3)",
+            &[&current, &ids::SIDR, &ids::MEMBERSHIP_SIDR_DIRECTOR],
+        )
+        .await
+        .unwrap();
+    site.db
+        .owner
+        .execute(
+            "INSERT INTO timetable_publications (id, school_id, kind, timetable_id, published_by, affected_from, affected_to) \
+         VALUES ($1, $2, 'timetable', $3, $4, current_date - 30, current_date + 100)",
+            &[&publication, &ids::SIDR, &current, &ids::MEMBERSHIP_SIDR_DIRECTOR],
+        )
+        .await
+        .unwrap();
+    site.db.owner.execute("UPDATE timetables SET status = 'published', published_by = $2, published_at = now(), publication_id = $3 WHERE id = $1", &[&current, &ids::MEMBERSHIP_SIDR_DIRECTOR, &publication]).await.unwrap();
+    let cookie = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let root = "/s/sidr/director/office/timetables";
+    let page = site.get(root, &cookie).await;
+    assert_eq!(page.status, StatusCode::OK, "{}", page.body);
+    assert!(page.body.contains("الجدول الحالي 013"));
+    assert!(page.body.contains("نسخة من الجدول المعمول به"));
+    assert!(page.body.contains(&format!("value=\"{current}\" selected")));
+    let refused = site.form(root, &cookie, &[("create_kind", "special"), ("create_label", "اسم محفوظ"), ("create_clone_from_id", "")]).await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(refused.body.contains("id=\"prepare-sheet\" aria-labelledby=\"prepare-sheet-title\" open"));
+    assert!(refused.body.contains("اسم محفوظ"));
+    assert!(refused.body.contains("value=\"\" selected"));
+    let token = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let today: chrono::NaiveDate = site.db.owner.query_one("SELECT current_date", &[]).await.unwrap().get(0);
+    let from = today + chrono::Duration::days(14);
+    let to = from + chrono::Duration::days(14);
+    let made = site
+        .api(
+            Method::POST,
+            &api(ids::MEMBERSHIP_SIDR_DIRECTOR, "/timetables"),
+            &token,
+            Some(json!({ "kind": "special", "label": "فترة قادمة 013", "effective_from": from.to_string(), "effective_to": to.to_string(), "clone_from_id": current })),
+        )
+        .await;
+    assert_eq!(made.status, StatusCode::CREATED, "{}", made.body);
+    let id = made.json()["id"].as_str().unwrap().to_string();
+    let prepared = site.get(root, &cookie).await;
+    assert!(prepared.body.contains("نسخة من: الجدول الحالي 013"));
+    let published = site.api(Method::POST, &api(ids::MEMBERSHIP_SIDR_DIRECTOR, &format!("/timetables/{id}/publish")), &token, Some(json!({ "replaces_id": null }))).await;
+    assert_eq!(published.status, StatusCode::OK, "{}", published.body);
+    let page = site.get(root, &cookie).await;
+    let current_section = page.body.split("data-testid=\"tt-current\"").nth(1).unwrap().split("</section>").next().unwrap();
+    assert!(current_section.contains("الجدول الحالي 013") && !current_section.contains("فترة قادمة 013"));
+    let periods = page.body.split("data-testid=\"tt-specials\"").nth(1).unwrap().split("</section>").next().unwrap();
+    assert!(periods.contains("فترة قادمة 013") && periods.contains("مجدول"));
+    let regular = site.api(Method::POST, &api(ids::MEMBERSHIP_SIDR_DIRECTOR, "/timetables"), &token,
+        Some(json!({ "kind": "regular", "label": "مسودة عادية 013", "effective_from": (today + chrono::Duration::days(21)).to_string(), "clone_from_id": current }))).await;
+    assert_eq!(regular.status, StatusCode::CREATED, "{}", regular.body);
+    let regular_id = regular.json()["id"].as_str().unwrap().to_string();
+    let page = site.get(root, &cookie).await;
+    assert!(page.body.contains("توجد مسودة عادية"));
+    assert!(page.body.contains(&format!("href=\"{root}/{regular_id}\"")));
+    assert!(page.body.contains("متابعة المسودة"));
+    assert!(page.body.contains("value=\"special\" selected"), "a special period remains offered while the regular draft is open");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_teacher_a_student_and_a_guardian_get_403_on_every_draft_url_and_api_path_and_the_other_school_gets_nothing() {
     let Some(site) = site().await else { return };
     let (tt, slot) = draft_in_sidr(&site).await;
@@ -213,11 +270,7 @@ async fn a_teacher_a_student_and_a_guardian_get_403_on_every_draft_url_and_api_p
         ]
     };
     let before: i64 = site.db.owner.query_one("SELECT count(*) FROM timetables", &[]).await.unwrap().get(0);
-    for (who, membership, role) in [
-        ("teacher", ids::MEMBERSHIP_SIDR_AMINA_TEACHER, "teacher"),
-        ("guardian", ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN, "guardian"),
-        ("student", student, "student"),
-    ] {
+    for (who, membership, role) in [("teacher", ids::MEMBERSHIP_SIDR_AMINA_TEACHER, "teacher"), ("guardian", ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN, "guardian"), ("student", student, "student")] {
         let cookie = site.cookie_for(membership).await;
         for path in web_gets(role) {
             let r = site.get(&path, &cookie).await;
@@ -307,7 +360,8 @@ async fn the_office_drafts_checks_previews_and_publishes_over_the_json_api() {
     let next = site.api(Method::POST, &api(m, &format!("/timetables/{tt}/slots")), &token, Some(slot_body(gid::SIDR_THIRD_A, "09:00", "10:00"))).await;
     assert_eq!(next.status, StatusCode::CREATED);
     // A teacher with no assignment, a Friday, a time off the 5-minute step.
-    let hind = site.api(Method::POST, &api(m, &format!("/timetables/{tt}/slots")), &token, Some(json!({ "group_id": gid::SIDR_FIRST_A, "weekday": 1, "start_time": "08:00", "end_time": "09:00", "teacher_id": staff::STAFF_SIDR_HIND }))).await;
+    let hind =
+        site.api(Method::POST, &api(m, &format!("/timetables/{tt}/slots")), &token, Some(json!({ "group_id": gid::SIDR_FIRST_A, "weekday": 1, "start_time": "08:00", "end_time": "09:00", "teacher_id": staff::STAFF_SIDR_HIND }))).await;
     assert_eq!(hind.json()["code"], "teacher_not_assigned");
     let friday = site.api(Method::POST, &api(m, &format!("/timetables/{tt}/slots")), &token, Some(json!({ "group_id": gid::SIDR_FIRST_A, "weekday": 5, "start_time": "08:00", "end_time": "09:00" }))).await;
     assert_eq!(friday.json()["code"], "outside_teaching_days");

@@ -2,17 +2,16 @@
 //!
 //! [`apply`] takes the school's current settings and an update (only the fields sent) and returns
 //! the new settings, or the refused fields with the Fluent message that explains each. The palette
-//! and the typeface are checked against the curated catalog of feature 009 (`crates/design`): free
-//! colours and fonts are impossible. The same function serves the web form and the JSON API, so
-//! both refuse the same things.
+//! is checked against the curated catalog of feature 009 (`crates/design`): free colours are
+//! impossible. The same function serves the web form and the JSON API, so both refuse the same
+//! things. The stored typeface is no longer a choice (012 research R13): it is kept as read and
+//! never changed here.
 //!
 //! Where a stored value is no longer offered (a retired palette, a time zone that is not on the
 //! supported list but was set before), the school keeps it as long as it does not change it:
 //! [`apply`] only refuses a value that differs from the current one.
 
 use std::collections::BTreeMap;
-
-use design::Typeface;
 
 /// The time zones a school can choose, as IANA names. The Worker compiles only these into
 /// `chrono-tz` (`CHRONO_TZ_TIMEZONE_FILTER` in `.cargo/config.toml`, research R10); a test in
@@ -82,6 +81,7 @@ pub struct Settings {
     pub attendance_mode: String,
     pub phone_region: String,
     pub palette_id: String,
+    /// The retired 009 typeface choice, read as stored and ignored (012 research R13).
     pub typeface: String,
     pub contact_phone: Option<String>,
     pub contact_email: Option<String>,
@@ -105,7 +105,6 @@ pub struct SettingsUpdate {
     pub attendance_mode: Option<String>,
     pub phone_region: Option<String>,
     pub palette_id: Option<String>,
-    pub typeface: Option<String>,
     pub contact_phone: Option<Option<String>>,
     pub contact_email: Option<Option<String>>,
     pub contact_address: Option<Option<String>>,
@@ -153,7 +152,7 @@ pub fn minor_units(currency: &str) -> i16 {
 /// Refuses, field by field:
 /// - `name_ar` blank or longer than [`NAME_MAX`]; `name_latin` and the contacts too long;
 /// - a `palette_id` that is not in the catalog, or is retired and is not the current one
-///   (`validation-palette-not-offered`); a `typeface` outside the catalog;
+///   (`validation-palette-not-offered`);
 /// - a `timezone` outside [`SUPPORTED_TIMEZONES`] (unless it is the current one);
 /// - a `currency` that is not three capital letters; a `phone_region` that is not two;
 /// - `weekend_days` with more than three days, a repeat or a day outside 1 to 7;
@@ -246,14 +245,6 @@ pub fn apply(current: &Settings, update: &SettingsUpdate) -> Result<Settings, Re
             out.palette_id = id.to_string();
         } else {
             refused.insert("palette_id", "validation-palette-not-offered");
-        }
-    }
-    if let Some(id) = &update.typeface {
-        match Typeface::from_id(id.trim()) {
-            Some(t) => out.typeface = t.id().to_string(),
-            None => {
-                refused.insert("typeface", "validation-typeface-not-offered");
-            }
         }
     }
 
@@ -361,20 +352,13 @@ mod tests {
     }
 
     #[test]
-    fn only_catalog_palettes_and_typefaces_are_accepted() {
-        let ok = apply(
-            &sidr(),
-            &SettingsUpdate { palette_id: Some("nour".into()), typeface: Some("rubik".into()), ..Default::default() },
-        )
-        .unwrap();
-        assert_eq!((ok.palette_id.as_str(), ok.typeface.as_str()), ("nour", "rubik"));
+    fn only_catalog_palettes_are_accepted_and_the_typeface_is_kept() {
+        let ok = apply(&sidr(), &SettingsUpdate { palette_id: Some("nour".into()), ..Default::default() }).unwrap();
+        // The stored typeface is carried through untouched (012 research R13).
+        assert_eq!((ok.palette_id.as_str(), ok.typeface.as_str()), ("nour", "readex_pro"));
         for bad in ["#1D5C4A", "SIDR", "nope", "", "ink"] {
             let r = refuse(SettingsUpdate { palette_id: Some(bad.into()), ..Default::default() });
             assert_eq!(r.get("palette_id"), Some(&"validation-palette-not-offered"), "{bad}");
-        }
-        for bad in ["comic", "Rubik", "", "Arial"] {
-            let r = refuse(SettingsUpdate { typeface: Some(bad.into()), ..Default::default() });
-            assert_eq!(r.get("typeface"), Some(&"validation-typeface-not-offered"), "{bad}");
         }
     }
 

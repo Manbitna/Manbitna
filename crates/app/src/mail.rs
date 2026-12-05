@@ -686,7 +686,7 @@ mod tests {
         assert!(email.html.contains(r#"<html lang="ar" dir="rtl">"#));
         assert!(email.html.contains("مدرسة السدر"));
         assert!(email.html.contains("Sidr School"));
-        assert!(email.html.contains("#1D5C4A"), "the school's main colour");
+        assert!(email.html.contains(design::palette("sidr").unwrap().light.main), "the school's main colour");
         assert!(email.html.contains(">م</div>"), "coloured initial when there is no logo");
         assert!(email.html.contains("المعلّم"), "role from Fluent");
         assert!(email.html.contains("قبول الدعوة"));

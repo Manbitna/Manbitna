@@ -9,12 +9,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.manbitna.api.students.GuardianDetail
 import com.manbitna.api.students.VerificationDocument
 import com.manbitna.app.R
+import com.manbitna.app.home.studentRequest
 import com.manbitna.app.students.StudentLabels
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
@@ -27,6 +29,7 @@ import com.manbitna.app.ui.components.MbRadioGroup
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
+import kotlinx.coroutines.launch
 
 /**
  * Desk verification sheet (002 T103; FR-008): records who, when and which document KIND was seen
@@ -46,6 +49,7 @@ fun VerifySheet(
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
     val state = viewModel.uiState
+    val scope = rememberCoroutineScope()
     var document by remember { mutableStateOf(VerificationDocument.IdCard) }
     var verifyNumber by remember(canVerifyNumber) { mutableStateOf(canVerifyNumber) }
 
@@ -81,12 +85,16 @@ fun VerifySheet(
                 size = MbButtonSize.Wide,
                 loading = state.busy,
                 onClick = {
-                    viewModel.submitDeskVerification(
-                        guardianId = guardian.guardianId,
-                        document = document,
-                        verifyNumber = verifyNumber && canVerifyNumber,
-                    )
-                    viewModel.uiState.updatedGuardian?.let(onUpdated)
+                    scope.launch {
+                        studentRequest {
+                            viewModel.submitDeskVerification(
+                                guardianId = guardian.guardianId,
+                                document = document,
+                                verifyNumber = verifyNumber && canVerifyNumber,
+                            )
+                        }
+                        viewModel.uiState.updatedGuardian?.let(onUpdated)
+                    }
                 },
             )
         }

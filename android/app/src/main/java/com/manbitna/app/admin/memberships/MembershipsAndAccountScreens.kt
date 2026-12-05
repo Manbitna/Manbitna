@@ -8,7 +8,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -25,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -34,12 +38,15 @@ import com.manbitna.api.ManbitnaApi
 import com.manbitna.api.Me
 import com.manbitna.api.Person
 import com.manbitna.api.PersonMembership
-import com.manbitna.api.ProblemException
 import com.manbitna.app.R
 import com.manbitna.app.admin.people.ReasonDialog
 import com.manbitna.app.context.roleLabel
+import com.manbitna.app.ui.components.MbDatePicker
+import com.manbitna.app.ui.components.monthStyleOf
+import com.manbitna.app.ui.failureText
 import com.manbitna.app.ui.theme.MbTokens
 import kotlinx.coroutines.launch
+import java.time.DayOfWeek
 import java.time.LocalDate
 
 /**
@@ -54,18 +61,30 @@ fun ManageMembershipScreen(
     target: PersonMembership,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
+    monthNames: String? = null,
+    weekendDays: List<Int> = emptyList(),
 ) {
     val scope = rememberCoroutineScope()
-    var endsOn by remember { mutableStateOf(LocalDate.now().toString()) }
-    var reason by remember { mutableStateOf("") }
+    // The end date is chosen on a calendar in the school's language and digits, not typed as `2026-12-04`.
+    var endsOn by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
+    var reason by rememberSaveable { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<Int?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var showEndSessions by remember { mutableStateOf(false) }
+    // What went wrong with the end-role request, and with the end-sessions request, each beside its own button.
+    var endFailure by remember { mutableStateOf<Throwable?>(null) }
+    var sessionsFailure by remember { mutableStateOf<Throwable?>(null) }
+    var showEndSessions by rememberSaveable { mutableStateOf(false) }
+    val endDate = runCatching { LocalDate.parse(endsOn) }.getOrNull()
+    val pickerWeekend = remember(weekendDays) {
+        weekendDays.mapNotNull { runCatching { DayOfWeek.of(it) }.getOrNull() }.toSet()
+            .ifEmpty { setOf(DayOfWeek.FRIDAY, DayOfWeek.SATURDAY) }
+    }
 
     Column(
         modifier = modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .imePadding()
             .padding(MbTokens.Space.s4),
         verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s3),
     ) {
@@ -79,45 +98,42 @@ fun ManageMembershipScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        notice?.let { res -> Text(stringResource(res), color = MaterialTheme.colorScheme.primary) }
-        error?.let { msg -> Text(msg, color = MaterialTheme.colorScheme.error) }
-
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(MbTokens.Space.s4), verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s2)) {
                 Text(stringResource(R.string.membership_end_title), style = MaterialTheme.typography.titleMedium)
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    OutlinedTextField(
-                        value = endsOn,
-                        onValueChange = { endsOn = it },
-                        label = { Text(stringResource(R.string.membership_end_date_label)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+                MbDatePicker(
+                    label = stringResource(R.string.membership_end_date_label),
+                    value = endDate,
+                    onChange = { endsOn = it.toString() },
+                    weekendDays = pickerWeekend,
+                    monthStyle = monthStyleOf(monthNames),
+                )
                 OutlinedTextField(
                     value = reason,
                     onValueChange = { reason = it },
                     label = { Text(stringResource(R.string.membership_end_reason_label)) },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                // The outcome sits right above the button that caused it. The school's refusal (for
+                // example the last manager) is its own localized sentence; anything else is translated here.
+                endFailure?.let { Text(failureText(it), color = MaterialTheme.colorScheme.error) }
                 Button(
                     onClick = {
                         scope.launch {
                             loading = true
-                            error = null
+                            endFailure = null
+                            sessionsFailure = null
                             notice = null
                             runCatching { api.endMembership(actorMembershipId, target.membershipId, endsOn.trim(), reason.trim()) }
                                 .onSuccess {
                                     notice = R.string.membership_ended
                                     onDone()
                                 }
-                                .onFailure { err ->
-                                    error = (err as? ProblemException)?.problem?.title ?: err.message
-                                }
+                                .onFailure { err -> endFailure = err }
                             loading = false
                         }
                     },
-                    enabled = !loading && reason.trim().length >= 3,
+                    enabled = !loading && endDate != null && reason.trim().length >= 3,
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -126,6 +142,8 @@ fun ManageMembershipScreen(
             }
         }
 
+        notice?.let { res -> Text(stringResource(res), color = MaterialTheme.colorScheme.primary) }
+        sessionsFailure?.let { Text(failureText(it), color = MaterialTheme.colorScheme.error) }
         OutlinedButton(
             onClick = { showEndSessions = true },
             enabled = !loading,
@@ -143,11 +161,12 @@ fun ManageMembershipScreen(
                 showEndSessions = false
                 scope.launch {
                     loading = true
-                    error = null
+                    endFailure = null
+                    sessionsFailure = null
                     notice = null
                     runCatching { api.endMemberSessions(actorMembershipId, target.membershipId, sessionReason.trim()) }
                         .onSuccess { notice = R.string.end_sessions_done }
-                        .onFailure { err -> error = (err as? ProblemException)?.problem?.title ?: err.message }
+                        .onFailure { err -> sessionsFailure = err }
                     loading = false
                 }
             },
@@ -167,14 +186,20 @@ fun AccountScreen(
     onSavePreferences: (language: String?, appearance: String?) -> Unit,
     onSignOut: (allDevices: Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    signOutAllUnconfirmed: Boolean = false,
 ) {
-    var language by remember(me) { mutableStateOf(me.preferredLanguage) }
-    var appearance by remember(me) { mutableStateOf(me.appearance) }
-    var confirmSignOutAll by remember { mutableStateOf(false) }
+    var language by rememberSaveable(me) { mutableStateOf(me.preferredLanguage) }
+    var appearance by rememberSaveable(me) { mutableStateOf(me.appearance) }
+    var saveRequested by rememberSaveable { mutableStateOf(false) }
+    var confirmSignOutAll by rememberSaveable { mutableStateOf(false) }
+    // Saved is what the account now holds: the choices on screen are the ones the school returned.
+    val saved = saveRequested && errorTitle == null && language == me.preferredLanguage && appearance == me.appearance
 
+    // The account scrolls, so at 200% text the save and sign-out actions stay reachable (015 FR-034).
     Column(
         modifier = modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(MbTokens.Space.s4),
         verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s3),
     ) {
@@ -182,7 +207,7 @@ fun AccountScreen(
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Text(me.email, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        errorTitle?.let { msg -> Text(msg, color = MaterialTheme.colorScheme.error) }
+        if (!saveRequested) errorTitle?.let { msg -> Text(msg, color = MaterialTheme.colorScheme.error) }
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(MbTokens.Space.s4), verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s2)) {
@@ -217,8 +242,18 @@ fun AccountScreen(
                     }
                 }
                 Spacer(Modifier.height(MbTokens.Space.s1))
+                // The outcome of the save sits right above the button that caused it (015 FR-041).
+                if (saveRequested) {
+                    when {
+                        errorTitle != null -> Text(errorTitle, color = MaterialTheme.colorScheme.error)
+                        saved -> Text(stringResource(R.string.account_preferences_saved), color = MaterialTheme.colorScheme.primary)
+                    }
+                }
                 Button(
-                    onClick = { onSavePreferences(language, appearance) },
+                    onClick = {
+                        saveRequested = true
+                        onSavePreferences(language, appearance)
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(stringResource(R.string.action_save))
@@ -228,6 +263,9 @@ fun AccountScreen(
 
         OutlinedButton(onClick = { onSignOut(false) }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.action_sign_out))
+        }
+        if (signOutAllUnconfirmed) {
+            Text(stringResource(R.string.offline_signout_all_unconfirmed), color = MaterialTheme.colorScheme.error)
         }
         Button(
             onClick = { confirmSignOutAll = true },

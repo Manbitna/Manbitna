@@ -113,6 +113,7 @@ async fn list(
             claim: uuid_v7((cfg.now_ms)()),
         })
         .collect();
+    let selected_child = optional_id(q.get("child").map(String::as_str), &auth)?;
     let children = if view != ThreadView::Mine {
         vec![]
     } else {
@@ -123,10 +124,13 @@ async fn list(
             .map(|child| Choice {
                 value: child.id.to_string(),
                 label: child.label,
-                checked: false,
+                checked: Some(child.id) == selected_child,
             })
             .collect()
     };
+    if selected_child.is_some() && !children.iter().any(|c| c.checked) {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
     let next = (all.len() > PAGE_SIZE as usize).then(|| {
         format!(
             "{action}?view={view_name}&cursor={}",

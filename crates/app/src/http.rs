@@ -309,6 +309,31 @@ impl Surface {
             Surface::Web
         }
     }
+
+    /// The register island still uses cookie authentication and web CSRF checks. Only the
+    /// representation of its errors differs from the HTML form routes.
+    pub(crate) fn for_problem(path: &str, headers: &axum::http::HeaderMap) -> Surface {
+        if let Some(path) = path.strip_prefix("/s/") {
+            let mut segments = path.split('/');
+            if segments.nth(2) == Some("sessions") && segments.nth(1) == Some("register") {
+                let action = segments.next();
+                if segments.next().is_none()
+                    && (action == Some("sync") || (action == Some("corrections") && is_json_request(headers)))
+                {
+                    return Surface::Api;
+                }
+            }
+        }
+        Self::of_path(path)
+    }
+}
+
+pub(crate) fn is_json_request(headers: &axum::http::HeaderMap) -> bool {
+    headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.split(';').next())
+        .is_some_and(|media_type| media_type.trim().eq_ignore_ascii_case("application/json"))
 }
 
 /// The stable machine codes (`contracts/openapi.yaml`, schema `Problem`, plus the generic ones).
@@ -651,6 +676,7 @@ pub struct Problem {
     /// `roster_incomplete` (openapi `Problem`). Never overrides a standard property.
     pub details: serde_json::Map<String, serde_json::Value>,
     internal_cause: Option<String>,
+    page_body_key: Option<&'static str>,
 }
 
 impl Problem {
@@ -667,6 +693,7 @@ impl Problem {
             can_override: false,
             details: serde_json::Map::new(),
             internal_cause: None,
+            page_body_key: None,
         }
     }
 
@@ -676,9 +703,14 @@ impl Problem {
         self
     }
 
+    pub(crate) fn with_page_body(mut self, key: &'static str) -> Problem {
+        self.page_body_key = Some(key);
+        self
+    }
+
     /// For the answers built from request headers alone.
     pub fn for_request(code: ProblemCode, path: &str, headers: &axum::http::HeaderMap) -> Problem {
-        Problem::new(code, Surface::of_path(path), translator_for(headers))
+        Problem::new(code, Surface::for_problem(path, headers), translator_for(headers))
     }
 
     /// The localised title.
@@ -783,6 +815,7 @@ fn status_is_forbidden(code: ProblemCode) -> bool {
 impl Problem {
     fn page(&self) -> askama::Result<Response> {
         let (title_key, body_key) = self.code.page_keys();
+        let body_key = self.page_body_key.unwrap_or(body_key);
         let tr = self.translator;
         let mut layout = Layout::arabic(tr.t(title_key), request_nonce(), tr.t("skip-to-content"));
         layout.lang = tr.lang.code();

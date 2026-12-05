@@ -1,13 +1,19 @@
 package com.manbitna.app.auth
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -24,9 +30,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.LayoutDirection
 import com.manbitna.app.R
+import com.manbitna.app.ui.failureRes
 import com.manbitna.app.ui.theme.MbTokens
 
 /**
@@ -37,28 +45,34 @@ import com.manbitna.app.ui.theme.MbTokens
 fun SignInFlow(viewModel: SignInViewModel) {
     val state by viewModel.state.collectAsState()
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(MbTokens.Space.s6),
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Spacer(Modifier.height(MbTokens.Space.s4))
-
-            when (state.step) {
-                SignInStep.Email -> EmailStep(state, viewModel)
-                SignInStep.Code -> CodeStep(state, viewModel)
-                SignInStep.Invitation -> InvitationStep(state, viewModel)
-            }
-
-            if (state.loading) {
+        // The form scrolls and keeps clear of the system bars and the keyboard, so at 200% text the
+        // field, the button and the hint stay reachable (015 FR-034). Short content stays centred.
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = maxHeight)
+                    .verticalScroll(rememberScrollState())
+                    .padding(MbTokens.Space.s6),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
                 Spacer(Modifier.height(MbTokens.Space.s4))
-                CircularProgressIndicator()
+
+                when (state.step) {
+                    SignInStep.Email -> EmailStep(state, viewModel)
+                    SignInStep.Code -> CodeStep(state, viewModel)
+                    SignInStep.Invitation -> InvitationStep(state, viewModel)
+                }
+
+                if (state.loading) {
+                    Spacer(Modifier.height(MbTokens.Space.s4))
+                    CircularProgressIndicator()
+                }
             }
         }
     }
@@ -85,7 +99,9 @@ private fun EmailStep(state: SignInUiState, viewModel: SignInViewModel) {
             singleLine = true,
             isError = state.fieldErrors.containsKey("email"),
             supportingText = state.fieldErrors["email"]?.let { err -> { Text(err) } },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Go),
+            // Go on the keyboard sends the code, so the action is reachable without leaving the keyboard (FR-034).
+            keyboardActions = KeyboardActions(onGo = { if (!state.loading && state.email.isNotBlank()) viewModel.requestCode() }),
             modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -130,7 +146,8 @@ private fun CodeStep(state: SignInUiState, viewModel: SignInViewModel) {
                 ?: state.attemptsLeft?.let { left ->
                     { Text(pluralStringResource(R.plurals.problem_code_attempts_left, left, left)) }
                 },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { if (!state.loading && state.code.isNotBlank()) viewModel.verifyCode() }),
             modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -202,7 +219,8 @@ private fun InvitationStep(state: SignInUiState, viewModel: SignInViewModel) {
 
 @Composable
 private fun ErrorBanner(state: SignInUiState) {
-    val msg = state.errorTitle ?: return
+    // The school's own sentence, or a translated one when it sent none; never exception text (015 FR-039).
+    val msg = state.errorTitle ?: state.failure?.let { stringResource(failureRes(it)) } ?: return
     Text(
         text = msg,
         color = MaterialTheme.colorScheme.error,

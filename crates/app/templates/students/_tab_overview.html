@@ -2,8 +2,7 @@
    `tr`, `overview` (OverviewView). Date of birth and sex are in the list only when the access
    policy allows them for the caller. The edit action is for director and administrator. #}
 {% import "components/content.html" as content %}
-{% import "components/actions.html" as actions %}
-{{ content::details(overview.details) }}
 {% if !overview.edit_href.is_empty() %}
 <p><a class="btn" data-variant="secondary" href="{{ overview.edit_href }}">{{ tr.t("students-edit-action") }}</a></p>
 {% endif %}
+{{ content::details(overview.details) }}

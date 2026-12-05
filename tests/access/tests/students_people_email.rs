@@ -17,7 +17,7 @@ use uuid::Uuid;
 async fn find(db: &TestDb, membership: Uuid, q: &str) -> Vec<db::persons::PersonEntry> {
     let mut conn = db.app().await;
     let req = db.act_as(&mut conn, membership).await;
-    list_people(&req.tx, &PeopleQuery { q: Some(q.to_string()), role: None, status: None, audience: Audience::Guardians, limit: 50, offset: 0 }).await.unwrap()
+    list_people(&req.tx, &PeopleQuery { q: Some(q.to_string()), role: None, status: None, audience: Audience::Guardians, limit: 50, offset: 0, filter: None }).await.unwrap()
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -55,19 +55,47 @@ async fn the_search_does_not_match_a_guardians_email_without_contact_visibility(
             let all = {
                 let mut conn = db.app().await;
                 let req = db.act_as(&mut conn, membership).await;
-                list_people(&req.tx, &PeopleQuery { q: Some(q.to_string()), role: None, status: None, audience: Audience::All, limit: 50, offset: 0 }).await.unwrap()
+                list_people(&req.tx, &PeopleQuery { q: Some(q.to_string()), role: None, status: None, audience: Audience::All, limit: 50, offset: 0, filter: None }).await.unwrap()
             };
             assert_eq!(!all.is_empty(), finds, "{who} searching `{q}`");
         }
+
     }
     // A staff member's email is not contact data: everyone who may open the list can search it. (Amina is
     // also a guardian, so hers is hidden from Yusuf: the rule is about the person, not the context.)
     let by_staff_email = {
         let mut conn = db.app().await;
         let req = db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_YUSUF).await;
-        list_people(&req.tx, &PeopleQuery { q: Some("director@sidr".into()), role: None, status: None, audience: Audience::All, limit: 50, offset: 0 }).await.unwrap()
+        list_people(&req.tx, &PeopleQuery { q: Some("director@sidr".into()), role: None, status: None, audience: Audience::All, limit: 50, offset: 0, filter: None }).await.unwrap()
     };
     assert_eq!(by_staff_email.len(), 1, "the director's email (not a guardian's) still matches");
     // Names always match, with or without the grant.
     assert_eq!(find(&db, ids::MEMBERSHIP_SIDR_YUSUF, "حكيم").await.len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn people_013_facets_are_unpaged_distinct_and_do_not_infer_hidden_email() {
+    use db::persons::{PeopleFilter, list_people_with_facets};
+    let Some(db) = TestDb::start().await else { return };
+    db.owner.execute("UPDATE persons SET email=NULL WHERE name_ar='حكيم بلعيد'", &[]).await.unwrap();
+    let mut conn = db.app().await;
+    for (membership, visible) in [(ids::MEMBERSHIP_SIDR_DIRECTOR, true), (ids::MEMBERSHIP_SIDR_YUSUF, false)] {
+        let req = db.act_as(&mut conn, membership).await;
+        let query = PeopleQuery { q: Some("حكيم".into()), audience: Audience::Guardians, limit: 1, ..PeopleQuery::default() };
+        let (rows, facets) = list_people_with_facets(&req.tx, &query).await.unwrap();
+        assert_eq!(facets.all, 1);
+        assert_eq!(facets.without_email, i64::from(visible));
+        assert_eq!(rows.len(), 1);
+        assert!(!rows[0].memberships.iter().any(|m| m.has_account));
+        let (missing, same) = list_people_with_facets(&req.tx, &PeopleQuery { filter: Some(PeopleFilter::WithoutEmail), ..query.clone() }).await.unwrap();
+        assert_eq!(missing.len(), usize::from(visible));
+        assert_eq!(same.all, facets.all, "filter does not change the facet population");
+        let (empty_page, same) = list_people_with_facets(&req.tx, &PeopleQuery { offset: 1000, ..query }).await.unwrap();
+        assert!(empty_page.is_empty());
+        assert_eq!(same.all, facets.all, "empty sentinel retains counts");
+    }
+    let req = db.act_as(&mut conn, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let (rows, facets) = list_people_with_facets(&req.tx, &PeopleQuery { q: Some("Amina".into()), limit: 30, ..PeopleQuery::default() }).await.unwrap();
+    assert_eq!((rows.len(), facets.all, facets.linked), (1, 1, 1));
+    assert!(rows[0].memberships.len() >= 2, "teacher and guardian listed once");
 }

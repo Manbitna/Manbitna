@@ -13,6 +13,7 @@ import com.manbitna.app.api.OutstandingItemDto
 import com.manbitna.app.api.OutstandingTotalsDto
 import com.manbitna.app.api.ProblemException
 import com.manbitna.app.api.StudentAttendanceDto
+import com.manbitna.app.api.isRetryable
 import java.util.UUID
 
 /** US4 T121: office outstanding registers and hourly reminder. */
@@ -41,7 +42,7 @@ class OutstandingRegistersViewModel(private val api: AttendanceApi) {
 }
 
 /** US4 T121 + US6 T143: pupil attendance history + separate contact attempts. */
-class PupilAttendanceViewModel(private val api: AttendanceApi) {
+class PupilAttendanceViewModel(private val api: AttendanceApi, private val loadContactAttempts: Boolean = true) {
     var attendance by mutableStateOf<StudentAttendanceDto?>(null)
         private set
     var contactAttempts by mutableStateOf<List<ContactAttemptDto>>(emptyList())
@@ -53,7 +54,13 @@ class PupilAttendanceViewModel(private val api: AttendanceApi) {
         problem = null
         return try {
             attendance = api.getStudentAttendance(studentId, from, to)
-            contactAttempts = runCatching { api.listContactAttempts(studentId).attempts }.getOrDefault(emptyList())
+            if (loadContactAttempts) {
+                contactAttempts = try {
+                    api.listContactAttempts(studentId).attempts
+                } catch (_: ProblemException) {
+                    emptyList()
+                }
+            }
             true
         } catch (e: ProblemException) {
             problem = e.problem
@@ -108,6 +115,8 @@ class CallSheetViewModel(
     private val api: AttendanceApi,
     private val uuidGen: () -> String = { UUID.randomUUID().toString() },
 ) {
+    private val pendingClientIds = mutableMapOf<Triple<String, String, String?>, String>()
+
     var options by mutableStateOf<ContactOptionsDto?>(null)
         private set
     var lastDialUri by mutableStateOf<String?>(null)
@@ -127,11 +136,17 @@ class CallSheetViewModel(
         guardianId: String,
         attendanceMarkId: String? = null,
         onOpenDialer: (String) -> Unit = {},
-    ): Boolean = runCatchingProblem {
-        val started = api.startContactAttempt(studentId, uuidGen(), guardianId, "absence_follow_up", attendanceMarkId)
-        lastAttempt = started.attempt
-        lastDialUri = started.tel
-        started.tel?.let(onOpenDialer)
+    ): Boolean {
+        val target = Triple(studentId, guardianId, attendanceMarkId)
+        val clientId = pendingClientIds.getOrPut(target, uuidGen)
+        val accepted = runCatchingProblem {
+            val started = api.startContactAttempt(studentId, clientId, guardianId, "absence_follow_up", attendanceMarkId)
+            lastAttempt = started.attempt
+            lastDialUri = started.tel
+            started.tel?.let(onOpenDialer)
+        }
+        if (accepted || problem?.isRetryable != true) pendingClientIds.remove(target)
+        return accepted
     }
 
     suspend fun recordOutcome(attemptId: String, outcome: String, note: String? = null): Boolean = runCatchingProblem {

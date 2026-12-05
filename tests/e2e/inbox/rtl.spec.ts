@@ -32,7 +32,8 @@ test('the inbox push script loads under the root service worker scope', async ({
     const registration = await navigator.serviceWorker.register('/sw.js');
     await navigator.serviceWorker.ready;
     const module = await fetch('/sw/push.js');
-    return [new URL(registration.scope).pathname, module.status, registration.active?.state];
+    return [new URL(registration.scope).pathname, module.status];
   });
-  expect(result).toEqual(['/', 200, 'activated']);
+  expect(result).toEqual(['/', 200]);
+  await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.ready).active?.state)).toBe('activated');
 });

@@ -27,24 +27,33 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.annotation.StringRes
 import com.manbitna.api.MembershipContext
 import com.manbitna.api.MembershipSummary
 import com.manbitna.app.R
 import com.manbitna.app.ui.theme.MbTokens
 
-/** Localised Arabic/French/English label for a role slug. */
+/**
+ * Localised role title that agrees with the person (012 FR-019): feminine when their form of
+ * address is `f`, the masculine form otherwise, including when it has not been set.
+ */
 @Composable
-fun roleLabel(role: String): String = stringResource(
-    when (role) {
-        "director" -> R.string.role_director
-        "administrator" -> R.string.role_administrator
-        "teacher" -> R.string.role_teacher
-        "student" -> R.string.role_student
-        "guardian" -> R.string.role_guardian
-        "finance_officer" -> R.string.role_finance_officer
+fun roleLabel(role: String, formOfAddress: String? = null): String = stringResource(roleTitleRes(role, formOfAddress))
+
+/** The platform operator has no school person record, so its title stays as is. */
+@StringRes
+fun roleTitleRes(role: String, formOfAddress: String?): Int {
+    val feminine = formOfAddress == "f"
+    return when (role) {
+        "director" -> if (feminine) R.string.role_director_gendered_female else R.string.role_director_gendered_male
+        "administrator" -> if (feminine) R.string.role_administrator_gendered_female else R.string.role_administrator_gendered_male
+        "teacher" -> if (feminine) R.string.role_teacher_gendered_female else R.string.role_teacher_gendered_male
+        "student" -> if (feminine) R.string.role_student_gendered_female else R.string.role_student_gendered_male
+        "guardian" -> if (feminine) R.string.role_guardian_gendered_female else R.string.role_guardian_gendered_male
+        "finance_officer" -> if (feminine) R.string.role_finance_officer_gendered_female else R.string.role_finance_officer_gendered_male
         else -> R.string.role_operator
-    },
-)
+    }
+}
 
 /**
  * Header always showing the current school and role (FR-013), with a one-tap context switcher
@@ -87,7 +96,7 @@ fun SchoolRoleTopBar(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = roleLabel(context.role),
+                        text = roleLabel(context.role, context.person?.formOfAddress),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
                         maxLines = 1,
@@ -120,6 +129,9 @@ fun ContextChooserScreen(
     activeMembershipId: String?,
     onSelect: (String) -> Unit,
     onSignOut: () -> Unit,
+    /** The signed-in person's form of address (same person in every membership, FR-019). */
+    formOfAddress: String? = null,
+    errorTitle: String? = null,
 ) {
     Scaffold(
         topBar = {
@@ -145,6 +157,7 @@ fun ContextChooserScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(MbTokens.Space.s4))
+            errorTitle?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             if (memberships.isEmpty()) {
                 Text(text = stringResource(R.string.choose_empty), style = MaterialTheme.typography.bodyLarge)
             } else {
@@ -177,7 +190,7 @@ fun ContextChooserScreen(
                                 }
                                 Spacer(Modifier.height(MbTokens.Space.s1))
                                 Text(
-                                    text = "${roleLabel(m.role)} · ${m.personName}",
+                                    text = "${roleLabel(m.role, formOfAddress)} · ${m.personName}",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )

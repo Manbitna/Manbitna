@@ -1,13 +1,13 @@
 //! School settings and logo, web (feature 001 T055; FR-003 to FR-005; web-routes.md "School
 //! administration").
 //!
-//! `GET /s/{slug}/{role}/admin/settings` shows the school's identity (name, logo, palette and
-//! typeface from the curated catalog, contacts), its calendar basics (time zone, currency, weekend
+//! `GET /s/{slug}/{role}/admin/settings` shows the school's identity (name, logo, palette
+//! from the curated catalog, contacts), its calendar basics (time zone, currency, weekend
 //! days, digits, month names, calendar display, phone region), languages and attendance mode, and a
 //! sample of how dates and times now appear. Three forms post to it:
 //!
 //! - the settings form (`section=main`) to `POST …/admin/settings`;
-//! - the branding picker (`palette`, `typeface`; 009 #15) to the same route;
+//! - the branding picker (`palette`; 009 #15) to the same route;
 //! - the logo form (`multipart/form-data`) to `POST …/admin/settings/logo`, and a button to
 //!   `POST …/admin/settings/logo/remove`.
 //!
@@ -29,7 +29,7 @@ use axum::routing::{get, post};
 use axum::{Extension, Router};
 use chrono::{DateTime, NaiveDate, Utc};
 use db::context::{Actor, Request};
-use design::{PALETTES, Typeface};
+use design::PALETTES;
 use domain::Action;
 use domain::logo::MAX_LOGO_BYTES;
 use domain::settings::{
@@ -282,7 +282,7 @@ fn ticks(values: &[&str], selected: &[String], label: impl Fn(&str) -> String) -
         .collect()
 }
 
-fn build(req: &Request<'_>, memberships: &[db::context::MembershipChoice], now_ms: u64, view: &View) -> SettingsPage {
+fn build(req: &Request<'_>, memberships: &[db::context::MembershipChoice], auth: &Auth, now_ms: u64, view: &View) -> SettingsPage {
     let actor = &req.actor;
     let tr = translator_for_actor(actor);
     let school = &actor.school;
@@ -325,21 +325,23 @@ fn build(req: &Request<'_>, memberships: &[db::context::MembershipChoice], now_m
     let enabled = ticks(&LANGUAGES, &values.enabled_languages, |l| tr.t(&format!("language-{l}")));
 
     let palette = Some(school.palette_id.as_str());
-    let typeface = Typeface::from_id(&school.typeface).unwrap_or(design::DEFAULT_TYPEFACE);
+    // Every school renders the default style until a second one is offered (012 research R14).
     let mut branding = BrandingPicker::new(
         settings_action.clone(),
         &PALETTES,
         palette,
-        typeface,
+        design::DEFAULT_STYLE,
         BrandingText {
             palette_legend: tr.t("setting-palette"),
-            typeface_legend: tr.t("setting-typeface"),
+            // The style choice is not shown while one style is offered; its label arrives with it (M3).
+            style_legend: String::new(),
             preview_label: tr.t("branding-preview-label"),
             school_name: school.name_ar.clone(),
             school_role: shell_person_line(actor, tr),
             button: tr.t("branding-preview-button"),
+        chip: tr.t("mark-present"),
             notice: tr.t("branding-preview-notice"),
-            save: tr.t("action-save"),
+            save: tr.t("settings-save-appearance"),
         },
     );
     branding.method = "post";
@@ -347,7 +349,7 @@ fn build(req: &Request<'_>, memberships: &[db::context::MembershipChoice], now_m
     SettingsPage {
         layout: layout_for_actor(actor, tr, tr.t("settings-title")),
         tr,
-        shell: Shell::new(actor, tr, memberships).at(&format!("/s/{}/{}/admin/settings", actor.school.slug, actor.role.as_str())),
+        shell: Shell::new(actor, tr, memberships, auth.school_host.as_ref()).at(&format!("/s/{}/{}/admin/settings", actor.school.slug, actor.role.as_str())),
         title: tr.t("settings-title"),
         no_actions: Vec::new(),
         tabs_label: tr.t("admin-title"),
@@ -409,7 +411,7 @@ fn build(req: &Request<'_>, memberships: &[db::context::MembershipChoice], now_m
         attendance_title: tr.t("settings-section-attendance"),
         attendance_label: tr.t("setting-attendance-mode"),
         attendance_options: choices(&ATTENDANCE_MODES, "attendance"),
-        save_label: tr.t("action-save"),
+        save_label: tr.t("settings-save-details"),
         fmt,
         today,
         now,
@@ -439,7 +441,7 @@ async fn respond(
     let memberships = db::context::my_memberships(&req.tx, &auth.token.hash())
         .await
         .map_err(|e| auth.internal(e))?;
-    let page = build(req, &memberships, now_ms, view);
+    let page = build(req, &memberships, auth, now_ms, view);
     Ok(no_store(render(status, &page, &HeaderMap::new())?))
 }
 
@@ -465,7 +467,7 @@ async fn show(
 
 /// Which message to show next to which field. The settings form's refusals sit by their fields and
 /// the banner only says to check them. The branding picker has no place for a message, so its
-/// refusal (a palette or a typeface outside the catalog) is worded in the banner itself.
+/// refusal (a palette outside the catalog) is worded in the banner itself.
 fn refusal_view(tr: Translator, form: Form, refused: &domain::settings::Refused) -> View {
     let mut errors = BTreeMap::new();
     for (field, key) in refused {

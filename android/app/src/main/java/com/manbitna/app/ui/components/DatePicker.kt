@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -33,6 +34,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.manbitna.app.R
+import com.manbitna.app.ui.LocalMbDigits
+import com.manbitna.app.ui.formatFullDate
+import com.manbitna.app.ui.formatMonthYear
+import com.manbitna.app.ui.uiLanguage
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
@@ -41,7 +46,9 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneOffset
+import java.time.format.TextStyle
 import java.util.Date
+import java.util.Locale
 
 enum class MbMonthStyle {
     Maghreb,
@@ -72,13 +79,28 @@ private val DAY_SHORT_AR = mapOf(
     DayOfWeek.SATURDAY to "سب",
 )
 
-fun formatMonthTitleAr(month: YearMonth, style: MbMonthStyle): String {
-    val names = when (style) {
-        MbMonthStyle.Maghreb -> MONTHS_MAGHREB
-        MbMonthStyle.Mashreq -> MONTHS_MASHREQ
-        MbMonthStyle.EgyptianGulf -> MONTHS_EGYPT_GULF
-    }
-    return "${names[month.monthValue - 1]} ${month.year}"
+fun formatMonthTitleAr(month: YearMonth, style: MbMonthStyle): String =
+    "${arabicMonthName(month.monthValue, style)} ${month.year}"
+
+/** The school's `month_names` setting value for a month style. */
+fun MbMonthStyle.setting(): String = when (this) {
+    MbMonthStyle.Maghreb -> "maghreb"
+    MbMonthStyle.Mashreq -> "mashreq"
+    MbMonthStyle.EgyptianGulf -> "egyptian"
+}
+
+/** Arabic month name (1–12) in the school's month-name style. */
+fun arabicMonthName(monthValue: Int, style: MbMonthStyle): String = when (style) {
+    MbMonthStyle.Maghreb -> MONTHS_MAGHREB
+    MbMonthStyle.Mashreq -> MONTHS_MASHREQ
+    MbMonthStyle.EgyptianGulf -> MONTHS_EGYPT_GULF
+}[monthValue - 1]
+
+/** School setting `month_names` (maghreb, mashreq, egyptian) to a month style; Maghreb when unknown. */
+fun monthStyleOf(setting: String?): MbMonthStyle = when (setting) {
+    "mashreq" -> MbMonthStyle.Mashreq
+    "egyptian" -> MbMonthStyle.EgyptianGulf
+    else -> MbMonthStyle.Maghreb
 }
 
 fun hijriDayOfMonth(date: LocalDate): Int = try {
@@ -116,12 +138,17 @@ fun MbDatePicker(
     val space = LocalMbSpacing.current
     var expanded by remember { mutableStateOf(expandedInitially) }
     var visibleMonth by remember(value) { mutableStateOf(YearMonth.from(value ?: today)) }
-    val shape = RoundedCornerShape(MbTokens.Radius.control)
+    val shape = RoundedCornerShape(LocalMbSpacing.current.radiusControl)
+    val language = uiLanguage()
+    val digits = LocalMbDigits.current
+    val setting = monthStyle.setting()
 
+    // A picked date is shown as a date in the school's language and digits, never as ISO syntax.
     val formatted = when {
-        value == null -> "اختر تاريخًا"
-        range && rangeEnd != null -> "${value} — ${rangeEnd}"
-        else -> value.toString()
+        value == null -> stringResource(R.string.android_date_choose)
+        range && rangeEnd != null ->
+            "${formatFullDate(value, language, setting, digits)} — ${formatFullDate(rangeEnd, language, setting, digits)}"
+        else -> formatFullDate(value, language, setting, digits)
     }
 
     Column(
@@ -204,7 +231,14 @@ internal fun MbCalendarPanel(
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
-    val panelShape = RoundedCornerShape(MbTokens.Radius.panel)
+    val panelShape = RoundedCornerShape(LocalMbSpacing.current.radiusPanel)
+    val language = uiLanguage()
+    val digits = LocalMbDigits.current
+    val setting = monthStyle.setting()
+    val dayHeaders: Map<DayOfWeek, String> = remember(language) {
+        if (language == "ar") DAY_SHORT_AR
+        else DayOfWeek.entries.associateWith { it.getDisplayName(TextStyle.SHORT, Locale.forLanguageTag(language)) }
+    }
 
     val orderedDays = remember(firstDayOfWeek) {
         (0..6).map { offset ->
@@ -232,23 +266,23 @@ internal fun MbCalendarPanel(
         ) {
             MbIconButton(
                 icon = R.drawable.ic_chevron_left,
-                contentDescription = "الشهر السابق",
+                contentDescription = stringResource(R.string.date_prev_month),
                 onClick = { onMonthChange(month.minusMonths(1)) },
             )
             BasicText(
-                text = formatMonthTitleAr(month, monthStyle),
+                text = formatMonthYear(month, language, setting, digits),
                 style = type.bodyStrong.copy(color = colors.fg),
             )
             MbIconButton(
                 icon = R.drawable.ic_chevron_right,
-                contentDescription = "الشهر التالي",
+                contentDescription = stringResource(R.string.date_next_month),
                 onClick = { onMonthChange(month.plusMonths(1)) },
             )
         }
         Row(modifier = Modifier.fillMaxWidth()) {
             orderedDays.forEach { dow ->
                 BasicText(
-                    text = DAY_SHORT_AR[dow] ?: "",
+                    text = dayHeaders[dow] ?: "",
                     style = type.caption.copy(color = colors.fg2, textAlign = TextAlign.Center),
                     modifier = Modifier.weight(1f),
                 )
@@ -269,7 +303,7 @@ internal fun MbCalendarPanel(
                             day.isAfter(selected) && day.isBefore(rangeEnd)
                         val isToday = day == today
                         val isWeekend = day.dayOfWeek in weekendDays
-                        val cellShape = RoundedCornerShape(MbTokens.Radius.control)
+                        val cellShape = RoundedCornerShape(LocalMbSpacing.current.radiusControl)
 
                         val cellBg = when {
                             isSelected -> colors.main
@@ -300,21 +334,22 @@ internal fun MbCalendarPanel(
                                 .clickable(role = Role.Button) { onPickDay(day) }
                                 .semantics {
                                     this.selected = isSelected
-                                    contentDescription = day.toString()
+                                    contentDescription = formatFullDate(day, language, setting, digits)
                                 },
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
                             BasicText(
-                                text = day.dayOfMonth.toString(),
+                                text = digits.format(day.dayOfMonth),
                                 style = type.small.copy(
                                     color = dayFg,
                                     fontFeatureSettings = "tnum",
                                 ),
                             )
-                            if (showHijri) {
+                            // The Hijri day beside a Gregorian one is an Arabic-calendar convention only.
+                            if (showHijri && language == "ar") {
                                 BasicText(
-                                    text = hijriDayOfMonth(day).toString(),
+                                    text = digits.format(hijriDayOfMonth(day)),
                                     style = type.caption.copy(
                                         color = if (isSelected) colors.onMain else colors.fg2,
                                         fontFeatureSettings = "tnum",

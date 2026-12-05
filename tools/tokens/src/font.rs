@@ -176,3 +176,135 @@ pub fn synthetic_font(ranges: &[(u16, u16)]) -> Vec<u8> {
     font.extend(&cmap);
     font
 }
+
+// ---------------------------------------------------------------------------------------------
+// Vertical metrics and the Arabic advance, for the metric-matched fallback (012 research R2, FR-039)
+// ---------------------------------------------------------------------------------------------
+
+/// The metrics a fallback face is matched on, in font units.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Metrics {
+    pub units_per_em: f64,
+    /// `hhea` ascender and descender (as a positive depth) and line gap.
+    pub ascent: f64,
+    pub descent: f64,
+    pub line_gap: f64,
+    /// Mean advance of the Arabic letters U+0621–063A and U+0641–064A (isolated forms).
+    pub avg_advance: f64,
+}
+
+fn i16_at(d: &[u8], o: usize) -> Option<i16> {
+    u16_at(d, o).map(|v| v as i16)
+}
+
+/// The offset of the table `tag`, if the font has it.
+fn table(font: &[u8], tag: &[u8; 4]) -> Option<usize> {
+    let n = u16_at(font, 4)? as usize;
+    (0..n).map(|i| 12 + i * 16).find(|rec| font.get(*rec..rec + 4) == Some(&tag[..])).and_then(|rec| u32_at(font, rec + 8)).map(|o| o as usize)
+}
+
+/// The glyph of `cp` through the font's Unicode cmap (formats 4 and 12), 0 when unmapped.
+fn glyph_of(font: &[u8], cp: u32) -> Option<u32> {
+    let cmap = table(font, b"cmap")?;
+    let n_sub = u16_at(font, cmap + 2)? as usize;
+    for i in 0..n_sub {
+        let rec = cmap + 4 + i * 8;
+        let (platform, encoding) = (u16_at(font, rec)?, u16_at(font, rec + 2)?);
+        if !(platform == 0 || (platform == 3 && (encoding == 1 || encoding == 10))) {
+            continue;
+        }
+        let sub = cmap + u32_at(font, rec + 4)? as usize;
+        let g = match u16_at(font, sub)? {
+            4 => {
+                let seg2 = u16_at(font, sub + 6)? as usize;
+                let ends = sub + 14;
+                let starts = ends + seg2 + 2;
+                let deltas = starts + seg2;
+                let ranges = deltas + seg2;
+                (0..seg2 / 2).find_map(|s| {
+                    let (end, start) = (u16_at(font, ends + 2 * s)? as u32, u16_at(font, starts + 2 * s)? as u32);
+                    if cp < start || cp > end {
+                        return None;
+                    }
+                    let delta = u16_at(font, deltas + 2 * s)? as u32;
+                    let ro = u16_at(font, ranges + 2 * s)? as usize;
+                    if ro == 0 {
+                        return Some((cp + delta) & 0xFFFF);
+                    }
+                    let g = u16_at(font, ranges + 2 * s + ro + 2 * (cp - start) as usize)? as u32;
+                    Some(if g == 0 { 0 } else { (g + delta) & 0xFFFF })
+                })
+            }
+            12 => {
+                let groups = u32_at(font, sub + 12)? as usize;
+                (0..groups).find_map(|k| {
+                    let at = sub + 16 + 12 * k;
+                    let (start, end, glyph) = (u32_at(font, at)?, u32_at(font, at + 4)?, u32_at(font, at + 8)?);
+                    (start..=end).contains(&cp).then_some(glyph + (cp - start))
+                })
+            }
+            _ => None,
+        };
+        if let Some(g) = g.filter(|g| *g != 0) {
+            return Some(g);
+        }
+    }
+    None
+}
+
+/// The [`Metrics`] of a TrueType font (the subset Android files of the catalog are the web fonts'
+/// own outlines and metrics; the woff2 files are compressed).
+pub fn metrics(font: &[u8]) -> Result<Metrics, String> {
+    let head = table(font, b"head").ok_or("font has no head table")?;
+    let hhea = table(font, b"hhea").ok_or("font has no hhea table")?;
+    let hmtx = table(font, b"hmtx").ok_or("font has no hmtx table")?;
+    let bad = || "bad metrics tables".to_string();
+    let n_metrics = u16_at(font, hhea + 34).ok_or_else(bad)? as u32;
+    let advance = |g: u32| u16_at(font, hmtx + 4 * g.min(n_metrics.saturating_sub(1)) as usize).map(f64::from);
+    let advances: Vec<f64> = (0x0621..=0x063A_u32).chain(0x0641..=0x064A).filter_map(|cp| glyph_of(font, cp)).filter_map(advance).collect();
+    if advances.is_empty() {
+        return Err("font maps no Arabic letter".to_string());
+    }
+    Ok(Metrics {
+        units_per_em: f64::from(u16_at(font, head + 18).ok_or_else(bad)?),
+        ascent: f64::from(i16_at(font, hhea + 4).ok_or_else(bad)?),
+        descent: f64::from(i16_at(font, hhea + 6).ok_or_else(bad)?).abs(),
+        line_gap: f64::from(i16_at(font, hhea + 8).ok_or_else(bad)?),
+        avg_advance: advances.iter().sum::<f64>() / advances.len() as f64,
+    })
+}
+
+/// The `@font-face` descriptors (percentages) that make `reference` take the room of `web`:
+/// `size-adjust` matches the Arabic advance, then each override (which size-adjust also scales)
+/// brings the vertical metrics back to the web font's. Returns (size, ascent, descent, line gap).
+pub fn fallback_adjust(web: &Metrics, reference: &Metrics) -> (f64, f64, f64, f64) {
+    let size = (web.avg_advance / web.units_per_em) / (reference.avg_advance / reference.units_per_em);
+    let o = |v: f64| 100.0 * v / web.units_per_em / size;
+    (100.0 * size, o(web.ascent), o(web.descent), o(web.line_gap))
+}
+
+#[cfg(test)]
+mod metric_tests {
+    use super::*;
+
+    #[test]
+    fn the_fallback_matches_the_advance_then_restores_the_vertical_metrics() {
+        let web = Metrics { units_per_em: 1000.0, ascent: 1085.0, descent: 415.0, line_gap: 0.0, avg_advance: 632.58 };
+        let reference = Metrics { units_per_em: 1000.0, ascent: 1374.0, descent: 738.0, line_gap: 0.0, avg_advance: 668.0 };
+        let (size, ascent, descent, gap) = fallback_adjust(&web, &reference);
+        assert!((size - 94.698).abs() < 0.01, "{size}");
+        // Scaled by size-adjust, the overrides give back the web font's 108.5 % and 41.5 %.
+        assert!((ascent * size / 100.0 - 108.5).abs() < 1e-9);
+        assert!((descent * size / 100.0 - 41.5).abs() < 1e-9);
+        assert_eq!(gap, 0.0);
+    }
+
+    #[test]
+    fn the_subset_plex_font_reads_its_metrics() {
+        let root = crate::find_root(std::path::Path::new(env!("CARGO_MANIFEST_DIR"))).unwrap();
+        let bytes = std::fs::read(root.join("android/app/src/main/res/font/plex_arabic_400.ttf")).unwrap();
+        let m = metrics(&bytes).unwrap();
+        assert_eq!((m.units_per_em, m.ascent, m.descent, m.line_gap), (1000.0, 1085.0, 415.0, 0.0));
+        assert!(m.avg_advance > 500.0 && m.avg_advance < 800.0, "{}", m.avg_advance);
+    }
+}

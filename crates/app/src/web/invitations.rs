@@ -23,6 +23,7 @@ use crate::auth::{Token, session_cookie};
 use crate::http::{Db, Problem, ProblemCode};
 use crate::layout::Layout;
 use crate::page::{display_name, home_path, layout_for_school};
+use crate::school_host::SchoolHost;
 use crate::web::{device_label, no_store, problem, render, see_other_with_cookie};
 
 pub fn routes() -> Router<Config> {
@@ -53,6 +54,7 @@ fn gone(headers: &HeaderMap) -> Problem {
 
 async fn landing(
     headers: HeaderMap,
+    host: Option<Extension<SchoolHost>>,
     Path(token): Path<String>,
     Extension(db): Extension<Db>,
 ) -> Result<Response, Problem> {
@@ -61,7 +63,7 @@ async fn landing(
     };
     let preview = {
         let conn = db.lease().await.map_err(|_| problem(ProblemCode::Internal, &headers))?;
-        invitation_preview(&*conn, &token.hash())
+        invitation_preview(&*conn, &token.hash(), host.as_ref().map(|h| h.slug.as_str()))
             .await
             .map_err(|_| problem(ProblemCode::Internal, &headers))?
     };
@@ -77,7 +79,7 @@ async fn landing(
     let role_name = Role::parse(&preview.role).map_or_else(String::new, |r| tr.t(r.message_key()));
     let person = display_name(preview.person_name_ar.as_deref(), preview.person_name_latin.as_deref());
     let page = InvitationPage {
-        layout: layout_for_school(&preview.palette_id, &preview.typeface, tr, tr.t("invitation-title")),
+        layout: layout_for_school(&preview.palette_id, tr, tr.t("invitation-title")),
         tr,
         intro: tr.t_args(
             "invitation-intro",
@@ -96,6 +98,7 @@ async fn landing(
 
 async fn accept(
     headers: HeaderMap,
+    host: Option<Extension<SchoolHost>>,
     Path(token): Path<String>,
     Extension(db): Extension<Db>,
 ) -> Result<Response, Problem> {
@@ -106,7 +109,7 @@ async fn accept(
     let conn = db.lease().await.map_err(internal)?;
     // The home to go to is the invitation's own role in its own school, even if the person already
     // holds other roles.
-    let Some(preview) = invitation_preview(&*conn, &token.hash()).await.map_err(internal)? else {
+    let Some(preview) = invitation_preview(&*conn, &token.hash(), host.as_ref().map(|h| h.slug.as_str())).await.map_err(internal)? else {
         return Err(gone(&headers));
     };
     let session = Token::generate();

@@ -6,7 +6,10 @@ import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -21,15 +24,12 @@ import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
-import com.manbitna.app.R
+import com.manbitna.app.ui.LocalMbDigits
+import com.manbitna.app.ui.MbDigits
 
 /** Person's appearance preference (accounts.appearance, 009 FR-019). */
 enum class MbAppearance(val apiValue: String) {
@@ -107,11 +107,27 @@ data class MbSpacing(
     val control: Dp = MbTokens.Size.control,
     val controlLg: Dp = MbTokens.Size.controlLg,
     val touchTarget: Dp = MbTokens.Size.touchTarget,
-    val radiusControl: Dp = MbTokens.Radius.control,
-    val radiusPanel: Dp = MbTokens.Radius.panel,
+    val radiusControl: Dp = MbStyle.default.radius.control,
+    val radiusCard: Dp = MbStyle.default.radius.card,
+    val radiusPanel: Dp = MbStyle.default.radius.panel,
+    val radiusSheet: Dp = MbStyle.default.radius.sheet,
     val radiusPill: Dp = MbTokens.Radius.pill,
+    val elevationCard: Dp = MbStyle.default.elevation.card,
+    val elevationRaised: Dp = MbStyle.default.elevation.raised,
     val hair: Dp = MbTokens.Size.hair,
-)
+) {
+    companion object {
+        /** Shape and elevation follow the school style (012 R1). */
+        fun forStyle(style: MbStyle): MbSpacing = MbSpacing(
+            radiusControl = style.radius.control,
+            radiusCard = style.radius.card,
+            radiusPanel = style.radius.panel,
+            radiusSheet = style.radius.sheet,
+            elevationCard = style.elevation.card,
+            elevationRaised = style.elevation.raised,
+        )
+    }
+}
 
 fun resolveIsDark(appearance: MbAppearance, systemDark: Boolean): Boolean = when (appearance) {
     MbAppearance.System -> systemDark
@@ -127,36 +143,20 @@ fun resolveColors(
     paletteId: String?,
     appearance: MbAppearance,
     systemDark: Boolean,
+    style: MbStyle = MbStyle.default,
 ): MbColors {
     val dark = resolveIsDark(appearance, systemDark)
     val palette = resolvePalette(paletteId)
     return MbColors(
         palette = if (dark) palette.dark else palette.light,
-        neutrals = if (dark) MbTokens.neutralsDark else MbTokens.neutralsLight,
+        neutrals = if (dark) style.neutralsDark else style.neutralsLight,
         status = if (dark) MbTokens.statusDark else MbTokens.statusLight,
         isDark = dark,
     )
 }
 
-@OptIn(ExperimentalTextApi::class)
-fun variableFontFamily(typefaceId: MbTypefaceId): FontFamily {
-    val resId = when (typefaceId) {
-        MbTypefaceId.ReadexPro -> R.font.readex_pro
-        MbTypefaceId.Rubik -> R.font.rubik
-    }
-    val weights = listOf(400, 500, 600, 700)
-    return FontFamily(
-        weights.map { w ->
-            Font(
-                resId = resId,
-                weight = FontWeight(w),
-                variationSettings = FontVariation.Settings(FontVariation.weight(w)),
-            )
-        },
-    )
-}
-
-fun buildMbTypography(family: FontFamily): MbTypography {
+/** Headings (hero to heading) use the style's heading family, the rest its UI family (012 R2). */
+fun buildMbTypography(family: FontFamily, headingFamily: FontFamily = family): MbTypography {
     fun MbTextToken.toStyle(f: FontFamily = family): TextStyle = TextStyle(
         fontFamily = f,
         fontSize = size,
@@ -165,15 +165,39 @@ fun buildMbTypography(family: FontFamily): MbTypography {
     )
     return MbTypography(
         family = family,
-        hero = MbTokens.Type.hero.toStyle(),
-        display = MbTokens.Type.display.toStyle(),
-        title = MbTokens.Type.title.toStyle(),
-        heading = MbTokens.Type.heading.toStyle(),
+        hero = MbTokens.Type.hero.toStyle(headingFamily),
+        display = MbTokens.Type.display.toStyle(headingFamily),
+        title = MbTokens.Type.title.toStyle(headingFamily),
+        heading = MbTokens.Type.heading.toStyle(headingFamily),
         body = MbTokens.Type.body.toStyle(),
         bodyStrong = MbTokens.Type.bodyStrong.toStyle(),
         small = MbTokens.Type.small.toStyle(),
         caption = MbTokens.Type.caption.toStyle(),
         mono = MbTokens.Type.mono.toStyle(FontFamily.Monospace),
+    )
+}
+
+/** Legacy Material screens (cards, text) pick up the style's families without a rewrite. */
+private fun materialTypography(style: MbStyle): Typography {
+    val base = Typography()
+    fun TextStyle.heading() = copy(fontFamily = style.headingFamily)
+    fun TextStyle.ui() = copy(fontFamily = style.uiFamily)
+    return base.copy(
+        displayLarge = base.displayLarge.heading(),
+        displayMedium = base.displayMedium.heading(),
+        displaySmall = base.displaySmall.heading(),
+        headlineLarge = base.headlineLarge.heading(),
+        headlineMedium = base.headlineMedium.heading(),
+        headlineSmall = base.headlineSmall.heading(),
+        titleLarge = base.titleLarge.heading(),
+        titleMedium = base.titleMedium.heading(),
+        titleSmall = base.titleSmall.ui(),
+        bodyLarge = base.bodyLarge.ui(),
+        bodyMedium = base.bodyMedium.ui(),
+        bodySmall = base.bodySmall.ui(),
+        labelLarge = base.labelLarge.ui(),
+        labelMedium = base.labelMedium.ui(),
+        labelSmall = base.labelSmall.ui(),
     )
 }
 
@@ -211,32 +235,41 @@ val LocalMbReducedMotion = staticCompositionLocalOf { false }
 
 val LocalMbPaletteId = staticCompositionLocalOf<String?> { null }
 
-val LocalMbTypefaceId = staticCompositionLocalOf { MbTokens.defaultTypeface }
+val LocalMbStyle = staticCompositionLocalOf { MbStyle.default }
 
 @Composable
 fun MbTheme(
     paletteId: String? = null,
-    typefaceId: MbTypefaceId = MbTokens.defaultTypeface,
+    style: MbStyle = MbStyle.default,
     appearance: MbAppearance = MbAppearance.System,
     isSystemDark: Boolean = isSystemInDarkTheme(),
     reducedMotion: Boolean? = null,
     layoutDirection: LayoutDirection = LayoutDirection.Rtl,
+    digitSystem: String? = null,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    val colors = remember(paletteId, appearance, isSystemDark) {
-        resolveColors(paletteId, appearance, isSystemDark)
+    val colors = remember(paletteId, appearance, isSystemDark, style) {
+        resolveColors(paletteId, appearance, isSystemDark, style)
     }
-    val typography = remember(typefaceId) {
-        buildMbTypography(variableFontFamily(typefaceId))
+    val typography = remember(style) {
+        buildMbTypography(style.uiFamily, style.headingFamily)
     }
-    val spacing = remember { MbSpacing() }
+    val spacing = remember(style) { MbSpacing.forStyle(style) }
     val reduceMotion = reducedMotion ?: remember(context) { isSystemReducedMotion(context) }
 
     val materialScheme = if (colors.isDark) {
         darkColorScheme(
             primary = colors.main,
             onPrimary = colors.onMain,
+            primaryContainer = colors.mainTint,
+            onPrimaryContainer = colors.mainText,
+            secondary = colors.secondUi,
+            surfaceContainerLowest = colors.raised,
+            surfaceContainerLow = colors.raised,
+            surfaceContainer = colors.raised,
+            surfaceContainerHigh = colors.raised,
+            surfaceContainerHighest = colors.raised,
             background = colors.bg,
             onBackground = colors.fg,
             surface = colors.raised,
@@ -253,6 +286,14 @@ fun MbTheme(
         lightColorScheme(
             primary = colors.main,
             onPrimary = colors.onMain,
+            primaryContainer = colors.mainTint,
+            onPrimaryContainer = colors.mainText,
+            secondary = colors.secondUi,
+            surfaceContainerLowest = colors.raised,
+            surfaceContainerLow = colors.raised,
+            surfaceContainer = colors.raised,
+            surfaceContainerHigh = colors.raised,
+            surfaceContainerHighest = colors.raised,
             background = colors.bg,
             onBackground = colors.fg,
             surface = colors.raised,
@@ -267,14 +308,26 @@ fun MbTheme(
         )
     }
 
-    MaterialTheme(colorScheme = materialScheme) {
+    val materialType = remember(style) { materialTypography(style) }
+    val materialShapes = remember(style) {
+        Shapes(
+            extraSmall = RoundedCornerShape(style.radius.control),
+            small = RoundedCornerShape(style.radius.control),
+            medium = RoundedCornerShape(style.radius.card),
+            large = RoundedCornerShape(style.radius.panel),
+            extraLarge = RoundedCornerShape(style.radius.sheet),
+        )
+    }
+
+    MaterialTheme(colorScheme = materialScheme, typography = materialType, shapes = materialShapes) {
         CompositionLocalProvider(
             LocalMbColors provides colors,
             LocalMbType provides typography,
             LocalMbSpacing provides spacing,
             LocalMbReducedMotion provides reduceMotion,
             LocalMbPaletteId provides paletteId,
-            LocalMbTypefaceId provides typefaceId,
+            LocalMbStyle provides style,
+            LocalMbDigits provides MbDigits.of(digitSystem),
             LocalLayoutDirection provides layoutDirection,
             LocalIndication provides NoRippleIndication,
             content = content,

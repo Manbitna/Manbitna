@@ -37,6 +37,8 @@ import androidx.core.os.LocaleListCompat
 import com.manbitna.api.demo.DemoMailboxMessage
 import com.manbitna.api.demo.DemoPersona
 import com.manbitna.app.R
+import com.manbitna.app.ui.FailureKind
+import com.manbitna.app.ui.LocalMbDigits
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbBottomSheet
@@ -45,9 +47,13 @@ import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbDialog
 import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbListRow
+import com.manbitna.app.ui.failureRes
+import com.manbitna.app.ui.formatMoment
+import com.manbitna.app.ui.isolate
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
+import com.manbitna.app.ui.uiLanguage
 
 /**
  * Demo entrance screen shown instead of sign-in when the server answers `GET /demo/personas`
@@ -131,9 +137,10 @@ fun DemoEntranceScreen(
                     text = stringResource(bannerText),
                 )
             }
-        } else if (!state.errorTitle.isNullOrBlank()) {
+        } else if (!state.errorTitle.isNullOrBlank() || state.failure != null) {
             item {
-                MbBanner(kind = MbBannerKind.Error, text = state.errorTitle)
+                // The school's own sentence, or a translated line for the kind of failure; never exception text.
+                MbBanner(kind = MbBannerKind.Error, text = demoFailureText(state.errorTitle, state.failure).orEmpty())
             }
         } else if (state.hasCopy) {
             item {
@@ -243,10 +250,10 @@ fun DemoBar(
                 )
             }
         }
-        if (!state.errorTitle.isNullOrBlank()) {
+        demoFailureText(state.errorTitle, state.failure)?.let { text ->
             MbBanner(
                 kind = MbBannerKind.Error,
-                text = state.errorTitle,
+                text = text,
                 modifier = Modifier.padding(horizontal = space.s3, vertical = space.s1),
             )
         }
@@ -298,11 +305,18 @@ fun DemoMailboxScreen(
     state: DemoState,
     onRefresh: () -> Unit,
     onLoadMore: () -> Unit,
+    timezone: String,
+    monthNames: String?,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
+    val digits = LocalMbDigits.current
+    val language = uiLanguage()
+    val timeUnavailable = stringResource(R.string.demo_mailbox_time_unavailable)
+    fun time(value: String) = formatMoment(value, timezone, language, monthNames, digits).takeUnless { it == value } ?: timeUnavailable
+    val problem = demoFailureText(state.mailboxError, state.mailboxFailure)
     var selectedMessage by remember { mutableStateOf<DemoMailboxMessage?>(null) }
 
     LaunchedEffect(Unit) { onRefresh() }
@@ -323,8 +337,8 @@ fun DemoMailboxScreen(
             text = stringResource(R.string.demo_mailbox_intro),
             style = type.small.copy(color = colors.fg2),
         )
-        if (!state.mailboxError.isNullOrBlank()) {
-            MbBanner(kind = MbBannerKind.Error, text = state.mailboxError)
+        problem?.let { text ->
+            MbBanner(kind = MbBannerKind.Error, text = text, actionLabel = stringResource(R.string.sync_retry), onAction = onRefresh)
         }
 
         when {
@@ -336,7 +350,7 @@ fun DemoMailboxScreen(
                     CircularProgressIndicator()
                 }
             }
-            state.mailboxMessages.isEmpty() -> {
+            state.mailboxMessages.isEmpty() -> if (problem == null) {
                 MbEmptyState(
                     text = stringResource(R.string.demo_mailbox_empty),
                     detail = stringResource(R.string.demo_mailbox_empty_detail),
@@ -351,7 +365,7 @@ fun DemoMailboxScreen(
                     items(state.mailboxMessages, key = { it.id }) { msg ->
                         MbListRow(
                             primary = msg.subject,
-                            secondary = "${mailboxKindLabel(msg.kind)} · ${msg.recipient} · ${msg.createdAt}",
+                            secondary = "${mailboxKindLabel(msg.kind)} · ${isolate(msg.recipient)} · ${time(msg.createdAt)}",
                             onClick = { selectedMessage = msg },
                         )
                     }
@@ -388,7 +402,7 @@ fun DemoMailboxScreen(
                 verticalArrangement = Arrangement.spacedBy(space.s2),
             ) {
                 BasicText(
-                    text = "${stringResource(R.string.demo_mailbox_to)}: ${msg.recipient}",
+                    text = "${stringResource(R.string.demo_mailbox_to)}: ${isolate(msg.recipient)}",
                     style = type.small.copy(color = colors.fg2),
                 )
                 BasicText(
@@ -396,7 +410,7 @@ fun DemoMailboxScreen(
                     style = type.small.copy(color = colors.fg2),
                 )
                 BasicText(
-                    text = "${stringResource(R.string.demo_mailbox_time)}: ${msg.createdAt}",
+                    text = "${stringResource(R.string.demo_mailbox_time)}: ${time(msg.createdAt)}",
                     style = type.small.copy(color = colors.fg2),
                 )
                 HorizontalDivider(color = colors.line)
@@ -415,5 +429,14 @@ private fun mailboxKindLabel(kind: String): String = when (kind) {
     "sign_in_code" -> stringResource(R.string.demo_mailbox_kind_sign_in_code)
     "inbox_push" -> stringResource(R.string.demo_mailbox_kind_inbox_push)
     "inbox_email" -> stringResource(R.string.demo_mailbox_kind_inbox_email)
-    else -> kind
+    else -> stringResource(R.string.demo_mailbox_message)
 }
+
+/**
+ * The words for a failed demo request: the demo school's own sentence when it sent one, otherwise a
+ * translated line for the kind of failure. Null when nothing failed. Never exception text, which
+ * can carry a network address (015 FR-039).
+ */
+@Composable
+private fun demoFailureText(sentence: String?, failure: FailureKind?): String? =
+    sentence?.takeIf { it.isNotBlank() } ?: failure?.let { stringResource(failureRes(it)) }

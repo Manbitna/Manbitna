@@ -70,6 +70,8 @@ pub struct StaffForm {
     pub title: String,
     pub starts_on: String,
     pub ends_on: String,
+    /// `f`, `m` or empty (012 FR-019): set on the person when the stint is added.
+    pub form_of_address: String,
 }
 
 /// A change of title or kind (the web) and of the dates too (the API). `None` keeps the value.
@@ -139,6 +141,7 @@ pub async fn create(req: &Request<'_>, now_ms: u64, id: Uuid, form: &StaffForm) 
     {
         errors.insert("ends_on", e.message_key());
     }
+    let form_of_address = crate::people::parse_form_of_address(&form.form_of_address).map_err(|key| errors.insert("form_of_address", key)).ok().flatten();
     let existing = form.person_id.trim();
     let person_id = if existing.is_empty() {
         None
@@ -184,7 +187,11 @@ pub async fn create(req: &Request<'_>, now_ms: u64, id: Uuid, form: &StaffForm) 
         (None, None) => return Err(Refused::Internal("no person".into())),
     };
     let new = NewStint { id, person_id, kind, title, starts_on, ends_on, planned_reason: planned_reason(&req.actor) };
-    staff::stints::create(req, today, &new).await.map_err(|r| Refused::staff(r, "starts_on"))
+    let row = staff::stints::create(req, today, &new).await.map_err(|r| Refused::staff(r, "starts_on"))?;
+    if form_of_address.is_some() {
+        crate::people::set_form_of_address(req, person_id, form_of_address).await.map_err(|e| Refused::Internal(e.to_string()))?;
+    }
+    Ok(row)
 }
 
 /// Changes a stint's title, kind, start (while it is in the future) or planned end.

@@ -1,25 +1,46 @@
 {% extends "layouts/base.html" %}
-{# The signed-in shell (feature 001 T045, FR-013): the school header with the active role and
-   person, which opens the context switcher, then the page, then the small Manbitna endorsement.
-   The single school header sits above the side navigation at the start edge on desktop and above
-   the page on phones. The demo banner precedes the shell. Child templates fill `page` (and, if
-   they need scripts or styles, `page_head`). Variables: `layout` (base) and `shell`
-   (crate::page::Shell). #}
+{# The signed-in shell (feature 001 T045, FR-013; 012 FR-014): on desktop a rail at the start edge
+   with the school identity, the global search, the navigation in labelled sections and the signed-in
+   person at its foot (which opens the context switcher); on phones the school header on the school
+   colour above the page's header band, and the bottom bar. The demo banner precedes the shell.
+   Child templates fill `page` (and, if they need scripts or styles, `page_head`). Variables:
+   `layout` (base) and `shell` (crate::page::Shell). #}
 {% import "components/navigation.html" as nav %}
 {% block head %}<script src="/js/ui.js" defer></script><script src="/js/forms.js" defer></script>{% block page_head %}{% endblock %}{% endblock %}
-{% block content %}
+{% block body %}
 {{ layout.banner|safe }}
-<div class="app-shell">
-  <div class="app-rail">
+<div class="app-shell"{% block shell_attrs %}{% endblock %}>
+  {#- The rail is a landmark of its own (named by the school) so nothing in it is outside one; the
+      skip link jumps past it to the main landmark below (015 FR-010). -#}
+  <aside class="app-rail" aria-label="{{ shell.school }}">
     {{ nav::school_header(shell.school, shell.person_line, shell.switcher.id, shell.switch_label, "full", shell.logo_url) }}
+    {% if !shell.search_href.is_empty() %}{{ nav::rail_search(shell.search_href, shell.search_label, shell.search_q) }}{% endif %}
     {% include "layouts/_app_nav.html" %}
-  </div>
+    {{ nav::rail_person(shell.person_name, shell.role_title, shell.switcher.id, shell.switch_label) }}
+  </aside>
   <div class="app-main"{% if shell.nav.is_some() %} data-nav="true"{% endif %}>
     {{ nav::context_switcher(shell.switcher) }}
-    <div class="page stack app-page">
+    <main id="main" class="page stack app-page" tabindex="-1">
       {% block page %}{% endblock %}
-    </div>
-    <p class="app-footer t-small">{{ shell.endorsement }}</p>
+    </main>
+    <footer class="app-footer"><p class="t-small">{{ shell.endorsement }}</p></footer>
   </div>
+  {#- The phone bar follows the page in the flow and sticks to the bottom edge, so the page always
+      reserves the bar's real height, whatever the text size (015 FR-023). -#}
+  {% if let Some(n) = shell.nav %}{{ nav::bottom_bar(n.label, &n.bar) }}{% endif %}
 </div>
+{#- The notice static/js/ui.js shows when an enhanced form's write fails (015 FR-002): inert until cloned. -#}
+<template id="form-failure">
+  <div class="banner form-failure" role="alert" tabindex="-1">
+    <svg class="icon icon-md banner-icon" aria-hidden="true"><use href="#i-triangle-alert"/></svg>
+    <div class="banner-text t-small">
+      <p data-when="rejected">{{ shell.form_failure.rejected }}</p>
+      <p data-when="unconfirmed">{{ shell.form_failure.unconfirmed }}</p>
+    </div>
+    <div class="form-failure-actions" data-when="unconfirmed">
+      <a class="btn" data-variant="secondary" data-size="small" data-check target="_blank" rel="noopener">{{ shell.form_failure.check }}</a>
+      <button type="button" class="btn" data-variant="secondary" data-size="small" data-retry>{{ shell.form_failure.retry }}</button>
+    </div>
+  </div>
+</template>
 {% endblock %}

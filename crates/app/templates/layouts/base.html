@@ -1,36 +1,20 @@
 <!doctype html>
 {# Base layout (feature 009 T025). Variables come from `crate::layout::Layout` (field `layout`).
    data-palette is absent outside a school; data-theme is absent when following the device.
-   Both typefaces are declared; the browser fetches only the one the page uses. #}
-<html lang="{{ layout.lang }}" dir="{{ layout.dir }}"{% if let Some(p) = layout.palette %} data-palette="{{ p }}"{% endif %} data-typeface="{{ layout.typeface }}"{% if let Some(t) = layout.theme %} data-theme="{{ t }}"{% endif %}>
+   The @font-face rules live in tokens.css; only the style's UI face is preloaded (012 R2). #}
+<html lang="{{ layout.lang }}" dir="{{ layout.dir }}"{% if let Some(p) = layout.palette %} data-palette="{{ p }}"{% endif %} data-style="{{ layout.style }}"{% if let Some(t) = layout.theme %} data-theme="{{ t }}"{% endif %}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {% if layout.noindex %}<meta name="robots" content="noindex">
 {% endif %}
-<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"selfRequestsOnly":true,"historyCacheSize":0}'>
+<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"selfRequestsOnly":true,"historyCacheSize":0,"timeout":30000}'>
 <title>{{ layout.title }}</title>
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="preload" href="{{ layout.font_url() }}" as="font" type="font/woff2" crossorigin>
-<style nonce="{{ layout.nonce }}">
-@font-face {
-  font-family: "Readex Pro";
-  src: url("/fonts/readex-pro.woff2") format("woff2");
-  font-weight: 400 700;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Rubik";
-  src: url("/fonts/rubik.woff2") format("woff2");
-  font-weight: 400 700;
-  font-style: normal;
-  font-display: swap;
-}
-</style>
+<link rel="preload" href="{{ layout.preload_font() }}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/tokens.css">
 <link rel="stylesheet" href="/css/base.css">
 <link rel="stylesheet" href="/css/components.css">
@@ -45,8 +29,10 @@
 <body>
 <a class="skip-link" href="#main">{{ layout.skip_label }}</a>
 {{ layout.sprite()|safe }}
-<main id="main">
+{#- Standalone pages (sign-in, invitation, errors, /design, operator) are one main landmark. The signed-in
+    shell overrides `body` so that its main holds only the page, after the rail (015 FR-010). -#}
+{% block body %}<main id="main" tabindex="-1">
 {% block content %}{% endblock %}
-</main>
+</main>{% endblock %}
 </body>
 </html>

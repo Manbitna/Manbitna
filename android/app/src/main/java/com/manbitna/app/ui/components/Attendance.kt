@@ -1,20 +1,20 @@
 package com.manbitna.app.ui.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Icon
@@ -22,7 +22,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -33,21 +36,26 @@ import com.manbitna.app.R
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
 import com.manbitna.app.ui.theme.LocalMbType
-import com.manbitna.app.ui.theme.MbTokens
+import com.manbitna.app.ui.theme.MbColors
 
-enum class MbAttendanceMark {
-    Present,
-    Absent,
-    Late,
-    Excused,
+enum class MbAttendanceMark(val code: String) {
+    Present("present"),
+    Absent("absent"),
+    Late("late"),
+    Excused("excused"),
+    ;
+
+    companion object {
+        fun fromCode(code: String?): MbAttendanceMark? = entries.firstOrNull { it.code == code }
+    }
 }
 
 data class MbAttendanceWords(
-    val present: String = "حاضر",
-    val absent: String = "غائب",
-    val late: String = "متأخر",
-    val excused: String = "بعذر",
-    val unmarked: String = "لم يُسجَّل",
+    val present: String,
+    val absent: String,
+    val late: String,
+    val excused: String,
+    val unmarked: String,
 ) {
     fun labelOf(mark: MbAttendanceMark?): String = when (mark) {
         MbAttendanceMark.Present -> present
@@ -58,10 +66,44 @@ data class MbAttendanceWords(
     }
 }
 
+/** The four mark words in the app language (FR-036: every mark shows its word). */
+@Composable
+fun attendanceWords(): MbAttendanceWords = MbAttendanceWords(
+    present = stringResource(R.string.mark_present),
+    absent = stringResource(R.string.mark_absent),
+    late = stringResource(R.string.mark_late),
+    excused = stringResource(R.string.mark_excused_short),
+    unmarked = stringResource(R.string.mark_unmarked),
+)
+
+@DrawableRes
+fun markIcon(mark: MbAttendanceMark?): Int = when (mark) {
+    MbAttendanceMark.Present -> R.drawable.ic_check
+    MbAttendanceMark.Absent -> R.drawable.ic_x
+    MbAttendanceMark.Late -> R.drawable.ic_clock
+    MbAttendanceMark.Excused -> R.drawable.ic_circle_minus
+    null -> R.drawable.ic_circle_dashed
+}
+
+fun MbColors.markColor(mark: MbAttendanceMark?): Color = when (mark) {
+    MbAttendanceMark.Present -> present
+    MbAttendanceMark.Absent -> absent
+    MbAttendanceMark.Late -> late
+    MbAttendanceMark.Excused -> excused
+    null -> unmarked
+}
+
+fun MbAttendanceMark?.statusKind(): MbStatusKind = when (this) {
+    MbAttendanceMark.Present -> MbStatusKind.Present
+    MbAttendanceMark.Absent -> MbStatusKind.Absent
+    MbAttendanceMark.Late -> MbStatusKind.Late
+    MbAttendanceMark.Excused -> MbStatusKind.Excused
+    null -> MbStatusKind.Unmarked
+}
+
 /**
- * #14 Attendance control · تسجيل الحضور.
- * Four equal segments with shape icon (16 dp) and caller-supplied word.
- * Tapping the active segment clears the mark back to unmarked (null).
+ * #14 Attendance control · تسجيل الحضور (009), kept for its callers; it draws the 012
+ * [MbRegisterRow]. Tapping the active segment clears the mark back to unmarked (null).
  */
 @Composable
 fun MbAttendanceControl(
@@ -70,125 +112,181 @@ fun MbAttendanceControl(
     onMark: (MbAttendanceMark?) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    words: MbAttendanceWords = MbAttendanceWords(),
+    words: MbAttendanceWords = attendanceWords(),
+) = MbRegisterRow(studentName, mark, onMark, modifier, enabled, words)
+
+/**
+ * Register row · سطر في السجل (012 FR-029): the pupil's name over four labelled segments, each
+ * one tap, each with its fixed colour, icon and word. The selected segment fills with its colour.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun MbRegisterRow(
+    studentName: String,
+    mark: MbAttendanceMark?,
+    onMark: (MbAttendanceMark?) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    words: MbAttendanceWords = attendanceWords(),
+    showDivider: Boolean = true,
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
-    val groupDesc = "$studentName، الحضور: ${words.labelOf(mark)}"
-
-    val segments = listOf(
-        Triple(MbAttendanceMark.Present, R.drawable.ic_check, colors.present),
-        Triple(MbAttendanceMark.Absent, R.drawable.ic_x, colors.absent),
-        Triple(MbAttendanceMark.Late, R.drawable.ic_clock, colors.late),
-        Triple(MbAttendanceMark.Excused, R.drawable.ic_circle_minus, colors.excused),
-    )
+    val groupDesc = "$studentName، ${words.labelOf(mark)}"
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(colors.bg)
             .semantics { contentDescription = groupDesc }
-            .padding(horizontal = space.s4, vertical = space.s2),
+            .padding(top = space.s3),
         verticalArrangement = Arrangement.spacedBy(space.s2),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = 32.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+        BasicText(
+            text = studentName,
+            style = type.bodyStrong.copy(color = if (enabled) colors.fg else colors.stone),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        // At large text the four marks sit two by two, so no word is cut to a few letters (015 FR-034).
+        val largeText = LocalDensity.current.fontScale >= 1.3f
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            maxItemsInEachRow = if (largeText) 2 else 4,
         ) {
-            BasicText(
-                text = studentName,
-                style = type.bodyStrong.copy(color = if (enabled) colors.fg else colors.stone),
-                modifier = Modifier.weight(1f),
-            )
-            if (mark == null) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_circle_dashed),
-                    contentDescription = null,
-                    tint = colors.unmarked,
-                    modifier = Modifier.size(MbTokens.Size.iconSm),
-                )
-            }
-        }
-        val shape = RoundedCornerShape(MbTokens.Radius.control)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min)
-                .clip(shape)
-                .border(space.hair, colors.stone, shape),
-        ) {
-            segments.forEachIndexed { idx, (value, iconRes, statusColor) ->
+            MbAttendanceMark.entries.forEach { value ->
                 val isSelected = mark == value
                 val word = words.labelOf(value)
-                val segBg = when {
-                    !enabled && isSelected -> colors.surface
-                    isSelected -> statusColor
-                    !enabled -> colors.surface
-                    else -> colors.bg
+                val statusColor = colors.markColor(value)
+                val shape = RoundedCornerShape(space.radiusControl)
+                val bg = when {
+                    isSelected && enabled -> statusColor
+                    isSelected -> colors.neutrals.sunken
+                    else -> colors.raised
                 }
-                val segFg = when {
+                val fg = when {
                     !enabled -> colors.stone
                     isSelected -> colors.onStatus
                     else -> colors.fg
                 }
-                val iconTint = when {
-                    !enabled -> colors.stone
-                    isSelected -> colors.onStatus
-                    else -> statusColor
-                }
-
-                Column(
+                Row(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxHeight()
                         .defaultMinSize(minHeight = space.touchTarget)
-                        .background(segBg)
-                        .clickable(
-                            enabled = enabled,
-                            role = Role.RadioButton,
-                        ) {
-                            onMark(if (isSelected) null else value)
-                        }
+                        .clip(shape)
+                        .background(bg)
+                        .border(space.hair, if (isSelected) statusColor else colors.neutrals.lineStrong, shape)
+                        .clickable(enabled = enabled, role = Role.RadioButton) { onMark(if (isSelected) null else value) }
                         .semantics(mergeDescendants = true) {
                             selected = isSelected
                             contentDescription = word
                         }
-                        .padding(horizontal = 4.dp, vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                        .padding(horizontal = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
                 ) {
                     Icon(
-                        painter = painterResource(iconRes),
+                        painter = painterResource(markIcon(value)),
                         contentDescription = null,
-                        tint = iconTint,
-                        modifier = Modifier.size(MbTokens.Size.iconSm),
+                        tint = if (isSelected || !enabled) fg else statusColor,
+                        modifier = Modifier.size(17.dp),
                     )
                     BasicText(
                         text = word,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        style = type.caption.copy(color = segFg),
-                    )
-                }
-                if (idx < segments.lastIndex) {
-                    Box(
-                        modifier = Modifier
-                            .width(space.hair)
-                            .fillMaxHeight()
-                            .background(colors.stone),
+                        style = type.small.copy(color = fg),
                     )
                 }
             }
         }
         Box(
-            modifier = Modifier
+            Modifier
                 .fillMaxWidth()
+                .padding(top = space.s1)
                 .height(space.hair)
-                .background(colors.line),
+                .background(if (showDivider) colors.line else Color.Transparent),
         )
+    }
+}
+
+/** Counts per mark for a register or a week (012 FR-028). */
+data class MbMarkCounts(
+    val present: Int = 0,
+    val absent: Int = 0,
+    val late: Int = 0,
+    val excused: Int = 0,
+    val unmarked: Int = 0,
+) {
+    val marked: Int get() = present + absent + late + excused
+    val total: Int get() = marked + unmarked
+
+    fun of(mark: MbAttendanceMark?): Int = when (mark) {
+        MbAttendanceMark.Present -> present
+        MbAttendanceMark.Absent -> absent
+        MbAttendanceMark.Late -> late
+        MbAttendanceMark.Excused -> excused
+        null -> unmarked
+    }
+
+    companion object {
+        fun of(marks: Iterable<MbAttendanceMark?>): MbMarkCounts = marks.fold(MbMarkCounts()) { c, m ->
+            when (m) {
+                MbAttendanceMark.Present -> c.copy(present = c.present + 1)
+                MbAttendanceMark.Absent -> c.copy(absent = c.absent + 1)
+                MbAttendanceMark.Late -> c.copy(late = c.late + 1)
+                MbAttendanceMark.Excused -> c.copy(excused = c.excused + 1)
+                null -> c.copy(unmarked = c.unmarked + 1)
+            }
+        }
+    }
+}
+
+/**
+ * Register progress · تقدّم التسجيل (012 FR-028): marked of total, a bar with one cell per pupil
+ * in each mark's colour, and a chip per state in use.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun MbRegisterProgress(
+    counts: MbMarkCounts,
+    markedOfTotal: String,
+    remaining: String?,
+    modifier: Modifier = Modifier,
+    words: MbAttendanceWords = attendanceWords(),
+) {
+    val colors = LocalMbColors.current
+    val type = LocalMbType.current
+    val space = LocalMbSpacing.current
+    Column(
+        modifier = modifier.fillMaxWidth().mbCard().padding(horizontal = space.s4, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(space.s3),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            BasicText(markedOfTotal, modifier = Modifier.weight(1f), style = type.heading.copy(color = colors.fg))
+            remaining?.let { BasicText(it, style = type.small.copy(color = colors.fg2)) }
+        }
+        val cells = buildList {
+            listOf(MbAttendanceMark.Present, MbAttendanceMark.Absent, MbAttendanceMark.Late, MbAttendanceMark.Excused, null)
+                .forEach { m -> repeat(counts.of(m)) { add(m) } }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (cells.size > 30) 2.dp else 4.dp)) {
+            cells.forEach { m ->
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(if (m == null) colors.line else colors.markColor(m)),
+                )
+            }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            MbAttendanceMark.entries.filter { counts.of(it) > 0 }.forEach { m ->
+                MbStatusChip(kind = m.statusKind(), label = "${words.labelOf(m)} ${counts.of(m)}")
+            }
+        }
     }
 }

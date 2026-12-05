@@ -1,0 +1,33 @@
+{% extends "layouts/app.html" %}
+{# The explicit second step of cancelling a session (015 FR-027). The first step's button only asks; this page
+   names the class, the date and the time, and nothing is written until the confirmation below is sent. A
+   reason is asked here when the cancellation replaces an earlier decision. #}
+{% import "components/navigation.html" as nav %}
+{% import "components/feedback.html" as fb %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), "", true) }}
+{% if let Some(err) = problem %}{{ fb::banner("error", err) }}{% endif %}
+
+<section class="stack" aria-labelledby="cancel-h" data-testid="cover-cancel-confirm">
+  <h2 class="t-heading" id="cancel-h">{{ what }}</h2>
+  <p class="t-body">{{ tr.t("cover-cancel-confirm-note") }}</p>
+  <form method="post" action="{{ decide_action }}" class="stack form-body" data-testid="cover-cancel-form" novalidate>
+    <input type="hidden" name="kind" value="cancelled">
+    <input type="hidden" name="confirm_cancel" value="1">
+    <input type="hidden" name="absence_id" value="{{ absence_id }}">
+    <input type="hidden" name="expected_decision_id" value="{{ expected_decision_id }}">
+    <input type="hidden" name="date" value="{{ date_input }}">
+    <input type="hidden" name="note" value="{{ note }}">
+    {% if has_current %}
+    <div class="field">
+      <label class="field-label" for="change_reason">{{ tr.t("cover-options-change-reason") }}</label>
+      <div class="field-wrap"><input class="field-input" id="change_reason" name="change_reason" type="text" minlength="3" maxlength="280" value="{{ change_reason }}" required></div>
+    </div>
+    {% endif %}
+    <div class="cluster">
+      <button class="btn" data-variant="danger" type="submit" data-testid="btn-confirm-cancel">{{ tr.t("cover-cancel-confirm-action") }}</button>
+      <a class="btn" data-variant="secondary" href="{{ back_href }}" data-testid="btn-keep-session">{{ tr.t("cover-cancel-keep") }}</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

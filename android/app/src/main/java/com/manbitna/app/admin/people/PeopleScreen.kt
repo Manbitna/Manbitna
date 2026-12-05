@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -29,6 +31,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -39,7 +42,12 @@ import com.manbitna.api.Person
 import com.manbitna.api.PersonMembership
 import com.manbitna.app.R
 import com.manbitna.app.context.roleLabel
+import com.manbitna.app.ui.components.MbDatePicker
+import com.manbitna.app.ui.components.monthStyleOf
+import com.manbitna.app.ui.failureRes
 import com.manbitna.app.ui.theme.MbTokens
+import java.time.DayOfWeek
+import java.time.LocalDate
 
 private val ALL_ROLES = listOf("director", "administrator", "teacher", "finance_officer", "guardian", "student")
 private val ALL_GRANTS = listOf("manage_roles", "tuition", "salary_visibility", "contact_visibility", "cover_announcements")
@@ -53,6 +61,8 @@ fun PeopleAdminScreen(
     viewModel: PeopleViewModel,
     onManageMembership: (Person, PersonMembership) -> Unit,
     modifier: Modifier = Modifier,
+    monthNames: String? = null,
+    weekendDays: List<Int> = emptyList(),
 ) {
     val state by viewModel.state.collectAsState()
     var showCreateDialog by remember { mutableStateOf(false) }
@@ -100,10 +110,12 @@ fun PeopleAdminScreen(
             }
         }
 
-        state.errorTitle?.let { msg ->
+        if (state.errorTitle != null || state.failure != null) {
             item(key = "error") {
+                // The school's own sentence, or a translated one when it sent none; never exception text.
+                val why = state.errorTitle ?: state.failure?.let { stringResource(failureRes(it)) }.orEmpty()
                 Column {
-                    Text(text = msg, color = MaterialTheme.colorScheme.error)
+                    Text(text = why, color = MaterialTheme.colorScheme.error)
                     state.fieldErrors.values.forEach { fieldErr ->
                         Text(text = fieldErr, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                     }
@@ -119,7 +131,9 @@ fun PeopleAdminScreen(
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(MbTokens.Space.s3)) {
                         Text(text = "${inv.email} · ${roleLabel(inv.role)}", style = MaterialTheme.typography.bodyLarge)
-                        Text(text = inv.status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        invitationStatusLabel(inv.status)?.let { label ->
+                            Text(text = label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         if (inv.status == "pending" || inv.status == "queued") {
                             Row(horizontalArrangement = Arrangement.spacedBy(MbTokens.Space.s2)) {
                                 TextButton(onClick = { viewModel.resendInvitation(inv.invitationId) }) {
@@ -170,7 +184,7 @@ fun PeopleAdminScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
-                                text = "${roleLabel(m.role)} (${m.status})",
+                                text = membershipStatusLabel(m.status)?.let { "${roleLabel(m.role)} ($it)" } ?: roleLabel(m.role),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                             if (m.status == "active" || m.status == "invited") {
@@ -223,6 +237,8 @@ fun PeopleAdminScreen(
                 inviteTarget = null
                 viewModel.invite(person.personId, role, grants, startsOn, endsOn)
             },
+            monthNames = monthNames,
+            weekendDays = weekendDays,
         )
     }
     revokeTarget?.let { inv ->
@@ -317,16 +333,29 @@ private fun InviteDialog(
     person: Person,
     onDismiss: () -> Unit,
     onSubmit: (String, List<String>, String?, String?) -> Unit,
+    monthNames: String? = null,
+    weekendDays: List<Int> = emptyList(),
 ) {
-    var role by remember { mutableStateOf("teacher") }
-    var grants by remember { mutableStateOf(setOf<String>()) }
-    var startsOn by remember { mutableStateOf("") }
-    var endsOn by remember { mutableStateOf("") }
+    var role by rememberSaveable { mutableStateOf("teacher") }
+    var grants by rememberSaveable { mutableStateOf(setOf<String>()) }
+    // The dates are optional and chosen on a calendar in the school's language and digits, not typed.
+    var startsOn by rememberSaveable { mutableStateOf<String?>(null) }
+    var endsOn by rememberSaveable { mutableStateOf<String?>(null) }
+    val start = startsOn?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    val end = endsOn?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    val pickerWeekend = remember(weekendDays) {
+        weekendDays.mapNotNull { runCatching { DayOfWeek.of(it) }.getOrNull() }.toSet()
+            .ifEmpty { setOf(DayOfWeek.FRIDAY, DayOfWeek.SATURDAY) }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("${stringResource(R.string.invite_form_title)} · ${person.displayName}") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s2)) {
+            // The dialog scrolls, so at 200% text its fields and calendar stay reachable (015 FR-034).
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s2),
+            ) {
                 Text(stringResource(R.string.invite_role_label), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(MbTokens.Space.s1)) {
                     ALL_ROLES.forEach { r ->
@@ -347,26 +376,34 @@ private fun InviteDialog(
                         )
                     }
                 }
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    OutlinedTextField(
-                        value = startsOn,
-                        onValueChange = { startsOn = it },
-                        label = { Text(stringResource(R.string.field_date)) },
-                        placeholder = { Text("YYYY-MM-DD") },
-                        singleLine = true,
-                    )
-                    OutlinedTextField(
-                        value = endsOn,
-                        onValueChange = { endsOn = it },
-                        label = { Text(stringResource(R.string.membership_end_date_label)) },
-                        placeholder = { Text("YYYY-MM-DD") },
-                        singleLine = true,
-                    )
+                MbDatePicker(
+                    label = stringResource(R.string.android_invite_start_date),
+                    value = start,
+                    onChange = { startsOn = it.toString() },
+                    weekendDays = pickerWeekend,
+                    monthStyle = monthStyleOf(monthNames),
+                )
+                if (start != null) {
+                    TextButton(onClick = { startsOn = null }) { Text(stringResource(R.string.android_date_clear)) }
+                }
+                MbDatePicker(
+                    label = stringResource(R.string.membership_end_date_label),
+                    value = end,
+                    onChange = { endsOn = it.toString() },
+                    weekendDays = pickerWeekend,
+                    monthStyle = monthStyleOf(monthNames),
+                    error = stringResource(R.string.android_absence_error_order).takeIf { start != null && end != null && end.isBefore(start) },
+                )
+                if (end != null) {
+                    TextButton(onClick = { endsOn = null }) { Text(stringResource(R.string.android_date_clear)) }
                 }
             }
         },
         confirmButton = {
-            Button(onClick = { onSubmit(role, grants.toList(), startsOn.ifBlank { null }, endsOn.ifBlank { null }) }) {
+            Button(
+                onClick = { onSubmit(role, grants.toList(), startsOn, endsOn) },
+                enabled = start == null || end == null || !end.isBefore(start),
+            ) {
                 Text(stringResource(R.string.invite_submit))
             }
         },
@@ -375,6 +412,26 @@ private fun InviteDialog(
         },
     )
 }
+
+/** An invitation's state in words; null for a state this version does not know, never the raw code. */
+@Composable
+private fun invitationStatusLabel(status: String): String? = when (status) {
+    "pending" -> R.string.invite_status_pending
+    "queued" -> R.string.invite_status_queued
+    "accepted" -> R.string.invite_status_accepted
+    "expired" -> R.string.invite_status_expired
+    "revoked" -> R.string.invite_status_revoked
+    else -> null
+}?.let { stringResource(it) }
+
+/** A role's state in words; null for a state this version does not know, never the raw code. */
+@Composable
+private fun membershipStatusLabel(status: String): String? = when (status) {
+    "active" -> R.string.status_active
+    "invited" -> R.string.status_invited
+    "ended" -> R.string.status_ended
+    else -> null
+}?.let { stringResource(it) }
 
 @Composable
 fun permissionLabel(permission: String): String = stringResource(

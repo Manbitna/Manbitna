@@ -3,35 +3,54 @@ package com.manbitna.app
 import android.app.NotificationManager
 import android.content.Intent
 import android.os.Bundle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.manbitna.api.KtorManbitnaApi
-import com.manbitna.api.Person
-import com.manbitna.api.PersonMembership
+import com.manbitna.api.MembershipContext
+import com.manbitna.api.students.HttpStudentsApi
 import com.manbitna.app.admin.audit.AuditTrailScreen
 import com.manbitna.app.admin.grants.GrantsScreen
 import com.manbitna.app.admin.memberships.AccountScreen
@@ -42,73 +61,98 @@ import com.manbitna.app.admin.settings.CampusesScreen
 import com.manbitna.app.admin.settings.SchoolSettingsScreen
 import com.manbitna.app.admin.settings.SettingsViewModel
 import com.manbitna.app.admin.support.SupportGrantsScreen
+import com.manbitna.app.api.SchoolClients
+import com.manbitna.app.attendance.CorrectionSheet
+import com.manbitna.app.attendance.RegisterScreen
+import com.manbitna.app.attendance.rememberRegisterViewModel
+import com.manbitna.app.attendance.sync.OfflineRegisters
 import com.manbitna.app.auth.AndroidSessionStore
 import com.manbitna.app.auth.SignInFlow
 import com.manbitna.app.auth.SignInViewModel
 import com.manbitna.app.auth.extractInvitationToken
+import com.manbitna.app.auth.tokenFingerprint
+import com.manbitna.app.context.AppContextState
+import com.manbitna.app.context.ConnectionIssueScreen
 import com.manbitna.app.context.ContextChooserScreen
 import com.manbitna.app.context.ContextViewModel
-import com.manbitna.app.context.SchoolRoleTopBar
+import com.manbitna.app.context.EndedRoleUnsentNotice
+import com.manbitna.app.context.OfflineBanner
 import com.manbitna.app.context.SchoolLogo
+import com.manbitna.app.context.SchoolRoleTopBar
+import com.manbitna.app.context.UnsentSignOutDialog
+import com.manbitna.app.context.LegacyRegisterDataNotice
 import com.manbitna.app.demo.DemoBar
 import com.manbitna.app.demo.DemoEntranceScreen
 import com.manbitna.app.demo.DemoMailboxScreen
+import com.manbitna.app.demo.DemoState
 import com.manbitna.app.demo.DemoViewModel
 import com.manbitna.app.home.AdminDestination
+import com.manbitna.app.home.AttendanceWorkDestination
+import com.manbitna.app.home.LoadForRoute
+import com.manbitna.app.home.LocalScreenDraft
+import com.manbitna.app.home.OfficeWorkShortcuts
+import com.manbitna.app.home.RoleShell
+import com.manbitna.app.home.SHELL_ROLES
+import com.manbitna.app.home.SchedulingDestination
+import com.manbitna.app.home.SchoolAccess
+import com.manbitna.app.home.SchoolNavigation
+import com.manbitna.app.home.SchoolPage
+import com.manbitna.app.home.SchoolRoute
+import com.manbitna.app.home.ScreenDraftOwner
+import com.manbitna.app.home.ScreenDrafts
 import com.manbitna.app.home.StaffRoleHomeScreen
-import com.manbitna.app.home.family.GuardianHomeScreen
-import com.manbitna.app.home.family.StudentHomeScreen
+import com.manbitna.app.home.navigationScope
+import com.manbitna.app.home.schedulingPages
+import com.manbitna.app.home.shellPages
+import com.manbitna.app.home.studentRequest
 import com.manbitna.app.inbox.DraftRecovery
+import com.manbitna.app.inbox.EnquiryScreen
 import com.manbitna.app.inbox.InboxButton
 import com.manbitna.app.inbox.InboxLinkGate
 import com.manbitna.app.inbox.InboxScreen
+import com.manbitna.app.inbox.ThreadScreen
 import com.manbitna.app.inbox.inboxLocatorFromUri
 import com.manbitna.app.inbox.refreshInboxPush
+import com.manbitna.app.students.StudentsNavGraph
+import com.manbitna.app.students.studentPages
+import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.theme.MbAppearance
 import com.manbitna.app.ui.theme.MbTheme
-import com.manbitna.app.ui.theme.MbTokens
-import com.manbitna.app.ui.theme.MbTypefaceId
 import io.ktor.client.engine.okhttp.OkHttp
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
-private sealed interface ActiveScreen {
-    data object Home : ActiveScreen
-    data object Account : ActiveScreen
-    data object DemoMailbox : ActiveScreen
-    data class Inbox(val noticeId: String? = null) : ActiveScreen
-    data class Admin(val destination: AdminDestination) : ActiveScreen
-    data class MembershipManage(val person: Person, val membership: PersonMembership) : ActiveScreen
-}
-
-/**
- * Single-activity Compose entry point for Manbitna Android (feature 001; research R11).
- *
- * Handles invitation App Links (`https://manbitna.com/i/{token}`), applies the active school's
- * palette and typeface from the 009 catalog (or ink outside any school), and switches contexts
- * explicitly across roles and schools.
- */
+/** Single-activity entry point; Android APIs stay on the configured native host (014 FR-005). */
 class MainActivity : AppCompatActivity() {
     private val pendingInvitationToken = MutableStateFlow<String?>(null)
     private val pendingInboxLocator = MutableStateFlow<String?>(null)
+    private lateinit var api: KtorManbitnaApi
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // AppCompat has an Activity delegate now, so it can read and persist the choice on API 33+.
+        if (AppCompatDelegate.getApplicationLocales().isEmpty) {
+            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("ar"))
+        }
         enableEdgeToEdge()
         openLink(intent)
 
         val store = AndroidSessionStore(applicationContext)
-        val api = KtorManbitnaApi(
+        val drafts = ViewModelProvider(this)[ScreenDrafts::class.java]
+        api = KtorManbitnaApi(
             baseUrl = BuildConfig.API_BASE_URL,
             engine = OkHttp.create(),
             tokenProvider = { store.readToken() },
             languageProvider = { AppCompatDelegate.getApplicationLocales()[0]?.language ?: "ar" },
         )
-
         setContent {
             ManbitnaAppRoot(
                 api = api,
                 store = store,
+                drafts = drafts,
                 invitationTokens = pendingInvitationToken,
                 inboxLocators = pendingInboxLocator,
                 onConsumeInvitation = { pendingInvitationToken.value = null },
@@ -118,6 +162,11 @@ class MainActivity : AppCompatActivity() {
                 },
             )
         }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        api.close()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -142,250 +191,231 @@ class MainActivity : AppCompatActivity() {
 private fun ManbitnaAppRoot(
     api: KtorManbitnaApi,
     store: AndroidSessionStore,
+    drafts: ScreenDrafts,
     invitationTokens: MutableStateFlow<String?>,
     inboxLocators: MutableStateFlow<String?>,
     onConsumeInvitation: () -> Unit,
     onConsumeInboxLink: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val contextVm = remember { ContextViewModel(api, store, scope) }
-    val signInVm = remember { SignInViewModel(api, store, scope) }
+    val androidContext = LocalContext.current.applicationContext
+    val contextVm = remember { ContextViewModel(api, store, scope, offline = OfflineRegisters.work(androidContext)) }
+    var signInGeneration by remember { mutableIntStateOf(0) }
+    val signInVm = remember(signInGeneration) { SignInViewModel(api, store, scope) }
     val demoVm = remember { DemoViewModel(api.demo, store, scope) }
-    val appState by contextVm.state.collectAsState()
+    val state by contextVm.state.collectAsState()
     val signInState by signInVm.state.collectAsState()
     val demoState by demoVm.state.collectAsState()
-    val incomingInvite by invitationTokens.collectAsState()
+    val invite by invitationTokens.collectAsState()
     val locator by inboxLocators.collectAsState()
     val token by store.tokenFlow.collectAsState(initial = null)
-    val androidContext = LocalContext.current.applicationContext
-    var pendingTarget by remember(locator, token) { mutableStateOf<Pair<String, String>?>(null) }
-    var screen by remember(appState.activeContext?.membershipId, token) { mutableStateOf<ActiveScreen>(ActiveScreen.Home) }
+    val screenStates = rememberSaveableStateHolder()
+    var savedNavigation by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
+    var pendingMembership by remember { mutableStateOf<String?>(null) }
+    var pendingNotice by remember { mutableStateOf<String?>(null) }
+    var pendingLink by remember { mutableStateOf<String?>(null) }
+    var selectionScope by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedChild by rememberSaveable { mutableStateOf<String?>(null) }
+
+    fun clearNavigation() {
+        val old = savedNavigation
+        val oldScope = old?.firstOrNull()
+        if (old != null && oldScope != null) {
+            SchoolNavigation.restore(oldScope, old).entries.forEach { screenStates.removeState("$oldScope/${it.key}") }
+        }
+        savedNavigation = null
+        selectionScope = null
+        selectedChild = null
+        drafts.entries.selectScope(null)
+    }
+
+    fun switchContext(id: String) {
+        if (state.activeContext?.membershipId != id) clearNavigation()
+        contextVm.switchContext(id)
+    }
 
     LaunchedEffect(Unit) {
         demoVm.probe()
         contextVm.bootstrap()
     }
-
-    LaunchedEffect(incomingInvite) {
-        val tok = incomingInvite ?: return@LaunchedEffect
-        signInVm.openInvitationLink(tok)
+    LaunchedEffect(invite) {
+        val invitation = invite ?: return@LaunchedEffect
+        signInVm.openInvitationLink(invitation)
         onConsumeInvitation()
     }
-
     LaunchedEffect(signInState.signedInMemberships) {
-        if (signInState.signedInMemberships != null) {
-            contextVm.onSignedIn()
-        }
+        if (signInState.signedInMemberships != null) contextVm.onSignedIn()
     }
 
-    val activeContext = appState.activeContext
-    LaunchedEffect(pendingTarget, activeContext?.membershipId, appState.loading) {
-        val (membership, notice) = pendingTarget ?: return@LaunchedEffect
-        if (!appState.loading && activeContext?.membershipId == membership) {
-            screen = ActiveScreen.Inbox(notice)
-            pendingTarget = null
-            onConsumeInboxLink()
-        }
-    }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        scope.launch { store.readToken()?.let { refreshInboxPush(androidContext, api.inbox, it) } }
+        contextVm.onAppResumed()
+        if (!state.offline) scope.launch {
+            store.readToken()?.let { refreshInboxPush(androidContext, api.inbox, it) }
+        }
     }
     var previousToken by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(token) {
         val ended = previousToken?.takeUnless { it == token }
         if (ended != null) {
+            clearNavigation()
+            pendingMembership = null
+            pendingNotice = null
+            pendingLink = null
+            if (token == null) {
+                signInGeneration++
+                onConsumeInboxLink()
+            }
             androidContext.getSystemService(NotificationManager::class.java).cancelAll()
             runCatching { DraftRecovery.clearSession(androidContext, ended) }
         }
         previousToken = token
     }
-    val typefaceId = MbTypefaceId.entries.firstOrNull { it.id == activeContext?.school?.typeface }
-        ?: MbTokens.defaultTypeface
-    val layoutDirection = if (appState.effectiveLanguage == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr
+
+    val liveSession = token
+    val sessionKey = remember(liveSession) { liveSession?.let(::tokenFingerprint) }
+    val verifiedSession = sessionKey != null && sessionKey == state.sessionKey
+    val context = state.activeContext.takeIf { verifiedSession }
+    LaunchedEffect(state.loading, state.authenticated, state.sessionExpired, verifiedSession, context?.membershipId) {
+        val signedOut = !state.authenticated && (state.sessionExpired || liveSession == null)
+        val noLongerInSchool = verifiedSession && context == null && state.showChooser
+        if (!state.loading && (signedOut || noLongerInSchool)) clearNavigation()
+    }
+    val scopeId = remember(context?.school?.schoolId, context?.membershipId, context?.role, liveSession) {
+        if (context != null && liveSession != null) {
+            navigationScope(liveSession, context.school.schoolId, context.membershipId, context.role)
+        } else null
+    }
+    val language = if (context != null) state.effectiveLanguage
+    else AppCompatDelegate.getApplicationLocales()[0]?.language ?: "ar"
+    val configuredLanguage = LocalConfiguration.current.locales[0]?.language
+    val changingLanguage = configuredLanguage != language
+    LaunchedEffect(context != null, state.loading, language) {
+        if (context != null && !state.loading && AppCompatDelegate.getApplicationLocales()[0]?.language != language) {
+            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(language))
+        }
+    }
+
+    val navigation = scopeId?.let { SchoolNavigation.restore(it, savedNavigation.orEmpty()) }
+    val expectedLink = pendingLink != null && pendingLink == locator
+    LaunchedEffect(expectedLink, pendingNotice, context?.membershipId, state.loading, scopeId) {
+        val notice = pendingNotice ?: return@LaunchedEffect
+        if (expectedLink && !state.loading && context?.membershipId == pendingMembership && navigation != null) {
+            savedNavigation = navigation.push(SchoolRoute(SchoolPage.Inbox, notice)).save()
+            pendingMembership = null
+            pendingNotice = null
+            pendingLink = null
+            onConsumeInboxLink()
+        }
+    }
+    val showInvite = signInState.invitationToken != null && signInState.signedInMemberships == null
 
     MbTheme(
-        paletteId = activeContext?.school?.palette?.id,
-        typefaceId = typefaceId,
-        appearance = MbAppearance.fromApi(appState.appearance),
-        layoutDirection = layoutDirection,
+        paletteId = context?.school?.palette?.id,
+        appearance = MbAppearance.fromApi(state.appearance),
+        layoutDirection = if (language == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr,
+        digitSystem = context?.settings?.digitSystem,
     ) {
         when {
-            (appState.loading || !demoState.probed) && !appState.authenticated -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
-            }
-            !appState.authenticated && demoState.isDemoServer -> {
-                DemoEntranceScreen(
-                    state = demoState,
-                    onPickPersona = { key ->
-                        demoVm.enter(key) {
-                            screen = ActiveScreen.Home
-                            contextVm.onSignedIn()
-                        }
-                    },
-                    onLanguageSelected = { demoVm.probe() },
-                )
-            }
-            !appState.authenticated || signInState.invitationToken != null && signInState.signedInMemberships == null -> {
-                SignInFlow(signInVm)
-            }
-            else -> Column(Modifier.fillMaxSize()) {
-                if (demoState.isDemoServer) {
-                    DemoBar(
-                        state = demoState,
-                        onSwitchRole = { key ->
-                            demoVm.switchRole(
-                                personaKey = key,
-                                onSwitched = {
-                                    screen = ActiveScreen.Home
-                                    contextVm.onSignedIn()
-                                },
-                                onCopyEnded = { contextVm.bootstrap() },
-                            )
-                        },
-                        onOpenMailbox = { screen = ActiveScreen.DemoMailbox },
-                        onStartOver = {
-                            demoVm.startOver(
-                                onRestarted = {
-                                    screen = ActiveScreen.Home
-                                    contextVm.onSignedIn()
-                                },
-                                onCopyEnded = { contextVm.bootstrap() },
-                            )
-                        },
-                    )
-                }
-                Box(Modifier.weight(1f)) {
-                    when {
-                        locator != null && token != null -> {
-                            val link = requireNotNull(locator)
-                            val session = requireNotNull(token)
-                            key(link, session) {
-                                InboxLinkGate(
-                                    api = remember(session) { api.inbox.withSession(session) },
-                                    locator = link,
-                                    onOpen = { membership, notice ->
-                                        pendingTarget = membership to notice
-                                        if (activeContext?.membershipId != membership) contextVm.switchContext(membership)
-                                    },
-                                    onSignOut = { contextVm.signOut(allDevices = false) },
-                                    onDismiss = onConsumeInboxLink,
-                                )
+            state.loading && (liveSession != null || !state.authenticated) || changingLanguage -> BusyScreen()
+            !state.authenticated && state.connectionIssue != null && liveSession != null && !showInvite ->
+                ConnectionIssueScreen(requireNotNull(state.connectionIssue), onRetry = contextVm::retry)
+            !demoState.probed && !state.authenticated && !showInvite -> BusyScreen()
+            !state.authenticated && demoState.isDemoServer && !showInvite -> DemoEntranceScreen(
+                state = demoState,
+                onPickPersona = { persona -> demoVm.enter(persona) { clearNavigation(); contextVm.onSignedIn() } },
+                onLanguageSelected = { demoVm.probe() },
+            )
+            !state.authenticated || showInvite -> SignInFlow(signInVm)
+            liveSession == null || !verifiedSession -> BusyScreen()
+            else -> {
+                var choosing by rememberSaveable(scopeId) { mutableStateOf(false) }
+                if (choosing && context != null) BackHandler { choosing = false }
+                var legacyDismissed by rememberSaveable(scopeId) { mutableStateOf(false) }
+                val showLegacy = state.legacyRegisterData && !legacyDismissed && !choosing && !state.showChooser &&
+                    navigation?.current?.route?.page in setOf(SchoolPage.Registers, SchoolPage.Register, SchoolPage.Outstanding)
+                val showSessionBanner = state.offline || state.unsentForEndedRoles.isNotEmpty() || showLegacy
+                Column(Modifier.fillMaxSize()) {
+                    if (demoState.isDemoServer) {
+                        DemoBar(
+                            state = demoState,
+                            onSwitchRole = { persona ->
+                                demoVm.switchRole(persona, { clearNavigation(); contextVm.onSignedIn() }, contextVm::onDemoReset)
+                            },
+                            onOpenMailbox = { savedNavigation = navigation?.push(SchoolRoute(SchoolPage.DemoMailbox))?.save() },
+                            onStartOver = { demoVm.startOver({ clearNavigation(); contextVm.onDemoReset() }, contextVm::onDemoReset) },
+                        )
+                    }
+                    if (showSessionBanner) {
+                        val bannerInsets = if (demoState.isDemoServer) Modifier else Modifier.windowInsetsPadding(WindowInsets.statusBars)
+                        Column(bannerInsets) {
+                            if (state.offline) OfflineBanner(state.connectionIssue, onRetry = contextVm::retry)
+                            if (showLegacy) LegacyRegisterDataNotice(onClose = { legacyDismissed = true })
+                            if (state.unsentForEndedRoles.isNotEmpty()) {
+                                EndedRoleUnsentNotice(state.unsentForEndedRoles, onDiscard = contextVm::discardUnsentForEndedRole)
                             }
                         }
-                        appState.showChooser || activeContext == null -> {
-                            ContextChooserScreen(
-                                memberships = appState.memberships,
-                                activeMembershipId = activeContext?.membershipId,
-                                onSelect = { id ->
-                                    screen = ActiveScreen.Home
-                                    contextVm.switchContext(id)
-                                },
-                                onSignOut = { contextVm.signOut(allDevices = false) },
-                            )
-                        }
-                        else -> {
-                            Scaffold(
-                                topBar = {
-                                    SchoolRoleTopBar(
-                                        context = activeContext,
-                                        hasMultipleMemberships = appState.memberships.size > 1,
-                                        onSwitchContext = contextVm::openChooser,
-                                        onOpenAccount = { screen = ActiveScreen.Account },
-                                        logo = { SchoolLogo(api, activeContext.school) },
-                                        onBack = if (screen == ActiveScreen.Home || screen is ActiveScreen.Inbox) null else {
-                                            {
-                                                screen = when (screen) {
-                                                    is ActiveScreen.MembershipManage -> ActiveScreen.Admin(AdminDestination.People)
-                                                    else -> ActiveScreen.Home
-                                                }
-                                            }
+                    }
+                    val belowStrip = if (demoState.isDemoServer || showSessionBanner) {
+                        Modifier.consumeWindowInsets(WindowInsets.statusBars)
+                    } else Modifier
+                    Box(Modifier.weight(1f).then(belowStrip)) {
+                        when {
+                            locator != null -> {
+                                val link = requireNotNull(locator)
+                                key(link, liveSession) {
+                                    BackHandler(onBack = onConsumeInboxLink)
+                                    InboxLinkGate(
+                                        api = remember(liveSession) { api.inbox.withSession(liveSession) },
+                                        locator = link,
+                                        onOpen = { membership, notice ->
+                                            pendingMembership = membership
+                                            pendingNotice = notice
+                                            pendingLink = link
+                                            choosing = false
+                                            if (context?.membershipId != membership) switchContext(membership)
                                         },
-                                    )
-                                },
-                            ) { padding ->
-                                val mod = Modifier.padding(padding)
-                                when (val current = screen) {
-                                    ActiveScreen.Home -> Column(mod.fillMaxSize()) {
-                                        if (activeContext.role != "operator") {
-                                            Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                                                InboxButton(R.string.inbox_title) { screen = ActiveScreen.Inbox() }
-                                            }
-                                        }
-                                        Box(Modifier.weight(1f)) {
-                                            when (activeContext.role) {
-                                                "guardian" -> GuardianHomeScreen(api, activeContext, Modifier)
-                                                "student" -> StudentHomeScreen(api, activeContext, Modifier)
-                                                else -> StaffRoleHomeScreen(
-                                                    api = api,
-                                                    context = activeContext,
-                                                    onOpenAdmin = { dest -> screen = ActiveScreen.Admin(dest) },
-                                                )
-                                            }
-                                        }
-                                    }
-                                    ActiveScreen.DemoMailbox -> DemoMailboxScreen(
-                                        state = demoState,
-                                        onRefresh = { demoVm.loadMailbox(reset = true) },
-                                        onLoadMore = { demoVm.loadMailbox(reset = false) },
-                                        modifier = mod,
-                                    )
-                                    is ActiveScreen.Inbox -> {
-                                        token?.let { session ->
-                                            InboxScreen(api, activeContext, session, current.noticeId, { screen = ActiveScreen.Home }, mod)
-                                        }
-                                    }
-                                    ActiveScreen.Account -> {
-                                        val me = appState.me
-                                        if (me != null) {
-                                            AccountScreen(
-                                                me = me,
-                                                errorTitle = appState.errorTitle,
-                                                onSavePreferences = contextVm::updatePreferences,
-                                                onSignOut = contextVm::signOut,
-                                                modifier = mod,
-                                            )
-                                        }
-                                    }
-                                    is ActiveScreen.Admin -> {
-                                        val mId = activeContext.membershipId
-                                        when (current.destination) {
-                                            AdminDestination.People -> {
-                                                val vm = remember(mId) { PeopleViewModel(api, mId, scope) }
-                                                PeopleAdminScreen(
-                                                    viewModel = vm,
-                                                    onManageMembership = { person, m ->
-                                                        screen = ActiveScreen.MembershipManage(person, m)
-                                                    },
-                                                    modifier = mod,
-                                                )
-                                            }
-                                            AdminDestination.Settings -> {
-                                                val vm = remember(mId) {
-                                                    SettingsViewModel(api, mId, scope, onBrandingChanged = contextVm::refreshActiveContext)
-                                                }
-                                                SchoolSettingsScreen(viewModel = vm, modifier = mod)
-                                            }
-                                            AdminDestination.Campuses -> {
-                                                val vm = remember(mId) { SettingsViewModel(api, mId, scope) }
-                                                CampusesScreen(viewModel = vm, modifier = mod)
-                                            }
-                                            AdminDestination.Grants -> GrantsScreen(api, mId, mod)
-                                            AdminDestination.Audit -> AuditTrailScreen(api, mId, mod)
-                                            AdminDestination.Support -> SupportGrantsScreen(api, mId, mod)
-                                        }
-                                    }
-                                    is ActiveScreen.MembershipManage -> ManageMembershipScreen(
-                                        api = api,
-                                        actorMembershipId = activeContext.membershipId,
-                                        person = current.person,
-                                        target = current.membership,
-                                        onDone = { screen = ActiveScreen.Admin(AdminDestination.People) },
-                                        modifier = mod,
+                                        onSignOut = { contextVm.signOut(false) },
+                                        onDismiss = onConsumeInboxLink,
                                     )
                                 }
                             }
+                            choosing || state.showChooser || context == null || scopeId == null || navigation == null -> ContextChooserScreen(
+                                memberships = state.memberships,
+                                activeMembershipId = context?.membershipId,
+                                onSelect = { id ->
+                                    choosing = false
+                                    if (id != context?.membershipId || state.showChooser) switchContext(id)
+                                },
+                                onSignOut = { contextVm.signOut(false) },
+                                formOfAddress = context?.person?.formOfAddress,
+                                errorTitle = state.errorTitle,
+                            )
+                            else -> key(scopeId) {
+                                SignedInSchool(
+                                    api = api,
+                                    context = context,
+                                    session = liveSession,
+                                    state = state,
+                                    navigation = navigation,
+                                    stateKey = scopeId,
+                                    drafts = drafts,
+                                    updateNavigation = { savedNavigation = it.save() },
+                                    removeState = { screenStates.removeState("$scopeId/$it") },
+                                    provideState = { entry, content -> screenStates.SaveableStateProvider("$scopeId/$entry", content) },
+                                    selectedChildId = selectedChild.takeIf { selectionScope == scopeId },
+                                    onSelectChild = { selectionScope = scopeId; selectedChild = it },
+                                    onSwitchContext = { choosing = true },
+                                    onSignOut = contextVm::signOut,
+                                    refreshContext = contextVm::refreshActiveContext,
+                                    onSignInExpired = contextVm::retry,
+                                    updatePreferences = contextVm::updatePreferences,
+                                    demoState = demoState,
+                                    onRefreshMailbox = { reset -> demoVm.loadMailbox(reset) },
+                                )
+                            }
+                        }
+                        state.signOutPending?.takeIf { verifiedSession }?.let {
+                            UnsentSignOutDialog(it, onConfirm = contextVm::confirmSignOut, onDismiss = contextVm::cancelSignOut)
                         }
                     }
                 }
@@ -393,3 +423,254 @@ private fun ManbitnaAppRoot(
         }
     }
 }
+
+@Composable
+private fun BusyScreen() {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+}
+
+@Composable
+private fun SignedInSchool(
+    api: KtorManbitnaApi,
+    context: MembershipContext,
+    session: String,
+    state: AppContextState,
+    navigation: SchoolNavigation,
+    stateKey: String,
+    drafts: ScreenDrafts,
+    updateNavigation: (SchoolNavigation) -> Unit,
+    removeState: (Int) -> Unit,
+    provideState: @Composable (Int, @Composable () -> Unit) -> Unit,
+    selectedChildId: String?,
+    onSelectChild: (String) -> Unit,
+    onSwitchContext: () -> Unit,
+    onSignOut: (Boolean) -> Unit,
+    refreshContext: () -> Unit,
+    onSignInExpired: () -> Unit,
+    updatePreferences: (String?, String?) -> Unit,
+    demoState: DemoState,
+    onRefreshMailbox: (Boolean) -> Unit,
+) {
+    val membership = context.membershipId
+    val application = LocalContext.current.applicationContext
+    val language = remember { { AppCompatDelegate.getApplicationLocales()[0]?.language ?: "ar" } }
+    val clients = remember(stateKey) { SchoolClients(BuildConfig.API_BASE_URL, membership, session, language) }
+    val students = remember(stateKey) {
+        HttpStudentsApi(
+            BuildConfig.API_BASE_URL,
+            bearerTokenProvider = { session },
+            language = language,
+            unavailableTitle = { ContextCompat.getContextForLanguage(application).getString(R.string.android_school_work_unavailable) },
+        )
+    }
+    val zone = remember(context.settings.timezone) {
+        runCatching { ZoneId.of(context.settings.timezone) }.getOrDefault(ZoneId.systemDefault())
+    }
+    var today by remember(zone) { mutableStateOf(LocalDate.now(zone)) }
+    var coordinator by remember(stateKey) { mutableStateOf<Boolean?>(null) }
+    val scope = rememberCoroutineScope()
+    LifecycleResumeEffect(zone, clients, state.offline) {
+        today = LocalDate.now(zone)
+        val verify = if (context.role == "teacher" && !state.offline) scope.launch {
+            coordinator = null
+            coordinator = try {
+                // This exact GET checks the active CoverCoordinator relationship server-side.
+                clients.attendance.getCoverDesk()
+                true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
+        } else null
+        onPauseOrDispose { verify?.cancel() }
+    }
+    val access = SchoolAccess(context.role, context.permissions, coordinator == true && !state.offline)
+    val draftScope = "$stateKey/${context.permissions.sorted().joinToString(",")}"
+    SideEffect { drafts.entries.selectScope(draftScope) }
+    val registerVm = if (access.allows(SchoolPage.Register)) {
+        rememberRegisterViewModel(clients.attendance, state.offlineScope, onSignInExpired)
+    } else null
+    val current = navigation.current
+    val route = current.route
+    val detailInsets = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+    fun open(target: SchoolRoute) {
+        if (access.allows(target.page)) updateNavigation(navigation.push(target))
+    }
+    fun back() {
+        if (navigation.hasPrevious) {
+            removeState(current.key)
+            drafts.entries.drop(current.key)
+            updateNavigation(navigation.pop())
+        }
+    }
+    fun replace(target: SchoolRoute) {
+        if (!access.allows(target.page)) return
+        removeState(current.key)
+        drafts.entries.drop(current.key)
+        updateNavigation(navigation.pop().push(target))
+    }
+    BackHandler(navigation.hasPrevious, onBack = ::back)
+
+    key(current.key, route) {
+        provideState(current.key) {
+            CompositionLocalProvider(LocalScreenDraft provides ScreenDraftOwner(drafts.entries, draftScope, current.key)) {
+                val backAction = ::back.takeIf { navigation.hasPrevious }
+                when {
+                    !access.allows(route.page) && !state.offline && coordinator == null && access.awaitsCoordinator(route.page) -> BusyScreen()
+                    !access.allows(route.page) -> SchoolFrame(api, context, state, onSwitchContext, { open(SchoolRoute(SchoolPage.Account)) }, backAction) { modifier ->
+                        MbEmptyState(text = stringResource(R.string.problem_forbidden), modifier = modifier)
+                    }
+                    context.role in SHELL_ROLES && route.page in shellPages -> RoleShell(
+                        api, clients, context, session, access, route, registerVm, today, zone,
+                        state.effectiveLanguage, context.settings.digitSystem == "arab", selectedChildId,
+                        onSelectChild = onSelectChild, open = ::open, back = ::back,
+                        onSwitchContext = onSwitchContext.takeIf { state.memberships.size > 1 },
+                    )
+                    route.page in studentPages -> StudentsNavGraph(students, membership, access, route, ::open, ::back, ::replace, detailInsets)
+                    route.page in schedulingPages -> SchedulingDestination(
+                        clients.scheduling, students, membership, route, access, today, context.settings.digitSystem == "arab", ::open, ::back, detailInsets,
+                    )
+                    route.page == SchoolPage.Register -> RegisterScreen(
+                        vm = requireNotNull(registerVm), sessionId = route.requiredId,
+                        onCorrectPupil = { id, _ -> open(SchoolRoute(SchoolPage.Correction, route.requiredId, id)) },
+                        onBack = ::back, language = state.effectiveLanguage, monthNames = context.settings.monthNames,
+                    )
+                    route.page == SchoolPage.Enquiry -> EnquiryScreen(
+                        api, context, session, route.id, ::back,
+                        onOpenThread = { replace(SchoolRoute(SchoolPage.FamilyThread, it)) },
+                        modifier = detailInsets,
+                    )
+                    route.page == SchoolPage.FamilyThread -> {
+                        val inbox = remember(api, session, membership) { api.inbox.withSession(session).forMembership(membership) }
+                        ThreadScreen(inbox, route.requiredId, false, false, false, context.settings.timezone, detailInsets, ::back)
+                    }
+                    route.page == SchoolPage.Inbox -> InboxScreen(api, context, session, route.id, ::back, detailInsets)
+                    else -> SchoolFrame(api, context, state, onSwitchContext, { open(SchoolRoute(SchoolPage.Account)) }, backAction) { modifier ->
+                        when (route.page) {
+                            SchoolPage.Home -> Column(modifier.fillMaxSize()) {
+                                StaffRoleHomeScreen(
+                                    api, context, { open(SchoolRoute(it.page)) }, Modifier.weight(1f),
+                                    workShortcuts = {
+                                        if (access.allows(SchoolPage.Inbox)) {
+                                            InboxButton(R.string.inbox_title) { open(SchoolRoute(SchoolPage.Inbox)) }
+                                        }
+                                        OfficeWorkShortcuts(access, ::open)
+                                    },
+                                )
+                            }
+                            SchoolPage.Account -> state.me?.let {
+                                AccountScreen(it, state.errorTitle, updatePreferences, onSignOut, modifier, state.signOutAllUnconfirmed)
+                            }
+                            SchoolPage.DemoMailbox -> DemoMailboxScreen(
+                                demoState, { onRefreshMailbox(true) }, { onRefreshMailbox(false) },
+                                context.settings.timezone, context.settings.monthNames, modifier,
+                            )
+                            SchoolPage.PeopleAdmin -> {
+                                val vm = remember(api, membership) { PeopleViewModel(api, membership, scope) }
+                                PeopleAdminScreen(
+                                    vm, { person, target -> open(SchoolRoute(SchoolPage.MembershipManage, person.personId, target.membershipId)) },
+                                    modifier,
+                                    monthNames = context.settings.monthNames,
+                                    weekendDays = context.settings.weekendDays,
+                                )
+                            }
+                            SchoolPage.MembershipManage -> LoadForRoute(route, {
+                                var cursor: String? = null
+                                do {
+                                    val page = api.people(membership, cursor = cursor)
+                                    val person = page.items.firstOrNull { it.personId == route.id }
+                                    val target = person?.memberships?.firstOrNull { it.membershipId == route.relatedId }
+                                    if (person != null && target != null) return@LoadForRoute person to target
+                                    cursor = page.nextCursor
+                                } while (cursor != null)
+                                throw NoSuchElementException()
+                            }) { (person, target) ->
+                                ManageMembershipScreen(
+                                    api, membership, person, target, ::back, modifier,
+                                    monthNames = context.settings.monthNames,
+                                    weekendDays = context.settings.weekendDays,
+                                )
+                            }
+                            SchoolPage.Settings -> {
+                                val vm = remember(api, membership) { SettingsViewModel(api, membership, scope, onBrandingChanged = refreshContext) }
+                                SchoolSettingsScreen(vm, modifier)
+                            }
+                            SchoolPage.Campuses -> {
+                                val vm = remember(api, membership) { SettingsViewModel(api, membership, scope) }
+                                CampusesScreen(vm, modifier)
+                            }
+                            SchoolPage.Grants -> GrantsScreen(api, membership, modifier)
+                            SchoolPage.Audit -> AuditTrailScreen(
+                                api, membership, modifier,
+                                timeZone = context.settings.timezone,
+                                monthNames = context.settings.monthNames,
+                                weekendDays = context.settings.weekendDays,
+                            )
+                            SchoolPage.Support -> SupportGrantsScreen(
+                                api, membership, modifier,
+                                timeZone = context.settings.timezone,
+                                monthNames = context.settings.monthNames,
+                                weekendDays = context.settings.weekendDays,
+                            )
+                            SchoolPage.Correction -> {
+                                if (state.offline) {
+                                    MbEmptyState(text = stringResource(R.string.android_school_work_unavailable), modifier = modifier)
+                                    return@SchoolFrame
+                                }
+                                val vm = requireNotNull(registerVm)
+                                val studentId = requireNotNull(route.relatedId)
+                                LaunchedEffect(route.requiredId) {
+                                    if (vm.register?.session?.id != route.id) vm.open(route.requiredId)
+                                }
+                                val register = vm.register?.takeIf { it.session.id == route.id }
+                                val pupil = register?.roster?.firstOrNull { it.studentId == studentId }
+                                when {
+                                    register == null && vm.problem == null -> BusyScreen()
+                                    pupil == null || register?.can?.correct != true -> MbEmptyState(text = stringResource(R.string.problem_forbidden), modifier = modifier)
+                                    else -> CorrectionSheet(vm, route.requiredId, studentId, pupil.mark, ::back, modifier)
+                                }
+                            }
+                            else -> AttendanceWorkDestination(
+                                clients.attendance, clients.scheduling, context.settings.timezone,
+                                route, access, ::open, ::back, ::replace, modifier,
+                                weekendDays = context.settings.weekendDays,
+                                monthNames = context.settings.monthNames,
+                                loadStudentContact = { id -> studentRequest { students.getStudent(membership, id) } },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SchoolFrame(
+    api: KtorManbitnaApi,
+    context: MembershipContext,
+    state: AppContextState,
+    switch: () -> Unit,
+    account: () -> Unit,
+    back: (() -> Unit)?,
+    content: @Composable (Modifier) -> Unit,
+) {
+    Scaffold(topBar = {
+        SchoolRoleTopBar(
+            context, state.memberships.size > 1, switch, account,
+            onBack = back,
+            logo = { SchoolLogo(api, context.school) },
+        )
+    }) { padding -> content(Modifier.padding(padding).consumeWindowInsets(padding)) }
+}
+
+private val AdminDestination.page: SchoolPage
+    get() = when (this) {
+        AdminDestination.People -> SchoolPage.PeopleAdmin
+        AdminDestination.Settings -> SchoolPage.Settings
+        AdminDestination.Campuses -> SchoolPage.Campuses
+        AdminDestination.Grants -> SchoolPage.Grants
+        AdminDestination.Audit -> SchoolPage.Audit
+        AdminDestination.Support -> SchoolPage.Support
+    }

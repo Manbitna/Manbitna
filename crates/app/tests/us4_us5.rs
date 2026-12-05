@@ -186,6 +186,46 @@ fn enc(s: &str) -> String {
 
 const MEMBERSHIP_BODY: &str = "reason=%D8%A7%D9%86%D8%AA%D9%87%D8%A7%D8%A1+%D8%A7%D9%84%D8%B9%D9%82%D8%AF";
 
+#[tokio::test]
+async fn people_013_edit_is_atomic_scoped_and_never_changes_sign_in_or_sends_mail() {
+    let Some(site) = site().await else { return };
+    let cookie = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let base = format!("/s/sidr/director/admin/people/{}", ids::PERSON_SIDR_DIRECTOR);
+    let before = site.db.owner.query_one("SELECT email::text, form_of_address FROM persons WHERE id=$1", &[&ids::PERSON_SIDR_DIRECTOR]).await.unwrap();
+    let email: Option<String> = before.get(0);
+    let address: Option<String> = before.get(1);
+    let account_email: String = site.db.owner.query_one("SELECT a.email::text FROM accounts a JOIN memberships m ON m.account_id=a.id WHERE m.id=$1", &[&ids::MEMBERSHIP_SIDR_DIRECTOR]).await.unwrap().get(0);
+    let edit = site.get(&format!("{base}/edit?show=all&filter=address-unset&cursor=30&q=abc&return_to=https://evil.invalid"), &cookie).await;
+    assert_eq!(edit.status, StatusCode::OK);
+    assert!(edit.body.contains("عنوان الدخول") && !edit.body.contains("evil.invalid"));
+    for fields in ["email=office.updated%40example.test&form_of_address=invalid", "email=broken&form_of_address=f"] {
+        let refused = site.form(&base, &cookie, fields).await;
+        assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", refused.body);
+        let after = site.db.owner.query_one("SELECT email::text, form_of_address FROM persons WHERE id=$1", &[&ids::PERSON_SIDR_DIRECTOR]).await.unwrap();
+        assert_eq!(after.get::<_, Option<String>>(0), email);
+        assert_eq!(after.get::<_, Option<String>>(1), address);
+        assert!(refused.body.contains("aria-invalid=\"true\""));
+    }
+    let saved = site.form(&base, &cookie, "email=office.updated%40example.test&form_of_address=f&show=all&filter=address-unset&cursor=30&q=abc&return_to=https://evil.invalid").await;
+    assert_eq!(saved.status, StatusCode::SEE_OTHER, "{}", saved.body);
+    assert!(saved.header("location").contains("show=all") && saved.header("location").contains("cursor=30") && saved.header("location").ends_with(&format!("#person-{}", ids::PERSON_SIDR_DIRECTOR)));
+    assert!(!saved.header("location").contains("evil.invalid"));
+    let returned = site.get(saved.header("location").split('#').next().unwrap(), &cookie).await;
+    let confirmation = returned.body.split(r#"class="banner" data-kind="success""#).nth(1).unwrap().split("</div>").next().unwrap();
+    assert!(confirmation.contains("حُفظت بيانات") && confirmation.contains("ليلى بن علي"), "the saved confirmation names a person filtered out of the list");
+    assert!(returned.body.contains(&format!("{base}/edit")), "the confirmation keeps the guarded row editor reachable");
+    let after = site.db.owner.query_one("SELECT email::text, form_of_address FROM persons WHERE id=$1", &[&ids::PERSON_SIDR_DIRECTOR]).await.unwrap();
+    assert_eq!(after.get::<_, String>(0), "office.updated@example.test");
+    assert_eq!(after.get::<_, String>(1), "f");
+    assert_eq!(site.db.owner.query_one("SELECT a.email::text FROM accounts a JOIN memberships m ON m.account_id=a.id WHERE m.id=$1", &[&ids::MEMBERSHIP_SIDR_DIRECTOR]).await.unwrap().get::<_, String>(0), account_email);
+    assert!(site.mailer.outbox().is_empty());
+    let audits: i64 = site.db.owner.query_one("SELECT count(*) FROM audit_events WHERE action='person.updated' AND entity_id=$1", &[&ids::PERSON_SIDR_DIRECTOR]).await.unwrap().get(0);
+    assert_eq!(audits, 2, "both changes retain their audit event");
+    let other = format!("/s/sidr/director/admin/people/{}", ids::PERSON_NOUR_DIRECTOR);
+    assert_eq!(site.get(&format!("{other}/edit"), &cookie).await.status, StatusCode::NOT_FOUND);
+    assert_eq!(site.form(&other, &cookie, "email=&form_of_address=f").await.status, StatusCode::NOT_FOUND);
+}
+
 fn end_path(school_role: &str, membership: Uuid) -> String {
     format!("/s/sidr/{school_role}/admin/memberships/{membership}/end")
 }
@@ -250,6 +290,7 @@ async fn me_lists_the_accounts_contexts_and_a_context_is_one_request() {
     let me = site.api(Method::GET, "/api/v1/me", &token, None).await;
     assert_eq!(me.status, StatusCode::OK);
     let body = me.json();
+    assert_eq!(body["account_id"], ids::ACCOUNT_YUSUF.to_string());
     assert_eq!(body["email"], seed::YUSUF_EMAIL);
     assert_eq!(body["preferred_language"], "fr");
     assert_eq!(body["appearance"], "system");
@@ -409,8 +450,8 @@ async fn ending_a_role_refuses_it_on_the_next_request_keeps_the_others_and_is_au
     let amina_teacher = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
     assert_eq!(site.get("/s/sidr/teacher/", &amina_teacher).await.status, StatusCode::OK);
 
-    // The people page offers the dialog, with its reason field and the Arabic warning.
-    let people = site.get("/s/sidr/director/admin/people", &director).await;
+    // The row's editor offers the membership dialog, with its reason field and Arabic warning.
+    let people = site.get(&format!("/s/sidr/director/admin/people/{}/edit", ids::PERSON_SIDR_AMINA), &director).await;
     assert_eq!(people.status, StatusCode::OK);
     assert!(people.body.contains(&format!("end-{}", ids::MEMBERSHIP_SIDR_AMINA_TEACHER)));
     assert!(people.body.contains("إنهاء الدور") && people.body.contains("سيفقد الشخص الوصول المرتبط بهذا الدور"));
@@ -588,7 +629,8 @@ async fn the_audit_trail_lists_who_when_and_why_and_filters_on_web_and_api() {
 
     // Filters: by action, by person, by date; an impossible one finds nothing and says so.
     let by_action = site.get("/s/sidr/director/admin/audit?action=membership.ended", &director).await;
-    assert!(by_action.body.contains("انتهاء العقد") && !by_action.body.contains("school.provisioned"));
+    let (_, rows) = by_action.body.split_once("data-testid=\"audit-rows\"").expect("filtered results");
+    assert!(rows.contains("انتهاء العقد") && !rows.contains("تهيئة فضاء المدرسة"));
     let by_person = site
         .get(&format!("/s/sidr/director/admin/audit?person_id={}", ids::PERSON_SIDR_AMINA), &director)
         .await;

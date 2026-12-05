@@ -17,7 +17,12 @@ test('office assignment keeps family messages private and an audited review show
   await page.waitForURL(/\/s\/demo-[0-9a-f]{8}\/guardian\/$/);
   const slug = new URL(page.url()).pathname.split('/')[2];
   const base = `/s/${slug}`;
-  await page.goto(`${base}/guardian/inbox/threads`);
+  const secondChild = page.locator('.kids .kid').nth(1);
+  const child = new URL((await secondChild.getAttribute('href'))!, page.url()).searchParams.get('child')!;
+  await secondChild.click();
+  await page.getByRole('link', { name: 'مراسلة المدرسة' }).click();
+  await expect(page.locator('#enquiry-child')).toHaveValue(child);
+  await expect(page.locator('#office-enquiry')).toBeInViewport();
   const first = 'هل موعد الحصة التجريبية يوم الأربعاء؟';
   await page.locator('#enquiry-message').fill(first);
   await page.locator('form:has(#enquiry-message) button[type="submit"]').click();

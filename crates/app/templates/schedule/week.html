@@ -1,21 +1,12 @@
 {% extends "layouts/app.html" %}
-{# A person's week (feature 003 US6 T112, T113; web-routes.md "Teacher pages", "Student and guardian pages";
-   FR-018, FR-019): the teacher's own sessions, a student's own week, or a guardian's child week, one heading per
-   day with its holiday banner (a holiday is a banner, never a row) and its sessions in time order. A changed
-   session carries the word "معدّلة" and the usual value on a second line; a cancelled one the word "ملغاة" and,
-   for an office cancel, the reason. Only published sessions are here: no draft, no teacher phone number. The week
-   starts on the school's first teaching day; the links move a week at a time. #}
+{# 013 FR-001–FR-007: the role's guarded sessions and calendar metadata, rendered as one week table. #}
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
-{% import "schedule/_session_row.html" as sr %}
+{% import "components/week_grid.html" as wg %}
 {% block page %}
-{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), subtitle) }}
-<nav class="stack" aria-label="{{ tr.t("schedule-week-nav") }}" data-testid="week-nav">
-  <p class="t-small"><a class="link" href="{{ prev_href }}" data-testid="week-prev">{{ tr.t("schedule-week-prev") }}</a> · <span data-testid="week-label">{{ week_label }}</span> · <a class="link" href="{{ next_href }}" data-testid="week-next">{{ tr.t("schedule-week-next") }}</a></p>
-</nav>
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), subtitle, false, true) }}
 <section class="stack" aria-labelledby="week-h" data-testid="week">
   <h2 class="t-heading visually-hidden" id="week-h">{{ title }}</h2>
-  {% if days.is_empty() %}{{ fb::empty(empty_text, "", "", "", "calendar") }}{% endif %}
-  {% call sr::days(days, "", true) %}{% endcall %}
+  {% call wg::week_grid(grid) %}{% endcall %}
 </section>
 {% endblock %}

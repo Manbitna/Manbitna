@@ -5,7 +5,6 @@ import app.cash.paparazzi.Paparazzi
 import com.android.ide.common.rendering.api.SessionParams
 import com.manbitna.app.ui.theme.MbAppearance
 import com.manbitna.app.ui.theme.MbTheme
-import com.manbitna.app.ui.theme.MbTypefaceId
 import org.junit.Rule
 import org.junit.Test
 
@@ -20,11 +19,10 @@ class SchoolLookTest {
     )
 
     @Test
-    fun sidrReadexPro() {
+    fun sidrWaha() {
         paparazzi.snapshot {
             MbTheme(
                 paletteId = "sidr",
-                typefaceId = MbTypefaceId.ReadexPro,
                 appearance = MbAppearance.Light,
                 reducedMotion = true,
             ) {
@@ -37,11 +35,10 @@ class SchoolLookTest {
     }
 
     @Test
-    fun nourRubik() {
+    fun nourWaha() {
         paparazzi.snapshot {
             MbTheme(
                 paletteId = "nour",
-                typefaceId = MbTypefaceId.Rubik,
                 appearance = MbAppearance.Light,
                 reducedMotion = true,
             ) {
@@ -58,7 +55,6 @@ class SchoolLookTest {
         paparazzi.snapshot {
             MbTheme(
                 paletteId = null,
-                typefaceId = MbTypefaceId.ReadexPro,
                 appearance = MbAppearance.Light,
                 reducedMotion = true,
             ) {

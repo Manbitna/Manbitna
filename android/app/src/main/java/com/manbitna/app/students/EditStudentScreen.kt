@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -20,6 +21,8 @@ import com.manbitna.api.students.StudentDetail
 import com.manbitna.api.students.StudentUpdate
 import com.manbitna.api.students.StudentsApi
 import com.manbitna.app.R
+import com.manbitna.app.home.rememberScreenDraft
+import com.manbitna.app.home.studentRequest
 import com.manbitna.app.ui.components.MbBanner
 import com.manbitna.app.ui.components.MbBannerKind
 import com.manbitna.app.ui.components.MbButton
@@ -33,6 +36,7 @@ import com.manbitna.app.ui.components.MbTextField
 import com.manbitna.app.ui.components.MbTopBar
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
+import kotlinx.coroutines.launch
 
 /** Student identity correction screen (002 T046; FR-001, FR-003; audited). */
 @Composable
@@ -46,13 +50,15 @@ fun EditStudentScreen(
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
-    var nameAr by remember(initial) { mutableStateOf(initial.nameAr.orEmpty()) }
-    var nameLatin by remember(initial) { mutableStateOf(initial.nameLatin.orEmpty()) }
-    var sex by remember(initial) { mutableStateOf(initial.sex ?: Sex.Male) }
-    var dob by remember(initial) { mutableStateOf(initial.dateOfBirth.orEmpty()) }
-    var schoolNumber by remember(initial) { mutableStateOf(initial.schoolNumber) }
-    var adultLearner by remember(initial) { mutableStateOf(initial.adultLearner) }
-    var reason by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    var nameAr by rememberScreenDraft("edit-name-ar") { mutableStateOf(initial.nameAr.orEmpty()) }
+    var nameLatin by rememberScreenDraft("edit-name-latin") { mutableStateOf(initial.nameLatin.orEmpty()) }
+    var sex by rememberScreenDraft("edit-sex") { mutableStateOf(initial.sex ?: Sex.Male) }
+    var dob by rememberScreenDraft("edit-dob") { mutableStateOf(initial.dateOfBirth.orEmpty()) }
+    var schoolNumber by rememberScreenDraft("edit-school-number") { mutableStateOf(initial.schoolNumber) }
+    var adultLearner by rememberScreenDraft("edit-adult") { mutableStateOf(initial.adultLearner) }
+    var reason by rememberScreenDraft("edit-reason") { mutableStateOf("") }
+    var saving by remember { mutableStateOf(false) }
     var fieldErrors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var errorBanner by remember { mutableStateOf<String?>(null) }
 
@@ -118,6 +124,7 @@ fun EditStudentScreen(
             MbButton(
                 text = stringResource(R.string.students_submit_save),
                 size = MbButtonSize.Wide,
+                loading = saving,
                 onClick = {
                     val req = StudentUpdate(
                         nameAr = nameAr.trim(),
@@ -129,11 +136,18 @@ fun EditStudentScreen(
                         adultLearner = adultLearner,
                         reason = reason.trim().ifEmpty { null },
                     )
-                    when (val r = api.updateStudent(membershipId, initial.studentId, req)) {
-                        is ApiResult.Ok -> onSaved(r.value)
-                        is ApiResult.Err -> {
-                            fieldErrors = r.problem.errors
-                            errorBanner = r.problem.title
+                    saving = true
+                    scope.launch {
+                        try {
+                            when (val r = studentRequest { api.updateStudent(membershipId, initial.studentId, req) }) {
+                                is ApiResult.Ok -> onSaved(r.value)
+                                is ApiResult.Err -> {
+                                    fieldErrors = r.problem.errors
+                                    errorBanner = r.problem.title
+                                }
+                            }
+                        } finally {
+                            saving = false
                         }
                     }
                 },

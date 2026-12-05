@@ -88,6 +88,15 @@
     font-weight: inherit;
   }
 
+  /* Headings and large figures use the style's heading face (Waha: Noto Kufi Arabic, whose stack
+     falls back to the UI face for Latin). */
+  .t-hero,
+  .t-display,
+  .t-title,
+  .t-heading {
+    font-family: var(--mb-font-heading);
+  }
+
   a {
     color: var(--mb-main-text);
     text-underline-offset: 0.2em;
@@ -222,6 +231,12 @@
 
   .skip-link:focus {
     transform: none;
+  }
+
+  /* The skip link moves focus to the page's main landmark (tabindex="-1"); the ring belongs to the
+     controls inside it, not to the whole page (015 FR-010). */
+  main:focus-visible {
+    outline: none;
   }
 
   /* Reduced motion: every duration becomes 0 and nothing slides (spec, Motion). */

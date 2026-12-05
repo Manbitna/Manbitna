@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-style="waha" data-palette="sidr" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>06 · People, one directory · Manbitna</title>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <style>
+    /* PROPOSED CSS → static/css/components/people.css */
+    .review { max-inline-size: 1520px; margin-inline: auto; padding: var(--mb-space-10) var(--mb-space-8) var(--mb-space-16); font-family: var(--mb-font-ui); }
+    .review h1 { font: 700 2.4rem/1.3 var(--mb-font-heading); max-inline-size: 1100px; margin-block: var(--mb-space-3) var(--mb-space-5); }
+    .review h2 { font-size: 1.5rem; font-weight: 600; margin-block-end: var(--mb-space-3); }
+    .review h3 { font-weight: 600; margin-block-end: var(--mb-space-2); }
+    .review p { max-inline-size: 1040px; }
+    .review p + p { margin-block-start: var(--mb-space-2); }
+    .review .eyebrow { color: var(--mb-main-text); font-weight: 600; }
+    .review .lead { font-size: 1.25rem; line-height: 1.6; }
+    .review .findings { border-inline-start: var(--mb-hair) solid var(--mb-line-strong); padding-inline-start: var(--mb-space-5); margin-block: var(--mb-space-6); }
+    .review .recommendation { margin-block: var(--mb-space-6); }
+    .review .notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mb-space-8); margin-block: var(--mb-space-6); }
+    .review ul { list-style: disc; padding-inline-start: var(--mb-space-5); }
+    .review code { font-size: .9em; overflow-wrap: anywhere; }
+    .review figure { margin-block: var(--mb-space-8) var(--mb-space-12); }
+    .review figcaption { display: grid; gap: var(--mb-space-1); margin-block-end: var(--mb-space-4); color: var(--mb-fg2); }
+    .review figcaption strong { color: var(--mb-fg); font-size: 1.25rem; }
+    .review .today { display: grid; grid-template-columns: 430px minmax(0, 1fr); align-items: start; gap: var(--mb-space-8); }
+    .review .today img { inline-size: 430px; border: var(--mb-hair) solid var(--mb-line-strong); border-radius: var(--mb-radius-control); }
+    .review .today figcaption { padding-block-start: var(--mb-space-6); }
+    .frame-scroll { overflow: auto; border: var(--mb-hair) solid var(--mb-line-strong); border-radius: var(--mb-radius-panel); }
+    .review iframe { display: block; border: 0; background: var(--mb-bg); }
+    .desktop-frame { inline-size: 1440px; block-size: 1430px; }
+    .edit-frame { inline-size: 1440px; block-size: 900px; }
+    .phones { display: flex; flex-wrap: wrap; gap: var(--mb-space-12); align-items: start; }
+    .phones figure { margin-block-start: 0; max-inline-size: 390px; }
+    .phone-frame { inline-size: 390px; block-size: 950px; border: var(--mb-hair) solid var(--mb-line-strong) !important; border-radius: var(--mb-radius-panel); }
+    .checks { border-block-start: var(--mb-hair) solid var(--mb-line-strong); padding-block-start: var(--mb-space-6); }
+    .checks p { margin-block-start: var(--mb-space-2); }
+    .mock-app { min-inline-size: 0; }
+    .mock-app .app-shell { min-block-size: calc(100dvh - var(--mb-space-8)); }
+    .mock-app .app-main { min-block-size: calc(100dvh - var(--mb-space-8)); }
+    .mock-app .app-shell > .app-rail { block-size: calc(100dvh - var(--mb-space-8)); }
+    .mock-app .demo-label { min-block-size: var(--mb-space-8); padding-inline: var(--mb-space-4); background: var(--mb-sunken); color: var(--mb-fg2); text-align: center; font-size: .9375rem; border-block-end: var(--mb-hair) solid var(--mb-line-strong); }
+    .mock-app .page { max-inline-size: none; }
+    .mock-app .app-page { padding: var(--mb-space-6); display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--mb-space-5); }
+    .mock-app .app-page > * { margin: 0; }
+    .mock-app .page-header { min-block-size: 142px; }
+    .mock-app .page-title { font-size: 1.8rem; }
+    .mock-app .page-sub { font-size: 1rem; margin-block-start: var(--mb-space-2); }
+    .mock-app .header-cta { min-block-size: var(--mb-target); padding-inline: var(--mb-space-4); border: var(--mb-hair) solid var(--mb-on-main); border-radius: var(--mb-radius-control); background: var(--mb-surface); color: var(--mb-main-text); display: inline-flex; gap: var(--mb-space-2); align-items: center; font-weight: 600; }
+    .mock-app .header-cta[data-tone="outline"] { background: var(--mb-main); color: var(--mb-on-main); }
+    .mock-app .header-cta:disabled { cursor: default; opacity: 1; }
+    .mock-app .side-item:not(a), .mock-app .tab:not(a) { cursor: default; }
+    .mock-app .rail-person { margin-block-start: auto; }
+    .mock-app .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--mb-space-6); padding: 0 var(--mb-space-2); }
+    .mock-app .stat-value { font-size: 1.75rem; line-height: 1.7; }
+    .mock-app .stat-label, .mock-app .side-h, .mock-app .rail-person-role, .mock-app .school-person { font-size: .9375rem; }
+    .people-tools { display: grid; grid-template-columns: minmax(230px, 1fr) minmax(180px, 230px); gap: var(--mb-space-4); align-items: end; }
+    .people-tools .field-input { inline-size: 100%; }
+    .people-search { position: relative; }
+    .people-search > .icon { position: absolute; inset-inline-start: var(--mb-space-3); inset-block-end: var(--mb-space-3); color: var(--mb-fg2); }
+    .people-search input { padding-inline-start: var(--mb-space-10); }
+    .people-filters { display: flex; flex-wrap: wrap; gap: var(--mb-space-2); align-items: center; }
+    .people-filters .btn { padding-inline: var(--mb-space-3); font-size: .9375rem; }
+    .people-filters .btn[aria-pressed="true"] { background: var(--mb-main-tint); color: var(--mb-main-text); border-color: var(--mb-main-text); }
+    .people-filters .filter-label { margin-inline-end: var(--mb-space-1); color: var(--mb-fg2); }
+    .people-list-title { display: flex; justify-content: space-between; gap: var(--mb-space-3); align-items: baseline; }
+    .people-list-title h2 { font-weight: 600; font-size: 1.125rem; }
+    .people-list-title p { color: var(--mb-fg2); font-size: .9375rem; }
+    .people-directory { min-inline-size: 0; }
+    .people-directory .table { table-layout: fixed; }
+    .people-directory .table th { font-size: .9375rem; }
+    .people-directory .table td { padding-block: var(--mb-space-3); overflow-wrap: anywhere; }
+    .people-directory .table th:nth-child(1) { inline-size: 18%; }
+    .people-directory .table th:nth-child(2) { inline-size: 15%; }
+    .people-directory .table th:nth-child(3) { inline-size: 17%; }
+    .people-directory .table th:nth-child(4) { inline-size: 27%; }
+    .people-directory .table th:nth-child(5) { inline-size: 13%; }
+    .people-directory .table th:nth-child(6) { inline-size: 10%; }
+    .people-directory .cell-sub { font-size: .9375rem; }
+    .people-directory .name-button { display: block; padding: 0; border: 0; background: none; color: var(--mb-main-text); text-align: start; font-weight: 600; text-decoration: underline; text-underline-offset: var(--mb-space-1); min-block-size: var(--mb-target); }
+    .people-directory .identity .cell-sub { margin-block-start: 0; font-weight: 400; text-decoration: none; }
+    .people-directory .chip, .people-editor .chip { font-size: .9375rem; }
+    .people-directory .email { font-size: .9375rem; overflow-wrap: anywhere; }
+    .people-directory .subtle { color: var(--mb-fg2); font-size: .9375rem; }
+    .people-directory .needs { color: var(--mb-late); font-size: .9375rem; }
+    .people-directory .edit-person { padding-inline: var(--mb-space-2); font-size: .9375rem; }
+    .people-footnote { color: var(--mb-fg2); font-size: .9375rem; }
+    .people-editor { max-inline-size: 560px; inline-size: calc(100% - 2 * var(--mb-space-6)); border-radius: var(--mb-radius-panel); margin: auto; max-block-size: calc(100dvh - var(--mb-space-12)); }
+    .people-editor .sheet-head { padding: var(--mb-space-4) var(--mb-space-6) var(--mb-space-2); }
+    .people-editor .sheet-title { font-size: 1.25rem; }
+    .people-editor .editor-identity { padding: 0 var(--mb-space-6) var(--mb-space-5); border-block-end: var(--mb-hair) solid var(--mb-line); display: grid; gap: var(--mb-space-1); }
+    .people-editor .editor-name { font: 600 1.2rem/1.8 var(--mb-font-heading); }
+    .people-editor .editor-latin { color: var(--mb-fg2); font-size: 1rem; }
+    .people-editor .editor-context { display: flex; flex-wrap: wrap; gap: var(--mb-space-2); align-items: center; margin-block-start: var(--mb-space-2); font-size: .9375rem; color: var(--mb-fg2); }
+    .people-editor .editor-body { display: grid; gap: var(--mb-space-5); padding: var(--mb-space-5) var(--mb-space-6); }
+    .people-editor .field { display: grid; gap: var(--mb-space-2); }
+    .people-editor .field-input { inline-size: 100%; }
+    .people-editor .field-hint, .people-editor .editor-note { color: var(--mb-fg2); font-size: .9375rem; line-height: 1.7; }
+    .people-editor .editor-note { background: var(--mb-sunken); padding: var(--mb-space-3); border-radius: var(--mb-radius-control); }
+    .people-editor .editor-info { display: flex; gap: var(--mb-space-2); align-items: start; }
+    .people-editor .editor-info .icon { margin-block-start: var(--mb-space-1); flex: none; color: var(--mb-main-text); }
+    .people-editor .sheet-actions { padding-inline: var(--mb-space-6); background: var(--mb-surface); justify-content: end; }
+    .people-editor .editor-error { color: var(--mb-absent); font-size: .9375rem; }
+    .people-editor .membership-details { border-block-start: var(--mb-hair) solid var(--mb-line); padding-block-start: var(--mb-space-3); }
+    .people-editor summary { cursor: pointer; min-block-size: var(--mb-target); padding-block: var(--mb-space-2); font-weight: 600; }
+    .people-editor .membership-actions { display: flex; flex-wrap: wrap; gap: var(--mb-space-2); margin-block-start: var(--mb-space-3); }
+    .people-state { padding: var(--mb-space-8); text-align: center; border: var(--mb-hair) solid var(--mb-line); border-radius: var(--mb-radius-panel); background: var(--mb-surface); }
+    .people-state h3 { font-weight: 600; font-size: 1.125rem; }
+    .people-state p { margin-block: var(--mb-space-2) var(--mb-space-4); color: var(--mb-fg2); }
+    .people-success { padding: var(--mb-space-3) var(--mb-space-4); border: var(--mb-hair) solid var(--mb-present); border-radius: var(--mb-radius-control); background: var(--mb-surface); }
+    .people-mobile { display: none; }
+    .mock-app .mobile-bottom { display: none; }
+    .state-review { border-block-start: var(--mb-hair) solid var(--mb-line-strong); padding-block-start: var(--mb-space-5); display: grid; gap: var(--mb-space-3); }
+    .state-review .btn { font-size: .9375rem; }
+    .state-review p { font-size: .9375rem; color: var(--mb-fg2); }
+    @media (min-width: 600px) and (max-width: 1100px) {
+      .mock-app .app-shell:has(.side-nav) { grid-template-columns: 210px minmax(0, 1fr); }
+      .people-directory .table { min-inline-size: 820px; }
+      .mock-app .app-page { padding: var(--mb-space-4); }
+      .mock-app .page-actions { inline-size: 100%; }
+    }
+    @media (min-width: 600px) and (max-width: 850px) {
+      .people-tools { grid-template-columns: minmax(0, 1fr); }
+      .mock-app .stats { gap: var(--mb-space-2); }
+    }
+    @media (max-width: 599px) {
+      .review { padding: var(--mb-space-5) var(--mb-space-4); }
+      .review h1 { font-size: 1.8rem; }
+      .review .notes, .review .today { display: block; }
+      .review .notes > * + * { margin-block-start: var(--mb-space-5); }
+      .mock-app .demo-label { font-size: .9375rem; line-height: var(--mb-space-8); }
+      .mock-app .app-rail > .school-header { padding-block: var(--mb-space-2); }
+      .mock-app .app-page { padding: 0 var(--mb-space-4) var(--mb-space-6); gap: var(--mb-space-3); }
+      .mock-app .app-page > .page-header:first-child { margin: 0 calc(-1 * var(--mb-space-4)); border-radius: 0; padding-block: var(--mb-space-3); min-block-size: 0; gap: var(--mb-space-2); }
+      .mock-app .page-title { font-size: 1.5rem; }
+      .mock-app .page-sub { font-size: .9375rem; }
+      .mock-app .page-actions { inline-size: 100%; }
+      .mock-app .header-cta { flex: 1; justify-content: center; padding-inline: var(--mb-space-3); }
+      .mock-app .stats { gap: var(--mb-space-3); }
+      .mock-app .stat-value { font-size: 1.4rem; line-height: 1.5; }
+      .mock-app .stat-label { line-height: 1.4; }
+      .mock-app .tabs { margin-inline: calc(-1 * var(--mb-space-4)); }
+      .people-tools { grid-template-columns: minmax(0, 1fr) 110px; gap: var(--mb-space-3); }
+      .people-tools .field { min-inline-size: 0; }
+      .people-filters .filter-label { display: none; }
+      .people-filters .btn { flex: 1 1 auto; padding-inline: var(--mb-space-2); }
+      .people-list-title { display: flex; gap: var(--mb-space-1); flex-wrap: wrap; }
+      .people-desktop { display: none; }
+      .people-mobile { display: block; }
+      .people-mobile .row { padding: var(--mb-space-4); display: grid; gap: var(--mb-space-2); }
+      .people-mobile .mobile-identity { display: flex; justify-content: space-between; gap: var(--mb-space-2); align-items: start; }
+      .people-mobile .name-button { min-block-size: var(--mb-target); }
+      .people-mobile .mobile-name bdi { color: var(--mb-fg2); font-size: .9375rem; }
+      .people-mobile .mobile-meta { display: flex; flex-wrap: wrap; gap: var(--mb-space-2) var(--mb-space-3); font-size: .9375rem; color: var(--mb-fg2); }
+      .people-mobile .mobile-email { display: flex; gap: var(--mb-space-2); align-items: baseline; font-size: .9375rem; overflow-wrap: anywhere; }
+      .people-mobile .mobile-email bdi { min-inline-size: 0; }
+      .people-mobile .mobile-access { display: flex; flex-wrap: wrap; gap: var(--mb-space-2); align-items: center; margin-block-start: var(--mb-space-1); }
+      .people-mobile .icon-btn { border: var(--mb-hair) solid var(--mb-line-strong); border-radius: var(--mb-radius-control); }
+      .people-editor { inline-size: 100%; max-inline-size: none; max-block-size: calc(100dvh - var(--mb-space-6)); margin: auto 0 0; border-end-start-radius: 0; border-end-end-radius: 0; }
+      .people-editor .sheet-handle { display: block; }
+      .people-editor .sheet-head { padding-inline: var(--mb-space-4) var(--mb-space-2); }
+      .people-editor .editor-identity { padding-inline: var(--mb-space-4); }
+      .people-editor .editor-body { padding-inline: var(--mb-space-4); gap: var(--mb-space-4); }
+      .people-editor .sheet-actions { padding: var(--mb-space-4) var(--mb-space-4) calc(var(--mb-space-4) + env(safe-area-inset-bottom)); }
+      .people-editor .sheet-actions .btn { flex: 1; }
+      .mock-app .mobile-bottom { position: fixed; inset: auto 0 0; z-index: var(--mb-z-header); display: grid; grid-template-columns: repeat(5, 1fr); background: var(--mb-surface); border-block-start: var(--mb-hair) solid var(--mb-line-strong); padding-block-end: env(safe-area-inset-bottom); }
+      .mock-app .mobile-bottom > span, .mock-app .mobile-bottom > button { display: grid; justify-items: center; align-content: center; min-block-size: 64px; gap: var(--mb-space-1); font-size: .9375rem; color: var(--mb-fg2); border: 0; background: none; padding: 0; }
+      .mock-app .mobile-bottom > [aria-current="page"] { color: var(--mb-main-text); background: var(--mb-main-tint); }
+      .mock-app .app-main[data-nav] { padding-block-end: calc(72px + env(safe-area-inset-bottom)); }
+      .mock-app .app-footer { padding-block: var(--mb-space-4); }
+    }
+  </style>
+</head>
+<body>
+<main class="review" id="presentation" lang="en" dir="ltr">
+  <header>
+    <p class="eyebrow">Manbitna / UI ergonomics / 06</p>
+    <h1>One person, one row. Edit only when needed.</h1>
+    <p class="lead">The People page looks like two unrelated lists. The second is actually the first list repeated as a stack of management forms.</p>
+    <div class="findings">
+      <h2>What is this list?</h2>
+      <p>The upper table and the lower cards contain the <strong>same people on the current page</strong>, up to 30. The default audience is staff; filters also offer guardians, students and everyone. It is not a missing-information queue.</p>
+      <p>Every card always gets a form-of-address select. An email form appears only when the email is missing and disclosure is permitted. Cards can also contain roles, invitation status and access-management actions.</p>
+      <p>Saving stores and audits that one field, then redirects to People. Saving an email does <strong>not</strong> create an account, send an invitation or grant a role. Invitations have their own flow.</p>
+      <p>The duplication is deliberate in the code: the shared table renders both desktop and phone markup, so forms were put below it. A technical rendering constraint became a confusing second directory.</p>
+    </div>
+    <section class="recommendation">
+      <h2>Proposal: one directory, a small edit dialog</h2>
+      <p>Identity, school relationship, account access, email and grammatical address share one row. “No email” and “Address not set” filter these same rows; they never create a second list. An explicit Edit action opens one form with one Save changes button.</p>
+      <p>Keep existing staff-first entry. The frames intentionally select Everyone to show the staff/guardian mix. “Address not set” is an optional preference, not an error or a required task, and excludes pupils whose gender already supplies the wording.</p>
+    </section>
+    <div class="notes">
+      <section>
+        <h3>Why this is the smallest useful change</h3>
+        <ul>
+          <li>Reuse the real Waha shell, Sidr tokens, table, chips, fields, sheet and native dialog. No new visual system or dependency.</li>
+          <li>No generic person detail route exists. Staff and guardian records exist separately, so a reusable dialog avoids sending newly added people to a nonexistent profile.</li>
+          <li>Preserve role/invitation controls in the person's contextual details, not in a second page-length list. Keep destructive changes separate from the profile save.</li>
+        </ul>
+      </section>
+      <section>
+        <h3>Access and prototype boundaries</h3>
+        <ul>
+          <li>This is the director with <code>contact_visibility</code>. Without that grant, guardian emails and editing are withheld; “No email” counts/filters must not reveal hidden guardian contact data.</li>
+          <li>“Linked account” must use an explicit account link, not assume a stored email or an active role proves it. The current view model lacks that signal.</li>
+          <li>Eight illustrative people use seeded/screenshot fictional names. Email, missing-field and access combinations are labelled review scenarios, not a live export.</li>
+          <li>Search, filters, editing, validation and state previews work locally only. Shell navigation is presentational. Add/Invite buttons are shown, but their dialogs belong to item 05.</li>
+        </ul>
+      </section>
+    </div>
+    <p><strong>Design read:</strong> an office people directory for school directors, in the existing Arabic Waha/Sidr language. ENERGY 1 / RHYTHM 1 / MOTION 1. The lattice identifies the school, status chips explain access, whitespace separates scanning from editing, and only the active task receives elevation.</p>
+    <div class="notes">
+      <section>
+        <h3>Open questions, with defaults</h3>
+        <ul>
+          <li><strong>Dialog or new person page?</strong> Default: dialog with a plain-HTML fallback route. Keep the existing staff and guardian pages for their own records.</li>
+          <li><strong>Make “missing address” a task?</strong> Default: no. It is optional; the existing masculine fallback remains. Do not treat children as incomplete.</li>
+          <li><strong>Allow changing existing email here?</strong> Default: yes, under the same authorization, with an explicit sign-in warning. Both fields commit atomically; the dialog stays open on any validation failure.</li>
+        </ul>
+      </section>
+      <section>
+        <h3>Implementation and spec checkpoint</h3>
+        <p>Amend 011 FR-014 to replace “inline add email” with one contextual edit form. Add acceptance coverage for deduplicated rows, account-link truth, optional address filtering, atomic save, retained search/filter/page and inaccessible contact counts. Reuse 001 FR-006/007/008/009/017/020/025 and 012 FR-014/017/019/031/042.</p>
+        <p>Likely 8–12 web/domain/query/localization/test files, about 350–550 lines plus tests. The Android equivalent needs the same single-save contract and access semantics before parity can be claimed. No code, specs, migrations or tests are changed by this mockup.</p>
+      </section>
+    </div>
+  </header>
+
+  <figure class="today">
+    <img src="today/08-people-email-cards.jpg" alt="Current Arabic People page: a name list followed by repeated large email and form-of-address cards.">
+    <figcaption><strong>Today / photo 8</strong><span>Already seen above, repeated below. The unlabelled cards look like an unexplained backlog. Two saves per person imply two separate tasks.</span><span>Photo 7's Add person and Send invitation forms move to header actions in the sibling proposal, not into this design.</span></figcaption>
+  </figure>
+
+  <figure>
+    <figcaption><strong>Proposed / desktop / 1440 px</strong><span>A single directory. The chips refine the list, and every person has one edit entry point. Summary counts describe this illustrative slice.</span></figcaption>
+    <div class="frame-scroll"><iframe class="desktop-frame" title="Arabic proposed People directory, desktop" src="06-people-page.html?view=app"></iframe></div>
+  </figure>
+  <figure>
+    <figcaption><strong>Proposed / edit one person / 1440 px</strong><span>The person remains identifiable. One form, one save. The account explanation prevents an email update from being mistaken for an invitation.</span></figcaption>
+    <div class="frame-scroll"><iframe class="edit-frame" title="Arabic edit-person dialog on desktop" src="06-people-page.html?view=app&amp;edit=ikram"></iframe></div>
+  </figure>
+  <section class="phones">
+    <figure>
+      <figcaption><strong>Proposed / phone / 390 px</strong><span>The same directory becomes labelled rows. No wide table and no duplicated forms below it.</span></figcaption>
+      <iframe class="phone-frame" title="Arabic proposed People directory on a phone" src="06-people-page.html?view=app"></iframe>
+    </figure>
+    <figure>
+      <figcaption><strong>Proposed / phone edit / 390 px</strong><span>The existing sheet pattern, with a scrollable body and reachable 44 px controls. Escape or Cancel dismisses it.</span></figcaption>
+      <iframe class="phone-frame" title="Arabic edit-person sheet on a phone" src="06-people-page.html?view=app&amp;edit=ikram"></iframe>
+    </figure>
+  </section>
+  <section class="checks" id="delivery">
+    <h2>Review evidence</h2>
+    <p id="verification-note"><strong>PASS, hard gates:</strong> Arabic RTL screens and bidi-isolated Latin/email content; body copy at least 15 px; enabled controls at least 44 × 44 px. Playwright checked 360, 390, 600, 768, 1024 and 1440 px with no horizontal page overflow, plus doubled text at 390 px. Computed text contrast passed, lowest new status pairing 5.05:1. Only the requested light theme is presented.</p>
+    <p><strong>PASS, working controls:</strong> all four filters; all audience choices; Arabic variants, Latin and email search; empty reset; all eight row editors; malformed and duplicate email rejection; Cancel; Close; Escape; combined save; retained filter; focus return; nested role/invitation confirmation previews; phone More open/close/People link; People tab/rail links; loading, empty and error previews; Retry. Header Add/Invite actions are intentionally disabled and explicitly out of scope. No browser exceptions or failed asset requests were observed.</p>
+    <p><strong>PASS, purpose and liveliness:</strong> existing school palette and Arabic typefaces retain Waha's identity; the real lattice belongs only to the school header band. Chips communicate actual scenario states with icon and word. One table is for comparison, one elevated dialog is for editing; no decorative metrics, imagery, animation, trend cards or second directory. ENERGY 1 / RHYTHM 1 / MOTION 1.</p>
+    <p><strong>PASS, craftsmanship and honesty:</strong> desktop, tablet and phone layouts were rendered; phone and dialog screenshots were inspected and spacing corrected. All people are identified as fictional demo/review scenarios. Empty, loading and error states have specific recovery copy. No new dependency, third-party font, app-source edit, speculative claim or fabricated testimonial. This is a reviewable design proposal, not approved implementation.</p>
+    <p>Mockup-only constraints: no real email dispatch, account creation, grant change or server write. The “No email” and “Address not set” counts are computed from the eight labelled scenario rows, not invented school totals.</p>
+  </section>
+</main>
+
+<template id="app-template">
+  <div class="demo-label">معاينة تصميم · بيانات تجريبية · لا تُرسَل رسائل</div>
+  <div class="app-shell">
+    <div class="app-rail">
+      <header class="school-header" data-variant="full">
+        <span class="school-mark" aria-hidden="true"><svg class="icon icon-lg"><use href="/icons.svg#i-book-open"/></svg></span>
+        <div class="school-trigger"><span class="school-id"><span class="school-name">مدرسة النور النموذجية</span><span class="school-person">نبيلة حداد · المديرة</span></span></div>
+      </header>
+      <div class="rail-search" aria-hidden="true"><svg class="icon icon-sm"><use href="/icons.svg#i-search"/></svg><span>ابحث عن طالب أو عائلة أو موظف</span></div>
+      <nav class="side-nav" aria-label="التنقل الرئيسي">
+        <ul class="side-items">
+          <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-house"/></svg><span class="side-label">الرئيسية</span></span></li>
+          <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-inbox"/></svg><span class="side-label">صندوق رسائل المدرسة</span></span></li>
+        </ul>
+        <p class="side-h">اليوم والتخطيط</p>
+        <ul class="side-items">
+          <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-sun"/></svg><span class="side-label">اليوم</span></span></li>
+          <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-calendar-days"/></svg><span class="side-label">الجداول الأسبوعية</span></span></li>
+          <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-calendar"/></svg><span class="side-label">التقويم والبنية</span></span></li>
+        </ul>
+        <p class="side-h">المجتمع المدرسي</p>
+        <ul class="side-items">
+          <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-graduation-cap"/></svg><span class="side-label">الطلاب</span></span></li>
+          <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-users"/></svg><span class="side-label">المجموعات</span></span></li>
+          <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-user"/></svg><span class="side-label">الموظفون</span></span></li>
+          <li><a class="side-item" href="?view=app" aria-current="page"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-user-plus"/></svg><span class="side-label">الأشخاص</span></a></li>
+        </ul>
+        <p class="side-h">الإدارة</p>
+        <ul class="side-items">
+          <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-banknote"/></svg><span class="side-label">الرسوم الدراسية</span></span></li>
+          <li><span class="side-item"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-settings"/></svg><span class="side-label">إعدادات المدرسة</span></span></li>
+        </ul>
+      </nav>
+      <div class="rail-person"><span class="avatar" data-size="32" aria-hidden="true">ن</span><span class="rail-person-id"><span class="rail-person-name">نبيلة حداد</span><span class="rail-person-role">المديرة</span></span><svg class="icon icon-sm" aria-hidden="true"><use href="/icons.svg#i-chevron-down"/></svg></div>
+    </div>
+    <div class="app-main" data-nav="true">
+      <main class="page app-page">
+        <header class="page-header lattice">
+          <div class="page-titles"><h1 class="page-title t-title">الأشخاص</h1><p class="page-sub">دليل الأشخاص وبياناتهم وحالة وصولهم إلى المدرسة</p></div>
+          <div class="page-actions">
+            <button type="button" class="header-cta" disabled title="تصميم هذه النافذة ضمن المقترح الخاص بالإضافة"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-plus"/></svg>إضافة شخص</button>
+            <button type="button" class="header-cta" data-tone="outline" disabled title="تصميم هذه النافذة ضمن المقترح الخاص بالدعوات"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-mail"/></svg>دعوة شخص</button>
+          </div>
+        </header>
+        <div class="tabs" aria-label="إدارة المدرسة">
+          <a class="tab" href="?view=app" data-selected="true" aria-current="page">الأشخاص</a>
+          <span class="tab">الصلاحيات</span><span class="tab">وصول الدعم</span><span class="tab">سجل التغييرات</span>
+        </div>
+        <dl class="stats" aria-label="ملخص الأشخاص المعروضين في المعاينة">
+          <div class="stat"><dt class="stat-label">أشخاص في المعاينة</dt><dd class="stat-value" id="stat-people">8</dd></div>
+          <div class="stat"><dt class="stat-label">لديهم حساب مرتبط</dt><dd class="stat-value" id="stat-accounts">4</dd></div>
+          <div class="stat"><dt class="stat-label">بانتظار قبول الدعوة</dt><dd class="stat-value" id="stat-invites">1</dd></div>
+        </dl>
+        <div id="save-notice" class="people-success" role="status" hidden></div>
+        <form class="people-tools" id="directory-search" role="search">
+          <div class="field people-search"><label class="field-label" for="people-q">البحث عن شخص</label><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-search"/></svg><input class="field-input" type="search" id="people-q" name="q" placeholder="اسم الشخص أو بريده" autocomplete="off"></div>
+          <div class="field"><label class="field-label" for="audience">عرض</label><select class="field-input" id="audience" name="show"><option value="all">الجميع</option><option value="staff">الموظفون</option><option value="guardians">أولياء الأمور</option><option value="students">الطلاب</option></select></div>
+        </form>
+        <div class="people-filters" aria-label="تصفية الأشخاص">
+          <span class="filter-label">تصفية:</span>
+          <button type="button" class="btn" data-variant="secondary" data-filter="all" aria-pressed="true">الكل <span data-count="all">(8)</span></button>
+          <button type="button" class="btn" data-variant="secondary" data-filter="email" aria-pressed="false">بلا بريد إلكتروني <span data-count="email">(3)</span></button>
+          <button type="button" class="btn" data-variant="secondary" data-filter="address" aria-pressed="false">صيغة المخاطبة غير محددة <span data-count="address">(2)</span></button>
+          <button type="button" class="btn" data-variant="secondary" data-filter="invited" aria-pressed="false">مدعوّون <span data-count="invited">(1)</span></button>
+        </div>
+        <div class="people-list-title"><h2 id="list-title">دليل الأشخاص</h2><p id="list-count" aria-live="polite">عرض 8 أشخاص</p></div>
+        <section class="people-directory" aria-labelledby="list-title">
+          <div class="table-wrap people-desktop" data-full="true" tabindex="0" role="region" aria-label="دليل الأشخاص">
+            <table class="table"><caption class="visually-hidden">الأشخاص، علاقتهم بالمدرسة وحالة الوصول وبيانات الاتصال</caption>
+              <thead><tr><th scope="col">الشخص</th><th scope="col">العلاقة بالمدرسة</th><th scope="col">حالة الوصول</th><th scope="col">البريد الإلكتروني</th><th scope="col">صيغة المخاطبة</th><th scope="col">تعديل</th></tr></thead>
+              <tbody id="people-rows"></tbody>
+            </table>
+          </div>
+          <ul class="rows table-list people-mobile" id="people-phone" aria-label="دليل الأشخاص"></ul>
+          <div class="people-state" id="empty-state" hidden><h3>لا توجد نتائج مطابقة</h3><p>جرّب اسمًا آخر أو أزل التصفية لعرض الأشخاص.</p><button class="btn" data-variant="secondary" type="button" id="reset-filters">إزالة التصفية</button></div>
+          <div class="people-state" id="loading-state" role="status" hidden><h3>جارٍ تحميل الأشخاص…</h3><p>تُحدَّث القائمة وفق البحث والتصفية.</p></div>
+          <div class="people-state" id="error-state" role="alert" hidden><h3>تعذّر تحميل الأشخاص</h3><p>لم تتغير بياناتك. أعد المحاولة لعرض القائمة.</p><button class="btn" data-variant="secondary" type="button" id="retry-load">إعادة المحاولة</button></div>
+        </section>
+        <p class="people-footnote">صيغة المخاطبة اختيارية وتحدد الكلمات مثل «المعلّمة» و«المعلّم». إضافة البريد لا تُنشئ حسابًا ولا تُرسِل دعوة.</p>
+        <details class="state-review"><summary>حالات المعاينة</summary><p>أدوات لمراجعة التصميم فقط، وليست جزءًا من المنتج.</p><div class="people-filters"><button class="btn" data-variant="secondary" type="button" data-state="loading">عرض التحميل</button><button class="btn" data-variant="secondary" type="button" data-state="error">عرض الخطأ</button><button class="btn" data-variant="secondary" type="button" data-state="empty">عرض قائمة فارغة</button><button class="btn" data-variant="secondary" type="button" data-state="data">عرض الأشخاص</button></div></details>
+      </main>
+      <p class="app-footer">بدعم من منبتنا</p>
+    </div>
+    <nav class="mobile-bottom" aria-label="التنقل الرئيسي"><span><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-house"/></svg>الرئيسية</span><span><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-inbox"/></svg>الرسائل</span><span><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-sun"/></svg>اليوم</span><span><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-calendar-days"/></svg>الجداول</span><button type="button" id="more-open" aria-current="page"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-ellipsis"/></svg>المزيد</button></nav>
+  </div>
+  <dialog class="sheet people-editor" id="person-editor" aria-labelledby="editor-heading">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="sheet-head"><h2 class="sheet-title t-heading" id="editor-heading">تعديل بيانات الشخص</h2><button class="sheet-close" type="button" data-close-editor aria-label="إغلاق"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-x"/></svg></button></div>
+    <div class="editor-identity"><h3 class="editor-name" id="editor-name"></h3><bdi class="editor-latin ltr" id="editor-latin"></bdi><div class="editor-context"><span id="editor-relation"></span><span id="editor-status"></span></div></div>
+    <form id="person-form">
+      <div class="editor-body">
+        <div class="field"><label class="field-label" for="person-email">البريد الإلكتروني <span class="field-hint">(اختياري)</span></label><input class="field-input" id="person-email" name="email" dir="ltr" type="email" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="email-help email-error"><p class="field-hint" id="email-help">أضف بريدًا يملكه الشخص لاستقبال دعوة إلى المدرسة.</p><p id="email-error" class="editor-error" role="alert" hidden></p></div>
+        <div class="field"><label class="field-label" for="person-address">صيغة المخاطبة <span class="field-hint">(اختيارية)</span></label><select class="field-input" name="form_of_address" id="person-address" aria-describedby="address-help"><option value="">غير محددة</option><option value="f">بالمؤنث (المديرة، المعلّمة)</option><option value="m">بالمذكر (المدير، المعلّم)</option></select><p class="field-hint" id="address-help">لصياغة الكلمات فقط. عند عدم التحديد تُستخدم صيغة المذكر.</p></div>
+        <div class="editor-note editor-info"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-info"/></svg><p id="editor-account-note">حفظ البيانات لا يُرسِل دعوة ولا يمنح أي صلاحية. لإتاحة الدخول، أرسل دعوة منفصلة بعد إضافة البريد.</p></div>
+        <details class="membership-details" id="membership-details"><summary>الأدوار والدعوات</summary><p id="membership-description" class="field-hint"></p><div class="membership-actions" id="membership-actions"></div></details>
+      </div>
+      <div class="sheet-actions"><button class="btn" data-variant="secondary" type="button" data-close-editor>إلغاء</button><button class="btn" type="submit">حفظ التغييرات</button></div>
+    </form>
+  </dialog>
+  <dialog class="dialog" id="membership-confirm" aria-labelledby="membership-title"><form class="dialog-form" id="membership-form"><h2 class="t-heading" id="membership-title">تأكيد الإجراء</h2><p>هذه معاينة تصميم. لن تتغير الأدوار أو الجلسات ولن تُرسَل رسائل.</p><label class="field-label" for="change-reason">سبب الإجراء</label><textarea class="field-input" id="change-reason" required></textarea><div class="dialog-actions"><button class="btn" data-variant="secondary" type="button" id="cancel-membership">إلغاء</button><button class="btn" data-variant="danger" type="submit">تأكيد في المعاينة</button></div></form></dialog>
+  <dialog class="sheet" id="more-sheet" aria-labelledby="more-heading"><div class="sheet-head"><h2 class="sheet-title" id="more-heading">المزيد</h2><form method="dialog"><button class="sheet-close" aria-label="إغلاق"><svg class="icon icon-lg" aria-hidden="true"><use href="/icons.svg#i-x"/></svg></button></form></div><div class="sheet-body"><a class="switch-link" href="?view=app" aria-current="page"><svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-user-plus"/></svg>الأشخاص</a></div></dialog>
+</template>
+<script>
+  (() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get("view") !== "app") return;
+    const template = document.getElementById("app-template").content.cloneNode(true);
+    document.getElementById("presentation").remove();
+    document.body.className = "mock-app";
+    document.body.append(template);
+    document.title = "الأشخاص · مدرسة النور النموذجية";
+    // Scenario variants use names from demo/people.rs, demo/families.rs and photo 8.
+    // They are not an export of the seeded school's live records.
+    const people = [
+      { id: "nabila", ar: "نبيلة حداد", latin: "Nabila Haddad", relation: "المديرة", audience: "staff", account: true, email: "nabila@demo.manbitna.invalid", address: "f" },
+      { id: "samir", ar: "سمير بوشامة", latin: "Samir Bouchama", relation: "إداري", audience: "staff", account: true, email: "samir@demo.manbitna.invalid", address: "m" },
+      { id: "amina", ar: "أمينة بوزيد", latin: "Amina Bouzid", relation: "معلّمة العربية", audience: "staff", account: true, email: "amina@demo.manbitna.invalid", address: "f" },
+      { id: "youssef", ar: "يوسف مراد", latin: "Youssef Mourad", relation: "معلّم التربية البدنية", audience: "staff", invited: true, email: "youssef.mourad@demo.manbitna.invalid", address: "m" },
+      { id: "ikram", ar: "إكرام طاهري", latin: "Ikram Tahri", relation: "شخص مضاف", audience: "staff", email: "", address: "" },
+      { id: "mouna", ar: "منى لعمري", latin: "Mouna Laamri", relation: "مساعدة المكتب", audience: "staff", email: "", address: "f" },
+      { id: "ilyes", ar: "إلياس بلقاسم", latin: "Ilyes Belkacem", relation: "وليّ أمر", audience: "guardians", email: "", address: "" },
+      { id: "sami", ar: "سامي بن عيسى", latin: "Sami Benaissa", relation: "وليّ أمر · متعلّم بالغ", audience: "guardians", account: true, email: "sami@demo.manbitna.invalid", address: "m" }
+    ];
+    const $ = id => document.getElementById(id);
+    const esc = text => String(text).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const icon = id => `<svg class="icon icon-md" aria-hidden="true"><use href="/icons.svg#i-${id}"/></svg>`;
+    const norm = text => text.normalize("NFD").replace(/[\u064B-\u065F\u0670]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").toLowerCase();
+    const status = p => p.account ? ["present", "circle-check", "حساب مرتبط"] : p.invited ? ["late", "mail", "بانتظار القبول"] : ["neutral", "circle-minus", "بلا حساب"];
+    const chip = p => { const [kind, glyph, label] = status(p); return `<span class="chip" data-kind="${kind}">${icon(glyph)}${label}</span>`; };
+    const address = p => p.address === "f" ? "بالمؤنث" : p.address === "m" ? "بالمذكر" : "غير محددة";
+    let activeFilter = "all";
+    let currentPerson;
+    let previewState = "data";
+    const matches = (p, filter) => filter === "all" || (filter === "email" && !p.email) || (filter === "address" && !p.address) || (filter === "invited" && p.invited);
+    function render() {
+      const audience = $("audience").value;
+      const query = norm($("people-q").value.trim());
+      const candidates = people.filter(p => (audience === "all" || p.audience === audience) && (!query || norm(`${p.ar} ${p.latin} ${p.email}`).includes(query)));
+      const rows = candidates.filter(p => matches(p, activeFilter));
+      document.querySelectorAll("[data-count]").forEach(el => { el.textContent = `(${candidates.filter(p => matches(p, el.dataset.count)).length})`; });
+      $("list-count").textContent = `عرض ${rows.length} من ${candidates.length} أشخاص`;
+      $("people-rows").innerHTML = rows.map(p => `<tr data-person="${p.id}"><td class="identity"><button type="button" class="name-button" data-edit="${p.id}"><span>${esc(p.ar)}</span><bdi class="cell-sub ltr">${esc(p.latin)}</bdi></button></td><td>${esc(p.relation)}</td><td>${chip(p)}${!p.account && !p.invited ? `<span class="cell-sub">${p.email ? "لم تُرسَل دعوة" : "يحتاج بريدًا للدعوة"}</span>` : ""}</td><td>${p.email ? `<bdi class="email ltr">${esc(p.email)}</bdi>` : '<span class="needs">لم يُضَف بريد</span>'}</td><td><span class="${p.address ? "subtle" : "needs"}">${address(p)}</span></td><td><button class="btn edit-person" data-variant="quiet" type="button" data-edit="${p.id}" aria-label="تعديل بيانات ${esc(p.ar)}">${icon("pencil")}تعديل</button></td></tr>`).join("");
+      $("people-phone").innerHTML = rows.map(p => `<li class="row" data-person="${p.id}"><div class="mobile-identity"><div class="mobile-name"><button type="button" class="name-button" data-edit="${p.id}">${esc(p.ar)}</button><bdi class="ltr">${esc(p.latin)}</bdi></div><button class="icon-btn" type="button" data-edit="${p.id}" aria-label="تعديل بيانات ${esc(p.ar)}">${icon("pencil")}</button></div><div class="mobile-meta"><span>${esc(p.relation)}</span><span>المخاطبة: ${address(p)}</span></div><div class="mobile-email"><span>البريد:</span>${p.email ? `<bdi class="ltr">${esc(p.email)}</bdi>` : '<span class="needs">لم يُضَف بريد</span>'}</div><div class="mobile-access">${chip(p)}${!p.account && !p.invited ? '<span class="subtle">لم تُرسَل دعوة</span>' : ""}</div></li>`).join("");
+      const showRows = previewState === "data" && rows.length > 0;
+      document.querySelectorAll(".people-desktop, .people-mobile").forEach(el => { el.hidden = !showRows; });
+      $("empty-state").hidden = !(previewState === "empty" || (previewState === "data" && !rows.length));
+      $("loading-state").hidden = previewState !== "loading";
+      $("error-state").hidden = previewState !== "error";
+    }
+    function openEditor(id) {
+      currentPerson = people.find(p => p.id === id);
+      if (!currentPerson) return;
+      const p = currentPerson;
+      $("editor-name").textContent = p.ar;
+      $("editor-latin").textContent = p.latin;
+      $("editor-relation").textContent = p.relation;
+      $("editor-status").innerHTML = chip(p);
+      $("person-email").value = p.email;
+      $("person-address").value = p.address;
+      $("email-help").textContent = p.account ? "يُستخدم هذا البريد لتسجيل الدخول. تأكد من أن الشخص يملك البريد الجديد قبل تغييره." : "أضف بريدًا يملكه الشخص لاستقبال دعوة إلى المدرسة.";
+      $("editor-account-note").textContent = p.account ? "تعديل البريد لا يغيّر أدوار الشخص أو صلاحياته، ولا يُرسِل دعوة جديدة." : "حفظ البيانات لا يُرسِل دعوة ولا يمنح أي صلاحية. لإتاحة الدخول، أرسل دعوة منفصلة بعد إضافة البريد.";
+      $("email-error").hidden = true;
+      $("person-email").removeAttribute("aria-invalid");
+      $("membership-details").open = false;
+      $("membership-description").textContent = p.account ? `دور فعّال: ${p.relation}. تبقى إدارة الصلاحيات منفصلة عن تعديل البيانات.` : p.invited ? "دعوة إلى دور المعلّم بانتظار القبول. لا تتغير الدعوة عند حفظ البيانات." : "لا يوجد دور مسند أو دعوة حاليًا. إضافة البريد وحدها لا تمنح أي وصول.";
+      $("membership-actions").innerHTML = p.invited ? '<button class="btn" data-variant="secondary" type="button" data-membership="إعادة إرسال الدعوة">إعادة إرسال الدعوة</button><button class="btn" data-variant="danger" type="button" data-membership="إلغاء الدعوة">إلغاء الدعوة</button>' : p.account ? '<button class="btn" data-variant="danger" type="button" data-membership="إنهاء الدور">إنهاء الدور</button><button class="btn" data-variant="secondary" type="button" data-membership="إنهاء الجلسات">إنهاء الجلسات</button>' : "";
+      $("person-editor").showModal();
+    }
+    document.addEventListener("click", event => {
+      const edit = event.target.closest("[data-edit]");
+      if (edit) openEditor(edit.dataset.edit);
+      if (event.target.closest("[data-close-editor]")) $("person-editor").close();
+      const filter = event.target.closest("[data-filter]");
+      if (filter) {
+        activeFilter = filter.dataset.filter;
+        previewState = "data";
+        document.querySelectorAll("[data-filter]").forEach(button => button.setAttribute("aria-pressed", String(button === filter)));
+        render();
+      }
+      const state = event.target.closest("[data-state]");
+      if (state) { previewState = state.dataset.state; render(); }
+      const membership = event.target.closest("[data-membership]");
+      if (membership) { $("membership-title").textContent = membership.dataset.membership; $("change-reason").value = ""; $("membership-confirm").showModal(); }
+    });
+    $("directory-search").addEventListener("submit", event => { event.preventDefault(); render(); });
+    $("people-q").addEventListener("input", () => { previewState = "data"; render(); });
+    $("audience").addEventListener("change", () => { previewState = "data"; render(); });
+    $("reset-filters").addEventListener("click", () => {
+      $("people-q").value = "";
+      $("audience").value = "all";
+      document.querySelector('[data-filter="all"]').click();
+    });
+    $("retry-load").addEventListener("click", () => { previewState = "data"; render(); });
+    $("person-form").addEventListener("submit", event => {
+      event.preventDefault();
+      const email = $("person-email").value.trim().toLowerCase();
+      if (email && people.some(p => p !== currentPerson && p.email.toLowerCase() === email)) {
+        $("email-error").textContent = "هذا البريد مستخدم لشخص آخر. أدخل بريدًا مختلفًا.";
+        $("email-error").hidden = false;
+        $("person-email").setAttribute("aria-invalid", "true");
+        $("person-email").focus();
+        return;
+      }
+      currentPerson.email = email;
+      currentPerson.address = $("person-address").value;
+      render();
+      $("person-editor").close();
+      const restoredTrigger = [...document.querySelectorAll(`[data-edit="${currentPerson.id}"]`)].find(el => el.getBoundingClientRect().width > 0);
+      (restoredTrigger || document.querySelector('[data-filter][aria-pressed="true"]')).focus();
+      $("save-notice").textContent = `حُفظت بيانات ${currentPerson.ar} في المعاينة فقط. لم تُرسَل دعوة.`;
+      $("save-notice").hidden = false;
+    });
+    $("more-open").addEventListener("click", () => $("more-sheet").showModal());
+    $("cancel-membership").addEventListener("click", () => $("membership-confirm").close());
+    $("membership-form").addEventListener("submit", event => {
+      event.preventDefault();
+      $("membership-confirm").close();
+      $("membership-description").textContent = "تمت معاينة التأكيد فقط. لم تتغير الأدوار أو الدعوات أو الجلسات.";
+    });
+    render();
+    if (params.get("edit")) openEditor(params.get("edit"));
+  })();
+</script>
+</body>
+</html>

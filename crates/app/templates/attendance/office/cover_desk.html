@@ -1,7 +1,9 @@
 {% extends "layouts/app.html" %}
-{# Cover desk (feature 004 US2 T074; web-routes.md "Office"): undecided first, counts, options sheet. #}
+{# Cover desk (feature 004 US2 T074; web-routes.md "Office"): undecided first, counts. A decision is a
+   normal link to the session's own options page (015 FR-027), not a panel loaded below this list. #}
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
+{% import "components/content.html" as content %}
 {% block page %}
 {{ nav::page_header(title, header_actions, back_href, tr.t("action-back"), date_label, true) }}
 {{ nav::tabs(tr.t("daily-ops-nav-label"), tabs) }}
@@ -19,20 +21,18 @@
 {{ fb::empty(tr.t("cover-desk-empty"), "", "", "", "calendar") }}
 {% else %}
 <div class="table-responsive-wrap">
-<table class="table table-responsive" data-testid="cover-desk-list">
-  <thead><tr><th scope="col">{{ tr.t("ui-col-group") }}</th><th scope="col">{{ tr.t("ui-col-teacher") }}</th><th scope="col">{{ tr.t("ui-col-time") }}</th><th scope="col">{{ tr.t("ui-col-status") }}</th><th scope="col">{{ tr.t("ui-col-actions") }}</th></tr></thead>
+<table class="table table-responsive" data-record-layout="state" data-testid="cover-desk-list">
+  <thead><tr><th scope="col">{{ tr.t("ui-col-group") }}</th><th scope="col">{{ tr.t("ui-col-status") }}</th><th scope="col">{{ tr.t("ui-col-teacher") }}</th><th scope="col">{{ tr.t("ui-col-time") }}</th><th scope="col">{{ tr.t("ui-col-actions") }}</th></tr></thead>
   <tbody>
   {% for item in items %}
   <tr id="desk-{{ item.session_id }}" data-testid="cover-desk-row" data-state="{{ item.state }}">
     <td><strong>{{ item.group_label }}</strong>{% if !item.room_label.is_empty() %}<p class="t-small">{{ item.room_label }}</p>{% endif %}</td>
+    <td><span data-testid="desk-state-chip">{% if item.state == "assigned" %}{{ content::status("present", item.state_label) }}{% else if item.state == "uncovered" %}{{ content::status("absent", item.state_label) }}{% else if item.state == "cancelled" %}{{ content::status("neutral", item.state_label, "x") }}{% else %}{{ content::status("late", item.state_label) }}{% endif %}</span></td>
     <td data-label="{{ tr.t("ui-col-teacher") }}">{{ item.absent_teacher }}{% if !item.substitute_label.is_empty() %}<p class="t-small">{{ item.substitute_label }}</p>{% endif %}</td>
     <td data-label="{{ tr.t("ui-col-time") }}"><bdi dir="ltr">{{ item.time_label }}</bdi></td>
-    <td>
-      <span class="att-chip {{ item.chip_class }}" data-testid="desk-state-chip">{{ item.state_label }}</span>
-    </td>
     <td><div class="td-actions">
       {% if item.can_decide %}
-      <a class="btn" data-variant="primary" data-size="small" href="{{ item.options_href }}" hx-get="{{ item.options_href }}" hx-target="#cover-sheet-body" hx-swap="innerHTML" data-testid="decide-btn">{{ tr.t("absence-action-decide") }}</a>
+      <a class="btn" data-variant="primary" data-size="small" href="{{ item.options_href }}" data-testid="decide-btn">{{ tr.t("cover-action-decide") }}<span class="visually-hidden"> · <bdi>{{ item.group_label }}</bdi> <bdi dir="ltr">{{ item.time_label }}</bdi></span></a>
       {% endif %}
       <a class="link" href="{{ item.history_href }}">{{ tr.t("cover-action-history") }}</a>
     </div></td>
@@ -42,6 +42,4 @@
 </table>
 </div>
 {% endif %}
-
-<section id="cover-sheet-body" class="stack" data-testid="cover-sheet-body"></section>
 {% endblock %}

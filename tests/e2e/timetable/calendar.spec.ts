@@ -38,6 +38,10 @@ async function noHorizontalScroll(page: Page) {
 
 /** Opens a form's disclosure (when it is closed), fills its fields by the end of their ids, and submits. */
 async function fillForm(form: Locator, fields: Record<string, string>) {
+  const sheet = form.locator('xpath=ancestor::dialog[1]');
+  if (await sheet.count() && !await sheet.isVisible()) {
+    await form.page().locator(`.band-actions a[href="#${await sheet.getAttribute('id')}"]`).click();
+  }
   const details = form.locator('xpath=ancestor::details[1]');
   if (await details.count()) {
     if ((await details.first().getAttribute('open')) === null) await details.first().locator('summary').click();
@@ -58,7 +62,8 @@ test('V1 Sidr: the administrator builds the year, terms, a holiday draft, progra
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
     await expect(page.getByRole('heading', { level: 1, name: 'التقويم والبنية' })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'السنوات والفصول' })).toHaveAttribute('aria-selected', 'true');
+    // The calendar's sections are page navigation (015 FR-007): links with the current one marked, not tabs.
+    await expect(page.getByRole('navigation', { name: 'أقسام التقويم' }).getByRole('link', { name: 'السنوات والفصول' })).toHaveAttribute('aria-current', 'page');
     await noHorizontalScroll(page);
 
     // The seeded year and its three terms are there (the full seed is on in this run).
@@ -97,7 +102,7 @@ test('V1 Sidr: the administrator builds the year, terms, a holiday draft, progra
 
     // --- a holiday draft: five days, the form asks for the last one
     await page.goto(`${SIDR}?tab=exceptions`);
-    await expect(page.getByRole('tab', { name: 'العطل والإغلاق' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('navigation', { name: 'أقسام التقويم' }).getByRole('link', { name: 'العطل والإغلاق' })).toHaveAttribute('aria-current', 'page');
     const exForm = page.locator('form[action$="/calendar/exceptions"]');
     // Before today is refused with the effective-date message.
     await fillForm(exForm, { label: `ماضٍ ${stamp}`, starts_on: inDays(-3), ends_on: inDays(1) });
@@ -126,6 +131,7 @@ test('V1 Sidr: the administrator builds the year, terms, a holiday draft, progra
 
     // --- two programmes: days from the school's first teaching day (Sunday at Sidr)
     await page.goto(`${SIDR}?tab=programmes`);
+    await page.locator('.band-actions a[href="#new-programme"]').click();
     const progForm = page.locator('form[action$="/office/programmes"]');
     const days = progForm.locator('input[type=checkbox]');
     await expect(days).toHaveCount(7);
@@ -142,6 +148,7 @@ test('V1 Sidr: the administrator builds the year, terms, a holiday draft, progra
     await expect(arabicRow.locator('[data-testid=programme-days]')).not.toContainText('الجمعة');
 
     const fullTime = `كاملة ${stamp}`;
+    await page.locator('.band-actions a[href="#new-programme"]').click();
     await page.locator('form[action$="/office/programmes"]').locator('[id$="_name"]').fill(fullTime);
     await page.locator('form[action$="/office/programmes"]').getByRole('button', { name: 'إضافة' }).click();
     const fullRow = page.locator('[data-testid=programme]', { hasText: fullTime });
@@ -152,6 +159,7 @@ test('V1 Sidr: the administrator builds the year, terms, a holiday draft, progra
     await expect(fullDays).not.toContainText('السبت');
     await expect(fullDays).toContainText('أيام المدرسة المعتادة');
     // A duplicate name among enabled programmes is refused.
+    await page.locator('.band-actions a[href="#new-programme"]').click();
     await page.locator('form[action$="/office/programmes"]').locator('[id$="_name"]').fill(arabic);
     await page.locator('form[action$="/office/programmes"]').getByRole('button', { name: 'إضافة' }).click();
     await expect(page.locator('.fmsg[data-kind=error]').first()).toContainText('يوجد عنصر فعّال بهذا الاسم');
@@ -160,6 +168,7 @@ test('V1 Sidr: the administrator builds the year, terms, a holiday draft, progra
     await page.goto(`${SIDR}?tab=rooms`);
     const names = [1, 2, 3, 4].map((n) => `غرفة ${stamp}-${n}`);
     for (const name of names) {
+      await page.locator('.band-actions a[href="#new-room"]').click();
       const roomForm = page.locator('form[action$="/office/rooms"]');
       await roomForm.locator('[id$="_name"]').fill(name);
       await roomForm.getByRole('button', { name: 'إضافة' }).click();
@@ -167,6 +176,7 @@ test('V1 Sidr: the administrator builds the year, terms, a holiday draft, progra
     }
     for (const name of names) await expect(page.locator('[data-testid=room]', { hasText: name })).toHaveCount(1);
     // The same name twice on one campus is refused.
+    await page.locator('.band-actions a[href="#new-room"]').click();
     const again = page.locator('form[action$="/office/rooms"]');
     await again.locator('[id$="_name"]').fill(names[0]);
     await again.getByRole('button', { name: 'إضافة' }).click();

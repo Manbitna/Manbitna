@@ -30,17 +30,17 @@ use uuid::Uuid;
 use crate::Config;
 use crate::auth::Auth;
 use crate::family::{Child, Own, Refusal};
-use crate::homes::sections;
 use crate::http::{Db, Problem, ProblemCode};
 use crate::layout::Layout;
 use crate::page::{Shell, display_name, home_path, layout_for_actor, may, translator_for_actor};
 use crate::render::SchoolFormat;
 use crate::students::status_word;
 use crate::ui::{Detail, HeaderAction};
-use crate::web::home::{Section, fill_notices, recent_notices, section_views};
+use crate::web::home::recent_notices;
 use crate::web::{no_store, render};
 
 pub mod attendance;
+pub mod home;
 pub mod schedule;
 
 pub fn routes() -> Router<Config> {
@@ -74,37 +74,22 @@ pub struct ChildRow {
     pub status: String,
 }
 
+/// The family home (012 US3, FR-023, FR-024): a guardian's selected child or a student's own record.
 #[derive(Template)]
 #[template(path = "homes/guardian.html")]
-#[allow(dead_code)]
-struct GuardianHome {
+struct FamilyHome {
     layout: Layout,
     tr: Translator,
     shell: Shell,
-    title: String,
-    actions: Vec<HeaderAction>,
-    children_title: String,
+    greeting: String,
+    sub: String,
+    switch_label: String,
+    children: Vec<home::ChildTab>,
+    family: Option<home::FamilyView>,
+    actions: Vec<crate::ui::Stat>,
+    notice: Option<crate::web::home::NoticeLink>,
+    notices_href: String,
     empty: String,
-    children: Vec<ChildRow>,
-    notices: Option<Section>,
-}
-
-#[derive(Template)]
-#[template(path = "homes/student.html")]
-#[allow(dead_code)]
-struct StudentHome {
-    layout: Layout,
-    tr: Translator,
-    shell: Shell,
-    title: String,
-    actions: Vec<HeaderAction>,
-    record_title: String,
-    details: Vec<Detail>,
-    sections: Vec<Section>,
-    areas: Vec<crate::web::home::AreaView>,
-    /// Read by `homes/_sections.html`; a student's home has no enrolment queue.
-    queue: Vec<crate::web::students::directory::Row>,
-    queue_href: String,
 }
 
 #[derive(Template)]
@@ -140,63 +125,150 @@ struct ChildPage {
     statement_empty: String,
 }
 
-/// The guardian's home: the child chooser. The request is committed here.
-pub async fn guardian_home(auth: &Auth, req: Request<'_>) -> Result<Response, Problem> {
+/// The guardian's home (012 US3): the children as a switcher and the selected child's day. `child`
+/// is the `?child=` query, honoured only for a child linked to the guardian today (T061). The request
+/// is committed here.
+pub async fn guardian_home(auth: &Auth, req: Request<'_>, child: Option<&str>, now: chrono::DateTime<chrono::Utc>) -> Result<Response, Problem> {
     let actor = req.actor.clone();
-    let today = crate::students::today(&req).await.map_err(|e| auth.internal(e))?;
+    let today = actor.school.today;
     let linked = crate::family::children(&req, today).await.map_err(|e| auth.internal(e))?;
     let memberships =
         db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
     let tr = translator_for_actor(&actor);
+    let fmt = SchoolFormat::new(&actor.school, tr);
     let notice_rows = recent_notices(&req, tr).await.map_err(|e| crate::inbox::problem(auth, e))?;
+    let root = home_path(&actor.school.slug, actor.role);
+    let chosen = home::selected(&linked, child);
+    let mut family = None;
+    if let Some(id) = chosen
+        && let Ok(c) = crate::family::load_child(&req, id).await.map_err(|e| auth.internal(e))?
+    {
+        let (entries, sessions) = child_day(&req, id, db::timetable::reads::Reach::Guardian, c.attendance, today).await.map_err(|e| auth.internal(e))?;
+        let name = display_name(c.record.name_ar.as_deref(), c.record.name_latin.as_deref());
+        let mut v = home::view(name, &c.record.school_number, format!("{root}child/{id}"), c.attendance, &entries, &sessions, today, &actor.school.weekend_days, c.record.sex.is_female(), &fmt, tr);
+        if !is_current(c.record.status) {
+            v.note = tr.t("family-not-enrolled");
+        }
+        family = Some(v);
+    }
+    let enquiry_child = enquiry_for(&req, auth, chosen).await?;
     req.commit().await.map_err(|e| auth.internal(e))?;
 
-    let nav_children = nav_children(&linked);
     let children = linked
         .iter()
-        .map(|c| {
-            let relationship = domain::students::Relationship::parse(&c.relationship)
-                .map_or("relationship-other", |r| r.message_key());
-            ChildRow {
-                name: display_name(c.name_ar.as_deref(), c.name_latin.as_deref()),
-                secondary: tr.t_args(relationship, &Args::new().gender(gender_of(c.sex.is_female()))),
-                href: format!("{}child/{}", home_path(&actor.school.slug, actor.role), c.student_id),
-                status: domain::students::StudentStatus::parse(&c.status)
-                    .map(|s| status_chip(tr, s, c.sex))
-                    .unwrap_or_default(),
-            }
+        .map(|c| home::ChildTab {
+            name: display_name(c.name_ar.as_deref(), c.name_latin.as_deref()),
+            note: domain::students::StudentStatus::parse(&c.status)
+                .filter(|s| !is_current(*s))
+                .map(|_| tr.t("family-not-enrolled"))
+                .unwrap_or_default(),
+            href: format!("{root}?child={}", c.student_id),
+            selected: Some(c.student_id) == chosen,
         })
-        .collect();
-    let mut notices = if may(&actor, domain::Action::ViewInbox) {
-        section_views(&[crate::homes::SectionDef {
-            id: "notices",
-            title_key: "section-notices",
-            empty_key: "empty-notices",
-        }], tr)
+        .collect::<Vec<_>>();
+    let person = crate::page::display_name_for(tr.lang, actor.person_name_ar.as_deref(), actor.person_name_latin.as_deref());
+    let sub = format!(
+        "{} · {}",
+        crate::page::role_title(tr, actor.role, actor.form_of_address.as_deref()),
+        children.iter().map(|c| c.name.as_str()).collect::<Vec<_>>().join("، ")
+    );
+    page(auth, &actor, tr, &memberships, person, if children.is_empty() { String::new() } else { sub }, children, family, enquiry_child, notice_rows, tr.t("empty-child-chooser"), now)
+}
+
+async fn enquiry_for(req: &Request<'_>, auth: &Auth, child: Option<Uuid>) -> Result<Option<Uuid>, Problem> {
+    let Some(child) = child else { return Ok(None) };
+    let allowed = db::inbox::question_children(req).await.map_err(|e| crate::inbox::problem(auth, e))?;
+    Ok(allowed.iter().any(|c| c.id == child).then_some(child))
+}
+
+/// The released marks of the child's week (when the link or the student receives attendance) and
+/// the sessions from today onward, each through its own guarded read.
+async fn child_day(
+    req: &Request<'_>,
+    student: Uuid,
+    reach: db::timetable::reads::Reach,
+    receives_attendance: bool,
+    today: chrono::NaiveDate,
+) -> db::Result<(Vec<db::registers::FamilyEntry>, Vec<db::timetable::reads::SessionView>)> {
+    let week = home::school_week(today, &req.actor.school.weekend_days);
+    let from = week.first().copied().unwrap_or(today);
+    let entries = if receives_attendance {
+        db::registers::family_attendance(&req.tx, student, from, today + chrono::Duration::days(1)).await?.map(|v| v.entries).unwrap_or_default()
     } else {
         Vec::new()
     };
-    fill_notices(&mut notices, notice_rows, &actor, tr);
-    let page = GuardianHome {
-        layout: layout_for_actor(&actor, tr, tr.t("home-title")),
-        tr,
-        shell: Shell::new(&actor, tr, &memberships).with_children(&actor, &nav_children).at(&auth.path),
-        title: tr.t("home-title"),
-        actions: Vec::new(),
-        children_title: tr.t("section-child-chooser"),
-        empty: tr.t("empty-child-chooser"),
+    let sessions = db::timetable::reads::family_week(
+        &req.tx,
+        req.actor.person_id,
+        reach,
+        student,
+        today,
+        today,
+        today + chrono::Duration::days(8),
+    )
+    .await?
+    .map(|w| w.sessions)
+    .unwrap_or_default();
+    Ok((entries, sessions))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn page(
+    auth: &Auth,
+    actor: &db::context::Actor,
+    tr: Translator,
+    memberships: &[db::context::MembershipChoice],
+    person: String,
+    sub: String,
+    children: Vec<home::ChildTab>,
+    family: Option<home::FamilyView>,
+    enquiry_child: Option<Uuid>,
+    notices: Vec<crate::web::home::NoticeLink>,
+    empty: String,
+    now: chrono::DateTime<chrono::Utc>,
+) -> Result<Response, Problem> {
+    let fmt = SchoolFormat::new(&actor.school, tr);
+    let root = format!("/s/{}/{}", actor.school.slug, actor.role.as_str());
+    let greeting_key = if chrono::Timelike::hour(&fmt.local(now)) < 12 { "home-greeting-morning" } else { "home-greeting-evening" };
+    let page = FamilyHome {
+        layout: layout_for_actor(actor, tr, tr.t("home-title")),
+        shell: Shell::new(actor, tr, memberships, auth.school_host.as_ref()).at(&auth.path),
+        greeting: tr.t_args(greeting_key, &Args::new().str("name", person)),
+        sub,
+        switch_label: tr.t("section-child-chooser"),
         children,
-        notices: notices.pop(),
+        family,
+        actions: if may(actor, domain::Action::ViewInbox) { home::actions(actor.school.contact_phone.as_deref(), &root, enquiry_child, tr) } else { Vec::new() },
+        notice: notices.into_iter().next(),
+        notices_href: format!("{root}/inbox"),
+        empty,
+        tr,
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
 
-/// The linked children as the navigation lists them.
-fn nav_children(linked: &[db::relationships::LinkedChild]) -> Vec<crate::nav::Child> {
-    linked
-        .iter()
-        .map(|c| crate::nav::Child { student_id: c.student_id, name: display_name(c.name_ar.as_deref(), c.name_latin.as_deref()) })
-        .collect()
+/// The student's (and adult learner's) home: the guardian layout for their own record (FR-024). The
+/// request is committed here.
+pub async fn student_home(auth: &Auth, req: Request<'_>, now: chrono::DateTime<chrono::Utc>) -> Result<Response, Problem> {
+    let actor = req.actor.clone();
+    let today = actor.school.today;
+    let own = crate::family::load_own(&req).await.map_err(|e| auth.internal(e))?;
+    let memberships =
+        db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
+    let tr = translator_for_actor(&actor);
+    let fmt = SchoolFormat::new(&actor.school, tr);
+    let notices = recent_notices(&req, tr).await.map_err(|e| crate::inbox::problem(auth, e))?;
+    let mut family = None;
+    if let Some(Own { record, .. }) = &own {
+        let (entries, sessions) = child_day(&req, record.student_id, db::timetable::reads::Reach::Student, true, today).await.map_err(|e| auth.internal(e))?;
+        let name = display_name(record.name_ar.as_deref(), record.name_latin.as_deref());
+        let profile = format!("{}profile", home_path(&actor.school.slug, actor.role));
+        family = Some(home::view(name, &record.school_number, profile, true, &entries, &sessions, today, &actor.school.weekend_days, record.sex.is_female(), &fmt, tr));
+    }
+    let enquiry_child = enquiry_for(&req, auth, own.as_ref().map(|o| o.record.student_id)).await?;
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    let person = crate::page::display_name_for(tr.lang, actor.person_name_ar.as_deref(), actor.person_name_latin.as_deref());
+    page(auth, &actor, tr, &memberships, person, String::new(), Vec::new(), family, enquiry_child, notices, tr.t("home-no-access"), now)
 }
 
 /// The details list of a student record, for the family pages.
@@ -237,41 +309,6 @@ fn details(tr: Translator, _fmt: &SchoolFormat, record: &db::students::Record, b
     rows
 }
 
-/// The student's home: their own record and the sections of the role. The request is committed here.
-pub async fn student_home(auth: &Auth, req: Request<'_>) -> Result<Response, Problem> {
-    let actor = req.actor.clone();
-    let own = crate::family::load_own(&req).await.map_err(|e| auth.internal(e))?;
-    // Today's classes (feature 003 T115): the student's own sessions only.
-    let schedule_home = crate::schedule::home_data(&req).await.map_err(|e| auth.internal(e))?;
-    let memberships =
-        db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
-    let tr = translator_for_actor(&actor);
-    let notices = recent_notices(&req, tr).await.map_err(|e| crate::inbox::problem(auth, e))?;
-    req.commit().await.map_err(|e| auth.internal(e))?;
-
-    let fmt = SchoolFormat::new(&actor.school, tr);
-    let details = match &own {
-        Some(Own { record, birth_sex, .. }) => details(tr, &fmt, record, *birth_sex),
-        None => Vec::new(),
-    };
-    let mut home_sections = section_views(&sections(actor.role, &actor.permissions), tr);
-    crate::web::home::fill_schedule(&mut home_sections, &schedule_home, &actor, tr);
-    fill_notices(&mut home_sections, notices, &actor, tr);
-    let page = StudentHome {
-        layout: layout_for_actor(&actor, tr, tr.t("home-title")),
-        tr,
-        shell: Shell::new(&actor, tr, &memberships).at(&auth.path),
-        title: tr.t("home-title"),
-        actions: Vec::new(),
-        record_title: tr.t("student-record-title"),
-        details,
-        sections: home_sections,
-        areas: Vec::new(),
-        queue: Vec::new(),
-        queue_href: String::new(),
-    };
-    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
-}
 
 async fn child(
     auth: Auth,
@@ -291,9 +328,6 @@ async fn child(
         Err(Refusal::NotFound) => return Err(auth.problem(ProblemCode::NotFound)),
     };
     let actor = req.actor.clone();
-    // The guardian's navigation lists every linked child, not only this one.
-    let today = crate::students::today(&req).await.map_err(|e| auth.internal(e))?;
-    let linked = crate::family::children(&req, today).await.map_err(|e| auth.internal(e))?;
     let memberships =
         db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
     req.commit().await.map_err(|e| auth.internal(e))?;
@@ -309,7 +343,7 @@ async fn child(
     let page = ChildPage {
         layout: layout_for_actor(&actor, tr, &name),
         tr,
-        shell: Shell::new(&actor, tr, &memberships).with_children(&actor, &nav_children(&linked)).at(&auth.path),
+        shell: Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path),
         title: name,
         actions: Vec::new(),
         back_href: home_path(&actor.school.slug, actor.role),
@@ -373,7 +407,7 @@ async fn student_profile(auth: Auth, Extension(db): Extension<Db>) -> Result<Res
     let page = StudentProfilePage {
         layout: layout_for_actor(&actor, tr, &name),
         tr,
-        shell: Shell::new(&actor, tr, &memberships).at(&auth.path),
+        shell: Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path),
         title: name,
         actions: Vec::new(),
         back_href: home_path(&actor.school.slug, actor.role),

@@ -262,6 +262,7 @@ pub struct Target {
     pub language: String,
     pub digit_system: String,
     pub school: String,
+    pub school_slug: String,
     pub email: String,
     pub demo_label: String,
     pub kind: Option<String>,
@@ -312,7 +313,8 @@ pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Claim> 
         SELECT p.can_send, p.membership_id, p.recipient_id, u.attempts, p.language, p.digit_system,
                CASE WHEN p.language = 'ar' THEN p.name_ar ELSE coalesce(p.name_latin, p.name_ar) END AS school_name,
                p.email, p.demo_label, p.kind, p.destination, p.p256dh, p.auth_key, p.registration_id,
-               (SELECT id FROM fallback), floor(extract(epoch FROM (p.deadline - now())))::integer
+               (SELECT id FROM fallback), floor(extract(epoch FROM (p.deadline - now())))::integer,
+               (SELECT slug FROM job_school) AS school_slug
         FROM assessed p JOIN updated u ON u.id = p.id");
     let rows = job
         .tx
@@ -334,6 +336,7 @@ pub async fn claim(job: &Job<'_>, dispatch: Uuid, lease: Uuid) -> Result<Claim> 
         language: r.get(4),
         digit_system: r.get(5),
         school: r.get(6),
+        school_slug: r.get("school_slug"),
         email: r.get(7),
         demo_label: r.get(8),
         kind: r.get(9),

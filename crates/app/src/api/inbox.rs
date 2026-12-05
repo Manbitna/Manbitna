@@ -531,7 +531,8 @@ async fn notice(
         &json!({
             "item": notice_json(&n, tr), "body": n.body,
             "canOpen": n.is_recipient && !n.archived && n.state == "not_opened",
-            "canAcknowledge": n.is_recipient && !n.archived && n.flags.request_acknowledgement && n.state == "opened",
+            // One acknowledgement also records a missing opening (015 FR-026), so it no longer waits for one.
+            "canAcknowledge": n.is_recipient && !n.archived && n.flags.request_acknowledgement && n.state != "acknowledged",
             "canViewStatus": can_view_status,
             "canCorrect": !n.archived && n.can_correct,
             "canArchive": !n.archived && office,

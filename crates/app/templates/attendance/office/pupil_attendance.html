@@ -2,6 +2,7 @@
 {# Office pupil attendance page: marks + corrections, plus contact attempts as a separate section (T116, T141). #}
 {% import "components/navigation.html" as nav %}
 {% import "components/feedback.html" as fb %}
+{% import "components/content.html" as content %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), student_name, true) }}
 
@@ -10,22 +11,21 @@
   {% if entries.is_empty() %}
   {{ fb::empty(tr.t("family-attendance-empty"), "", "", "", "clipboard-check") }}
   {% else %}
-  <ul class="att-list">
+  <div class="table-responsive-wrap"><table class="table table-responsive" data-record-layout="state" role="table">
+    <caption class="visually-hidden">{{ tr.t("family-attendance-title") }}</caption>
+    <thead role="rowgroup"><tr role="row"><th scope="col">{{ tr.t("records-session") }}</th><th scope="col">{{ tr.t("ui-col-status") }}</th><th scope="col">{{ tr.t("records-correction-note") }}</th></tr></thead><tbody role="rowgroup">
     {% for e in entries %}
-    <li class="att-row" data-testid="pupil-entry-row">
-      <div class="att-row-main">
-        <strong>{{ e.group_label }} · {{ e.date_label }}</strong>
-        <div class="att-meta">
-          <span>{{ e.mark_label }}</span>
-          {% if e.corrected %}<span class="att-chip">{{ tr.t("register-corrected-flag") }}</span>{% endif %}
-        </div>
+    <tr role="row" data-testid="pupil-entry-row">
+      <td role="cell"><strong><bdi>{{ e.group_label }}</bdi></strong><span class="cell-sub"><bdi>{{ e.date_label }}</bdi></span>{% if e.corrected %}<span class="cell-sub">{{ tr.t("register-corrected-flag") }}</span>{% endif %}</td>
+      <td role="cell">{{ content::status(e.mark, e.mark_label) }}</td>
+      <td role="cell" data-label="{{ tr.t("records-correction-note") }}">
         {% for c in e.corrections %}
         <p class="t-small">{{ c }}</p>
         {% endfor %}
-      </div>
-    </li>
+      </td>
+    </tr>
     {% endfor %}
-  </ul>
+  </tbody></table></div>
   {% endif %}
 </section>
 
@@ -34,20 +34,18 @@
   {% if attempts.is_empty() %}
   <p class="t-small">{{ tr.t("contact-attempts-empty") }}</p>
   {% else %}
-  <ul class="att-list">
+  <div class="table-responsive-wrap"><table class="table table-responsive" data-record-layout="state" role="table">
+    <caption class="visually-hidden">{{ tr.t("contact-attempts-title") }}</caption>
+    <thead role="rowgroup"><tr role="row"><th scope="col">{{ tr.t("records-person") }}</th><th scope="col">{{ tr.t("ui-col-status") }}</th><th scope="col">{{ tr.t("records-when") }}</th><th scope="col">{{ tr.t("ui-col-details") }}</th></tr></thead><tbody role="rowgroup">
     {% for a in attempts %}
-    <li class="att-row" data-testid="pupil-contact-attempt-row">
-      <div class="att-row-main">
-        <strong>{{ a.outcome_label }}</strong>
-        <div class="att-meta">
-          <span>{{ a.started_by }}</span>
-          <span dir="ltr"><bdi>{{ a.started_at }}</bdi></span>
-        </div>
-        {% if !a.note.is_empty() %}<p class="t-small">{{ a.note }}</p>{% endif %}
-      </div>
-    </li>
+    <tr role="row" data-testid="pupil-contact-attempt-row">
+      <td role="cell"><bdi>{{ a.started_by }}</bdi></td>
+      <td role="cell">{{ content::status("neutral", a.outcome_label, "phone") }}</td>
+      <td role="cell" data-label="{{ tr.t("records-when") }}"><bdi>{{ a.started_at }}</bdi></td>
+      <td role="cell" class="record-note" data-label="{{ tr.t("ui-col-details") }}">{{ a.note }}</td>
+    </tr>
     {% endfor %}
-  </ul>
+  </tbody></table></div>
   {% endif %}
 </section>
 {% endblock %}

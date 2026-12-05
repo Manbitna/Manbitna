@@ -1,5 +1,10 @@
-//! Cover desk, options sheet and history web pages (feature 004 US2 T074; web-routes.md "Office").
+//! Cover desk, options and history web pages (feature 004 US2 T074; web-routes.md "Office").
 //! Served under `/s/{slug}/{role}/cover` (director, administrator, and teacher for the coordinator).
+//!
+//! The options of a session are a page of their own, opened by a normal link from the desk or from an
+//! absence (015 FR-027), so the person lands where the choice is instead of below a long list. A
+//! cancellation is a second, explicit step that names the class and the time; nothing is written
+//! until it is confirmed.
 
 use std::collections::HashMap;
 
@@ -15,7 +20,7 @@ use db::cover::{self, CandidateRow, CoverOptions, DecideInput, Refusal};
 use domain::absence::AbsenceStatus;
 use domain::cover::{CoverError, DecisionKind};
 use domain::{Action, Resource, Role};
-use i18n::Translator;
+use i18n::{Args, Translator};
 use uuid::Uuid;
 
 use crate::Config;
@@ -27,7 +32,7 @@ use crate::page::Shell;
 use crate::render::SchoolFormat;
 use crate::ui::{HeaderAction, Tab};
 use crate::web::attendance_ui::{
-    allow_action, desk_state_chip, format_school_datetime, now_utc, private_no_store, school_today,
+    allow_action, now_utc, private_no_store, school_today,
 };
 use crate::web::students::common::{chrome, home_path};
 use crate::web::{render, see_other};
@@ -48,7 +53,6 @@ struct DeskRow {
     substitute_label: String,
     state: String,
     state_label: String,
-    chip_class: &'static str,
     can_decide: bool,
     options_href: String,
     history_href: String,
@@ -79,23 +83,7 @@ struct CandView {
     reasons_label: String,
 }
 
-#[derive(Template)]
-#[template(path = "attendance/office/cover_options.html")]
-struct OptionsFragment {
-    tr: Translator,
-    group_label: String,
-    time_label: String,
-    problem: Option<String>,
-    decide_action: String,
-    absence_id: String,
-    expected_decision_id: String,
-    date_input: String,
-    has_current: bool,
-    free: Vec<CandView>,
-    override_list: Vec<CandView>,
-    blocked: Vec<CandView>,
-}
-
+/// One session's cover options, a page of its own; `cover_options.html` is its body.
 #[derive(Template)]
 #[template(path = "attendance/office/cover_options_page.html")]
 struct OptionsPage {
@@ -107,6 +95,9 @@ struct OptionsPage {
     back_href: String,
     group_label: String,
     time_label: String,
+    date_label: String,
+    /// What is decided now ("Covered · Name"); empty when nothing is.
+    current_line: String,
     problem: Option<String>,
     decide_action: String,
     absence_id: String,
@@ -116,6 +107,28 @@ struct OptionsPage {
     free: Vec<CandView>,
     override_list: Vec<CandView>,
     blocked: Vec<CandView>,
+}
+
+/// The explicit second step of a cancellation: it names the class and the time, and carries the
+/// first step's fields forward.
+#[derive(Template)]
+#[template(path = "attendance/office/cover_cancel_confirm.html")]
+struct CancelConfirmPage {
+    layout: Layout,
+    tr: Translator,
+    shell: Shell,
+    title: String,
+    no_actions: Vec<HeaderAction>,
+    back_href: String,
+    what: String,
+    problem: Option<String>,
+    decide_action: String,
+    absence_id: String,
+    expected_decision_id: String,
+    date_input: String,
+    has_current: bool,
+    change_reason: String,
+    note: String,
 }
 
 struct HistoryRow {
@@ -150,36 +163,6 @@ fn absences_root(actor: &db::context::Actor) -> String {
     } else {
         format!("/s/{}/{}/absences", actor.school.slug, actor.role.as_str())
     }
-}
-
-pub(super) fn daily_tabs(actor: &db::context::Actor, tr: Translator, active: &str) -> Vec<Tab> {
-    let root = format!("/s/{}/{}", actor.school.slug, actor.role.as_str());
-    let destinations = if actor.role == Role::Teacher {
-        vec![
-            ("cover", "ops-tab-cover", format!("{root}/cover")),
-            ("absences", "ops-tab-absences", absences_root(actor)),
-        ]
-    } else {
-        vec![
-            ("today", "ops-tab-today", format!("{root}/today")),
-            ("sessions", "ops-tab-sessions", format!("{root}/sessions")),
-            ("cover", "ops-tab-cover", format!("{root}/cover")),
-            ("outstanding", "ops-tab-outstanding", format!("{root}/registers/outstanding")),
-            ("absent", "ops-tab-absent", format!("{root}/attendance/absent")),
-            ("absences", "ops-tab-absences", absences_root(actor)),
-            ("release", "ops-tab-release", format!("{root}/registers/release")),
-            ("settings", "ops-tab-settings", format!("{root}/admin/attendance-settings")),
-        ]
-    };
-    destinations
-        .into_iter()
-        .map(|(id, key, href)| Tab {
-            label: tr.t(key),
-            href,
-            selected: id == active,
-            badge: String::new(),
-        })
-        .collect()
 }
 
 fn parse_session_id(params: &HashMap<String, String>, auth: &Auth) -> Result<Uuid, Problem> {
@@ -245,7 +228,6 @@ async fn desk(
             substitute_label: s.decision.as_ref().and_then(|d| d.substitute_name.clone()).unwrap_or_default(),
             state: s.state.as_str().to_string(),
             state_label: tr.t(&format!("desk-state-{}", s.state.as_str())),
-            chip_class: desk_state_chip(s.state),
             can_decide: s.absence_status == AbsenceStatus::Confirmed,
             options_href: format!("{root}/sessions/{}", s.session_id),
             history_href: format!("{root}/sessions/{}/history", s.session_id),
@@ -263,7 +245,7 @@ async fn desk(
         shell,
         title,
         header_actions,
-        tabs: daily_tabs(&req.actor, tr, "cover"),
+        tabs: crate::web::office::daily_ops_tabs(&req.actor, tr, "cover"),
         back_href: home_path(&req.actor),
         date_label: fmt.date(date),
         date_input: date.to_string(),
@@ -272,6 +254,27 @@ async fn desk(
         items,
     };
     Ok(private_no_store(render(StatusCode::OK, &page, &headers)?))
+}
+
+/// Where the back arrow and a finished decision return to: the desk on the session's date, at the
+/// session's own row.
+fn desk_href(root: &str, s: &db::cover::SessionInfo) -> String {
+    format!("{root}?date={}#desk-{}", s.session_date, s.id)
+}
+
+fn time_label(fmt: &SchoolFormat, s: &db::cover::SessionInfo) -> String {
+    fmt.digits(&format!("{}-{}", s.start_time.format("%H:%M"), s.end_time.format("%H:%M")))
+}
+
+/// What is decided now, in the desk's own words ("Covered · Name"); empty when nothing is.
+fn current_line(opts: &CoverOptions, tr: Translator) -> String {
+    let Some(d) = &opts.current_decision else { return String::new() };
+    let state = tr.t(&format!("desk-state-{}", d.kind.as_str()));
+    let line = match d.substitute_name.as_deref().filter(|n| !n.trim().is_empty()) {
+        Some(name) => format!("{state} · {name}"),
+        None => state,
+    };
+    tr.t_args("cover-options-current", &Args::new().str("status", line))
 }
 
 async fn render_options(
@@ -285,52 +288,71 @@ async fn render_options(
     let tr = crate::page::translator_for_actor(&req.actor);
     let root = cover_root(&req.actor);
     let s = &opts.session;
-    let decide_action = format!("{root}/sessions/{}", s.id);
-    let absence_id = s.absence_id.map(|id| id.to_string()).unwrap_or_default();
-    let expected_decision_id = opts.current_decision.as_ref().map(|d| d.id.to_string()).unwrap_or_default();
-    let free: Vec<CandView> = opts.free.iter().map(|c| cand_view(c, tr)).collect();
-    let override_list: Vec<CandView> = opts.override_list.iter().map(|c| cand_view(c, tr)).collect();
-    let blocked: Vec<CandView> = opts.blocked.iter().map(|c| cand_view(c, tr)).collect();
-    let time_label = format!("{}-{}", s.start_time.format("%H:%M"), s.end_time.format("%H:%M"));
-
-    if headers.contains_key("hx-request") {
-        let frag = OptionsFragment {
-            tr,
-            group_label: s.group_label.clone(),
-            time_label,
-            problem,
-            decide_action,
-            absence_id,
-            expected_decision_id,
-            date_input: s.session_date.to_string(),
-            has_current: opts.current_decision.is_some(),
-            free,
-            override_list,
-            blocked,
-        };
-        return Ok(private_no_store(render(status, &frag, headers)?));
-    }
-
     let title = tr.t("cover-options-title");
     let (tr, layout, shell) = chrome(req, auth, &title).await?;
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
     let page = OptionsPage {
         layout,
         tr,
         shell,
         title,
         no_actions: Vec::new(),
-        back_href: format!("{root}?date={}", s.session_date),
+        back_href: desk_href(&root, s),
         group_label: s.group_label.clone(),
-        time_label,
+        time_label: time_label(&fmt, s),
+        date_label: fmt.date(s.session_date),
+        current_line: current_line(opts, tr),
         problem,
-        decide_action,
-        absence_id,
-        expected_decision_id,
+        decide_action: format!("{root}/sessions/{}", s.id),
+        absence_id: s.absence_id.map(|id| id.to_string()).unwrap_or_default(),
+        expected_decision_id: opts.current_decision.as_ref().map(|d| d.id.to_string()).unwrap_or_default(),
         date_input: s.session_date.to_string(),
         has_current: opts.current_decision.is_some(),
-        free,
-        override_list,
-        blocked,
+        free: opts.free.iter().map(|c| cand_view(c, tr)).collect(),
+        override_list: opts.override_list.iter().map(|c| cand_view(c, tr)).collect(),
+        blocked: opts.blocked.iter().map(|c| cand_view(c, tr)).collect(),
+    };
+    Ok(private_no_store(render(status, &page, headers)?))
+}
+
+/// The page that asks once more before a session is cancelled. It writes nothing.
+#[allow(clippy::too_many_arguments)]
+async fn render_cancel_confirmation(
+    req: &db::context::Request<'_>,
+    auth: &Auth,
+    opts: &CoverOptions,
+    change_reason: &str,
+    note: &str,
+    problem: Option<String>,
+    status: StatusCode,
+    headers: &HeaderMap,
+) -> Result<Response, Problem> {
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let root = cover_root(&req.actor);
+    let s = &opts.session;
+    let title = tr.t("cover-cancel-confirm-title");
+    let (tr, layout, shell) = chrome(req, auth, &title).await?;
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let what = tr.t_args(
+        "cover-cancel-confirm-what",
+        &Args::new().str("group", &s.group_label).str("date", fmt.date(s.session_date)).str("time", time_label(&fmt, s)),
+    );
+    let page = CancelConfirmPage {
+        layout,
+        tr,
+        shell,
+        title,
+        no_actions: Vec::new(),
+        back_href: format!("{root}/sessions/{}", s.id),
+        what,
+        problem,
+        decide_action: format!("{root}/sessions/{}", s.id),
+        absence_id: s.absence_id.map(|id| id.to_string()).unwrap_or_default(),
+        expected_decision_id: opts.current_decision.as_ref().map(|d| d.id.to_string()).unwrap_or_default(),
+        date_input: s.session_date.to_string(),
+        has_current: opts.current_decision.is_some(),
+        change_reason: change_reason.to_string(),
+        note: note.to_string(),
     };
     Ok(private_no_store(render(status, &page, headers)?))
 }
@@ -392,6 +414,26 @@ async fn decide(
     let invite_email = form.get("invite_email").filter(|s| !s.trim().is_empty());
     let allow_announcements = form.get("allow_announcements").is_some_and(|v| !v.is_empty());
 
+    // A cancellation is deliberate (015 FR-027): the button that asks for it only asks. It is done by
+    // the second step, which names the class and the time and carries these fields forward.
+    let cancelling = kind == Some(DecisionKind::Cancelled) && absence_id.is_some();
+    if cancelling && form.get("confirm_cancel") != Some("1") {
+        let Some(opts) = cover::options(&req.tx, session_id).await.map_err(|e| auth.internal(e))? else {
+            return Err(auth.problem(ProblemCode::NotFound));
+        };
+        return render_cancel_confirmation(
+            &req,
+            &auth,
+            &opts,
+            change_reason.unwrap_or_default(),
+            note.unwrap_or_default(),
+            None,
+            StatusCode::OK,
+            &headers,
+        )
+        .await;
+    }
+
     let res = match (absence_id, kind) {
         (Some(absence_id), Some(kind)) => {
             let tok = Token::generate();
@@ -440,12 +482,28 @@ async fn decide(
             } else {
                 format!("?date={date_q}&notice=cover-decided-toast")
             };
-            Ok(private_no_store(see_other(&format!("{root}{q}"))))
+            // Back at the row that was decided, not at the top of a long list.
+            Ok(private_no_store(see_other(&format!("{root}{q}#desk-{session_id}"))))
         }
         Err((status, msg)) => {
             let Some(opts) = cover::options(&req.tx, session_id).await.map_err(|e| auth.internal(e))? else {
                 return Err(auth.problem(ProblemCode::NotFound));
             };
+            // A refused cancellation stays on its confirmation so the missing reason can be added;
+            // a conflict shows the options again, with the decision somebody else took.
+            if cancelling && status == StatusCode::UNPROCESSABLE_ENTITY {
+                return render_cancel_confirmation(
+                    &req,
+                    &auth,
+                    &opts,
+                    change_reason.unwrap_or_default(),
+                    note.unwrap_or_default(),
+                    Some(msg),
+                    status,
+                    &headers,
+                )
+                .await;
+            }
             render_options(&req, &auth, &opts, Some(msg), status, &headers).await
         }
     }
@@ -468,7 +526,7 @@ async fn history(
     let tr = crate::page::translator_for_actor(&req.actor);
     let title = tr.t("cover-history-title");
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
-    let tz = &req.actor.school.timezone;
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
     let items = cover::history(&req.tx, session_id).await.map_err(|e| auth.internal(e))?;
     let rows = items
         .iter()
@@ -476,10 +534,10 @@ async fn history(
             kind_label: tr.t(&format!("desk-state-{}", d.kind.as_str())),
             substitute_name: d.substitute_name.clone().unwrap_or_default(),
             decided_by: d.decided_by_name.clone(),
-            decided_at: format_school_datetime(d.decided_at, tz),
+            decided_at: fmt.datetime(d.decided_at),
             change_reason: d.change_reason.clone().unwrap_or_default(),
             note: d.note.clone().unwrap_or_default(),
-            end_cause: d.end_cause.map(|c| c.as_str().to_string()).unwrap_or_default(),
+            end_cause: d.end_cause.map(|c| tr.t(&format!("records-cover-end-{}", c.as_str()))).unwrap_or_default(),
         })
         .collect();
     let page = HistoryPage {

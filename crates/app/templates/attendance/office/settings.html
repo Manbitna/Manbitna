@@ -15,7 +15,7 @@
     <strong>{% if mode == "daily" %}{{ tr.t("attendance-settings-mode-daily") }}{% else %}{{ tr.t("attendance-settings-mode-per-session") }}{% endif %}</strong>
   </p>
   <p class="t-small">{{ tr.t("attendance-settings-mode-note") }}
-    <a class="link" href="{{ school_settings_href }}">{{ tr.t("attendance-settings-mode-link") }}</a>
+    {% if school_settings_href.is_empty() %}{{ tr.t("attendance-settings-mode-ask") }}{% else %}<a class="link" href="{{ school_settings_href }}">{{ tr.t("attendance-settings-mode-link") }}</a>{% endif %}
   </p>
 </section>
 

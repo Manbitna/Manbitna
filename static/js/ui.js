@@ -11,19 +11,54 @@
      (feature 001 FR-012), kept apart so that no page mistakes it for a call action;
    - a filter form (form[data-filter-form], feature 002) submits when a select or radio changes, but
      only when htmx is not on the page: with htmx the form's own hx-trigger reloads the rows;
-   - the selected tab is scrolled into view. */
+   - the selected tab is scrolled into view;
+   - a failed write of an enhanced form (015 FR-002): the form keeps what was typed, a notice from the
+     shell's <template id="form-failure"> says whether the write was refused (4xx: not saved) or could
+     not be confirmed (5xx, lost connection, timeout: check first), and a tap, never the script, sends
+     it again. */
 (() => {
+  const openers = new WeakMap();
+  const focusError = (root) =>
+    root.querySelector('[aria-invalid="true"]')?.focus();
+  const modal = (sheet, opener) => {
+    if (opener) openers.set(sheet, opener);
+    if (!sheet.matches(":modal")) {
+      sheet.removeAttribute("open");
+      sheet.showModal();
+    }
+    focusError(sheet);
+  };
   const gate = (area) => {
     const ok = area.closest("dialog")?.querySelector("[data-confirm]");
     if (ok) ok.disabled = area.value.trim().length < 3;
   };
   const init = (root) => {
+    root.querySelectorAll("dialog.sheet[open], dialog.sheet:target").forEach((d) =>
+      modal(d, document.querySelector(`[href="#${CSS.escape(d.id)}"]`)),
+    );
     root.querySelectorAll("[data-reason]").forEach(gate);
     root.querySelectorAll('.tab[aria-selected="true"]').forEach((t) =>
       t.scrollIntoView({ inline: "center", block: "nearest" }),
     );
+    focusError(root);
   };
   const native = "commandForElement" in HTMLButtonElement.prototype;
+  const failed = (form) => form.querySelector(".form-failure");
+  const fail = (e, state) => {
+    const { elt, requestConfig } = e.detail;
+    const form = elt.closest?.("form");
+    const tpl = document.getElementById("form-failure");
+    if (!form || !tpl || requestConfig?.verb === "get") return;
+    failed(form)?.remove();
+    const box = tpl.content.firstElementChild.cloneNode(true);
+    box.dataset.state = state;
+    box.dataset.kind = state === "rejected" ? "error" : "warning";
+    box.querySelector("[data-check]").href = location.href;
+    const at = form.querySelector(".sheet-actions, .dialog-actions, [type=submit]");
+    if (at) at.before(box);
+    else form.append(box);
+    box.focus();
+  };
 
   document.addEventListener("change", (e) => {
     const form = e.target.closest?.("form[data-filter-form]");
@@ -42,10 +77,12 @@
       else if (d && c === "close") d.close();
     }
     const open = t.closest?.("[data-call-open],[data-sheet-open]");
-    const sheet = open && document.getElementById(open.dataset.callOpen ?? open.dataset.sheetOpen);
+    const sheet = open && document.getElementById(
+      open.dataset.callOpen || open.dataset.sheetOpen || open.hash.slice(1),
+    );
     if (sheet?.showModal) {
       e.preventDefault();
-      sheet.showModal();
+      modal(sheet, open);
     }
     const shut = t.closest?.("[data-sheet-close]");
     if (shut) {
@@ -54,17 +91,50 @@
     }
     const gone = t.closest?.("[data-dismiss]");
     if (gone) gone.closest(gone.dataset.dismiss)?.remove();
+    const again = t.closest?.("[data-retry]");
+    if (again) {
+      const form = again.closest("form");
+      failed(form)?.remove();
+      form.requestSubmit();
+    }
     if (t.matches?.("dialog.sheet")) t.close();
   });
   document.addEventListener(
     "close",
-    (e) =>
+    (e) => {
+      if (location.hash === `#${e.target.id}`) {
+        history.replaceState(history.state, "", location.pathname + location.search);
+      }
+      openers.get(e.target)?.focus();
       e.target.querySelectorAll?.("[data-reason]").forEach((a) => {
         a.value = "";
         gate(a);
-      }),
+      });
+      openers.delete(e.target);
+    },
     true,
   );
-  document.addEventListener("htmx:afterSwap", (e) => init(e.target));
+  document.addEventListener("htmx:beforeSwap", (e) => {
+    if (e.detail.xhr.status === 422 && e.detail.target.closest("[data-person-editor]")) {
+      e.detail.shouldSwap = true;
+      e.detail.isError = false;
+    }
+  });
+  document.addEventListener("htmx:beforeRequest", (e) => {
+    e.detail.elt.closest?.("form")?.querySelector(".form-failure")?.remove();
+    if (e.detail.elt.matches("[data-person-edit]")) {
+      const d = document.querySelector("dialog[data-person-editor]");
+      if (d) openers.set(d, e.detail.elt);
+    }
+  });
+  // A refusal is final; a 5xx, a lost connection or a timeout may have reached the school.
+  document.addEventListener("htmx:responseError", (e) => fail(e, e.detail.xhr.status < 500 ? "rejected" : "unconfirmed"));
+  document.addEventListener("htmx:sendError", (e) => fail(e, "unconfirmed"));
+  document.addEventListener("htmx:timeout", (e) => fail(e, "unconfirmed"));
+  document.addEventListener("htmx:afterSwap", (e) => {
+    init(e.target);
+    const d = e.target.closest("dialog[data-person-editor]");
+    if (d) modal(d);
+  });
   init(document);
 })();

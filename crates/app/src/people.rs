@@ -140,6 +140,19 @@ pub enum EmailOutcome {
 /// Adds or corrects a person's email address before an invitation is sent (and audits it,
 /// `person.updated`). A blank address removes it.
 pub async fn set_email(req: &Request<'_>, person_id: Uuid, email: Option<&str>) -> Result<EmailOutcome, db::Error> {
+    if !crate::page::may(&req.actor, domain::Action::ManagePeople) {
+        return Ok(EmailOutcome::Refused("problem-forbidden"));
+    }
+    let Some(person) = db::persons::get_person(&req.tx, person_id).await? else {
+        return Ok(EmailOutcome::NoSuchPerson);
+    };
+    if person.is_guardian() && !req.actor.has_permission(Permission::ContactVisibility) {
+        return Ok(EmailOutcome::Refused("problem-forbidden"));
+    }
+    write_email(req, person_id, email).await
+}
+
+async fn write_email(req: &Request<'_>, person_id: Uuid, email: Option<&str>) -> Result<EmailOutcome, db::Error> {
     let email = match email.map(str::trim).filter(|e| !e.is_empty()) {
         None => None,
         Some(raw) => match normalise_email(raw) {
@@ -163,6 +176,96 @@ pub async fn set_email(req: &Request<'_>, person_id: Uuid, email: Option<&str>) 
     }
 }
 
+pub enum ContactOutcome {
+    Saved,
+    NoSuchPerson,
+    Forbidden,
+    Invalid(FieldErrors),
+}
+
+/// FR-034: the caller commits only Saved; every other outcome must roll back the request.
+/// An omitted email is unchanged, so someone without contact visibility can edit the address form.
+pub async fn update_contact(req: &Request<'_>, person_id: Uuid, email: Option<&str>, form_of_address: Option<&str>) -> Result<ContactOutcome, db::Error> {
+    if !crate::page::may(&req.actor, domain::Action::ManagePeople) {
+        return Ok(ContactOutcome::Forbidden);
+    }
+    let mut errors = FieldErrors::new();
+    let address = match parse_form_of_address(form_of_address.unwrap_or_default()) {
+        Ok(value) => value,
+        Err(key) => { errors.insert("form_of_address", key); None }
+    };
+    if let Some(email) = email.filter(|e| !e.trim().is_empty()) && normalise_email(email.trim()).is_none() {
+        errors.insert("email", "validation-email-invalid");
+    }
+    if !errors.is_empty() { return Ok(ContactOutcome::Invalid(errors)); }
+    let Some(person) = db::persons::get_person(&req.tx, person_id).await? else { return Ok(ContactOutcome::NoSuchPerson); };
+    if email.is_some() && person.is_guardian() && !req.actor.has_permission(Permission::ContactVisibility) {
+        return Ok(ContactOutcome::Forbidden);
+    }
+    if let Some(email) = email {
+        match write_email(req, person_id, Some(email)).await? {
+            EmailOutcome::Saved => {},
+            EmailOutcome::NoSuchPerson => return Ok(ContactOutcome::NoSuchPerson),
+            EmailOutcome::Refused("problem-forbidden") => return Ok(ContactOutcome::Forbidden),
+            EmailOutcome::Refused(key) => return Ok(ContactOutcome::Invalid(FieldErrors::from([("email", key)]))),
+        }
+    }
+    match set_form_of_address(req, person_id, address).await? {
+        FormOfAddressOutcome::Saved => Ok(ContactOutcome::Saved),
+        FormOfAddressOutcome::NoSuchPerson => Ok(ContactOutcome::NoSuchPerson),
+        FormOfAddressOutcome::Refused => Ok(ContactOutcome::Forbidden),
+    }
+}
+
+/// The choices of the form-of-address field (012 FR-019): feminine, masculine, or not said.
+pub fn form_of_address_choices(tr: i18n::Translator) -> Vec<crate::ui_forms::Choice> {
+    vec![
+        crate::ui_forms::Choice::new("f", tr.t("form-of-address-f")),
+        crate::ui_forms::Choice::new("m", tr.t("form-of-address-m")),
+    ]
+}
+
+/// A submitted form of address: `None` when left empty, `Err` for anything but `f` or `m`.
+pub fn parse_form_of_address(text: &str) -> Result<Option<&'static str>, &'static str> {
+    match text.trim() {
+        "" => Ok(None),
+        "f" => Ok(Some("f")),
+        "m" => Ok(Some("m")),
+        _ => Err("validation-choice-invalid"),
+    }
+}
+
+/// How [`set_form_of_address`] ended.
+#[derive(Debug, PartialEq, Eq)]
+pub enum FormOfAddressOutcome {
+    Saved,
+    /// No such person in this school.
+    NoSuchPerson,
+    /// The role may not edit people (012 FR-019: only those who may already edit the person).
+    Refused,
+}
+
+/// Sets a person's grammatical form of address (`f`, `m`, or `None`; 012 FR-019) and audits it
+/// (`person.updated`). Only a role that may already edit people or staff records may change it.
+pub async fn set_form_of_address(req: &Request<'_>, person_id: Uuid, value: Option<&str>) -> Result<FormOfAddressOutcome, db::Error> {
+    if !crate::page::may(&req.actor, domain::Action::ManagePeople) && !crate::page::may(&req.actor, domain::Action::ManageStaff) {
+        return Ok(FormOfAddressOutcome::Refused);
+    }
+    match db::persons::set_form_of_address(&req.tx, person_id, value).await? {
+        None => Ok(FormOfAddressOutcome::NoSuchPerson),
+        Some(old) if old.as_deref() == value => Ok(FormOfAddressOutcome::Saved),
+        Some(old) => {
+            let event = db::audit::AuditEvent::new("person.updated", "person", person_id).change(
+                "person.form_of_address",
+                serde_json::json!(old),
+                serde_json::json!(value),
+            );
+            db::audit::audit(&req.tx, req, req.request_id, &event).await?;
+            Ok(FormOfAddressOutcome::Saved)
+        }
+    }
+}
+
 /// An invitation as submitted.
 #[derive(Clone, Debug)]
 pub struct InviteInput {
@@ -181,7 +284,7 @@ pub struct Sent {
     pub message: QueuedInvitation,
 }
 
-/// The school of the actor, as an invitation email shows it. `origin` is `APP_ORIGIN`.
+/// The school of the actor, with its logo on the same origin as the invitation.
 pub fn school_identity(actor: &Actor, origin: &str) -> SchoolIdentity {
     let school = &actor.school;
     SchoolIdentity {
@@ -202,20 +305,21 @@ async fn message_for(
     req: &Request<'_>,
     record: &InvitationRecord,
     token: &Token,
-    origin: &str,
+    origin: &crate::school_host::WebOrigin,
     now_ms: u64,
 ) -> Result<QueuedInvitation, InviteError> {
     let person = db::persons::get_person(&req.tx, record.person_id)
         .await?
         .ok_or(InviteError::NotFound)?;
     let actor = &req.actor;
+    let origin = origin.for_school(&actor.school.slug);
     Ok(QueuedInvitation {
         school_id: actor.school_id,
         invitation_id: record.invitation_id,
         to: record.email.clone(),
         content: InvitationContent {
             recipient_name: display_name(person.name_ar.as_deref(), person.name_latin.as_deref()),
-            school: school_identity(actor, origin),
+            school: school_identity(actor, &origin),
             role: record.role.as_str().to_string(),
             link: format!("{}/i/{}", origin.trim_end_matches('/'), token.encode()),
             expires_in_days: INVITATION_VALIDITY_DAYS,
@@ -236,7 +340,7 @@ fn now_utc(now_ms: u64) -> DateTime<Utc> {
 pub async fn invite(
     req: &Request<'_>,
     input: &InviteInput,
-    origin: &str,
+    origin: &crate::school_host::WebOrigin,
     now_ms: u64,
 ) -> Result<Sent, InviteError> {
     let token = Token::generate();
@@ -264,7 +368,7 @@ pub async fn invite(
 pub async fn resend(
     req: &Request<'_>,
     invitation_id: Uuid,
-    origin: &str,
+    origin: &crate::school_host::WebOrigin,
     now_ms: u64,
 ) -> Result<Sent, InviteError> {
     let token = Token::generate();
