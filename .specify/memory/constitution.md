@@ -169,8 +169,8 @@ the stack favours few moving parts, strong compile-time checks and no servers to
   small, idempotent chunks, or in the browser.
 - Web pages MUST ship at most 30 KB of compressed JavaScript (htmx included) and become usable
   within 2 seconds on a low-end Android phone over a slow mobile connection.
-- The Android app MUST open to a usable home screen within 2 seconds on a low-end phone, and its
-  download MUST stay under 15 MB.
+- The Android and iPhone apps MUST each open to a usable home screen within 2 seconds on a
+  low-end phone (for iPhone, the oldest supported model), and each download MUST stay under 15 MB.
 
 **Backend**
 
@@ -192,24 +192,26 @@ the stack favours few moving parts, strong compile-time checks and no servers to
 
 **Clients**
 
-- A web app and a native Android app from day one. Business logic lives once, in the Rust
-  crates; each client only presents it.
+- A web app and a native Android app from day one, and a native iPhone app (feature 017).
+  Business logic lives once, in the Rust crates; each client only presents it.
 - **Web (chosen for speed)**: HTML rendered by the Rust Worker with Askama templates, htmx for
   in-page updates, and small plain-JavaScript islands only where needed (timetable editing,
   offline register, web push). No front-end framework and no JavaScript build step. Pages call
   the domain crates directly; likely next pages are preloaded with Speculation Rules.
 - **Android**: native Kotlin with Jetpack Compose. Registers work offline (stored on the phone,
   synced in the background); push through Firebase Cloud Messaging.
-- **Parity**: the Android app covers every school role's functions, including school
+- **iPhone**: a native iOS app for iPhone only (on iPad it runs in its iPhone layout); its stack
+  is chosen in 017's plan. Registers work offline as on Android; push through Apple Push
+  Notification service behind the same push adapter. The installed web app with web push keeps
+  working for iPhones the app does not support.
+- **Parity**: the Android and iPhone apps each cover every school role's functions, including school
   administration (invitations, roles, permissions, settings, and enrolment, timetable and finance
   as those features arrive). A function may be web-only only if its plan records why. The
   platform operator console is web-only; it is not a school role.
-- **iPhone**: the iOS app is deferred. Meanwhile iPhone users use the web app, installable on
-  the home screen with web push. An iOS app is added when a paying school justifies it.
-- **API contract**: the Android app talks to a JSON API described in OpenAPI, written before
-  implementation (the `contracts/` of `/speckit-plan`); the Android client is generated from it.
+- **API contract**: the Android and iPhone apps talk to a JSON API described in OpenAPI, written
+  before implementation (the `contracts/` of `/speckit-plan`); both clients are generated from it.
 - **Translations**: one catalog (Fluent) is the single source of Arabic and other strings for
-  both the web pages and the Android app.
+  the web pages and the Android and iPhone apps.
 - Receipts are rendered as HTML and printed from the browser; no server-side PDF generation in
   the pilot.
 
@@ -221,8 +223,8 @@ the stack favours few moving parts, strong compile-time checks and no servers to
 **Cost and vendors**
 
 - The pilot runs on free tiers only: Cloudflare Workers Free, Neon Free and a free transactional
-  email tier. The only accepted costs are the one-off Google Play developer registration and the
-  domain.
+  email tier. The only accepted costs are the one-off Google Play developer registration, the
+  yearly Apple Developer Program membership (from feature 017) and the domain.
 - Moving any component to a paid plan (the first expected is Cloudflare Workers Paid) is a
   recorded decision in the relevant plan, taken when measured usage approaches a free-plan limit
   (100k requests/day, 100k database queries/day, 10k queue operations/day, email daily caps).
@@ -249,7 +251,9 @@ the stack favours few moving parts, strong compile-time checks and no servers to
   runbook:
   - account creation and the bootstrap tokens;
   - the email provider's domain verification and API key;
-  - the Google Play Console listing.
+  - the Google Play Console listing;
+  - the Apple Developer account, signing certificates and push key, and the App Store Connect
+    listing.
 
 **Hosting and the law**
 
@@ -287,4 +291,4 @@ the stack favours few moving parts, strong compile-time checks and no servers to
 - Compliance is reviewed at each plan's Constitution Check and at code review. Unjustified
   complexity or an unjustified principle violation blocks merge.
 
-**Version**: 1.6.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-03
+**Version**: 1.7.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-05

@@ -45,7 +45,7 @@ instructions in `.claude/skills/speckit-*/SKILL.md`.
   implementation of that port, which stores the message in the demo mailbox; no demo build wires a
   real sender (`crates/app/tests/demo_mailbox.rs`).
 - Stack: Rust on Cloudflare Workers (web pages rendered server-side: Askama + htmx), Postgres
-  on Neon, native Android app (Kotlin, Jetpack Compose); iOS deferred.
+  on Neon, native Android app (Kotlin, Jetpack Compose), native iPhone app (017).
 - All infrastructure is code: OpenTofu in `infra/`, applied from CI. Never change anything by
   hand in a provider's console; exceptions and runbooks are in `infra/README.md`.
   The pilot runs on free tiers: every request fits 10 ms of CPU and 50 subrequests.
