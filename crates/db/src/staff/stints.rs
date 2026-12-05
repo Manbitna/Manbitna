@@ -27,7 +27,7 @@ use crate::context::Request;
 /// A stint to add, already checked for what was typed.
 #[derive(Clone, Debug)]
 pub struct NewStint {
-    /// The id of the new row (UUIDv7, from the caller).
+    /// The ID of the new row, supplied by the caller.
     pub id: Uuid,
     pub person_id: Uuid,
     pub kind: StaffKind,
@@ -42,6 +42,20 @@ pub struct NewStint {
 
 fn date_json(d: Option<NaiveDate>) -> Value {
     d.map_or(Value::Null, |d| json!(d.to_string()))
+}
+
+pub async fn lock_submission(req: &Request<'_>, id: Uuid) -> crate::Result<bool> {
+    let key = format!("{}/{id}", req.actor.school_id);
+    req.tx
+        .query_typed("SELECT pg_advisory_xact_lock(hashtextextended($1, 6182))", &[(&key, Type::TEXT)])
+        .await?;
+    let rows = req.tx
+        .query_typed(
+            "SELECT 1 FROM staff WHERE id = $1 AND school_id = $2 AND created_by = $3",
+            &[(&id, Type::UUID), (&req.actor.school_id, Type::UUID), (&req.actor.membership_id, Type::UUID)],
+        )
+        .await?;
+    Ok(!rows.is_empty())
 }
 
 /// Adds a stint (`staff.created`). The start is today or later; occasional and external stints

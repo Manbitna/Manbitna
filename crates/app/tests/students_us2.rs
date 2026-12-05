@@ -852,12 +852,13 @@ async fn the_staff_and_people_forms_record_the_form_of_address() {
     let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let page = site.get("/s/sidr/director/office/staff/new", &director).await;
     assert!(page.body.contains(r#"name="form_of_address""#) && page.body.contains("form-section") && page.body.contains("task-foot"));
+    let submission = page.body.split(r#"name="submission_id" value=""#).nth(1).unwrap().split('"').next().unwrap();
     let tomorrow: chrono::NaiveDate = site.db.owner.query_one("SELECT current_date + 1", &[]).await.unwrap().get(0);
     let added = site
         .form(
             "/s/sidr/director/office/staff",
             &director,
-            &[("person_id", ""), ("name_ar", "مريم المعلّمة الجديدة"), ("kind", "regular"), ("starts_on", &tomorrow.to_string()), ("form_of_address", "f")],
+            &[("submission_id", submission), ("person_id", ""), ("name_ar", "مريم المعلّمة الجديدة"), ("kind", "regular"), ("starts_on", &tomorrow.to_string()), ("form_of_address", "f")],
         )
         .await;
     assert_eq!(added.status, StatusCode::SEE_OTHER, "{}", added.body);

@@ -1060,7 +1060,7 @@ async fn add_invitation(
         Ok(sent) => {
             let actor = req.actor.clone();
             req.commit().await.map_err(|e| auth.internal(e))?;
-            let record = dispatch(&db, &services.invitations, sent, now_ms)
+            let record = dispatch(&db, conn, &services.invitations, sent, now_ms)
                 .await
                 .map_err(|e| auth.internal(e))?;
             let notice = if record.state == InvitationState::Queued { "invite-queued" } else { "invite-sent" };
@@ -1141,7 +1141,7 @@ async fn resend_invitation(
         Ok(sent) => {
             let actor = req.actor.clone();
             req.commit().await.map_err(|e| auth.internal(e))?;
-            let record = dispatch(&db, &services.invitations, sent, now_ms)
+            let record = dispatch(&db, conn, &services.invitations, sent, now_ms)
                 .await
                 .map_err(|e| auth.internal(e))?;
             let notice = if record.state == InvitationState::Queued { "invite-queued" } else { "invite-resent" };

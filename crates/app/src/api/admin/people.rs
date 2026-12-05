@@ -277,7 +277,7 @@ async fn add_invitation(
         .await
         .map_err(|e| invite_problem(&auth, tr, e))?;
     req.commit().await.map_err(|e| auth.internal(e))?;
-    let record = dispatch(&db, &services.invitations, sent, now_ms)
+    let record = dispatch(&db, conn, &services.invitations, sent, now_ms)
         .await
         .map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::CREATED, &invitation_json(&record)))
@@ -337,7 +337,7 @@ async fn resend_invitation(
         .await
         .map_err(|e| invite_problem(&auth, tr, e))?;
     req.commit().await.map_err(|e| auth.internal(e))?;
-    let record = dispatch(&db, &services.invitations, sent, now_ms)
+    let record = dispatch(&db, conn, &services.invitations, sent, now_ms)
         .await
         .map_err(|e| auth.internal(e))?;
     let _ = InvitationState::Queued;

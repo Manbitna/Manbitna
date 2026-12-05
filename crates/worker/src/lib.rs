@@ -105,7 +105,7 @@ async fn fetch(
     let mut router = runtime::router(&env)?;
     match router.call(req).await {
         Ok(response) => {
-            if response.status().is_server_error() {
+            if response.status().is_server_error() || response.extensions().get::<app::http::InternalCause>().is_some() {
                 let req_id = response
                     .headers()
                     .get("x-request-id")

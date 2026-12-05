@@ -23,7 +23,7 @@ use uuid::Uuid;
 
 use crate::auth::Token;
 use crate::code::normalise_email;
-use crate::http::{Db, uuid_v7};
+use crate::http::{Db, Lease, uuid_v7};
 use crate::jobs::{JobError, submit_invitation};
 use crate::mail::{InvitationContent, InvitationSender, QueuedInvitation, SchoolIdentity, Submitted};
 use crate::page::display_name;
@@ -388,10 +388,12 @@ pub async fn resend(
 /// office should see it: `queued` when the quota held the email until tomorrow.
 pub async fn dispatch(
     db: &Db,
+    request_conn: Lease,
     sender: &InvitationSender,
     mut sent: Sent,
     now_ms: u64,
 ) -> Result<InvitationRecord, JobError> {
+    drop(request_conn);
     if let Submitted::Held { until_ms } = submit_invitation(db, sender, sent.message, now_ms).await? {
         sent.record.state = InvitationState::Queued;
         sent.record.queued_until = DateTime::from_timestamp_millis(i64::try_from(until_ms).unwrap_or(0));

@@ -23,21 +23,25 @@ use axum::routing::{get, post};
 use axum::{Extension, Router};
 use chrono::NaiveDate;
 use db::context::{Actor, Request};
+use db::invitations::InvitationState;
 use db::staff::directory::StaffRow;
 use domain::calendar::{exclusive_end, inclusive_end, week_order};
 use domain::staff::{StaffKind, Window};
 use domain::{Action, Role};
 use i18n::{Args, Translator};
+use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use crate::Config;
 use crate::auth::{Auth, Target};
 use crate::calendar::Refused;
 use crate::forms::Form;
-use crate::http::{Db, Lease, Problem, ProblemCode, uuid_v7};
+use crate::http::{Db, InternalCause, Lease, Problem, ProblemCode, uuid_v7};
 use crate::layout::Layout;
 use crate::page::{Shell, may};
+use crate::people::{InviteInput, dispatch, invite, invite_error_message};
 use crate::render::SchoolFormat;
+use crate::services::Services;
 use crate::staff::{self, Detail, EndForm, LoadError, StaffForm, UpdateForm, WindowInput};
 use crate::ui::{Cell, Column, Detail as Fact, HeaderAction, TableRow};
 use crate::ui_forms::{Choice, DateCfg};
@@ -401,7 +405,10 @@ struct NewPage {
     pq: String,
     people: Vec<Choice>,
     more_note: String,
+    access_roles: Vec<Choice>,
 }
+
+const STAFF_ACCESS_ROLES: [Role; 4] = [Role::Director, Role::Administrator, Role::Teacher, Role::FinanceOfficer];
 
 async fn build_new(req: &Request<'_>, auth: &Auth, pq: &str, typed: Option<&Typed>, problem: Option<String>) -> Result<NewPage, Problem> {
     let actor = &req.actor;
@@ -432,6 +439,8 @@ async fn build_new(req: &Request<'_>, auth: &Auth, pq: &str, typed: Option<&Type
         "",
         base.clone(),
         &[
+            ("submission_id", auth.request_id.to_string()),
+            ("access_role", String::new()),
             ("person_id", String::new()),
             ("name_ar", String::new()),
             ("name_latin", String::new()),
@@ -440,9 +449,23 @@ async fn build_new(req: &Request<'_>, auth: &Auth, pq: &str, typed: Option<&Type
             ("title", String::new()),
             ("starts_on", String::new()),
             ("ends_on", String::new()),
+            ("form_of_address", String::new()),
         ],
     )
     .overlay(typed);
+    if let Ok(id) = Uuid::parse_str(&form.v("person_id"))
+        && !found.iter().take(30).any(|p| p.person_id == id)
+        && let Some(person) = db::persons::get_person(&req.tx, id).await.map_err(|e| auth.internal(e))?
+    {
+        people.insert(1, Choice::new(id.to_string(), crate::page::display_name(person.name_ar.as_deref(), person.name_latin.as_deref())));
+    }
+    let access_roles = if may(actor, Action::ManageInvitations) {
+        std::iter::once(Choice::new("", tr.t("staff-add-without-login")))
+            .chain(STAFF_ACCESS_ROLES.map(|role| Choice::new(role.as_str(), tr.t(role.message_key()))))
+            .collect()
+    } else {
+        Vec::new()
+    };
     Ok(NewPage {
         layout,
         tr,
@@ -459,6 +482,7 @@ async fn build_new(req: &Request<'_>, auth: &Auth, pq: &str, typed: Option<&Type
         pq: pq.to_string(),
         people,
         more_note: if more { tr.t("person-pick-more") } else { String::new() },
+        access_roles,
     })
 }
 
@@ -498,18 +522,87 @@ macro_rules! begin {
     };
 }
 
-async fn create(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
+fn staff_submission_id(actor: &Actor, submission: Uuid) -> Uuid {
+    // A client-supplied key must not address a primary key in another tenant or membership.
+    let mut hash = Sha256::new();
+    hash.update(b"staff-submission");
+    hash.update(actor.school_id.as_bytes());
+    hash.update(actor.membership_id.as_bytes());
+    hash.update(submission.as_bytes());
+    let mut bytes = [0; 16];
+    bytes.copy_from_slice(&hash.finalize()[..16]);
+    uuid::Builder::from_custom_bytes(bytes).into_uuid()
+}
+
+async fn create(
+    auth: Auth,
+    State(config): State<Config>,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<Services>,
+    body: Bytes,
+) -> Result<Response, Problem> {
     begin!(auth, db, conn, req, Action::ManageStaff);
     let form = Form::parse(&body);
-    let id = uuid_v7((config.now_ms)());
-    match staff::create(&req, (config.now_ms)(), id, &staff_form_of(&form)).await {
-        Ok(row) => {
-            req.commit().await.map_err(|e| auth.internal(e))?;
-            Ok(see_other(&format!("{}/{}?notice=added", base_of(&auth), row.id)))
+    let requested = form.text("access_role");
+    if !requested.is_empty() {
+        allow(&auth, &req.actor, Action::ManageInvitations)?;
+    }
+    let submission = Uuid::parse_str(&form.text("submission_id"))
+        .map_err(|_| auth.problem(ProblemCode::ValidationFailed))?;
+    let id = staff_submission_id(&req.actor, submission);
+    let known = db::staff::stints::lock_submission(&req, id).await.map_err(|e| auth.internal(e))?;
+    if known {
+        let notice = if requested.is_empty() { "added" } else { "invite-replayed" };
+        return Ok(see_other(&back_to(&auth, id, notice)));
+    }
+    let now_ms = (config.now_ms)();
+    let attempt = async {
+        let role = if requested.is_empty() {
+            None
+        } else {
+            Some(Role::parse(&requested).filter(|role| STAFF_ACCESS_ROLES.contains(role))
+                .ok_or_else(|| Refused::Invalid(BTreeMap::from([("access_role", "validation-choice-invalid")])))?)
+        };
+        let staff_form = staff_form_of(&form);
+        let row = staff::create(&req, now_ms, id, &staff_form).await?;
+        if let Some(role) = role {
+            let input = InviteInput { person_id: row.person_id, role, grants: Vec::new(), starts_on: None, ends_on: None };
+            invite(&req, &input, &services.settings.app_origin, now_ms).await.map(Some).map_err(|error| {
+                let Some((field, key)) = invite_error_message(&error) else {
+                    return Refused::Internal(error.to_string());
+                };
+                let field = match field {
+                    "role" => "access_role",
+                    "person_id" if staff_form.person_id.is_empty() => "email",
+                    "person_id" => "person_id",
+                    _ => "access_role",
+                };
+                Refused::Invalid(BTreeMap::from([(field, key)]))
+            })
+        } else {
+            Ok(None)
         }
+    }.await;
+    let sent = match attempt {
+        Ok(sent) => sent,
         Err(refused) => {
             drop(req);
-            refuse(&auth, &mut conn, refused, Back::New, Typed { key: String::new(), form, errors: BTreeMap::new() }).await
+            return refuse(&auth, &mut conn, refused, Back::New, Typed { key: String::new(), form, errors: BTreeMap::new() }).await;
+        }
+    };
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    let Some(sent) = sent else {
+        return Ok(see_other(&back_to(&auth, id, "added")));
+    };
+    match dispatch(&db, conn, &services.invitations, sent, now_ms).await {
+        Ok(record) => {
+            let notice = if record.state == InvitationState::Queued { "invite-held" } else { "invite-submitted" };
+            Ok(see_other(&back_to(&auth, id, notice)))
+        }
+        Err(error) => {
+            let mut response = see_other(&back_to(&auth, id, "invite-unconfirmed"));
+            response.extensions_mut().insert(InternalCause(error.to_string()));
+            Ok(response)
         }
     }
 }
@@ -551,6 +644,8 @@ struct DetailPage {
     no_actions: Vec<HeaderAction>,
     back_href: String,
     notice: Option<String>,
+    invite_recovery: Option<String>,
+    invite_recovery_href: String,
     problem: Option<String>,
     facts: Vec<Fact>,
     manage: bool,
@@ -573,6 +668,7 @@ struct DetailPage {
 #[derive(Default)]
 struct View {
     notice: Option<String>,
+    invite_recovery: Option<String>,
     problem: Option<String>,
     typed: Option<Typed>,
 }
@@ -649,6 +745,12 @@ async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> 
         no_actions: Vec::new(),
         back_href: base.clone(),
         notice: view.notice.clone(),
+        invite_recovery: view.invite_recovery.clone(),
+        invite_recovery_href: if view.invite_recovery.is_some() && may(actor, Action::ManagePeople) && may(actor, Action::ManageInvitations) {
+            format!("{}/{}/edit", crate::web::admin::people::people_path(actor), row.person_id)
+        } else {
+            String::new()
+        },
         problem: view.problem.clone(),
         facts: facts(tr, &fmt, row),
         manage,
@@ -672,6 +774,8 @@ fn notice_text(tr: Translator, query: &HashMap<String, String>) -> Option<String
     let count: i64 = query.get("n").and_then(|n| n.parse().ok()).unwrap_or(0);
     match query.get("notice").map(String::as_str)? {
         "added" => Some(tr.t("staff-notice-added")),
+        "invite-submitted" => Some(tr.t("staff-invite-submitted")),
+        "invite-held" => Some(tr.t("staff-invite-held")),
         "saved" => Some(tr.t("staff-notice-saved")),
         "ended" => Some(tr.t_args("staff-notice-ended", &Args::new().num("count", count))),
         "availability" => Some(tr.t("staff-notice-availability")),
@@ -693,7 +797,12 @@ async fn detail(
     let id = id_of(&params, &auth)?;
     begin!(auth, db, conn, req, Action::ViewStaffDirectory);
     let tr = crate::page::translator_for_actor(&req.actor);
-    let view = View { notice: notice_text(tr, &query), ..View::default() };
+    let invite_recovery = match query.get("notice").map(String::as_str) {
+        Some("invite-unconfirmed") => Some(tr.t("staff-invite-unconfirmed")),
+        Some("invite-replayed") => Some(tr.t("staff-invite-replayed")),
+        _ => None,
+    };
+    let view = View { notice: notice_text(tr, &query), invite_recovery, ..View::default() };
     let page = build_detail(&req, &auth, id, &view).await?;
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }

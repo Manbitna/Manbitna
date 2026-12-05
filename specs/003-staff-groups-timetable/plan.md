@@ -244,6 +244,31 @@ desired-session rule lives in `domain` so it can be tested natively against the 
 | One small JavaScript island (≤ 4 KB) | Drag and resize is the efficient way to edit a week on a desktop; constitution allows an island for timetable editing | No island: usable but slow for the office's largest task. The island is optional; forms are the tested baseline |
 | Six supporting tables beyond the nine canonical ones | Each is required by the spec: academic years, programmes, calendar exceptions, staff availability, session changes (drafts that publish on their own), publications (FR-013 audience) | Folding them into the canonical tables would mix draft and published state |
 
+## Staff onboarding amendment (FR-022, FR-023)
+
+Extend the existing web task form using its Manbitna school styles and Fluent catalogs.
+Use the same person selection and one explicit access choice: no login or an allowed staff
+role. Keep the standalone invite, acceptance, quota, queue, and demo mailbox unchanged.
+
+On submission, recheck `ManageStaff` and, for an invitation, `ManageInvitations`. Reuse
+the existing staff and invitation writers in the same tenant transaction. Give each rendered
+form a fresh key and derive the staff row ID from that key, school and membership. Serialize retries using
+the existing transaction-lock pattern (see R18), and recognize a replay only for the same
+school and creating membership. A replay never writes or queues. For the original submission
+only, commit before calling the existing mail dispatcher. Have the shared dispatcher take
+and release the request lease before it attempts a new one; the Worker has one connection,
+and standalone invite and resend use the same dispatcher. Report successful handoff as
+accepted for processing, quota-held as delayed, and any dispatch error as unconfirmed.
+Give the operator a link to find the existing invitation and use Resend rather than adding
+the employee again. Keep the submitted values when pre-commit validation refuses the request.
+
+**Constitution check**: Existing request context, audit writes, role windows, account
+acceptance and school branding are reused. No new data fields, SQL functions, dependencies or
+sender. Only the web Add employee surface changes: it is the reported office workflow.
+Android keeps its current staff and invite flows; combining them there needs its own API
+contract and client update. Validate both fixture schools and Arabic RTL with fictional data
+and the local mail adapter, including denied permissions and failed/ambiguous handoff (V29).
+
 ## Open risks
 
 - **No backdating** (research R6) is the simplest way to honour FR-009 and FR-016, but a school may need to

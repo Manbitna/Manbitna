@@ -589,3 +589,13 @@ job without touching the trigger list.
 
 **Alternatives considered**: a cron trigger per feature (exceeds the account limit once staging and
 production both have them).
+
+## R18. Staff onboarding retries
+
+Derive the staff primary key from the submitted key, school and membership. The existing advisory transaction lock
+pattern (`crates/db/src/inbox/dispatch.rs`) serializes the same school and ID before any
+person or invitation write. A lookup scoped to the school and creating membership recognizes
+the committed result even when the first HTTP response was lost. Keep mail outside the
+transaction: an enqueue error can occur after acceptance by the queue. A replay must not
+guess whether mail was sent. Use the existing Resend control to replace an invitation link
+only when the operator explicitly chooses to retry delivery. No new outbox or token storage.
