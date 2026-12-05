@@ -100,10 +100,12 @@ fun OfflineBanner(issue: ConnectionIssue?, onRetry: () -> Unit, modifier: Modifi
 /** Sign-out would delete marks the school has not received: the person decides (004 R4). */
 @Composable
 fun UnsentSignOutDialog(pending: PendingSignOut, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    val n = isolate(LocalMbDigits.current.format(pending.unsentMarks))
+    val count = pending.unsentMarks
     MbDialog(
-        title = stringResource(R.string.offline_signout_title),
-        body = pluralStringResource(R.plurals.offline_signout_body, pending.unsentMarks, pending.unsentMarks, n),
+        title = stringResource(if (count == null) R.string.action_sign_out else R.string.offline_signout_title),
+        body = if (count == null) stringResource(R.string.offline_signout_unknown) else {
+            pluralStringResource(R.plurals.offline_signout_body, count, count, isolate(LocalMbDigits.current.format(count)))
+        },
         confirmLabel = stringResource(R.string.offline_signout_confirm),
         cancelLabel = stringResource(R.string.action_cancel),
         onConfirm = onConfirm,
@@ -145,4 +147,19 @@ fun EndedRoleUnsentNotice(
             )
         }
     }
+}
+
+/**
+ * Register data from the app's previous storage version is quarantined on this phone (015
+ * FR-031): it has no verified owner, so it is never shown or sent. The notice says only that it
+ * exists and what to do; it names no pupil, register or number of marks. Show it to staff who
+ * take registers, while [AppContextState.legacyRegisterData] is true.
+ */
+@Composable
+fun LegacyRegisterDataNotice(modifier: Modifier = Modifier) {
+    MbBanner(
+        kind = MbBannerKind.Info,
+        text = stringResource(R.string.android_register_legacy_help),
+        modifier = modifier.padding(horizontal = LocalMbSpacing.current.s4, vertical = LocalMbSpacing.current.s2),
+    )
 }

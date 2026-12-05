@@ -44,3 +44,22 @@ use a distinct `MANBITNA_PORT` per run. Use the demo separately for its seven pe
   resend unowned records, even if a pupil or register ID matches. If there is no independent
   evidence, treat them as unrecoverable through the app and escalate to the office. Leave the
   quarantined records untouched pending the school's retention decision.
+
+## Android register store upgrade from v1
+
+- Before rollout, ask teachers who took registers offline on the earlier app to reconnect, open
+  those registers online and compare them with the school's register; report any difference to
+  the office. The earlier app's own display is not proof of delivery.
+- The upgrade copies every version 1 mark row and sealed batch, byte for byte, into a quarantine
+  on the phone and drops the cached rosters (pupil names). Version 1 rows name no account, school
+  or membership, so nothing in the quarantine is shown, merged into a register, matched to a
+  pupil or sent, for any account. The teacher and office see one generic notice that register
+  data from the previous version exists; it does not say that any mark is unsent.
+- If marks are missing, the teacher and office reconcile against the school register and an
+  independently verified source such as the paper register, then enter the verified marks through
+  the authorized register (draft) or append-only correction flow. Do not inspect, export or
+  resend quarantined records (no device backup, `adb` or file extraction), even if a pupil or
+  register ID seems to match. Without independent evidence, treat them as unrecoverable through
+  the app and escalate to the office.
+- Clearing the app's data or uninstalling it deletes the quarantine; do it only after the school's
+  retention decision. Signing out, a demo reset and the 72-hour roster limit never touch it.

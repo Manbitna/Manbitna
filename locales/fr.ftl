@@ -1955,6 +1955,8 @@ offline-issue-server = Le service de l'école n'est pas disponible pour le momen
 offline-issue-unrecognized = Une réponse inattendue est arrivée. Si le Wi-Fi demande de se connecter, ouvrez-le d'abord, puis réessayez.
 offline-banner = Pas de connexion à l'école : l'écran montre ce qui est enregistré sur ce téléphone, et les nouvelles marques y restent jusqu'à leur arrivée.
 offline-signout-title = Des marques ne sont pas arrivées à l'école
+offline-signout-all-unconfirmed = L’école n’a pas confirmé la déconnexion de tous les appareils. Réessayez une fois en ligne ou déconnectez uniquement ce téléphone.
+offline-signout-unknown = Ce téléphone ne peut pas vérifier que l’école a reçu toutes les présences. La déconnexion effacera celles qui ne sont enregistrées qu’ici. Annulez pour les garder et vérifier d’abord le registre.
 offline-signout-body =
     { $count ->
         [one] Une marque est enregistrée uniquement sur ce téléphone et n'est pas arrivée à l'école. La déconnexion la supprime du téléphone.
@@ -2093,6 +2095,7 @@ register-sync-auth = Votre session a expiré. Reconnectez-vous avec le même com
 register-sync-unconfirmed = La réception des marques par l’école n’est pas confirmée. Réessayez quand la connexion revient.
 register-sync-storage = Impossible d’enregistrer sur ce téléphone. Gardez cette page ouverte et réessayez.
 register-legacy-help = Ce navigateur conserve des données de l’ancienne version. Nous n’avons pas pu vérifier le compte qui les a enregistrées, donc elles ne sont ni affichées ni envoyées. Si vous attendiez des marques, vérifiez le registre de l’école et contactez le secrétariat avant d’effacer les données du navigateur.
+android-register-legacy-help = Ce téléphone conserve des données de registre de l’ancienne version de l’application. Nous n’avons pas pu vérifier le compte qui les a enregistrées, donc elles ne sont ni affichées ni envoyées. Si vous attendiez des marques, vérifiez le registre de l’école et contactez le secrétariat avant d’effacer les données de l’application ou de la désinstaller.
 register-sync-not-on-roster = Les marques des élèves qui ne figurent plus sur la liste restent sur ce téléphone.
 register-sync-review-roster = Actualiser la liste des élèves
 register-discard-pending = Supprimer les marques non envoyées
@@ -2568,6 +2571,11 @@ android-register-needs-mark = À marquer
 android-register-role-ended = Vous ne pouvez plus envoyer ce registre. Remettez les marques au secrétariat de l’école, puis supprimez-les de ce téléphone.
 android-correction-reason-required = Écrivez un motif d’au moins trois caractères.
 ## end 015 Android native presentation, part 2
+
+## 015 Android: unavailable data and failures (native presentation)
+android-schedule-unavailable = Impossible de charger l'emploi du temps.
+android-failure-other = Un problème est survenu. Réessayez dans un instant.
+## end 015 Android native presentation, part 3
 family-notice-title = Annonce de l’école
 family-notice-new = Nouvelle annonce de l’école
 family-notice-open = Lire

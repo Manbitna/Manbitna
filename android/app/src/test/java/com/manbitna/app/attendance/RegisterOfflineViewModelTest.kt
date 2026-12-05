@@ -103,7 +103,8 @@ class RegisterOfflineViewModelTest {
         api.nextProblem = TransportFailure.Offline.problem()
         assertFalse(vm.submit())
         assertEquals(SyncIndicatorState.SUBMITTED_LOCAL, vm.syncState)
-        assertEquals(listOf("s-1" to true), scheduled)
+        assertEquals("each tap schedules a background send; the submission sends now",
+            listOf("s-1" to false, "s-1" to false, "s-1" to true), scheduled)
 
         // After a restart, still offline: the saved copy says what the phone did.
         api.nextProblem = TransportFailure.Offline.problem()
@@ -122,6 +123,21 @@ class RegisterOfflineViewModelTest {
         assertEquals("2026-11-01T08:20:00Z", restarted.lastReceivedAt)
         assertEquals(listOf("p-1", "p-2"), received.single().ops.map { it.studentId }.sorted())
         assertNotNull(received.single().submit)
+    }
+
+    @Test
+    fun anExpiredSignInIsReportedToTheAppAndKeepsTheMarks() = runBlocking {
+        api.registers["s-1"] = registerView("s-1", pupils("p-1"))
+        var expired = 0
+        val vm = RegisterViewModel(api, SyncEngine(store, api, TEACHER_A, nowMs = { clock }), scheduler, nowMs = { clock }) { expired++ }
+        vm.open("s-1")
+        vm.setMark("p-1", "absent")
+        api.nextProblem = com.manbitna.app.api.ApiProblem(401, "unauthenticated", "")
+        assertFalse(vm.submit())
+        assertEquals(SyncIndicatorState.NEEDS_SIGN_IN, vm.syncState)
+        assertEquals(401, vm.problem?.status)
+        assertEquals(1, expired)
+        assertEquals("absent", SyncEngine(store, api, TEACHER_A).pendingMarks("s-1")["p-1"])
     }
 
     @Test

@@ -1961,6 +1961,8 @@ offline-issue-server = The school's service is not available right now. Try agai
 offline-issue-unrecognized = An unexpected answer came back. If the Wi-Fi asks you to sign in, open it first, then try again.
 offline-banner = No connection to the school: this screen shows what is saved on this phone, and new marks stay on it until they arrive.
 offline-signout-title = Marks have not reached the school
+offline-signout-all-unconfirmed = The school hasn’t confirmed that all devices are signed out. Try again when connected, or sign out of this phone only.
+offline-signout-unknown = This phone cannot check whether all marks reached the school. Signing out will delete any marks saved only here. Cancel to keep them and check the register first.
 offline-signout-body =
     { $count ->
         [one] One mark is saved only on this phone and has not reached the school. Signing out deletes it from this phone.
@@ -2099,6 +2101,7 @@ register-sync-auth = Your sign-in expired. Sign in with the same account, then t
 register-sync-unconfirmed = The school’s receipt could not be confirmed. Try again when you’re connected.
 register-sync-storage = This phone couldn’t save your changes. Keep this page open and try again.
 register-legacy-help = This browser has data from the previous version. We couldn’t verify which account saved it, so it hasn’t been shown or sent. If you’re missing marks, check the school’s register and contact the office before clearing browser data.
+android-register-legacy-help = This phone has register data from the previous version of the app. We couldn’t verify which account saved it, so it hasn’t been shown or sent. If you’re missing marks, check the school’s register and contact the office before clearing the app’s data or uninstalling it.
 register-sync-not-on-roster = Marks for pupils who are no longer on the roster are still on this phone.
 register-sync-review-roster = Refresh the roster
 register-discard-pending = Discard unsent marks
@@ -2572,6 +2575,11 @@ android-register-needs-mark = Needs a mark
 android-register-role-ended = You can no longer send this register. Give the marks to the school office, then delete them from this phone.
 android-correction-reason-required = Write a reason of at least three characters.
 ## end 015 Android native presentation, part 2
+
+## 015 Android: unavailable data and failures (native presentation)
+android-schedule-unavailable = The timetable could not be loaded.
+android-failure-other = Something went wrong. Try again in a moment.
+## end 015 Android native presentation, part 3
 family-notice-title = Notice from the school
 family-notice-new = New notice from the school
 family-notice-open = Read

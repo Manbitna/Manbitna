@@ -39,4 +39,8 @@ internal class InMemoryRegisterStore : LocalRegisterStore {
     override suspend fun deleteMarks(marks: List<LocalMarkEntity>) { marks.forEach { this.marks.remove(key(it)) } }
     override suspend fun deleteBatch(batchId: String) { batches.remove(batchId) }
     override suspend fun deleteAll() { registers.clear(); marks.clear(); batches.clear() }
+
+    /** Set by tests that model a phone upgraded from store version 1. */
+    var legacy = false
+    override suspend fun hasLegacyUnsent() = legacy
 }

@@ -28,8 +28,8 @@ data class UnsentWork(
     val marks: Int,
 )
 
-/** Sign-out asked for while [unsentMarks] marks of this account have not reached the school. */
-data class PendingSignOut(val allDevices: Boolean, val unsentMarks: Int)
+/** A null count means that storage could not confirm whether work would be lost. */
+data class PendingSignOut(val allDevices: Boolean, val unsentMarks: Int?)
 
 /**
  * The offline register store as the account lifecycle sees it (015 FR-031): what happens to the
@@ -59,8 +59,14 @@ interface OfflineWork {
     /** The person confirmed deleting the unsent marks of an ended role. */
     suspend fun discardMembership(accountKey: String, membershipId: String)
 
-    /** Demo start-over: the demo school was reset, so nothing on the phone is valid any more. */
+    /** Demo start-over: the demo school was reset, so no owned work on the phone is valid any more. */
     suspend fun purgeAll()
+
+    /**
+     * Whether register data from the app's previous storage version is quarantined on the phone
+     * (015 FR-031): it has no verified owner, so it is never shown or sent; only its existence is told.
+     */
+    suspend fun legacyRegisterData(): Boolean = false
 
     object None : OfflineWork {
         override suspend fun onVerified(accountKey: String, membershipIds: Set<String>) = emptyList<UnsentWork>()

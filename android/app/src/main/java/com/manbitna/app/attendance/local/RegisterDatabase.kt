@@ -34,6 +34,10 @@ data class LocalRegisterEntity(
     val fetchedAtMs: Long,
     /** Not shown after this instant: 72 h after fetching, and never past the correction window. */
     val usableUntilMs: Long,
+    /** The register's status in the school's last acknowledgment of this phone's marks (015 FR-024). */
+    val schoolStatus: String? = null,
+    /** The school's `received_at` for that acknowledgment. */
+    val receivedAtIso: String? = null,
 )
 
 /**
@@ -70,6 +74,38 @@ data class OutboxBatchEntity(
     val state: String,
     /** The school's problem code for a refused batch. */
     val problemCode: String? = null,
+)
+
+/*
+ * The quarantine of store version 1 (015 FR-031). Version 1 rows have no account, school or
+ * membership, so they can be neither shown nor sent safely. They are kept exactly as version 1
+ * stored them (sealed bodies byte for byte, whatever they contain), outside every read, merge
+ * and send path: the app only asks whether the quarantine is empty. Kept until the school
+ * decides on retention. Version 1's cached rosters (pupil names) are not kept.
+ */
+
+/** A version 1 `local_mark` row, unchanged. */
+@Entity(tableName = "legacy_v1_mark", primaryKeys = ["sessionId", "studentId"])
+data class LegacyV1MarkEntity(
+    val sessionId: String,
+    val studentId: String,
+    val mark: String?,
+    val markedAtIso: String,
+    val opId: String,
+    val dirty: Boolean,
+)
+
+/** A version 1 `outbox_batch` row, unchanged; [sealedBodyJson] is opaque and never parsed. */
+@Entity(tableName = "legacy_v1_batch")
+data class LegacyV1BatchEntity(
+    @PrimaryKey val batchId: String,
+    val sessionId: String,
+    val kind: String,
+    val sealedBodyJson: String,
+    val isSubmit: Boolean,
+    val createdAtMs: Long,
+    val attempts: Int,
+    val state: String,
 )
 
 /** States of a sealed batch. Only [QUEUED] is sent by the background job. */
@@ -136,15 +172,25 @@ interface RegisterDao {
 
     @Query("DELETE FROM outbox_batch")
     suspend fun deleteAllBatches()
+
+    /** Only whether the version 1 quarantine holds anything; its content is never read by the app. */
+    @Query("SELECT EXISTS(SELECT 1 FROM legacy_v1_mark) OR EXISTS(SELECT 1 FROM legacy_v1_batch)")
+    suspend fun hasLegacyUnsent(): Boolean
 }
 
 /**
- * Version 2 (015) adds the owner to every row. Version 1 rows carry no account or membership, so
- * they can be neither shown nor sent safely to anyone; [RegisterStorage] drops them on upgrade.
+ * Version 2 (015) adds the owner to every row; version 3 the school's last receipt and the
+ * quarantine of version 1 work ([LegacyV1MarkEntity], [LegacyV1BatchEntity]; [MIGRATION_1_3]).
  */
 @Database(
-    entities = [LocalRegisterEntity::class, LocalMarkEntity::class, OutboxBatchEntity::class],
-    version = 2,
+    entities = [
+        LocalRegisterEntity::class,
+        LocalMarkEntity::class,
+        OutboxBatchEntity::class,
+        LegacyV1MarkEntity::class,
+        LegacyV1BatchEntity::class,
+    ],
+    version = 3,
     exportSchema = false,
 )
 abstract class RegisterDatabase : RoomDatabase() {

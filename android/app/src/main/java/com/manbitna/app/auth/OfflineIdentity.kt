@@ -25,8 +25,9 @@ data class OfflineScope(
     val key: String get() = "$accountKey/$schoolId/$membershipId/$role"
 }
 
-/** A stable, non-reversible key for the account the school verified with [email]. */
-fun accountKeyFor(email: String): String = digest("manbitna-account:" + email.trim().lowercase())
+/** Older servers cannot prove who owns work across sign-ins; never guess from an email address. */
+fun Me.offlineAccountKey(sessionFingerprint: String): String =
+    accountId?.takeIf { it.isNotBlank() }?.let { "account:$it" } ?: "session:$sessionFingerprint"
 
 /** Ties a verified copy to the sign-in session that fetched it, without storing the token twice. */
 fun tokenFingerprint(token: String): String = digest("manbitna-session:$token")

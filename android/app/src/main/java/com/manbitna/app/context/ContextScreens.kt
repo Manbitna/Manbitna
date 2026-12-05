@@ -131,6 +131,7 @@ fun ContextChooserScreen(
     onSignOut: () -> Unit,
     /** The signed-in person's form of address (same person in every membership, FR-019). */
     formOfAddress: String? = null,
+    errorTitle: String? = null,
 ) {
     Scaffold(
         topBar = {
@@ -156,6 +157,7 @@ fun ContextChooserScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(MbTokens.Space.s4))
+            errorTitle?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             if (memberships.isEmpty()) {
                 Text(text = stringResource(R.string.choose_empty), style = MaterialTheme.typography.bodyLarge)
             } else {

@@ -17,6 +17,7 @@ import com.manbitna.app.auth.VerifiedIdentity
 import com.manbitna.app.auth.tokenFingerprint
 import com.manbitna.app.context.OfflineWork
 import com.manbitna.app.context.UnsentWork
+import kotlinx.coroutines.CoroutineScope
 
 /** Schedules sending a register's queued batches in the background (004 R4). */
 interface SyncScheduler {
@@ -80,11 +81,19 @@ object OfflineRegisters {
     fun work(context: Context): OfflineWork = RoomOfflineWork(context.applicationContext)
 
     /** A register view model whose marks live in the store under [scope]; without a scope, online only. */
-    fun registerViewModel(context: Context, api: AttendanceApi, scope: OfflineScope?): RegisterViewModel =
+    fun registerViewModel(
+        context: Context,
+        api: AttendanceApi,
+        scope: OfflineScope?,
+        deliveryScope: CoroutineScope? = null,
+        onSignInExpired: () -> Unit = {},
+    ): RegisterViewModel =
         RegisterViewModel(
             api = api,
             syncEngine = scope?.let { SyncEngine(store(context), api, it) },
             scheduler = scope?.let { scheduler(context) } ?: SyncScheduler.None,
+            onSignInExpired = onSignInExpired,
+            deliveryScope = deliveryScope,
         )
 
     /** The 004 client of [membershipId] with [token], as the background job builds it. */
@@ -140,6 +149,8 @@ internal class RoomOfflineWork(private val context: Context) : OfflineWork {
         store.deleteAll()
     }
 
+    override suspend fun legacyRegisterData(): Boolean = housekeeping.hasLegacyUnsent()
+
     /**
      * The app is in the foreground with a verified owner: send now (004 R4), replacing any send
      * that is waiting out a long back-off.
@@ -150,11 +161,14 @@ internal class RoomOfflineWork(private val context: Context) : OfflineWork {
         }
     }
 
-    /** The owner scope a queued batch was sealed under (its school comes from the batch row). */
-    private suspend fun scopeOf(accountKey: String, membershipId: String, sessionId: String): OfflineScope? =
-        store.allBatches()
-            .firstOrNull { it.accountKey == accountKey && it.membershipId == membershipId && it.sessionId == sessionId }
-            ?.let { OfflineScope(accountKey, it.schoolId, membershipId, role = "") }
+    /** The owner scope of a register's waiting work (its school comes from the stored rows). */
+    private suspend fun scopeOf(accountKey: String, membershipId: String, sessionId: String): OfflineScope? {
+        fun matches(a: String, m: String, s: String) = a == accountKey && m == membershipId && s == sessionId
+        val schoolId = store.allBatches().firstOrNull { matches(it.accountKey, it.membershipId, it.sessionId) }?.schoolId
+            ?: store.allMarks().firstOrNull { matches(it.accountKey, it.membershipId, it.sessionId) }?.schoolId
+            ?: return null
+        return OfflineScope(accountKey, schoolId, membershipId, role = "")
+    }
 }
 
 /** A prefetched roster younger than this is not fetched again. */
@@ -185,14 +199,15 @@ suspend fun prefetchRegisters(
  * minutes. Stops at the first failure to reach the school; a refused roster is forgotten.
  */
 suspend fun prefetchRosters(engine: SyncEngine, api: AttendanceApi, items: List<MyRegisterItemDto>, nowMs: Long) {
-    for (item in items.filter { it.canWrite && it.status != "submitted" }.take(PREFETCH_LIMIT)) {
+    // A substitute's roster is never kept for offline use (cover can end at any time).
+    for (item in items.filter { it.canWrite && !it.cover && it.status != "submitted" }.take(PREFETCH_LIMIT)) {
         val cachedAt = engine.cachedAtMs(item.session.id)
         if (cachedAt != null && nowMs - cachedAt < PREFETCH_FRESH_MS) continue
         try {
             engine.cacheView(api.getRegister(item.session.id))
         } catch (e: ProblemException) {
             if (e.problem.isRetryable) return
-            if (e.problem.status in setOf(403, 404, 410)) engine.forgetRoster(item.session.id)
+            if (e.problem.status in setOf(403, 404, 410)) engine.refused(item.session.id, e.problem.code)
         }
     }
 }

@@ -122,7 +122,8 @@ class SyncEngineTest {
                 )
             }
             accepted += req
-            SyncResultDto(RegisterSummaryDto(sid, "submitted", 3, "2026-11-01T08:20:00Z"), req.ops.map { it.opId }, receivedAt = "2026-11-01T08:20:00Z")
+            val status = if (req.submit != null) "submitted" else "in_progress"
+            SyncResultDto(RegisterSummaryDto(sid, status, 3, "2026-11-01T08:20:00Z"), req.ops.map { it.opId }, receivedAt = "2026-11-01T08:20:00Z")
         }
         val engine = engine()
         engine.cacheView(registerView("s-1", pupils("p-1", "p-2")))
@@ -132,8 +133,11 @@ class SyncEngineTest {
 
         val refused = engine.flush("s-1")
         assertEquals(listOf("p-3"), refused.missing)
-        assertFalse("the register is not submitted", refused.indicator == SyncIndicatorState.SENT)
-        assertEquals(mapOf("p-1" to "absent", "p-2" to "present"), engine.pendingMarks("s-1"))
+        assertFalse("the register is not submitted", refused.schoolStatus == "submitted")
+        // Nothing was lost: the refused submission's marks went out again as a draft, same op ids.
+        val draft = accepted.single()
+        assertNull(draft.submit)
+        assertEquals(mapOf("p-1" to "absent", "p-2" to "present"), draft.ops.associate { it.studentId to it.mark })
         assertTrue("the refused batch is gone", store.batches.isEmpty())
         assertEquals(listOf("p-1", "p-2", "p-3"), engine.cachedView("s-1")!!.view.roster.map { it.studentId })
 
@@ -141,7 +145,7 @@ class SyncEngineTest {
         engine.sealCurrentBatch("s-1", submitRosterIds = listOf("p-1", "p-2", "p-3"), baseRevision = 1)
         val done = engine.flush("s-1")
         assertEquals(SyncIndicatorState.SENT, done.indicator)
-        val delivered = accepted.single().ops
+        val delivered = accepted.flatMap { it.ops }
         assertEquals("each mark reaches the school exactly once", listOf("p-1", "p-2", "p-3"), delivered.map { it.studentId }.sorted())
         assertEquals(mapOf("p-1" to "absent", "p-2" to "present", "p-3" to "late"), delivered.associate { it.studentId to it.mark })
         assertTrue(store.marks.isEmpty())

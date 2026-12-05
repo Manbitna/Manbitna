@@ -8,7 +8,7 @@ import com.manbitna.api.PreferencesUpdate
 import com.manbitna.app.auth.OfflineScope
 import com.manbitna.app.auth.SessionStore
 import com.manbitna.app.auth.VerifiedIdentity
-import com.manbitna.app.auth.accountKeyFor
+import com.manbitna.app.auth.offlineAccountKey
 import com.manbitna.app.auth.tokenFingerprint
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -44,8 +44,14 @@ data class AppContextState(
     val unsentForEndedRoles: List<UnsentWork> = emptyList(),
     /** Sign-out waits for the person to confirm deleting marks the school has not received. */
     val signOutPending: PendingSignOut? = null,
+    val signOutAllUnconfirmed: Boolean = false,
     /** [tokenFingerprint] of the session that produced [me] and [activeContext]; null when signed out. */
     val sessionKey: String? = null,
+    /**
+     * Register data from the app's previous storage version is quarantined on this phone: no
+     * verified owner, never shown or sent. Only this fact is told (015 FR-031).
+     */
+    val legacyRegisterData: Boolean = false,
 ) {
     val memberships: List<MembershipSummary> get() = me?.memberships.orEmpty()
     val effectiveLanguage: String
@@ -102,7 +108,8 @@ class ContextViewModel(
             verify(showLoading = false)
         } else if (current.authenticated && !current.offline) {
             val me = current.me ?: return@launchSerial
-            safely(Unit) { offline.onForeground(accountKeyFor(me.email), me.memberships.ids()) }
+            val sessionKey = current.sessionKey ?: return@launchSerial
+            safely(Unit) { offline.onForeground(me.offlineAccountKey(sessionKey), me.memberships.ids()) }
         }
     }
 
@@ -152,18 +159,19 @@ class ContextViewModel(
      * [AppContextState.signOutPending] and waits for [confirmSignOut] or [cancelSignOut].
      */
     fun signOut(allDevices: Boolean) = launchSerial {
+        _state.update { it.copy(signOutAllUnconfirmed = false) }
         val accountKey = currentAccountKey()
         if (accountKey != null) {
             val token = store.readToken()
-            if (token != null && safely(0) { offline.unsentMarks(accountKey) } > 0) {
+            if (token != null && safely<Int?>(null) { offline.unsentMarks(accountKey) } != 0) {
                 _state.update { it.copy(loading = true) }
                 withTimeoutOrNull(SIGN_OUT_SEND_LIMIT_MS) {
                     safely(Unit) { offline.trySend(accountKey, _state.value.memberships.ids(), token) }
                 }
                 _state.update { it.copy(loading = false) }
             }
-            val unsent = safely(0) { offline.unsentMarks(accountKey) }
-            if (unsent > 0) {
+            val unsent = safely<Int?>(null) { offline.unsentMarks(accountKey) }
+            if (unsent != 0) {
                 _state.update { it.copy(signOutPending = PendingSignOut(allDevices, unsent)) }
                 return@launchSerial
             }
@@ -199,17 +207,24 @@ class ContextViewModel(
     }
 
     /** The signed-in account, also while offline or before `/me` answered (its verified copy). */
-    private suspend fun currentAccountKey(): String? =
-        _state.value.me?.email?.let(::accountKeyFor)
-            ?: VerifiedIdentity.decode(store.readVerifiedIdentity())?.accountKey
+    private suspend fun currentAccountKey(): String? {
+        val session = store.readToken()?.let(::tokenFingerprint) ?: return null
+        val state = _state.value
+        return state.me?.takeIf { state.sessionKey == session }?.offlineAccountKey(session)
+            ?: VerifiedIdentity.decode(store.readVerifiedIdentity())?.takeIf { it.tokenFingerprint == session }?.accountKey
+    }
 
     private suspend fun performSignOut(allDevices: Boolean, accountKey: String?) {
         try {
             if (allDevices) api.signOutAll() else api.signOut()
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Throwable) {
-            // Offline: the session ends on this phone now; the school ends it at expiry.
+        } catch (_: Exception) {
+            if (allDevices) {
+                _state.update { it.copy(signOutAllUnconfirmed = true) }
+                return
+            }
+            // This device can still forget its own credentials while offline.
         }
         if (accountKey != null) safely(Unit) { offline.onSignedOut(accountKey) }
         store.clear()
@@ -233,7 +248,13 @@ class ContextViewModel(
                 RequestFailure.SignInExpired -> expire()
                 is RequestFailure.Unreachable -> goOffline(token, failure.issue)
                 is RequestFailure.Other -> goOffline(token, ConnectionIssue.Server, failure.problem.title)
-                RequestFailure.Refused -> goOffline(token, ConnectionIssue.Server, (e as? com.manbitna.api.ProblemException)?.problem?.title)
+                RequestFailure.Refused -> {
+                    store.saveVerifiedIdentity(null)
+                    _state.value = AppContextState(
+                        loading = false, authenticated = true, showChooser = true,
+                        sessionKey = tokenFingerprint(token), errorTitle = (e as? com.manbitna.api.ProblemException)?.problem?.title,
+                    )
+                }
             }
             return
         }
@@ -242,9 +263,10 @@ class ContextViewModel(
 
     private suspend fun acceptMe(token: String, me: Me) {
         val fingerprint = tokenFingerprint(token)
-        val accountKey = accountKeyFor(me.email)
+        val accountKey = me.offlineAccountKey(fingerprint)
         val held = me.memberships.ids()
         val ended = safely(emptyList()) { offline.onVerified(accountKey, held) }
+        val legacy = safely(false) { offline.legacyRegisterData() }
         val previous = VerifiedIdentity.decode(store.readVerifiedIdentity())
         val keptContexts = previous?.takeIf { it.accountKey == accountKey }?.contexts.orEmpty().filterKeys { it in held }
         store.saveVerifiedIdentity(VerifiedIdentity(fingerprint, accountKey, me, keptContexts, nowMs()).encode())
@@ -265,6 +287,7 @@ class ContextViewModel(
                 errorTitle = null,
                 unsentForEndedRoles = ended,
                 sessionKey = fingerprint,
+                legacyRegisterData = legacy,
                 // Never show another session's context under this one while the new one loads.
                 activeContext = if (sameSession) it.activeContext?.takeIf { c -> c.membershipId in held } else null,
                 offlineScope = if (sameSession) it.offlineScope?.takeIf { s -> s.membershipId in held && s.accountKey == accountKey } else null,
@@ -288,11 +311,14 @@ class ContextViewModel(
             when (val failure = requestFailureOf(e)) {
                 RequestFailure.SignInExpired -> expire()
                 RequestFailure.Refused -> {
-                    // Role ended or suspended: drop it and land on a remaining role (or the chooser).
+                    // Role ended or suspended: drop it and land on a remaining role (or the chooser,
+                    // with the school's reason). A refusal is never a reason to retry the network.
                     refused += membershipId
                     store.saveActiveMembershipId(null)
                     _state.update { it.copy(activeContext = null, offlineScope = null) }
                     verify(showLoading = false)
+                    val reason = (e as? com.manbitna.api.ProblemException)?.problem?.title
+                    if (_state.value.activeContext == null) _state.update { it.copy(loading = false, errorTitle = reason) }
                 }
                 is RequestFailure.Unreachable -> goOffline(token, failure.issue, preferred = membershipId)
                 is RequestFailure.Other -> _state.update { it.copy(loading = false, errorTitle = failure.problem.title) }
@@ -305,7 +331,7 @@ class ContextViewModel(
     private suspend fun acceptContext(token: String, context: MembershipContext) {
         val me = _state.value.me
         val identity = rememberIdentity(token) { it.copy(contexts = it.contexts + (context.membershipId to context)) }
-        val accountKey = identity?.accountKey ?: me?.email?.let(::accountKeyFor)
+        val accountKey = identity?.accountKey ?: me?.offlineAccountKey(tokenFingerprint(token))
         _state.update {
             it.copy(
                 loading = false,
@@ -333,10 +359,14 @@ class ContextViewModel(
     private suspend fun goOffline(token: String, issue: ConnectionIssue, title: String? = null, preferred: String? = null) {
         val fingerprint = tokenFingerprint(token)
         val identity = VerifiedIdentity.decode(store.readVerifiedIdentity())?.takeIf { it.usableFor(token, nowMs()) }
+        if (identity == null) {
+            _state.value = AppContextState(loading = false, authenticated = false, connectionIssue = issue, errorTitle = title)
+            return
+        }
         val current = _state.value
         if (current.authenticated && current.sessionKey == fingerprint && current.me != null) {
-            val cached = preferred?.let { identity?.contexts?.get(it) }
-            val cachedScope = if (cached != null && identity != null) identity.scopeFor(cached) else null
+            val cached = preferred?.let(identity.contexts::get)
+            val cachedScope = cached?.let(identity::scopeFor)
             _state.update {
                 it.copy(
                     loading = false,
@@ -348,10 +378,6 @@ class ContextViewModel(
                     showChooser = if (cached != null) false else it.showChooser,
                 )
             }
-            return
-        }
-        if (identity == null) {
-            _state.value = AppContextState(loading = false, authenticated = false, connectionIssue = issue, errorTitle = title)
             return
         }
         val savedId = preferred ?: store.readActiveMembershipId()
@@ -368,6 +394,7 @@ class ContextViewModel(
             connectionIssue = issue,
             offlineScope = context?.let(identity::scopeFor),
             sessionKey = fingerprint,
+            legacyRegisterData = safely(false) { offline.legacyRegisterData() },
         )
     }
 

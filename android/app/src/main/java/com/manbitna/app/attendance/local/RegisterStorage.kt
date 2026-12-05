@@ -10,9 +10,9 @@ object RegisterStorage {
 
     fun database(context: Context): RegisterDatabase = instance ?: synchronized(this) {
         instance ?: Room.databaseBuilder(context.applicationContext, RegisterDatabase::class.java, "registers.db")
-            // Version 1 rows have no owner (015 FR-031): they cannot be attributed to an account,
-            // so they are neither shown nor sent; the upgrade drops them.
-            .fallbackToDestructiveMigrationFrom(1)
+            // Upgrades keep every unacknowledged mark: version 1 work without an owner goes to the
+            // quarantine (015 FR-031); there is no destructive fallback.
+            .addMigrations(MIGRATION_1_3, MIGRATION_2_3)
             .build()
             .also { instance = it }
     }

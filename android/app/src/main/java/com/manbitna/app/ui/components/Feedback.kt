@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -85,6 +86,7 @@ fun MbBanner(
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
     val shape = RoundedCornerShape(LocalMbSpacing.current.radiusControl)
+    val stackAction = LocalDensity.current.fontScale >= 1.3f && actionLabel != null && onAction != null
 
     val (accent, iconRes) = when (kind) {
         MbBannerKind.Info -> colors.excused to R.drawable.ic_info
@@ -124,12 +126,15 @@ fun MbBanner(
                 tint = accent,
                 modifier = Modifier.size(MbTokens.Size.iconMd),
             )
-            BasicText(
-                text = text,
-                style = type.small.copy(color = colors.fg),
-                modifier = Modifier.weight(1f),
-            )
-            if (!actionLabel.isNullOrEmpty() && onAction != null) {
+            if (stackAction) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(space.s1)) {
+                    BasicText(text, style = type.small.copy(color = colors.fg))
+                    MbButton(text = actionLabel, onClick = onAction, variant = MbButtonVariant.Quiet)
+                }
+            } else {
+                BasicText(text, style = type.small.copy(color = colors.fg), modifier = Modifier.weight(1f))
+            }
+            if (!stackAction && !actionLabel.isNullOrEmpty() && onAction != null) {
                 MbButton(
                     text = actionLabel,
                     onClick = onAction,

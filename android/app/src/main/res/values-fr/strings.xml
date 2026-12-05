@@ -1717,6 +1717,8 @@
     <string name="offline_issue_unrecognized">Une réponse inattendue est arrivée. Si le Wi-Fi demande de se connecter, ouvrez-le d\'abord, puis réessayez.</string>
     <string name="offline_banner">Pas de connexion à l\'école : l\'écran montre ce qui est enregistré sur ce téléphone, et les nouvelles marques y restent jusqu\'à leur arrivée.</string>
     <string name="offline_signout_title">Des marques ne sont pas arrivées à l\'école</string>
+    <string name="offline_signout_all_unconfirmed">L’école n’a pas confirmé la déconnexion de tous les appareils. Réessayez une fois en ligne ou déconnectez uniquement ce téléphone.</string>
+    <string name="offline_signout_unknown">Ce téléphone ne peut pas vérifier que l’école a reçu toutes les présences. La déconnexion effacera celles qui ne sont enregistrées qu’ici. Annulez pour les garder et vérifier d’abord le registre.</string>
     <plurals name="offline_signout_body">
         <item quantity="one">Une marque est enregistrée uniquement sur ce téléphone et n\'est pas arrivée à l\'école. La déconnexion la supprime du téléphone.</item>
         <item quantity="other">%2$s marques sont enregistrées uniquement sur ce téléphone et ne sont pas arrivées à l\'école. La déconnexion les supprime du téléphone.</item>
@@ -1850,6 +1852,7 @@
     <string name="register_sync_unconfirmed">La réception des marques par l’école n’est pas confirmée. Réessayez quand la connexion revient.</string>
     <string name="register_sync_storage">Impossible d’enregistrer sur ce téléphone. Gardez cette page ouverte et réessayez.</string>
     <string name="register_legacy_help">Ce navigateur conserve des données de l’ancienne version. Nous n’avons pas pu vérifier le compte qui les a enregistrées, donc elles ne sont ni affichées ni envoyées. Si vous attendiez des marques, vérifiez le registre de l’école et contactez le secrétariat avant d’effacer les données du navigateur.</string>
+    <string name="android_register_legacy_help">Ce téléphone conserve des données de registre de l’ancienne version de l’application. Nous n’avons pas pu vérifier le compte qui les a enregistrées, donc elles ne sont ni affichées ni envoyées. Si vous attendiez des marques, vérifiez le registre de l’école et contactez le secrétariat avant d’effacer les données de l’application ou de la désinstaller.</string>
     <string name="register_sync_not_on_roster">Les marques des élèves qui ne figurent plus sur la liste restent sur ce téléphone.</string>
     <string name="register_sync_review_roster">Actualiser la liste des élèves</string>
     <string name="register_discard_pending">Supprimer les marques non envoyées</string>
@@ -2283,6 +2286,8 @@
     <string name="android_register_needs_mark">À marquer</string>
     <string name="android_register_role_ended">Vous ne pouvez plus envoyer ce registre. Remettez les marques au secrétariat de l’école, puis supprimez-les de ce téléphone.</string>
     <string name="android_correction_reason_required">Écrivez un motif d’au moins trois caractères.</string>
+    <string name="android_schedule_unavailable">Impossible de charger l\'emploi du temps.</string>
+    <string name="android_failure_other">Un problème est survenu. Réessayez dans un instant.</string>
     <string name="family_notice_title">Annonce de l’école</string>
     <string name="family_notice_new">Nouvelle annonce de l’école</string>
     <string name="family_notice_open">Lire</string>

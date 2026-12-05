@@ -10,7 +10,6 @@ import com.manbitna.app.auth.OFFLINE_RETENTION_MS
 import com.manbitna.app.auth.OfflineScope
 import com.manbitna.app.auth.SessionStore
 import com.manbitna.app.auth.StubManbitnaApi
-import com.manbitna.app.auth.accountKeyFor
 import com.manbitna.app.auth.sampleMembership
 import com.manbitna.app.auth.tokenFingerprint
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -23,6 +22,8 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -48,6 +49,7 @@ private class OfflineSessionStore : SessionStore {
 /** Records what the account lifecycle asked of the offline store. */
 private class RecordingOfflineWork : OfflineWork {
     var unsent = 0
+    var readable = true
     var ended = emptyList<UnsentWork>()
     val calls = mutableListOf<String>()
     override suspend fun onVerified(accountKey: String, membershipIds: Set<String>): List<UnsentWork> {
@@ -55,7 +57,10 @@ private class RecordingOfflineWork : OfflineWork {
         return ended
     }
     override suspend fun onForeground(accountKey: String, membershipIds: Set<String>) { calls += "foreground:$accountKey" }
-    override suspend fun unsentMarks(accountKey: String) = unsent
+    override suspend fun unsentMarks(accountKey: String): Int {
+        check(readable)
+        return unsent
+    }
     override suspend fun trySend(accountKey: String, membershipIds: Set<String>, token: String) { calls += "send:$accountKey" }
     override suspend fun onSignedOut(accountKey: String) { calls += "signedOut:$accountKey"; unsent = 0 }
     override suspend fun discardMembership(accountKey: String, membershipId: String) { calls += "discard:$membershipId" }
@@ -67,12 +72,13 @@ private class SchoolApi(
     var email: String,
     var memberships: List<MembershipSummary>,
     var refused: Set<String> = emptySet(),
+    var accountId: String? = "00000000-0000-4000-8000-000000000001",
 ) : StubManbitnaApi() {
     var failure: Throwable? = null
     var signedOut = 0
     override suspend fun me(): Me {
         failure?.let { throw it }
-        return Me(email = email, memberships = memberships)
+        return Me(email = email, memberships = memberships, accountId = accountId)
     }
     override suspend fun context(membershipId: String): MembershipContext {
         failure?.let { throw it }
@@ -83,6 +89,7 @@ private class SchoolApi(
         failure?.let { throw it }
         signedOut++
     }
+    override suspend fun signOutAll() = signOut()
 }
 
 private fun contextOf(m: MembershipSummary) = MembershipContext(
@@ -127,7 +134,7 @@ class ContextViewModelOfflineTest {
         assertTrue(s.offline)
         assertEquals(ConnectionIssue.Offline, s.connectionIssue)
         assertEquals("m-teacher", s.activeContext?.membershipId)
-        assertEquals(OfflineScope(accountKeyFor("amina@example.test"), "school-sidr", "m-teacher", "teacher"), s.offlineScope)
+        assertEquals(OfflineScope("account:${api.accountId}", "school-sidr", "m-teacher", "teacher"), s.offlineScope)
         assertEquals(tokenFingerprint("tok-1"), s.sessionKey)
         assertNull("no raw exception text", s.errorTitle)
 
@@ -184,6 +191,39 @@ class ContextViewModelOfflineTest {
     }
 
     @Test
+    fun anAccountRefusalDoesNotReopenThePreviouslyVerifiedRoster() = runTest {
+        val store = OfflineSessionStore().apply { saveToken("tok-1") }
+        val api = SchoolApi("amina@example.test", listOf(teacher))
+        val vm = viewModel(api, store)
+        vm.bootstrap()
+        advanceUntilIdle()
+        api.failure = ProblemException(Problem(title = "ممنوع", status = 403, code = "forbidden"))
+        vm.retry()
+        advanceUntilIdle()
+        assertNull(vm.state.value.activeContext)
+        assertNull(store.readVerifiedIdentity())
+        assertTrue(vm.state.value.showChooser)
+        assertFalse(vm.state.value.offline)
+    }
+
+    @Test
+    fun signingOutAllDevicesRequiresASchoolAnswerButLocalSignOutDoesNot() = runTest {
+        val store = OfflineSessionStore().apply { saveToken("tok-1") }
+        val api = SchoolApi("amina@example.test", listOf(teacher))
+        val vm = viewModel(api, store)
+        vm.bootstrap()
+        advanceUntilIdle()
+        api.failure = UnknownHostException()
+        vm.signOut(allDevices = true)
+        advanceUntilIdle()
+        assertTrue(vm.state.value.signOutAllUnconfirmed)
+        assertEquals("tok-1", store.readToken())
+        vm.signOut(allDevices = false)
+        advanceUntilIdle()
+        assertNull(store.readToken())
+    }
+
+    @Test
     fun anExpiredSignInGoesToSignInAndKeepsUnsentWork() = runTest {
         val store = OfflineSessionStore().apply { saveToken("tok-1") }
         val api = SchoolApi("amina@example.test", listOf(teacher))
@@ -225,19 +265,20 @@ class ContextViewModelOfflineTest {
         val vm = viewModel(api, store, work)
         vm.bootstrap()
         advanceUntilIdle()
-        val keyA = accountKeyFor("amina@example.test")
+        val keyA = "account:${api.accountId}"
         assertEquals(keyA, vm.state.value.offlineScope?.accountKey)
 
         val seen = mutableListOf<AppContextState>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect { seen += it } }
         val other = sampleMembership("m-other-teacher", "teacher", "sidr")
-        api.email = "yusuf@example.test"
+        // The same address may later belong to someone else.
+        api.accountId = "00000000-0000-4000-8000-000000000002"
         api.memberships = listOf(other)
         store.saveToken("tok-b")
         vm.onSignedIn()
         advanceUntilIdle()
 
-        val keyB = accountKeyFor("yusuf@example.test")
+        val keyB = "account:${api.accountId}"
         assertEquals("m-other-teacher", vm.state.value.activeContext?.membershipId)
         assertEquals(keyB, vm.state.value.offlineScope?.accountKey)
         assertTrue(work.calls.contains("verified:$keyB:m-other-teacher"))
@@ -249,6 +290,32 @@ class ContextViewModelOfflineTest {
     }
 
     @Test
+    fun anAddressChangeKeepsTheVerifiedOwnersWorkButALegacySessionIsNotReused() = runTest {
+        val store = OfflineSessionStore().apply { saveToken("tok-a") }
+        val api = SchoolApi("amina@example.test", listOf(teacher))
+        val vm = viewModel(api, store)
+        vm.bootstrap()
+        advanceUntilIdle()
+        val owner = vm.state.value.offlineScope
+        api.email = "new-address@example.test"
+        store.saveToken("tok-b")
+        vm.onSignedIn()
+        advanceUntilIdle()
+        assertEquals(owner, vm.state.value.offlineScope)
+
+        api.accountId = null
+        vm.retry()
+        advanceUntilIdle()
+        val legacy = vm.state.value.offlineScope
+        assertNotNull(legacy)
+        assertNotEquals(owner, legacy)
+        store.saveToken("tok-c")
+        vm.onSignedIn()
+        advanceUntilIdle()
+        assertNotEquals(legacy, vm.state.value.offlineScope)
+    }
+
+    @Test
     fun signOutWithUnsentMarksTriesToSendThenAsksBeforeDeleting() = runTest {
         val store = OfflineSessionStore().apply { saveToken("tok-1") }
         val api = SchoolApi("amina@example.test", listOf(teacher))
@@ -256,7 +323,7 @@ class ContextViewModelOfflineTest {
         val vm = viewModel(api, store, work)
         vm.bootstrap()
         advanceUntilIdle()
-        val key = accountKeyFor("amina@example.test")
+        val key = "account:${api.accountId}"
 
         work.unsent = 2
         vm.signOut(allDevices = false)
@@ -281,6 +348,21 @@ class ContextViewModelOfflineTest {
     }
 
     @Test
+    fun unreadableStorageIsNeverTreatedAsAnEmptyOutboxOnSignOut() = runTest {
+        val store = OfflineSessionStore().apply { saveToken("tok-1") }
+        val work = RecordingOfflineWork().apply { readable = false }
+        val vm = viewModel(SchoolApi("amina@example.test", listOf(teacher)), store, work)
+        vm.bootstrap()
+        advanceUntilIdle()
+        vm.signOut(allDevices = false)
+        advanceUntilIdle()
+        assertEquals(PendingSignOut(false, null), vm.state.value.signOutPending)
+        vm.cancelSignOut()
+        assertEquals("tok-1", store.readToken())
+        assertFalse(work.calls.any { it.startsWith("signedOut:") })
+    }
+
+    @Test
     fun signOutWithoutUnsentMarksDoesNotAsk() = runTest {
         val store = OfflineSessionStore().apply { saveToken("tok-1") }
         val api = SchoolApi("amina@example.test", listOf(teacher))
@@ -292,7 +374,7 @@ class ContextViewModelOfflineTest {
         advanceUntilIdle()
         assertNull(vm.state.value.signOutPending)
         assertFalse(vm.state.value.authenticated)
-        assertTrue(work.calls.contains("signedOut:${accountKeyFor("amina@example.test")}"))
+        assertTrue(work.calls.contains("signedOut:account:${api.accountId}"))
     }
 
     @Test

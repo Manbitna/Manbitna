@@ -19,24 +19,36 @@ import com.manbitna.app.attendance.sync.SyncIndicatorState
 import com.manbitna.app.attendance.sync.SyncScheduler
 import com.manbitna.app.attendance.sync.prefetchRosters
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.util.UUID
 
 /**
  * State holder for MyRegistersScreen, RegisterScreen and CorrectionSheet (004 T109, T150).
  *
- * With a [syncEngine] (015 FR-030, FR-031, FR-038), every tap is stored on the phone under the
- * owner's scope before the screen changes, so marks survive leaving the screen, rotation and a
- * restart: [open] merges the marks still waiting on the phone into the school's register, and
- * falls back to the copy saved on the phone when the school cannot be reached. [syncState] is
- * read back from the store, so "saved on this phone", "submitted from this phone" and "received"
- * stay true after a restart.
+ * With a [syncEngine] (015 FR-024, FR-030, FR-031, FR-038), every tap is stored on the phone under
+ * the owner's scope, so marks survive leaving the screen, rotation and a restart, and is then
+ * delivered to the school as a draft: in this screen's [deliveryScope] after a short pause, and
+ * by a background job that survives the app closing. [open] merges the marks still waiting on the
+ * phone into the school's register and falls back to the copy saved on the phone when the school
+ * cannot be reached. [syncState], [lastReceivedAt] and [schoolStatus] are read back from the store,
+ * so "saved on this phone", "draft received by the school" and "final register accepted" stay
+ * true after a restart; the register is final only when the school says `submitted`.
  */
 class RegisterViewModel(
     private val api: AttendanceApi,
     private val syncEngine: SyncEngine? = null,
     private val scheduler: SyncScheduler = SyncScheduler.None,
     private val nowMs: () -> Long = { System.currentTimeMillis() },
+    /** Where taps are delivered as drafts while the app is open; null leaves it to the scheduler. */
+    private val deliveryScope: CoroutineScope? = null,
+    /** Pause after a tap before its draft is sent, so the next taps travel in the same batch. */
+    private val draftDelayMs: Long = DRAFT_DELAY_MS,
+    /** Told when the school answers 401: the app re-checks the session and asks for sign-in. */
+    private val onSignInExpired: () -> Unit = {},
 ) {
     var myRegisters by mutableStateOf<List<MyRegisterItemDto>>(emptyList())
         private set
@@ -83,6 +95,23 @@ class RegisterViewModel(
     var localStates by mutableStateOf<Map<String, SyncIndicatorState>>(emptyMap())
         private set
 
+    /** The open register's status at the school when it last answered (`in_progress`, `submitted`, …). */
+    var schoolStatus by mutableStateOf<String?>(null)
+        private set
+
+    /** The school accepted the final register (never true for a draft, FR-024). */
+    val finalAccepted: Boolean get() = schoolStatus == "submitted"
+
+    /** Every mark on the phone reached the school, and the register is still open there: a received draft. */
+    val draftReceived: Boolean
+        get() = syncState == SyncIndicatorState.SENT && lastReceivedAt != null && !finalAccepted
+
+    /** The register last asked for, also when the school refused it (for [discardUnsent]). */
+    private var openedSessionId: String? = null
+
+    /** The pending draft delivery of this screen, if any. */
+    private var draftJob: Job? = null
+
     fun scopeHeaderKey(): String = if (register?.scope == "day") "register_scope_day" else "register_scope_session"
 
     /**
@@ -107,6 +136,7 @@ class RegisterViewModel(
                 }
             }
             problem = e.problem
+            if (e.problem.status == 401) onSignInExpired()
             return false
         }
         myRegisters = items
@@ -128,6 +158,7 @@ class RegisterViewModel(
         problem = null
         missingStudentIds = emptyList()
         conflicts = emptyList()
+        openedSessionId = sessionId
         val engine = syncEngine
         val fresh = try {
             api.getRegister(sessionId)
@@ -142,10 +173,15 @@ class RegisterViewModel(
                     return true
                 }
             }
-            if (engine != null && p.status in ACCESS_ENDED) engine.forgetRoster(sessionId)
+            // Lost eligibility (ended cover or role): the roster leaves the phone, the marks stay
+            // as blocked work until the owner discards them.
+            if (engine != null && p.status in ACCESS_ENDED) engine.refused(sessionId, p.code)
             if (register?.session?.id == sessionId) register = null
             problem = p
+            lastReceivedAt = null
+            schoolStatus = null
             refreshState(sessionId)
+            if (p.status == 401) onSignInExpired()
             return false
         }
         engine?.cacheView(fresh)
@@ -162,7 +198,11 @@ class RegisterViewModel(
         marks = school + waiting.filterKeys { it in onRoster }
         undoIds = emptyList()
         savedCopyAtMs = savedAt
+        lastReceivedAt = null
+        schoolStatus = view.status
         refreshState(view.session.id)
+        // Marks left waiting by a closed app or a restart travel now, as a draft.
+        if (syncEngine?.hasWaitingMarks(view.session.id) == true) scheduleDraft(view.session.id)
     }
 
     /** Reads where the register's marks stand from the store (after a restart, or a background send). */
@@ -179,6 +219,14 @@ class RegisterViewModel(
         staleUnsent = outcome.hasStaleUnsent
         unsentMarks = outcome.unsentMarks
         if (outcome.conflicts.isNotEmpty()) conflicts = outcome.conflicts
+        outcome.schoolStatus?.let { status ->
+            schoolStatus = status
+            // Only the school's acceptance of the final register makes it read-only (FR-024).
+            val open = register
+            if (status == "submitted" && open != null && open.status != "submitted") {
+                register = open.copy(status = "submitted", can = open.can.copy(write = false, submit = false))
+            }
+        }
     }
 
     suspend fun setMark(studentId: String, mark: String?) {
@@ -186,6 +234,7 @@ class RegisterViewModel(
         marks = marks + (studentId to mark)
         syncState = SyncIndicatorState.SAVED_LOCAL
         syncEngine?.recordMark(sid, studentId, mark)
+        scheduleDraft(sid)
     }
 
     /** "Mark remaining present" touches ONLY unmarked pupils and stores their ids for undo (FR-014). */
@@ -197,6 +246,7 @@ class RegisterViewModel(
         undoIds = unmarked
         syncState = SyncIndicatorState.SAVED_LOCAL
         syncEngine?.recordMarks(v.session.id, unmarked.associateWith { "present" })
+        scheduleDraft(v.session.id)
         return unmarked
     }
 
@@ -209,6 +259,25 @@ class RegisterViewModel(
         undoIds = emptyList()
         syncState = SyncIndicatorState.SAVED_LOCAL
         syncEngine?.recordMarks(v.session.id, reverted)
+        scheduleDraft(v.session.id)
+    }
+
+    /**
+     * Makes sure stored taps reach the school as a draft (015 FR-024/FR-031): a background job is
+     * always scheduled (it survives the app closing; the worker seals whatever waits, under this
+     * owner), and while this screen's scope lives, a delivery runs after a short pause.
+     */
+    private fun scheduleDraft(sessionId: String) {
+        val engine = syncEngine ?: return
+        scheduler.enqueue(engine.scope, sessionId)
+        val scope = deliveryScope ?: return
+        if (draftJob?.isActive == true) return
+        draftJob = scope.launch {
+            do {
+                delay(draftDelayMs)
+                val delivered = deliver(sessionId)
+            } while (delivered && engine.hasWaitingMarks(sessionId))
+        }
     }
 
     /**
@@ -240,36 +309,55 @@ class RegisterViewModel(
         return deliver(sid)
     }
 
-    /** The owner confirmed it: deletes this register's unsent marks from the phone and reloads it. */
+    /**
+     * The owner confirmed it: deletes this register's unsent marks from the phone and reloads it.
+     * Also works after the school refused the register (ended cover or role).
+     */
     suspend fun discardUnsent() {
-        val sid = register?.session?.id ?: return
+        val sid = register?.session?.id ?: openedSessionId ?: return
         val engine = syncEngine ?: return
         engine.discardConfirmed(sid)
         proposedCorrections = emptyList()
+        unsentMarks = 0
         open(sid)
     }
 
-    /** The app is in the foreground again: sends the open register's queued marks, refreshes its state. */
+    /** The app is in the foreground again: sends the open register's waiting marks, refreshes its state. */
     suspend fun onResume() {
         val sid = register?.session?.id ?: return
         val engine = syncEngine ?: return
         if (engine.state(sid).retryable) deliver(sid) else refreshState(sid)
     }
 
+    /**
+     * Sends the register's waiting marks and batches now. The screen's state follows only while
+     * this register is the one shown; a register the teacher left is still delivered.
+     */
     private suspend fun deliver(sessionId: String): Boolean {
         val engine = syncEngine ?: return false
         val outcome = engine.flush(sessionId)
+        if (register?.session?.id != sessionId) return outcome.indicator == SyncIndicatorState.SENT
         apply(outcome)
         conflicts = outcome.conflicts
         when {
             outcome.missing.isNotEmpty() -> {
-                // The school's roster grew: show it (new pupils unmarked) with the marks waiting here.
-                engine.cachedView(sessionId)?.let { show(it.view, savedCopyAtMs) }
+                // The school's roster grew: show it (new pupils unmarked) with the marks waiting
+                // here. Its names come from the school's answer itself (no copy for a substitute).
+                val schoolRoster = outcome.lastProblem?.roster.orEmpty()
+                val current = register
+                if (schoolRoster.isNotEmpty() && current != null) {
+                    val known = current.roster.associateBy { it.studentId }
+                    show(current.copy(roster = schoolRoster.map { it.copy(mark = known[it.studentId]?.mark) }), savedCopyAtMs)
+                } else {
+                    engine.cachedView(sessionId)?.let { show(it.view, savedCopyAtMs) }
+                }
                 missingStudentIds = outcome.missing
                 problem = outcome.lastProblem ?: ApiProblem(422, "roster_incomplete", "")
             }
-            outcome.indicator == SyncIndicatorState.NEEDS_SIGN_IN ->
+            outcome.indicator == SyncIndicatorState.NEEDS_SIGN_IN -> {
                 problem = outcome.lastProblem ?: ApiProblem(401, outcome.problemCode ?: "unauthenticated", "")
+                onSignInExpired()
+            }
             outcome.indicator == SyncIndicatorState.NEEDS_DISCARD_CONFIRM ->
                 problem = outcome.lastProblem ?: ApiProblem(403, outcome.problemCode ?: "forbidden", "")
             outcome.proposedCorrections.isNotEmpty() -> {
@@ -343,11 +431,15 @@ class RegisterViewModel(
             throw e
         } catch (e: ProblemException) {
             problem = e.problem
+            if (e.problem.status == 401) onSignInExpired()
             false
         }
     }
 
     private companion object {
         val ACCESS_ENDED = setOf(403, 404, 410)
+
+        /** A short pause gathers a burst of taps into one draft batch (004 R3: no request per tap). */
+        const val DRAFT_DELAY_MS = 2_000L
     }
 }

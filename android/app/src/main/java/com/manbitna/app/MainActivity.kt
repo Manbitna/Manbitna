@@ -132,6 +132,10 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // AppCompat has an Activity delegate now, so it can read and persist the choice on API 33+.
+        if (AppCompatDelegate.getApplicationLocales().isEmpty) {
+            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("ar"))
+        }
         enableEdgeToEdge()
         openLink(intent)
 
@@ -283,7 +287,7 @@ private fun ManbitnaAppRoot(
     val language = if (context != null) state.effectiveLanguage
     else AppCompatDelegate.getApplicationLocales()[0]?.language ?: "ar"
     val configuredLanguage = LocalConfiguration.current.locales[0]?.language
-    val changingLanguage = context != null && !state.loading && configuredLanguage != language
+    val changingLanguage = configuredLanguage != language
     LaunchedEffect(context != null, state.loading, language) {
         if (context != null && !state.loading && AppCompatDelegate.getApplicationLocales()[0]?.language != language) {
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(language))
@@ -379,6 +383,7 @@ private fun ManbitnaAppRoot(
                                 },
                                 onSignOut = { contextVm.signOut(false) },
                                 formOfAddress = context?.person?.formOfAddress,
+                                errorTitle = state.errorTitle,
                             )
                             else -> key(scopeId) {
                                 SignedInSchool(
@@ -397,6 +402,7 @@ private fun ManbitnaAppRoot(
                                     onSwitchContext = { choosing = true },
                                     onSignOut = contextVm::signOut,
                                     refreshContext = contextVm::refreshActiveContext,
+                                    onSignInExpired = contextVm::retry,
                                     updatePreferences = contextVm::updatePreferences,
                                     demoState = demoState,
                                     onRefreshMailbox = { reset -> demoVm.loadMailbox(reset) },
@@ -435,6 +441,7 @@ private fun SignedInSchool(
     onSwitchContext: () -> Unit,
     onSignOut: (Boolean) -> Unit,
     refreshContext: () -> Unit,
+    onSignInExpired: () -> Unit,
     updatePreferences: (String?, String?) -> Unit,
     demoState: DemoState,
     onRefreshMailbox: (Boolean) -> Unit,
@@ -477,7 +484,7 @@ private fun SignedInSchool(
     val draftScope = "$stateKey/${context.permissions.sorted().joinToString(",")}"
     SideEffect { drafts.entries.selectScope(draftScope) }
     val registerVm = if (access.allows(SchoolPage.Register)) {
-        rememberRegisterViewModel(clients.attendance, state.offlineScope)
+        rememberRegisterViewModel(clients.attendance, state.offlineScope, onSignInExpired)
     } else null
     val current = navigation.current
     val route = current.route
@@ -547,7 +554,9 @@ private fun SignedInSchool(
                                     },
                                 )
                             }
-                            SchoolPage.Account -> state.me?.let { AccountScreen(it, state.errorTitle, updatePreferences, onSignOut, modifier) }
+                            SchoolPage.Account -> state.me?.let {
+                                AccountScreen(it, state.errorTitle, updatePreferences, onSignOut, modifier, state.signOutAllUnconfirmed)
+                            }
                             SchoolPage.DemoMailbox -> DemoMailboxScreen(
                                 demoState, { onRefreshMailbox(true) }, { onRefreshMailbox(false) }, modifier,
                             )

@@ -54,18 +54,26 @@ class OfflineHousekeeping(
             .filter { it.accountKey == accountKey && it.membershipId in membershipIds && it.state == BatchState.NEEDS_SIGN_IN }
             .forEach { store.putBatch(it.copy(state = BatchState.QUEUED, attempts = 0)) }
 
-        val toSend = store.allBatches()
-            .filter { it.accountKey == accountKey && it.membershipId in membershipIds && it.state == BatchState.QUEUED }
-            .map { it.membershipId to it.sessionId }
-            .distinct()
-        Verified(toSend, endedRoles(accountKey, membershipIds))
+        Verified(queued(accountKey, membershipIds), endedRoles(accountKey, membershipIds))
     }
 
-    /** Queued batches of the account's current roles (sent when the app is in the foreground). */
-    suspend fun queued(accountKey: String, membershipIds: Set<String>): List<Pair<String, String>> = store.allBatches()
-        .filter { it.accountKey == accountKey && it.membershipId in membershipIds && it.state == BatchState.QUEUED }
-        .map { it.membershipId to it.sessionId }
-        .distinct()
+    /**
+     * Registers of the account's current roles with something to send: queued batches, or marks
+     * still waiting for a batch (taps made before a restart). Sent when the app is verified or
+     * comes to the foreground, so nothing waits on the phone for a submission.
+     */
+    suspend fun queued(accountKey: String, membershipIds: Set<String>): List<Pair<String, String>> {
+        val batches = store.allBatches()
+            .filter { it.accountKey == accountKey && it.membershipId in membershipIds && it.state == BatchState.QUEUED }
+            .map { it.membershipId to it.sessionId }
+        val waiting = store.allMarks()
+            .filter { it.accountKey == accountKey && it.membershipId in membershipIds && it.batchId == null }
+            .map { it.membershipId to it.sessionId }
+        return (batches + waiting).distinct()
+    }
+
+    /** Whether the version 1 quarantine holds anything (015 FR-031); never its content. */
+    suspend fun hasLegacyUnsent(): Boolean = store.hasLegacyUnsent()
 
     /** Unsent marks of [accountKey] under memberships it no longer holds, per register. */
     suspend fun endedRoles(accountKey: String, membershipIds: Set<String>): List<UnsentWork> {

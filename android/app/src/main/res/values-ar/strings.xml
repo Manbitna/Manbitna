@@ -1774,6 +1774,8 @@
     <string name="offline_issue_unrecognized">وصل رد غير متوقع. إن طلبت شبكة الواي فاي تسجيل الدخول فافتحها أولًا، ثم أعد المحاولة.</string>
     <string name="offline_banner">لا اتصال بالمدرسة: تعرض الشاشة ما حُفظ على هذا الهاتف، وتبقى العلامات الجديدة محفوظة عليه حتى تصل.</string>
     <string name="offline_signout_title">علامات لم تصل إلى المدرسة</string>
+    <string name="offline_signout_all_unconfirmed">لم تؤكّد المدرسة تسجيل الخروج من جميع الأجهزة. أعد المحاولة عند عودة الاتصال، أو سجّل الخروج من هذا الهاتف فقط.</string>
+    <string name="offline_signout_unknown">تعذّر التحقّق من وصول كل علامات الحضور إلى المدرسة. سيحذف تسجيل الخروج أي علامات محفوظة على هذا الهاتف وحده. يمكنك الإلغاء للاحتفاظ بها ومراجعة السجل أولًا.</string>
     <plurals name="offline_signout_body">
         <item quantity="zero">لا توجد علامات محفوظة على هذا الهاتف وحده.</item>
         <item quantity="one">علامة واحدة محفوظة على هذا الهاتف وحده ولم تصل إلى المدرسة. تسجيل الخروج يحذفها من الهاتف.</item>
@@ -1911,6 +1913,7 @@
     <string name="register_sync_unconfirmed">لم نتأكد من وصول العلامات إلى المدرسة. أعد المحاولة عند عودة الاتصال.</string>
     <string name="register_sync_storage">تعذّر الحفظ على هذا الهاتف. أبقِ الصفحة مفتوحة وأعد المحاولة.</string>
     <string name="register_legacy_help">احتفظ هذا المتصفح ببيانات من النسخة السابقة. لم نتمكن من التحقق من الحساب الذي حفظها، لذلك لم نعرضها أو نرسلها. إن كنت تنتظر علامات قديمة، فتحقّق من سجل المدرسة واتصل بالإدارة قبل مسح بيانات المتصفح.</string>
+    <string name="android_register_legacy_help">احتفظ هذا الهاتف ببيانات سجلات من النسخة السابقة من التطبيق. لم نتمكن من التحقق من الحساب الذي حفظها، لذلك لم نعرضها أو نرسلها. إن كنت تنتظر علامات قديمة، فتحقّق من سجل المدرسة واتصل بالإدارة قبل مسح بيانات التطبيق أو حذفه.</string>
     <string name="register_sync_not_on_roster">بقيت على هذا الهاتف علامات لتلاميذ لم يعودوا في قائمة السجل.</string>
     <string name="register_sync_review_roster">تحديث قائمة التلاميذ</string>
     <string name="register_discard_pending">حذف العلامات غير المرسلة</string>
@@ -2334,6 +2337,8 @@
     <string name="android_register_needs_mark">يحتاج إلى تسجيل</string>
     <string name="android_register_role_ended">لم يعد بإمكانك إرسال هذا السجل. سلّم العلامات إلى مكتب المدرسة، ثم احذفها من هذا الهاتف.</string>
     <string name="android_correction_reason_required">اكتب سببًا من ثلاثة أحرف على الأقل.</string>
+    <string name="android_schedule_unavailable">تعذّر تحميل الجدول.</string>
+    <string name="android_failure_other">حدث خطأ ما. حاول مرة أخرى بعد قليل.</string>
     <string name="family_notice_title">إعلان من المدرسة</string>
     <string name="family_notice_new">إعلان جديد من المدرسة</string>
     <string name="family_notice_open">قراءة</string>

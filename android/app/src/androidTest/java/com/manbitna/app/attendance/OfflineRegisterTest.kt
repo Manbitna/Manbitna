@@ -86,6 +86,25 @@ class OfflineRegisterTest {
     }
 
     @Test
+    fun aTapStoredBeforeARestartIsDeliveredAsADraftNotAFinalRegister() = runBlocking {
+        val db1 = open()
+        SyncEngine(RoomRegisterStore(db1), ScriptedApi(online = false), teacherA).recordMark("s-2", "p-1", "absent")
+        db1.close() // the app was killed before anything was sent
+
+        val db2 = open()
+        val api = ScriptedApi(online = true)
+        val engine = SyncEngine(RoomRegisterStore(db2), api, teacherA)
+        assertEquals(SyncIndicatorState.SAVED_LOCAL, engine.state("s-2").indicator)
+        val outcome = engine.flush("s-2")
+        assertEquals(SyncIndicatorState.SENT, outcome.indicator)
+        assertEquals("a draft the school received, not a final register", "in_progress", outcome.schoolStatus)
+        assertNull(api.received.single().submit)
+        assertEquals(listOf("p-1"), api.received.single().ops.map { it.studentId })
+        assertEquals("in_progress", engine.state("s-2").schoolStatus)
+        db2.close()
+    }
+
+    @Test
     fun secondAccountOnTheSamePhoneCannotSeeOrSendTheWork() = runBlocking {
         val db = open()
         val store = RoomRegisterStore(db)
@@ -127,7 +146,8 @@ class OfflineRegisterTest {
         override suspend fun syncRegister(sessionId: String, request: SyncRequestDto): SyncResultDto {
             if (!online) throw java.io.IOException("airplane mode")
             received += request
-            return SyncResultDto(RegisterSummaryDto(sessionId, "submitted", 2, "2026-11-01T08:20:00Z", null), request.ops.map { it.opId }, receivedAt = "2026-11-01T08:20:00Z")
+            val status = if (request.submit != null) "submitted" else "in_progress"
+            return SyncResultDto(RegisterSummaryDto(sessionId, status, 2, "2026-11-01T08:20:00Z", null), request.ops.map { it.opId }, receivedAt = "2026-11-01T08:20:00Z")
         }
     }
 

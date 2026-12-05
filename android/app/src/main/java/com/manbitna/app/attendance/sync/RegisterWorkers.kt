@@ -108,9 +108,17 @@ class PrefetchWorker(
     }
 }
 
-/** [SyncScheduler] on WorkManager. */
+/** Delay before the background send of draft marks; taps in the meantime join the same batch. */
+private const val DRAFT_WAKE_DELAY_S = 10L
+
+/**
+ * [SyncScheduler] on WorkManager. Scheduling is best effort: if WorkManager is unavailable the
+ * marks stay in the store and are sent by the next foreground send or sign-in.
+ */
 class WorkManagerSyncScheduler(private val context: Context) : SyncScheduler {
-    private val workManager get() = WorkManager.getInstance(context)
+    private inline fun withWorkManager(block: WorkManager.() -> Unit) {
+        runCatching { WorkManager.getInstance(context).block() }
+    }
 
     override fun enqueue(scope: OfflineScope, sessionId: String, expedited: Boolean) {
         val target = SyncTarget(scope, sessionId)
@@ -120,30 +128,38 @@ class WorkManagerSyncScheduler(private val context: Context) : SyncScheduler {
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .addTag(RegisterSyncWorker.TAG)
             .addTag(RegisterSyncWorker.accountTag(scope.accountKey))
-        if (expedited) builder.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-        // A submission runs now, replacing a send waiting out its back-off (the batch is resent
-        // with the same id, so an interrupted send is harmless); a resume keeps the waiting one.
-        workManager.enqueueUniqueWork(
-            RegisterSyncWorker.uniqueName(scope, sessionId),
-            if (expedited) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
-            builder.build(),
-        )
+        // "Now" (submit, sign-in, foreground) replaces a send waiting out its back-off: the batch is
+        // resent with the same id, so an interrupted send is harmless. A tap only makes sure a send
+        // is pending: a short delay gathers the next taps into the same draft batch, and the job
+        // survives the app being closed.
+        if (expedited) {
+            builder.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+        } else {
+            builder.setInitialDelay(DRAFT_WAKE_DELAY_S, TimeUnit.SECONDS)
+        }
+        withWorkManager {
+            enqueueUniqueWork(
+                RegisterSyncWorker.uniqueName(scope, sessionId),
+                if (expedited) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
+                builder.build(),
+            )
+        }
     }
 
     override fun schedulePrefetch() {
         val request = PeriodicWorkRequestBuilder<PrefetchWorker>(6, TimeUnit.HOURS)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
-        workManager.enqueueUniquePeriodicWork(PrefetchWorker.UNIQUE_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
+        withWorkManager { enqueueUniquePeriodicWork(PrefetchWorker.UNIQUE_NAME, ExistingPeriodicWorkPolicy.KEEP, request) }
     }
 
-    override fun cancelAccount(accountKey: String) {
-        workManager.cancelAllWorkByTag(RegisterSyncWorker.accountTag(accountKey))
-        workManager.cancelUniqueWork(PrefetchWorker.UNIQUE_NAME)
+    override fun cancelAccount(accountKey: String) = withWorkManager {
+        cancelAllWorkByTag(RegisterSyncWorker.accountTag(accountKey))
+        cancelUniqueWork(PrefetchWorker.UNIQUE_NAME)
     }
 
-    override fun cancelAll() {
-        workManager.cancelAllWorkByTag(RegisterSyncWorker.TAG)
-        workManager.cancelUniqueWork(PrefetchWorker.UNIQUE_NAME)
+    override fun cancelAll() = withWorkManager {
+        cancelAllWorkByTag(RegisterSyncWorker.TAG)
+        cancelUniqueWork(PrefetchWorker.UNIQUE_NAME)
     }
 }

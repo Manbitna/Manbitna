@@ -2021,6 +2021,8 @@ offline-issue-server = خدمة المدرسة غير متاحة الآن. أع�
 offline-issue-unrecognized = وصل رد غير متوقع. إن طلبت شبكة الواي فاي تسجيل الدخول فافتحها أولًا، ثم أعد المحاولة.
 offline-banner = لا اتصال بالمدرسة: تعرض الشاشة ما حُفظ على هذا الهاتف، وتبقى العلامات الجديدة محفوظة عليه حتى تصل.
 offline-signout-title = علامات لم تصل إلى المدرسة
+offline-signout-all-unconfirmed = لم تؤكّد المدرسة تسجيل الخروج من جميع الأجهزة. أعد المحاولة عند عودة الاتصال، أو سجّل الخروج من هذا الهاتف فقط.
+offline-signout-unknown = تعذّر التحقّق من وصول كل علامات الحضور إلى المدرسة. سيحذف تسجيل الخروج أي علامات محفوظة على هذا الهاتف وحده. يمكنك الإلغاء للاحتفاظ بها ومراجعة السجل أولًا.
 offline-signout-body =
     { $count ->
         [zero] لا توجد علامات محفوظة على هذا الهاتف وحده.
@@ -2163,6 +2165,7 @@ register-sync-auth = انتهت جلسة الدخول. سجّل الدخول ب�
 register-sync-unconfirmed = لم نتأكد من وصول العلامات إلى المدرسة. أعد المحاولة عند عودة الاتصال.
 register-sync-storage = تعذّر الحفظ على هذا الهاتف. أبقِ الصفحة مفتوحة وأعد المحاولة.
 register-legacy-help = احتفظ هذا المتصفح ببيانات من النسخة السابقة. لم نتمكن من التحقق من الحساب الذي حفظها، لذلك لم نعرضها أو نرسلها. إن كنت تنتظر علامات قديمة، فتحقّق من سجل المدرسة واتصل بالإدارة قبل مسح بيانات المتصفح.
+android-register-legacy-help = احتفظ هذا الهاتف ببيانات سجلات من النسخة السابقة من التطبيق. لم نتمكن من التحقق من الحساب الذي حفظها، لذلك لم نعرضها أو نرسلها. إن كنت تنتظر علامات قديمة، فتحقّق من سجل المدرسة واتصل بالإدارة قبل مسح بيانات التطبيق أو حذفه.
 register-sync-not-on-roster = بقيت على هذا الهاتف علامات لتلاميذ لم يعودوا في قائمة السجل.
 register-sync-review-roster = تحديث قائمة التلاميذ
 register-discard-pending = حذف العلامات غير المرسلة
@@ -2628,6 +2631,11 @@ android-register-needs-mark = يحتاج إلى تسجيل
 android-register-role-ended = لم يعد بإمكانك إرسال هذا السجل. سلّم العلامات إلى مكتب المدرسة، ثم احذفها من هذا الهاتف.
 android-correction-reason-required = اكتب سببًا من ثلاثة أحرف على الأقل.
 ## end 015 Android native presentation, part 2
+
+## 015 Android: unavailable data and failures (native presentation)
+android-schedule-unavailable = تعذّر تحميل الجدول.
+android-failure-other = حدث خطأ ما. حاول مرة أخرى بعد قليل.
+## end 015 Android native presentation, part 3
 family-notice-title = إعلان من المدرسة
 family-notice-new = إعلان جديد من المدرسة
 family-notice-open = قراءة
