@@ -281,3 +281,17 @@ and the local mail adapter, including denied permissions and failed/ambiguous ha
   entered before 002's numbers migration exists. Build order is 001, 002, 003.
 - **Runtime proof** of the budgets (≤ 5 ms CPU, round trips) still depends on 001's spike T009; the budget test
   (V25) re-measures with the 003 queries.
+
+## Staff save failure diagnosis (FR-004)
+
+Keep the existing transaction, validation, and permissions. Log elapsed wall time separately for the
+connection lease, authenticated transaction entry, save, commit, and (on a form refusal) rollback and
+redisplay. Emit timings only for a 5xx or a save taking at least one second, correlated by request ID
+with no form values or school identifiers in the timing line. Do not retry on a lost connection.
+A failed commit gets a localized error asking the user to verify the directory before resubmitting.
+
+The local PostgreSQL regression uses fictional records. It distinguishes a terminated connection
+reported at transaction entry from a delayed commit, confirms that a refused start date redisplays
+the form, and verifies that a commit fault rolls back the person and never replays the save. A
+successful save delayed past one second still redirects and carries timings for the Worker log.
+These checks do not reproduce the production Hyperdrive closure; its trigger is unconfirmed.

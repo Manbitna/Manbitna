@@ -351,15 +351,16 @@ Repository root, as in [plan.md](plan.md) → Source Code: `crates/`, `migration
 - [x] T123 [P] Run `tools/i18n-export` with its lint over `locales/ar.ftl`, `locales/fr.ftl`, `locales/en.ftl` and confirm `android/app/src/main/res/values-ar/strings.xml` is current and no 003 page or screen hard-codes a user-facing string **Verified:** `cargo run -p i18n-export -- --check` and `cargo test -p i18n -p i18n-export` (21/21) pass; audit of all 003 web templates/handlers/`timetable-grid.js` AND all 003 Android Compose screens confirmed zero hard-coded user-facing strings.
 - [ ] T124 Run the quickstart V1–V28 in `specs/003-staff-groups-timetable/quickstart.md` against a fresh `migrate up` and `seed fixtures`, and record the results and the re-confirmed Constitution Check items in `specs/003-staff-groups-timetable/checklists/validation.md` (V1–V26 + Android JVM/Robolectric tests green and recorded in `checklists/validation.md`; V27 live device/emulator walk & V28 Arabic staff review pending)
 - [ ] T125 Update `specs/README.md` to show 003 as implemented once T124 is green (waiting on V27/V28 to close T124)
+- [x] T126 [US2] Diagnose web staff save failures (FR-004): log scoped phase timings, handle unconfirmed commits without replay, and exercise refusal, terminated connections and commit failure against fictional PostgreSQL fixtures.
 
 ---
 
 ## Staff onboarding amendment (US2)
 
-- [x] T126 [US2] Update the shared mail dispatch lease handoff in `crates/app/src/people.rs` and its web/API callers in `crates/app/src/{web,api}/admin/people.rs`, preserving the existing invitation and resend routes (FR-022).
-- [x] T127 [US2] Add replay serialization in `crates/db/src/staff/stints.rs` (`data-model.md`: `Staff.id`, `Staff.school_id`, `Staff.created_by`) and implement the combined transaction and post-commit feedback in `crates/app/src/web/office/staff.rs`, with cause logging in `crates/worker/src/lib.rs` (FR-022, FR-023; after T126).
-- [x] T128 [US2] Render localized access choices and recovery in `crates/app/templates/office/staff_new.html`, `crates/app/templates/office/staff_detail.html`, and `locales/{ar,fr,en}.ftl` using existing RTL components (FR-022, FR-023; after T127).
-- [x] T129 [US2] Verify single-connection handoff, transactional refusal, retry and tenant isolation with fictional data in `crates/app/tests/us4_us5.rs`, and exercise Arabic onboarding in `tests/e2e/auth/staff-invite.spec.ts` (V29; after T126–T128).
+- [x] T127 [US2] Update the shared mail dispatch lease handoff in `crates/app/src/people.rs` and its web/API callers in `crates/app/src/{web,api}/admin/people.rs`, preserving the existing invitation and resend routes (FR-022).
+- [x] T128 [US2] Add replay serialization in `crates/db/src/staff/stints.rs` (`data-model.md`: `Staff.id`, `Staff.school_id`, `Staff.created_by`) and implement the combined transaction and post-commit feedback in `crates/app/src/web/office/staff.rs`, with cause logging in `crates/worker/src/lib.rs` (FR-022, FR-023; after T127).
+- [x] T129 [US2] Render localized access choices and recovery in `crates/app/templates/office/staff_new.html`, `crates/app/templates/office/staff_detail.html`, and `locales/{ar,fr,en}.ftl` using existing RTL components (FR-022, FR-023; after T128).
+- [x] T130 [US2] Verify single-connection handoff, transactional refusal, retry and tenant isolation with fictional data in `crates/app/tests/us4_us5.rs`, and exercise Arabic onboarding in `tests/e2e/auth/staff-invite.spec.ts` (V29; after T127–T129).
 
 ## Dependencies & Execution Order
 

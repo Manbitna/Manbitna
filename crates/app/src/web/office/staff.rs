@@ -18,7 +18,7 @@ use askama::Template;
 use axum::body::Bytes;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
-use axum::response::Response;
+use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Extension, Router};
 use chrono::NaiveDate;
@@ -534,26 +534,61 @@ fn staff_submission_id(actor: &Actor, submission: Uuid) -> Uuid {
     uuid::Builder::from_custom_bytes(bytes).into_uuid()
 }
 
+/// Wall-clock phase durations in milliseconds, for the Worker's logs only.
+#[derive(Clone, Debug)]
+pub struct StaffSaveTiming(pub Vec<(&'static str, u64)>);
+
 async fn create(
     auth: Auth,
     State(config): State<Config>,
     Extension(db): Extension<Db>,
     Extension(services): Extension<Services>,
     body: Bytes,
+) -> Response {
+    let started = (config.now_ms)();
+    let mut previous = started;
+    let mut phases = Vec::with_capacity(6);
+    let mut mark = |phase| {
+        let now = (config.now_ms)();
+        phases.push((phase, now.saturating_sub(previous)));
+        previous = now;
+    };
+    let result = create_staff(&auth, &config, &db, &services, body, &mut mark).await;
+    let mut response = result.unwrap_or_else(IntoResponse::into_response);
+    if response.status().is_server_error() || previous.saturating_sub(started) >= 1_000 {
+        response.extensions_mut().insert(StaffSaveTiming(phases));
+    }
+    response
+}
+
+async fn create_staff(
+    auth: &Auth,
+    config: &Config,
+    db: &Db,
+    services: &Services,
+    body: Bytes,
+    mark: &mut (impl FnMut(&'static str) + Send),
 ) -> Result<Response, Problem> {
-    begin!(auth, db, conn, req, Action::ManageStaff);
+    let lease = db.lease().await;
+    mark("lease");
+    let mut conn = lease.map_err(|e| auth.internal(e))?;
+    let entered = auth.begin(&mut conn).await;
+    mark("begin");
+    let req = entered?;
+    allow(auth, &req.actor, Action::ManageStaff)?;
     let form = Form::parse(&body);
     let requested = form.text("access_role");
     if !requested.is_empty() {
-        allow(&auth, &req.actor, Action::ManageInvitations)?;
+        allow(auth, &req.actor, Action::ManageInvitations)?;
     }
     let submission = Uuid::parse_str(&form.text("submission_id"))
         .map_err(|_| auth.problem(ProblemCode::ValidationFailed))?;
     let id = staff_submission_id(&req.actor, submission);
     let known = db::staff::stints::lock_submission(&req, id).await.map_err(|e| auth.internal(e))?;
     if known {
+        mark("save");
         let notice = if requested.is_empty() { "added" } else { "invite-replayed" };
-        return Ok(see_other(&back_to(&auth, id, notice)));
+        return Ok(see_other(&back_to(auth, id, notice)));
     }
     let now_ms = (config.now_ms)();
     let attempt = async {
@@ -583,24 +618,38 @@ async fn create(
             Ok(None)
         }
     }.await;
+    mark("save");
     let sent = match attempt {
         Ok(sent) => sent,
+        Err(Refused::Internal(cause)) => return Err(auth.internal(cause)),
+        Err(Refused::NotFound) => return Err(auth.problem(ProblemCode::NotFound)),
         Err(refused) => {
-            drop(req);
-            return refuse(&auth, &mut conn, refused, Back::New, Typed { key: String::new(), form, errors: BTreeMap::new() }).await;
+            let rolled_back = req.rollback().await;
+            mark("rollback");
+            rolled_back.map_err(|e| auth.internal(e))?;
+            let response = refuse(auth, &mut conn, refused, Back::New, Typed { key: String::new(), form, errors: BTreeMap::new() }).await;
+            mark("redisplay");
+            return response;
         }
     };
-    req.commit().await.map_err(|e| auth.internal(e))?;
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let committed = req.commit().await;
+    mark("commit");
+    committed.map_err(|e| Problem::new(ProblemCode::Internal, auth.surface, tr)
+        .with_cause(e)
+        .with_page_body("staff-save-unconfirmed"))?;
     let Some(sent) = sent else {
-        return Ok(see_other(&back_to(&auth, id, "added")));
+        return Ok(see_other(&back_to(auth, id, "added")));
     };
-    match dispatch(&db, conn, &services.invitations, sent, now_ms).await {
+    let dispatched = dispatch(db, conn, &services.invitations, sent, now_ms).await;
+    mark("dispatch");
+    match dispatched {
         Ok(record) => {
             let notice = if record.state == InvitationState::Queued { "invite-held" } else { "invite-submitted" };
-            Ok(see_other(&back_to(&auth, id, notice)))
+            Ok(see_other(&back_to(auth, id, notice)))
         }
         Err(error) => {
-            let mut response = see_other(&back_to(&auth, id, "invite-unconfirmed"));
+            let mut response = see_other(&back_to(auth, id, "invite-unconfirmed"));
             response.extensions_mut().insert(InternalCause(error.to_string()));
             Ok(response)
         }

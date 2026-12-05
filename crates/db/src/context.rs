@@ -141,6 +141,11 @@ impl Request<'_> {
         self.tx.commit().await?;
         Ok(())
     }
+
+    pub async fn rollback(self) -> Result<()> {
+        self.tx.rollback().await?;
+        Ok(())
+    }
 }
 
 /// Starts the transaction of an authenticated request. `Ok(None)` means the session or

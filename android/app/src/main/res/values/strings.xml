@@ -175,6 +175,7 @@
     <string name="rate_limited_body">Wait a moment, then try again.</string>
     <string name="server_error_title">The request did not go through</string>
     <string name="server_error_body">Try again in a moment. If it keeps happening, contact the school office.</string>
+    <string name="staff_save_unconfirmed">We couldn’t confirm the save. Check the staff directory before trying again.</string>
     <string name="invitation_title">Invitation</string>
     <string name="invitation_intro">%1$s invites you to join as %2$s.</string>
     <string name="invitation_name">Name: %1$s</string>

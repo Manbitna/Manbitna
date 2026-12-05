@@ -105,6 +105,18 @@ async fn fetch(
     let mut router = runtime::router(&env)?;
     match router.call(req).await {
         Ok(response) => {
+            if let Some(timing) = response.extensions().get::<app::web::office::staff::StaffSaveTiming>() {
+                let req_id = response
+                    .headers()
+                    .get("x-request-id")
+                    .and_then(|v| v.to_str().ok())
+                    .unwrap_or("-");
+                worker::console_log!(
+                    "staff save (request {req_id}, status {}): phase_ms={:?}",
+                    response.status().as_u16(),
+                    timing.0
+                );
+            }
             if response.status().is_server_error() || response.extensions().get::<app::http::InternalCause>().is_some() {
                 let req_id = response
                     .headers()

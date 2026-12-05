@@ -175,6 +175,7 @@
     <string name="rate_limited_body">Patientez un instant, puis réessayez.</string>
     <string name="server_error_title">La demande n\'a pas abouti</string>
     <string name="server_error_body">Réessayez dans un instant. Si le problème continue, contactez le secrétariat de l\'école.</string>
+    <string name="staff_save_unconfirmed">Nous n’avons pas pu confirmer l’enregistrement. Vérifiez l’annuaire du personnel avant de réessayer.</string>
     <string name="invitation_title">Invitation</string>
     <string name="invitation_intro">%1$s vous invite à rejoindre l\'école en tant que %2$s.</string>
     <string name="invitation_name">Nom : %1$s</string>
