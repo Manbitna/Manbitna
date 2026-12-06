@@ -398,6 +398,21 @@ pub async fn begin_job<'a>(
     })
 }
 
+/// An invitation job also admits a provisioning school's first platform director invitation.
+pub async fn begin_invitation_job<'a>(
+    client: &'a mut Client,
+    school_id: Uuid,
+    invitation_id: Uuid,
+    request_id: Uuid,
+) -> Result<Job<'a>> {
+    let tx = client.transaction().await?;
+    tx.query_typed(
+        "SELECT app.begin_invitation_job($1, $2)",
+        &[(&school_id, Type::UUID), (&invitation_id, Type::UUID)],
+    ).await?;
+    Ok(Job { tx, school_id, request_id })
+}
+
 /// The schools system jobs iterate over (`active` and `suspended`), with no school data.
 pub async fn active_school_ids(client: &impl tokio_postgres::GenericClient) -> Result<Vec<Uuid>> {
     let rows = client

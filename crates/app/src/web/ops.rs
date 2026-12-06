@@ -15,38 +15,51 @@
 //! school who is an operator lands here from `/choose`. The console and the school access are two
 //! separate database entries (`db::operator`): the console's transaction has no school context at all.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use arabic::digits::localise_digits;
 use askama::Template;
+use axum::body::Bytes;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
-use axum::response::Response;
+use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Extension, Router};
 use chrono::{Days, NaiveDate};
-use db::operator::{OperatorSchool, begin_console, begin_school_access, schools};
+use db::operator::{
+    FirstInvitation, NewFirstInvitation, NewSchool, OperatorSchool, begin_console, begin_school_access, schools,
+};
 use db::persons::{PeopleQuery, list_people_with_facets};
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
 use crate::Config;
 use crate::account::{Session, layout_for_account};
-use crate::auth::clear_session_cookie;
-use crate::http::{Db, Problem, ProblemCode};
+use crate::auth::{Token, clear_session_cookie};
+use crate::forms::Form;
+use crate::http::{Db, Problem, ProblemCode, uuid_v7};
 use crate::jobs::quota_date;
 use crate::layout::Layout;
 use crate::ops::{WINDOW_DAYS, gauges, metric_key};
 use crate::page::display_name;
+use crate::services::Services;
 use crate::ui::{Cell, Column, Detail, HeaderAction, Tab, TableRow};
 use crate::web::{no_store, render, see_other_with_cookie};
+
+impl IntoResponse for Box<Problem> {
+    fn into_response(self) -> Response {
+        (*self).into_response()
+    }
+}
 
 pub fn routes() -> Router<Config> {
     Router::new()
         .route("/ops", get(to_console))
         .route("/ops/", get(schools_page))
         .route("/ops/usage", get(usage_page))
+        .route("/ops/schools/new", get(new_school).post(create_school))
         .route("/ops/schools/{school_id}", get(school_page))
+        .route("/ops/schools/{school_id}/invite", post(resend_first))
         .route("/ops/schools/{school_id}/people", get(people_page))
         .route("/ops/sign-out", post(sign_out))
 }
@@ -118,6 +131,11 @@ macro_rules! ops_page {
 ops_page!(SchoolsPage, "ops/schools.html", { intro: String, empty_text: String, schools: Vec<SchoolRow> });
 ops_page!(SchoolPage, "ops/school.html", {
     back_label: String, details: Vec<Detail>, records_href: Option<String>, records_label: String, no_grant: String,
+    invitation: Option<FirstInvitation>, invitation_details: Vec<Detail>, resend_action: String,
+    corrected_email: String, email_error: String, problem: Option<String>,
+});
+ops_page!(ProvisionPage, "ops/provision.html", {
+    values: ProvisionValues, errors: SetupErrors, timezones: Vec<crate::ui_forms::Choice>,
 });
 ops_page!(PeoplePage, "ops/people.html", {
     back_href: String, back_label: String, banner: String, people: Vec<PersonRow>, empty_text: String,
@@ -172,6 +190,320 @@ fn status_text(tr: Translator, status: &str) -> String {
     })
 }
 
+#[derive(Default)]
+struct SetupErrors(BTreeMap<&'static str, String>);
+
+impl SetupErrors {
+    fn of(&self, field: &str) -> &str {
+        self.0.get(field).map(String::as_str).unwrap_or_default()
+    }
+}
+
+struct ProvisionValues {
+    name_ar: String,
+    name_latin: String,
+    slug: String,
+    timezone: String,
+    currency: String,
+    director_name_ar: String,
+    director_name_latin: String,
+    director_email: String,
+}
+
+impl Default for ProvisionValues {
+    fn default() -> Self {
+        Self::of(&Form::parse(b"timezone=Africa%2FAlgiers&currency=DZD"))
+    }
+}
+
+impl ProvisionValues {
+    fn of(form: &Form) -> Self {
+        let raw = |name| form.get(name).unwrap_or_default().to_string();
+        Self {
+            name_ar: raw("name_ar"),
+            name_latin: raw("name_latin"),
+            slug: raw("slug"),
+            timezone: raw("timezone"),
+            currency: raw("currency"),
+            director_name_ar: raw("director_name_ar"),
+            director_name_latin: raw("director_name_latin"),
+            director_email: raw("director_email"),
+        }
+    }
+
+    fn errors(&self, tr: Translator) -> SetupErrors {
+        let mut errors = SetupErrors::default();
+        for (field, value, required) in [
+            ("name_ar", &self.name_ar, true),
+            ("name_latin", &self.name_latin, false),
+            ("director_name_ar", &self.director_name_ar, true),
+            ("director_name_latin", &self.director_name_latin, false),
+        ] {
+            if required && value.trim().is_empty() {
+                errors.0.insert(field, tr.t("validation-required"));
+            } else if value.chars().count() > domain::settings::NAME_MAX {
+                errors.0.insert(field, tr.t("validation-too-long"));
+            }
+        }
+        let slug = self.slug.as_bytes();
+        if !(3..=40).contains(&slug.len())
+            || !slug.first().is_some_and(u8::is_ascii_alphanumeric)
+            || !slug.last().is_some_and(u8::is_ascii_alphanumeric)
+            || !slug.iter().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-')
+            || self.slug.starts_with("xn--")
+            || ["demo", "staging", "send", "rsend", "www"].contains(&self.slug.as_str())
+        {
+            errors.0.insert("slug", tr.t("ops-setup-slug-invalid"));
+        }
+        if !domain::settings::SUPPORTED_TIMEZONES.contains(&self.timezone.as_str()) {
+            errors.0.insert("timezone", tr.t("validation-timezone-unsupported"));
+        }
+        if self.currency.len() != 3 || !self.currency.bytes().all(|b| b.is_ascii_uppercase()) {
+            errors.0.insert("currency", tr.t("validation-currency-invalid"));
+        }
+        if crate::code::normalise_email(&self.director_email).is_none() {
+            errors.0.insert("director_email", tr.t("validation-email-invalid"));
+        }
+        errors
+    }
+}
+
+fn provision_page(
+    session: &Session,
+    values: ProvisionValues,
+    errors: SetupErrors,
+    status: StatusCode,
+) -> Result<Response, Box<Problem>> {
+    let tr = session.translator;
+    let page = build!(ProvisionPage, shell(session, "schools", tr.t("ops-setup-title")), {
+        values: values, errors: errors,
+        timezones: domain::settings::SUPPORTED_TIMEZONES.iter().map(|z| crate::ui_forms::Choice::new(*z, *z)).collect(),
+    });
+    Ok(no_store(render(status, &page, &axum::http::HeaderMap::new())?))
+}
+
+async fn new_school(session: Session, Extension(db): Extension<Db>) -> Result<Response, Box<Problem>> {
+    let mut conn = db.lease().await.map_err(|e| session.internal(e))?;
+    let Some(console) =
+        begin_console(&mut conn, &session.token.hash(), session.request_id).await.map_err(|e| session.internal(e))?
+    else {
+        return Err(refused(&session, &conn).await.into());
+    };
+    console.commit().await.map_err(|e| session.internal(e))?;
+    provision_page(&session, ProvisionValues::default(), SetupErrors::default(), StatusCode::OK)
+}
+
+fn first_message(
+    school_id: Uuid,
+    first: &FirstInvitation,
+    identity: db::context::SchoolEmailIdentity,
+    token: &Token,
+    origin: String,
+    now_ms: u64,
+) -> crate::mail::QueuedInvitation {
+    crate::mail::QueuedInvitation {
+        school_id,
+        invitation_id: first.invitation_id,
+        to: first.email.clone(),
+        content: crate::mail::InvitationContent {
+            recipient_name: display_name(Some(&first.name_ar), first.name_latin.as_deref()),
+            school: crate::mail::SchoolIdentity {
+                name_ar: identity.name_ar,
+                name_latin: identity.name_latin,
+                palette_id: identity.palette_id,
+                logo_url: identity.logo_object_key.map(|key| format!("{}/logos/{key}", origin.trim_end_matches('/'))),
+                contact_phone: None,
+                contact_email: None,
+                contact_address: None,
+            },
+            role: domain::Role::Director.as_str().to_string(),
+            link: format!("{}/i/{}", origin.trim_end_matches('/'), token.encode()),
+            expires_in_days: domain::auth::INVITATION_VALIDITY_DAYS,
+            lang: "ar".into(),
+            digits: "latn".into(),
+        },
+        not_before_ms: now_ms,
+    }
+}
+
+async fn create_school(
+    session: Session,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<Services>,
+    State(config): State<Config>,
+    body: Bytes,
+) -> Result<Response, Box<Problem>> {
+    let mut conn = db.lease().await.map_err(|e| session.internal(e))?;
+    let Some(console) =
+        begin_console(&mut conn, &session.token.hash(), session.request_id).await.map_err(|e| session.internal(e))?
+    else {
+        return Err(refused(&session, &conn).await.into());
+    };
+    console.commit().await.map_err(|e| session.internal(e))?;
+    let values = ProvisionValues::of(&Form::parse(&body));
+    let mut errors = values.errors(session.translator);
+    if !errors.0.is_empty() {
+        return provision_page(&session, values, errors, StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    let now_ms = (config.now_ms)();
+    let token = Token::generate();
+    let email = crate::code::normalise_email(&values.director_email).unwrap_or_default();
+    fn optional(s: &str) -> Option<&str> {
+        (!s.trim().is_empty()).then_some(s)
+    }
+    let school = NewSchool {
+        id: uuid_v7(now_ms),
+        slug: &values.slug,
+        name_ar: &values.name_ar,
+        name_latin: optional(&values.name_latin),
+        timezone: &values.timezone,
+        currency: &values.currency,
+        director: db::persons::NewPerson {
+            id: uuid_v7(now_ms),
+            name_ar: Some(&values.director_name_ar),
+            name_latin: optional(&values.director_name_latin),
+            email: Some(&email),
+        },
+        membership_id: uuid_v7(now_ms),
+        invitation: NewFirstInvitation {
+            id: uuid_v7(now_ms),
+            token_hash: token.hash(),
+            expires_at: domain::auth::invitation_expires_at(
+                chrono::DateTime::from_timestamp_millis(i64::try_from(now_ms).unwrap_or(0)).unwrap_or_default(),
+            ),
+        },
+    };
+    if let Err(error) = db::operator::create_school(&*conn, &session.token.hash(), &school).await {
+        if let db::Error::Postgres(pg) = &error
+            && let Some(error) = pg.as_db_error()
+        {
+            if error.code().code() == "42501" {
+                return Err(refused(&session, &conn).await.into());
+            }
+            if ["23505", "23514"].contains(&error.code().code())
+                && error.constraint().is_some_and(|c| c.contains("slug"))
+            {
+                errors.0.insert(
+                    "slug",
+                    session.translator.t(if error.code().code() == "23505" {
+                        "ops-setup-slug-taken"
+                    } else {
+                        "ops-setup-slug-invalid"
+                    }),
+                );
+                return provision_page(&session, values, errors, StatusCode::UNPROCESSABLE_ENTITY);
+            }
+        }
+        return Err(session.internal(error).into());
+    }
+    let first = db::operator::first_invitation(&*conn, &session.token.hash(), school.id)
+        .await
+        .map_err(|e| session.internal(e))?
+        .ok_or_else(|| session.internal("first invitation missing"))?;
+    let identity = db::context::school_email_identity(&*conn, school.slug)
+        .await
+        .map_err(|e| session.internal(e))?
+        .ok_or_else(|| session.internal("school email identity missing"))?;
+    let message = first_message(
+        school.id,
+        &first,
+        identity,
+        &token,
+        services.settings.app_origin.for_school(school.slug),
+        now_ms,
+    );
+    drop(conn);
+    let failed = first.invitation_id == school.invitation.id
+        && crate::jobs::submit_invitation(&db, &services.invitations, message, now_ms).await.is_err();
+    Ok(crate::web::see_other(&format!("/ops/schools/{}{}", school.id, if failed { "?mail=failed" } else { "" })))
+}
+
+async fn resend_first(
+    session: Session,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<Services>,
+    State(config): State<Config>,
+    body: Bytes,
+) -> Result<Response, Box<Problem>> {
+    let id = school_id(&session, &params)?;
+    let form = Form::parse(&body);
+    let corrected_email = form.get("director_email").unwrap_or_default().to_string();
+    let email = if corrected_email.trim().is_empty() {
+        None
+    } else {
+        match crate::code::normalise_email(&corrected_email) {
+            Some(email) => Some(email),
+            None => {
+                return render_school(
+                    &session,
+                    &db,
+                    id,
+                    corrected_email,
+                    session.translator.t("validation-email-invalid"),
+                    None,
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                )
+                .await;
+            }
+        }
+    };
+    let mut conn = db.lease().await.map_err(|e| session.internal(e))?;
+    let Some(console) =
+        begin_console(&mut conn, &session.token.hash(), session.request_id).await.map_err(|e| session.internal(e))?
+    else {
+        return Err(refused(&session, &conn).await.into());
+    };
+    let found = schools(&console.tx, Some(id)).await.map_err(|e| session.internal(e))?;
+    console.commit().await.map_err(|e| session.internal(e))?;
+    let school = found.first().ok_or_else(|| session.problem(ProblemCode::NotFound))?;
+    let mut first = db::operator::first_invitation(&*conn, &session.token.hash(), id)
+        .await
+        .map_err(|e| session.internal(e))?
+        .filter(|i| i.can_resend)
+        .ok_or_else(|| session.problem(ProblemCode::Forbidden))?;
+    let identity = db::context::school_email_identity(&*conn, &school.slug)
+        .await
+        .map_err(|e| session.internal(e))?
+        .ok_or_else(|| session.internal("school email identity missing"))?;
+    let now_ms = (config.now_ms)();
+    let token = Token::generate();
+    let invitation = NewFirstInvitation {
+        id: uuid_v7(now_ms),
+        token_hash: token.hash(),
+        expires_at: domain::auth::invitation_expires_at(
+            chrono::DateTime::from_timestamp_millis(i64::try_from(now_ms).unwrap_or(0)).unwrap_or_default(),
+        ),
+    };
+    match db::operator::resend_first_invitation(&*conn, &session.token.hash(), id, email.as_deref(), &invitation).await
+    {
+        Ok(email) => first.email = email,
+        Err(db::Error::Postgres(ref e)) if e.code().is_some_and(|c| c.code() == "42501") => {
+            return Err(session.problem(ProblemCode::Forbidden).into());
+        }
+        Err(db::Error::Postgres(ref e)) if e.code().is_some_and(|c| c.code() == "23505") => {
+            drop(conn);
+            return render_school(
+                &session,
+                &db,
+                id,
+                corrected_email,
+                session.translator.t("validation-email-taken"),
+                None,
+                StatusCode::UNPROCESSABLE_ENTITY,
+            )
+            .await;
+        }
+        Err(error) => return Err(session.internal(error).into()),
+    }
+    first.invitation_id = invitation.id;
+    let message =
+        first_message(id, &first, identity, &token, services.settings.app_origin.for_school(&school.slug), now_ms);
+    drop(conn);
+    let failed = crate::jobs::submit_invitation(&db, &services.invitations, message, now_ms).await.is_err();
+    Ok(crate::web::see_other(&format!("/ops/schools/{id}{}", if failed { "?mail=failed" } else { "" })))
+}
+
 fn utc(at: chrono::DateTime<chrono::Utc>, tr: Translator) -> String {
     localise_digits(&at.format("%Y-%m-%d %H:%M UTC").to_string(), tr.digits)
 }
@@ -190,13 +522,12 @@ async fn refused(session: &Session, client: &db::tokio_postgres::Client) -> Prob
     }
 }
 
-async fn schools_page(session: Session, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+async fn schools_page(session: Session, Extension(db): Extension<Db>) -> Result<Response, Box<Problem>> {
     let mut conn = db.lease().await.map_err(|e| session.internal(e))?;
-    let Some(console) = begin_console(&mut conn, &session.token.hash(), session.request_id)
-        .await
-        .map_err(|e| session.internal(e))?
+    let Some(console) =
+        begin_console(&mut conn, &session.token.hash(), session.request_id).await.map_err(|e| session.internal(e))?
     else {
-        return Err(refused(&session, &conn).await);
+        return Err(refused(&session, &conn).await.into());
     };
     let list = schools(&console.tx, None).await.map_err(|e| session.internal(e))?;
     console.commit().await.map_err(|e| session.internal(e))?;
@@ -206,10 +537,9 @@ async fn schools_page(session: Session, Extension(db): Extension<Db>) -> Result<
         .iter()
         .map(|s| {
             let (chip_kind, chip_label) = match s.support_grant_ends_at {
-                Some(ends) => (
-                    "present".to_string(),
-                    tr.t_args("ops-support-active", &Args::new().str("time", utc(ends, tr))),
-                ),
+                Some(ends) => {
+                    ("present".to_string(), tr.t_args("ops-support-active", &Args::new().str("time", utc(ends, tr))))
+                }
                 None => (String::new(), String::new()),
             };
             SchoolRow {
@@ -221,7 +551,13 @@ async fn schools_page(session: Session, Extension(db): Extension<Db>) -> Result<
             }
         })
         .collect();
-    let page = build!(SchoolsPage, shell(&session, "schools", tr.t("ops-schools-title")), {
+    let mut chrome = shell(&session, "schools", tr.t("ops-schools-title"));
+    chrome.no_actions.push(HeaderAction {
+        icon: "plus".into(),
+        label: tr.t("ops-setup-title"),
+        href: "/ops/schools/new".into(),
+    });
+    let page = build!(SchoolsPage, chrome, {
         intro: tr.t("ops-schools-intro"),
         empty_text: tr.t("ops-schools-empty"),
         schools: rows,
@@ -229,29 +565,41 @@ async fn schools_page(session: Session, Extension(db): Extension<Db>) -> Result<
     Ok(no_store(render(StatusCode::OK, &page, &axum::http::HeaderMap::new())?))
 }
 
-fn school_id(session: &Session, params: &HashMap<String, String>) -> Result<Uuid, Problem> {
-    params
-        .get("school_id")
-        .and_then(|p| Uuid::parse_str(p).ok())
-        .ok_or_else(|| session.problem(ProblemCode::NotFound))
+fn school_id(session: &Session, params: &HashMap<String, String>) -> Result<Uuid, Box<Problem>> {
+    params.get("school_id").and_then(|p| Uuid::parse_str(p).ok())    .ok_or_else(|| Box::new(session.problem(ProblemCode::NotFound)))
 }
 
 async fn school_page(
     session: Session,
     Path(params): Path<HashMap<String, String>>,
     Extension(db): Extension<Db>,
-) -> Result<Response, Problem> {
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Box<Problem>> {
     let id = school_id(&session, &params)?;
+    let problem = query.get("mail").filter(|v| *v == "failed").map(|_| session.translator.t("ops-first-send-failed"));
+    render_school(&session, &db, id, String::new(), String::new(), problem, StatusCode::OK).await
+}
+
+async fn render_school(
+    session: &Session,
+    db: &Db,
+    id: Uuid,
+    corrected_email: String,
+    email_error: String,
+    problem: Option<String>,
+    status: StatusCode,
+) -> Result<Response, Box<Problem>> {
     let mut conn = db.lease().await.map_err(|e| session.internal(e))?;
-    let Some(console) = begin_console(&mut conn, &session.token.hash(), session.request_id)
-        .await
-        .map_err(|e| session.internal(e))?
+    let Some(console) =
+        begin_console(&mut conn, &session.token.hash(), session.request_id).await.map_err(|e| session.internal(e))?
     else {
-        return Err(refused(&session, &conn).await);
+        return Err(refused(session, &conn).await.into());
     };
     let found = schools(&console.tx, Some(id)).await.map_err(|e| session.internal(e))?;
     console.commit().await.map_err(|e| session.internal(e))?;
     let school = found.first().ok_or_else(|| session.problem(ProblemCode::NotFound))?;
+    let invitation =
+        db::operator::first_invitation(&*conn, &session.token.hash(), id).await.map_err(|e| session.internal(e))?;
 
     let tr = session.translator;
     let detail = |label: &str, value: String, ltr: bool| Detail { label: tr.t(label), value, ltr };
@@ -259,7 +607,26 @@ async fn school_page(
         Some(ends) => tr.t_args("ops-support-active", &Args::new().str("time", utc(ends, tr))),
         None => tr.t("ops-support-none"),
     };
-    let page = build!(SchoolPage, shell(&session, "schools", school_name(school)), {
+    let invitation_details = invitation
+        .as_ref()
+        .map(|i| {
+            vec![
+                detail("ops-first-email", i.email.clone(), true),
+                detail(
+                    "ops-first-state",
+                    tr.t(match i.state.as_str() {
+                        "queued" => "ops-first-queued",
+                        "sent" => "ops-first-sent",
+                        "accepted" => "invite-status-accepted",
+                        "expired" => "invite-status-expired",
+                        _ => "invite-status-revoked",
+                    }),
+                    false,
+                ),
+            ]
+        })
+        .unwrap_or_default();
+    let page = build!(SchoolPage, shell(session, "schools", school_name(school)), {
         back_label: tr.t("ops-back"),
         details: vec![
             detail("ops-school-detail-slug", school.slug.clone(), true),
@@ -270,8 +637,10 @@ async fn school_page(
         records_href: school.support_grant_ends_at.map(|_| format!("/ops/schools/{}/people", school.school_id)),
         records_label: tr.t("ops-school-records"),
         no_grant: tr.t("ops-school-no-grant"),
+        invitation: invitation, invitation_details: invitation_details, resend_action: format!("/ops/schools/{id}/invite"),
+        corrected_email: corrected_email, email_error: email_error, problem: problem,
     });
-    Ok(no_store(render(StatusCode::OK, &page, &axum::http::HeaderMap::new())?))
+    Ok(no_store(render(status, &page, &axum::http::HeaderMap::new())?))
 }
 
 async fn people_page(
@@ -279,7 +648,7 @@ async fn people_page(
     Path(params): Path<HashMap<String, String>>,
     Query(query): Query<HashMap<String, String>>,
     Extension(db): Extension<Db>,
-) -> Result<Response, Problem> {
+) -> Result<Response, Box<Problem>> {
     let id = school_id(&session, &params)?;
     let mut conn = db.lease().await.map_err(|e| session.internal(e))?;
     // One call: one `support.access` audit event for this request. Refused (and not audited) without a
@@ -288,7 +657,7 @@ async fn people_page(
         .await
         .map_err(|e| session.internal(e))?
     else {
-        return Err(refused(&session, &conn).await);
+        return Err(refused(&session, &conn).await.into());
     };
     const LIMIT: i64 = 50;
     let offset = query
@@ -338,16 +707,15 @@ async fn usage_page(
     session: Session,
     State(config): State<Config>,
     Extension(db): Extension<Db>,
-) -> Result<Response, Problem> {
+) -> Result<Response, Box<Problem>> {
     let today: NaiveDate = quota_date((config.now_ms)());
     let from = today.checked_sub_days(Days::new(WINDOW_DAYS as u64)).unwrap_or(today);
     let to = today.checked_add_days(Days::new(1)).unwrap_or(today);
     let mut conn = db.lease().await.map_err(|e| session.internal(e))?;
-    let Some(console) = begin_console(&mut conn, &session.token.hash(), session.request_id)
-        .await
-        .map_err(|e| session.internal(e))?
+    let Some(console) =
+        begin_console(&mut conn, &session.token.hash(), session.request_id).await.map_err(|e| session.internal(e))?
     else {
-        return Err(refused(&session, &conn).await);
+        return Err(refused(&session, &conn).await.into());
     };
     let figures = db::usage::usage_summary(&console.tx, from, to).await.map_err(|e| session.internal(e))?;
     #[cfg(feature = "demo")]
@@ -455,7 +823,7 @@ fn demo_usage(tr: Translator, counts: &[db::demo::DailyCount]) -> DemoUsage {
 }
 
 /// Ends this session; the cookie is cleared whether or not it was still live.
-async fn sign_out(session: Session, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+async fn sign_out(session: Session, Extension(db): Extension<Db>) -> Result<Response, Box<Problem>> {
     let conn = db.lease().await.map_err(|e| session.internal(e))?;
     db::auth::sign_out(&*conn, &session.token.hash()).await.map_err(|e| session.internal(e))?;
     Ok(no_store(see_other_with_cookie("/sign-in", &clear_session_cookie())))

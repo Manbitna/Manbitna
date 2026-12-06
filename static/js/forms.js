@@ -228,6 +228,22 @@
     }
   }, true);
 
+  document.addEventListener('submit', (e) => {
+    const form = e.target;
+    if (!form.matches('form[data-ops-submit]')) return;
+    if (form.dataset.submitting) { e.preventDefault(); return; }
+    form.dataset.submitting = 'true';
+    form.querySelector('[type="submit"]').setAttribute('aria-busy', 'true');
+    form.querySelector('[data-submit-status]').hidden = false;
+  });
+  window.addEventListener('pageshow', () => {
+    document.querySelectorAll('form[data-ops-submit]').forEach((form) => {
+      delete form.dataset.submitting;
+      form.querySelector('[type="submit"]').removeAttribute('aria-busy');
+      form.querySelector('[data-submit-status]').hidden = true;
+    });
+  });
+
   const init = () => {
     document.querySelectorAll('input[data-indeterminate]').forEach((i) => {
       i.indeterminate = true;

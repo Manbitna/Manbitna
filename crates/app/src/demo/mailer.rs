@@ -14,7 +14,7 @@
 
 use std::sync::Arc;
 
-use db::context::begin_job;
+use db::context::{begin_invitation_job, begin_job};
 
 use crate::http::{BoxFuture, Db, uuid_v7};
 use crate::mail::{
@@ -53,7 +53,14 @@ impl EmailQueue for DemoMailer {
         Box::pin(async move {
             let email = render_invitation(&message.to, &message.content, Some(message.invitation_id.to_string()))
                 .map_err(|e| QueueError(e.to_string()))?;
-            self.store(message.school_id, KIND_INVITATION, &email).await
+            let fail = |e: db::Error| QueueError(format!("demo mailbox: {e}"));
+            let mut conn = self.db.lease().await.map_err(fail)?;
+            let job = begin_invitation_job(&mut conn, message.school_id, message.invitation_id, uuid_v7((self.now_ms)()))
+                .await.map_err(fail)?;
+            db::demo::store_message(&job.tx, KIND_INVITATION, &email.to, &email.subject, &email.text)
+                .await.map_err(fail)?;
+            job.commit().await.map_err(fail)?;
+            Ok(())
         })
     }
 

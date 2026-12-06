@@ -3,9 +3,28 @@
    an active support grant. Components #30 details list, #1 button. #}
 {% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
 {% block ops_page %}
 <a class="btn" data-variant="quiet" href="/ops/">{{ back_label }}</a>
 {{ content::details(details) }}
+{% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
+<section class="stack" aria-labelledby="first-invitation">
+  <h2 class="t-heading" id="first-invitation">{{ tr.t("ops-first-title") }}</h2>
+  {% if let Some(first) = invitation %}
+    {{ content::details(invitation_details) }}
+    {% if first.can_resend %}
+      <p class="t-body">{{ tr.t("ops-first-resend-help") }}</p>
+      <form method="post" action="{{ resend_action }}" class="stack form-body" novalidate data-ops-submit>
+        {% call inputs::field("director_email", tr.t("ops-first-corrected-email"), "ltr", corrected_email, "", email_error, false, false, false, "", "email", "email") %}{% endcall %}
+        {% call actions::button(tr.t("ops-first-resend"), "primary", "submit") %}{% endcall %}
+        <p class="t-small" role="status" data-submit-status hidden>{{ tr.t("ops-first-working") }}</p>
+      </form>
+    {% endif %}
+  {% else %}
+    <p class="t-body">{{ tr.t("ops-first-none") }}</p>
+  {% endif %}
+</section>
 {% if let Some(href) = records_href %}
 <a class="btn" data-variant="primary" href="{{ href }}" data-testid="records-link">{{ records_label }}</a>
 {% else %}
