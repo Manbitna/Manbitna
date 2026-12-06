@@ -127,6 +127,26 @@ struct CodeVerify {
     code: String,
     #[serde(default)]
     device_label: String,
+    #[serde(default)]
+    client: ApiClient,
+}
+
+/// The app a JSON API session is for. Builds that predate the field are Android.
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum ApiClient {
+    #[default]
+    Android,
+    Ios,
+}
+
+impl From<ApiClient> for ClientKind {
+    fn from(client: ApiClient) -> Self {
+        match client {
+            ApiClient::Android => ClientKind::Android,
+            ApiClient::Ios => ClientKind::Ios,
+        }
+    }
 }
 
 fn device(label: &str) -> Option<String> {
@@ -152,7 +172,7 @@ async fn code_verify(
     let token = Token::generate();
     let internal = |_| problem(ProblemCode::Internal, &headers);
     let conn = db.lease().await.map_err(internal)?;
-    let rows = verify_sign_in_code(&*conn, &email, &hmac, &token.hash(), ClientKind::Android, device(&request.device_label).as_deref())
+    let rows = verify_sign_in_code(&*conn, &email, &hmac, &token.hash(), request.client.into(), device(&request.device_label).as_deref())
         .await
         .map_err(internal)?;
     if !rows.is_empty() {
@@ -179,6 +199,8 @@ struct InvitationAccept {
     token: String,
     #[serde(default)]
     device_label: String,
+    #[serde(default)]
+    client: ApiClient,
 }
 
 async fn accept(
@@ -203,7 +225,7 @@ async fn accept(
         &*conn,
         &hash,
         &session.hash(),
-        ClientKind::Android,
+        request.client.into(),
         device(&request.device_label).as_deref(),
     )
     .await

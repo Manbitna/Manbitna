@@ -794,6 +794,7 @@
     <string name="audit_action_import_cancelled">Import cancelled</string>
     <string name="account_session_client_web">Web browser</string>
     <string name="account_session_client_android">Android app</string>
+    <string name="account_session_client_ios">iPhone app</string>
     <string name="validation_language_unavailable">This language is not available in your schools. Choose one from the list.</string>
     <string name="validation_appearance_invalid">Choose an appearance from the list: follow the device, light or dark.</string>
     <string name="validation_end_date_invalid">The end date cannot be in the future or before the role began.</string>

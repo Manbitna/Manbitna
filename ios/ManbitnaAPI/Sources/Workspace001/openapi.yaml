@@ -905,6 +905,11 @@ components:
         device_label:
           type: string
           maxLength: 80
+        client:
+          type: string
+          enum: [android, ios]
+          default: android
+          description: The app the session is for, shown in the account's session list. Left out, it is `android`.
     InvitationAccept:
       type: object
       required: [token, device_label]
@@ -915,6 +920,11 @@ components:
         device_label:
           type: string
           maxLength: 80
+        client:
+          type: string
+          enum: [android, ios]
+          default: android
+          description: The app the session is for, shown in the account's session list. Left out, it is `android`.
     SessionResponse:
       type: object
       required: [token, expires_at, memberships]

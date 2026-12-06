@@ -826,6 +826,7 @@
     <string name="audit_action_import_cancelled">إلغاء استيراد</string>
     <string name="account_session_client_web">متصفّح الويب</string>
     <string name="account_session_client_android">تطبيق أندرويد</string>
+    <string name="account_session_client_ios">تطبيق آيفون</string>
     <string name="validation_language_unavailable">هذه اللغة غير متاحة في مدارسك. اختر لغة من القائمة.</string>
     <string name="validation_appearance_invalid">اختر مظهرًا من القائمة: حسب الجهاز أو فاتح أو داكن.</string>
     <string name="validation_end_date_invalid">لا يجوز أن يكون تاريخ الانتهاء في المستقبل أو قبل بداية الدور.</string>

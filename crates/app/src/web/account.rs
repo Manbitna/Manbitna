@@ -102,6 +102,8 @@ struct Shown {
 fn session_view(tr: Translator, s: &SessionInfo) -> SessionView {
     let label = if s.client == "android" {
         tr.t("account-session-client-android")
+    } else if s.client == "ios" {
+        tr.t("account-session-client-ios")
     } else {
         let label = super::browser_label(s.device_label.as_deref().unwrap_or_default());
         if label == "web" { tr.t("account-session-client-web") } else { label }

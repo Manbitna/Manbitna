@@ -935,6 +935,7 @@ audit-action-import-cancelled = Import annulé
 
 account-session-client-web = Navigateur web
 account-session-client-android = Application Android
+account-session-client-ios = Application iPhone
 validation-language-unavailable = Cette langue n'est pas disponible dans vos écoles. Choisissez une langue de la liste.
 validation-appearance-invalid = Choisissez une apparence de la liste : selon l'appareil, claire ou sombre.
 validation-end-date-invalid = La date de fin ne peut pas être dans le futur ni précéder le début du rôle.

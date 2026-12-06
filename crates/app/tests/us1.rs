@@ -538,6 +538,49 @@ async fn the_api_signs_in_returns_the_context_and_signs_out() {
     assert_eq!(audited, 1);
 }
 
+/// 015 FR-016: the session list tells the iPhone app from the Android app. An omitted `client` is `android`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_api_stores_the_client_kind_of_the_session() {
+    let Some(site) = site().await else { return };
+    let email = seed::SIDR_DIRECTOR_EMAIL;
+    let stored = |token: String| {
+        let site = &site;
+        async move {
+            let hash = Token::parse(&token).unwrap().hash().to_vec();
+            let row = site.db.owner.query_one("SELECT client::text FROM auth_sessions WHERE token_hash = $1", &[&hash]).await.unwrap();
+            row.get::<_, String>(0)
+        }
+    };
+    for (client, expected) in [(Some("ios"), "ios"), (Some("android"), "android"), (None, "android")] {
+        site.api(Method::POST, "/api/v1/auth/code/request", "", Some(json!({"email": email}))).await;
+        let mut body = json!({"email": email, "code": site.last_code(email), "device_label": "Phone"});
+        if let Some(client) = client {
+            body["client"] = json!(client);
+        }
+        let ok = site.api(Method::POST, "/api/v1/auth/code/verify", "", Some(body)).await;
+        assert_eq!(ok.status, StatusCode::OK, "{client:?}: {}", ok.body);
+        let token = ok.json()["token"].as_str().unwrap().to_string();
+        assert_eq!(stored(token.clone()).await, expected, "{client:?}");
+        let label = site.get("/account", &format!("__Host-mb_session={token}")).await.body;
+        // The page lists every session of the account, so earlier iterations stay listed.
+        assert!(label.contains(if expected == "ios" { "تطبيق آيفون" } else { "تطبيق أندرويد" }), "{client:?}");
+        if client == Some("ios") {
+            assert!(!label.contains("تطبيق أندرويد"), "the first session is not an Android one");
+        }
+    }
+    // Only the two apps are clients of the API; the web is not chosen by the caller.
+    site.api(Method::POST, "/api/v1/auth/code/request", "", Some(json!({"email": email}))).await;
+    let code = site.last_code(email);
+    let refused = site.api(Method::POST, "/api/v1/auth/code/verify", "", Some(json!({"email": email, "code": code, "device_label": "Phone", "client": "web"}))).await;
+    assert!(refused.status.is_client_error(), "{}", refused.status);
+
+    let salma = site
+        .api(Method::POST, "/api/v1/auth/invitations/accept", "", Some(json!({"token": seed::ids::INVITATION_TOKEN_SIDR, "device_label": "iPhone", "client": "ios"})))
+        .await;
+    assert_eq!(salma.status, StatusCode::OK, "{}", salma.body);
+    assert_eq!(stored(salma.json()["token"].as_str().unwrap().to_string()).await, "ios");
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn web_sign_out_ends_only_this_session_and_clears_the_cookie() {
     let Some(site) = site().await else { return };

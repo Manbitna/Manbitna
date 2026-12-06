@@ -898,6 +898,29 @@
         }
       }
     },
+    "account-session-client-ios" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تطبيق آيفون"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone app"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Application iPhone"
+          }
+        }
+      }
+    },
     "account-session-client-web" : {
       "extractionState" : "manual",
       "localizations" : {
