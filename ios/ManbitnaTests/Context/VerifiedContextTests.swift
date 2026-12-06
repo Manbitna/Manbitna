@@ -276,6 +276,66 @@ struct VerifiedContextTests {
         #expect(!FileManager.default.fileExists(atPath: try #require(file).path))
     }
 
+    // MARK: contact, rest days and person (017 T086)
+
+    @Test func theSchoolPhoneRestDaysAndPersonSurviveTheFile() async throws {
+        let root = makeRoot(); defer { try? FileManager.default.removeItem(at: root) }
+        let store = makeStore(root: root)
+        var c = context()
+        c.school.contactPhone = "+213 21 00 00 00"
+        c.school.weekendDays = [5, 6]
+        c.personName = "أمينة بن علي"
+        c.formOfAddress = "f"
+        try await store.save(c)
+
+        let read = try #require(await store.usableContext(for: c.owner, sessionFingerprint: tokenFingerprint("tok-1")))
+        #expect(read == c)
+    }
+
+    @Test func aSnapshotSavedByAnOlderAppVersionStillDecodes() async throws {
+        let root = makeRoot(); defer { try? FileManager.default.removeItem(at: root) }
+        let store = makeStore(root: root)
+        var c = context(home: Data(#"{"role":"teacher","sections":[]}"#.utf8))
+        c.school.contactPhone = "0550 00 00 00"
+        c.school.weekendDays = [5, 6]
+        c.personName = "أمينة بن علي"
+        c.formOfAddress = "f"
+        try await store.save(c)
+
+        // The file as an app version without these fields wrote it.
+        let found = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)?
+            .compactMap { $0 as? URL }.first { $0.pathExtension == "json" }
+        let file = try #require(found)
+        let original = try JSONSerialization.jsonObject(with: Data(contentsOf: file))
+        var json = try #require(original as? [String: Any])
+        var stored = try #require(json["context"] as? [String: Any])
+        var school = try #require(stored["school"] as? [String: Any])
+        for key in ["contactPhone", "weekendDays"] { school.removeValue(forKey: key) }
+        for key in ["personName", "formOfAddress"] { stored.removeValue(forKey: key) }
+        stored["school"] = school
+        json["context"] = stored
+        try JSONSerialization.data(withJSONObject: json).write(to: file)
+
+        let read = try #require(await store.usableContext(for: c.owner, sessionFingerprint: tokenFingerprint("tok-1")))
+        #expect(read.school.contactPhone == nil)
+        #expect(read.school.weekendDays == nil)
+        #expect(read.personName == nil)
+        #expect(read.formOfAddress == nil)
+        #expect(read.school.name == c.school.name)
+        #expect(read.homeSnapshot == c.homeSnapshot, "the rest of the copy is kept")
+    }
+
+    @Test func onlyARealNumberIsDialledAndItIsNormalised() {
+        #expect(SchoolContact.dialTarget("+213 (21) 00-00-00") == "+21321000000")
+        #expect(SchoolContact.dialTarget("٠٥٥٠ ١٢ ٣٤ ٥٦") == "0550123456")
+        #expect(SchoolContact.dialTarget("۰۵۵۰۱۲۳۴۵۶") == "0550123456")
+        #expect(SchoolContact.dialTarget("05+50 12") == "055012", "a plus is kept only at the start")
+        #expect(SchoolContact.dialTarget("1234") == nil, "fewer than five digits is not a phone number")
+        #expect(SchoolContact.dialTarget("   ") == nil)
+        #expect(SchoolContact.dialTarget(nil) == nil)
+        #expect(SchoolContact.dialURL("021 00 00 00")?.absoluteString == "tel:021000000")
+    }
+
     // MARK: storage attributes
 
     @Test func theRootIsExcludedFromBackup() async throws {

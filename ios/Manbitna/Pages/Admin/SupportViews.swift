@@ -176,7 +176,8 @@ private struct CreateSupportGrantForm: View {
         _ label: String, _ value: LocalDate?, today: LocalDate, error: String?, onChange: @escaping (LocalDate) -> Void
     ) -> some View {
         MbDatePicker(
-            label: label, value: value, today: today, monthStyle: MonthStyle(setting: kit.setting.monthNames),
+            label: label, value: value, today: today, weekendDays: kit.setting.weekendDays,
+            monthStyle: MonthStyle(setting: kit.setting.monthNames),
             showHijri: kit.setting.showHijri, error: error, onChange: onChange
         )
     }

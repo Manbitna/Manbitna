@@ -6,6 +6,11 @@ import SwiftUI
 @MainActor
 enum StaffPages: PageArea {
     static func view(_ context: PageContext) -> AnyView? {
+        guard let page = pageView(context) else { return nil }
+        return AnyView(page.environment(\.schoolWeekendDays, context.app.weekendDays.map(Set.init)))
+    }
+
+    private static func pageView(_ context: PageContext) -> AnyView? {
         let route = context.route
         switch route.page {
         case .Staff, .StaffDetail, .OwnStaff, .Groups, .GroupDetail, .Timetables, .Timetable, .Calendar, .Changes: break
@@ -14,6 +19,7 @@ enum StaffPages: PageArea {
         guard let school = context.app.context else { return nil }
         let service = LiveSchedulingService(api: context.app.api, membershipId: school.membershipId)
         let monthNames = school.school.monthNames
+        let weekendDays = school.school.weekendDays
         let open = context.open
         let teacherMode = !(context.app.access?.office ?? false)
 
@@ -36,12 +42,12 @@ enum StaffPages: PageArea {
                 model: GroupsModel(service: service), groupId: id, teacherMode: teacherMode, monthNames: monthNames
             ) { open(SchoolRoute(.StudentRecord, id: $0)) })
         case .Timetables:
-            return AnyView(TimetablesView(model: TimetableEditorModel(service: service), monthNames: monthNames) {
+            return AnyView(TimetablesView(model: TimetableEditorModel(service: service, weekendDays: weekendDays), monthNames: monthNames) {
                 open(SchoolRoute(.Timetable, id: $0))
             })
         case .Timetable:
             guard let id = route.id else { return nil }
-            return AnyView(TimetableEditorView(model: TimetableEditorModel(service: service), timetableId: id, monthNames: monthNames))
+            return AnyView(TimetableEditorView(model: TimetableEditorModel(service: service, weekendDays: weekendDays), timetableId: id, monthNames: monthNames))
         case .Calendar:
             return AnyView(CalendarView(model: CalendarModel(service: service), monthNames: monthNames))
         case .Changes:

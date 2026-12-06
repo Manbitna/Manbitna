@@ -6,6 +6,11 @@ import SwiftUI
 @MainActor
 enum AdminPages: PageArea {
     static func view(_ context: PageContext) -> AnyView? {
+        guard let page = pageView(context) else { return nil }
+        return AnyView(page.environment(\.schoolWeekendDays, context.app.weekendDays.map(Set.init)))
+    }
+
+    private static func pageView(_ context: PageContext) -> AnyView? {
         let route = context.route
         switch route.page {
         case .PeopleAdmin, .MembershipManage, .Grants, .Support, .Audit: break

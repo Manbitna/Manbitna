@@ -17,7 +17,7 @@ struct FamilyAttendanceContent: View {
         monthNames = context.app.context?.school.monthNames
         _model = State(initialValue: FamilyAttendanceModel(
             subject: subject, reader: context.familyReader, membershipId: context.familyMembershipId,
-            today: FamilyClock.today(zone: zone), onFailure: context.familyFailure
+            today: FamilyClock.today(zone: zone), weekendDays: context.app.weekendDays, onFailure: context.familyFailure
         ))
     }
 

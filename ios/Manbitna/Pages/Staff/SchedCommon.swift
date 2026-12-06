@@ -86,6 +86,11 @@ struct PageFormatReader<Content: View>: View {
     }
 }
 
+extension EnvironmentValues {
+    /// The school's rest days from the verified context; nil while a saved copy predates them (no day is shaded then).
+    @Entry var schoolWeekendDays: Set<Int>?
+}
+
 /// A date field that shows the day as the school writes it and, when optional, can be emptied again.
 struct SchedDateField: View {
     let label: String
@@ -95,11 +100,13 @@ struct SchedDateField: View {
     var optional = false
 
     @Environment(\.l10n) private var l10n
+    @Environment(\.schoolWeekendDays) private var weekendDays
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s1) {
             MbDatePicker(
-                label: label, value: value, monthStyle: MonthStyle(setting: format.monthNames), error: error
+                label: label, value: value, weekendDays: weekendDays ?? [],
+                monthStyle: MonthStyle(setting: format.monthNames), error: error
             ) { value = $0 }
             if optional, value != nil {
                 MbButton(l10n.t("android-date-clear"), variant: .quiet) { value = nil }
@@ -213,4 +220,12 @@ struct NoticeBanner: View {
 func clashText(_ clash: Sched.Clash, _ format: PageFormat) -> String {
     [clash.resourceName, clash.groupLabel, format.time(clash.startTime, clash.endTime)]
         .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+}
+
+/// The same line for the clash a refused slot carries in its problem (`APIProblem.clashes`, 003).
+func clashText(_ clash: ProblemClash, _ format: PageFormat) -> String {
+    clashText(
+        Sched.Clash(resourceName: clash.resourceName, groupLabel: clash.groupLabel, startTime: clash.startTime, endTime: clash.endTime),
+        format
+    )
 }

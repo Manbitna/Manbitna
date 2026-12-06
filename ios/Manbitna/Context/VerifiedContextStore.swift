@@ -12,7 +12,8 @@ func offlineAccountKey(accountId: String?, sessionFingerprint: String) -> String
 }
 
 /// What the app needs to draw the school without the network (data-model.md `VerifiedContext.school`),
-/// from the 001 `SchoolIdentity` and `DisplaySettings`. Holds no contact details and no person data.
+/// from the 001 `SchoolIdentity` and `DisplaySettings`. Holds the school's own office number, never a
+/// person's contact details, and no person data.
 struct VerifiedSchool: Codable, Equatable, Sendable {
     var name: String
     var nameLatin: String?
@@ -33,6 +34,12 @@ struct VerifiedSchool: Codable, Equatable, Sendable {
     var timezone: String
     /// `DisplaySettings.language`: the school's default language.
     var language: String
+    /// `SchoolIdentity.contact_phone`: the school's own office number. Nil when the school set none, and
+    /// in snapshots saved by an app version that did not keep it.
+    var contactPhone: String?
+    /// `DisplaySettings.weekend_days`: ISO weekdays (1 Monday to 7 Sunday) the school rests on. Nil in
+    /// snapshots saved by an app version that did not keep it; never guessed then.
+    var weekendDays: [Int]?
 }
 
 /// The school's last answer about one membership on this phone (data-model.md `VerifiedContext`).
@@ -53,6 +60,11 @@ struct VerifiedContext: Codable, Equatable, Sendable {
     var homeSnapshot: Data?
     /// `tokenFingerprint` of the session that fetched it; another sign-in never reads it.
     var sessionFingerprint: String
+    /// The name the school holds for this membership, so headers and greetings still name the person
+    /// offline (`Context.person_name`). Nil in snapshots saved by an older app version.
+    var personName: String?
+    /// `Context.person.form_of_address` (`f` or `m`); nil until the school sets it.
+    var formOfAddress: String?
 
     var owner: ContextOwner {
         ContextOwner(accountId: accountId, schoolId: schoolId, membershipId: membershipId)

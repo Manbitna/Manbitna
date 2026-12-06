@@ -235,7 +235,7 @@ private struct InviteSheet: View {
     private func optionalDate(_ label: String, _ value: Binding<LocalDate?>, error: String?) -> some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s1) {
             MbDatePicker(
-                label: label, value: value.wrappedValue, monthStyle: MonthStyle(setting: setting.monthNames),
+                label: label, value: value.wrappedValue, weekendDays: setting.weekendDays, monthStyle: MonthStyle(setting: setting.monthNames),
                 showHijri: setting.showHijri, error: error
             ) { value.wrappedValue = $0 }
             if value.wrappedValue != nil {
@@ -293,7 +293,7 @@ struct MembershipManageView: View {
                 VStack(alignment: .leading, spacing: Tokens.Space.s2) {
                     MbDatePicker(
                         label: l10n.t("membership-end-date-label"), value: endsOn,
-                        today: absenceToday(now: Date(), zone: kit.setting.zone),
+                        today: absenceToday(now: Date(), zone: kit.setting.zone), weekendDays: kit.setting.weekendDays,
                         monthStyle: MonthStyle(setting: kit.setting.monthNames), showHijri: kit.setting.showHijri
                     ) { endsOn = $0 }
                     MbTextArea(label: l10n.t("membership-end-reason-label"), text: $reason)

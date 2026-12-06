@@ -159,6 +159,8 @@ final class AppModel {
     private(set) var context: VerifiedContext?
     private(set) var personName: String?
     private(set) var formOfAddress: String?
+    /// The school's rest days (ISO weekdays) as last confirmed; nil for a copy saved before they were kept.
+    var weekendDays: [Int]? { context?.school.weekendDays }
     private(set) var connectionIssue: ConnectionIssue?
     private(set) var sessionExpired = false
     /// A role the school refused (403), shown in the chooser with the school's own sentence when it sent one.
@@ -322,6 +324,9 @@ final class AppModel {
                 self.phase = .signedOut
                 return
             }
+            #if DEBUG
+            if UITestHooks.revokesSessionAtLaunch { await UITestHooks.revokeSession(token: stored.token) }
+            #endif
             self.session = stored
             self.commit()
             await self.verify(showLoading: false)
@@ -628,7 +633,7 @@ final class AppModel {
         let fresh = VerifiedContext(
             accountId: key, schoolId: snapshot.schoolId, membershipId: snapshot.membershipId, role: snapshot.role,
             permissions: snapshot.permissions, school: snapshot.school, verifiedAt: now(), homeSnapshot: nil,
-            sessionFingerprint: session.fingerprint
+            sessionFingerprint: session.fingerprint, personName: snapshot.personName, formOfAddress: snapshot.formOfAddress
         )
         try? await contexts.save(fresh)
         // The store keeps the earlier home snapshot of the same role, so read it back.
@@ -661,7 +666,7 @@ final class AppModel {
                 memberships: usable.map {
                     MembershipItem(
                         id: $0.membershipId, schoolId: $0.schoolId, schoolName: $0.school.name, role: $0.role,
-                        personName: "", paletteId: $0.school.paletteId
+                        personName: $0.personName ?? "", paletteId: $0.school.paletteId
                     )
                 }
             )
@@ -684,10 +689,10 @@ final class AppModel {
     }
 
     private func useOffline(_ cached: VerifiedContext) {
-        if context?.membershipId != cached.membershipId {
-            personName = nil
-            formOfAddress = nil
-        }
+        // The saved context names the person, so the header and greeting still do while offline.
+        let same = context?.membershipId == cached.membershipId
+        personName = cached.personName ?? (same ? personName : nil)
+        formOfAddress = cached.formOfAddress ?? (same ? formOfAddress : nil)
         context = cached
         phase = .inSchool
     }

@@ -95,9 +95,13 @@ final class FamilyAttendanceModel {
     private let memory: FamilyMemory
     private let onFailure: @MainActor (APIError) -> Void
 
+    private var weekendKnown = false
+
+    /// `weekendDays` are the school's rest days from the verified context; nil asks the school.
     init(
         subject: FamilySubject, reader: any FamilyReading, membershipId: String, today: LocalDate,
-        memory: FamilyMemory = .shared, onFailure: @escaping @MainActor (APIError) -> Void = { _ in }
+        weekendDays: [Int]? = nil, memory: FamilyMemory = .shared,
+        onFailure: @escaping @MainActor (APIError) -> Void = { _ in }
     ) {
         self.subject = subject
         self.reader = reader
@@ -105,6 +109,10 @@ final class FamilyAttendanceModel {
         self.today = today
         self.memory = memory
         self.onFailure = onFailure
+        if let weekendDays {
+            self.weekendDays = weekendDays
+            weekendKnown = true
+        }
     }
 
     var week: [LocalDate] { SchoolWeek.days(anchor: today, weekendDays: weekendDays) }
@@ -140,11 +148,13 @@ final class FamilyAttendanceModel {
     func marks(on day: LocalDate) -> MbAttendanceMark? { FamilyAttendanceLogic.dayMark(entriesByDay[day] ?? []) }
 
     func load() async {
-        if let known = memory.weekendDays(in: membershipId) {
-            weekendDays = known
-        } else if case .success(let days) = await capture({ () async throws(APIError) in try await reader.weekendDays() }) {
-            weekendDays = days
-            memory.keep(weekendDays: days, in: membershipId)
+        if !weekendKnown {
+            if let known = memory.weekendDays(in: membershipId) {
+                weekendDays = known
+            } else if case .success(let days) = await capture({ () async throws(APIError) in try await reader.weekendDays() }) {
+                weekendDays = days
+                memory.keep(weekendDays: days, in: membershipId)
+            }
         }
         let studentId = subject.id
         let ownRecord = subject.isOwn
@@ -195,9 +205,11 @@ final class FamilyWeekModel {
     private let onFailure: @MainActor (APIError) -> Void
     private var weekendKnown = false
 
+    /// `weekendDays` are the school's rest days from the verified context; nil asks the school.
     init(
         subject: FamilySubject, reader: any FamilyReading, membershipId: String, today: LocalDate,
-        memory: FamilyMemory = .shared, onFailure: @escaping @MainActor (APIError) -> Void = { _ in }
+        weekendDays: [Int]? = nil, memory: FamilyMemory = .shared,
+        onFailure: @escaping @MainActor (APIError) -> Void = { _ in }
     ) {
         self.subject = subject
         self.reader = reader
@@ -205,8 +217,11 @@ final class FamilyWeekModel {
         self.today = today
         self.memory = memory
         self.onFailure = onFailure
-        if let known = memory.weekendDays(in: membershipId) {
-            weekendDays = known
+        if let weekendDays {
+            self.weekendDays = weekendDays
+            weekendKnown = true
+        } else if let known = memory.weekendDays(in: membershipId) {
+            self.weekendDays = known
             weekendKnown = true
         }
     }

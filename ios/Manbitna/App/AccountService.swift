@@ -182,7 +182,9 @@ private extension ContextSnapshot {
                 paletteId: school.palette.id, styleId: nil, typeface: school.typeface ?? "",
                 digitSystem: settings.digitSystem.rawValue, monthNames: settings.monthNames.rawValue,
                 calendarDisplay: settings.calendarDisplay.rawValue, timezone: settings.timezone,
-                language: settings.language.rawValue
+                language: settings.language.rawValue,
+                contactPhone: SchoolContact.cleaned(school.contactPhone),
+                weekendDays: settings.weekendDays
             )
         )
     }
