@@ -191,7 +191,12 @@ private struct ShellContent: View {
             switch page {
             case .Home: RoleHomeView(app: app, home: home, open: open)
             case .Account: AccountView(model: app)
-            default: PendingPageView(page: page, role: access.role)
+            default:
+                if let view = SchoolPageRouter.view(PageContext(app: app, route: entry.route, open: open, back: { navigation = navigation.pop() })) {
+                    view
+                } else {
+                    PendingPageView(page: page, role: access.role)
+                }
             }
         }
     }
