@@ -57,7 +57,11 @@ Run the app tests without `CODE_SIGNING_ALLOWED=NO`: unsigned, the simulator Key
 | Variable | Meaning |
 |---|---|
 | `MANBITNA_API_URL` | API base, read by `API.configuredBaseURL` (already implemented). |
-| `MANBITNA_UI_LANGUAGE` | `ar`, `fr` or `en`: the effective language before any person or school preference is known. The app never follows `-AppleLanguages` (research R10), so this hook is how a test picks the language. **To be honoured by the app (coordinator).** |
+| `MANBITNA_UI_LANGUAGE` | `ar`, `fr` or `en`: the effective language before any person or school preference is known. The app never follows `-AppleLanguages` (research R10), so this hook is how a test picks the language. Read by `AppModel.launchLanguageOverride`. |
+| `MANBITNA_UI_REVOKE_SESSION` | `1`: at launch, before the app asks the school who the person is, the app signs its own stored session out on the school (001 `POST /auth/sign-out` with that token, outside the app's own client) and keeps the token. The next request is answered `401`, so the app goes through its real expired-session path with its offline work still on disk (V2b). Set by `AppLaunch(revokeSession: true)`; the connection must be `.server`. Implemented in `App/UITestHooks.swift`, debug and demo builds only. |
+
+V2b is therefore: sign in, relaunch with `.none`, mark a register, relaunch with `AppLaunch(connection: .server,
+revokeSession: true)`; the register shows "needs sign-in" and signing in again as the same teacher sends it once.
 
 Largest text is the launch argument pair `-UIPreferredContentSizeCategoryName
 UICTContentSizeCategoryAccessibilityXXXL` (`AppLaunch.largestText`). Dark mode is

@@ -41,6 +41,16 @@ struct APIProblem: Error, Sendable, Equatable, Decodable {
     var attemptsLeft: Int?
     /// `cover_conflict`: the decision now in force, so the second person sees what the first one decided.
     var currentDecision: CurrentCoverDecision?
+    // 002 `ConfirmationRequired` extras (a 409 with advisory findings).
+    /// Which `confirmations` field the same request must carry to go through.
+    var needs: [String]?
+    /// The records the server found.
+    var matches: [Students002.Components.Schemas.ConflictMatch]?
+    // 003 `Problem` extras.
+    /// `slot_clash` and `publication_blocked`: what is already booked, one item each.
+    var clashes: [ProblemClash]?
+    /// `capacity_exceeded`: the same call may be repeated with a reason.
+    var canOverride: Bool?
 
     /// Worth sending again unchanged (004 R3).
     var isRetryable: Bool { status == 408 || status == 429 || status >= 500 }
@@ -53,6 +63,8 @@ extension APIProblem {
         case firstRemindedAt = "first_reminded_at"
         case attemptsLeft = "attempts_left"
         case currentDecision = "current_decision"
+        case needs, matches, clashes
+        case canOverride = "can_override"
     }
 
     /// The RFC 9457 fields are required as before; an extra that does not decode is left out
@@ -71,6 +83,27 @@ extension APIProblem {
         firstRemindedAt = try? c.decodeIfPresent(String.self, forKey: .firstRemindedAt)
         attemptsLeft = try? c.decodeIfPresent(Int.self, forKey: .attemptsLeft)
         currentDecision = try? c.decodeIfPresent(CurrentCoverDecision.self, forKey: .currentDecision)
+        needs = try? c.decodeIfPresent([String].self, forKey: .needs)
+        matches = try? c.decodeIfPresent([Students002.Components.Schemas.ConflictMatch].self, forKey: .matches)
+        clashes = try? c.decodeIfPresent([ProblemClash].self, forKey: .clashes)
+        canOverride = try? c.decodeIfPresent(Bool.self, forKey: .canOverride)
+    }
+}
+
+/// One item of a 003 `Clash`: what a refused slot meets. Times stay text (`HH:MM`, school-local).
+struct ProblemClash: Decodable, Sendable, Equatable {
+    var resource: String
+    var resourceName: String?
+    var groupLabel: String?
+    var startTime: String
+    var endTime: String
+    /// Set on the blocking items of a publication check.
+    var code: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case resource, code
+        case resourceName = "resource_name", groupLabel = "group_label"
+        case startTime = "start_time", endTime = "end_time"
     }
 }
 

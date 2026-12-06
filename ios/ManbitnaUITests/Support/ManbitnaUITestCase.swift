@@ -3,7 +3,7 @@ import XCTest
 /// The language the app should show. The app never follows the phone's language (research R10), so
 /// `-AppleLanguages` has no effect on it: the helper sets the launch environment `MANBITNA_UI_LANGUAGE`
 /// (`ar`, `fr` or `en`), which the app reads at start-up in debug and demo builds and uses as the
-/// effective language before any person or school preference is known (coordinator hook, 017 T028).
+/// effective language before any person or school preference is known.
 enum UILanguage: String {
     case ar, fr, en
 
@@ -27,7 +27,11 @@ struct AppLaunch {
     /// Accessibility XXXL, the largest Dynamic Type size (FR-025).
     var largestText = false
     var dark = false
-    /// Extra launch environment, e.g. a hook the coordinator adds later.
+    /// Signs this phone's session out on the school at launch while the phone keeps its token, so the app's
+    /// next request is answered `401` and it goes through its expired-session path (V2b, research R4).
+    /// Needs the connection `.server`; the pending register stays on disk.
+    var revokeSession = false
+    /// Extra launch environment.
     var environment: [String: String] = [:]
 
     @MainActor
@@ -36,6 +40,7 @@ struct AppLaunch {
         var env = environment
         env["MANBITNA_API_URL"] = try apiURL().absoluteString
         env["MANBITNA_UI_LANGUAGE"] = language.rawValue
+        if revokeSession { env["MANBITNA_UI_REVOKE_SESSION"] = "1" }
         app.launchEnvironment.merge(env) { _, new in new }
         if largestText {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
