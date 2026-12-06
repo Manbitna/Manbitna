@@ -173,7 +173,7 @@ in Arabic RTL, and CI runs everything above.
 
 Found by the build sessions of 2026-12-06; each is a difference from Android or the spec a user can see.
 
-- [ ] T084 Run every built screen once against the demo devserver (`ios/scripts/devserver.sh demo <port>`) as each demo persona and fix what breaks (decoding, empty and error states, RTL, large text, navigation); record the pass in `specs/017-ios-app/checklists/validation.md`. Do this before writing the UI journeys.
+- [x] T084 Run every built screen once against the demo devserver (`ios/scripts/devserver.sh demo <port>`) as each demo persona and fix what breaks (decoding, empty and error states, RTL, large text, navigation); record the pass in `specs/017-ios-app/checklists/validation.md`. Do this before writing the UI journeys.
 - [x] T085 [P] Decode problem-detail extras in `ios/Manbitna/App/APIClient.swift` `APIProblem` once, for every area: `needs` and `matches` (002 conflicts; then delete the private client in `ios/Manbitna/Pages/Student/StudentService.swift`), `clashes` and `can_override` (003; show clash lines inside the slot sheet in `ios/Manbitna/Pages/Staff/`).
 - [x] T086 [P] Add the school's phone number, weekend days, person name and form of address to `data-model.md` `VerifiedContext.school` and `ios/Manbitna/Context/VerifiedContextStore.swift`, then: "call the school" on the family home (Android `home/family/SchoolContact.kt`), offline header names, and rest-day shading and absence date pickers that no longer fetch the context or assume Friday and Saturday.
 - [x] T087 [P] Rebuild the Android family-home blocks (greeting band, latest notice card, next sessions) in `ios/Manbitna/Home/RoleHomeView.swift` from `android/.../home/family/FamilyHomeScreen(s).kt`.
