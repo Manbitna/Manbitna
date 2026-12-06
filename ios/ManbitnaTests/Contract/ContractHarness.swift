@@ -129,8 +129,19 @@ actor ContractHarness {
     private var fixtureSessions: [String: Task<ContractSession, any Error>] = [:]
 
     private func client(token: String?) -> API {
-        API(baseURL: ContractServer.baseURL!, credentials: StaticCredentials(token: token))
+        API(baseURL: ContractServer.baseURL!, credentials: StaticCredentials(token: token), session: Self.session)
     }
+
+    /// The app's 20 s request limit suits a phone, not a 3-core CI runner building a demo copy (often
+    /// more than 20 s there): the tests wait up to two minutes for one answer.
+    private static let session: URLSession = {
+        let c = URLSessionConfiguration.ephemeral
+        c.timeoutIntervalForRequest = 120
+        c.timeoutIntervalForResource = 180
+        c.httpCookieStorage = nil
+        c.urlCache = nil
+        return URLSession(configuration: c)
+    }()
 
     /// Entering the demo makes a visitor copy of the school (seconds on a laptop), and a persona change
     /// inside a copy revokes the previous session. So each persona enters a copy of its own, one after

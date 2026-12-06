@@ -1,0 +1,18 @@
+name: ios-setup
+description: Newest Xcode, an iPhone simulator in DEST, and the Swift package cache (feature 017).
+runs:
+  using: composite
+  steps:
+    - name: Select the newest Xcode and an iPhone simulator
+      shell: bash
+      run: |
+        sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+        xcodebuild -version
+        id=$(xcrun simctl list devices available -j | ruby -rjson -e 'd=JSON.parse(STDIN.read)["devices"].select{|k,_|k.include?("iOS")}.values.flatten.select{|x|x["name"].start_with?("iPhone")}; puts d.last["udid"]')
+        echo "DEST=platform=iOS Simulator,id=$id" >> "$GITHUB_ENV"
+        # Boot it now, in the background, so the tests do not wait for it later.
+        xcrun simctl boot "$id" || true
+    - uses: actions/cache@v4
+      with:
+        path: /tmp/mb-dd/SourcePackages
+        key: spm-${{ hashFiles('ios/ManbitnaAPI/Package.swift') }}

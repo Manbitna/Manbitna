@@ -500,67 +500,88 @@ jobs:
             echo "004 Android test packages do not exist yet: skipped."
           fi
 
-  ios:
-    # Feature 017 (T006, T029, research R16, R17): the iPhone app. The repository is public, so macOS
-    # minutes are free. Unit tests and the contract tests against the demo devserver, then the fixtures
-    # pass against the non-demo one (Sidr and Nour), then the Release size check. The UI journeys join
-    # when they exist. macOS runners have no service containers: PostgreSQL is a Homebrew server.
-    name: ios
+  ios-unit:
+    # Feature 017 (T006, research R17): the iPhone app. The repository is public, so macOS minutes are
+    # free. The iOS work is split into parallel jobs: unit tests (this one, no server), the contract tests
+    # against the demo and the fixtures devservers (a matrix), and the demo build with the size check.
+    name: ios unit tests
     runs-on: macos-15
     env:
       DD: /tmp/mb-dd
-      # Owner login of the job's throwaway server (trust authentication, fictional data only): the
-      # devserver creates, migrates and seeds `mb_dev_<port>` on it for each start.
-      DATABASE_URL_OWNER: postgres://postgres@localhost:5432/postgres
-      MANBITNA_REQUIRE_DB: "1"
     steps:
       - uses: actions/checkout@v4
-      - name: Select the newest Xcode and an iPhone simulator
-        run: |
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
-          xcodebuild -version
-          id=$(xcrun simctl list devices available -j | ruby -rjson -e 'd=JSON.parse(STDIN.read)["devices"].select{|k,_|k.include?("iOS")}.values.flatten.select{|x|x["name"].start_with?("iPhone")}; puts d.last["udid"]')
-          echo "DEST=platform=iOS Simulator,id=$id" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/ios-setup
       - name: Contracts copied into the API package are fresh
         run: ios/ManbitnaAPI/sync-contracts.sh --check
       - name: Source rules (no literal UI text, no print, no public log values)
         run: ios/scripts/lint.sh
-      - uses: actions/cache@v4
-        with:
-          path: /tmp/mb-dd/SourcePackages
-          key: spm-${{ hashFiles('ios/ManbitnaAPI/Package.swift') }}
+      - name: Unit tests (the contract suites skip without a server)
+        run: ios/scripts/xcb.sh test -only-testing:ManbitnaTests
+
+  ios-contract:
+    # The generated clients against a running devserver: the demo school (010) and the two fixture
+    # schools (Sidr and Nour, constitution VI). Each job compiles the devserver and the app at the same
+    # time, then runs the tests without rebuilding. macOS runners have no service containers, so
+    # PostgreSQL is a Homebrew server.
+    name: ios contract (${{ matrix.mode }})
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mode: demo
+            port: 8797
+            suite: ContractTests
+          - mode: fixtures
+            port: 8798
+            suite: ContractFixturesTests
+    env:
+      DD: /tmp/mb-dd
+      DATABASE_URL_OWNER: postgres://postgres@localhost:5432/postgres
+      MANBITNA_REQUIRE_DB: "1"
+      MANBITNA_TEST_API_URL: http://localhost:${{ matrix.port }}/api/v1
+      MANBITNA_TEST_MODE: ${{ matrix.mode }}
+      TEST_RUNNER_MANBITNA_TEST_API_URL: http://localhost:${{ matrix.port }}/api/v1
+      TEST_RUNNER_MANBITNA_TEST_MODE: ${{ matrix.mode }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ios-setup
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          # The devserver is built twice (demo and product features); keep the compiled dependencies
-          # even when a later test step fails, or every run on macOS starts cold (~5 min per build).
-          shared-key: ios-devserver
+          # Keep the compiled dependencies even when a test fails, or every run starts cold (~5 min).
+          shared-key: ios-devserver-${{ matrix.mode }}
           cache-on-failure: true
-      - name: Start a throwaway PostgreSQL server
+      - name: Start PostgreSQL, then build and start the devserver in the background
         run: |
-          brew install postgresql@17
-          bin="$(brew --prefix postgresql@17)/bin"
-          "$bin/initdb" -D "$RUNNER_TEMP/pg" -A trust -U postgres
+          bin="$(brew --prefix postgresql@17 2>/dev/null)/bin"
+          [ -x "$bin/initdb" ] || { brew install postgresql@17 >/dev/null; bin="$(brew --prefix postgresql@17)/bin"; }
+          "$bin/initdb" -D "$RUNNER_TEMP/pg" -A trust -U postgres >/dev/null
           "$bin/pg_ctl" -D "$RUNNER_TEMP/pg" -l "$RUNNER_TEMP/pg.log" -o "-p 5432 -h 127.0.0.1" -w start
-          "$bin/psql" -h 127.0.0.1 -U postgres -Atc 'select version()'
-      - name: Build and start the demo devserver (010)
+          nohup ios/scripts/devserver.sh ${{ matrix.mode }} ${{ matrix.port }} > "$RUNNER_TEMP/devserver.out" 2>&1 &
+      - name: Build the app and its tests (while the devserver compiles)
+        run: ios/scripts/xcb.sh build-for-testing
+      - name: Wait for the devserver
         run: |
-          url=$(ios/scripts/devserver.sh demo 8797)
-          echo "MANBITNA_TEST_API_URL=$url" >> "$GITHUB_ENV"
-      - name: Build and run the unit and contract tests (simulator, demo devserver)
-        run: ios/scripts/xcb.sh test -only-testing:ManbitnaTests
-      - name: Stop the demo devserver, start the fixtures devserver (Sidr and Nour)
-        run: |
-          ios/scripts/devserver.sh stop 8797
-          url=$(ios/scripts/devserver.sh fixtures 8798)
-          echo "MANBITNA_TEST_API_URL=$url" >> "$GITHUB_ENV"
-      - name: Run the fixtures pass (people of both fixture schools sign in by email code)
-        run: ios/scripts/xcb.sh test -testPlan Fixtures -only-testing:ManbitnaTests/ContractFixturesTests
+          for i in $(seq 1 600); do curl -sf "http://localhost:${{ matrix.port }}/" >/dev/null && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/devserver.out"; exit 1
+      - name: Contract tests
+        run: ios/scripts/xcb.sh test-without-building -only-testing:ManbitnaTests/${{ matrix.suite }}
       - name: Devserver logs
         if: always()
         run: |
-          ios/scripts/devserver.sh stop 8798 || true
-          tail -n 50 target/ios-devserver-*.log || true
+          ios/scripts/devserver.sh stop ${{ matrix.port }} || true
+          tail -n 50 "$RUNNER_TEMP/devserver.out" target/ios-devserver-*.log || true
+
+  ios-build:
+    # The demo configuration builds, and the download stays under 15 MB (FR-032, SC-007).
+    name: ios demo build and size
+    runs-on: macos-15
+    env:
+      DD: /tmp/mb-dd
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ios-setup
       - name: Build the demo configuration
         run: SCHEME=Manbitna-Demo DEST='generic/platform=iOS Simulator' ios/scripts/xcb.sh build CODE_SIGNING_ALLOWED=NO
       - name: Size check, the download must stay under 15 MB (FR-032, SC-007)
