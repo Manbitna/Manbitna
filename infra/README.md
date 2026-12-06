@@ -7,6 +7,28 @@ in a provider's console. A manual fix is followed at once by the matching code c
 This file lists what no provider can manage, each with a runbook, and explains the choices that are not
 obvious from the code.
 
+## Create a school
+
+An active platform operator signs in on the platform host, opens `/ops/`, and chooses **Create a
+school** (008 FR-001 to FR-006). Enter the school’s Arabic name, an available address identifier,
+time zone and currency, then the first director’s Arabic name and email. Latin names are optional.
+The app sets the currency precision and other school defaults.
+
+Creating the school opens its console page. It stays in preparation until the director accepts
+the invitation. The page shows whether the invitation is queued, sent, expired, accepted or revoked;
+queued mail may wait for the next daily quota. If queueing fails, the school is still saved and the
+page explains how to retry.
+
+While the school is in preparation, **Send a new link** replaces the previous link. Enter a corrected
+email address if needed, or leave the field blank to keep the current address. After acceptance,
+the director can sign in to the school’s host and finish its settings.
+
+For existing records, the director uses **Students → Import** (feature 002, FR-010), previews the
+roster and resolves its validation errors before applying it. This setup flow does not import
+financial balances; opening balances belong to feature 006 when it ships. Creating a school gives
+the operator no access to its records. Assisted import still needs the school’s explicit,
+time-limited support grant.
+
 ## Layout
 
 | Path | What it is |

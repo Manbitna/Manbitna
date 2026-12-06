@@ -10,13 +10,13 @@ use http_body_util::BodyExt;
 use serde_json::Value;
 use tower::ServiceExt;
 
-const REGISTER: &str = "/s/sidr/teacher/sessions/01930000-0000-7000-8000-000000000001/register";
+const REGISTER: &str = "/teacher/sessions/01930000-0000-7000-8000-000000000001/register";
 
 #[tokio::test]
 async fn island_errors_use_json_on_the_apex_and_school_host_without_changing_forms() {
     let origin = WebOrigin::production("https://manbitna.com", true).unwrap();
     let app = router_for_origin(Config::default(), &origin);
-    for host in ["manbitna.com", "sidr.manbitna.com"] {
+    for (host, prefix) in [("manbitna.com", "/s/sidr"), ("sidr.manbitna.com", ""), ("sidr.manbitna.com", "/s/sidr")] {
         for (suffix, content_type, from, expected, code) in [
             ("/sync", "application/json", host, StatusCode::UNAUTHORIZED, "unauthenticated"),
             ("/sync", "application/json", "other.manbitna.com", StatusCode::FORBIDDEN, "forbidden"),
@@ -25,7 +25,7 @@ async fn island_errors_use_json_on_the_apex_and_school_host_without_changing_for
             ("", "application/x-www-form-urlencoded", host, StatusCode::SEE_OTHER, ""),
         ] {
             let response = app.clone().oneshot(
-                Request::post(format!("https://{host}{REGISTER}{suffix}"))
+                Request::post(format!("https://{host}{prefix}{REGISTER}{suffix}"))
                     .header(header::HOST, host)
                     .header(header::ORIGIN, format!("https://{from}"))
                     .header(header::CONTENT_TYPE, content_type)

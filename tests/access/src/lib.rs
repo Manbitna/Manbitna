@@ -133,12 +133,13 @@ pub const GLOBAL_TABLES: [&str; 7] = [
 /// call as the invoker. Anything else (the private helpers, `app.start_session` above all) is
 /// owner-only. A feature that adds a function for the app role adds it here, in the same change as
 /// its `GRANT EXECUTE`; a new function that is not granted must `REVOKE EXECUTE ... FROM PUBLIC`.
-pub const APP_CALLABLE_FUNCTIONS: [&str; 58] = [
+pub const APP_CALLABLE_FUNCTIONS: [&str; 62] = [
     "accept_invitation",
     "active_school_ids",
     "affected_sessions",
     "analyse_import",
     "apply_import_chunk",
+    "begin_invitation_job",
     "begin_job",
     "begin_operator_console",
     "begin_operator_request",
@@ -169,6 +170,9 @@ pub const APP_CALLABLE_FUNCTIONS: [&str; 58] = [
     "next_school_number",
     "next_teaching_day",
     "non_otp_mail_used",
+    "operator_create_school",
+    "operator_first_invitation",
+    "operator_resend_first_invitation",
     "operator_schools",
     "prune_non_otp_mail",
     "purge_register_syncs",

@@ -8,6 +8,7 @@
 
 use axum::Router;
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::page::may;
 use domain::{Action, Role};
@@ -31,7 +32,7 @@ pub mod today;
 /// pages before they render), so the variant is chosen by role: no other page that shows these tabs
 /// opens for a teacher.
 pub fn daily_ops_tabs(actor: &db::context::Actor, tr: i18n::Translator, active: &str) -> Vec<crate::ui::Tab> {
-    let root = format!("/s/{}/{}", actor.school.slug, actor.role.as_str());
+    let root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
     let office = actor.role.is_office();
     let coordinator = actor.role == Role::Teacher;
     let cover_desk = coordinator || may(actor, Action::CoverDesk);

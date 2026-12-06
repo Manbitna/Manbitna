@@ -16,7 +16,7 @@ These feature specs are the source of truth for what Manbitna does. They were co
 | 005 | [School inbox, notices and parent app](005-school-inbox/spec.md) | The school inbox, push and optional email, acknowledgements, private replies | 001–004, 009, 010 | 0 |
 | 006 | [Family tuition, payments and receipts](006-family-tuition/spec.md) | Family tuition; DA receipts; statements | 001, 002 | 0 |
 | 007 | [Teacher pay and month-end close](007-teacher-pay-month-close/spec.md) | Teacher pay; cover allowances; month-end output | 003, 004, 006 | 0 |
-| 008 | [School onboarding, demo, subscription and exit](008-school-onboarding-exit/spec.md) | A product other schools can buy; sales demo; ready for school two | all | 0 |
+| 008 | [School onboarding](008-school-onboarding-exit/spec.md) | Operator creates a school and invites its director; existing data via 002 import | all | 0 |
 | 009 | [Design system and brand](009-design-system/spec.md) | Brand, school palettes and typefaces, components for web and Android (added 2026-11-30, not in the original brief) | 001 | 0 |
 | 010 | [Demo school](010-demo-school/spec.md) | A fictional school anyone can try in one click, each visitor in their own copy; locally with one command and at a demo address (added 2026-12-01, founder request) | 001–003, then each feature adds its data | 0 |
 | 011 | [UI/UX cohesion, tabular workspaces and demo polish](011-ui-ux-overhaul/spec.md) | Full 009 convergence across 001–005 & 010, desktop data tables, form/shell geometry, concurrent timetable lanes, live home summaries and WebKit localhost entry (added 2026-12-02) | 001–005, 009, 010 | 0 |

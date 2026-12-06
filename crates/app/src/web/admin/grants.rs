@@ -30,6 +30,7 @@ use domain::{Action, Permission};
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::Auth;
 use crate::forms::Form;
@@ -136,7 +137,7 @@ fn notice_key(value: &str) -> Option<&'static str> {
 }
 
 fn grants_path(actor: &Actor) -> String {
-    format!("/s/{}/{}/admin/grants", actor.school.slug, actor.role.as_str())
+    school_path(&actor.school.slug, format_args!("/{}/admin/grants", actor.role.as_str()))
 }
 
 /// A moment on the school's clock, as `2026-12-01 14:30` in the school's digits.

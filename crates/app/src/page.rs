@@ -11,6 +11,7 @@ use design::PALETTES;
 use domain::{Action, Decision, Member, Resource, Role};
 use i18n::{Args, Gender, Lang, Translator};
 
+use crate::school_host::school_path;
 use crate::http::request_nonce;
 use crate::layout::Layout;
 use crate::nav::{self, NavView};
@@ -157,7 +158,7 @@ pub fn logo_path(key: Option<&str>) -> String {
 
 /// The URL of a role's home.
 pub fn home_path(slug: &str, role: Role) -> String {
-    format!("/s/{slug}/{}/", role.as_str())
+    school_path(slug, format_args!("/{}/", role.as_str()))
 }
 
 impl Shell {
@@ -181,12 +182,12 @@ impl Shell {
             })
             .collect();
         let admin_href = if may(actor, Action::ViewPeople) {
-            format!("/s/{}/{}/admin/people", actor.school.slug, actor.role.as_str())
+            school_path(&actor.school.slug, format_args!("/{}/admin/people", actor.role.as_str()))
         } else {
             String::new()
         };
         let settings_href = if may(actor, Action::ManageSettings) {
-            format!("/s/{}/{}/admin/settings", actor.school.slug, actor.role.as_str())
+            school_path(&actor.school.slug, format_args!("/{}/admin/settings", actor.role.as_str()))
         } else {
             String::new()
         };
@@ -201,7 +202,7 @@ impl Shell {
             person_name: person,
             role_title: role_name,
             search_href: if crate::web::search::offered(actor) {
-                format!("/s/{}/{}/search", actor.school.slug, actor.role.as_str())
+                school_path(&actor.school.slug, format_args!("/{}/search", actor.role.as_str()))
             } else {
                 String::new()
             },

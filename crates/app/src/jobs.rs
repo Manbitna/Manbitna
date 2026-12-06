@@ -17,7 +17,7 @@
 
 pub use chrono::NaiveDate;
 use chrono::Days;
-use db::context::{active_school_ids, begin_job};
+use db::context::{active_school_ids, begin_invitation_job, begin_job};
 use db::usage::{self, MailKind, record_usage};
 use serde::{Deserialize, Serialize};
 pub use uuid::Uuid;
@@ -81,7 +81,7 @@ pub async fn deliver_invitation(
     now_ms: u64,
 ) -> Result<Delivery, JobError> {
     let mut conn = db.lease().await?;
-    let job = begin_job(&mut conn, message.school_id, uuid_v7(now_ms)).await?;
+    let job = begin_invitation_job(&mut conn, message.school_id, message.invitation_id, uuid_v7(now_ms)).await?;
 
     if !db::invitations::is_deliverable(&job.tx, message.invitation_id).await? {
         job.commit().await?;
@@ -109,7 +109,7 @@ pub async fn deliver_invitation(
     }
 
     job.commit().await?;
-    let job = begin_job(&mut conn, message.school_id, uuid_v7(now_ms)).await?;
+    let job = begin_invitation_job(&mut conn, message.school_id, message.invitation_id, uuid_v7(now_ms)).await?;
     if !db::invitations::is_deliverable(&job.tx, message.invitation_id).await? {
         job.commit().await?;
         return Ok(Delivery::NoLongerNeeded);
@@ -151,7 +151,7 @@ pub async fn submit_invitation(
 ) -> Result<Submitted, JobError> {
     let (school_id, invitation_id) = (message.school_id, message.invitation_id);
     let mut conn = db.lease().await?;
-    let job = begin_job(&mut conn, school_id, uuid_v7(now_ms)).await?;
+    let job = begin_invitation_job(&mut conn, school_id, invitation_id, uuid_v7(now_ms)).await?;
     let sent_today = usage::non_otp_mail_used(&job.tx, quota_date(now_ms)).await?;
     let submitted = sender
         .submit(message, sent_today, now_ms)

@@ -1,0 +1,22 @@
+{% extends "ops/base.html" %}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% block ops_page %}
+<a class="btn" data-variant="quiet" href="/ops/">{{ tr.t("ops-back") }}</a>
+<p class="t-body">{{ tr.t("ops-setup-intro") }}</p>
+<form method="post" action="/ops/schools/new" class="stack form-body" novalidate data-ops-submit>
+  {% call inputs::field("name_ar", tr.t("ops-setup-name-ar"), "text", values.name_ar, "", errors.of("name_ar"), true) %}{% endcall %}
+  {% call inputs::field("name_latin", tr.t("ops-setup-name-latin"), "ltr", values.name_latin, "", errors.of("name_latin")) %}{% endcall %}
+  {% call inputs::field("slug", tr.t("ops-setup-slug"), "ltr", values.slug, tr.t("ops-setup-slug-help"), errors.of("slug"), true) %}{% endcall %}
+  {% call inputs::select("timezone", tr.t("ops-setup-timezone"), timezones, values.timezone, "", errors.of("timezone"), true) %}{% endcall %}
+  {% call inputs::field("currency", tr.t("ops-setup-currency"), "ltr", values.currency, tr.t("ops-setup-currency-help"), errors.of("currency"), true) %}{% endcall %}
+  <section class="stack" aria-labelledby="director-title">
+    <h2 class="t-heading" id="director-title">{{ tr.t("ops-setup-director") }}</h2>
+    {% call inputs::field("director_name_ar", tr.t("ops-setup-director-name-ar"), "text", values.director_name_ar, "", errors.of("director_name_ar"), true) %}{% endcall %}
+    {% call inputs::field("director_name_latin", tr.t("ops-setup-director-name-latin"), "ltr", values.director_name_latin, "", errors.of("director_name_latin")) %}{% endcall %}
+    {% call inputs::field("director_email", tr.t("ops-setup-director-email"), "ltr", values.director_email, "", errors.of("director_email"), true, false, false, "", "email", "email") %}{% endcall %}
+  </section>
+  {% call actions::button(tr.t("ops-setup-submit"), "primary", "submit") %}{% endcall %}
+  <p class="t-small" role="status" data-submit-status hidden>{{ tr.t("ops-setup-working") }}</p>
+</form>
+{% endblock %}

@@ -25,6 +25,7 @@ use domain::calendar::{exclusive_end, inclusive_end, parse_date};
 use i18n::Translator;
 use uuid::Uuid;
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::Auth;
 use crate::calendar::Refused;
@@ -55,7 +56,7 @@ pub fn routes() -> Router<Config> {
 // Helpers shared with the other office pages of this story
 
 pub(crate) fn office_root(actor: &Actor) -> String {
-    format!("/s/{}/{}/office", actor.school.slug, actor.role.as_str())
+    school_path(&actor.school.slug, format_args!("/{}/office", actor.role.as_str()))
 }
 
 pub(crate) fn id_of(params: &HashMap<String, String>, key: &str, auth: &Auth) -> Result<Uuid, Problem> {

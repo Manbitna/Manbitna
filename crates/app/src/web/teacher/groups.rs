@@ -21,6 +21,7 @@ use domain::{Action, Role};
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::Auth;
 use crate::groups::{self, LoadError};
@@ -69,7 +70,7 @@ async fn list(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension
     let tr_title = crate::page::translator_for_actor(actor).t("groups-teacher-title");
     let (tr, layout, shell) = chrome(&req, &auth, &tr_title).await?;
     let listed = groups::list(&req, GroupQuery { term_id: None, programme_id: None, q: None, include_archived: false, taught_by_person: None, limit: groups::PAGE_SIZE, offset: 0 }).await.map_err(|e| auth.internal(e))?;
-    let base = format!("/s/{}/{}/groups", actor.school.slug, actor.role.as_str());
+    let base = school_path(&actor.school.slug, format_args!("/{}/groups", actor.role.as_str()));
     let rows = listed
         .iter()
         .map(|(g, _)| GroupRowView {
@@ -113,19 +114,19 @@ async fn one(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(
     let fmt = SchoolFormat::new(&actor.school, tr);
     let g = &detail.group;
     let today = db::timetable::today(&req).await.map_err(|e| auth.internal(e))?;
-    let base = format!("/s/{}/teacher/groups/{id}", actor.school.slug);
+    let base = school_path(&actor.school.slug, format_args!("/teacher/groups/{id}"));
     let window = crate::web::teacher::schedule::window(actor, tr, today, query.get("week").map(String::as_str), &base);
     let mut sessions = db::timetable::reads::teacher_sessions(&req.tx, actor.person_id, window.from, window.to).await.map_err(|e| auth.internal(e))?;
     sessions.retain(|s| s.group_id == id);
     let calendar = db::timetable::reads::week_calendar(&req, db::timetable::reads::CalendarViewer::Teacher, window.from, window.to, Some(id)).await.map_err(|e| auth.internal(e))?;
-    let grid = crate::schedule::week_grid(&sessions, &calendar, window.from, today, query.get("day").map(String::as_str), &base, tr, &fmt, |s| format!("/s/{}/teacher/sessions/{}/register", actor.school.slug, s.id));
+    let grid = crate::schedule::week_grid(&sessions, &calendar, window.from, today, query.get("day").map(String::as_str), &base, tr, &fmt, |s| school_path(&actor.school.slug, format_args!("/teacher/sessions/{}/register", s.id)));
     let page = OnePage {
         layout,
         tr,
         shell,
         title: g.label.clone(),
         no_actions: Vec::new(),
-        back_href: format!("/s/{}/{}/groups", actor.school.slug, actor.role.as_str()),
+        back_href: school_path(&actor.school.slug, format_args!("/{}/groups", actor.role.as_str())),
         facts: vec![Fact { label: tr.t("groups-fact-programme"), value: g.programme_name.clone(), ltr: false }, Fact { label: tr.t("groups-fact-term"), value: g.term_label.clone(), ltr: false }],
         count: tr.t_args("groups-roster-count", &Args::new().num("count", detail.roster.len() as i64).str("date", fmt.date(detail.on))),
         names: detail.roster.iter().map(|r| r.name.clone()).collect(),

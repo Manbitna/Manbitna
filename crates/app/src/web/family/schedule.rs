@@ -22,6 +22,7 @@ use db::timetable::reads::Reach;
 use domain::Role;
 use uuid::Uuid;
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::Auth;
 use crate::http::{Db, Problem, ProblemCode};
@@ -57,8 +58,8 @@ async fn read_and_render(auth: Auth, db: Db, query: HashMap<String, String>, rol
         },
     };
     let base = match student {
-        Some(id) => format!("/s/{}/{}/child/{id}/schedule", actor.school.slug, actor.role.as_str()),
-        None => format!("/s/{}/{}/schedule", actor.school.slug, actor.role.as_str()),
+        Some(id) => school_path(&actor.school.slug, format_args!("/{}/child/{id}/schedule", actor.role.as_str())),
+        None => school_path(&actor.school.slug, format_args!("/{}/schedule", actor.role.as_str())),
     };
     let w = window(actor, tr, today, query.get("week").map(String::as_str), &base);
     let Some(week) = db::timetable::reads::family_week(&req.tx, actor.person_id, reach, student_id, today, w.from, w.to).await.map_err(internal)? else {
@@ -72,10 +73,10 @@ async fn read_and_render(auth: Auth, db: Db, query: HashMap<String, String>, rol
     }
     let calendar = db::timetable::reads::week_calendar(&req, db::timetable::reads::CalendarViewer::Family { reach, student: student_id }, w.from, w.to, None).await.map_err(internal)?;
     let grid = schedule::week_grid(&views, &calendar, w.from, w.today, query.get("day").map(String::as_str), &base, tr, &fmt, |_| match student {
-        Some(id) => format!("/s/{}/guardian/child/{id}/attendance", actor.school.slug),
-        None => format!("/s/{}/student/attendance", actor.school.slug),
+        Some(id) => school_path(&actor.school.slug, format_args!("/guardian/child/{id}/attendance")),
+        None => school_path(&actor.school.slug, "/student/attendance"),
     });
-    let back_href = student.map(|id| format!("/s/{}/{}/child/{id}", actor.school.slug, actor.role.as_str())).unwrap_or_default();
+    let back_href = student.map(|id| school_path(&actor.school.slug, format_args!("/{}/child/{id}", actor.role.as_str()))).unwrap_or_default();
     let page = WeekPage {
         layout,
         tr,

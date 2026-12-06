@@ -26,6 +26,7 @@ use domain::{Action, Permission, Role};
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::Auth;
 use crate::forms::Form;
@@ -315,7 +316,7 @@ fn notice_key(value: &str) -> Option<&'static str> {
 }
 
 pub(crate) fn people_path(actor: &Actor) -> String {
-    format!("/s/{}/{}/admin/people", actor.school.slug, actor.role.as_str())
+    school_path(&actor.school.slug, format_args!("/{}/admin/people", actor.role.as_str()))
 }
 
 pub(crate) fn back_with_notice(actor: &Actor, notice: &str) -> Response {
@@ -393,7 +394,7 @@ fn membership_view(actor: &Actor, tr: Translator, person_id: Uuid, m: &PersonMem
     } else {
         String::new()
     };
-    let base = format!("/s/{}/{}/admin/invitations", actor.school.slug, actor.role.as_str());
+    let base = school_path(&actor.school.slug, format_args!("/{}/admin/invitations", actor.role.as_str()));
     let invitation = m.invitation.as_ref().map(|i| {
         let label = tr.t(match i.state {
             InvitationState::Queued => "invite-status-queued",
@@ -431,7 +432,7 @@ fn membership_view(actor: &Actor, tr: Translator, person_id: Uuid, m: &PersonMem
         }
     });
     let can_end = m.status == "active" && may(actor, Action::ManageMemberships);
-    let admin = format!("/s/{}/{}/admin/memberships/{}", actor.school.slug, actor.role.as_str(), m.membership_id);
+    let admin = school_path(&actor.school.slug, format_args!("/{}/admin/memberships/{}", actor.role.as_str(), m.membership_id));
     let end_role = can_end.then(|| ActionDialog {
         dialog_id: format!("end-{}", m.membership_id),
         open_label: tr.t("membership-end-title"),
@@ -516,7 +517,7 @@ fn person_view(actor: &Actor, tr: Translator, p: &PersonEntry) -> PersonView {
         access_label: tr.t(access_key),
         access_reason: if reason.is_empty() { String::new() } else { tr.t(reason) },
         relation: relations.join("، "),
-        edit_href: format!("/s/{}/{}/admin/people/{}/edit", actor.school.slug, actor.role.as_str(), p.person_id),
+        edit_href: school_path(&actor.school.slug, format_args!("/{}/admin/people/{}/edit", actor.role.as_str(), p.person_id)),
     }
 }
 
@@ -829,7 +830,7 @@ async fn build(
             errors: state.invite.errors.clone(),
         },
         invite_form_title: tr.t("invite-form-title"),
-        invitations_action: format!("/s/{}/{}/admin/invitations", actor.school.slug, actor.role.as_str()),
+        invitations_action: school_path(&actor.school.slug, format_args!("/{}/admin/invitations", actor.role.as_str())),
         person_label: tr.t("field-person"),
         role_label: tr.t("invite-role-label"),
         grants_label: tr.t("invite-initial-grants-label"),

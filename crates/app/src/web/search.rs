@@ -19,6 +19,7 @@ use axum::{Extension, Router};
 use domain::{Action, Role};
 use i18n::Translator;
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::Auth;
 use crate::http::{Db, Problem};
@@ -94,7 +95,7 @@ async fn search(
     let req = auth.begin(&mut conn).await?;
     let actor = req.actor.clone();
     let tr = translator_for_actor(&actor);
-    let root = format!("/s/{}/{}", actor.school.slug, actor.role.as_str());
+    let root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
     let enc = crate::forms::url_encode(&q);
     let mut groups = Vec::new();
     if q.chars().count() >= MIN_CHARS {

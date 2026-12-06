@@ -33,6 +33,7 @@ use domain::Action;
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::{Auth, Target};
 use crate::calendar::Refused;
@@ -66,7 +67,7 @@ pub fn routes() -> Router<Config> {
 // Paths and small helpers
 
 fn office_root(actor: &Actor) -> String {
-    format!("/s/{}/{}/office", actor.school.slug, actor.role.as_str())
+    school_path(&actor.school.slug, format_args!("/{}/office", actor.role.as_str()))
 }
 
 fn groups_path(actor: &Actor) -> String {
@@ -79,7 +80,7 @@ fn group_path(actor: &Actor, id: Uuid) -> String {
 
 fn base_of(auth: &Auth) -> String {
     match &auth.target {
-        Target::Role { slug, role } => format!("/s/{slug}/{}/office", role.as_str()),
+        Target::Role { slug, role } => school_path(slug, format_args!("/{}/office", role.as_str())),
         Target::Membership(_) => String::new(),
     }
 }
