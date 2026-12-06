@@ -140,7 +140,11 @@ enum ReinstallWipe {
     static let markerKey = "installMarker"
 
     /// Every Keychain service the app writes to. Add a service here when a feature stores one.
+    #if DEMO
+    static let appServices = [KeychainSessionStore.defaultService, KeychainDemoVisitStore.defaultService]
+    #else
     static let appServices = [KeychainSessionStore.defaultService]
+    #endif
 
     /// Deletes all generic-password items of `services` and sets the marker, when the marker is
     /// absent. Returns whether it ran. If a delete fails the error is thrown and the marker stays

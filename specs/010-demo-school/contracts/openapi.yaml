@@ -24,6 +24,8 @@ paths:
       tags: [demo]
       security: []
       summary: The roles a visitor can enter as (FR-004)
+      parameters:
+        - $ref: '#/components/parameters/DemoVisit'
       responses:
         '404':
           $ref: '#/components/responses/Problem'
