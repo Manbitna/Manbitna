@@ -65,6 +65,7 @@ echo "devserver.sh: building the devserver ($mode)..." >&2
 cargo build -q -p devserver $features >&2
 target_dir=${CARGO_TARGET_DIR:-target}
 bin=$target_dir/ios-devserver-$mode
+rm -f "$bin" # a running server keeps its inode; overwriting it in place kills it
 cp "$target_dir/debug/devserver" "$bin"
 
 export MANBITNA_PORT=$port
