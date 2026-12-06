@@ -83,6 +83,89 @@ async fn device_credentials_are_revoked_with_the_session_and_dispatch_identity_s
     assert_eq!(row.get::<_, &str>(2), "skipped");
 }
 
+/// 017 US2: an APNs token is one more destination kind, held in one school for one membership.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_apns_registration_is_visible_only_to_its_own_membership_in_its_own_school() {
+    let Some(db) = TestDb::start().await else {
+        return;
+    };
+    fixtures::verify_sidr_guardians(&db).await;
+    let mut conn = db.app().await;
+    let req = db.act_as(&mut conn, family::MEMBERSHIP_SIDR_FATIMA).await;
+    let token = "ab".repeat(32);
+    let reg = dispatch::register(&req, dispatch::Device::Apns(&token), new_id())
+        .await
+        .unwrap();
+    assert_eq!(
+        dispatch::preferences(&req).await.unwrap().registrations,
+        vec![reg]
+    );
+    req.commit().await.unwrap();
+    let stored = db
+        .owner
+        .query_one(
+            "SELECT kind, destination, school_id FROM inbox_devices WHERE id = $1",
+            &[&reg],
+        )
+        .await
+        .unwrap();
+    assert_eq!(stored.get::<_, String>(0), "apns");
+    assert_eq!(stored.get::<_, String>(1), token);
+    assert_eq!(stored.get::<_, uuid::Uuid>(2), ids::SIDR);
+
+    for (other, label) in [
+        (
+            family::MEMBERSHIP_SIDR_KARIM,
+            "another membership of the school",
+        ),
+        (
+            ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN,
+            "another guardian of the school",
+        ),
+        (
+            ids::MEMBERSHIP_NOUR_DIRECTOR,
+            "a membership of another school",
+        ),
+    ] {
+        let req = db.act_as(&mut conn, other).await;
+        // Row-level security separates schools; the queries separate memberships within one.
+        let visible: i64 = req
+            .tx
+            .query_one("SELECT count(*) FROM inbox_devices", &[])
+            .await
+            .unwrap()
+            .get(0);
+        assert_eq!(
+            visible,
+            i64::from(other != ids::MEMBERSHIP_NOUR_DIRECTOR),
+            "{label}"
+        );
+        assert!(
+            dispatch::preferences(&req)
+                .await
+                .unwrap()
+                .registrations
+                .is_empty(),
+            "{label}"
+        );
+        assert!(
+            dispatch::revoke(&req, reg, new_id()).await.is_err(),
+            "{label} cannot revoke it"
+        );
+        req.commit().await.unwrap();
+    }
+    let still_active: i64 = db
+        .owner
+        .query_one(
+            "SELECT count(*) FROM inbox_devices WHERE id = $1 AND revoked_at IS NULL",
+            &[&reg],
+        )
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(still_active, 1);
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn no_context_and_wrong_school_cannot_follow_notice_or_delivery_references() {
     let Some(db) = TestDb::start().await else {

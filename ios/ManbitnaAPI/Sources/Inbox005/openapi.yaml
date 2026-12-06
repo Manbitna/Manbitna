@@ -1,0 +1,866 @@
+openapi: 3.1.0
+info:
+  title: Manbitna API — 005 School Inbox
+  version: 0.1.0
+  description: |
+    Android API. Same 001 bearer session and exact membership context as the other school APIs.
+    Out-of-scope resources return 404. Problems use a stable code and localized title.
+    Writes use client UUID idempotency keys. A role's permissions and relationships are checked
+    before every read or replay. Keys do not authorize actions or retain sensitive responses.
+    Use RFC 3339 instants and school-local pin dates. Private responses use Cache-Control: no-store.
+    Pages are scoped before counting or paginating. Restart pagination after a context change.
+    A generated 004 item uses the usual detail response with localized title/summary and body.
+    Stable codes include not_found, forbidden, audience_changed, revision_conflict,
+    idempotency_key_reused, acknowledgement_unavailable, and validation_failed.
+servers:
+  - url: https://manbitna.com/api/v1
+  - url: http://localhost:8787/api/v1
+security:
+  - bearerAuth: []
+paths:
+  /inbox/links/{locator}:
+    get:
+      operationId: resolveInboxLink
+      description: "Resolve only the authorized account's intended active membership and notice. No access grant, content or open receipt."
+      parameters:
+        - {"name":"locator","in":"path","required":true,"schema":{"type":"string","pattern":"^[A-Za-z0-9_-]{43}$"}}
+      responses:
+        '200': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/LinkTarget"}}}}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+  /m/{membershipId}/inbox/options:
+    get:
+      operationId: getInboxOptions
+      description: "Current audience/filter/assignment choices for this role. For filtered families, pass a group only if currently authorized. Contact details and recipient lists are excluded."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"cursor","in":"query","schema":{"type":"string","maxLength":512},"description":"Opaque authorized keyset cursor."}
+        - {"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50,"default":25},"description":"Page size."}
+        - {"name":"kind","in":"query","schema":{"type":"string","enum":["groups","staff","families"]},"description":"One option set per page."}
+        - {"name":"groupId","in":"query","schema":{"type":"string","format":"uuid"},"description":"Group to narrow authorized family options."}
+      responses:
+        '200': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Options"}}}}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+  /m/{membershipId}/inbox/drafts:
+    get:
+      operationId: listInboxDrafts
+      description: "List the active author's editable drafts."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"cursor","in":"query","schema":{"type":"string","maxLength":512},"description":"Opaque authorized keyset cursor."}
+        - {"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50,"default":25},"description":"Page size."}
+      responses:
+        '200': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Drafts"}}}}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+    post:
+      operationId: createInboxDraft
+      description: "Create an editable draft for the current publisher context."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","format":"uuid"},"description":"Stable per operation and membership. Use the same key on retry."}
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DraftContent"}}}}
+      responses:
+        '201': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Draft"}}}}
+        '400': {"$ref":"#/components/responses/Malformed"}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+        '409': {"$ref":"#/components/responses/Conflict"}
+        '422': {"$ref":"#/components/responses/Validation"}
+  /m/{membershipId}/inbox/drafts/{draftId}:
+    get:
+      operationId: getInboxDraft
+      description: "Return the current author's draft and revision."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"draftId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+      responses:
+        '200': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Draft"}}}}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+    put:
+      operationId: saveInboxDraft
+      description: "Save using the expected draft revision. Reject stale or sealed drafts."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"draftId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","format":"uuid"},"description":"Stable per operation and membership. Use the same key on retry."}
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DraftUpdate"}}}}
+      responses:
+        '200': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Draft"}}}}
+        '400': {"$ref":"#/components/responses/Malformed"}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+        '409': {"$ref":"#/components/responses/Conflict"}
+        '422': {"$ref":"#/components/responses/Validation"}
+  /m/{membershipId}/inbox/drafts/{draftId}/preview:
+    post:
+      operationId: previewInboxAudience
+      description: "Read-only preview of the saved draft revision. Validate the applicable audience shape and reach; digest covers the exact current snapshot."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"draftId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+      responses:
+        '200': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Preview"}}}}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+        '422': {"$ref":"#/components/responses/Validation"}
+  /m/{membershipId}/inbox/drafts/{draftId}/publish:
+    post:
+      operationId: publishInboxNotice
+      description: "Publish atomically with the exact current audience and outbox intent. If the confirmed draft or resolved set changed, return 409 audience_changed or revision_conflict."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"draftId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","format":"uuid"},"description":"Stable per operation and membership. Use the same key on retry."}
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Publish"}}}}
+      responses:
+        '201': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/NoticeRef"}}}}
+        '400': {"$ref":"#/components/responses/Malformed"}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+        '409': {"$ref":"#/components/responses/Conflict"}
+        '422': {"$ref":"#/components/responses/Validation"}
+  /m/{membershipId}/inbox/notices:
+    get:
+      operationId: listInboxNotices
+      description: "Filter by child and view. Received is the default, with live pins first. Unread count uses current active scope, ignores archive and honors the child filter. Current outstanding recipients see a reminder timestamp on the original notice. Sent and archived are separately authorized views."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"cursor","in":"query","schema":{"type":"string","maxLength":512},"description":"Opaque authorized keyset cursor."}
+        - {"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50,"default":25},"description":"Page size."}
+        - {"name":"childId","in":"query","schema":{"type":"string","format":"uuid"},"description":"Current authorized child in guardian context."}
+        - {"name":"view","in":"query","schema":{"type":"string","enum":["received","sent","archived"]},"description":"Inbox view, defaults to received."}
+      responses:
+        '200': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/NoticePage"}}}}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+  /m/{membershipId}/inbox/notices/{noticeId}:
+    get:
+      operationId: getInboxNotice
+      description: "Read only; an API read records no receipt, so a client that shows the notice calls openInboxNotice when it does. Recheck live relationship and addressed context; archived history remains scoped. No recipient lists or contact details."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"noticeId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+      responses:
+        '200': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/NoticeDetail"}}}}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+  /m/{membershipId}/inbox/notices/{noticeId}/history:
+    get:
+      operationId: listInboxNoticeHistory
+      description: "Current authorized scope can read prior body versions and archival chronology. Administrative audit separately carries actor and reasons."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"noticeId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"cursor","in":"query","schema":{"type":"string","maxLength":512},"description":"Opaque authorized keyset cursor."}
+        - {"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50,"default":25},"description":"Page size."}
+      responses:
+        '200': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/History"}}}}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+  /m/{membershipId}/inbox/notices/{noticeId}/opened:
+    post:
+      operationId: openInboxNotice
+      description: "Invoked when the client displays the current revision to its recipient (not for a list row, preview or prefetch); retries are idempotent and do not acknowledge. A stale sequence requires reload. The web notice page records the same receipt itself when a person navigates to it."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"noticeId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","format":"uuid"},"description":"Stable per operation and membership. Use the same key on retry."}
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Open"}}}}
+      responses:
+        '200': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Receipt"}}}}
+        '400': {"$ref":"#/components/responses/Malformed"}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+        '409': {"$ref":"#/components/responses/Conflict"}
+        '422': {"$ref":"#/components/responses/Validation"}
+  /m/{membershipId}/inbox/notices/{noticeId}/acknowledgements:
+    post:
+      operationId: acknowledgeInboxNotice
+      description: "Explicit acknowledgement of the current revision, opened or not: when no opening is recorded for it, the opening is recorded with it in the same transaction (one receipt per kind, revision and recipient). Stale revision cannot complete acknowledgement; an archived notice or one that does not request acknowledgement is acknowledgement_unavailable."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"noticeId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","format":"uuid"},"description":"Stable per operation and membership. Use the same key on retry."}
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Open"}}}}
+      responses:
+        '200': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Receipt"}}}}
+        '400': {"$ref":"#/components/responses/Malformed"}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+        '409': {"$ref":"#/components/responses/Conflict"}
+        '422': {"$ref":"#/components/responses/Validation"}
+  /m/{membershipId}/inbox/notices/{noticeId}/recipients:
+    get:
+      operationId: listInboxRecipientStatus
+      description: "Actor must have current status scope. Page states and follow-up capability; no phone numbers or email addresses."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"noticeId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"cursor","in":"query","schema":{"type":"string","maxLength":512},"description":"Opaque authorized keyset cursor."}
+        - {"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50,"default":25},"description":"Page size."}
+      responses:
+        '200': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/StatusPage"}}}}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+  /m/{membershipId}/inbox/notices/{noticeId}/reminders:
+    post:
+      operationId: remindInboxRecipients
+      description: "Capture outstanding recipient contexts for this sequence. Recheck outstanding state and current access again before dispatch."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"noticeId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","format":"uuid"},"description":"Stable per operation and membership. Use the same key on retry."}
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Reminder"}}}}
+      responses:
+        '201': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ReminderResult"}}}}
+        '400': {"$ref":"#/components/responses/Malformed"}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+        '409': {"$ref":"#/components/responses/Conflict"}
+        '422': {"$ref":"#/components/responses/Validation"}
+  /m/{membershipId}/inbox/notices/{noticeId}/recipients/{recipientId}/calls:
+    post:
+      operationId: startInboxGuardianCall
+      deprecated: true
+      description: "Not served yet: the server has no route for it, so a call answers 404, and `RecipientStatus.canCall` is always false with an empty `callChildren`. Clients must not offer the action. Intended behaviour once served: an authorized urgent follow-up staff member with contact visibility can start an attempt for the selected currently linked child. On replay the logged number must still be the current authorized number, otherwise require a new command."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"noticeId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"recipientId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","format":"uuid"},"description":"Stable per operation and membership. Use the same key on retry."}
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Call"}}}}
+      responses:
+        '201': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/CallResult"}}}}
+        '400': {"$ref":"#/components/responses/Malformed"}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+        '409': {"$ref":"#/components/responses/Conflict"}
+        '422': {"$ref":"#/components/responses/Validation"}
+  /m/{membershipId}/inbox/notices/{noticeId}/corrections:
+    post:
+      operationId: correctInboxNotice
+      description: "Append a correction, preserving audience and history. Only significant corrections can request fresh acknowledgement. The system generates event notices from their source."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"noticeId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","format":"uuid"},"description":"Stable per operation and membership. Use the same key on retry."}
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Correction"}}}}
+      responses:
+        '201': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/NoticeRef"}}}}
+        '400': {"$ref":"#/components/responses/Malformed"}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+        '409': {"$ref":"#/components/responses/Conflict"}
+        '422': {"$ref":"#/components/responses/Validation"}
+  /m/{membershipId}/inbox/notices/{noticeId}/archive:
+    post:
+      operationId: archiveInboxNotice
+      description: "Authorized office appends a terminal archive event. No active listing or alerts after archive."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"noticeId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","format":"uuid"},"description":"Stable per operation and membership. Use the same key on retry."}
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Archive"}}}}
+      responses:
+        '200': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/NoticeRef"}}}}
+        '400': {"$ref":"#/components/responses/Malformed"}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+        '409': {"$ref":"#/components/responses/Conflict"}
+        '422': {"$ref":"#/components/responses/Validation"}
+  /m/{membershipId}/inbox/threads:
+    get:
+      operationId: listInboxThreads
+      description: "List current participant or assignment scope. Handover mode returns thread locator, queue state and last activity time to the designated triager for an unassigned thread or authorised backup takeover."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"cursor","in":"query","schema":{"type":"string","maxLength":512},"description":"Opaque authorized keyset cursor."}
+        - {"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50,"default":25},"description":"Page size."}
+        - {"name":"view","in":"query","schema":{"type":"string","enum":["mine","office","handover"]},"description":"Thread list mode."}
+      responses:
+        '200': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ThreadPage"}}}}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+    post:
+      operationId: createInboxThread
+      description: "Create with the initial message. Notice reply requires noticeId and childId for a family/student recipient. Office enquiry requires childId, which must be the student caller’s own record in student context. Teacher contact requires childId and guardianId. Student enquiries and notice replies are subject to the age policy."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","format":"uuid"},"description":"Stable per operation and membership. Use the same key on retry."}
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ThreadInput"}}}}
+      responses:
+        '201': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ThreadRef"}}}}
+        '400': {"$ref":"#/components/responses/Malformed"}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+        '409': {"$ref":"#/components/responses/Conflict"}
+        '422': {"$ref":"#/components/responses/Validation"}
+  /m/{membershipId}/inbox/threads/{threadId}:
+    get:
+      operationId: getInboxThread
+      description: "Only a current participant or active assignee can read message pages. Review is a separately audited action."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"threadId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"cursor","in":"query","schema":{"type":"string","maxLength":512},"description":"Opaque authorized keyset cursor."}
+        - {"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":50,"default":25},"description":"Page size."}
+      responses:
+        '200': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ThreadDetail"}}}}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+  /m/{membershipId}/inbox/threads/{threadId}/reviews:
+    post:
+      operationId: reviewInboxThread
+      description: "Director or administrator supplies a reason before reading the requested page. Same transaction stores the participant-visible review event and audit. Each page requires an independent review command. Replay within five minutes returns only the frozen page under current authorization."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"threadId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","format":"uuid"},"description":"Stable per operation and membership. Use the same key on retry."}
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Review"}}}}
+      responses:
+        '200': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ThreadDetail"}}}}
+        '400': {"$ref":"#/components/responses/Malformed"}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+        '409': {"$ref":"#/components/responses/Conflict"}
+        '422': {"$ref":"#/components/responses/Validation"}
+  /m/{membershipId}/inbox/threads/{threadId}/messages:
+    post:
+      operationId: postInboxMessage
+      description: "Append a participant message. A guardian reply to a resolved office enquiry opens it again. Student policy is evaluated on each question or follow-up."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"threadId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","format":"uuid"},"description":"Stable per operation and membership. Use the same key on retry."}
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Message"}}}}
+      responses:
+        '201': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ThreadRef"}}}}
+        '400': {"$ref":"#/components/responses/Malformed"}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+        '409': {"$ref":"#/components/responses/Conflict"}
+        '422': {"$ref":"#/components/responses/Validation"}
+  /m/{membershipId}/inbox/threads/{threadId}/assignment:
+    put:
+      operationId: assignInboxThread
+      description: "Current authorized office triage or designated backup can hand off an office thread to active staff. Old assignee loses participant access."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"threadId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","format":"uuid"},"description":"Stable per operation and membership. Use the same key on retry."}
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Assignment"}}}}
+      responses:
+        '200': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ThreadRef"}}}}
+        '400': {"$ref":"#/components/responses/Malformed"}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+        '409': {"$ref":"#/components/responses/Conflict"}
+        '422': {"$ref":"#/components/responses/Validation"}
+  /m/{membershipId}/inbox/threads/{threadId}/resolve:
+    post:
+      operationId: resolveInboxThread
+      description: "Resolve an office thread as the authorized assignee."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"threadId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","format":"uuid"},"description":"Stable per operation and membership. Use the same key on retry."}
+      responses:
+        '200': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ThreadRef"}}}}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+        '409': {"$ref":"#/components/responses/Conflict"}
+  /m/{membershipId}/inbox/preferences:
+    get:
+      operationId: getInboxPreferences
+      description: "Return consent and push registration status for the current role/session. No endpoint, token or email in the response."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+      responses:
+        '200': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/NotificationPreferences"}}}}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+  /m/{membershipId}/inbox/preferences/email:
+    put:
+      operationId: setInboxEmailPreference
+      description: "Give or withdraw consent in this role. Active push takes priority at dispatch."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","format":"uuid"},"description":"Stable per operation and membership. Use the same key on retry."}
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/EmailPreference"}}}}
+      responses:
+        '204': {"description":"Applied."}
+        '400': {"$ref":"#/components/responses/Malformed"}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+        '409': {"$ref":"#/components/responses/Conflict"}
+        '422': {"$ref":"#/components/responses/Validation"}
+  /m/{membershipId}/inbox/devices:
+    post:
+      operationId: registerInboxDevice
+      description: "Explicit per-context authentication and opt-in. Accept target material matching the transport (fcm, web_push or apns), with fake demo registrations available in demo builds only."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","format":"uuid"},"description":"Stable per operation and membership. Use the same key on retry."}
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Device"}}}}
+      responses:
+        '201': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/DeviceResult"}}}}
+        '400': {"$ref":"#/components/responses/Malformed"}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+        '409': {"$ref":"#/components/responses/Conflict"}
+        '422': {"$ref":"#/components/responses/Validation"}
+  /m/{membershipId}/inbox/devices/{registrationId}:
+    delete:
+      operationId: revokeInboxDevice
+      description: "Revoke a registration owned by the active role and auth session."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"registrationId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","format":"uuid"},"description":"Stable per operation and membership. Use the same key on retry."}
+      responses:
+        '204': {"description":"Applied."}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+        '409': {"$ref":"#/components/responses/Conflict"}
+  /m/{membershipId}/inbox/settings:
+    get:
+      operationId: getInboxSettings
+      description: "Read this school's communication settings in an authorized school-settings context."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+      responses:
+        '200': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Settings"}}}}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+    put:
+      operationId: setInboxSettings
+      description: "Validate the same-school current staff selections and non-overlapping age bands, persist and audit changes."
+      parameters:
+        - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+        - {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","format":"uuid"},"description":"Stable per operation and membership. Use the same key on retry."}
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Settings"}}}}
+      responses:
+        '200': {"description":"Authorized result.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Settings"}}}}
+        '400': {"$ref":"#/components/responses/Malformed"}
+        '401': {"$ref":"#/components/responses/Unauthenticated"}
+        '403': {"$ref":"#/components/responses/Forbidden"}
+        '404': {"$ref":"#/components/responses/NotFound"}
+        '409': {"$ref":"#/components/responses/Conflict"}
+        '422': {"$ref":"#/components/responses/Validation"}
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer }
+  responses:
+    Malformed: {"description":"Malformed request.","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+    Unauthenticated: {"description":"Missing or expired sign-in session.","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+    Forbidden: {"description":"The entered school role lacks this capability.","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+    NotFound: {"description":"Missing resource or resource outside the authorized school, role or relationship.","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+    Conflict: {"description":"Current state changed, or an idempotency key was reused with a different body.","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+    Validation: {"description":"Input failed validation.","content":{"application/problem+json":{"schema":{"$ref":"#/components/schemas/Problem"}}}}
+  schemas:
+    Problem:
+      type: "object"
+      required: ["type","title","status","code"]
+      properties:
+        type: {"type":"string","format":"uri-reference"}
+        title: {"type":"string"}
+        status: {"type":"integer","minimum":400,"maximum":599}
+        code: {"type":"string"}
+        detail: {"type":"string"}
+    Role:
+      type: "string"
+      enum: ["director","administrator","teacher","finance_officer","guardian","student"]
+    PersonOption:
+      type: "object"
+      required: ["id","label"]
+      properties:
+        id: {"type":"string","format":"uuid"}
+        label: {"type":"string"}
+      additionalProperties: false
+    StaffOption:
+      type: "object"
+      required: ["membershipId","personId","role","label"]
+      properties:
+        membershipId: {"type":"string","format":"uuid"}
+        personId: {"type":"string","format":"uuid"}
+        role: {"$ref":"#/components/schemas/Role"}
+        label: {"type":"string"}
+      additionalProperties: false
+    Options:
+      type: "object"
+      required: ["schoolName","groups","staff","families","nextCursor"]
+      properties:
+        schoolName: {"type":"string"}
+        groups: {"type":"array","items":{"$ref":"#/components/schemas/PersonOption"},"maxItems":50}
+        staff: {"type":"array","items":{"$ref":"#/components/schemas/StaffOption"},"maxItems":50}
+        families: {"type":"array","items":{"$ref":"#/components/schemas/FamilyOption"},"maxItems":50}
+        nextCursor: {"type":["string","null"]}
+      additionalProperties: false
+    FamilyOption:
+      type: "object"
+      required: ["child","guardian"]
+      properties:
+        child: {"$ref":"#/components/schemas/PersonOption"}
+        guardian: {"$ref":"#/components/schemas/PersonOption"}
+      additionalProperties: false
+    Selection:
+      type: "object"
+      required: ["mode"]
+      properties:
+        mode: {"type":"string","enum":["all_staff","teachers_only","selected_staff","all_guardians","groups"]}
+        staffMembershipIds: {"type":"array","items":{"type":"string","format":"uuid"},"uniqueItems":true}
+        groupIds: {"type":"array","items":{"type":"string","format":"uuid"},"uniqueItems":true}
+        groupRecipients: {"type":["string","null"],"enum":["guardians","students","both",null]}
+      additionalProperties: false
+    Flags:
+      type: "object"
+      required: ["important","requestAcknowledgement","pinUntil"]
+      properties:
+        important: {"type":"boolean"}
+        requestAcknowledgement: {"type":"boolean"}
+        pinUntil: {"type":["string","null"],"format":"date"}
+      additionalProperties: false
+    DraftContent:
+      type: "object"
+      required: ["body","selection","flags"]
+      properties:
+        body: {"type":"string","maxLength":4000}
+        selection: {"$ref":"#/components/schemas/Selection"}
+        flags: {"$ref":"#/components/schemas/Flags"}
+      additionalProperties: false
+    DraftUpdate:
+      type: "object"
+      required: ["expectedRevision","content"]
+      properties:
+        expectedRevision: {"type":"integer","minimum":1}
+        content: {"$ref":"#/components/schemas/DraftContent"}
+      additionalProperties: false
+    Draft:
+      type: "object"
+      required: ["id","revision","content"]
+      properties:
+        id: {"type":"string","format":"uuid"}
+        revision: {"type":"integer","minimum":1}
+        content: {"$ref":"#/components/schemas/DraftContent"}
+      additionalProperties: false
+    Drafts:
+      type: "object"
+      required: ["items","nextCursor"]
+      properties:
+        items: {"type":"array","items":{"$ref":"#/components/schemas/Draft"},"maxItems":50}
+        nextCursor: {"type":["string","null"]}
+      additionalProperties: false
+    Preview:
+      type: "object"
+      required: ["schoolName","classLabels","recipientCount","draftRevision","audienceDigest"]
+      properties:
+        schoolName: {"type":"string"}
+        classLabels: {"type":"array","items":{"type":"string"}}
+        recipientCount: {"type":"integer","minimum":0}
+        draftRevision: {"type":"integer","minimum":1}
+        audienceDigest: {"type":"string","pattern":"^[a-f0-9]{64}$"}
+      additionalProperties: false
+    Publish:
+      type: "object"
+      required: ["draftRevision","audienceDigest"]
+      properties:
+        draftRevision: {"type":"integer","minimum":1}
+        audienceDigest: {"type":"string","pattern":"^[a-f0-9]{64}$"}
+      additionalProperties: false
+    NoticeRef:
+      type: "object"
+      required: ["id","sequence"]
+      properties:
+        id: {"type":"string","format":"uuid"}
+        sequence: {"type":"integer","minimum":1}
+      additionalProperties: false
+    NoticeAttribution:
+      type: "object"
+      required: ["kind","label"]
+      properties:
+        kind: {"type":"string","enum":["office","teacher"]}
+        label: {"type":"string"}
+      additionalProperties: false
+    NoticeItem:
+      type: "object"
+      required: ["id","sequence","publishedAt","summary","attribution","flags","classLabels","state","archived","correctedAt","lastRemindedAt"]
+      properties:
+        id: {"type":"string","format":"uuid"}
+        sequence: {"type":"integer","minimum":1}
+        publishedAt: {"type":"string","format":"date-time"}
+        summary: {"type":"string"}
+        attribution: {"$ref":"#/components/schemas/NoticeAttribution"}
+        flags: {"$ref":"#/components/schemas/Flags"}
+        classLabels: {"type":"array","items":{"type":"string"}}
+        state: {"type":"string","enum":["not_opened","opened","acknowledged"]}
+        archived: {"type":"boolean"}
+        pinned: {"type":"boolean","description":"The pin is active on the school's current date."}
+        correctedAt: {"type":["string","null"],"format":"date-time"}
+        lastRemindedAt: {"type":["string","null"],"format":"date-time","description":"Most recent targeted reminder while this recipient remains outstanding in the current epoch."}
+      additionalProperties: false
+    NoticePage:
+      type: "object"
+      required: ["items","nextCursor","unreadCount"]
+      properties:
+        items: {"type":"array","items":{"$ref":"#/components/schemas/NoticeItem"},"maxItems":50}
+        nextCursor: {"type":["string","null"]}
+        unreadCount: {"type":"integer","minimum":0}
+      additionalProperties: false
+    NoticeDetail:
+      type: "object"
+      required: ["item","body","canAcknowledge","replyChildren","canReplyToOfficeWithoutChild"]
+      properties:
+        item: {"$ref":"#/components/schemas/NoticeItem"}
+        body: {"type":"string"}
+        canAcknowledge: {"type":"boolean","description":"True for a recipient of the current, unarchived revision that requests acknowledgement and is not yet acknowledged, whether or not it was opened."}
+        canOpen: {"type":"boolean","description":"True when displaying this version to the current recipient should record an opening. It does not grant acknowledgement."}
+        canViewStatus: {"type":"boolean"}
+        canCorrect: {"type":"boolean"}
+        canArchive: {"type":"boolean"}
+        replyChildren: {"type":"array","items":{"$ref":"#/components/schemas/PersonOption"}}
+        canReplyToOfficeWithoutChild: {"type":"boolean"}
+      additionalProperties: false
+    Version:
+      type: "object"
+      required: ["sequence","kind","at","body"]
+      properties:
+        sequence: {"type":"integer","minimum":1}
+        kind: {"type":"string","enum":["published","minor_correction","significant_correction","archived"]}
+        at: {"type":"string","format":"date-time"}
+        body: {"type":["string","null"]}
+      additionalProperties: false
+    History:
+      type: "object"
+      required: ["items","nextCursor"]
+      properties:
+        items: {"type":"array","items":{"$ref":"#/components/schemas/Version"},"maxItems":50}
+        nextCursor: {"type":["string","null"]}
+      additionalProperties: false
+    Open:
+      type: "object"
+      required: ["sequence"]
+      properties:
+        sequence: {"type":"integer","minimum":1}
+      additionalProperties: false
+    Receipt:
+      type: "object"
+      required: ["sequence","state"]
+      properties:
+        sequence: {"type":"integer","minimum":1}
+        state: {"type":"string","enum":["opened","acknowledged"]}
+      additionalProperties: false
+    RecipientStatus:
+      type: "object"
+      required: ["id","label","role","state","active","canCall","callChildren"]
+      properties:
+        id: {"type":"string","format":"uuid"}
+        label: {"type":"string"}
+        role: {"$ref":"#/components/schemas/Role"}
+        state: {"type":"string","enum":["not_opened","opened","acknowledged"]}
+        active: {"type":"boolean"}
+        canCall: {"type":"boolean"}
+        callChildren: {"type":"array","items":{"$ref":"#/components/schemas/PersonOption"}}
+      additionalProperties: false
+    StatusPage:
+      type: "object"
+      required: ["items","nextCursor"]
+      properties:
+        items: {"type":"array","items":{"$ref":"#/components/schemas/RecipientStatus"},"maxItems":50}
+        nextCursor: {"type":["string","null"]}
+      additionalProperties: false
+    Reminder:
+      type: "object"
+      required: ["sequence"]
+      properties:
+        sequence: {"type":"integer","minimum":1}
+      additionalProperties: false
+    ReminderResult:
+      type: "object"
+      required: ["id","targetCount"]
+      properties:
+        id: {"type":"string","format":"uuid"}
+        targetCount: {"type":"integer","minimum":0}
+      additionalProperties: false
+    Call:
+      type: "object"
+      required: ["childId"]
+      properties:
+        childId: {"type":"string","format":"uuid"}
+      additionalProperties: false
+    CallResult:
+      type: "object"
+      required: ["attemptId","telUri"]
+      properties:
+        attemptId: {"type":"string","format":"uuid"}
+        telUri: {"type":"string","pattern":"^tel:[+][1-9][0-9]{1,14}$"}
+      additionalProperties: false
+    Correction:
+      type: "object"
+      required: ["sequence","kind","body","reason","freshAcknowledgement"]
+      properties:
+        sequence: {"type":"integer","minimum":1}
+        kind: {"type":"string","enum":["minor_correction","significant_correction"]}
+        body: {"type":"string","minLength":1,"maxLength":4000,"description":"Must contain non-whitespace text."}
+        reason: {"type":"string","minLength":1,"maxLength":500,"description":"Must contain non-whitespace text."}
+        freshAcknowledgement: {"type":"boolean"}
+      additionalProperties: false
+    Archive:
+      type: "object"
+      required: ["sequence","reason"]
+      properties:
+        sequence: {"type":"integer","minimum":1}
+        reason: {"type":"string","minLength":1,"maxLength":500,"description":"Must contain non-whitespace text."}
+      additionalProperties: false
+    ThreadInput:
+      type: "object"
+      required: ["kind","body"]
+      properties:
+        kind: {"type":"string","enum":["notice_reply","office_enquiry","teacher_contact"]}
+        noticeId: {"type":"string","format":"uuid"}
+        childId: {"type":"string","format":"uuid"}
+        guardianId: {"type":"string","format":"uuid"}
+        body: {"type":"string","minLength":1,"maxLength":4000,"description":"Must contain non-whitespace text."}
+      additionalProperties: false
+    ThreadRef:
+      type: "object"
+      required: ["id"]
+      properties:
+        id: {"type":"string","format":"uuid"}
+      additionalProperties: false
+    ThreadSummary:
+      type: "object"
+      required: ["id","label","state","updatedAt","canReply","canAssign","canResolve"]
+      properties:
+        id: {"type":"string","format":"uuid"}
+        label: {"type":"string","description":"Generic label without personal details for handover metadata."}
+        updatedAt: {"type":"string","format":"date-time"}
+        state: {"type":"string","enum":["open","resolved","unassigned"]}
+        canReply: {"type":"boolean"}
+        canAssign: {"type":"boolean"}
+        canResolve: {"type":"boolean"}
+      additionalProperties: false
+    ThreadPage:
+      type: "object"
+      required: ["items","nextCursor"]
+      properties:
+        items: {"type":"array","items":{"$ref":"#/components/schemas/ThreadSummary"},"maxItems":50}
+        nextCursor: {"type":["string","null"]}
+        questionChildren: {"type":"array","items":{"$ref":"#/components/schemas/PersonOption"},"description":"Choices for opening a private enquiry in the active role, including self only when current school policy allows it. Returned on the first mine page."}
+      additionalProperties: false
+    ThreadEntry:
+      type: "object"
+      required: ["kind","at","actor","text"]
+      properties:
+        kind: {"type":"string","enum":["message","reviewed","assigned","resolved","opened"]}
+        at: {"type":"string","format":"date-time"}
+        actor: {"type":"string"}
+        text: {"type":["string","null"]}
+      additionalProperties: false
+    ThreadDetail:
+      type: "object"
+      required: ["thread","items","nextCursor"]
+      properties:
+        thread: {"$ref":"#/components/schemas/ThreadSummary"}
+        items: {"type":"array","items":{"$ref":"#/components/schemas/ThreadEntry"},"maxItems":50}
+        nextCursor: {"type":["string","null"]}
+      additionalProperties: false
+    Review:
+      type: "object"
+      required: ["reason"]
+      properties:
+        reason: {"type":"string","minLength":1,"maxLength":500,"description":"Must contain non-whitespace text."}
+        cursor: {"type":"string"}
+      additionalProperties: false
+    Message:
+      type: "object"
+      required: ["body"]
+      properties:
+        body: {"type":"string","minLength":1,"maxLength":4000,"description":"Must contain non-whitespace text."}
+      additionalProperties: false
+    Assignment:
+      type: "object"
+      required: ["membershipId"]
+      properties:
+        membershipId: {"type":"string","format":"uuid"}
+      additionalProperties: false
+    NotificationPreferences:
+      type: "object"
+      required: ["emailEnabled","pushRegistered","webPushPublicKey","demo"]
+      properties:
+        emailEnabled: {"type":"boolean"}
+        pushRegistered: {"type":"boolean"}
+        webPushPublicKey: {"type":["string","null"]}
+        demo: {"type":"boolean"}
+      additionalProperties: false
+    EmailPreference:
+      type: "object"
+      required: ["enabled"]
+      properties:
+        enabled: {"type":"boolean"}
+      additionalProperties: false
+    Device:
+      oneOf: [{"type":"object","required":["kind","token"],"properties":{"kind":{"const":"fcm"},"token":{"type":"string","minLength":1,"maxLength":4096}},"additionalProperties":false},{"type":"object","required":["kind","endpoint","p256dh","auth"],"properties":{"kind":{"const":"web_push"},"endpoint":{"type":"string","format":"uri","maxLength":2048},"p256dh":{"type":"string","maxLength":128},"auth":{"type":"string","maxLength":64}},"additionalProperties":false},{"type":"object","required":["kind","token"],"properties":{"kind":{"const":"apns"},"token":{"type":"string","pattern":"^[0-9a-f]{64,200}$"}},"additionalProperties":false},{"type":"object","required":["kind"],"properties":{"kind":{"const":"demo"}},"additionalProperties":false}]
+    DeviceResult:
+      type: "object"
+      required: ["registrationId"]
+      properties:
+        registrationId: {"type":"string","format":"uuid"}
+      additionalProperties: false
+    LinkTarget:
+      type: "object"
+      required: ["membershipId","noticeId"]
+      properties:
+        membershipId: {"type":"string","format":"uuid"}
+        noticeId: {"type":"string","format":"uuid"}
+      additionalProperties: false
+    AgeBand:
+      type: "object"
+      required: ["minimumYears","maximumYears"]
+      properties:
+        minimumYears: {"type":"integer","minimum":0}
+        maximumYears: {"type":"integer","minimum":0}
+      additionalProperties: false
+    Settings:
+      type: "object"
+      required: ["officePrimary","officeBackup","urgentPrimary","urgentBackup","studentQuestionAges","senderCorrections"]
+      properties:
+        officePrimary: {"type":["string","null"],"format":"uuid"}
+        officeBackup: {"type":["string","null"],"format":"uuid"}
+        urgentPrimary: {"type":["string","null"],"format":"uuid"}
+        urgentBackup: {"type":["string","null"],"format":"uuid"}
+        studentQuestionAges: {"type":"array","items":{"$ref":"#/components/schemas/AgeBand"}}
+        senderCorrections: {"type":"boolean"}
+      additionalProperties: false

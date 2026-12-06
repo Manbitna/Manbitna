@@ -1,0 +1,36 @@
+{
+  "configurations": [
+    {
+      "id": "6F1D2B7A-3C54-4E8A-9A10-0D5E7C1B2A02",
+      "name": "Fixtures",
+      "options": {}
+    }
+  ],
+  "defaultOptions": {
+    "environmentVariableEntries": [
+      {
+        "key": "MANBITNA_TEST_API_URL",
+        "value": "$(MANBITNA_TEST_API_URL)"
+      },
+      {
+        "key": "MANBITNA_TEST_MODE",
+        "value": "fixtures"
+      }
+    ],
+    "targetForVariableExpansion": {
+      "containerPath": "container:Manbitna.xcodeproj",
+      "identifier": "A10000000000000000000101",
+      "name": "Manbitna"
+    }
+  },
+  "testTargets": [
+    {
+      "target": {
+        "containerPath": "container:Manbitna.xcodeproj",
+        "identifier": "A10000000000000000000102",
+        "name": "ManbitnaTests"
+      }
+    }
+  ],
+  "version": 1
+}

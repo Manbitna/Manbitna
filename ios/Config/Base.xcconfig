@@ -1,0 +1,21 @@
+// Feature 017 (research R2): build settings live here, never in the project file.
+PRODUCT_NAME = Manbitna
+MARKETING_VERSION = 0.1.0
+CURRENT_PROJECT_VERSION = 1
+IPHONEOS_DEPLOYMENT_TARGET = 17.0
+TARGETED_DEVICE_FAMILY = 1
+SWIFT_VERSION = 6.0
+SWIFT_STRICT_CONCURRENCY = complete
+SDKROOT = iphoneos
+SUPPORTED_PLATFORMS = iphoneos iphonesimulator
+SUPPORTS_MACCATALYST = NO
+SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO
+SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO
+ENABLE_USER_SCRIPT_SANDBOXING = YES
+STRING_CATALOG_GENERATE_SYMBOLS = NO
+LOCALIZATION_PREFERS_STRING_CATALOGS = YES
+DEVELOPMENT_LANGUAGE = ar
+CODE_SIGN_STYLE = Automatic
+// Real push and associated domains need the Apple team (infra/README.md, "Apple developer account").
+CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*] = Manbitna/Manbitna.entitlements
+MANBITNA_BUNDLE_ID = com.manbitna.app

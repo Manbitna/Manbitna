@@ -35,3 +35,12 @@ android/**/build/
 android/local.properties
 android/.idea/
 *.iml
+
+# iOS (feature 017)
+ios/**/xcuserdata/
+ios/**/DerivedData/
+ios/build/
+*.xcresult
+ios/ManbitnaAPI/.build/
+ios/ManbitnaAPI/.swiftpm/
+ios/Config/Local.xcconfig

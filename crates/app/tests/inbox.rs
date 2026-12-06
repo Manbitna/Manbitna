@@ -622,6 +622,37 @@ async fn teacher_can_preview_and_publish_from_a_plain_html_form() {
     assert!(publication.starts_with("/s/sidr/teacher/inbox/notices/"));
 }
 
+/// 017 US2: `apns` registers a lowercase-hex token of 64 to 200 characters; a demo server accepts only `demo`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn apns_registration_takes_only_a_hex_token_and_a_demo_server_refuses_it() {
+    let Some(db) = TestDb::start().await else {
+        return;
+    };
+    let db = Arc::new(db);
+    let router = app::router(app::Config::default()).layer(axum::Extension(Db::new(FromTestDb(db.clone()))));
+    let teacher = session(&db, ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let devices = format!("/api/v1/m/{}/inbox/devices", ids::MEMBERSHIP_SIDR_AMINA_TEACHER);
+    let accepted = if cfg!(feature = "demo") { StatusCode::UNPROCESSABLE_ENTITY } else { StatusCode::CREATED };
+
+    for token in ["0".repeat(64), "ab12".repeat(50), "f".repeat(200)] {
+        let (status, body) = api(&router, "POST", &devices, &teacher, json!({"kind": "apns", "token": token})).await;
+        assert_eq!(status, accepted, "{} characters: {body}", token.len());
+    }
+    for token in ["a".repeat(63), "a".repeat(201), "A".repeat(64), "g".repeat(64), format!("{} ", "a".repeat(64)), String::new()] {
+        let (status, body) = api(&router, "POST", &devices, &teacher, json!({"kind": "apns", "token": token})).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{token:?}: {body}");
+    }
+    let (status, _) = api(&router, "POST", &devices, &teacher, json!({"kind": "apns", "token": "a".repeat(64), "extra": 1})).await;
+    assert!(status.is_client_error());
+    let (status, _) = api(&router, "POST", &devices, &teacher, json!({"kind": "apns"})).await;
+    assert!(status.is_client_error());
+    if !cfg!(feature = "demo") {
+        let kinds: Vec<String> = db.owner.query("SELECT DISTINCT kind FROM inbox_devices", &[]).await.unwrap()
+            .iter().map(|row| row.get(0)).collect();
+        assert_eq!(kinds, ["apns"]);
+    }
+}
+
 #[cfg(not(feature = "demo"))]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn delivery_retries_the_same_dispatch_then_skips_a_reminder_acknowledged_after_fanout() {

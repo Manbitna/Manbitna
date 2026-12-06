@@ -40,7 +40,7 @@
 | `month_names` | `maghreb` (جانفي…), `mashreq` (كانون الثاني…), `egyptian` (يناير…) |
 | `calendar_display` | `gregorian`, `hijri`, `both` |
 | `attendance_mode` | `daily`, `per_session` |
-| `client_kind` | `web`, `android` |
+| `client_kind` | `web`, `android`, `ios` |
 | `actor_kind` | `user`, `operator`, `system` |
 
 The platform operator is not a school `role`. Operators are listed in `platform_operators`.

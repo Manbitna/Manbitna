@@ -1,0 +1,297 @@
+import SwiftUI
+
+/// The attendance register (P37; Android `RegisterScreen`/`RegisterContent`, 004 T109/T150, 012 US2,
+/// 015 FR-024, FR-025, FR-034): a focused task frame, a progress card, unmarked pupils first, four one-tap
+/// marks per pupil and a sticky send bar. Marks, undo, sending and submitting go through `RegisterModel`.
+///
+/// The delivery states read differently (015 FR-024): marks saved on this phone, marks the school
+/// received while the register is still open, and a final register the school accepted. Every refusal has
+/// its own recovery text: the pupils still to mark by name, an expired sign-in, a role that ended, a
+/// register submitted elsewhere, a lost connection.
+struct RegisterPage: View {
+    let context: PageContext
+    let sessionId: String
+
+    @State private var model: RegisterModel?
+
+    @Environment(\.scenePhase) private var scenePhase
+
+    init(context: PageContext, sessionId: String) {
+        self.context = context
+        self.sessionId = sessionId
+        _model = State(initialValue: RegisterModel.make(app: context.app))
+    }
+
+    private var offline: OfflineWork { context.app.offline }
+
+    var body: some View {
+        Group {
+            if let model, let register = model.register, register.session.id == sessionId {
+                RegisterContent(model: model, register: register, context: context)
+            } else {
+                RegisterLoading(model: model, sessionId: sessionId, context: context)
+            }
+        }
+        .toolbar(.hidden, for: .navigationBar)
+        .task(id: offline.contentRevision) { await model?.open(sessionId) }
+        .task(id: offline.stateRevision) { await model?.refreshState() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await model?.onResume() } }
+        }
+        .onDisappear { model?.screenLeft() }
+    }
+}
+
+/// Task frame while the register loads, or with the reason it could not open. When the school refused the
+/// register and marks made on this phone can no longer be sent (the role ended), the way out is here too.
+private struct RegisterLoading: View {
+    let model: RegisterModel?
+    let sessionId: String
+    let context: PageContext
+
+    @Environment(\.mbTheme) private var theme
+    @Environment(\.l10n) private var l10n
+
+    var body: some View {
+        let unsendable = model?.syncState == .needsDiscardConfirm && (model?.unsentMarks ?? 0) > 0
+        VStack(spacing: 0) {
+            MbHeaderBand {
+                HStack(spacing: Tokens.Space.s3) {
+                    MbBandButton(icon: "arrow-left", label: l10n.t("action-back"), action: context.back)
+                    MbBandTitle(text: l10n.t("register-scope-session"))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(.top, Tokens.Space.s1)
+            }
+            VStack(spacing: Tokens.Space.s3) {
+                if unsendable {
+                    MbBanner(
+                        kind: .error, text: l10n.t("android-register-role-ended"),
+                        actionLabel: l10n.t("register-discard-pending"),
+                        onAction: { Task { await model?.discardUnsent() } }
+                    )
+                } else if let problem = model?.problem {
+                    MbBanner(
+                        kind: .error, text: problem.userMessage(l10n), actionLabel: l10n.t("sync-retry"),
+                        onAction: { Task { await model?.open(sessionId) } }
+                    )
+                } else {
+                    MbSkeleton(rows: 4)
+                }
+            }
+            .padding(Tokens.Space.s4)
+            Spacer(minLength: 0)
+        }
+        .background(theme.colors.bg)
+    }
+}
+
+private struct RegisterContent: View {
+    let model: RegisterModel
+    let register: RegisterSnapshot
+    let context: PageContext
+
+    @Environment(\.mbTheme) private var theme
+    @Environment(\.l10n) private var l10n
+    @Environment(\.schoolDigits) private var digits
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// How far the progress card rides up into the header band.
+    private static let overlap: CGFloat = 34
+
+    private var school: VerifiedSchool? { context.app.context?.school }
+    private var largeText: Bool { typeSize >= .xxxLarge }
+    private var sessionId: String { register.session.id }
+
+    var body: some View {
+        let words = registerWords(register.labels, l10n)
+        let counts = MbMarkCounts.of(register.roster.map { model.marks[$0.studentId].map(\.uiMark) })
+        let remaining = counts.unmarked > 0
+            ? l10n.t("register-remaining", digits.format(counts.unmarked)) : l10n.t("register-all-marked")
+        let markedOfTotal = l10n.t("register-marked-of-total", digits.format(counts.marked), digits.format(counts.total))
+        let names = Dictionary(register.roster.map { ($0.studentId, $0.name) }, uniquingKeysWith: { first, _ in first })
+        let banners = model.banners(
+            l10n: l10n, names: names,
+            onRetry: { Task { await model.retrySend() } }, onDiscard: { Task { await model.discardUnsent() } }
+        )
+        MbTaskScaffold(
+            title: register.session.group.label,
+            backLabel: l10n.t("action-back"),
+            overline: l10n.t("register-overline", dayLabel),
+            bandBottomPadding: Self.overlap + Tokens.Space.s3,
+            onBack: context.back
+        ) {
+            MbChipFlowLayout(spacing: 6, lineSpacing: 6) { chips }
+                .padding(.top, Tokens.Space.s3)
+        } content: {
+            MbRegisterProgress(
+                counts: counts, markedOfTotal: markedOfTotal, remaining: counts.unmarked > 0 ? remaining : nil, words: words
+            )
+            .padding(.horizontal, Tokens.Space.s4)
+            .pullUp(Self.overlap)
+            .accessibilityIdentifier("register-progress")
+            EndedRoleNotice(offline: context.app.offline, monthNames: school?.monthNames)
+            ForEach(banners) { banner in
+                MbBanner(kind: banner.kind, text: banner.text, actionLabel: banner.actionLabel, onAction: banner.onAction)
+                    .padding(.horizontal, Tokens.Space.s4)
+                    .padding(.top, Tokens.Space.s3)
+            }
+            sections(words: words, counts: counts)
+        } actionBar: {
+            VStack(alignment: .leading, spacing: Tokens.Space.s2) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(verbatim: remaining).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
+                        .lineLimit(largeText ? 3 : 1)
+                    syncLine(markedOfTotal: markedOfTotal)
+                }
+                if largeText && register.can.submit { submitButton(size: .wide) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if !largeText && register.can.submit { submitButton(size: .default) }
+        }
+    }
+
+    // MARK: Header
+
+    private var dayLabel: String {
+        LocalDate(iso: register.session.sessionDate).map {
+            formatDayDate($0, language: l10n.language.rawValue, monthNames: school?.monthNames, digits: digits)
+        } ?? register.session.sessionDate
+    }
+
+    @ViewBuilder private var chips: some View {
+        if let room = model.room { MbBandChip(text: room, icon: "school") }
+        MbBandChip(text: isolate(digits.format("\(register.session.startTime)–\(register.session.endTime)")), icon: "clock")
+        let count = register.roster.count
+        MbBandChip(text: l10n.t("register-pupil-count", count, isolate(digits.format(count))), icon: "users")
+        if register.scope == "day" { MbBandChip(text: l10n.t("register-scope-day"), icon: "calendar") }
+    }
+
+    // MARK: Sticky bar
+
+    /// What the bar says about delivery; "marked of total" until something was saved or sent.
+    @ViewBuilder private func syncLine(markedOfTotal: String) -> some View {
+        let receivedAt = model.lastReceivedAt.flatMap { registerClock($0, zone: school?.timezone, digits: digits) }
+        let label = MbSyncState.registerLabel(
+            state: MbSyncState(model.syncState), submitted: register.status == "submitted", receivedAt: receivedAt,
+            hasReceipt: model.lastReceivedAt != nil, l10n: l10n
+        )
+        Group {
+            if let label {
+                MbSyncIndicator(
+                    state: MbSyncState(model.syncState), textOverride: label,
+                    onRetry: { Task { await model.retrySend() } }
+                )
+            } else {
+                Text(verbatim: markedOfTotal).mbText(theme.type.caption).foregroundStyle(theme.colors.fg2)
+                    .lineLimit(largeText ? 6 : 2)
+            }
+        }
+        .accessibilityIdentifier("register-sync")
+    }
+
+    private func submitButton(size: MbButtonSize) -> some View {
+        MbButton(
+            l10n.t("register-submit"), icon: "send", size: size, loading: model.isSubmitting,
+            enabled: model.syncState != .submittedLocal
+        ) {
+            Task { if await model.submit() { await model.open(sessionId) } }
+        }
+        .accessibilityIdentifier("register-submit")
+    }
+
+    // MARK: Pupils
+
+    @ViewBuilder private func sections(words: MbAttendanceWords, counts: MbMarkCounts) -> some View {
+        let first = Array(model.order.prefix(model.unmarkedAtOpen))
+        let second = Array(model.order.dropFirst(model.unmarkedAtOpen))
+        let byId = Dictionary(register.roster.map { ($0.studentId, $0.name) }, uniquingKeysWith: { first, _ in first })
+        let needsMark = Set(model.missingStudentIds)
+        if !first.isEmpty {
+            sectionHead(
+                title: l10n.t(counts.unmarked == first.count ? "register-section-unmarked" : "students-list-label"),
+                count: counts.unmarked == first.count ? counts.unmarked : nil
+            ) {
+                if register.can.write && counts.unmarked > 0 {
+                    MbButton(l10n.t("register-mark-remaining"), variant: .tinted, icon: "check") {
+                        Task { await model.markRemainingPresent() }
+                    }
+                    .accessibilityIdentifier("register-mark-remaining")
+                } else if register.can.write && !model.undoIds.isEmpty {
+                    MbButton(l10n.t("register-undo"), variant: .quiet, icon: "undo-2") { Task { await model.undoMarkRemaining() } }
+                        .accessibilityIdentifier("register-undo")
+                }
+            }
+            ForEach(first, id: \.self) { id in
+                pupilRow(id, name: byId[id] ?? "", words: words, last: id == first.last, needsMark: needsMark.contains(id))
+            }
+        }
+        if !second.isEmpty {
+            sectionHead(title: l10n.t("register-section-marked"), count: second.count) {
+                Text(verbatim: l10n.t("register-section-marked-hint")).mbText(theme.type.caption).foregroundStyle(theme.colors.fg2)
+            }
+            ForEach(second, id: \.self) { id in
+                pupilRow(id, name: byId[id] ?? "", words: words, last: id == second.last, needsMark: needsMark.contains(id))
+            }
+        }
+        Color.clear.frame(height: Tokens.Space.s6)
+    }
+
+    /// A section heading with its count and its action; the action wraps below at large text.
+    private func sectionHead<Trailing: View>(title: String, count: Int?, @ViewBuilder trailing: () -> Trailing) -> some View {
+        let colors = theme.colors
+        return MbChipFlowLayout(spacing: Tokens.Space.s2, lineSpacing: Tokens.Space.s2) {
+            HStack(spacing: Tokens.Space.s2) {
+                Text(verbatim: title).mbText(theme.type.heading).foregroundStyle(colors.fg)
+                    .accessibilityAddTraits(.isHeader)
+                if let count {
+                    Text(verbatim: isolate(digits.format(count)))
+                        .mbText(theme.type.caption).foregroundStyle(colors.fg2)
+                        .padding(.horizontal, 9).padding(.vertical, 2)
+                        .background(colors.line, in: Capsule())
+                }
+            }
+            trailing()
+        }
+        .padding(.horizontal, Tokens.Space.s4)
+        .padding(.top, Tokens.Space.s5)
+        .padding(.bottom, Tokens.Space.s1)
+        .frame(maxWidth: .infinity, minHeight: Tokens.Size.touchTarget, alignment: .leading)
+    }
+
+    @ViewBuilder private func pupilRow(_ id: String, name: String, words: MbAttendanceWords, last: Bool, needsMark: Bool) -> some View {
+        let mark = model.marks[id]
+        if register.can.write {
+            VStack(alignment: .leading, spacing: 0) {
+                // A tap on the selected mark keeps it: clearing a mark is not a register action (004).
+                MbRegisterRow(studentName: name, mark: mark?.uiMark, words: words, showDivider: !last) { tapped in
+                    if let picked = RegisterMark(ui: tapped) { Task { await model.setMark(id, picked) } }
+                }
+                // The school still needs this pupil's mark before it takes the register (015 FR-025).
+                if needsMark && mark == nil {
+                    Text(verbatim: l10n.t("android-register-needs-mark"))
+                        .mbText(theme.type.small).fontWeight(.semibold).foregroundStyle(theme.colors.absent)
+                }
+            }
+            .padding(.horizontal, Tokens.Space.s4)
+        } else {
+            MbChipFlowLayout(spacing: Tokens.Space.s2, lineSpacing: Tokens.Space.s2) {
+                Text(verbatim: name).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
+                MbStatusChip(kind: MbStatusKind(mark: mark?.uiMark), label: words.label(of: mark?.uiMark))
+                if model.corrected.contains(id) {
+                    MbStatusChip(kind: .neutral, label: l10n.t("register-corrected-flag"))
+                }
+                if register.can.correct {
+                    MbButton(l10n.t("register-correct-action"), variant: .quiet) {
+                        context.open(SchoolRoute(.Correction, id: sessionId, relatedId: id))
+                    }
+                    .accessibilityIdentifier("register-correct")
+                }
+            }
+            .padding(.horizontal, Tokens.Space.s4)
+            .padding(.vertical, Tokens.Space.s2)
+            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+            .accessibilityElement(children: .contain)
+        }
+    }
+}

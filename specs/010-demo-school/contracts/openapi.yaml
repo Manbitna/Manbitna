@@ -20,10 +20,15 @@ tags:
 paths:
   /demo/personas:
     get:
+      operationId: listDemoPersonas
       tags: [demo]
       security: []
       summary: The roles a visitor can enter as (FR-004)
+      parameters:
+        - $ref: '#/components/parameters/DemoVisit'
       responses:
+        '404':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Personas in entrance order, with "things to try" for each.
           content:
@@ -41,6 +46,7 @@ paths:
                       $ref: '#/components/schemas/Persona'
   /demo/enter:
     post:
+      operationId: enterDemo
       tags: [demo]
       security: []
       summary: Enter as a persona, creating the visitor's copy on a first visit (FR-005, FR-007)
@@ -56,7 +62,13 @@ paths:
               properties:
                 persona:
                   $ref: '#/components/schemas/PersonaKey'
+                client:
+                  $ref: '#/components/schemas/ClientKey'
       responses:
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Signed in as the persona in the visitor's copy.
           content:
@@ -68,15 +80,16 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: '../../001-school-workspace-access/contracts/openapi.yaml#/components/schemas/Problem'
+                $ref: '#/components/schemas/Problem'
         '429':
           description: '`demo_rate_limited` (10 new copies an hour per address) or `demo_busy` (capacity reached).'
           content:
             application/problem+json:
               schema:
-                $ref: '../../001-school-workspace-access/contracts/openapi.yaml#/components/schemas/Problem'
+                $ref: '#/components/schemas/Problem'
   /demo/role:
     post:
+      operationId: switchDemoRole
       tags: [demo]
       summary: Change to another persona of the same copy (US1-2)
       parameters:
@@ -91,7 +104,15 @@ paths:
               properties:
                 persona:
                   $ref: '#/components/schemas/PersonaKey'
+                client:
+                  $ref: '#/components/schemas/ClientKey'
       responses:
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
         '200':
           description: The new session; the previous one is revoked.
           content:
@@ -100,11 +121,31 @@ paths:
                 $ref: '#/components/schemas/DemoSession'
   /demo/start-over:
     post:
+      operationId: startOverDemo
       tags: [demo]
       summary: Erase the visitor's copy and make a fresh one (FR-009)
       parameters:
         - $ref: '#/components/parameters/DemoVisit'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                persona:
+                  $ref: '#/components/schemas/PersonaKey'
+                client:
+                  $ref: '#/components/schemas/ClientKey'
       responses:
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Signed in to the fresh copy as the same persona.
           content:
@@ -113,16 +154,23 @@ paths:
                 $ref: '#/components/schemas/DemoSession'
   /demo/mailbox:
     get:
+      operationId: listDemoMailbox
       tags: [demo]
       summary: Messages the copy would have sent, newest first (FR-012)
+      description: The server returns the whole mailbox of the copy in one answer; it ignores `cursor` and never sets `next_cursor`.
       parameters:
         - name: cursor
           in: query
+          description: Reserved; the server ignores it.
           schema:
             type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
         '200':
-          description: One page of 50 messages.
+          description: The messages of the copy.
           content:
             application/json:
               schema:
@@ -148,7 +196,32 @@ components:
       description: The visit token from a previous `DemoSession`; absent on a first visit.
       schema:
         type: string
+  responses:
+    Problem:
+      description: Error (problem details). `code` is stable; `title` is localised.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
   schemas:
+    Problem:
+      description: Same shape as 001's `Problem` (kept local so each contract is self-contained for client generation, 017 research R3).
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        code:
+          type: string
+    ClientKey:
+      type: string
+      enum: [android, ios]
+      default: android
+      description: The app the session is for, shown in the account's session list. Left out, it is `android`.
     PersonaKey:
       type: string
       enum: [director, administrator, finance_officer, teacher, guardian, student, adult_learner]
@@ -183,7 +256,7 @@ components:
       properties:
         session_token:
           type: string
-          description: Used as `Authorization: Bearer` exactly like 001's session token.
+          description: "Used as `Authorization: Bearer` exactly like 001's session token."
         visit_token:
           type: string
         membership_id:

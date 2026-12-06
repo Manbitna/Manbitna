@@ -141,9 +141,15 @@ jobs:
           INBOX_VAPID_JWK: ${{ secrets.INBOX_VAPID_JWK }}
           INBOX_VAPID_PUBLIC_KEY: ${{ vars.INBOX_VAPID_PUBLIC_KEY }}
           INBOX_VAPID_SUBJECT: ${{ vars.INBOX_VAPID_SUBJECT }}
+          INBOX_APNS_TEAM_ID: ${{ vars.INBOX_APNS_TEAM_ID }}
+          INBOX_APNS_KEY_ID: ${{ vars.INBOX_APNS_KEY_ID }}
+          INBOX_APNS_PRIVATE_KEY: ${{ secrets.INBOX_APNS_PRIVATE_KEY }}
+          INBOX_APNS_TOPIC: ${{ vars.INBOX_APNS_TOPIC }}
+          INBOX_APNS_HOST: ${{ vars.INBOX_APNS_HOST }}
+          IOS_APP_IDS: ${{ vars.IOS_APP_IDS }}
         run: |
           umask 077
-          jq '.worker_secrets.value + (env | with_entries(select(.key | startswith("INBOX_"))) | with_entries(select(.value != "")))' \
+          jq '.worker_secrets.value + (env | with_entries(select(.key | startswith("INBOX_") or . == "IOS_APP_IDS")) | with_entries(select(.value != "")))' \
             "$RUNNER_TEMP/outputs.json" > "$RUNNER_TEMP/worker-secrets.json"
           npx --yes wrangler@"$WRANGLER_VERSION" secret bulk "$RUNNER_TEMP/worker-secrets.json" --config wrangler.jsonc
           rm -f "$RUNNER_TEMP/worker-secrets.json"

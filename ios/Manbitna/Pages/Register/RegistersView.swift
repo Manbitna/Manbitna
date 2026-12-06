@@ -1,0 +1,161 @@
+import SwiftUI
+
+/// Teacher "My registers" (P37; Android `MyRegistersScreen`, 004 US3, 015 FR-001, FR-030): the registers of
+/// the last days and today, each with its state at the school and, when marks wait on this phone, where
+/// they stand. Without a connection it shows the list saved on this phone.
+struct RegistersPage: View {
+    let context: PageContext
+
+    @State private var model: RegisterModel?
+    @State private var loaded: Bool?
+    @State private var attempt = 0
+
+    @Environment(\.mbTheme) private var theme
+    @Environment(\.l10n) private var l10n
+    @Environment(\.schoolDigits) private var digits
+
+    init(context: PageContext) {
+        self.context = context
+        _model = State(initialValue: RegisterModel.make(app: context.app))
+    }
+
+    private var offline: OfflineWork { context.app.offline }
+    private var monthNames: String? { context.app.context?.school.monthNames }
+
+    /// Today in the school's time zone, six days back to tomorrow (exclusive).
+    private var range: (from: String, to: String) {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: context.app.context?.school.timezone ?? "") ?? .current
+        let today = calendar.startOfDay(for: Date())
+        func day(_ offset: Int) -> String {
+            let date = calendar.date(byAdding: .day, value: offset, to: today) ?? today
+            let c = calendar.dateComponents([.year, .month, .day], from: date)
+            return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+        }
+        return (day(-6), day(1))
+    }
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                EndedRoleNotice(offline: offline, monthNames: monthNames)
+                content
+            }
+        }
+        .background(theme.colors.bg)
+        .task(id: "\(attempt)-\(offline.contentRevision)") {
+            guard let model else { return }
+            let range = range
+            loaded = await model.loadMine(from: range.from, to: range.to)
+        }
+        .task(id: offline.stateRevision) { await refreshStates() }
+    }
+
+    @ViewBuilder private var content: some View {
+        if let model {
+            switch loaded {
+            case nil:
+                MbSkeleton(rows: 3).padding(Tokens.Space.s4)
+            case false?:
+                MbEmptyState(
+                    text: model.problem?.userMessage(l10n) ?? l10n.t("android-school-work-unavailable"),
+                    actionLabel: l10n.t("sync-retry"), onAction: { attempt += 1 }
+                )
+            case true?:
+                if model.listFromSavedCopy {
+                    MbBanner(kind: .info, text: l10n.t("offline-banner"))
+                        .padding(.horizontal, Tokens.Space.s4).padding(.top, Tokens.Space.s3)
+                }
+                if model.myRegisters.isEmpty {
+                    MbEmptyState(text: l10n.t("register-empty"))
+                } else {
+                    ForEach(model.myRegisters, id: \.session.id) { item in
+                        RegisterDueCard(
+                            item: item, state: model.localStates[item.session.id],
+                            dateLabel: dateLabel(item.session.sessionDate)
+                        ) { context.open(SchoolRoute(.Register, id: item.session.id)) }
+                            .padding(.horizontal, Tokens.Space.s4)
+                            .padding(.top, Tokens.Space.s3)
+                    }
+                }
+            }
+        } else {
+            MbEmptyState(text: l10n.t("android-school-work-unavailable"))
+        }
+    }
+
+    private func dateLabel(_ iso: String) -> String {
+        LocalDate(iso: iso).map { formatDayDate($0, language: l10n.language.rawValue, monthNames: monthNames, digits: digits) }
+            ?? l10n.t("android-register-date-unavailable")
+    }
+
+    private func refreshStates() async {
+        guard let model, loaded == true else { return }
+        await model.refreshStates()
+    }
+}
+
+/// One register waiting for the teacher: group, day, time and state chips; opens the register.
+struct RegisterDueCard: View {
+    let item: RegisterListing
+    var state: SyncIndicator?
+    var dateLabel: String?
+    let onOpen: () -> Void
+
+    @Environment(\.mbTheme) private var theme
+    @Environment(\.l10n) private var l10n
+    @Environment(\.schoolDigits) private var digits
+    @ScaledMetric(relativeTo: .body) private var minHeight: CGFloat = 64
+
+    var body: some View {
+        let colors = theme.colors
+        let scope = l10n.t(item.scope == "day" ? "register-scope-day" : "register-scope-session")
+        let times = isolate(digits.format("\(item.session.startTime)–\(item.session.endTime)"))
+        let timeLine = [scope, times].joined(separator: " · ")
+        Button(action: onOpen) {
+            VStack(alignment: .leading, spacing: Tokens.Space.s2) {
+                HStack(alignment: .center, spacing: Tokens.Space.s3) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(verbatim: item.session.group.label).mbText(theme.type.bodyStrong).foregroundStyle(colors.fg)
+                        if let dateLabel { Text(verbatim: dateLabel).mbText(theme.type.small).foregroundStyle(colors.fg2) }
+                        Text(verbatim: timeLine)
+                            .mbText(theme.type.small).foregroundStyle(colors.fg2)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .trailing, spacing: Tokens.Space.s1) {
+                        if item.cover { MbStatusChip(kind: .excused, label: l10n.t("cover-badge")) }
+                        MbStatusChip(kind: statusKind, label: statusLabel)
+                    }
+                }
+                if let state {
+                    MbSyncIndicator(state: MbSyncState(state), onRetry: nil)
+                }
+            }
+            .padding(.horizontal, Tokens.Space.s4)
+            .padding(.vertical, Tokens.Space.s3)
+            .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .leading)
+            .mbCard()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("register-row")
+    }
+
+    private var statusKind: MbStatusKind {
+        switch item.status {
+        case "submitted": .present
+        case "untouched": .unmarked
+        default: .neutral
+        }
+    }
+
+    private var statusLabel: String {
+        switch item.status {
+        case "submitted": l10n.t("register-status-submitted")
+        case "untouched": l10n.t("register-status-untouched")
+        default: l10n.t("register-status-in-progress")
+        }
+    }
+}

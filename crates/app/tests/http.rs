@@ -138,6 +138,45 @@ async fn school_routing_accepts_only_the_authoritative_apex_or_one_school_label(
     assert_eq!(school.status(), StatusCode::NOT_FOUND);
 }
 
+#[cfg(not(feature = "demo"))]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_apple_app_site_association_is_public_on_every_host_and_nothing_else_under_well_known_is() {
+    use app::web::well_known::AppleAppIds;
+    const PATH: &str = "/.well-known/apple-app-site-association";
+    let origin = app::school_host::WebOrigin::production("https://manbitna.com", true).unwrap();
+    let unset = app::router_for_origin(Config::default(), &origin);
+    let empty = serde_json::json!({"applinks": {"details": []}});
+    let body = |text: &str| serde_json::from_str::<serde_json::Value>(text).unwrap();
+
+    let (res, text) = send(&unset, get_req(PATH, &[("host", "manbitna.com")])).await;
+    assert_eq!(res.status(), StatusCode::OK);
+    assert_eq!(header_of(&res, "content-type"), "application/json");
+    assert_eq!(body(&text), empty, "unset publishes no placeholder");
+
+    let configured = app::router_for_origin(Config::default(), &origin)
+        .layer(axum::Extension(AppleAppIds::from_csv(" ABCDE12345.com.manbitna.app , ABCDE12345.com.manbitna.app")));
+    let expected = serde_json::json!({"applinks": {"details": [{
+        "appIDs": ["ABCDE12345.com.manbitna.app"],
+        "components": [{"/": "/i/*"}, {"/": "/inbox/open/*"}],
+    }]}});
+    let (res, text) = send(&configured, get_req(PATH, &[("host", "manbitna.com")])).await;
+    assert_eq!((res.status(), body(&text)), (StatusCode::OK, expected.clone()), "apex");
+
+    // Any other path under /.well-known/ stays refused on a school host, as before.
+    for path in ["/.well-known/assetlinks.json", "/.well-known/apple-app-site-association/", "/.well-known/security.txt", "/.well-known/"] {
+        let (res, _) = send(&configured, get_req(path, &[("host", "sidr.manbitna.com")])).await;
+        assert_eq!(res.status(), StatusCode::NOT_FOUND, "{path}");
+    }
+
+    let Some(test_db) = TestDb::start().await else { return };
+    let test_db = Arc::new(test_db);
+    let with_db = configured.layer(axum::Extension(Db::new(TestSource(test_db.clone()))));
+    let (res, text) = send(&with_db, get_req(PATH, &[("host", "sidr.manbitna.com")])).await;
+    assert_eq!((res.status(), body(&text)), (StatusCode::OK, expected), "school host");
+    let (res, _) = send(&with_db, get_req(PATH, &[("host", "nosuchschool.manbitna.com")])).await;
+    assert_eq!(res.status(), StatusCode::NOT_FOUND, "an unknown school host does not answer");
+}
+
 /// A live session of the membership's account with a token we know (as the owner role does at
 /// sign-in), returning the token.
 async fn session(db: &TestDb, membership: Uuid) -> Token {

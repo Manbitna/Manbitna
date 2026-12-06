@@ -1,0 +1,57 @@
+import SwiftUI
+
+/// School pages Staff, StaffDetail, OwnStaff, Groups, GroupDetail, Timetables, Timetable, Calendar, Changes (US3).
+/// Today (P31) belongs to the daily-operations area. `StaffDirectoryView` with `selectionOnly` is also the
+/// teacher picker of PickAbsentTeacher.
+@MainActor
+enum StaffPages: PageArea {
+    static func view(_ context: PageContext) -> AnyView? {
+        let route = context.route
+        switch route.page {
+        case .Staff, .StaffDetail, .OwnStaff, .Groups, .GroupDetail, .Timetables, .Timetable, .Calendar, .Changes: break
+        default: return nil
+        }
+        guard let school = context.app.context else { return nil }
+        let service = LiveSchedulingService(api: context.app.api, membershipId: school.membershipId)
+        let monthNames = school.school.monthNames
+        let open = context.open
+        let teacherMode = !(context.app.access?.office ?? false)
+
+        switch route.page {
+        case .Staff:
+            return AnyView(StaffDirectoryView(model: StaffModel(service: service), monthNames: monthNames) {
+                open(SchoolRoute(.StaffDetail, id: $0))
+            })
+        case .StaffDetail, .OwnStaff:
+            return AnyView(StaffDetailView(
+                model: StaffModel(service: service), staffId: route.id, selfView: route.page == .OwnStaff, monthNames: monthNames
+            ))
+        case .Groups:
+            return AnyView(GroupsListView(model: GroupsModel(service: service), teacherMode: teacherMode, monthNames: monthNames) {
+                open(SchoolRoute(.GroupDetail, id: $0))
+            })
+        case .GroupDetail:
+            guard let id = route.id else { return nil }
+            return AnyView(GroupDetailView(
+                model: GroupsModel(service: service), groupId: id, teacherMode: teacherMode, monthNames: monthNames
+            ) { open(SchoolRoute(.StudentRecord, id: $0)) })
+        case .Timetables:
+            return AnyView(TimetablesView(model: TimetableEditorModel(service: service), monthNames: monthNames) {
+                open(SchoolRoute(.Timetable, id: $0))
+            })
+        case .Timetable:
+            guard let id = route.id else { return nil }
+            return AnyView(TimetableEditorView(model: TimetableEditorModel(service: service), timetableId: id, monthNames: monthNames))
+        case .Calendar:
+            return AnyView(CalendarView(model: CalendarModel(service: service), monthNames: monthNames))
+        case .Changes:
+            let from = route.date ?? SchedDates.iso(SchedDates.today(zone: school.school.timezone))
+            let to = SchedDates.addingDays(7, to: from) ?? from
+            return AnyView(ChangesView(
+                model: ChangesModel(service: service), from: from, to: to, initialSessionId: route.id, monthNames: monthNames
+            ))
+        default:
+            return nil
+        }
+    }
+}

@@ -1,0 +1,232 @@
+import Foundation
+import HTTPTypes
+import OpenAPIRuntime
+import OpenAPIURLSession
+import Attendance004
+import Demo010
+import Inbox005
+import Scheduling003
+import Students002
+import Workspace001
+
+/// A request that got no usable answer from the school (015 FR-030, FR-039), as on Android
+/// (`api/Transport.kt`): offline, timed out, or not the API's JSON (a Wi-Fi sign-in page, a cut body).
+enum TransportFailure: String, Error, Sendable {
+    case offline = "network_unavailable"
+    case timeout = "network_timeout"
+    case unrecognized = "unrecognized_response"
+}
+
+/// An answer from the school that refused the request: RFC 9457 problem details (001 `Problem`).
+/// `title` is already localised by the server from `Accept-Language`.
+struct APIProblem: Error, Sendable, Equatable, Decodable {
+    var status: Int
+    var code: String
+    var title: String
+    var errors: [String: String]?
+    // 004 `Problem` extras, present only with their code.
+    /// `roster_incomplete`: pupils without a mark.
+    var missing: [String]?
+    /// `roster_incomplete`: the current roster.
+    var roster: [RosterPupil]?
+    /// `register_submitted`: the register as submitted.
+    var register: RegisterSummary?
+    /// `no_register_for_session`: the day register's anchor session.
+    var anchorSessionId: String?
+    /// `absence_overlaps`: the existing absence.
+    var existingAbsenceId: String?
+    /// The `rate_limited` of a second reminder: when the first one of the hour was sent.
+    var firstRemindedAt: String?
+    /// A wrong sign-in code (`code_invalid`): how many tries are left.
+    var attemptsLeft: Int?
+    /// `cover_conflict`: the decision now in force, so the second person sees what the first one decided.
+    var currentDecision: CurrentCoverDecision?
+
+    /// Worth sending again unchanged (004 R3).
+    var isRetryable: Bool { status == 408 || status == 429 || status >= 500 }
+}
+
+extension APIProblem {
+    private enum CodingKeys: String, CodingKey {
+        case status, code, title, errors, missing, roster, register
+        case anchorSessionId = "anchor_session_id", existingAbsenceId = "existing_absence_id"
+        case firstRemindedAt = "first_reminded_at"
+        case attemptsLeft = "attempts_left"
+        case currentDecision = "current_decision"
+    }
+
+    /// The RFC 9457 fields are required as before; an extra that does not decode is left out
+    /// rather than losing the problem's code.
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        status = try c.decode(Int.self, forKey: .status)
+        code = try c.decode(String.self, forKey: .code)
+        title = try c.decode(String.self, forKey: .title)
+        errors = try c.decodeIfPresent([String: String].self, forKey: .errors)
+        missing = try? c.decodeIfPresent([String].self, forKey: .missing)
+        roster = try? c.decodeIfPresent([RosterPupil].self, forKey: .roster)
+        register = try? c.decodeIfPresent(RegisterSummary.self, forKey: .register)
+        anchorSessionId = try? c.decodeIfPresent(String.self, forKey: .anchorSessionId)
+        existingAbsenceId = try? c.decodeIfPresent(String.self, forKey: .existingAbsenceId)
+        firstRemindedAt = try? c.decodeIfPresent(String.self, forKey: .firstRemindedAt)
+        attemptsLeft = try? c.decodeIfPresent(Int.self, forKey: .attemptsLeft)
+        currentDecision = try? c.decodeIfPresent(CurrentCoverDecision.self, forKey: .currentDecision)
+    }
+}
+
+/// The part of a 004 `CoverDecision` a `cover_conflict` shows. The timestamp stays text: a problem body is
+/// read with a plain `JSONDecoder`, which has no ISO 8601 strategy.
+struct CurrentCoverDecision: Decodable, Sendable, Equatable {
+    var id: String
+    var kind: String
+    var note: String?
+    var changeReason: String?
+    var decidedBy: String?
+    var decidedAt: String?
+    var substituteName: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case id, kind, note, substitute
+        case changeReason = "change_reason", decidedBy = "decided_by", decidedAt = "decided_at"
+    }
+
+    private struct Substitute: Decodable { var name: String }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        kind = try c.decode(String.self, forKey: .kind)
+        note = try? c.decodeIfPresent(String.self, forKey: .note)
+        changeReason = try? c.decodeIfPresent(String.self, forKey: .changeReason)
+        decidedBy = try? c.decodeIfPresent(String.self, forKey: .decidedBy)
+        decidedAt = try? c.decodeIfPresent(String.self, forKey: .decidedAt)
+        substituteName = (try? c.decodeIfPresent(Substitute.self, forKey: .substitute))?.name
+    }
+}
+
+/// What every screen needs to tell apart (015 FR-030).
+enum APIError: Error, Sendable, Equatable {
+    case transport(TransportFailure)
+    /// The session is no longer valid (`401`): sign in again; offline work waits (research R4).
+    case unauthenticated
+    case problem(APIProblem)
+
+    var isRetryable: Bool {
+        switch self {
+        case .transport: true
+        case .unauthenticated: false
+        case .problem(let p): p.isRetryable
+        }
+    }
+
+    static func from(_ error: any Error) -> APIError {
+        if let e = error as? APIError { return e }
+        if let e = error as? ClientError { return from(e.underlyingError) }
+        if let p = error as? APIProblem { return p.status == 401 ? .unauthenticated : .problem(p) }
+        if let u = error as? URLError {
+            switch u.code {
+            case .timedOut: return .transport(.timeout)
+            case .cancelled: return .transport(.offline)
+            default: return .transport(.offline)
+            }
+        }
+        if error is DecodingError { return .transport(.unrecognized) }
+        return .transport(.unrecognized)
+    }
+}
+
+/// Supplies the bearer token and the person's effective language to every request.
+protocol APICredentials: Sendable {
+    func bearerToken() async -> String?
+    func language() async -> String?
+    /// Called once per `401` so the session can be marked invalid without dropping offline work.
+    func sessionRejected() async
+}
+
+/// Bearer and `Accept-Language` headers; non-2xx problem responses become thrown `APIProblem`s, so
+/// generated `Output` enums only ever carry the success cases a screen asked for.
+struct ManbitnaMiddleware: ClientMiddleware {
+    let credentials: any APICredentials
+
+    func intercept(
+        _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String,
+        next: @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?)
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        var request = request
+        if let token = await credentials.bearerToken() { request.headerFields[.authorization] = "Bearer \(token)" }
+        if let language = await credentials.language() { request.headerFields[.acceptLanguage] = language }
+        request.headerFields[.accept] = request.headerFields[.accept] ?? "application/json"
+        let (response, responseBody) = try await next(request, body, baseURL)
+        guard response.status.code >= 400 else { return (response, responseBody) }
+        if response.status.code == 401 { await credentials.sessionRejected() }
+        var data = Data()
+        if let responseBody { data = try await Data(collecting: responseBody, upTo: 64 * 1024) }
+        if var problem = try? JSONDecoder().decode(APIProblem.self, from: data) {
+            problem.status = Int(response.status.code)
+            throw problem
+        }
+        // A proxy page or an empty error: keep the status so retry rules still apply.
+        throw APIProblem(status: Int(response.status.code), code: "http_\(response.status.code)", title: "", errors: nil)
+    }
+}
+
+/// The server writes timestamps both as `2026-12-05T08:00:00.123+00:00` and `2026-12-05T08:00:00Z`
+/// (contract audit); the runtime's default transcoder accepts only one of them.
+struct LenientISO8601: DateTranscoder {
+    private static let fractional = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+    private static let whole = Date.ISO8601FormatStyle()
+
+    func encode(_ date: Date) throws -> String { Self.whole.format(date) }
+
+    func decode(_ string: String) throws -> Date {
+        if let d = try? Self.fractional.parse(string) { return d }
+        if let d = try? Self.whole.parse(string) { return d }
+        throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Not an ISO 8601 date: \(string)"))
+    }
+}
+
+/// One client per feature contract, sharing transport and middleware (research R3).
+struct API: Sendable {
+    let workspace: Workspace001.Client
+    let students: Students002.Client
+    let scheduling: Scheduling003.Client
+    let attendance: Attendance004.Client
+    let inbox: Inbox005.Client
+    let demo: Demo010.Client
+
+    /// 10 s to connect and 20 s per request, as Android (`CONNECT_TIMEOUT_MS`, `READ_TIMEOUT_MS`).
+    init(baseURL: URL = API.configuredBaseURL, credentials: any APICredentials, session: URLSession? = nil) {
+        let session = session ?? {
+            let c = URLSessionConfiguration.ephemeral
+            c.timeoutIntervalForRequest = 20
+            c.timeoutIntervalForResource = 60
+            c.waitsForConnectivity = false
+            c.httpCookieStorage = nil
+            c.urlCache = nil
+            return URLSession(configuration: c)
+        }()
+        let transport = URLSessionTransport(configuration: .init(session: session))
+        let middlewares: [any ClientMiddleware] = [ManbitnaMiddleware(credentials: credentials)]
+        let configuration = Configuration(dateTranscoder: LenientISO8601())
+        workspace = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
+        students = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
+        scheduling = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
+        attendance = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
+        inbox = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
+        demo = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
+    }
+
+    /// `ManbitnaAPIURL` from Info.plist, set per configuration in `ios/Config/*.xcconfig`. A UI test
+    /// may override it with the `MANBITNA_API_URL` launch environment (devserver on another port).
+    static var configuredBaseURL: URL {
+        let raw = ProcessInfo.processInfo.environment["MANBITNA_API_URL"]
+            ?? Bundle.main.object(forInfoDictionaryKey: "ManbitnaAPIURL") as? String
+            ?? "https://manbitna.com/api/v1"
+        return URL(string: raw)!
+    }
+
+    /// Runs one call and maps every failure to `APIError`, so screens handle one error type.
+    static func run<T: Sendable>(_ call: () async throws -> T) async throws(APIError) -> T {
+        do { return try await call() } catch { throw APIError.from(error) }
+    }
+}

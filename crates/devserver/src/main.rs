@@ -727,6 +727,9 @@ async fn serve(root: &Path) -> Result<(), String> {
     let asset_links = std::env::var("ANDROID_APP_CERT_SHA256")
         .map(|raw| app::web::well_known::AssetLinks::from_csv(&raw))
         .unwrap_or_default();
+    let apple_app_ids = std::env::var("IOS_APP_IDS")
+        .map(|raw| app::web::well_known::AppleAppIds::from_csv(&raw))
+        .unwrap_or_default();
     // Static files first, then the app, as on the Worker: a path that is neither is the app's
     // not-found page.
     let static_files = ServeDir::new(root.join("static")).call_fallback_on_method_not_allowed(true).fallback(router.clone());
@@ -734,6 +737,7 @@ async fn serve(root: &Path) -> Result<(), String> {
         .fallback_service(static_files)
         .layer(axum::Extension(services))
         .layer(axum::Extension(asset_links))
+        .layer(axum::Extension(apple_app_ids))
         .layer(axum::Extension(timetable))
         .layer(axum::Extension(events))
         .layer(axum::middleware::from_fn(local_webkit_cookies));

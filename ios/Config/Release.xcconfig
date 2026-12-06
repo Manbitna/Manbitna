@@ -1,0 +1,4 @@
+#include "Base.xcconfig"
+MANBITNA_API_URL = https:/$()/manbitna.com/api/v1
+SWIFT_COMPILATION_MODE = wholemodule
+SWIFT_OPTIMIZATION_LEVEL = -O

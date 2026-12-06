@@ -1,0 +1,311 @@
+import SwiftUI
+
+extension SchoolPage {
+    /// The Fluent id of the page's name, as Android's shortcuts and tabs label it; nil for a page without
+    /// a standing name (it is reached from another page, with its own title).
+    func titleKey(role: String) -> String? {
+        switch self {
+        case .Home: "nav-home"
+        case .Account: "nav-account"
+        case .Inbox: "inbox-title"
+        case .Registers: "nav-registers"
+        case .FamilyAttendance: "nav-attendance"
+        case .FamilyWeek: "nav-week"
+        case .Enquiry: "family-action-message"
+        case .FamilyProfiles: "android-family-records"
+        case .OwnStudentProfile: "android-my-school-record"
+        case .PeopleAdmin: "admin-nav-people"
+        case .Settings: "admin-nav-settings"
+        case .Campuses: "admin-nav-campuses"
+        case .Grants: "admin-nav-grants"
+        case .Audit: "admin-nav-audit"
+        case .Support: "admin-nav-support"
+        case .Today: "today-title"
+        case .OfficeAbsences: "absence-office-title"
+        case .CoverDesk: "cover-desk-title"
+        case .AbsentPupils: "contact-absent-title"
+        case .Outstanding: "outstanding-title"
+        case .ReleaseQueue: "release-queue-title"
+        case .Students: "students-directory-title"
+        case .Guardians: "guardians-directory-title"
+        case .Staff: "staff-title"
+        case .Groups: role == "teacher" ? "groups-teacher-title" : "groups-title"
+        case .Timetables: "timetable-title"
+        case .Calendar: "calendar-title"
+        case .Changes: "changes-title"
+        case .AttendanceSettings: "attendance-settings-title"
+        case .OwnStaff: "android-own-staff-record"
+        case .ReportMyAbsence: "android-report-my-absence"
+        case .MyAbsences: "absence-my-title"
+        default: nil
+        }
+    }
+}
+
+/// The shortcuts a role's home offers, port of Android `OfficeWorkShortcuts`, `TeacherWorkShortcuts` and the
+/// administration chips. Only pages the role may open (`SchoolAccess.allows`), so no link leads to a refusal.
+enum HomeLinks {
+    struct Group: Equatable {
+        /// The Fluent id of the group's heading; nil for the first, unlabelled group.
+        var titleKey: String?
+        var pages: [SchoolPage]
+    }
+
+    static func groups(for access: SchoolAccess) -> [Group] {
+        let candidates: [Group]
+        switch access.role {
+        case "teacher":
+            candidates = [Group(titleKey: nil, pages: [
+                .Registers, .ReportMyAbsence, .MyAbsences, .Groups, .OwnStaff, .CoverDesk, .OfficeAbsences,
+            ])]
+        case "guardian":
+            candidates = [Group(titleKey: nil, pages: [.FamilyAttendance, .FamilyWeek, .FamilyProfiles, .Enquiry])]
+        case "student":
+            candidates = [Group(titleKey: nil, pages: [.FamilyAttendance, .FamilyWeek, .OwnStudentProfile, .Enquiry])]
+        default:
+            candidates = [
+                Group(titleKey: nil, pages: [.Inbox]),
+                Group(titleKey: "daily-ops-nav-label", pages: [
+                    .Today, .OfficeAbsences, .CoverDesk, .AbsentPupils, .Outstanding, .ReleaseQueue,
+                ]),
+                Group(titleKey: "nav-section-community", pages: [.Students, .Guardians, .Staff, .Groups]),
+                Group(titleKey: "nav-section-today", pages: [.Timetables, .Calendar, .Changes, .AttendanceSettings]),
+                Group(titleKey: "admin-title", pages: [.PeopleAdmin, .Settings, .Campuses, .Grants, .Audit, .Support]),
+                Group(titleKey: nil, pages: [.OwnStaff]),
+            ]
+        }
+        return candidates.compactMap { group in
+            let pages = group.pages.filter { access.allows($0) && $0.titleKey(role: access.role) != nil }
+            return pages.isEmpty ? nil : Group(titleKey: group.titleKey, pages: pages)
+        }
+    }
+}
+
+/// The role home's data: the snapshot saved on this phone first, then what the school answers (FR-039,
+/// data-model.md `homeSnapshot`).
+@Observable @MainActor
+final class HomeModel {
+    private(set) var content: HomeContent?
+    private(set) var loading = false
+    private(set) var failure: APIError?
+
+    private let app: AppModel
+
+    init(app: AppModel) {
+        self.app = app
+        content = app.cachedHome
+    }
+
+    func load() async {
+        if content == nil { content = app.cachedHome }
+        loading = true
+        defer { loading = false }
+        do throws(APIError) {
+            content = try await app.fetchHome()
+            failure = nil
+        } catch {
+            failure = error
+        }
+    }
+}
+
+/// The role home (P10; 012 homes, 015 FR-039): a greeting, the role's shortcuts, then every section the
+/// school sent, as readable rows (a class reads as group, time and room), never as the objects the server sent.
+/// A teacher's sessions open their register.
+struct RoleHomeView: View {
+    let app: AppModel
+    let home: HomeModel
+    let open: (SchoolRoute) -> Void
+
+    @Environment(\.mbTheme) private var theme
+    @Environment(\.l10n) private var l10n
+
+    var body: some View {
+        let colors = theme.colors
+        let access = app.access
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                MbHeaderBand {
+                    if let role = app.context?.role {
+                        MbBandMeta(text: roleTitle(role, formOfAddress: app.formOfAddress, l10n))
+                    }
+                    MbBandTitle(text: greeting)
+                }
+                if let failure = home.failure {
+                    MbBanner(
+                        kind: .error, text: failure.userMessage(l10n), actionLabel: l10n.t("sync-retry"),
+                        onAction: { Task { await home.load() } }
+                    )
+                    .padding(Tokens.Space.s4)
+                }
+                if home.loading, home.content == nil {
+                    MbSkeleton(rows: 3).padding(Tokens.Space.s4)
+                }
+                if let access { links(access) }
+                if let content = home.content {
+                    ForEach(content.sections) { section in sectionView(section) }
+                }
+                Text(verbatim: l10n.t("provider-endorsement"))
+                    .mbText(theme.type.caption).foregroundStyle(colors.fg2)
+                    .padding(Tokens.Space.s4)
+            }
+        }
+        .background(colors.bg)
+        .refreshable { await home.load() }
+        .task(id: app.context?.membershipId) { await home.load() }
+    }
+
+    // MARK: - Greeting
+
+    private var greeting: String {
+        guard let name = app.personName, !name.isEmpty else { return l10n.t("home-title") }
+        var calendar = Calendar(identifier: .gregorian)
+        if let zone = app.context.flatMap({ TimeZone(identifier: $0.school.timezone) }) { calendar.timeZone = zone }
+        let morning = calendar.component(.hour, from: Date()) < 12
+        return l10n.t(morning ? "home-greeting-morning" : "home-greeting-evening", name)
+    }
+
+    // MARK: - Shortcuts
+
+    @ViewBuilder private func links(_ access: SchoolAccess) -> some View {
+        ForEach(Array(HomeLinks.groups(for: access).enumerated()), id: \.offset) { _, group in
+            if let key = group.titleKey { MbSectionHeader(text: l10n.t(key)) }
+            ForEach(group.pages, id: \.self) { page in
+                MbListRow(
+                    primary: l10n.t(page.titleKey(role: access.role) ?? "nav-home"),
+                    onTap: { open(SchoolRoute(page, id: linkId(for: page))) },
+                    trailing: { HomeChevron() }
+                )
+            }
+        }
+    }
+
+    /// A guardian's attendance opens for their first child; the page chooses when there is none.
+    private func linkId(for page: SchoolPage) -> String? {
+        guard app.context?.role == "guardian", page == .FamilyAttendance || page == .FamilyWeek else { return nil }
+        return home.content?.children.first?.id
+    }
+
+    // MARK: - Sections
+
+    private func sectionView(_ section: HomeContent.Section) -> some View {
+        let digits = SchoolDigits(digitSystem: app.context?.school.digitSystem)
+        return VStack(alignment: .leading, spacing: 0) {
+            MbSectionHeader(
+                text: sectionTitle(section.id, l10n), count: section.sent > 0 ? digits.format(section.sent) : nil
+            )
+            if section.items.isEmpty, section.unreadable == 0 {
+                Text(verbatim: sectionEmptyText(section.id, l10n))
+                    .mbText(theme.type.body).foregroundStyle(theme.colors.fg2)
+                    .padding(.horizontal, Tokens.Space.s4).padding(.bottom, Tokens.Space.s3)
+            } else {
+                ForEach(Array(section.items.enumerated()), id: \.offset) { _, item in
+                    switch item {
+                    case .session(let session): sessionRow(session, section: section.id, digits: digits)
+                    case .person(let person): personRow(person, section: section.id, digits: digits)
+                    }
+                }
+                if section.unreadable > 0 {
+                    Text(verbatim: l10n.t("android-home-unreadable"))
+                        .mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
+                        .padding(.horizontal, Tokens.Space.s4).padding(.vertical, Tokens.Space.s2)
+                }
+            }
+        }
+    }
+
+    /// A teacher's sessions open their register (`SchoolRoute(.Register, id:)`); a cancelled one does not.
+    private func sessionRow(_ session: HomeSession, section: String, digits: SchoolDigits) -> some View {
+        let monthNames = app.context?.school.monthNames
+        let language = l10n.language.rawValue
+        var when: [String] = []
+        if let iso = session.date, let date = LocalDate(iso: iso) {
+            when.append(formatDayDate(date, language: language, monthNames: monthNames, digits: digits))
+        }
+        when.append(isolate(digits.format("\(session.start)–\(session.end)")))
+        let where_ = [session.room, session.teacher].compactMap { $0 }.joined(separator: " · ")
+        let secondary = ([when.joined(separator: " · "), where_]).filter { !$0.isEmpty }.joined(separator: " · ")
+        let opens = app.access?.role == "teacher" && app.access?.allows(.Register) == true
+            && session.id != nil && !session.cancelled && (section == "next_session" || section == "registers_due")
+        return MbListRow(
+            primary: session.group, secondary: secondary, enabled: true,
+            onTap: opens ? { if let id = session.id { open(SchoolRoute(.Register, id: id)) } } : nil,
+            trailing: {
+                if session.cancelled {
+                    MbStatusChip(kind: .neutral, label: l10n.t("schedule-chip-cancelled"))
+                } else if opens {
+                    HomeChevron()
+                }
+            }
+        )
+    }
+
+    private func personRow(_ person: HomePerson, section: String, digits: SchoolDigits) -> some View {
+        let opens = section == "children" && app.access?.allows(.FamilyAttendance) == true && person.id != nil
+        return MbListRow(
+            primary: person.name, secondary: person.detail.map { isolate(digits.format($0)) },
+            onTap: opens ? { open(SchoolRoute(.FamilyAttendance, id: person.id)) } : nil,
+            trailing: { if opens { HomeChevron() } }
+        )
+    }
+}
+
+/// A chevron that points to the end of the line in either direction.
+private struct HomeChevron: View {
+    @Environment(\.mbTheme) private var theme
+    @Environment(\.layoutDirection) private var direction
+
+    var body: some View {
+        MbIconImage(name: direction == .rightToLeft ? "chevron-left" : "chevron-right", color: theme.colors.fg2)
+    }
+}
+
+/// The title of a home section (Android `sectionTitle`).
+func sectionTitle(_ id: String, _ l10n: L10n) -> String {
+    let key = switch id {
+    case "todays_groups": "section-todays-groups"
+    case "uncovered_sessions": "section-uncovered-sessions"
+    case "missing_registers": "section-missing-registers"
+    case "notices": "section-notices"
+    case "balances": "section-authorised-balances"
+    case "enrolment_queue": "section-enrolment-queue"
+    case "timetable": "section-timetable"
+    case "cover_desk": "section-cover-desk"
+    case "office_inbox": "section-office-inbox"
+    case "next_session": "section-next-session"
+    case "registers_due": "section-registers-due"
+    case "todays_classes": "section-todays-classes"
+    case "my_attendance": "section-my-attendance"
+    case "children": "section-child-chooser"
+    case "due_instalments": "section-due-instalments"
+    case "receipts": "section-receipts"
+    case "open_pay_records": "section-open-pay-records"
+    default: "home-title"
+    }
+    return l10n.t(key)
+}
+
+/// The empty sentence of a home section (Android `sectionEmptyText`).
+func sectionEmptyText(_ id: String, _ l10n: L10n) -> String {
+    let key = switch id {
+    case "todays_groups": "empty-todays-groups"
+    case "uncovered_sessions": "empty-uncovered-sessions"
+    case "missing_registers": "empty-missing-registers"
+    case "notices": "empty-notices"
+    case "balances": "empty-authorised-balances"
+    case "enrolment_queue": "empty-enrolment-queue"
+    case "timetable": "empty-timetable"
+    case "cover_desk": "empty-cover-desk"
+    case "office_inbox": "empty-office-inbox"
+    case "next_session": "empty-next-session"
+    case "registers_due": "empty-registers-due"
+    case "todays_classes": "empty-todays-classes"
+    case "my_attendance": "empty-my-attendance"
+    case "children": "empty-child-chooser"
+    case "due_instalments": "empty-due-instalments"
+    case "receipts": "empty-receipts"
+    case "open_pay_records": "empty-open-pay-records"
+    default: "status-none"
+    }
+    return l10n.t(key)
+}

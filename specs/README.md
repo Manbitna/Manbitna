@@ -25,6 +25,7 @@ These feature specs are the source of truth for what Manbitna does. They were co
 | 014 | [School subdomains](014-school-subdomains/spec.md) | Sign-in and school pages at `https://{slug}.manbitna.com`, with separate browser sessions and existing links preserved | 001, 005, 010 | 0 |
 | 015 | [Reliable school workflows](015-school-usability/spec.md) | Reviewed usability fixes for registers, role journeys, family screens, accessibility, recovery and administration on web and Android | 001–005, 009–014 | 0 |
 | 016 | [Branded emails](016-branded-emails/spec.md) | Consistent Manbitna emails, school identity for invitations, inbox alerts and school-context sign-in codes | 001, 005, 009, 010, 012, 014 | 0 |
+| 017 | [Native iPhone app](017-ios-app/spec.md) | Every school role's Android functions on iPhone: offline registers, notifications, school links, demo build; distribution deferred (added 2026-12-05, founder decision) | 001–016 | 0 |
 
 **002 status (2026-12-01).** Built on the web, API, database and Android (Jetpack Compose + `:api`
 OpenAPI generation): all five user stories (enrolment and guardians, Arabic-tolerant directory
@@ -80,6 +81,20 @@ the people page is one directory with a single edit dialog; the rail fits under 
 migration. Pending: Android parity (FR-043: week tables, records, header actions and the people
 editor in Compose, its own milestone), staging Worker CPU measurements, and the hallway test of
 SC-006.
+
+**017 status (2026-12-06).** Planned (constitution 1.7.1: Swift and SwiftUI) and built in part in
+`ios/`: project, generated API clients (all six contracts, corrected against the server), tokens,
+fonts, icons and strings from the shared sources, the 41 components, the navigation and access port,
+sign-in, school and role chooser, role homes, account, demo entrance, the offline register store and
+004 sync engine with background sending, the register, inbox, family, student/guardian/import,
+staff/timetable/calendar/changes and absence/cover screens, push registration and link routing; server
+side the `apns` device kind and sender, the Apple app-site-association file, the `ios` session client
+kind (migrations `0061`–`0062`) and the OpenTofu settings. 321 unit tests and contract tests against
+the demo and fixture schools pass. Pending: the administration, office attendance and follow-up
+screens, the demo bar, the UI journeys and accessibility pass, the APNs staging spike (needs the Apple
+Developer membership), device checks and the Arabic review (`specs/017-ios-app/tasks.md`). Android
+follow-ups found while planning: App Links do not list school hosts (014), and
+`ANDROID_APP_CERT_SHA256` is not forwarded by `deploy.yml`.
 
 **Founding-school pilot** = 001–007, built on the 009 design system (its foundations and core components come first). **Ready for school two** = 008 plus the second-school checks
 in every feature's success criteria.

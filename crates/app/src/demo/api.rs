@@ -20,7 +20,6 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Extension, Router};
-use db::auth::ClientKind;
 use domain::Role;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -100,6 +99,8 @@ async fn personas(headers: HeaderMap, Extension(db): Extension<Db>) -> Result<Re
 struct PersonaBody {
     #[serde(default)]
     persona: String,
+    #[serde(default)]
+    client: crate::api::auth::ApiClient,
 }
 
 fn session(visit: &Token, session: &Token, entered: &db::demo::Entered, persona: &str) -> Response {
@@ -119,9 +120,10 @@ async fn sign_in(
     headers: &HeaderMap,
     visit: &Token,
     persona: &str,
+    client: crate::api::auth::ApiClient,
 ) -> Result<Response, db::demo::DemoError> {
     let token = Token::generate();
-    let entered = db::demo::enter(conn, &visit.hash(), persona, &token.hash(), ClientKind::Android, Some(&device_label(headers))).await?;
+    let entered = db::demo::enter(conn, &visit.hash(), persona, &token.hash(), client.into(), Some(&device_label(headers))).await?;
     Ok(session(visit, &token, &entered, persona))
 }
 
@@ -156,7 +158,7 @@ async fn enter(
             return Ok(refusal(headers, e));
         }
     }
-    Ok(sign_in(&conn, headers, &visit, &request.persona).await.unwrap_or_else(|e| refusal(headers, e)))
+    Ok(sign_in(&conn, headers, &visit, &request.persona, request.client).await.unwrap_or_else(|e| refusal(headers, e)))
 }
 
 async fn role(parts: Parts, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
@@ -166,7 +168,7 @@ async fn role(parts: Parts, Extension(db): Extension<Db>, body: Bytes) -> Result
         return Ok(refusal(headers, db::demo::DemoError::CopyEnded));
     };
     let conn = db.lease().await.map_err(|e| internal(headers, e))?;
-    Ok(sign_in(&conn, headers, &visit, &request.persona).await.unwrap_or_else(|e| refusal(headers, e)))
+    Ok(sign_in(&conn, headers, &visit, &request.persona, request.client).await.unwrap_or_else(|e| refusal(headers, e)))
 }
 
 async fn start_over(
@@ -176,7 +178,7 @@ async fn start_over(
     body: Bytes,
 ) -> Result<Response, Problem> {
     let headers = &parts.headers;
-    let requested: PersonaBody = if body.is_empty() { PersonaBody { persona: String::new() } } else { read_json(headers, &body)? };
+    let requested: PersonaBody = if body.is_empty() { PersonaBody { persona: String::new(), client: Default::default() } } else { read_json(headers, &body)? };
     let Some(visit) = visit_token(headers, true) else {
         return Ok(refusal(headers, db::demo::DemoError::CopyEnded));
     };
@@ -207,5 +209,5 @@ async fn start_over(
     if let Err(e) = made {
         return Ok(refusal(headers, e));
     }
-    Ok(sign_in(&conn, headers, &visit, &persona).await.unwrap_or_else(|e| refusal(headers, e)))
+    Ok(sign_in(&conn, headers, &visit, &persona, requested.client).await.unwrap_or_else(|e| refusal(headers, e)))
 }

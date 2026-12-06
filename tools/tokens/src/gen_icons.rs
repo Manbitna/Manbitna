@@ -1,5 +1,6 @@
-//! Icon outputs (feature 009 T019): the SVG sprite `static/icons.svg` and one Android
-//! VectorDrawable per icon, from the Lucide files in `design/icons/`.
+//! Icon outputs (feature 009 T019, 017 T008): the SVG sprite `static/icons.svg`, one Android
+//! VectorDrawable per icon and the iOS asset catalog `Icons.xcassets` (one SVG image set per
+//! icon), from the Lucide files in `design/icons/`.
 //!
 //! Lucide icons are stroked: 24x24 viewBox, `fill="none"`, round caps and joins, built from
 //! `path`, `circle`, `ellipse`, `rect`, `line`, `polyline` and `polygon` elements. VectorDrawable
@@ -271,6 +272,36 @@ pub fn drawable(icon: &Icon, svg: &Svg) -> Result<String, String> {
 
 pub const SPRITE_PATH: &str = "static/icons.svg";
 pub const DRAWABLE_DIR: &str = "android/app/src/main/res/drawable";
+pub const XCASSETS_DIR: &str = "ios/Manbitna/Resources/Icons.xcassets";
+
+/// Root `Contents.json` of the asset catalog.
+pub const XCASSETS_ROOT_CONTENTS: &str = "{\n  \"info\" : {\n    \"author\" : \"xcode\",\n    \"version\" : 1\n  }\n}\n";
+
+/// The standalone SVG of one icon for the asset catalog. Template rendering ignores the colour;
+/// `currentColor` is not understood by Core SVG, so the stroke is black.
+pub fn xcasset_svg(svg: &Svg) -> String {
+    let mut s = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
+    s.push_str(&format!("<!-- {GENERATED_HEADER} -->\n"));
+    s.push_str(&format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#000000\" stroke-width=\"{ICON_STROKE}\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n"
+    ));
+    for el in &svg.elements {
+        s.push_str(&el.to_svg());
+        s.push('\n');
+    }
+    s.push_str("</svg>\n");
+    s
+}
+
+/// `Contents.json` of an icon's image set: a template, vector-preserving image that iOS mirrors
+/// in right-to-left layouts when the icon is `mirror` (the drawing points the LTR way).
+pub fn xcasset_contents(icon: &Icon) -> String {
+    let direction = if icon.mirror { ",\n      \"language-direction\" : \"left-to-right\"" } else { "" };
+    format!(
+        "{{\n  \"images\" : [\n    {{\n      \"filename\" : \"{}.svg\",\n      \"idiom\" : \"universal\"{direction}\n    }}\n  ],\n  \"info\" : {{\n    \"author\" : \"xcode\",\n    \"version\" : 1\n  }},\n  \"properties\" : {{\n    \"preserves-vector-representation\" : true,\n    \"template-rendering-intent\" : \"template\"\n  }}\n}}\n",
+        icon.name
+    )
+}
 
 /// All icon outputs as `(relative path, content)`.
 pub fn generate(root: &Path, tokens: &Tokens) -> Result<Vec<(String, String)>, String> {
@@ -278,6 +309,12 @@ pub fn generate(root: &Path, tokens: &Tokens) -> Result<Vec<(String, String)>, S
     let mut out = vec![(SPRITE_PATH.to_string(), sprite(&icons))];
     for (icon, svg) in &icons {
         out.push((format!("{DRAWABLE_DIR}/{}.xml", drawable_name(&icon.name)), drawable(icon, svg)?));
+    }
+    out.push((format!("{XCASSETS_DIR}/Contents.json"), XCASSETS_ROOT_CONTENTS.to_string()));
+    for (icon, svg) in &icons {
+        let set = format!("{XCASSETS_DIR}/{}.imageset", icon.name);
+        out.push((format!("{set}/Contents.json"), xcasset_contents(icon)));
+        out.push((format!("{set}/{}.svg", icon.name), xcasset_svg(svg)));
     }
     Ok(out)
 }

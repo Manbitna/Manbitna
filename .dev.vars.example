@@ -20,6 +20,17 @@ ENVIRONMENT=dev
 # (/.well-known/assetlinks.json). Leave unset to return [].
 # ANDROID_APP_CERT_SHA256=
 
+# Optional: comma-separated iOS app IDs (TEAMID.bundleid) for universal links
+# (/.well-known/apple-app-site-association). Leave unset to publish no details.
+# IOS_APP_IDS=
+
+# Optional: APNs sender for the iOS app (all five, or APNs dispatches fail as "not configured").
+# INBOX_APNS_TEAM_ID=
+# INBOX_APNS_KEY_ID=
+# INBOX_APNS_PRIVATE_KEY=
+# INBOX_APNS_TOPIC=com.manbitna.app
+# INBOX_APNS_HOST=api.sandbox.push.apple.com
+
 # Optional: Cloudflare GraphQL Analytics read token and account id for daily usage_daily collection.
 # CLOUDFLARE_ANALYTICS_TOKEN=
 # CLOUDFLARE_ACCOUNT_ID=

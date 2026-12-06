@@ -2,7 +2,7 @@
 //!
 //! - `check`: schema, contrast rules, catalog stability, typeface coverage
 //! - `derive`: writes derived palette values into `design/catalog.json`
-//! - `build`: writes the CSS, Rust, Kotlin and icon outputs
+//! - `build`: writes the CSS, Rust, Kotlin, Swift and icon outputs, and the iOS copies of the fonts
 //! - `verify`: fails when a generated file differs from a fresh build (CI)
 //! - `budget`: fails when CSS, a font, the icon sprite or a page's JavaScript is over budget
 
@@ -16,6 +16,7 @@ pub mod gen_css;
 pub mod gen_icons;
 pub mod gen_kotlin;
 pub mod gen_rust;
+pub mod gen_swift;
 pub mod model;
 pub mod outputs;
 pub mod parity;
@@ -70,9 +71,25 @@ pub fn run_build(root: &Path) -> Result<Vec<String>, String> {
             written.push(rel.clone());
         }
     }
-    // Remove stale generated drawables of icons that left tokens.json.
+    // The iOS app bundles the same font files as Android.
+    for (ios, android) in outputs::ios_fonts(&cat) {
+        let bytes = std::fs::read(root.join(&android)).map_err(|e| format!("{android}: {e}"))?;
+        let path = root.join(&ios);
+        if std::fs::read(&path).map(|old| old != bytes).unwrap_or(true) {
+            if let Some(dir) = path.parent() {
+                std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+            }
+            std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+            written.push(ios);
+        }
+    }
+    // Remove stale generated drawables and image sets of icons that left tokens.json.
     for rel in stale_drawables(root, &outputs) {
         std::fs::remove_file(root.join(&rel)).map_err(|e| format!("{rel}: {e}"))?;
+        written.push(format!("{rel} (removed)"));
+    }
+    for rel in stale_imagesets(root, &outputs) {
+        std::fs::remove_dir_all(root.join(&rel)).map_err(|e| format!("{rel}: {e}"))?;
         written.push(format!("{rel} (removed)"));
     }
     Ok(written)
@@ -100,6 +117,23 @@ pub fn stale_drawables(root: &Path, outputs: &[(String, String)]) -> Vec<String>
     stale
 }
 
+/// Image sets in the iOS asset catalog that no icon in `tokens.json` produces.
+pub fn stale_imagesets(root: &Path, outputs: &[(String, String)]) -> Vec<String> {
+    let prefix = format!("{}/", gen_icons::XCASSETS_DIR);
+    let expected: std::collections::BTreeSet<&str> = outputs.iter().filter_map(|(p, _)| p.strip_prefix(prefix.as_str())).filter_map(|p| p.split('/').next()).collect();
+    let mut stale = Vec::new();
+    if let Ok(rd) = std::fs::read_dir(root.join(gen_icons::XCASSETS_DIR)) {
+        for e in rd.flatten() {
+            let name = e.file_name().to_string_lossy().to_string();
+            if name.ends_with(".imageset") && !expected.contains(name.as_str()) {
+                stale.push(format!("{}/{name}", gen_icons::XCASSETS_DIR));
+            }
+        }
+    }
+    stale.sort();
+    stale
+}
+
 /// `tokens verify`: every generated file equals a fresh build. Returns the problems found.
 pub fn run_verify(root: &Path) -> Result<Vec<String>, String> {
     let (cat, tokens) = load(root)?;
@@ -112,7 +146,15 @@ pub fn run_verify(root: &Path) -> Result<Vec<String>, String> {
             Ok(_) => {}
         }
     }
-    for rel in stale_drawables(root, &outputs) {
+    for (ios, android) in outputs::ios_fonts(&cat) {
+        let source = std::fs::read(root.join(&android)).map_err(|e| format!("{android}: {e}"))?;
+        match std::fs::read(root.join(&ios)) {
+            Err(_) => problems.push(format!("{ios}: missing (run `tokens build`)")),
+            Ok(copy) if copy != source => problems.push(format!("{ios}: differs from {android} byte for byte (run `tokens build`)")),
+            Ok(_) => {}
+        }
+    }
+    for rel in stale_drawables(root, &outputs).into_iter().chain(stale_imagesets(root, &outputs)) {
         problems.push(format!("{rel}: stale generated file (run `tokens build`)"));
     }
     Ok(problems)

@@ -977,6 +977,7 @@ audit-action-import-cancelled = إلغاء استيراد
 
 account-session-client-web = متصفّح الويب
 account-session-client-android = تطبيق أندرويد
+account-session-client-ios = تطبيق آيفون
 validation-language-unavailable = هذه اللغة غير متاحة في مدارسك. اختر لغة من القائمة.
 validation-appearance-invalid = اختر مظهرًا من القائمة: حسب الجهاز أو فاتح أو داكن.
 validation-end-date-invalid = لا يجوز أن يكون تاريخ الانتهاء في المستقبل أو قبل بداية الدور.

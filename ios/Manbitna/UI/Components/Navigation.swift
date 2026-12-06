@@ -1,0 +1,596 @@
+import SwiftUI
+
+// Port of Android `ui/components/Navigation.kt` (009 components 16 to 21). The side navigation is the
+// drawer on phones.
+
+enum MbSchoolHeaderVariant: Sendable {
+    case full
+    case compact
+}
+
+/// #16 School header · ترويسة المدرسة. At the start the school mark (or its logo), then the school name
+/// (two lines at most, never cut mid-word) and the person's role and name; tapping the name or the
+/// chevron opens the context switcher.
+struct MbSchoolHeader<Logo: View, Actions: View>: View {
+    let schoolName: String
+    var roleAndPerson = ""
+    var variant: MbSchoolHeaderVariant = .full
+    /// The switch trigger's name; "switch school or role" when nil.
+    var switchLabel: String?
+    var hasLogo = false
+    let onSwitch: () -> Void
+    let logo: Logo
+    let actions: Actions
+
+    @Environment(\.mbTheme) private var theme
+    @Environment(\.l10n) private var l10n
+    @ScaledMetric(relativeTo: .body) private var target = Tokens.Size.touchTarget
+
+    init(
+        schoolName: String, roleAndPerson: String = "", variant: MbSchoolHeaderVariant = .full,
+        switchLabel: String? = nil, hasLogo: Bool = false, onSwitch: @escaping () -> Void,
+        @ViewBuilder logo: () -> Logo, @ViewBuilder actions: () -> Actions
+    ) {
+        self.schoolName = schoolName
+        self.roleAndPerson = roleAndPerson
+        self.variant = variant
+        self.switchLabel = switchLabel
+        self.hasLogo = hasLogo
+        self.onSwitch = onSwitch
+        self.logo = logo()
+        self.actions = actions()
+    }
+
+    var body: some View {
+        let colors = theme.colors
+        let markSize: CGFloat = variant == .compact ? 28 : 36
+        HStack(spacing: Tokens.Space.s3) {
+            if hasLogo {
+                MbMark(kind: .logo, size: markSize, logoContent: AnyView(logo))
+            } else {
+                MbMark(kind: .school, size: markSize)
+            }
+            Button(action: onSwitch) {
+                // The name and the chevron are one target.
+                EmptyView()
+            }
+            .buttonStyle(MbPressStyle { pressed in switchRow(pressed: pressed) })
+            .accessibilityLabel("\(schoolName) · \(switchLabel ?? l10n.t("nav-switch-context"))")
+            .accessibilityValue(variant == .full ? roleAndPerson : "")
+            actions
+        }
+        .padding(.horizontal, Tokens.Space.s4)
+        .padding(.vertical, Tokens.Space.s2)
+        .frame(maxWidth: .infinity)
+        .background(colors.bg)
+    }
+
+    private func switchRow(pressed: Bool) -> some View {
+        let colors = theme.colors
+        return HStack(spacing: Tokens.Space.s2) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: schoolName).mbText(theme.type.bodyStrong).foregroundStyle(colors.fg).lineLimit(2)
+                if variant == .full, !roleAndPerson.isEmpty {
+                    Text(verbatim: roleAndPerson).mbText(theme.type.small).foregroundStyle(colors.fg2).lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            MbIconImage(name: "chevron-down", color: colors.fg2)
+        }
+        .frame(minHeight: target)
+        .background(pressed ? colors.surface : .clear)
+        .contentShape(Rectangle())
+        .accessibilityHidden(true)
+    }
+}
+
+extension MbSchoolHeader where Logo == EmptyView, Actions == EmptyView {
+    init(
+        schoolName: String, roleAndPerson: String = "", variant: MbSchoolHeaderVariant = .full,
+        switchLabel: String? = nil, onSwitch: @escaping () -> Void
+    ) {
+        self.init(
+            schoolName: schoolName, roleAndPerson: roleAndPerson, variant: variant, switchLabel: switchLabel,
+            onSwitch: onSwitch, logo: { EmptyView() }, actions: { EmptyView() }
+        )
+    }
+}
+
+extension MbSchoolHeader where Logo == EmptyView {
+    init(
+        schoolName: String, roleAndPerson: String = "", variant: MbSchoolHeaderVariant = .full,
+        switchLabel: String? = nil, onSwitch: @escaping () -> Void, @ViewBuilder actions: () -> Actions
+    ) {
+        self.init(
+            schoolName: schoolName, roleAndPerson: roleAndPerson, variant: variant, switchLabel: switchLabel,
+            onSwitch: onSwitch, logo: { EmptyView() }, actions: actions
+        )
+    }
+}
+
+struct MbMembershipItem: Identifiable, Equatable, Sendable {
+    let id: String
+    let schoolName: String
+    let roleLabel: String
+    let personName: String
+    var palette: Tokens.Palette?
+    var current = false
+
+    init(id: String, schoolName: String, roleLabel: String, personName: String, palette: Tokens.Palette? = nil, current: Bool = false) {
+        self.id = id
+        self.schoolName = schoolName
+        self.roleLabel = roleLabel
+        self.personName = personName
+        self.palette = palette
+        self.current = current
+    }
+}
+
+/// #17 Context switcher · تبديل السياق. The content of a bottom sheet listing the memberships (school
+/// mark, school, role and person; the current row is `main_tint` with a check), then account, sign out
+/// and the small Manbitna endorsement. Present it with `.mbContextSwitcher(isPresented:…)`.
+struct MbContextSwitcher: View {
+    let memberships: [MbMembershipItem]
+    /// The sheet's title; "switch school or role" when nil.
+    var title: String?
+    var accountLabel: String?
+    var signOutLabel: String?
+    var endorsement: String?
+    var onAccount: (() -> Void)?
+    var onSignOut: (() -> Void)?
+    let onSelect: (MbMembershipItem) -> Void
+
+    @Environment(\.mbTheme) private var theme
+    @Environment(\.l10n) private var l10n
+
+    var body: some View {
+        let colors = theme.colors
+        VStack(alignment: .leading, spacing: 0) {
+            Text(verbatim: title ?? l10n.t("nav-switch-context"))
+                .mbText(theme.type.heading).foregroundStyle(colors.fg)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.horizontal, Tokens.Space.s4).padding(.vertical, Tokens.Space.s4)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(memberships) { membership in
+                        MbListRow(
+                            primary: membership.schoolName,
+                            secondary: "\(membership.roleLabel) · \(membership.personName)",
+                            selected: membership.current,
+                            onTap: { onSelect(membership) },
+                            leading: { MbMark(kind: .school, size: 28, palette: membership.palette) },
+                            trailing: {
+                                if membership.current {
+                                    MbIconImage(name: "check", color: colors.mainText)
+                                        .accessibilityLabel(l10n.t("context-current"))
+                                        .accessibilityHidden(false)
+                                }
+                            }
+                        )
+                    }
+                    if let onAccount {
+                        MbListRow(
+                            primary: accountLabel ?? l10n.t("nav-account"), onTap: onAccount,
+                            leading: { MbIconImage(name: "user", color: colors.fg2) }
+                        )
+                    }
+                    if let onSignOut {
+                        MbListRow(
+                            primary: signOutLabel ?? l10n.t("action-sign-out"), showDivider: false, onTap: onSignOut,
+                            leading: { MbIconImage(name: "log-out", color: colors.fg2) }
+                        )
+                    }
+                    Text(verbatim: endorsement ?? l10n.t("provider-endorsement"))
+                        .mbText(theme.type.caption).foregroundStyle(colors.fg2)
+                        .padding(.horizontal, Tokens.Space.s4).padding(.vertical, Tokens.Space.s3)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(colors.raised)
+    }
+}
+
+extension View {
+    /// Presents the context switcher as a bottom sheet (the phone's place for it).
+    func mbContextSwitcher(
+        isPresented: Binding<Bool>, memberships: [MbMembershipItem], title: String? = nil,
+        accountLabel: String? = nil, signOutLabel: String? = nil, endorsement: String? = nil,
+        onAccount: (() -> Void)? = nil, onSignOut: (() -> Void)? = nil,
+        onSelect: @escaping (MbMembershipItem) -> Void
+    ) -> some View {
+        modifier(MbContextSwitcherSheet(
+            isPresented: isPresented,
+            switcher: MbContextSwitcher(
+                memberships: memberships, title: title, accountLabel: accountLabel, signOutLabel: signOutLabel,
+                endorsement: endorsement, onAccount: onAccount, onSignOut: onSignOut, onSelect: onSelect
+            )
+        ))
+    }
+}
+
+private struct MbContextSwitcherSheet: ViewModifier {
+    @Binding var isPresented: Bool
+    let switcher: MbContextSwitcher
+    @Environment(\.mbTheme) private var theme
+    @Environment(\.l10n) private var l10n
+
+    func body(content: Content) -> some View {
+        content.sheet(isPresented: $isPresented) {
+            switcher
+                .environment(\.mbTheme, theme)
+                .environment(\.l10n, l10n)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
+    }
+}
+
+struct MbTabItem: Identifiable, Equatable, Sendable {
+    let id: String
+    let label: String
+    var badgeCount: Int?
+
+    init(id: String, label: String, badgeCount: Int? = nil) {
+        self.id = id
+        self.label = label
+        self.badgeCount = badgeCount
+    }
+}
+
+/// #18 Tabs · تبويبات. Scrolls horizontally when there are many, never wraps; the selected tab has `fg`
+/// text, weight 600 and a 2-point `main` underline, and is scrolled into view.
+struct MbTabs: View {
+    let tabs: [MbTabItem]
+    let selectedId: String
+    let onSelect: (String) -> Void
+
+    @Environment(\.mbTheme) private var theme
+    @Environment(\.l10n) private var l10n
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .body) private var target = Tokens.Size.touchTarget
+
+    var body: some View {
+        let colors = theme.colors
+        VStack(spacing: 0) {
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 0) {
+                        ForEach(tabs) { tab in self.tab(tab).id(tab.id) }
+                    }
+                }
+                .onAppear { proxy.scrollTo(selectedId, anchor: .center) }
+                .onChange(of: selectedId) { _, id in
+                    if reduceMotion {
+                        proxy.scrollTo(id, anchor: .center)
+                    } else {
+                        withAnimation(Tokens.Motion.ease.animation(duration: Double(Tokens.Motion.baseMs) / 1000)) {
+                            proxy.scrollTo(id, anchor: .center)
+                        }
+                    }
+                }
+            }
+            MbHairline()
+        }
+        .background(colors.bg)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func tab(_ tab: MbTabItem) -> some View {
+        let colors = theme.colors
+        let selected = tab.id == selectedId
+        return Button { onSelect(tab.id) } label: {
+            VStack(spacing: 0) {
+                HStack(spacing: Tokens.Space.s2) {
+                    Text(verbatim: tab.label)
+                        .mbText(theme.type.body).fontWeight(selected ? .semibold : .regular)
+                        .foregroundStyle(selected ? colors.fg : colors.fg2)
+                        .lineLimit(1)
+                    if let count = tab.badgeCount, count > 0 { MbBadge(count: count) }
+                }
+                .padding(.horizontal, Tokens.Space.s4)
+                .padding(.vertical, Tokens.Space.s3)
+                .frame(minWidth: target, minHeight: target)
+                Rectangle().fill(selected ? colors.main : .clear).frame(height: Tokens.Size.tabIndicator)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(unreadName(tab.label, count: tab.badgeCount))
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private func unreadName(_ label: String, count: Int?) -> String {
+        guard let count, count > 0 else { return label }
+        return "\(label)، \(l10n.t("android-unread-count", count))"
+    }
+}
+
+struct MbNavItem: Identifiable, Equatable, Sendable {
+    let id: String
+    let label: String
+    /// An icon name from `Icons.xcassets`.
+    let icon: String
+    var badgeCount: Int?
+    var badgeDescription: String?
+
+    init(id: String, label: String, icon: String, badgeCount: Int? = nil, badgeDescription: String? = nil) {
+        self.id = id
+        self.label = label
+        self.icon = icon
+        self.badgeCount = badgeCount
+        self.badgeDescription = badgeDescription
+    }
+
+    /// What VoiceOver says for the item: the caller's description, else the label and the unread count.
+    func accessibleName(unread: (Int) -> String) -> String {
+        if let badgeDescription { return badgeDescription }
+        if let badgeCount, badgeCount > 0 { return "\(label)، \(unread(badgeCount))" }
+        return label
+    }
+}
+
+/// #19 Bottom tab bar · شريط التنقل السفلي. Three to five destinations: an icon above a caption, a
+/// 2-point `main` bar at the top edge of the selected one, an optional count badge. Place it with
+/// `safeAreaInset(edge: .bottom)`; it extends under the home indicator.
+struct MbBottomBar: View {
+    let items: [MbNavItem]
+    let selectedId: String
+    let onSelect: (String) -> Void
+
+    @Environment(\.mbTheme) private var theme
+    @Environment(\.l10n) private var l10n
+    @ScaledMetric(relativeTo: .caption) private var itemHeight: CGFloat = 56
+
+    var body: some View {
+        let colors = theme.colors
+        VStack(spacing: 0) {
+            MbHairline()
+            HStack(spacing: 0) {
+                ForEach(items) { item in self.item(item) }
+            }
+        }
+        .background(colors.bg.ignoresSafeArea(edges: .bottom))
+        .accessibilityElement(children: .contain)
+    }
+
+    private func item(_ item: MbNavItem) -> some View {
+        let colors = theme.colors
+        let selected = item.id == selectedId
+        let ink = selected ? colors.fg : colors.fg2
+        return Button { onSelect(item.id) } label: {
+            VStack(spacing: 0) {
+                Rectangle().fill(selected ? colors.main : .clear).frame(height: Tokens.Size.tabIndicator)
+                Spacer().frame(height: 6)
+                MbIconImage(name: item.icon, size: Tokens.Size.iconLg, color: ink)
+                    .overlay(alignment: .topTrailing) {
+                        if let count = item.badgeCount, count > 0 { MbBadge(count: count).offset(x: 8, y: -4) }
+                    }
+                Spacer().frame(height: 2)
+                Text(verbatim: item.label)
+                    .mbText(theme.type.caption).foregroundStyle(ink)
+                    .lineLimit(2).multilineTextAlignment(.center)
+                    .padding(.horizontal, 2)
+                Spacer().frame(height: 6)
+            }
+            .frame(maxWidth: .infinity, minHeight: itemHeight, alignment: .top)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(item.accessibleName { l10n.t("android-unread-count", $0) })
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+/// #20 Side navigation · القائمة الجانبية. On phones it is the drawer (`.mbNavigationDrawer`): 248
+/// points wide on `surface`, the compact school header, 48-point item rows (`selected`: `bg` fill,
+/// weight 600, a 2-point `main` bar on the start edge), then footer items and the endorsement.
+struct MbNavigationRail: View {
+    static let width: CGFloat = 248
+
+    let schoolName: String
+    let items: [MbNavItem]
+    let selectedId: String
+    var footerItems: [MbNavItem] = []
+    var endorsement: String?
+    let onSelect: (String) -> Void
+    let onSwitchSchool: () -> Void
+
+    @Environment(\.mbTheme) private var theme
+    @Environment(\.l10n) private var l10n
+
+    var body: some View {
+        let colors = theme.colors
+        VStack(alignment: .leading, spacing: 0) {
+            MbSchoolHeader(schoolName: schoolName, variant: .compact, onSwitch: onSwitchSchool)
+            Spacer().frame(height: Tokens.Space.s2)
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(items) { item in row(item) }
+                }
+            }
+            ForEach(footerItems) { item in row(item) }
+            Text(verbatim: endorsement ?? l10n.t("provider-endorsement"))
+                .mbText(theme.type.caption).foregroundStyle(colors.fg2)
+                .padding(.horizontal, Tokens.Space.s4).padding(.vertical, Tokens.Space.s3)
+        }
+        .padding(.vertical, Tokens.Space.s3)
+        .frame(width: Self.width)
+        .frame(maxHeight: .infinity)
+        .background(colors.surface.ignoresSafeArea())
+        .accessibilityElement(children: .contain)
+    }
+
+    private func row(_ item: MbNavItem) -> some View {
+        let colors = theme.colors
+        let selected = item.id == selectedId
+        let ink = selected ? colors.fg : colors.fg2
+        return Button { onSelect(item.id) } label: {
+            HStack(spacing: 0) {
+                Rectangle().fill(selected ? colors.main : .clear).frame(width: Tokens.Size.tabIndicator)
+                HStack(spacing: Tokens.Space.s3) {
+                    MbIconImage(name: item.icon, color: ink)
+                    Text(verbatim: item.label)
+                        .mbText(theme.type.body).fontWeight(selected ? .semibold : .regular)
+                        .foregroundStyle(ink)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let count = item.badgeCount, count > 0 { MbBadge(count: count) }
+                }
+                .padding(.horizontal, Tokens.Space.s3)
+                .padding(.vertical, Tokens.Space.s2)
+            }
+            .frame(minHeight: Tokens.Size.touchTarget)
+            .background(selected ? colors.bg : .clear)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(item.accessibleName { l10n.t("android-unread-count", $0) })
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+extension View {
+    /// Slides the side navigation in from the start edge over a scrim; a tap on the scrim, or the
+    /// VoiceOver escape gesture, closes it. With Reduce Motion it appears without sliding.
+    func mbNavigationDrawer<Drawer: View>(isPresented: Binding<Bool>, @ViewBuilder drawer: @escaping () -> Drawer) -> some View {
+        modifier(MbNavigationDrawerModifier(isPresented: isPresented, drawer: drawer))
+    }
+}
+
+private struct MbNavigationDrawerModifier<Drawer: View>: ViewModifier {
+    @Binding var isPresented: Bool
+    let drawer: () -> Drawer
+    @Environment(\.mbTheme) private var theme
+    @Environment(\.layoutDirection) private var direction
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .accessibilityHidden(isPresented)
+            .overlay {
+                ZStack(alignment: .leading) {
+                    if isPresented {
+                        theme.colors.scrim.ignoresSafeArea()
+                            .onTapGesture { isPresented = false }
+                            .accessibilityHidden(true)
+                            .transition(.opacity)
+                        drawer()
+                            .transition(reduceMotion ? .opacity : .move(edge: .leading))
+                            .accessibilityAddTraits(.isModal)
+                            .accessibilityAction(.escape) { isPresented = false }
+                    }
+                }
+                .animation(
+                    reduceMotion ? nil : Tokens.Motion.ease.animation(duration: Double(Tokens.Motion.baseMs) / 1000),
+                    value: isPresented
+                )
+            }
+    }
+}
+
+/// #21 Page header · رأس الصفحة. A back button at the start (mirrored), the title (`title`, or
+/// `display` on a home screen), an optional subtitle and up to two actions at the end; a 1-point line
+/// once content scrolls under it. Stick it with `safeAreaInset(edge: .top)`.
+struct MbTopBar<Actions: View>: View {
+    let title: String
+    var subtitle: String?
+    var home = false
+    var onBack: (() -> Void)?
+    /// The back button's name; "back" when nil.
+    var backLabel: String?
+    var scrolled = false
+    let actions: Actions
+
+    @Environment(\.mbTheme) private var theme
+    @Environment(\.l10n) private var l10n
+    @ScaledMetric(relativeTo: .body) private var minHeight: CGFloat = 56
+
+    init(
+        title: String, subtitle: String? = nil, home: Bool = false, onBack: (() -> Void)? = nil,
+        backLabel: String? = nil, scrolled: Bool = false, @ViewBuilder actions: () -> Actions
+    ) {
+        self.title = title
+        self.subtitle = subtitle
+        self.home = home
+        self.onBack = onBack
+        self.backLabel = backLabel
+        self.scrolled = scrolled
+        self.actions = actions()
+    }
+
+    var body: some View {
+        let colors = theme.colors
+        VStack(spacing: 0) {
+            HStack(spacing: Tokens.Space.s2) {
+                if let onBack {
+                    MbIconButton(icon: "arrow-left", label: backLabel ?? l10n.t("action-back"), action: onBack)
+                } else {
+                    Spacer().frame(width: Tokens.Space.s2)
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(verbatim: title)
+                        .mbText(home ? theme.type.display : theme.type.title).foregroundStyle(colors.fg)
+                        .accessibilityAddTraits(.isHeader)
+                    if let subtitle, !subtitle.isEmpty {
+                        Text(verbatim: subtitle).mbText(theme.type.small).foregroundStyle(colors.fg2)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: Tokens.Space.s1) { actions }
+            }
+            .padding(.horizontal, Tokens.Space.s2)
+            .padding(.vertical, Tokens.Space.s2)
+            .frame(minHeight: minHeight)
+            if scrolled { MbHairline() }
+        }
+        .frame(maxWidth: .infinity)
+        .background(colors.bg)
+    }
+}
+
+extension MbTopBar where Actions == EmptyView {
+    init(
+        title: String, subtitle: String? = nil, home: Bool = false, onBack: (() -> Void)? = nil,
+        backLabel: String? = nil, scrolled: Bool = false
+    ) {
+        self.init(title: title, subtitle: subtitle, home: home, onBack: onBack, backLabel: backLabel, scrolled: scrolled) {
+            EmptyView()
+        }
+    }
+}
+
+#Preview("Navigation · RTL · Waha") {
+    @Previewable @State var tab = "a"
+    @Previewable @State var nav = "home"
+    let items = [
+        MbNavItem(id: "home", label: "الرئيسية", icon: "house"),
+        MbNavItem(id: "inbox", label: "الرسائل", icon: "inbox", badgeCount: 3),
+        MbNavItem(id: "more", label: "المزيد", icon: "menu"),
+    ]
+    return VStack(spacing: 0) {
+        MbTopBar(title: "الحضور", subtitle: "الصف الأول أ", onBack: {}, scrolled: true) {
+            MbIconButton(icon: "search", label: "بحث") {}
+        }
+        MbSchoolHeader(schoolName: "مدرسة السدر", roleAndPerson: "مدير المدرسة · عبد الرحمن بن سالم") {}
+        MbTabs(tabs: [MbTabItem(id: "a", label: "أمين"), MbTabItem(id: "b", label: "سلمى", badgeCount: 2)], selectedId: tab) { tab = $0 }
+        Spacer()
+        MbBottomBar(items: items, selectedId: nav) { nav = $0 }
+    }
+    .mbTheme(paletteId: nil, styleId: "waha", appearance: .light)
+    .environment(\.layoutDirection, .rightToLeft)
+}
+
+#Preview("Side navigation · RTL · Daftar dark") {
+    MbNavigationRail(
+        schoolName: "مدرسة السدر",
+        items: [MbNavItem(id: "home", label: "الرئيسية", icon: "house"), MbNavItem(id: "inbox", label: "الرسائل", icon: "inbox", badgeCount: 3)],
+        selectedId: "home", onSelect: { _ in }, onSwitchSchool: {}
+    )
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(Color.black)
+    .mbTheme(paletteId: nil, styleId: "daftar", appearance: .dark)
+    .environment(\.layoutDirection, .rightToLeft)
+}

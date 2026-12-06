@@ -26,6 +26,7 @@ tags:
 paths:
   /auth/code/request:
     post:
+      operationId: requestSignInCode
       tags: [auth]
       summary: Send a one-time sign-in code to an email address
       description: Always answers 202 with the same body, whether or not the email has an account (FR-008, research R4).
@@ -37,6 +38,8 @@ paths:
             schema:
               $ref: '#/components/schemas/CodeRequest'
       responses:
+        '422':
+          $ref: '#/components/responses/Problem'
         '202':
           description: A code was sent if the address can sign in.
           content:
@@ -47,6 +50,7 @@ paths:
           $ref: '#/components/responses/Problem'
   /auth/code/verify:
     post:
+      operationId: verifySignInCode
       tags: [auth]
       summary: Exchange a one-time code for a session
       security: []
@@ -57,6 +61,8 @@ paths:
             schema:
               $ref: '#/components/schemas/CodeVerify'
       responses:
+        '422':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Signed in.
           content:
@@ -77,6 +83,7 @@ paths:
                 $ref: '#/components/schemas/Problem'
   /auth/invitations/accept:
     post:
+      operationId: acceptInvitation
       tags: [auth]
       summary: Accept an invitation opened from an App Link (https://manbitna.com/i/{token})
       security: []
@@ -87,6 +94,8 @@ paths:
             schema:
               $ref: '#/components/schemas/InvitationAccept'
       responses:
+        '422':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Invitation accepted; membership active; session created.
           content:
@@ -101,6 +110,7 @@ paths:
                 $ref: '#/components/schemas/Problem'
   /auth/sign-out:
     post:
+      operationId: signOut
       tags: [auth]
       summary: End this session
       description: Ends only the session of the presented token (`app.sign_out`, revoke reason "sign out"); the account's other devices stay signed in (FR-010). Idempotent.
@@ -109,14 +119,18 @@ paths:
           description: Signed out.
   /auth/sign-out-all:
     post:
+      operationId: signOutEverywhere
       tags: [auth]
       summary: End every session of this account on all devices (FR-010)
       description: Uses `app.revoke_sessions` in the school of one of the account's memberships, so the school's audit trail records it; a session with no usable membership uses `app.sign_out_all` instead.
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '204':
           description: All sessions ended.
   /me:
     get:
+      operationId: getMe
       tags: [context]
       summary: The signed-in account and its active memberships across schools
       responses:
@@ -129,6 +143,7 @@ paths:
         '401':
           $ref: '#/components/responses/Problem'
     patch:
+      operationId: updateMyPreferences
       tags: [context]
       summary: Change the signed-in person's own preferences (language, appearance)
       description: Same as the web form `POST /account/preferences`. A language must be one the person's schools enable; refused with `validation_failed` otherwise.
@@ -151,11 +166,14 @@ paths:
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/context:
     get:
+      operationId: getContext
       tags: [context]
       summary: School identity, display settings, role and permissions for one context
       parameters:
         - $ref: '#/components/parameters/MembershipId'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Active context (FR-003, FR-004, FR-013, FR-017).
           content:
@@ -166,12 +184,15 @@ paths:
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/home:
     get:
+      operationId: getHome
       tags: [home]
       summary: Role-specific home content (FR-012)
       description: Sections are filled by later features; until then each section is an empty list or null and carries an empty-state key.
       parameters:
         - $ref: '#/components/parameters/MembershipId'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Home for the membership's role.
           content:
@@ -182,12 +203,15 @@ paths:
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/children:
     get:
+      operationId: listChildren
       tags: [home]
       summary: Children linked to a guardian membership (guardian role only)
       description: Each child is listed only through a verified guardian link (feature 002). Unlinked siblings never appear (FR-015).
       parameters:
         - $ref: '#/components/parameters/MembershipId'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Linked children.
           content:
@@ -200,8 +224,11 @@ paths:
           $ref: '#/components/responses/Problem'
   /branding/catalog:
     get:
+      operationId: getBrandingCatalog
       tags: [admin]
+      security: []
       summary: The palettes and typefaces a school can choose from (feature 009)
+      description: Served without a session. `typefaces` is empty today (the school's typeface is set through its palette family, feature 009).
       responses:
         '200':
           description: Current catalog.
@@ -211,11 +238,14 @@ paths:
                 $ref: '#/components/schemas/BrandingCatalog'
   /m/{membershipId}/admin/settings:
     get:
+      operationId: getSchoolSettings
       tags: [admin]
       summary: School identity and settings (FR-003, FR-004)
       parameters:
         - $ref: '#/components/parameters/MembershipId'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Current settings.
           content:
@@ -225,6 +255,7 @@ paths:
         '403':
           $ref: '#/components/responses/Problem'
     patch:
+      operationId: updateSchoolSettings
       tags: [admin]
       summary: Change school settings (audited)
       description: Refused with `validation_failed` and per-field `errors` (e.g. a palette or typeface not in the catalog, unknown timezone).
@@ -237,6 +268,8 @@ paths:
             schema:
               $ref: '#/components/schemas/SettingsUpdate'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Saved settings.
           content:
@@ -249,6 +282,7 @@ paths:
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/admin/settings/logo:
     put:
+      operationId: uploadSchoolLogo
       tags: [admin]
       summary: Upload the school logo (PNG, SVG or WebP, at most 512 KB)
       parameters:
@@ -269,6 +303,8 @@ paths:
               type: string
               format: binary
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Logo stored; identity returned with the new logo URL.
           content:
@@ -279,13 +315,32 @@ paths:
           $ref: '#/components/responses/Problem'
         '422':
           $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteSchoolLogo
+      tags: [admin]
+      summary: Remove the school logo
+      description: Served by `crates/app/src/api/admin/settings.rs` (`delete_logo`). The identity comes back with `logo_url` null.
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '200':
+          description: Logo removed; identity returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SchoolIdentity'
   /m/{membershipId}/admin/campuses:
     get:
+      operationId: listCampuses
       tags: [admin]
       summary: List campuses (FR-002)
       parameters:
         - $ref: '#/components/parameters/MembershipId'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Campuses, active first.
           content:
@@ -295,6 +350,7 @@ paths:
                 items:
                   $ref: '#/components/schemas/Campus'
     post:
+      operationId: createCampus
       tags: [admin]
       summary: Add a campus
       parameters:
@@ -306,6 +362,8 @@ paths:
             schema:
               $ref: '#/components/schemas/CampusCreate'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '201':
           description: Created.
           content:
@@ -316,6 +374,7 @@ paths:
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/admin/campuses/{campusId}/archive:
     post:
+      operationId: archiveCampus
       tags: [admin]
       summary: Archive a campus
       parameters:
@@ -333,6 +392,10 @@ paths:
             schema:
               $ref: '#/components/schemas/Reason'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Archived.
           content:
@@ -343,6 +406,7 @@ paths:
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/admin/people:
     get:
+      operationId: listPeople
       tags: [admin]
       summary: People with their roles, status and grants; Arabic search (FR-011, FR-017)
       description: '`q` matches Arabic names with or without diacritics, Latin names and emails.'
@@ -361,8 +425,18 @@ paths:
           schema:
             type: string
             enum: [invited, active, ended]
+        - name: show
+          in: query
+          description: Which people the list is about. `staff` leaves out students and guardians; the server default is `all`.
+          schema:
+            type: string
+            enum: [all, staff, guardians, students]
         - $ref: '#/components/parameters/Cursor'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
         '200':
           description: A page of people.
           content:
@@ -370,6 +444,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PeoplePage'
     post:
+      operationId: createPerson
       tags: [admin]
       summary: Create a person (FR-006)
       parameters:
@@ -381,6 +456,8 @@ paths:
             schema:
               $ref: '#/components/schemas/PersonCreate'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '201':
           description: Created.
           content:
@@ -391,6 +468,7 @@ paths:
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/admin/people/{personId}/email:
     put:
+      operationId: setPersonEmail
       tags: [admin]
       summary: Add, correct or remove a person's email address (FR-008, FR-009)
       description: So an invitee's address can be fixed before the invitation is sent, and a person who lost their mailbox can sign in again. `email` null or empty removes it. Refused with `validation_failed` when the address is malformed or another person of the school has it. Audited as `person.updated`.
@@ -413,6 +491,10 @@ paths:
                   type: [string, 'null']
                   format: email
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
         '200':
           description: The updated person.
           content:
@@ -423,6 +505,7 @@ paths:
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/admin/invitations:
     post:
+      operationId: createInvitation
       tags: [admin]
       summary: Invite a person with a role and initial grants (FR-006, FR-007)
       description: Status is `queued` when the daily email quota is used; it is sent the next day.
@@ -435,6 +518,8 @@ paths:
             schema:
               $ref: '#/components/schemas/InvitationCreate'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '201':
           description: Invitation created.
           content:
@@ -445,6 +530,7 @@ paths:
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/admin/invitations/{invitationId}/revoke:
     post:
+      operationId: revokeInvitation
       tags: [admin]
       summary: Revoke an invitation; its link stops working
       parameters:
@@ -457,6 +543,12 @@ paths:
             schema:
               $ref: '#/components/schemas/Reason'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Revoked.
           content:
@@ -465,12 +557,17 @@ paths:
                 $ref: '#/components/schemas/Invitation'
   /m/{membershipId}/admin/invitations/{invitationId}/resend:
     post:
+      operationId: resendInvitation
       tags: [admin]
       summary: Send a new link; the previous link stops working
       parameters:
         - $ref: '#/components/parameters/MembershipId'
         - $ref: '#/components/parameters/InvitationId'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
         '201':
           description: New invitation (the old one is revoked).
           content:
@@ -479,6 +576,7 @@ paths:
                 $ref: '#/components/schemas/Invitation'
   /m/{membershipId}/admin/memberships/{targetMembershipId}/end:
     post:
+      operationId: endMembership
       tags: [admin]
       summary: End a role with a date and reason (FR-018)
       description: Refused with 409 `last_manager` if no one able to manage roles would remain (FR-019).
@@ -492,6 +590,12 @@ paths:
             schema:
               $ref: '#/components/schemas/EndMembership'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Ended.
           content:
@@ -502,6 +606,7 @@ paths:
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/admin/memberships/{targetMembershipId}/end-sessions:
     post:
+      operationId: endMembershipSessions
       tags: [admin]
       summary: End all sessions of that person in this school (FR-010)
       parameters:
@@ -514,18 +619,32 @@ paths:
             schema:
               $ref: '#/components/schemas/Reason'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
         '204':
           description: Sessions ended.
   /m/{membershipId}/admin/grants:
     get:
+      operationId: listGrants
       tags: [admin]
       summary: The school's permission grants, newest first (FR-017)
       parameters:
         - $ref: '#/components/parameters/MembershipId'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '200':
-          description: '`{items: [Grant]}`; each also carries `reason`, `revoked_reason`, `scope` and `state` (`active`, `expired`, `revoked`).'
+          description: '`{items: [Grant]}`, newest first, at most 200.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GrantList'
     post:
+      operationId: createGrant
       tags: [admin]
       summary: Grant a sensitive permission (FR-017)
       parameters:
@@ -537,6 +656,8 @@ paths:
             schema:
               $ref: '#/components/schemas/GrantCreate'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '201':
           description: Granted.
           content:
@@ -547,6 +668,7 @@ paths:
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/admin/grants/{grantId}/revoke:
     post:
+      operationId: revokeGrant
       tags: [admin]
       summary: Revoke a permission grant
       parameters:
@@ -564,6 +686,12 @@ paths:
             schema:
               $ref: '#/components/schemas/Reason'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Revoked.
           content:
@@ -574,6 +702,7 @@ paths:
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/admin/audit:
     get:
+      operationId: listAuditEvents
       tags: [admin]
       summary: Audit trail (FR-020)
       parameters:
@@ -599,6 +728,10 @@ paths:
             format: date
         - $ref: '#/components/parameters/Cursor'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
         '200':
           description: A page of audit events, newest first.
           content:
@@ -607,11 +740,14 @@ paths:
                 $ref: '#/components/schemas/AuditPage'
   /m/{membershipId}/admin/support-grants:
     get:
+      operationId: listSupportGrants
       tags: [admin]
       summary: Support grants for platform operators (FR-022)
       parameters:
         - $ref: '#/components/parameters/MembershipId'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Active and past grants.
           content:
@@ -621,6 +757,7 @@ paths:
                 items:
                   $ref: '#/components/schemas/SupportGrant'
     post:
+      operationId: createSupportGrant
       tags: [admin]
       summary: Grant time-limited support access (at most 7 days)
       parameters:
@@ -632,6 +769,8 @@ paths:
             schema:
               $ref: '#/components/schemas/SupportGrantCreate'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '201':
           description: Granted.
           content:
@@ -642,6 +781,7 @@ paths:
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/admin/support-grants/{supportGrantId}/revoke:
     post:
+      operationId: revokeSupportGrant
       tags: [admin]
       summary: Revoke a support grant
       parameters:
@@ -652,7 +792,20 @@ paths:
           schema:
             type: string
             format: uuid
+      requestBody:
+        required: true
+        description: The server reads a JSON object even though `reason` may be left out; an empty body is `422 validation_failed`.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reason'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Revoked.
           content:
@@ -752,6 +905,11 @@ components:
         device_label:
           type: string
           maxLength: 80
+        client:
+          type: string
+          enum: [android, ios]
+          default: android
+          description: The app the session is for, shown in the account's session list. Left out, it is `android`.
     InvitationAccept:
       type: object
       required: [token, device_label]
@@ -762,6 +920,11 @@ components:
         device_label:
           type: string
           maxLength: 80
+        client:
+          type: string
+          enum: [android, ios]
+          default: android
+          description: The app the session is for, shown in the account's session list. Left out, it is `android`.
     SessionResponse:
       type: object
       required: [token, expires_at, memberships]
@@ -808,9 +971,7 @@ components:
       description: Only the fields sent are changed.
       properties:
         preferred_language:
-          type: [string, 'null']
-          enum: [ar, fr, en, null]
-          description: '`null` returns to the school default.'
+          description: '`ar`, `fr` or `en`; `null` goes back to the school default. Sent as a JSON string, or as an explicit JSON `null` to clear it. Left out, it is unchanged. Typed as a free-form value so that a generated client can send the `null`.'
         appearance:
           $ref: '#/components/schemas/Appearance'
     Role:
@@ -835,7 +996,7 @@ components:
           $ref: '#/components/schemas/SchoolIdentity'
     SchoolIdentity:
       type: object
-      required: [school_id, slug, name_ar, palette, typeface]
+      required: [school_id, slug, name_ar, palette]
       properties:
         school_id:
           type: string
@@ -855,7 +1016,8 @@ components:
         palette:
           $ref: '#/components/schemas/Palette'
         typeface:
-          $ref: '#/components/schemas/Typeface'
+          type: [string, 'null']
+          description: The retired 009 typeface choice, an opaque stored string that is ignored by the apps (012 research R13); it can be null in the sign-in summaries.
     Palette:
       type: object
       description: A palette from Manbitna's curated catalog (feature 009 data-model.md). Colours are sent resolved for both modes, so older app versions can show palettes added later.
@@ -1049,6 +1211,10 @@ components:
               items:
                 type: string
                 enum: [ar, fr, en]
+            default_language:
+              type: string
+              enum: [ar, fr, en]
+              description: The school's default language; `language` repeats it here.
             contact_phone:
               type: [string, 'null']
             contact_email:
@@ -1062,7 +1228,7 @@ components:
         name_ar:
           type: string
         name_latin:
-          type: [string, 'null']
+          description: 'The Latin name of the school. Sent as a JSON string, or as an explicit JSON `null` to clear it. Left out, it is unchanged. Typed as a free-form value so that a generated client can send the `null`.'
         palette_id:
           type: string
           description: Must be an id from `GET /branding/catalog`.
@@ -1103,11 +1269,11 @@ components:
             type: string
             enum: [ar, fr, en]
         contact_phone:
-          type: [string, 'null']
+          description: 'The office phone number. Sent as a JSON string, or as an explicit JSON `null` to clear it. Left out, it is unchanged. Typed as a free-form value so that a generated client can send the `null`.'
         contact_email:
-          type: [string, 'null']
+          description: 'The office email. Sent as a JSON string, or as an explicit JSON `null` to clear it. Left out, it is unchanged. Typed as a free-form value so that a generated client can send the `null`.'
         contact_address:
-          type: [string, 'null']
+          description: 'The office address. Sent as a JSON string, or as an explicit JSON `null` to clear it. Left out, it is unchanged. Typed as a free-form value so that a generated client can send the `null`.'
     Campus:
       type: object
       required: [campus_id, name]
@@ -1266,6 +1432,30 @@ components:
         revoked_at:
           type: [string, 'null']
           format: date-time
+        reason:
+          type: [string, 'null']
+          description: Why the grant was made. Not part of the grants nested in a person's memberships.
+        revoked_reason:
+          type: [string, 'null']
+        scope:
+          type: [object, 'null']
+          description: '`{group_id}` for a cover announcement grant; null otherwise.'
+          properties:
+            group_id:
+              type: string
+              format: uuid
+        state:
+          type: string
+          description: Only in the grants list and the answers of grant operations, not in a person's memberships.
+          enum: [active, expired, revoked]
+    GrantList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Grant'
     GrantCreate:
       type: object
       required: [membership_id, permission, reason]
@@ -1342,6 +1532,12 @@ components:
         status:
           type: string
           enum: [scheduled, active, expired, revoked]
+        accesses:
+          type: integer
+          description: How many times the operator used the grant (only in the list).
+        last_access_at:
+          type: [string, 'null']
+          format: date-time
     SupportGrantCreate:
       type: object
       required: [operator_email, purpose, starts_at, ends_at]

@@ -17,6 +17,7 @@ use crate::context::MembershipChoice;
 pub enum ClientKind {
     Web,
     Android,
+    Ios,
 }
 
 impl ClientKind {
@@ -24,6 +25,7 @@ impl ClientKind {
         match self {
             ClientKind::Web => "web",
             ClientKind::Android => "android",
+            ClientKind::Ios => "ios",
         }
     }
 }

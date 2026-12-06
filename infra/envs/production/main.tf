@@ -103,14 +103,29 @@ module "github" {
   environment       = local.environment
   manage_repository = true
 
-  environment_variables = {
-    CLOUDFLARE_ACCOUNT_ID = var.cloudflare_account_id
-    TOFU_ENVIRONMENT      = local.environment
-    WORKER_NAME           = module.cloudflare.deploy.worker_name
-    APP_ORIGIN            = "https://${module.cloudflare.worker_hostname}"
-  }
+  # The iOS app (feature 017): APNs sender settings and universal-link app IDs. A value left empty is not
+  # created, because GitHub does not take blank variables or secrets; the Worker then reports APNs as not
+  # configured and publishes no app IDs.
+  environment_variables = merge(
+    {
+      CLOUDFLARE_ACCOUNT_ID = var.cloudflare_account_id
+      TOFU_ENVIRONMENT      = local.environment
+      WORKER_NAME           = module.cloudflare.deploy.worker_name
+      APP_ORIGIN            = "https://${module.cloudflare.worker_hostname}"
+    },
+    {
+      for name, value in {
+        INBOX_APNS_TEAM_ID = var.inbox_apns_team_id
+        INBOX_APNS_KEY_ID  = var.inbox_apns_key_id
+        INBOX_APNS_TOPIC   = var.inbox_apns_topic
+        INBOX_APNS_HOST    = var.inbox_apns_host
+        IOS_APP_IDS        = var.ios_app_ids
+      } : name => value if value != ""
+    },
+  )
 
-  environment_secrets = {
-    EMAIL_API_KEY = var.email_api_key
-  }
+  environment_secrets = merge(
+    { EMAIL_API_KEY = var.email_api_key },
+    nonsensitive(var.inbox_apns_private_key != "") ? { INBOX_APNS_PRIVATE_KEY = var.inbox_apns_private_key } : {},
+  )
 }

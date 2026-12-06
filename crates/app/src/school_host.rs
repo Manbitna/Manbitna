@@ -274,6 +274,7 @@ pub(crate) async fn route(
                 | "/account/preferences"
                 | "/account/sign-out"
                 | "/account/sign-out-all"
+                | "/.well-known/apple-app-site-association"
         ) || ["/i/", "/inbox/open/", "/logos/"]
             .iter()
             .any(|prefix| path.starts_with(prefix));

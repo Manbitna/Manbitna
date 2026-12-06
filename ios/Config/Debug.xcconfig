@@ -1,0 +1,7 @@
+#include "Base.xcconfig"
+// The local devserver (`cargo run -p devserver`, MANBITNA_PORT defaults to 8787).
+MANBITNA_API_URL = http:/$()/localhost:8787/api/v1
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG
+
+// Optional, git-ignored overrides for running on a personal iPhone (ios/scripts/phone.sh).
+#include? "Local.xcconfig"

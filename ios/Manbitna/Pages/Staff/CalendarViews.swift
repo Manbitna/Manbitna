@@ -1,0 +1,267 @@
+import SwiftUI
+
+/// P30 Calendar. Port of Android `CalendarScreen`: years and terms, holidays and closures, programmes and
+/// rooms, each with the form that adds one. Dates are picked, never typed as `2026-12-04`.
+struct CalendarView: View {
+    private enum Tab: String, CaseIterable {
+        case years, exceptions, programmes, rooms
+
+        var titleKey: String {
+            switch self {
+            case .years: "calendar-tab-years"
+            case .exceptions: "calendar-tab-exceptions"
+            case .programmes: "calendar-tab-programmes"
+            case .rooms: "calendar-tab-rooms"
+            }
+        }
+    }
+
+    @State private var model: CalendarModel
+    let monthNames: String?
+
+    @State private var tab = Tab.years
+    @Environment(\.l10n) private var l10n
+
+    init(model: CalendarModel, monthNames: String?) {
+        _model = State(initialValue: model)
+        self.monthNames = monthNames
+    }
+
+    var body: some View {
+        PageFormatReader(monthNames: monthNames) { format in
+            VStack(spacing: 0) {
+                MbTabs(tabs: Tab.allCases.map { MbTabItem(id: $0.rawValue, label: l10n.t($0.titleKey)) }, selectedId: tab.rawValue) {
+                    tab = Tab(rawValue: $0) ?? .years
+                }
+                SchedPage {
+                    FailureBanner(failure: model.failure, onRetry: { Task { await model.loadAll() } }) { model.clearFailure() }
+                    NoticeBanner(text: noticeText, onClose: model.clearNotice)
+                    switch tab {
+                    case .years: YearsTab(model: model, format: format)
+                    case .exceptions: ExceptionsTab(model: model, format: format)
+                    case .programmes: ProgrammesTab(model: model, format: format)
+                    case .rooms: RoomsTab(model: model)
+                    }
+                }
+            }
+            .task { await model.loadAll() }
+        }
+    }
+
+    private var noticeText: String? {
+        switch model.notice {
+        case .yearAdded: l10n.t("calendar-notice-year-added")
+        case .termAdded: l10n.t("calendar-notice-term-added")
+        case .exceptionDrafted: l10n.t("calendar-notice-exception-drafted")
+        case .programmeAdded: l10n.t("calendar-notice-programme-added")
+        case .roomAdded: l10n.t("calendar-notice-room-added")
+        case .roomArchived: l10n.t("calendar-notice-room-archived")
+        case nil: nil
+        }
+    }
+}
+
+private func statusChip(_ status: String, _ l10n: L10n) -> some View {
+    MbStatusChip(
+        kind: status == "published" ? .present : status == "draft" ? .late : .neutral,
+        label: l10n.t(status == "published" ? "calendar-status-published" : status == "withdrawn" ? "calendar-status-withdrawn" : "calendar-status-draft")
+    )
+}
+
+private struct YearsTab: View {
+    let model: CalendarModel
+    let format: PageFormat
+
+    @State private var label = ""
+    @State private var starts: LocalDate?
+    @State private var ends: LocalDate?
+    @Environment(\.l10n) private var l10n
+
+    var body: some View {
+        let errors = model.fieldErrors
+        ForEach(model.years) { year in
+            MbSectionHeader(text: year.label, count: format.t("calendar-range", format.date(year.startsOn), format.date(year.endsOn)))
+                .padding(.horizontal, -Tokens.Space.s4)
+            VStack(spacing: 0) {
+                ForEach(year.terms) { term in
+                    MbListRow(
+                        primary: term.label,
+                        secondary: format.t("calendar-range", format.date(term.startsOn), format.date(term.endsOn))
+                    )
+                }
+            }
+            .padding(.horizontal, -Tokens.Space.s4)
+            AddTermForm(model: model, year: year, format: format)
+        }
+        MbSectionHeader(text: l10n.t("calendar-year-add")).padding(.horizontal, -Tokens.Space.s4)
+        MbTextField(label: l10n.t("calendar-label"), text: $label, error: errors["label"])
+        SchedDateField(label: l10n.t("calendar-first-day"), value: $starts, format: format, error: errors["starts_on"])
+        SchedDateField(label: l10n.t("calendar-last-day"), value: $ends, format: format, error: errors["ends_on"])
+        MbButton(l10n.t("calendar-year-add"), loading: model.loading, enabled: starts != nil && ends != nil) {
+            guard let starts, let ends else { return }
+            Task {
+                if await model.createYear(label: label.schedTrimmed, startsOn: SchedDates.iso(starts), endsOn: SchedDates.iso(ends)) {
+                    label = ""
+                    self.starts = nil
+                    self.ends = nil
+                }
+            }
+        }
+    }
+}
+
+private struct AddTermForm: View {
+    let model: CalendarModel
+    let year: Sched.Year
+    let format: PageFormat
+
+    @State private var label = ""
+    @State private var starts: LocalDate?
+    @State private var ends: LocalDate?
+    @Environment(\.l10n) private var l10n
+
+    var body: some View {
+        let errors = model.fieldErrors
+        VStack(alignment: .leading, spacing: Tokens.Space.s2) {
+            MbTextField(label: l10n.t("calendar-term-add"), text: $label, error: errors["label"])
+            SchedDateField(label: l10n.t("calendar-first-day"), value: $starts, format: format, error: errors["starts_on"])
+            SchedDateField(label: l10n.t("calendar-last-day"), value: $ends, format: format, error: errors["ends_on"])
+            MbButton(l10n.t("calendar-term-add"), loading: model.loading, enabled: starts != nil && ends != nil) {
+                guard let starts, let ends else { return }
+                Task {
+                    if await model.createTerm(
+                        yearId: year.id, label: label.schedTrimmed, startsOn: SchedDates.iso(starts), endsOn: SchedDates.iso(ends)
+                    ) {
+                        label = ""
+                        self.starts = nil
+                        self.ends = nil
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct ExceptionsTab: View {
+    let model: CalendarModel
+    let format: PageFormat
+
+    @State private var kind = "holiday"
+    @State private var label = ""
+    @State private var starts: LocalDate?
+    @State private var ends: LocalDate?
+    @Environment(\.l10n) private var l10n
+
+    var body: some View {
+        let errors = model.fieldErrors
+        MbFieldMessage(text: l10n.t("calendar-exceptions-help"))
+        VStack(spacing: 0) {
+            ForEach(model.exceptions) { exception in
+                MbListRow(
+                    primary: exception.label,
+                    secondary: format.t("calendar-range", format.date(exception.startsOn), format.date(exception.endsOn)),
+                    trailing: { statusChip(exception.status, l10n) }
+                )
+            }
+        }
+        .padding(.horizontal, -Tokens.Space.s4)
+        MbSectionHeader(text: l10n.t("calendar-exception-add")).padding(.horizontal, -Tokens.Space.s4)
+        MbSegmented(
+            options: [
+                MbOption(id: "holiday", label: l10n.t("calendar-kind-holiday")),
+                MbOption(id: "closure", label: l10n.t("calendar-kind-closure")),
+            ],
+            selectedId: kind
+        ) { kind = $0 }
+        MbTextField(label: l10n.t("calendar-label"), text: $label, error: errors["label"])
+        SchedDateField(label: l10n.t("calendar-first-day"), value: $starts, format: format, error: errors["starts_on"])
+        SchedDateField(label: l10n.t("calendar-last-day"), value: $ends, format: format, error: errors["ends_on"])
+        MbButton(l10n.t("calendar-exception-draft"), loading: model.loading, enabled: starts != nil && ends != nil) {
+            guard let starts, let ends else { return }
+            Task {
+                if await model.draftException(
+                    kind: kind, label: label.schedTrimmed, startsOn: SchedDates.iso(starts), endsOn: SchedDates.iso(ends)
+                ) {
+                    label = ""
+                    self.starts = nil
+                    self.ends = nil
+                }
+            }
+        }
+    }
+}
+
+private struct ProgrammesTab: View {
+    let model: CalendarModel
+    let format: PageFormat
+
+    @State private var name = ""
+    @State private var days = Set<Int>()
+    @Environment(\.l10n) private var l10n
+
+    var body: some View {
+        let errors = model.fieldErrors
+        VStack(spacing: 0) {
+            ForEach(model.programmes) { programme in
+                MbListRow(
+                    primary: programme.name,
+                    secondary: programme.teachingDays == nil
+                        ? l10n.t("calendar-programme-default")
+                        : programme.effectiveTeachingDays.map(format.weekday).joined(separator: "، "),
+                    trailing: {
+                        if !programme.enabled { MbStatusChip(kind: .neutral, label: l10n.t("calendar-programme-disabled")) }
+                    }
+                )
+            }
+        }
+        .padding(.horizontal, -Tokens.Space.s4)
+        MbSectionHeader(text: l10n.t("calendar-programme-add")).padding(.horizontal, -Tokens.Space.s4)
+        MbTextField(label: l10n.t("calendar-programme-name"), text: $name, error: errors["name"])
+        MbFieldMessage(text: l10n.t("calendar-programme-days-help"))
+        ForEach(scheduleFormWeekdays, id: \.self) { day in
+            MbCheckbox(
+                label: format.weekday(day),
+                isOn: Binding(get: { days.contains(day) }, set: { if $0 { days.insert(day) } else { days.remove(day) } })
+            )
+        }
+        MbButton(l10n.t("calendar-programme-add"), loading: model.loading, enabled: !name.schedTrimmed.isEmpty) {
+            Task {
+                if await model.createProgramme(name: name.schedTrimmed, teachingDays: days.isEmpty ? nil : days.sorted()) {
+                    name = ""
+                    days = []
+                }
+            }
+        }
+    }
+}
+
+private struct RoomsTab: View {
+    let model: CalendarModel
+
+    @State private var name = ""
+    @Environment(\.l10n) private var l10n
+
+    var body: some View {
+        let errors = model.fieldErrors
+        VStack(spacing: 0) {
+            ForEach(model.rooms) { room in
+                MbListRow(
+                    primary: room.name, trailingIsAction: !room.archived,
+                    trailing: {
+                        if room.archived {
+                            MbStatusChip(kind: .neutral, label: l10n.t("calendar-room-archived"))
+                        } else {
+                            MbButton(l10n.t("action-archive"), variant: .quiet) { Task { await model.archiveRoom(id: room.id) } }
+                        }
+                    }
+                )
+            }
+        }
+        .padding(.horizontal, -Tokens.Space.s4)
+        MbSectionHeader(text: l10n.t("calendar-room-add")).padding(.horizontal, -Tokens.Space.s4)
+        MbTextField(label: l10n.t("calendar-room-name"), text: $name, error: errors["name"])
+        MbButton(l10n.t("calendar-room-add"), loading: model.loading, enabled: !name.schedTrimmed.isEmpty) {
+            Task { if await model.createRoom(name: name.schedTrimmed) { name = "" } }
+        }
+    }
+}

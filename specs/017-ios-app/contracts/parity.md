@@ -1,0 +1,80 @@
+# Contract: iPhone and Android parity
+
+The source of truth is the Android app at the time 017 is built:
+`android/app/src/main/java/com/manbitna/app/home/SchoolNavigation.kt` (`SchoolPage` and
+`SchoolAccess.allows`) plus the screens outside a school. Pages are dispatched to their screens in
+`home/SchoolWorkScreens.kt` and `MainActivity.kt`; the "Android source" column names the screen
+files. The iPhone app ports `SchoolPage`,
+`SchoolRoute` and `SchoolAccess` unchanged, so access rules are identical by construction; a unit
+test runs the same role and permission cases as Android.
+
+Each row is done when the iPhone screen exists, is reachable by ordinary navigation for exactly
+the listed roles, passes its acceptance check in both fixture schools, and passes the accessibility
+audit and RTL check (research R16). A row may be marked web-only only with a reason recorded here.
+
+Roles: **D** director, **A** administrator, **F** finance officer, **T** teacher, **T\*** teacher who
+is a verified cover coordinator, **G** guardian, **S** student. "office" = D, A. Permissions in
+brackets.
+
+## Outside a school
+
+| # | Function | Android source | Who | Acceptance check |
+|---|---|---|---|---|
+| P01 | Sign in with email code, resend code | `auth/SignInScreens.kt` | everyone | 001 sign-in; 015 FR-008 resend neutrality |
+| P02 | Accept invitation from link | `inbox/InboxLinkGate.kt`, App Links `/i/` | invitee | 001 invitation; not consumed by opening (014) |
+| P03 | Choose school and role | `context/ContextScreens.kt` | multi-role | 001 explicit switch, current school and role visible |
+| P04 | Offline and outage screens | `context/OfflineScreens.kt`, `OfflineWork.kt` | everyone | 015 FR-030 outage vs expired vs denied |
+| P05 | Appearance (light, dark, system) | `account/AppearanceSetting.kt` | everyone | 009 dark mode |
+| P06 | Demo entrance and role picker | `demo/DemoScreens.kt` | demo build | 010 US1 |
+
+## In a school (`SchoolPage`)
+
+| # | Page | Who | Android source | Acceptance check |
+|---|---|---|---|---|
+| P10 | Home | everyone | `home/RoleHomeScreen.kt`, `home/family/` | 012 role homes; 015 FR-039 |
+| P11 | Account (sessions, sign out everywhere) | everyone | `admin/memberships/MembershipsAndAccountScreens.kt` | 015 FR-016, FR-017 |
+| P12 | DemoMailbox | demo build | `demo/` | 010 US4 |
+| P13 | Inbox, notice, acknowledge, status, history, compose, settings, notification preferences | all school roles | `inbox/*` | 005 US1–US6; 015 FR-026, FR-040 |
+| P14 | Enquiry, FamilyThread | G, S | `inbox/EnquiryScreen.kt`, `ThreadScreen.kt` | 005 private reply and enquiry |
+| P15 | Office threads | office | `inbox/OfficeThreadsScreen.kt` | 005 follow-up |
+| P16 | PeopleAdmin, MembershipManage | office [manage_roles] | `admin/people/`, `admin/memberships/` | 001 roles; 013 one people directory |
+| P17 | Settings, Campuses | office [manage_roles] | `admin/settings/` | 001/012 settings, palette and style preview; 015 FR-011, FR-022 |
+| P18 | Grants, Support | office [manage_roles] | `admin/grants/`, `admin/support/` | 001 support grants; 015 FR-020 |
+| P19 | Audit | office [manage_roles] | `admin/audit/AuditScreen.kt` | constitution IV |
+| P20 | Students, StudentRecord | office, T, F [tuition] | `students/StudentDirectoryScreen.kt`, `StudentRecordScreen.kt` | 002 directory and Arabic search |
+| P21 | Enrol, EditStudent, Duplicates | office | `students/*` | 002 US1, US4 |
+| P22 | Guardians, GuardianRecord (link, verify, numbers) | office | `guardians/*` | 002 US4 |
+| P23 | Import, ImportHistory | office | `imports/*` | 002 US3; research R12 parity |
+| P24 | FamilyProfiles, ChildProfile | G | `family/ChildProfileScreen.kt` | 002 family view; 015 FR-035 |
+| P25 | OwnStudentProfile | S | `students/` | 002 |
+| P26 | Staff, StaffDetail | office | `staff/StaffScreens.kt` | 003 |
+| P27 | OwnStaff | T, F | `staff/StaffScreens.kt` | 003 |
+| P28 | Groups, GroupDetail | office, T | `groups/GroupsScreens.kt` | 003 |
+| P29 | Timetables, Timetable (view and edit) | office | `timetable/*`, `schedule/WeekTimetable.kt` | 003; 013 seven-day week with day switcher; 015 FR-033 |
+| P30 | Calendar, Changes | office | `calendar/`, `changes/` | 003 |
+| P31 | Today | office | `home/SchoolWorkScreens.kt` | 004 office today |
+| P32 | ReportMyAbsence, MyAbsences, MyAbsence | T | `absence/*` | 004 US1; 015 FR-013 |
+| P33 | OfficeAbsences, OfficeAbsence, PickAbsentTeacher, ReportTeacherAbsence | office, T\* (office absences) | `absence/*` | 004 US1; 015 FR-029 |
+| P34 | CoverDesk, CoverOptions, CoverHistory | office, T\* | `cover/*` | 004 US2; 015 FR-027 |
+| P35 | AttendanceSettings | office | `admin/attendance/` | 004 US7 modes |
+| P36 | Outstanding, ReleaseQueue | office | `attendance/`, `home/AttendanceHomeTiles.kt` | 004 US4, US5 |
+| P37 | Registers, Register (offline) | T (Registers); office, T (Register) | `attendance/*` | 004 US3; 015 FR-001, FR-024, FR-025, FR-031; data model offline file |
+| P38 | Correction | office, T | `attendance/RegisterScreens.kt` | 004 US4; 015 FR-036 |
+| P39 | PupilAttendance | office, T | `attendance/` | 004 |
+| P40 | AbsentPupils, CallGuardian | office; CallGuardian needs [contact_visibility] | `followup/*`, `students/CallSheet.kt`, `ui/MbCallSheet.kt` | 004 US6; 015 FR-028 |
+| P41 | FamilyAttendance, FamilyWeek | G, S | `family/FamilyAttendanceScreens.kt`, `home/family/FamilyWeek.kt` | 004 US5; 015 FR-004, FR-033 |
+
+## Shared building blocks
+
+| # | Item | Check |
+|---|---|---|
+| C01 | Every numbered component in `specs/009-design-system/contracts/components.md` exists in `ios/Manbitna/UI/Components/` | `cargo run -p tokens -- verify` (parity, research R9) |
+| C02 | `Tokens.swift`, fonts, icons generated from the shared source | `tokens verify` freshness |
+| C03 | `Localizable.xcstrings` generated from `locales/*.ftl` | `i18n-export --check` |
+| C04 | Waha and Daftar styles, eight palettes, light and dark | 012 US6 on iPhone |
+
+## Later features
+
+A feature that adds an Android screen adds its iPhone screen and a row here in the same change, or
+its plan records the gap (spec FR-003). Feature 006 receipts: not built yet; when 006 adds them they are a row
+here, rendered from the server's HTML (research R13, spec FR-023).

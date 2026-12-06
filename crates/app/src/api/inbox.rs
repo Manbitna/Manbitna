@@ -1139,6 +1139,9 @@ enum DeviceInput {
     Fcm {
         token: String,
     },
+    Apns {
+        token: String,
+    },
     WebPush {
         endpoint: String,
         p256dh: String,
@@ -1154,6 +1157,11 @@ impl DeviceInput {
             Self::Demo if cfg!(feature = "demo") => Some(Device::Demo),
             Self::Fcm { token } if !cfg!(feature = "demo") && delivery::valid_fcm_token(token) => {
                 Some(Device::Fcm(token))
+            }
+            Self::Apns { token }
+                if !cfg!(feature = "demo") && delivery::valid_apns_token(token) =>
+            {
+                Some(Device::Apns(token))
             }
             Self::WebPush {
                 endpoint,

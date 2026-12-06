@@ -500,6 +500,32 @@ async fn the_limit_and_a_full_demo_are_banners_on_the_entrance_with_status_429()
 // The API for Android (T021, T031)
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_api_stores_the_client_kind_of_every_demo_session() {
+    let Some(site) = site_with(Settings { max_copies: 150, copies_per_hour: 100 }).await else { return };
+    let address = "192.0.2.70";
+    let client_of = |session: &Value| {
+        let hash = Token::parse(session["session_token"].as_str().unwrap()).unwrap().hash().to_vec();
+        let site = &site;
+        async move {
+            site.db.owner.query_one("SELECT client::text FROM auth_sessions WHERE token_hash = $1", &[&hash]).await.unwrap().get::<_, String>(0)
+        }
+    };
+    let entered = site.api(Method::POST, "/api/v1/demo/enter", None, None, Some(json!({"persona": "teacher", "client": "ios"})), address).await;
+    assert_eq!(entered.status, StatusCode::OK, "{}", entered.body);
+    let (session, visit) = (entered.json(), entered.json()["visit_token"].as_str().unwrap().to_string());
+    assert_eq!(client_of(&session).await, "ios");
+    let changed = site.api(Method::POST, "/api/v1/demo/role", None, Some(&visit), Some(json!({"persona": "director"})), address).await;
+    assert_eq!(client_of(&changed.json()).await, "android", "omitted stays android");
+    let changed = site.api(Method::POST, "/api/v1/demo/role", None, Some(&visit), Some(json!({"persona": "teacher", "client": "ios"})), address).await;
+    assert_eq!(client_of(&changed.json()).await, "ios");
+    let started = site.api(Method::POST, "/api/v1/demo/start-over", None, Some(&visit), Some(json!({"persona": "teacher", "client": "ios"})), address).await;
+    assert_eq!(started.status, StatusCode::OK, "{}", started.body);
+    assert_eq!(client_of(&started.json()).await, "ios");
+    let bad = site.api(Method::POST, "/api/v1/demo/role", None, Some(&visit), Some(json!({"persona": "teacher", "client": "web"})), address).await;
+    assert!(bad.status.is_client_error(), "{}", bad.status);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_api_lists_personas_enters_changes_role_and_starts_over() {
     let Some(site) = site_with(Settings { max_copies: 150, copies_per_hour: 100 }).await else { return };
     let address = "192.0.2.50";

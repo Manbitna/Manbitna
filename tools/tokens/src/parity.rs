@@ -1,8 +1,9 @@
 //! Component parity checklist generator (feature 009 T044, quickstart D5).
 //!
 //! Reads every numbered component (`### N. Name`) in `specs/009-design-system/contracts/components.md`
-//! and verifies that both its web Askama macro(s) under `crates/app/templates/components/` and its
-//! Android composable(s) under `android/app/src/main/java/com/manbitna/app/ui/components/` exist.
+//! and verifies that its web Askama macro(s) under `crates/app/templates/components/`, its
+//! Android composable(s) under `android/app/src/main/java/com/manbitna/app/ui/components/` and its
+//! iOS SwiftUI type(s) under `ios/Manbitna/UI/Components/` exist (feature 017 research R9).
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -10,6 +11,12 @@ use std::path::Path;
 pub const CONTRACT_PATH: &str = "specs/009-design-system/contracts/components.md";
 pub const WEB_DIR: &str = "crates/app/templates/components";
 pub const ANDROID_DIR: &str = "android/app/src/main/java/com/manbitna/app/ui/components";
+pub const IOS_DIR: &str = "ios/Manbitna/UI/Components";
+
+/// Whether a missing iOS component fails the check. The iOS components do not exist until feature
+/// 017 tasks T019 and T020 land; until then iOS is reported as MISSING without failing. Flip to
+/// `true` in the change that completes T020.
+pub const IOS_PARITY_REQUIRED: bool = true;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ComponentSpec {
@@ -25,12 +32,16 @@ pub struct ParityRow {
     pub web_missing: Vec<&'static str>,
     pub android_expected: Vec<&'static str>,
     pub android_missing: Vec<&'static str>,
+    pub ios_expected: Vec<&'static str>,
+    pub ios_missing: Vec<&'static str>,
+    /// Whether `ios_missing` counts as a failure ([`IOS_PARITY_REQUIRED`]).
+    pub ios_required: bool,
     pub unmapped: bool,
 }
 
 impl ParityRow {
     pub fn ok(&self) -> bool {
-        !self.unmapped && self.web_missing.is_empty() && self.android_missing.is_empty()
+        !self.unmapped && self.web_missing.is_empty() && self.android_missing.is_empty() && (!self.ios_required || self.ios_missing.is_empty())
     }
 }
 
@@ -44,9 +55,14 @@ impl ParityReport {
         self.rows.iter().filter(|r| !r.ok()).collect()
     }
 
+    /// Rows whose iOS components are missing, required or not.
+    pub fn ios_missing(&self) -> Vec<&ParityRow> {
+        self.rows.iter().filter(|r| !r.unmapped && !r.ios_missing.is_empty()).collect()
+    }
+
     pub fn render(&self) -> String {
-        let mut out = String::from(" #  Component                              Web        Android\n");
-        out.push_str("--- -------------------------------------- ---------- ----------\n");
+        let mut out = String::from(" #  Component                              Web        Android    iOS\n");
+        out.push_str("--- -------------------------------------- ---------- ---------- ----------\n");
         for r in &self.rows {
             let web_status = if r.unmapped {
                 "UNMAPPED"
@@ -62,12 +78,23 @@ impl ParityReport {
             } else {
                 "MISSING"
             };
-            out.push_str(&format!("{:>2}. {:<38} {:<10} {:<10}\n", r.id, r.name, web_status, android_status));
+            let ios_status = if r.unmapped {
+                "UNMAPPED"
+            } else if r.ios_missing.is_empty() {
+                "OK"
+            } else {
+                "MISSING"
+            };
+            out.push_str(&format!("{:>2}. {:<38} {:<10} {:<10} {:<10}\n", r.id, r.name, web_status, android_status, ios_status));
             if !r.web_missing.is_empty() {
                 out.push_str(&format!("      missing web macro(s): {}\n", r.web_missing.join(", ")));
             }
             if !r.android_missing.is_empty() {
                 out.push_str(&format!("      missing Android symbol(s): {}\n", r.android_missing.join(", ")));
+            }
+            if !r.ios_missing.is_empty() {
+                let note = if r.ios_required { "" } else { " (not required yet)" };
+                out.push_str(&format!("      missing iOS type(s){note}: {}\n", r.ios_missing.join(", ")));
             }
         }
         out
@@ -75,7 +102,7 @@ impl ParityReport {
 }
 
 /// Expected web Askama macro names and Android composable/object names for each component id in
-/// `contracts/components.md`.
+/// `contracts/components.md`. The iOS type names are the Android ones.
 fn expected_symbols(id: u32) -> Option<(&'static [&'static str], &'static [&'static str])> {
     Some(match id {
         1 => (&["button"], &["MbButton"]),
@@ -193,7 +220,43 @@ pub fn scan_android_symbols(dir: &Path) -> Result<BTreeSet<String>, String> {
     Ok(found)
 }
 
+/// Extracts `struct|enum|class|actor|func|typealias <Name>` identifiers from all `.swift` files in
+/// `dir`, after any access or `final` modifiers.
+pub fn scan_ios_symbols(dir: &Path) -> Result<BTreeSet<String>, String> {
+    let mut found = BTreeSet::new();
+    if !dir.is_dir() {
+        return Ok(found);
+    }
+    for entry in std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))? {
+        let path = entry.map_err(|e| e.to_string())?.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("swift") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        for line in text.lines() {
+            let mut rest = line.trim_start();
+            while let Some(r) = ["public ", "internal ", "package ", "open ", "private ", "fileprivate ", "final "].iter().find_map(|m| rest.strip_prefix(m)) {
+                rest = r.trim_start();
+            }
+            for prefix in ["struct ", "enum ", "class ", "actor ", "func ", "typealias "] {
+                if let Some(r) = rest.strip_prefix(prefix) {
+                    let name: String = r.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+                    if !name.is_empty() {
+                        found.insert(name);
+                    }
+                }
+            }
+        }
+    }
+    Ok(found)
+}
+
 pub fn check_parity(root: &Path) -> Result<ParityReport, String> {
+    check_parity_with(root, IOS_PARITY_REQUIRED)
+}
+
+/// [`check_parity`] with an explicit answer to "do missing iOS components fail?".
+pub fn check_parity_with(root: &Path, ios_required: bool) -> Result<ParityReport, String> {
     let contract_path = root.join(CONTRACT_PATH);
     let contract = std::fs::read_to_string(&contract_path)
         .map_err(|e| format!("{}: {e}", contract_path.display()))?;
@@ -203,6 +266,7 @@ pub fn check_parity(root: &Path) -> Result<ParityReport, String> {
     }
     let web = scan_web_macros(&root.join(WEB_DIR))?;
     let android = scan_android_symbols(&root.join(ANDROID_DIR))?;
+    let ios = scan_ios_symbols(&root.join(IOS_DIR))?;
 
     let mut rows = Vec::with_capacity(specs.len());
     for spec in specs {
@@ -214,11 +278,15 @@ pub fn check_parity(root: &Path) -> Result<ParityReport, String> {
                 web_missing: vec![],
                 android_expected: vec![],
                 android_missing: vec![],
+                ios_expected: vec![],
+                ios_missing: vec![],
+                ios_required,
                 unmapped: true,
             }),
             Some((w, a)) => {
                 let web_missing = w.iter().copied().filter(|m| !web.contains(*m)).collect();
                 let android_missing = a.iter().copied().filter(|c| !android.contains(*c)).collect();
+                let ios_missing = a.iter().copied().filter(|c| !ios.contains(*c)).collect();
                 rows.push(ParityRow {
                     id: spec.id,
                     name: spec.name,
@@ -226,10 +294,57 @@ pub fn check_parity(root: &Path) -> Result<ParityReport, String> {
                     web_missing,
                     android_expected: a.to_vec(),
                     android_missing,
+                    ios_expected: a.to_vec(),
+                    ios_missing,
+                    ios_required,
                     unmapped: false,
                 });
             }
         }
     }
     Ok(ParityReport { rows })
+}
+
+/// Android's page list and the iPhone's port (feature 017 FR-003, research R14).
+pub const ANDROID_PAGES: &str = "android/app/src/main/java/com/manbitna/app/home/SchoolNavigation.kt";
+pub const IOS_PAGES: &str = "ios/Manbitna/Navigation/SchoolNavigation.swift";
+
+fn enum_body<'a>(source: &'a str, header: &str) -> Option<&'a str> {
+    let start = source.find(header)? + header.len();
+    let open = start + source[start..].find('{')? + 1;
+    let close = open + source[open..].find('}')?;
+    Some(&source[open..close])
+}
+
+fn page_names(body: &str) -> BTreeSet<String> {
+    body.lines()
+        .map(|l| l.split("//").next().unwrap_or("").trim().trim_start_matches("case "))
+        .flat_map(|l| l.split(','))
+        .map(|n| n.trim().to_string())
+        .filter(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_alphanumeric()))
+        .collect()
+}
+
+/// Pages in only one of the two phone clients: `(android_only, ios_only)`. A feature that adds an
+/// Android page adds its iPhone page in the same change.
+pub fn school_pages_diff(root: &Path) -> Result<(Vec<String>, Vec<String>), String> {
+    let read = |p: &str| std::fs::read_to_string(root.join(p)).map_err(|e| format!("{p}: {e}"));
+    let android = read(ANDROID_PAGES)?;
+    let ios = read(IOS_PAGES)?;
+    let a = page_names(enum_body(&android, "enum class SchoolPage").ok_or("no SchoolPage in Android")?);
+    let i = page_names(enum_body(&ios, "enum SchoolPage").ok_or("no SchoolPage in iOS")?);
+    Ok((a.difference(&i).cloned().collect(), i.difference(&a).cloned().collect()))
+}
+
+#[cfg(test)]
+mod school_pages_tests {
+    use super::*;
+
+    #[test]
+    fn parses_kotlin_and_swift_enum_cases() {
+        let k = "internal enum class SchoolPage {\n    Home, Account,\n    Register,\n}";
+        let s = "enum SchoolPage: String, CaseIterable {\n    case Home, Account\n    case Register\n}";
+        assert_eq!(page_names(enum_body(k, "enum class SchoolPage").unwrap()), page_names(enum_body(s, "enum SchoolPage").unwrap()));
+        assert_eq!(page_names(enum_body(s, "enum SchoolPage").unwrap()).len(), 3);
+    }
 }

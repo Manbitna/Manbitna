@@ -23,6 +23,7 @@ fn parity_fails_when_web_macro_or_android_composable_is_missing() {
     fs::create_dir_all(dir.join("specs/009-design-system/contracts")).unwrap();
     fs::create_dir_all(dir.join(tokens::parity::WEB_DIR)).unwrap();
     fs::create_dir_all(dir.join(tokens::parity::ANDROID_DIR)).unwrap();
+    fs::create_dir_all(dir.join(tokens::parity::IOS_DIR)).unwrap();
 
     fs::write(
         dir.join(tokens::parity::CONTRACT_PATH),
@@ -37,6 +38,34 @@ fn parity_fails_when_web_macro_or_android_composable_is_missing() {
     assert_eq!(report.failures().len(), 2);
     assert_eq!(report.rows[0].android_missing, vec!["MbButton"]);
     assert_eq!(report.rows[1].web_missing, vec!["icon_button"]);
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn ios_is_reported_missing_but_fails_only_when_required() {
+    let dir = std::env::temp_dir().join(format!("manbitna-parity-ios-test-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("specs/009-design-system/contracts")).unwrap();
+    fs::create_dir_all(dir.join(tokens::parity::WEB_DIR)).unwrap();
+    fs::create_dir_all(dir.join(tokens::parity::ANDROID_DIR)).unwrap();
+    fs::create_dir_all(dir.join(tokens::parity::IOS_DIR)).unwrap();
+
+    fs::write(dir.join(tokens::parity::CONTRACT_PATH), "### 1. Button · زر\n### 2. Icon button · زر أيقونة\n### 32. Print document · وثيقة\n").unwrap();
+    fs::write(dir.join(tokens::parity::WEB_DIR).join("c.html"), "{% macro button() %}{% endmacro %}{% macro icon_button() %}{% endmacro %}{% macro document() %}{% endmacro %}\n").unwrap();
+    fs::write(dir.join(tokens::parity::ANDROID_DIR).join("C.kt"), "fun MbButton() {}\nfun MbIconButton() {}\nobject PrintDocument\n").unwrap();
+    // Swift declarations with modifiers count; a function with a similar name does not satisfy a different symbol.
+    fs::write(dir.join(tokens::parity::IOS_DIR).join("C.swift"), "public struct MbButton: View {}\nfinal class PrintDocument {}\nfunc MbIconButtonHelper() {}\n").unwrap();
+
+    let relaxed = tokens::parity::check_parity_with(&dir, false).unwrap();
+    assert!(relaxed.failures().is_empty(), "{}", relaxed.render());
+    assert_eq!(relaxed.ios_missing().len(), 1);
+    assert_eq!(relaxed.rows[1].ios_missing, vec!["MbIconButton"]);
+    assert!(relaxed.render().contains("MISSING"));
+
+    let strict = tokens::parity::check_parity_with(&dir, true).unwrap();
+    assert_eq!(strict.failures().len(), 1);
+    assert_eq!(strict.failures()[0].id, 2);
 
     let _ = fs::remove_dir_all(&dir);
 }

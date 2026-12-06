@@ -11,7 +11,7 @@ Each plan's `research.md` records the final detailed choices.
 | Question | Decision |
 |---|---|
 | Stack | Lightning fast, smallest CPU and memory footprint, Rust or Go → **Rust on Cloudflare Workers** (section 3) |
-| Web or mobile | **Both from the start**: **native Android** (Kotlin, Jetpack Compose); iOS deferred |
+| Web or mobile | **Both from the start**: **native Android** (Kotlin, Jetpack Compose); iOS deferred (superseded 2026-12-05: native iPhone app, Swift and SwiftUI, feature 017) |
 | Web stack | **Speed above all** → HTML rendered by the Rust Worker (Askama + htmx), no front-end framework |
 | Hosting | **Free for the pilot** (Cloudflare, Neon) |
 | Sign-in | **Email one-time codes first**; WhatsApp only if free; SMS later |

@@ -61,6 +61,8 @@ jobs:
 
       - name: tokens verify (generated files match a fresh build)
         run: cargo run -q -p tokens -- verify
+      - name: tokens parity (every component and school page on web, Android and iPhone)
+        run: cargo run -q -p tokens -- parity
 
       - name: brand check (exports, manifest and favicons match a fresh build)
         run: cargo run -q -p brand -- check
@@ -469,6 +471,12 @@ jobs:
           java-version: 17
       - if: steps.android.outputs.present == 'true'
         uses: gradle/actions/setup-gradle@v4
+      # Robolectric downloads its Android jars at test time; a network hiccup fails the job, so keep them.
+      - if: steps.android.outputs.present == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('android/gradle/libs.versions.toml') }}
       - if: steps.android.outputs.present == 'true'
         name: API client generation and tests
         working-directory: android
@@ -490,4 +498,110 @@ jobs:
               --tests 'com.manbitna.app.family.*'
           else
             echo "004 Android test packages do not exist yet: skipped."
+          fi
+
+  ios-unit:
+    # Feature 017 (T006, research R17): the iPhone app. The repository is public, so macOS minutes are
+    # free. The iOS work is split into parallel jobs: unit tests (this one, no server), the contract tests
+    # against the demo and the fixtures devservers (a matrix), and the demo build with the size check.
+    name: ios unit tests
+    runs-on: macos-15
+    env:
+      DD: /tmp/mb-dd
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ios-setup
+        with:
+          cache: debug
+      - name: Contracts copied into the API package are fresh
+        run: ios/ManbitnaAPI/sync-contracts.sh --check
+      - name: Source rules (no literal UI text, no print, no public log values)
+        run: ios/scripts/lint.sh
+      - name: Unit tests (the contract suites skip without a server)
+        run: ios/scripts/xcb.sh test -only-testing:ManbitnaTests
+
+  ios-contract:
+    # The generated clients against a running devserver: the demo school (010) and the two fixture
+    # schools (Sidr and Nour, constitution VI). Each job compiles the devserver and the app at the same
+    # time, then runs the tests without rebuilding. macOS runners have no service containers, so
+    # PostgreSQL is a Homebrew server.
+    name: ios contract (${{ matrix.mode }})
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mode: demo
+            port: 8797
+            suite: ContractTests
+          - mode: fixtures
+            port: 8798
+            suite: ContractFixturesTests
+    env:
+      DD: /tmp/mb-dd
+      DATABASE_URL_OWNER: postgres://postgres@localhost:5432/postgres
+      MANBITNA_REQUIRE_DB: "1"
+      MANBITNA_TEST_API_URL: http://localhost:${{ matrix.port }}/api/v1
+      MANBITNA_TEST_MODE: ${{ matrix.mode }}
+      TEST_RUNNER_MANBITNA_TEST_API_URL: http://localhost:${{ matrix.port }}/api/v1
+      TEST_RUNNER_MANBITNA_TEST_MODE: ${{ matrix.mode }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ios-setup
+        with:
+          cache: debug
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          # Keep the compiled dependencies even when a test fails, or every run starts cold (~5 min).
+          shared-key: ios-devserver-${{ matrix.mode }}
+          cache-on-failure: true
+      - name: Start PostgreSQL, then build and start the devserver in the background
+        run: |
+          bin="$(brew --prefix postgresql@17 2>/dev/null)/bin"
+          [ -x "$bin/initdb" ] || { brew install postgresql@17 >/dev/null; bin="$(brew --prefix postgresql@17)/bin"; }
+          "$bin/initdb" -D "$RUNNER_TEMP/pg" -A trust -U postgres >/dev/null
+          "$bin/pg_ctl" -D "$RUNNER_TEMP/pg" -l "$RUNNER_TEMP/pg.log" -o "-p 5432 -h 127.0.0.1" -w start
+          nohup ios/scripts/devserver.sh ${{ matrix.mode }} ${{ matrix.port }} > "$RUNNER_TEMP/devserver.out" 2>&1 &
+      - name: Build the app and its tests (while the devserver compiles)
+        run: ios/scripts/xcb.sh build-for-testing
+      - name: Wait for the devserver
+        run: |
+          for i in $(seq 1 600); do curl -sf "http://localhost:${{ matrix.port }}/" >/dev/null && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/devserver.out"; exit 1
+      - name: Contract tests
+        run: ios/scripts/xcb.sh test-without-building -only-testing:ManbitnaTests/${{ matrix.suite }}
+      - name: Devserver logs
+        if: always()
+        run: |
+          ios/scripts/devserver.sh stop ${{ matrix.port }} || true
+          tail -n 50 "$RUNNER_TEMP/devserver.out" target/ios-devserver-*.log || true
+
+  ios-build:
+    # The demo configuration builds, and the download stays under 15 MB (FR-032, SC-007).
+    name: ios demo build and size
+    runs-on: macos-15
+    env:
+      DD: /tmp/mb-dd
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ios-setup
+        with:
+          cache: release
+      - name: Build the demo configuration
+        run: SCHEME=Manbitna-Demo ios/scripts/xcb.sh build CODE_SIGNING_ALLOWED=NO # the booted simulator: one architecture
+      - name: Size check, the download must stay under 15 MB (FR-032, SC-007)
+        # The device (arm64) Release app with its executable stripped, zipped: what a download carries.
+        # App Store thinning and encryption change it a little; the margin is large (about 5 MB today).
+        run: |
+          DEST='generic/platform=iOS' ios/scripts/xcb.sh build -configuration Release CODE_SIGNING_ALLOWED=NO
+          rm -rf "$RUNNER_TEMP/size" && mkdir -p "$RUNNER_TEMP/size"
+          cp -R "$DD/Build/Products/Release-iphoneos/Manbitna.app" "$RUNNER_TEMP/size/"
+          strip -x "$RUNNER_TEMP/size/Manbitna.app/Manbitna"
+          ditto -c -k --keepParent "$RUNNER_TEMP/size/Manbitna.app" "$RUNNER_TEMP/size/Manbitna.zip"
+          kb=$(( $(stat -f %z "$RUNNER_TEMP/size/Manbitna.zip") / 1024 ))
+          echo "Manbitna download estimate: ${kb} KB"
+          if [ "$kb" -gt 15360 ]; then
+            echo "::error::the iPhone app download is ${kb} KB, over the 15 MB limit"
+            exit 1
           fi

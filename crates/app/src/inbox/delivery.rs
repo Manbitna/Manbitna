@@ -11,6 +11,7 @@ use crate::{
 #[derive(Clone, Copy)]
 pub enum PushDestination<'a> {
     Fcm(&'a str),
+    Apns(&'a str),
     WebPush {
         endpoint: &'a str,
         p256dh: &'a str,
@@ -339,6 +340,9 @@ async fn deliver(
             (Some("fcm"), Some(token), _, _) if !cfg!(feature = "demo") => {
                 Some(PushDestination::Fcm(token))
             }
+            (Some("apns"), Some(token), _, _) if !cfg!(feature = "demo") => {
+                Some(PushDestination::Apns(token))
+            }
             (Some("web_push"), Some(endpoint), Some(p256dh), Some(auth))
                 if !cfg!(feature = "demo") =>
             {
@@ -433,6 +437,13 @@ pub fn valid_fcm_token(token: &str) -> bool {
         && token
             .bytes()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-' | b':'))
+}
+
+pub fn valid_apns_token(token: &str) -> bool {
+    (64..=200).contains(&token.len())
+        && token
+            .bytes()
+            .all(|c| c.is_ascii_digit() || matches!(c, b'a'..=b'f'))
 }
 
 pub fn valid_web_push(endpoint: &str, p256dh: &str, auth: &str) -> bool {

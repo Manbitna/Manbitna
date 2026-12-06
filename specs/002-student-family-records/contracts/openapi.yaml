@@ -34,6 +34,7 @@ tags:
 paths:
   /m/{membershipId}/students:
     get:
+      operationId: listStudents
       tags:
       - students
       summary: Search and list students (FR-009, FR-010)
@@ -63,6 +64,10 @@ paths:
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
         '200':
           description: OK.
           content:
@@ -72,6 +77,7 @@ paths:
         '403':
           $ref: '#/components/responses/Problem'
     post:
+      operationId: createStudent
       tags:
       - students
       summary: Enrol a student with their guardians (US1, FR-001, FR-005, FR-006)
@@ -87,6 +93,8 @@ paths:
             schema:
               $ref: '#/components/schemas/StudentCreate'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '201':
           description: Created.
           content:
@@ -101,6 +109,7 @@ paths:
           $ref: '#/components/responses/ConfirmationRequired'
   /m/{membershipId}/students/{studentId}:
     get:
+      operationId: getStudent
       tags:
       - students
       summary: Student record
@@ -109,6 +118,8 @@ paths:
       - $ref: '#/components/parameters/MembershipId'
       - $ref: '#/components/parameters/StudentId'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '200':
           description: OK.
           content:
@@ -120,6 +131,7 @@ paths:
         '404':
           $ref: '#/components/responses/Problem'
     patch:
+      operationId: updateStudent
       tags:
       - students
       summary: Correct student details (audited)
@@ -133,6 +145,8 @@ paths:
             schema:
               $ref: '#/components/schemas/StudentUpdate'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '200':
           description: OK.
           content:
@@ -149,6 +163,7 @@ paths:
           $ref: '#/components/responses/ConfirmationRequired'
   /m/{membershipId}/students/{studentId}/status:
     post:
+      operationId: changeStudentStatus
       tags:
       - students
       summary: Activate, withdraw, graduate or re-enrol (US5, FR-017, FR-018)
@@ -165,6 +180,8 @@ paths:
             schema:
               $ref: '#/components/schemas/StatusChange'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '200':
           description: OK.
           content:
@@ -181,6 +198,7 @@ paths:
           $ref: '#/components/responses/ConfirmationRequired'
   /m/{membershipId}/students/{studentId}/history:
     get:
+      operationId: listStudentHistory
       tags:
       - students
       summary: Readable history of enrolment, status, guardian links and numbers (FR-019)
@@ -191,6 +209,10 @@ paths:
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
         '200':
           description: OK.
           content:
@@ -203,6 +225,7 @@ paths:
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/students/{studentId}/guardians:
     get:
+      operationId: listStudentGuardians
       tags:
       - links
       summary: Current guardian links of a student, in contact-priority order
@@ -210,6 +233,8 @@ paths:
       - $ref: '#/components/parameters/MembershipId'
       - $ref: '#/components/parameters/StudentId'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '200':
           description: OK.
           content:
@@ -223,6 +248,7 @@ paths:
         '404':
           $ref: '#/components/responses/Problem'
     post:
+      operationId: attachGuardian
       tags:
       - links
       summary: Link a guardian (existing or new) to a student (US1-2, FR-006)
@@ -236,6 +262,8 @@ paths:
             schema:
               $ref: '#/components/schemas/GuardianAttach'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '201':
           description: Created.
           content:
@@ -252,6 +280,7 @@ paths:
           $ref: '#/components/responses/ConfirmationRequired'
   /m/{membershipId}/students/{studentId}/guardians/{guardianId}/change:
     post:
+      operationId: changeGuardianLink
       tags:
       - links
       summary: Change relationship, priority or a flag from a date (US4, FR-007)
@@ -267,6 +296,10 @@ paths:
             schema:
               $ref: '#/components/schemas/LinkChange'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
         '200':
           description: OK.
           content:
@@ -281,6 +314,7 @@ paths:
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/students/{studentId}/guardians/{guardianId}/end:
     post:
+      operationId: endGuardianLink
       tags:
       - links
       summary: End a guardian link from a date (US4-1)
@@ -296,6 +330,8 @@ paths:
             schema:
               $ref: '#/components/schemas/LinkEnd'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '200':
           description: OK.
           content:
@@ -312,6 +348,7 @@ paths:
           $ref: '#/components/responses/ConfirmationRequired'
   /m/{membershipId}/students/{studentId}/guardians/reorder:
     post:
+      operationId: reorderGuardianLinks
       tags:
       - links
       summary: Set the contact-priority order (US1-4)
@@ -325,6 +362,10 @@ paths:
             schema:
               $ref: '#/components/schemas/LinkReorder'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
         '200':
           description: OK.
           content:
@@ -339,6 +380,7 @@ paths:
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/guardians:
     get:
+      operationId: listGuardians
       tags:
       - guardians
       summary: Search guardians (FR-009)
@@ -353,6 +395,10 @@ paths:
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
         '200':
           description: OK.
           content:
@@ -363,6 +409,7 @@ paths:
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/guardians/{guardianId}:
     get:
+      operationId: getGuardian
       tags:
       - guardians
       summary: Guardian record with their children
@@ -370,6 +417,8 @@ paths:
       - $ref: '#/components/parameters/MembershipId'
       - $ref: '#/components/parameters/GuardianId'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '200':
           description: OK.
           content:
@@ -381,6 +430,7 @@ paths:
         '404':
           $ref: '#/components/responses/Problem'
     patch:
+      operationId: updateGuardian
       tags:
       - guardians
       summary: Correct a guardian (audited)
@@ -394,6 +444,8 @@ paths:
             schema:
               $ref: '#/components/schemas/GuardianUpdate'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '200':
           description: OK.
           content:
@@ -410,6 +462,7 @@ paths:
           $ref: '#/components/responses/ConfirmationRequired'
   /m/{membershipId}/guardians/{guardianId}/number:
     post:
+      operationId: changeGuardianNumber
       tags:
       - guardians
       summary: Change the registered phone number (US4-3, FR-007, FR-008)
@@ -424,6 +477,8 @@ paths:
             schema:
               $ref: '#/components/schemas/NumberChange'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '200':
           description: OK.
           content:
@@ -440,6 +495,7 @@ paths:
           $ref: '#/components/responses/ConfirmationRequired'
   /m/{membershipId}/guardians/{guardianId}/verify:
     post:
+      operationId: verifyGuardian
       tags:
       - guardians
       summary: Record the desk verification (FR-008)
@@ -456,6 +512,8 @@ paths:
             schema:
               $ref: '#/components/schemas/GuardianVerify'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '200':
           description: OK.
           content:
@@ -470,6 +528,7 @@ paths:
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/guardian-candidates:
     get:
+      operationId: listGuardianCandidates
       tags:
       - guardians
       summary: Existing people who could be this guardian (for example a teacher who is also a parent)
@@ -484,6 +543,10 @@ paths:
         schema:
           type: string
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
         '200':
           description: OK.
           content:
@@ -496,6 +559,7 @@ paths:
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/student-duplicates:
     get:
+      operationId: listStudentDuplicates
       tags:
       - duplicates
       summary: Possible duplicate students not yet reviewed (US5, FR-014)
@@ -504,6 +568,10 @@ paths:
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
         '200':
           description: OK.
           content:
@@ -514,6 +582,7 @@ paths:
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/student-duplicates/resolve:
     post:
+      operationId: resolveStudentDuplicate
       tags:
       - duplicates
       summary: 'Record a review: different people, or the extra record archived'
@@ -526,6 +595,10 @@ paths:
             schema:
               $ref: '#/components/schemas/DuplicateResolve'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
         '204':
           description: Done.
         '403':
@@ -536,12 +609,15 @@ paths:
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/student-imports:
     get:
+      operationId: listStudentImports
       tags:
       - imports
       summary: Import history (FR-015)
       parameters:
       - $ref: '#/components/parameters/MembershipId'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '200':
           description: OK.
           content:
@@ -551,6 +627,7 @@ paths:
         '403':
           $ref: '#/components/responses/Problem'
     post:
+      operationId: createStudentImport
       tags:
       - imports
       summary: Start an import batch (US3, FR-013)
@@ -564,6 +641,10 @@ paths:
             schema:
               $ref: '#/components/schemas/ImportBatchCreate'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
         '201':
           description: Created.
           content:
@@ -576,6 +657,7 @@ paths:
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/student-imports/{batchId}:
     get:
+      operationId: getStudentImport
       tags:
       - imports
       summary: Batch status and counts
@@ -583,6 +665,8 @@ paths:
       - $ref: '#/components/parameters/MembershipId'
       - $ref: '#/components/parameters/BatchId'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '200':
           description: OK.
           content:
@@ -595,6 +679,7 @@ paths:
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/student-imports/{batchId}/chunks/{chunkIndex}:
     put:
+      operationId: putStudentImportChunk
       tags:
       - imports
       summary: Upload one chunk of canonical rows (at most 50)
@@ -615,6 +700,10 @@ paths:
             schema:
               $ref: '#/components/schemas/ImportChunk'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
         '200':
           description: OK.
           content:
@@ -629,6 +718,7 @@ paths:
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/student-imports/{batchId}/analyse:
     post:
+      operationId: analyseStudentImport
       tags:
       - imports
       summary: Match against existing records and flag issues (FR-014)
@@ -637,6 +727,10 @@ paths:
       - $ref: '#/components/parameters/MembershipId'
       - $ref: '#/components/parameters/BatchId'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
         '200':
           description: OK.
           content:
@@ -651,6 +745,7 @@ paths:
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/student-imports/{batchId}/rows:
     get:
+      operationId: listStudentImportRows
       tags:
       - imports
       summary: Preview rows
@@ -669,6 +764,10 @@ paths:
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Limit'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
         '200':
           description: OK.
           content:
@@ -681,6 +780,7 @@ paths:
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/student-imports/{batchId}/decisions:
     post:
+      operationId: decideStudentImportRows
       tags:
       - imports
       summary: 'Decide flagged rows: create or skip'
@@ -694,6 +794,10 @@ paths:
             schema:
               $ref: '#/components/schemas/ImportDecisions'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
         '200':
           description: OK.
           content:
@@ -708,6 +812,7 @@ paths:
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/student-imports/{batchId}/confirm:
     post:
+      operationId: confirmStudentImport
       tags:
       - imports
       summary: Confirm the preview; creation begins
@@ -722,6 +827,10 @@ paths:
             schema:
               $ref: '#/components/schemas/ImportConfirm'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
         '200':
           description: OK.
           content:
@@ -736,6 +845,7 @@ paths:
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/student-imports/{batchId}/apply:
     post:
+      operationId: applyStudentImport
       tags:
       - imports
       summary: Apply the next chunk (resumable, idempotent)
@@ -745,6 +855,10 @@ paths:
       - $ref: '#/components/parameters/MembershipId'
       - $ref: '#/components/parameters/BatchId'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
         '200':
           description: OK.
           content:
@@ -759,6 +873,7 @@ paths:
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/student-imports/{batchId}/cancel:
     post:
+      operationId: cancelStudentImport
       tags:
       - imports
       summary: Cancel before confirmation; nothing is created
@@ -766,6 +881,10 @@ paths:
       - $ref: '#/components/parameters/MembershipId'
       - $ref: '#/components/parameters/BatchId'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
         '200':
           description: OK.
           content:
@@ -780,6 +899,7 @@ paths:
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/children/{studentId}:
     get:
+      operationId: getChildProfile
       tags:
       - family
       summary: A linked child's profile (guardian role)
@@ -789,6 +909,8 @@ paths:
       - $ref: '#/components/parameters/MembershipId'
       - $ref: '#/components/parameters/StudentId'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '200':
           description: OK.
           content:
@@ -801,12 +923,15 @@ paths:
           $ref: '#/components/responses/Problem'
   /m/{membershipId}/me/student:
     get:
+      operationId: getMyStudentProfile
       tags:
       - family
       summary: The student's own profile (student role)
       parameters:
       - $ref: '#/components/parameters/MembershipId'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '200':
           description: OK.
           content:
@@ -1066,6 +1191,9 @@ components:
           description: Why a search hit matched (research R5). `guardian_phone` only for callers holding `contact_visibility`.
         primary_guardian:
           $ref: '#/components/schemas/GuardianBrief'
+        via_guardian:
+          $ref: '#/components/schemas/GuardianBrief'
+          description: The guardian a search hit matched through, when `matched_via` is `guardian_name` or `guardian_phone`.
         attention:
           type: array
           items:
@@ -1140,6 +1268,12 @@ components:
           type: string
           format: date
           description: Defaults to today; may be earlier for an enrolment recorded late.
+        verification_document:
+          $ref: '#/components/schemas/VerificationDocument'
+          description: Records that the office saw this document when the link was made.
+        confirmations:
+          $ref: '#/components/schemas/Confirmations'
+          description: Read by `POST /students/{studentId}/guardians` (`shared_phone`); inside `StudentCreate.guardians` the confirmations of the student apply.
     StudentCreate:
       type: object
       description: At least one of `name_ar`, `name_latin`.
@@ -1186,9 +1320,7 @@ components:
         name_ar:
           type: string
         name_latin:
-          type:
-          - string
-          - 'null'
+          description: 'The Latin name. Sent as a JSON string, or as an explicit JSON `null` to clear it. Left out, it is unchanged. Typed as a free-form value so that a generated client can send the `null`.'
         sex:
           $ref: '#/components/schemas/Sex'
         date_of_birth:
@@ -1246,19 +1378,27 @@ components:
           - 'null'
           format: date-time
         phone_verification_document:
-          oneOf:
-          - $ref: '#/components/schemas/VerificationDocument'
-          - type: 'null'
+          $ref: '#/components/schemas/VerificationDocument'
         email:
           type:
           - string
           - 'null'
         contact_language:
           $ref: '#/components/schemas/ContactLanguage'
+    LinkFlagsChange:
+      type: object
+      description: Only the flags the scheduled change sets.
+      properties:
+        receives_attendance:
+          type: boolean
+        can_see_charges:
+          type: boolean
+        is_payer:
+          type: boolean
     LinkFlags:
       type: object
+      description: '`receives_attendance` is left out for the finance officer, who sees only the charge flags.'
       required:
-      - receives_attendance
       - can_see_charges
       - is_payer
       properties:
@@ -1281,9 +1421,7 @@ components:
           - 'null'
           format: date-time
         document:
-          oneOf:
-          - $ref: '#/components/schemas/VerificationDocument'
-          - type: 'null'
+          $ref: '#/components/schemas/VerificationDocument'
         verified_by_name:
           type:
           - string
@@ -1301,7 +1439,7 @@ components:
         priority:
           type: integer
         flags:
-          $ref: '#/components/schemas/LinkFlags'
+          $ref: '#/components/schemas/LinkFlagsChange'
         ends:
           type: boolean
           description: True when the scheduled change is an end.
@@ -1358,10 +1496,8 @@ components:
       - status
       properties:
         membership_id:
-          oneOf:
-          - type: string
-            format: uuid
-          - type: 'null'
+          type: [string, 'null']
+          format: uuid
         status:
           type: string
           enum:
@@ -1501,6 +1637,27 @@ components:
           type:
           - string
           - 'null'
+        enrolment_periods:
+          type: array
+          description: The student's enrolment periods, for the timeline header.
+          items:
+            type: object
+            required:
+            - started_on
+            properties:
+              started_on:
+                type: string
+                format: date
+              ended_on:
+                type:
+                - string
+                - 'null'
+                format: date
+              end_status:
+                type:
+                - string
+                - 'null'
+                description: The status the period ended with (`withdrawn`, `graduated`).
     LinkChange:
       type: object
       description: Only the fields sent change. A change to `relationship` or `is_payer` makes the new period unverified.
@@ -1681,14 +1838,9 @@ components:
         name_ar:
           type: string
         name_latin:
-          type:
-          - string
-          - 'null'
+          description: 'The Latin name. Sent as a JSON string, or as an explicit JSON `null` to clear it. Left out, it is unchanged. Typed as a free-form value so that a generated client can send the `null`.'
         email:
-          type:
-          - string
-          - 'null'
-          format: email
+          description: 'The email address. Sent as a JSON string, or as an explicit JSON `null` to clear it. Left out, it is unchanged. Typed as a free-form value so that a generated client can send the `null`.'
         contact_language:
           $ref: '#/components/schemas/ContactLanguage'
         confirmations:
@@ -1751,11 +1903,52 @@ components:
           description: Roles the person holds in this school (e.g. `teacher`).
         already_guardian:
           type: boolean
+        guardian_id:
+          type: string
+          format: uuid
+          description: Present when `already_guardian` is true.
     DuplicateStatus:
       type: string
       enum:
       - distinct
       - duplicate_archived
+    DuplicateSide:
+      type: object
+      description: One record of a possible duplicate, with the names of its guardians so the two can be told apart.
+      required:
+      - student_id
+      - school_number
+      - status
+      properties:
+        student_id:
+          type: string
+          format: uuid
+        school_number:
+          type: string
+        name_ar:
+          type:
+          - string
+          - 'null'
+        name_latin:
+          type:
+          - string
+          - 'null'
+        status:
+          $ref: '#/components/schemas/StudentStatus'
+        date_of_birth:
+          type: string
+          format: date
+        guardians:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              relationship:
+                type:
+                - string
+                - 'null'
     DuplicatePair:
       type: object
       required:
@@ -1764,9 +1957,9 @@ components:
       - basis
       properties:
         student_a:
-          $ref: '#/components/schemas/StudentSummary'
+          $ref: '#/components/schemas/DuplicateSide'
         student_b:
-          $ref: '#/components/schemas/StudentSummary'
+          $ref: '#/components/schemas/DuplicateSide'
         basis:
           type: string
           enum:
@@ -1801,6 +1994,10 @@ components:
           format: uuid
         resolution:
           $ref: '#/components/schemas/DuplicateStatus'
+        archive_student_id:
+          type: string
+          format: uuid
+          description: For `duplicate_archived`, the record to archive. Left out, the server archives the more recently created one.
         reason:
           type: string
           minLength: 3
@@ -2085,12 +2282,10 @@ components:
               items:
                 $ref: '#/components/schemas/ImportGuardianProposal'
         decision:
-          oneOf:
-          - type: string
-            enum:
-            - create
-            - skip
-          - type: 'null'
+          type: [string, 'null']
+          enum:
+          - create
+          - skip
         outcome:
           type: string
           enum:
@@ -2099,10 +2294,8 @@ components:
           - skipped
           - failed
         student_id:
-          oneOf:
-          - type: string
-            format: uuid
-          - type: 'null'
+          type: [string, 'null']
+          format: uuid
     ImportRowPage:
       type: object
       required:
