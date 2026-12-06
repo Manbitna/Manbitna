@@ -500,11 +500,34 @@ jobs:
             echo "004 Android test packages do not exist yet: skipped."
           fi
 
+  ios-changes:
+    # Pull requests that change neither the iPhone app, its contracts nor (for the contract jobs) the
+    # server skip the iOS jobs; pushes to main always run them, which keeps their caches warm.
+    name: ios changes
+    runs-on: ubuntu-latest
+    outputs:
+      app: ${{ steps.paths.outputs.app }}
+      server: ${{ steps.paths.outputs.server }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2 # the pull request's merge commit and the base it merges into
+      - id: paths
+        run: |
+          if [ "${{ github.event_name }}" != pull_request ] || ! files=$(git diff --name-only HEAD^1 HEAD); then
+            echo "app=true" >> "$GITHUB_OUTPUT"; echo "server=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          has() { printf '%s\n' "$files" | grep -qE "$1" && echo true || echo false; }
+          echo "app=$(has '^(ios/|specs/[^/]+/contracts/|\.github/workflows/ci\.yml|\.github/actions/ios-setup/)')" >> "$GITHUB_OUTPUT"
+          echo "server=$(has '^(crates/|migrations/|tools/seed/|Cargo\.(toml|lock)$)')" >> "$GITHUB_OUTPUT"
+
   ios-unit:
     # Feature 017 (T006, research R17): the iPhone app. The repository is public, so macOS minutes are
     # free. The iOS work is split into parallel jobs: unit tests (this one, no server), the contract tests
-    # against the demo and the fixtures devservers (a matrix), and the demo build with the size check.
+    # against the demo and the fixtures devservers (a matrix), the demo build, and the release size check.
     name: ios unit tests
+    needs: ios-changes
+    if: needs.ios-changes.outputs.app == 'true'
     runs-on: macos-15
     env:
       DD: /tmp/mb-dd
@@ -526,6 +549,8 @@ jobs:
     # time, then runs the tests without rebuilding. macOS runners have no service containers, so
     # PostgreSQL is a Homebrew server.
     name: ios contract (${{ matrix.mode }})
+    needs: ios-changes
+    if: needs.ios-changes.outputs.app == 'true' || needs.ios-changes.outputs.server == 'true'
     runs-on: macos-15
     strategy:
       fail-fast: false
@@ -584,6 +609,8 @@ jobs:
   ios-demo-build:
     # The demo configuration builds (010, FR-030).
     name: ios demo build
+    needs: ios-changes
+    if: needs.ios-changes.outputs.app == 'true'
     runs-on: macos-15
     env:
       DD: /tmp/mb-dd
@@ -592,12 +619,15 @@ jobs:
       - uses: ./.github/actions/ios-setup
         with:
           cache: demo
+          simulator: "false"
       - name: Build the demo configuration
-        run: SCHEME=Manbitna-Demo ios/scripts/xcb.sh build CODE_SIGNING_ALLOWED=NO # the booted simulator: one architecture
+        run: SCHEME=Manbitna-Demo ios/scripts/xcb.sh build CODE_SIGNING_ALLOWED=NO # a simulator destination: one architecture
 
   ios-size:
     # The download stays under 15 MB (FR-032, SC-007).
     name: ios release size
+    needs: ios-changes
+    if: needs.ios-changes.outputs.app == 'true'
     runs-on: macos-15
     env:
       DD: /tmp/mb-dd
@@ -606,6 +636,7 @@ jobs:
       - uses: ./.github/actions/ios-setup
         with:
           cache: release
+          simulator: "false"
       - name: Size check, the download must stay under 15 MB (FR-032, SC-007)
         # The device (arm64) Release app with its executable stripped, zipped: what a download carries.
         # App Store thinning and encryption change it a little; the margin is large (about 5 MB today).

@@ -4,6 +4,9 @@ inputs:
   cache:
     description: Which build this job makes (the cache is kept per kind; jobs of a kind share it).
     required: true
+  simulator:
+    description: Boot the simulator (only jobs that run tests need it booted).
+    default: "true"
 runs:
   using: composite
   steps:
@@ -14,8 +17,7 @@ runs:
         xcodebuild -version
         id=$(xcrun simctl list devices available -j | ruby -rjson -e 'd=JSON.parse(STDIN.read)["devices"].select{|k,_|k.include?("iOS")}.values.flatten.select{|x|x["name"].start_with?("iPhone")}; puts d.last["udid"]')
         echo "DEST=platform=iOS Simulator,id=$id" >> "$GITHUB_ENV"
-        # Boot it now, in the background, so the tests do not wait for it later.
-        xcrun simctl boot "$id" || true
+        echo "SIM_ID=$id" >> "$GITHUB_ENV"
     # Xcode's DerivedData (compiled packages, generated clients, the app) and the package checkouts.
     # The action restores the source files' modification times, so Xcode reuses what did not change.
     - uses: irgaly/xcode-cache@v1
@@ -27,3 +29,9 @@ runs:
         swiftpm-package-resolved-file: ios/Manbitna.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
         restore-mtime-targets: |
           ios/ManbitnaAPI/Sources/**/*.yaml
+    # Booted after the cache is unpacked: booting during the restore slowed the unpacking from seconds
+    # to minutes. It finishes in the background while Xcode builds.
+    - name: Boot the simulator
+      if: inputs.simulator == 'true'
+      shell: bash
+      run: nohup xcrun simctl bootstatus "$SIM_ID" -b > "$RUNNER_TEMP/simboot.log" 2>&1 &
