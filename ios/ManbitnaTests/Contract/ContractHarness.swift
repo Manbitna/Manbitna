@@ -162,6 +162,18 @@ actor ContractHarness {
         return try await task.value
     }
 
+    /// A visitor copy no other test shares, for a write that can happen only once in a copy (the school
+    /// seeds one family question, one open import): entered in turn like the cached ones.
+    func freshDemo(_ persona: Demo010.Components.Schemas.PersonaKey) async throws -> ContractSession {
+        let previous = lastDemoEntry
+        let task = Task {
+            await previous?.value
+            return try await self.enterDemo(persona)
+        }
+        lastDemoEntry = Task { _ = try? await task.value }
+        return try await task.value
+    }
+
     private func enterDemo(_ persona: Demo010.Components.Schemas.PersonaKey) async throws -> ContractSession {
         let anonymous = client(token: nil)
         let entered = try await read("enterDemo(\(persona.rawValue))") {
