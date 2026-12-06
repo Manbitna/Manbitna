@@ -491,3 +491,29 @@ jobs:
           else
             echo "004 Android test packages do not exist yet: skipped."
           fi
+
+  ios:
+    # Feature 017 (T006, research R17): the iPhone app. The repository is public, so macOS minutes
+    # are free. Unit and contract tests here; the UI journeys join when their harness lands (T029).
+    name: ios
+    runs-on: macos-15
+    env:
+      DD: /tmp/mb-dd
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select the newest Xcode and an iPhone simulator
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          xcodebuild -version
+          id=$(xcrun simctl list devices available -j | ruby -rjson -e 'd=JSON.parse(STDIN.read)["devices"].select{|k,_|k.include?("iOS")}.values.flatten.select{|x|x["name"].start_with?("iPhone")}; puts d.last["udid"]')
+          echo "DEST=platform=iOS Simulator,id=$id" >> "$GITHUB_ENV"
+      - name: Contracts copied into the API package are fresh
+        run: ios/ManbitnaAPI/sync-contracts.sh --check
+      - uses: actions/cache@v4
+        with:
+          path: /tmp/mb-dd/SourcePackages
+          key: spm-${{ hashFiles('ios/ManbitnaAPI/Package.swift') }}
+      - name: Build and run the unit tests (simulator)
+        run: ios/scripts/xcb.sh test -only-testing:ManbitnaTests CODE_SIGNING_ALLOWED=NO
+      - name: Build the demo configuration
+        run: SCHEME=Manbitna-Demo DEST='generic/platform=iOS Simulator' ios/scripts/xcb.sh build CODE_SIGNING_ALLOWED=NO

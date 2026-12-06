@@ -17,3 +17,6 @@ need their own `DD=/tmp/mb-dd-<name>`.
 - `ManbitnaUITests/` journeys, accessibility audit, RTL checks (XCTest)
 - `ManbitnaAPI/` generated clients, one module per feature contract
 - `Config/*.xcconfig` build settings (Debug, Release, Demo); never edit settings in the project file
+
+The app icon (`Resources/Assets.xcassets/AppIcon`) is `brand/export/icon-512.png` scaled to 1024; generate a
+1024 icon without alpha from `tools/brand` before any store submission (distribution spec).

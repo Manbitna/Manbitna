@@ -1,0 +1,141 @@
+import Foundation
+import HTTPTypes
+import OpenAPIRuntime
+import OpenAPIURLSession
+import Attendance004
+import Demo010
+import Inbox005
+import Scheduling003
+import Students002
+import Workspace001
+
+/// A request that got no usable answer from the school (015 FR-030, FR-039), as on Android
+/// (`api/Transport.kt`): offline, timed out, or not the API's JSON (a Wi-Fi sign-in page, a cut body).
+enum TransportFailure: String, Error, Sendable {
+    case offline = "network_unavailable"
+    case timeout = "network_timeout"
+    case unrecognized = "unrecognized_response"
+}
+
+/// An answer from the school that refused the request: RFC 9457 problem details (001 `Problem`).
+/// `title` is already localised by the server from `Accept-Language`.
+struct APIProblem: Error, Sendable, Equatable, Decodable {
+    var status: Int
+    var code: String
+    var title: String
+    var errors: [String: String]?
+
+    /// Worth sending again unchanged (004 R3).
+    var isRetryable: Bool { status == 408 || status == 429 || status >= 500 }
+}
+
+/// What every screen needs to tell apart (015 FR-030).
+enum APIError: Error, Sendable, Equatable {
+    case transport(TransportFailure)
+    /// The session is no longer valid (`401`): sign in again; offline work waits (research R4).
+    case unauthenticated
+    case problem(APIProblem)
+
+    var isRetryable: Bool {
+        switch self {
+        case .transport: true
+        case .unauthenticated: false
+        case .problem(let p): p.isRetryable
+        }
+    }
+
+    static func from(_ error: any Error) -> APIError {
+        if let e = error as? APIError { return e }
+        if let e = error as? ClientError { return from(e.underlyingError) }
+        if let p = error as? APIProblem { return p.status == 401 ? .unauthenticated : .problem(p) }
+        if let u = error as? URLError {
+            switch u.code {
+            case .timedOut: return .transport(.timeout)
+            case .cancelled: return .transport(.offline)
+            default: return .transport(.offline)
+            }
+        }
+        if error is DecodingError { return .transport(.unrecognized) }
+        return .transport(.unrecognized)
+    }
+}
+
+/// Supplies the bearer token and the person's effective language to every request.
+protocol APICredentials: Sendable {
+    func bearerToken() async -> String?
+    func language() async -> String?
+    /// Called once per `401` so the session can be marked invalid without dropping offline work.
+    func sessionRejected() async
+}
+
+/// Bearer and `Accept-Language` headers; non-2xx problem responses become thrown `APIProblem`s, so
+/// generated `Output` enums only ever carry the success cases a screen asked for.
+struct ManbitnaMiddleware: ClientMiddleware {
+    let credentials: any APICredentials
+
+    func intercept(
+        _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String,
+        next: @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?)
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        var request = request
+        if let token = await credentials.bearerToken() { request.headerFields[.authorization] = "Bearer \(token)" }
+        if let language = await credentials.language() { request.headerFields[.acceptLanguage] = language }
+        request.headerFields[.accept] = request.headerFields[.accept] ?? "application/json"
+        let (response, responseBody) = try await next(request, body, baseURL)
+        guard response.status.code >= 400 else { return (response, responseBody) }
+        if response.status.code == 401 { await credentials.sessionRejected() }
+        var data = Data()
+        if let responseBody { data = try await Data(collecting: responseBody, upTo: 64 * 1024) }
+        if var problem = try? JSONDecoder().decode(APIProblem.self, from: data) {
+            problem.status = Int(response.status.code)
+            throw problem
+        }
+        // A proxy page or an empty error: keep the status so retry rules still apply.
+        throw APIProblem(status: Int(response.status.code), code: "http_\(response.status.code)", title: "", errors: nil)
+    }
+}
+
+/// One client per feature contract, sharing transport and middleware (research R3).
+struct API: Sendable {
+    let workspace: Workspace001.Client
+    let students: Students002.Client
+    let scheduling: Scheduling003.Client
+    let attendance: Attendance004.Client
+    let inbox: Inbox005.Client
+    let demo: Demo010.Client
+
+    /// 10 s to connect and 20 s per request, as Android (`CONNECT_TIMEOUT_MS`, `READ_TIMEOUT_MS`).
+    init(baseURL: URL = API.configuredBaseURL, credentials: any APICredentials, session: URLSession? = nil) {
+        let session = session ?? {
+            let c = URLSessionConfiguration.ephemeral
+            c.timeoutIntervalForRequest = 20
+            c.timeoutIntervalForResource = 60
+            c.waitsForConnectivity = false
+            c.httpCookieStorage = nil
+            c.urlCache = nil
+            return URLSession(configuration: c)
+        }()
+        let transport = URLSessionTransport(configuration: .init(session: session))
+        let middlewares: [any ClientMiddleware] = [ManbitnaMiddleware(credentials: credentials)]
+        workspace = .init(serverURL: baseURL, transport: transport, middlewares: middlewares)
+        students = .init(serverURL: baseURL, transport: transport, middlewares: middlewares)
+        scheduling = .init(serverURL: baseURL, transport: transport, middlewares: middlewares)
+        attendance = .init(serverURL: baseURL, transport: transport, middlewares: middlewares)
+        inbox = .init(serverURL: baseURL, transport: transport, middlewares: middlewares)
+        demo = .init(serverURL: baseURL, transport: transport, middlewares: middlewares)
+    }
+
+    /// `ManbitnaAPIURL` from Info.plist, set per configuration in `ios/Config/*.xcconfig`. A UI test
+    /// may override it with the `MANBITNA_API_URL` launch environment (devserver on another port).
+    static var configuredBaseURL: URL {
+        let raw = ProcessInfo.processInfo.environment["MANBITNA_API_URL"]
+            ?? Bundle.main.object(forInfoDictionaryKey: "ManbitnaAPIURL") as? String
+            ?? "https://manbitna.com/api/v1"
+        return URL(string: raw)!
+    }
+
+    /// Runs one call and maps every failure to `APIError`, so screens handle one error type.
+    static func run<T: Sendable>(_ call: () async throws -> T) async throws(APIError) -> T {
+        do { return try await call() } catch { throw APIError.from(error) }
+    }
+}

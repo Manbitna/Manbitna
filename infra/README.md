@@ -215,6 +215,8 @@ Do these once, in order. Anything the first four steps create is then recorded i
 4. **Resend**: sign up at resend.com (free plan: 100 emails a day, research R5). Do not add the domain yet
    (step 4).
 5. **Google Play Console**: see "Google Play Console listing" below. It is not needed before the Android app.
+6. **Apple Developer Program**: see "Apple developer account" below. It is not needed before the iPhone
+   app is tested on a real device (feature 017).
 
 ### 2. Bootstrap tokens and the bootstrap apply (once)
 
@@ -307,6 +309,28 @@ Not manageable by a provider (store metadata can later move to code with fastlan
    work, not infrastructure). Enrol in Play App Signing.
 5. Record the listing state in `specs/001-school-workspace-access/` notes when the Android task begins.
 
+### 6. Apple developer account (feature 017)
+
+Not manageable by a provider. The yearly membership is an accepted cost (constitution 1.7.0). Store
+listing, TestFlight and release are a later spec; this covers development and push only.
+
+1. Enrol in the Apple Developer Program (developer.apple.com/programs) with the founder's Apple ID, 2FA
+   on. Note the **Team ID** (Membership details).
+2. Certificates, Identifiers & Profiles, Identifiers: register the App IDs `com.manbitna.app` and
+   `com.manbitna.app.demo`, each with the capabilities **Push Notifications** and **Associated
+   Domains**.
+3. Keys: create one key with **Apple Push Notifications service (APNs)**, environment "Sandbox &
+   Production". Download the `.p8` once (it cannot be downloaded again) into the password manager. Note
+   its **Key ID**.
+4. Devices: register the development iPhones (fictional data only). Xcode's automatic signing creates
+   the development profiles with the team selected in Xcode (never commit the team or profiles).
+5. Store the `.p8` content as the repository secret `INBOX_APNS_PRIVATE_KEY`. The Team ID, Key ID, topics
+   and hosts are not secret: they are declared per environment in OpenTofu (feature 017 T049) and reach
+   the Worker through the GitHub environment, like the other inbox settings below. `IOS_APP_IDS` is
+   `<TeamID>.com.manbitna.app,<TeamID>.com.manbitna.app.demo`.
+6. Rotation: create a new APNs key, update the secret and the Key ID, apply staging then production,
+   then revoke the old key. Apple allows two APNs keys at a time.
+
 ## Drift: fixing a console change
 
 If the weekly job fails, open its log: the plan shows what differs. Either change the code to match what
@@ -342,6 +366,12 @@ production credentials. Only the deploy job passes these values into the Worker.
 | Secret `INBOX_VAPID_JWK` | VAPID signing key as a P-256 JWK including `d` |
 | Variable `INBOX_VAPID_PUBLIC_KEY` | Matching raw uncompressed P-256 public key, base64url without padding |
 | Variable `INBOX_VAPID_SUBJECT` | Operational HTTPS or mailto contact for VAPID |
+| Variable `INBOX_APNS_TEAM_ID` | Apple Team ID (runbook 6) |
+| Variable `INBOX_APNS_KEY_ID` | APNs authentication key ID (runbook 6) |
+| Secret `INBOX_APNS_PRIVATE_KEY` | The APNs `.p8` key, PEM PKCS#8 |
+| Variable `INBOX_APNS_TOPIC` | The app's bundle id, `com.manbitna.app` |
+| Variable `INBOX_APNS_HOST` | `api.sandbox.push.apple.com` (staging) or `api.push.apple.com` (production) |
+| Variable `IOS_APP_IDS` | Comma-separated `<TeamID>.<bundle id>` for universal links (`/.well-known/apple-app-site-association`) |
 
 A demo build uses its mailbox for both channels and requires none of these values or a Resend
 credential. The demo devserver consumes inbox jobs in process. Register only fictional staging

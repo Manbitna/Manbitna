@@ -1,0 +1,160 @@
+import CryptoKit
+import Foundation
+
+/// Port of Android `home/SchoolNavigation.kt` (research R14). Same pages, same access table, same
+/// restore validation, so iPhone and Android allow exactly the same navigation by construction.
+/// The table only hides navigation; every record is still checked by the server (FR-002, FR-011).
+enum SchoolPage: String, CaseIterable, Codable, Sendable {
+    case Home, Account, DemoMailbox, Inbox, Enquiry, FamilyThread
+    case PeopleAdmin, Settings, Campuses, Grants, Audit, Support, MembershipManage
+    case Students, Enrol, StudentRecord, EditStudent, Guardians, GuardianRecord, Duplicates
+    case Import, ImportHistory, FamilyProfiles, ChildProfile, OwnStudentProfile
+    case Staff, StaffDetail, OwnStaff, Groups, GroupDetail, Timetables, Timetable, Calendar, Changes, Today
+    case ReportMyAbsence, MyAbsences, MyAbsence, OfficeAbsences, OfficeAbsence
+    case PickAbsentTeacher, ReportTeacherAbsence, CoverDesk, CoverOptions, CoverHistory
+    case AttendanceSettings, Outstanding, PupilAttendance, ReleaseQueue, AbsentPupils, CallGuardian
+    case Registers, Register, Correction, FamilyAttendance, FamilyWeek
+}
+
+/// Route arguments are identifiers or ISO dates, never profiles, phone numbers or drafts.
+struct SchoolRoute: Hashable, Codable, Sendable {
+    var page: SchoolPage
+    var id: String?
+    var relatedId: String?
+    var date: String?
+
+    init(_ page: SchoolPage, id: String? = nil, relatedId: String? = nil, date: String? = nil) {
+        self.page = page
+        self.id = id
+        self.relatedId = relatedId
+        self.date = date
+    }
+
+    var hasRequiredArguments: Bool {
+        switch page {
+        case .MembershipManage, .Correction: id != nil && relatedId != nil
+        case .CoverOptions: id != nil && relatedId != nil && date != nil
+        case .FamilyThread, .StudentRecord, .EditStudent, .GuardianRecord, .ChildProfile, .StaffDetail,
+             .GroupDetail, .Timetable, .MyAbsence, .OfficeAbsence, .ReportTeacherAbsence, .CoverHistory,
+             .PupilAttendance, .CallGuardian, .Register: id != nil
+        default: true
+        }
+    }
+}
+
+/// Mirrors the capabilities for the corresponding API reads. Record-level checks stay server-side.
+struct SchoolAccess: Sendable, Equatable {
+    var role: String
+    var permissions: Set<String>
+    var verifiedCoverCoordinator = false
+
+    var office: Bool { role == "director" || role == "administrator" }
+    var contacts: Bool { permissions.contains("contact_visibility") }
+    var coverDesk: Bool { office || role == "teacher" && verifiedCoverCoordinator }
+    private var family: Bool { role == "guardian" || role == "student" }
+    private var directory: Bool {
+        office || role == "teacher" || role == "finance_officer" && permissions.contains("tuition")
+    }
+
+    func allows(_ page: SchoolPage) -> Bool {
+        switch page {
+        case .Home, .Account, .DemoMailbox: true
+        case .Inbox: role != "operator"
+        case .PeopleAdmin, .Settings, .Campuses, .Grants, .Audit, .Support, .MembershipManage:
+            office && permissions.contains("manage_roles")
+        case .Students, .StudentRecord: directory
+        case .Enrol, .EditStudent, .Guardians, .GuardianRecord, .Duplicates, .Import, .ImportHistory,
+             .Staff, .StaffDetail, .Timetables, .Timetable, .Calendar, .Changes, .Today, .PickAbsentTeacher,
+             .ReportTeacherAbsence, .AttendanceSettings, .Outstanding, .ReleaseQueue, .AbsentPupils:
+            office
+        case .Groups, .GroupDetail, .Register, .Correction, .PupilAttendance: office || role == "teacher"
+        case .OwnStaff: role == "teacher" || role == "finance_officer"
+        case .Registers, .ReportMyAbsence, .MyAbsences, .MyAbsence: role == "teacher"
+        case .OfficeAbsences, .OfficeAbsence, .CoverDesk, .CoverOptions, .CoverHistory: coverDesk
+        case .CallGuardian: office && contacts
+        case .FamilyProfiles, .ChildProfile: role == "guardian"
+        case .OwnStudentProfile: role == "student"
+        case .FamilyAttendance, .FamilyWeek, .Enquiry, .FamilyThread: family
+        }
+    }
+
+    func awaitsCoordinator(_ page: SchoolPage) -> Bool {
+        var verified = self
+        verified.verifiedCoverCoordinator = true
+        return role == "teacher" && !allows(page) && verified.allows(page)
+    }
+}
+
+struct SchoolEntry: Hashable, Codable, Sendable {
+    var key: Int
+    var route: SchoolRoute
+}
+
+/// The scope uses the exact session, not just a role: returning to the same school with another
+/// account or a new session cannot load the old navigation or its form state. The session token is
+/// hashed so a saved stack never contains it.
+func navigationScope(session: String, schoolId: String, membershipId: String, role: String) -> String {
+    let digest = SHA256.hash(data: Data(session.utf8)).map { String(format: "%02x", $0) }.joined()
+    return "\(digest)/\(schoolId)/\(membershipId)/\(role)"
+}
+
+/// The back stack, saved in `SceneStorage` (data-model `NavigationSnapshot.scope`,
+/// `NavigationSnapshot.stack`). Losing the snapshot only costs the position, never data.
+struct SchoolNavigation: Equatable, Sendable {
+    let scope: String
+    private(set) var entries: [SchoolEntry]
+    private var nextKey: Int
+
+    init(scope: String) {
+        self.init(scope: scope, entries: [SchoolEntry(key: 0, route: SchoolRoute(.Home))], nextKey: 1)
+    }
+
+    private init(scope: String, entries: [SchoolEntry], nextKey: Int) {
+        self.scope = scope
+        self.entries = entries
+        self.nextKey = nextKey
+    }
+
+    var current: SchoolEntry { entries[entries.count - 1] }
+    var hasPrevious: Bool { entries.count > 1 }
+
+    /// Entries above Home, for a `NavigationStack(path:)` whose root view is Home.
+    var path: [SchoolEntry] {
+        get { Array(entries.dropFirst()) }
+        set {
+            let kept = newValue.filter { $0.route.hasRequiredArguments }
+            entries = [entries[0]] + kept
+            nextKey = max(nextKey, (kept.map(\.key).max() ?? 0) + 1)
+        }
+    }
+
+    func push(_ route: SchoolRoute) -> SchoolNavigation {
+        if current.route == route || !route.hasRequiredArguments { return self }
+        return SchoolNavigation(scope: scope, entries: entries + [SchoolEntry(key: nextKey, route: route)], nextKey: nextKey + 1)
+    }
+
+    func pop() -> SchoolNavigation {
+        hasPrevious ? SchoolNavigation(scope: scope, entries: Array(entries.dropLast()), nextKey: nextKey) : self
+    }
+
+    private struct Snapshot: Codable {
+        var scope: String
+        var nextKey: Int
+        var entries: [SchoolEntry]
+    }
+
+    func save() -> Data {
+        (try? JSONEncoder().encode(Snapshot(scope: scope, nextKey: nextKey, entries: entries))) ?? Data()
+    }
+
+    /// Restores only a stack saved under the same scope that still validates; otherwise Home.
+    static func restore(scope: String, from data: Data) -> SchoolNavigation {
+        guard let s = try? JSONDecoder().decode(Snapshot.self, from: data), s.scope == scope,
+              let first = s.entries.first, first.route.page == .Home, first.key == 0,
+              let last = s.entries.last, last.key < s.nextKey,
+              zip(s.entries, s.entries.dropFirst()).allSatisfy({ $0.key < $1.key }),
+              s.entries.allSatisfy({ $0.route.hasRequiredArguments })
+        else { return SchoolNavigation(scope: scope) }
+        return SchoolNavigation(scope: scope, entries: s.entries, nextKey: s.nextKey)
+    }
+}

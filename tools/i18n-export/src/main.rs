@@ -1,20 +1,34 @@
-//! Fluent to Android string resources (research R10).
+//! Fluent to Android string resources and an iOS String Catalog (research R10).
 //!
 //! ```text
-//! cargo run -p i18n-export            # write the three strings.xml files
-//! cargo run -p i18n-export -- --check # fail when the committed files are out of date (CI)
+//! cargo run -p i18n-export            # write the three strings.xml files and the String Catalog
+//! cargo run -p i18n-export -- --check # fail when any committed output is out of date (CI)
 //! ```
 //!
 //! `locales/ar.ftl` -> `android/app/src/main/res/values-ar/strings.xml`,
-//! `fr.ftl` -> `values-fr`, `en.ftl` -> `values` (the default resources).
+//! `fr.ftl` -> `values-fr`, `en.ftl` -> `values` (the default resources); all three also feed
+//! `ios/Manbitna/Resources/Localizable.xcstrings` (source language `ar`).
 //!
-//! Mapping:
+//! Android mapping:
 //! - message id `a-b-c` -> resource name `a_b_c`;
 //! - `{ $name }` -> positional `%N$s` (`%N$d` for `$count`), N by first appearance, the selector
 //!   first;
 //! - a top-level select on `$count` -> `<plurals>` with one `<item>` per category;
 //! - a top-level select on `$gender` -> one `<string>` per variant, key suffixed `_female` /
 //!   `_male`.
+//!
+//! iOS mapping (same parsed resources, same lint):
+//! - the key is the Fluent message id unchanged (`a-b-c`);
+//! - `{ $name }` -> positional `%N$@` (`%N$lld` for `$count`), N numbered as on Android;
+//! - a top-level select on `$count` -> plural `variations` per language, with exactly the
+//!   categories that language's Fluent message defines. Xcode rejects a plural variation that never
+//!   references the number ("Plural variation requires referencing the number in the string"), and
+//!   Arabic `zero`/`one`/`two` and French/English `one` often omit it. When none of a language's
+//!   variants contains `%1$lld`, that language's value is emitted as a `substitutions` block
+//!   instead (`"%#@count@"` whose `count` substitution has `argNum` 1, `lld` and the same plural
+//!   variations): the standard String Catalog construct, which compiles to a `.stringsdict` entry
+//!   `%1$#@count@` and renders each variant's text exactly as Fluent defines it;
+//! - a top-level select on `$gender` -> one key per variant, suffixed `-female` / `-male`.
 //!
 //! The lint fails (exit code 1) on anything Android cannot express: terms, attributes, message
 //! and term references, functions, number literals, nested or non-top-level selects, selectors
@@ -34,6 +48,14 @@ const CATEGORIES: [&str; 6] = ["zero", "one", "two", "few", "many", "other"];
 /// Languages in export order: (locale file stem, Android resource directory).
 const TARGETS: [(&str, &str); 3] = [("ar", "values-ar"), ("fr", "values-fr"), ("en", "values")];
 
+const IOS_CATALOG: &str = "ios/Manbitna/Resources/Localizable.xcstrings";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Target {
+    Android,
+    Ios,
+}
+
 #[derive(Debug, PartialEq, Eq)]
 enum Resource {
     String { name: String, value: String },
@@ -43,6 +65,8 @@ enum Resource {
 #[derive(Debug)]
 struct Exported {
     resources: Vec<Resource>,
+    /// The same messages formatted for the String Catalog (keys are the Fluent ids).
+    ios: Vec<Resource>,
     /// message id -> sorted variable names, for cross-language checks
     variables: BTreeMap<String, Vec<String>>,
 }
@@ -74,6 +98,7 @@ fn android_escape(s: &str) -> String {
 
 struct Ctx<'a> {
     id: &'a str,
+    target: Target,
     errors: &'a mut Vec<String>,
     /// variable names by first appearance (selector first)
     order: Vec<String>,
@@ -83,6 +108,13 @@ impl Ctx<'_> {
     fn err(&mut self, msg: impl std::fmt::Display) {
         let id = self.id;
         self.errors.push(format!("{id}: {msg}"));
+    }
+
+    fn escape(&self, s: &str) -> String {
+        match self.target {
+            Target::Android => android_escape(s),
+            Target::Ios => s.to_string(),
+        }
     }
 
     fn index(&mut self, var: &str) -> usize {
@@ -103,16 +135,21 @@ impl Ctx<'_> {
                     if is_unsupported_text(value) {
                         self.err("a literal `%` cannot be expressed; write the word instead");
                     }
-                    out.push_str(&android_escape(value));
+                    out.push_str(&self.escape(value));
                 }
                 PatternElement::Placeable { expression } => match expression {
                     Expression::Inline(InlineExpression::VariableReference { id }) => {
                         let n = self.index(id.name);
-                        let kind = if id.name == "count" { 'd' } else { 's' };
+                        let kind = match (self.target, id.name == "count") {
+                            (Target::Android, true) => "d",
+                            (Target::Android, false) => "s",
+                            (Target::Ios, true) => "lld",
+                            (Target::Ios, false) => "@",
+                        };
                         let _ = write!(out, "%{n}${kind}");
                     }
                     Expression::Inline(InlineExpression::StringLiteral { value }) => {
-                        out.push_str(&android_escape(value));
+                        out.push_str(&self.escape(value));
                     }
                     Expression::Inline(InlineExpression::MessageReference { .. }) => {
                         self.err("message references are not supported");
@@ -139,10 +176,13 @@ impl Ctx<'_> {
     }
 }
 
-fn convert_message(m: &Message<&str>, errors: &mut Vec<String>) -> (Vec<Resource>, Vec<String>) {
+fn convert_message(m: &Message<&str>, target: Target, errors: &mut Vec<String>) -> (Vec<Resource>, Vec<String>) {
     let id = m.id.name;
-    let name = id.replace('-', "_");
-    let mut ctx = Ctx { id, errors, order: Vec::new() };
+    let (name, separator) = match target {
+        Target::Android => (id.replace('-', "_"), '_'),
+        Target::Ios => (id.to_string(), '-'),
+    };
+    let mut ctx = Ctx { id, target, errors, order: Vec::new() };
     if !m.attributes.is_empty() {
         ctx.err("attributes are not supported");
     }
@@ -207,7 +247,7 @@ fn convert_message(m: &Message<&str>, errors: &mut Vec<String>) -> (Vec<Resource
             }
             keyed
                 .into_iter()
-                .map(|(k, value, _)| Resource::String { name: format!("{name}_{k}"), value })
+                .map(|(k, value, _)| Resource::String { name: format!("{name}{separator}{k}"), value })
                 .collect()
         }
         other => {
@@ -232,12 +272,15 @@ fn convert(source: &str, lang: &str, errors: &mut Vec<String>) -> Exported {
     };
     let mut local = Vec::new();
     let mut resources = Vec::new();
+    let mut ios = Vec::new();
     let mut variables = BTreeMap::new();
     for entry in &parsed.body {
         match entry {
             Entry::Message(m) => {
-                let (res, vars) = convert_message(m, &mut local);
+                let (res, vars) = convert_message(m, Target::Android, &mut local);
                 resources.extend(res);
+                // The lint findings are identical for both targets; report them once.
+                ios.extend(convert_message(m, Target::Ios, &mut Vec::new()).0);
                 variables.insert(m.id.name.to_string(), vars);
             }
             Entry::Term(t) => local.push(format!("-{}: terms are not supported", t.id.name)),
@@ -257,7 +300,7 @@ fn convert(source: &str, lang: &str, errors: &mut Vec<String>) -> Exported {
             errors.push(format!("{lang}: duplicate Android resource name `{n}`"));
         }
     }
-    Exported { resources, variables }
+    Exported { resources, ios, variables }
 }
 
 fn render(lang: &str, resources: &[Resource]) -> String {
@@ -280,6 +323,113 @@ fn render(lang: &str, resources: &[Resource]) -> String {
         }
     }
     out.push_str("</resources>\n");
+    out
+}
+
+/// One language's value for a String Catalog key.
+#[derive(Debug, PartialEq, Eq)]
+enum CatalogValue {
+    Unit(String),
+    Plural(Vec<(String, String)>),
+}
+
+fn json_string(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            // Xcode writes `\/` for `/`; matching it keeps Xcode from rewriting the file.
+            '/' => out.push_str("\\/"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => {
+                let _ = write!(out, "\\u{:04x}", c as u32);
+            }
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+fn unit_json(indent: &str, value: &str) -> String {
+    format!(
+        "{{\n{indent}  \"stringUnit\" : {{\n{indent}    \"state\" : \"translated\",\n{indent}    \"value\" : {}\n{indent}  }}\n{indent}}}",
+        json_string(value)
+    )
+}
+
+/// Render the String Catalog in Xcode's own layout (2-space indent, ` : `), so opening the file in
+/// Xcode does not rewrite it. Keys, languages and plural categories are sorted.
+fn render_catalog(per_lang: &[(&str, &[Resource])], source_language: &str) -> String {
+    let mut keys: BTreeMap<String, BTreeMap<String, CatalogValue>> = BTreeMap::new();
+    for (lang, resources) in per_lang {
+        for r in *resources {
+            let (key, value) = match r {
+                Resource::String { name, value } => (name, CatalogValue::Unit(value.clone())),
+                Resource::Plurals { name, items } => (name, CatalogValue::Plural(items.clone())),
+            };
+            keys.entry(key.clone()).or_default().insert((*lang).to_string(), value);
+        }
+    }
+
+    let mut out = String::from("{\n");
+    let _ = writeln!(out, "  \"sourceLanguage\" : {},", json_string(source_language));
+    if keys.is_empty() {
+        out.push_str("  \"strings\" : {\n\n  },\n");
+    } else {
+        out.push_str("  \"strings\" : {\n");
+        for (i, (key, langs)) in keys.iter().enumerate() {
+            let _ = writeln!(out, "    {} : {{", json_string(key));
+            out.push_str("      \"extractionState\" : \"manual\",\n");
+            out.push_str("      \"localizations\" : {\n");
+            for (j, (lang, value)) in langs.iter().enumerate() {
+                let last = j + 1 == langs.len();
+                match value {
+                    CatalogValue::Unit(text) => {
+                        let _ = write!(out, "        {} : {}", json_string(lang), unit_json("        ", text));
+                    }
+                    CatalogValue::Plural(items) => {
+                        let mut sorted: Vec<&(String, String)> = items.iter().collect();
+                        sorted.sort_by(|a, b| a.0.cmp(&b.0));
+                        // The selector is always argument 1.
+                        let references_count = sorted.iter().any(|(_, text)| text.contains("%1$lld"));
+                        let (pad, open, close) = if references_count {
+                            ("", "", "")
+                        } else {
+                            ("    ", "\"substitutions\" : {\n            \"count\" : {\n              \"argNum\" : 1,\n              \"formatSpecifier\" : \"lld\",\n              ", "}\n          }\n")
+                        };
+                        let _ = writeln!(out, "        {} : {{", json_string(lang));
+                        if references_count {
+                            out.push_str("          \"variations\" : {\n");
+                        } else {
+                            out.push_str("          \"stringUnit\" : {\n            \"state\" : \"translated\",\n            \"value\" : \"%#@count@\"\n          },\n          ");
+                            out.push_str(open);
+                            out.push_str("\"variations\" : {\n");
+                        }
+                        let _ = writeln!(out, "{pad}            \"plural\" : {{");
+                        let item_indent = format!("{pad}              ");
+                        for (k, (category, text)) in sorted.iter().enumerate() {
+                            let _ = write!(out, "{item_indent}{} : {}", json_string(category), unit_json(&item_indent, text));
+                            out.push_str(if k + 1 < sorted.len() { ",\n" } else { "\n" });
+                        }
+                        let _ = writeln!(out, "{pad}            }}");
+                        let _ = writeln!(out, "{pad}          }}");
+                        out.push_str(close);
+                        out.push_str("        }");
+                    }
+                }
+                out.push_str(if last { "\n" } else { ",\n" });
+            }
+            out.push_str("      }\n");
+            out.push_str(if i + 1 < keys.len() { "    },\n" } else { "    }\n" });
+        }
+        out.push_str("  },\n");
+    }
+    out.push_str("  \"version\" : \"1.0\"\n}\n");
     out
 }
 
@@ -338,20 +488,27 @@ fn run(check: bool) -> Result<(), Vec<String>> {
     if !errors.is_empty() {
         return Err(errors);
     }
+    let mut outputs: Vec<(PathBuf, String, usize)> = Vec::new();
     for ((lang, dir), (_, ex)) in TARGETS.iter().zip(&exported) {
         let target = root.join("android/app/src/main/res").join(dir).join("strings.xml");
-        let text = render(lang, &ex.resources);
+        outputs.push((target, render(lang, &ex.resources), ex.resources.len()));
+    }
+    let per_lang: Vec<(&str, &[Resource])> = exported.iter().map(|(l, e)| (*l, e.ios.as_slice())).collect();
+    let catalog = render_catalog(&per_lang, TARGETS[0].0);
+    let entries = catalog.matches("\"extractionState\"").count();
+    outputs.push((root.join(IOS_CATALOG), catalog, entries));
+
+    for (target, text, count) in &outputs {
         if check {
-            if std::fs::read_to_string(&target).ok().as_deref() != Some(text.as_str()) {
+            if std::fs::read_to_string(target).ok().as_deref() != Some(text.as_str()) {
                 return Err(vec![format!("{} is out of date; run `cargo run -p i18n-export`", target.display())]);
             }
         } else {
             if let Some(parent) = target.parent() {
                 std::fs::create_dir_all(parent).map_err(|e| vec![e.to_string()])?;
             }
-            std::fs::write(&target, &text).map_err(|e| vec![format!("{}: {e}", target.display())])?;
-            let count = ex.resources.len();
-            println!("wrote {} ({count} resources)", target.strip_prefix(&root).unwrap_or(&target).display());
+            std::fs::write(target, text).map_err(|e| vec![format!("{}: {e}", target.display())])?;
+            println!("wrote {} ({count} resources)", target.strip_prefix(&root).unwrap_or(target).display());
         }
     }
     Ok(())
@@ -420,6 +577,127 @@ mod tests {
                 Resource::String { name: "t_male".into(), value: "M".into() },
             ]
         );
+    }
+
+    fn ios(src: &str) -> Vec<Resource> {
+        let mut errors = Vec::new();
+        let ex = convert(src, "t", &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        ex.ios
+    }
+
+    const ARABIC_PLURAL: &str = "n =\n    { $count ->\n        [zero] z { $count }\n        [one] o { $count }\n        [two] t { $count }\n        [few] f { $count }\n        [many] m { $count }\n       *[other] x { $count }\n    }\n";
+
+    #[test]
+    fn ios_placeholders_are_positional_by_first_appearance() {
+        let r = ios("greet-user = مرحبًا { $name }، لديك { $count } رسائل في { $name }\n");
+        assert_eq!(
+            r,
+            vec![Resource::String { name: "greet-user".into(), value: "مرحبًا %1$@، لديك %2$lld رسائل في %1$@".into() }]
+        );
+    }
+
+    #[test]
+    fn ios_selector_is_numbered_first() {
+        let r = ios("n =\n    { $count ->\n        [one] { $school }: { $count }\n       *[other] { $school }: { $count }\n    }\n");
+        let Resource::Plurals { items, .. } = &r[0] else { panic!("{r:?}") };
+        assert_eq!(items[0].1, "%2$@: %1$lld");
+    }
+
+    #[test]
+    fn ios_count_select_keeps_all_six_arabic_categories() {
+        let r = ios(ARABIC_PLURAL);
+        let Resource::Plurals { name, items } = &r[0] else { panic!("{r:?}") };
+        assert_eq!(name, "n");
+        let cats: Vec<&str> = items.iter().map(|(k, _)| k.as_str()).collect();
+        assert_eq!(cats, CATEGORIES);
+        assert_eq!(items[0].1, "z %1$lld");
+
+        let catalog = render_catalog(&[("ar", &r)], "ar");
+        for c in CATEGORIES {
+            assert!(catalog.contains(&format!("\"{c}\" : {{")), "{c} missing in {catalog}");
+        }
+        assert!(catalog.contains("\"variations\" : {\n            \"plural\" : {"));
+        assert!(catalog.contains("\"value\" : \"m %1$lld\""));
+    }
+
+    #[test]
+    fn ios_plural_keeps_only_categories_a_language_defines() {
+        let r = ios("n =\n    { $count ->\n        [one] a\n       *[other] b\n    }\n");
+        let catalog = render_catalog(&[("en", &r)], "ar");
+        assert!(catalog.contains("\"one\" : {") && catalog.contains("\"other\" : {"));
+        assert!(!catalog.contains("\"few\"") && !catalog.contains("\"zero\""));
+    }
+
+    #[test]
+    fn ios_plural_without_the_number_uses_a_substitution() {
+        let r = ios("n =\n    { $count ->\n        [one] { $n } pupil\n       *[other] { $n } pupils\n    }\n");
+        let catalog = render_catalog(&[("fr", &r)], "ar");
+        assert!(catalog.contains("\"value\" : \"%#@count@\""), "{catalog}");
+        assert!(catalog.contains("\"argNum\" : 1,\n              \"formatSpecifier\" : \"lld\""), "{catalog}");
+        assert!(catalog.contains("\"value\" : \"%2$@ pupils\""), "{catalog}");
+        let with_number = ios("n =\n    { $count ->\n        [one] One\n       *[other] { $count } more\n    }\n");
+        assert!(!render_catalog(&[("fr", &with_number)], "ar").contains("substitutions"));
+    }
+
+    #[test]
+    fn ios_gender_becomes_dash_suffixed_keys() {
+        let r = ios("t-g =\n    { $gender ->\n        [female] F\n       *[male] M\n    }\n");
+        assert_eq!(
+            r,
+            vec![
+                Resource::String { name: "t-g-female".into(), value: "F".into() },
+                Resource::String { name: "t-g-male".into(), value: "M".into() },
+            ]
+        );
+    }
+
+    #[test]
+    fn ios_does_not_apply_android_escaping() {
+        let r = ios("a = L'école & <b> @home\n");
+        assert_eq!(r, vec![Resource::String { name: "a".into(), value: "L'école & <b> @home".into() }]);
+    }
+
+    #[test]
+    fn catalog_escapes_json_and_is_stable() {
+        let r = vec![Resource::String { name: "k".into(), value: "say \"hi\"\nback\\slash\ttab".into() }];
+        let ar: &[Resource] = &r;
+        let catalog = render_catalog(&[("ar", ar), ("fr", ar)], "ar");
+        assert!(catalog.contains(r#""value" : "say \"hi\"\nback\\slash\ttab""#), "{catalog}");
+        assert!(catalog.starts_with("{\n  \"sourceLanguage\" : \"ar\",\n  \"strings\" : {\n    \"k\" : {\n      \"extractionState\" : \"manual\""));
+        assert!(catalog.ends_with("  \"version\" : \"1.0\"\n}\n"));
+        assert_eq!(catalog, render_catalog(&[("ar", ar), ("fr", ar)], "ar"));
+    }
+
+    #[test]
+    fn catalog_is_valid_json_with_the_expected_shape() {
+        let mut errors = Vec::new();
+        let ar = convert(&format!("{ARABIC_PLURAL}p = x \"q\" {{ $name }}\n"), "ar", &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        let catalog = render_catalog(&[("ar", &ar.ios)], "ar");
+        // Brace and bracket balance outside strings is a cheap structural check without a JSON crate.
+        let mut depth = 0i32;
+        let mut in_str = false;
+        let mut esc = false;
+        for c in catalog.chars() {
+            if in_str {
+                match (esc, c) {
+                    (true, _) => esc = false,
+                    (false, '\\') => esc = true,
+                    (false, '"') => in_str = false,
+                    _ => {}
+                }
+            } else {
+                match c {
+                    '"' => in_str = true,
+                    '{' => depth += 1,
+                    '}' => depth -= 1,
+                    _ => {}
+                }
+            }
+            assert!(depth >= 0);
+        }
+        assert_eq!((depth, in_str), (0, false));
     }
 
     #[test]
