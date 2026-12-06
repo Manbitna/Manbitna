@@ -313,9 +313,14 @@ impl Surface {
     /// The register island still uses cookie authentication and web CSRF checks. Only the
     /// representation of its errors differs from the HTML form routes.
     pub(crate) fn for_problem(path: &str, headers: &axum::http::HeaderMap) -> Surface {
-        if let Some(path) = path.strip_prefix("/s/") {
+        let role_path = if let Some(legacy) = path.strip_prefix("/s/") {
+            legacy.split_once('/').map(|(_, role_path)| role_path)
+        } else {
+            path.strip_prefix('/').filter(|_| crate::school_host::is_role_path(path))
+        };
+        if let Some(path) = role_path {
             let mut segments = path.split('/');
-            if segments.nth(2) == Some("sessions") && segments.nth(1) == Some("register") {
+            if segments.nth(1) == Some("sessions") && segments.nth(1) == Some("register") {
                 let action = segments.next();
                 if segments.next().is_none()
                     && (action == Some("sync") || (action == Some("corrections") && is_json_request(headers)))

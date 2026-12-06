@@ -1,7 +1,8 @@
 # Web routes: 005 School Inbox
 
-Use `/s/{slug}/{role}/inbox` as `{inbox}`. The server enters the 001 school and role
-context and calls the same app services as the Android API. Links, independent form POSTs
+Use `/{role}/inbox` on school subdomains and `/s/{slug}/{role}/inbox` elsewhere as `{inbox}`.
+The server enters the 001 school and role context and calls the same app services as the Android
+API. Links, independent form POSTs
 and htmx fragments expose the same actions. Enforce the 001 session and CSRF convention on
 mutations. Full page requests redirect after successful form writes except where the authorized
 result is the new page. Private HTML and API responses use `Cache-Control: no-store`. Use the
@@ -31,8 +32,10 @@ API's stable error codes and render them through Fluent.
 Use 009 notices, private thread, badge, lists, search, dialog and empty-state components. For the
 web, use logical CSS and isolate mixed-script values; use the same labels and focus order on
 Android. Pass opaque item paths to Web Push. `static/sw/push.js` is imported by 004's service
-worker dispatcher at `/sw.js` with scope `/s/`. It shows the generic payload under a stable tag
-and navigates only to the same-origin inbox opener. It stores no private inbox content. Register
+worker dispatcher at `/sw.js`. New school-subdomain subscriptions use scope `/`. Other
+subscriptions use `/s/` and existing subscriptions stay on their original scope.
+The worker shows the generic payload under a stable tag and navigates to the same-origin inbox
+opener. It stores no private inbox content. Register
 only when feature detection passes and the user takes an explicit action. Do not request
 notification permission or external subscriptions in demo. Keep the inbox island inside the
 compressed JS budget; the page stays usable when push or JavaScript is unavailable.

@@ -16,6 +16,7 @@ use domain::{Action, Resource, Role};
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::Auth;
 use crate::forms::Form;
@@ -139,7 +140,7 @@ async fn build_page(
             selected: current_coord_id == Some(id),
         })
         .collect();
-    let root = format!("/s/{}/{}", req.actor.school.slug, req.actor.role.as_str());
+    let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
     Ok(SettingsPage {
         layout,
         tr,
@@ -314,7 +315,7 @@ async fn save(
         return Ok(private_no_store(render(StatusCode::UNPROCESSABLE_ENTITY, &page, &headers)?));
     }
 
-    let root = format!("/s/{}/{}", req.actor.school.slug, req.actor.role.as_str());
+    let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(private_no_store(see_other(&format!("{root}/admin/attendance-settings?saved=1"))))
 }

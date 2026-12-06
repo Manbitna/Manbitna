@@ -14,6 +14,7 @@ use domain::{Action, Resource};
 use i18n::Translator;
 use uuid::Uuid;
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::Auth;
 use crate::forms::Form;
@@ -127,7 +128,7 @@ pub(crate) async fn list(
     let tr = crate::page::translator_for_actor(&req.actor);
     let title = tr.t("absence-my-title");
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
-    let base = format!("/s/{}/teacher/absences", req.actor.school.slug);
+    let base = school_path(&req.actor.school.slug, "/teacher/absences");
     let tz = &req.actor.school.timezone;
     let staff_id = absences::staff_id_for_person(&req.tx, req.actor.person_id, today)
         .await
@@ -185,7 +186,7 @@ pub(crate) async fn new_form(
     let tr = crate::page::translator_for_actor(&req.actor);
     let title = tr.t("absence-new-title");
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
-    let base = format!("/s/{}/teacher/absences", req.actor.school.slug);
+    let base = school_path(&req.actor.school.slug, "/teacher/absences");
     let page = NewTeacherAbsencePage {
         date_cfg: date_cfg(&req.actor, tr),
         timezone: req.actor.school.timezone.clone(),
@@ -224,7 +225,7 @@ pub(crate) async fn create(
     let starts_s = date_time_input(&form, "starts_at");
     let ends_s = date_time_input(&form, "ends_at");
     let reason_s = form.get("reason").unwrap_or("").to_string();
-    let base = format!("/s/{}/teacher/absences", req.actor.school.slug);
+    let base = school_path(&req.actor.school.slug, "/teacher/absences");
 
     let own_staff = absences::staff_id_for_person(&req.tx, req.actor.person_id, today)
         .await
@@ -289,7 +290,7 @@ async fn render_teacher_detail(
     let tr = crate::page::translator_for_actor(&req.actor);
     let title = tr.t("absence-detail-title");
     let (tr, layout, shell) = chrome(req, auth, &title).await?;
-    let base = format!("/s/{}/teacher/absences", req.actor.school.slug);
+    let base = school_path(&req.actor.school.slug, "/teacher/absences");
     let tz = &req.actor.school.timezone;
     let page = TeacherDetailPage {
         date_cfg: date_cfg(&req.actor, tr),
@@ -371,7 +372,7 @@ pub(crate) async fn edit(
         return render_teacher_detail(&req, &auth, &existing, None, Some(tr.t("problem-validation-failed")), StatusCode::UNPROCESSABLE_ENTITY, &headers).await;
     }
     let reason = form.get("reason").map(|s| if s.trim().is_empty() { None } else { Some(s) });
-    let base = format!("/s/{}/teacher/absences", req.actor.school.slug);
+    let base = school_path(&req.actor.school.slug, "/teacher/absences");
     match absences::update(&req, id, starts_at, ends_at, reason).await {
         Ok(row) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
@@ -401,7 +402,7 @@ pub(crate) async fn withdraw(
     let form = Form::parse(&body);
     let reason = form.get("reason").unwrap_or("");
     let tr = crate::page::translator_for_actor(&req.actor);
-    let base = format!("/s/{}/teacher/absences", req.actor.school.slug);
+    let base = school_path(&req.actor.school.slug, "/teacher/absences");
     match absences::withdraw(&req, id, uuid_v7((config.now_ms)()), reason).await {
         Ok(row) => {
             req.commit().await.map_err(|e| auth.internal(e))?;

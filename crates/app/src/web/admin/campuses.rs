@@ -23,6 +23,7 @@ use domain::settings::campus_name;
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::Auth;
 use crate::forms::Form;
@@ -84,7 +85,7 @@ struct View {
 }
 
 fn base(actor: &Actor) -> String {
-    format!("/s/{}/{}/admin/campuses", actor.school.slug, actor.role.as_str())
+    school_path(&actor.school.slug, format_args!("/{}/admin/campuses", actor.role.as_str()))
 }
 
 fn allow(auth: &Auth, actor: &Actor) -> Result<(), Problem> {

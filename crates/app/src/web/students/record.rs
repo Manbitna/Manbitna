@@ -30,6 +30,7 @@ use uuid::Uuid;
 use super::call::{CallSheet, call_sheet};
 use super::common::{FormErrors, allow, chrome, code_text, date_cfg, day, home_path, record_path, warning_texts};
 use super::links::{ChangeFormView, EndFormView, change_form, end_form};
+use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::Auth;
 use crate::forms::Form;
@@ -349,7 +350,7 @@ fn guardians_view(tr: Translator, loaded: &Loaded, add_href: String, region: &st
                 .unwrap_or_default();
             let writable = perms.write && !loaded.record.status.is_archived();
             GuardianRow {
-                record_href: if perms.write { format!("/s/{}/{}/guardians/{}", ctx.actor.school.slug, ctx.actor.role.as_str(), g.guardian_id) } else { String::new() },
+                record_href: if perms.write { school_path(&ctx.actor.school.slug, format_args!("/{}/guardians/{}", ctx.actor.role.as_str(), g.guardian_id)) } else { String::new() },
                 scheduled,
                 change: writable.then(|| change_form(tr, ctx.actor, student_id, g, loaded.today)),
                 end: writable.then(|| end_form(tr, ctx.actor, student_id, g, loaded.today)),
@@ -504,7 +505,7 @@ async fn groups_view(req: &Request<'_>, tr: Translator, loaded: &Loaded, fmt: &S
     let actor = &req.actor;
     let groups = crate::Enrolments::new(req).list_for_student(loaded.record.student_id).await.map_err(|e| db::Error::Data(e.to_string()))?;
     let manage = crate::page::may(actor, Action::ManageEnrolments);
-    let office = format!("/s/{}/{}/office", actor.school.slug, actor.role.as_str());
+    let office = school_path(&actor.school.slug, format_args!("/{}/office", actor.role.as_str()));
     let rows = groups
         .iter()
         .map(|g| {

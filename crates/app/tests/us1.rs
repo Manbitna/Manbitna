@@ -209,7 +209,7 @@ async fn school_hosts_keep_sign_in_roles_and_bookmarks_on_the_requested_school()
     assert!(generic.html.contains("https://manbitna.com/brand/mark-ink.png"));
     assert!(!generic.html.contains("مدرسة السدر") && !generic.html.contains("مدرسة النور"));
     let mut cookies = Vec::new();
-    for (host, home) in [(sidr, "/s/sidr/administrator/"), (nour, "/s/nour/teacher/")] {
+    for (host, home) in [(sidr, "/administrator/"), (nour, "/teacher/")] {
         assert_eq!(site.get(&format!("{host}{home}"), "").await.header("location"), "/sign-in");
         site.form(&format!("{host}/sign-in"), "", &format!("email={email}")).await;
         let mail = site.mailer.outbox().pop().unwrap();
@@ -230,23 +230,51 @@ async fn school_hosts_keep_sign_in_roles_and_bookmarks_on_the_requested_school()
         let page = site.get(&format!("{host}{home}"), &cookie).await;
         assert_eq!(page.status, StatusCode::OK);
         if host == sidr {
-            assert!(page.body.contains(r#"href="https://nour.manbitna.com/s/nour/teacher/""#));
+            assert!(page.body.contains(r#"href="https://nour.manbitna.com/teacher/""#));
+            assert!(page.body.contains(r#"href="/administrator/office/today""#));
+            let today = site.get(&format!("{sidr}/administrator/office/today"), &cookie).await;
+            assert_eq!(today.status, StatusCode::OK);
+            assert!(today.body.contains(r#"href="/administrator/office/today" aria-current="page""#));
+            assert!(!today.body.contains("/s/sidr/"));
         }
         cookies.push(cookie);
     }
     let foreign = site.get(&format!("{sidr}/s/nour/teacher/"), &cookies[0]).await;
     assert_eq!(foreign.status, StatusCode::NOT_FOUND);
     assert!(!foreign.body.contains("مدرسة النور"));
+    let foreign_role = site.get(&format!("{sidr}/teacher/"), &cookies[0]).await;
+    assert_eq!(foreign_role.status, StatusCode::FORBIDDEN);
+    let legacy = format!("{sidr}/s/sidr/administrator/search?q=a%2Fb&filter=");
+    let target = "/administrator/search?q=a%2Fb&filter=";
+    let bookmark = site.get(&legacy, &cookies[0]).await;
+    assert_eq!(bookmark.status, StatusCode::PERMANENT_REDIRECT);
+    assert_eq!(bookmark.header("location"), target);
+    let head = site.send(Request::head(legacy.as_str()).body(Body::empty()).unwrap()).await;
+    assert_eq!(head.status, StatusCode::PERMANENT_REDIRECT);
+    assert_eq!(head.header("location"), target);
+    assert_eq!(
+        site.get(&format!("{sidr}/s/sidr/administrator?notice=saved"), "").await.header("location"),
+        "/administrator/?notice=saved"
+    );
+    assert_eq!(site.get(&format!("{sidr}/s/sidr"), "").await.header("location"), "/");
+    let api = site.api(
+        Method::GET,
+        &format!("https://manbitna.com/api/v1/m/{}/context", ids::MEMBERSHIP_NOUR_YUSUF),
+        cookies[1].strip_prefix("__Host-mb_session=").unwrap(),
+        None,
+    ).await;
+    assert_eq!(api.status, StatusCode::OK);
+    assert_eq!(api.json()["office_web_url"], format!("{nour}/teacher/"));
     let amina = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
     let roles = site.get(&format!("{sidr}/choose"), &amina).await;
     assert_eq!(roles.status, StatusCode::OK);
-    assert!(roles.body.contains(r#"href="/s/sidr/teacher/""#) && roles.body.contains(r#"href="/s/sidr/guardian/""#));
+    assert!(roles.body.contains(r#"href="/teacher/""#) && roles.body.contains(r#"href="/guardian/""#));
     let sibling_post = Request::post(format!("{nour}/account/sign-out"))
         .header("host", "nour.manbitna.com").header("origin", sidr).header("cookie", &cookies[1])
         .body(Body::empty()).unwrap();
     assert_eq!(site.send(sibling_post).await.status, StatusCode::FORBIDDEN);
     site.form(&format!("{sidr}/account/sign-out"), &cookies[0], "").await;
-    assert_eq!(site.get(&format!("{nour}/s/nour/teacher/"), &cookies[1]).await.status, StatusCode::OK);
+    assert_eq!(site.get(&format!("{nour}/teacher/"), &cookies[1]).await.status, StatusCode::OK);
     let apex = site.cookie_for(ids::MEMBERSHIP_NOUR_YUSUF).await;
     assert_eq!(site.get("https://manbitna.com/s/nour/teacher/", &apex).await.status, StatusCode::OK);
 }
@@ -265,6 +293,8 @@ async fn wrong_school_host_cannot_consume_an_invitation_or_sign_in_a_nonmember()
     let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
     let revoke = format!("https://nour.manbitna.com/s/sidr/director/admin/invitations/{}/revoke", ids::INVITATION_SIDR);
     assert_eq!(site.form(&revoke, &director, "reason=wrong+school").await.status, StatusCode::NOT_FOUND);
+    let short_revoke = format!("https://nour.manbitna.com/director/admin/invitations/{}/revoke", ids::INVITATION_SIDR);
+    assert_eq!(site.form(&short_revoke, &director, "reason=wrong+school").await.status, StatusCode::FORBIDDEN);
     assert_eq!(site.get(&format!("https://manbitna.com/i/{token}"), "").await.status, StatusCode::OK);
     let logo = format!("{}-0000000000000001.png", ids::SIDR);
     site.logos.put(&logo, vec![1], "image/png").await.unwrap();
@@ -276,7 +306,7 @@ async fn wrong_school_host_cannot_consume_an_invitation_or_sign_in_a_nonmember()
     let new_token = site.last_link_token(&mail.to);
     let url = format!("https://sidr.manbitna.com/i/{new_token}");
     assert!(mail.text.contains(&url) && mail.html.contains(&url));
-    assert_eq!(site.form(&url, "", "").await.header("location"), "/s/sidr/teacher/");
+    assert_eq!(site.form(&url, "", "").await.header("location"), "/teacher/");
     let email = enc(seed::SIDR_DIRECTOR_EMAIL);
     site.form("https://nour.manbitna.com/sign-in", "", &format!("email={email}")).await;
     let mail = site.mailer.outbox().pop().unwrap();
@@ -306,7 +336,7 @@ async fn school_notice_locator_only_opens_on_the_recipients_school_host() {
     assert_eq!(wrong.status, StatusCode::NOT_FOUND);
     assert!(wrong.header("location").is_empty());
     let right = site.get(&format!("https://sidr.manbitna.com/inbox/open/{link}"), &cookie).await;
-    assert_eq!(right.header("location"), format!("/s/sidr/guardian/inbox/notices/{}", notice.id));
+    assert_eq!(right.header("location"), format!("/guardian/inbox/notices/{}", notice.id));
 }
 
 // ---------------------------------------------------------------------------------------------

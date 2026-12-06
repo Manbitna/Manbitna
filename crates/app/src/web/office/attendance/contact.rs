@@ -23,6 +23,7 @@ use domain::{Action, Resource};
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::api::attendance::map_contact_refusal;
 use crate::auth::Auth;
@@ -146,7 +147,7 @@ async fn absent_list(
     let title = tr.t("contact-absent-title");
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let root = format!("/s/{}/{}", req.actor.school.slug, req.actor.role.as_str());
+    let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
     let items = raw
         .iter()
         .map(|i| {
@@ -220,7 +221,7 @@ async fn call_sheet(
     let tr = crate::page::translator_for_actor(&req.actor);
     let title = tr.t("contact-call-sheet-title");
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
-    let root = format!("/s/{}/{}", req.actor.school.slug, req.actor.role.as_str());
+    let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let region = req.actor.school.phone_region.clone();
     let gender = if sex.is_female() { i18n::Gender::Female } else { i18n::Gender::Male };
@@ -354,7 +355,7 @@ async fn log_attempt(
     )
     .await
     .map_err(|r| map_contact_refusal(r, &auth))?;
-    let root = format!("/s/{}/{}", req.actor.school.slug, req.actor.role.as_str());
+    let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(private_no_store(see_other(&sheet_path(&root, student_id, &form))))
 }
@@ -383,7 +384,7 @@ async fn record_outcome(
     let updated = contact::record_outcome(&req, attempt_id, outcome, note, now)
         .await
         .map_err(|r| map_contact_refusal(r, &auth))?;
-    let root = format!("/s/{}/{}", req.actor.school.slug, req.actor.role.as_str());
+    let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(private_no_store(see_other(&sheet_path(&root, updated.student_id, &form))))
 }

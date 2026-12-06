@@ -19,6 +19,7 @@ use domain::attendance::{Mark, RegisterState, Scope, remaining_unmarked};
 use i18n::Translator;
 use uuid::Uuid;
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::api::registers::{
     correction_result_json, map_register_refusal, parse_correction_request, parse_sync_request,
@@ -304,7 +305,7 @@ async fn list_mine(
             cover: i.cover,
             status_label: tr.t(i.status.message_key()),
             chip_class: state_chip(i.status),
-            href: format!("/s/{slug}/teacher/sessions/{}/register", i.session.id),
+            href: school_path(slug, format_args!("/teacher/sessions/{}/register", i.session.id)),
         })
         .collect();
     let page = MyRegistersPage {
@@ -384,13 +385,13 @@ async fn render_register_page(
         tr,
         shell,
         title,
-        back_href: format!("/s/{slug}/teacher/registers"),
+        back_href: school_path(slug, "/teacher/registers"),
         session_id: sid.to_string(),
-        sync_url: format!("/s/{slug}/teacher/sessions/{sid}/register/sync"),
-        corr_url: format!("/s/{slug}/teacher/sessions/{sid}/register/corrections"),
-        submit_url: format!("/s/{slug}/teacher/sessions/{sid}/register"),
-        mark_remaining_url: format!("/s/{slug}/teacher/sessions/{sid}/register/mark-remaining"),
-        clear_url: format!("/s/{slug}/teacher/sessions/{sid}/register/clear"),
+        sync_url: school_path(slug, format_args!("/teacher/sessions/{sid}/register/sync")),
+        corr_url: school_path(slug, format_args!("/teacher/sessions/{sid}/register/corrections")),
+        submit_url: school_path(slug, format_args!("/teacher/sessions/{sid}/register")),
+        mark_remaining_url: school_path(slug, format_args!("/teacher/sessions/{sid}/register/mark-remaining")),
+        clear_url: school_path(slug, format_args!("/teacher/sessions/{sid}/register/clear")),
         revision: view.revision,
         status: view.status.as_str().to_string(),
         status_label: tr.t(view.status.message_key()),
@@ -417,7 +418,7 @@ async fn render_register_page(
         marked_title: tr.t("register-marked-title"),
         marked_hint: tr.t("register-marked-hint"),
         empty_text: tr.t("register-empty-roster"),
-        group_href: format!("/s/{slug}/teacher/groups"),
+        group_href: school_path(slug, "/teacher/groups"),
         digits: req.actor.school.digit_system.clone(),
     };
     let response = render(status, &page, headers)?;
@@ -506,9 +507,7 @@ pub(crate) async fn submit_nojs(
     match registers::sync_batch(&req, &batch).await {
         Ok(_) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
-            Ok(private_no_store(see_other(&format!(
-                "/s/{slug}/teacher/sessions/{session_id}/register?notice=register-submitted-toast"
-            ))))
+            Ok(private_no_store(see_other(&school_path(&slug, format_args!("/teacher/sessions/{session_id}/register?notice=register-submitted-toast")))))
         }
         Err(Refusal::RosterIncomplete { missing, roster }) => {
             let tr = crate::page::translator_for_actor(&req.actor);
@@ -586,9 +585,7 @@ async fn mark_remaining_nojs(
             .map_err(|r| map_register_refusal(r, &auth))?;
         req.commit().await.map_err(|e| auth.internal(e))?;
     }
-    Ok(private_no_store(see_other(&format!(
-        "/s/{school_slug}/teacher/sessions/{session_id}/register?undo={undo}"
-    ))))
+    Ok(private_no_store(see_other(&school_path(&school_slug, format_args!("/teacher/sessions/{session_id}/register?undo={undo}")))))
 }
 
 async fn clear_nojs(
@@ -630,9 +627,7 @@ async fn clear_nojs(
             .map_err(|r| map_register_refusal(r, &auth))?;
         req.commit().await.map_err(|e| auth.internal(e))?;
     }
-    Ok(private_no_store(see_other(&format!(
-        "/s/{slug}/teacher/sessions/{session_id}/register"
-    ))))
+    Ok(private_no_store(see_other(&school_path(&slug, format_args!("/teacher/sessions/{session_id}/register")))))
 }
 
 /// The island uses the API batch format and adds the school-formatted receipt text.
@@ -761,7 +756,7 @@ async fn corrections(
                 let slug = &req.actor.school.slug;
                 let role = req.actor.role.as_str();
                 let row = if req.actor.role.is_office() { "pupil" } else { "teacher-pupil" };
-                let location = format!("/s/{slug}/{role}/sessions/{session_id}/register?corrected={student_id}#{row}-{student_id}");
+                let location = school_path(slug, format_args!("/{role}/sessions/{session_id}/register?corrected={student_id}#{row}-{student_id}"));
                 req.commit().await.map_err(|e| auth.internal(e))?;
                 return Ok(private_no_store(see_other(&location)));
             }

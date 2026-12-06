@@ -18,6 +18,7 @@ use domain::{
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
+use crate::school_host::school_path;
 use crate::inbox::{attribution, problem};
 use crate::web::{
     no_store, render, see_other,
@@ -68,7 +69,7 @@ pub fn routes() -> Router<Config> {
 }
 
 fn base(a: &Actor) -> String {
-    format!("/s/{}/{}/inbox", a.school.slug, a.role.as_str())
+    school_path(&a.school.slug, format_args!("/{}/inbox", a.role.as_str()))
 }
 
 fn composer(a: &Actor) -> bool {
