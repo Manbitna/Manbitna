@@ -154,7 +154,11 @@ fn build_router(config: Config, school_zone: Option<(&str, bool)>) -> Router {
         app = app.merge(demo::routes()).layer(axum::middleware::from_fn(demo::intercept));
     }
     if let Some((zone, enabled)) = school_zone {
-        app = app.layer(from_fn_with_state((zone.to_owned(), enabled), school_host::route));
+        // A Router's own layers run after it matches the path. Dispatch school addresses
+        // before the inner router matches role routes and extracts their slug.
+        app = Router::new()
+            .fallback_service(app.with_state(config))
+            .layer(from_fn_with_state((zone.to_owned(), enabled), school_host::route));
     }
     app.layer(from_fn_with_state(config, http::secure))
         .with_state(config)

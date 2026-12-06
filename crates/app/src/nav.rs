@@ -14,6 +14,7 @@
 use domain::{Action, Decision, Member, Resource, Role};
 use i18n::Translator;
 
+use crate::page::home_path;
 use crate::ui::NavItem;
 
 /// Entries the phone bar shows before it folds the rest into "المزيد" (bottom tab bar #19: 3 to 5).
@@ -102,14 +103,10 @@ fn allowed(member: &Member, action: Action) -> bool {
     )
 }
 
-fn base(slug: &str, role: Role) -> String {
-    format!("/s/{slug}/{}/", role.as_str())
-}
-
 /// The navigation of `member` in the school `slug`, in order, nothing current yet (see [`mark`]).
 /// A guardian's children are not entries: they are a switcher in the guardian's page (FR-017).
 pub fn items(member: &Member, slug: &str) -> Vec<Entry> {
-    let root = base(slug, member.role);
+    let root = home_path(slug, member.role);
     let mut list = vec![Entry {
         id: "home".to_string(),
         label: "nav-home",

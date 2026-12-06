@@ -27,6 +27,7 @@ use db::context::Request;
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::Auth;
 use crate::family::{Child, Own, Refusal};
@@ -228,7 +229,7 @@ fn page(
     now: chrono::DateTime<chrono::Utc>,
 ) -> Result<Response, Problem> {
     let fmt = SchoolFormat::new(&actor.school, tr);
-    let root = format!("/s/{}/{}", actor.school.slug, actor.role.as_str());
+    let root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
     let greeting_key = if chrono::Timelike::hour(&fmt.local(now)) < 12 { "home-greeting-morning" } else { "home-greeting-evening" };
     let page = FamilyHome {
         layout: layout_for_actor(actor, tr, tr.t("home-title")),

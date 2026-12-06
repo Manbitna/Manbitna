@@ -30,6 +30,7 @@ use domain::calendar::{exclusive_end, inclusive_end, week_order};
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::{Auth, Target};
 use crate::calendar::{self, ExceptionForm, ProgrammeForm, RangeInput, Refused, RoomForm};
@@ -262,7 +263,7 @@ fn notice_key(value: &str) -> Option<&'static str> {
 }
 
 fn office(actor: &Actor) -> String {
-    format!("/s/{}/{}/office", actor.school.slug, actor.role.as_str())
+    school_path(&actor.school.slug, format_args!("/{}/office", actor.role.as_str()))
 }
 
 fn range_text(tr: Translator, fmt: &SchoolFormat, from: chrono::NaiveDate, ends_on: chrono::NaiveDate) -> String {
@@ -592,7 +593,7 @@ async fn settle<T>(auth: &Auth, req: Request<'_>, result: calendar::Result<T>) -
 
 fn url_after(auth: &Auth, tab: &str, notice: &str) -> String {
     match &auth.target {
-        Target::Role { slug, role } => format!("/s/{slug}/{}/office/calendar?tab={tab}&notice={notice}", role.as_str()),
+        Target::Role { slug, role } => school_path(slug, format_args!("/{}/office/calendar?tab={tab}&notice={notice}", role.as_str())),
         Target::Membership(_) => String::new(),
     }
 }
@@ -791,7 +792,7 @@ async fn withdraw_exception(
 
 fn office_of(auth: &Auth) -> String {
     match &auth.target {
-        Target::Role { slug, role } => format!("/s/{slug}/{}/office", role.as_str()),
+        Target::Role { slug, role } => school_path(slug, format_args!("/{}/office", role.as_str())),
         Target::Membership(_) => String::new(),
     }
 }

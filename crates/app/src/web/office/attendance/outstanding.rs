@@ -15,6 +15,7 @@ use domain::{Action, Resource};
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::Auth;
 use crate::http::{Db, Problem, ProblemCode, uuid_v7};
@@ -96,7 +97,7 @@ async fn show(
     let title = tr.t("outstanding-title");
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let root = format!("/s/{}/{}", req.actor.school.slug, req.actor.role.as_str());
+    let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
     let page_data = registers::outstanding(&req.tx, from, to, group_id, staff_id, now, 100, 0)
         .await
         .map_err(|e| auth.internal(e))?;
@@ -166,7 +167,7 @@ async fn remind(
     if !allow_action(&req, Action::RemindTeacher, &Resource::Session { school_id: req.actor.school_id, session_id }, today).await {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
-    let root = format!("/s/{}/{}", req.actor.school.slug, req.actor.role.as_str());
+    let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
     match registers::remind(&req, session_id, uuid_v7((config.now_ms)()), now).await {
         Ok(_) => {
             req.commit().await.map_err(|e| auth.internal(e))?;

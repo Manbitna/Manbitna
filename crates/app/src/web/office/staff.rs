@@ -32,6 +32,7 @@ use i18n::{Args, Translator};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::{Auth, Target};
 use crate::calendar::Refused;
@@ -115,7 +116,7 @@ pub(crate) struct Typed {
 }
 
 fn office(actor: &Actor) -> String {
-    format!("/s/{}/{}/office/staff", actor.school.slug, actor.role.as_str())
+    school_path(&actor.school.slug, format_args!("/{}/office/staff", actor.role.as_str()))
 }
 
 fn kind_choices(tr: Translator) -> Vec<Choice> {
@@ -659,7 +660,7 @@ async fn create_staff(
 /// `/s/{slug}/{role}/office/staff` of the request's target.
 fn base_of(auth: &Auth) -> String {
     match &auth.target {
-        Target::Role { slug, role } => format!("/s/{slug}/{}/office/staff", role.as_str()),
+        Target::Role { slug, role } => school_path(slug, format_args!("/{}/office/staff", role.as_str())),
         Target::Membership(_) => String::new(),
     }
 }

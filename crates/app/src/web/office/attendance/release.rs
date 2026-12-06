@@ -13,6 +13,7 @@ use domain::{Action, Resource};
 use i18n::Translator;
 use uuid::Uuid;
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::api::registers::map_register_refusal;
 use crate::auth::Auth;
@@ -68,7 +69,7 @@ async fn show(
     let title = tr.t("release-queue-title");
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let root = format!("/s/{}/{}", req.actor.school.slug, req.actor.role.as_str());
+    let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
     let raw = registers::awaiting_release(&req.tx, None, None)
         .await
         .map_err(|e| auth.internal(e))?;
@@ -122,7 +123,7 @@ async fn release_one(
     registers::release(&req, session_id, uuid_v7((config.now_ms)()), now)
         .await
         .map_err(|r| map_register_refusal(r, &auth))?;
-    let root = format!("/s/{}/{}", req.actor.school.slug, req.actor.role.as_str());
+    let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
     req.commit().await.map_err(|e| auth.internal(e))?;
     Ok(private_no_store(see_other(&format!("{root}/registers/release?notice=release-done-toast"))))
 }

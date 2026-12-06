@@ -22,6 +22,7 @@ use i18n::{Args, Translator};
 use serde_json::Value;
 use uuid::Uuid;
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::Auth;
 use crate::forms::url_encode;
@@ -208,7 +209,7 @@ async fn page(
         .map_err(|e| auth.internal(e))?;
     req.commit().await.map_err(|e| auth.internal(e))?;
 
-    let base = format!("/s/{}/{}/admin/audit", actor.school.slug, actor.role.as_str());
+    let base = school_path(&actor.school.slug, format_args!("/{}/admin/audit", actor.role.as_str()));
     let mut filters = Vec::new();
     if let Some(p) = person_id {
         filters.push(format!("person_id={p}"));
@@ -238,12 +239,12 @@ async fn page(
     let column = |key: &str| Column { label: tr.t(key), ..Column::default() };
     let page = AuditPage {
         layout: layout_for_actor(&actor, tr, tr.t("audit-title")),
-        shell: Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).at(&format!("/s/{}/{}/admin/audit", actor.school.slug, actor.role.as_str())),
+        shell: Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).at(&school_path(&actor.school.slug, format_args!("/{}/admin/audit", actor.role.as_str()))),
         title: tr.t("audit-title"),
         no_actions: vec![HeaderAction {
             icon: "users".into(),
             label: tr.t("admin-nav-people"),
-            href: format!("/s/{}/{}/admin/people", actor.school.slug, actor.role.as_str()),
+            href: school_path(&actor.school.slug, format_args!("/{}/admin/people", actor.role.as_str())),
         }],
         action_path: base.clone(),
         clear_href: base,

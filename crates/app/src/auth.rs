@@ -190,13 +190,16 @@ impl<S: Send + Sync> FromRequestParts<S> for Auth {
             .extensions
             .get::<RequestId>()
             .map_or_else(Uuid::nil, |r| r.0);
+        let school_host = parts.extensions.get::<crate::school_host::SchoolHost>().cloned();
+        let path = parts.uri.path();
+        let path = school_host.as_ref().map_or(path, |host| host.local_path(path)).to_owned();
         Ok(Auth {
             token,
             target,
-            school_host: parts.extensions.get::<crate::school_host::SchoolHost>().cloned(),
+            school_host,
             request_id,
             surface: problem_surface,
-            path: parts.uri.path().to_string(),
+            path,
             translator,
         })
     }

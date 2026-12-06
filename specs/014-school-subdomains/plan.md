@@ -4,9 +4,9 @@
 
 ## Summary
 
-Keep `/s/{slug}/{role}/…`. On a production school host the slug in the path must also match
-the host. Keep sign-in cookies host-only; no redirects carrying credentials and no shared sign-in.
-The apex continues to serve existing links. No Android contract or page redesign.
+Serve `/{role}/…` on production school hosts. Use the validated host label to dispatch into
+existing role handlers. Keep sign-in cookies host-only and keep serving existing apex links.
+The Android contract and page design stay the same.
 
 ## Technical Context
 
@@ -47,6 +47,14 @@ fictional fixture schools. The platform origin is deployment configuration, neve
    wildcard route, not a wildcard custom domain. Install more-specific exclusions for the demo,
    staging and mail hosts before the wildcard can take traffic. Keep apex/custom-domain ownership
    unchanged. Verify generated configuration without applying it.
+5. **Canonical role paths (2026-12-06).** Dispatch short paths before Axum matches routes, using
+   the host's slug and a recognized role segment. Keep the existing protection layer outside
+   dispatch. Redirect legacy GET and HEAD with their query intact and accept legacy same-school
+   writes for open forms and queued register work. Use a single school-aware formatter for
+   outgoing role paths and use the configured origin for the API's web home link. Scope the
+   rendering context to each poll using the existing request nonce pattern to keep it isolated
+   across concurrent requests. Keep push subscriptions on their existing origin and let the
+   offline worker recognize both register path shapes.
 
 **Acceptance:** [Web contract](contracts/web-routes.md) and [quickstart](quickstart.md).
 **Rollout:** Apply the slug check before enabling traffic. If an existing slug conflicts, stop

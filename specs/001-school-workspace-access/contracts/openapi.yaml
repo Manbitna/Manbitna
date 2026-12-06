@@ -978,7 +978,7 @@ components:
         office_web_url:
           type: string
           format: uri
-          description: Web home for this context (to share a link or print).
+          description: Canonical web home for this context, using the school subdomain when enabled.
     EmptyState:
       type: object
       required: [key]

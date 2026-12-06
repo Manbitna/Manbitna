@@ -27,6 +27,7 @@ use i18n::{Args, Translator};
 use uuid::Uuid;
 
 use super::common::{FormErrors, allow, chrome, code_text};
+use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::Auth;
 use crate::forms::Form;
@@ -131,7 +132,7 @@ async fn index(
     let actor = req.actor.clone();
     let (tr, layout, shell) = chrome(&req, &auth, &crate::page::translator_for_actor(&actor).t("guardians-directory-title")).await?;
     let region = actor.school.phone_region.clone();
-    let action = format!("/s/{}/{}/guardians", actor.school.slug, actor.role.as_str());
+    let action = school_path(&actor.school.slug, format_args!("/{}/guardians", actor.role.as_str()));
     let rows: Vec<GuardianRow> = hits.iter().map(|h| row_of(h, tr, &region, contact, &action)).collect();
     let next_href = next.map(|n| format!("{action}?q={}&cursor={}", crate::forms::url_encode(&q), n.encode()));
     let (empty_text, empty_detail) = if q.is_empty() {
@@ -293,7 +294,7 @@ async fn build_record(req: &db::context::Request<'_>, auth: &Auth, guardian_id: 
     let (tr, layout, shell) = chrome(req, auth, &name).await?;
     let fmt = SchoolFormat::new(&actor.school, tr);
     let region = actor.school.phone_region.as_str();
-    let base = format!("/s/{}/{}", actor.school.slug, actor.role.as_str());
+    let base = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
 
     let identity_by = loaded
         .row
@@ -500,7 +501,7 @@ async fn record_save(
         crate::links::GuardianUpdateOutcome::Saved(_) => {
             let actor = req.actor.clone();
             req.commit().await.map_err(|e| auth.internal(e))?;
-            return Ok(see_other(&format!("/s/{}/{}/guardians/{guardian_id}?notice=guardians-saved", actor.school.slug, actor.role.as_str())));
+            return Ok(see_other(&school_path(&actor.school.slug, format_args!("/{}/guardians/{guardian_id}?notice=guardians-saved", actor.role.as_str()))));
         }
         crate::links::GuardianUpdateOutcome::NotFound => return Err(auth.problem(ProblemCode::NotFound)),
         crate::links::GuardianUpdateOutcome::Forbidden => return Err(auth.problem(ProblemCode::Forbidden)),
@@ -534,7 +535,7 @@ async fn number_save(
             let notice = if matches!(outcome, N::Changed) { "guardians-number-changed" } else { "guardians-number-unchanged" };
             let actor = req.actor.clone();
             req.commit().await.map_err(|e| auth.internal(e))?;
-            return Ok(see_other(&format!("/s/{}/{}/guardians/{guardian_id}?notice={notice}", actor.school.slug, actor.role.as_str())));
+            return Ok(see_other(&school_path(&actor.school.slug, format_args!("/{}/guardians/{guardian_id}?notice={notice}", actor.role.as_str()))));
         }
         N::Forbidden => return Err(auth.problem(ProblemCode::Forbidden)),
         N::NotFound => return Err(auth.problem(ProblemCode::NotFound)),
@@ -579,7 +580,7 @@ async fn verify_save(
         crate::links::VerifyOutcome::Verified(_) => {
             let actor = req.actor.clone();
             req.commit().await.map_err(|e| auth.internal(e))?;
-            return Ok(see_other(&format!("/s/{}/{}/guardians/{guardian_id}?notice=guardians-verified", actor.school.slug, actor.role.as_str())));
+            return Ok(see_other(&school_path(&actor.school.slug, format_args!("/{}/guardians/{guardian_id}?notice=guardians-verified", actor.role.as_str()))));
         }
         crate::links::VerifyOutcome::NotFound => return Err(auth.problem(ProblemCode::NotFound)),
         crate::links::VerifyOutcome::Forbidden => return Err(auth.problem(ProblemCode::Forbidden)),

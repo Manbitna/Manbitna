@@ -26,16 +26,25 @@
     unavailable.hidden = true;
     try {
       if (await Notification.requestPermission() !== "granted") throw new Error();
-      const worker = await navigator.serviceWorker.register("/sw.js", { scope: "/s/" });
-      // With a fresh install, wait for the activated registration before subscribing.
-      const registration = worker.active ? worker : await navigator.serviceWorker.ready;
+      const sw = navigator.serviceWorker;
+      const scope = location.pathname.startsWith("/s/") ? "/s/" : "/";
+      // Reuse subscriptions created before the school moved to short URLs.
+      const legacy = scope === "/" ? await sw.getRegistration("/s/") : undefined;
+      const existing = legacy?.scope === `${location.origin}/s/`
+        ? await legacy.pushManager.getSubscription()
+        : null;
       const key = form.dataset.inboxPush;
       const binary = atob(key.replace(/-/g, "+").replace(/_/g, "/"));
-      const subscription = await registration.pushManager.getSubscription()
-        || await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: Uint8Array.from(binary, (byte) => byte.charCodeAt(0)),
-        });
+      let subscription = existing;
+      if (!subscription) {
+        const worker = await sw.register("/sw.js", { scope });
+        const registration = worker.active ? worker : await sw.ready;
+        subscription = await registration.pushManager.getSubscription()
+          || await registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: Uint8Array.from(binary, (byte) => byte.charCodeAt(0)),
+          });
+      }
       const { endpoint, keys } = subscription.toJSON();
       for (const [name, value] of Object.entries({ endpoint, p256dh: keys.p256dh, auth: keys.auth })) {
         const input = document.createElement("input");

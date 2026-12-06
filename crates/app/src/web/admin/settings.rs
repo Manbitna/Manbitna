@@ -37,6 +37,7 @@ use domain::settings::{
 };
 use i18n::{Args, Translator};
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::Auth;
 use crate::forms::Form;
@@ -259,7 +260,7 @@ fn notice_key(value: &str) -> Option<&'static str> {
 }
 
 fn base(actor: &Actor) -> String {
-    format!("/s/{}/{}/admin", actor.school.slug, actor.role.as_str())
+    school_path(&actor.school.slug, format_args!("/{}/admin", actor.role.as_str()))
 }
 
 /// The three tabs of the school administration, with `selected` current.
@@ -349,7 +350,7 @@ fn build(req: &Request<'_>, memberships: &[db::context::MembershipChoice], auth:
     SettingsPage {
         layout: layout_for_actor(actor, tr, tr.t("settings-title")),
         tr,
-        shell: Shell::new(actor, tr, memberships, auth.school_host.as_ref()).at(&format!("/s/{}/{}/admin/settings", actor.school.slug, actor.role.as_str())),
+        shell: Shell::new(actor, tr, memberships, auth.school_host.as_ref()).at(&school_path(&actor.school.slug, format_args!("/{}/admin/settings", actor.role.as_str()))),
         title: tr.t("settings-title"),
         no_actions: Vec::new(),
         tabs_label: tr.t("admin-title"),

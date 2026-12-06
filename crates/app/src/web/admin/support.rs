@@ -29,6 +29,7 @@ use domain::Action;
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::Auth;
 use crate::forms::Form;
@@ -132,7 +133,7 @@ fn notice_key(value: &str) -> Option<&'static str> {
 }
 
 fn support_path(actor: &Actor) -> String {
-    format!("/s/{}/{}/admin/support", actor.school.slug, actor.role.as_str())
+    school_path(&actor.school.slug, format_args!("/{}/admin/support", actor.role.as_str()))
 }
 
 fn local_text(at: NaiveDateTime, tr: Translator) -> String {
@@ -206,7 +207,7 @@ async fn build(req: &Request<'_>, auth: &Auth, shown: &Shown) -> Result<SupportP
         intro: tr.t("support-intro"),
         grants: rows.iter().map(|g| view(actor, tr, &names, g)).collect(),
         empty_text: tr.t("support-empty"),
-        audit_href: format!("/s/{}/{}/admin/audit?action=support.access", actor.school.slug, actor.role.as_str()),
+        audit_href: school_path(&actor.school.slug, format_args!("/{}/admin/audit?action=support.access", actor.role.as_str())),
         audit_label: tr.t("support-audit-link"),
         form_title: tr.t("support-submit"),
         form_action: support_path(actor),

@@ -6,6 +6,8 @@
 
 **Status**: Approved for planning (2026-12-04)
 
+**Amended**: 2026-12-06. School subdomains use paths without the redundant school slug.
+
 **Input**: “We want to make schools be reachable using slug.manbitna.com URLS.” The school address
 stays in the browser for sign-in and school pages. Each school has its own browser session.
 
@@ -29,6 +31,9 @@ school link and reopen the bookmark. Repeat for a second school without changing
    **then** they reach their home or local role chooser without requesting another code.
 3. **Given** a school invitation or inbox alert, **when** the recipient follows a new web link,
    **then** it opens on the sending school's address and the existing access rules still apply.
+4. **Given** a bookmark with the matching school slug in its path, **when** it opens on the
+   school address, **then** the browser reaches the short address with the same page and query.
+   Forms already open at the former address can still be submitted.
 
 ### User Story 2 - Keep two school visits separate (Priority: P1)
 
@@ -65,18 +70,23 @@ belongs only to Sidr. Exercise the same pages and forms on both addresses.
 - **FR-001**: Each production school MUST be reachable at `https://{slug}.manbitna.com`, using
   its unique school slug. A new school with an available name MUST NOT require a separate deployment.
 - **FR-002**: Sign-in, role choice, school navigation, forms and new school invitation and alert
-  links MUST use the intended school's address. Existing page paths can stay the same; for example,
-  `https://sidr.manbitna.com/s/sidr/teacher/` is a bookmarkable teacher home.
+  links MUST use the intended school's address. On a school subdomain, role paths MUST start
+  with the role, for example `https://sidr.manbitna.com/teacher/`. The school root MUST lead
+  to sign-in, role choice or the appropriate role home.
 - **FR-003**: A school address MUST NOT grant access. Every protected read and write MUST
   require the existing active membership, role and relationship checks for that school. The
   operator console and other schools' records MUST NOT be served on a school address.
 - **FR-004**: A school sign-in MUST stay within that browser host. Changing school MUST be
   explicit and require a session at the destination. Changing roles within a school MUST NOT
   require signing in again.
-- **FR-005**: The existing main-site links, Android API, staging and separate demo MUST keep
-  their current behavior. No school address is assigned to a visitor's demo copy.
+- **FR-005**: The existing main-site links, Android API routes and schema, staging and separate
+  demo MUST keep their current behavior. The API's web home link uses the canonical browser
+  address. No school address is assigned to a visitor's demo copy.
 - **FR-006**: School addresses MUST use a single valid hostname label, not a reserved platform
   name. An unknown or closed school MUST NOT open a workspace.
+- **FR-007**: On a school subdomain, old bookmarks with the same school's slug MUST redirect
+  to the short path, preserving the query. Existing same-school form and register submissions
+  MUST still work. Old paths naming another school MUST be refused before accessing its records.
 
 ### Key Entities
 
@@ -89,7 +99,8 @@ belongs only to Sidr. Exercise the same pages and forms on both addresses.
 ### Measurable Outcomes
 
 - **SC-001**: At two fictional schools, a member can start at the school root, sign in, open a
-  role page and reopen a bookmark without leaving that school's hostname.
+  role page and reopen a bookmark without leaving that school's hostname or seeing the school
+  slug repeated in the page path. A former bookmark reaches that same address.
 - **SC-002**: For a single-school account and a dual-school account, none of the wrong-school
   page, form, invitation or notice cases in Story 2 discloses a school record or changes one.
 - **SC-003**: A pre-existing main-site bookmark, a pre-existing invitation, the demo entrance and
