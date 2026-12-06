@@ -13,7 +13,7 @@ through Spec Kit (`/speckit-plan`, `/speckit-tasks`, `/speckit-analyze`, `/speck
   the navigation, CI and the demo template.
 - Each build session is given a range of migration numbers so that parallel work never collides.
   Taken so far: up to `0056`; `0057`–`0059` and `migrations/demo/D004` belong to 012 (`D001`–`D003`
-  are taken); `0060`–`0061` belong to 017 (no demo migration).
+  are taken); `0060` and `migrations/demo/D005` belong to 008; `0061`–`0062` belong to 017 (no demo migration).
 - Within a session: at most 2 sub-agents at a time, each in its own git worktree with its own target
   directory and `MANBITNA_PORT`. Use `CARGO_BUILD_JOBS=4`. Never run `cargo fmt --all`.
 
