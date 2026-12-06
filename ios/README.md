@@ -32,7 +32,6 @@ https://manbitna.com instead (bundle id `com.manbitna.app.personal`). Push notif
 
 - Pages are routed by area: `Home/SchoolPageRouter.swift` asks each `PageArea` in `Pages/<Area>/<Area>Pages.swift`
   for a page; an area returns `nil` for a page it does not build yet, and the shell shows `PendingPageView`.
-  Areas still empty: `Pages/OfficeAttendance` (T069, T070), `Pages/Admin` (T061), `Pages/Demo` (T073).
 - Port the Android screen named in `specs/017-ios-app/contracts/parity.md`: same blocks, order, rules and Fluent
   ids (`R.string.a_b` → `l10n.t("a-b")`), built with the `Mb*` components and the generated client
   (`context.app.api.<module>`, `API.run`). The server decides access; `SchoolAccess` only hides navigation.
