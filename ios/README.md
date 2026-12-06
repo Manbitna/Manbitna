@@ -25,4 +25,5 @@ The app icon (`Resources/Assets.xcassets/AppIcon`) is `brand/export/icon-512.png
 
 `ios/scripts/phone.sh <TEAM_ID>` (free Apple ID personal team is enough) writes a git-ignored
 `Config/Local.xcconfig` and starts the demo server on the Wi-Fi; then run the `Manbitna-Demo` scheme on
-the iPhone from Xcode. Push notifications and universal links need the paid membership.
+the iPhone from Xcode. `ios/scripts/phone.sh <TEAM_ID> production` points the `Manbitna` scheme at
+https://manbitna.com instead (bundle id `com.manbitna.app.personal`). Push notifications and universal links need the paid membership.
