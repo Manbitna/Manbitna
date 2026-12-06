@@ -6,8 +6,8 @@ import Security
 import os
 
 // Port of Android `demo/DemoViewModel.kt` for the entrance and role picker (feature 017 T027, parity P06;
-// 010 US1, FR-004, FR-005). The demo bar, mailbox and start over (T073) add their calls to `DemoService`
-// and their state here; the visit token already lives in `DemoVisitStoring`.
+// 010 US1, FR-004, FR-005) and, since T073, the demo bar's change role and start over (010 US1, FR-006,
+// FR-009). The mailbox page has its own model in `Pages/Demo/DemoMailbox.swift`.
 // Everything here compiles only in the `Demo` configuration (FR-030).
 
 /// What `POST /demo/enter` gave: the person is signed in to a persona of the visitor's copy. The app root
@@ -29,11 +29,15 @@ struct DemoPersona: Sendable, Equatable, Identifiable {
     var id: String { key }
 }
 
-/// The calls the entrance needs. `APIDemoService` is the real one; tests pass a stub.
+/// The calls the entrance and the demo bar need. `APIDemoService` is the real one; tests pass a stub.
 protocol DemoService: Sendable {
     func personas() async throws(APIError) -> [DemoPersona]
     /// `visitToken` is sent as `X-Demo-Visit` so the visitor returns to their own copy.
     func enter(persona: String, visitToken: String?) async throws(APIError) -> DemoEntry
+    /// Another persona of the same copy; the school revokes the previous session.
+    func switchRole(persona: String, visitToken: String) async throws(APIError) -> DemoEntry
+    /// Erases the copy and makes a fresh one, as `persona` when it is known (FR-009).
+    func startOver(persona: String?, visitToken: String) async throws(APIError) -> DemoEntry
 }
 
 struct APIDemoService: DemoService {
@@ -47,16 +51,48 @@ struct APIDemoService: DemoService {
     }
 
     func enter(persona: String, visitToken: String?) async throws(APIError) -> DemoEntry {
-        guard let key = Components.Schemas.PersonaKey(rawValue: persona) else {
-            throw .problem(APIProblem(status: 422, code: "demo_unknown_persona", title: "", errors: nil))
-        }
+        let key = try Self.key(persona)
         let session = try await API.run {
             try await api.demo.enterDemo(
                 headers: .init(xDemoVisit: visitToken),
                 body: .json(.init(persona: key, client: .ios))
             ).ok.body.json
         }
-        return DemoEntry(
+        return Self.entry(session)
+    }
+
+    func switchRole(persona: String, visitToken: String) async throws(APIError) -> DemoEntry {
+        let key = try Self.key(persona)
+        let session = try await API.run {
+            try await api.demo.switchDemoRole(
+                headers: .init(xDemoVisit: visitToken),
+                body: .json(.init(persona: key, client: .ios))
+            ).ok.body.json
+        }
+        return Self.entry(session)
+    }
+
+    func startOver(persona: String?, visitToken: String) async throws(APIError) -> DemoEntry {
+        var key: Components.Schemas.PersonaKey?
+        if let persona { key = try Self.key(persona) }
+        let session = try await API.run {
+            try await api.demo.startOverDemo(
+                headers: .init(xDemoVisit: visitToken),
+                body: .json(.init(persona: key, client: .ios))
+            ).ok.body.json
+        }
+        return Self.entry(session)
+    }
+
+    private static func key(_ persona: String) throws(APIError) -> Components.Schemas.PersonaKey {
+        guard let key = Components.Schemas.PersonaKey(rawValue: persona) else {
+            throw .problem(APIProblem(status: 422, code: "demo_unknown_persona", title: "", errors: nil))
+        }
+        return key
+    }
+
+    private static func entry(_ session: Components.Schemas.DemoSession) -> DemoEntry {
+        DemoEntry(
             sessionToken: session.sessionToken,
             visitToken: session.visitToken,
             membershipId: session.membershipId,
@@ -191,20 +227,32 @@ final class DemoModel {
     /// The persona the person last entered as; the later role picker marks it.
     private(set) var activePersona: String?
 
-    var isBusy: Bool { entering != nil }
+    /// The copy is being erased and made again (the demo bar's start over).
+    private(set) var restarting = false
+
+    var isBusy: Bool { entering != nil || restarting }
 
     private let service: any DemoService
     private let visits: any DemoVisitStoring
     private let onEntered: @MainActor (DemoEntry) -> Void
+    private let onRestarted: @MainActor (DemoEntry) -> Void
+    private let onCopyEnded: @MainActor () -> Void
 
+    /// `onEntered` runs after entering as a persona or changing role; `onRestarted` after a start over
+    /// (the app also forgets what it cached of the old copy), defaulting to `onEntered`. `onCopyEnded` runs
+    /// when a role change or a start over finds the copy gone: the app returns to the entrance.
     init(
         service: any DemoService,
         visits: any DemoVisitStoring = KeychainDemoVisitStore(),
-        onEntered: @escaping @MainActor (DemoEntry) -> Void
+        onEntered: @escaping @MainActor (DemoEntry) -> Void,
+        onRestarted: (@MainActor (DemoEntry) -> Void)? = nil,
+        onCopyEnded: @escaping @MainActor () -> Void = {}
     ) {
         self.service = service
         self.visits = visits
         self.onEntered = onEntered
+        self.onRestarted = onRestarted ?? onEntered
+        self.onCopyEnded = onCopyEnded
         refreshVisit()
     }
 
@@ -234,23 +282,80 @@ final class DemoModel {
         defer { entering = nil }
         do {
             let entry = try await service.enter(persona: key, visitToken: (try? visits.load())?.token)
-            // The copy is still reachable without a stored token (it only expires), so a failed write is not fatal.
-            try? visits.save(DemoVisit(token: entry.visitToken, persona: entry.persona))
-            hasCopy = true
-            activePersona = entry.persona
+            remember(entry)
             onEntered(entry)
         } catch {
-            if case .problem(let problem) = error, problem.code == "demo_copy_ended" {
-                try? visits.clear()
-                hasCopy = false
-                activePersona = nil
-            }
+            if Self.isCopyEnded(error) { forgetCopy() }
             notice = Self.describe(error)
+        }
+    }
+
+    /// Changes to another persona of the visitor's copy (demo bar, 010 US1-2). Without a visit token the
+    /// copy is gone already.
+    func switchRole(_ key: String) async {
+        guard !isBusy, key != activePersona else { return }
+        guard let visit = (try? visits.load())?.token else { return copyEnded() }
+        entering = key
+        notice = nil
+        defer { entering = nil }
+        do {
+            let entry = try await service.switchRole(persona: key, visitToken: visit)
+            remember(entry)
+            onEntered(entry)
+        } catch {
+            failed(error)
+        }
+    }
+
+    /// Erases the copy and starts a fresh one as the same persona (demo bar, FR-009).
+    func startOver() async {
+        guard !isBusy else { return }
+        guard let visit = try? visits.load() else { return copyEnded() }
+        restarting = true
+        notice = nil
+        defer { restarting = false }
+        do {
+            let entry = try await service.startOver(persona: activePersona ?? visit.persona, visitToken: visit.token)
+            remember(entry)
+            onRestarted(entry)
+        } catch {
+            failed(error)
         }
     }
 
     func dismissNotice() {
         notice = nil
+    }
+
+    private func remember(_ entry: DemoEntry) {
+        // The copy is still reachable without a stored token (it only expires), so a failed write is not fatal.
+        try? visits.save(DemoVisit(token: entry.visitToken, persona: entry.persona))
+        hasCopy = true
+        activePersona = entry.persona
+    }
+
+    private func failed(_ error: APIError) {
+        if Self.isCopyEnded(error) {
+            copyEnded()
+        } else {
+            notice = Self.describe(error)
+        }
+    }
+
+    private func copyEnded() {
+        forgetCopy()
+        notice = Self.describe(.problem(APIProblem(status: 404, code: "demo_copy_ended", title: "", errors: nil)))
+        onCopyEnded()
+    }
+
+    private func forgetCopy() {
+        try? visits.clear()
+        hasCopy = false
+        activePersona = nil
+    }
+
+    private nonisolated static func isCopyEnded(_ error: APIError) -> Bool {
+        if case .problem(let problem) = error { problem.code == "demo_copy_ended" } else { false }
     }
 
     private func refreshVisit() {

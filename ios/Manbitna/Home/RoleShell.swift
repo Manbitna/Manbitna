@@ -103,6 +103,9 @@ private struct ShellContent: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            #if DEMO
+            DemoBar(app: app) { open(SchoolRoute(.DemoMailbox)) }
+            #endif
             header
             NavigationStack(path: $navigation.path) {
                 RoleHomeView(app: app, home: home, open: open)
