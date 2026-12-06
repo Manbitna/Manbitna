@@ -1,0 +1,235 @@
+import SwiftUI
+
+// Port of Android `ui/components/Shell.kt` (012 header band and focused task frame).
+
+/// On-main text colour at reduced emphasis (header band overlines and meta).
+private let bandMutedOpacity = 0.84
+
+/// Translucent white fill on the main colour (band buttons, meta chips).
+private let bandFillOpacity = 0.12
+
+/// The eight-point star tile of 012 R3 (56 by 56), same geometry as `static/img/lattice.svg`.
+private func latticeTile() -> Path {
+    var path = Path()
+    path.move(to: CGPoint(x: 28, y: 14))
+    path.addLine(to: CGPoint(x: 42, y: 28))
+    path.addLine(to: CGPoint(x: 28, y: 42))
+    path.addLine(to: CGPoint(x: 14, y: 28))
+    path.closeSubpath()
+    path.addRect(CGRect(x: 18.1, y: 18.1, width: 19.8, height: 19.8))
+    let segments: [(CGFloat, CGFloat, CGFloat, CGFloat)] = [
+        (28, 0, 28, 14), (28, 42, 28, 56), (0, 28, 14, 28), (42, 28, 56, 28),
+        (0, 0, 18.1, 18.1), (56, 0, 37.9, 18.1), (0, 56, 18.1, 37.9), (56, 56, 37.9, 37.9),
+        (0, 8, 8, 0), (48, 0, 56, 8), (56, 48, 48, 56), (8, 56, 0, 48),
+    ]
+    for (x1, y1, x2, y2) in segments {
+        path.move(to: CGPoint(x: x1, y: y1))
+        path.addLine(to: CGPoint(x: x2, y: y2))
+    }
+    return path
+}
+
+private struct MbLattice: View {
+    let tint: Color
+    let alpha: Double
+    @Environment(\.layoutDirection) private var direction
+
+    var body: some View {
+        Canvas { context, size in
+            let tile = latticeTile()
+            let step: CGFloat = 56
+            var y: CGFloat = 0
+            while y < size.height {
+                var x: CGFloat = 0
+                while x < size.width {
+                    context.stroke(tile.offsetBy(dx: x, dy: y), with: .color(tint.opacity(alpha)), lineWidth: 1)
+                    x += step
+                }
+                y += step
+            }
+        }
+        // Fades toward the inline end so text at the inline end stays on a calm ground.
+        .mask(
+            LinearGradient(
+                colors: direction == .rightToLeft ? [.clear, .black] : [.black, .clear],
+                startPoint: .leading, endPoint: .trailing
+            )
+        )
+        .clipped()
+        .accessibilityHidden(true)
+    }
+}
+
+/// Header band · ترويسة (012 contracts/ui-screens.md): the school colour with the eight-point star
+/// lattice tinted in the palette accent at the style's strength, faded toward the inline end (R3).
+/// Draws behind the status bar; `content` sits below it.
+struct MbHeaderBand<Content: View>: View {
+    var bottomPadding: CGFloat = Tokens.Space.s5
+    @ViewBuilder var content: () -> Content
+    @Environment(\.mbTheme) private var theme
+
+    var body: some View {
+        let alpha = theme.style.latticeAlpha(dark: theme.colors.isDark)
+        VStack(alignment: .leading, spacing: 0, content: content)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Tokens.Space.s4)
+            .padding(.top, Tokens.Space.s2)
+            .padding(.bottom, bottomPadding)
+            .background {
+                ZStack {
+                    theme.colors.main
+                    if alpha > 0 { MbLattice(tint: theme.colors.second, alpha: alpha) }
+                }
+                .ignoresSafeArea(edges: .top)
+            }
+    }
+}
+
+/// A 48-point translucent icon button for the header band (back, account, alerts).
+struct MbBandButton: View {
+    let icon: String
+    let label: String
+    let action: () -> Void
+    @Environment(\.mbTheme) private var theme
+    @ScaledMetric(relativeTo: .body) private var side = Tokens.Size.touchTarget
+
+    var body: some View {
+        Button(action: action) {
+            MbIconImage(name: icon, size: 21, color: theme.colors.onMain)
+                .frame(width: side, height: side)
+                .background(theme.colors.onMain.opacity(bandFillOpacity), in: RoundedRectangle(cornerRadius: 14))
+                .contentShape(RoundedRectangle(cornerRadius: 14))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+}
+
+/// A small translucent chip inside the band (room, time, pupil count).
+struct MbBandChip: View {
+    let text: String
+    let icon: String
+    @Environment(\.mbTheme) private var theme
+
+    var body: some View {
+        HStack(spacing: 5) {
+            MbIconImage(name: icon, size: 15, color: theme.colors.onMain)
+            Text(verbatim: text).mbText(theme.type.small).lineLimit(1)
+        }
+        .foregroundStyle(theme.colors.onMain)
+        .padding(.horizontal, 10)
+        .frame(minHeight: 30)
+        .background(theme.colors.onMain.opacity(bandFillOpacity), in: Capsule())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Overline and meta text on the band.
+struct MbBandMeta: View {
+    let text: String
+    var lineLimit = 2
+    @Environment(\.mbTheme) private var theme
+
+    var body: some View {
+        Text(verbatim: text)
+            .mbText(theme.type.small)
+            .foregroundStyle(theme.colors.onMain.opacity(bandMutedOpacity))
+            .lineLimit(lineLimit)
+    }
+}
+
+/// Band title in the heading face.
+struct MbBandTitle: View {
+    let text: String
+    @Environment(\.mbTheme) private var theme
+
+    var body: some View {
+        Text(verbatim: text)
+            .mbText(theme.type.title)
+            .foregroundStyle(theme.colors.onMain)
+            .lineLimit(2)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Focused task frame · مهمة مركّزة (FR-018): header band with back and title, no tab bar, a
+/// scrolling body and a sticky action bar kept in thumb reach.
+struct MbTaskScaffold<BandExtras: View, Content: View, ActionBar: View>: View {
+    let title: String
+    let backLabel: String
+    var overline: String?
+    var bandBottomPadding: CGFloat = Tokens.Space.s5
+    let onBack: () -> Void
+    @ViewBuilder var bandExtras: () -> BandExtras
+    @ViewBuilder var content: () -> Content
+    @ViewBuilder var actionBar: () -> ActionBar
+    @Environment(\.mbTheme) private var theme
+
+    var body: some View {
+        let colors = theme.colors
+        VStack(spacing: 0) {
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    MbHeaderBand(bottomPadding: bandBottomPadding) {
+                        HStack(spacing: Tokens.Space.s3) {
+                            MbBandButton(icon: "arrow-left", label: backLabel, action: onBack)
+                            VStack(alignment: .leading, spacing: 0) {
+                                if let overline { MbBandMeta(text: overline) }
+                                MbBandTitle(text: title)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .padding(.top, Tokens.Space.s1)
+                        bandExtras()
+                    }
+                    content()
+                }
+            }
+            HStack(spacing: Tokens.Space.s3, content: actionBar)
+                .padding(.horizontal, Tokens.Space.s4)
+                .padding(.vertical, Tokens.Space.s3)
+                .frame(maxWidth: .infinity)
+                .background(colors.surface.shadow(.drop(color: colors.fg.opacity(0.12), radius: theme.elevation.raised, y: -1)))
+        }
+        .background(colors.bg)
+    }
+}
+
+extension View {
+    /// Lets a card overlap the band above it by `overlap` (progress card, today card).
+    func pullUp(_ overlap: CGFloat) -> some View {
+        offset(y: -overlap).padding(.bottom, -overlap)
+    }
+
+    /// Waha card: raised surface, the style's card radius, soft shadow.
+    func mbCard() -> some View { modifier(MbCardModifier()) }
+}
+
+private struct MbCardModifier: ViewModifier {
+    @Environment(\.mbTheme) private var theme
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: theme.radius.card)
+        content
+            .background(theme.colors.raised, in: shape)
+            .shadow(color: theme.colors.fg.opacity(theme.elevation.card > 0 ? 0.1 : 0), radius: theme.elevation.card, y: theme.elevation.card / 2)
+    }
+}
+
+#Preview("Shell · RTL · Waha") {
+    MbTaskScaffold(title: "تسجيل الحضور", backLabel: "رجوع", overline: "الصف الأول أ", onBack: {}) {
+        HStack { MbBandChip(text: "قاعة 3", icon: "clock") }.padding(.top, 8)
+    } content: {
+        Text("محتوى").padding().frame(maxWidth: .infinity).mbCard().pullUp(16).padding()
+    } actionBar: {
+        MbButton("حفظ", size: .wide) {}
+    }
+    .mbTheme(paletteId: nil, styleId: "waha", appearance: .light)
+    .environment(\.layoutDirection, .rightToLeft)
+}
+
+#Preview("Shell · RTL · Daftar dark") {
+    MbHeaderBand { MbBandMeta(text: "الصف الأول أ"); MbBandTitle(text: "الحضور") }
+        .mbTheme(paletteId: nil, styleId: "daftar", appearance: .dark)
+        .environment(\.layoutDirection, .rightToLeft)
+}

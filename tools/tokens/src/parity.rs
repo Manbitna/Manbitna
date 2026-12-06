@@ -16,7 +16,7 @@ pub const IOS_DIR: &str = "ios/Manbitna/UI/Components";
 /// Whether a missing iOS component fails the check. The iOS components do not exist until feature
 /// 017 tasks T019 and T020 land; until then iOS is reported as MISSING without failing. Flip to
 /// `true` in the change that completes T020.
-pub const IOS_PARITY_REQUIRED: bool = false;
+pub const IOS_PARITY_REQUIRED: bool = true;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ComponentSpec {
