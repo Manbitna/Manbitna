@@ -35,7 +35,22 @@ struct RootView: View {
         case .launching:
             BusyView()
         case .signedOut:
+            #if DEMO
+            // The demo build enters through the fictional school's entrance (010, research R15).
+            DemoEntranceView(
+                api: model.api,
+                onEntered: { entry in
+                    Task {
+                        // Demo sessions end server-side with the visit copy; a 401 then returns here.
+                        let session = Session(token: entry.sessionToken, expiresAt: .distantFuture, accountId: nil)
+                        await model.signIn(session: session, membershipId: entry.membershipId)
+                    }
+                },
+                onLanguageChosen: { model.chooseSignedOutLanguage($0) }
+            )
+            #else
             SignInHost(app: model)
+            #endif
         case .unreachable(let issue):
             ConnectionIssueView(issue: issue) { Task { await model.refresh() } }
         case .choosingContext:

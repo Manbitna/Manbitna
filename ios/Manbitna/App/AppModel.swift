@@ -414,6 +414,14 @@ final class AppModel {
 
     /// Saves the person's language and/or appearance (`PATCH /me`). Returns whether the school kept them.
     @discardableResult
+    /// A language chosen before anyone is signed in (the demo entrance): kept on the phone and sent
+    /// as `Accept-Language`, so the school's own words follow it.
+    func chooseSignedOutLanguage(_ language: AppLanguage) {
+        guard session == nil else { return }
+        preferences.preferredLanguage = language
+        commit()
+    }
+
     func updatePreferences(language: LanguageChange = .unchanged, appearance newAppearance: MbAppearance? = nil) async -> Bool {
         var saved = false
         await serial {
