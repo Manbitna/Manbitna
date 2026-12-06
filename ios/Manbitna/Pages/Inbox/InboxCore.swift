@@ -273,6 +273,7 @@ struct InboxPage<Content: View>: View {
                     .padding(Tokens.Space.s4)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .scrollDismissesKeyboard(.interactively)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(theme.colors.bg)
