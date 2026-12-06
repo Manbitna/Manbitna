@@ -1,4 +1,4 @@
-# Specification Quality Checklist: School Onboarding, Demo Workspace, Subscription and Exit
+# Specification Quality Checklist: School Onboarding
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-11-30
@@ -34,3 +34,4 @@
 - Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`
 - All open questions were answered by the founder on 2026-11-30 (question page) and recorded with `/speckit-clarify`. Ready for `/speckit-plan`.
 - Validated on 2026-11-30 during conversion from `docs/Manbitna-Product-Spec.md`; all other items pass on the first iteration.
+- Amended on 2026-12-06: scope cut to onboarding (create school, invite director, existing-data path); re-validated, all items pass.
