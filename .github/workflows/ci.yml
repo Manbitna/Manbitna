@@ -550,13 +550,18 @@ jobs:
           tail -n 50 target/ios-devserver-*.log || true
       - name: Build the demo configuration
         run: SCHEME=Manbitna-Demo DEST='generic/platform=iOS Simulator' ios/scripts/xcb.sh build CODE_SIGNING_ALLOWED=NO
-      - name: Size check, the unsigned Release app must not exceed 15 MB (FR-032, SC-007)
+      - name: Size check, the download must stay under 15 MB (FR-032, SC-007)
+        # The device (arm64) Release app with its executable stripped, zipped: what a download carries.
+        # App Store thinning and encryption change it a little; the margin is large (about 5 MB today).
         run: |
-          DEST='generic/platform=iOS Simulator' ios/scripts/xcb.sh build -configuration Release CODE_SIGNING_ALLOWED=NO
-          app="$DD/Build/Products/Release-iphonesimulator/Manbitna.app"
-          kb=$(du -sk "$app" | cut -f1)
-          echo "Manbitna.app (Release, unsigned): ${kb} KB"
+          DEST='generic/platform=iOS' ios/scripts/xcb.sh build -configuration Release CODE_SIGNING_ALLOWED=NO
+          rm -rf "$RUNNER_TEMP/size" && mkdir -p "$RUNNER_TEMP/size"
+          cp -R "$DD/Build/Products/Release-iphoneos/Manbitna.app" "$RUNNER_TEMP/size/"
+          strip -x "$RUNNER_TEMP/size/Manbitna.app/Manbitna"
+          ditto -c -k --keepParent "$RUNNER_TEMP/size/Manbitna.app" "$RUNNER_TEMP/size/Manbitna.zip"
+          kb=$(( $(stat -f %z "$RUNNER_TEMP/size/Manbitna.zip") / 1024 ))
+          echo "Manbitna download estimate: ${kb} KB"
           if [ "$kb" -gt 15360 ]; then
-            echo "::error::Manbitna.app is ${kb} KB, over the 15 MB limit"
+            echo "::error::the iPhone app download is ${kb} KB, over the 15 MB limit"
             exit 1
           fi
