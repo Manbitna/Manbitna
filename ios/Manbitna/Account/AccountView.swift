@@ -107,7 +107,7 @@ struct AccountView: View {
                 .padding(.horizontal, Tokens.Space.s4).padding(.bottom, Tokens.Space.s2)
             ForEach(Array(sessionsModel.sessions.enumerated()), id: \.element.id) { index, session in
                 MbListRow(
-                    primary: session.deviceLabel ?? clientName(session.client), secondary: detail(session),
+                    primary: sessionLabel(session), secondary: detail(session),
                     showDivider: index < sessionsModel.sessions.count - 1,
                     leading: { MbIconImage(name: "phone", color: colors.fg2) },
                     trailing: {
@@ -131,13 +131,22 @@ struct AccountView: View {
         }
     }
 
-    /// The app, then when it was last used (a date and time in the person's own time zone).
-    private func detail(_ session: AccountSessionItem) -> String {
-        let app = clientName(session.client)
-        guard !session.lastSeenAt.isEmpty else { return app }
+    /// As the school's own account page (`web/account.rs` `session_view`): an app session is named by its app,
+    /// whatever device label the school stored; a browser keeps its label unless it is the school's bare "web".
+    private func sessionLabel(_ session: AccountSessionItem) -> String {
+        guard session.client != "android", session.client != "ios",
+              let label = session.deviceLabel?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !label.isEmpty, label != "web"
+        else { return clientName(session.client) }
+        return label
+    }
+
+    /// When it was last used (a date and time in the person's own time zone).
+    private func detail(_ session: AccountSessionItem) -> String? {
+        guard !session.lastSeenAt.isEmpty else { return nil }
         let moment = formatMoment(
             session.lastSeenAt, zone: TimeZone.current.identifier, language: l10n.language.rawValue, monthNames: nil)
-        return "\(app) · \(l10n.t("account-session-last-seen")): \(moment)"
+        return "\(l10n.t("account-session-last-seen")): \(moment)"
     }
 
     // MARK: - Sign out

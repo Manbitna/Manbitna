@@ -46,6 +46,11 @@ struct FamilyHomeView: View {
         return model.attendance?.words(fallback: catalog) ?? catalog
     }
 
+    private var stripWords: MbAttendanceWords {
+        let catalog = MbAttendanceWords.localized(l10n)
+        return model.attendance?.stripWords(fallback: catalog, full: .full(l10n)) ?? catalog
+    }
+
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Tokens.Space.s3) {
@@ -217,7 +222,7 @@ struct FamilyHomeView: View {
         return model.stripDays.map { day in
             let mark = model.mark(on: day)
             let word: String =
-                if let mark { words.label(of: mark) }
+                if let mark { stripWords.label(of: mark) }
                 else if day > model.today { "–" }
                 else if known, !classDays.contains(day) { l10n.t("android-family-no-class-short") }
                 else { l10n.t("family-not-published-short") }

@@ -152,7 +152,7 @@ struct NoticeView: View {
             InboxHeading(text: l10n.t("inbox-private-reply"))
             if !detail.replyChildren.isEmpty {
                 MbRadioGroup(
-                    legend: l10n.t("inbox-filter-child"),
+                    legend: l10n.t("android-enquiry-about"),
                     options: detail.replyChildren.map { MbOption(id: $0.id, label: $0.label) },
                     selectedId: chosen, enabled: !model.actions.busy
                 ) { replyChild = $0 }

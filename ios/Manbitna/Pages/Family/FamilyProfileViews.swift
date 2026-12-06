@@ -155,5 +155,6 @@ struct FamilyProfilesPage: View {
                 MbStatusChip(kind: .neutral, label: l10n.t(child.statusKey))
             }
         )
+        .accessibilityIdentifier("family.child")
     }
 }

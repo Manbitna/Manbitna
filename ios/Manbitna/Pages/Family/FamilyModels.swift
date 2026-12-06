@@ -147,6 +147,32 @@ struct FamilyAttendance: Equatable, Sendable {
             unmarked: fallback.unmarked
         )
     }
+
+    /// The words of the narrow week-strip cells. Where the school kept the catalog's full word (its unrenamed
+    /// default, `full`), the cell shows the catalog's short word as Android's strip does ("بعذر", not
+    /// "غائب بعذر" cut to "غائب ب…"); a word the school renamed is kept (004 FR-013).
+    func stripWords(fallback: MbAttendanceWords, full: MbAttendanceWords) -> MbAttendanceWords {
+        let school = words(fallback: fallback)
+        func pick(_ mark: MbAttendanceMark) -> String {
+            let word = school.label(of: mark)
+            return word == full.label(of: mark) ? fallback.label(of: mark) : word
+        }
+        return MbAttendanceWords(
+            present: pick(.present), absent: pick(.absent), late: pick(.late), excused: pick(.excused),
+            unmarked: fallback.unmarked
+        )
+    }
+}
+
+extension MbAttendanceWords {
+    /// The catalog's full words (`mark-excused`, not `mark-excused-short`): what the school sends while it has
+    /// not renamed a mark.
+    static func full(_ l10n: L10n) -> MbAttendanceWords {
+        MbAttendanceWords(
+            present: l10n.t("mark-present"), absent: l10n.t("mark-absent"), late: l10n.t("mark-late"),
+            excused: l10n.t("mark-excused"), unmarked: l10n.t("mark-unmarked")
+        )
+    }
 }
 
 enum FamilyAttendanceLogic {

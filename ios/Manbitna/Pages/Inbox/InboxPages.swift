@@ -44,7 +44,8 @@ struct InboxPageHost<Content: View>: View {
     }
 
     var body: some View {
-        if let env { content(env) }
+        // Every inbox screen has its own top bar and back (Android `InboxPage`): the shell's bar would repeat them.
+        if let env { content(env).toolbar(.hidden, for: .navigationBar) }
     }
 }
 
@@ -90,7 +91,7 @@ struct InboxView: View {
     @ViewBuilder private var screen: some View {
         switch route {
         case .list:
-            InboxListView(env: env, view: $view, child: $child) { route = $0 }
+            InboxListView(env: env, view: $view, child: $child, onBack: onExit) { route = $0 }
         case .drafts:
             DraftsView(env: env, onOpen: { route = .compose($0) }, onBack: back)
         case .compose(let id):
@@ -146,6 +147,7 @@ private struct InboxListView: View {
     let env: InboxEnv
     @Binding var view: InboxNoticeView
     @Binding var child: String?
+    let onBack: () -> Void
     let open: (InboxRoute) -> Void
 
     @Environment(\.l10n) private var l10n
@@ -153,7 +155,7 @@ private struct InboxListView: View {
     private var views: [InboxNoticeView] { InboxNoticeView.allCases.filter { $0 != .sent || env.canCompose } }
 
     var body: some View {
-        InboxPage {
+        InboxPage(title: l10n.t("inbox-title"), onBack: onBack) {
             InboxButton(l10n.t("inbox-threads")) { open(.threads) }
             InboxButton(l10n.t("inbox-alert-preferences")) { open(.preferences) }
             if env.canEditSettings { InboxButton(l10n.t("inbox-settings")) { open(.settings) } }
@@ -232,6 +234,7 @@ private struct NoticeList: View {
                         MbNoticeItem(notice: noticeData(item, clock: clock), unreadLabel: l10n.t("inbox-not-opened")) {
                             open(item.id)
                         }
+                        .accessibilityIdentifier("inbox.notice")
                     }
                 }
                 InboxMoreButton(pager: pager)
