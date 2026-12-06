@@ -2103,6 +2103,8 @@
     <string name="inbox_push_enable">تفعيل الإشعارات الفورية</string>
     <string name="inbox_push_disable">إيقاف الإشعارات الفورية</string>
     <string name="inbox_push_unavailable">الإشعارات الفورية غير متاحة على هذا الجهاز.</string>
+    <string name="inbox_push_still_in_inbox">لن تصلك إشعارات فورية، لكن إعلانات المدرسة تبقى متاحة في صندوق رسائل المدرسة.</string>
+    <string name="inbox_no_longer_available">هذا الإعلان لم يعد متاحًا لك.</string>
     <string name="inbox_office_queue">طلبات الإدارة المسندة</string>
     <string name="inbox_handover">استلام المهام</string>
     <string name="inbox_claim_thread">استلام هذا الطلب</string>

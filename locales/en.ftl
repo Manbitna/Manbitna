@@ -2297,6 +2297,8 @@ inbox-email-disable = Disable fallback email
 inbox-push-enable = Enable push alerts
 inbox-push-disable = Disable push alerts
 inbox-push-unavailable = Push alerts are unavailable on this device.
+inbox-push-still-in-inbox = You will not receive push alerts, but school notices stay available in the school inbox.
+inbox-no-longer-available = This notice is no longer available to you.
 
 inbox-office-queue = Office queue
 inbox-handover = Handover

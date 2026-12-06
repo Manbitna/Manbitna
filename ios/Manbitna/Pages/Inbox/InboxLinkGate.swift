@@ -4,8 +4,9 @@ import SwiftUI
 
 // Opening an inbox alert from a link or a notification (FR-017, FR-011; Android `InboxLinkGate` and the
 // link handling of `MainActivity`). The router only decides; this resolves the alert for the signed-in
-// account, switches school and role explicitly (asking first when there is a school open), and shows the
-// notice, or says it is no longer available when the school refuses.
+// account, switches school and role explicitly (asking first when there is a school open), and hands the
+// notice to the shell, which pushes it on its navigation stack (`PendingNotice`). It says the notice is no
+// longer available when the school refuses.
 
 /// What the link gate needs from the app, so it can be tested without one.
 @MainActor
@@ -31,23 +32,35 @@ final class LinkGateModel {
         /// The alert is for another school or role than the one open: ask before leaving it.
         case confirming(membershipId: String, noticeId: String)
         case switching
-        /// The notice is on screen in this membership.
+        /// The alert's school and role are open: the shell shows the notice.
         case opened(noticeId: String)
         /// The school refuses, or the account no longer holds the role: "no longer available".
         case unavailable(denied: Bool)
         case failed(APIError)
     }
 
+    let id = UUID()
     private(set) var state = State.resolving
+    /// Called once the alert's membership is open, with the membership and the notice.
+    @ObservationIgnored var onOpened: (@MainActor (_ membershipId: String, _ noticeId: String) -> Void)?
     @ObservationIgnored private let locator: String
     @ObservationIgnored private let resolver: any InboxLinkResolving
     @ObservationIgnored private let host: any LinkGateHost
     @ObservationIgnored private var target: (membershipId: String, noticeId: String)?
 
-    init(locator: String, resolver: any InboxLinkResolving, host: any LinkGateHost) {
+    init(locator: String, resolver: any InboxLinkResolving, host: any LinkGateHost, state: State = .resolving) {
         self.locator = locator
         self.resolver = resolver
         self.host = host
+        self.state = state
+    }
+
+    /// Whether the person must see something before the notice opens: a question or a dead end.
+    var blocksShell: Bool {
+        switch state {
+        case .confirming, .unavailable, .failed: true
+        case .resolving, .switching, .opened: false
+        }
     }
 
     /// Asks the school who this alert is for. It records nothing: no access, no receipt (005).
@@ -57,6 +70,7 @@ final class LinkGateModel {
         do throws(APIError) {
             resolved = try await resolver.resolve(locator: locator)
         } catch {
+            guard !Task.isCancelled else { return }
             if case .problem(let problem) = error, problem.status == 403 || problem.status == 404 {
                 state = .unavailable(denied: problem.status == 403)
             } else {
@@ -65,13 +79,14 @@ final class LinkGateModel {
             }
             return
         }
+        guard !Task.isCancelled else { return }
         target = (resolved.membershipId, resolved.noticeId)
         guard host.holds(resolved.membershipId) else {
             state = .unavailable(denied: true)
             return
         }
         if host.openMembershipId == resolved.membershipId {
-            state = .opened(noticeId: resolved.noticeId)
+            opened(resolved.membershipId, resolved.noticeId)
         } else if host.openMembershipId != nil {
             state = .confirming(membershipId: resolved.membershipId, noticeId: resolved.noticeId)
         } else {
@@ -89,64 +104,39 @@ final class LinkGateModel {
         guard let target else { return }
         state = .switching
         await host.switchContext(to: target.membershipId)
-        state = host.openMembershipId == target.membershipId
-            ? .opened(noticeId: target.noticeId) : .unavailable(denied: true)
+        guard !Task.isCancelled else { return }
+        if host.openMembershipId == target.membershipId {
+            opened(target.membershipId, target.noticeId)
+        } else {
+            state = .unavailable(denied: true)
+        }
+    }
+
+    private func opened(_ membershipId: String, _ noticeId: String) {
+        state = .opened(noticeId: noticeId)
+        onOpened?(membershipId, noticeId)
     }
 }
 
-/// An alert being opened; each new link or tap replaces the one before.
-struct LinkGate: Identifiable, Equatable {
-    let id = UUID()
-    let locator: String
-}
-
+/// What the person sees while an alert is being opened and cannot open yet: the wait, the question
+/// before leaving the school open, or why it will not open. Shown over the shell's stack, or full screen
+/// when no school is open (the chooser, loading).
 struct InboxLinkGateView: View {
-    let app: AppModel
-    let gate: LinkGate
+    let model: LinkGateModel
     let onClose: () -> Void
 
-    @State private var model: LinkGateModel
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
 
-    init(app: AppModel, gate: LinkGate, onClose: @escaping () -> Void) {
-        self.app = app
-        self.gate = gate
-        self.onClose = onClose
-        _model = State(initialValue: LinkGateModel(locator: gate.locator, resolver: LiveInboxLinkResolver(api: app.api), host: app))
-    }
-
     var body: some View {
-        VStack(spacing: 0) {
-            if case .opened = model.state { schoolBanner }
-            content
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(theme.colors.bg)
-        .task { await model.resolve() }
-    }
-
-    /// The school and role the notice is shown in, so a switch is never silent.
-    private var schoolBanner: some View {
-        let context = app.context
-        return MbBanner(
-            kind: .info,
-            text: [
-                context?.school.name,
-                context.map { roleAndPerson(role: $0.role, person: app.personName, formOfAddress: app.formOfAddress, l10n) },
-            ].compactMap { $0 }.joined(separator: " · ")
-        )
-        .padding(.horizontal, Tokens.Space.s4)
-        .padding(.top, Tokens.Space.s2)
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(theme.colors.bg)
     }
 
     @ViewBuilder private var content: some View {
         switch model.state {
-        case .opened(let noticeId):
-            InboxPageHost(app: app) { env in
-                InboxView(env: env, initialNotice: noticeId, onExit: onClose)
-            }
-        case .resolving, .switching:
+        case .resolving, .switching, .opened:
             InboxPage {
                 InboxText(text: l10n.t("inbox-link-account"))
                 MbSpinner().frame(maxWidth: .infinity)
@@ -158,12 +148,9 @@ struct InboxLinkGateView: View {
                 MbButton(l10n.t("inbox-alert-open"), size: .wide) { Task { await model.confirm() } }
                 InboxButton(l10n.t("action-cancel"), action: onClose)
             }
-        case .unavailable(let denied):
+        case .unavailable:
             InboxPage {
-                MbEmptyState(
-                    text: l10n.t(denied ? "android-failure-denied" : "not-found-title"),
-                    detail: denied ? nil : l10n.t("not-found-body"), icon: "lock"
-                )
+                MbEmptyState(text: l10n.t("inbox-no-longer-available"), icon: "lock")
                 InboxButton(l10n.t("action-close"), action: onClose)
             }
         case .failed(let error):

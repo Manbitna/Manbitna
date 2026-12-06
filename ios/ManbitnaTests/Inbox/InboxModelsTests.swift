@@ -85,4 +85,29 @@ struct InboxModelsTests {
         await unheld.resolve()
         #expect(unheld.state == .unavailable(denied: true))
     }
+
+    @Test func openedHandsTheNoticeToTheShellOnlyWhenTheMembershipIsOpen() async {
+        var opened: [String] = []
+        let same = LinkGateModel(locator: "x", resolver: Resolver(result: Self.target("a")), host: Host(open: "a", held: ["a"]))
+        same.onOpened = { membership, notice in opened.append("\(membership)/\(notice)") }
+        await same.resolve()
+        #expect(opened == ["a/notice"])
+
+        let other = LinkGateModel(locator: "x", resolver: Resolver(result: Self.target("b")), host: Host(open: "a", held: ["a", "b"]))
+        other.onOpened = { membership, notice in opened.append("\(membership)/\(notice)") }
+        await other.resolve()
+        #expect(opened == ["a/notice"])
+        #expect(other.blocksShell)
+        await other.confirm()
+        #expect(opened == ["a/notice", "b/notice"])
+    }
+
+    @Test func pendingNoticeIsPushedOnTheStackThroughAccess() {
+        let pending = PendingNotice(membershipId: "a", noticeId: "n")
+        let home = SchoolNavigation(scope: "s")
+        let pushed = pending.opening(in: home, access: SchoolAccess(role: "guardian", permissions: []))
+        #expect(pushed?.current.route == SchoolRoute(.Inbox, id: "n"))
+        #expect(pushed?.hasPrevious == true)
+        #expect(pending.opening(in: home, access: SchoolAccess(role: "operator", permissions: [])) == nil)
+    }
 }

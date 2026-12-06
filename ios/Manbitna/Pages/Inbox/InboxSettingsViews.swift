@@ -184,6 +184,8 @@ struct NotificationPreferencesView: View {
             let enrolled = preferences.pushRegistered && (Self.isDemo || push.isEnrolled(env.membershipId))
             if pushUnavailable || push.permissionState == .denied {
                 InboxText(text: l10n.t("inbox-push-unavailable"))
+                // The refusal costs nothing in the inbox itself (FR-019).
+                InboxText(text: l10n.t("inbox-push-still-in-inbox"))
                 // Only the phone's settings can turn alerts back on.
                 InboxButton(l10n.t("android-notification-settings")) { push.openSystemSettings() }
             }
