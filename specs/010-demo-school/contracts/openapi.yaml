@@ -68,13 +68,13 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: '../../001-school-workspace-access/contracts/openapi.yaml#/components/schemas/Problem'
+                $ref: '#/components/schemas/Problem'
         '429':
           description: '`demo_rate_limited` (10 new copies an hour per address) or `demo_busy` (capacity reached).'
           content:
             application/problem+json:
               schema:
-                $ref: '../../001-school-workspace-access/contracts/openapi.yaml#/components/schemas/Problem'
+                $ref: '#/components/schemas/Problem'
   /demo/role:
     post:
       tags: [demo]
@@ -149,6 +149,19 @@ components:
       schema:
         type: string
   schemas:
+    Problem:
+      description: Same shape as 001's `Problem` (kept local so each contract is self-contained for client generation, 017 research R3).
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        code:
+          type: string
     PersonaKey:
       type: string
       enum: [director, administrator, finance_officer, teacher, guardian, student, adult_learner]
@@ -183,7 +196,7 @@ components:
       properties:
         session_token:
           type: string
-          description: Used as `Authorization: Bearer` exactly like 001's session token.
+          description: "Used as `Authorization: Bearer` exactly like 001's session token."
         visit_token:
           type: string
         membership_id:

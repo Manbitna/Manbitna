@@ -1,0 +1,3517 @@
+openapi: 3.1.0
+info:
+  title: Manbitna API — 003 Staff, groups and weekly timetable
+  version: 0.1.0
+  description: |-
+    JSON API used by the native Android app (full parity with the web, constitution v1.3.0). Web pages do not use this API; they are rendered by the same Worker (see web-routes.md).
+
+    - Same conventions as feature 001: bearer sign-in token (001 `auth_sessions`), context in the path (`/m/{membershipId}/…`), RFC 9457 problems with a stable `code` and a localised `title`.
+    - Dates are school-local `YYYY-MM-DD` and times are school-local `HH:MM`; the school timezone and weekend days come from the 001 `Context`. Nothing here is a UTC timestamp except `published_at` and `created_at` stamps.
+    - Every effective-dated change takes an `effective_on` of today or later (`effective_date_in_past`).
+    - **Date ranges are half-open**, `[starts_on, ends_on)` (and `[effective_from, effective_to)`, `[affected_from, affected_to)`): an end date is the first day **not** covered. Ending "from E" stores `ends_on = E`. Screens ask for the last covered day and send that day plus one.
+    - `sessions` are the dated class meetings (001's sign-in table is `auth_sessions`). `Problem.code` is an open string; the codes this contract defines are listed in the `Problem` schema.
+    - Drafts (timetables, one-off changes, calendar exceptions) are visible only to the office; teachers, students and guardians read published sessions only.
+    - Access is by role and relationship, re-checked on every request: office (director, administrator) manages; a teacher reaches only groups with a current teaching assignment and their own sessions; a student or guardian reaches the student's published schedule through the 002 relationship.
+    - Self-contained: shared 001 shapes are not imported; where a 001 object is meant it is named in the description.
+servers:
+- url: https://manbitna.com/api/v1
+- url: http://localhost:8787/api/v1
+  description: wrangler dev / devserver
+security:
+- bearerAuth: []
+tags:
+- name: calendar
+  description: Academic years, terms, programmes, rooms, holidays and closures (FR-001–FR-003).
+- name: staff
+  description: Staff directory, availability and phone numbers (FR-004–FR-007).
+- name: groups
+  description: Groups, teaching assignments and effective-dated memberships (FR-008–FR-010).
+- name: timetable
+  description: Draft, check, preview and publish the weekly timetable, including a separate special-period timetable
+    (FR-011–FR-014, FR-017).
+- name: changes
+  description: One-off changes, cancellations and holidays published on their own (FR-014–FR-016).
+- name: schedule
+  description: Published sessions for the office, teachers, students and guardians (FR-018–FR-020).
+paths:
+  /m/{membershipId}/academic-years:
+    get:
+      tags:
+      - calendar
+      summary: Academic years with their terms (FR-001)
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AcademicYear'
+        '403':
+          $ref: '#/components/responses/Problem'
+    post:
+      tags:
+      - calendar
+      summary: Create an academic year
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcademicYearCreate'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcademicYear'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/academic-years/{yearId}:
+    patch:
+      tags:
+      - calendar
+      summary: Change an academic year (forward only)
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: yearId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcademicYearCreate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcademicYear'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/academic-years/{yearId}/terms:
+    post:
+      tags:
+      - calendar
+      summary: Add a term to a year
+      description: Terms never overlap inside a school; refused with `validation_failed` otherwise.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: yearId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TermCreate'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Term'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/terms/{termId}:
+    patch:
+      tags:
+      - calendar
+      summary: Change a term
+      description: Refused with `term_has_taught_sessions` if a taught session would fall outside the new dates
+        (research R12).
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: termId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TermCreate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Term'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/programmes:
+    get:
+      tags:
+      - calendar
+      summary: Programmes (FR-002)
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: include_disabled
+        in: query
+        schema:
+          type: boolean
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Programme'
+        '403':
+          $ref: '#/components/responses/Problem'
+    post:
+      tags:
+      - calendar
+      summary: Create a programme
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProgrammeInput'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Programme'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/programmes/{programmeId}:
+    patch:
+      tags:
+      - calendar
+      summary: Rename, set teaching days, enable or disable a programme
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: programmeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProgrammeInput'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Programme'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/rooms:
+    get:
+      tags:
+      - calendar
+      summary: Rooms (FR-003)
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: campus_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: include_archived
+        in: query
+        schema:
+          type: boolean
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Room'
+        '403':
+          $ref: '#/components/responses/Problem'
+    post:
+      tags:
+      - calendar
+      summary: Create a room
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoomInput'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Room'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/rooms/{roomId}:
+    patch:
+      tags:
+      - calendar
+      summary: Rename a room
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: roomId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoomInput'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Room'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/rooms/{roomId}/archive:
+    post:
+      tags:
+      - calendar
+      summary: Archive a room
+      description: Existing sessions keep the room; the room is no longer offered for new slots.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: roomId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Room'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/calendar-exceptions:
+    get:
+      tags:
+      - calendar
+      summary: Holidays and closures (FR-001, FR-014)
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: status
+        in: query
+        schema:
+          $ref: '#/components/schemas/PublishingStatus'
+      - name: from
+        in: query
+        description: First date of the window, inclusive. Query windows are half-open, [from, to).
+        schema:
+          $ref: '#/components/schemas/Date'
+      - name: to
+        in: query
+        description: End of the window, exclusive (the first date not included).
+        schema:
+          $ref: '#/components/schemas/Date'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CalendarException'
+        '403':
+          $ref: '#/components/responses/Problem'
+    post:
+      tags:
+      - calendar
+      summary: Draft a holiday or closure
+      description: Stays a draft until a changes publication includes it (`POST /changes/publish`).
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CalendarExceptionInput'
+      responses:
+        '201':
+          description: Created as a draft.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarException'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/calendar-exceptions/{exceptionId}:
+    patch:
+      tags:
+      - calendar
+      summary: Change a draft exception
+      description: Only drafts can be changed; refused with `not_a_draft` otherwise.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: exceptionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CalendarExceptionInput'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarException'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/calendar-exceptions/{exceptionId}/withdraw:
+    post:
+      tags:
+      - calendar
+      summary: Discard a draft or withdraw a published exception
+      description: A published exception that is withdrawn lets reconcile restore the sessions it cancelled that
+        are still editable.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: exceptionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reason'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarException'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/staff:
+    get:
+      tags:
+      - staff
+      summary: Staff directory (FR-004)
+      description: Director and administrator only. Phone numbers are never in the list (FR-005, FR-007).
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: q
+        in: query
+        schema:
+          type: string
+        description: Arabic search without diacritics, Latin names.
+      - name: kind
+        in: query
+        schema:
+          $ref: '#/components/schemas/StaffKind'
+      - name: active_on
+        in: query
+        schema:
+          $ref: '#/components/schemas/Date'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffPage'
+        '403':
+          $ref: '#/components/responses/Problem'
+    post:
+      tags:
+      - staff
+      summary: Add a staff member
+      description: Pass `person_id` of an existing person, or `person` to create one. Occasional and external staff
+        need `ends_on` (FR-006).
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffCreate'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffDetail'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/staff/free:
+    get:
+      tags:
+      - staff
+      summary: Staff free at a date and time
+      description: Office only, and API only because 003 has no web page for it (see web-routes.md, API-only operation). Active that day, inside their declared availability (or none declared), and with no overlapping
+        session as teacher of record (`app.session_teacher_of_record`). Feature 004 adds its own absence and clash checks on top for cover.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: date
+        in: query
+        schema:
+          $ref: '#/components/schemas/Date'
+        required: true
+      - name: start_time
+        in: query
+        schema:
+          $ref: '#/components/schemas/TimeOfDay'
+        required: true
+      - name: end_time
+        in: query
+        schema:
+          $ref: '#/components/schemas/TimeOfDay'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StaffSummary'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/my/staff:
+    get:
+      tags:
+      - staff
+      summary: The signed-in teacher's own staff record
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffDetail'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/staff/{staffId}:
+    get:
+      tags:
+      - staff
+      summary: One staff member
+      description: '`contact` is present only for a holder of `contact_visibility` or the staff member themselves; otherwise the key is absent.
+        Assignments and availability are present for the office and the staff member.'
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: staffId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffDetail'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+    patch:
+      tags:
+      - staff
+      summary: Change title or kind
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: staffId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffDetail'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/staff/{staffId}/end:
+    post:
+      tags:
+      - staff
+      summary: End a staff stint from a date
+      description: Also ends the person's open teaching assignments from the same date. Sessions after the date
+        keep the teacher and show `teacher_ended` in needs-a-teacher lists.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: staffId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EndWithDate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffEndResult'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/staff/{staffId}/availability:
+    put:
+      tags:
+      - staff
+      summary: Replace the weekly availability windows
+      description: Old windows are marked removed, not deleted. An empty list means not declared.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: staffId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AvailabilityUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AvailabilityWindow'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/staff/{staffId}/contact:
+    put:
+      tags:
+      - staff
+      summary: Set the staff member's phone number
+      description: Requires `contact_visibility`. Writes the person's registered number in feature 002's `contact_numbers`
+        (the current row is ended and a new unverified row starts; `reason` is required when a number already exists).
+        Invalid numbers answer `phone_invalid` (a 002 code). The shared-number warning of 002 is not raised for staff numbers.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: staffId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffContactUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffContact'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/groups:
+    get:
+      tags:
+      - groups
+      summary: Groups
+      description: 'Office: all groups. Teacher: only groups with a current teaching assignment.'
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: term_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: programme_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: q
+        in: query
+        schema:
+          type: string
+      - name: include_archived
+        in: query
+        schema:
+          type: boolean
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupPage'
+        '403':
+          $ref: '#/components/responses/Problem'
+    post:
+      tags:
+      - groups
+      summary: Create a group (FR-008)
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupCreate'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Group'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/groups/{groupId}:
+    get:
+      tags:
+      - groups
+      summary: One group with its teachers and student count
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Group'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+    patch:
+      tags:
+      - groups
+      summary: Change label or capacity
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Group'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/groups/{groupId}/archive:
+    post:
+      tags:
+      - groups
+      summary: Archive a group
+      description: Refused with `group_in_use` while the group has sessions on or after today.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reason'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Group'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/groups/{groupId}/teachers:
+    get:
+      tags:
+      - groups
+      summary: Teaching assignments of a group, current and past
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TeachingAssignment'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+    post:
+      tags:
+      - groups
+      summary: Assign a teacher from a date
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeachingAssignmentCreate'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeachingAssignment'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/teaching-assignments/{assignmentId}/end:
+    post:
+      tags:
+      - groups
+      summary: End a teaching assignment from a date
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: assignmentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EndWithDate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeachingAssignment'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/groups/{groupId}/enrolments:
+    get:
+      tags:
+      - groups
+      summary: Memberships of a group
+      description: Office only. `include_ended` adds past memberships.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: include_ended
+        in: query
+        schema:
+          type: boolean
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Enrolment'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+    post:
+      tags:
+      - groups
+      summary: Add a student to a group from a date (FR-009, FR-010)
+      description: 'If the add would exceed the capacity the first call answers 409 `capacity_exceeded` with `can_override:
+        true`; repeat it with `capacity_override_reason`.'
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnrolmentCreate'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Enrolment'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/group-enrolments/{enrolmentId}/end:
+    post:
+      tags:
+      - groups
+      summary: End a membership from a date
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: enrolmentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EndWithDate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Enrolment'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/group-enrolments/transfer:
+    post:
+      tags:
+      - groups
+      summary: Move a student to another group from a date
+      description: Ends the old membership at `ends_on = effective_on` and starts the new one from the same date, atomically
+        (002 FR-016; 002's student record calls this operation, and 002 never writes memberships). Past
+        sessions, registers and charges stay with the old group.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferCreate'
+      responses:
+        '201':
+          description: The new membership.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Enrolment'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/groups/{groupId}/roster:
+    get:
+      tags:
+      - groups
+      summary: Roster on a date
+      description: Names only. A teacher needs a teaching assignment covering `on`; phone numbers are never here.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: 'on'
+        in: query
+        schema:
+          $ref: '#/components/schemas/Date'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Roster'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/students/{studentId}/enrolments:
+    get:
+      tags:
+      - groups
+      summary: A student's group history (002 FR-019)
+      description: Office, or a teacher who currently reaches the student. This is what 002's `EnrolmentPort::list_for_student`
+        returns for the Groups tab of the student record.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: studentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Enrolment'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/timetables:
+    get:
+      tags:
+      - timetable
+      summary: Timetable versions
+      description: Office only. Drafts are never visible to teachers, students or guardians.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: kind
+        in: query
+        schema:
+          $ref: '#/components/schemas/TimetableKind'
+      - name: status
+        in: query
+        schema:
+          $ref: '#/components/schemas/TimetableStatus'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Timetable'
+        '403':
+          $ref: '#/components/responses/Problem'
+    post:
+      tags:
+      - timetable
+      summary: Create a draft version, blank or cloned (FR-011, FR-014)
+      description: '`clone_from_id` copies every slot and keeps each `slot_key`. Only one draft regular version
+        may exist (`draft_exists`).'
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TimetableCreate'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Timetable'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/timetables/{timetableId}:
+    get:
+      tags:
+      - timetable
+      summary: A version with its slots
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: timetableId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimetableDetail'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+    patch:
+      tags:
+      - timetable
+      summary: Change the label or dates of a draft
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: timetableId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TimetableUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Timetable'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/timetables/{timetableId}/discard:
+    post:
+      tags:
+      - timetable
+      summary: Discard a draft
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: timetableId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Timetable'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/timetables/{timetableId}/withdraw:
+    post:
+      tags:
+      - timetable
+      summary: Withdraw a published version that has not started
+      description: A regular version's predecessor becomes open-ended again. Refused with `timetable_started` once
+        the version's first day has come.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: timetableId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reason'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Timetable'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/timetables/{timetableId}/slots:
+    post:
+      tags:
+      - timetable
+      summary: Add a slot to a draft (FR-011)
+      description: Blocked with 409 `slot_clash` (group, room or teacher already booked), `teacher_not_assigned`,
+        `outside_teaching_days`, `teacher_inactive`. Warnings come back with the saved slot.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: timetableId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SlotInput'
+      responses:
+        '201':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlotResult'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/timetable-slots/{slotId}:
+    patch:
+      tags:
+      - timetable
+      summary: Change a slot of a draft (day, time, group, teacher, room)
+      description: Send the `revision` you read; a stale one gives 409 `stale_revision`. The grid island and the
+        Android sheet both use this call.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: slotId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SlotUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlotResult'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/timetable-slots/{slotId}/remove:
+    post:
+      tags:
+      - timetable
+      summary: Remove a slot from a draft
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: slotId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RevisionOnly'
+      responses:
+        '204':
+          description: Removed from the draft.
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/timetables/{timetableId}/check:
+    get:
+      tags:
+      - timetable
+      summary: Clashes, overlaps and warnings of a draft (FR-012)
+      description: Hard clashes cannot exist in a draft (the database refuses them) but are rechecked here; student
+        overlaps are flagged, never blocked.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: timetableId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckResult'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/timetables/{timetableId}/publish-preview:
+    post:
+      tags:
+      - timetable
+      summary: Who is affected if this draft is published (FR-013)
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: timetableId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublishPreview'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/timetables/{timetableId}/publish:
+    post:
+      tags:
+      - timetable
+      summary: Publish a draft
+      description: Supersedes the current regular version (or starts a special one), reconciles the first 14 days
+        at once, and queues the rest (research R4). 409 `timetable_stale` if the version it replaces changed since
+        the preview; 422 `publication_blocked` with the blocking items.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: timetableId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Publication'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/session-changes:
+    get:
+      tags:
+      - changes
+      summary: Drafted one-off changes
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: status
+        in: query
+        schema:
+          $ref: '#/components/schemas/ChangeStatus'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionChangePage'
+        '403':
+          $ref: '#/components/responses/Problem'
+    post:
+      tags:
+      - changes
+      summary: Draft a one-off change (FR-014)
+      description: 'Kinds: `room`, `time`, `teacher`, `cancel`, `restore`, `add`. Fields per kind are described
+        on `SessionChangeCreate`. Refused with `session_not_editable` for a taught, locked or already started session.'
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionChangeCreate'
+      responses:
+        '201':
+          description: Drafted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionChange'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/session-changes/{changeId}/discard:
+    post:
+      tags:
+      - changes
+      summary: Discard a drafted change
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: changeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionChange'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/changes/publish-preview:
+    post:
+      tags:
+      - changes
+      summary: Who is affected by these drafts (FR-013)
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeSetRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublishPreview'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/changes/publish:
+    post:
+      tags:
+      - changes
+      summary: Publish chosen drafts on their own
+      description: Any mix of session changes and calendar exceptions, in one transaction, as one publication. A
+        change that no longer applies makes the whole call fail with 409 `session_not_editable` or `slot_clash`;
+        nothing is half-published.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeSetRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Publication'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/sessions:
+    get:
+      tags:
+      - schedule
+      summary: Sessions for a date range (office)
+      description: At most 31 days. Excludes `withdrawn`. Holiday and closure cancellations are included for the
+        office.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: from
+        in: query
+        description: First date of the window, inclusive. Query windows are half-open, [from, to).
+        schema:
+          $ref: '#/components/schemas/Date'
+        required: true
+      - name: to
+        in: query
+        description: End of the window, exclusive (the first date not included).
+        schema:
+          $ref: '#/components/schemas/Date'
+        required: true
+      - name: group_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: teacher_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: room_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        schema:
+          $ref: '#/components/schemas/SessionStatus'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SessionView'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/sessions/{sessionId}:
+    get:
+      tags:
+      - schedule
+      summary: One session
+      description: Office; the session's teacher of record (`app.session_teacher_of_record`, so a cover substitute too); a student or guardian whose child is in the group on that date.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionView'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/my/sessions:
+    get:
+      tags:
+      - schedule
+      summary: The signed-in teacher's sessions (FR-018)
+      description: Today and the week, read through `app.session_teacher_of_record` (cover sessions (feature 004) appear with no
+        change here once 004 replaces that view; until then only
+        sessions where the teacher is the teacher of record).
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: from
+        in: query
+        description: First date of the window, inclusive. Query windows are half-open, [from, to).
+        schema:
+          $ref: '#/components/schemas/Date'
+        required: true
+      - name: to
+        in: query
+        description: End of the window, exclusive (the first date not included).
+        schema:
+          $ref: '#/components/schemas/Date'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SessionView'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/students/{studentId}/sessions:
+    get:
+      tags:
+      - schedule
+      summary: A student's published schedule (FR-019)
+      description: Through the student's own account or a verified guardian link (002), re-checked on every read. A guardian
+        membership calls it with the child's student id, the same id as 001's `/children` and 002's `/children/{studentId}`.
+        Cancelled sessions and changes are marked; holiday cancellations are omitted.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: studentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: from
+        in: query
+        description: First date of the window, inclusive. Query windows are half-open, [from, to).
+        schema:
+          $ref: '#/components/schemas/Date'
+        required: true
+      - name: to
+        in: query
+        description: End of the window, exclusive (the first date not included).
+        schema:
+          $ref: '#/components/schemas/Date'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SessionView'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/today:
+    get:
+      tags:
+      - schedule
+      summary: Which groups meet today and which sessions lack a teacher (FR-020)
+      description: Office only (director and administrator).
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: date
+        in: query
+        schema:
+          $ref: '#/components/schemas/Date'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TodayView'
+        '403':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/publications:
+    get:
+      tags:
+      - schedule
+      summary: Publication history
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicationPage'
+        '403':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/publications/{publicationId}:
+    get:
+      tags:
+      - schedule
+      summary: One publication with its counts and generation progress
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: publicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Publication'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Opaque sign-in token from feature 001 (`auth_sessions`).
+  parameters:
+    MembershipId:
+      name: membershipId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Cursor:
+      name: cursor
+      in: query
+      description: Opaque cursor from the previous page's `next_cursor`.
+      schema:
+        type: string
+  responses:
+    Problem:
+      description: Error (problem details).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - code
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+          description: Localised, human-readable (Arabic by default).
+        status:
+          type: integer
+        code:
+          type: string
+          description: 'Stable machine code. An open set: each feature contract lists its own codes. This contract defines
+            `unauthenticated`, `forbidden`, `not_found`, `validation_failed`, `rate_limited`, `stale_revision`, `slot_clash`,
+            `teacher_not_assigned`, `outside_teaching_days`, `teacher_inactive`, `draft_exists`, `not_a_draft`,
+            `timetable_stale`, `timetable_started`, `timetable_overlap`, `effective_date_in_past`, `capacity_exceeded`,
+            `enrolment_overlap`, `group_in_use`, `term_has_taught_sessions`, `session_not_editable`, `session_has_marks`
+            (cancelling a session that has register marks, checked through 004''s port) and `publication_blocked`. A staff
+            phone number can also answer 002''s `phone_invalid`.'
+        errors:
+          type: object
+          description: Per-field localised messages for `validation_failed`.
+          additionalProperties:
+            type: string
+        can_override:
+          type: boolean
+          description: 'True for `capacity_exceeded`: repeat the call with a reason.'
+        clashes:
+          type: array
+          description: 'For `slot_clash`: what is already booked.'
+          items:
+            $ref: '#/components/schemas/Clash'
+    Clash:
+      type: object
+      required:
+      - resource
+      - weekday
+      - start_time
+      - end_time
+      properties:
+        resource:
+          type: string
+          enum:
+          - group
+          - room
+          - teacher
+        resource_id:
+          type: string
+          format: uuid
+        resource_name:
+          type: string
+        slot_id:
+          oneOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        session_id:
+          oneOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        group_label:
+          type: string
+        weekday:
+          $ref: '#/components/schemas/Weekday'
+        date:
+          oneOf:
+          - $ref: '#/components/schemas/Date'
+          - type: 'null'
+        start_time:
+          $ref: '#/components/schemas/TimeOfDay'
+        end_time:
+          $ref: '#/components/schemas/TimeOfDay'
+    Date:
+      type: string
+      format: date
+      description: School-local calendar date.
+    EndDate:
+      type: string
+      format: date
+      description: "School-local calendar date, **exclusive** (the first day NOT covered by the range it closes)."
+    TimeOfDay:
+      type: string
+      pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+      example: 08:30
+      description: School-local time, 24 hour. Never converted; daylight saving cannot move it.
+    Weekday:
+      type: integer
+      minimum: 1
+      maximum: 7
+      description: 'ISO weekday: 1 Monday to 7 Sunday.'
+    Reason:
+      type: object
+      required:
+      - reason
+      properties:
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+    EndWithDate:
+      type: object
+      required:
+      - effective_on
+      - reason
+      properties:
+        effective_on:
+          allOf:
+          - $ref: '#/components/schemas/Date'
+          description: First day the change applies; today or later (`effective_date_in_past`). For an end, this
+            is stored as `ends_on` (exclusive), so the record does not cover this day.
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+    RevisionOnly:
+      type: object
+      required:
+      - revision
+      properties:
+        revision:
+          type: integer
+    PublishingStatus:
+      type: string
+      enum:
+      - draft
+      - published
+      - withdrawn
+    StaffKind:
+      type: string
+      enum:
+      - regular
+      - occasional
+      - external
+    TimetableKind:
+      type: string
+      enum:
+      - regular
+      - special
+    TimetableStatus:
+      type: string
+      enum:
+      - draft
+      - published
+      - superseded
+      - discarded
+      - withdrawn
+    SessionStatus:
+      type: string
+      enum:
+      - scheduled
+      - changed
+      - cancelled
+      - taught
+    ChangeStatus:
+      type: string
+      enum:
+      - draft
+      - published
+      - discarded
+    ChangeKind:
+      type: string
+      enum:
+      - room
+      - time
+      - teacher
+      - cancel
+      - restore
+      - add
+    AcademicYearCreate:
+      type: object
+      required:
+      - label
+      - starts_on
+      - ends_on
+      properties:
+        label:
+          type: string
+        starts_on:
+          $ref: '#/components/schemas/Date'
+        ends_on:
+          $ref: '#/components/schemas/EndDate'
+    AcademicYear:
+      type: object
+      required:
+      - id
+      - label
+      - starts_on
+      - ends_on
+      - terms
+      properties:
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+        starts_on:
+          $ref: '#/components/schemas/Date'
+        ends_on:
+          $ref: '#/components/schemas/EndDate'
+        terms:
+          type: array
+          items:
+            $ref: '#/components/schemas/Term'
+    TermCreate:
+      type: object
+      required:
+      - label
+      - starts_on
+      - ends_on
+      properties:
+        label:
+          type: string
+        starts_on:
+          $ref: '#/components/schemas/Date'
+        ends_on:
+          $ref: '#/components/schemas/EndDate'
+    Term:
+      type: object
+      required:
+      - id
+      - academic_year_id
+      - label
+      - starts_on
+      - ends_on
+      properties:
+        id:
+          type: string
+          format: uuid
+        academic_year_id:
+          type: string
+          format: uuid
+        label:
+          type: string
+        starts_on:
+          $ref: '#/components/schemas/Date'
+        ends_on:
+          $ref: '#/components/schemas/EndDate'
+    ProgrammeInput:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+        teaching_days:
+          oneOf:
+          - type: array
+            items:
+              $ref: '#/components/schemas/Weekday'
+          - type: 'null'
+          description: '`null`: the school default (every day except the weekend). A list replaces it and may include
+            weekend days.'
+        enabled:
+          type: boolean
+    Programme:
+      type: object
+      required:
+      - id
+      - name
+      - teaching_days
+      - effective_teaching_days
+      - enabled
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        teaching_days:
+          oneOf:
+          - type: array
+            items:
+              $ref: '#/components/schemas/Weekday'
+          - type: 'null'
+        effective_teaching_days:
+          type: array
+          items:
+            $ref: '#/components/schemas/Weekday'
+          description: Resolved against the school's weekend days, ordered from the school's first teaching day.
+        enabled:
+          type: boolean
+    RoomInput:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+        campus_id:
+          oneOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+    Room:
+      type: object
+      required:
+      - id
+      - name
+      - archived
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        campus_id:
+          oneOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        archived:
+          type: boolean
+    CalendarExceptionInput:
+      type: object
+      required:
+      - kind
+      - label
+      - starts_on
+      - ends_on
+      properties:
+        kind:
+          type: string
+          enum:
+          - holiday
+          - closure
+        label:
+          type: string
+        starts_on:
+          $ref: '#/components/schemas/Date'
+        ends_on:
+          $ref: '#/components/schemas/EndDate'
+        programme_id:
+          oneOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          description: '`null`: all programmes.'
+    CalendarException:
+      type: object
+      required:
+      - id
+      - kind
+      - label
+      - starts_on
+      - ends_on
+      - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - holiday
+          - closure
+        label:
+          type: string
+        starts_on:
+          $ref: '#/components/schemas/Date'
+        ends_on:
+          $ref: '#/components/schemas/EndDate'
+        programme_id:
+          oneOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        status:
+          $ref: '#/components/schemas/PublishingStatus'
+        publication_id:
+          oneOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+    StaffCreate:
+      type: object
+      required:
+      - kind
+      - starts_on
+      properties:
+        person_id:
+          type: string
+          format: uuid
+          description: An existing person of this school.
+        person:
+          type: object
+          description: Or create the person here.
+          properties:
+            name_ar:
+              type: string
+            name_latin:
+              type: string
+            email:
+              type: string
+              format: email
+        kind:
+          $ref: '#/components/schemas/StaffKind'
+        title:
+          type: string
+        starts_on:
+          $ref: '#/components/schemas/Date'
+        ends_on:
+          oneOf:
+          - $ref: '#/components/schemas/EndDate'
+          - type: 'null'
+          description: Required for occasional and external staff (FR-006).
+    StaffUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+        kind:
+          $ref: '#/components/schemas/StaffKind'
+        starts_on:
+          $ref: '#/components/schemas/Date'
+        ends_on:
+          oneOf:
+          - $ref: '#/components/schemas/EndDate'
+          - type: 'null'
+      description: '`starts_on` can change only while it is in the future.'
+    StaffSummary:
+      type: object
+      required:
+      - id
+      - person_id
+      - name
+      - kind
+      - starts_on
+      description: A directory row. There is no phone number and no pay field, by design (FR-005, FR-007).
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        person_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        kind:
+          $ref: '#/components/schemas/StaffKind'
+        title:
+          oneOf:
+          - type: string
+          - type: 'null'
+        starts_on:
+          $ref: '#/components/schemas/Date'
+        ends_on:
+          oneOf:
+          - $ref: '#/components/schemas/EndDate'
+          - type: 'null'
+        has_account:
+          type: boolean
+        roles:
+          type: array
+          description: The person's active system roles in this school (001 `Role` values, from 001 memberships), so the directory shows both the staff record and the roles (FR-004). Empty when the person has no account.
+          items:
+            type: string
+        current_groups:
+          type: array
+          description: Groups the staff member is assigned to today (teaching assignments current today). Omitted by `GET /staff/free`.
+          items:
+            $ref: '#/components/schemas/GroupRef'
+    StaffContactUpdate:
+      type: object
+      required:
+      - phone
+      additionalProperties: false
+      properties:
+        phone:
+          type: string
+          description: As typed (Arabic-Indic or Western digits); normalised by the server like 002's guardian numbers.
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+          description: Required when replacing an existing number.
+    StaffContact:
+      type: object
+      description: The staff member's current registered number (feature 002 `contact_numbers`, `ends_on` null), with the
+        same field names as 002's guardian `contact` object. The key is absent when the person has no number.
+      required:
+      - phone_e164
+      - phone_verified
+      additionalProperties: false
+      properties:
+        phone_e164:
+          type: string
+          example: '+213555123456'
+        phone_display:
+          type: string
+          example: 0555 12 34 56
+          description: Formatted for the school region; render as a left-to-right isolate.
+        phone_verified:
+          type: boolean
+          description: The 002 desk-verification state of the number.
+    AvailabilityWindow:
+      type: object
+      required:
+      - weekday
+      - start_time
+      - end_time
+      properties:
+        weekday:
+          $ref: '#/components/schemas/Weekday'
+        start_time:
+          $ref: '#/components/schemas/TimeOfDay'
+        end_time:
+          $ref: '#/components/schemas/TimeOfDay'
+    AvailabilityUpdate:
+      type: object
+      required:
+      - windows
+      properties:
+        windows:
+          type: array
+          items:
+            $ref: '#/components/schemas/AvailabilityWindow'
+    StaffDetail:
+      type: object
+      required:
+      - id
+      - person_id
+      - name
+      - kind
+      - starts_on
+      - assignments
+      - availability
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        person_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        kind:
+          $ref: '#/components/schemas/StaffKind'
+        title:
+          oneOf:
+          - type: string
+          - type: 'null'
+        starts_on:
+          $ref: '#/components/schemas/Date'
+        ends_on:
+          oneOf:
+          - $ref: '#/components/schemas/EndDate'
+          - type: 'null'
+        ended_reason:
+          oneOf:
+          - type: string
+          - type: 'null'
+        has_account:
+          type: boolean
+        roles:
+          type: array
+          description: The person's active system roles in this school (001 `Role` values), as in `StaffSummary`.
+          items:
+            type: string
+        assignments:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeachingAssignment'
+        availability:
+          type: array
+          items:
+            $ref: '#/components/schemas/AvailabilityWindow'
+        contact:
+          $ref: '#/components/schemas/StaffContact'
+          description: Present only for a holder of `contact_visibility` or the staff member themselves; otherwise
+            the key is absent (never null).
+    StaffPage:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffSummary'
+        next_cursor:
+          oneOf:
+          - type: string
+          - type: 'null'
+    StaffEndResult:
+      type: object
+      required:
+      - staff
+      - assignments_ended
+      - future_sessions_needing_teacher
+      properties:
+        staff:
+          $ref: '#/components/schemas/StaffDetail'
+        assignments_ended:
+          type: integer
+        future_sessions_needing_teacher:
+          type: integer
+          description: Sessions on or after the end date that keep this teacher and now need one.
+    GroupCreate:
+      type: object
+      required:
+      - programme_id
+      - term_id
+      - label
+      properties:
+        programme_id:
+          type: string
+          format: uuid
+        term_id:
+          type: string
+          format: uuid
+        label:
+          type: string
+        capacity:
+          oneOf:
+          - type: integer
+            minimum: 1
+          - type: 'null'
+    GroupUpdate:
+      type: object
+      properties:
+        label:
+          type: string
+        capacity:
+          oneOf:
+          - type: integer
+            minimum: 1
+          - type: 'null'
+    Group:
+      type: object
+      required:
+      - id
+      - programme_id
+      - term_id
+      - label
+      - student_count
+      - teachers
+      - archived
+      properties:
+        id:
+          type: string
+          format: uuid
+        programme_id:
+          type: string
+          format: uuid
+        programme_name:
+          type: string
+        term_id:
+          type: string
+          format: uuid
+        term_label:
+          type: string
+        label:
+          type: string
+        capacity:
+          oneOf:
+          - type: integer
+          - type: 'null'
+        student_count:
+          type: integer
+          description: Roster size today.
+        teachers:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffRef'
+        archived:
+          type: boolean
+    GroupPage:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Group'
+        next_cursor:
+          oneOf:
+          - type: string
+          - type: 'null'
+    StaffRef:
+      type: object
+      required:
+      - id
+      - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    TeachingAssignmentCreate:
+      type: object
+      required:
+      - staff_id
+      - starts_on
+      properties:
+        staff_id:
+          type: string
+          format: uuid
+        starts_on:
+          $ref: '#/components/schemas/Date'
+    TeachingAssignment:
+      type: object
+      required:
+      - id
+      - group_id
+      - staff_id
+      - staff_name
+      - starts_on
+      properties:
+        id:
+          type: string
+          format: uuid
+        group_id:
+          type: string
+          format: uuid
+        group_label:
+          type: string
+        staff_id:
+          type: string
+          format: uuid
+        staff_name:
+          type: string
+        starts_on:
+          $ref: '#/components/schemas/Date'
+        ends_on:
+          oneOf:
+          - $ref: '#/components/schemas/EndDate'
+          - type: 'null'
+        ended_reason:
+          oneOf:
+          - type: string
+          - type: 'null'
+    EnrolmentCreate:
+      type: object
+      required:
+      - student_id
+      - starts_on
+      properties:
+        student_id:
+          type: string
+          format: uuid
+        starts_on:
+          $ref: '#/components/schemas/Date'
+        capacity_override_reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+    TransferCreate:
+      type: object
+      required:
+      - student_id
+      - from_group_id
+      - to_group_id
+      - effective_on
+      - reason
+      properties:
+        student_id:
+          type: string
+          format: uuid
+        from_group_id:
+          type: string
+          format: uuid
+        to_group_id:
+          type: string
+          format: uuid
+        effective_on:
+          $ref: '#/components/schemas/Date'
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+        capacity_override_reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+    Enrolment:
+      type: object
+      required:
+      - id
+      - group_id
+      - student_id
+      - student_name
+      - starts_on
+      properties:
+        id:
+          type: string
+          format: uuid
+        group_id:
+          type: string
+          format: uuid
+        group_label:
+          type: string
+        programme_name:
+          type: string
+        student_id:
+          type: string
+          format: uuid
+        student_name:
+          type: string
+        starts_on:
+          $ref: '#/components/schemas/Date'
+        ends_on:
+          oneOf:
+          - $ref: '#/components/schemas/EndDate'
+          - type: 'null'
+        ended_reason:
+          oneOf:
+          - type: string
+          - type: 'null'
+        transferred_from_id:
+          oneOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        capacity_override_reason:
+          oneOf:
+          - type: string
+          - type: 'null'
+    Roster:
+      type: object
+      required:
+      - group_id
+      - 'on'
+      - entries
+      properties:
+        group_id:
+          type: string
+          format: uuid
+        'on':
+          $ref: '#/components/schemas/Date'
+        entries:
+          type: array
+          items:
+            type: object
+            required:
+            - student_id
+            - name
+            additionalProperties: false
+            properties:
+              student_id:
+                type: string
+                format: uuid
+              name:
+                type: string
+    TimetableCreate:
+      type: object
+      required:
+      - kind
+      - label
+      - effective_from
+      properties:
+        kind:
+          $ref: '#/components/schemas/TimetableKind'
+        label:
+          type: string
+        effective_from:
+          $ref: '#/components/schemas/Date'
+        effective_to:
+          oneOf:
+          - $ref: '#/components/schemas/EndDate'
+          - type: 'null'
+          description: Required for `special`.
+        clone_from_id:
+          oneOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          description: 'Copy all slots (keeping their `slot_key`) from this version. Default: blank.'
+    TimetableUpdate:
+      type: object
+      properties:
+        label:
+          type: string
+        effective_from:
+          $ref: '#/components/schemas/Date'
+        effective_to:
+          oneOf:
+          - $ref: '#/components/schemas/EndDate'
+          - type: 'null'
+    Timetable:
+      type: object
+      required:
+      - id
+      - kind
+      - label
+      - status
+      - effective_from
+      - slot_count
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/TimetableKind'
+        label:
+          type: string
+        status:
+          $ref: '#/components/schemas/TimetableStatus'
+        effective_from:
+          $ref: '#/components/schemas/Date'
+        effective_to:
+          oneOf:
+          - $ref: '#/components/schemas/EndDate'
+          - type: 'null'
+        based_on_id:
+          oneOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        slot_count:
+          type: integer
+        published_at:
+          oneOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        publication_id:
+          oneOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+    SlotInput:
+      type: object
+      required:
+      - group_id
+      - weekday
+      - start_time
+      - end_time
+      properties:
+        group_id:
+          type: string
+          format: uuid
+        weekday:
+          $ref: '#/components/schemas/Weekday'
+        start_time:
+          $ref: '#/components/schemas/TimeOfDay'
+        end_time:
+          $ref: '#/components/schemas/TimeOfDay'
+        teacher_id:
+          oneOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        room_id:
+          oneOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+    SlotUpdate:
+      type: object
+      required:
+      - revision
+      properties:
+        revision:
+          type: integer
+        group_id:
+          type: string
+          format: uuid
+        weekday:
+          $ref: '#/components/schemas/Weekday'
+        start_time:
+          $ref: '#/components/schemas/TimeOfDay'
+        end_time:
+          $ref: '#/components/schemas/TimeOfDay'
+        teacher_id:
+          oneOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        room_id:
+          oneOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+    Slot:
+      type: object
+      required:
+      - id
+      - slot_key
+      - timetable_id
+      - group_id
+      - weekday
+      - start_time
+      - end_time
+      - revision
+      properties:
+        id:
+          type: string
+          format: uuid
+        slot_key:
+          type: string
+          format: uuid
+        timetable_id:
+          type: string
+          format: uuid
+        group_id:
+          type: string
+          format: uuid
+        group_label:
+          type: string
+        weekday:
+          $ref: '#/components/schemas/Weekday'
+        start_time:
+          $ref: '#/components/schemas/TimeOfDay'
+        end_time:
+          $ref: '#/components/schemas/TimeOfDay'
+        teacher_id:
+          oneOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        teacher_name:
+          oneOf:
+          - type: string
+          - type: 'null'
+        room_id:
+          oneOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        room_name:
+          oneOf:
+          - type: string
+          - type: 'null'
+        revision:
+          type: integer
+    Warning:
+      type: object
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+          enum:
+          - teacher_outside_availability
+          - student_overlap
+          - no_teacher
+          - no_room
+          - teacher_ends_during
+          - group_term_ends
+          - outside_teaching_days
+        message:
+          type: string
+          description: Localised.
+        slot_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        student_count:
+          type: integer
+    SlotResult:
+      type: object
+      required:
+      - slot
+      - warnings
+      properties:
+        slot:
+          $ref: '#/components/schemas/Slot'
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/Warning'
+    TimetableDetail:
+      allOf:
+      - $ref: '#/components/schemas/Timetable'
+      - type: object
+        required:
+        - slots
+        - week_order
+        properties:
+          slots:
+            type: array
+            items:
+              $ref: '#/components/schemas/Slot'
+          week_order:
+            type: array
+            items:
+              $ref: '#/components/schemas/Weekday'
+            description: Weekdays to show, from the school's first teaching day; weekend days appear only if a programme
+              in the version teaches them.
+    CheckResult:
+      type: object
+      required:
+      - blocking
+      - warnings
+      properties:
+        blocking:
+          type: array
+          items:
+            $ref: '#/components/schemas/Clash'
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/Warning'
+    PublishRequest:
+      type: object
+      properties:
+        replaces_id:
+          oneOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          description: The version the preview said this would replace; a mismatch gives `timetable_stale`.
+        confirm_withdrawn_one_offs:
+          type: boolean
+          description: Required when the preview lists one-off changes that would be dropped.
+    SlotChange:
+      type: object
+      required:
+      - kind
+      - slot_key
+      - group_id
+      properties:
+        kind:
+          type: string
+          enum:
+          - added
+          - removed
+          - changed
+        slot_key:
+          type: string
+          format: uuid
+        group_id:
+          type: string
+          format: uuid
+        group_label:
+          type: string
+        before:
+          oneOf:
+          - $ref: '#/components/schemas/Slot'
+          - type: 'null'
+        after:
+          oneOf:
+          - $ref: '#/components/schemas/Slot'
+          - type: 'null'
+    PublishPreview:
+      type: object
+      required:
+      - effective_from
+      - slot_changes
+      - teachers
+      - groups
+      - student_count
+      - guardian_count
+      - sessions
+      - blocking
+      - warnings
+      properties:
+        timetable_id:
+          oneOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        replaces_id:
+          oneOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        effective_from:
+          $ref: '#/components/schemas/Date'
+        effective_to:
+          oneOf:
+          - $ref: '#/components/schemas/EndDate'
+          - type: 'null'
+        slot_changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/SlotChange'
+        teachers:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffRef'
+        groups:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - label
+            properties:
+              id:
+                type: string
+                format: uuid
+              label:
+                type: string
+        student_count:
+          type: integer
+        guardian_count:
+          type: integer
+        sessions:
+          type: object
+          required:
+          - to_create
+          - to_update
+          - to_withdraw
+          - to_cancel
+          - kept_one_offs
+          - orphaned_one_offs
+          properties:
+            to_create:
+              type: integer
+            to_update:
+              type: integer
+            to_withdraw:
+              type: integer
+            to_cancel:
+              type: integer
+            kept_one_offs:
+              type: integer
+            orphaned_one_offs:
+              type: integer
+              description: One-off changes whose slot no longer exists; they need `confirm_withdrawn_one_offs`.
+        blocking:
+          type: array
+          items:
+            $ref: '#/components/schemas/Clash'
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/Warning'
+    Publication:
+      type: object
+      required:
+      - id
+      - kind
+      - published_at
+      - summary
+      - materialisation
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - timetable
+          - changes
+        timetable_id:
+          oneOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        published_at:
+          type: string
+          format: date-time
+        published_by_name:
+          type: string
+        affected_from:
+          $ref: '#/components/schemas/Date'
+        affected_to:
+          $ref: '#/components/schemas/EndDate'
+        summary:
+          type: object
+          required:
+          - teachers
+          - groups
+          - students
+          - guardians
+          properties:
+            teachers:
+              type: integer
+            groups:
+              type: integer
+            students:
+              type: integer
+            guardians:
+              type: integer
+            sessions_created:
+              type: integer
+            sessions_updated:
+              type: integer
+            sessions_withdrawn:
+              type: integer
+            sessions_cancelled:
+              type: integer
+        materialisation:
+          type: object
+          required:
+          - state
+          description: Session generation runs in 14-day windows (research R4).
+          properties:
+            state:
+              type: string
+              enum:
+              - pending
+              - done
+            until:
+              oneOf:
+              - $ref: '#/components/schemas/Date'
+              - type: 'null'
+              description: Every date before this has been generated (half-open).
+    PublicationPage:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Publication'
+        next_cursor:
+          oneOf:
+          - type: string
+          - type: 'null'
+    SessionChangeCreate:
+      type: object
+      required:
+      - kind
+      - reason
+      description: 'Fields by kind. `room`: session_id, room_id (null clears the room). `time`: session_id, start_time,
+        end_time. `teacher`: session_id, teacher_id (null leaves it without a teacher). `cancel` and `restore`:
+        session_id. `add`: group_id, session_date, start_time, end_time, optional teacher_id and room_id (an extra
+        one-off session).'
+      properties:
+        kind:
+          $ref: '#/components/schemas/ChangeKind'
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+        session_id:
+          type: string
+          format: uuid
+        room_id:
+          oneOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        start_time:
+          $ref: '#/components/schemas/TimeOfDay'
+        end_time:
+          $ref: '#/components/schemas/TimeOfDay'
+        teacher_id:
+          oneOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        group_id:
+          type: string
+          format: uuid
+        session_date:
+          $ref: '#/components/schemas/Date'
+    SessionChange:
+      type: object
+      required:
+      - id
+      - kind
+      - status
+      - reason
+      - created_by_name
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/ChangeKind'
+        status:
+          $ref: '#/components/schemas/ChangeStatus'
+        reason:
+          type: string
+        session:
+          oneOf:
+          - $ref: '#/components/schemas/SessionView'
+          - type: 'null'
+        after:
+          type: object
+          additionalProperties: true
+        publication_id:
+          oneOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        created_by_name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    SessionChangePage:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SessionChange'
+        next_cursor:
+          oneOf:
+          - type: string
+          - type: 'null'
+    ChangeSetRequest:
+      type: object
+      properties:
+        session_change_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        calendar_exception_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+      description: At least one id.
+    SessionView:
+      type: object
+      required:
+      - id
+      - group
+      - session_date
+      - start_time
+      - end_time
+      - status
+      - extra
+      - needs_teacher
+      properties:
+        id:
+          type: string
+          format: uuid
+        group:
+          $ref: '#/components/schemas/GroupRef'
+        session_date:
+          $ref: '#/components/schemas/Date'
+        start_time:
+          $ref: '#/components/schemas/TimeOfDay'
+        end_time:
+          $ref: '#/components/schemas/TimeOfDay'
+        status:
+          $ref: '#/components/schemas/SessionStatus'
+        cancel_reason:
+          oneOf:
+          - type: string
+            enum:
+            - holiday
+            - closure
+            - office
+            - teacher_absence
+          - type: 'null'
+        cancel_note:
+          oneOf:
+          - type: string
+          - type: 'null'
+        room:
+          oneOf:
+          - type: object
+            required:
+            - id
+            - name
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+          - type: 'null'
+        teacher:
+          oneOf:
+          - $ref: '#/components/schemas/StaffRef'
+          - type: 'null'
+          description: The teacher of record (`app.session_teacher_of_record`); null when none.
+        extra:
+          type: boolean
+          description: True for a one-off session added by the office (no slot behind it).
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/SessionMark'
+          description: What differs from the usual timetable, for the "changed" marks of FR-019. Empty when nothing
+            differs.
+        needs_teacher:
+          type: string
+          enum:
+          - none
+          - unassigned
+          - teacher_ended
+          description: FR-020, computed from the teacher of record. Feature 004 adds `absent_uncovered`.
+        cover:
+          oneOf:
+          - type: object
+            required:
+            - staff_id
+            - name
+            properties:
+              staff_id:
+                type: string
+                format: uuid
+              name:
+                type: string
+          - type: 'null'
+          description: 'Reserved for feature 004: the covering substitute, when `app.session_teacher_of_record` has source `cover`
+            (then `teacher` is the same person and `changes` carries a `teacher` mark with the usual teacher). Always null in 003.'
+    GroupRef:
+      type: object
+      required:
+      - id
+      - label
+      properties:
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+    SessionMark:
+      type: object
+      required:
+      - field
+      properties:
+        field:
+          type: string
+          enum:
+          - room
+          - time
+          - teacher
+        usual_room:
+          oneOf:
+          - type: string
+          - type: 'null'
+        usual_start_time:
+          $ref: '#/components/schemas/TimeOfDay'
+        usual_end_time:
+          $ref: '#/components/schemas/TimeOfDay'
+        usual_teacher:
+          oneOf:
+          - type: string
+          - type: 'null'
+    TodayView:
+      type: object
+      required:
+      - date
+      - groups
+      - needs_teacher
+      - counts
+      properties:
+        date:
+          $ref: '#/components/schemas/Date'
+        is_teaching_day:
+          type: boolean
+        closure:
+          oneOf:
+          - $ref: '#/components/schemas/CalendarException'
+          - type: 'null'
+        groups:
+          type: array
+          items:
+            type: object
+            required:
+            - group
+            - sessions
+            properties:
+              group:
+                $ref: '#/components/schemas/GroupRef'
+              sessions:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SessionView'
+          description: Groups that meet today, in time order.
+        needs_teacher:
+          type: array
+          items:
+            $ref: '#/components/schemas/SessionView'
+          description: Sessions today with no teacher, or whose teacher's stint has ended.
+        counts:
+          type: object
+          required:
+          - scheduled
+          - changed
+          - cancelled
+          properties:
+            scheduled:
+              type: integer
+            changed:
+              type: integer
+            cancelled:
+              type: integer

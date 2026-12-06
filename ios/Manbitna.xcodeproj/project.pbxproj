@@ -1,0 +1,570 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		B10000000000000000000100 /* Workspace001 in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000200 /* Workspace001 */; };
+		B10000000000000000000101 /* Students002 in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000201 /* Students002 */; };
+		B10000000000000000000102 /* Scheduling003 in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000202 /* Scheduling003 */; };
+		B10000000000000000000103 /* Attendance004 in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000203 /* Attendance004 */; };
+		B10000000000000000000104 /* Inbox005 in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000204 /* Inbox005 */; };
+		B10000000000000000000105 /* Demo010 in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000205 /* Demo010 */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A10000000000000000000301 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000101;
+			remoteInfo = Manbitna;
+		};
+		A10000000000000000000302 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000101;
+			remoteInfo = Manbitna;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		A10000000000000000000201 /* Manbitna.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Manbitna.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000202 /* ManbitnaTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ManbitnaTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000203 /* ManbitnaUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ManbitnaUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000211 /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
+		A10000000000000000000212 /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
+		A10000000000000000000213 /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
+		A10000000000000000000214 /* Demo.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Demo.xcconfig; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		A10000000000000000000501 /* Exceptions for "Manbitna" folder in "Manbitna" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+				Manbitna.entitlements,
+			);
+			target = A10000000000000000000101 /* Manbitna */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		A10000000000000000000401 /* Manbitna */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				A10000000000000000000501 /* Exceptions for "Manbitna" folder in "Manbitna" target */,
+			);
+			path = Manbitna;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000402 /* ManbitnaTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ManbitnaTests;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000403 /* ManbitnaUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ManbitnaUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A10000000000000000000601 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B10000000000000000000100 /* Workspace001 in Frameworks */,
+				B10000000000000000000101 /* Students002 in Frameworks */,
+				B10000000000000000000102 /* Scheduling003 in Frameworks */,
+				B10000000000000000000103 /* Attendance004 in Frameworks */,
+				B10000000000000000000104 /* Inbox005 in Frameworks */,
+				B10000000000000000000105 /* Demo010 in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000602 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000603 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A10000000000000000000002 = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000003 /* Config */,
+				A10000000000000000000401 /* Manbitna */,
+				A10000000000000000000402 /* ManbitnaTests */,
+				A10000000000000000000403 /* ManbitnaUITests */,
+				A10000000000000000000004 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A10000000000000000000003 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000211 /* Base.xcconfig */,
+				A10000000000000000000212 /* Debug.xcconfig */,
+				A10000000000000000000213 /* Release.xcconfig */,
+				A10000000000000000000214 /* Demo.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000004 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000201 /* Manbitna.app */,
+				A10000000000000000000202 /* ManbitnaTests.xctest */,
+				A10000000000000000000203 /* ManbitnaUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A10000000000000000000101 /* Manbitna */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000802 /* Build configuration list for PBXNativeTarget "Manbitna" */;
+			buildPhases = (
+				A10000000000000000000701 /* Sources */,
+				A10000000000000000000601 /* Frameworks */,
+				A10000000000000000000711 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000401 /* Manbitna */,
+			);
+			name = Manbitna;
+			packageProductDependencies = (
+				B10000000000000000000200 /* Workspace001 */,
+				B10000000000000000000201 /* Students002 */,
+				B10000000000000000000202 /* Scheduling003 */,
+				B10000000000000000000203 /* Attendance004 */,
+				B10000000000000000000204 /* Inbox005 */,
+				B10000000000000000000205 /* Demo010 */,
+			);
+			productName = Manbitna;
+			productReference = A10000000000000000000201 /* Manbitna.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A10000000000000000000102 /* ManbitnaTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000803 /* Build configuration list for PBXNativeTarget "ManbitnaTests" */;
+			buildPhases = (
+				A10000000000000000000702 /* Sources */,
+				A10000000000000000000602 /* Frameworks */,
+				A10000000000000000000712 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A10000000000000000000901 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000402 /* ManbitnaTests */,
+			);
+			name = ManbitnaTests;
+			packageProductDependencies = (
+			);
+			productName = ManbitnaTests;
+			productReference = A10000000000000000000202 /* ManbitnaTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		A10000000000000000000103 /* ManbitnaUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000000804 /* Build configuration list for PBXNativeTarget "ManbitnaUITests" */;
+			buildPhases = (
+				A10000000000000000000703 /* Sources */,
+				A10000000000000000000603 /* Frameworks */,
+				A10000000000000000000713 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A10000000000000000000902 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000403 /* ManbitnaUITests */,
+			);
+			name = ManbitnaUITests;
+			packageProductDependencies = (
+			);
+			productName = ManbitnaUITests;
+			productReference = A10000000000000000000203 /* ManbitnaUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A10000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2600;
+				LastUpgradeCheck = 2600;
+				TargetAttributes = {
+					A10000000000000000000101 = {
+						CreatedOnToolsVersion = 26.0;
+					};
+					A10000000000000000000102 = {
+						CreatedOnToolsVersion = 26.0;
+						TestTargetID = A10000000000000000000101;
+					};
+					A10000000000000000000103 = {
+						CreatedOnToolsVersion = 26.0;
+						TestTargetID = A10000000000000000000101;
+					};
+				};
+			};
+			buildConfigurationList = A10000000000000000000801 /* Build configuration list for PBXProject "Manbitna" */;
+			developmentRegion = ar;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				ar,
+				fr,
+				en,
+				Base,
+			);
+			mainGroup = A10000000000000000000002;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				B10000000000000000000300 /* XCLocalSwiftPackageReference "ManbitnaAPI" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A10000000000000000000004 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A10000000000000000000101 /* Manbitna */,
+				A10000000000000000000102 /* ManbitnaTests */,
+				A10000000000000000000103 /* ManbitnaUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A10000000000000000000711 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000712 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000713 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A10000000000000000000701 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000702 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000703 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A10000000000000000000901 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000101 /* Manbitna */;
+			targetProxy = A10000000000000000000301 /* PBXContainerItemProxy */;
+		};
+		A10000000000000000000902 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000101 /* Manbitna */;
+			targetProxy = A10000000000000000000302 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		A10000000000000000000A01 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A10000000000000000000212 /* Debug.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				ENABLE_TESTABILITY = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				VALIDATE_PRODUCT = NO;
+			};
+			name = Debug;
+		};
+		A10000000000000000000A02 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A10000000000000000000213 /* Release.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				ENABLE_TESTABILITY = NO;
+				ONLY_ACTIVE_ARCH = NO;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				GCC_OPTIMIZATION_LEVEL = s;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		A10000000000000000000A03 /* Demo */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A10000000000000000000214 /* Demo.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				ENABLE_TESTABILITY = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				VALIDATE_PRODUCT = NO;
+			};
+			name = Demo;
+		};
+		A10000000000000000000A04 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_FILE = Manbitna/Info.plist;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(MANBITNA_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				INFOPLIST_KEY_CFBundleDisplayName = "منبتنا";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+			};
+			name = Debug;
+		};
+		A10000000000000000000A05 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_FILE = Manbitna/Info.plist;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(MANBITNA_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				INFOPLIST_KEY_CFBundleDisplayName = "منبتنا";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+			};
+			name = Release;
+		};
+		A10000000000000000000A06 /* Demo */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_FILE = Manbitna/Info.plist;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(MANBITNA_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				INFOPLIST_KEY_CFBundleDisplayName = "منبتنا";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+			};
+			name = Demo;
+		};
+		A10000000000000000000A07 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Manbitna.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Manbitna";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.manbitna.app.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		A10000000000000000000A08 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Manbitna.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Manbitna";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.manbitna.app.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		A10000000000000000000A09 /* Demo */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Manbitna.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Manbitna";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.manbitna.app.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Demo;
+		};
+		A10000000000000000000A0A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				TEST_TARGET_NAME = Manbitna;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.manbitna.app.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		A10000000000000000000A0B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				TEST_TARGET_NAME = Manbitna;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.manbitna.app.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		A10000000000000000000A0C /* Demo */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				TEST_TARGET_NAME = Manbitna;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.manbitna.app.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Demo;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A10000000000000000000801 /* Build configuration list for PBXProject "Manbitna" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000A01 /* Debug */,
+				A10000000000000000000A02 /* Release */,
+				A10000000000000000000A03 /* Demo */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000802 /* Build configuration list for PBXNativeTarget "Manbitna" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000A04 /* Debug */,
+				A10000000000000000000A05 /* Release */,
+				A10000000000000000000A06 /* Demo */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000803 /* Build configuration list for PBXNativeTarget "ManbitnaTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000A07 /* Debug */,
+				A10000000000000000000A08 /* Release */,
+				A10000000000000000000A09 /* Demo */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000000804 /* Build configuration list for PBXNativeTarget "ManbitnaUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000000A0A /* Debug */,
+				A10000000000000000000A0B /* Release */,
+				A10000000000000000000A0C /* Demo */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		B10000000000000000000300 /* XCLocalSwiftPackageReference "ManbitnaAPI" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ManbitnaAPI;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		B10000000000000000000200 /* Workspace001 */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Workspace001;
+		};
+		B10000000000000000000201 /* Students002 */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Students002;
+		};
+		B10000000000000000000202 /* Scheduling003 */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Scheduling003;
+		};
+		B10000000000000000000203 /* Attendance004 */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Attendance004;
+		};
+		B10000000000000000000204 /* Inbox005 */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Inbox005;
+		};
+		B10000000000000000000205 /* Demo010 */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Demo010;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = A10000000000000000000001 /* Project object */;
+}

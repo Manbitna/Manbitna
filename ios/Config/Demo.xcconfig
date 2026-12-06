@@ -1,0 +1,5 @@
+#include "Base.xcconfig"
+// The demo build (010, research R15): its own bundle id; registers only `demo` devices.
+MANBITNA_BUNDLE_ID = com.manbitna.app.demo
+MANBITNA_API_URL = http:/$()/localhost:8788/api/v1
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG DEMO

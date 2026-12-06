@@ -1,0 +1,19 @@
+# Manbitna iPhone app (feature 017)
+
+Swift 6, SwiftUI, iOS 17+, iPhone only. Spec, plan and tasks: `specs/017-ios-app/`.
+
+```sh
+ios/ManbitnaAPI/sync-contracts.sh          # copy specs/*/contracts/openapi.yaml into the API package
+ios/scripts/xcb.sh test                    # build and run unit + UI tests on the simulator
+SCHEME=Manbitna-Demo ios/scripts/xcb.sh build
+```
+
+Always build through `ios/scripts/xcb.sh`: it clears a shell's `CC`/`CXX`/`LDFLAGS`, works around
+a global `safe.bareRepository=explicit`, and trusts the OpenAPI build plugin. Parallel builds
+need their own `DD=/tmp/mb-dd-<name>`.
+
+- `Manbitna/` app sources (Xcode synchronized folder: new files need no project edit)
+- `ManbitnaTests/` unit and contract tests (Swift Testing)
+- `ManbitnaUITests/` journeys, accessibility audit, RTL checks (XCTest)
+- `ManbitnaAPI/` generated clients, one module per feature contract
+- `Config/*.xcconfig` build settings (Debug, Release, Demo); never edit settings in the project file
