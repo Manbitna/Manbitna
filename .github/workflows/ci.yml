@@ -509,6 +509,8 @@ jobs:
           echo "DEST=platform=iOS Simulator,id=$id" >> "$GITHUB_ENV"
       - name: Contracts copied into the API package are fresh
         run: ios/ManbitnaAPI/sync-contracts.sh --check
+      - name: Source rules (no literal UI text, no print, no public log values)
+        run: ios/scripts/lint.sh
       - uses: actions/cache@v4
         with:
           path: /tmp/mb-dd/SourcePackages
