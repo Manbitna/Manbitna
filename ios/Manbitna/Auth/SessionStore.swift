@@ -141,9 +141,9 @@ enum ReinstallWipe {
 
     /// Every Keychain service the app writes to. Add a service here when a feature stores one.
     #if DEMO
-    static let appServices = [KeychainSessionStore.defaultService, KeychainDemoVisitStore.defaultService]
+    static let appServices = [KeychainSessionStore.defaultService, KeychainDraftKeyStore.defaultService, KeychainDemoVisitStore.defaultService]
     #else
-    static let appServices = [KeychainSessionStore.defaultService]
+    static let appServices = [KeychainSessionStore.defaultService, KeychainDraftKeyStore.defaultService]
     #endif
 
     /// Deletes all generic-password items of `services` and sets the marker, when the marker is
