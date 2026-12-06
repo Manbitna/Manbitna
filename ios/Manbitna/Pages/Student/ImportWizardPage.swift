@@ -40,7 +40,7 @@ struct ImportWizardPage: View {
         }
         .background(theme.colors.bg)
         .task(id: resumeBatchId) {
-            if let resumeBatchId { await model.resumeBatch(resumeBatchId) }
+            if let resumeBatchId { await model.resumeBatch(resumeBatchId) } else { await model.loadOpenBatch() }
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -108,10 +108,18 @@ struct ImportWizardPage: View {
     private var pickFile: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s4) {
             Text(verbatim: l10n.t("import-intro")).mbText(theme.type.body).foregroundStyle(theme.colors.fg)
-            MbFilePicker(
-                label: l10n.t("import-file-label"), buttonLabel: l10n.t("import-file-choose"),
-                help: l10n.t("import-file-help", format.number(CsvReader.maxRows)), onPick: chooseFile
-            )
+            if let open = model.openBatch {
+                MbBanner(
+                    kind: .info, text: l10n.t("import-open-banner", open.fileName), actionLabel: l10n.t("import-open-resume"),
+                    onAction: { Task { await model.resumeBatch(open.batchId) } }
+                )
+                .accessibilityIdentifier("import-open-banner")
+            } else {
+                MbFilePicker(
+                    label: l10n.t("import-file-label"), buttonLabel: l10n.t("import-file-choose"),
+                    help: l10n.t("import-file-help", format.number(CsvReader.maxRows)), onPick: chooseFile
+                )
+            }
         }
     }
 
