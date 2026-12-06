@@ -43,3 +43,4 @@ ios/build/
 *.xcresult
 ios/ManbitnaAPI/.build/
 ios/ManbitnaAPI/.swiftpm/
+ios/Config/Local.xcconfig

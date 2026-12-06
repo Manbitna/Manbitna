@@ -20,3 +20,9 @@ need their own `DD=/tmp/mb-dd-<name>`.
 
 The app icon (`Resources/Assets.xcassets/AppIcon`) is `brand/export/icon-512.png` scaled to 1024; generate a
 1024 icon without alpha from `tools/brand` before any store submission (distribution spec).
+
+## Try it on your iPhone
+
+`ios/scripts/phone.sh <TEAM_ID>` (free Apple ID personal team is enough) writes a git-ignored
+`Config/Local.xcconfig` and starts the demo server on the Wi-Fi; then run the `Manbitna-Demo` scheme on
+the iPhone from Xcode. Push notifications and universal links need the paid membership.

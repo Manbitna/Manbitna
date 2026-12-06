@@ -3,3 +3,6 @@
 MANBITNA_BUNDLE_ID = com.manbitna.app.demo
 MANBITNA_API_URL = http:/$()/localhost:8788/api/v1
 SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG DEMO
+
+// Optional, git-ignored overrides for running on a personal iPhone (ios/scripts/phone.sh).
+#include? "Local.xcconfig"
