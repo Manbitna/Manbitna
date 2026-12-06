@@ -541,6 +541,7 @@ jobs:
       DD: /tmp/mb-dd
       DATABASE_URL_OWNER: postgres://postgres@localhost:5432/postgres
       MANBITNA_REQUIRE_DB: "1"
+      CARGO_PROFILE_DEV_DEBUG: "0" # the devserver is on the critical path; no debugger runs on CI
       MANBITNA_TEST_API_URL: http://localhost:${{ matrix.port }}/api/v1
       MANBITNA_TEST_MODE: ${{ matrix.mode }}
       TEST_RUNNER_MANBITNA_TEST_API_URL: http://localhost:${{ matrix.port }}/api/v1
@@ -577,9 +578,26 @@ jobs:
           ios/scripts/devserver.sh stop ${{ matrix.port }} || true
           tail -n 50 "$RUNNER_TEMP/devserver.out" target/ios-devserver-*.log || true
 
-  ios-build:
-    # The demo configuration builds, and the download stays under 15 MB (FR-032, SC-007).
-    name: ios demo build and size
+  # Two jobs, each with its own Xcode cache: built into one DerivedData, the Demo and Release builds
+  # overwrote each other's OpenAPI generator (a host tool built per configuration), so both rebuilt it
+  # on every run.
+  ios-demo-build:
+    # The demo configuration builds (010, FR-030).
+    name: ios demo build
+    runs-on: macos-15
+    env:
+      DD: /tmp/mb-dd
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/ios-setup
+        with:
+          cache: demo
+      - name: Build the demo configuration
+        run: SCHEME=Manbitna-Demo ios/scripts/xcb.sh build CODE_SIGNING_ALLOWED=NO # the booted simulator: one architecture
+
+  ios-size:
+    # The download stays under 15 MB (FR-032, SC-007).
+    name: ios release size
     runs-on: macos-15
     env:
       DD: /tmp/mb-dd
@@ -588,8 +606,6 @@ jobs:
       - uses: ./.github/actions/ios-setup
         with:
           cache: release
-      - name: Build the demo configuration
-        run: SCHEME=Manbitna-Demo ios/scripts/xcb.sh build CODE_SIGNING_ALLOWED=NO # the booted simulator: one architecture
       - name: Size check, the download must stay under 15 MB (FR-032, SC-007)
         # The device (arm64) Release app with its executable stripped, zipped: what a download carries.
         # App Store thinning and encryption change it a little; the margin is large (about 5 MB today).
