@@ -24,9 +24,46 @@ struct APIProblem: Error, Sendable, Equatable, Decodable {
     var code: String
     var title: String
     var errors: [String: String]?
+    // 004 `Problem` extras, present only with their code.
+    /// `roster_incomplete`: pupils without a mark.
+    var missing: [String]?
+    /// `roster_incomplete`: the current roster.
+    var roster: [RosterPupil]?
+    /// `register_submitted`: the register as submitted.
+    var register: RegisterSummary?
+    /// `no_register_for_session`: the day register's anchor session.
+    var anchorSessionId: String?
+    /// `absence_overlaps`: the existing absence.
+    var existingAbsenceId: String?
+    /// The `rate_limited` of a second reminder: when the first one of the hour was sent.
+    var firstRemindedAt: String?
 
     /// Worth sending again unchanged (004 R3).
     var isRetryable: Bool { status == 408 || status == 429 || status >= 500 }
+}
+
+extension APIProblem {
+    private enum CodingKeys: String, CodingKey {
+        case status, code, title, errors, missing, roster, register
+        case anchorSessionId = "anchor_session_id", existingAbsenceId = "existing_absence_id"
+        case firstRemindedAt = "first_reminded_at"
+    }
+
+    /// The RFC 9457 fields are required as before; an extra that does not decode is left out
+    /// rather than losing the problem's code.
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        status = try c.decode(Int.self, forKey: .status)
+        code = try c.decode(String.self, forKey: .code)
+        title = try c.decode(String.self, forKey: .title)
+        errors = try c.decodeIfPresent([String: String].self, forKey: .errors)
+        missing = try? c.decodeIfPresent([String].self, forKey: .missing)
+        roster = try? c.decodeIfPresent([RosterPupil].self, forKey: .roster)
+        register = try? c.decodeIfPresent(RegisterSummary.self, forKey: .register)
+        anchorSessionId = try? c.decodeIfPresent(String.self, forKey: .anchorSessionId)
+        existingAbsenceId = try? c.decodeIfPresent(String.self, forKey: .existingAbsenceId)
+        firstRemindedAt = try? c.decodeIfPresent(String.self, forKey: .firstRemindedAt)
+    }
 }
 
 /// What every screen needs to tell apart (015 FR-030).

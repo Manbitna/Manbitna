@@ -1,10 +1,8 @@
 import Attendance004
 import Foundation
-import HTTPTypes
 import Network
 import OpenAPIRuntime
 import OpenAPIURLSession
-import os
 
 // Offline-first register sync (feature 017 research R4, R6; 004 R3; 015 FR-024, FR-025, FR-031),
 // ported from Android `attendance/sync/SyncEngine.kt`, `OfflineRegisters.kt` and `RegisterWorkers.kt`.
@@ -40,23 +38,15 @@ struct VerifiedSession: Sendable, Equatable {
     }
 }
 
-/// A failed register call: the `APIError`, plus the `roster_incomplete` details (004 `Problem.missing`,
-/// `Problem.roster`) that `APIProblem` does not carry.
-struct RegisterAPIFailure: Error, Sendable, Equatable {
-    var error: APIError
-    var missing: [String] = []
-    var roster: [RosterPupil] = []
-}
-
 /// The three 004 calls the offline registers make, as one membership with an explicit token.
 /// Tests use a stub; the app uses `LiveRegisterAPI`.
 protocol RegisterSyncAPI: Sendable {
     /// `POST /m/{membershipId}/sessions/{sessionId}/register/sync`.
-    func syncRegister(membershipId: String, sessionId: String, body: SyncBody, token: String) async throws(RegisterAPIFailure) -> SyncReceipt
+    func syncRegister(membershipId: String, sessionId: String, body: SyncBody, token: String) async throws(APIError) -> SyncReceipt
     /// `GET /m/{membershipId}/sessions/{sessionId}/register`.
-    func register(membershipId: String, sessionId: String, token: String) async throws(RegisterAPIFailure) -> RegisterSnapshot
+    func register(membershipId: String, sessionId: String, token: String) async throws(APIError) -> RegisterSnapshot
     /// `GET /m/{membershipId}/registers/mine?from&to` (`to` exclusive).
-    func myRegisters(membershipId: String, from: String, to: String, token: String) async throws(RegisterAPIFailure) -> [RegisterListing]
+    func myRegisters(membershipId: String, from: String, to: String, token: String) async throws(APIError) -> [RegisterListing]
 }
 
 /// What a `sendPending()` did.
@@ -204,7 +194,7 @@ actor SyncEngine {
             let owner = OfflineScope(accountKey: env.accountKey, schoolId: m.schoolId, membershipId: m.membershipId, role: m.role)
             let (from, to) = Self.prefetchRange(now: now(), timeZone: m.timeZone)
             let items: [RegisterListing]
-            do throws(RegisterAPIFailure) {
+            do throws(APIError) {
                 items = try await api.myRegisters(membershipId: m.membershipId, from: from, to: to, token: env.token)
             } catch {
                 // No connection or no access now: the next run (or opening the app) tries again.
@@ -236,12 +226,12 @@ actor SyncEngine {
         for item in open {
             if Task.isCancelled { return }
             if let at = await store.cachedAt(owner, item.session.id), now().timeIntervalSince(at) < Self.prefetchFresh { continue }
-            do throws(RegisterAPIFailure) {
+            do throws(APIError) {
                 let view = try await api.register(membershipId: owner.membershipId, sessionId: item.session.id, token: token)
                 try? await store.cacheView(view, owner: owner)
             } catch {
-                if error.error.isRetryable || error.error == .unauthenticated { return }
-                if case .problem(let p) = error.error, Self.accessEnded.contains(p.status) {
+                if error.isRetryable || error == .unauthenticated { return }
+                if case .problem(let p) = error, Self.accessEnded.contains(p.status) {
                     await refused(owner, item.session.id, code: p.code)
                 }
             }
@@ -345,14 +335,14 @@ actor SyncEngine {
             guard batch.state == .queued else { continue }
             if Task.isCancelled { return false }
             await store.setSending(owner, sessionId, true)
-            let answer: Result<SyncReceipt, RegisterAPIFailure>
-            do throws(RegisterAPIFailure) {
+            let answer: Result<SyncReceipt, APIError>
+            do throws(APIError) {
                 answer = .success(try await api.syncRegister(membershipId: owner.membershipId, sessionId: sessionId, body: batch.body, token: token))
             } catch {
                 answer = .failure(error)
             }
             await store.setSending(owner, sessionId, false)
-            let failure: RegisterAPIFailure
+            let failure: APIError
             switch answer {
             case .success(let receipt):
                 _ = try? await store.mutate(owner, sessionId) { register, _, _ in
@@ -369,12 +359,12 @@ actor SyncEngine {
             }
             // No answer, a timeout or a server failure: the school may have stored the batch, so
             // it is kept unchanged and sent again with the same id.
-            if failure.error.isRetryable {
+            if failure.isRetryable {
                 _ = try? await store.mutate(owner, sessionId) { register, _, _ in register?.countAttempt(batch.batchId) }
                 return false
             }
-            progress.refusal = failure.error
-            guard case .problem(let problem) = failure.error else {
+            progress.refusal = failure
+            guard case .problem(let problem) = failure else {
                 // 401: the session is gone; every queued batch of the account waits for the same
                 // account to sign in again (research R4).
                 await store.holdForSignIn(owner.accountKey)
@@ -396,9 +386,9 @@ actor SyncEngine {
                 return false
             case "roster_incomplete" where batch.isSubmit:
                 // The school applied nothing (an incomplete submission is atomic).
-                let roster = failure.roster
+                let roster = problem.roster ?? []
                 _ = try? await store.mutate(owner, sessionId) { register, _, _ in register?.requeue(batch.batchId, schoolRoster: roster) }
-                progress.missing = failure.missing
+                progress.missing = problem.missing ?? []
                 return true
             default:
                 // 423 correction_window_closed, 422 batch_id_reused, validation_failed…: kept, never
@@ -414,13 +404,14 @@ actor SyncEngine {
 
 // MARK: - The live client
 
-/// The 004 calls through the app's transport and `ManbitnaMiddleware` (bearer, `Accept-Language`,
-/// problem details, `401` handling).
+/// The 004 calls through the generated `Attendance004` client, with the app's middleware (bearer,
+/// `Accept-Language`, problem details, `401` handling) and exactly the token the school verified.
 ///
-/// `syncRegister` and `register` send and read the JSON themselves: the generated `Attendance004`
-/// types drop every `oneOf: [Mark, null]` property (`MarkOp.mark`, `RosterEntry.mark`,
-/// `SyncResult.conflicts[].server_mark`), and a sync body without `mark` would clear every pupil
-/// at the school. `myRegisters` has no such field and uses the generated client.
+/// Replays: the server recognises a retry by a hash of the parsed request (op ids sorted, instants
+/// to the millisecond, `base_revision` left out; `canonical_sync_bytes`), not of the raw bytes.
+/// The sealed `SyncBody` stored on the phone is converted to the generated `SyncRequest` and
+/// encoded on every attempt; instants keep their milliseconds (`RegisterDates`), so every retry
+/// of a sealed batch carries the same instants and is answered as a replay.
 struct LiveRegisterAPI: RegisterSyncAPI {
     let baseURL: URL
     let credentials: any APICredentials
@@ -440,108 +431,114 @@ struct LiveRegisterAPI: RegisterSyncAPI {
         }()
     }
 
-    func syncRegister(membershipId: String, sessionId: String, body: SyncBody, token: String) async throws(RegisterAPIFailure) -> SyncReceipt {
-        let data: Data
-        do { data = try Self.wireBody(body) } catch { throw RegisterAPIFailure(error: .transport(.unrecognized)) }
-        let path = "/m/\(Self.escape(membershipId))/sessions/\(Self.escape(sessionId))/register/sync"
-        return try await call(.post, path, body: data, operationID: Attendance004.Operations.SyncRegister.id, token: token)
-    }
-
-    func register(membershipId: String, sessionId: String, token: String) async throws(RegisterAPIFailure) -> RegisterSnapshot {
-        let path = "/m/\(Self.escape(membershipId))/sessions/\(Self.escape(sessionId))/register"
-        return try await call(.get, path, body: nil, operationID: Attendance004.Operations.GetRegister.id, token: token)
-    }
-
-    func myRegisters(membershipId: String, from: String, to: String, token: String) async throws(RegisterAPIFailure) -> [RegisterListing] {
-        let client = Attendance004.Client(
-            serverURL: baseURL, configuration: Configuration(dateTranscoder: LenientISO8601()), transport: transport,
+    private func client(_ token: String) -> Attendance004.Client {
+        Attendance004.Client(
+            serverURL: baseURL, configuration: Configuration(dateTranscoder: RegisterDates()), transport: transport,
             middlewares: [ManbitnaMiddleware(credentials: PinnedCredentials(token: token, base: credentials))]
         )
-        do {
-            let output = try await client.listMyRegisters(path: .init(membershipId: membershipId), query: .init(from: from, to: to))
-            guard case .ok(let ok) = output, case .json(let body) = ok.body else {
-                throw RegisterAPIFailure(error: .transport(.unrecognized))
-            }
-            return body.items.map { item in
-                RegisterListing(
-                    session: RegisterSession(
-                        id: item.session.id,
-                        group: RegisterGroup(id: item.session.group.id, label: item.session.group.label),
-                        sessionDate: item.session.sessionDate,
-                        startTime: item.session.startTime,
-                        endTime: item.session.endTime
-                    ),
-                    scope: item.scope.rawValue, status: item.status.rawValue, dueAt: WireTime.string(item.dueAt),
-                    cover: item.cover, rosterSize: item.rosterSize, canWrite: item.canWrite
-                )
-            }
-        } catch let failure as RegisterAPIFailure {
-            throw failure
-        } catch {
-            throw RegisterAPIFailure(error: APIError.from(error))
+    }
+
+    /// Runs one call; every failure becomes an `APIError` (problems carry their 004 extras).
+    private func run<T: Sendable>(_ call: () async throws -> T) async throws(APIError) -> T {
+        do { return try await call() } catch { throw APIError.from(error) }
+    }
+
+    func syncRegister(membershipId: String, sessionId: String, body: SyncBody, token: String) async throws(APIError) -> SyncReceipt {
+        let request = try Self.request(body)
+        let output = try await run {
+            try await client(token).syncRegister(path: .init(membershipId: membershipId, sessionId: sessionId), body: .json(request))
+        }
+        guard case .ok(let ok) = output, case .json(let result) = ok.body else { throw APIError.transport(.unrecognized) }
+        return SyncReceipt(
+            register: Self.summary(result.register),
+            applied: result.applied,
+            conflicts: result.conflicts.map {
+                SyncConflict(studentId: $0.studentId, serverMark: Self.mark($0.serverMark), setByName: $0.setByName, setAt: WireTime.string($0.setAt))
+            },
+            roster: result.roster?.map(Self.pupil),
+            receivedAt: WireTime.string(result.receivedAt),
+            replayed: result.replayed
+        )
+    }
+
+    func register(membershipId: String, sessionId: String, token: String) async throws(APIError) -> RegisterSnapshot {
+        let output = try await run {
+            try await client(token).getRegister(path: .init(membershipId: membershipId, sessionId: sessionId))
+        }
+        guard case .ok(let ok) = output, case .json(let v) = ok.body else { throw APIError.transport(.unrecognized) }
+        return RegisterSnapshot(
+            session: Self.session(v.session),
+            scope: v.scope.rawValue,
+            status: v.status.rawValue,
+            revision: v.revision,
+            teacherOfRecord: TeacherOfRecord(staffId: v.teacherOfRecord.staffId, name: v.teacherOfRecord.name, source: v.teacherOfRecord.source.rawValue),
+            labels: RegisterLabels(present: v.labels.present, absent: v.labels.absent, late: v.labels.late, excused: v.labels.excused),
+            roster: v.roster.map(Self.pupil),
+            submittedAt: v.submittedAt.map(WireTime.string),
+            correctionWindowEndsAt: WireTime.string(v.correctionWindowEndsAt),
+            can: RegisterCan(write: v.can.write, submit: v.can.submit, correct: v.can.correct, release: v.can.release, submitLate: v.can.submitLate),
+            dueAt: WireTime.string(v.dueAt),
+            serverTime: WireTime.string(v.serverTime)
+        )
+    }
+
+    func myRegisters(membershipId: String, from: String, to: String, token: String) async throws(APIError) -> [RegisterListing] {
+        let output = try await run {
+            try await client(token).listMyRegisters(path: .init(membershipId: membershipId), query: .init(from: from, to: to))
+        }
+        guard case .ok(let ok) = output, case .json(let body) = ok.body else { throw APIError.transport(.unrecognized) }
+        return body.items.map {
+            RegisterListing(
+                session: Self.session($0.session), scope: $0.scope.rawValue, status: $0.status.rawValue,
+                dueAt: WireTime.string($0.dueAt), cover: $0.cover, rosterSize: $0.rosterSize, canWrite: $0.canWrite
+            )
         }
     }
 
-    /// The sealed body as sent: keys sorted, so every retry sends the same bytes.
-    static func wireBody(_ body: SyncBody) throws -> Data {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        return try encoder.encode(body)
-    }
+    // MARK: Mapping
 
-    private static func escape(_ id: String) -> String {
-        id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))) ?? id
-    }
-
-    /// The body of an error answer, kept for the problem fields `APIProblem` does not decode.
-    private final class ErrorBody: Sendable {
-        let data = OSAllocatedUnfairLock<Data?>(initialState: nil)
-    }
-
-    private struct ProblemExtras: Decodable {
-        var missing: [String]?
-        var roster: [RosterPupil]?
-    }
-
-    private func call<T: Decodable>(_ method: HTTPRequest.Method, _ path: String, body: Data?, operationID: String,
-                                    token: String) async throws(RegisterAPIFailure) -> T {
-        var request = HTTPRequest(method: method, scheme: nil, authority: nil, path: path)
-        if body != nil { request.headerFields[.contentType] = "application/json; charset=utf-8" }
-        let middleware = ManbitnaMiddleware(credentials: PinnedCredentials(token: token, base: credentials))
-        let errorBody = ErrorBody()
-        let transport = transport
-        do {
-            let (response, responseBody) = try await middleware.intercept(
-                request, body: body.map { HTTPBody($0) }, baseURL: baseURL, operationID: operationID
-            ) { request, body, baseURL in
-                let (response, responseBody) = try await transport.send(request, body: body, baseURL: baseURL, operationID: operationID)
-                guard response.status.code >= 400 else { return (response, responseBody) }
-                let data = if let responseBody { try await Data(collecting: responseBody, upTo: 64 * 1024) } else { Data() }
-                errorBody.data.withLock { $0 = data }
-                return (response, HTTPBody(data))
-            }
-            guard (200..<300).contains(response.status.code), let responseBody else {
-                throw RegisterAPIFailure(error: .transport(.unrecognized))
-            }
-            let data = try await Data(collecting: responseBody, upTo: 1024 * 1024)
-            // A cut or foreign body (a Wi-Fi sign-in page) is no answer: the batch is kept.
-            guard let value = try? JSONDecoder().decode(T.self, from: data) else {
-                throw RegisterAPIFailure(error: .transport(.unrecognized))
-            }
-            return value
-        } catch let failure as RegisterAPIFailure {
-            throw failure
-        } catch {
-            let apiError = APIError.from(error)
-            var failure = RegisterAPIFailure(error: apiError)
-            if case .problem = apiError, let data = errorBody.data.withLock({ $0 }),
-               let extras = try? JSONDecoder().decode(ProblemExtras.self, from: data) {
-                failure.missing = extras.missing ?? []
-                failure.roster = extras.roster ?? []
-            }
-            throw failure
+    /// The generated request for a sealed body. A stored instant that cannot be read is refused
+    /// here (never sent changed); it cannot happen for bodies this app sealed.
+    static func request(_ body: SyncBody) throws(APIError) -> Components.Schemas.SyncRequest {
+        func instant(_ value: String) throws(APIError) -> Date {
+            guard let date = WireTime.date(value) else { throw APIError.transport(.unrecognized) }
+            return date
         }
+        var ops: [Components.Schemas.MarkOp] = []
+        for op in body.ops {
+            ops.append(.init(opId: op.opId, studentId: op.studentId, mark: op.mark.flatMap { .init(rawValue: $0.rawValue) },
+                             markedAt: try instant(op.markedAt)))
+        }
+        var submit: Components.Schemas.SubmitIntent?
+        if let s = body.submit {
+            submit = .init(submittedAt: try instant(s.submittedAt), studentIds: s.studentIds, lateReason: s.lateReason)
+        }
+        return .init(batchId: body.batchId, baseRevision: body.baseRevision, ops: ops, submit: submit)
     }
+
+    private static func mark(_ mark: Components.Schemas.Mark?) -> RegisterMark? {
+        mark.flatMap { RegisterMark(rawValue: $0.rawValue) }
+    }
+
+    private static func pupil(_ entry: Components.Schemas.RosterEntry) -> RosterPupil {
+        RosterPupil(studentId: entry.studentId, name: entry.name, mark: mark(entry.mark))
+    }
+
+    private static func summary(_ s: Components.Schemas.RegisterSummary) -> RegisterSummary {
+        RegisterSummary(sessionId: s.sessionId, status: s.status.rawValue, revision: s.revision, submittedAt: s.submittedAt.map(WireTime.string))
+    }
+
+    private static func session(_ s: Components.Schemas.SessionRef) -> RegisterSession {
+        RegisterSession(id: s.id, group: RegisterGroup(id: s.group.id, label: s.group.label), sessionDate: s.sessionDate,
+                        startTime: s.startTime, endTime: s.endTime)
+    }
+}
+
+/// Register instants on the wire: written with milliseconds (the precision the server's replay
+/// hash and last-write rule use), read like every other answer (`LenientISO8601`).
+struct RegisterDates: DateTranscoder {
+    func encode(_ date: Date) throws -> String { WireTime.string(date) }
+    func decode(_ string: String) throws -> Date { try LenientISO8601().decode(string) }
 }
 
 /// Sends exactly the token the school verified for the work's owner. A `401` ends the app's

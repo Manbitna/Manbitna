@@ -32,7 +32,7 @@ actor FakeSchool: RegisterSyncAPI {
     /// Every send attempt, with the token it carried, reached or not.
     private(set) var attempts: [(body: SyncBody, token: String)] = []
     /// Thrown in order before the request reaches the school.
-    private var failures: [RegisterAPIFailure] = []
+    private var failures: [APIError] = []
     /// No connection: requests fail before reaching the school.
     private var offline = false
     /// The next applied batch's answer is lost on the way back (the school keeps it).
@@ -41,15 +41,15 @@ actor FakeSchool: RegisterSyncAPI {
     private var duringRequest: (@Sendable () async -> Void)?
 
     private(set) var views: [String: RegisterSnapshot] = [:]
-    private var viewFailures: [String: RegisterAPIFailure] = [:]
+    private var viewFailures: [String: APIError] = [:]
     private var listings: [RegisterListing] = []
-    private var listFailure: RegisterAPIFailure?
+    private var listFailure: APIError?
     private(set) var listCalls: [String] = []
     private(set) var viewCalls: [String] = []
 
     init(roster: [String]) { defaultRoster = roster }
 
-    func fail(_ failure: RegisterAPIFailure...) { failures += failure }
+    func fail(_ failure: APIError...) { failures += failure }
     func setOffline(_ value: Bool) { offline = value }
     func loseNextAnswer() { loseNextResponse = true }
     func whileSending(_ hook: @escaping @Sendable () async -> Void) { duringRequest = hook }
@@ -59,8 +59,8 @@ actor FakeSchool: RegisterSyncAPI {
         registers[sessionId, default: Register(roster: defaultRoster)].marks[pupil] = (mark, at)
     }
     func publish(_ view: RegisterSnapshot) { views[view.session.id] = view }
-    func refuseView(_ sessionId: String, _ failure: RegisterAPIFailure) { viewFailures[sessionId] = failure }
-    func list(_ items: [RegisterListing], failure: RegisterAPIFailure? = nil) { listings = items; listFailure = failure }
+    func refuseView(_ sessionId: String, _ failure: APIError) { viewFailures[sessionId] = failure }
+    func list(_ items: [RegisterListing], failure: APIError? = nil) { listings = items; listFailure = failure }
 
     func status(_ sessionId: String) -> String { registers[sessionId]?.status ?? "untouched" }
     func marks(_ sessionId: String) -> [String: RegisterMark?] {
@@ -69,10 +69,10 @@ actor FakeSchool: RegisterSyncAPI {
         return result
     }
 
-    func syncRegister(membershipId: String, sessionId: String, body: SyncBody, token: String) async throws(RegisterAPIFailure) -> SyncReceipt {
+    func syncRegister(membershipId: String, sessionId: String, body: SyncBody, token: String) async throws(APIError) -> SyncReceipt {
         attempts.append((body, token))
         if !failures.isEmpty { throw failures.removeFirst() }
-        if offline { throw RegisterAPIFailure(error: .transport(.offline)) }
+        if offline { throw APIError.transport(.offline) }
         if let hook = duringRequest {
             duringRequest = nil
             await hook()
@@ -103,11 +103,10 @@ actor FakeSchool: RegisterSyncAPI {
         if body.submit != nil {
             let missing = register.roster.filter { (after[$0]?.mark ?? nil) == nil }
             if !missing.isEmpty {
-                throw RegisterAPIFailure(
-                    error: .problem(APIProblem(status: 422, code: "roster_incomplete", title: "", errors: nil)),
-                    missing: missing,
+                throw APIError.problem(APIProblem(
+                    status: 422, code: "roster_incomplete", title: "", errors: nil, missing: missing,
                     roster: register.roster.map { RosterPupil(studentId: $0, name: "تلميذ \($0)", mark: after[$0]?.mark ?? nil) }
-                )
+                ))
             }
         }
         register.marks = after
@@ -123,29 +122,29 @@ actor FakeSchool: RegisterSyncAPI {
         receipts[body.batchId] = (body, answer)
         if loseNextResponse {
             loseNextResponse = false
-            throw RegisterAPIFailure(error: .transport(.timeout))
+            throw APIError.transport(.timeout)
         }
         return answer
     }
 
-    func register(membershipId: String, sessionId: String, token: String) async throws(RegisterAPIFailure) -> RegisterSnapshot {
+    func register(membershipId: String, sessionId: String, token: String) async throws(APIError) -> RegisterSnapshot {
         viewCalls.append(sessionId)
-        if offline { throw RegisterAPIFailure(error: .transport(.offline)) }
+        if offline { throw APIError.transport(.offline) }
         if let failure = viewFailures[sessionId] { throw failure }
         guard let view = views[sessionId] else { throw schoolRefusal(404, "not_found") }
         return view
     }
 
-    func myRegisters(membershipId: String, from: String, to: String, token: String) async throws(RegisterAPIFailure) -> [RegisterListing] {
+    func myRegisters(membershipId: String, from: String, to: String, token: String) async throws(APIError) -> [RegisterListing] {
         listCalls.append("\(from)..\(to)")
-        if offline { throw RegisterAPIFailure(error: .transport(.offline)) }
+        if offline { throw APIError.transport(.offline) }
         if let listFailure { throw listFailure }
         return listings
     }
 }
 
-func schoolRefusal(_ status: Int, _ code: String) -> RegisterAPIFailure {
-    RegisterAPIFailure(error: status == 401 ? .unauthenticated : .problem(APIProblem(status: status, code: code, title: "", errors: nil)))
+func schoolRefusal(_ status: Int, _ code: String) -> APIError {
+    status == 401 ? .unauthenticated : .problem(APIProblem(status: status, code: code, title: "", errors: nil))
 }
 
 /// The signed-in session as the school last verified it.
@@ -220,7 +219,7 @@ final class SyncEngineTests {
     @Test func aRetryResendsTheSameBodyWithTheSameBatchIdAndAdoptsConflicts() async throws {
         let school = FakeSchool(roster: ["p-1"])
         await school.officeMarked("s-1", "p-1", .absent, at: firstMorning.addingTimeInterval(1800))
-        await school.fail(RegisterAPIFailure(error: .transport(.offline)))
+        await school.fail(APIError.transport(.offline))
         let engine = makeEngine(school)
         try await store.cacheView(registerView("s-1", pupils("p-1")), owner: teacherA)
         try await store.recordMark(teacherA, "s-1", student: "p-1", mark: .present)
@@ -235,7 +234,7 @@ final class SyncEngineTests {
         #expect(second.indicator == .sent)
         let attempts = await school.attempts.map(\.body)
         #expect(attempts.map(\.batchId) == [sealed.batchId, sealed.batchId])
-        #expect(try LiveRegisterAPI.wireBody(attempts[0]) == LiveRegisterAPI.wireBody(attempts[1]), "the retry carries the sealed body unchanged")
+        #expect(attempts[0] == attempts[1], "the retry carries the sealed body unchanged")
         #expect(second.conflicts.map(\.serverMark) == [.absent])
         #expect(await store.pendingMarks(teacherA, "s-1").isEmpty)
         #expect(await store.cachedView(teacherA, "s-1")?.view.roster.first?.mark == .absent, "the school's newer mark is adopted")
@@ -263,7 +262,7 @@ final class SyncEngineTests {
 
     @Test func retryableAnswersKeepTheBatchUnchangedAndCountAttempts() async throws {
         let school = FakeSchool(roster: ["p-1"])
-        await school.fail(RegisterAPIFailure(error: .transport(.timeout)), schoolRefusal(503, "unavailable"), schoolRefusal(429, "rate_limited"))
+        await school.fail(APIError.transport(.timeout), schoolRefusal(503, "unavailable"), schoolRefusal(429, "rate_limited"))
         let engine = makeEngine(school)
         try await store.recordMark(teacherA, "s-5", student: "p-1", mark: .present)
         let sealed = try #require(try await store.seal(teacherA, "s-5", submit: ["p-1"]))
@@ -415,7 +414,7 @@ final class SyncEngineTests {
         #expect(await store.register(teacherA, "s-1")?.sealedBatches.count == 1, "still kept for its owner")
 
         sessions.set(verifiedSession("tok-a", teacherA))
-        await school.fail(RegisterAPIFailure(error: .transport(.offline)))
+        await school.fail(APIError.transport(.offline))
         #expect(await engine.sendPending().remaining == 1)
         #expect(await engine.sendPending().remaining == 0)
         #expect(await school.arrivals.count == 1)
@@ -505,7 +504,7 @@ final class SyncEngineTests {
         #expect(outcome.indicator == .needsDiscardConfirm)
         #expect(outcome.problemCode == "correction_window_closed")
         #expect(!outcome.retryable)
-        #expect(outcome.lastProblem == schoolRefusal(423, "correction_window_closed").error)
+        #expect(outcome.lastProblem == schoolRefusal(423, "correction_window_closed"))
 
         await engine.sendPending()
         #expect(await school.attempts.count == 1, "never sent again")
@@ -672,24 +671,53 @@ final class StubCredentials: APICredentials {
 
 struct LiveRegisterAPITests {
     private let base = URL(string: "https://school.example.test/api/v1")!
-    private let body = SyncBody(batchId: "b-1", ops: [MarkOp(opId: "o-1", studentId: "p-1", mark: nil, markedAt: "2026-11-01T07:00:00.000Z")])
+    private let body = SyncBody(
+        batchId: "b-1", ops: [
+            MarkOp(opId: "o-1", studentId: "p-1", mark: nil, markedAt: "2026-11-01T07:00:00.123Z"),
+            MarkOp(opId: "o-2", studentId: "p-2", mark: .absent, markedAt: "2026-11-01T07:00:01.007Z"),
+        ],
+        submit: SubmitIntent(submittedAt: "2026-11-01T07:05:00.250Z", studentIds: ["p-1", "p-2"], lateReason: nil)
+    )
+    private static let receipt = #"{"register":{"session_id":"s-1","status":"in_progress","revision":2,"submitted_at":null,"released_at":null},"applied":["o-1"],"rejected":[],"conflicts":[{"student_id":"p-2","server_mark":null,"set_by_name":null,"set_at":"2026-11-01T08:10:00+00:00"}],"received_at":"2026-11-01T08:12:00.123456+00:00","replayed":true}"#
 
-    @Test func syncSendsTheBodyWithTheVerifiedTokenAndReadsTheReceipt() async throws {
-        let transport = StubTransport { _ in
-            (200, #"{"register":{"session_id":"s-1","status":"in_progress","revision":2},"applied":["o-1"],"rejected":[],"conflicts":[],"received_at":"2026-11-01T08:12:00+00:00","replayed":true}"#)
-        }
+    @Test func syncSendsTheSealedBodyWithTheVerifiedTokenAndReadsTheReceipt() async throws {
+        let transport = StubTransport { _ in (200, Self.receipt) }
         let api = LiveRegisterAPI(baseURL: base, credentials: StubCredentials(token: "tok-current"), transport: transport)
         let receipt = try await api.syncRegister(membershipId: "m-a-teacher", sessionId: "s-1", body: body, token: "tok-a")
         #expect(receipt.applied == ["o-1"])
         #expect(receipt.replayed)
+        #expect(receipt.conflicts == [SyncConflict(studentId: "p-2", serverMark: nil, setByName: nil, setAt: "2026-11-01T08:10:00.000Z")])
+        #expect(WireTime.date(receipt.receivedAt) != nil)
 
         let sent = try #require(transport.requests.first)
         #expect(sent.request.method == .post)
         #expect(sent.request.path == "/m/m-a-teacher/sessions/s-1/register/sync")
         #expect(sent.request.headerFields[.authorization] == "Bearer tok-a", "the token the school verified, not whatever is current")
         #expect(sent.request.headerFields[.acceptLanguage] == "ar")
-        let expected = try LiveRegisterAPI.wireBody(body)
-        #expect(sent.body == expected)
+        let sentBody = try #require(sent.body)
+        let json = try #require(try JSONSerialization.jsonObject(with: sentBody) as? [String: Any])
+        #expect(json["batch_id"] as? String == "b-1")
+        #expect(json["base_revision"] == nil)
+        let ops = try #require(json["ops"] as? [[String: Any]])
+        #expect(ops[0]["mark"] == nil, "left out means unmarked (004 MarkOp.mark)")
+        #expect(ops[1]["mark"] as? String == "absent")
+        #expect(ops.map { $0["marked_at"] as? String } == ["2026-11-01T07:00:00.123Z", "2026-11-01T07:00:01.007Z"], "instants keep their milliseconds")
+        #expect((json["submit"] as? [String: Any])?["submitted_at"] as? String == "2026-11-01T07:05:00.250Z")
+    }
+
+    @Test func everyRetryOfASealedBatchSendsTheSameRequest() async throws {
+        let transport = StubTransport { _ in (503, #"{"type":"about:blank","title":"","status":503,"code":"unavailable"}"#) }
+        let api = LiveRegisterAPI(baseURL: base, credentials: StubCredentials(token: "tok-a"), transport: transport)
+        // The batch read back from the phone's file, as after a restart.
+        let stored = try JSONDecoder().decode(SyncBody.self, from: JSONEncoder().encode(body))
+        for sealed in [body, stored, body] {
+            await #expect(throws: APIError.problem(APIProblem(status: 503, code: "unavailable", title: "", errors: nil))) {
+                try await api.syncRegister(membershipId: "m", sessionId: "s-1", body: sealed, token: "tok-a")
+            }
+        }
+        let bodies = transport.requests.map(\.body)
+        #expect(bodies.count == 3)
+        #expect(Set(bodies).count == 1, "byte for byte")
     }
 
     @Test func rosterIncompleteCarriesTheMissingPupilsAndTheRoster() async throws {
@@ -697,30 +725,42 @@ struct LiveRegisterAPITests {
             (422, #"{"type":"about:blank","title":"ناقص","status":422,"code":"roster_incomplete","missing":["p-3"],"roster":[{"student_id":"p-3","name":"تلميذ","mark":null}]}"#)
         }
         let api = LiveRegisterAPI(baseURL: base, credentials: StubCredentials(token: "tok-a"), transport: transport)
-        do throws(RegisterAPIFailure) {
+        do throws(APIError) {
             _ = try await api.syncRegister(membershipId: "m-a-teacher", sessionId: "s-1", body: body, token: "tok-a")
             Issue.record("expected a refusal")
         } catch {
-            guard case .problem(let p) = error.error else { Issue.record("not a problem: \(error)"); return }
+            guard case .problem(let p) = error else { Issue.record("not a problem: \(error)"); return }
             #expect(p.code == "roster_incomplete")
             #expect(p.status == 422)
-            #expect(error.missing == ["p-3"])
-            #expect(error.roster.map(\.studentId) == ["p-3"])
+            #expect(p.missing == ["p-3"])
+            #expect(p.roster?.map(\.studentId) == ["p-3"])
         }
+    }
+
+    @Test func aRegisterWithoutTeacherOfRecordAndWithMarksDecodes() async throws {
+        let transport = StubTransport { _ in
+            (200, #"{"session":{"id":"s-1","group":{"id":"g-1","label":"الأولى أ"},"session_date":"2026-11-01","start_time":"08:00","end_time":"09:00","room":null,"status":"scheduled"},"scope":"session","status":"in_progress","revision":1,"due_at":"2026-11-01T09:15:00+00:00","overdue":false,"teacher_of_record":{"staff_id":null,"name":"","source":"regular"},"labels":{"present":"حاضر","absent":"غائب","late":"متأخر","excused":"بعذر"},"roster":[{"student_id":"p-1","name":"تلميذ","mark":"late","submitted_mark":null,"corrected":false,"marked_at":null},{"student_id":"p-2","name":"تلميذ ب","mark":null}],"submitted_at":null,"released_at":null,"correction_window_ends_at":"2026-11-03T23:00:00+00:00","can":{"write":true,"submit":true,"correct":false,"release":false,"submit_late":false},"server_time":"2026-11-01T08:00:00.5+00:00"}"#)
+        }
+        let api = LiveRegisterAPI(baseURL: base, credentials: StubCredentials(token: "tok-a"), transport: transport)
+        let view = try await api.register(membershipId: "m-a-teacher", sessionId: "s-1", token: "tok-a")
+        #expect(view.roster.map(\.mark) == [.late, nil])
+        #expect(view.teacherOfRecord.staffId == nil)
+        #expect(WireTime.date(view.correctionWindowEndsAt) == WireTime.date("2026-11-03T23:00:00Z"))
+        #expect(transport.requests.first?.request.path == "/m/m-a-teacher/sessions/s-1/register")
     }
 
     @Test func a401EndsOnlyTheSessionThatSentIt() async throws {
         let transport = StubTransport { _ in (401, #"{"type":"about:blank","title":"","status":401,"code":"unauthenticated"}"#) }
         let newer = StubCredentials(token: "tok-newer")
         let api = LiveRegisterAPI(baseURL: base, credentials: newer, transport: transport)
-        await #expect(throws: RegisterAPIFailure(error: .unauthenticated)) {
+        await #expect(throws: APIError.unauthenticated) {
             try await api.syncRegister(membershipId: "m", sessionId: "s-1", body: body, token: "tok-a")
         }
         #expect(newer.rejected == 0, "a newer sign-in is left alone")
 
         let same = StubCredentials(token: "tok-a")
         let api2 = LiveRegisterAPI(baseURL: base, credentials: same, transport: transport)
-        await #expect(throws: RegisterAPIFailure(error: .unauthenticated)) {
+        await #expect(throws: APIError.unauthenticated) {
             try await api2.syncRegister(membershipId: "m", sessionId: "s-1", body: body, token: "tok-a")
         }
         #expect(same.rejected == 1)
@@ -729,12 +769,12 @@ struct LiveRegisterAPITests {
     @Test func aForeignAnswerIsNoAnswer() async throws {
         let transport = StubTransport { _ in (200, "<html>Wi-Fi sign-in</html>") }
         let api = LiveRegisterAPI(baseURL: base, credentials: StubCredentials(token: "tok-a"), transport: transport)
-        await #expect(throws: RegisterAPIFailure(error: .transport(.unrecognized))) {
+        await #expect(throws: APIError.transport(.unrecognized)) {
             try await api.syncRegister(membershipId: "m", sessionId: "s-1", body: body, token: "tok-a")
         }
     }
 
-    @Test func myRegistersUsesTheGeneratedClient() async throws {
+    @Test func myRegistersReadsTheList() async throws {
         let transport = StubTransport { _ in
             (200, #"{"from":"2026-11-01","to":"2026-11-05","items":[{"session":{"id":"s-1","group":{"id":"g-1","label":"الأولى أ"},"session_date":"2026-11-01","start_time":"08:00","end_time":"09:00","room":null,"status":"scheduled"},"scope":"session","status":"untouched","due_at":"2026-11-01T09:15:00+00:00","cover":false,"roster_size":25,"can_write":true}]}"#)
         }
@@ -745,5 +785,18 @@ struct LiveRegisterAPITests {
         let request = try #require(transport.requests.first?.request)
         #expect(request.path == "/m/m-a-teacher/registers/mine?from=2026-11-01&to=2026-11-05")
         #expect(request.headerFields[.authorization] == "Bearer tok-a")
+    }
+
+    @Test func problemDetailsKeepTheir004Extras() throws {
+        let decode = { (json: String) in try JSONDecoder().decode(APIProblem.self, from: Data(json.utf8)) }
+        let submitted = try decode(#"{"type":"t","title":"x","status":409,"code":"register_submitted","register":{"session_id":"s-1","status":"submitted","revision":3}}"#)
+        #expect(submitted.register == RegisterSummary(sessionId: "s-1", status: "submitted", revision: 3, submittedAt: nil))
+        let daily = try decode(#"{"type":"t","title":"x","status":404,"code":"no_register_for_session","anchor_session_id":"s-0"}"#)
+        #expect(daily.anchorSessionId == "s-0")
+        let plain = try decode(#"{"type":"t","title":"x","status":422,"code":"validation_failed","errors":{"name":"مطلوب"}}"#)
+        #expect(plain == APIProblem(status: 422, code: "validation_failed", title: "x", errors: ["name": "مطلوب"]))
+        // An extra that does not decode never costs the problem its code.
+        let odd = try decode(#"{"type":"t","title":"x","status":422,"code":"roster_incomplete","missing":["p-3"],"roster":[{"student_id":"p-3","name":"n","mark":"unknown"}]}"#)
+        #expect(odd.code == "roster_incomplete" && odd.missing == ["p-3"] && odd.roster == nil)
     }
 }
