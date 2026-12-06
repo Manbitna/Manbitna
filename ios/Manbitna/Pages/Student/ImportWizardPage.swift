@@ -31,6 +31,7 @@ struct ImportWizardPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Space.s4) {
+                StudentPageTitle(text: l10n.t("import-title"))
                 if !model.withPhone { MbBanner(kind: .info, text: l10n.t("import-phone-ignored")) }
                 if let error = model.error { MbBanner(kind: .error, text: error.message(l10n)) }
                 stepContent
@@ -264,6 +265,8 @@ struct ImportHistoryPage: View {
         let format = StudentFormat(app: page.app, l10n: l10n, digits: digits)
         ScrollView {
             LazyVStack(spacing: 0) {
+                StudentPageTitle(text: l10n.t("import-history-title"))
+                    .padding(.horizontal, Tokens.Space.s4).padding(.vertical, Tokens.Space.s3)
                 if let failure { MbBanner(kind: .error, text: failure.message(l10n)).padding(Tokens.Space.s4) }
                 if batches.isEmpty && loaded && failure == nil {
                     MbEmptyState(text: l10n.t("import-history-empty"), icon: "upload").frame(maxWidth: .infinity, minHeight: 320)

@@ -163,6 +163,7 @@ struct MbDatePicker: View {
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isButton)
             .accessibilityLabel(label)
             .accessibilityValue(formatted)
             .accessibilityHint(hasError ? (error ?? "") : "")

@@ -24,6 +24,7 @@ struct MbSchoolHeader<Logo: View, Actions: View>: View {
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var target = Tokens.Size.touchTarget
 
     init(
@@ -44,20 +45,26 @@ struct MbSchoolHeader<Logo: View, Actions: View>: View {
     var body: some View {
         let colors = theme.colors
         let markSize: CGFloat = variant == .compact ? 28 : 36
-        HStack(spacing: Tokens.Space.s3) {
-            if hasLogo {
-                MbMark(kind: .logo, size: markSize, logoContent: AnyView(logo))
-            } else {
-                MbMark(kind: .school, size: markSize)
+        // At accessibility text sizes the actions take a row of their own, so the school and role stay readable.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: Tokens.Space.s2))
+            : AnyLayout(HStackLayout(spacing: Tokens.Space.s3))
+        layout {
+            HStack(spacing: Tokens.Space.s3) {
+                if hasLogo {
+                    MbMark(kind: .logo, size: markSize, logoContent: AnyView(logo))
+                } else {
+                    MbMark(kind: .school, size: markSize)
+                }
+                Button(action: onSwitch) {
+                    // The name and the chevron are one target.
+                    EmptyView()
+                }
+                .buttonStyle(MbPressStyle { pressed in switchRow(pressed: pressed) })
+                .accessibilityLabel("\(schoolName) · \(switchLabel ?? l10n.t("nav-switch-context"))")
+                .accessibilityValue(variant == .full ? roleAndPerson : "")
             }
-            Button(action: onSwitch) {
-                // The name and the chevron are one target.
-                EmptyView()
-            }
-            .buttonStyle(MbPressStyle { pressed in switchRow(pressed: pressed) })
-            .accessibilityLabel("\(schoolName) · \(switchLabel ?? l10n.t("nav-switch-context"))")
-            .accessibilityValue(variant == .full ? roleAndPerson : "")
-            actions
+            HStack(spacing: Tokens.Space.s3) { actions }
         }
         .padding(.horizontal, Tokens.Space.s4)
         .padding(.vertical, Tokens.Space.s2)

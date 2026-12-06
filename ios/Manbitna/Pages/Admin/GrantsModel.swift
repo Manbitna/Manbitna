@@ -30,7 +30,14 @@ final class GrantsModel: Failing {
 
     private func reload() async throws {
         let loadedGrants = try await service.grants()
-        let loadedPeople = try await service.people(query: nil, cursor: nil).items
+        // Every page: a holder on a later page would otherwise read as unknown and could not be chosen.
+        var loadedPeople: [Admin.Person] = []
+        var cursor: String?
+        repeat {
+            let page = try await service.people(query: nil, cursor: cursor)
+            loadedPeople += page.items
+            cursor = page.nextCursor
+        } while cursor != nil && loadedPeople.count < 2000
         grants = loadedGrants
         people = loadedPeople
         answered = true

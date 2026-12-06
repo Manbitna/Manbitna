@@ -31,7 +31,7 @@ struct GrantsView: View {
             if !model.answered && model.failure == nil {
                 MbSkeleton()
             } else if model.grants.isEmpty && model.failure == nil && !model.loading {
-                MbEmptyState(text: l10n.t("grants-empty"), icon: "shield")
+                MbEmptyState(text: l10n.t("grants-empty"), icon: "shield-check")
                     .frame(maxWidth: .infinity, minHeight: 240)
             }
             ForEach(model.grants) { grant in card(grant, holders: holders) }
