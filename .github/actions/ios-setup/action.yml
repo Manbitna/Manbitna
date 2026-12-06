@@ -1,5 +1,9 @@
 name: ios-setup
-description: Newest Xcode, an iPhone simulator in DEST, and the Swift package cache (feature 017).
+description: Newest Xcode, an iPhone simulator in DEST, and Xcode's build cache (feature 017).
+inputs:
+  cache:
+    description: Which build this job makes (the cache is kept per kind; jobs of a kind share it).
+    required: true
 runs:
   using: composite
   steps:
@@ -12,7 +16,14 @@ runs:
         echo "DEST=platform=iOS Simulator,id=$id" >> "$GITHUB_ENV"
         # Boot it now, in the background, so the tests do not wait for it later.
         xcrun simctl boot "$id" || true
-    - uses: actions/cache@v4
+    # Xcode's DerivedData (compiled packages, generated clients, the app) and the package checkouts.
+    # The action restores the source files' modification times, so Xcode reuses what did not change.
+    - uses: irgaly/xcode-cache@v1
       with:
-        path: /tmp/mb-dd/SourcePackages
-        key: spm-${{ hashFiles('ios/ManbitnaAPI/Package.swift') }}
+        key: xcode-dd-${{ inputs.cache }}-${{ github.sha }}
+        restore-keys: xcode-dd-${{ inputs.cache }}-
+        deriveddata-directory: /tmp/mb-dd
+        sourcepackages-directory: /tmp/mb-dd/SourcePackages
+        swiftpm-package-resolved-file: ios/Manbitna.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+        restore-mtime-targets: |
+          ios/ManbitnaAPI/Sources/**/*.yaml

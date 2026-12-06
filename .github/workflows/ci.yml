@@ -511,6 +511,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ios-setup
+        with:
+          cache: debug
       - name: Contracts copied into the API package are fresh
         run: ios/ManbitnaAPI/sync-contracts.sh --check
       - name: Source rules (no literal UI text, no print, no public log values)
@@ -546,6 +548,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ios-setup
+        with:
+          cache: debug
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
@@ -582,8 +586,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ios-setup
+        with:
+          cache: release
       - name: Build the demo configuration
-        run: SCHEME=Manbitna-Demo DEST='generic/platform=iOS Simulator' ios/scripts/xcb.sh build CODE_SIGNING_ALLOWED=NO
+        run: SCHEME=Manbitna-Demo ios/scripts/xcb.sh build CODE_SIGNING_ALLOWED=NO # the booted simulator: one architecture
       - name: Size check, the download must stay under 15 MB (FR-032, SC-007)
         # The device (arm64) Release app with its executable stripped, zipped: what a download carries.
         # App Store thinning and encryption change it a little; the margin is large (about 5 MB today).
