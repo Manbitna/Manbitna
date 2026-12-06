@@ -471,6 +471,12 @@ jobs:
           java-version: 17
       - if: steps.android.outputs.present == 'true'
         uses: gradle/actions/setup-gradle@v4
+      # Robolectric downloads its Android jars at test time; a network hiccup fails the job, so keep them.
+      - if: steps.android.outputs.present == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('android/gradle/libs.versions.toml') }}
       - if: steps.android.outputs.present == 'true'
         name: API client generation and tests
         working-directory: android
@@ -525,6 +531,11 @@ jobs:
           key: spm-${{ hashFiles('ios/ManbitnaAPI/Package.swift') }}
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+        with:
+          # The devserver is built twice (demo and product features); keep the compiled dependencies
+          # even when a later test step fails, or every run on macOS starts cold (~5 min per build).
+          shared-key: ios-devserver
+          cache-on-failure: true
       - name: Start a throwaway PostgreSQL server
         run: |
           brew install postgresql@17
