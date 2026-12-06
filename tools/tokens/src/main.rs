@@ -118,8 +118,13 @@ fn run() -> Result<bool, String> {
             let report = tokens::parity::check_parity(&root)?;
             print!("{}", report.render());
             let missing = report.failures().len();
+            let ios_missing = report.ios_missing().len();
             if missing == 0 {
-                println!("\ntokens parity: all {} contract components present on web and Android", report.rows.len());
+                if ios_missing == 0 {
+                    println!("\ntokens parity: all {} contract components present on web, Android and iOS", report.rows.len());
+                } else {
+                    println!("\ntokens parity: all {} contract components present on web and Android; {ios_missing} not on iOS yet (not required, see IOS_PARITY_REQUIRED)", report.rows.len());
+                }
                 Ok(true)
             } else {
                 println!("\ntokens parity: {missing} of {} components have parity gaps", report.rows.len());

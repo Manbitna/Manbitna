@@ -27,7 +27,11 @@
 		<string>remote-notification</string>
 	</array>
 	<key>UIAppFonts</key>
-	<array/>
+	<array>
+		<string>noto_kufi_arabic.ttf</string>
+		<string>plex_arabic_400.ttf</string>
+		<string>plex_arabic_600.ttf</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>
