@@ -169,6 +169,20 @@ in Arabic RTL, and CI runs everything above.
 - [x] T082 [P] Update `specs/README.md` with 017's status, and annotate `docs/Technical-Brainstorm.md` where it says iOS is deferred.
 - [x] T083 [P] Record the Android gaps found while planning (App Links do not list school hosts; `ANDROID_APP_CERT_SHA256` is not forwarded by `deploy.yml`) as follow-ups in `specs/README.md` under 015/014.
 
+## Phase 9 — Gaps found while building (added 2026-12-06)
+
+Found by the build sessions of 2026-12-06; each is a difference from Android or the spec a user can see.
+
+- [ ] T084 Run every built screen once against the demo devserver (`ios/scripts/devserver.sh demo <port>`) as each demo persona and fix what breaks (decoding, empty and error states, RTL, large text, navigation); record the pass in `specs/017-ios-app/checklists/validation.md`. Do this before writing the UI journeys.
+- [ ] T085 [P] Decode problem-detail extras in `ios/Manbitna/App/APIClient.swift` `APIProblem` once, for every area: `needs` and `matches` (002 conflicts; then delete the private client in `ios/Manbitna/Pages/Student/StudentService.swift`), `clashes` and `can_override` (003; show clash lines inside the slot sheet in `ios/Manbitna/Pages/Staff/`).
+- [ ] T086 [P] Add the school's phone number, weekend days, person name and form of address to `data-model.md` `VerifiedContext.school` and `ios/Manbitna/Context/VerifiedContextStore.swift`, then: "call the school" on the family home (Android `home/family/SchoolContact.kt`), offline header names, and rest-day shading and absence date pickers that no longer fetch the context or assume Friday and Saturday.
+- [ ] T087 [P] Rebuild the Android family-home blocks (greeting band, latest notice card, next sessions) in `ios/Manbitna/Home/RoleHomeView.swift` from `android/.../home/family/FamilyHomeScreen(s).kt`.
+- [ ] T088 [P] Add the Fluent strings `inbox-no-longer-available` and `inbox-push-still-in-inbox` (FR-019) to `locales/{ar,fr,en}.ftl` (Arabic first), regenerate with `cargo run -q -p i18n-export`, and use them in `ios/Manbitna/Pages/Inbox/InboxLinkGate.swift` and `SettingsViews.swift`.
+- [ ] T089 [P] Open inbox links and notification taps inside the shell's navigation stack instead of the full-screen cover (`ios/Manbitna/Pages/Inbox/InboxWiring.swift`, `ios/Manbitna/Home/RoleShell.swift`).
+- [ ] T090 [P] Account sessions list (015 FR-016): the API lists no sessions, so Account shows only this device. Amend 001 (contract and server) with a session list, then show it in `ios/Manbitna/Account/AccountView.swift` (Android shares the gap).
+- [ ] T091 [P] Wire the Messages unread badge in the bottom bar (`ios/Manbitna/Home/RoleShell.swift`) and load the school logo instead of the mark in the header.
+- [ ] T092 [P] Add accessibility identifiers used by the UI tests (`register-row`, `register-submit`, `register-mark-remaining`, `register-sync`, `register-progress`, `register-correct`, `correction-save`) and the session-expiry hook V2b needs (revoke the session from the test through the devserver).
+
 ## Dependencies
 
 ```text
@@ -194,6 +208,12 @@ Setup (T001–T006) → Foundations (T007–T031) → US1 (T032–T041) ─┬�
 - US3: T061–T070 each own a folder and run in parallel.
 
 ## Implementation strategy
+
+**Handoff (2026-12-06).** Phases 1–2 and most of 3–5 are built; see `specs/README.md` (017 status) and
+`ios/README.md`. Remaining, in order: T069–T070 (office attendance, calls), T073 (demo bar), T061
+(administration), T084 (run every screen), Phase 9, then the UI tests (T034, T050, T059, T060, T072,
+T075–T077), T041/T058/T071 (contract tests), and the release gates. T046 and device checks need the
+Apple Developer membership.
 
 1. **M1, MVP**: Setup, Foundations and US1. Demonstrate a teacher's register online and offline in
    the demo build; this is the founding school's pilot scorecard journey on iPhone.
