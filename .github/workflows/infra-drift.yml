@@ -46,6 +46,7 @@ jobs:
       TF_VAR_github_owner: ${{ github.repository_owner }}
       TF_VAR_github_repository: ${{ github.event.repository.name }}
       TF_VAR_email_api_key: ${{ secrets.EMAIL_API_KEY }}
+      TF_VAR_inbox_apns_private_key: ${{ secrets.INBOX_APNS_PRIVATE_KEY }}
     defaults:
       run:
         working-directory: infra/envs/${{ matrix.environment }}

@@ -49,8 +49,29 @@ correction indicator, or as unavailable when the source or relationship no longe
 
 | Port | Product | Demo |
 |---|---|---|
-| Push | FCM HTTP v1 or encrypted Web Push for an active explicitly opted-in device. Generic localized prompt, school name, opaque link and stable notification identity only. | Demo push adapter appends one `inbox_push` mailbox row per logical dispatch with a fictional recipient label and no registration credentials. |
+| Push | FCM HTTP v1, APNs (see below) or encrypted Web Push for an active explicitly opted-in device. Generic localized prompt, school name, opaque link and stable notification identity only. | Demo push adapter appends one `inbox_push` mailbox row per logical dispatch with a fictional recipient label and no registration credentials. |
 | Notice email | Uses active role's opt-in and verified account address when no active push target exists. Reuses `ResendMailer` and atomically shares capacity with invitations while preserving sign-in codes' reserve. Generic subject and body with school and opaque link. | School-aware demo email adapter appends one `inbox_email` mailbox row with fictional address. No Resend API, email queue binding, provider credentials or real sender constructors. |
+
+### APNs
+
+Added by feature 017 (iOS app). The same dispatch, lease, backoff and 23-hour rules apply.
+
+| Item | Value |
+|---|---|
+| Endpoint | `POST https://{INBOX_APNS_HOST}/3/device/{token}`; host `api.sandbox.push.apple.com` (staging) or `api.push.apple.com` (production) |
+| Auth | `authorization: bearer <ES256 JWT {iss: TEAM_ID, iat}>`, header `kid: KEY_ID`; cached at most 50 minutes |
+| Headers | `apns-topic: INBOX_APNS_TOPIC`, `apns-push-type: alert`, `apns-priority: 10`, `apns-expiration: now + ttl_seconds`, `apns-collapse-id: dispatch_id` |
+| Body | `{"aps":{"alert":{"title":<school name>,"body":<generic prompt>},"sound":"default"},"path":<opaque link path>}` |
+| Success | `200` |
+| Expired destination | `410`, or `400` with reason `BadDeviceToken` or `DeviceTokenNotForTopic`: the registration is revoked |
+| Provider token | `403` with `ExpiredProviderToken` or `InvalidProviderToken`: drop the cached JWT, sign a new one and retry once in the same attempt |
+| Retry | `429`, `5xx` and network errors use the existing retry with lease and backoff, dropped after `ttl_seconds` |
+| Other `4xx` | Permanent failure recorded on the dispatch, not retried |
+
+The body never contains a name, pupil, amount or message text. When `INBOX_APNS_TEAM_ID`,
+`INBOX_APNS_KEY_ID`, `INBOX_APNS_PRIVATE_KEY`, `INBOX_APNS_TOPIC` or `INBOX_APNS_HOST` is
+missing, APNs dispatches fail as "not configured", like FCM. A demo server registers and sends
+only `demo` destinations.
 
 Select channels when expanding eligibility and recheck preferences, memberships, live paths,
 archive state and reminder acknowledgement again before sending. If push becomes unavailable

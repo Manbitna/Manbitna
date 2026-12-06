@@ -13,6 +13,7 @@ const PAGE: i64 = 25;
 
 pub enum Device<'a> {
     Fcm(&'a str),
+    Apns(&'a str),
     WebPush {
         endpoint: &'a str,
         p256dh: &'a str,
@@ -25,6 +26,7 @@ impl Device<'_> {
     fn fields(&self) -> (&str, &str, Option<&str>, Option<&str>) {
         match self {
             Self::Fcm(token) => ("fcm", token, None, None),
+            Self::Apns(token) => ("apns", token, None, None),
             Self::WebPush {
                 endpoint,
                 p256dh,

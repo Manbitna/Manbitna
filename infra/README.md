@@ -391,6 +391,11 @@ device tests and assembles the demo APK.
 
 Set `ANDROID_APP_CERT_SHA256` for the signing certificate associated with each environment's
 App Links. Before rollout, verify both `/i/` and `/inbox/open/` on a signed Android build.
+For the iOS app, set `IOS_APP_IDS` (comma-separated `TEAMID.bundleid`) for universal links, and the
+APNs sender: `INBOX_APNS_TEAM_ID`, `INBOX_APNS_KEY_ID`, `INBOX_APNS_TOPIC` and `INBOX_APNS_HOST`
+(`api.sandbox.push.apple.com` on staging, `api.push.apple.com` in production) as environment
+variables, and the `.p8` key as the `INBOX_APNS_PRIVATE_KEY` secret (`TF_VAR_inbox_apns_private_key`
+in `infra.yml`). The demo environment gets none of them.
 Use staging and fictional data to verify delivery and recovery before adding the first school
 or enabling the Events consumer. Keep attendance events generated before cutover outside the
 alert window and validate late-event recovery with the 005 quickstart.

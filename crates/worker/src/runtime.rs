@@ -10,7 +10,7 @@ use app::jobs::{EventsQueue, TimetableQueue, UsageSource};
 #[cfg(not(feature = "demo"))]
 use app::mail::{DEFAULT_FROM, DevMailer, InvitationSender, Mailer, Quota, ResendMailer};
 use app::services::{Services, Settings};
-use app::web::well_known::AssetLinks;
+use app::web::well_known::{AppleAppIds, AssetLinks};
 use axum::Router;
 use db::tokio_postgres::{self, Client, NoTls};
 use worker::send::SendFuture;
@@ -155,6 +155,13 @@ pub fn services(env: &Env, ctx: Arc<worker::Context>) -> worker::Result<Services
 pub fn asset_links(env: &Env) -> AssetLinks {
     setting(env, "ANDROID_APP_CERT_SHA256")
         .map(|raw| AssetLinks::from_csv(&raw))
+        .unwrap_or_default()
+}
+
+/// iOS universal-link app IDs (`IOS_APP_IDS`, comma-separated). Empty when unset.
+pub fn apple_app_ids(env: &Env) -> AppleAppIds {
+    setting(env, "IOS_APP_IDS")
+        .map(|raw| AppleAppIds::from_csv(&raw))
         .unwrap_or_default()
 }
 

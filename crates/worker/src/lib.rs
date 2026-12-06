@@ -86,6 +86,7 @@ async fn fetch(
         Err(e) => worker::console_error!("services unavailable: {e}"),
     }
     req.extensions_mut().insert(runtime::asset_links(&env));
+    req.extensions_mut().insert(runtime::apple_app_ids(&env));
     // The demo's limits, and its startup guard once per isolate (feature 010 research R1, R8).
     #[cfg(feature = "demo")]
     {

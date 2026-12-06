@@ -128,6 +128,75 @@ export async function sendInboxFcm(project, email, pem, device, ttl, payload) {
   return "refused";
 }
 
+const apnsTokenLifetime = 50 * 60;
+const apnsHosts = /^api(\.sandbox)?\.push\.apple\.com$/;
+let apnsCache;
+
+// JWS ES256 wants the raw r||s signature that Web Crypto returns, not DER.
+async function apnsProviderToken(teamId, keyId, pem, now) {
+  const id = `${teamId}\n${keyId}\n${pem}`;
+  if (apnsCache?.id === id && apnsCache.expires > now) return apnsCache.token;
+  const pkcs8 = decode(pem.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\\n|\s/g, ""));
+  const key = await crypto.subtle.importKey("pkcs8", pkcs8, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const input = `${encode(utf8(JSON.stringify({ alg: "ES256", kid: keyId })))}.${encode(utf8(JSON.stringify({ iss: teamId, iat: now })))}`;
+  const signature = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, utf8(input));
+  const token = `${input}.${encode(signature)}`;
+  apnsCache = { id, token, expires: now + apnsTokenLifetime };
+  return token;
+}
+
+async function apnsReason(response) {
+  try {
+    return (await response.json()).reason;
+  } catch {
+    return undefined;
+  }
+}
+
+export async function sendInboxApns(teamId, keyId, pem, topic, host, token, ttl, collapseId, payload) {
+  if (!apnsHosts.test(host) || !/^[0-9a-f]{64,200}$/.test(token) || !topic || !teamId || !keyId) return "refused";
+  let body;
+  try {
+    const alert = JSON.parse(payload);
+    body = JSON.stringify({ aps: { alert: { title: alert.title, body: alert.prompt }, sound: "default" }, path: alert.path });
+  } catch {
+    return "refused";
+  }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const now = Math.floor(Date.now() / 1000);
+    let authorization;
+    try {
+      authorization = `bearer ${await apnsProviderToken(teamId, keyId, pem, now)}`;
+    } catch {
+      return "refused";
+    }
+    const response = await providerFetch(`https://${host}/3/device/${token}`, {
+      method: "POST",
+      headers: {
+        authorization,
+        "apns-topic": topic,
+        "apns-push-type": "alert",
+        "apns-priority": "10",
+        "apns-expiration": String(now + ttl),
+        "apns-collapse-id": collapseId,
+        "content-type": "application/json",
+      },
+      body,
+    });
+    if (response?.status === 200) return "accepted";
+    if (!response || response.status === 429 || response.status >= 500) return retry(response);
+    if (response.status === 410) return "gone";
+    const reason = await apnsReason(response);
+    if (response.status === 400 && (reason === "BadDeviceToken" || reason === "DeviceTokenNotForTopic")) return "gone";
+    if (response.status === 403 && (reason === "ExpiredProviderToken" || reason === "InvalidProviderToken") && attempt === 0) {
+      apnsCache = undefined;
+      continue;
+    }
+    return "refused";
+  }
+  return "refused";
+}
+
 async function hkdf(input, salt, info, bits) {
   const key = await crypto.subtle.importKey("raw", input, "HKDF", false, ["deriveBits"]);
   return new Uint8Array(await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt, info }, key, bits));

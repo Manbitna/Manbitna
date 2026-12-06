@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { encryptInboxPush, sendInboxFcm, sendInboxWebPush } from '../src/push.js';
+import { encryptInboxPush, sendInboxApns, sendInboxFcm, sendInboxWebPush } from '../src/push.js';
 
 const decode = (value) => Buffer.from(value, 'base64url');
 
@@ -73,6 +73,150 @@ test('FCM uses a cached OAuth token and classifies only its unregistered error a
     assert.equal(await send(), 'refused');
     assert.equal(await send(), 'gone');
     assert.equal(exchanges, 1);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+const apnsToken = 'ab'.repeat(32);
+const apnsPayload = JSON.stringify({ id: 'x', title: 'Fictional School', prompt: 'You have a new notice', path: '/inbox/open/n1' });
+
+async function apnsKey() {
+  const { privateKey, publicKey } = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const body = Buffer.from(await crypto.subtle.exportKey('pkcs8', privateKey)).toString('base64');
+  return { publicKey, pem: `-----BEGIN PRIVATE KEY-----\n${body}\n-----END PRIVATE KEY-----\n` };
+}
+
+// Runs sends against a stubbed fetch that answers with the queued responses, in order.
+async function withApns(responses, run) {
+  const original = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    assert.equal(options.redirect, 'error');
+    calls.push({ url, headers: options.headers, body: options.body });
+    const next = responses[Math.min(calls.length, responses.length) - 1];
+    return Response.json(next.body ?? {}, { status: next.status, headers: next.headers });
+  };
+  try {
+    await run(calls);
+  } finally {
+    globalThis.fetch = original;
+  }
+}
+
+const send = (key, team = 'TEAM123456', id = 'KEY1234567') =>
+  sendInboxApns(team, id, key.pem, 'com.manbitna.app', 'api.sandbox.push.apple.com', apnsToken, 600, 'dispatch-1', apnsPayload);
+
+test('APNs signs an ES256 provider token and sends the generic alert', async () => {
+  const key = await apnsKey();
+  await withApns([{ status: 200 }], async (calls) => {
+    assert.equal(await send(key, 'TEAM000001', 'KEY0000001'), 'accepted');
+    const [call] = calls;
+    assert.equal(call.url, `https://api.sandbox.push.apple.com/3/device/${apnsToken}`);
+    assert.equal(call.headers['apns-topic'], 'com.manbitna.app');
+    assert.equal(call.headers['apns-push-type'], 'alert');
+    assert.equal(call.headers['apns-priority'], '10');
+    assert.equal(call.headers['apns-collapse-id'], 'dispatch-1');
+    const expiration = Number(call.headers['apns-expiration']);
+    assert.ok(Math.abs(expiration - (Date.now() / 1000 + 600)) < 5);
+    assert.deepEqual(JSON.parse(call.body), {
+      aps: { alert: { title: 'Fictional School', body: 'You have a new notice' }, sound: 'default' },
+      path: '/inbox/open/n1',
+    });
+    const [scheme, jwt] = call.headers.authorization.split(' ');
+    assert.equal(scheme, 'bearer');
+    const [header, claims, signature] = jwt.split('.');
+    assert.deepEqual(JSON.parse(Buffer.from(header, 'base64url')), { alg: 'ES256', kid: 'KEY0000001' });
+    const payload = JSON.parse(Buffer.from(claims, 'base64url'));
+    assert.equal(payload.iss, 'TEAM000001');
+    assert.ok(Math.abs(payload.iat - Date.now() / 1000) < 5);
+    const raw = Buffer.from(signature, 'base64url');
+    assert.equal(raw.length, 64, 'JWS ES256 is raw r||s, not DER');
+    assert.ok(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key.publicKey, raw, Buffer.from(`${header}.${claims}`)));
+  });
+});
+
+test('APNs reuses the provider token between sends', async () => {
+  const key = await apnsKey();
+  await withApns([{ status: 200 }], async (calls) => {
+    assert.equal(await send(key, 'TEAM000002'), 'accepted');
+    assert.equal(await send(key, 'TEAM000002'), 'accepted');
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].headers.authorization, calls[1].headers.authorization);
+  });
+});
+
+test('APNs classifies a lost device: 410, BadDeviceToken and DeviceTokenNotForTopic', async () => {
+  const key = await apnsKey();
+  for (const response of [
+    { status: 410, body: { reason: 'Unregistered' } },
+    { status: 400, body: { reason: 'BadDeviceToken' } },
+    { status: 400, body: { reason: 'DeviceTokenNotForTopic' } },
+  ]) {
+    await withApns([response], async () => assert.equal(await send(key, 'TEAM000003'), 'gone'));
+  }
+});
+
+test('APNs does not retire the device or retry on other client errors', async () => {
+  const key = await apnsKey();
+  for (const response of [
+    { status: 400, body: { reason: 'PayloadEmpty' } },
+    { status: 403, body: { reason: 'BadCertificate' } },
+    { status: 413, body: { reason: 'PayloadTooLarge' } },
+  ]) {
+    await withApns([response], async (calls) => {
+      assert.equal(await send(key, 'TEAM000004'), 'refused');
+      assert.equal(calls.length, 1);
+    });
+  }
+});
+
+test('APNs drops an expired provider token, signs a new one and retries once', async () => {
+  const key = await apnsKey();
+  const now = Date.now;
+  let clock = now();
+  Date.now = () => clock;
+  try {
+    await withApns([{ status: 200 }], async (calls) => {
+      assert.equal(await send(key, 'TEAM000005'), 'accepted');
+      clock += 5000;
+      calls.length = 0;
+    });
+    await withApns([
+      { status: 403, body: { reason: 'ExpiredProviderToken' } },
+      { status: 200 },
+    ], async (calls) => {
+      assert.equal(await send(key, 'TEAM000005'), 'accepted');
+      assert.equal(calls.length, 2);
+      assert.notEqual(calls[0].headers.authorization, calls[1].headers.authorization);
+    });
+    await withApns([{ status: 403, body: { reason: 'InvalidProviderToken' } }], async (calls) => {
+      assert.equal(await send(key, 'TEAM000005'), 'refused', 'a second refusal is permanent');
+      assert.equal(calls.length, 2);
+    });
+  } finally {
+    Date.now = now;
+  }
+});
+
+test('APNs retries 429 and 5xx, honouring Retry-After', async () => {
+  const key = await apnsKey();
+  await withApns([{ status: 503 }], async () => assert.equal(await send(key, 'TEAM000006'), 'retry:0'));
+  await withApns([{ status: 429, headers: { 'Retry-After': '95' } }], async () => {
+    assert.equal(await send(key, 'TEAM000006'), 'retry:95');
+  });
+});
+
+test('APNs treats a network failure as retryable and refuses unsafe input before any request', async () => {
+  const key = await apnsKey();
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => { throw new TypeError('network'); };
+  try {
+    assert.equal(await send(key, 'TEAM000007'), 'retry:0');
+    globalThis.fetch = () => assert.fail('no request for invalid input');
+    assert.equal(await sendInboxApns('T', 'K', key.pem, 'com.manbitna.app', 'push.example.test', apnsToken, 600, 'd', apnsPayload), 'refused');
+    assert.equal(await sendInboxApns('T', 'K', key.pem, 'com.manbitna.app', 'api.push.apple.com', 'NOT-HEX', 600, 'd', apnsPayload), 'refused');
+    assert.equal(await sendInboxApns('T', 'K', 'not a key', 'com.manbitna.app', 'api.push.apple.com', apnsToken, 600, 'd', apnsPayload), 'refused');
   } finally {
     globalThis.fetch = original;
   }

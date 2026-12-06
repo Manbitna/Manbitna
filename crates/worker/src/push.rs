@@ -1,6 +1,7 @@
 use app::http::BoxFuture;
 use app::inbox::delivery::{
-    DESTINATION_EXPIRED, Push, PushAlert, PushDestination, valid_fcm_token, valid_web_push,
+    DESTINATION_EXPIRED, Push, PushAlert, PushDestination, valid_apns_token, valid_fcm_token,
+    valid_web_push,
 };
 use app::mail::MailError;
 use wasm_bindgen::prelude::*;
@@ -17,6 +18,19 @@ extern "C" {
         pem: &str,
         token: &str,
         ttl: u32,
+        payload: &str,
+    ) -> Promise;
+
+    #[wasm_bindgen(js_name = sendInboxApns)]
+    fn send_apns(
+        team_id: &str,
+        key_id: &str,
+        pem: &str,
+        topic: &str,
+        host: &str,
+        token: &str,
+        ttl: u32,
+        collapse_id: &str,
         payload: &str,
     ) -> Promise;
 
@@ -39,6 +53,14 @@ struct Fcm {
     pem: String,
 }
 
+struct Apns {
+    team_id: String,
+    key_id: String,
+    pem: String,
+    topic: String,
+    host: String,
+}
+
 struct WebPush {
     jwk: String,
     public_key: String,
@@ -47,6 +69,7 @@ struct WebPush {
 
 pub struct Providers {
     fcm: Option<Fcm>,
+    apns: Option<Apns>,
     web_push: Option<WebPush>,
 }
 
@@ -59,6 +82,15 @@ impl Providers {
                 pem: setting(env, "INBOX_FCM_PRIVATE_KEY").ok()?,
             })
         })();
+        let apns = (|| {
+            Some(Apns {
+                team_id: setting(env, "INBOX_APNS_TEAM_ID").ok()?,
+                key_id: setting(env, "INBOX_APNS_KEY_ID").ok()?,
+                pem: setting(env, "INBOX_APNS_PRIVATE_KEY").ok()?,
+                topic: setting(env, "INBOX_APNS_TOPIC").ok()?,
+                host: setting(env, "INBOX_APNS_HOST").ok()?,
+            })
+        })();
         let web_push = (|| {
             Some(WebPush {
                 jwk: setting(env, "INBOX_VAPID_JWK").ok()?,
@@ -66,7 +98,11 @@ impl Providers {
                 subject: setting(env, "INBOX_VAPID_SUBJECT").ok()?,
             })
         })();
-        Self { fcm, web_push }
+        Self {
+            fcm,
+            apns,
+            web_push,
+        }
     }
 }
 
@@ -85,6 +121,20 @@ impl Push for Providers {
                         &fcm.pem,
                         token,
                         alert.ttl_seconds,
+                        &payload,
+                    )
+                }
+                PushDestination::Apns(token) if valid_apns_token(token) => {
+                    let apns = self.apns.as_ref().ok_or_else(unavailable)?;
+                    send_apns(
+                        &apns.team_id,
+                        &apns.key_id,
+                        &apns.pem,
+                        &apns.topic,
+                        &apns.host,
+                        token,
+                        alert.ttl_seconds,
+                        &alert.dispatch_id.to_string(),
                         &payload,
                     )
                 }
