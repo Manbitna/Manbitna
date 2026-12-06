@@ -57,6 +57,8 @@ paths:
         - $ref: '#/components/parameters/From'
         - $ref: '#/components/parameters/To'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Registers the caller may take, soonest first (at most 7 days).
           content:
@@ -82,6 +84,8 @@ paths:
         - $ref: '#/components/parameters/MembershipId'
         - $ref: '#/components/parameters/SessionId'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '200':
           description: The register view.
           content:
@@ -123,6 +127,10 @@ paths:
             schema:
               $ref: '#/components/schemas/SyncRequest'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Batch accepted (and register submitted when `submit` was sent).
           content:
@@ -160,6 +168,10 @@ paths:
             schema:
               $ref: '#/components/schemas/CorrectionRequest'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Per-correction outcome.
           content:
@@ -184,6 +196,8 @@ paths:
         - $ref: '#/components/parameters/MembershipId'
         - $ref: '#/components/parameters/SessionId'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Corrections, oldest first.
           content:
@@ -209,6 +223,10 @@ paths:
         - $ref: '#/components/parameters/MembershipId'
         - $ref: '#/components/parameters/SessionId'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
         '200':
           description: The register summary with `released_at`.
           content:
@@ -229,8 +247,16 @@ paths:
         - $ref: '#/components/parameters/MembershipId'
         - $ref: '#/components/parameters/SessionId'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
         '202':
           description: Reminder queued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReminderAccepted'
         '403':
           $ref: '#/components/responses/Problem'
         '409':
@@ -263,6 +289,10 @@ paths:
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Outstanding registers.
           content:
@@ -282,6 +312,10 @@ paths:
         - $ref: '#/components/parameters/From'
         - $ref: '#/components/parameters/To'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Registers awaiting release.
           content:
@@ -312,6 +346,8 @@ paths:
             schema:
               $ref: '#/components/schemas/AbsenceCreate'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '201':
           description: Reported. Sessions in the range are shown as `pending_confirmation` until the office confirms.
           content:
@@ -344,6 +380,10 @@ paths:
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Absences, newest first.
           content:
@@ -361,6 +401,8 @@ paths:
         - $ref: '#/components/parameters/MembershipId'
         - $ref: '#/components/parameters/AbsenceId'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '200':
           description: The absence with `affected_sessions`.
           content:
@@ -388,6 +430,10 @@ paths:
             schema:
               $ref: '#/components/schemas/AbsenceEdit'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
         '200':
           description: The updated absence.
           content:
@@ -410,6 +456,10 @@ paths:
         - $ref: '#/components/parameters/MembershipId'
         - $ref: '#/components/parameters/AbsenceId'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
         '200':
           description: The confirmed absence with its affected sessions, all `pending`.
           content:
@@ -439,6 +489,10 @@ paths:
             schema:
               $ref: '#/components/schemas/ReasonBody'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
         '200':
           description: The withdrawn absence.
           content:
@@ -470,6 +524,10 @@ paths:
             schema:
               $ref: '#/components/schemas/AbsenceAmend'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
         '200':
           description: The replacement absence.
           content:
@@ -494,6 +552,10 @@ paths:
         - $ref: '#/components/parameters/MembershipId'
         - $ref: '#/components/parameters/Date'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
         '200':
           description: The desk for the date.
           content:
@@ -516,6 +578,8 @@ paths:
         - $ref: '#/components/parameters/MembershipId'
         - $ref: '#/components/parameters/SessionId'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Candidates grouped by eligibility.
           content:
@@ -556,6 +620,10 @@ paths:
             schema:
               $ref: '#/components/schemas/CoverDecisionRequest'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
         '200':
           description: The new current decision.
           content:
@@ -576,6 +644,8 @@ paths:
         - $ref: '#/components/parameters/MembershipId'
         - $ref: '#/components/parameters/SessionId'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Decisions, newest first; the first is current unless superseded.
           content:
@@ -597,6 +667,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/MembershipId'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Today's summary in the school's timezone.
           content:
@@ -622,6 +694,10 @@ paths:
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Absent pupils.
           content:
@@ -644,6 +720,10 @@ paths:
         - $ref: '#/components/parameters/From'
         - $ref: '#/components/parameters/To'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
         '200':
           description: The pupil's entries.
           content:
@@ -664,6 +744,8 @@ paths:
         - $ref: '#/components/parameters/MembershipId'
         - $ref: '#/components/parameters/StudentId'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Callable guardians in contact-priority order and past attempts.
           content:
@@ -696,6 +778,10 @@ paths:
             schema:
               $ref: '#/components/schemas/ContactAttemptCreate'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
         '201':
           description: Attempt recorded.
           content:
@@ -730,6 +816,10 @@ paths:
             schema:
               $ref: '#/components/schemas/ContactOutcomeBody'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
         '200':
           description: The attempt with its outcome.
           content:
@@ -757,6 +847,12 @@ paths:
         - $ref: '#/components/parameters/From'
         - $ref: '#/components/parameters/To'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Released entries, newest first.
           content:
@@ -775,6 +871,10 @@ paths:
         - $ref: '#/components/parameters/From'
         - $ref: '#/components/parameters/To'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Released entries, newest first.
           content:
@@ -792,6 +892,8 @@ paths:
       parameters:
         - $ref: '#/components/parameters/MembershipId'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '200':
           description: Current settings.
           content:
@@ -817,6 +919,8 @@ paths:
             schema:
               $ref: '#/components/schemas/AttendanceSettingsUpdate'
       responses:
+        '401':
+          $ref: '#/components/responses/Problem'
         '200':
           description: The saved settings.
           content:
@@ -964,6 +1068,10 @@ components:
           description: Present with `roster_incomplete`; the current roster.
           items:
             $ref: '#/components/schemas/RosterEntry'
+        first_reminded_at:
+          type: string
+          format: date-time
+          description: Present with the `rate_limited` of a second reminder; when the first one of the hour was sent.
     Mark:
       type: string
       enum: [present, absent, late, excused]
@@ -1003,6 +1111,21 @@ components:
         absent: {type: string, maxLength: 24}
         late: {type: string, maxLength: 24}
         excused: {type: string, maxLength: 24}
+    MarkLabelOverrides:
+      type: object
+      description: The wording a school chose for some of its marks.
+      properties:
+        present: {type: string, maxLength: 24}
+        absent: {type: string, maxLength: 24}
+        late: {type: string, maxLength: 24}
+        excused: {type: string, maxLength: 24}
+    ReminderAccepted:
+      type: object
+      required: [reminded_at]
+      properties:
+        reminded_at:
+          type: string
+          format: date-time
     ReasonBody:
       type: object
       required: [reason]
@@ -1066,23 +1189,21 @@ components:
           $ref: '#/components/schemas/TimeOfDay'
         room:
           description: The session's room, as in 003's `SessionView`.
-          oneOf:
-            - type: object
-              required: [id, name]
-              properties:
-                id:
-                  type: string
-                  format: uuid
-                name:
-                  type: string
-            - type: 'null'
+          type: [object, 'null']
+          required: [id, name]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
         status:
           type: string
           description: The 003 session status (`withdrawn` sessions are never returned).
           enum: [scheduled, changed, cancelled, taught]
     RosterEntry:
       type: object
-      required: [student_id, name, mark]
+      required: [student_id, name]
       properties:
         student_id:
           type: string
@@ -1091,14 +1212,10 @@ components:
           type: string
           description: Name exactly as entered (diacritics kept). No contact data is ever included.
         mark:
-          oneOf:
-            - $ref: '#/components/schemas/Mark'
-            - type: 'null'
-          description: Draft mark while in progress; the effective mark once submitted. `null` is unmarked.
+          $ref: '#/components/schemas/Mark'
+          description: Draft mark while in progress; the effective mark once submitted. `null` or absent is unmarked.
         submitted_mark:
-          oneOf:
-            - $ref: '#/components/schemas/Mark'
-            - type: 'null'
+          $ref: '#/components/schemas/Mark'
         corrected:
           type: boolean
         marked_at:
@@ -1144,8 +1261,9 @@ components:
           required: [staff_id, name, source]
           properties:
             staff_id:
-              type: string
+              type: [string, 'null']
               format: uuid
+              description: Null when the session has no teacher of record (`name` is then empty).
             name:
               type: string
             source:
@@ -1181,7 +1299,7 @@ components:
           description: Lets the client show a clock-skew warning.
     MarkOp:
       type: object
-      required: [op_id, student_id, mark, marked_at]
+      required: [op_id, student_id, marked_at]
       properties:
         op_id:
           type: string
@@ -1191,10 +1309,8 @@ components:
           type: string
           format: uuid
         mark:
-          oneOf:
-            - $ref: '#/components/schemas/Mark'
-            - type: 'null'
-          description: '`null` clears the pupil back to unmarked.'
+          $ref: '#/components/schemas/Mark'
+          description: '`null`, or left out, clears the pupil back to unmarked (the server reads both the same way).'
         marked_at:
           type: string
           format: date-time
@@ -1227,7 +1343,7 @@ components:
           description: Client-generated; sealed batches are resent unchanged.
         base_revision:
           type: integer
-          description: The register revision the client last saw; advisory.
+          description: The register revision the client last saw; advisory. The server accepts it and does not read it (`parse_sync_request`).
         ops:
           type: array
           maxItems: 200
@@ -1267,15 +1383,13 @@ components:
           description: Ops that lost to a newer mark. The client adopts `server_mark` and tells the teacher.
           items:
             type: object
-            required: [student_id, server_mark, set_at]
+            required: [student_id, set_at]
             properties:
               student_id:
                 type: string
                 format: uuid
               server_mark:
-                oneOf:
-                  - $ref: '#/components/schemas/Mark'
-                  - type: 'null'
+                $ref: '#/components/schemas/Mark'
               set_by_name:
                 type: string
               set_at:
@@ -1294,7 +1408,7 @@ components:
           type: boolean
     CorrectionOp:
       type: object
-      required: [op_id, student_id, from_mark, to_mark, reason, marked_at]
+      required: [op_id, student_id, to_mark, reason, marked_at]
       properties:
         op_id:
           type: string
@@ -1303,9 +1417,7 @@ components:
           type: string
           format: uuid
         from_mark:
-          oneOf:
-            - $ref: '#/components/schemas/Mark'
-            - type: 'null'
+          $ref: '#/components/schemas/Mark'
           description: The effective mark the corrector saw; `null` adds a pupil (administrator or director only).
         to_mark:
           $ref: '#/components/schemas/Mark'
@@ -1362,9 +1474,7 @@ components:
                 type: string
                 enum: [mark_changed, forbidden, correction_window_closed, not_on_register, excuse_not_permitted]
               current_mark:
-                oneOf:
-                  - $ref: '#/components/schemas/Mark'
-                  - type: 'null'
+                $ref: '#/components/schemas/Mark'
         received_at:
           type: string
           format: date-time
@@ -1372,7 +1482,7 @@ components:
           type: boolean
     CorrectionItem:
       type: object
-      required: [correction_id, student, from_mark, to_mark, reason, corrected_by, corrected_at]
+      required: [correction_id, student, to_mark, reason, corrected_by, corrected_at]
       properties:
         correction_id:
           type: string
@@ -1382,9 +1492,7 @@ components:
         submitted_mark:
           $ref: '#/components/schemas/Mark'
         from_mark:
-          oneOf:
-            - $ref: '#/components/schemas/Mark'
-            - type: 'null'
+          $ref: '#/components/schemas/Mark'
         to_mark:
           $ref: '#/components/schemas/Mark'
         reason:
@@ -1442,7 +1550,15 @@ components:
         overdue:
           type: boolean
         teacher:
-          $ref: '#/components/schemas/StaffRef'
+          type: object
+          description: The teacher of record; `id` is null (and `name` empty) when the session has none.
+          required: [id, name]
+          properties:
+            id:
+              type: [string, 'null']
+              format: uuid
+            name:
+              type: string
         cover:
           type: boolean
         last_reminded_at:
@@ -1521,8 +1637,7 @@ components:
           type: string
           format: date-time
         reason:
-          type: [string, 'null']
-          maxLength: 280
+          description: 'The reason; `null` removes it. Sent as a JSON string, or as an explicit JSON `null` to clear it. Left out, it is unchanged. Typed as a free-form value so that a generated client can send the `null`.'
     AbsenceAmend:
       type: object
       required: [starts_at, ends_at, change_reason]
@@ -1641,9 +1756,7 @@ components:
           type: string
           format: date-time
         substitute:
-          oneOf:
-            - $ref: '#/components/schemas/Substitute'
-            - type: 'null'
+          $ref: '#/components/schemas/Substitute'
         superseded_at:
           type: [string, 'null']
           format: date-time
@@ -1666,9 +1779,7 @@ components:
         state:
           $ref: '#/components/schemas/DeskState'
         decision:
-          oneOf:
-            - $ref: '#/components/schemas/CoverDecision'
-            - type: 'null'
+          $ref: '#/components/schemas/CoverDecision'
     CoverDesk:
       type: object
       required: [date, items]
@@ -1795,9 +1906,7 @@ components:
           type: [string, 'null']
           format: date-time
         last_outcome:
-          oneOf:
-            - $ref: '#/components/schemas/ContactOutcome'
-            - type: 'null'
+          $ref: '#/components/schemas/ContactOutcome'
     AbsentPupilItem:
       type: object
       required: [student, group, session, mark, mark_id, contact]
@@ -1838,9 +1947,7 @@ components:
         scope:
           $ref: '#/components/schemas/RegisterScope'
         session:
-          oneOf:
-            - $ref: '#/components/schemas/SessionRef'
-            - type: 'null'
+          $ref: '#/components/schemas/SessionRef'
         group:
           $ref: '#/components/schemas/GroupRef'
         mark:
@@ -1878,14 +1985,10 @@ components:
         group_label:
           type: string
         start_time:
-          oneOf:
-            - $ref: '#/components/schemas/TimeOfDay'
-            - type: 'null'
+          $ref: '#/components/schemas/TimeOfDay'
           description: Null for a daily register.
         end_time:
-          oneOf:
-            - $ref: '#/components/schemas/TimeOfDay'
-            - type: 'null'
+          $ref: '#/components/schemas/TimeOfDay'
         mark:
           $ref: '#/components/schemas/Mark'
         corrected:
@@ -1945,9 +2048,7 @@ components:
           type: string
           format: date-time
         outcome:
-          oneOf:
-            - $ref: '#/components/schemas/ContactOutcome'
-            - type: 'null'
+          $ref: '#/components/schemas/ContactOutcome'
         outcome_at:
           type: [string, 'null']
           format: date-time
@@ -2045,13 +2146,10 @@ components:
             type: string
             enum: [administrator, teacher]
         mark_labels:
-          oneOf:
-            - $ref: '#/components/schemas/MarkLabels'
-            - type: 'null'
+          $ref: '#/components/schemas/MarkLabelOverrides'
+          description: Only the marks the school has reworded; null when none is. The wording in use for every mark is in `RegisterView.labels`.
         cover_coordinator:
-          oneOf:
-            - $ref: '#/components/schemas/CoordinatorRef'
-            - type: 'null'
+          $ref: '#/components/schemas/CoordinatorRef'
     AttendanceSettingsUpdate:
       type: object
       description: Only the fields sent are changed.
@@ -2075,13 +2173,9 @@ components:
             type: string
             enum: [administrator, teacher]
         mark_labels:
-          oneOf:
-            - $ref: '#/components/schemas/MarkLabels'
-            - type: 'null'
+          description: 'An object with the marks to reword (`present`, `absent`, `late`, `excused`, each at most 24 characters; a blank one keeps its default); `null` restores every default wording. Sent as a JSON string, or as an explicit JSON `null` to clear it. Left out, it is unchanged. Typed as a free-form value so that a generated client can send the `null`.'
         cover_coordinator_membership_id:
-          type: [string, 'null']
-          format: uuid
-          description: '`null` leaves no coordinator (reports go to the administrators and directors).'
+          description: 'A membership id; `null` leaves no coordinator (reports go to the administrators and directors). Sent as a JSON string, or as an explicit JSON `null` to clear it. Left out, it is unchanged. Typed as a free-form value so that a generated client can send the `null`.'
         coordinator_change_reason:
           type: string
           minLength: 3

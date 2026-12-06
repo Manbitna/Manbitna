@@ -239,7 +239,8 @@ paths:
   /m/{membershipId}/inbox/notices/{noticeId}/recipients/{recipientId}/calls:
     post:
       operationId: startInboxGuardianCall
-      description: "An authorized urgent follow-up staff member with contact visibility can start an attempt for the selected currently linked child. On replay the logged number must still be the current authorized number, otherwise require a new command."
+      deprecated: true
+      description: "Not served yet: the server has no route for it, so a call answers 404, and `RecipientStatus.canCall` is always false with an empty `callChildren`. Clients must not offer the action. Intended behaviour once served: an authorized urgent follow-up staff member with contact visibility can start an attempt for the selected currently linked child. On replay the logged number must still be the current authorized number, otherwise require a new command."
       parameters:
         - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
         - {"name":"noticeId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
@@ -426,7 +427,7 @@ paths:
   /m/{membershipId}/inbox/devices:
     post:
       operationId: registerInboxDevice
-      description: "Explicit per-context authentication and opt-in. Accept target material matching the transport, with fake demo registrations available in demo builds only."
+      description: "Explicit per-context authentication and opt-in. Accept target material matching the transport (fcm, web_push or apns), with fake demo registrations available in demo builds only."
       parameters:
         - {"name":"membershipId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
         - {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","format":"uuid"},"description":"Stable per operation and membership. Use the same key on retry."}
@@ -831,7 +832,7 @@ components:
         enabled: {"type":"boolean"}
       additionalProperties: false
     Device:
-      oneOf: [{"type":"object","required":["kind","token"],"properties":{"kind":{"const":"fcm"},"token":{"type":"string","minLength":1,"maxLength":4096}},"additionalProperties":false},{"type":"object","required":["kind","endpoint","p256dh","auth"],"properties":{"kind":{"const":"web_push"},"endpoint":{"type":"string","format":"uri","maxLength":2048},"p256dh":{"type":"string","maxLength":128},"auth":{"type":"string","maxLength":64}},"additionalProperties":false},{"type":"object","required":["kind"],"properties":{"kind":{"const":"demo"}},"additionalProperties":false}]
+      oneOf: [{"type":"object","required":["kind","token"],"properties":{"kind":{"const":"fcm"},"token":{"type":"string","minLength":1,"maxLength":4096}},"additionalProperties":false},{"type":"object","required":["kind","endpoint","p256dh","auth"],"properties":{"kind":{"const":"web_push"},"endpoint":{"type":"string","format":"uri","maxLength":2048},"p256dh":{"type":"string","maxLength":128},"auth":{"type":"string","maxLength":64}},"additionalProperties":false},{"type":"object","required":["kind","token"],"properties":{"kind":{"const":"apns"},"token":{"type":"string","pattern":"^[0-9a-f]{64,200}$"}},"additionalProperties":false},{"type":"object","required":["kind"],"properties":{"kind":{"const":"demo"}},"additionalProperties":false}]
     DeviceResult:
       type: "object"
       required: ["registrationId"]
