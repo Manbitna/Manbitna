@@ -493,12 +493,18 @@ jobs:
           fi
 
   ios:
-    # Feature 017 (T006, research R17): the iPhone app. The repository is public, so macOS minutes
-    # are free. Unit and contract tests here; the UI journeys join when their harness lands (T029).
+    # Feature 017 (T006, T029, research R16, R17): the iPhone app. The repository is public, so macOS
+    # minutes are free. Unit tests and the contract tests against the demo devserver, then the fixtures
+    # pass against the non-demo one (Sidr and Nour), then the Release size check. The UI journeys join
+    # when they exist. macOS runners have no service containers: PostgreSQL is a Homebrew server.
     name: ios
     runs-on: macos-15
     env:
       DD: /tmp/mb-dd
+      # Owner login of the job's throwaway server (trust authentication, fictional data only): the
+      # devserver creates, migrates and seeds `mb_dev_<port>` on it for each start.
+      DATABASE_URL_OWNER: postgres://postgres@localhost:5432/postgres
+      MANBITNA_REQUIRE_DB: "1"
     steps:
       - uses: actions/checkout@v4
       - name: Select the newest Xcode and an iPhone simulator
@@ -515,7 +521,42 @@ jobs:
         with:
           path: /tmp/mb-dd/SourcePackages
           key: spm-${{ hashFiles('ios/ManbitnaAPI/Package.swift') }}
-      - name: Build and run the unit tests (simulator)
-        run: ios/scripts/xcb.sh test -only-testing:ManbitnaTests CODE_SIGNING_ALLOWED=NO
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Start a throwaway PostgreSQL server
+        run: |
+          brew install postgresql@17
+          bin="$(brew --prefix postgresql@17)/bin"
+          "$bin/initdb" -D "$RUNNER_TEMP/pg" -A trust -U postgres
+          "$bin/pg_ctl" -D "$RUNNER_TEMP/pg" -l "$RUNNER_TEMP/pg.log" -o "-p 5432 -h 127.0.0.1" -w start
+          "$bin/psql" -h 127.0.0.1 -U postgres -Atc 'select version()'
+      - name: Build and start the demo devserver (010)
+        run: |
+          url=$(ios/scripts/devserver.sh demo 8797)
+          echo "MANBITNA_TEST_API_URL=$url" >> "$GITHUB_ENV"
+      - name: Build and run the unit and contract tests (simulator, demo devserver)
+        run: ios/scripts/xcb.sh test -only-testing:ManbitnaTests
+      - name: Stop the demo devserver, start the fixtures devserver (Sidr and Nour)
+        run: |
+          ios/scripts/devserver.sh stop 8797
+          url=$(ios/scripts/devserver.sh fixtures 8798)
+          echo "MANBITNA_TEST_API_URL=$url" >> "$GITHUB_ENV"
+      - name: Run the fixtures pass (people of both fixture schools sign in by email code)
+        run: ios/scripts/xcb.sh test -testPlan Fixtures -only-testing:ManbitnaTests/ContractFixturesTests
+      - name: Devserver logs
+        if: always()
+        run: |
+          ios/scripts/devserver.sh stop 8798 || true
+          tail -n 50 target/ios-devserver-*.log || true
       - name: Build the demo configuration
         run: SCHEME=Manbitna-Demo DEST='generic/platform=iOS Simulator' ios/scripts/xcb.sh build CODE_SIGNING_ALLOWED=NO
+      - name: Size check, the unsigned Release app must not exceed 15 MB (FR-032, SC-007)
+        run: |
+          DEST='generic/platform=iOS Simulator' ios/scripts/xcb.sh build -configuration Release CODE_SIGNING_ALLOWED=NO
+          app="$DD/Build/Products/Release-iphonesimulator/Manbitna.app"
+          kb=$(du -sk "$app" | cut -f1)
+          echo "Manbitna.app (Release, unsigned): ${kb} KB"
+          if [ "$kb" -gt 15360 ]; then
+            echo "::error::Manbitna.app is ${kb} KB, over the 15 MB limit"
+            exit 1
+          fi
