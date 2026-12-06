@@ -117,6 +117,11 @@ fn run() -> Result<bool, String> {
         "parity" => {
             let report = tokens::parity::check_parity(&root)?;
             print!("{}", report.render());
+            let (android_only, ios_only) = tokens::parity::school_pages_diff(&root)?;
+            if !android_only.is_empty() || !ios_only.is_empty() {
+                println!("\ntokens parity: school pages differ between Android and iPhone (017 FR-003): Android only {android_only:?}, iPhone only {ios_only:?}");
+                return Ok(false);
+            }
             let missing = report.failures().len();
             let ios_missing = report.ios_missing().len();
             if missing == 0 {

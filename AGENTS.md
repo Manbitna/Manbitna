@@ -44,6 +44,8 @@ instructions in `.claude/skills/speckit-*/SKILL.md`.
   a way to send something out of the product (an email, a push, an alert) gives the demo build its own
   implementation of that port, which stores the message in the demo mailbox; no demo build wires a
   real sender (`crates/app/tests/demo_mailbox.rs`).
+- A feature that adds an Android screen adds its iPhone screen in the same change (017 FR-003);
+  `cargo run -p tokens -- parity` fails when the school pages or components differ.
 - Stack: Rust on Cloudflare Workers (web pages rendered server-side: Askama + htmx), Postgres
   on Neon, native Android app (Kotlin, Jetpack Compose), native iPhone app (Swift, SwiftUI).
 - All infrastructure is code: OpenTofu in `infra/`, applied from CI. Never change anything by

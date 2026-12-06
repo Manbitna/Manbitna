@@ -61,6 +61,8 @@ jobs:
 
       - name: tokens verify (generated files match a fresh build)
         run: cargo run -q -p tokens -- verify
+      - name: tokens parity (every component and school page on web, Android and iPhone)
+        run: cargo run -q -p tokens -- parity
 
       - name: brand check (exports, manifest and favicons match a fresh build)
         run: cargo run -q -p brand -- check

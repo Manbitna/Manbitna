@@ -304,3 +304,47 @@ pub fn check_parity_with(root: &Path, ios_required: bool) -> Result<ParityReport
     }
     Ok(ParityReport { rows })
 }
+
+/// Android's page list and the iPhone's port (feature 017 FR-003, research R14).
+pub const ANDROID_PAGES: &str = "android/app/src/main/java/com/manbitna/app/home/SchoolNavigation.kt";
+pub const IOS_PAGES: &str = "ios/Manbitna/Navigation/SchoolNavigation.swift";
+
+fn enum_body<'a>(source: &'a str, header: &str) -> Option<&'a str> {
+    let start = source.find(header)? + header.len();
+    let open = start + source[start..].find('{')? + 1;
+    let close = open + source[open..].find('}')?;
+    Some(&source[open..close])
+}
+
+fn page_names(body: &str) -> BTreeSet<String> {
+    body.lines()
+        .map(|l| l.split("//").next().unwrap_or("").trim().trim_start_matches("case "))
+        .flat_map(|l| l.split(','))
+        .map(|n| n.trim().to_string())
+        .filter(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_alphanumeric()))
+        .collect()
+}
+
+/// Pages in only one of the two phone clients: `(android_only, ios_only)`. A feature that adds an
+/// Android page adds its iPhone page in the same change.
+pub fn school_pages_diff(root: &Path) -> Result<(Vec<String>, Vec<String>), String> {
+    let read = |p: &str| std::fs::read_to_string(root.join(p)).map_err(|e| format!("{p}: {e}"));
+    let android = read(ANDROID_PAGES)?;
+    let ios = read(IOS_PAGES)?;
+    let a = page_names(enum_body(&android, "enum class SchoolPage").ok_or("no SchoolPage in Android")?);
+    let i = page_names(enum_body(&ios, "enum SchoolPage").ok_or("no SchoolPage in iOS")?);
+    Ok((a.difference(&i).cloned().collect(), i.difference(&a).cloned().collect()))
+}
+
+#[cfg(test)]
+mod school_pages_tests {
+    use super::*;
+
+    #[test]
+    fn parses_kotlin_and_swift_enum_cases() {
+        let k = "internal enum class SchoolPage {\n    Home, Account,\n    Register,\n}";
+        let s = "enum SchoolPage: String, CaseIterable {\n    case Home, Account\n    case Register\n}";
+        assert_eq!(page_names(enum_body(k, "enum class SchoolPage").unwrap()), page_names(enum_body(s, "enum SchoolPage").unwrap()));
+        assert_eq!(page_names(enum_body(s, "enum SchoolPage").unwrap()).len(), 3);
+    }
+}
