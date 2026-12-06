@@ -50,10 +50,16 @@ private struct DemoEntranceContent: View {
 
     var body: some View {
         let colors = theme.colors
-        VStack(spacing: 0) {
-            MbTopBar(title: l10n.t("demo-entrance-title"))
-            ScrollView {
+        // The title is the first item of the scrolling page, as on Android: a fixed bar would slice the lines
+        // scrolling under it right below the title.
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+                    Text(verbatim: l10n.t("demo-entrance-title"))
+                        .mbText(theme.type.title).foregroundStyle(colors.fg)
+                        .accessibilityAddTraits(.isHeader)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.bottom, Tokens.Space.s2)
                     languagePicker
                     Text(verbatim: l10n.t("demo-entrance-intro"))
                         .mbText(theme.type.body).foregroundStyle(colors.fg2)
@@ -70,6 +76,8 @@ private struct DemoEntranceContent: View {
                 roles
             }
         }
+        // Below the status bar, as Android's `statusBarsPadding`: the page does not scroll under the clock.
+        .clipped()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(colors.bg)
     }

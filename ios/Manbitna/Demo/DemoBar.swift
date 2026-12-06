@@ -88,6 +88,10 @@ struct DemoBar: View {
             }
             MbHairline()
         }
+        // The bar sits above every demo screen: at the accessibility sizes it would take half the phone,
+        // so it stops growing at the first of them. The school's screens, the role sheet and the dialog
+        // keep the full size.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .background(colors.surface)
         .overlay(alignment: .top) { Rectangle().fill(colors.late).frame(height: Tokens.Size.hair) }
         .task(id: l10n.language) { await model.load(showProgress: false) }
