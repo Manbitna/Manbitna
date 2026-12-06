@@ -1,7 +1,13 @@
 //! Production school addresses. The hostname narrows a request; it never supplies database context.
 
+use std::cell::RefCell;
+use std::fmt::Display;
+use std::future::{Future, poll_fn};
+use std::pin::pin;
+use std::sync::Arc;
+
 use axum::extract::{Request, State};
-use axum::http::{HeaderMap, Uri, header};
+use axum::http::{HeaderMap, Method, Uri, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Redirect, Response};
 
@@ -43,6 +49,13 @@ impl WebOrigin {
     pub fn base(&self) -> &str {
         &self.base
     }
+
+    pub(crate) fn school_home_url(&self, slug: &str, role: domain::Role) -> String {
+        match self.zone() {
+            Some((zone, true)) => format!("{}/{}/", school_origin(zone, slug), role.as_str()),
+            _ => format!("{}/s/{slug}/{}/", self.base.trim_end_matches('/'), role.as_str()),
+        }
+    }
 }
 
 impl From<String> for WebOrigin {
@@ -67,12 +80,16 @@ fn school_origin(zone: &str, slug: &str) -> String {
 
 #[derive(Clone, Debug)]
 pub struct SchoolHost {
-    pub slug: String,
+    slug: Arc<str>,
     zone: String,
     email_identity: Option<db::context::SchoolEmailIdentity>,
 }
 
 impl SchoolHost {
+    pub(crate) fn slug(&self) -> &str {
+        &self.slug
+    }
+
     pub(crate) fn email_identity(&self, origin: &WebOrigin) -> Option<crate::mail::SchoolIdentity> {
         self.email_identity.as_ref().map(|school| crate::mail::SchoolIdentity {
             name_ar: school.name_ar.clone(),
@@ -86,16 +103,70 @@ impl SchoolHost {
     }
 
     pub(crate) fn includes(&self, membership: &db::context::MembershipChoice) -> bool {
-        membership.membership_id.is_some() && membership.school_slug.as_deref() == Some(&self.slug)
+        membership.membership_id.is_some() && membership.school_slug.as_deref() == Some(self.slug.as_ref())
+    }
+
+    pub(crate) fn local_path<'a>(&self, path: &'a str) -> &'a str {
+        legacy_path(path, &self.slug).unwrap_or(path)
     }
 
     pub(crate) fn home(&self, slug: &str, role: domain::Role) -> String {
-        let path = crate::page::home_path(slug, role);
-        if self.slug == slug {
+        let path = format!("/{}/", role.as_str());
+        if self.slug.as_ref() == slug {
             path
         } else {
             format!("{}{path}", school_origin(&self.zone, slug))
         }
+    }
+}
+
+thread_local! {
+    static PATH_SCHOOL: RefCell<Option<Arc<str>>> = const { RefCell::new(None) };
+}
+
+/// Format a role path like `/teacher/registers` for the current browser address.
+pub(crate) fn school_path(slug: &str, path: impl Display) -> String {
+    let short = PATH_SCHOOL.with(|school| school.borrow().as_deref() == Some(slug));
+    if short { path.to_string() } else { format!("/s/{slug}{path}") }
+}
+
+/// Like the CSP nonce, the rendering context follows the request on every poll.
+/// The role handlers still take their school and permissions from the database.
+async fn with_school_paths<F: Future>(slug: Arc<str>, future: F) -> F::Output {
+    struct Restore(Option<Arc<str>>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            PATH_SCHOOL.with(|school| school.replace(self.0.take()));
+        }
+    }
+    let mut future = pin!(future);
+    poll_fn(|cx| {
+        let _restore = Restore(PATH_SCHOOL.with(|school| school.replace(Some(slug.clone()))));
+        future.as_mut().poll(cx)
+    })
+    .await
+}
+
+fn legacy_path<'a>(path: &'a str, slug: &str) -> Option<&'a str> {
+    let tail = path.strip_prefix("/s/")?.strip_prefix(slug)?;
+    match tail.as_bytes().first() {
+        None => Some("/"),
+        Some(b'/') => Some(tail),
+        _ => None,
+    }
+}
+
+pub(crate) fn is_role_path(path: &str) -> bool {
+    path.strip_prefix('/')
+        .and_then(|path| path.split('/').next())
+        .and_then(domain::Role::parse)
+        .is_some()
+}
+
+fn with_query(path: &str, uri: &Uri) -> String {
+    match uri.query() {
+        Some(query) => format!("{path}?{query}"),
+        None => path.to_owned(),
     }
 }
 
@@ -162,11 +233,9 @@ pub(crate) async fn route(
                 && !matches!(*s, "demo" | "staging" | "send" | "rsend" | "www")
         })
         .ok_or_else(missing)?;
+    let read = matches!(*req.method(), Method::GET | Method::HEAD);
     if req.uri().scheme_str() == Some("http") {
-        if !matches!(
-            *req.method(),
-            axum::http::Method::GET | axum::http::Method::HEAD
-        ) {
+        if !read {
             return Err(problem(ProblemCode::Forbidden));
         }
         let target = format!(
@@ -177,11 +246,24 @@ pub(crate) async fn route(
     }
 
     let mut email_identity = None;
-    if let Some(rest) = path.strip_prefix("/s/") {
-        if rest.split('/').next() != Some(slug) {
+    if path.starts_with("/s/") {
+        let local = legacy_path(path, slug).ok_or_else(missing)?;
+        if !is_role_path(local) && !(read && local == "/") {
             return Err(missing());
         }
-        // The matching role handler checks both school and live membership in its usual transaction.
+        if read {
+            if !local[1..].contains('/') && local != "/" {
+                let home = format!("{local}/");
+                return Ok(Redirect::permanent(&with_query(&home, req.uri())).into_response());
+            }
+            return Ok(Redirect::permanent(&with_query(local, req.uri())).into_response());
+        }
+        // Open forms and queued writes can still reach the original same-school handler.
+    } else if is_role_path(path) {
+        let mut uri = req.uri().clone().into_parts();
+        let internal_path = format!("/s/{slug}{}", req.uri().path_and_query().map_or(path, |p| p.as_str()));
+        uri.path_and_query = Some(internal_path.parse().map_err(|_| missing())?);
+        *req.uri_mut() = Uri::from_parts(uri).map_err(|_| missing())?;
     } else {
         let public_or_account = matches!(
             path,
@@ -214,10 +296,11 @@ pub(crate) async fn route(
         }
         email_identity = Some(school);
     }
+    let slug: Arc<str> = slug.into();
     req.extensions_mut().insert(SchoolHost {
-        slug: slug.into(),
+        slug: slug.clone(),
         zone,
         email_identity,
     });
-    Ok(next.run(req).await)
+    Ok(with_school_paths(slug, next.run(req)).await)
 }

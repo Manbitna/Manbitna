@@ -16,6 +16,7 @@ use domain::attendance::RegisterState;
 use domain::{Action, Role};
 use i18n::{Args, Translator};
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::Auth;
 use crate::homes::{SectionDef, areas, sections};
@@ -36,7 +37,7 @@ pub fn routes() -> Router<Config> {
 }
 
 async fn with_slash(axum::extract::Path((slug, role)): axum::extract::Path<(String, String)>) -> Response {
-    see_other(&format!("/s/{slug}/{role}/"))
+    see_other(&school_path(&slug, format_args!("/{role}/")))
 }
 
 /// A direct register link with the same workflow status as the register page.
@@ -128,7 +129,7 @@ fn area_views(actor: &db::context::Actor, tr: Translator) -> Vec<AreaView> {
             id: a.id,
             title: tr.t(a.title_key),
             empty: tr.t(a.empty_key),
-            href: format!("/s/{}/{}/{}", actor.school.slug, actor.role.as_str(), a.path),
+            href: school_path(&actor.school.slug, format_args!("/{}/{}", actor.role.as_str(), a.path)),
             open_label: tr.t("action-open"),
         })
         .collect()
@@ -197,7 +198,7 @@ async fn office_home(auth: &Auth, config: &Config, request: db::context::Request
         inbox: office && may(&actor, Action::ViewInbox),
     };
     let person = crate::page::display_name_for(tr.lang, actor.person_name_ar.as_deref(), actor.person_name_latin.as_deref());
-    let root = format!("/s/{}/{}", actor.school.slug, actor.role.as_str());
+    let root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
     let v = crate::homes::office_view(&data, access, &person, &root, today, now, &fmt, tr);
     let page = OfficeHomePage {
         layout: layout_for_actor(&actor, tr, tr.t("home-title")),
@@ -266,7 +267,7 @@ async fn home(
     request.commit().await.map_err(|e| auth.internal(e))?;
 
     let queue: Vec<QueueRow> = queued.iter().map(|h| row_of(h, tr, &actor, true)).collect();
-    let queue_href = if queued.is_empty() { String::new() } else { format!("/s/{}/{}/students", actor.school.slug, actor.role.as_str()) };
+    let queue_href = if queued.is_empty() { String::new() } else { school_path(&actor.school.slug, format_args!("/{}/students", actor.role.as_str())) };
     let headers = axum::http::HeaderMap::new();
     let shell = Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path);
     let layout = layout_for_actor(&actor, tr, tr.t("home-title"));
@@ -305,7 +306,7 @@ async fn home(
         actions.push(HeaderAction {
             icon: "users".into(),
             label: tr.t("students-directory-title"),
-            href: format!("/s/{}/{}/students", actor.school.slug, actor.role.as_str()),
+            href: school_path(&actor.school.slug, format_args!("/{}/students", actor.role.as_str())),
         });
     }
     if !shell.admin_href.is_empty() {
@@ -336,7 +337,7 @@ async fn home(
         vec![crate::homes::BandAction {
             label: tr.t("home-action-report-absence"),
             icon: "calendar",
-            href: format!("/s/{}/teacher/absences/new", actor.school.slug),
+            href: school_path(&actor.school.slug, "/teacher/absences/new"),
             variant: "sand",
         }]
     } else {
@@ -354,7 +355,7 @@ async fn home(
 /// `timetable` (administrator) and `todays_classes` (student). The other sections are left as they are.
 pub fn fill_schedule(sections: &mut [Section], home: &Home, actor: &db::context::Actor, tr: Translator) {
     let fmt = crate::render::SchoolFormat::new(&actor.school, tr);
-    let root = format!("/s/{}/{}", actor.school.slug, actor.role.as_str());
+    let root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
     let office = format!("{root}/office");
     for section in sections.iter_mut() {
         match (section.id, home) {
@@ -427,7 +428,7 @@ fn fill_attendance_office(
     is_coordinator: bool,
 ) {
     let fmt = crate::render::SchoolFormat::new(&actor.school, tr);
-    let root = format!("/s/{}/{}", actor.school.slug, actor.role.as_str());
+    let root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
     let cover_href = format!("{root}/cover");
     let num = |n: i64| fmt.digits(&n.to_string());
     for section in sections.iter_mut() {
@@ -468,7 +469,7 @@ fn fill_teacher_registers(
     today: NaiveDate,
     tr: Translator,
 ) {
-    let root = format!("/s/{}/teacher", actor.school.slug);
+    let root = school_path(&actor.school.slug, "/teacher");
     let fmt = SchoolFormat::new(&actor.school, tr);
     for section in sections.iter_mut() {
         if section.id == "registers_due" {
@@ -541,10 +542,7 @@ async fn outstanding_home(
     ).await?;
     let count = rows.first().map_or(Ok(0), |r| r.try_get(5))?;
     let fmt = SchoolFormat::new(&request.actor.school, tr);
-    let href = format!(
-        "/s/{}/{}/registers/outstanding?from={from}&to={to}",
-        request.actor.school.slug, request.actor.role.as_str()
-    );
+    let href = school_path(&request.actor.school.slug, format_args!("/{}/registers/outstanding?from={from}&to={to}", request.actor.role.as_str()));
     let links = rows.iter().map(|r| {
         let date: NaiveDate = r.try_get(1)?;
         let start: NaiveTime = r.try_get(2)?;
@@ -579,13 +577,10 @@ fn fill_outstanding(
     }
     if let Some(section) = sections.iter_mut().find(|s| matches!(s.id, "missing_registers" | "registers_due")) {
         section.link_label = tr.t("home-open-outstanding");
-        section.link_href = format!(
-            "/s/{}/{}/registers/outstanding?from={}&to={}",
-            actor.school.slug,
+        section.link_href = school_path(&actor.school.slug, format_args!("/{}/registers/outstanding?from={}&to={}",
             actor.role.as_str(),
             today - chrono::Duration::days(6),
-            today + chrono::Duration::days(1)
-        );
+            today + chrono::Duration::days(1)));
         section.has_content = count > 0;
         if count > 0 {
             section.lines.push(format!(
@@ -618,7 +613,7 @@ pub async fn recent_notices(
     );
     let rows = request.tx.query_typed(&query, &[]).await?;
     let fmt = SchoolFormat::new(&request.actor.school, tr);
-    let root = format!("/s/{}/{}/inbox", request.actor.school.slug, request.actor.role.as_str());
+    let root = school_path(&request.actor.school.slug, format_args!("/{}/inbox", request.actor.role.as_str()));
     rows.iter().map(|r| {
         let id: uuid::Uuid = r.try_get("id")?;
         let body: String = r.try_get("body")?;
@@ -643,7 +638,7 @@ pub fn fill_notices(
         return;
     }
     if let Some(section) = sections.iter_mut().find(|s| matches!(s.id, "notices" | "office_inbox")) {
-        section.link_href = format!("/s/{}/{}/inbox", actor.school.slug, actor.role.as_str());
+        section.link_href = school_path(&actor.school.slug, format_args!("/{}/inbox", actor.role.as_str()));
         section.link_label = tr.t("home-open-inbox");
         section.has_content = !notices.is_empty();
         section.notice_links = notices;

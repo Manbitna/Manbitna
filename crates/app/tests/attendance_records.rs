@@ -132,8 +132,9 @@ async fn teacher_roster_offline_window_is_bounded_and_cover_is_online_only_on_bo
     let origin = app::school_host::WebOrigin::production("https://manbitna.com", true).unwrap();
     let app = app::router_for_origin(app::Config::default(), &origin)
         .layer(axum::Extension(Db::new(TestSource(site.db.clone()))));
-    let get = |host, cookie| {
-        app.clone().oneshot(Request::get(format!("https://{host}/s/sidr/teacher{base}"))
+    let addresses = [("manbitna.com", "/s/sidr"), ("sidr.manbitna.com", "")];
+    let get = |host, prefix, cookie| {
+        app.clone().oneshot(Request::get(format!("https://{host}{prefix}/teacher{base}"))
             .header(header::HOST, host).header(header::COOKIE, cookie).body(Body::empty()).unwrap())
     };
     let owner = &site.db.owner;
@@ -148,14 +149,17 @@ async fn teacher_roster_offline_window_is_bounded_and_cover_is_online_only_on_bo
     };
     let amina = cookie_for(Who::Amina).await;
     let khaled = cookie_for(Who::Morning).await;
-    for host in ["manbitna.com", "sidr.manbitna.com"] {
-        let response = get(host, amina.clone()).await.unwrap();
+    for (host, prefix) in addresses {
+        let response = get(host, prefix, amina.clone()).await.unwrap();
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(response.headers()[header::CACHE_CONTROL], "private, no-store");
         let expiry: i64 = response.headers()["x-mb-register-offline-until"].to_str().unwrap().parse().unwrap();
         assert_eq!(expiry, cutoff.timestamp_millis());
         let issued: i64 = response.headers()["x-mb-register-offline-at"].to_str().unwrap().parse().unwrap();
         assert!(issued < expiry);
+        let html = response.into_body().collect().await.unwrap().to_bytes();
+        let sync = format!("data-sync-url=\"{prefix}/teacher{base}/sync\"");
+        assert!(String::from_utf8_lossy(&html).contains(&sync));
     }
 
     let membership_end: chrono::DateTime<Utc> = owner.query_one(
@@ -164,8 +168,8 @@ async fn teacher_roster_offline_window_is_bounded_and_cover_is_online_only_on_bo
         &[&Who::Amina.membership()],
     ).await.unwrap().get(0);
     assert!(membership_end < cutoff);
-    for host in ["manbitna.com", "sidr.manbitna.com"] {
-        let response = get(host, amina.clone()).await.unwrap();
+    for (host, prefix) in addresses {
+        let response = get(host, prefix, amina.clone()).await.unwrap();
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(response.headers()["x-mb-register-offline-until"], membership_end.timestamp_millis().to_string());
     }
@@ -190,11 +194,11 @@ async fn teacher_roster_offline_window_is_bounded_and_cover_is_online_only_on_bo
          VALUES ($1, $2, $3, $4, $5)",
         &[&assignment, &school, &decision, &session, &substitute],
     ).await.unwrap();
-    for host in ["manbitna.com", "sidr.manbitna.com"] {
-        let response = get(host, khaled.clone()).await.unwrap();
+    for (host, prefix) in addresses {
+        let response = get(host, prefix, khaled.clone()).await.unwrap();
         assert_eq!(response.status(), StatusCode::OK, "cover is still usable online");
         assert!(!response.headers().contains_key("x-mb-register-offline-until"));
-        let index = app.clone().oneshot(Request::get(format!("https://{host}/s/sidr/teacher/registers"))
+        let index = app.clone().oneshot(Request::get(format!("https://{host}{prefix}/teacher/registers"))
             .header(header::HOST, host).header(header::COOKIE, &khaled)
             .body(Body::empty()).unwrap()).await.unwrap();
         assert_eq!(index.status(), StatusCode::OK);
@@ -215,8 +219,8 @@ async fn teacher_roster_offline_window_is_bounded_and_cover_is_online_only_on_bo
         "UPDATE cover_assignments SET ended_at = now(), ended_by = $2, ended_cause = 'replaced' WHERE id = $1",
         &[&assignment, &director],
     ).await.unwrap();
-    for host in ["manbitna.com", "sidr.manbitna.com"] {
-        let response = get(host, khaled.clone()).await.unwrap();
+    for (host, prefix) in addresses {
+        let response = get(host, prefix, khaled.clone()).await.unwrap();
         assert_eq!(response.status(), StatusCode::OK, "the former submitter can still correct online");
         assert!(!response.headers().contains_key("x-mb-register-offline-until"));
     }
@@ -226,8 +230,8 @@ async fn teacher_roster_offline_window_is_bounded_and_cover_is_online_only_on_bo
     }
     let expired = app::router_for_origin(app::Config { now_ms: after_correction_window, ..app::Config::default() }, &origin)
         .layer(axum::Extension(Db::new(TestSource(site.db.clone()))));
-    for host in ["manbitna.com", "sidr.manbitna.com"] {
-        let response = expired.clone().oneshot(Request::get(format!("https://{host}/s/sidr/teacher{base}"))
+    for (host, prefix) in addresses {
+        let response = expired.clone().oneshot(Request::get(format!("https://{host}{prefix}/teacher{base}"))
             .header(header::HOST, host).header(header::COOKIE, &khaled)
             .body(Body::empty()).unwrap()).await.unwrap();
         assert_eq!(response.status(), StatusCode::FORBIDDEN);

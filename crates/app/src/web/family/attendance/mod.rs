@@ -16,6 +16,7 @@ use domain::{Action, Resource, Role};
 use i18n::Translator;
 use uuid::Uuid;
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::Auth;
 use crate::http::{Db, Problem, ProblemCode};
@@ -125,7 +126,7 @@ async fn child_attendance(
     }
     let from = query.get("from").and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()).unwrap_or_else(|| today - Duration::days(30));
     let to = query.get("to").and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()).filter(|t| *t > from).unwrap_or_else(|| today + Duration::days(1));
-    let back = format!("/s/{}/guardian/child/{student_id}", req.actor.school.slug);
+    let back = school_path(&req.actor.school.slug, format_args!("/guardian/child/{student_id}"));
     render_family(&req, &auth, student_id, from, to, back, &headers).await
 }
 

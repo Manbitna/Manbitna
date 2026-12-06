@@ -26,7 +26,7 @@ use crate::api::{logo_url, palette_json, read_json, reply};
 use crate::auth::Auth;
 use crate::homes::sections;
 use crate::http::{Db, Problem, ProblemCode};
-use crate::page::{display_name, home_path};
+use crate::page::display_name;
 use crate::services::Services;
 use db::context::Actor;
 
@@ -38,7 +38,7 @@ pub fn routes() -> Router<Config> {
 }
 
 /// openapi `Context` of a membership.
-pub fn context_json(actor: &Actor, origin: &str) -> Value {
+fn context_json(actor: &Actor, origin: &crate::school_host::WebOrigin) -> Value {
     let s = &actor.school;
     json!({
         "membership_id": actor.membership_id,
@@ -70,7 +70,7 @@ pub fn context_json(actor: &Actor, origin: &str) -> Value {
             "phone_region": s.phone_region,
         },
         "permissions": actor.permissions.iter().map(|p| p.as_str()).collect::<Vec<_>>(),
-        "office_web_url": format!("{}{}", origin.trim_end_matches('/'), home_path(&s.slug, actor.role)),
+        "office_web_url": origin.school_home_url(&s.slug, actor.role),
     })
 }
 
@@ -92,7 +92,7 @@ async fn context(
 ) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let request = auth.begin(&mut conn).await?;
-    let body = context_json(&request.actor, &services.settings.app_origin.for_school(&request.actor.school.slug));
+    let body = context_json(&request.actor, &services.settings.app_origin);
     request.commit().await.map_err(|e| auth.internal(e))?;
     Ok(reply(StatusCode::OK, &body))
 }

@@ -5,7 +5,7 @@ const LEGACY_REG_CACHE = 'registers-v1';
 const TTL_MS = 72 * 3600 * 1000;
 const SHELL_URLS = ['/css/tokens.css', '/css/base.css', '/css/components.css', '/js/register.js'];
 const CONTEXT = new URL('/_register-cache-context', self.location.origin).href;
-const registerPage = /^\/s\/[^/]+\/teacher\/(registers|sessions\/[^/]+\/register)$/;
+const registerPage = /^\/(?:s\/[^/]+\/)?teacher\/(registers|sessions\/[^/]+\/register)$/;
 const sessionChange = /^\/(?:account\/sign-out(?:-all)?|sign-in\/code|i\/[^/]+|demo\/(?:enter|role|start-over))$/;
 let sessionChanges = Promise.resolve();
 

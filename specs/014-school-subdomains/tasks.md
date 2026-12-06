@@ -28,8 +28,25 @@ a school B link or form. Check the refusal and the unchanged record, not just th
 
 - [x] T008 Run the targeted app, access and edge checks in `specs/014-school-subdomains/quickstart.md`; verify product/demo compilation and document any live checks still pending.
 
+## Phase 6: Short role paths on school subdomains
+
+- [x] T009 Update two-school router, invitation, notice and register coverage in
+  `crates/app/tests/us1.rs`, `crates/app/tests/register_web_contract.rs` and
+  `crates/app/tests/attendance_records.rs` (FR-002, FR-003, FR-005, FR-007).
+- [x] T010 Dispatch short paths to existing role routes and canonicalize matching legacy reads
+  in `crates/app/src/{lib,school_host,http}.rs`. Keep school membership, origin checks and legacy
+  writes enforced by the existing handlers (FR-003, FR-004, FR-005, FR-007).
+- [x] T011 Use the school-aware path formatter in `crates/app/src/page.rs`,
+  `crates/app/src/nav.rs` and school web handlers. Generate the canonical browser link from
+  `crates/app/src/api/context.rs` and document it in `specs/001-school-workspace-access/contracts/openapi.yaml`.
+  Preserve offline register and web push behavior in `static/{js,sw}/` and update
+  `specs/005-school-inbox/contracts/web-routes.md` (FR-002, FR-004, FR-005, FR-007).
+- [x] T012 Run short-path and compatibility checks from
+  `specs/014-school-subdomains/quickstart.md` (SC-001, SC-002, SC-003).
+
 ## Dependencies and delivery
 
 T001 and T002 are independent. T003 uses T002's lookup. After T003, the US1 sign-in and outbound
 link paths can be built independently; US2's protected routes and token-link checks are separate
 entry points. Both stories must pass before exposing the wildcard. T008 checks the combination.
+T009 defines the short-path regression cases before T010 and T011. T012 verifies the combined change.

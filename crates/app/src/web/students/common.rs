@@ -14,6 +14,7 @@ use domain::students::{ContactLanguage, Relationship, VerificationDocument};
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
+use crate::school_host::school_path;
 use crate::auth::Auth;
 use crate::forms::Form;
 use crate::http::{Problem, ProblemCode};
@@ -24,7 +25,7 @@ use crate::ui_forms::{Choice, DateCfg};
 
 /// `/s/{slug}/{role}/students`.
 pub fn base_path(actor: &Actor) -> String {
-    format!("/s/{}/{}/students", actor.school.slug, actor.role.as_str())
+    school_path(&actor.school.slug, format_args!("/{}/students", actor.role.as_str()))
 }
 
 /// `/s/{slug}/{role}/students/{id}`.

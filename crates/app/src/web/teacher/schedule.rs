@@ -19,6 +19,7 @@ use axum::{Extension, Router};
 use domain::{Action, Role};
 use i18n::{Args, Translator};
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::Auth;
 use crate::http::{Db, Problem, ProblemCode};
@@ -97,11 +98,11 @@ async fn teacher_week(auth: Auth, db: Db, query: HashMap<String, String>) -> Res
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     let fmt = SchoolFormat::new(&actor.school, tr);
     let today = db::timetable::today(&req).await.map_err(|e| auth.internal(e))?;
-    let base = format!("/s/{}/{}/schedule", actor.school.slug, actor.role.as_str());
+    let base = school_path(&actor.school.slug, format_args!("/{}/schedule", actor.role.as_str()));
     let w = window(actor, tr, today, query.get("week").map(String::as_str), &base);
     let views = db::timetable::reads::teacher_sessions(&req.tx, actor.person_id, w.from, w.to).await.map_err(|e| auth.internal(e))?;
     let calendar = db::timetable::reads::week_calendar(&req, db::timetable::reads::CalendarViewer::Teacher, w.from, w.to, None).await.map_err(|e| auth.internal(e))?;
-    let grid = schedule::week_grid(&views, &calendar, w.from, w.today, query.get("day").map(String::as_str), &base, tr, &fmt, |v| format!("/s/{}/teacher/sessions/{}/register", actor.school.slug, v.id));
+    let grid = schedule::week_grid(&views, &calendar, w.from, w.today, query.get("day").map(String::as_str), &base, tr, &fmt, |v| school_path(&actor.school.slug, format_args!("/teacher/sessions/{}/register", v.id)));
     let page = WeekPage {
         layout,
         tr,
@@ -112,7 +113,7 @@ async fn teacher_week(auth: Auth, db: Db, query: HashMap<String, String>) -> Res
         no_actions: vec![HeaderAction {
             icon: "calendar".into(),
             label: tr.t("absence-my-title"),
-            href: format!("/s/{}/teacher/absences", actor.school.slug),
+            href: school_path(&actor.school.slug, "/teacher/absences"),
         }],
         back_href: String::new(),
         week_label: w.label,

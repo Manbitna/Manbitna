@@ -15,6 +15,7 @@ use domain::attendance::{Mark, RegisterState, Scope};
 use i18n::Translator;
 use uuid::Uuid;
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::api::registers::map_register_refusal;
 use crate::auth::Auth;
@@ -214,7 +215,7 @@ pub(crate) async fn render_register_page(
     let tr = crate::page::translator_for_actor(&req.actor);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
     let words = attendance_words(&tr, &view.labels);
-    let root = format!("/s/{}/{}", req.actor.school.slug, req.actor.role.as_str());
+    let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
     let scope_lbl = tr.t(if view.scope == Scope::Day {
         "register-scope-day"
     } else {

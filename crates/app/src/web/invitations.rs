@@ -63,7 +63,7 @@ async fn landing(
     };
     let preview = {
         let conn = db.lease().await.map_err(|_| problem(ProblemCode::Internal, &headers))?;
-        invitation_preview(&*conn, &token.hash(), host.as_ref().map(|h| h.slug.as_str()))
+        invitation_preview(&*conn, &token.hash(), host.as_ref().map(|h| h.slug()))
             .await
             .map_err(|_| problem(ProblemCode::Internal, &headers))?
     };
@@ -109,7 +109,7 @@ async fn accept(
     let conn = db.lease().await.map_err(internal)?;
     // The home to go to is the invitation's own role in its own school, even if the person already
     // holds other roles.
-    let Some(preview) = invitation_preview(&*conn, &token.hash(), host.as_ref().map(|h| h.slug.as_str())).await.map_err(internal)? else {
+    let Some(preview) = invitation_preview(&*conn, &token.hash(), host.as_ref().map(|h| h.slug())).await.map_err(internal)? else {
         return Err(gone(&headers));
     };
     let session = Token::generate();

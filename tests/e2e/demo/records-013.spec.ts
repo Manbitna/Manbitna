@@ -31,6 +31,13 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
   await expect(page).toHaveURL(/\/s\/demo-[0-9a-f]{8}\/director\/$/);
   const slug = new URL(page.url()).pathname.split('/')[2];
   const base = `/s/${slug}`;
+  await page.request.post('/demo/role', { form: { persona: 'guardian', lang: 'ar' }, headers: { 'sec-fetch-site': 'same-origin' } });
+  await page.goto(`${base}/guardian/`);
+  const childIds = await page.locator(`a[href^="${base}/guardian/child/"]`).evaluateAll(links =>
+    links.map(link => link.getAttribute('href')!.split('/child/')[1].split('/')[0]),
+  );
+  expect(childIds.length).toBeGreaterThan(0);
+  await page.request.post('/demo/role', { form: { persona: 'director', lang: 'ar' }, headers: { 'sec-fetch-site': 'same-origin' } });
   const shotDir = process.env.MANBITNA_RECORD_SHOTS;
   async function shot(name: string) {
     await page.evaluate(() => document.fonts.ready);
@@ -45,9 +52,24 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
   await page.goto(`${base}/director/registers/outstanding?from=${previous.toISOString().slice(0, 10)}&to=${tomorrow.toISOString().slice(0, 10)}`);
-  const untouched = await page.getByTestId('outstanding-row').filter({ hasText: 'الأولى أ' }).locator('a[href$="/register"]').first().getAttribute('href');
-  expect(untouched).toBeTruthy();
-  await page.goto(untouched!);
+  const outstanding = await page.getByTestId('outstanding-row').locator('a[href$="/register"]').evaluateAll(links =>
+    links.map(link => ({ href: link.getAttribute('href')!, group: link.textContent!.trim() })),
+  );
+  let draftRegister: { href: string; group: string; pupil: string } | undefined;
+  for (const { href, group } of outstanding) {
+    await page.goto(href);
+    if (await page.getByTestId('register-state').getAttribute('data-register-state') !== 'untouched') continue;
+    const roster = await page.getByTestId('office-pupil-row').evaluateAll(rows =>
+      rows.map(row => row.getAttribute('data-student-id')!),
+    );
+    const pupil = roster.find(id => childIds.includes(id));
+    if (pupil) {
+      draftRegister = { href, group, pupil };
+      break;
+    }
+  }
+  expect(draftRegister, 'an untouched register with a child linked to the guardian').toBeDefined();
+  const { href: untouched, group: draftGroup, pupil: draftPupil } = draftRegister!;
   await expect(page.getByTestId('register-state')).toHaveAttribute('data-register-state', 'untouched');
   await expect(page.getByTestId('register-counts')).toHaveAttribute('data-provisional', 'true');
   await paired(page);
@@ -55,9 +77,8 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
   const pupils = await page.getByTestId('office-pupil-row').count();
   expect(pupils).toBeGreaterThan(0);
   expect(await page.locator('[data-count="absent"]').getAttribute('data-value')).toBe('0');
-  const draftDate = await page.getByTestId('register-session-date').textContent();
-  const draftPupil = (await page.getByTestId('office-pupil-row').first().getAttribute('id'))!.replace('pupil-', '');
-  // Fixture construction through the existing JSON port, not a new office UI action.
+  const draftDate = await page.getByTestId('register-session-date').innerText();
+  // Create the draft through the register sync route.
   const queueScope = await page.locator('[data-mb-register]').getAttribute('data-queue-scope');
   expect(queueScope).toBeTruthy();
   const draft = await page.request.post(`${untouched}/sync`, {
@@ -65,7 +86,7 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
     data: { batch_id: randomUUID(), ops: [{ op_id: randomUUID(), student_id: draftPupil, mark: 'late', marked_at: new Date().toISOString() }] },
   });
   expect(draft.status()).toBe(200);
-  await page.goto(untouched!);
+  await page.goto(untouched);
   await expect(page.getByTestId('register-state')).toHaveAttribute('data-register-state', 'in_progress');
   await expect(page.locator('[data-count="late"]')).toHaveAttribute('data-value', '1');
   await expect(page.locator('[data-count="absent"]')).toHaveAttribute('data-value', '0');
@@ -174,15 +195,16 @@ test('013 populated records, corrections, family release, RTL/LTR and screenshot
   await paired(page);
 
   await page.request.post('/demo/role', { form: { persona: 'guardian', lang: 'ar' }, headers: { 'sec-fetch-site': 'same-origin' } });
-  await page.goto(`${base}/guardian/`);
-  const child = await page.locator(`a[href^="${base}/guardian/child/"]`).first().getAttribute('href');
-  expect(child).toBeTruthy();
-  const childId = child!.split('/child/')[1].split('/')[0];
-  await page.goto(`${base}/guardian/child/${childId}/attendance`);
-  await expect(page.getByTestId('family-attendance-row').first()).toBeVisible();
+  await page.goto(`${base}/guardian/child/${draftPupil}/attendance`);
+  const familyRows = page.getByTestId('family-attendance-row');
+  await expect(familyRows.first()).toBeVisible();
   await paired(page);
   await shot('family');
-  await expect(page.getByTestId('family-attendance-row').filter({ hasText: draftDate! })).toHaveCount(0);
+  // The demo uses one daily register per group. Another group may have a released mark that day.
+  const draftEntry = familyRows
+    .filter({ has: page.getByText(draftGroup, { exact: true }) })
+    .filter({ has: page.getByText(draftDate, { exact: true }) });
+  await expect(draftEntry).toHaveCount(0);
   expect((await new AxeBuilder({ page }).include('main').analyze()).violations).toEqual([]);
 
   await page.request.post('/demo/role', { form: { persona: 'director', lang: 'fr' }, headers: { 'sec-fetch-site': 'same-origin' } });

@@ -23,6 +23,7 @@ use domain::{Action, Resource, Role};
 use i18n::{Args, Translator};
 use uuid::Uuid;
 
+use crate::school_host::school_path;
 use crate::Config;
 use crate::auth::{Auth, Token};
 use crate::forms::Form;
@@ -154,14 +155,14 @@ struct HistoryPage {
 }
 
 fn cover_root(actor: &db::context::Actor) -> String {
-    format!("/s/{}/{}/cover", actor.school.slug, actor.role.as_str())
+    school_path(&actor.school.slug, format_args!("/{}/cover", actor.role.as_str()))
 }
 
 fn absences_root(actor: &db::context::Actor) -> String {
     if actor.role == Role::Teacher {
-        format!("/s/{}/teacher/cover/absences", actor.school.slug)
+        school_path(&actor.school.slug, "/teacher/cover/absences")
     } else {
-        format!("/s/{}/{}/absences", actor.school.slug, actor.role.as_str())
+        school_path(&actor.school.slug, format_args!("/{}/absences", actor.role.as_str()))
     }
 }
 
