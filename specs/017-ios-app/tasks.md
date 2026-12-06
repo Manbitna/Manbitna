@@ -56,11 +56,11 @@ story starts before this phase is done.
 
 - [x] T021 Port `android/.../home/SchoolNavigation.kt` to `ios/Manbitna/Navigation/SchoolNavigation.swift` (`SchoolPage`, `SchoolRoute`, `SchoolAccess`, scope and restore validation) driving a `NavigationStack`, saved as `data-model.md` `NavigationSnapshot.scope` and `NavigationSnapshot.stack` in `SceneStorage`; port the Android navigation unit cases to `ios/ManbitnaTests/Navigation/SchoolNavigationTests.swift`, including that no page is reachable for the operator role (research R14, parity contract, FR-004).
 - [x] T022 [P] Extend `tools/tokens/src/parity.rs` to compare the `SchoolPage` cases of `android/app/src/main/java/com/manbitna/app/home/SchoolNavigation.kt` with `ios/Manbitna/Navigation/SchoolNavigation.swift` and fail on any difference, and add the rule "a feature that adds an Android screen adds its iPhone screen in the same change" to the non-negotiables in `AGENTS.md` (FR-003).
-- [ ] T023 Build sign-in with email code and resend (P01) in `ios/Manbitna/Auth/SignInView.swift` and `SignInModel.swift` (001; 015 FR-008).
+- [x] T023 Build sign-in with email code and resend (P01) in `ios/Manbitna/Auth/SignInView.swift` and `SignInModel.swift` (001; 015 FR-008).
 - [x] T024 Implement `ios/Manbitna/Context/VerifiedContextStore.swift` for `data-model.md` `VerifiedContext.accountId`, `VerifiedContext.schoolId`, `VerifiedContext.membershipId`, `VerifiedContext.role`, `VerifiedContext.permissions`, `VerifiedContext.school`, `VerifiedContext.verifiedAt` and `VerifiedContext.homeSnapshot` (72-hour eligibility, never beyond what the school confirmed), with unit tests in `ios/ManbitnaTests/Context/VerifiedContextTests.swift` (research R5, FR-010).
-- [ ] T025 Build the school and role chooser (P03) and the outage, expired sign-in and denied screens (P04) in `ios/Manbitna/Context/`, remembering `data-model.md` `Preferences.lastContext`, keeping the current school and role always visible and every change explicit (FR-008, 015 FR-030).
-- [ ] T026 Build the role shell, the empty role homes rendered from `VerifiedContext.homeSnapshot` before the network answers, Account with sessions and sign out everywhere (P11) and Appearance (P05) in `ios/Manbitna/Home/` and `ios/Manbitna/Account/` (P10; 012 homes; 015 FR-016, FR-017).
-- [ ] T027 Build the demo entrance and role picker (P06) in `ios/Manbitna/Demo/` under the `DEMO` compilation condition, so UI tests can enter the demo school (010 US1).
+- [x] T025 Build the school and role chooser (P03) and the outage, expired sign-in and denied screens (P04) in `ios/Manbitna/Context/`, remembering `data-model.md` `Preferences.lastContext`, keeping the current school and role always visible and every change explicit (FR-008, 015 FR-030).
+- [x] T026 Build the role shell, the empty role homes rendered from `VerifiedContext.homeSnapshot` before the network answers, Account with sessions and sign out everywhere (P11) and Appearance (P05) in `ios/Manbitna/Home/` and `ios/Manbitna/Account/` (P10; 012 homes; 015 FR-016, FR-017).
+- [x] T027 Build the demo entrance and role picker (P06) in `ios/Manbitna/Demo/` under the `DEMO` compilation condition, so UI tests can enter the demo school (010 US1).
 
 ### Test harness and CI
 
@@ -84,9 +84,9 @@ in Arabic RTL, and CI runs everything above.
 - [x] T035 [US1] Implement the `RegisterStore` actor in `ios/Manbitna/Offline/RegisterStore.swift` for `data-model.md` `OfflineRegister.sessionId`, `OfflineRegister.date`, `OfflineRegister.roster`, `OfflineRegister.marks`, `OfflineRegister.sealedBatches`, `OfflineRegister.openBatch`, `OfflineRegister.state` and `OfflineRegister.oldestUnsentAt`, under `Application Support/offline/<account>/<school>/<membership>/` (research R5).
 - [x] T036 [US1] Implement `ios/Manbitna/Offline/SyncEngine.swift`: the 004 R3 `register/sync` protocol through the generated `Attendance004` client, sending when the app becomes active and when `NWPathMonitor` reports a usable path (research R6).
 - [x] T037 [US1] Register a `BGAppRefreshTask` in `ios/Manbitna/App/BackgroundRefresh.swift` that sends pending batches and prefetches `GET /registers/mine` and each register view (research R5, R6).
-- [ ] T038 [US1] Build the teacher home block for today's sessions, Registers and Register (P37) in `ios/Manbitna/Attendance/` from `android/.../attendance/RegisterScreens.kt`: one-handed mark control, live progress, send, indicator states, needs-sign-in banner and the send-or-discard prompt (FR-013, 015 FR-024, FR-025).
-- [ ] T039 [US1] Build Correction (P38) and PupilAttendance (P39) in `ios/Manbitna/Attendance/` (004 US4, 015 FR-036).
-- [ ] T040 [US1] Implement sign-out in `ios/Manbitna/Account/SignOut.swift`: name the unsent registers and offer to send or discard them, then remove `Session`, the owner's `VerifiedContext` and rosters, and the device registration (research R4, FR-007).
+- [x] T038 [US1] Build the teacher home block for today's sessions, Registers and Register (P37) in `ios/Manbitna/Attendance/` from `android/.../attendance/RegisterScreens.kt`: one-handed mark control, live progress, send, indicator states, needs-sign-in banner and the send-or-discard prompt (FR-013, 015 FR-024, FR-025).
+- [x] T039 [US1] Build Correction (P38) and PupilAttendance (P39) in `ios/Manbitna/Attendance/` (004 US4, 015 FR-036).
+- [x] T040 [US1] Implement sign-out in `ios/Manbitna/Account/SignOut.swift`: name the unsent registers and offer to send or discard them, then remove `Session`, the owner's `VerifiedContext` and rosters, and the device registration (research R4, FR-007).
 - [ ] T041 [US1] Extend `ios/ManbitnaTests/Contract/ContractTests.swift` to every attendance operation US1 uses.
 
 **Checkpoint** US1 is demonstrable alone in the demo build: the MVP.
@@ -111,13 +111,13 @@ in Arabic RTL, and CI runs everything above.
 ### App
 
 - [ ] T050 [P] [US2] Write `ios/ManbitnaUITests/FamilyInboxTests.swift` for V4, V5 and V2c (V4 and V5 also in the `Fixtures` plan, in both schools), and unit tests in `ios/ManbitnaTests/Inbox/PushRegistrationTests.swift` (renewal after a day, changed token, failure retry, removal at sign-out) and `ios/ManbitnaTests/App/LinkRouterTests.swift` (host to school, unknown path to Safari, invitation not consumed).
-- [ ] T051 [US2] Implement `ios/Manbitna/Inbox/PushRegistrations.swift` for `data-model.md` `PushRegistration.registrationId`, `PushRegistration.tokenHash` and `PushRegistration.registeredAt`: ask for permission when the inbox is first opened or notifications are turned on, register kind `apns`, renew and remove (research R7, FR-016).
-- [ ] T052 [US2] Handle notifications in `ios/Manbitna/App/NotificationRouter.swift`: read `path`, switch school and role explicitly (asking first when a task is in progress), re-check access through the API and show "no longer available" when refused (FR-017, FR-011).
-- [ ] T053 [US2] Route universal links in `ios/Manbitna/App/LinkRouter.swift` for `/i/*` and `/inbox/open/*` on the apex, staging and school hosts (014), through sign-in when needed, and hand other URLs to Safari (FR-009).
-- [ ] T054 [US2] Build Inbox, notice, acknowledge, status, history, compose, inbox settings and notification preferences with the refusal explanation and system settings link (P13) in `ios/Manbitna/Inbox/` from `android/.../inbox/` (005; 015 FR-026, FR-040; FR-019, FR-020).
-- [ ] T055 [US2] Implement durable notice drafts in `ios/Manbitna/Inbox/DraftRecovery.swift` for `data-model.md` `NoticeDraft.content`, `NoticeDraft.noticeId`, `NoticeDraft.revision`, `NoticeDraft.dirty` and `NoticeDraft.savedAt` (research R14).
-- [ ] T056 [US2] Build Enquiry and FamilyThread (P14) and Office threads (P15) in `ios/Manbitna/Inbox/`.
-- [ ] T057 [US2] Build the family home with the child switcher, FamilyAttendance and FamilyWeek (P41), FamilyProfiles and ChildProfile (P24) and OwnStudentProfile (P25) in `ios/Manbitna/Family/` from `android/.../home/family/` and `family/` (015 FR-004, FR-023, FR-033, FR-035).
+- [x] T051 [US2] Implement `ios/Manbitna/Inbox/PushRegistrations.swift` for `data-model.md` `PushRegistration.registrationId`, `PushRegistration.tokenHash` and `PushRegistration.registeredAt`: ask for permission when the inbox is first opened or notifications are turned on, register kind `apns`, renew and remove (research R7, FR-016).
+- [x] T052 [US2] Handle notifications in `ios/Manbitna/App/NotificationRouter.swift`: read `path`, switch school and role explicitly (asking first when a task is in progress), re-check access through the API and show "no longer available" when refused (FR-017, FR-011).
+- [x] T053 [US2] Route universal links in `ios/Manbitna/App/LinkRouter.swift` for `/i/*` and `/inbox/open/*` on the apex, staging and school hosts (014), through sign-in when needed, and hand other URLs to Safari (FR-009).
+- [x] T054 [US2] Build Inbox, notice, acknowledge, status, history, compose, inbox settings and notification preferences with the refusal explanation and system settings link (P13) in `ios/Manbitna/Inbox/` from `android/.../inbox/` (005; 015 FR-026, FR-040; FR-019, FR-020).
+- [x] T055 [US2] Implement durable notice drafts in `ios/Manbitna/Inbox/DraftRecovery.swift` for `data-model.md` `NoticeDraft.content`, `NoticeDraft.noticeId`, `NoticeDraft.revision`, `NoticeDraft.dirty` and `NoticeDraft.savedAt` (research R14).
+- [x] T056 [US2] Build Enquiry and FamilyThread (P14) and Office threads (P15) in `ios/Manbitna/Inbox/`.
+- [x] T057 [US2] Build the family home with the child switcher, FamilyAttendance and FamilyWeek (P41), FamilyProfiles and ChildProfile (P24) and OwnStudentProfile (P25) in `ios/Manbitna/Family/` from `android/.../home/family/` and `family/` (015 FR-004, FR-023, FR-033, FR-035).
 - [ ] T058 [US2] Extend the contract tests to every inbox and family operation US2 uses.
 
 ## Phase 5 — US3 Office staff and the director run the school from an iPhone (P2)
@@ -129,13 +129,13 @@ in Arabic RTL, and CI runs everything above.
 - [ ] T059 [P] [US3] Write `ios/ManbitnaUITests/OfficeTests.swift` for V6, V7 and V8, and `ios/ManbitnaTests/Imports/CanonicalRowsParityTests.swift` reading the fixtures of `android/app/src/test/java/com/manbitna/app/imports/CanonicalRowsParityTest.kt` and `tests/e2e/students/import-parser.spec.ts` (SC-001, FR-022).
 - [ ] T060 [P] [US3] Write `ios/ManbitnaUITests/AccessNegativeTests.swift` in the `Fixtures` plan: a guardian sees nothing of an unrelated child, nor of a sibling's charges under another payer; a substitute whose cover window has ended loses the register and cover pages; a person of Sidr sees nothing of Nour; an ended membership loses its pages and unsent work asks to send or discard; a notification and an inbox link to content whose access ended show "no longer available" (constitution III, FR-010, FR-011, SC-004).
 - [ ] T061 [P] [US3] Build PeopleAdmin and MembershipManage (P16), Settings and Campuses with palette and style preview (P17), Grants and Support (P18) and Audit (P19) in `ios/Manbitna/Admin/` from `android/.../admin/`.
-- [ ] T062 [P] [US3] Build Students, StudentRecord, Enrol, EditStudent and Duplicates (P20, P21) in `ios/Manbitna/Students/` from `android/.../students/`.
-- [ ] T063 [P] [US3] Build Guardians and GuardianRecord with link, verify and number sheets (P22) in `ios/Manbitna/Guardians/` from `android/.../guardians/`.
-- [ ] T064 [P] [US3] Port `CsvReader.kt` and `XlsxReader.kt` to `ios/Manbitna/Imports/CsvReader.swift` and `XlsxReader.swift` (ZIP central directory with `Compression`, `XMLParser`), and build Import and ImportHistory (P23) with `fileImporter` in `ios/Manbitna/Imports/` (research R12).
-- [ ] T065 [P] [US3] Build Staff, StaffDetail and OwnStaff (P26, P27) and Groups and GroupDetail (P28) in `ios/Manbitna/Staff/` and `ios/Manbitna/Groups/`.
-- [ ] T066 [P] [US3] Build Timetables and Timetable with the seven-day week table, phone day switcher and editor (P29), Calendar and Changes (P30) and Today (P31) in `ios/Manbitna/Timetable/`, `Calendar/` and `Changes/` (013; 015 FR-005, FR-033).
-- [ ] T067 [P] [US3] Build ReportMyAbsence, MyAbsences and MyAbsence (P32) and OfficeAbsences, OfficeAbsence, PickAbsentTeacher and ReportTeacherAbsence (P33) in `ios/Manbitna/Absence/` (004 US1; 015 FR-013, FR-029).
-- [ ] T068 [P] [US3] Build CoverDesk, CoverOptions and CoverHistory for office and verified coordinators (P34) in `ios/Manbitna/Cover/` (004 US2; 015 FR-027).
+- [x] T062 [P] [US3] Build Students, StudentRecord, Enrol, EditStudent and Duplicates (P20, P21) in `ios/Manbitna/Students/` from `android/.../students/`.
+- [x] T063 [P] [US3] Build Guardians and GuardianRecord with link, verify and number sheets (P22) in `ios/Manbitna/Guardians/` from `android/.../guardians/`.
+- [x] T064 [P] [US3] Port `CsvReader.kt` and `XlsxReader.kt` to `ios/Manbitna/Imports/CsvReader.swift` and `XlsxReader.swift` (ZIP central directory with `Compression`, `XMLParser`), and build Import and ImportHistory (P23) with `fileImporter` in `ios/Manbitna/Imports/` (research R12).
+- [x] T065 [P] [US3] Build Staff, StaffDetail and OwnStaff (P26, P27) and Groups and GroupDetail (P28) in `ios/Manbitna/Staff/` and `ios/Manbitna/Groups/`.
+- [x] T066 [P] [US3] Build Timetables and Timetable with the seven-day week table, phone day switcher and editor (P29), Calendar and Changes (P30) and Today (P31) in `ios/Manbitna/Timetable/`, `Calendar/` and `Changes/` (013; 015 FR-005, FR-033).
+- [x] T067 [P] [US3] Build ReportMyAbsence, MyAbsences and MyAbsence (P32) and OfficeAbsences, OfficeAbsence, PickAbsentTeacher and ReportTeacherAbsence (P33) in `ios/Manbitna/Absence/` (004 US1; 015 FR-013, FR-029).
+- [x] T068 [P] [US3] Build CoverDesk, CoverOptions and CoverHistory for office and verified coordinators (P34) in `ios/Manbitna/Cover/` (004 US2; 015 FR-027).
 - [ ] T069 [P] [US3] Build AttendanceSettings (P35) and Outstanding and ReleaseQueue (P36) in `ios/Manbitna/Attendance/` (004 US4, US5, US7).
 - [ ] T070 [P] [US3] Build AbsentPupils and CallGuardian (P40) in `ios/Manbitna/Followup/`: open `tel:` through `openURL`, then ask for the explicit outcome when the app becomes active, as one contact attempt (FR-021, 015 FR-028).
 - [ ] T071 [US3] Extend the contract tests to every operation US3 uses, and mark P16–P40 done in `contracts/parity.md`.
@@ -148,7 +148,7 @@ in Arabic RTL, and CI runs everything above.
 
 - [ ] T072 [P] [US4] Write `ios/ManbitnaUITests/DemoTests.swift` for V9: change role three times, send a notice, find it in the mailbox, start over.
 - [ ] T073 [US4] Build the demo bar (change role, demo mailbox, start over) and DemoMailbox (P12) in `ios/Manbitna/Demo/` from `android/.../demo/` (010 US1, US4).
-- [ ] T074 [US4] Make the `DEMO` build register only `demo` devices and compile out the APNs registration path in `ios/Manbitna/Inbox/PushRegistrations.swift`; confirm `cargo test -p app --features demo --test demo_mailbox` still passes (FR-030, SC-008).
+- [x] T074 [US4] Make the `DEMO` build register only `demo` devices and compile out the APNs registration path in `ios/Manbitna/Inbox/PushRegistrations.swift`; confirm `cargo test -p app --features demo --test demo_mailbox` still passes (FR-030, SC-008).
 
 ## Phase 7 — US5 Everyone can use it (P2)
 
@@ -166,8 +166,8 @@ in Arabic RTL, and CI runs everything above.
 - [ ] T079 Run D1b–D8 on the reference iPhone and staging and record the results in `specs/017-ios-app/checklists/device.md` (SC-003, SC-005–SC-007).
 - [ ] T080 [P] Write `ios/ManbitnaUITests/LaunchTests.swift` timing cold launch until today's first register is hittable (with `XCTApplicationLaunchMetric` alongside), run it on the reference iPhone, and record it with the Release `.app` size in `specs/017-ios-app/checklists/performance.md` (FR-031, FR-032, D7).
 - [ ] T081 [P] Create `specs/017-ios-app/checklists/arabic-review.md` for the Arabic-speaking school users' review of the iPhone wording and first-use journeys, and the SC-002 session with founding-school teachers on fictional data.
-- [ ] T082 [P] Update `specs/README.md` with 017's status, and annotate `docs/Technical-Brainstorm.md` where it says iOS is deferred.
-- [ ] T083 [P] Record the Android gaps found while planning (App Links do not list school hosts; `ANDROID_APP_CERT_SHA256` is not forwarded by `deploy.yml`) as follow-ups in `specs/README.md` under 015/014.
+- [x] T082 [P] Update `specs/README.md` with 017's status, and annotate `docs/Technical-Brainstorm.md` where it says iOS is deferred.
+- [x] T083 [P] Record the Android gaps found while planning (App Links do not list school hosts; `ANDROID_APP_CERT_SHA256` is not forwarded by `deploy.yml`) as follow-ups in `specs/README.md` under 015/014.
 
 ## Dependencies
 
