@@ -2,15 +2,110 @@ import SwiftUI
 
 @main
 struct ManbitnaApp: App {
+    @State private var model = AppModel()
+
     var body: some Scene {
         WindowGroup {
-            RootView()
+            RootView(model: model)
         }
     }
 }
 
+/// The app's root flow (port of Android `ManbitnaAppRoot`): the language and the school's look from the
+/// active context (ink outside a school), and one screen per `AppModel.Phase`.
 struct RootView: View {
+    let model: AppModel
+
+    @Environment(\.scenePhase) private var scenePhase
+
     var body: some View {
-        Text(verbatim: "Manbitna")
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .environment(\.schoolDigits, SchoolDigits(digitSystem: model.context?.school.digitSystem))
+            .mbTheme(paletteId: model.themePaletteId, styleId: model.themeStyleId, appearance: model.appearance)
+            .appLanguage(model.effectiveLanguage)
+            .task { await model.launch() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { Task { await model.appBecameActive() } }
+            }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch model.phase {
+        case .launching:
+            BusyView()
+        case .signedOut:
+            SignInHost(app: model)
+        case .unreachable(let issue):
+            ConnectionIssueView(issue: issue) { Task { await model.refresh() } }
+        case .choosingContext:
+            VStack(spacing: 0) {
+                banners
+                ContextChooserView(
+                    memberships: model.memberships, activeMembershipId: model.context?.membershipId,
+                    formOfAddress: model.formOfAddress, denied: deniedNotice,
+                    onSelect: { id in Task { await model.switchContext(to: id) } },
+                    onSignOut: { Task { await model.signOut() } }
+                )
+            }
+        case .inSchool:
+            VStack(spacing: 0) {
+                banners
+                RoleShell(app: model)
+            }
+        }
+    }
+
+    @ViewBuilder private var banners: some View {
+        if case .outage(let issue) = model.banner {
+            OfflineBanner(issue: issue) { Task { await model.refresh() } }
+        }
+    }
+
+    private var deniedNotice: AppModel.Denied? {
+        if case .denied(let title) = model.banner { AppModel.Denied(title: title) } else { nil }
+    }
+}
+
+private struct BusyView: View {
+    @Environment(\.mbTheme) private var theme
+    @Environment(\.l10n) private var l10n
+
+    var body: some View {
+        VStack(spacing: Tokens.Space.s3) {
+            MbSpinner(size: 32)
+            Text(verbatim: l10n.t("loading")).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(theme.colors.bg)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Owns the sign-in flow's model for as long as nobody is signed in, and hands a finished sign-in to
+/// the app. An invitation link opened meanwhile (P02) lands on its step.
+private struct SignInHost: View {
+    let app: AppModel
+    @State private var signIn: SignInModel
+
+    init(app: AppModel) {
+        self.app = app
+        _signIn = State(initialValue: SignInModel(service: app.service, deviceLabel: AppModel.deviceLabel) { result in
+            await app.signIn(session: result.session, membershipId: Self.membership(of: result))
+        })
+    }
+
+    var body: some View {
+        SignInView(model: signIn, sessionEnded: app.banner == .expired)
+            .task(id: app.pendingInvitationToken) {
+                guard let token = app.pendingInvitationToken else { return }
+                signIn.openInvitation(token: token)
+                app.pendingInvitationToken = nil
+            }
+    }
+
+    /// The invited role, or the only one; several roles ask the person (Android `SignInViewModel`).
+    private static func membership(of result: SignInResult) -> String? {
+        result.invitedMembershipId ?? (result.memberships.count == 1 ? result.memberships[0].id : nil)
     }
 }

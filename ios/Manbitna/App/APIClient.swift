@@ -37,6 +37,8 @@ struct APIProblem: Error, Sendable, Equatable, Decodable {
     var existingAbsenceId: String?
     /// The `rate_limited` of a second reminder: when the first one of the hour was sent.
     var firstRemindedAt: String?
+    /// A wrong sign-in code (`code_invalid`): how many tries are left.
+    var attemptsLeft: Int?
 
     /// Worth sending again unchanged (004 R3).
     var isRetryable: Bool { status == 408 || status == 429 || status >= 500 }
@@ -47,6 +49,7 @@ extension APIProblem {
         case status, code, title, errors, missing, roster, register
         case anchorSessionId = "anchor_session_id", existingAbsenceId = "existing_absence_id"
         case firstRemindedAt = "first_reminded_at"
+        case attemptsLeft = "attempts_left"
     }
 
     /// The RFC 9457 fields are required as before; an extra that does not decode is left out
@@ -63,6 +66,7 @@ extension APIProblem {
         anchorSessionId = try? c.decodeIfPresent(String.self, forKey: .anchorSessionId)
         existingAbsenceId = try? c.decodeIfPresent(String.self, forKey: .existingAbsenceId)
         firstRemindedAt = try? c.decodeIfPresent(String.self, forKey: .firstRemindedAt)
+        attemptsLeft = try? c.decodeIfPresent(Int.self, forKey: .attemptsLeft)
     }
 }
 

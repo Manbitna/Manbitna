@@ -282,7 +282,7 @@ struct MbCodeInput: View {
                     .foregroundStyle(.clear)
                     .tint(.clear)
                     .disabled(locked)
-                    .opacity(0.011)
+                    // Clear text and caret hide it; an opacity below 1 stops it taking focus on iOS 26.
                     .accessibilityLabel(name)
                     .accessibilityValue(String(digits))
                     .accessibilityHint(hasError ? (error ?? "") : "")

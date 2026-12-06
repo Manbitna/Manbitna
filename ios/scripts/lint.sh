@@ -11,12 +11,19 @@
 set -eu
 cd "$(dirname "$0")/../Manbitna"
 
-# Lines that may stay: the placeholder root view, replaced by the real root (file<TAB>exact line text).
-ALLOW_FILE='./App/ManbitnaApp.swift'
-ALLOW_TEXT='Text(verbatim: "Manbitna")'
-
 program='
 function count(s, ch,   n, t) { t = s; n = gsub(ch, "", t); return n }
+# Whether the first string literal of s holds wording: an empty literal, or one made only of
+# interpolations, digits and punctuation, shows a value that was already localized or formatted.
+function wording(s,   lit) {
+  lit = s
+  sub(/^[^"]*"/, "", lit)
+  sub(/".*$/, "", lit)
+  gsub(/\\\(([^()]|\([^()]*\))*\)/, "", lit)
+  gsub(/\\u\{[0-9A-Fa-f]+\}/, "", lit)
+  gsub(/·|–|—|،|•|…/, "", lit)
+  return lit ~ /[A-Za-z]|[^\001-\177]/
+}
 FNR == 1 {
   inprev = 0; opened = 0; depth = 0
   theme = (FILENAME ~ /^\.\/UI\/Theme\//)
@@ -40,9 +47,10 @@ FNR == 1 {
   if (line ~ /privacy:[ \t]*[.]public/) { print where "privacy: .public is not allowed in a Logger interpolation"; bad++ }
 
   if (inprev || theme) next
-  if (FILENAME == allow_file && index(line, allow_text) > 0) next
-  if (line ~ /(^|[^A-Za-z0-9_])(Text|Button|Label|TextField|Toggle)[(]("|verbatim:[ \t]*")/ ||
-      line ~ /[.](navigationTitle|alert)[(]"/) {
+  hit = 0
+  if (match(line, /(^|[^A-Za-z0-9_])(Text|Button|Label|TextField|Toggle)[(]("|verbatim:[ \t]*")/)) hit = wording(substr(line, RSTART))
+  if (!hit && match(line, /[.](navigationTitle|alert)[(]"/)) hit = wording(substr(line, RSTART))
+  if (hit) {
     print where "literal user-facing text; use l10n.t(\"…\")"; bad++
   }
 }
@@ -50,5 +58,5 @@ END { exit (bad > 0) }
 '
 
 status=0
-find . -name '*.swift' | sort | xargs awk -v allow_file="$ALLOW_FILE" -v allow_text="$ALLOW_TEXT" "$program" || status=1
+find . -name '*.swift' | sort | xargs awk "$program" || status=1
 exit "$status"
