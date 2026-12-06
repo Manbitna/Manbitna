@@ -95,6 +95,21 @@ struct ManbitnaMiddleware: ClientMiddleware {
     }
 }
 
+/// The server writes timestamps both as `2026-12-05T08:00:00.123+00:00` and `2026-12-05T08:00:00Z`
+/// (contract audit); the runtime's default transcoder accepts only one of them.
+struct LenientISO8601: DateTranscoder {
+    private static let fractional = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+    private static let whole = Date.ISO8601FormatStyle()
+
+    func encode(_ date: Date) throws -> String { Self.whole.format(date) }
+
+    func decode(_ string: String) throws -> Date {
+        if let d = try? Self.fractional.parse(string) { return d }
+        if let d = try? Self.whole.parse(string) { return d }
+        throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Not an ISO 8601 date: \(string)"))
+    }
+}
+
 /// One client per feature contract, sharing transport and middleware (research R3).
 struct API: Sendable {
     let workspace: Workspace001.Client
@@ -117,12 +132,13 @@ struct API: Sendable {
         }()
         let transport = URLSessionTransport(configuration: .init(session: session))
         let middlewares: [any ClientMiddleware] = [ManbitnaMiddleware(credentials: credentials)]
-        workspace = .init(serverURL: baseURL, transport: transport, middlewares: middlewares)
-        students = .init(serverURL: baseURL, transport: transport, middlewares: middlewares)
-        scheduling = .init(serverURL: baseURL, transport: transport, middlewares: middlewares)
-        attendance = .init(serverURL: baseURL, transport: transport, middlewares: middlewares)
-        inbox = .init(serverURL: baseURL, transport: transport, middlewares: middlewares)
-        demo = .init(serverURL: baseURL, transport: transport, middlewares: middlewares)
+        let configuration = Configuration(dateTranscoder: LenientISO8601())
+        workspace = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
+        students = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
+        scheduling = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
+        attendance = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
+        inbox = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
+        demo = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
     }
 
     /// `ManbitnaAPIURL` from Info.plist, set per configuration in `ios/Config/*.xcconfig`. A UI test
