@@ -12,7 +12,7 @@ use axum::extract::State;
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use axum::routing::post;
+use axum::routing::{get, post};
 use axum::{Extension, Router};
 use chrono::{DateTime, Utc};
 use db::auth::{ClientKind, sign_in_code_status, verify_sign_in_code};
@@ -23,6 +23,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::Config;
+use crate::account::Session;
 use crate::auth::{Token, session_token};
 use crate::code::{code_hmac, generate_code, normalise_code, normalise_email};
 use crate::http::{Db, Problem, ProblemCode, Surface, translator_for, uuid_v7};
@@ -39,6 +40,7 @@ pub fn routes() -> Router<Config> {
         .route("/api/v1/auth/invitations/accept", post(accept))
         .route("/api/v1/auth/sign-out", post(sign_out))
         .route("/api/v1/auth/sign-out-all", post(sign_out_all))
+        .route("/api/v1/auth/sessions", get(list_sessions))
 }
 
 /// openapi `MembershipSummary` of a usable membership; `None` for the empty row of an account
@@ -240,6 +242,38 @@ async fn accept(
             .flatten()
     });
     Ok(session_response(&session, (config.now_ms)(), &rows, invited))
+}
+
+/// openapi `SessionList` (FR-010a): the live sessions of the caller's account only. The database
+/// function returns neither a token nor its hash, and nothing here adds one.
+async fn list_sessions(session: Session, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+    let conn = db.lease().await.map_err(|e| session.internal(e))?;
+    let sessions = db::account::my_sessions(&*conn, &session.token.hash()).await.map_err(|e| session.internal(e))?;
+    if sessions.is_empty() {
+        return Err(session.problem(ProblemCode::Unauthenticated));
+    }
+    let entries: Vec<Value> = sessions
+        .iter()
+        .map(|s| {
+            let device_label = if s.client == "web" {
+                Some(crate::web::browser_label(s.device_label.as_deref().unwrap_or_default())).filter(|l| l != "web")
+            } else {
+                s.device_label.clone()
+            };
+            let mut entry = json!({
+                "session_id": s.session_id,
+                "client": s.client,
+                "created_at": s.created_at.to_rfc3339(),
+                "last_seen_at": s.last_seen_at.to_rfc3339(),
+                "is_current": s.is_current,
+            });
+            if let Some(label) = device_label.filter(|l| !l.is_empty()) {
+                entry["device_label"] = json!(label);
+            }
+            entry
+        })
+        .collect();
+    Ok(reply(StatusCode::OK, &json!({ "sessions": entries })))
 }
 
 async fn sign_out(parts: Parts, Extension(db): Extension<Db>) -> Result<Response, Problem> {

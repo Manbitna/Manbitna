@@ -272,6 +272,12 @@ access appears in the school's audit trail and stops after expiry.
   to their email address regains access after an administrator updates it (see Edge Cases).
 - **FR-010**: System MUST let a signed-in person sign out of all their devices, and let an
   administrator end all sessions of a person in that school.
+- **FR-010a**: System MUST let a signed-in person list their own live sessions (not revoked, not
+  expired) on every surface that offers sign-out of all devices, web and apps (015 FR-016). Each
+  entry carries the app it is for (web, Android or iPhone), a device name when one is known, when
+  it was created, when it was last used, and whether it is the session making the request; this
+  one comes first, then the most recently used. The list belongs to the account, not to a school,
+  holds only that account's sessions, and never carries a session token or its hash.
 
 **Roles, homes and context**
 

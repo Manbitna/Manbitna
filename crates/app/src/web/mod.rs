@@ -115,7 +115,7 @@ pub fn device_label(headers: &HeaderMap) -> String {
     browser_label(headers.get(header::USER_AGENT).and_then(|v| v.to_str().ok()).unwrap_or(""))
 }
 
-pub(super) fn browser_label(ua: &str) -> String {
+pub(crate) fn browser_label(ua: &str) -> String {
     let browser = [
         ("Edg", "Edge"), ("Firefox", "Firefox"), ("FxiOS", "Firefox"), ("Chrome", "Chrome"),
         ("CriOS", "Chrome"), ("Safari", "Safari"),

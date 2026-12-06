@@ -4,10 +4,18 @@ import SwiftUI
 /// language and appearance, this device's session, sign out, and sign out of every device behind a
 /// confirmation that is part of the app (no native dialog needed).
 ///
-/// The school lists no other sessions to the apps, so the list holds the one this phone knows, marked as
-/// this device; the others are on the account page of the web app.
+/// The sessions come from the school (001 `GET /auth/sessions`, FR-010a): this device first, then the
+/// others, each with its app, device name and last use. When the school cannot be reached the list holds
+/// the one session this phone knows, marked as this device.
 struct AccountView: View {
     let model: AppModel
+    @State private var sessionsModel: AccountSessionsModel
+
+    init(model: AppModel) {
+        self.model = model
+        _sessionsModel = State(
+            initialValue: AccountSessionsModel(loader: LiveAccountSessions(api: model.api), thisDevice: AppModel.deviceLabel))
+    }
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
@@ -37,6 +45,7 @@ struct AccountView: View {
             .padding(Tokens.Space.s4)
         }
         .background(colors.bg)
+        .task { await sessionsModel.load() }
         .mbDialog(
             isPresented: $confirmingSignOutAll, title: l10n.t("action-sign-out-all"),
             message: l10n.t("account-sign-out-all-confirm"), confirmLabel: l10n.t("action-confirm"),
@@ -93,18 +102,42 @@ struct AccountView: View {
                 .mbText(theme.type.heading).foregroundStyle(colors.fg)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.horizontal, Tokens.Space.s4).padding(.top, Tokens.Space.s4)
-            Text(verbatim: l10n.t("account-sessions-count", 1))
+            Text(verbatim: l10n.t("account-sessions-count", sessionsModel.sessions.count))
                 .mbText(theme.type.small).foregroundStyle(colors.fg2)
                 .padding(.horizontal, Tokens.Space.s4).padding(.bottom, Tokens.Space.s2)
-            MbListRow(
-                primary: AppModel.deviceLabel, secondary: l10n.t("account-session-client-ios"), showDivider: false,
-                leading: { MbIconImage(name: "phone", color: colors.fg2) },
-                trailing: { MbStatusChip(kind: .present, label: l10n.t("account-session-current")) }
-            )
-            .accessibilityElement(children: .combine)
+            ForEach(Array(sessionsModel.sessions.enumerated()), id: \.element.id) { index, session in
+                MbListRow(
+                    primary: session.deviceLabel ?? clientName(session.client), secondary: detail(session),
+                    showDivider: index < sessionsModel.sessions.count - 1,
+                    leading: { MbIconImage(name: "phone", color: colors.fg2) },
+                    trailing: {
+                        if session.isCurrent {
+                            MbStatusChip(kind: .present, label: l10n.t("account-session-current"))
+                        }
+                    }
+                )
+                .accessibilityElement(children: .combine)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .mbCard()
+    }
+
+    private func clientName(_ client: String) -> String {
+        switch client {
+        case "android": l10n.t("account-session-client-android")
+        case "ios": l10n.t("account-session-client-ios")
+        default: l10n.t("account-session-client-web")
+        }
+    }
+
+    /// The app, then when it was last used (a date and time in the person's own time zone).
+    private func detail(_ session: AccountSessionItem) -> String {
+        let app = clientName(session.client)
+        guard !session.lastSeenAt.isEmpty else { return app }
+        let moment = formatMoment(
+            session.lastSeenAt, zone: TimeZone.current.identifier, language: l10n.language.rawValue, monthNames: nil)
+        return "\(app) · \(l10n.t("account-session-last-seen")): \(moment)"
     }
 
     // MARK: - Sign out
