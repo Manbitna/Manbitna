@@ -39,6 +39,8 @@ struct APIProblem: Error, Sendable, Equatable, Decodable {
     var firstRemindedAt: String?
     /// A wrong sign-in code (`code_invalid`): how many tries are left.
     var attemptsLeft: Int?
+    /// `cover_conflict`: the decision now in force, so the second person sees what the first one decided.
+    var currentDecision: CurrentCoverDecision?
 
     /// Worth sending again unchanged (004 R3).
     var isRetryable: Bool { status == 408 || status == 429 || status >= 500 }
@@ -50,6 +52,7 @@ extension APIProblem {
         case anchorSessionId = "anchor_session_id", existingAbsenceId = "existing_absence_id"
         case firstRemindedAt = "first_reminded_at"
         case attemptsLeft = "attempts_left"
+        case currentDecision = "current_decision"
     }
 
     /// The RFC 9457 fields are required as before; an extra that does not decode is left out
@@ -67,6 +70,37 @@ extension APIProblem {
         existingAbsenceId = try? c.decodeIfPresent(String.self, forKey: .existingAbsenceId)
         firstRemindedAt = try? c.decodeIfPresent(String.self, forKey: .firstRemindedAt)
         attemptsLeft = try? c.decodeIfPresent(Int.self, forKey: .attemptsLeft)
+        currentDecision = try? c.decodeIfPresent(CurrentCoverDecision.self, forKey: .currentDecision)
+    }
+}
+
+/// The part of a 004 `CoverDecision` a `cover_conflict` shows. The timestamp stays text: a problem body is
+/// read with a plain `JSONDecoder`, which has no ISO 8601 strategy.
+struct CurrentCoverDecision: Decodable, Sendable, Equatable {
+    var id: String
+    var kind: String
+    var note: String?
+    var changeReason: String?
+    var decidedBy: String?
+    var decidedAt: String?
+    var substituteName: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case id, kind, note, substitute
+        case changeReason = "change_reason", decidedBy = "decided_by", decidedAt = "decided_at"
+    }
+
+    private struct Substitute: Decodable { var name: String }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        kind = try c.decode(String.self, forKey: .kind)
+        note = try? c.decodeIfPresent(String.self, forKey: .note)
+        changeReason = try? c.decodeIfPresent(String.self, forKey: .changeReason)
+        decidedBy = try? c.decodeIfPresent(String.self, forKey: .decidedBy)
+        decidedAt = try? c.decodeIfPresent(String.self, forKey: .decidedAt)
+        substituteName = (try? c.decodeIfPresent(Substitute.self, forKey: .substitute))?.name
     }
 }
 

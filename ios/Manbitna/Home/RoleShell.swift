@@ -60,6 +60,8 @@ struct RoleShell: View {
         if let scope = app.navigationScopeID, let access = app.access {
             ShellContent(app: app, access: access, scope: scope, saved: saved) { saved = $0 }
                 .id(scope)
+                // A teacher reaches the cover desk only once the school confirms the coordinator role.
+                .task(id: scope) { await CoverCoordinatorCheck.verify(app: app) }
         }
     }
 }

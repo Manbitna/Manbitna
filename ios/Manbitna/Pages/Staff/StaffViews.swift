@@ -1,0 +1,282 @@
+import SwiftUI
+
+private func kindKey(_ kind: String) -> String {
+    switch kind {
+    case "occasional": "staff-kind-occasional"
+    case "external": "staff-kind-external"
+    default: "staff-kind-regular"
+    }
+}
+
+/// P26 Staff (and the teacher picker of "report an absence for a teacher": `selectionOnly`). Port of
+/// Android `StaffDirectoryScreen`: an Arabic search by name and, for the office, the add-staff form.
+struct StaffDirectoryView: View {
+    @State private var model: StaffModel
+    let monthNames: String?
+    var selectionOnly = false
+    let onOpen: (String) -> Void
+
+    @State private var text = ""
+    @State private var showAdd = false
+    @Environment(\.l10n) private var l10n
+
+    init(model: StaffModel, monthNames: String?, selectionOnly: Bool = false, onOpen: @escaping (String) -> Void) {
+        _model = State(initialValue: model)
+        self.monthNames = monthNames
+        self.selectionOnly = selectionOnly
+        self.onOpen = onOpen
+    }
+
+    var body: some View {
+        PageFormatReader(monthNames: monthNames) { format in
+            SchedPage(padded: false) {
+                VStack(alignment: .leading, spacing: Tokens.Space.s2) {
+                    if !selectionOnly {
+                        MbButton(l10n.t("staff-add"), variant: .secondary, icon: "user-plus") { showAdd.toggle() }
+                    }
+                    FailureBanner(failure: model.failure, onRetry: { Task { await model.search(text) } }) { model.failure = nil }
+                    NoticeBanner(text: noticeText(format), onClose: model.clearNotice)
+                    MbSearchField(label: l10n.t("staff-search-label"), query: $text, loading: model.loading)
+                    if showAdd && !selectionOnly {
+                        AddStaffForm(model: model, format: format) { id in
+                            showAdd = false
+                            onOpen(id)
+                        }
+                    }
+                }
+                .padding(.horizontal, Tokens.Space.s4)
+                list(format)
+            }
+            .task(id: text) {
+                // Typing waits for a pause; the first load is at once.
+                if !text.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
+                guard !Task.isCancelled else { return }
+                await model.search(text)
+            }
+        }
+    }
+
+    private func noticeText(_ format: PageFormat) -> String? {
+        model.notice == .added ? l10n.t("staff-notice-added") : nil
+    }
+
+    @ViewBuilder private func list(_ format: PageFormat) -> some View {
+        if model.directory.isEmpty {
+            if model.answered && !model.loading {
+                MbEmptyState(text: l10n.t("staff-title"), icon: "users")
+            } else if model.failure == nil {
+                MbSkeleton(rows: 4).padding(.horizontal, Tokens.Space.s4)
+            }
+        } else {
+            LazyVStack(spacing: 0) {
+                ForEach(model.directory) { member in
+                    MbListRow(
+                        primary: member.name,
+                        secondary: [l10n.t(kindKey(member.kind)), member.title].compactMap { $0 }.joined(separator: " · "),
+                        onTap: { onOpen(member.id) },
+                        leading: { MbAvatar(name: member.name) },
+                        trailing: {
+                            if member.endsOn != nil { MbStatusChip(kind: .neutral, label: l10n.t("staff-leaving-chip")) }
+                        }
+                    )
+                }
+            }
+            .accessibilityLabel(l10n.t("staff-list-label"))
+        }
+    }
+}
+
+private struct AddStaffForm: View {
+    let model: StaffModel
+    let format: PageFormat
+    let onCreated: (String) -> Void
+
+    @State private var nameAr = ""
+    @State private var kind = "regular"
+    @State private var title = ""
+    @State private var startsOn: LocalDate?
+    @State private var endsOn: LocalDate?
+    @Environment(\.l10n) private var l10n
+
+    var body: some View {
+        let errors = model.fieldErrors
+        VStack(alignment: .leading, spacing: Tokens.Space.s2) {
+            MbSectionHeader(text: l10n.t("staff-add-title"))
+            MbTextField(label: l10n.t("staff-person-new"), text: $nameAr, error: errors["name_ar"])
+            MbSegmented(
+                options: ["regular", "occasional", "external"].map { MbOption(id: $0, label: l10n.t(kindKey($0))) },
+                selectedId: kind
+            ) { kind = $0 }
+            MbTextField(label: l10n.t("staff-title-label"), text: $title)
+            SchedDateField(label: l10n.t("staff-starts-label"), value: $startsOn, format: format, error: errors["starts_on"])
+            SchedDateField(
+                label: l10n.t("staff-ends-label"), value: $endsOn, format: format, error: errors["ends_on"], optional: true
+            )
+            MbFieldMessage(text: l10n.t("staff-ends-help"))
+            MbButton(l10n.t("action-save"), loading: model.loading, enabled: startsOn != nil && !nameAr.schedTrimmed.isEmpty) {
+                Task {
+                    let trimmedTitle = title.schedTrimmed
+                    let created = await model.create(
+                        nameAr: nameAr.schedTrimmed, kind: kind, title: trimmedTitle.isEmpty ? nil : trimmedTitle,
+                        startsOn: SchedDates.iso(startsOn), endsOn: endsOn.map { SchedDates.iso($0) }
+                    )
+                    if let created { onCreated(created) }
+                }
+            }
+        }
+    }
+}
+
+/// P26 StaffDetail and P27 OwnStaff. Port of Android `StaffDetailScreen`: the phone block only when the
+/// school returned it (003 FR-005), the weekly availability editor (not on one's own record) and the
+/// end-of-work sheet.
+struct StaffDetailView: View {
+    @State private var model: StaffModel
+    let staffId: String?
+    let selfView: Bool
+    let monthNames: String?
+
+    @State private var endOpen = false
+    @Environment(\.l10n) private var l10n
+
+    init(model: StaffModel, staffId: String?, selfView: Bool, monthNames: String?) {
+        _model = State(initialValue: model)
+        self.staffId = staffId
+        self.selfView = selfView
+        self.monthNames = monthNames
+    }
+
+    var body: some View {
+        PageFormatReader(monthNames: monthNames) { format in
+            SchedPage {
+                FailureBanner(failure: model.failure, onRetry: { Task { await load() } }) { model.failure = nil }
+                NoticeBanner(text: noticeText(format), onClose: model.clearNotice)
+                if let detail = model.detail {
+                    SchedHeading(text: selfView ? l10n.t("staff-me-title") : detail.name)
+                    if selfView { MbFieldMessage(text: l10n.t("staff-me-help")) }
+                    facts(detail, format)
+                    if let phone = detail.phone {
+                        MbSectionHeader(text: l10n.t("staff-contact")).padding(.horizontal, -Tokens.Space.s4)
+                        MbDetails(rows: [MbDetailRow(label: l10n.t("staff-contact-field"), value: phone, ltrValue: true)])
+                    }
+                    availability(format)
+                    if !selfView {
+                        MbButton(l10n.t("staff-end"), variant: .danger) { endOpen = true }
+                    }
+                } else if model.failure == nil {
+                    MbSkeleton(rows: 4)
+                }
+            }
+            .task { await load() }
+            .mbBottomSheet(isPresented: $endOpen, title: l10n.t("staff-end-title")) {
+                EndStaffSheet(model: model, format: format) { endOpen = false }
+            }
+        }
+    }
+
+    private func load() async {
+        if selfView { await model.loadMyRecord() } else if let staffId { await model.loadDetail(id: staffId) }
+    }
+
+    private func noticeText(_ format: PageFormat) -> String? {
+        switch model.notice {
+        case .availabilitySaved: l10n.t("staff-notice-availability")
+        case .ended(let count): format.t("staff-notice-ended", count)
+        default: nil
+        }
+    }
+
+    private func facts(_ detail: Sched.StaffRecord, _ format: PageFormat) -> some View {
+        var rows = [MbDetailRow(label: l10n.t("staff-detail-kind"), value: l10n.t(kindKey(detail.kind)))]
+        if let title = detail.title, !title.isEmpty { rows.append(MbDetailRow(label: l10n.t("staff-detail-title"), value: title)) }
+        rows.append(MbDetailRow(
+            label: l10n.t("staff-detail-dates"),
+            value: format.period(from: detail.startsOn, to: detail.endsOn, openKey: "staff-dates-open", rangeKey: "staff-dates-range")
+        ))
+        return MbDetails(rows: rows)
+    }
+
+    @ViewBuilder private func availability(_ format: PageFormat) -> some View {
+        MbSectionHeader(text: l10n.t("staff-availability")).padding(.horizontal, -Tokens.Space.s4)
+        if model.draftAvailability.isEmpty {
+            SchedBody(text: l10n.t("staff-availability-none"))
+        } else {
+            VStack(spacing: 0) {
+                ForEach(Array(model.draftAvailability.enumerated()), id: \.offset) { index, window in
+                    MbListRow(
+                        primary: format.weekday(window.weekday), trailingIsAction: true,
+                        trailing: {
+                            HStack(spacing: Tokens.Space.s2) {
+                                BidiTimeText(text: "\(window.startTime)–\(window.endTime)")
+                                if !selfView {
+                                    MbButton(l10n.t("action-close"), variant: .quiet) { model.removeWindow(at: index) }
+                                }
+                            }
+                        }
+                    )
+                }
+            }
+            .padding(.horizontal, -Tokens.Space.s4)
+        }
+        if !selfView { AvailabilityEditor(model: model, format: format) }
+    }
+}
+
+private struct AvailabilityEditor: View {
+    let model: StaffModel
+    let format: PageFormat
+
+    @State private var day = "7"
+    @State private var start = "08:00"
+    @State private var end = "12:00"
+    @Environment(\.l10n) private var l10n
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s2) {
+            MbFieldMessage(text: l10n.t("staff-availability-help"))
+            MbSelect(
+                label: l10n.t("staff-availability-day"),
+                options: scheduleFormWeekdays.map { MbOption(id: String($0), label: format.weekday($0)) }, selectedId: day
+            ) { day = $0 }
+            HStack(alignment: .top, spacing: Tokens.Space.s2) {
+                MbTextField(label: l10n.t("staff-availability-from"), text: $start, kind: .time)
+                MbTextField(label: l10n.t("staff-availability-to"), text: $end, kind: .time)
+            }
+            HStack(spacing: Tokens.Space.s2) {
+                MbButton(l10n.t("action-add"), variant: .secondary) {
+                    model.addWindow(Sched.Window(weekday: Int(day) ?? 7, startTime: start, endTime: end))
+                }
+                MbButton(l10n.t("staff-availability-save"), loading: model.loading) { Task { await model.saveAvailability() } }
+            }
+        }
+    }
+}
+
+private struct EndStaffSheet: View {
+    let model: StaffModel
+    let format: PageFormat
+    let onDone: () -> Void
+
+    @State private var date: LocalDate?
+    @State private var reason = ""
+    @Environment(\.l10n) private var l10n
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+            MbListRow(primary: model.detail?.name ?? "", secondary: l10n.t("staff-end-body"), showDivider: false)
+            SchedDateField(label: l10n.t("staff-end-date"), value: $date, format: format)
+            MbTextArea(label: l10n.t("field-reason-required"), text: $reason)
+            FailureBanner(failure: model.failure) { model.failure = nil }
+            MbButton(
+                l10n.t("staff-end"), variant: .danger, loading: model.loading,
+                enabled: date != nil && reason.schedTrimmed.count >= MbDialog.minimumReasonLength
+            ) {
+                guard let date else { return }
+                Task {
+                    if await model.endStint(effectiveOn: SchedDates.iso(date), reason: reason.schedTrimmed) { onDone() }
+                }
+            }
+        }
+        .padding(Tokens.Space.s4)
+    }
+}

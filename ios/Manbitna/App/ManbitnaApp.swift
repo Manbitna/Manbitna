@@ -2,7 +2,22 @@ import SwiftUI
 
 @main
 struct ManbitnaApp: App {
-    @State private var model = AppModel()
+    // 017 US2: the APNs token and the notification delegate need an app delegate.
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @State private var model: AppModel
+    @State private var inbox: InboxCoordinator
+
+    init() {
+        let model = AppModel()
+        // 017 US1: background task, path monitoring, sign-out question, account lifecycle hooks.
+        model.offline.install()
+        // 017 US2: alert registrations, links and notification taps. After the offline install, so its
+        // sign-out hook chains the sign-out question instead of replacing it.
+        let inbox = InboxCoordinator(app: model)
+        inbox.install()
+        _model = State(initialValue: model)
+        _inbox = State(initialValue: inbox)
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -20,6 +35,7 @@ struct RootView: View {
 
     var body: some View {
         content
+            .inboxWiring(model: model)  // 017 US2: links, notification taps, alert registrations
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .environment(\.schoolDigits, SchoolDigits(digitSystem: model.context?.school.digitSystem))
             .mbTheme(paletteId: model.themePaletteId, styleId: model.themeStyleId, appearance: model.appearance)
@@ -27,7 +43,11 @@ struct RootView: View {
             .task { await model.launch() }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { Task { await model.appBecameActive() } }
+                model.offline.scenePhaseChanged(phase)
             }
+            // 017 US1: the unsent-registers question at sign-out, and the prefetch once a school is open.
+            .overlay { UnsentSignOutOverlay(offline: model.offline) }
+            .task(id: model.context?.membershipId) { if model.context != nil { await model.offline.contextOpened() } }
     }
 
     @ViewBuilder private var content: some View {

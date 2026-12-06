@@ -180,6 +180,10 @@ final class AppModel {
 
     let api: API
     let credentials = SessionCredentials()
+    // 017 US1: the offline registers (store, sync engine, sign-out question); created on first use.
+    @ObservationIgnored lazy var offline = OfflineWork(app: self)
+    // 017 US2: notifications, links and alert registrations; set by `ManbitnaApp`.
+    @ObservationIgnored weak var inbox: InboxCoordinator?
 
     let service: any AccountService
     private let sessions: any SessionStoring

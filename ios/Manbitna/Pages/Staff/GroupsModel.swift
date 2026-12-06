@@ -1,0 +1,137 @@
+import Foundation
+import Observation
+
+/// Port of Android `GroupsViewModel`: groups, one group with its roster by date, teachers and enrolment
+/// history (office), adding a student and moving one to another group. A full group is not an error:
+/// the school asks for a written reason and the same request is sent again with it.
+@Observable @MainActor
+final class GroupsModel: Failing {
+    var loading = false
+    var failure: APIError?
+    private(set) var groups: [Sched.Group] = []
+    private(set) var answered = false
+    private(set) var current: Sched.Group?
+    private(set) var assignments: [Sched.Assignment] = []
+    private(set) var roster: Sched.Roster?
+    private(set) var enrolments: [Sched.Enrolment] = []
+    private(set) var rosterDate: String?
+    /// The school's own sentence when it said the group is full and the office may exceed it.
+    private(set) var capacityWarning: APIProblem?
+    private(set) var studentChoices: [Sched.Ref] = []
+    /// `nil` while nothing has been asked; false when the search failed (so "no result" is not claimed).
+    private(set) var studentSearchWorked: Bool? = nil
+    private(set) var searching = false
+    private(set) var notice: Notice?
+
+    enum Notice: Equatable {
+        case added
+        case transferred
+    }
+
+    @ObservationIgnored private let service: any GroupsService
+
+    init(service: any GroupsService) {
+        self.service = service
+    }
+
+    func clearProblem() {
+        failure = nil
+        capacityWarning = nil
+    }
+
+    func clearNotice() { notice = nil }
+
+    func loadGroups() async {
+        if await attempt({ groups = try await service.listGroups(query: nil) }) { answered = true }
+    }
+
+    func loadGroup(id: String, on date: String? = nil, office: Bool = true) async {
+        await attempt {
+            current = try await service.group(id: id)
+            rosterDate = date
+            roster = try await service.roster(groupId: id, on: date)
+            if office {
+                assignments = try await service.teachers(groupId: id)
+                enrolments = try await service.enrolments(groupId: id)
+            }
+        }
+    }
+
+    func loadRoster(groupId: String, on date: String?) async {
+        await attempt {
+            rosterDate = date
+            roster = try await service.roster(groupId: groupId, on: date)
+        }
+    }
+
+    func searchStudents(_ text: String) async {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            studentChoices = []
+            studentSearchWorked = nil
+            searching = false
+            return
+        }
+        searching = true
+        defer { searching = false }
+        do {
+            let found = try await service.searchStudents(trimmed)
+            studentChoices = found
+            studentSearchWorked = true
+        } catch {
+            if Task.isCancelled { return }
+            studentChoices = []
+            studentSearchWorked = false
+        }
+    }
+
+    @discardableResult
+    func addStudent(groupId: String, studentId: String, startsOn: String, overrideReason: String?) async -> Bool {
+        let ok = await attemptOverridable {
+            try await service.addStudent(
+                groupId: groupId, studentId: studentId, startsOn: startsOn, capacityOverrideReason: overrideReason
+            )
+            enrolments = try await service.enrolments(groupId: groupId)
+            roster = try await service.roster(groupId: groupId, on: rosterDate)
+        }
+        if ok { notice = .added }
+        return ok
+    }
+
+    @discardableResult
+    func transferStudent(
+        studentId: String, from: String, to: String, effectiveOn: String, reason: String, overrideReason: String?
+    ) async -> Bool {
+        let ok = await attemptOverridable {
+            try await service.transferStudent(
+                studentId: studentId, from: from, to: to, effectiveOn: effectiveOn, reason: reason,
+                capacityOverrideReason: overrideReason
+            )
+            enrolments = try await service.enrolments(groupId: from)
+            roster = try await service.roster(groupId: from, on: rosterDate)
+        }
+        if ok { notice = .transferred }
+        return ok
+    }
+
+    private func attemptOverridable(_ work: () async throws -> Void) async -> Bool {
+        capacityWarning = nil
+        notice = nil
+        loading = true
+        failure = nil
+        defer { loading = false }
+        do {
+            try await work()
+            return true
+        } catch {
+            if Task.isCancelled { return false }
+            let error = APIError.from(error)
+            if case .problem(let problem) = error, problem.code == "capacity_exceeded" {
+                capacityWarning = problem
+            } else {
+                failure = error
+            }
+            return false
+        }
+    }
+}
