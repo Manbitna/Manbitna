@@ -232,8 +232,8 @@
 /* 013 FR-037–FR-039: the rail and the shell are sized to the viewport; above them the strip takes
    48 px, so on desktop it stays at the top and the shell, the main column and the rail give those
    48 px back. Without this the rail overflows the page by the strip's height and the person card
-   at its foot falls below the fold. Section headings use the caption line height they were meant
-   to have, so the director's rail fits a 900 px laptop. */
+   at its foot falls below the fold. Compact the spaces between links and section headings to fit
+   the director's navigation on a 900 px laptop, with the same link target sizes. */
 @media screen and (min-width: 600px) {
   .demo-strip:has(+ .app-shell) {
     position: sticky;
@@ -254,6 +254,11 @@
 
   .demo-strip + .app-shell .side-h {
     line-height: var(--mb-caption-line);
+    padding-block-start: var(--mb-space-1);
+  }
+
+  .demo-strip + .app-shell .side-items {
+    gap: 0;
   }
 }
 

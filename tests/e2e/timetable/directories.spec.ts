@@ -62,7 +62,8 @@ test('filtered print batches contain directory rows and school identity in RTL',
   }
 
   await page.goto(`${office}/admin/audit`);
-  await expect(page.getByText('تجهيز قائمة للطباعة', { exact: true }).first()).toBeVisible();
+  await expect(page.getByTestId('audit-rows')
+    .getByText('تجهيز قائمة للطباعة', { exact: true }).filter({ visible: true }).first()).toBeVisible();
 });
 
 test('a teacher cannot prepare office print batches', async ({ browser, page, baseURL }) => {

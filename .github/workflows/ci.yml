@@ -420,6 +420,13 @@ jobs:
           npm ci
           npx playwright test --shard=${{ matrix.shard }}/4
 
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: director-rail-${{ matrix.shard }}
+          path: test-results/**/director-rail-actual.png
+          if-no-files-found: ignore
+
   playwright-demo:
     name: playwright demo suite
     needs: build-devserver-demo
