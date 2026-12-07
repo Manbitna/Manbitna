@@ -292,6 +292,7 @@ private struct RegisterContent: View {
             .padding(.vertical, Tokens.Space.s2)
             .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
             .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("register-pupil")
         }
     }
 }
