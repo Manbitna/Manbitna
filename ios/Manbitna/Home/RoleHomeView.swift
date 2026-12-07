@@ -28,7 +28,8 @@ extension SchoolPage {
         case .ReleaseQueue: "release-queue-title"
         case .Students: "students-directory-title"
         case .Guardians: "guardians-directory-title"
-        case .Staff: "staff-title"
+        case .Staff: "teachers-directory-title"
+        case .Employees: "employees-directory-title"
         case .Groups: role == "teacher" ? "groups-teacher-title" : "groups-title"
         case .Timetables: "timetable-title"
         case .Calendar: "calendar-title"
@@ -70,7 +71,7 @@ enum HomeLinks {
                 ]),
                 Group(titleKey: "nav-section-community", pages: [.Students, .Guardians, .Staff, .Groups]),
                 Group(titleKey: "nav-section-today", pages: [.Timetables, .Calendar, .Changes, .AttendanceSettings]),
-                Group(titleKey: "admin-title", pages: [.PeopleAdmin, .Settings, .Campuses, .Grants, .Audit, .Support]),
+                Group(titleKey: "admin-title", pages: [.Employees, .PeopleAdmin, .Settings, .Campuses, .Grants, .Audit, .Support]),
                 Group(titleKey: nil, pages: [.OwnStaff]),
             ]
         }

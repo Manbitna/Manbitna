@@ -2728,3 +2728,13 @@ ops-first-resend-help = يحل الرابط الجديد محل السابق. ا
 ops-first-corrected-email = البريد الإلكتروني المصحح (اختياري)
 ops-first-working = جارٍ وضع الدعوة الجديدة في قائمة الإرسال…
 ops-first-send-failed = تعذّر وضع الدعوة في قائمة الإرسال. حُفظت المدرسة؛ أرسل رابطًا جديدًا أدناه.
+
+# 018 — School directories
+teachers-directory-title = المعلّمون
+employees-directory-title = الموظفون
+teachers-directory-add = إضافة معلّم
+directory-print-action = طباعة القائمة
+directory-print-empty = لا توجد نتائج للطباعة
+directory-print-next = الدفعة التالية للطباعة
+audit-action-directory-printed = تجهيز قائمة للطباعة
+directory-more = عرض المزيد

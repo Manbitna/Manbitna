@@ -88,9 +88,10 @@ const DEFS: &[Def] = &[
     Def { id: "students", label: "students-directory-title", icon: "graduation-cap", path: "students", also: &[], action: Action::ListStudents, hide_from: &[Role::Teacher], section: Some(Community) },
     Def { id: "groups", label: "groups-title", icon: "users", path: "office/groups", also: &["office/enrolments", "office/students"], action: Action::ViewGroups, hide_from: &[], section: Some(Community) },
     Def { id: "my-groups", label: "groups-teacher-title", icon: "users", path: "groups", also: &[], action: Action::ViewOwnSchedule, hide_from: &[], section: Some(Community) },
-    Def { id: "staff", label: "staff-title", icon: "user", path: "office/staff", also: &[], action: Action::ViewStaffDirectory, hide_from: &[], section: Some(Community) },
+    Def { id: "staff", label: "teachers-directory-title", icon: "user", path: "office/staff", also: &[], action: Action::ViewStaffDirectory, hide_from: &[], section: Some(Community) },
     Def { id: "my-record", label: "staff-me-title", icon: "user", path: "me", also: &[], action: Action::ViewOwnSchedule, hide_from: &[], section: Some(Community) },
     Def { id: "people", label: "admin-nav-people", icon: "user-plus", path: "admin/people", also: &["admin"], action: Action::ViewPeople, hide_from: &[], section: Some(Community) },
+    Def { id: "employees", label: "employees-directory-title", icon: "users", path: "admin/employees", also: &[], action: Action::ViewStaffDirectory, hide_from: &[], section: Some(Admin) },
     Def { id: "tuition", label: "area-tuition-title", icon: "banknote", path: "finance/tuition", also: &[], action: Action::ViewTuition, hide_from: &[], section: Some(Admin) },
     Def { id: "pay", label: "area-pay-title", icon: "wallet", path: "finance/pay", also: &[], action: Action::ViewSalary, hide_from: &[], section: Some(Admin) },
     Def { id: "settings", label: "settings-title", icon: "settings", path: "admin/settings", also: &["admin/campuses"], action: Action::ManageSettings, hide_from: &[], section: Some(Admin) },
@@ -281,14 +282,14 @@ mod tests {
         // FR-012: each role has its own navigation.
         assert_eq!(
             ids(Role::Director, &[]),
-            ["home", "inbox", "today", "timetable", "calendar", "students", "groups", "staff"]
+            ["home", "inbox", "today", "timetable", "calendar", "students", "groups", "staff", "employees"]
         );
         let admin = [Permission::ManageRoles];
         assert_eq!(
             ids(Role::Director, &admin),
-            ["home", "inbox", "today", "timetable", "calendar", "students", "groups", "staff", "people", "settings"]
+            ["home", "inbox", "today", "timetable", "calendar", "students", "groups", "staff", "people", "employees", "settings"]
         );
-        // An administrator needs `manage_roles` for the administration pages, like the director.
+        // Both office roles get Employees. Settings and People still need their own grant.
         assert_eq!(ids(Role::Administrator, &[]), ids(Role::Director, &[]));
         assert_eq!(ids(Role::Administrator, &admin), ids(Role::Director, &admin));
     }
@@ -351,6 +352,7 @@ mod tests {
         let href = |id: &str| list.iter().find(|e| e.id == id).unwrap().href.clone();
         assert_eq!(href("home"), "/s/nour/director/");
         assert_eq!(href("staff"), "/s/nour/director/office/staff");
+        assert_eq!(href("employees"), "/s/nour/director/admin/employees");
         assert_eq!(href("settings"), "/s/nour/director/admin/settings");
     }
 
@@ -373,6 +375,7 @@ mod tests {
         assert_eq!(at("/s/sidr/director/students/import").as_deref(), Some("students"));
         assert_eq!(at("/s/sidr/director/office/staff/123").as_deref(), Some("staff"));
         assert_eq!(at("/s/sidr/director/office/publications/9").as_deref(), Some("timetable"));
+        assert_eq!(at("/s/sidr/director/admin/employees/new").as_deref(), Some("employees"));
         assert_eq!(at("/s/sidr/director/admin/grants").as_deref(), Some("people"));
         assert_eq!(at("/s/sidr/director/admin/settings").as_deref(), Some("settings"));
         assert_eq!(at("/s/sidr/director/admin/campuses").as_deref(), Some("settings"));
@@ -386,11 +389,11 @@ mod tests {
         let mut list = items(&member(Role::Director, &[Permission::ManageRoles]), "sidr");
         mark(&mut list, "/s/sidr/director/admin/settings");
         let v = view(&list, tr).unwrap();
-        assert_eq!(v.side.iter().map(|g| g.items.len()).sum::<usize>(), 10);
+        assert_eq!(v.side.iter().map(|g| g.items.len()).sum::<usize>(), 11);
         assert_eq!(v.bar.len(), BAR_MAX);
         assert_eq!(v.bar[BAR_MAX - 1].label, tr.t("nav-more"));
         assert!(v.bar[BAR_MAX - 1].current, "the current page is under المزيد");
-        assert_eq!(v.more.as_ref().unwrap().items.len(), 10 - (BAR_MAX - 1));
+        assert_eq!(v.more.as_ref().unwrap().items.len(), 11 - (BAR_MAX - 1));
         // Few entries: no folding.
         let teacher = items(&member(Role::Teacher, &[]), "sidr");
         let v = view(&teacher, tr).unwrap();
@@ -413,7 +416,7 @@ mod tests {
                 (String::new(), 2),
                 (tr.t("nav-section-today"), 3),
                 (tr.t("nav-section-community"), 4),
-                (tr.t("nav-section-admin"), 2),
+                (tr.t("nav-section-admin"), 3),
             ]
         );
     }

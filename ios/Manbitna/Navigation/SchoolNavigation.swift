@@ -9,7 +9,7 @@ enum SchoolPage: String, CaseIterable, Codable, Sendable {
     case PeopleAdmin, Settings, Campuses, Grants, Audit, Support, MembershipManage
     case Students, Enrol, StudentRecord, EditStudent, Guardians, GuardianRecord, Duplicates
     case Import, ImportHistory, FamilyProfiles, ChildProfile, OwnStudentProfile
-    case Staff, StaffDetail, OwnStaff, Groups, GroupDetail, Timetables, Timetable, Calendar, Changes, Today
+    case Staff, Employees, StaffDetail, OwnStaff, Groups, GroupDetail, Timetables, Timetable, Calendar, Changes, Today
     case ReportMyAbsence, MyAbsences, MyAbsence, OfficeAbsences, OfficeAbsence
     case PickAbsentTeacher, ReportTeacherAbsence, CoverDesk, CoverOptions, CoverHistory
     case AttendanceSettings, Outstanding, PupilAttendance, ReleaseQueue, AbsentPupils, CallGuardian
@@ -64,7 +64,7 @@ struct SchoolAccess: Sendable, Equatable {
             office && permissions.contains("manage_roles")
         case .Students, .StudentRecord: directory
         case .Enrol, .EditStudent, .Guardians, .GuardianRecord, .Duplicates, .Import, .ImportHistory,
-             .Staff, .StaffDetail, .Timetables, .Timetable, .Calendar, .Changes, .Today, .PickAbsentTeacher,
+             .Staff, .Employees, .StaffDetail, .Timetables, .Timetable, .Calendar, .Changes, .Today, .PickAbsentTeacher,
              .ReportTeacherAbsence, .AttendanceSettings, .Outstanding, .ReleaseQueue, .AbsentPupils:
             office
         case .Groups, .GroupDetail, .Register, .Correction, .PupilAttendance: office || role == "teacher"

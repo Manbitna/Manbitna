@@ -161,6 +161,7 @@ pub struct Exception {
 
 #[derive(Clone, Debug)]
 pub struct StaffRow {
+    pub teaching: bool,
     pub id: Uuid,
     pub person: Uuid,
     pub kind: &'static str,

@@ -12,10 +12,11 @@
 use std::collections::HashMap;
 
 use askama::Template;
+use axum::body::Bytes;
 use axum::extract::Query;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Extension, Router};
 use db::search::{Attention, Cursor, MatchedVia, StudentHit};
 use domain::students::{Sex, StudentStatus};
@@ -30,10 +31,12 @@ use crate::page::{Shell, display_name};
 use crate::students::{DirectoryPage, DirectoryQuery, DirectoryView, status_word};
 use crate::ui::{Cell, Column, HeaderAction, TableRow};
 use crate::ui_forms::Choice;
-use crate::web::{no_store, render};
+use crate::web::{directory_print, no_store, render};
 
 pub fn routes() -> Router<Config> {
-    Router::new().route("/s/{slug}/{role}/students", get(index))
+    Router::new()
+        .route("/s/{slug}/{role}/students", get(index))
+        .route("/s/{slug}/{role}/students/print", post(print))
 }
 
 /// One row of the directory (009 #22).
@@ -276,4 +279,41 @@ async fn index(
         empty_action_href,
     };
     Ok(no_store(render(StatusCode::OK, &page, &headers)?))
+}
+
+async fn print(auth: Auth, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    if !req.actor.role.is_office() {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+
+    let form = crate::forms::Form::parse(&body);
+    let q = form.text("q");
+    let status = status_param(&form.text("status"));
+    let attention = Attention::parse(&form.text("attention"));
+    let dir_query = DirectoryQuery {
+        q: q.trim().to_owned(),
+        statuses: statuses_of(status),
+        attention,
+        cursor: Cursor::decode(&form.text("cursor")),
+        limit: Some(directory_print::BATCH_SIZE),
+    };
+    let DirectoryPage { hits, next, .. } = crate::students::directory(&req, &dir_query).await
+        .map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::Forbidden))?;
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let rows = hits.iter().map(|hit| {
+        let row = row_of(hit, tr, &req.actor, false);
+        vec![row.name, row.number, row.status]
+    }).collect();
+    let batch = directory_print::Batch {
+        kind: "students",
+        title_key: "students-directory-title",
+        directory: base_path(&req.actor),
+        filters: vec![("q", q), ("status", status.into()), ("attention", attention.map_or("", Attention::as_str).into())],
+        next: next.map(|cursor| cursor.encode()),
+        columns: ["ui-col-name", "ui-col-id", "ui-col-status"].map(|key| tr.t(key)).to_vec(),
+        rows,
+    };
+    directory_print::prepare(req, &auth, batch).await
 }

@@ -185,6 +185,12 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
     {
         return Err(crate::api::validation(&axum::http::HeaderMap::new(), &[("kind", translator_for_actor(&req.actor).t("validation-choice-invalid"))]));
     }
+    let directory = query.get("directory").map(|raw| {
+        db::staff::Directory::parse(raw).ok_or_else(|| crate::api::validation(
+            &axum::http::HeaderMap::new(),
+            &[("directory", translator_for_actor(&req.actor).t("validation-choice-invalid"))],
+        ))
+    }).transpose()?;
     let active_on = match query.get("active_on").filter(|d| !d.is_empty()) {
         None => None,
         Some(d) => Some(domain::calendar::parse_date(d).map_err(|key| {
@@ -199,6 +205,7 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
             q: query.get("q").cloned().filter(|q| !q.trim().is_empty()),
             kind,
             active_on,
+            directory,
             limit: staff::PAGE_SIZE + 1,
             offset,
         },
@@ -239,9 +246,15 @@ async fn create(
 ) -> Result<Response, Problem> {
     let input = object(&headers, &body)?;
     begin!(auth, db, conn, req, Action::ManageStaff);
+    let teaching = input.get("teaching").map(|value| {
+        value.as_bool().ok_or_else(|| crate::api::validation(
+            &headers, &[("teaching", translator_for_actor(&req.actor).t("validation-choice-invalid"))],
+        ))
+    }).transpose()?.unwrap_or(false);
     let person = input.get("person").and_then(Value::as_object);
     let from_person = |key: &str| person.and_then(|p| p.get(key)).and_then(Value::as_str).unwrap_or_default().to_string();
     let form = StaffForm {
+        teaching,
         person_id: text(&input, "person_id").unwrap_or_default(),
         name_ar: from_person("name_ar"),
         name_latin: from_person("name_latin"),

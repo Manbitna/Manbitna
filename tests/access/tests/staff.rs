@@ -33,7 +33,7 @@ async fn new_person(db: &TestDb, name: &str) -> Uuid {
 }
 
 fn stint(person: Uuid, kind: StaffKind, starts_on: NaiveDate, ends_on: Option<NaiveDate>) -> NewStint {
-    NewStint { id: new_id(), person_id: person, kind, title: Some("معلّم".into()), starts_on, ends_on, planned_reason: "مدة محددة".into() }
+    NewStint { id: new_id(), person_id: person, kind, teaching: false, title: Some("معلّم".into()), starts_on, ends_on, planned_reason: "مدة محددة".into() }
 }
 
 /// The actions of the request's audit trail, with their reasons.
@@ -506,4 +506,34 @@ async fn create_change_end_availability_and_contact_changes_each_write_one_audit
     assert_eq!(who, ids::MEMBERSHIP_SIDR_DIRECTOR);
     let dump: Vec<String> = request.tx.query("SELECT changes::text FROM audit_events WHERE request_id = $1", &[&request.request_id]).await.unwrap().iter().map(|r| r.get(0)).collect();
     assert!(dump.iter().all(|c| !c.contains("5550900")), "no number in clear in the audit trail: {dump:?}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn teacher_and_employee_directories_filter_before_pagination_within_the_school() {
+    use directory::{Directory, Query};
+
+    let Some(db) = TestDb::start().await else { return };
+    let person = new_person(&db, "موظف بلا حساب").await;
+    let mut app = db.app().await;
+    let req = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let today = req.actor.school.today;
+    let mut teacher = stint(person, StaffKind::Regular, today, None);
+    teacher.teaching = true;
+    staff::stints::create(&req, today, &teacher).await.unwrap();
+
+    let teachers = directory::list(&req.tx, &Query { directory: Some(Directory::Teachers), limit: 100, ..Query::default() }, today).await.unwrap();
+    let employees = directory::list(&req.tx, &Query { directory: Some(Directory::Employees), limit: 1, ..Query::default() }, today).await.unwrap();
+
+    assert!(teachers.iter().any(|row| row.id == teacher.id && !row.has_account));
+    assert!(teachers.iter().any(|row| row.id == staff_ids::STAFF_SIDR_YUSUF));
+    assert!(teachers.iter().all(|row| row.teaching && row.id != staff_ids::STAFF_NOUR_YUSUF));
+    assert_eq!(employees.iter().map(|row| row.id).collect::<Vec<_>>(), [staff_ids::STAFF_SIDR_DIRECTOR]);
+    assert!(!employees[0].teaching);
+    req.commit().await.unwrap();
+
+    let mut other = db.app().await;
+    let req = db.act_as(&mut other, ids::MEMBERSHIP_NOUR_DIRECTOR).await;
+    let hits = directory::list(&req.tx, &Query { q: Some("موظف بلا حساب".into()), directory: Some(Directory::Teachers), limit: 100, ..Query::default() }, req.actor.school.today).await.unwrap();
+    assert!(hits.is_empty());
+    assert!(directory::get(&req.tx, teacher.id).await.unwrap().is_none());
 }

@@ -40,7 +40,7 @@
     <td>{{ content::status("neutral", item.status_label, "clipboard-check") }}{% if item.overdue %}<span class="cell-sub">{{ content::status("absent", tr.t("outstanding-overdue")) }}</span>{% endif %}</td>
     <td data-label="{{ tr.t("ui-col-date") }}">{{ item.date_label }}</td>
     <td data-label="{{ tr.t("ui-col-time") }}"><bdi dir="ltr">{{ item.time_label }}</bdi></td>
-    <td data-label="{{ tr.t("ui-col-teacher") }}">{{ item.teacher_name }}{% if item.cover %}{{ content::status("neutral", tr.t("cover-badge"), "users") }}{% endif %}</td>
+    <td data-label="{{ tr.t("ui-col-teacher") }}">{% if let Some(href) = item.teacher_href %}<a class="cell-link link" href="{{ href }}"><bdi>{{ item.teacher_name }}</bdi></a>{% else %}<bdi>{{ item.teacher_name }}</bdi>{% endif %}{% if item.cover %}{{ content::status("neutral", tr.t("cover-badge"), "users") }}{% endif %}</td>
     <td><div class="td-actions"><form method="post" action="{{ item.remind_href }}">
       <button class="btn" data-variant="secondary" data-size="small" type="submit" data-testid="btn-remind">{{ tr.t("outstanding-remind") }}</button>
     </form></div></td>

@@ -32,7 +32,7 @@ struct StaffDirectoryView: View {
             SchedPage(padded: false) {
                 VStack(alignment: .leading, spacing: Tokens.Space.s2) {
                     if !selectionOnly {
-                        MbButton(l10n.t("staff-add"), variant: .secondary, icon: "user-plus") { showAdd.toggle() }
+                        MbButton(l10n.t(model.directoryFilter == .teachers ? "teachers-directory-add" : "staff-add"), variant: .secondary, icon: "user-plus") { showAdd.toggle() }
                     }
                     FailureBanner(failure: model.failure, onRetry: { Task { await model.search(text) } }) { model.failure = nil }
                     NoticeBanner(text: noticeText(format), onClose: model.clearNotice)
@@ -56,6 +56,14 @@ struct StaffDirectoryView: View {
         }
     }
 
+    private var directoryTitleKey: String {
+        switch model.directoryFilter {
+        case .teachers: "teachers-directory-title"
+        case .employees: "employees-directory-title"
+        case nil: "staff-title"
+        }
+    }
+
     private func noticeText(_ format: PageFormat) -> String? {
         model.notice == .added ? l10n.t("staff-notice-added") : nil
     }
@@ -63,7 +71,7 @@ struct StaffDirectoryView: View {
     @ViewBuilder private func list(_ format: PageFormat) -> some View {
         if model.directory.isEmpty {
             if model.answered && !model.loading {
-                MbEmptyState(text: l10n.t("staff-title"), icon: "users")
+                MbEmptyState(text: l10n.t(directoryTitleKey), icon: "users")
             } else if model.failure == nil {
                 MbSkeleton(rows: 4).padding(.horizontal, Tokens.Space.s4)
             }

@@ -2369,4 +2369,12 @@
     <string name="ops_first_corrected_email">Adresse e-mail corrigée (facultatif)</string>
     <string name="ops_first_working">Mise en file de la nouvelle invitation…</string>
     <string name="ops_first_send_failed">L’invitation n’a pas pu être mise en file. L’école est enregistrée ; envoyez un nouveau lien ci-dessous.</string>
+    <string name="teachers_directory_title">Enseignants</string>
+    <string name="employees_directory_title">Employés</string>
+    <string name="teachers_directory_add">Ajouter un enseignant</string>
+    <string name="directory_print_action">Imprimer la liste</string>
+    <string name="directory_print_empty">Aucun résultat à imprimer</string>
+    <string name="directory_print_next">Lot suivant à imprimer</string>
+    <string name="audit_action_directory_printed">Préparation d’une liste pour impression</string>
+    <string name="directory_more">Voir la suite</string>
 </resources>

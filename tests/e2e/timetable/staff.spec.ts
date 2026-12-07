@@ -103,7 +103,7 @@ test('V3 the director adds three teachers with availability and a phone number e
     await page.goto(STAFF);
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
-    await expect(page.getByRole('heading', { level: 1, name: 'الموظفون' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'المعلّمون' })).toBeVisible();
     await noHorizontalScroll(page);
     // The seeded staff are there: regular, occasional and external, with their roles and no number.
     await expect(page.locator('[data-testid=staff-row]:visible').first()).toBeVisible();
@@ -326,7 +326,7 @@ test('Nour has its own directory: its own staff, in its own digits, none of Sidr
   await inContext(browser, baseURL!, NOUR_DIRECTOR, async (page) => {
     await page.goto('/s/nour/director/office/staff');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(page.getByRole('heading', { level: 1, name: 'الموظفون' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'المعلّمون' })).toBeVisible();
     await expect(staffRow(page, 'يوسف مراد')).toContainText('دائم');
     await expect(page.locator('[data-testid=staff-row]:visible', { hasText: 'أمينة بوزيد' })).toHaveCount(0);
     await expect(page.locator('[data-testid=staff-row]:visible', { hasText: 'رشيدة العمراني' })).toHaveCount(0);

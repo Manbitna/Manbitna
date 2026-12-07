@@ -2424,4 +2424,12 @@
     <string name="ops_first_corrected_email">البريد الإلكتروني المصحح (اختياري)</string>
     <string name="ops_first_working">جارٍ وضع الدعوة الجديدة في قائمة الإرسال…</string>
     <string name="ops_first_send_failed">تعذّر وضع الدعوة في قائمة الإرسال. حُفظت المدرسة؛ أرسل رابطًا جديدًا أدناه.</string>
+    <string name="teachers_directory_title">المعلّمون</string>
+    <string name="employees_directory_title">الموظفون</string>
+    <string name="teachers_directory_add">إضافة معلّم</string>
+    <string name="directory_print_action">طباعة القائمة</string>
+    <string name="directory_print_empty">لا توجد نتائج للطباعة</string>
+    <string name="directory_print_next">الدفعة التالية للطباعة</string>
+    <string name="audit_action_directory_printed">تجهيز قائمة للطباعة</string>
+    <string name="directory_more">عرض المزيد</string>
 </resources>

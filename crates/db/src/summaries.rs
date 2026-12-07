@@ -28,18 +28,17 @@ pub async fn students(tx: &impl GenericClient, today: NaiveDate) -> Result<Vec<i
 }
 
 /// Staff: active today, of them occasional or external, stints ending within 120 days, starting later.
-pub async fn staff(tx: &impl GenericClient, today: NaiveDate) -> Result<Vec<i64>> {
-    counts(
-        tx,
-        "SELECT count(*) FILTER (WHERE s.starts_on <= $1 AND (s.ends_on IS NULL OR $1 < s.ends_on)), \
+pub async fn staff(tx: &impl GenericClient, today: NaiveDate, directory: crate::staff::Directory) -> Result<Vec<i64>> {
+    let teaching = crate::staff::directory::TEACHING;
+    let rows = tx.query_typed(
+        &format!("SELECT count(*) FILTER (WHERE s.starts_on <= $1 AND (s.ends_on IS NULL OR $1 < s.ends_on)), \
                 count(*) FILTER (WHERE s.starts_on <= $1 AND (s.ends_on IS NULL OR $1 < s.ends_on) AND s.kind <> 'regular'), \
                 count(*) FILTER (WHERE s.starts_on <= $1 AND s.ends_on > $1 AND s.ends_on <= $1 + 120), \
                 count(*) FILTER (WHERE s.starts_on > $1) \
-           FROM staff s WHERE s.school_id = (SELECT app.current_school_id())",
-        today,
-        4,
-    )
-    .await
+           FROM staff s WHERE s.school_id = (SELECT app.current_school_id()) AND ({teaching}) = $2"),
+        &[(&today, Type::DATE), (&directory.teaching(), Type::BOOL)],
+    ).await?;
+    (0..4).map(|i| Ok(rows[0].try_get(i)?)).collect()
 }
 
 /// Groups: open groups, pupils enrolled today, their capacity, groups at or over capacity.

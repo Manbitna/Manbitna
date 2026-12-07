@@ -667,6 +667,7 @@ private fun SchoolFrame(
 
 private val AdminDestination.page: SchoolPage
     get() = when (this) {
+        AdminDestination.Employees -> SchoolPage.Employees
         AdminDestination.People -> SchoolPage.PeopleAdmin
         AdminDestination.Settings -> SchoolPage.Settings
         AdminDestination.Campuses -> SchoolPage.Campuses

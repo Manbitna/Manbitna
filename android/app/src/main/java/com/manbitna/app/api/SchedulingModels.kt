@@ -80,6 +80,11 @@ data class StaffContact(
     val phoneVerified: Boolean,
 )
 
+enum class StaffDirectory(val value: String) {
+    Teachers("teachers"),
+    Employees("employees"),
+}
+
 data class StaffSummary(
     val id: String,
     val personId: String,

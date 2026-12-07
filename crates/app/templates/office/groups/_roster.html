@@ -41,7 +41,7 @@
     <tbody>
     {% for r in roster.rows %}
     <tr data-testid="roster-row">
-      <td><bdi>{{ r.name }}</bdi></td>
+      <td>{% if let Some(href) = r.student_href %}<a class="cell-link link" href="{{ href }}"><bdi>{{ r.name }}</bdi></a>{% else %}<bdi>{{ r.name }}</bdi>{% endif %}</td>
       <td data-label="{{ tr.t("ui-col-period") }}">
         {% if let Some(h) = r.membership %}
         <span class="sched-range">{{ h.period }}</span>

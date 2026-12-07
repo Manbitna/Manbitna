@@ -79,10 +79,12 @@ struct OfficePupilRow {
     recorded_at: String,
     correction_reason: String,
     pupil_href: String,
+    profile_href: String,
 }
 
 struct HistRow {
     student_name: String,
+    profile_href: String,
     from_label: String,
     from_mark: String,
     to_label: String,
@@ -108,6 +110,7 @@ struct OfficeRegisterPage {
     status: String,
     banner_kind: &'static str,
     teacher_name: String,
+    teacher_href: Option<String>,
     room_name: String,
     pupil_count: String,
     submitted_by: String,
@@ -272,6 +275,7 @@ pub(crate) async fn render_register_page(
                     .unwrap_or_default()
                     .to_string(),
                 pupil_href: format!("{root}/students/{}/attendance", e.student_id),
+                profile_href: crate::web::students::common::record_path(&req.actor, e.student_id),
             }
         })
         .collect();
@@ -283,6 +287,7 @@ pub(crate) async fn render_register_page(
         .iter()
         .map(|c| HistRow {
             student_name: c.student_name.clone(),
+            profile_href: crate::web::students::common::record_path(&req.actor, c.student_id),
             from_label: c
                 .from_mark
                 .as_deref()
@@ -322,6 +327,7 @@ pub(crate) async fn render_register_page(
             "info"
         },
         teacher_name: view.teacher_of_record_name.clone(),
+        teacher_href: view.teacher_of_record_id.map(|id| crate::web::office::staff::profile_path(&req.actor, id)),
         room_name: view
             .session
             .room_name

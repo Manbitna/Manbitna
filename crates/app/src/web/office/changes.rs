@@ -76,7 +76,7 @@ struct Names {
 
 async fn load_names(req: &Request<'_>, today: chrono::NaiveDate) -> db::Result<Names> {
     let rooms = db::calendar::rooms::list(&req.tx, None, true).await?;
-    let staff = db::staff::directory::list(&req.tx, &db::staff::Query { q: None, kind: None, active_on: None, limit: 500, offset: 0 }, today).await?;
+    let staff = db::staff::directory::list(&req.tx, &db::staff::Query { q: None, kind: None, directory: None, active_on: None, limit: 500, offset: 0 }, today).await?;
     Ok(Names {
         rooms: rooms.into_iter().map(|r| (r.id, r.name)).collect(),
         staff: staff.into_iter().map(|s| (s.id, s.name())).collect(),

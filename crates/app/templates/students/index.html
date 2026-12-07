@@ -22,6 +22,7 @@
   {{ choices::segmented("status", tr.t("students-filter-status-label"), statuses, status) }}
   {% if office %}{% call inputs::select("attention", tr.t("students-filter-attention-label"), attentions, attention) %}{% endcall %}{% endif %}
   {% call actions::button(tr.t("students-filter-apply"), "secondary", "submit") %}{% endcall %}
+  {% if office %}<button class="btn" data-variant="secondary" type="submit" formmethod="post" formaction="{{ action }}/print">{{ tr.t("directory-print-action") }}</button>{% endif %}
 </form>
 <div id="student-list" class="stack" aria-live="polite">
   {% include "students/_rows.html" %}

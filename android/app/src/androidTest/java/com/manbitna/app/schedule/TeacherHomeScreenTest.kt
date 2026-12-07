@@ -32,6 +32,7 @@ import com.manbitna.app.api.Publication
 import com.manbitna.app.api.Room
 import com.manbitna.app.api.SavedSlot
 import com.manbitna.app.api.SchedulingApi
+import com.manbitna.app.api.StaffDirectory
 import com.manbitna.app.api.SessionChange
 import com.manbitna.app.api.SessionChangeMark
 import com.manbitna.app.api.SessionView
@@ -117,10 +118,10 @@ private class StubScheduleApi(private val sessions: List<SessionView>) : Schedul
     override suspend fun listCalendarExceptions(status: String?): List<CalendarException> = emptyList()
     override suspend fun draftCalendarException(kind: String, label: String, startsOn: String, endsOn: String, programmeId: String?): CalendarException = error("unused")
     override suspend fun withdrawCalendarException(id: String, reason: String): CalendarException = error("unused")
-    override suspend fun listStaff(q: String?, kind: String?): List<StaffSummary> = emptyList()
+    override suspend fun listStaff(q: String?, kind: String?, directory: StaffDirectory?): List<StaffSummary> = emptyList()
     override suspend fun getStaff(id: String): StaffDetail = error("unused")
     override suspend fun getMyStaff(): StaffDetail = error("unused")
-    override suspend fun createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?): StaffDetail = error("unused")
+    override suspend fun createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?, teaching: Boolean): StaffDetail = error("unused")
     override suspend fun endStaff(id: String, effectiveOn: String, reason: String): StaffEndResult = error("unused")
     override suspend fun replaceAvailability(id: String, windows: List<AvailabilityWindow>): List<AvailabilityWindow> = emptyList()
     override suspend fun setStaffContact(id: String, phone: String, reason: String): StaffContact = error("unused")

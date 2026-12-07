@@ -557,6 +557,11 @@ paths:
         in: query
         schema:
           $ref: '#/components/schemas/StaffKind'
+      - name: directory
+        in: query
+        schema:
+          $ref: '#/components/schemas/StaffDirectory'
+        description: Filter by school directory before pagination (018 FR-002).
       - name: active_on
         in: query
         schema:
@@ -2513,12 +2518,20 @@ components:
         publication_id:
           type: [string, 'null']
           format: uuid
+    StaffDirectory:
+      type: string
+      enum:
+      - teachers
+      - employees
     StaffCreate:
       type: object
       required:
       - kind
       - starts_on
       properties:
+        teaching:
+          type: boolean
+          description: Designate a teaching stint before a role or class assignment exists (018 FR-002).
         person_id:
           type: string
           format: uuid

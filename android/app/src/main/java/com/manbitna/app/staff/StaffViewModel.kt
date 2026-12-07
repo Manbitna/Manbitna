@@ -7,6 +7,7 @@ import com.manbitna.app.api.ApiProblem
 import com.manbitna.app.api.AvailabilityWindow
 import com.manbitna.app.api.ProblemException
 import com.manbitna.app.api.SchedulingApi
+import com.manbitna.app.api.StaffDirectory
 import com.manbitna.app.api.StaffDetail
 import com.manbitna.app.api.StaffEndResult
 import com.manbitna.app.api.StaffSummary
@@ -15,7 +16,7 @@ import com.manbitna.app.api.StaffSummary
  * Thin state holder for US2 staff directory, detail, availability editor and teacher's own record.
  * The phone block is shown ONLY when [detail]?.contact is non-null (returned by the API).
  */
-class StaffViewModel(private val api: SchedulingApi) {
+class StaffViewModel(private val api: SchedulingApi, val directoryFilter: StaffDirectory? = null) {
     var loading by mutableStateOf(false)
         private set
     var query by mutableStateOf("")
@@ -42,7 +43,7 @@ class StaffViewModel(private val api: SchedulingApi) {
     suspend fun search(q: String = query, kind: String? = kindFilter) = runCatchingProblem {
         query = q
         kindFilter = kind
-        directory = api.listStaff(q = q.ifBlank { null }, kind = kind)
+        directory = api.listStaff(q = q.ifBlank { null }, kind = kind, directory = directoryFilter)
     }
 
     suspend fun loadDetail(id: String) = runCatchingProblem {
@@ -66,10 +67,10 @@ class StaffViewModel(private val api: SchedulingApi) {
     ): StaffDetail? {
         var created: StaffDetail? = null
         runCatchingProblem {
-            created = api.createStaff(nameAr, kind, title, startsOn, endsOn)
+            created = api.createStaff(nameAr, kind, title, startsOn, endsOn, teaching = directoryFilter == StaffDirectory.Teachers)
             detail = created
             draftAvailability = created!!.availability
-            directory = api.listStaff(q = query.ifBlank { null }, kind = kindFilter)
+            directory = api.listStaff(q = query.ifBlank { null }, kind = kindFilter, directory = directoryFilter)
         }
         return created
     }
@@ -106,7 +107,7 @@ class StaffViewModel(private val api: SchedulingApi) {
             val res = api.endStaff(id, effectiveOn, reason)
             lastEndResult = res
             detail = res.staff
-            directory = api.listStaff(q = query.ifBlank { null }, kind = kindFilter)
+            directory = api.listStaff(q = query.ifBlank { null }, kind = kindFilter, directory = directoryFilter)
         }
     }
 

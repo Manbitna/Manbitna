@@ -143,28 +143,30 @@ async fn search(
             });
         }
         if may(&actor, Action::ViewStaffDirectory) {
-            let today = actor.school.today;
-            let rows = db::staff::directory::list(
-                &req.tx,
-                &db::staff::Query { q: Some(q.clone()), kind: None, active_on: None, limit: PER_KIND, offset: 0 },
-                today,
-            )
-            .await
-            .map_err(|e| auth.internal(e))?;
-            groups.push(Group {
-                kind: "staff",
-                title: tr.t("staff-title"),
-                hits: rows
-                    .iter()
-                    .map(|r| Hit {
-                        name: display_name(r.name_ar.as_deref(), r.name_latin.as_deref()),
-                        detail: r.title.clone().unwrap_or_else(|| tr.t(&format!("staff-kind-{}", r.kind))),
-                        href: format!("{root}/office/staff/{}", r.id),
-                    })
-                    .collect(),
-                all_label: tr.t("search-all"),
-                all_href: format!("{root}/office/staff?q={enc}"),
+            for directory in db::staff::Directory::ALL {
+                let today = actor.school.today;
+                let rows = db::staff::directory::list(
+                    &req.tx,
+                    &db::staff::Query { q: Some(q.clone()), kind: None, active_on: None, directory: Some(directory), limit: PER_KIND, offset: 0 },
+                    today,
+                )
+                .await
+                .map_err(|e| auth.internal(e))?;
+                groups.push(Group {
+                    kind: directory.as_str(),
+                    title: tr.t(crate::web::office::staff::directory_title(directory)),
+                    hits: rows
+                        .iter()
+                        .map(|r| Hit {
+                            name: display_name(r.name_ar.as_deref(), r.name_latin.as_deref()),
+                            detail: r.title.clone().unwrap_or_else(|| tr.t(&format!("staff-kind-{}", r.kind))),
+                            href: format!("{root}/office/staff/{}", r.id),
+                        })
+                        .collect(),
+                    all_label: tr.t("search-all"),
+                    all_href: format!("{}?q={enc}", crate::web::office::staff::directory_path(&actor, directory)),
             });
+            }
         }
     }
     let memberships = db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;

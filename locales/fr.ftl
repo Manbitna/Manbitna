@@ -2664,3 +2664,13 @@ ops-first-resend-help = Le nouveau lien remplace le précédent. Laissez le cham
 ops-first-corrected-email = Adresse e-mail corrigée (facultatif)
 ops-first-working = Mise en file de la nouvelle invitation…
 ops-first-send-failed = L’invitation n’a pas pu être mise en file. L’école est enregistrée ; envoyez un nouveau lien ci-dessous.
+
+# 018 — School directories
+teachers-directory-title = Enseignants
+employees-directory-title = Employés
+teachers-directory-add = Ajouter un enseignant
+directory-print-action = Imprimer la liste
+directory-print-empty = Aucun résultat à imprimer
+directory-print-next = Lot suivant à imprimer
+audit-action-directory-printed = Préparation d’une liste pour impression
+directory-more = Voir la suite

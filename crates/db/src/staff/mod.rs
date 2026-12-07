@@ -25,7 +25,7 @@ pub mod contact;
 pub mod directory;
 pub mod stints;
 
-pub use directory::{Assignment, GroupRef, Query, StaffRow};
+pub use directory::{Assignment, Directory, GroupRef, Query, StaffRow};
 
 /// The audit actions of the staff directory (research R16). Written through the constants so the
 /// access suite can assert one event per action. A phone number change is audited by 002's

@@ -124,7 +124,7 @@ async fn load_choices(req: &Request<'_>, today: NaiveDate, on: NaiveDate, blank:
     let groups = db::groups::list(&req.tx, &db::groups::GroupQuery { limit: 300, ..Default::default() }, today).await?;
     let teachers = db::staff::directory::list(
         &req.tx,
-        &db::staff::Query { q: None, kind: None, active_on: Some(on.max(today)), limit: 300, offset: 0 },
+        &db::staff::Query { q: None, kind: None, directory: None, active_on: Some(on.max(today)), limit: 300, offset: 0 },
         today,
     )
     .await?;

@@ -23,6 +23,7 @@ pub mod admin;
 pub mod attendance_ui;
 pub mod auth;
 pub mod context;
+mod directory_print;
 pub mod family;
 pub mod home;
 pub mod search;

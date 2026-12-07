@@ -14,10 +14,10 @@ struct StaffAndChangesModelTests {
 
         var replaced: [[Sched.Window]] { lock.withLock { _replaced } }
 
-        func listStaff(query: String?, kind: String?) async throws -> [Sched.StaffMember] { [] }
+        func listStaff(query: String?, kind: String?, directory: Sched.StaffDirectory?) async throws -> [Sched.StaffMember] { [] }
         func staff(id: String) async throws -> Sched.StaffRecord { lock.withLock { _record } }
         func myStaff() async throws -> Sched.StaffRecord { lock.withLock { _record } }
-        func createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?) async throws -> Sched.StaffRecord {
+        func createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?, teaching: Bool) async throws -> Sched.StaffRecord {
             lock.withLock { _record }
         }
 

@@ -67,6 +67,7 @@ pub struct StaffForm {
     pub name_latin: String,
     pub email: String,
     pub kind: String,
+    pub teaching: bool,
     pub title: String,
     pub starts_on: String,
     pub ends_on: String,
@@ -186,7 +187,7 @@ pub async fn create(req: &Request<'_>, now_ms: u64, id: Uuid, form: &StaffForm) 
             .person_id,
         (None, None) => return Err(Refused::Internal("no person".into())),
     };
-    let new = NewStint { id, person_id, kind, title, starts_on, ends_on, planned_reason: planned_reason(&req.actor) };
+    let new = NewStint { id, person_id, kind, teaching: form.teaching, title, starts_on, ends_on, planned_reason: planned_reason(&req.actor) };
     let row = staff::stints::create(req, today, &new).await.map_err(|r| Refused::staff(r, "starts_on"))?;
     if form_of_address.is_some() {
         crate::people::set_form_of_address(req, person_id, form_of_address).await.map_err(|e| Refused::Internal(e.to_string()))?;

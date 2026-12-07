@@ -48,6 +48,7 @@ import com.manbitna.app.ui.components.MbTopBar
 import com.manbitna.app.ui.components.weekdayStringRes
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.LocalMbSpacing
+import com.manbitna.app.api.StaffDirectory
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -65,16 +66,22 @@ fun StaffDirectoryScreen(
     val scope = rememberCoroutineScope()
     var showAdd by rememberSaveable { mutableStateOf(false) }
 
+    val title = stringResource(when (vm.directoryFilter) {
+        StaffDirectory.Teachers -> R.string.teachers_directory_title
+        StaffDirectory.Employees -> R.string.employees_directory_title
+        null -> if (selectionOnly) R.string.absence_field_teacher else R.string.staff_title
+    })
+
     LaunchedEffect(vm) { vm.search() }
 
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
         MbTopBar(
-            title = stringResource(if (selectionOnly) R.string.absence_field_teacher else R.string.staff_title),
+            title = title,
             onBack = onBack,
             backLabel = stringResource(R.string.action_back),
             actions = if (!selectionOnly) ({
                 MbButton(
-                    text = stringResource(R.string.staff_add),
+                    text = stringResource(if (vm.directoryFilter == StaffDirectory.Teachers) R.string.teachers_directory_add else R.string.staff_add),
                     onClick = { showAdd = !showAdd },
                     variant = MbButtonVariant.Quiet,
                 )
@@ -116,7 +123,7 @@ fun StaffDirectoryScreen(
             }
 
             if (vm.directory.isEmpty()) {
-                MbEmptyState(text = stringResource(R.string.staff_title))
+                MbEmptyState(text = title)
             } else {
                 vm.directory.forEach { member ->
                     val kindLabel = stringResource(staffKindRes(member.kind))

@@ -66,6 +66,7 @@ import com.manbitna.app.schedule.ScheduleViewModel
 import com.manbitna.app.staff.StaffDetailScreen
 import com.manbitna.app.staff.StaffDirectoryScreen
 import com.manbitna.app.staff.StaffViewModel
+import com.manbitna.app.api.StaffDirectory
 import com.manbitna.app.timetable.TimetableEditorScreen
 import com.manbitna.app.timetable.TimetableEditorViewModel
 import com.manbitna.app.timetable.TimetableVersionsScreen
@@ -79,7 +80,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
 internal val schedulingPages = setOf(
-    SchoolPage.Today, SchoolPage.Staff, SchoolPage.StaffDetail, SchoolPage.OwnStaff,
+    SchoolPage.Today, SchoolPage.Staff, SchoolPage.Employees, SchoolPage.StaffDetail, SchoolPage.OwnStaff,
     SchoolPage.Calendar, SchoolPage.Groups, SchoolPage.GroupDetail, SchoolPage.Timetables,
     SchoolPage.Timetable, SchoolPage.Changes,
 )
@@ -98,7 +99,7 @@ internal fun OfficeWorkShortcuts(access: SchoolAccess, open: (SchoolRoute) -> Un
         R.string.nav_section_community to listOf(
             SchoolPage.Students to R.string.students_directory_title,
             SchoolPage.Guardians to R.string.guardians_directory_title,
-            SchoolPage.Staff to R.string.staff_title,
+            SchoolPage.Staff to R.string.teachers_directory_title,
             SchoolPage.Groups to R.string.groups_title,
         ),
         R.string.nav_section_today to listOf(
@@ -174,8 +175,9 @@ internal fun SchedulingDestination(
                 modifier = modifier,
             )
         }
-        SchoolPage.Staff -> {
-            val vm = remember(api) { StaffViewModel(api) }
+        SchoolPage.Staff, SchoolPage.Employees -> {
+            val directory = if (route.page == SchoolPage.Staff) StaffDirectory.Teachers else StaffDirectory.Employees
+            val vm = remember(api, directory) { StaffViewModel(api, directory) }
             StaffDirectoryScreen(vm, { open(SchoolRoute(SchoolPage.StaffDetail, it)) }, back, modifier)
         }
         SchoolPage.StaffDetail, SchoolPage.OwnStaff -> {

@@ -13,7 +13,7 @@ extension SchoolPage {
         case .Registers, .FamilyAttendance, .Outstanding: "clipboard-check"
         case .FamilyWeek, .Calendar, .Timetables: "calendar-days"
         case .Today, .Changes: "clock"
-        case .Students, .Guardians, .Staff, .Groups: "users"
+        case .Students, .Guardians, .Staff, .Employees, .Groups: "users"
         case .OfficeAbsences, .CoverDesk, .AbsentPupils, .ReleaseQueue: "user-plus"
         case .PeopleAdmin: "user"
         case .Settings, .Campuses, .AttendanceSettings: "settings"
