@@ -30,6 +30,13 @@
         "identifier": "A10000000000000000000102",
         "name": "ManbitnaTests"
       }
+    },
+    {
+      "target": {
+        "containerPath": "container:Manbitna.xcodeproj",
+        "identifier": "A10000000000000000000103",
+        "name": "ManbitnaUITests"
+      }
     }
   ],
   "version": 1

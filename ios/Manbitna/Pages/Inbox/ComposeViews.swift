@@ -114,7 +114,9 @@ final class ComposeModel {
     /// The person changed the content: it is dirty, the preview no longer matches, and the copy on this
     /// phone is rewritten.
     func change(_ content: NoticeDraftContent) {
-        guard var current = edit else { return }
+        // A text field echoes the value it was given: that is not an edit, and counting it as one would
+        // re-save the draft after every save.
+        guard var current = edit, content != current.content else { return }
         saved = false
         current.content = content
         current.dirty = true
@@ -149,9 +151,11 @@ final class ComposeModel {
                     }
                     throw error
                 }
-                let hasNewEdits = value.content != pending.content
+                // What was typed while the save was under way is in the model, not in `value`.
+                let latest = edit?.content ?? value.content
+                let hasNewEdits = latest != pending.content
                 value = Edit(
-                    content: hasNewEdits ? value.content : NoticeDraftContent(draft.content),
+                    content: hasNewEdits ? latest : NoticeDraftContent(draft.content),
                     id: draft.id, revision: draft.revision, dirty: hasNewEdits
                 )
                 update(value)
