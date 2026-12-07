@@ -7,8 +7,7 @@ import Attendance004
 
 /// US1 (T041): every 004 operation the teacher's register journey calls (`Pages/Register`,
 /// `Offline/SyncEngine.swift`): the list of registers, one register, the sync protocol, a correction and a
-/// pupil's history. Writes go to the teacher's own demo copy and only change the one register this suite
-/// takes, so no other test depends on it.
+/// pupil's history. The teacher reads the shared fixture and the write test takes a separate demo copy.
 extension ContractTests {
     // MARK: US1 teacher registers (004)
 
@@ -70,17 +69,13 @@ extension ContractTests {
     /// The offline protocol (004 R3, 015 FR-024): marks, a replay of the same batch, the submission, then a
     /// correction of the submitted register, through the app's own request builder and date format.
     @Test func registerSyncSubmitsOnceAndCorrects() async throws {
-        let teacher = try await ContractHarness.shared.demo(.teacher)
-        let client = Self.syncClient(token: teacher.token)
-        let membershipId = teacher.membershipId
-        let listing = try await read("listMyRegisters(sync)") {
-            try await teacher.api.attendance.listMyRegisters(
-                path: .init(membershipId: membershipId),
-                query: .init(from: Self.isoDay(offset: -6), to: Self.isoDay(offset: 1))
-            ).ok.body.json
-        }
-        let item = try #require(listing.items.first { $0.canWrite && $0.status == .untouched }, "an untouched register")
-        let sessionId = item.session.id
+        // The office can take an untouched past register even after the teacher's write window closes.
+        let director = try await ContractHarness.shared.freshDemo(.director)
+        let client = Self.syncClient(token: director.token)
+        let membershipId = director.membershipId
+        let sessionId = try #require(
+            try await Self.untouchedRegisters(of: director, limit: 1).first, "an untouched register"
+        )
         let opened = try await read("getRegister(sync)") {
             try await client.getRegister(path: .init(membershipId: membershipId, sessionId: sessionId)).ok.body.json
         }
@@ -128,7 +123,7 @@ extension ContractTests {
         #expect(submitted.conflicts.isEmpty)
 
         let after = try await read("getRegister(submitted)") {
-            try await teacher.api.attendance.getRegister(path: .init(membershipId: membershipId, sessionId: sessionId)).ok.body.json
+            try await director.api.attendance.getRegister(path: .init(membershipId: membershipId, sessionId: sessionId)).ok.body.json
         }
         #expect(after.status == .submitted)
         #expect(after.roster.first?.mark == .absent)
@@ -142,11 +137,11 @@ extension ContractTests {
             )]
         )
         let corrected = try await read("correctRegister") {
-            try await teacher.api.attendance.correctRegister(
+            try await director.api.attendance.correctRegister(
                 path: .init(membershipId: membershipId, sessionId: sessionId), body: .json(correction)
             ).ok.body.json
         }
-        #expect(corrected.rejected.isEmpty, "the correction window is open for the register just sent")
+        #expect(corrected.rejected.isEmpty, "the office can correct the register just sent")
         #expect(corrected.applied.first?.effectiveMark == .late)
     }
 

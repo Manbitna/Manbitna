@@ -203,7 +203,7 @@ extension ContractTests {
     }
 
     /// Sessions of the last days whose register nobody has taken and the person may write.
-    private static func untouchedRegisters(of session: ContractSession, limit: Int) async throws -> [String] {
+    static func untouchedRegisters(of session: ContractSession, limit: Int) async throws -> [String] {
         let sessions = try await read("listSessions(untouched)") {
             try await session.api.scheduling.listSessions(
                 path: .init(membershipId: session.membershipId),
