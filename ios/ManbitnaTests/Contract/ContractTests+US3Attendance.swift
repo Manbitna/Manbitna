@@ -207,7 +207,7 @@ extension ContractTests {
         let sessions = try await read("listSessions(untouched)") {
             try await session.api.scheduling.listSessions(
                 path: .init(membershipId: session.membershipId),
-                query: .init(from: isoDay(offset: -6), to: isoDay(offset: -1))
+                query: .init(from: isoDay(offset: -6), to: isoDay())
             ).ok.body.json
         }
         var found: [String] = []
