@@ -2291,6 +2291,8 @@ inbox-email-disable = Désactiver le courriel de secours
 inbox-push-enable = Activer les notifications push
 inbox-push-disable = Désactiver les notifications push
 inbox-push-unavailable = Les notifications push sont indisponibles sur cet appareil.
+inbox-push-still-in-inbox = Vous ne recevrez pas de notifications push, mais les annonces de l’école restent disponibles dans la boîte de réception de l’école.
+inbox-no-longer-available = Cette annonce n’est plus disponible pour vous.
 
 inbox-office-queue = File du secrétariat
 inbox-handover = Relais

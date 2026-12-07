@@ -69,6 +69,7 @@ private struct EditStudentForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+            StudentPageTitle(text: l10n.t("students-edit-title"))
             if let failure { MbBanner(kind: .error, text: failure.message(l10n)) }
             MbTextField(label: l10n.t("field-name-ar"), text: $nameAr, error: fieldErrors["name_ar"])
             MbTextField(label: l10n.t("field-name-latin"), text: $nameLatin, kind: .ltr, error: fieldErrors["name_latin"])
@@ -148,6 +149,8 @@ struct DuplicatesPage: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
+                StudentPageTitle(text: l10n.t("duplicates-title"))
+                    .padding(.horizontal, Tokens.Space.s4).padding(.top, Tokens.Space.s3)
                 Text(verbatim: l10n.t("duplicates-intro"))
                     .mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
                     .padding(.horizontal, Tokens.Space.s4).padding(.vertical, Tokens.Space.s2)

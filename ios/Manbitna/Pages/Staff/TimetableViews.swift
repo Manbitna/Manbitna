@@ -339,6 +339,11 @@ private struct SlotEditorSheet: View {
         } ?? [:]
         VStack(alignment: .leading, spacing: Tokens.Space.s3) {
             FailureBanner(failure: model.slotFailure) { model.clearSlotFailure() }
+            if case .problem(let problem) = model.slotFailure {
+                ForEach(Array((problem.clashes ?? []).enumerated()), id: \.offset) { _, clash in
+                    MbBanner(kind: .error, text: clashText(clash, format))
+                }
+            }
             SchedBody(text: format.weekday(model.selectedWeekday))
             if !model.groups.isEmpty {
                 MbSelect(

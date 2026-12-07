@@ -2361,6 +2361,8 @@ inbox-email-disable = إيقاف التنبيه الاحتياطي بالبري�
 inbox-push-enable = تفعيل الإشعارات الفورية
 inbox-push-disable = إيقاف الإشعارات الفورية
 inbox-push-unavailable = الإشعارات الفورية غير متاحة على هذا الجهاز.
+inbox-push-still-in-inbox = لن تصلك إشعارات فورية، لكن إعلانات المدرسة تبقى متاحة في صندوق رسائل المدرسة.
+inbox-no-longer-available = هذا الإعلان لم يعد متاحًا لك.
 
 inbox-office-queue = طلبات الإدارة المسندة
 inbox-handover = استلام المهام

@@ -34,9 +34,14 @@ final class TimetableEditorModel: Failing {
     private(set) var rooms: [Sched.Ref] = []
 
     @ObservationIgnored private let service: any TimetableService
+    /// True when the verified context already supplied the rest days, so no request is made for them.
+    @ObservationIgnored private let weekendKnown: Bool
 
-    init(service: any TimetableService) {
+    /// `weekendDays` are the school's rest days from the verified context; nil asks the school.
+    init(service: any TimetableService, weekendDays: [Int]? = nil) {
         self.service = service
+        self.weekendKnown = weekendDays != nil
+        self.weekendDays = weekendDays ?? []
     }
 
     var weekOrder: [Int] { detail?.weekOrder ?? [] }
@@ -103,7 +108,7 @@ final class TimetableEditorModel: Failing {
             teachers = try await service.teacherChoices()
             rooms = try await service.roomChoices()
         }
-        weekendDays = (try? await service.weekendDays()) ?? weekendDays
+        if !weekendKnown { weekendDays = (try? await service.weekendDays()) ?? weekendDays }
     }
 
     // MARK: Versions

@@ -3,11 +3,18 @@ import XCTest
 /// The language the app should show. The app never follows the phone's language (research R10), so
 /// `-AppleLanguages` has no effect on it: the helper sets the launch environment `MANBITNA_UI_LANGUAGE`
 /// (`ar`, `fr` or `en`), which the app reads at start-up in debug and demo builds and uses as the
-/// effective language before any person or school preference is known (coordinator hook, 017 T028).
+/// effective language before any person or school preference is known.
 enum UILanguage: String {
     case ar, fr, en
 
     var isRightToLeft: Bool { self == .ar }
+}
+
+/// The appearance the app should show. A headless simulator ignores `XCUIDevice.shared.appearance` and
+/// `simctl ui appearance`, so the helper sets the launch environment `MANBITNA_UI_APPEARANCE`, which the
+/// app reads in debug and demo builds and applies before any person preference (`AppModel.appearance`).
+enum UIAppearance: String {
+    case light, dark
 }
 
 /// What the app is connected to. A launch cannot change the connection of a running app, so
@@ -26,8 +33,13 @@ struct AppLaunch {
     var language: UILanguage = .ar
     /// Accessibility XXXL, the largest Dynamic Type size (FR-025).
     var largestText = false
-    var dark = false
-    /// Extra launch environment, e.g. a hook the coordinator adds later.
+    /// `nil` leaves the appearance to the app (the person's preference, else the system's).
+    var appearance: UIAppearance?
+    /// Signs this phone's session out on the school at launch while the phone keeps its token, so the app's
+    /// next request is answered `401` and it goes through its expired-session path (V2b, research R4).
+    /// Needs the connection `.server`; the pending register stays on disk.
+    var revokeSession = false
+    /// Extra launch environment.
     var environment: [String: String] = [:]
 
     @MainActor
@@ -36,6 +48,8 @@ struct AppLaunch {
         var env = environment
         env["MANBITNA_API_URL"] = try apiURL().absoluteString
         env["MANBITNA_UI_LANGUAGE"] = language.rawValue
+        if let appearance { env["MANBITNA_UI_APPEARANCE"] = appearance.rawValue }
+        if revokeSession { env["MANBITNA_UI_REVOKE_SESSION"] = "1" }
         app.launchEnvironment.merge(env) { _, new in new }
         if largestText {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
@@ -72,15 +86,10 @@ class ManbitnaUITestCase: XCTestCase {
         continueAfterFailure = false
     }
 
-    override func tearDown() async throws {
-        XCUIDevice.shared.appearance = .light
-    }
-
     /// Starts the app with `launch` and waits until it runs. The previous instance is terminated first.
     @discardableResult
     func launch(_ launch: AppLaunch = AppLaunch()) throws -> XCUIApplication {
         app?.terminate()
-        XCUIDevice.shared.appearance = launch.dark ? .dark : .light
         let next = try launch.makeApp()
         next.launch()
         XCTAssertTrue(next.wait(for: .runningForeground, timeout: 15), "the app did not start")
@@ -99,11 +108,6 @@ class ManbitnaUITestCase: XCTestCase {
     @discardableResult
     func relaunch(_ launch: AppLaunch) throws -> XCUIApplication {
         try self.launch(launch)
-    }
-
-    /// Switches to the dark appearance for the rest of the test (reset in `tearDown`).
-    func setDarkMode(_ dark: Bool) {
-        XCUIDevice.shared.appearance = dark ? .dark : .light
     }
 
     /// Runs the accessibility audit (labels, contrast, Dynamic Type clipping, hit regions, element

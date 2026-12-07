@@ -41,6 +41,23 @@ struct FamilyModelsTests {
         FamilyDayEntry(date: date, group: group, start: start, end: nil, mark: mark, corrected: false)
     }
 
+    @Test func theStripShortensOnlyTheSchoolsUnrenamedDefaultWord() {
+        let short = MbAttendanceWords(present: "حاضر", absent: "غائب", late: "متأخر", excused: "بعذر", unmarked: "—")
+        let full = MbAttendanceWords(present: "حاضر", absent: "غائب", late: "متأخر", excused: "غائب بعذر", unmarked: "—")
+        func attendance(excused: String, late: String) -> FamilyAttendance {
+            FamilyAttendance(
+                studentId: "c-1", studentName: "",
+                labels: [.present: "حاضر", .absent: "غائب", .late: late, .excused: excused], entries: []
+            )
+        }
+        let kept = attendance(excused: "غائب بعذر", late: "متأخر")
+        #expect(kept.stripWords(fallback: short, full: full).excused == "بعذر")
+        #expect(kept.words(fallback: short).excused == "غائب بعذر")
+        let renamed = attendance(excused: "مستأذن", late: "تأخّر")
+        #expect(renamed.stripWords(fallback: short, full: full).excused == "مستأذن")
+        #expect(renamed.stripWords(fallback: short, full: full).late == "تأخّر")
+    }
+
     @Test func historyIsNewestFirstAndTheLaterSessionComesFirst() {
         let ordered = FamilyAttendanceLogic.historyOrder([
             entry("2026-12-01", .present, start: "08:00"), entry("2026-12-03", .late, start: "08:00"),

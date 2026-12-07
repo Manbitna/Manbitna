@@ -162,7 +162,7 @@ struct MbDatePicker: View {
                 )
             }
             .buttonStyle(.plain)
-            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isButton)
             .accessibilityLabel(label)
             .accessibilityValue(formatted)
             .accessibilityHint(hasError ? (error ?? "") : "")
@@ -280,7 +280,6 @@ struct MbCalendarPanel: View {
             .contentShape(shape)
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(formatFullDate(day, language: language, monthNames: monthStyle.setting, digits: digits))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }

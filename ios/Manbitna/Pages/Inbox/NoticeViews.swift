@@ -103,7 +103,11 @@ struct NoticeView: View {
 
     var body: some View {
         InboxPage(title: l10n.t("inbox-notice"), onBack: onBack) {
-            InboxFeedback(actions: model.load, fallback: { Task { await model.reload() } })
+            if model.load.error?.isNoLongerAvailable == true {
+                MbEmptyState(text: l10n.t("inbox-no-longer-available"), icon: "lock")
+            } else {
+                InboxFeedback(actions: model.load, fallback: { Task { await model.reload() } })
+            }
             if let detail = model.detail {
                 if detail.canAcknowledge {
                     MbNotice(notice: data(detail), onAcknowledge: { acknowledge() })
@@ -148,7 +152,7 @@ struct NoticeView: View {
             InboxHeading(text: l10n.t("inbox-private-reply"))
             if !detail.replyChildren.isEmpty {
                 MbRadioGroup(
-                    legend: l10n.t("inbox-filter-child"),
+                    legend: l10n.t("android-enquiry-about"),
                     options: detail.replyChildren.map { MbOption(id: $0.id, label: $0.label) },
                     selectedId: chosen, enabled: !model.actions.busy
                 ) { replyChild = $0 }

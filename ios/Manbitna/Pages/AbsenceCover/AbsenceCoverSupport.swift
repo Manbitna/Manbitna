@@ -8,6 +8,8 @@ struct AbsencePageSetting: Equatable, Sendable {
     var zone: TimeZone
     var monthNames: String
     var showHijri: Bool
+    /// The school's rest days (ISO weekdays); empty while a saved copy predates them, so no day is shaded.
+    var weekendDays: Set<Int>
 
     @MainActor
     init(_ app: AppModel) {
@@ -15,6 +17,7 @@ struct AbsencePageSetting: Equatable, Sendable {
         zone = school.flatMap { TimeZone(identifier: $0.timezone) } ?? .current
         monthNames = school?.monthNames ?? "maghreb"
         showHijri = (school?.calendarDisplay ?? "both") != "gregorian"
+        weekendDays = Set(school?.weekendDays ?? [])
     }
 }
 

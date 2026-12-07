@@ -15,7 +15,7 @@ import Workspace001
 @Suite("ContractTests", .enabled(if: ContractServer.isDemo))
 struct ContractTests {
     /// Today and the next days in the school's calendar (Europe/Paris, the demo school's zone).
-    private static func isoDay(offset days: Int = 0) -> String {
+    static func isoDay(offset days: Int = 0) -> String {
         var calendar = Calendar(identifier: .iso8601)
         calendar.timeZone = TimeZone(identifier: "Europe/Paris")!
         let date = calendar.date(byAdding: .day, value: days, to: Date())!

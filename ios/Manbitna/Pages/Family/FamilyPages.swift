@@ -61,6 +61,8 @@ struct FamilySubjectPage<Content: View>: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(theme.colors.bg)
+        // A bottom-bar destination, as on Android: no top bar and no back above the band.
+        .toolbar(.hidden, for: .navigationBar)
         .task { await model.load() }
     }
 

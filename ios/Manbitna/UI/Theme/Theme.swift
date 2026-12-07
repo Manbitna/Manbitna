@@ -136,7 +136,22 @@ private struct MbThemeModifier: ViewModifier {
     }
 }
 
+/// A line limit that gives way at the accessibility text sizes: a person who chose the largest text reads the
+/// whole sentence, not its first lines and an ellipsis (FR-025).
+private struct MbLineLimit: ViewModifier {
+    let limit: Int
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func body(content: Content) -> some View {
+        content.lineLimit(typeSize.isAccessibilitySize ? nil : limit)
+    }
+}
+
 extension View {
+    func mbLineLimit(_ limit: Int) -> some View {
+        modifier(MbLineLimit(limit: limit))
+    }
+
     /// The school's look for everything below (outside a school: `paletteId` nil, the ink palette).
     func mbTheme(paletteId: String?, styleId: String?, appearance: MbAppearance) -> some View {
         modifier(MbThemeModifier(paletteId: paletteId, styleId: styleId, appearance: appearance))

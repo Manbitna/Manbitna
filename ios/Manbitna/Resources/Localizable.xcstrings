@@ -27013,6 +27013,29 @@
         }
       }
     },
+    "inbox-no-longer-available" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا الإعلان لم يعد متاحًا لك."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This notice is no longer available to you."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette annonce n’est plus disponible pour vous."
+          }
+        }
+      }
+    },
     "inbox-no-notices" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -27561,6 +27584,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Activer les notifications push"
+          }
+        }
+      }
+    },
+    "inbox-push-still-in-inbox" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لن تصلك إشعارات فورية، لكن إعلانات المدرسة تبقى متاحة في صندوق رسائل المدرسة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You will not receive push alerts, but school notices stay available in the school inbox."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous ne recevrez pas de notifications push, mais les annonces de l’école restent disponibles dans la boîte de réception de l’école."
           }
         }
       }

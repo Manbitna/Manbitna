@@ -12,14 +12,16 @@ struct ImportWizardModelTests {
         var applyCalls = 0
         var failChunk: Int?
         var applyUntilCompleted = 3
+        var history: [StudentSchemas.ImportBatch] = []
 
         func setFailChunk(_ index: Int?) { failChunk = index }
+        func setHistory(_ batches: [StudentSchemas.ImportBatch]) { history = batches }
 
         private func batch(_ status: StudentSchemas.ImportStatus, expected: Int = 0, received: Int = 0) -> StudentSchemas.ImportBatch {
             .init(batchId: "b1", fileName: "roster.csv", status: status, rowsExpected: expected, rowsReceived: received)
         }
 
-        func listImports() async throws(StudentFailure) -> [StudentSchemas.ImportBatch] { [] }
+        func listImports() async throws(StudentFailure) -> [StudentSchemas.ImportBatch] { history }
         func createImport(_ body: StudentSchemas.ImportBatchCreate) async throws(StudentFailure) -> StudentSchemas.ImportBatch {
             created.append(body)
             return batch(.uploading, expected: body.rowsExpected)
@@ -116,5 +118,35 @@ struct ImportWizardModelTests {
         #expect(model.step == .completed)
         #expect(await school.applyCalls == 3)
         #expect(model.busy == false)
+    }
+
+    @Test func openBatchOfAnEarlierAttemptIsOfferedAndResumed() async {
+        let school = FakeSchool()
+        await school.setHistory([
+            .init(batchId: "old", fileName: "done.csv", status: .completed, rowsExpected: 3, rowsReceived: 3),
+            .init(batchId: "b1", fileName: "roster.csv", status: .analysed, rowsExpected: 3, rowsReceived: 3),
+        ])
+        let model = ImportWizardModel(service: school, withPhone: true)
+        await model.loadOpenBatch()
+        #expect(model.openBatch?.batchId == "b1")
+        #expect(model.openBatch?.fileName == "roster.csv")
+        #expect(model.step == .pickFile)
+        await model.resumeBatch("b1")
+        #expect(model.openBatch == nil)
+        #expect(model.step == .preview)
+        #expect(model.fileName == "roster.csv")
+    }
+
+    @Test func noOpenBatchWhenHistoryIsFinishedOrEmpty() async {
+        let school = FakeSchool()
+        let model = ImportWizardModel(service: school, withPhone: true)
+        await model.loadOpenBatch()
+        #expect(model.openBatch == nil)
+        await school.setHistory([
+            .init(batchId: "a", fileName: "a.csv", status: .completed, rowsExpected: 1, rowsReceived: 1),
+            .init(batchId: "b", fileName: "b.csv", status: .cancelled, rowsExpected: 1, rowsReceived: 1),
+        ])
+        await model.loadOpenBatch()
+        #expect(model.openBatch == nil)
     }
 }

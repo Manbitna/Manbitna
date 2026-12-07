@@ -2,11 +2,13 @@ import SwiftUI
 
 // Port of Android `ui/components/Shell.kt` (012 header band and focused task frame).
 
-/// On-main text colour at reduced emphasis (header band overlines and meta).
-private let bandMutedOpacity = 0.84
+/// On-main text colour for header band overlines and meta. Full strength: at 0.84 the text over the lattice
+/// fell under 4.5:1 in dark mode (V10 audit); the size and weight keep it second to the title.
+private let bandMutedOpacity = 1.0
 
-/// Translucent white fill on the main colour (band buttons, meta chips).
-private let bandFillOpacity = 0.12
+/// Translucent white fill on the main colour (band buttons, meta chips). Light: at 0.12 a chip's white word fell
+/// to about 4.5:1 on it, over the lattice under it (V10 audit).
+private let bandFillOpacity = 0.08
 
 /// The eight-point star tile of 012 R3 (56 by 56), same geometry as `static/img/lattice.svg`.
 private func latticeTile() -> Path {
@@ -91,7 +93,8 @@ struct MbBandButton: View {
     let label: String
     let action: () -> Void
     @Environment(\.mbTheme) private var theme
-    @ScaledMetric(relativeTo: .body) private var side = Tokens.Size.touchTarget
+    /// The icon does not grow with the text, so neither does its target.
+    private let side = Tokens.Size.touchTarget
 
     var body: some View {
         Button(action: action) {
@@ -134,7 +137,8 @@ struct MbBandMeta: View {
         Text(verbatim: text)
             .mbText(theme.type.small)
             .foregroundStyle(theme.colors.onMain.opacity(bandMutedOpacity))
-            .lineLimit(lineLimit)
+            .mbLineLimit(lineLimit)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -210,9 +214,13 @@ private struct MbCardModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: theme.radius.card)
+        // The shadow belongs to the card's own shape: set on the whole view it is also drawn behind each line of text,
+        // which dims the text's contrast (V10 audit).
         content
-            .background(theme.colors.raised, in: shape)
-            .shadow(color: theme.colors.fg.opacity(theme.elevation.card > 0 ? 0.1 : 0), radius: theme.elevation.card, y: theme.elevation.card / 2)
+            .background {
+                shape.fill(theme.colors.raised)
+                    .shadow(color: theme.colors.fg.opacity(theme.elevation.card > 0 ? 0.1 : 0), radius: theme.elevation.card, y: theme.elevation.card / 2)
+            }
     }
 }
 

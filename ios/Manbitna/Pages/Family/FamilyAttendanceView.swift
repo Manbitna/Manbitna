@@ -17,13 +17,18 @@ struct FamilyAttendanceContent: View {
         monthNames = context.app.context?.school.monthNames
         _model = State(initialValue: FamilyAttendanceModel(
             subject: subject, reader: context.familyReader, membershipId: context.familyMembershipId,
-            today: FamilyClock.today(zone: zone), onFailure: context.familyFailure
+            today: FamilyClock.today(zone: zone), weekendDays: context.app.weekendDays, onFailure: context.familyFailure
         ))
     }
 
     private var words: MbAttendanceWords {
         let catalog = MbAttendanceWords.localized(l10n)
         return model.attendance?.words(fallback: catalog) ?? catalog
+    }
+
+    private var stripWords: MbAttendanceWords {
+        let catalog = MbAttendanceWords.localized(l10n)
+        return model.attendance?.stripWords(fallback: catalog, full: .full(l10n)) ?? catalog
     }
 
     var body: some View {
@@ -128,7 +133,7 @@ struct FamilyAttendanceContent: View {
         return model.stripDays.map { day in
             let mark = model.marks(on: day)
             let word: String =
-                if let mark { words.label(of: mark) }
+                if let mark { stripWords.label(of: mark) }
                 else if day > model.today { "–" }
                 else if known, !classDays.contains(day) { l10n.t("android-family-no-class-short") }
                 else { l10n.t("family-not-published-short") }

@@ -65,9 +65,9 @@ struct UnsentSignOutDialog: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .accessibilityAddTraits(.isModal)
             .accessibilityAction(.escape, onCancel)
         }
+        .accessibilityAddTraits(.isModal)
     }
 
     /// "الصف 3 أ · الخميس 3 ديسمبر": the register by its group and day; no pupil is named.

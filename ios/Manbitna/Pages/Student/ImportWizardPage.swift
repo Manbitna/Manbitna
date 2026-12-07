@@ -31,6 +31,7 @@ struct ImportWizardPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Space.s4) {
+                StudentPageTitle(text: l10n.t("import-title"))
                 if !model.withPhone { MbBanner(kind: .info, text: l10n.t("import-phone-ignored")) }
                 if let error = model.error { MbBanner(kind: .error, text: error.message(l10n)) }
                 stepContent
@@ -39,7 +40,7 @@ struct ImportWizardPage: View {
         }
         .background(theme.colors.bg)
         .task(id: resumeBatchId) {
-            if let resumeBatchId { await model.resumeBatch(resumeBatchId) }
+            if let resumeBatchId { await model.resumeBatch(resumeBatchId) } else { await model.loadOpenBatch() }
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -107,10 +108,18 @@ struct ImportWizardPage: View {
     private var pickFile: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s4) {
             Text(verbatim: l10n.t("import-intro")).mbText(theme.type.body).foregroundStyle(theme.colors.fg)
-            MbFilePicker(
-                label: l10n.t("import-file-label"), buttonLabel: l10n.t("import-file-choose"),
-                help: l10n.t("import-file-help", format.number(CsvReader.maxRows)), onPick: chooseFile
-            )
+            if let open = model.openBatch {
+                MbBanner(
+                    kind: .info, text: l10n.t("import-open-banner", open.fileName), actionLabel: l10n.t("import-open-resume"),
+                    onAction: { Task { await model.resumeBatch(open.batchId) } }
+                )
+                .accessibilityIdentifier("import-open-banner")
+            } else {
+                MbFilePicker(
+                    label: l10n.t("import-file-label"), buttonLabel: l10n.t("import-file-choose"),
+                    help: l10n.t("import-file-help", format.number(CsvReader.maxRows)), onPick: chooseFile
+                )
+            }
         }
     }
 
@@ -264,6 +273,8 @@ struct ImportHistoryPage: View {
         let format = StudentFormat(app: page.app, l10n: l10n, digits: digits)
         ScrollView {
             LazyVStack(spacing: 0) {
+                StudentPageTitle(text: l10n.t("import-history-title"))
+                    .padding(.horizontal, Tokens.Space.s4).padding(.vertical, Tokens.Space.s3)
                 if let failure { MbBanner(kind: .error, text: failure.message(l10n)).padding(Tokens.Space.s4) }
                 if batches.isEmpty && loaded && failure == nil {
                     MbEmptyState(text: l10n.t("import-history-empty"), icon: "upload").frame(maxWidth: .infinity, minHeight: 320)

@@ -75,6 +75,9 @@ private struct ShellContent: View {
     @State private var home: HomeModel
     @State private var showingSwitcher = false
     @State private var showingDrawer = false
+    /// Unread notices of the received inbox, for the Messages tab; nil until the school answers.
+    @State private var unread: Int?
+    @State private var logo: SchoolLogo?
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
@@ -87,18 +90,32 @@ private struct ShellContent: View {
         _home = State(initialValue: HomeModel(app: app))
     }
 
-    private var hasBottomBar: Bool {
-        ["teacher", "guardian", "student"].contains(access.role) && shellPages.contains(navigation.current.route.page)
-    }
+    private var hasBottomBarRole: Bool { ["teacher", "guardian", "student"].contains(access.role) }
 
-    private var hasDrawer: Bool { !["teacher", "guardian", "student"].contains(access.role) }
+    private var hasBottomBar: Bool { hasBottomBarRole && shellPages.contains(navigation.current.route.page) }
+
+    private var hasDrawer: Bool { !hasBottomBarRole }
+
+    private var logoPath: String? {
+        guard let context = app.context else { return nil }
+        return SchoolLogoLoader.path(reference: context.school.logoReference, schoolId: context.schoolId)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
+            #if DEMO
+            DemoBar(app: app) { open(SchoolRoute(.DemoMailbox)) }
+                .accessibilityHidden(gateBlocksShell)
+            #endif
             header
+                // The chrome stops growing at xxxLarge, as Apple's navigation and tab bars do: at the accessibility
+                // sizes it took half the screen. The page below keeps the full size.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .accessibilityHidden(gateBlocksShell)
             NavigationStack(path: $navigation.path) {
                 RoleHomeView(app: app, home: home, open: open)
                     .toolbar(.hidden, for: .navigationBar)
+                    .background(SwipeBackEnabler())
                     .navigationDestination(for: SchoolEntry.self) { entry in
                         destination(for: entry)
                             .navigationTitle(entry.route.page.titleKey(role: access.role).map { l10n.t($0) } ?? "")
@@ -107,7 +124,9 @@ private struct ShellContent: View {
                             .toolbarBackground(.visible, for: .navigationBar)
                     }
             }
-            if hasBottomBar { bottomBar }
+            .accessibilityHidden(gateBlocksShell)
+            .overlay { linkGate }
+            if hasBottomBar { bottomBar.accessibilityHidden(gateBlocksShell) }
         }
         .background(theme.colors.bg)
         .mbNavigationDrawer(isPresented: $showingDrawer) { drawer }
@@ -121,6 +140,47 @@ private struct ShellContent: View {
             }
         )
         .onChange(of: navigation) { _, new in onSave(new.save()) }
+        .onChange(of: app.inbox?.pending, initial: true) { _, pending in showPending(pending) }
+        .task(id: logoPath) {
+            logo = nil
+            guard let logoPath else { return }
+            logo = await SchoolLogoLoader.load(path: logoPath)
+        }
+        // The Messages tab refreshes whenever the page changes, as on Android.
+        .task(id: navigation.current.route.page) { await loadUnread() }
+    }
+
+    // MARK: - Alerts
+
+    /// A link or notification tap opens its notice on this stack, through the same access check as any page.
+    private func showPending(_ pending: PendingNotice?) {
+        guard let pending, pending.membershipId == app.context?.membershipId else { return }
+        if let next = pending.opening(in: navigation, access: access) {
+            navigation = next
+            app.inbox?.consumePending(unavailable: false)
+        } else {
+            app.inbox?.consumePending(unavailable: true)
+        }
+    }
+
+    private var gateBlocksShell: Bool { app.inbox?.link?.blocksShell == true }
+
+    /// What the person must see before an alert opens: the question about leaving this school and role,
+    /// or that the notice is no longer available.
+    @ViewBuilder private var linkGate: some View {
+        if let link = app.inbox?.link, link.blocksShell {
+            InboxLinkGateView(model: link) { app.inbox?.dismissLink() }
+        }
+    }
+
+    // MARK: - Unread
+
+    private func loadUnread() async {
+        guard hasBottomBarRole, let membershipId = app.context?.membershipId else { return }
+        let service = LiveInboxService(api: app.api, membershipId: membershipId)
+        let count = try? await service.notices(view: .received, childId: nil, cursor: nil).unreadCount
+        // A cancelled load (the page changed again) keeps what was known.
+        if !Task.isCancelled { unread = count }
     }
 
     // MARK: - Header
@@ -133,12 +193,15 @@ private struct ShellContent: View {
             roleAndPerson: context.map {
                 roleAndPerson(role: $0.role, person: app.personName, formOfAddress: app.formOfAddress, l10n)
             } ?? "",
+            hasLogo: logo != nil,
             onSwitch: { showingSwitcher = true },
+            logo: { if let logo { SchoolLogoView(logo: logo) } },
             actions: {
                 if hasDrawer {
                     MbIconButton(icon: "menu", label: l10n.t("nav-label")) { showingDrawer = true }
                 }
                 MbIconButton(icon: "user", label: l10n.t("nav-account")) { open(SchoolRoute(.Account)) }
+                    .accessibilityIdentifier("school-header.account")
             }
         )
     }
@@ -207,18 +270,19 @@ private struct ShellContent: View {
 
     private var bottomBar: some View {
         let items: [MbNavItem] = if access.role == "teacher" {
-            [navItem(.Home), navItem(.Registers), navItem(.Inbox, label: "nav-messages")]
+            [navItem(.Home), navItem(.Registers), navItem(.Inbox, label: "nav-messages", badge: unread)]
         } else {
-            [navItem(.Home), navItem(.FamilyAttendance), navItem(.FamilyWeek), navItem(.Inbox, label: "nav-messages")]
+            [navItem(.Home), navItem(.FamilyAttendance), navItem(.FamilyWeek), navItem(.Inbox, label: "nav-messages", badge: unread)]
         }
         return MbBottomBar(items: items, selectedId: navigation.current.route.page.rawValue) { id in
             if let page = SchoolPage(rawValue: id), page != navigation.current.route.page { go(to: page) }
         }
     }
 
-    private func navItem(_ page: SchoolPage, label: String? = nil) -> MbNavItem {
+    private func navItem(_ page: SchoolPage, label: String? = nil, badge: Int? = nil) -> MbNavItem {
         MbNavItem(
-            id: page.rawValue, label: l10n.t(label ?? page.titleKey(role: access.role) ?? "nav-home"), icon: page.icon
+            id: page.rawValue, label: l10n.t(label ?? page.titleKey(role: access.role) ?? "nav-home"), icon: page.icon,
+            badgeCount: badge
         )
     }
 

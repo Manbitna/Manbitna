@@ -67,6 +67,21 @@ struct StudentSectionTitle: View {
     }
 }
 
+/// The page's name where Android's top bar shows it (Enrol, Edit, Duplicates, Import, ImportHistory): the shell's
+/// navigation bar names only the pages that have a standing name.
+struct StudentPageTitle: View {
+    let text: String
+    @Environment(\.mbTheme) private var theme
+
+    var body: some View {
+        Text(verbatim: text)
+            .mbText(theme.type.heading)
+            .foregroundStyle(theme.colors.fg)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
 /// A client-side check names its field error by code (`validation_required`); the school's own field
 /// errors are already sentences.
 func studentFieldError(_ raw: String?, _ l10n: L10n) -> String? {

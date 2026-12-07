@@ -1,47 +1,13 @@
 import Foundation
-import HTTPTypes
 import OpenAPIRuntime
-import OpenAPIURLSession
 import Students002
 
 /// The generated 002 schemas, under one short name for the student, guardian and import screens.
 typealias StudentSchemas = Students002.Components.Schemas
 
-/// A 409 with advisory findings (002 `ConfirmationRequired`): nothing was written; the same request goes
-/// again with `confirmations` for what `needs` names. The shared middleware drops these two fields from
-/// the problem, so the student client keeps them.
-struct StudentAdvisory: Error, Sendable {
-    var problem: APIProblem
-    var needs: [String]
-    var matches: [StudentSchemas.ConflictMatch]
-}
-
-private struct StudentAdvisoryBody: Decodable {
-    var needs: [String]?
-    var matches: [StudentSchemas.ConflictMatch]?
-}
-
-/// Sits inside `ManbitnaMiddleware` and turns a 409 into `StudentAdvisory` before the shared problem
-/// handling sees it; every other status passes through untouched.
-struct StudentAdvisoryMiddleware: ClientMiddleware {
-    func intercept(
-        _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String,
-        next: @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?)
-    ) async throws -> (HTTPResponse, HTTPBody?) {
-        let (response, responseBody) = try await next(request, body, baseURL)
-        guard response.status.code == 409, let responseBody else { return (response, responseBody) }
-        let data = try await Data(collecting: responseBody, upTo: 64 * 1024)
-        if var problem = try? JSONDecoder().decode(APIProblem.self, from: data) {
-            problem.status = 409
-            let extra = try? JSONDecoder().decode(StudentAdvisoryBody.self, from: data)
-            throw StudentAdvisory(problem: problem, needs: extra?.needs ?? [], matches: extra?.matches ?? [])
-        }
-        return (response, HTTPBody(data))
-    }
-}
-
 /// Why a student, guardian or import request failed, in the one shape the screens read: the school's
-/// problem (with its field errors), or no usable answer. A 409 also carries `needs` and `matches`.
+/// problem (with its field errors), or no usable answer. A 409 also carries `needs` and `matches`, read
+/// from the problem.
 struct StudentFailure: Error, Sendable, Equatable {
     var api: APIError
     var needs: [String] = []
@@ -52,13 +18,11 @@ struct StudentFailure: Error, Sendable, Equatable {
     init(_ error: any Error) {
         var inner = error
         while let client = inner as? ClientError { inner = client.underlyingError }
-        if let advisory = inner as? StudentAdvisory {
-            api = .problem(advisory.problem)
-            needs = advisory.needs
-            matches = advisory.matches
-        } else {
-            cancelled = inner is CancellationError || (inner as? URLError)?.code == .cancelled
-            api = APIError.from(inner)
+        cancelled = inner is CancellationError || (inner as? URLError)?.code == .cancelled
+        api = APIError.from(inner)
+        if case .problem(let problem) = api {
+            needs = problem.needs ?? []
+            matches = problem.matches ?? []
         }
     }
 
@@ -103,8 +67,7 @@ protocol StudentImportService: Sendable {
 }
 
 /// The 002 operations of one school membership as the screens use them (port of Android `StudentsApi`).
-/// Own client rather than `AppModel.api.students`, so a 409 keeps its advisory body (`StudentAdvisory`);
-/// same base URL, credentials and shared problem handling.
+/// The shared `API.students` client carries the 409 advisory body in `APIProblem.needs` and `matches`.
 struct StudentsService: Sendable, StudentImportService {
     let client: Students002.Client
     let membershipId: String
@@ -114,26 +77,9 @@ struct StudentsService: Sendable, StudentImportService {
         self.membershipId = membershipId
     }
 
-    /// One session for every student screen: 10 s to connect and 20 s per request, as Android.
-    private static let session: URLSession = {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.timeoutIntervalForRequest = 20
-        configuration.timeoutIntervalForResource = 60
-        configuration.waitsForConnectivity = false
-        configuration.httpCookieStorage = nil
-        configuration.urlCache = nil
-        return URLSession(configuration: configuration)
-    }()
-
     @MainActor
     static func live(_ app: AppModel, membershipId: String) -> StudentsService {
-        let client = Students002.Client(
-            serverURL: API.configuredBaseURL,
-            configuration: Configuration(dateTranscoder: LenientISO8601()),
-            transport: URLSessionTransport(configuration: .init(session: session)),
-            middlewares: [ManbitnaMiddleware(credentials: app.credentials), StudentAdvisoryMiddleware()]
-        )
-        return StudentsService(client: client, membershipId: membershipId)
+        StudentsService(client: app.api.students, membershipId: membershipId)
     }
 
     private func call<T: Sendable>(_ body: @Sendable () async throws -> T) async throws(StudentFailure) -> T {

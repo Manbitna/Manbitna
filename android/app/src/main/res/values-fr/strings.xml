@@ -2042,6 +2042,8 @@
     <string name="inbox_push_enable">Activer les notifications push</string>
     <string name="inbox_push_disable">Désactiver les notifications push</string>
     <string name="inbox_push_unavailable">Les notifications push sont indisponibles sur cet appareil.</string>
+    <string name="inbox_push_still_in_inbox">Vous ne recevrez pas de notifications push, mais les annonces de l’école restent disponibles dans la boîte de réception de l’école.</string>
+    <string name="inbox_no_longer_available">Cette annonce n’est plus disponible pour vous.</string>
     <string name="inbox_office_queue">File du secrétariat</string>
     <string name="inbox_handover">Relais</string>
     <string name="inbox_claim_thread">Prendre cette demande</string>

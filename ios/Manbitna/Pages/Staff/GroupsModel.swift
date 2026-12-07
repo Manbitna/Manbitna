@@ -126,7 +126,7 @@ final class GroupsModel: Failing {
         } catch {
             if Task.isCancelled { return false }
             let error = APIError.from(error)
-            if case .problem(let problem) = error, problem.code == "capacity_exceeded" {
+            if case .problem(let problem) = error, problem.code == "capacity_exceeded", problem.canOverride == true {
                 capacityWarning = problem
             } else {
                 failure = error

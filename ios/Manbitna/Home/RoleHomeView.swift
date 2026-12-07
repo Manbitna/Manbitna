@@ -111,7 +111,7 @@ final class HomeModel {
 
 /// The role home (P10; 012 homes, 015 FR-039): a greeting, the role's shortcuts, then every section the
 /// school sent, as readable rows (a class reads as group, time and room), never as the objects the server sent.
-/// A teacher's sessions open their register.
+/// A teacher's sessions open their register. A guardian's and a student's home is `FamilyHomeView`.
 struct RoleHomeView: View {
     let app: AppModel
     let home: HomeModel
@@ -121,6 +121,15 @@ struct RoleHomeView: View {
     @Environment(\.l10n) private var l10n
 
     var body: some View {
+        if let role = app.context?.role, role == "guardian" || role == "student" {
+            // The family blocks (T087); recreated for each membership so no child carries over.
+            FamilyHomeView(app: app, home: home, open: open).id(app.context?.membershipId)
+        } else {
+            staffHome
+        }
+    }
+
+    @ViewBuilder private var staffHome: some View {
         let colors = theme.colors
         let access = app.access
         ScrollView {

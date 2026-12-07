@@ -31,7 +31,6 @@ use crate::auth::{Token, session_token};
 use crate::demo::entrance::language;
 use crate::http::{Db, Problem, ProblemCode, Surface, translator_for};
 use crate::page::display_name;
-use crate::web::device_label;
 
 pub fn routes() -> Router<Config> {
     Router::new()
@@ -117,13 +116,13 @@ fn session(visit: &Token, session: &Token, entered: &db::demo::Entered, persona:
 
 async fn sign_in(
     conn: &db::tokio_postgres::Client,
-    headers: &HeaderMap,
     visit: &Token,
     persona: &str,
     client: crate::api::auth::ApiClient,
 ) -> Result<Response, db::demo::DemoError> {
     let token = Token::generate();
-    let entered = db::demo::enter(conn, &visit.hash(), persona, &token.hash(), client.into(), Some(&device_label(headers))).await?;
+    // An app's User-Agent is not a browser: the browser label would read "web" (001 FR-010a).
+    let entered = db::demo::enter(conn, &visit.hash(), persona, &token.hash(), client.into(), None).await?;
     Ok(session(visit, &token, &entered, persona))
 }
 
@@ -158,7 +157,7 @@ async fn enter(
             return Ok(refusal(headers, e));
         }
     }
-    Ok(sign_in(&conn, headers, &visit, &request.persona, request.client).await.unwrap_or_else(|e| refusal(headers, e)))
+    Ok(sign_in(&conn, &visit, &request.persona, request.client).await.unwrap_or_else(|e| refusal(headers, e)))
 }
 
 async fn role(parts: Parts, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
@@ -168,7 +167,7 @@ async fn role(parts: Parts, Extension(db): Extension<Db>, body: Bytes) -> Result
         return Ok(refusal(headers, db::demo::DemoError::CopyEnded));
     };
     let conn = db.lease().await.map_err(|e| internal(headers, e))?;
-    Ok(sign_in(&conn, headers, &visit, &request.persona, request.client).await.unwrap_or_else(|e| refusal(headers, e)))
+    Ok(sign_in(&conn, &visit, &request.persona, request.client).await.unwrap_or_else(|e| refusal(headers, e)))
 }
 
 async fn start_over(
@@ -209,5 +208,5 @@ async fn start_over(
     if let Err(e) = made {
         return Ok(refusal(headers, e));
     }
-    Ok(sign_in(&conn, headers, &visit, &persona, requested.client).await.unwrap_or_else(|e| refusal(headers, e)))
+    Ok(sign_in(&conn, &visit, &persona, requested.client).await.unwrap_or_else(|e| refusal(headers, e)))
 }

@@ -155,8 +155,8 @@ struct StaffDetailView: View {
                     SchedHeading(text: selfView ? l10n.t("staff-me-title") : detail.name)
                     if selfView { MbFieldMessage(text: l10n.t("staff-me-help")) }
                     facts(detail, format)
+                    // One label for the number: the section header and the field label read the same.
                     if let phone = detail.phone {
-                        MbSectionHeader(text: l10n.t("staff-contact")).padding(.horizontal, -Tokens.Space.s4)
                         MbDetails(rows: [MbDetailRow(label: l10n.t("staff-contact-field"), value: phone, ltrValue: true)])
                     }
                     availability(format)

@@ -242,7 +242,6 @@ struct MbWeekTable: View {
                     .contentShape(shape)
                 }
                 .buttonStyle(.plain)
-                .accessibilityElement(children: .ignore)
                 .accessibilityLabel(spoken(day, lessonCount: counts[index] ?? 0))
                 .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
             }
@@ -416,7 +415,6 @@ struct MbWeekTable: View {
         }
         .buttonStyle(.plain)
         .padding(1)
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(words.joined(separator: separator))
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
@@ -439,7 +437,6 @@ struct MbWeekTable: View {
         }
         .buttonStyle(.plain)
         .padding(1)
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }

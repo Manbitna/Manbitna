@@ -82,17 +82,22 @@ migration. Pending: Android parity (FR-043: week tables, records, header actions
 editor in Compose, its own milestone), staging Worker CPU measurements, and the hallway test of
 SC-006.
 
-**017 status (2026-12-06).** Planned (constitution 1.7.1: Swift and SwiftUI) and built in part in
+**017 status (2026-12-07).** Planned (constitution 1.7.1: Swift and SwiftUI) and built in part in
 `ios/`: project, generated API clients (all six contracts, corrected against the server), tokens,
 fonts, icons and strings from the shared sources, the 41 components, the navigation and access port,
 sign-in, school and role chooser, role homes, account, demo entrance, the offline register store and
 004 sync engine with background sending, the register, inbox, family, student/guardian/import,
-staff/timetable/calendar/changes and absence/cover screens, push registration and link routing; server
-side the `apns` device kind and sender, the Apple app-site-association file, the `ios` session client
-kind (migrations `0061`–`0062`) and the OpenTofu settings. 321 unit tests and contract tests against
-the demo and fixture schools pass. Pending: the administration, office attendance and follow-up
-screens, the demo bar, the UI journeys and accessibility pass, the APNs staging spike (needs the Apple
-Developer membership), device checks and the Arabic review (`specs/017-ios-app/tasks.md`). Android
+staff/timetable/calendar/changes, absence/cover, administration, settings, office attendance and
+follow-up screens, the demo bar and mailbox, push registration and link routing; server side the
+`apns` device kind and sender, the Apple app-site-association file, the `ios` session client kind
+(migrations `0061`–`0062`), the account sessions list (001 FR-010a) and the OpenTofu settings. 419
+unit tests, contract tests of every operation the app calls, and the UI journeys V1–V10 (register
+offline 20/20, family, office, demo, negative access, accessibility) pass; every screen was run against
+the demo school (`checklists/validation.md`). Deferred (`specs/017-ios-app/tasks.md`): ticking the parity
+rows (T071), the audit in every UI test file (T077), the fixture-school walk-through (T078), launch
+timing (T080), the Arabic review (T081), a CI job for the UI journeys, the status-word contrast of
+the design system (009: the status colour as text on its tint is under 4.5:1 on every client), and the
+APNs spike and device checks (T046, T079: need the Apple Developer membership). Android
 follow-ups found while planning: App Links do not list school hosts (014), and
 `ANDROID_APP_CERT_SHA256` is not forwarded by `deploy.yml`.
 

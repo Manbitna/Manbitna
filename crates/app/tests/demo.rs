@@ -514,6 +514,11 @@ async fn the_api_stores_the_client_kind_of_every_demo_session() {
     assert_eq!(entered.status, StatusCode::OK, "{}", entered.body);
     let (session, visit) = (entered.json(), entered.json()["visit_token"].as_str().unwrap().to_string());
     assert_eq!(client_of(&session).await, "ios");
+    // An app session carries no browser label (001 FR-010a): the User-Agent of an app is not a browser.
+    let hash = Token::parse(session["session_token"].as_str().unwrap()).unwrap().hash().to_vec();
+    let label: Option<String> =
+        site.db.owner.query_one("SELECT device_label FROM auth_sessions WHERE token_hash = $1", &[&hash]).await.unwrap().get(0);
+    assert_eq!(label, None);
     let changed = site.api(Method::POST, "/api/v1/demo/role", None, Some(&visit), Some(json!({"persona": "director"})), address).await;
     assert_eq!(client_of(&changed.json()).await, "android", "omitted stays android");
     let changed = site.api(Method::POST, "/api/v1/demo/role", None, Some(&visit), Some(json!({"persona": "teacher", "client": "ios"})), address).await;

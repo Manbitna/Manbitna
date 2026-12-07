@@ -234,6 +234,12 @@ extension InboxSchemas.ThreadSummary.StatePayload {
 }
 
 extension APIError {
+    /// The school refuses the record or no longer has it for this role: the content is gone for the person.
+    var isNoLongerAvailable: Bool {
+        if case .problem(let problem) = self { return problem.status == 403 || problem.status == 404 }
+        return false
+    }
+
     /// The school's own sentence for a refusal, else the general one.
     func inboxMessage(_ l10n: L10n) -> String {
         switch self {
@@ -267,6 +273,7 @@ struct InboxPage<Content: View>: View {
                     .padding(Tokens.Space.s4)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .scrollDismissesKeyboard(.interactively)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(theme.colors.bg)

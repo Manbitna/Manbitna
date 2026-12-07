@@ -105,16 +105,22 @@ struct RegisterDueCard: View {
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var minHeight: CGFloat = 64
 
     var body: some View {
         let colors = theme.colors
+        // At the accessibility sizes the chips go under the text: beside it they left a column so narrow that
+        // words broke in the middle and "Envoyé" was cut to "Envo…".
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Space.s2))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: Tokens.Space.s3))
         let scope = l10n.t(item.scope == "day" ? "register-scope-day" : "register-scope-session")
         let times = isolate(digits.format("\(item.session.startTime)–\(item.session.endTime)"))
         let timeLine = [scope, times].joined(separator: " · ")
         Button(action: onOpen) {
             VStack(alignment: .leading, spacing: Tokens.Space.s2) {
-                HStack(alignment: .center, spacing: Tokens.Space.s3) {
+                layout {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(verbatim: item.session.group.label).mbText(theme.type.bodyStrong).foregroundStyle(colors.fg)
                         if let dateLabel { Text(verbatim: dateLabel).mbText(theme.type.small).foregroundStyle(colors.fg2) }
@@ -122,7 +128,7 @@ struct RegisterDueCard: View {
                             .mbText(theme.type.small).foregroundStyle(colors.fg2)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    VStack(alignment: .trailing, spacing: Tokens.Space.s1) {
+                    VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: Tokens.Space.s1) {
                         if item.cover { MbStatusChip(kind: .excused, label: l10n.t("cover-badge")) }
                         MbStatusChip(kind: statusKind, label: statusLabel)
                     }

@@ -9,6 +9,8 @@ enum FixturePerson: String, CaseIterable {
     case sidrDirector = "director@sidr.example.test"
     /// Teacher in Sidr, and guardian there (two memberships).
     case amina = "amina@example.test"
+    /// Mother of Amine and Leila at Sidr (a guardian with two children), 002 fixtures.
+    case fatima = "fatima.benali@example.test"
     /// Director of Nour.
     case nourDirector = "director@nour.example.test"
     /// Teacher in Nour, and a member of Sidr: one account in both schools.
@@ -18,7 +20,7 @@ enum FixturePerson: String, CaseIterable {
 
     var school: String {
         switch self {
-        case .sidrDirector, .amina: "sidr"
+        case .sidrDirector, .amina, .fatima: "sidr"
         case .nourDirector, .yusuf: "nour"
         }
     }

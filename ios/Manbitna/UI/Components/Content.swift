@@ -178,12 +178,12 @@ struct MbListRow<Leading: View, Trailing: View>: View {
                 Text(verbatim: primary)
                     .mbText(theme.type.bodyStrong)
                     .foregroundStyle(enabled ? colors.fg : colors.stone)
-                    .lineLimit(2)
+                    .mbLineLimit(2)
                 if let secondary, hasSecondary {
                     Text(verbatim: secondary)
                         .mbText(theme.type.small)
                         .foregroundStyle(enabled ? colors.fg2 : colors.stone)
-                        .lineLimit(2)
+                        .mbLineLimit(2)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -335,7 +335,7 @@ struct MbStatusChip: View {
             Text(verbatim: label)
                 .mbText(theme.type.small).fontWeight(.semibold)
                 .foregroundStyle(kind.textColor(in: colors))
-                .lineLimit(1)
+                .mbLineLimit(1)
         }
         .padding(.leading, 8)
         .padding(.trailing, 11)

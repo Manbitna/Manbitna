@@ -62,7 +62,6 @@ struct MbBrandingPicker: View {
             .contentShape(shape)
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(name(palette))
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }

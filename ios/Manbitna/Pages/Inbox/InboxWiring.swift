@@ -54,14 +54,29 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     }
 }
 
+/// A notice an alert opened, for the shell of its membership to push on its navigation stack.
+struct PendingNotice: Equatable {
+    let membershipId: String
+    let noticeId: String
+
+    /// `navigation` with the notice on top; nil when the role may not open the inbox (the school would
+    /// refuse it as well; the shell then says the notice is no longer available).
+    func opening(in navigation: SchoolNavigation, access: SchoolAccess) -> SchoolNavigation? {
+        access.allows(.Inbox) ? navigation.push(SchoolRoute(.Inbox, id: noticeId)) : nil
+    }
+}
+
 /// One per app. Follows the session (registrations, drafts, delivered alerts), receives links and
-/// notification taps, and opens an alert through `LinkGate`.
+/// notification taps, and opens an alert through `LinkGateModel`.
 @Observable @MainActor
 final class InboxCoordinator {
     /// The current session's device registrations; nil when signed out.
     private(set) var push: PushRegistrations?
-    /// The alert being opened, shown over whatever is on screen.
-    private(set) var gate: LinkGate?
+    /// The alert being opened. While it needs the person (a question, a dead end) or no school is open it
+    /// shows over the screen; once its school and role are open the notice goes to `pending`.
+    private(set) var link: LinkGateModel?
+    /// The notice the open school's shell pushes on its stack.
+    private(set) var pending: PendingNotice?
 
     @ObservationIgnored private let app: AppModel
     @ObservationIgnored private let hub: NotificationHub
@@ -72,6 +87,7 @@ final class InboxCoordinator {
     /// An alert that came while nobody was signed in, or the app was still reading the school's answer.
     @ObservationIgnored private var waiting: String?
     @ObservationIgnored private var lastLink: (url: URL, at: Date)?
+    @ObservationIgnored private var linkTask: Task<Void, Never>?
 
     init(
         app: AppModel, hub: NotificationHub = .shared, links: LinkRouter = LinkRouter(apiOrigin: NotificationHub.apiOrigin),
@@ -104,7 +120,8 @@ final class InboxCoordinator {
         let token = app.session?.token
         guard token != sessionToken else { return }
         if let ended = sessionToken {
-            gate = nil
+            dismissLink()
+            pending = nil
             waiting = nil
             push = nil
             hub.registrations = nil
@@ -134,7 +151,7 @@ final class InboxCoordinator {
         }
         if let locator = waiting {
             waiting = nil
-            gate = LinkGate(locator: locator)
+            open(locator: locator)
         }
     }
 
@@ -171,7 +188,7 @@ final class InboxCoordinator {
             app.pendingInvitationToken = token
         case .inboxOpen(let locator, _):
             if authenticated {
-                gate = LinkGate(locator: locator)
+                open(locator: locator)
             } else {
                 waiting = locator
             }
@@ -180,8 +197,35 @@ final class InboxCoordinator {
         }
     }
 
-    func dismissGate() {
-        gate = nil
+    /// Resolves the alert for the signed-in account; each new link or tap replaces the one before.
+    private func open(locator: String) {
+        linkTask?.cancel()
+        pending = nil
+        let model = LinkGateModel(locator: locator, resolver: LiveInboxLinkResolver(api: app.api), host: app)
+        model.onOpened = { [weak self, weak model] membershipId, noticeId in
+            guard let self, let model, link === model else { return }
+            link = nil
+            pending = PendingNotice(membershipId: membershipId, noticeId: noticeId)
+        }
+        link = model
+        linkTask = Task { await model.resolve() }
+    }
+
+    func dismissLink() {
+        linkTask?.cancel()
+        linkTask = nil
+        link = nil
+    }
+
+    /// The shell took the pending notice, or could not show it.
+    func consumePending(unavailable: Bool) {
+        guard pending != nil else { return }
+        pending = nil
+        if unavailable {
+            link = LinkGateModel(
+                locator: "", resolver: LiveInboxLinkResolver(api: app.api), host: app, state: .unavailable(denied: true)
+            )
+        }
     }
 }
 
@@ -211,15 +255,17 @@ private struct InboxWiring: ViewModifier {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { model.inbox?.becameActive() }
             }
-            .fullScreenCover(item: gate) { gate in
-                InboxLinkGateView(app: model, gate: gate) { model.inbox?.dismissGate() }
+            .fullScreenCover(isPresented: coversScreen) {
+                if let link = model.inbox?.link { InboxLinkGateView(model: link) { model.inbox?.dismissLink() } }
             }
     }
 
-    private var gate: Binding<LinkGate?> {
+    /// Only outside a school (the chooser, loading) is there no shell to show the alert in; inside one,
+    /// the shell shows what the person must see and pushes the notice on its own stack.
+    private var coversScreen: Binding<Bool> {
         Binding(
-            get: { model.inbox?.gate },
-            set: { if $0 == nil { model.inbox?.dismissGate() } }
+            get: { model.inbox?.link != nil && model.phase != .inSchool },
+            set: { if !$0 { model.inbox?.dismissLink() } }
         )
     }
 }

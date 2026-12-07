@@ -178,7 +178,8 @@ struct MbIconButton: View {
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
     @Environment(\.isEnabled) private var environmentEnabled
-    @ScaledMetric(relativeTo: .body) private var target = Tokens.Size.touchTarget
+    /// The icon does not grow with the text, so neither does its target: scaled it would take 100 points at the largest size.
+    private let target = Tokens.Size.touchTarget
 
     init(
         icon: String, label: String, variant: MbIconButtonVariant = .plain, badgeCount: Int? = nil,

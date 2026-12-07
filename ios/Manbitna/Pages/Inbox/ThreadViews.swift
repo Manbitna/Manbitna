@@ -397,6 +397,7 @@ private struct ThreadList: View {
                             secondary: [thread.state.title(l10n), clock.string(thread.updatedAt)].joined(separator: " · "),
                             onTap: { open(thread.id, view == .handover, thread.canAssign) }
                         )
+                        .accessibilityIdentifier("inbox.thread")
                     }
                 }
                 InboxMoreButton(pager: pager)

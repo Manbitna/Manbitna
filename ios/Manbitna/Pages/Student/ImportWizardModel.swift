@@ -43,6 +43,9 @@ final class ImportWizardModel {
     private(set) var nextRowsCursor: String?
     private(set) var busy = false
     private(set) var error: ImportWizardError?
+    /// The batch of an earlier attempt that is still open (web import index: `open`); the school refuses a
+    /// second import while it is, so the wizard offers to continue it instead of the file picker.
+    private(set) var openBatch: StudentSchemas.ImportBatch?
 
     private let service: any StudentImportService
 
@@ -156,11 +159,26 @@ final class ImportWizardModel {
 
     // MARK: Resume
 
+    /// The first batch of the history that is uploading, analysed or applying. A failed history call leaves the
+    /// wizard as it was: the school still refuses the import if one is open.
+    func loadOpenBatch() async {
+        guard let history = try? await service.listImports() else { return }
+        openBatch = history.first { Self.isOpen($0.status) }
+    }
+
+    static func isOpen(_ status: StudentSchemas.ImportStatus) -> Bool {
+        switch status {
+        case .uploading, .analysed, .applying: true
+        case .completed, .cancelled: false
+        }
+    }
+
     func resumeBatch(_ batchId: String) async {
         busy = true
         error = nil
         do {
             let found = try await service.getImport(batchId)
+            openBatch = nil
             batch = found
             fileName = found.fileName
             step = switch found.status {

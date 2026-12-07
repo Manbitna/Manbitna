@@ -611,6 +611,43 @@ async fn the_api_stores_the_client_kind_of_the_session() {
     assert_eq!(stored(salma.json()["token"].as_str().unwrap().to_string()).await, "ios");
 }
 
+/// 001 FR-010a, 015 FR-016: the API lists the caller's own live sessions, this one first, with the
+/// app, the device name and the times; never another account's, never a token or its hash.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_api_lists_only_the_callers_own_live_sessions() {
+    let Some(site) = site().await else { return };
+    let email = seed::SIDR_DIRECTOR_EMAIL;
+    let other = site.token_for(ids::MEMBERSHIP_NOUR_DIRECTOR).await;
+    let earlier = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    site.api(Method::POST, "/api/v1/auth/code/request", "", Some(json!({"email": email}))).await;
+    let body = json!({"email": email, "code": site.last_code(email), "device_label": "iPhone de Salma", "client": "ios"});
+    let ok = site.api(Method::POST, "/api/v1/auth/code/verify", "", Some(body)).await;
+    let token = ok.json()["token"].as_str().unwrap().to_string();
+
+    let listed = site.api(Method::GET, "/api/v1/auth/sessions", &token, None).await;
+    assert_eq!(listed.status, StatusCode::OK, "{}", listed.body);
+    let sessions = listed.json()["sessions"].as_array().unwrap().clone();
+    assert_eq!(sessions.len(), 2, "this account's two live sessions, not the other account's");
+    assert_eq!((sessions[0]["is_current"].clone(), sessions[1]["is_current"].clone()), (json!(true), json!(false)));
+    assert_eq!((sessions[0]["client"].clone(), sessions[0]["device_label"].clone()), (json!("ios"), json!("iPhone de Salma")));
+    for s in &sessions {
+        assert!(s["session_id"].is_string() && s["created_at"].is_string() && s["last_seen_at"].is_string());
+    }
+    for secret in [&token, &earlier, &other] {
+        assert!(!listed.body.contains(secret.as_str()), "no token is returned");
+    }
+    let hash = Token::parse(&token).unwrap().hash();
+    let hex: String = hash.iter().map(|b| format!("{b:02x}")).collect();
+    assert!(!listed.body.contains(&hex) && !listed.body.contains("token"), "no hash is returned");
+
+    // A session that ended is no longer listed; no token is refused.
+    site.api(Method::POST, "/api/v1/auth/sign-out", &earlier, None).await;
+    let after = site.api(Method::GET, "/api/v1/auth/sessions", &token, None).await.json();
+    assert_eq!(after["sessions"].as_array().unwrap().len(), 1);
+    assert_eq!(site.api(Method::GET, "/api/v1/auth/sessions", "", None).await.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(site.api(Method::GET, "/api/v1/auth/sessions", &earlier, None).await.status, StatusCode::UNAUTHORIZED);
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn web_sign_out_ends_only_this_session_and_clears_the_cookie() {
     let Some(site) = site().await else { return };

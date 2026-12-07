@@ -46,6 +46,8 @@ struct RootView: View {
                 model.offline.scenePhaseChanged(phase)
             }
             // 017 US1: the unsent-registers question at sign-out, and the prefetch once a school is open.
+            // While the question is shown, VoiceOver reads it and nothing behind it.
+            .accessibilityHidden(model.offline.signOutPrompt != nil)
             .overlay { UnsentSignOutOverlay(offline: model.offline) }
             .task(id: model.context?.membershipId) { if model.context != nil { await model.offline.contextOpened() } }
     }

@@ -47,7 +47,8 @@ Removed at sign-out, sign-out everywhere, a `401`, expiry, and on the first laun
 | Field | Notes |
 |---|---|
 | `accountId`, `schoolId`, `membershipId`, `role`, `permissions` | As last confirmed by the school. |
-| `school` | Name, logo reference, palette, style, digits, date preference, timezone, language. |
+| `school` | Name, logo reference, palette, style, digits, date preference, timezone, language, the school's own office phone number (`contact_phone`, never a person's) and weekend days (`weekend_days`, ISO weekdays). Both are optional: a snapshot saved by an earlier app version has neither, and the app then shows no "call the school" action and shades no rest day until the school confirms the context again. |
+| `personName`, `formOfAddress` | The name the school holds for the membership and its form of address (`f`/`m`, 012 FR-019), so headers and greetings name the person offline. Optional for the same reason. |
 | `verifiedAt` | Usable offline for 72 hours after this, never beyond what the school confirmed (Android `VerifiedIdentity`). |
 | `homeSnapshot` | The role home as last loaded (identifiers, times, counts), so the home renders before the network answers. |
 

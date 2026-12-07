@@ -64,6 +64,45 @@ brackets.
 | P40 | AbsentPupils, CallGuardian | office; CallGuardian needs [contact_visibility] | `followup/*`, `students/CallSheet.kt`, `ui/MbCallSheet.kt` | 004 US6; 015 FR-028 |
 | P41 | FamilyAttendance, FamilyWeek | G, S | `family/FamilyAttendanceScreens.kt`, `home/family/FamilyWeek.kt` | 004 US5; 015 FR-004, FR-033 |
 
+### iPhone status, P16 to P40 (T071)
+
+A row is **done** only when all four checks of the rule at the top hold. The table records each one as it was
+verified, so a row is ticked by the task that completes its last check and never earlier.
+
+- **Built and walked**: the screen exists and was opened with each role that may reach it in the demo school, and
+  hidden or refused for the others (`checklists/validation.md`, T084). `yes` means every listed role was walked.
+- **Contract-tested**: every generated operation the screen calls is read or written in `ios/ManbitnaTests/Contract/`
+  (`ContractTests`, demo devserver; `ContractFixturesTests`, fixtures devserver), T041, T058 and T071.
+- **Fixture schools** (T078) and **Accessibility and RTL** (T077): not run yet, so `pending`.
+
+| # | Built and walked | Contract-tested operations | Fixture schools | Accessibility and RTL | Done |
+|---|---|---|---|---|---|
+| P16 | yes (director; administrator without `manage_roles` is refused, as on Android) | `listPeople`, `createPerson`, `setPersonEmail`, `createInvitation`, `resendInvitation`, `revokeInvitation`, `endMembership`, `endMembershipSessions` | pending (T078) | pending (T077) | no |
+| P17 | yes (director) | `getBrandingCatalog`, `getSchoolSettings`, `updateSchoolSettings`, `uploadSchoolLogo`, `deleteSchoolLogo`, `listCampuses`, `createCampus`, `archiveCampus` | pending (T078) | pending (T077) | no |
+| P18 | yes (director) | `listGrants`, `createGrant`, `revokeGrant`, `listSupportGrants`, `createSupportGrant`, `revokeSupportGrant` (support grants need the fixture operator) | pending (T078) | pending (T077) | no |
+| P19 | yes (director) | `listAuditEvents` | pending (T078) | pending (T077) | no |
+| P20 | yes (director, finance officer with `tuition`; teacher through a group) | `listStudents`, `getStudent`, `createStudent`, `updateStudent`, `changeStudentStatus`, `listStudentHistory` | pending (T078) | pending (T077) | no |
+| P21 | yes (director) | `createStudent`, `updateStudent`, `listStudentDuplicates`, `resolveStudentDuplicate` | pending (T078) | pending (T077) | no |
+| P22 | yes (director) | `attachGuardian` (with the `phone_in_use` 409), `changeGuardianLink`, `endGuardianLink`, `reorderGuardianLinks`, `listGuardians`, `getGuardian`, `listGuardianCandidates`, `changeGuardianNumber`, `verifyGuardian` | pending (T078) | pending (T077) | no |
+| P23 | yes (director; no file imported in T084, the sample roster runs in the contract test) | `createStudentImport`, `putStudentImportChunk`, `analyseStudentImport`, `listStudentImportRows`, `decideStudentImportRows`, `confirmStudentImport`, `applyStudentImport`, `getStudentImport`, `listStudentImports`, `cancelStudentImport` | pending (T078) | pending (T077) | no |
+| P24 | yes (guardian) | `listChildren`, `getChildProfile` (T058, also in a fixture school) | pending (T078) | pending (T077) | no |
+| P25 | yes (student) | `getMyStudentProfile` (T058) | pending (T078) | pending (T077) | no |
+| P26 | yes (director) | `listStaff`, `getStaff`, `createStaff`, `replaceStaffAvailability`, `endStaff` | pending (T078) | pending (T077) | no |
+| P27 | yes (teacher, finance officer) | `getMyStaff` | pending (T078) | pending (T077) | no |
+| P28 | yes (director, teacher) | `listGroups`, `getGroup`, `listGroupTeachers`, `listGroupEnrolments`, `getGroupRoster`, `addStudentToGroup`, `transferStudent` | pending (T078) | pending (T077) | no |
+| P29 | yes (director) | `listTimetables`, `getTimetable`, `createTimetable`, `addTimetableSlot`, `updateTimetableSlot`, `removeTimetableSlot`, `checkTimetable`, `previewTimetablePublish`, `publishTimetable`, `getPublication` | pending (T078) | pending (T077) | no |
+| P30 | yes (director) | `listAcademicYears`, `createAcademicYear`, `createTerm`, `listProgrammes`, `createProgramme`, `listRooms`, `createRoom`, `archiveRoom`, `listCalendarExceptions`, `draftCalendarException`, `listSessions`, `listSessionChanges`, `draftSessionChange`, `discardSessionChange`, `previewChangesPublish`, `publishChanges` | pending (T078) | pending (T077) | no |
+| P31 | yes (director, administrator) | `getToday` (demo and both fixture schools) | pending (T078) | pending (T077) | no |
+| P32 | yes (teacher; no absence submitted in T084) | `reportAbsence`, `listAbsences`, `getAbsence`, `withdrawAbsence`, `getMyStaff` | pending (T078) | pending (T077) | no |
+| P33 | partly (director, administrator; T\* cover coordinator not walked) | `reportAbsence` (on behalf), `listAbsences`, `confirmAbsence`, `listStaff`, `getStaff` | pending (T078) | pending (T077) | no |
+| P34 | partly (director, administrator; T\* not walked) | `getCoverDesk`, `getCoverOptions`, `decideCover`, `getCoverHistory` | pending (T078) | pending (T077) | no |
+| P35 | yes (director) | `getAttendanceSettings`, `updateAttendanceSettings` | pending (T078) | pending (T077) | no |
+| P36 | yes (director, administrator; empty states only) | `listOutstandingRegisters`, `remindRegisterTeacher`, `listAwaitingRelease`, `releaseRegister` | pending (T078) | pending (T077) | no |
+| P37 | partly (teacher; office taking a register not walked) | `listMyRegisters`, `getRegister`, `syncRegister` (marks, replay, submit) | pending (T078) | pending (T077) | no |
+| P38 | yes (teacher; correction opened, not saved in T084) | `correctRegister` | pending (T078) | pending (T077) | no |
+| P39 | yes (teacher) | `getStudentAttendance` | pending (T078) | pending (T077) | no |
+| P40 | yes (director; the call outcome after a real dial needs a device, D-checks) | `listAbsentPupils`, `getStudent`, `listContactAttempts`, `startContactAttempt`, `recordContactOutcome` | pending (T078) | pending (T077) | no |
+
 ## Shared building blocks
 
 | # | Item | Check |
