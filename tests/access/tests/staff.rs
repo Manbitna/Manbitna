@@ -423,6 +423,7 @@ async fn the_directory_searches_arabic_without_diacritics_filters_and_shows_role
         q: q.map(str::to_string),
         kind: kind.map(str::to_string),
         active_on: on,
+        directory: None,
         limit: 50,
         offset: 0,
     };
