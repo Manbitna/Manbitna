@@ -573,6 +573,24 @@ jobs:
       TEST_RUNNER_MANBITNA_TEST_MODE: ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@v4
+      # Start the database before the simulator boot competes for runner resources.
+      - name: Start PostgreSQL
+        run: |
+          bin="$(brew --prefix)/opt/postgresql@17/bin"
+          if [ ! -x "$bin/initdb" ]; then
+            for attempt in 1 2 3; do
+              if brew install postgresql@17; then
+                break
+              fi
+              if [ "$attempt" -eq 3 ]; then
+                exit 1
+              fi
+              echo "::warning::PostgreSQL installation failed (attempt $attempt of 3); retrying"
+              sleep "$((attempt * 10))"
+            done
+          fi
+          "$bin/initdb" -D "$RUNNER_TEMP/pg" -A trust -U postgres >/dev/null
+          "$bin/pg_ctl" -D "$RUNNER_TEMP/pg" -l "$RUNNER_TEMP/pg.log" -o "-p 5432 -h 127.0.0.1" -w start
       - uses: ./.github/actions/ios-setup
         with:
           cache: debug
@@ -582,12 +600,8 @@ jobs:
           # Keep the compiled dependencies even when a test fails, or every run starts cold (~5 min).
           shared-key: ios-devserver-${{ matrix.mode }}
           cache-on-failure: true
-      - name: Start PostgreSQL, then build and start the devserver in the background
+      - name: Build and start the devserver in the background
         run: |
-          bin="$(brew --prefix postgresql@17 2>/dev/null)/bin"
-          [ -x "$bin/initdb" ] || { brew install postgresql@17 >/dev/null; bin="$(brew --prefix postgresql@17)/bin"; }
-          "$bin/initdb" -D "$RUNNER_TEMP/pg" -A trust -U postgres >/dev/null
-          "$bin/pg_ctl" -D "$RUNNER_TEMP/pg" -l "$RUNNER_TEMP/pg.log" -o "-p 5432 -h 127.0.0.1" -w start
           nohup ios/scripts/devserver.sh ${{ matrix.mode }} ${{ matrix.port }} > "$RUNNER_TEMP/devserver.out" 2>&1 &
       - name: Build the app and its tests (while the devserver compiles)
         run: ios/scripts/xcb.sh build-for-testing
