@@ -146,7 +146,7 @@ in Arabic RTL, and CI runs everything above.
 
 **Independent test** V9.
 
-- [ ] T072 [P] [US4] Write `ios/ManbitnaUITests/DemoTests.swift` for V9: change role three times, send a notice, find it in the mailbox, start over.
+- [x] T072 [P] [US4] Write `ios/ManbitnaUITests/DemoTests.swift` for V9: change role three times, send a notice, find it in the mailbox, start over.
 - [x] T073 [US4] Build the demo bar (change role, demo mailbox, start over) and DemoMailbox (P12) in `ios/Manbitna/Demo/` from `android/.../demo/` (010 US1, US4).
 - [x] T074 [US4] Make the `DEMO` build register only `demo` devices and compile out the APNs registration path in `ios/Manbitna/Inbox/PushRegistrations.swift`; confirm `cargo test -p app --features demo --test demo_mailbox` still passes (FR-030, SC-008).
 
@@ -156,8 +156,8 @@ in Arabic RTL, and CI runs everything above.
 
 **Independent test** V10 and D6.
 
-- [ ] T075 [P] [US5] Write `ios/ManbitnaUITests/AccessibilityTests.swift` for V10: sign-in, register, guardian home and inbox in Arabic at the largest accessibility size in dark mode, then in French; accessibility audit, RTL and LTR order, mirrored back swipe and navigation bar.
-- [ ] T076 [US5] Fix every finding of T075 in the affected screens and components under `ios/Manbitna/` (clipping, missing labels, targets under 44 points, unisolated mixed-direction values) (FR-025, FR-026).
+- [x] T075 [P] [US5] Write `ios/ManbitnaUITests/AccessibilityTests.swift` for V10: sign-in, register, guardian home and inbox in Arabic at the largest accessibility size in dark mode, then in French; accessibility audit, RTL and LTR order, mirrored back swipe and navigation bar.
+- [x] T076 [US5] Fix every finding of T075 in the affected screens and components under `ios/Manbitna/` (clipping, missing labels, targets under 44 points, unisolated mixed-direction values) (FR-025, FR-026).
 - [ ] T077 [US5] Run the accessibility audit and RTL check in every UI test file of Phases 3–6 and fix findings (FR-026, SC-006).
 
 ## Phase 8 — Polish and release gates
