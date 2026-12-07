@@ -8,3 +8,6 @@
 {% else %}
 {{ content::table(tr.t("staff-list-label"), columns, table, "", true) }}
 {% endif %}
+{% if let Some(href) = next_href %}
+<p><a class="btn" data-variant="secondary" href="{{ href }}">{{ tr.t("directory-more") }}</a></p>
+{% endif %}

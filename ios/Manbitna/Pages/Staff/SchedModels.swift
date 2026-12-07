@@ -11,6 +11,10 @@ enum Sched {
 
     // MARK: Staff
 
+    enum StaffDirectory: String, Sendable {
+        case teachers, employees
+    }
+
     struct StaffMember: Identifiable, Equatable, Sendable {
         var id: String
         var name: String
@@ -235,10 +239,10 @@ enum Sched {
 
 /// 003 US2: the staff directory, one record, the teacher's own record and its availability.
 protocol StaffService: Sendable {
-    func listStaff(query: String?, kind: String?) async throws -> [Sched.StaffMember]
+    func listStaff(query: String?, kind: String?, directory: Sched.StaffDirectory?) async throws -> [Sched.StaffMember]
     func staff(id: String) async throws -> Sched.StaffRecord
     func myStaff() async throws -> Sched.StaffRecord
-    func createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?) async throws -> Sched.StaffRecord
+    func createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?, teaching: Bool) async throws -> Sched.StaffRecord
     func endStaff(id: String, effectiveOn: String, reason: String) async throws -> Sched.StaffEnd
     func replaceAvailability(id: String, windows: [Sched.Window]) async throws -> [Sched.Window]
 }

@@ -382,7 +382,7 @@ pub struct RosterRowView {
     pub name: String,
     /// Where the transfer form for this student opens (office only).
     pub transfer_href: String,
-    pub student_href: String,
+    pub student_href: Option<String>,
     pub membership: Option<HistoryView>,
 }
 
@@ -399,6 +399,7 @@ struct RosterFragment {
 
 pub struct TeacherView {
     pub text: String,
+    pub href: Option<String>,
     pub open: bool,
     pub end: Option<FormView>,
 }
@@ -474,7 +475,7 @@ fn roster_view(tr: Translator, fmt: &SchoolFormat, actor: &Actor, group: Uuid, d
             .map(|r| RosterRowView {
                 name: r.name.clone(),
                 transfer_href: format!("{base}/enrolments/transfer?student={}&from={group}", r.student_id),
-                student_href: format!("{base}/students/{}/groups", r.student_id),
+                student_href: groups::office(actor).then(|| record_path(actor, r.student_id)),
                 membership: d.history.iter().find(|e| e.student_id == r.student_id && roster_only(e, d))
                     .map(|e| history_view(tr, fmt, actor, e, d.today, manage, typed)),
             })
@@ -509,6 +510,7 @@ async fn build_group(req: &Request<'_>, auth: &Auth, id: Uuid, on: Option<NaiveD
             let prefix = format!("tend-{}", a.id);
             TeacherView {
                 text: dates_text(tr, &fmt, "groups-assignment-open", "groups-assignment-range", &a.staff_name, a.starts_on, a.ends_on),
+                href: may(actor, Action::ViewStaffDirectory).then(|| super::staff::profile_path(actor, a.staff_id)),
                 open,
                 end: (manage && open).then(|| {
                     FormView::new(&prefix, format!("{base}/teaching-assignments/{}/end", a.id), &[("effective_on", String::new()), ("reason", String::new())])
@@ -522,7 +524,7 @@ async fn build_group(req: &Request<'_>, auth: &Auth, id: Uuid, on: Option<NaiveD
     let assign = FormView::new("assign", format!("{me}/teachers"), &[("staff_id", String::new()), ("starts_on", today_text.clone())]).overlay(typed);
     let staff = db::staff::directory::list(
         &req.tx,
-        &db::staff::Query { q: None, kind: None, active_on: Some(d.today), limit: 200, offset: 0 },
+        &db::staff::Query { q: None, kind: None, directory: None, active_on: Some(d.today), limit: 200, offset: 0 },
         d.today,
     )
     .await

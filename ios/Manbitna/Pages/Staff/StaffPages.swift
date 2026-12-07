@@ -13,7 +13,7 @@ enum StaffPages: PageArea {
     private static func pageView(_ context: PageContext) -> AnyView? {
         let route = context.route
         switch route.page {
-        case .Staff, .StaffDetail, .OwnStaff, .Groups, .GroupDetail, .Timetables, .Timetable, .Calendar, .Changes: break
+        case .Staff, .Employees, .StaffDetail, .OwnStaff, .Groups, .GroupDetail, .Timetables, .Timetable, .Calendar, .Changes: break
         default: return nil
         }
         guard let school = context.app.context else { return nil }
@@ -24,8 +24,9 @@ enum StaffPages: PageArea {
         let teacherMode = !(context.app.access?.office ?? false)
 
         switch route.page {
-        case .Staff:
-            return AnyView(StaffDirectoryView(model: StaffModel(service: service), monthNames: monthNames) {
+        case .Staff, .Employees:
+            let directory: Sched.StaffDirectory = route.page == .Staff ? .teachers : .employees
+            return AnyView(StaffDirectoryView(model: StaffModel(service: service, directory: directory), monthNames: monthNames) {
                 open(SchoolRoute(.StaffDetail, id: $0))
             })
         case .StaffDetail, .OwnStaff:

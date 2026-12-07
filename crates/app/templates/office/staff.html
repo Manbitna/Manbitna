@@ -22,6 +22,7 @@
     {% call inputs::select("kind", tr.t("staff-filter-kind"), kinds, kind) %}{% endcall %}
     {% call dates::date("on", tr.t("staff-filter-on"), date_cfg, on) %}{% endcall %}
     {% call actions::button(tr.t("action-search"), "secondary", "submit") %}{% endcall %}
+    <button class="btn" data-variant="secondary" type="submit" formmethod="post" formaction="{{ search_action }}/print">{{ tr.t("directory-print-action") }}</button>
   </form>
   <div id="staff-rows">
     {% include "office/staff/_rows.html" %}

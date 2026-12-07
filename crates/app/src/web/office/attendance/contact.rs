@@ -57,6 +57,7 @@ struct AbsentRow {
     followup_label: String,
     call_href: String,
     pupil_href: String,
+    profile_href: String,
 }
 
 #[derive(Template)]
@@ -171,6 +172,7 @@ async fn absent_list(
                 // remembers the day so that going back returns to this pupil's row.
                 call_href: format!("{root}/students/{}/contact?date={date}", i.student_id),
                 pupil_href: format!("{root}/students/{}/attendance", i.student_id),
+                profile_href: crate::web::students::common::record_path(&req.actor, i.student_id),
             }
         })
         .collect();

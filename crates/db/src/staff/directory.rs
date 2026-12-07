@@ -39,6 +39,7 @@ pub struct StaffRow {
     pub has_account: bool,
     /// The person's active roles in this school, sorted.
     pub roles: Vec<String>,
+    pub teaching: bool,
 }
 
 impl StaffRow {
@@ -71,6 +72,38 @@ pub struct Assignment {
     pub ended_reason: Option<String>,
 }
 
+/// The two complementary office directories (018 FR-002).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Directory {
+    Teachers,
+    Employees,
+}
+
+impl Directory {
+    pub const ALL: [Self; 2] = [Self::Teachers, Self::Employees];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Teachers => "teachers",
+            Self::Employees => "employees",
+        }
+    }
+
+    pub fn parse(raw: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|directory| directory.as_str() == raw)
+    }
+
+    pub fn teaching(self) -> bool {
+        self == Self::Teachers
+    }
+}
+
+// The same predicate drives listing, counts and record navigation. A historical teaching
+// assignment belongs to its original stint, even after it ends.
+pub(crate) const TEACHING: &str = "s.teaching OR EXISTS (SELECT 1 FROM teaching_assignments a \
+    WHERE a.school_id = s.school_id AND a.staff_id = s.id) OR EXISTS (SELECT 1 FROM memberships m \
+    WHERE m.school_id = s.school_id AND m.person_id = s.person_id AND m.role = 'teacher' AND m.status = 'active')";
+
 /// What a directory list asks for.
 #[derive(Clone, Debug, Default)]
 pub struct Query {
@@ -80,6 +113,7 @@ pub struct Query {
     pub kind: Option<String>,
     /// Only stints active on this date.
     pub active_on: Option<NaiveDate>,
+    pub directory: Option<Directory>,
     pub limit: i64,
     pub offset: i64,
 }
@@ -104,6 +138,7 @@ fn from_row(r: &tokio_postgres::Row) -> Result<StaffRow> {
         ended_reason: r.try_get(8)?,
         has_account: r.try_get(9)?,
         roles: r.try_get(10)?,
+        teaching: r.try_get(11)?,
     })
 }
 
@@ -112,13 +147,15 @@ fn from_row(r: &tokio_postgres::Row) -> Result<StaffRow> {
 pub async fn list(tx: &impl GenericClient, query: &Query, today: NaiveDate) -> Result<Vec<StaffRow>> {
     let pattern = query.q.as_deref().and_then(crate::persons::search_pattern);
     let kind = query.kind.as_deref();
+    let teaching = query.directory.map(Directory::teaching);
     let rows = tx
         .query_typed(
             &format!(
-                "SELECT {COLUMNS} FROM staff s JOIN persons p ON p.school_id = s.school_id AND p.id = s.person_id \
+                "SELECT {COLUMNS}, ({TEACHING}) FROM staff s JOIN persons p ON p.school_id = s.school_id AND p.id = s.person_id \
                   WHERE ($1::text IS NULL OR p.name_search ILIKE $1) \
                     AND ($2::text IS NULL OR s.kind = $2::text::staff_kind) \
                     AND ($3::date IS NULL OR (s.starts_on <= $3 AND (s.ends_on IS NULL OR $3 < s.ends_on))) \
+                    AND ($7::boolean IS NULL OR ({TEACHING}) = $7) \
                   ORDER BY (s.ends_on IS NOT NULL AND s.ends_on <= $4), p.name_search, s.starts_on, s.id \
                   LIMIT $5 OFFSET $6"
             ),
@@ -129,6 +166,7 @@ pub async fn list(tx: &impl GenericClient, query: &Query, today: NaiveDate) -> R
                 (&today, Type::DATE),
                 (&query.limit, Type::INT8),
                 (&query.offset, Type::INT8),
+                (&teaching, Type::BOOL),
             ],
         )
         .await?;
@@ -139,7 +177,7 @@ pub async fn list(tx: &impl GenericClient, query: &Query, today: NaiveDate) -> R
 pub async fn get(tx: &impl GenericClient, id: Uuid) -> Result<Option<StaffRow>> {
     let rows = tx
         .query_typed(
-            &format!("SELECT {COLUMNS} FROM staff s JOIN persons p ON p.school_id = s.school_id AND p.id = s.person_id WHERE s.id = $1"),
+            &format!("SELECT {COLUMNS}, ({TEACHING}) FROM staff s JOIN persons p ON p.school_id = s.school_id AND p.id = s.person_id WHERE s.id = $1"),
             &[(&id, Type::UUID)],
         )
         .await?;
@@ -152,7 +190,7 @@ pub async fn of_person(tx: &impl GenericClient, person_id: Uuid, on: NaiveDate) 
     let rows = tx
         .query_typed(
             &format!(
-                "SELECT {COLUMNS} FROM staff s JOIN persons p ON p.school_id = s.school_id AND p.id = s.person_id \
+                "SELECT {COLUMNS}, ({TEACHING}) FROM staff s JOIN persons p ON p.school_id = s.school_id AND p.id = s.person_id \
                   WHERE s.person_id = $1 \
                   ORDER BY (s.starts_on <= $2 AND (s.ends_on IS NULL OR $2 < s.ends_on)) DESC, s.starts_on DESC LIMIT 1"
             ),

@@ -7,7 +7,7 @@ internal enum class SchoolPage {
     PeopleAdmin, Settings, Campuses, Grants, Audit, Support, MembershipManage,
     Students, Enrol, StudentRecord, EditStudent, Guardians, GuardianRecord, Duplicates,
     Import, ImportHistory, FamilyProfiles, ChildProfile, OwnStudentProfile,
-    Staff, StaffDetail, OwnStaff, Groups, GroupDetail, Timetables, Timetable, Calendar, Changes, Today,
+    Staff, Employees, StaffDetail, OwnStaff, Groups, GroupDetail, Timetables, Timetable, Calendar, Changes, Today,
     ReportMyAbsence, MyAbsences, MyAbsence, OfficeAbsences, OfficeAbsence,
     PickAbsentTeacher, ReportTeacherAbsence, CoverDesk, CoverOptions, CoverHistory,
     AttendanceSettings, Outstanding, PupilAttendance, ReleaseQueue, AbsentPupils, CallGuardian,
@@ -54,7 +54,7 @@ internal data class SchoolAccess(
         SchoolPage.Students, SchoolPage.StudentRecord -> directory
         SchoolPage.Enrol, SchoolPage.EditStudent, SchoolPage.Guardians, SchoolPage.GuardianRecord,
         SchoolPage.Duplicates, SchoolPage.Import, SchoolPage.ImportHistory,
-        SchoolPage.Staff, SchoolPage.StaffDetail, SchoolPage.Timetables, SchoolPage.Timetable, SchoolPage.Calendar,
+        SchoolPage.Staff, SchoolPage.Employees, SchoolPage.StaffDetail, SchoolPage.Timetables, SchoolPage.Timetable, SchoolPage.Calendar,
         SchoolPage.Changes, SchoolPage.Today, SchoolPage.PickAbsentTeacher, SchoolPage.ReportTeacherAbsence,
         SchoolPage.AttendanceSettings, SchoolPage.Outstanding, SchoolPage.ReleaseQueue, SchoolPage.AbsentPupils -> office
         SchoolPage.Groups, SchoolPage.GroupDetail, SchoolPage.Register, SchoolPage.Correction,

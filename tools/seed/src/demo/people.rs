@@ -60,6 +60,7 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
             _ => (day(2026, 8, 15), None),
         };
         r.staff.push(StaffRow {
+            teaching: i >= TEACHER_1,
             id: ids.id(),
             person: person.id,
             kind: spec.kind,
@@ -81,9 +82,9 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     for s in &r.staff {
         let reason: Option<&str> = s.ends_on.map(|_| FIXED_TERM_REASON);
         tx.execute(
-            "INSERT INTO public.staff (id, school_id, person_id, kind, title, starts_on, ends_on, ended_reason, created_by) \
-             VALUES ($1, $2, $3, $4::text::public.staff_kind, $5, $6, $7, $8, $9)",
-            &[&s.id, &SCHOOL, &s.person, &s.kind, &s.title, &s.starts_on, &s.ends_on, &reason, &r.director],
+            "INSERT INTO public.staff (id, school_id, person_id, kind, title, starts_on, ends_on, ended_reason, created_by, teaching) \
+             VALUES ($1, $2, $3, $4::text::public.staff_kind, $5, $6, $7, $8, $9, $10)",
+            &[&s.id, &SCHOOL, &s.person, &s.kind, &s.title, &s.starts_on, &s.ends_on, &reason, &r.director, &s.teaching],
         )
         .await?;
         for (weekday, from, to) in &s.windows {

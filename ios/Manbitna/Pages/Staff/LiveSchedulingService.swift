@@ -29,10 +29,10 @@ struct LiveSchedulingService: StaffService, GroupsService, TimetableService, Cha
 
     // MARK: Staff
 
-    func listStaff(query: String?, kind: String?) async throws -> [Sched.StaffMember] {
+    func listStaff(query: String?, kind: String?, directory: Sched.StaffDirectory?) async throws -> [Sched.StaffMember] {
         let page = try await scheduling.listStaff(
             path: .init(membershipId: membershipId),
-            query: .init(q: query, kind: kind.flatMap(SC.StaffKind.init(rawValue:)))
+            query: .init(q: query, kind: kind.flatMap(SC.StaffKind.init(rawValue:)), directory: directory.flatMap { SC.StaffDirectory(rawValue: $0.rawValue) })
         ).ok.body.json
         return page.items.map {
             .init(id: $0.id, name: $0.name, kind: $0.kind.rawValue, title: $0.title, startsOn: $0.startsOn, endsOn: $0.endsOn)
@@ -47,10 +47,10 @@ struct LiveSchedulingService: StaffService, GroupsService, TimetableService, Cha
         try Self.mapRecord(await scheduling.getMyStaff(path: .init(membershipId: membershipId)).ok.body.json)
     }
 
-    func createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?) async throws -> Sched.StaffRecord {
+    func createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?, teaching: Bool) async throws -> Sched.StaffRecord {
         guard let kind = SC.StaffKind(rawValue: kind) else { throw APIError.transport(.unrecognized) }
         let body = SC.StaffCreate(
-            person: .init(nameAr: nameAr), kind: kind, title: title, startsOn: startsOn, endsOn: endsOn
+            teaching: teaching, person: .init(nameAr: nameAr), kind: kind, title: title, startsOn: startsOn, endsOn: endsOn
         )
         return try Self.mapRecord(
             await scheduling.createStaff(path: .init(membershipId: membershipId), body: .json(body)).created.body.json

@@ -130,3 +130,22 @@
     display: table-footer-group;
   }
 }
+
+@media print {
+  .directory-print {
+    max-inline-size: none;
+    padding: 0;
+    display: block;
+  }
+
+  .directory-print .doc-table {
+    table-layout: fixed;
+    margin-block-start: 1em;
+    font-size: 10.5pt;
+    overflow-wrap: anywhere;
+  }
+
+  .directory-print .doc-table tr {
+    break-inside: avoid;
+  }
+}

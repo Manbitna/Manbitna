@@ -24,7 +24,7 @@ use axum::{Extension, Router};
 use chrono::NaiveDate;
 use db::context::{Actor, Request};
 use db::invitations::InvitationState;
-use db::staff::directory::StaffRow;
+use db::staff::{Directory, StaffRow};
 use domain::calendar::{exclusive_end, inclusive_end, week_order};
 use domain::staff::{StaffKind, Window};
 use domain::{Action, Role};
@@ -47,13 +47,17 @@ use crate::staff::{self, Detail, EndForm, LoadError, StaffForm, UpdateForm, Wind
 use crate::ui::{Cell, Column, Detail as Fact, HeaderAction, TableRow};
 use crate::ui_forms::{Choice, DateCfg};
 use crate::web::students::common::{allow, chrome, date_cfg};
-use crate::web::{no_store, render, see_other};
+use crate::web::{directory_print, no_store, render, see_other};
 
 pub fn routes() -> Router<Config> {
     let staff = "/s/{slug}/{role}/office/staff";
     Router::new()
         .route(staff, get(directory).post(create))
         .route(&format!("{staff}/new"), get(new_form))
+        .route(&format!("{staff}/print"), post(print))
+        .route("/s/{slug}/{role}/admin/employees", get(directory).post(create))
+        .route("/s/{slug}/{role}/admin/employees/new", get(new_form))
+        .route("/s/{slug}/{role}/admin/employees/print", post(print))
         .route(&format!("{staff}/{{id}}"), get(detail).post(update))
         .route(&format!("{staff}/{{id}}/end"), post(end))
         .route(&format!("{staff}/{{id}}/availability"), post(availability))
@@ -117,6 +121,40 @@ pub(crate) struct Typed {
 
 fn office(actor: &Actor) -> String {
     school_path(&actor.school.slug, format_args!("/{}/office/staff", actor.role.as_str()))
+}
+
+pub(crate) fn profile_path(actor: &Actor, id: Uuid) -> String {
+    format!("{}/{id}", office(actor))
+}
+
+pub(crate) fn directory_path(actor: &Actor, directory: Directory) -> String {
+    match directory {
+        Directory::Teachers => office(actor),
+        Directory::Employees => school_path(&actor.school.slug, format_args!("/{}/admin/employees", actor.role.as_str())),
+    }
+}
+
+pub(crate) fn directory_title(directory: Directory) -> &'static str {
+    match directory {
+        Directory::Teachers => "teachers-directory-title",
+        Directory::Employees => "employees-directory-title",
+    }
+}
+
+fn directory_of(auth: &Auth) -> Directory {
+    if ["/admin/employees", "/admin/employees/new", "/admin/employees/print"].iter().any(|suffix| auth.path.ends_with(suffix))
+    {
+        Directory::Employees
+    } else {
+        Directory::Teachers
+    }
+}
+
+fn add_label(directory: Directory) -> &'static str {
+    match directory {
+        Directory::Teachers => "teachers-directory-add",
+        Directory::Employees => "staff-add",
+    }
 }
 
 fn kind_choices(tr: Translator) -> Vec<Choice> {
@@ -304,6 +342,7 @@ struct DirectoryPage {
     date_cfg: DateCfg,
     columns: Vec<Column>,
     table: Vec<TableRow>,
+    next_href: Option<String>,
 }
 
 /// The table body alone: what typing in the search box swaps in.
@@ -314,6 +353,7 @@ struct DirectoryRows {
     tr: Translator,
     columns: Vec<Column>,
     table: Vec<TableRow>,
+    next_href: Option<String>,
 }
 
 async fn directory(
@@ -326,37 +366,47 @@ async fn directory(
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ViewStaffDirectory)?;
     let actor = &req.actor;
-    let tr_title = crate::page::translator_for_actor(actor).t("staff-title");
+    let directory = directory_of(&auth);
+    let title_key = directory_title(directory);
+    let tr_title = crate::page::translator_for_actor(actor).t(title_key);
     let (tr, layout, shell) = chrome(&req, &auth, &tr_title).await?;
     let fmt = SchoolFormat::new(&actor.school, tr);
-    let base = office(actor);
+    let base = directory_path(actor, directory);
+    let profile_base = office(actor);
 
     let q = query.get("q").map(|q| q.trim().to_string()).unwrap_or_default();
     let kind = query.get("kind").filter(|k| StaffKind::parse(k).is_some()).cloned().unwrap_or_default();
     let on = query.get("on").map(|d| d.trim().to_string()).unwrap_or_default();
     let on_date = domain::calendar::parse_date(&on).ok();
-    let today = db::staff::today(&req).await.map_err(|e| auth.internal(e))?;
+    let today = actor.school.today;
+    let offset = directory_offset(query.get("cursor").map_or("", String::as_str), staff::PAGE_SIZE);
     let listed = staff::list(
         &req,
         &db::staff::Query {
             q: Some(q.clone()).filter(|q| !q.is_empty()),
             kind: Some(kind.clone()).filter(|k| !k.is_empty()),
             active_on: on_date,
-            limit: staff::PAGE_SIZE,
-            offset: 0,
+            directory: Some(directory),
+            limit: staff::PAGE_SIZE + 1,
+            offset,
         },
     )
     .await
     .map_err(|e| auth.internal(e))?;
-    let rows: Vec<StaffRowView> = listed.iter().map(|(row, groups)| row_view(row, groups, &base, tr, &fmt, today)).collect();
+    let next_href = (listed.len() as i64 > staff::PAGE_SIZE).then(|| {
+        format!("{base}?q={}&kind={}&on={}&cursor={}", crate::forms::url_encode(&q),
+            crate::forms::url_encode(&kind), crate::forms::url_encode(&on), offset + staff::PAGE_SIZE)
+    });
+    let rows: Vec<StaffRowView> = listed.iter().take(staff::PAGE_SIZE as usize)
+        .map(|(row, groups)| row_view(row, groups, &profile_base, tr, &fmt, today)).collect();
     let (columns, table) = table(tr, rows);
 
-    if headers.contains_key("hx-request") {
-        return Ok(no_store(render(StatusCode::OK, &DirectoryRows { tr, columns, table }, &HeaderMap::new())?));
+    if headers.contains_key("hx-request") && !headers.contains_key("hx-history-restore-request") {
+        return Ok(no_store(render(StatusCode::OK, &DirectoryRows { tr, columns, table, next_href }, &HeaderMap::new())?));
     }
     let mut kinds = vec![Choice::new("", tr.t("staff-filter-all-kinds"))];
     kinds.extend(kind_choices(tr));
-    let c = db::summaries::staff(&req.tx, today).await.map_err(|e| auth.internal(e))?;
+    let c = db::summaries::staff(&req.tx, today, directory).await.map_err(|e| auth.internal(e))?;
     let n = |v: i64| fmt.digits(&v.to_string());
     let stats = crate::ui::stats(tr, &[("staff-stat-active", n(c[0]), ""), ("staff-stat-limited", n(c[1]), ""), ("staff-stat-ending", n(c[2]), "late"), ("staff-stat-starting", n(c[3]), "")]);
     let page = DirectoryPage {
@@ -364,9 +414,9 @@ async fn directory(
         layout,
         tr,
         shell,
-        title: tr.t("staff-title"),
+        title: tr.t(title_key),
         actions: if may(actor, Action::ManageStaff) {
-            vec![HeaderAction { icon: "user-plus".into(), label: tr.t("staff-add"), href: format!("{base}/new") }]
+            vec![HeaderAction { icon: "user-plus".into(), label: tr.t(add_label(directory)), href: format!("{base}/new") }]
         } else {
             Vec::new()
         },
@@ -380,8 +430,55 @@ async fn directory(
         date_cfg: date_cfg(actor, tr),
         columns,
         table,
+        next_href,
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+}
+
+fn directory_offset(cursor: &str, batch_size: i64) -> i64 {
+    cursor.parse().ok().filter(|n| (0..=i64::MAX - batch_size).contains(n)).unwrap_or_default()
+}
+
+async fn print(auth: Auth, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    allow(&auth, &req.actor, Action::ViewStaffDirectory)?;
+    let directory = directory_of(&auth);
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let fmt = SchoolFormat::new(&req.actor.school, tr);
+    let form = Form::parse(&body);
+    let q = form.text("q");
+    let kind = form.text("kind");
+    let on = form.text("on");
+    let offset = directory_offset(&form.text("cursor"), directory_print::BATCH_SIZE);
+    let query = db::staff::Query {
+        q: Some(q.trim().to_owned()).filter(|q| !q.is_empty()),
+        kind: StaffKind::parse(&kind).map(|k| k.as_str().to_owned()),
+        active_on: domain::calendar::parse_date(&on).ok(),
+        directory: Some(directory),
+        limit: directory_print::BATCH_SIZE + 1,
+        offset,
+    };
+    let listed = db::staff::directory::list(&req.tx, &query, req.actor.school.today).await.map_err(|e| auth.internal(e))?;
+    let more = listed.len() as i64 > directory_print::BATCH_SIZE;
+    let rows = listed.iter().take(directory_print::BATCH_SIZE as usize).map(|row| {
+        vec![
+            row.name(),
+            tr.t(&format!("staff-kind-{}", row.kind)),
+            row.title.clone().unwrap_or_default(),
+            dates_text(tr, &fmt, row),
+        ]
+    }).collect();
+    let batch = directory_print::Batch {
+        kind: directory.as_str(),
+        title_key: directory_title(directory),
+        directory: directory_path(&req.actor, directory),
+        filters: vec![("q", q), ("kind", kind), ("on", on)],
+        next: more.then(|| (offset + directory_print::BATCH_SIZE).to_string()),
+        columns: ["ui-col-name", "staff-kind-label", "staff-title-label", "ui-col-period"].map(|key| tr.t(key)).to_vec(),
+        rows,
+    };
+    directory_print::prepare(req, &auth, batch).await
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -413,9 +510,11 @@ const STAFF_ACCESS_ROLES: [Role; 4] = [Role::Director, Role::Administrator, Role
 
 async fn build_new(req: &Request<'_>, auth: &Auth, pq: &str, typed: Option<&Typed>, problem: Option<String>) -> Result<NewPage, Problem> {
     let actor = &req.actor;
-    let tr_title = crate::page::translator_for_actor(actor).t("staff-add-title");
+    let directory = directory_of(auth);
+    let title_key = add_label(directory);
+    let tr_title = crate::page::translator_for_actor(actor).t(title_key);
     let (tr, layout, shell) = chrome(req, auth, &tr_title).await?;
-    let base = office(actor);
+    let base = directory_path(actor, directory);
     // The people who match the picker's search: anyone of the school may become staff.
     let found = db::persons::list_people(
         &req.tx,
@@ -471,7 +570,7 @@ async fn build_new(req: &Request<'_>, auth: &Auth, pq: &str, typed: Option<&Type
         layout,
         tr,
         shell,
-        title: tr.t("staff-add-title"),
+        title: tr.t(title_key),
         no_actions: Vec::new(),
         back_href: base.clone(),
         problem,
@@ -501,8 +600,9 @@ fn exclusive_text(last: &str) -> String {
     domain::calendar::parse_date(last).map_or_else(|_| last.trim().to_string(), |d| exclusive_end(d).to_string())
 }
 
-fn staff_form_of(form: &Form) -> StaffForm {
+fn staff_form_of(form: &Form, teaching: bool) -> StaffForm {
     StaffForm {
+        teaching,
         person_id: form.text("person_id"),
         name_ar: form.text("name_ar"),
         name_latin: form.text("name_latin"),
@@ -599,7 +699,7 @@ async fn create_staff(
             Some(Role::parse(&requested).filter(|role| STAFF_ACCESS_ROLES.contains(role))
                 .ok_or_else(|| Refused::Invalid(BTreeMap::from([("access_role", "validation-choice-invalid")])))?)
         };
-        let staff_form = staff_form_of(&form);
+        let staff_form = staff_form_of(&form, directory_of(auth).teaching() || role == Some(Role::Teacher));
         let row = staff::create(&req, now_ms, id, &staff_form).await?;
         if let Some(role) = role {
             let input = InviteInput { person_id: row.person_id, role, grants: Vec::new(), starts_on: None, ends_on: None };
@@ -739,6 +839,9 @@ async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> 
     let today = db::staff::today(req).await.map_err(|e| auth.internal(e))?;
     let base = office(actor);
     let row = &detail.row;
+    let directory = if row.teaching { Directory::Teachers } else { Directory::Employees };
+    let directory_href = directory_path(actor, directory);
+    let shell = shell.at(&directory_href);
     let manage = may(actor, Action::ManageStaff);
     let ended = row.ends_on.is_some_and(|e| e <= today);
     let typed = view.typed.as_ref();
@@ -793,7 +896,7 @@ async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> 
         shell,
         title: row.name(),
         no_actions: Vec::new(),
-        back_href: base.clone(),
+        back_href: directory_href,
         notice: view.notice.clone(),
         invite_recovery: view.invite_recovery.clone(),
         invite_recovery_href: if view.invite_recovery.is_some() && may(actor, Action::ManagePeople) && may(actor, Action::ManageInvitations) {

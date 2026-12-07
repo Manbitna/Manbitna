@@ -2668,3 +2668,13 @@ ops-first-resend-help = The new link replaces the previous one. Leave the email 
 ops-first-corrected-email = Corrected email address (optional)
 ops-first-working = Queuing the new invitation…
 ops-first-send-failed = The invitation could not be queued. The school is saved; send a new link below.
+
+# 018 — School directories
+teachers-directory-title = Teachers
+employees-directory-title = Employees
+teachers-directory-add = Add a teacher
+directory-print-action = Print list
+directory-print-empty = No results to print
+directory-print-next = Next print batch
+audit-action-directory-printed = Prepared a directory for printing
+directory-more = Show more

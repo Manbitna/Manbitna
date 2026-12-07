@@ -1,0 +1,33 @@
+{% extends "layouts/base.html" %}
+{% block head %}<script src="/js/directory-print.js" defer></script>{% endblock %}
+{% block content %}
+<div class="page stack directory-print">
+  <header class="stack">
+    <p class="t-body-strong"><bdi>{{ school }}</bdi></p>
+    <h1 class="t-heading">{{ title }}</h1>
+  </header>
+  <div class="filter-bar no-print">
+    <button class="btn" type="button" data-directory-print>{{ tr.t("directory-print-action") }}</button>
+    <a class="btn" data-variant="secondary" href="{{ back_href }}">{{ tr.t("action-back") }}</a>
+  </div>
+  {% if rows.is_empty() %}
+  <p>{{ tr.t("directory-print-empty") }}</p>
+  {% else %}
+  <table class="table doc-table">
+    <thead><tr>{% for column in columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>{% for cell in row %}<td><bdi>{{ cell }}</bdi></td>{% endfor %}</tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  {% if let Some(cursor) = next %}
+  <form method="post" action="{{ action }}" class="filter-bar no-print">
+    {% for (key, value) in filters %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+    <input type="hidden" name="cursor" value="{{ cursor }}">
+    <button class="btn" data-variant="secondary" type="submit">{{ tr.t("directory-print-next") }}</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

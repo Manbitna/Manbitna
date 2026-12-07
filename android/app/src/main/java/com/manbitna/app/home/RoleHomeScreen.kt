@@ -48,6 +48,7 @@ import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 
 enum class AdminDestination {
+    Employees,
     Settings,
     Campuses,
     People,
@@ -143,6 +144,7 @@ fun StaffRoleHomeScreen(
 
     val canManageSchool = (context.role == "director" || context.role == "administrator") &&
         "manage_roles" in context.permissions
+    val canViewEmployees = context.role == "director" || context.role == "administrator"
 
     LazyColumn(
         modifier = modifier
@@ -153,7 +155,7 @@ fun StaffRoleHomeScreen(
         workShortcuts?.let { shortcuts ->
             item(key = "work-shortcuts") { Column(Modifier.fillMaxWidth()) { shortcuts() } }
         }
-        if (canManageSchool) {
+        if (canManageSchool || canViewEmployees) {
             item(key = "admin-shortcuts") {
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(MbTokens.Space.s4)) {
@@ -166,30 +168,38 @@ fun StaffRoleHomeScreen(
                             horizontalArrangement = Arrangement.spacedBy(MbTokens.Space.s2),
                             verticalArrangement = Arrangement.spacedBy(MbTokens.Space.s2),
                         ) {
-                            AssistChip(
-                                onClick = { onOpenAdmin(AdminDestination.People) },
-                                label = { Text(stringResource(R.string.admin_nav_people)) },
-                            )
-                            AssistChip(
-                                onClick = { onOpenAdmin(AdminDestination.Settings) },
-                                label = { Text(stringResource(R.string.admin_nav_settings)) },
-                            )
-                            AssistChip(
-                                onClick = { onOpenAdmin(AdminDestination.Campuses) },
-                                label = { Text(stringResource(R.string.admin_nav_campuses)) },
-                            )
-                            AssistChip(
-                                onClick = { onOpenAdmin(AdminDestination.Grants) },
-                                label = { Text(stringResource(R.string.admin_nav_grants)) },
-                            )
-                            AssistChip(
-                                onClick = { onOpenAdmin(AdminDestination.Audit) },
-                                label = { Text(stringResource(R.string.admin_nav_audit)) },
-                            )
-                            AssistChip(
-                                onClick = { onOpenAdmin(AdminDestination.Support) },
-                                label = { Text(stringResource(R.string.admin_nav_support)) },
-                            )
+                            if (canViewEmployees) {
+                                AssistChip(
+                                    onClick = { onOpenAdmin(AdminDestination.Employees) },
+                                    label = { Text(stringResource(R.string.employees_directory_title)) },
+                                )
+                            }
+                            if (canManageSchool) {
+                                AssistChip(
+                                    onClick = { onOpenAdmin(AdminDestination.People) },
+                                    label = { Text(stringResource(R.string.admin_nav_people)) },
+                                )
+                                AssistChip(
+                                    onClick = { onOpenAdmin(AdminDestination.Settings) },
+                                    label = { Text(stringResource(R.string.admin_nav_settings)) },
+                                )
+                                AssistChip(
+                                    onClick = { onOpenAdmin(AdminDestination.Campuses) },
+                                    label = { Text(stringResource(R.string.admin_nav_campuses)) },
+                                )
+                                AssistChip(
+                                    onClick = { onOpenAdmin(AdminDestination.Grants) },
+                                    label = { Text(stringResource(R.string.admin_nav_grants)) },
+                                )
+                                AssistChip(
+                                    onClick = { onOpenAdmin(AdminDestination.Audit) },
+                                    label = { Text(stringResource(R.string.admin_nav_audit)) },
+                                )
+                                AssistChip(
+                                    onClick = { onOpenAdmin(AdminDestination.Support) },
+                                    label = { Text(stringResource(R.string.admin_nav_support)) },
+                                )
+                            }
                         }
                     }
                 }

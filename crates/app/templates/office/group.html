@@ -58,7 +58,7 @@
   <ul class="sched-rows">
     {% for t in teachers %}
     <li class="sched-row" data-testid="teacher-row" data-state="{% if t.open %}open{% else %}ended{% endif %}">
-      <div class="sched-row-main"><span class="row-primary sched-range">{{ t.text }}</span></div>
+      <div class="sched-row-main">{% if let Some(href) = t.href %}<a class="row-primary sched-range link" href="{{ href }}"><bdi>{{ t.text }}</bdi></a>{% else %}<span class="row-primary sched-range">{{ t.text }}</span>{% endif %}</div>
       {% if let Some(end) = t.end %}
       <details class="sched-edit"{% if !end.e("effective_on").is_empty() || !end.e("reason").is_empty() %} open{% endif %}>
         <summary class="t-small">{{ tr.t("groups-assignment-end") }}</summary>

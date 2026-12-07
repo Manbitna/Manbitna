@@ -105,7 +105,7 @@ test('without JavaScript the same form is a plain GET and the rows come with the
   // The apply button is there and the form is a GET.
   await expect(page.locator('form.directory-form')).toHaveAttribute('method', 'get');
   await page.fill('#q', 'محمد');
-  await Promise.all([page.waitForURL(/q=/), page.locator('form.directory-form button[type="submit"]').click()]);
+  await Promise.all([page.waitForURL(/q=/), page.getByRole('button', { name: 'تطبيق', exact: true }).click()]);
   await expect(rows(page).first()).toContainText('مُحَمَّد أَمِين');
   await context.close();
 });

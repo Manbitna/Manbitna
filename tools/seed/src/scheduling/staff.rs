@@ -42,6 +42,7 @@ pub mod ids {
     pub const STAFF_SIDR_SAID: Uuid = id(0x15);
     pub const STAFF_SIDR_YUSUF: Uuid = id(0x16);
     pub const STAFF_SIDR_RACHIDA: Uuid = id(0x17);
+    pub const STAFF_SIDR_DIRECTOR: Uuid = id(0x18);
     pub const STAFF_NOUR_YUSUF: Uuid = id(0x31);
 }
 
@@ -56,6 +57,7 @@ struct Member {
     id: Uuid,
     person: Uuid,
     kind: &'static str,
+    teaching: bool,
     title: Option<&'static str>,
     /// Day offsets from today: the first day of the stint, and the exclusive end if there is one.
     starts: i64,
@@ -96,6 +98,7 @@ pub async fn load(client: &mut tokio_postgres::Client) -> Result<()> {
                 id: ids::STAFF_SIDR_AMINA,
                 person: base::PERSON_SIDR_AMINA,
                 kind: "regular",
+                teaching: false,
                 title: Some("معلّمة العربية"),
                 starts: -90,
                 ends: None,
@@ -107,6 +110,7 @@ pub async fn load(client: &mut tokio_postgres::Client) -> Result<()> {
                 id: ids::STAFF_SIDR_HIND,
                 person: ids::PERSON_SIDR_HIND,
                 kind: "regular",
+                teaching: true,
                 title: Some("معلّمة الحساب"),
                 starts: -60,
                 ends: None,
@@ -118,6 +122,7 @@ pub async fn load(client: &mut tokio_postgres::Client) -> Result<()> {
                 id: ids::STAFF_SIDR_KHALED,
                 person: ids::PERSON_SIDR_KHALED,
                 kind: "regular",
+                teaching: true,
                 title: Some("معلّم الصباح"),
                 starts: -60,
                 ends: None,
@@ -129,6 +134,7 @@ pub async fn load(client: &mut tokio_postgres::Client) -> Result<()> {
                 id: ids::STAFF_SIDR_NADIA,
                 person: ids::PERSON_SIDR_NADIA,
                 kind: "regular",
+                teaching: true,
                 title: Some("معلّمة العلوم"),
                 starts: -60,
                 ends: Some(35),
@@ -140,6 +146,7 @@ pub async fn load(client: &mut tokio_postgres::Client) -> Result<()> {
                 id: ids::STAFF_SIDR_SAID,
                 person: ids::PERSON_SIDR_SAID,
                 kind: "regular",
+                teaching: true,
                 title: Some("معلّم بعد الظهر"),
                 starts: -60,
                 ends: None,
@@ -151,6 +158,7 @@ pub async fn load(client: &mut tokio_postgres::Client) -> Result<()> {
                 id: ids::STAFF_SIDR_YUSUF,
                 person: base::PERSON_SIDR_YUSUF,
                 kind: "occasional",
+                teaching: true,
                 title: Some("معلّم مساعد"),
                 starts: -10,
                 ends: Some(60),
@@ -162,12 +170,25 @@ pub async fn load(client: &mut tokio_postgres::Client) -> Result<()> {
                 id: ids::STAFF_SIDR_RACHIDA,
                 person: ids::PERSON_SIDR_RACHIDA,
                 kind: "external",
+                teaching: true,
                 title: Some("معلّمة بديلة"),
                 starts: 0,
                 ends: Some(30),
                 ended_reason: Some("مدة محددة عند الإضافة"),
                 windows: vec![],
                 phone: "+213555010007",
+            },
+            Member {
+                id: ids::STAFF_SIDR_DIRECTOR,
+                person: base::PERSON_SIDR_DIRECTOR,
+                kind: "regular",
+                teaching: false,
+                title: Some("مديرة المدرسة"),
+                starts: -90,
+                ends: None,
+                ended_reason: None,
+                windows: vec![],
+                phone: "+213555010008",
             },
         ],
     };
@@ -180,6 +201,7 @@ pub async fn load(client: &mut tokio_postgres::Client) -> Result<()> {
             id: ids::STAFF_NOUR_YUSUF,
             person: base::PERSON_NOUR_YUSUF,
             kind: "regular",
+            teaching: true,
             title: Some("معلّم اللغة العربية"),
             starts: -60,
             ends: None,
@@ -210,9 +232,9 @@ async fn write(tx: &Transaction<'_>, s: &School) -> Result<()> {
     }
     for m in &s.staff {
         tx.execute(
-            "INSERT INTO public.staff (id, school_id, person_id, kind, title, starts_on, ends_on, ended_reason, created_by) \
-             VALUES ($1, $2, $3, $4::text::public.staff_kind, $5, $6, $7, $8, $9)",
-            &[&m.id, &s.id, &m.person, &m.kind, &m.title, &day(m.starts), &m.ends.map(day), &m.ended_reason, &s.created_by],
+            "INSERT INTO public.staff (id, school_id, person_id, kind, title, starts_on, ends_on, ended_reason, created_by, teaching) \
+             VALUES ($1, $2, $3, $4::text::public.staff_kind, $5, $6, $7, $8, $9, $10)",
+            &[&m.id, &s.id, &m.person, &m.kind, &m.title, &day(m.starts), &m.ends.map(day), &m.ended_reason, &s.created_by, &m.teaching],
         )
         .await?;
         for (weekdays, from, to) in &m.windows {

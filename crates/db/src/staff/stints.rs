@@ -31,6 +31,7 @@ pub struct NewStint {
     pub id: Uuid,
     pub person_id: Uuid,
     pub kind: StaffKind,
+    pub teaching: bool,
     pub title: Option<String>,
     pub starts_on: NaiveDate,
     /// Exclusive. Required for occasional and external staff.
@@ -68,8 +69,8 @@ pub async fn create(req: &Request<'_>, today: NaiveDate, new: &NewStint) -> Outc
     let reason = new.ends_on.map(|_| new.planned_reason.as_str());
     req.tx
         .execute_typed(
-            "INSERT INTO staff (id, school_id, person_id, kind, title, starts_on, ends_on, ended_reason, created_by) \
-             VALUES ($1, $2, $3, $4::text::staff_kind, $5, $6, $7, $8, $9)",
+            "INSERT INTO staff (id, school_id, person_id, kind, title, starts_on, ends_on, ended_reason, created_by, teaching) \
+             VALUES ($1, $2, $3, $4::text::staff_kind, $5, $6, $7, $8, $9, $10)",
             &[
                 (&new.id, Type::UUID),
                 (&req.actor.school_id, Type::UUID),
@@ -80,6 +81,7 @@ pub async fn create(req: &Request<'_>, today: NaiveDate, new: &NewStint) -> Outc
                 (&new.ends_on, Type::DATE),
                 (&reason, Type::TEXT),
                 (&req.actor.membership_id, Type::UUID),
+                (&new.teaching, Type::BOOL),
             ],
         )
         .await
@@ -87,6 +89,7 @@ pub async fn create(req: &Request<'_>, today: NaiveDate, new: &NewStint) -> Outc
     let event = AuditEvent::new(actions::STAFF_CREATED, "staff", new.id)
         .change("person_id", Value::Null, json!(new.person_id.to_string()))
         .change("kind", Value::Null, json!(kind))
+        .change("teaching", Value::Null, json!(new.teaching))
         .change("title", Value::Null, json!(new.title))
         .change("starts_on", Value::Null, json!(new.starts_on.to_string()))
         .change("ends_on", Value::Null, date_json(new.ends_on));

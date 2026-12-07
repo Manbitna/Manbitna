@@ -2372,4 +2372,12 @@
     <string name="ops_first_corrected_email">Corrected email address (optional)</string>
     <string name="ops_first_working">Queuing the new invitation…</string>
     <string name="ops_first_send_failed">The invitation could not be queued. The school is saved; send a new link below.</string>
+    <string name="teachers_directory_title">Teachers</string>
+    <string name="employees_directory_title">Employees</string>
+    <string name="teachers_directory_add">Add a teacher</string>
+    <string name="directory_print_action">Print list</string>
+    <string name="directory_print_empty">No results to print</string>
+    <string name="directory_print_next">Next print batch</string>
+    <string name="audit_action_directory_printed">Prepared a directory for printing</string>
+    <string name="directory_more">Show more</string>
 </resources>

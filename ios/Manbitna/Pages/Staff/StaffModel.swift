@@ -23,10 +23,12 @@ final class StaffModel: Failing {
     private(set) var answered = false
     private(set) var query = ""
 
+    let directoryFilter: Sched.StaffDirectory?
     @ObservationIgnored private let service: any StaffService
 
-    init(service: any StaffService) {
+    init(service: any StaffService, directory: Sched.StaffDirectory? = nil) {
         self.service = service
+        self.directoryFilter = directory
     }
 
     var showPhoneBlock: Bool { detail?.phone != nil }
@@ -36,7 +38,7 @@ final class StaffModel: Failing {
     func search(_ text: String? = nil) async {
         if let text { query = text }
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        if await attempt({ directory = try await service.listStaff(query: trimmed.isEmpty ? nil : trimmed, kind: nil) }) {
+        if await attempt({ directory = try await service.listStaff(query: trimmed.isEmpty ? nil : trimmed, kind: nil, directory: directoryFilter) }) {
             answered = true
         }
     }
@@ -61,11 +63,11 @@ final class StaffModel: Failing {
     func create(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?) async -> String? {
         var created: Sched.StaffRecord?
         let ok = await attempt {
-            let record = try await service.createStaff(nameAr: nameAr, kind: kind, title: title, startsOn: startsOn, endsOn: endsOn)
+            let record = try await service.createStaff(nameAr: nameAr, kind: kind, title: title, startsOn: startsOn, endsOn: endsOn, teaching: directoryFilter == .teachers)
             created = record
             detail = record
             draftAvailability = record.availability
-            directory = try await service.listStaff(query: query.isEmpty ? nil : query, kind: nil)
+            directory = try await service.listStaff(query: query.isEmpty ? nil : query, kind: nil, directory: directoryFilter)
         }
         if ok { notice = .added }
         return ok ? created?.id : nil
@@ -103,7 +105,7 @@ final class StaffModel: Failing {
             detail = result.staff
             draftAvailability = result.staff.availability
             notice = .ended(sessionsNeedingTeacher: result.futureSessionsNeedingTeacher)
-            directory = try await service.listStaff(query: query.isEmpty ? nil : query, kind: nil)
+            directory = try await service.listStaff(query: query.isEmpty ? nil : query, kind: nil, directory: directoryFilter)
         }
         return ok
     }

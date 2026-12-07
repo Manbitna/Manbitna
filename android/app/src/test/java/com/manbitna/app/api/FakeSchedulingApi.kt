@@ -99,7 +99,7 @@ open class FakeSchedulingApi : SchedulingApi {
         return upd
     }
 
-    override suspend fun listStaff(q: String?, kind: String?): List<StaffSummary> {
+    override suspend fun listStaff(q: String?, kind: String?, directory: StaffDirectory?): List<StaffSummary> {
         failIfSet("listStaff")
         return staffList.filter { s ->
             (q.isNullOrBlank() || s.name.contains(q)) && (kind.isNullOrBlank() || s.kind == kind)
@@ -107,7 +107,7 @@ open class FakeSchedulingApi : SchedulingApi {
     }
     override suspend fun getStaff(id: String): StaffDetail { failIfSet("getStaff"); return staffDetails.getValue(id) }
     override suspend fun getMyStaff(): StaffDetail { failIfSet("getMyStaff"); return myStaff ?: error("myStaff not set") }
-    override suspend fun createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?): StaffDetail {
+    override suspend fun createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?, teaching: Boolean): StaffDetail {
         failIfSet("createStaff")
         val id = nextId("st")
         val detail = StaffDetail(id, nextId("p"), nameAr, kind, title, startsOn, endsOn, null, false, emptyList(), emptyList(), emptyList(), null)

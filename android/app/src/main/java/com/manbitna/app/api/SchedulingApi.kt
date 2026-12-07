@@ -28,10 +28,10 @@ interface SchedulingApi {
     suspend fun withdrawCalendarException(id: String, reason: String): CalendarException
 
     // US2: Staff
-    suspend fun listStaff(q: String? = null, kind: String? = null): List<StaffSummary>
+    suspend fun listStaff(q: String? = null, kind: String? = null, directory: StaffDirectory? = null): List<StaffSummary>
     suspend fun getStaff(id: String): StaffDetail
     suspend fun getMyStaff(): StaffDetail
-    suspend fun createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?): StaffDetail
+    suspend fun createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?, teaching: Boolean = false): StaffDetail
     suspend fun endStaff(id: String, effectiveOn: String, reason: String): StaffEndResult
     suspend fun replaceAvailability(id: String, windows: List<AvailabilityWindow>): List<AvailabilityWindow>
     suspend fun setStaffContact(id: String, phone: String, reason: String): StaffContact
@@ -263,10 +263,11 @@ class HttpSchedulingApi(
         parseException(JSONObject(request("POST", "/calendar-exceptions/$id/withdraw", JSONObject().put("reason", reason))))
 
     // ── US2 ──
-    override suspend fun listStaff(q: String?, kind: String?): List<StaffSummary> {
+    override suspend fun listStaff(q: String?, kind: String?, directory: StaffDirectory?): List<StaffSummary> {
         val params = buildList {
             if (!q.isNullOrBlank()) add("q=${enc(q)}")
             if (!kind.isNullOrBlank()) add("kind=${enc(kind)}")
+            if (directory != null) add("directory=${directory.value}")
         }.joinToString("&")
         val qs = if (params.isEmpty()) "" else "?$params"
         return JSONObject(request("GET", "/staff$qs")).getJSONArray("items").mapObjects(::parseStaffSummary)
@@ -278,7 +279,7 @@ class HttpSchedulingApi(
     override suspend fun getMyStaff(): StaffDetail =
         parseStaffDetail(JSONObject(request("GET", "/my/staff")))
 
-    override suspend fun createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?): StaffDetail =
+    override suspend fun createStaff(nameAr: String, kind: String, title: String?, startsOn: String, endsOn: String?, teaching: Boolean): StaffDetail =
         parseStaffDetail(
             JSONObject(
                 request(
@@ -286,6 +287,7 @@ class HttpSchedulingApi(
                     "/staff",
                     JSONObject()
                         .put("person", JSONObject().put("name_ar", nameAr))
+                        .put("teaching", teaching)
                         .put("kind", kind)
                         .put("starts_on", startsOn)
                         .apply {
