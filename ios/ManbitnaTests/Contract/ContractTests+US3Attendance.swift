@@ -231,14 +231,45 @@ extension ContractTests {
 
     // MARK: US3 absent pupils and the call to a guardian (004, 002)
 
-    @Test func officeFollowsUpAnAbsentPupil() async throws {
-        let director = try await ContractHarness.shared.demo(.director)
+    /// The pupil an absent-pupils test needs, made by the test (the school records no absence early in the
+    /// day, so none can be relied on): the director sends a register of the last days with the first pupil
+    /// absent, then reads that day's absent pupils. Takes the director's own copy: it submits a register.
+    static func markOnePupilAbsent(in director: ContractSession) async throws -> (studentId: String, markId: String?) {
         let membershipId = director.membershipId
-        let absent = try await read("listAbsentPupils") {
-            try await director.api.attendance.listAbsentPupils(path: .init(membershipId: membershipId), query: .init()).ok.body.json
+        let sessionId = try #require(try await untouchedRegisters(of: director, limit: 1).first, "a register to send")
+        let client = syncClient(token: director.token)
+        let opened = try await read("getRegister(absent)") {
+            try await client.getRegister(path: .init(membershipId: membershipId, sessionId: sessionId)).ok.body.json
         }
-        let row = try #require(absent.items.first, "an absent pupil")
-        let studentId = row.student.id
+        let pupil = try #require(opened.roster.first, "a pupil to mark")
+        let now = WireTime.string(Date())
+        let body = SyncBody(
+            batchId: UUIDv7.string(), baseRevision: opened.revision,
+            ops: opened.roster.enumerated().map { index, entry in
+                MarkOp(opId: UUIDv7.string(), studentId: entry.studentId, mark: index == 0 ? .absent : .present, markedAt: now)
+            },
+            submit: SubmitIntent(submittedAt: now, studentIds: opened.roster.map(\.studentId), lateReason: "contract test")
+        )
+        _ = try await read("syncRegister(absent)") {
+            try await client.syncRegister(
+                path: .init(membershipId: membershipId, sessionId: sessionId), body: .json(try LiveRegisterAPI.request(body))
+            ).ok.body.json
+        }
+        let absent = try await read("listAbsentPupils") {
+            try await director.api.attendance.listAbsentPupils(
+                path: .init(membershipId: membershipId), query: .init(date: opened.session.sessionDate)
+            ).ok.body.json
+        }
+        let row = try #require(absent.items.first { $0.student.id == pupil.studentId }, "the pupil just marked absent")
+        let markId: String? = row.markId
+        return (pupil.studentId, markId)
+    }
+
+
+    @Test func officeFollowsUpAnAbsentPupil() async throws {
+        let director = try await ContractHarness.shared.freshDemo(.director)
+        let membershipId = director.membershipId
+        let (studentId, markId) = try await Self.markOnePupilAbsent(in: director)
         let record = try await read("getStudent(call)") {
             try await director.api.students.getStudent(path: .init(membershipId: membershipId, studentId: studentId)).ok.body.json
         }
@@ -254,7 +285,7 @@ extension ContractTests {
             let output = try await director.api.attendance.startContactAttempt(
                 path: .init(membershipId: membershipId, studentId: studentId),
                 body: .json(.init(
-                    clientId: UUIDv7.string(), guardianId: guardian.guardianId, attendanceMarkId: row.markId, purpose: .absenceFollowUp
+                    clientId: UUIDv7.string(), guardianId: guardian.guardianId, attendanceMarkId: markId, purpose: .absenceFollowUp
                 ))
             )
             switch output {

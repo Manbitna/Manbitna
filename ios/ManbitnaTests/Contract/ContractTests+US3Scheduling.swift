@@ -256,6 +256,16 @@ extension ContractTests {
             try await director.api.scheduling.listGroups(path: .init(membershipId: membershipId), query: .init()).ok.body.json
         }
         let group = try #require(groups.items.first)
+        // The slot goes on a day the group's programme teaches and the school is open, never on a day
+        // taken from the clock.
+        let programmes = try await read("listProgrammes(edit)") {
+            try await director.api.scheduling.listProgrammes(path: .init(membershipId: membershipId), query: .init()).ok.body.json
+        }
+        let weekend = try await read("getContext(edit)") {
+            try await director.api.workspace.getContext(path: .init(membershipId: membershipId)).ok.body.json.settings.weekendDays
+        }
+        let programme = try #require(programmes.first { $0.name == group.programmeName }, "the group's programme")
+        let weekday = try #require(programme.effectiveTeachingDays.first { !weekend.contains($0) }, "a teaching day")
 
         // A term in force when the timetable starts, so the group's term still meets it.
         let draft = try await read("createTimetable") {
@@ -268,7 +278,7 @@ extension ContractTests {
         let added = try await read("addTimetableSlot") {
             try await director.api.scheduling.addTimetableSlot(
                 path: .init(membershipId: membershipId, timetableId: draft.id),
-                body: .json(.init(groupId: group.id, weekday: 1, startTime: "17:00", endTime: "18:00"))
+                body: .json(.init(groupId: group.id, weekday: weekday, startTime: "17:00", endTime: "18:00"))
             ).created.body.json
         }
         let moved = try await read("updateTimetableSlot") {

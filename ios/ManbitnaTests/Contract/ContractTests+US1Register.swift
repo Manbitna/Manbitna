@@ -58,14 +58,11 @@ extension ContractTests {
     /// The guardian call list on the pupil's page is read by people with `contact_visibility` (the
     /// office), not by the teacher: the school answers `403` to the teacher.
     @Test func pupilContactAttempts() async throws {
-        let director = try await ContractHarness.shared.demo(.director)
-        let absent = try await read("listAbsentPupils(register)") {
-            try await director.api.attendance.listAbsentPupils(path: .init(membershipId: director.membershipId)).ok.body.json
-        }
-        let pupil = try #require(absent.items.first)
+        let director = try await ContractHarness.shared.freshDemo(.director)
+        let (studentId, _) = try await Self.markOnePupilAbsent(in: director)
         _ = try await read("listContactAttempts(register)") {
             try await director.api.attendance.listContactAttempts(
-                path: .init(membershipId: director.membershipId, studentId: pupil.student.id)
+                path: .init(membershipId: director.membershipId, studentId: studentId)
             ).ok.body.json
         }
     }
