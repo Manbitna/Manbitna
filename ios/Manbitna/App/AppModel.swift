@@ -236,6 +236,17 @@ final class AppModel {
         #endif
     }
 
+    /// UI tests start the app in `light` or `dark` (`MANBITNA_UI_APPEARANCE`). Read in debug and demo builds only.
+    nonisolated static var launchAppearanceOverride: MbAppearance? {
+        #if DEBUG
+        ProcessInfo.processInfo.environment["MANBITNA_UI_APPEARANCE"].flatMap { value in
+            [MbAppearance.light, .dark].first { $0.rawValue == value }
+        }
+        #else
+        nil
+        #endif
+    }
+
     // MARK: - What the screens read
 
     var memberships: [MembershipItem] { account?.memberships ?? [] }
@@ -246,7 +257,9 @@ final class AppModel {
         return AppLanguage(preferred: preferred?.rawValue, school: context?.school.language ?? languageOverride?.rawValue)
     }
 
-    var appearance: MbAppearance { account?.appearance ?? preferences.appearance }
+    /// The launch hook (debug and demo builds) wins over the person's preference: a headless simulator ignores
+    /// the system appearance, so UI tests choose light or dark through `MANBITNA_UI_APPEARANCE`.
+    var appearance: MbAppearance { Self.launchAppearanceOverride ?? account?.appearance ?? preferences.appearance }
 
     /// The school's palette in a school, nil (ink) outside one.
     var themePaletteId: String? { phase == .inSchool ? context?.school.paletteId : nil }

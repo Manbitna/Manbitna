@@ -105,11 +105,17 @@ private struct ShellContent: View {
         VStack(spacing: 0) {
             #if DEMO
             DemoBar(app: app) { open(SchoolRoute(.DemoMailbox)) }
+                .accessibilityHidden(gateBlocksShell)
             #endif
             header
+                // The chrome stops growing at xxxLarge, as Apple's navigation and tab bars do: at the accessibility
+                // sizes it took half the screen. The page below keeps the full size.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .accessibilityHidden(gateBlocksShell)
             NavigationStack(path: $navigation.path) {
                 RoleHomeView(app: app, home: home, open: open)
                     .toolbar(.hidden, for: .navigationBar)
+                    .background(SwipeBackEnabler())
                     .navigationDestination(for: SchoolEntry.self) { entry in
                         destination(for: entry)
                             .navigationTitle(entry.route.page.titleKey(role: access.role).map { l10n.t($0) } ?? "")
@@ -118,8 +124,9 @@ private struct ShellContent: View {
                             .toolbarBackground(.visible, for: .navigationBar)
                     }
             }
+            .accessibilityHidden(gateBlocksShell)
             .overlay { linkGate }
-            if hasBottomBar { bottomBar }
+            if hasBottomBar { bottomBar.accessibilityHidden(gateBlocksShell) }
         }
         .background(theme.colors.bg)
         .mbNavigationDrawer(isPresented: $showingDrawer) { drawer }
@@ -155,6 +162,8 @@ private struct ShellContent: View {
             app.inbox?.consumePending(unavailable: true)
         }
     }
+
+    private var gateBlocksShell: Bool { app.inbox?.link?.blocksShell == true }
 
     /// What the person must see before an alert opens: the question about leaving this school and role,
     /// or that the notice is no longer available.
@@ -192,6 +201,7 @@ private struct ShellContent: View {
                     MbIconButton(icon: "menu", label: l10n.t("nav-label")) { showingDrawer = true }
                 }
                 MbIconButton(icon: "user", label: l10n.t("nav-account")) { open(SchoolRoute(.Account)) }
+                    .accessibilityIdentifier("school-header.account")
             }
         )
     }

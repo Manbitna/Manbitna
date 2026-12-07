@@ -424,7 +424,6 @@ struct MbSelect: View {
             }
             .buttonStyle(.plain)
             .disabled(!isEnabled)
-            .accessibilityElement(children: .ignore)
             .accessibilityLabel(label)
             .accessibilityValue(shown)
             .accessibilityHint(hasError ? (error ?? "") : "")

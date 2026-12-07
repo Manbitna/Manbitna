@@ -51,10 +51,11 @@ struct MbSchoolHeader<Logo: View, Actions: View>: View {
             : AnyLayout(HStackLayout(spacing: Tokens.Space.s3))
         layout {
             HStack(spacing: Tokens.Space.s3) {
+                // The mark has a name ("Logo of the school"): an image without one is reported by the audit.
                 if hasLogo {
-                    MbMark(kind: .logo, size: markSize, logoContent: AnyView(logo))
+                    MbMark(kind: .logo, size: markSize, contentDescription: l10n.t("logo-alt", schoolName), logoContent: AnyView(logo))
                 } else {
-                    MbMark(kind: .school, size: markSize)
+                    MbMark(kind: .school, size: markSize, contentDescription: l10n.t("logo-alt", schoolName))
                 }
                 Button(action: onSwitch) {
                     // The name and the chevron are one target.
@@ -63,6 +64,14 @@ struct MbSchoolHeader<Logo: View, Actions: View>: View {
                 .buttonStyle(MbPressStyle { pressed in switchRow(pressed: pressed) })
                 .accessibilityLabel("\(schoolName) · \(switchLabel ?? l10n.t("nav-switch-context"))")
                 .accessibilityValue(variant == .full ? roleAndPerson : "")
+                .accessibilityIdentifier("school-header.switch")
+                // The header stops growing with the text in the shell: a long press shows it large.
+                .accessibilityShowsLargeContentViewer {
+                    VStack(spacing: Tokens.Space.s1) {
+                        Text(verbatim: schoolName)
+                        if variant == .full, !roleAndPerson.isEmpty { Text(verbatim: roleAndPerson) }
+                    }
+                }
             }
             HStack(spacing: Tokens.Space.s3) { actions }
         }
@@ -76,11 +85,13 @@ struct MbSchoolHeader<Logo: View, Actions: View>: View {
         let colors = theme.colors
         return HStack(spacing: Tokens.Space.s2) {
             VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: schoolName).mbText(theme.type.bodyStrong).foregroundStyle(colors.fg).lineLimit(2)
+                Text(verbatim: schoolName).mbText(theme.type.bodyStrong).foregroundStyle(colors.fg).mbLineLimit(2)
                 if variant == .full, !roleAndPerson.isEmpty {
-                    Text(verbatim: roleAndPerson).mbText(theme.type.small).foregroundStyle(colors.fg2).lineLimit(1)
+                    Text(verbatim: roleAndPerson).mbText(theme.type.small).foregroundStyle(colors.fg2).mbLineLimit(2)
                 }
             }
+            // Its height is what the lines need: squeezed by the page below, the name was cut with "…".
+            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             MbIconImage(name: "chevron-down", color: colors.fg2)
         }
@@ -303,7 +314,6 @@ struct MbTabs: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(unreadName(tab.label, count: tab.badgeCount))
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
@@ -341,7 +351,22 @@ struct MbNavItem: Identifiable, Equatable, Sendable {
 /// #19 Bottom tab bar · شريط التنقل السفلي. Three to five destinations: an icon above a caption, a
 /// 2-point `main` bar at the top edge of the selected one, an optional count badge. Place it with
 /// `safeAreaInset(edge: .bottom)`; it extends under the home indicator.
+///
+/// Like Apple's tab bar, the bar stops growing at `xxxLarge`: at the accessibility sizes a caption would
+/// break inside a word and the bar would take most of the screen. Each item offers the Large Content
+/// Viewer (a long press shows icon and label large); the page above keeps the full Dynamic Type.
 struct MbBottomBar: View {
+    let items: [MbNavItem]
+    let selectedId: String
+    let onSelect: (String) -> Void
+
+    var body: some View {
+        MbBottomBarContent(items: items, selectedId: selectedId, onSelect: onSelect)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+}
+
+private struct MbBottomBarContent: View {
     let items: [MbNavItem]
     let selectedId: String
     let onSelect: (String) -> Void
@@ -385,9 +410,14 @@ struct MbBottomBar: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(item.accessibleName { l10n.t("android-unread-count", $0) })
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityShowsLargeContentViewer {
+            VStack(spacing: Tokens.Space.s2) {
+                MbIconImage(name: item.icon, size: Tokens.Size.iconLg, color: colors.fg)
+                Text(verbatim: item.label)
+            }
+        }
     }
 }
 
@@ -453,7 +483,6 @@ struct MbNavigationRail: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(item.accessibleName { l10n.t("android-unread-count", $0) })
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
@@ -545,6 +574,8 @@ struct MbTopBar<Actions: View>: View {
                         Text(verbatim: subtitle).mbText(theme.type.small).foregroundStyle(colors.fg2)
                     }
                 }
+                // The title is never cut with "…": the page below gives way to the lines it needs.
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: Tokens.Space.s1) { actions }
             }

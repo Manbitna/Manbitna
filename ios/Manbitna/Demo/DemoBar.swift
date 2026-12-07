@@ -61,19 +61,20 @@ struct DemoBar: View {
         VStack(spacing: 0) {
             HStack(spacing: Tokens.Space.s2) {
                 VStack(alignment: .leading, spacing: 0) {
+                    // Whole at the largest size and in French, where the words are longer: the bar takes the lines it needs.
                     Text(verbatim: l10n.t("demo-bar-label"))
                         .mbText(theme.type.bodyStrong).foregroundStyle(colors.fg)
-                        .lineLimit(1)
                     Text(verbatim: l10n.t("demo-bar-warning"))
                         .mbText(theme.type.small).foregroundStyle(colors.fg2)
-                        .lineLimit(1)
                 }
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
                 MbButton(
                     l10n.t("demo-bar-role"), variant: .secondary,
                     enabled: !model.isBusy && !model.personas.isEmpty
                 ) { choosingRole = true }
+                .accessibilityIdentifier("demo-bar.role")
                 menu
             }
             .padding(.horizontal, Tokens.Space.s3)
@@ -88,10 +89,10 @@ struct DemoBar: View {
             }
             MbHairline()
         }
-        // The bar sits above every demo screen: at the accessibility sizes it would take half the phone,
-        // so it stops growing at the first of them. The school's screens, the role sheet and the dialog
-        // keep the full size.
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        // The bar sits above every demo screen: at the accessibility sizes it would take half the phone (a third
+        // in French, whose words are longer), so it stops growing at xxxLarge, like the shell's own header and
+        // bottom bar. The school's screens, the role sheet and the dialog keep the full size.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .background(colors.surface)
         .overlay(alignment: .top) { Rectangle().fill(colors.late).frame(height: Tokens.Size.hair) }
         .task(id: l10n.language) { await model.load(showProgress: false) }

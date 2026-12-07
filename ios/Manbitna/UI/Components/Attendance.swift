@@ -145,15 +145,18 @@ struct MbRegisterRow: View {
         let status = colors.markColor(value)
         let shape = RoundedRectangle(cornerRadius: theme.radius.control)
         let fill: Color = selected && isActive ? status : selected ? colors.neutrals.sunken : colors.raised
-        let ink: Color = !isActive ? colors.stone : selected ? colors.onStatus : colors.fg
+        // `stone` is a boundary colour, too light for words (the receipt of a sent register reads "nearly passes" in the audit).
+        let ink: Color = !isActive ? colors.fg2 : selected ? colors.onStatus : colors.fg
         return Button { onMark(MbAttendanceMark.afterTapping(value, current: mark)) } label: {
             HStack(spacing: 4) {
                 MbIconImage(name: value.icon, size: 17, color: selected || !isActive ? ink : status)
+                // A longer word ("excused absence") wraps at its space rather than shrinking, which the audit reads as clipping.
                 Text(verbatim: word)
                     .mbText(theme.type.small)
                     .foregroundStyle(ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 2)
             .frame(maxWidth: .infinity, minHeight: target)
@@ -163,7 +166,6 @@ struct MbRegisterRow: View {
         }
         .buttonStyle(.plain)
         .disabled(!isActive)
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(word)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }

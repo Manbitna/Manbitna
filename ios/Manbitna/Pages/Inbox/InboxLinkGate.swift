@@ -132,6 +132,9 @@ struct InboxLinkGateView: View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(theme.colors.bg)
+            // Over the shell's stack, not a system presentation: VoiceOver reads this and nothing behind it
+            // (the shell hides its own content while the gate blocks it).
+            .accessibilityAddTraits(.isModal)
     }
 
     @ViewBuilder private var content: some View {

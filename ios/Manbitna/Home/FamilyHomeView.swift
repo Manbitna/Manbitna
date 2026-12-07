@@ -310,7 +310,7 @@ struct FamilyHomeView: View {
             }
             Text(verbatim: notice.summary)
                 .mbText(theme.type.body).foregroundStyle(colors.fg)
-                .lineLimit(4)
+                .mbLineLimit(4)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, 6)
             HStack {
@@ -363,9 +363,9 @@ struct FamilyHomeView: View {
                 .mbText(theme.type.small).fontWeight(.semibold).foregroundStyle(colors.fg2)
                 .frame(width: 96, alignment: .leading)
             VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: session.group).mbText(theme.type.bodyStrong).foregroundStyle(colors.fg).lineLimit(1)
+                Text(verbatim: session.group).mbText(theme.type.bodyStrong).foregroundStyle(colors.fg).mbLineLimit(1)
                 if !places.isEmpty {
-                    Text(verbatim: places).mbText(theme.type.small).foregroundStyle(colors.fg2).lineLimit(2)
+                    Text(verbatim: places).mbText(theme.type.small).foregroundStyle(colors.fg2).mbLineLimit(2)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

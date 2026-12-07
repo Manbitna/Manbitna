@@ -62,7 +62,8 @@ struct MbCheckbox: View {
             }
             .buttonStyle(.plain)
             .disabled(!isActive)
-            .accessibilityElement(children: .ignore)
+            // No `.accessibilityElement(children: .ignore)` on a Button: it wraps the button's own element in a second one
+            // at the same frame, and VoiceOver meets the control twice. Label, value and traits go on the button itself.
             .accessibilityLabel(label)
             .accessibilityValue(isOn && !indeterminate ? l10n.t("android-selected") : "")
             .accessibilityAddTraits(isOn || indeterminate ? [.isButton, .isSelected] : .isButton)
@@ -124,7 +125,6 @@ struct MbRadioGroup: View {
         }
         .buttonStyle(.plain)
         .disabled(!active)
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(option.detail.map { "\(option.label)، \($0)" } ?? option.label)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
@@ -187,16 +187,22 @@ struct MbSegmented: View {
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.isEnabled) private var environmentEnabled
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var control = Tokens.Size.control
 
     var body: some View {
         let colors = theme.colors
         let shape = RoundedRectangle(cornerRadius: theme.radius.control)
-        HStack(spacing: 0) {
+        // At the accessibility sizes the segments stack: three equal columns of a phone's width cut words in the middle
+        // ("Engli" / "sh").
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+        layout {
             ForEach(Array(options.enumerated()), id: \.element.id) { index, option in
                 segment(option)
                 if index < options.count - 1 {
-                    Rectangle().fill(colors.stone).frame(width: Tokens.Size.hair)
+                    Rectangle().fill(colors.stone)
+                        .frame(width: stacked ? nil : Tokens.Size.hair, height: stacked ? Tokens.Size.hair : nil)
                 }
             }
         }
@@ -226,7 +232,6 @@ struct MbSegmented: View {
         }
         .buttonStyle(.plain)
         .disabled(!active)
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(option.label)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }

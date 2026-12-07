@@ -43,7 +43,7 @@ struct MbChildSwitcher: View {
         }
         .padding(4)
         .frame(maxWidth: .infinity)
-        .background(Color.black.opacity(0.16), in: track)
+        .background(Color.black.opacity(0.28), in: track)
         .accessibilityElement(children: .contain)
     }
 
@@ -67,12 +67,12 @@ struct MbChildSwitcher: View {
                     Text(verbatim: child.name)
                         .mbText(theme.type.bodyStrong)
                         .foregroundStyle(on ? colors.fg : colors.onMain)
-                        .lineLimit(3)
+                        .mbLineLimit(3)
                     if let detail = child.detail {
                         Text(verbatim: detail)
                             .mbText(theme.type.caption)
                             .foregroundStyle(on ? colors.fg2 : colors.onMain.opacity(0.82))
-                            .lineLimit(1)
+                            .mbLineLimit(1)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -80,12 +80,14 @@ struct MbChildSwitcher: View {
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
             .frame(maxWidth: .infinity, minHeight: 54)
-            .background(on ? colors.raised : Color.clear, in: shape)
-            .shadow(color: on ? .black.opacity(0.12) : .clear, radius: 2, y: 1)
+            .background {
+                // The shadow is the chip's own, not the text's (a shadow on the whole chip dims its text).
+                shape.fill(on ? colors.raised : Color.clear)
+                    .shadow(color: on ? .black.opacity(0.12) : .clear, radius: 2, y: 1)
+            }
             .contentShape(shape)
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(child.name)
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
@@ -130,7 +132,7 @@ struct MbWeekStrip: View {
                 .mbText(theme.type.caption)
                 .fontWeight(day.isToday ? .semibold : .medium)
                 .foregroundStyle(day.isToday ? colors.mainText : colors.fg2)
-                .lineLimit(1)
+                .mbLineLimit(1)
             ZStack {
                 Circle().fill(colors.raised)
                 Circle().fill(tint.opacity(0.14))
@@ -140,7 +142,7 @@ struct MbWeekStrip: View {
             Text(verbatim: day.word)
                 .mbText(theme.type.small).fontWeight(.semibold)
                 .foregroundStyle(day.mark == nil ? colors.fg2 : tint)
-                .lineLimit(1)
+                .mbLineLimit(1)
                 .padding(.horizontal, Tokens.Space.s1)
         }
         .padding(.vertical, 7)
