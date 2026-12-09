@@ -1,0 +1,807 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-09T22:03:15+00:00",
+  "title": "Design System: Manbitna",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Ink (no school)",
+        "canonical": "#121417",
+        "tonalRamp": [
+          "#0A0B0C",
+          "#242527",
+          "#404245",
+          "#5F6165",
+          "#808286",
+          "#A3A5A8",
+          "#C8C9CC",
+          "#EDEEF0"
+        ]
+      },
+      "primary-pressed": {
+        "role": "primary",
+        "displayName": "Ink pressed",
+        "canonical": "#0F1114",
+        "tonalRamp": [
+          "#0A0B0C",
+          "#242527",
+          "#404245",
+          "#5F6165",
+          "#808286",
+          "#A3A5A8",
+          "#C7C9CC",
+          "#EDEEF0"
+        ]
+      },
+      "primary-tint": {
+        "role": "primary",
+        "displayName": "Ink tint",
+        "canonical": "#DFDCD5",
+        "tonalRamp": [
+          "#0C0B09",
+          "#262522",
+          "#44423E",
+          "#63615B",
+          "#85827C",
+          "#A7A5A0",
+          "#CBC9C5",
+          "#EFEEEC"
+        ]
+      },
+      "on-primary": {
+        "role": "neutral",
+        "displayName": "On main",
+        "canonical": "#F6F2EA",
+        "tonalRamp": [
+          "#0C0B09",
+          "#262522",
+          "#44423D",
+          "#64615B",
+          "#85827B",
+          "#A7A59F",
+          "#CBC9C5",
+          "#F0EEEB"
+        ]
+      },
+      "accent": {
+        "role": "secondary",
+        "displayName": "Sand accent",
+        "canonical": "#C9B48A",
+        "tonalRamp": [
+          "#100A02",
+          "#2D2411",
+          "#4D4025",
+          "#705F3B",
+          "#92805C",
+          "#B2A385",
+          "#D4C8B1",
+          "#F6EEDD"
+        ]
+      },
+      "accent-ui": {
+        "role": "secondary",
+        "displayName": "Sand accent (UI)",
+        "canonical": "#9B875F",
+        "tonalRamp": [
+          "#100A02",
+          "#2D2411",
+          "#4D4026",
+          "#705F3C",
+          "#92805C",
+          "#B2A386",
+          "#D4C8B1",
+          "#F6EEDE"
+        ]
+      },
+      "sidr-main": {
+        "role": "primary",
+        "displayName": "Sidr Main",
+        "canonical": "#0F5A50",
+        "tonalRamp": [
+          "#000F0C",
+          "#0A2B26",
+          "#1D4B44",
+          "#316D63",
+          "#548F85",
+          "#81B0A7",
+          "#AED2CB",
+          "#DCF5EF"
+        ]
+      },
+      "sidr-second": {
+        "role": "secondary",
+        "displayName": "Sidr Second",
+        "canonical": "#C4913A",
+        "tonalRamp": [
+          "#150800",
+          "#362000",
+          "#5B3A00",
+          "#835800",
+          "#A6792B",
+          "#C49E65",
+          "#E2C499",
+          "#FFEBCD"
+        ]
+      },
+      "nour-main": {
+        "role": "primary",
+        "displayName": "Nour Main",
+        "canonical": "#2F3E9E",
+        "tonalRamp": [
+          "#040723",
+          "#17204E",
+          "#2D3B7E",
+          "#4558B1",
+          "#647BD7",
+          "#8BA1ED",
+          "#B4C7FF",
+          "#E0EDFF"
+        ]
+      },
+      "nour-second": {
+        "role": "secondary",
+        "displayName": "Nour Second",
+        "canonical": "#E8765C",
+        "tonalRamp": [
+          "#1D0200",
+          "#441106",
+          "#702716",
+          "#9F3E28",
+          "#C5604A",
+          "#E08C78",
+          "#F9B6A6",
+          "#FFE2D6"
+        ]
+      },
+      "zaytoun-main": {
+        "role": "primary",
+        "displayName": "Zaytoun Main",
+        "canonical": "#4D5B23",
+        "tonalRamp": [
+          "#090D01",
+          "#22280E",
+          "#3D4721",
+          "#5A6836",
+          "#7B8A56",
+          "#9FAB82",
+          "#C4CEAE",
+          "#EBF2DC"
+        ]
+      },
+      "zaytoun-second": {
+        "role": "secondary",
+        "displayName": "Zaytoun Second",
+        "canonical": "#E3A82B",
+        "tonalRamp": [
+          "#170700",
+          "#391F00",
+          "#5F3900",
+          "#875600",
+          "#AB7800",
+          "#C89E50",
+          "#E5C48C",
+          "#FFEBC5"
+        ]
+      },
+      "rumman-main": {
+        "role": "primary",
+        "displayName": "Rumman Main",
+        "canonical": "#8A1F3D",
+        "tonalRamp": [
+          "#1C0106",
+          "#43101C",
+          "#6E2536",
+          "#9C3B51",
+          "#C25E71",
+          "#DE8997",
+          "#F8B4BE",
+          "#FFE0E6"
+        ]
+      },
+      "rumman-second": {
+        "role": "secondary",
+        "displayName": "Rumman Second",
+        "canonical": "#E7A977",
+        "tonalRamp": [
+          "#160700",
+          "#381E05",
+          "#5E3815",
+          "#865427",
+          "#AA7549",
+          "#C79B77",
+          "#E5C1A6",
+          "#FFE9D6"
+        ]
+      },
+      "bahr-main": {
+        "role": "primary",
+        "displayName": "Bahr Main",
+        "canonical": "#0E6474",
+        "tonalRamp": [
+          "#000E13",
+          "#042A32",
+          "#144A55",
+          "#276B7A",
+          "#4B8D9D",
+          "#7BAFBB",
+          "#AAD1DB",
+          "#D9F4FB"
+        ]
+      },
+      "bahr-second": {
+        "role": "secondary",
+        "displayName": "Bahr Second",
+        "canonical": "#E6C27A",
+        "tonalRamp": [
+          "#130900",
+          "#322200",
+          "#543E08",
+          "#7A5C18",
+          "#9C7D3E",
+          "#BBA270",
+          "#DAC7A1",
+          "#FBEDD3"
+        ]
+      },
+      "layl-main": {
+        "role": "primary",
+        "displayName": "Layl Main",
+        "canonical": "#1E2A44",
+        "tonalRamp": [
+          "#070B13",
+          "#1E2533",
+          "#384256",
+          "#54617C",
+          "#75829F",
+          "#99A5BD",
+          "#C0C9DC",
+          "#E8EFFC"
+        ]
+      },
+      "layl-second": {
+        "role": "secondary",
+        "displayName": "Layl Second",
+        "canonical": "#6BA6D9",
+        "tonalRamp": [
+          "#000C19",
+          "#0B273E",
+          "#1D4565",
+          "#326690",
+          "#5387B4",
+          "#80AACF",
+          "#ADCDEB",
+          "#DBF2FF"
+        ]
+      },
+      "teen-main": {
+        "role": "primary",
+        "displayName": "Teen Main",
+        "canonical": "#8C3B23",
+        "tonalRamp": [
+          "#1A0401",
+          "#3F180C",
+          "#672F1F",
+          "#934933",
+          "#B86A53",
+          "#D4927F",
+          "#F0BBAC",
+          "#FFE5DA"
+        ]
+      },
+      "teen-second": {
+        "role": "secondary",
+        "displayName": "Teen Second",
+        "canonical": "#A8C47A",
+        "tonalRamp": [
+          "#070E00",
+          "#1E2A07",
+          "#384918",
+          "#546A2A",
+          "#758C4C",
+          "#9AAE7A",
+          "#C0D0A8",
+          "#E8F4D8"
+        ]
+      },
+      "khuzama-main": {
+        "role": "primary",
+        "displayName": "Khuzama Main",
+        "canonical": "#4B2F7A",
+        "tonalRamp": [
+          "#0E061C",
+          "#291C42",
+          "#48366B",
+          "#695198",
+          "#8A73BD",
+          "#AB99D7",
+          "#CEC0F1",
+          "#F1E9FF"
+        ]
+      },
+      "khuzama-second": {
+        "role": "secondary",
+        "displayName": "Khuzama Second",
+        "canonical": "#C9A0DC",
+        "tonalRamp": [
+          "#110615",
+          "#2F1D37",
+          "#50365B",
+          "#745283",
+          "#9672A6",
+          "#B698C4",
+          "#D6BFE1",
+          "#F8E8FF"
+        ]
+      },
+      "sand-page": {
+        "role": "neutral",
+        "displayName": "Sand page",
+        "canonical": "#F6F2EA",
+        "tonalRamp": [
+          "#0C0B09",
+          "#262522",
+          "#44423D",
+          "#64615B",
+          "#85827B",
+          "#A7A59F",
+          "#CBC9C5",
+          "#F0EEEB"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Surface",
+        "canonical": "#FFFDF9",
+        "tonalRamp": [
+          "#0C0B0A",
+          "#262523",
+          "#43423F",
+          "#62615E",
+          "#84827F",
+          "#A6A5A2",
+          "#CAC9C7",
+          "#EFEEED"
+        ]
+      },
+      "raised": {
+        "role": "neutral",
+        "displayName": "Raised",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#0B0B0B",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#A5A5A5",
+          "#C9C9C9",
+          "#EEEEEE"
+        ]
+      },
+      "sunken": {
+        "role": "neutral",
+        "displayName": "Sunken",
+        "canonical": "#EFE8DB",
+        "tonalRamp": [
+          "#0D0B08",
+          "#28251F",
+          "#46413A",
+          "#666156",
+          "#878277",
+          "#A9A49B",
+          "#CCC9C2",
+          "#F1EEE9"
+        ]
+      },
+      "ink-text": {
+        "role": "neutral",
+        "displayName": "Ink text",
+        "canonical": "#221E18",
+        "tonalRamp": [
+          "#0C0B09",
+          "#272521",
+          "#45413D",
+          "#65615A",
+          "#86827B",
+          "#A8A49F",
+          "#CCC9C4",
+          "#F0EEEB"
+        ]
+      },
+      "text-secondary": {
+        "role": "neutral",
+        "displayName": "Secondary text",
+        "canonical": "#575044",
+        "tonalRamp": [
+          "#0D0B08",
+          "#28251F",
+          "#464139",
+          "#676055",
+          "#888176",
+          "#AAA49A",
+          "#CDC8C1",
+          "#F1EEE9"
+        ]
+      },
+      "stone": {
+        "role": "neutral",
+        "displayName": "Stone",
+        "canonical": "#6E6556",
+        "tonalRamp": [
+          "#0D0B07",
+          "#29241D",
+          "#474137",
+          "#686053",
+          "#8A8173",
+          "#ABA498",
+          "#CEC8BF",
+          "#F2EEE7"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Line",
+        "canonical": "#ECE4D6",
+        "tonalRamp": [
+          "#0D0B08",
+          "#28251F",
+          "#464139",
+          "#676055",
+          "#888176",
+          "#AAA49B",
+          "#CDC9C1",
+          "#F1EEE9"
+        ]
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Strong line",
+        "canonical": "#DDD3C2",
+        "tonalRamp": [
+          "#0D0B07",
+          "#29241D",
+          "#474137",
+          "#686053",
+          "#8A8173",
+          "#ABA498",
+          "#CEC8BF",
+          "#F2EEE7"
+        ]
+      },
+      "rail": {
+        "role": "neutral",
+        "displayName": "Rail",
+        "canonical": "#EFE8DB",
+        "tonalRamp": [
+          "#0D0B08",
+          "#28251F",
+          "#46413A",
+          "#666156",
+          "#878277",
+          "#A9A49B",
+          "#CCC9C2",
+          "#F1EEE9"
+        ]
+      },
+      "present": {
+        "role": "tertiary",
+        "displayName": "Present (حاضر)",
+        "canonical": "#22774A",
+        "tonalRamp": [
+          "#001005",
+          "#042D18",
+          "#154E2F",
+          "#287149",
+          "#4C9469",
+          "#7CB490",
+          "#ABD5B9",
+          "#DAF7E3"
+        ]
+      },
+      "absent": {
+        "role": "tertiary",
+        "displayName": "Absent (غائب)",
+        "canonical": "#C5362B",
+        "tonalRamp": [
+          "#210000",
+          "#4B0503",
+          "#791811",
+          "#AB2C22",
+          "#D35245",
+          "#ED8274",
+          "#FFB0A4",
+          "#FFDED4"
+        ]
+      },
+      "late": {
+        "role": "tertiary",
+        "displayName": "Late (متأخر)",
+        "canonical": "#9A6110",
+        "tonalRamp": [
+          "#160700",
+          "#381E00",
+          "#5E3800",
+          "#87540C",
+          "#AB7637",
+          "#C89B6B",
+          "#E5C29D",
+          "#FFEAD0"
+        ]
+      },
+      "excused": {
+        "role": "tertiary",
+        "displayName": "Excused (بعذر)",
+        "canonical": "#4F6584",
+        "tonalRamp": [
+          "#060B14",
+          "#1B2634",
+          "#344358",
+          "#4F627F",
+          "#6F84A1",
+          "#95A6BF",
+          "#BDCADE",
+          "#E6EFFD"
+        ]
+      },
+      "dark-page": {
+        "role": "neutral",
+        "displayName": "Dark page",
+        "canonical": "#141210",
+        "tonalRamp": [
+          "#0C0B0A",
+          "#262524",
+          "#434240",
+          "#63615E",
+          "#84827F",
+          "#A7A5A2",
+          "#CAC9C7",
+          "#EFEEED"
+        ]
+      },
+      "dark-surface": {
+        "role": "neutral",
+        "displayName": "Dark surface",
+        "canonical": "#1C1916",
+        "tonalRamp": [
+          "#0C0B0A",
+          "#262523",
+          "#44413F",
+          "#64615D",
+          "#85827E",
+          "#A7A4A1",
+          "#CBC9C6",
+          "#F0EEEC"
+        ]
+      },
+      "dark-text": {
+        "role": "neutral",
+        "displayName": "Dark text",
+        "canonical": "#F2EDE4",
+        "tonalRamp": [
+          "#0C0B09",
+          "#272521",
+          "#44423C",
+          "#65615A",
+          "#86827A",
+          "#A8A59E",
+          "#CBC9C4",
+          "#F0EEEB"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "hero": {
+        "displayName": "Hero",
+        "purpose": "Web-only entrance and demo pages."
+      },
+      "display": {
+        "displayName": "Display",
+        "purpose": "Page-level figures and stat values."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Page titles in the header band."
+      },
+      "heading": {
+        "displayName": "Heading",
+        "purpose": "Card titles and section heads."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "All reading text and controls."
+      },
+      "body-strong": {
+        "displayName": "Body strong",
+        "purpose": "Names, button labels, emphasised values."
+      },
+      "small": {
+        "displayName": "Small",
+        "purpose": "Supporting text, chips, card footers."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Rail section labels and register mark words."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Codes and IDs."
+      }
+    },
+    "shadows": [
+      {
+        "name": "card",
+        "value": "0 1px 2px rgba(74, 54, 24, 0.05), 0 12px 32px -14px rgba(74, 54, 24, 0.16)",
+        "purpose": "Cards, current rail item, raised controls (2dp on Android)."
+      },
+      {
+        "name": "raised",
+        "value": "0 2px 6px rgba(74, 54, 24, 0.08), 0 24px 48px -18px rgba(74, 54, 24, 0.24)",
+        "purpose": "Sheets, dialogs, menus, toasts (6dp on Android)."
+      }
+    ],
+    "motion": [
+      {
+        "name": "dur-fast",
+        "value": "120ms",
+        "purpose": "Button and control state changes."
+      },
+      {
+        "name": "dur-base",
+        "value": "200ms",
+        "purpose": "Larger transitions such as sheets."
+      },
+      {
+        "name": "ease",
+        "value": "cubic-bezier(0.2, 0, 0, 1)",
+        "purpose": "Default easing; motion is removed under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "tablet",
+        "value": "600px"
+      },
+      {
+        "name": "desktop",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The action to take, filled in the school main.",
+      "html": "<button class=\"ds-btn\">إرسال السجل</button>",
+      "css": ".ds-btn{font-family:var(--mb-font-ui,'IBM Plex Sans Arabic',system-ui,sans-serif);display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 20px;background:var(--mb-main,#121417);color:var(--mb-on-main,#F6F2EA);border:1px solid transparent;border-radius:10px;font-size:1rem;font-weight:600;line-height:1.75rem;cursor:pointer;transition:background-color 120ms cubic-bezier(0.2,0,0,1)}.ds-btn:hover,.ds-btn:active{background:var(--mb-main-pressed,#0F1114)}.ds-btn:focus-visible{outline:2px solid var(--mb-focus,#121417);outline-offset:2px}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Outlined alternative action.",
+      "html": "<button class=\"ds-btn-sec\">إلغاء</button>",
+      "css": ".ds-btn-sec{font-family:var(--mb-font-ui,'IBM Plex Sans Arabic',system-ui,sans-serif);min-height:44px;padding:0 20px;background:var(--mb-surface,#FFFDF9);color:var(--mb-fg,#221E18);border:1px solid var(--mb-line-strong,#DDD3C2);border-radius:10px;font-size:1rem;font-weight:600;cursor:pointer;transition:background-color 120ms cubic-bezier(0.2,0,0,1)}.ds-btn-sec:hover,.ds-btn-sec:active{background:var(--mb-sunken,#EFE8DB)}.ds-btn-sec:focus-visible{outline:2px solid var(--mb-focus,#121417);outline-offset:2px}"
+    },
+    {
+      "name": "Tinted Button",
+      "kind": "button",
+      "refersTo": "button-tinted",
+      "description": "Softer action on the main tint.",
+      "html": "<button class=\"ds-btn-tint\">عرض الكل</button>",
+      "css": ".ds-btn-tint{font-family:var(--mb-font-ui,'IBM Plex Sans Arabic',system-ui,sans-serif);min-height:44px;padding:0 20px;background:var(--mb-main-tint,#DFDCD5);color:var(--mb-main-text,#121417);border:0;border-radius:10px;font-size:1rem;font-weight:600;cursor:pointer}.ds-btn-tint:hover{background:color-mix(in srgb,var(--mb-main-tint,#DFDCD5) 88%,var(--mb-main,#121417))}.ds-btn-tint:focus-visible{outline:2px solid var(--mb-focus,#121417);outline-offset:2px}"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Labelled field; focus is a 2px school-main border.",
+      "html": "<label class=\"ds-field\"><span>اسم التلميذ</span><input value=\"إلياس عمراني\"></label>",
+      "css": ".ds-field{font-family:var(--mb-font-ui,'IBM Plex Sans Arabic',system-ui,sans-serif);display:grid;gap:4px;color:var(--mb-fg,#221E18);font-size:.875rem;font-weight:600}.ds-field input{min-height:44px;padding:0 12px;background:var(--mb-surface,#FFFDF9);color:var(--mb-fg,#221E18);border:1px solid var(--mb-stone,#6E6556);border-radius:10px;font:inherit;font-size:1rem;font-weight:400}.ds-field input:focus{outline:none;border:2px solid var(--mb-main,#121417);padding:0 11px}"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Surface card with the warm card shadow.",
+      "html": "<div class=\"ds-card\" dir=\"rtl\"><h3>السجلات المتبقية</h3><p>28 سجلًا هذا الأسبوع</p></div>",
+      "css": ".ds-card{font-family:var(--mb-font-ui,'IBM Plex Sans Arabic',system-ui,sans-serif);padding:16px 20px;background:var(--mb-surface,#FFFDF9);border:1px solid var(--mb-line,#ECE4D6);border-radius:18px;box-shadow:0 1px 2px rgba(74,54,24,.05),0 12px 32px -14px rgba(74,54,24,.16);color:var(--mb-fg,#221E18)}.ds-card h3{font-family:var(--mb-font-heading,'Noto Kufi Arabic',sans-serif);font-size:1.125rem;line-height:1.75rem;font-weight:600;margin:0 0 8px}.ds-card p{margin:0;color:var(--mb-fg2,#575044);font-size:.875rem}"
+    },
+    {
+      "name": "Attendance Chips",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Colour, icon and word together; never colour alone.",
+      "html": "<div class=\"ds-chips\" dir=\"rtl\"><span class=\"ds-chip\" style=\"--c:#22774A\"><svg viewBox=\"0 0 24 24\"><path d=\"M20 6 9 17l-5-5\"/></svg>حاضر</span><span class=\"ds-chip\" style=\"--c:#C5362B\"><svg viewBox=\"0 0 24 24\"><path d=\"M18 6 6 18M6 6l12 12\"/></svg>غائب</span><span class=\"ds-chip\" style=\"--c:#9A6110\"><svg viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 6v6l4 2\"/></svg>متأخر</span><span class=\"ds-chip\" style=\"--c:#4F6584\"><svg viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M8 12h8\"/></svg>بعذر</span></div>",
+      "css": ".ds-chips{display:flex;flex-wrap:wrap;gap:8px}.ds-chip{font-family:var(--mb-font-ui,'IBM Plex Sans Arabic',system-ui,sans-serif);display:inline-flex;align-items:center;gap:4px;min-height:28px;padding:0 12px 0 8px;border-radius:999px;background:color-mix(in srgb,var(--c) 14%,#FFFDF9);color:color-mix(in srgb,var(--c) 80%,#221E18);font-size:.875rem;font-weight:600}.ds-chip svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}"
+    },
+    {
+      "name": "Header Band",
+      "kind": "custom",
+      "refersTo": "header-band",
+      "description": "School-coloured band opening every page, with the accent lattice.",
+      "html": "<header class=\"ds-band\" dir=\"rtl\"><div><strong>الطلاب</strong><span>98 تلميذًا في 8 مجموعات</span></div><button>إضافة تلميذ</button></header>",
+      "css": ".ds-band{font-family:var(--mb-font-ui,'IBM Plex Sans Arabic',system-ui,sans-serif);position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 24px;border-radius:20px;background:var(--mb-main,#121417);color:var(--mb-on-main,#F6F2EA)}.ds-band::before{content:'';position:absolute;inset:0;z-index:-1;background:repeating-linear-gradient(45deg,var(--mb-second,#C9B48A) 0 1px,transparent 1px 20px),repeating-linear-gradient(-45deg,var(--mb-second,#C9B48A) 0 1px,transparent 1px 20px);opacity:.42;mask:linear-gradient(to left,transparent 18%,#000 78%)}.ds-band div{display:grid}.ds-band strong{font-family:var(--mb-font-heading,'Noto Kufi Arabic',sans-serif);font-size:1.5rem;line-height:2.25rem}.ds-band span{opacity:.86}.ds-band button{min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--mb-on-main,#F6F2EA);background:var(--mb-on-main,#F6F2EA);color:var(--mb-main,#121417);font:inherit;font-weight:600;cursor:pointer}.ds-band button:focus-visible{outline:2px solid var(--mb-on-main,#F6F2EA);outline-offset:2px}"
+    },
+    {
+      "name": "Side Rail Navigation",
+      "kind": "nav",
+      "refersTo": "side-item",
+      "description": "Sectioned rail on tablet and desktop; current item is a raised surface pill.",
+      "html": "<nav class=\"ds-rail\" dir=\"rtl\"><small>اليوم</small><a aria-current=\"page\" href=\"#\">الرئيسية</a><a href=\"#\">صندوق الرسائل</a><a href=\"#\">الحضور</a></nav>",
+      "css": ".ds-rail{font-family:var(--mb-font-ui,'IBM Plex Sans Arabic',system-ui,sans-serif);display:grid;gap:2px;width:248px;padding:12px;background:var(--mb-rail,#EFE8DB);border-inline-end:1px solid var(--mb-line-strong,#DDD3C2)}.ds-rail small{padding:12px 12px 4px;font-size:.75rem;font-weight:600;color:var(--mb-fg2,#575044)}.ds-rail a{display:flex;align-items:center;min-height:44px;padding:0 12px;border-radius:10px;color:var(--mb-fg2,#575044);text-decoration:none}.ds-rail a:hover{background:color-mix(in srgb,var(--mb-surface,#FFFDF9) 65%,transparent)}.ds-rail a[aria-current=page]{background:var(--mb-surface,#FFFDF9);box-shadow:0 1px 2px rgba(74,54,24,.05),0 12px 32px -14px rgba(74,54,24,.16);color:var(--mb-main-text,#121417);font-weight:600}.ds-rail a:focus-visible{outline:2px solid var(--mb-focus,#121417);outline-offset:-2px}"
+    },
+    {
+      "name": "Register Marks",
+      "kind": "custom",
+      "refersTo": "register-mark",
+      "description": "Four joined one-tap radio segments per pupil, icon and word together; the checked one fills with its attendance colour.",
+      "html": "<div class=\"ds-marks\" dir=\"rtl\" role=\"radiogroup\" aria-label=\"رنا بن يحيى\"><label class=\"ds-seg\" style=\"--s:#22774A\"><input type=\"radio\" name=\"ds-m\" checked><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\"/></svg><span>حاضر</span></label><label class=\"ds-seg\" style=\"--s:#C5362B\"><input type=\"radio\" name=\"ds-m\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M18 6 6 18M6 6l12 12\"/></svg><span>غائب</span></label><label class=\"ds-seg\" style=\"--s:#9A6110\"><input type=\"radio\" name=\"ds-m\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 6v6l4 2\"/></svg><span>متأخر</span></label><label class=\"ds-seg\" style=\"--s:#4F6584\"><input type=\"radio\" name=\"ds-m\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M8 12h8\"/></svg><span>بعذر</span></label></div>",
+      "css": ".ds-marks{display:flex}.ds-seg{font-family:var(--mb-font-ui,'IBM Plex Sans Arabic',system-ui,sans-serif);position:relative;display:grid;justify-items:center;align-content:center;gap:2px;min-width:56px;min-height:48px;padding:0 4px;margin-inline-start:-1px;background:var(--mb-bg,#F6F2EA);color:var(--mb-fg,#221E18);border:1px solid var(--mb-stone,#6E6556);font-size:.75rem;line-height:1.1875rem;font-weight:500;cursor:pointer;transition:background-color 120ms cubic-bezier(0.2,0,0,1)}.ds-seg:first-child{margin-inline-start:0;border-start-start-radius:10px;border-end-start-radius:10px}.ds-seg:last-child{border-start-end-radius:10px;border-end-end-radius:10px}.ds-seg input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:inherit}.ds-seg svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}.ds-seg:hover,.ds-seg:active{background:var(--mb-surface,#FFFDF9)}.ds-seg:has(input:checked),.ds-seg:has(input:checked):hover{background:var(--s);border-color:var(--s);color:var(--mb-on-status,#FFFFFF);z-index:1}.ds-seg:has(input:focus-visible){z-index:2;outline:2px solid var(--mb-focus,#121417);outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Not named yet (founder decides after the first audit)",
+    "overview": "Manbitna's shipped style is Waha (واحة): warm, calm and comfortably spaced, for people running a school day in Arabic. Pages sit on warm sand paper. Content lives on slightly lighter cards with soft, sand-tinted shadows and generous rounding. Each school's own colour fills the header band at the top of every page, carries the primary actions and marks the current place in the navigation. A faint geometric lattice in the school's second colour fades across that band. Headings and large figures use Noto Kufi Arabic; everything else uses IBM Plex Sans Arabic.\n\nEverything is right to left first. Layout uses logical properties only, directional icons mirror, and numbers, IDs, times and amounts stay in their natural direction inside Arabic text. The office desk gets wide tables and a side rail; teachers and families get one-column phone screens with large tap targets. Light and dark mode are both first-class, with every palette checked for contrast in both.\n\nTwo looks have been rejected and must not come back. One is 009's flat, monochrome, hairline-only system, which the founder judged \"reads like a wireframe\". The other is mockup direction C, rejected as \"too much\".\n\nDaftar (دفتر) is a second style defined in spec 012 (US7) and not yet built. It will restyle the same Waha screens with a cool grey canvas, white panels, a near-black desktop rail, one UI typeface with tabular figures and tighter spacing (reference: `design/mockups/012-redesign/direction-b.html`). In `design/catalog.json` it is marked `preview` and still shares Waha's neutrals. Nothing built for Waha may need to be redone to add it.",
+    "keyCharacteristics": [
+      "Warm sand page, lighter cards, soft sand-tinted shadows.",
+      "The school's colour lives in the header band, primary buttons and current navigation, and nowhere decorative.",
+      "Kufi for headings and figures, Plex for reading and controls.",
+      "Generous rounding (10px controls, 18px cards).",
+      "Attendance always shown as colour plus icon plus word.",
+      "RTL native; LTR islands for numbers and Latin."
+    ],
+    "rules": [
+      {
+        "name": "The Catalog Rule",
+        "body": "A school's colours come only from the eight named palettes in `design/catalog.json`. No screen, setting or import accepts a free colour, and no stylesheet writes a colour literal (stylelint enforces `--mb-*` variables only).",
+        "section": "colors"
+      },
+      {
+        "name": "The Never Colour Alone Rule",
+        "body": "An attendance state is always shown as its colour, its icon and its word together (حاضر، غائب، متأخر، بعذر). Unmarked is stone with a dashed-circle icon, never an empty colour.",
+        "section": "colors"
+      },
+      {
+        "name": "The School Colour Has a Job Rule",
+        "body": "The school main appears where it means something: the band that says where you are, the action to take, the place you are in. It is not used for decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The Kufi for Headings Rule",
+        "body": "Noto Kufi Arabic is used only for headings and large figures. Body text, labels, inputs and tables are always Plex.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Figures Rule",
+        "body": "Times, amounts, counts and number fields use tabular figures so columns line up, and they sit in left-to-right isolates inside Arabic text.",
+        "section": "typography"
+      },
+      {
+        "name": "The Warm Shadow Rule",
+        "body": "Shadows are always tinted with the warm brown `rgba(74, 54, 24, …)` and are long and soft. A neutral grey or black drop shadow is wrong in Waha.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** take every colour, radius, shadow and size from the generated `--mb-*` variables (`static/css/tokens.css`, generated from `design/tokens.json` and `design/catalog.json` by `tools/tokens`); Android and iPhone use the same generated values.",
+      "**Do** use logical properties (`inline`, `block`, `start`, `end`) only, and mirror the icons marked `mirror: true` in `design/tokens.json`.",
+      "**Do** wrap times, IDs, phone numbers and amounts in left-to-right isolates (`<bdi>` or `dir=\"ltr\"`).",
+      "**Do** show attendance as colour, icon and word together, every time.",
+      "**Do** keep targets at least 44px on the web and 48px on Android.",
+      "**Do** check a new screen in light and dark, in at least two palettes, and at 200% text.",
+      "**Do** keep the same screens on Android and iPhone; `cargo run -p tokens -- parity` fails when they differ."
+    ],
+    "donts": [
+      "**Don't** return to 009's flat, monochrome, hairline-only look; the founder rejected it as a wireframe.",
+      "**Don't** add direction C's density of ornament; it was rejected as \"too much\".",
+      "**Don't** accept free colours, fonts or styles from a school, or write colour literals in CSS.",
+      "**Don't** use Noto Kufi Arabic for body text, labels or tables.",
+      "**Don't** use grey or black drop shadows; Waha shadows are warm.",
+      "**Don't** use the lattice outside a school-coloured band (page header bands, the demo entrance hero, palette previews).",
+      "**Don't** colour the Manbitna mark outside a school; there it is ink."
+    ]
+  }
+}
