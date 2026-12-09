@@ -2,7 +2,9 @@
 
 Manbitna is an Arabic-first operations and communication platform for independent Islamic
 schools. The founding pilot is a full-time, in-person school in Algeria; the product is built
-so a second, separately owned school can run on it without code changes. These principles
+so a second, separately owned school can run on it without code changes. Manbitna is a charity
+project: schools never pay for it, and any independent school that adopts it is onboarded free of
+charge. There is no subscription, pricing or sales funnel. These principles
 govern every specification, plan, task and line of code in this repository.
 
 ## Core Principles
@@ -38,8 +40,8 @@ and Arabic search later is expensive and visibly broken.
 - Every feature that stores or returns school data MUST ship with automated tests proving that
   a user of school A cannot read, infer or modify data of school B.
 
-Rationale: the business model is selling to independent schools. One leak between schools ends
-that business.
+Rationale: Manbitna is offered to independent schools that trust it with children's records.
+One leak between schools ends that trust and the project with it.
 
 ### III. Access Follows Verified Relationships
 
@@ -110,7 +112,7 @@ trust that a statement or receipt is what was actually issued.
 - A feature is not done until it works for a second school with different days, terms, fees
   and branding (at minimum in automated tests with a second fixture school).
 
-Rationale: the second customer must be onboarded by configuration, not by a fork.
+Rationale: the second school must be onboarded by configuration, not by a fork.
 
 ### VII. Phone-First for Teachers and Families
 
@@ -150,7 +152,7 @@ not by breadth.
 - Hosting location, cross-border transfer, retention periods and breach procedures MUST comply
   with the law of each school's country (for the pilot, Algeria's personal-data protection law,
   Law No. 18-07) and are decided in the technical plan before any real school data is imported.
-- Demos, tests and sales workspaces use fictional data only. Real school data never appears in
+- Demos, tests and demo workspaces use fictional data only. Real school data never appears in
   the repository, fixtures, screenshots or issue trackers.
 - Secrets (API keys, tokens, credentials) never enter the repository.
 
@@ -291,4 +293,4 @@ the stack favours few moving parts, strong compile-time checks and no servers to
 - Compliance is reviewed at each plan's Constitution Check and at code review. Unjustified
   complexity or an unjustified principle violation blocks merge.
 
-**Version**: 1.7.1 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-05
+**Version**: 1.8.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-09

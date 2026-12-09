@@ -23,6 +23,12 @@ brand proposal page https://claude.ai/artifact/8oNGfJ154bxd61JokDDXdx; constitut
   palette, and nothing tracks which schools use which. Retiring a palette only stops offering it;
   schools that already chose it keep it. (Founder decision 2026-11-30.)
 
+### Session 2026-12-09
+
+- Q: Do schools pay for Manbitna? → A: No. Manbitna is a charity project (constitution 1.8.0);
+  other independent schools are onboarded free, with no subscription, pricing or sales. Founder
+  decision 2026-12-09.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Each school looks like itself (Priority: P1)
@@ -35,7 +41,7 @@ the chosen typeface. A school without its own logo sees the Manbitna icon in its
 beside its name.
 
 **Why this priority**: The founder's brand idea ("Manbitna is the uncoloured mark; every school
-colours it in") and the commercial promise to the second school depend on it.
+colours it in") and the promise that a second school keeps its own identity depend on it.
 
 **Independent Test**: Give two fixture schools different palettes and typefaces; open the same
 screens in both on web and Android and verify each shows only its own palette, typeface and icon
@@ -136,7 +142,7 @@ The founder needs logo files for the website, the Google Play listing, invitatio
 presentations to other directors: Arabic and Latin lockups, the icon, the app launcher icon and
 favicons, with simple rules for using them.
 
-**Why this priority**: Required before the store listing and the first sales demo, not for the
+**Why this priority**: Required before the store listing and the first demo to another director, not for the
 pilot's first day.
 
 **Independent Test**: Use the asset set to build the store listing graphics and a one-page

@@ -3,6 +3,8 @@
 
 **Product brief for the founding school · 30 November 2026**
 
+> **Amended 2026-12-09.** Manbitna is a charity project (constitution 1.8.0). Schools never pay, and other independent schools are onboarded free. Where this brief mentions buyers, sales, pricing or subscriptions, read "a school considering Manbitna" instead; the specs in `specs/` are the source of truth.
+
 Manbitna is the operations and communications system for a full-time, in-person private Islamic school in Algeria. The office runs the timetable and registers. Families download the parent app and receive school and class news in Arabic. A director opening the Arabic home screen should see which groups meet today, which sessions still need a teacher, which registers are missing and which financial items need a decision.
 
 ### The name and address
@@ -38,7 +40,7 @@ Each invitation belongs to a school and a verified person. The header shows the 
 | Student · الطالب | Today’s classes, class notices, schedule changes and own published attendance. | Own record. A school can invite older pupils and use guardian access for younger ones. |
 | Guardian · وليّ الأمر | Open the parent app, choose a linked child, see attendance and notices, acknowledge or reply privately. A designated payer can open a statement or receipt. | Each child and each billing relationship is verified separately. A shared address grants no access. |
 | Finance officer · مسؤول المالية | Due instalments, receipts, open pay records and reconciliation. Export a scoped ledger. | Financial records under separate tuition and salary permissions. |
-| Platform operator · مسؤول المنصّة | School setup, subscription status, support requests and service status. | School records require a school-approved, time-limited support grant. Record the purpose and access. |
+| Platform operator · مسؤول المنصّة | School setup, support requests and service status. | School records require a school-approved, time-limited support grant. Record the purpose and access. |
 
 **Two cases to test.** A teacher who is also a parent can open their own child in guardian view and their assigned group in teacher view. A guardian authorised for one sibling cannot discover the other sibling or a different payer’s transactions through a statement, search result or notification.
 
@@ -145,16 +147,18 @@ Each school chooses its timezone, currency, weekends, academic terms, attendance
 
 ### From sign-up to exit
 
-1. **Provision.** Verify the owner, name the school, configure its terms and assign school-level staff roles. Use a separate demo workspace for sales.
+1. **Provision.** Verify the owner, name the school, configure its terms and assign school-level staff roles. Use a separate demo workspace to show other directors.
 2. **Import and rehearse.** Reconcile the imported roster and opening balances with a person the school appoints. Publish a sample week and test each role before sending invitations.
 3. **Operate.** Invite users, revoke leavers, roll the term forward and archive prior terms. Record changes to permissions, balances, pay, attendance, message audiences and exports with actor and date.
-4. **Renew or leave.** Track the school’s subscription independently of family tuition. Agree export recipients and retention with the school. Define a reversible suspension, a data-export window and closure terms before taking the first paid subscription.
+4. **Stay or leave.** Agree export recipients and retention with the school. Define a reversible suspension, a data-export window and closure terms before the first school goes live.
 
 ### Arabic from the start
 
 Use RTL reading and focus order on mobile and desktop. Keep phone numbers, emails, IDs and mixed-script names legible in their natural direction. Test Arabic search with and without diacritics while preserving original spelling. Verify receipts, error messages and notifications with Arabic-speaking staff. A long school name must fit beside its logo. Check digit and date preferences on an actual printed receipt.
 
 ### Commercial hypothesis
+
+> **Superseded 2026-12-09.** There is no subscription or pricing: schools use Manbitna free of charge. Assisted setup and data cleanup are offered as part of onboarding.
 
 Offer one annual school subscription with an active-student band, including teacher, guardian and student access. Quote assisted setup and historical data cleanup separately when needed. Validate the pricing unit, local purchasing process and support expectations with independent directors before setting a price.
 
@@ -187,4 +191,4 @@ Offer one annual school subscription with an active-student band, including teac
 
 **Family access.** Which children get student accounts, and who verifies each guardian, registered number and payer?
 
-**Sales.** Which independent director will test the same product next? What would make them switch, who would approve payment, and which parts of onboarding can school staff own?
+**Adoption.** Which independent director will test the same product next? What would make them switch, and which parts of onboarding can school staff own?

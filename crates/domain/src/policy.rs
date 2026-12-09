@@ -500,7 +500,7 @@ pub async fn can_with<P: RelationshipProvider>(
 fn can_operator(op: &Operator, action: Action, resource: &Resource) -> Decision {
     use Action::*;
     match (action, resource) {
-        // Setup, subscription and service status only: no records.
+        // Setup and service status only: no records.
         (ViewOpsConsole, Resource::Platform) => Decision::Allow,
         (ViewSchoolMetadata, Resource::School(_)) => Decision::Allow,
         (ViewOpsConsole, _) | (ViewSchoolMetadata, _) => Decision::Deny(DenyReason::WrongResource),

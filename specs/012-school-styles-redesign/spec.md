@@ -28,6 +28,12 @@ direction-b.html (Daftar); direction C rejected. Founder decision 2026-12-03."
   choose, built later; direction C rejected as "too much".
 - Q: Register control per pupil? → A: Four visible states, one tap each (as in mockups A and B).
 
+### Session 2026-12-09
+
+- Q: Do schools pay for Manbitna? → A: No. Manbitna is a charity project (constitution 1.8.0);
+  other independent schools are onboarded free, with no subscription, pricing or sales. Founder
+  decision 2026-12-09.
+
 ## Relation to other features
 
 - **009 (design system and brand)** set a flat, monochrome, hairline-only visual language with
@@ -62,8 +68,8 @@ today's attendance appears as numbers (87 present of 98 expected, 6 absent, 3 la
 Below, the afternoon is a short timeline with a "now" marker, and the eight groups are summary
 tiles with capacity bars. Long lists never appear inline; each block ends with "view all".
 
-**Why this priority**: The director is the buyer and the person the founder shows the product to
-first, so her home is the first impression of the whole product.
+**Why this priority**: The director decides whether her school adopts Manbitna and is the person the founder
+shows the product to first, so her home is the first impression of the whole product.
 
 **Independent Test**: Open the demo as the director on a 1280×800 screen; verify the decision
 block, attendance numbers, afternoon timeline and group summary are all visible without
@@ -185,8 +191,8 @@ colour, a primary button and an attendance chip. She keeps the palette she alrea
 choice of typeface is gone: the style defines the type. A school with its own logo sees it in the
 navigation and header; otherwise the book-and-arch mark appears in its colours.
 
-**Why this priority**: Per-school identity is a constitutional promise and the commercial case for
-the second school, but the first impression (US1 to US4) comes first.
+**Why this priority**: Per-school identity is a constitutional promise and the reason a second school
+can adopt Manbitna as its own, but the first impression (US1 to US4) comes first.
 
 **Independent Test**: Give two fixture schools different palettes; open the same screens in both
 and verify each shows only its own main colour, accent lattice and mark colours, and that every
