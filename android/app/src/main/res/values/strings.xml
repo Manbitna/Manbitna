@@ -2232,6 +2232,9 @@
     <string name="home_marks_unexcused">Unexcused absences: %1$d</string>
     <string name="home_marks_absent_list">Absent list</string>
     <string name="home_marks_empty">No register has been sent today yet.</string>
+    <string name="home_marks_expected">expected today</string>
+    <string name="home_and_more_people">and %1$d more</string>
+    <string name="home_and_more_groups">and %1$d more</string>
     <string name="home_timeline_title">Today\'s sessions</string>
     <string name="home_timeline_done">Sessions over today: %1$d</string>
     <string name="home_timeline_empty">No sessions left today.</string>

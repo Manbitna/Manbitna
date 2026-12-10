@@ -22986,6 +22986,52 @@
         }
       }
     },
+    "home-and-more-groups" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "وغيرها: %1$lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "and %1$lld more"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "et %1$lld de plus"
+          }
+        }
+      }
+    },
+    "home-and-more-people" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "وغيرهم: %1$lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "and %1$lld more"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "et %1$lld de plus"
+          }
+        }
+      }
+    },
     "home-contract-ends" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23672,6 +23718,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun registre envoyé aujourd'hui pour l'instant."
+          }
+        }
+      }
+    },
+    "home-marks-expected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "متوقَّعًا اليوم"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "expected today"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "attendus aujourd'hui"
           }
         }
       }

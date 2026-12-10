@@ -2227,6 +2227,9 @@
     <string name="home_marks_unexcused">Absences non justifiées : %1$d</string>
     <string name="home_marks_absent_list">Liste des absents</string>
     <string name="home_marks_empty">Aucun registre envoyé aujourd\'hui pour l\'instant.</string>
+    <string name="home_marks_expected">attendus aujourd\'hui</string>
+    <string name="home_and_more_people">et %1$d de plus</string>
+    <string name="home_and_more_groups">et %1$d de plus</string>
     <string name="home_timeline_title">Séances du jour</string>
     <string name="home_timeline_done">Séances terminées aujourd\'hui : %1$d</string>
     <string name="home_timeline_empty">Plus aucune séance aujourd\'hui.</string>

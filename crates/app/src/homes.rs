@@ -238,7 +238,10 @@ pub struct MarksBlock {
     pub details_href: String,
     pub absent_label: String,
     pub absent_href: String,
+    /// Before any register is sent: the message, with the expected total in place of a large zero.
     pub empty: String,
+    pub expected: String,
+    pub expected_label: String,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -267,6 +270,8 @@ pub struct Tile {
     pub enrolled: i64,
     pub capacity: i64,
     pub full: bool,
+    /// A group without a capacity has no bar (F22): it would look full.
+    pub has_capacity: bool,
     pub href: String,
 }
 
@@ -315,6 +320,8 @@ pub struct BandAction {
 /// What the office home page shows, in FR-021 order.
 #[derive(Clone, Debug, Default)]
 pub struct OfficeHomeView {
+    /// The page itself, fetched again every few minutes while it is visible (FR-047).
+    pub refresh_href: String,
     pub date: String,
     pub greeting: String,
     pub sub: String,
@@ -355,6 +362,23 @@ pub fn mark_word(tr: Translator, kind: &str) -> String {
 fn hhmm(fmt: &SchoolFormat, t: &str) -> String {
     fmt.digits(t)
 }
+
+/// `names` joined, then how many of `total` are not shown (FR-049).
+fn names_and_more(names: &[String], total: i64, sep: &str, key: &str, tr: Translator) -> String {
+    let mut line = names.join(sep);
+    let rest = total - names.len() as i64;
+    if rest > 0 && !names.is_empty() {
+        line.push_str(sep);
+        line.push_str(&tr.t_args(key, &Args::new().num("count", rest)));
+    }
+    line
+}
+
+/// Labels of the groups whose sessions are over: at most this many by name (F20).
+const DONE_GROUPS_SHOWN: usize = 3;
+
+/// The quotation of a notice on the home, in characters; a longer body ends with an ellipsis (FR-049).
+const QUOTE_CHARS: usize = 160;
 
 /// Builds the office home from its one-statement read. `root` is `/s/{slug}/{role}`.
 #[allow(clippy::too_many_arguments)]
@@ -405,7 +429,11 @@ pub fn office_view(
             count: n(home.applicants),
             tone: if home.applicants > 0 { "school" } else { "ok" },
             title: tr.t("home-decision-enrolment"),
-            detail: if home.applicant_names.is_empty() { tr.t("home-decision-enrolment-none") } else { home.applicant_names.join(" · ") },
+            detail: if home.applicant_names.is_empty() {
+                tr.t("home-decision-enrolment-none")
+            } else {
+                names_and_more(&home.applicant_names, home.applicants, " · ", "home-and-more-people", tr)
+            },
             flag: if home.applicants_unverified > 0 {
                 tr.t_args("home-decision-enrolment-unverified", &Args::new().num("count", home.applicants_unverified))
             } else {
@@ -446,7 +474,7 @@ pub fn office_view(
             count: n(home.contracts_total),
             tone: "school",
             title: tr.t("home-decision-contracts"),
-            detail: home.contracts.iter().map(|c| c.name.clone()).collect::<Vec<_>>().join(" · "),
+            detail: names_and_more(&home.contracts.iter().map(|c| c.name.clone()).collect::<Vec<_>>(), home.contracts_total, " · ", "home-and-more-people", tr),
             action_label: tr.t("home-decision-contracts-action"),
             action_href: format!("{root}/office/staff"),
             ..Decision::default()
@@ -469,11 +497,16 @@ pub fn office_view(
         absent_label: tr.t("home-marks-absent-list"),
         absent_href: format!("{root}/attendance/absent"),
         empty: if m.marked() == 0 { tr.t("home-marks-empty") } else { String::new() },
+        expected: if m.expected > 0 { n(m.expected) } else { String::new() },
+        expected_label: tr.t("home-marks-expected"),
     });
 
     let timeline = access.groups.then(|| Timeline {
         done: if home.done > 0 { tr.t_args("home-timeline-done", &Args::new().num("count", home.done)) } else { String::new() },
-        done_detail: home.done_groups.join("، "),
+        done_detail: {
+            let shown: Vec<String> = home.done_groups.iter().take(DONE_GROUPS_SHOWN).cloned().collect();
+            names_and_more(&shown, home.done_groups.len() as i64, "، ", "home-and-more-groups", tr)
+        },
         now: tr.t_args("home-now", &Args::new().str("time", fmt.time(now))),
         rows: home
             .upcoming
@@ -507,6 +540,7 @@ pub fn office_view(
                     enrolled: g.enrolled.min(cap.max(g.enrolled)),
                     capacity: cap.max(g.enrolled).max(1),
                     full: cap > 0 && g.enrolled >= cap,
+                    has_capacity: cap > 0,
                     href: format!("{root}/office/groups/{}", g.id),
                 }
             })
@@ -521,7 +555,15 @@ pub fn office_view(
 
     let notice = home.reach.as_ref().filter(|r| !r.archived).and_then(|r| {
         Some(NoticeCard {
-            quote: r.body.clone()?.chars().take(160).collect(),
+            quote: {
+                let body = r.body.clone()?;
+                let mut q: String = body.chars().take(QUOTE_CHARS).collect();
+                if body.chars().nth(QUOTE_CHARS).is_some() {
+                    q = q.trim_end().to_string();
+                    q.push('…');
+                }
+                q
+            },
             meta: fmt.datetime(r.published_at),
             read: tr.t_args("home-notice-read", &Args::new().num("opened", r.opened).num("families", r.families)),
             opened: r.opened,
@@ -547,6 +589,7 @@ pub fn office_view(
     });
 
     OfficeHomeView {
+        refresh_href: format!("{root}/"),
         date: format!("{weekday} {}", fmt.date(today)),
         greeting: tr.t_args(greeting_key, &Args::new().str("name", person.to_string())),
         sub: if home.uncovered == 0 && access.cover { tr.t("home-decision-uncovered-none") } else { String::new() },
@@ -565,5 +608,22 @@ pub fn office_view(
         notice,
         contracts_title: tr.t("home-contracts-title"),
         contracts,
+    }
+}
+
+#[cfg(test)]
+mod office_tests {
+    use super::*;
+    use arabic::DigitSystem;
+    use i18n::Lang;
+
+    #[test]
+    fn a_capped_name_list_says_how_many_more() {
+        let tr = Translator::new(Lang::Ar, DigitSystem::Latn);
+        let names = ["بلال".to_string(), "رياض".to_string()];
+        assert_eq!(names_and_more(&names, 2, " · ", "home-and-more-people", tr), "بلال · رياض");
+        let line = names_and_more(&names, 5, " · ", "home-and-more-people", tr);
+        assert!(line.starts_with("بلال · رياض · ") && line.contains('3'), "{line}");
+        assert_eq!(names_and_more(&[], 4, " · ", "home-and-more-people", tr), "", "no names, no tail");
     }
 }

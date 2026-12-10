@@ -7,6 +7,9 @@
    (homes::OfficeHomeView), `areas` (web::home::AreaView: links only), `tr`. #}
 {% import "components/home.html" as home %}
 {% block page %}
+{#- The whole home refreshes itself every few minutes while it is visible (FR-047): static/js/ui.js sends
+    `mb:refresh` and htmx swaps in the same block of a fresh copy of this page. -#}
+<div id="home-live" data-refresh hx-get="{{ v.refresh_href }}" hx-trigger="mb:refresh" hx-select="#home-live" hx-swap="outerHTML" hx-disinherit="*">
 {{ home::band(v.date, v.greeting, v.sub, v.now, v.actions) }}
 {#- The finance areas the person's grants open, as links: their pages exist, but their blocks stay hidden until 006/007 fill them (spec assumption). -#}
 {% if !areas.is_empty() %}<nav class="home-areas" aria-label="{{ tr.t("nav-section-admin") }}">{% for a in areas %}<a class="btn" data-variant="secondary" data-size="small" data-area="{{ a.id }}" href="{{ a.href }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-wallet"/></svg><span class="btn-label">{{ a.title }}</span></a>{% endfor %}</nav>{% endif %}
@@ -41,5 +44,6 @@
     <ul class="home-people">{% for p in c.rows %}<li><span class="avatar" data-size="32" aria-hidden="true">{% if let Some(ch) = p.name.chars().next() %}{{ ch }}{% endif %}</span><span><b>{{ p.name }}</b><small>{{ p.detail }}</small></span></li>{% endfor %}</ul>
   </section>
   {% endif %}
+</div>
 </div>
 {% endblock %}

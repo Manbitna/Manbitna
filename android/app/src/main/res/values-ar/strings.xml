@@ -2288,6 +2288,9 @@
     <string name="home_marks_unexcused">غيابات بلا عذر: %1$d</string>
     <string name="home_marks_absent_list">قائمة الغائبين</string>
     <string name="home_marks_empty">لم يُرسل أي سجل اليوم بعد.</string>
+    <string name="home_marks_expected">متوقَّعًا اليوم</string>
+    <string name="home_and_more_people">وغيرهم: %1$d</string>
+    <string name="home_and_more_groups">وغيرها: %1$d</string>
     <string name="home_timeline_title">حصص اليوم</string>
     <string name="home_timeline_done">حصص انتهت اليوم: %1$d</string>
     <string name="home_timeline_empty">لا حصص متبقية اليوم.</string>

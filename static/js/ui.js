@@ -137,4 +137,21 @@
     if (d) modal(d);
   });
   init(document);
+
+  // A [data-refresh] block (012 FR-047) asks htmx for a fresh copy every 5 minutes while the page is
+  // visible, and when the person comes back to it after a minute away. Never while focus is inside
+  // it, so a keyboard user does not lose their place.
+  let fresh = Date.now();
+  const refresh = (age) => {
+    if (document.hidden || Date.now() - fresh < age || !window.htmx) return;
+    document.querySelectorAll("[data-refresh]").forEach((el) => {
+      if (el.contains(document.activeElement)) return;
+      fresh = Date.now();
+      htmx.trigger(el, "mb:refresh");
+    });
+  };
+  if (document.querySelector("[data-refresh]")) {
+    setInterval(() => refresh(300000), 30000);
+    document.addEventListener("visibilitychange", () => refresh(60000));
+  }
 })();

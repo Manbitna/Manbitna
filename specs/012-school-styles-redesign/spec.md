@@ -40,8 +40,9 @@ A design critique of the director home (24/40, `.impeccable/critique/`) found th
 urgent count was inflated, that facts repeated, and that the calm state could never appear.
 Directors are not very comfortable with technology, so the home must be plain and trustworthy.
 
-- Q: Which registers count as "not sent"? → A: Only registers already due (their session has
-  ended), from the past seven days to now. Sessions still to come today are not counted.
+- Q: Which registers count as "not sent"? → A: Only registers past their due time under 004
+  (the session's end plus the school's grace, or the daily cut-off for a day register), from the
+  past seven days to now. Registers not yet due are not counted.
 - Q: How are the decision rows ordered and emphasised? → A: By urgency: overdue first, then
   waiting, and rows with nothing to do are not rows at all. Only the first overdue row has a
   filled action.
@@ -413,8 +414,9 @@ palette still passes contrast in Daftar light and dark.
   group summary shows at most 8 tiles; the timeline shows only today's remaining sessions.
 - **FR-027**: Every count and figure on a home MUST be computed only from data the viewer may
   already read under 001's access rules, at read time.
-- **FR-044**: The outstanding-registers count on a home MUST include only registers that are due
-  (their session has ended) and not submitted, from the past seven days up to now. The row names
+- **FR-044**: The outstanding-registers count on a home MUST include only registers past their
+  due time (004: session end plus grace, or the daily cut-off) and not submitted, from the past
+  seven days up to now. The row names
   the oldest of them.
 - **FR-045**: The decision block MUST list only rows that need the director's action, ordered
   overdue first, then waiting. A row whose count is zero is not shown. Only the first overdue row

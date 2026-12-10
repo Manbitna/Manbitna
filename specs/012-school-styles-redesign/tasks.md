@@ -177,11 +177,11 @@ From the director-home critique (`.impeccable/critique/2026-12-10T11-41-14Z__cra
 
 **Counts and states**
 
-- [ ] T068 [US1] [web] Outstanding registers count only due, unsubmitted registers of the past seven days (FR-044, F1) in `crates/db/src/homes.rs`; a test with a session later today in `crates/db/tests/`
-- [ ] T069 [US1] [web] Early-morning attendance: expected total with "no register sent yet" instead of a large zero (edge case, F27) in `crates/app/templates/components/home.html`
-- [ ] T070 [US1] [web] "+N others" on capped name lists, a cap on the done-groups line, an ellipsis on cut quotes (FR-049; F13, F20, F21) in `crates/app/src/homes.rs`
-- [ ] T071 [US1] [web] No capacity bar for a group without capacity (F22) in `crates/app/src/homes.rs`
-- [ ] T072 [US1] [web] Refresh the home's blocks every 5 minutes while visible and on return, inside the JS budget (FR-047, FR-039; F5) in `crates/app/src/web/home.rs`, `static/js/`
+- [X] T068 [US1] [web] Outstanding registers count only due, unsubmitted registers of the past seven days (FR-044, F1) in `crates/db/src/homes.rs`; a test with a session later today in `crates/db/tests/`
+- [X] T069 [US1] [web] Early-morning attendance: expected total with "no register sent yet" instead of a large zero (edge case, F27) in `crates/app/templates/components/home.html`
+- [X] T070 [US1] [web] "+N others" on capped name lists, a cap on the done-groups line, an ellipsis on cut quotes (FR-049; F13, F20, F21) in `crates/app/src/homes.rs`
+- [X] T071 [US1] [web] No capacity bar for a group without capacity (F22) in `crates/app/src/homes.rs`
+- [X] T072 [US1] [web] Refresh the home's blocks every 5 minutes while visible and on return, inside the JS budget (FR-047, FR-039; F5) in `crates/app/src/web/home.rs`, `static/js/`
 
 **One fact, one place**
 

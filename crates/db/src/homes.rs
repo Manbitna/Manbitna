@@ -59,7 +59,7 @@ pub struct GroupTile {
 /// Everything the office home shows.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct OfficeHome {
-    /// Registers not sent in the last seven days and today (the outstanding page's window).
+    /// Registers already due and not sent, in the last seven days and today (FR-044).
     pub outstanding: i64,
     pub oldest_outstanding: Option<RegisterRef>,
     /// Applicants waiting for a decision, the first few names, and how many have an unverified number.
@@ -98,7 +98,9 @@ fn sql() -> String {
               JOIN groups g ON g.school_id = s.school_id AND g.id = e.group_id
               JOIN app.session_teacher_of_record sor ON sor.school_id = s.school_id AND sor.session_id = s.id
               LEFT JOIN registers r ON r.school_id = s.school_id AND r.session_id = s.id
-             WHERE coalesce(r.status::text, 'in_progress') <> 'submitted'),
+             WHERE coalesce(r.status::text, 'in_progress') <> 'submitted'
+               -- Only registers already due (012 FR-044): a session still to come today is not late.
+               AND e.due_at <= $2),
         applicants AS (
             SELECT coalesce(p.name_ar, p.name_latin) AS name, a.unverified_phone OR a.unverified_link AS unverified
               FROM students s JOIN persons p ON p.school_id = s.school_id AND p.id = s.person_id

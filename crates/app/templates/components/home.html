@@ -50,11 +50,16 @@
 {% macro today_marks(title, m, details_label) %}
 <section class="card home-card" data-block="today-marks" aria-labelledby="home-marks">
   <header class="home-card-head"><h2 class="home-card-title" id="home-marks">{{ title }}</h2><a class="home-more" href="{{ m.details_href }}">{{ details_label }}</a></header>
-  {% if !m.empty.is_empty() %}<p class="home-muted">{{ m.empty }}</p>{% endif %}
+  {% if !m.empty.is_empty() %}
+  {#- Before the first register: what is expected and why there is nothing yet, not a large zero. -#}
+  {% if !m.expected.is_empty() %}<p class="marks-big"><b>{{ m.expected }}</b><span>{{ m.expected_label }}</span></p>{% endif %}
+  <p class="home-muted">{{ m.empty }}</p>
+  {% else %}
   <p class="marks-big"><b>{{ m.present }}</b><span>{{ m.of_expected }}</span></p>
   <svg class="bar" viewBox="0 0 {{ m.total }} 1" preserveAspectRatio="none" aria-hidden="true">{% for s in m.bar %}<rect data-kind="{{ s.kind }}" x="{{ s.x }}" width="{{ s.w }}" height="1"/>{% endfor %}</svg>
   <dl class="marks-legend">{% for c in m.chips %}<div><dt>{% call content::status(c.kind, c.label) %}{% endcall %}</dt><dd>{{ c.value }}</dd></div>{% endfor %}</dl>
   <p class="home-card-foot"><span>{{ m.foot }}</span><a class="home-more" href="{{ m.absent_href }}">{{ m.absent_label }}</a></p>
+  {% endif %}
 </section>
 {% endmacro %}
 
@@ -80,7 +85,7 @@
     <li><a class="tile" href="{{ t.href }}"{% if t.full %} data-full="true"{% endif %}>
       <span class="tile-top"><b>{{ t.label }}</b>{% if t.full %}<span class="tile-full">{{ full_label }}</span>{% endif %}</span>
       <span class="tile-teacher">{{ t.teacher }}</span>
-      <span class="tile-cap"><svg class="bar" viewBox="0 0 {{ t.capacity }} 1" preserveAspectRatio="none" aria-hidden="true"><rect x="0" width="{{ t.enrolled }}" height="1"/></svg><bdi>{{ t.ratio }}</bdi></span>
+      <span class="tile-cap">{% if t.has_capacity %}<svg class="bar" viewBox="0 0 {{ t.capacity }} 1" preserveAspectRatio="none" aria-hidden="true"><rect x="0" width="{{ t.enrolled }}" height="1"/></svg>{% endif %}<bdi>{{ t.ratio }}</bdi></span>
     </a></li>
     {% endfor %}
   </ul>
