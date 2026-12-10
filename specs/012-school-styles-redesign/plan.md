@@ -89,6 +89,7 @@ personal-data field without spec justification").
 | **M1 Web** | Data (`0057`, aggregates, search, demo seed), shell and nav sections, homes (US1, US3 web), register (US2 web), lists, forms, demo strip, gendered titles, all screens restyled (US4), palettes in settings (US5) | session "web", own worktree from M0 | M0 committed |
 | **M2 Android** | `MbTheme(style…)`, components restyled, bottom bar mounted, teacher home + register, guardian home with child switcher, Paparazzi baselines (US6) | session "android", own worktree from M0 | M0 committed |
 | **M3 Daftar** | `daftar` values, `0058` style column, settings picker, Daftar variants (US7) | later | M1 and M2 merged |
+| **M4 Director home review** | FR-044 to FR-051 (clarification 2026-12-10): due-only register count, decision rows by urgency with a reachable calm state, one fact per place, 5-minute block refresh (an htmx `hx-trigger` on the home grid, `every 300s` plus `visibilitychange`, no new island), remind-oldest reusing 004's reminder route, then Android and iPhone | branch `director-home-ux`, web then apps | M1 merged |
 
 M1 and M2 touch disjoint trees (`crates/`, `migrations/`, `tools/seed/`, `static/`, `locales/`,
 `tests/` vs `android/`). The only shared generated file, `Tokens.kt`, is produced in M0 and not
