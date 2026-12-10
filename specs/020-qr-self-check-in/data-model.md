@@ -24,8 +24,9 @@ Rules (R5):
   `source <> 'teacher'`.
 - A teacher op on a row with `source <> 'teacher'` is applied without the time comparison and sets
   `source = 'teacher'`.
-- `app.attendance_marks_guard` gains one check: `source` may change only from a check-in value to
-  `teacher`, never back.
+- A new trigger, `app.attendance_marks_source_guard`, enforces that `source` may change only from a
+  check-in value to `teacher`, never back. It starts with the `app.in_maintenance` bypass like
+  every guard.
 
 ## Changed: `outbox_kind` (004)
 
@@ -34,7 +35,8 @@ Adds `attendance.arrived`. Payload `{register_id, student_id}`. Dedupe key
 
 ## New: `check_in_attempts`
 
-Append-only (trigger refuses UPDATE and DELETE outside the purge job), tenant row-level security.
+Append-only: a trigger refuses UPDATE, and the application role has no DELETE grant (only the purge,
+the demo trim and the school erase delete). Tenant row-level security.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -50,15 +52,15 @@ Append-only (trigger refuses UPDATE and DELETE outside the purge job), tenant ro
 | `teacher_membership_id` | uuid → `memberships` | Phone codes only. |
 | `scanned_at` | timestamptz NOT NULL | Device time (corrected by the app's offset). |
 | `received_at` | timestamptz NOT NULL DEFAULT now() | |
+| `request_hash` | bytea NOT NULL, 32 bytes | SHA-256 of the request body: the same `scan_id` with another body is `scan_id_reused`. |
 | `outcome` | `check_in_outcome` NOT NULL | `accepted`, `already_recorded`, `already_taken`, `not_on_roster`, `expired`, `invalid`, `not_in_charge`, `closed`, `disabled`. |
 
 Indexes: `(school_id, register_id)` for the history read; `(school_id, received_at)` for the purge.
 
 Grants: `SELECT, INSERT` to `manbitna_app`. Purge: `app.purge_check_in_attempts()` deletes rows
-older than 120 days, called from the cron dispatch table. `REVOKE … FROM PUBLIC`; not app-callable
-(the cron job runs it as the job role, like `app.purge_register_syncs`), so
-`APP_CALLABLE_FUNCTIONS` is unchanged. If the plan ends up needing an app-callable function, it is
-added to the allowlist test in the same change.
+older than 120 days of the current school, called from the cron dispatch table under the system job.
+Like `app.purge_register_syncs`, it is revoked from `PUBLIC`, granted to `manbitna_app` (the job runs
+as that role) and listed in `APP_CALLABLE_FUNCTIONS`.
 
 ## Not stored
 
