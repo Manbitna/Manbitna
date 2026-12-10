@@ -60,7 +60,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{office}/programmes"), post(create_programme))
         .route(&format!("{office}/programmes/{{id}}"), post(update_programme))
         .route(&format!("{office}/rooms"), post(create_room))
-        .route(&format!("{office}/rooms/{{id}}"), post(update_room))
+        .route(&format!("{office}/rooms/{{id}}"), get(crate::web::subject_week::room_week).post(update_room))
         .route(&format!("{office}/rooms/{{id}}/archive"), post(archive_room))
 }
 
@@ -176,6 +176,8 @@ pub struct ProgrammeView {
 
 pub struct RoomView {
     pub name: String,
+    /// The room's week (feature 019), empty when the viewer may not open it.
+    pub href: String,
     pub campus: String,
     pub archived: bool,
     pub edit: Option<FormState>,
@@ -412,7 +414,12 @@ async fn build(req: &Request<'_>, auth: &Auth, view: &View) -> Result<CalendarPa
         let rooms = db::calendar::rooms::list(tx, None, true).await.map_err(internal)?;
         for r in &rooms {
             let campus = r.campus_id.and_then(|id| campuses.iter().find(|c| c.id == id)).map(|c| c.name.clone()).unwrap_or_default();
-            rooms_view.push(room_view(r, view, &b, manage, campus));
+            let mut row = room_view(r, view, &b, manage, campus);
+            // 019 FR-001: a room's page is its week, for whoever may read every session.
+            if may(actor, Action::ViewSchedule) {
+                row.href = format!("{b}/rooms/{}", r.id);
+            }
+            rooms_view.push(row);
         }
     }
     let new_room = FormState::new("room-new", format!("{b}/rooms"), &[("name", String::new()), ("campus_id", String::new())]).overlay(view);
@@ -523,6 +530,7 @@ fn programme_view(p: &Programme, view: &View, b: &str, tr: Translator, actor: &A
 fn room_view(r: &Room, view: &View, b: &str, manage: bool, campus: String) -> RoomView {
     RoomView {
         name: r.name.clone(),
+        href: String::new(),
         campus,
         archived: r.archived,
         edit: (manage && !r.archived).then(|| {

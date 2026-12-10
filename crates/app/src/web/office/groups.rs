@@ -590,7 +590,14 @@ async fn build_group(req: &Request<'_>, auth: &Auth, id: Uuid, on: Option<NaiveD
         tr,
         shell,
         title: g.label.clone(),
-        no_actions: if manage_enrolments && !g.archived { vec![HeaderAction { href: "#add-pupil".into(), icon: "plus".into(), label: tr.t("groups-add-student-title") }] } else { Vec::new() },
+        no_actions: {
+            // 019 FR-001: the group's week, from its page.
+            let mut a = vec![HeaderAction { href: format!("{}/{}/timetable", groups_path(actor), g.id), icon: "calendar".into(), label: tr.t("subject-timetable-action") }];
+            if manage_enrolments && !g.archived {
+                a.push(HeaderAction { href: "#add-pupil".into(), icon: "plus".into(), label: tr.t("groups-add-student-title") });
+            }
+            a
+        },
         back_href: groups_path(actor),
         notice: view.notice.clone(),
         problem: view.problem.clone(),

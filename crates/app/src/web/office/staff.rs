@@ -895,7 +895,12 @@ async fn build_detail(req: &Request<'_>, auth: &Auth, id: Uuid, view: &View) -> 
         tr,
         shell,
         title: row.name(),
-        no_actions: Vec::new(),
+        // 019 FR-001: a teacher's week (teacher of record, cover marked), from their page.
+        no_actions: if row.teaching && may(actor, Action::ViewSchedule) {
+            vec![HeaderAction { href: format!("{base}/{id}/timetable"), icon: "calendar".into(), label: tr.t("subject-timetable-action") }]
+        } else {
+            Vec::new()
+        },
         back_href: directory_href,
         notice: view.notice.clone(),
         invite_recovery: view.invite_recovery.clone(),

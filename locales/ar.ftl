@@ -1840,6 +1840,20 @@ schedule-teacher-empty = لا حصص لك هذا الأسبوع.
 schedule-family-title = جدول الحصص
 schedule-family-empty = لا حصص هذا الأسبوع.
 schedule-error-window = يجب أن تكون الفترة بين يوم و31 يومًا.
+## 019 timetables where you look for them
+subject-timetable-action = الجدول
+nav-children-timetable = جداول الأبناء
+subject-week-title-group = جدول { $name }
+subject-week-title-teacher = جدول المعلّم { $name }
+subject-week-title-student = جدول { $name }
+subject-week-title-room = جدول { $name }
+subject-week-inactive = لم يعد هذا نشطًا. يظهر الجدول للأسابيع التي كان فيها نشطًا.
+subject-week-empty = لا حصص في هذا الأسبوع.
+subject-week-in-force = الجدول المعتمد
+subject-week-draft = مسودة
+subject-week-draft-label = { $name } (يبدأ { $start })
+subject-week-overlap = تداخل
+subject-week-child = الابن
 ## 013 week tables and timetables page
 
 wg-current-week = الأسبوع الحالي

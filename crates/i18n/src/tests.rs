@@ -204,6 +204,8 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         .str("programme", "العربية")
         .num("sessions", 34)
         .num("groups", 8)
+        // Subject weeks (feature 019).
+        .str("start", "2027-01-03")
         .gender(Gender::Female);
     for lang in Lang::ALL {
         for id in Catalog::message_ids(lang) {

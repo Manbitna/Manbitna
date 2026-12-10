@@ -84,7 +84,7 @@ const DEFS: &[Def] = &[
     Def { id: "my-week", label: "schedule-teacher-title", icon: "calendar-days", path: "schedule", also: &["registers", "sessions", "absences"], action: Action::ViewOwnSchedule, hide_from: &[], section: Some(Today) },
     Def { id: "my-week", label: "schedule-family-title", icon: "calendar-days", path: "schedule", also: &[], action: Action::ViewHome(Role::Student), hide_from: &[], section: Some(Today) },
     Def { id: "timetable", label: "timetable-title", icon: "calendar-days", path: "office/timetables", also: &["office/publications"], action: Action::ViewDraftTimetable, hide_from: &[], section: Some(Today) },
-    Def { id: "calendar", label: "calendar-title", icon: "calendar", path: "office/calendar", also: &[], action: Action::ViewCalendar, hide_from: &[Role::Teacher], section: Some(Today) },
+    Def { id: "calendar", label: "calendar-title", icon: "calendar", path: "office/calendar", also: &["office/rooms"], action: Action::ViewCalendar, hide_from: &[Role::Teacher], section: Some(Today) },
     Def { id: "students", label: "students-directory-title", icon: "graduation-cap", path: "students", also: &[], action: Action::ListStudents, hide_from: &[Role::Teacher], section: Some(Community) },
     Def { id: "groups", label: "groups-title", icon: "users", path: "office/groups", also: &["office/enrolments", "office/students"], action: Action::ViewGroups, hide_from: &[], section: Some(Community) },
     Def { id: "my-groups", label: "groups-teacher-title", icon: "users", path: "groups", also: &[], action: Action::ViewOwnSchedule, hide_from: &[], section: Some(Community) },
@@ -379,6 +379,12 @@ mod tests {
         assert_eq!(at("/s/sidr/director/admin/grants").as_deref(), Some("people"));
         assert_eq!(at("/s/sidr/director/admin/settings").as_deref(), Some("settings"));
         assert_eq!(at("/s/sidr/director/admin/campuses").as_deref(), Some("settings"));
+        // 019 FR-004: a subject's week marks its own section; the timetable item still opens the timetables.
+        assert_eq!(at("/s/sidr/director/office/groups/7/timetable").as_deref(), Some("groups"));
+        assert_eq!(at("/s/sidr/director/office/staff/7/timetable").as_deref(), Some("staff"));
+        assert_eq!(at("/s/sidr/director/students/7/timetable").as_deref(), Some("students"));
+        assert_eq!(at("/s/sidr/director/office/rooms/7").as_deref(), Some("calendar"));
+        assert_eq!(at("/s/sidr/director/office/timetables").as_deref(), Some("timetable"));
         assert_eq!(at("/s/sidr/director/office/staffing"), None, "a prefix of letters is not a parent");
         assert_eq!(at("/account"), None);
     }

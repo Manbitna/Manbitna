@@ -1,0 +1,422 @@
+//! Timetables where you look for them (feature 019; FR-009 to FR-014, SC-005, SC-006; constitution II, III).
+//!
+//! Who may open the week of which group, teacher, room or student, on the web and over the API, in both
+//! fixture schools. A refused subject and an unknown one must answer exactly alike (FR-012): see
+//! [`assert_same_refusal`]. Phase 2 holds the read-level checks (teacher reach in `family_week`, the
+//! subject calendar); the story phases add the page and API cases.
+
+use std::sync::Arc;
+
+use access_tests::timetable::published_sidr_week;
+use access_tests::{TestDb, new_id};
+use app::auth::Token;
+use app::http::{BoxFuture, Db, Holder, Lease, Source};
+use app::jobs::{MemoryTimetableQueue, TimetableQueue};
+use app::mail::{DevMailer, EmailQueue, InvitationSender, QueueError, QueuedInvitation, Quota};
+use app::services::{Inline, MemoryLogoStore, Services, Settings, Unlimited};
+use app::{Config, router};
+use axum::Router;
+use axum::body::Body;
+use axum::http::{Method, Request, Response, StatusCode};
+use chrono::Duration;
+use db::timetable::reads::{CalendarViewer, Reach, Subject, family_week, week_calendar};
+use db::tokio_postgres::Client;
+use http_body_util::BodyExt;
+use seed::ids;
+use seed::scheduling::groups::ids as gid;
+use seed::scheduling::staff::ids as staff;
+use seed::students::ids as people;
+use serde_json::{Value, json};
+use tower::ServiceExt;
+use uuid::Uuid;
+
+struct TestSource(Arc<TestDb>);
+struct TestHolder(Client);
+
+impl Holder for TestHolder {
+    fn get(&self) -> &Client {
+        &self.0
+    }
+    fn get_mut(&mut self) -> &mut Client {
+        &mut self.0
+    }
+}
+
+impl Source for TestSource {
+    fn lease(&self) -> BoxFuture<'_, db::Result<Lease>> {
+        Box::pin(async move { Ok(Lease::new(TestHolder(self.0.app().await))) })
+    }
+}
+
+struct NoMail;
+
+impl EmailQueue for NoMail {
+    fn enqueue<'a>(&'a self, _m: &'a QueuedInvitation, _delay: u32) -> BoxFuture<'a, Result<(), QueueError>> {
+        Box::pin(async { Ok(()) })
+    }
+}
+
+#[allow(dead_code)]
+struct Site {
+    app: Router,
+    db: Arc<TestDb>,
+}
+
+async fn site() -> Option<Site> {
+    Some(site_on(TestDb::start().await?))
+}
+
+/// The site on a database with the 004 fixtures too, for the student persona (Omar).
+async fn attendance_site() -> Option<Site> {
+    Some(site_on(access_tests::attendance::start().await?))
+}
+
+fn site_on(db: TestDb) -> Site {
+    let db = Arc::new(db);
+    let services = Services {
+        settings: Settings { app_origin: "http://localhost:8787".into(), otp_pepper: "test-pepper".into() },
+        mailer: Arc::new(DevMailer::new(|_| {})),
+        inbox: None,
+        invitations: InvitationSender::new(Arc::new(NoMail), Quota::default()),
+        logos: Arc::new(MemoryLogoStore::default()),
+        code_limiter: Arc::new(Unlimited),
+        background: Arc::new(Inline),
+    };
+    let shared: TimetableQueue = Arc::new(MemoryTimetableQueue::default());
+    let app = router(Config::default()).layer(axum::Extension(Db::new(TestSource(db.clone())))).layer(axum::Extension(services)).layer(axum::Extension(shared));
+    Site { app, db }
+}
+
+#[allow(dead_code)]
+struct Reply {
+    status: StatusCode,
+    body: String,
+}
+
+#[allow(dead_code)]
+impl Site {
+    async fn send(&self, req: Request<Body>) -> Reply {
+        let res: Response<Body> = self.app.clone().oneshot(req).await.unwrap();
+        let (parts, body) = res.into_parts();
+        Reply { status: parts.status, body: String::from_utf8_lossy(&body.collect().await.unwrap().to_bytes()).into_owned() }
+    }
+
+    async fn get(&self, uri: &str, cookie: &str) -> Reply {
+        self.send(Request::builder().uri(uri).header("cookie", cookie).body(Body::empty()).unwrap()).await
+    }
+
+    async fn api(&self, method: Method, uri: &str, token: &str, body: Option<Value>) -> Reply {
+        let body = body.map_or_else(Body::empty, |v| Body::from(v.to_string()));
+        self.send(Request::builder().method(method).uri(uri).header("content-type", "application/json").header("authorization", format!("Bearer {token}")).body(body).unwrap()).await
+    }
+
+    async fn token_for(&self, membership: Uuid) -> String {
+        let token = Token::generate();
+        self.db
+            .owner
+            .execute(
+                "INSERT INTO auth_sessions (id, account_id, token_hash, client, expires_at) \
+                 SELECT app.uuid_v7(), m.account_id, $2, 'web', now() + interval '30 days' FROM memberships m WHERE m.id = $1 AND m.account_id IS NOT NULL",
+                &[&membership, &token.hash().to_vec()],
+            )
+            .await
+            .unwrap();
+        token.encode()
+    }
+
+    async fn cookie_for(&self, membership: Uuid) -> String {
+        format!("__Host-mb_session={}", self.token_for(membership).await)
+    }
+
+    /// A pupil of the group, enrolled today, preferring one who is in `also` as well when given.
+    async fn pupil_of(&self, group: Uuid, also: Option<Uuid>) -> Uuid {
+        self.db
+            .owner
+            .query_one(
+                // The school's today, not the server's: the fixtures start in each school's time zone.
+                "SELECT e.student_id FROM group_enrolments e JOIN students s ON s.id = e.student_id AND s.status = 'enrolled' \
+                   JOIN LATERAL (SELECT (now() AT TIME ZONE sc.timezone)::date AS d FROM schools sc WHERE sc.id = e.school_id) t ON true \
+                  WHERE e.group_id = $1 AND e.starts_on <= t.d AND (e.ends_on IS NULL OR t.d < e.ends_on) \
+                    AND ($2::uuid IS NULL OR EXISTS (SELECT FROM group_enrolments o WHERE o.group_id = $2 AND o.student_id = e.student_id \
+                         AND o.starts_on <= t.d AND (o.ends_on IS NULL OR t.d < o.ends_on))) \
+                  ORDER BY e.student_id LIMIT 1",
+                &[&group, &also],
+            )
+            .await
+            .unwrap()
+            .get(0)
+    }
+}
+
+/// FR-012: a refused subject and an unknown subject answer alike, status and body, so a refusal says
+/// nothing about whether the subject exists.
+#[allow(dead_code)]
+fn assert_same_refusal(refused: &Reply, unknown: &Reply, what: &str) {
+    assert!(refused.status.is_client_error(), "{what}: refused answered {}", refused.status);
+    assert_eq!(refused.status, unknown.status, "{what}: refused and unknown differ in status");
+    // The script nonce is new on every response, whatever it answers.
+    let strip = |body: &str| {
+        body.split("nonce=\"").enumerate().map(|(i, part)| if i == 0 { part } else { part.split_once('"').map_or(part, |(_, rest)| rest) }).collect::<String>()
+    };
+    assert_eq!(strip(&refused.body), strip(&unknown.body), "{what}: refused and unknown differ in body");
+}
+
+// ---------------------------------------------------------------------------------------------
+// T004: a teacher reaches the week of a pupil of a group they teach today, and nothing else
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_teacher_reaches_only_the_weeks_of_pupils_in_a_group_they_teach_today() {
+    let Some(site) = site().await else { return };
+    let (_, _, from, today) = published_sidr_week(&site.db, 0).await;
+    let to = from + Duration::days(7);
+    let amina = ids::PERSON_SIDR_AMINA;
+    let pupil = site.pupil_of(gid::SIDR_FIRST_A, None).await;
+    let both = site.pupil_of(gid::SIDR_FIRST_A, Some(gid::SIDR_SECOND_B)).await;
+    let mut app = site.db.app().await;
+
+    let req = site.db.act_as(&mut app, ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let week = family_week(&req.tx, amina, Reach::Teacher, pupil, today, from, to).await.unwrap().expect("a pupil of her group");
+    assert!(week.sessions.iter().any(|s| s.group_id == gid::SIDR_FIRST_A), "her group's sessions");
+    // A pupil in two groups: the other group's sessions are in the pupil's week too (US3 scenario 2).
+    let week = family_week(&req.tx, amina, Reach::Teacher, both, today, from, to).await.unwrap().expect("a pupil in two groups");
+    assert!(week.sessions.iter().any(|s| s.group_id == gid::SIDR_SECOND_B), "the other group's sessions: {:?}", week.sessions.iter().map(|s| &s.group_label).collect::<Vec<_>>());
+    for (who, student) in [("a pupil of a colleague's group", people::STUDENT_SALMA), ("a student of the other school", people::STUDENT_NOUR_FIRST), ("no such student", new_id())] {
+        assert!(family_week(&req.tx, amina, Reach::Teacher, student, today, from, to).await.unwrap().is_none(), "{who}");
+    }
+    drop(req);
+
+    // A withdrawn pupil is out of reach (the same rule as relationships::teacher::reaches_student).
+    site.db.owner.execute("UPDATE students SET status = 'withdrawn' WHERE id = $1", &[&both]).await.unwrap();
+    let req = site.db.act_as(&mut app, ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    assert!(family_week(&req.tx, amina, Reach::Teacher, both, today, from, to).await.unwrap().is_none(), "a withdrawn pupil");
+    drop(req);
+
+    // Assignments that end today reach nothing from today on (constitution III).
+    site.db
+        .owner
+        .execute("UPDATE teaching_assignments SET ends_on = $2, ended_reason = 'اختبار' WHERE staff_id = $1", &[&staff::STAFF_SIDR_AMINA, &today])
+        .await
+        .unwrap();
+    let req = site.db.act_as(&mut app, ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    assert!(family_week(&req.tx, amina, Reach::Teacher, pupil, today, from, to).await.unwrap().is_none(), "the ended assignment reaches nothing");
+}
+
+// ---------------------------------------------------------------------------------------------
+// T005: the calendar shades a subject's week with the subject's programmes only
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_subject_week_is_shaded_by_the_subjects_programmes_only() {
+    let Some(site) = site().await else { return };
+    let (_, _, from, _) = published_sidr_week(&site.db, 0).await;
+    let to = from + Duration::days(7);
+    let arabic: Uuid = site.db.owner.query_one("SELECT programme_id FROM groups WHERE id = $1", &[&gid::SIDR_ARABIC_BEGINNERS]).await.unwrap().get(0);
+    let exception = new_id();
+    site.db
+        .owner
+        .execute(
+            "INSERT INTO calendar_exceptions (id, school_id, kind, label, starts_on, ends_on, programme_id, status, created_by) \
+             VALUES ($6, $1, 'closure', 'إغلاق برنامج العربية', $2, $3, $4, 'draft', $5)",
+            &[&ids::SIDR, &from, &to, &arabic, &ids::MEMBERSHIP_SIDR_DIRECTOR, &exception],
+        )
+        .await
+        .unwrap();
+    let director = site.token_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let published = site.api(Method::POST, &format!("/api/v1/m/{}/changes/publish", ids::MEMBERSHIP_SIDR_DIRECTOR), &director, Some(json!({ "calendar_exception_ids": [exception] }))).await;
+    assert_eq!(published.status, StatusCode::OK, "{}", published.body);
+    let shaded = |days: &[db::timetable::reads::CalendarDay]| days.iter().any(|d| d.exceptions.iter().any(|e| e.name == "إغلاق برنامج العربية"));
+    let both = site.pupil_of(gid::SIDR_FIRST_A, Some(gid::SIDR_SECOND_B)).await;
+    let two_programmes = site.pupil_of(gid::SIDR_ARABIC_BEGINNERS, Some(gid::SIDR_FIRST_A)).await;
+
+    let mut app = site.db.app().await;
+    let req = site.db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    // The office-wide read shows it; a full-time group's, teacher's, room's or pupil's week does not.
+    assert!(shaded(&week_calendar(&req, CalendarViewer::Office, from, to, None).await.unwrap()));
+    for subject in [
+        Subject::Group(gid::SIDR_FIRST_A),
+        Subject::Teacher(staff::STAFF_SIDR_AMINA),
+        Subject::Room(seed::scheduling::calendar::ids::SIDR_ROOM_1),
+        Subject::Student(both),
+    ] {
+        let days = week_calendar(&req, CalendarViewer::Subject(subject), from, to, None).await.unwrap();
+        assert_eq!(days.len(), 7, "{subject:?}");
+        assert!(!shaded(&days), "{subject:?}: another programme's closure");
+    }
+    // The Arabic group, its teacher, its room and a full-time pupil who also learns Arabic carry it.
+    for subject in [
+        Subject::Group(gid::SIDR_ARABIC_BEGINNERS),
+        Subject::Teacher(staff::STAFF_SIDR_KHALED),
+        Subject::Room(seed::scheduling::calendar::ids::SIDR_ROOM_3),
+        Subject::Student(two_programmes),
+    ] {
+        assert!(shaded(&week_calendar(&req, CalendarViewer::Subject(subject), from, to, None).await.unwrap()), "{subject:?}");
+    }
+    // Sidr rests on Friday and Saturday (ISO 5, 6).
+    let days = week_calendar(&req, CalendarViewer::Subject(Subject::Group(gid::SIDR_FIRST_A)), from, to, None).await.unwrap();
+    use chrono::Datelike;
+    assert!(days.iter().all(|d| d.rest == matches!(d.date.weekday().number_from_monday(), 5 | 6)), "Sidr's weekend");
+    drop(req);
+
+    // A teacher may ask for a group or a pupil, never a teacher or a room; a guardian for no subject.
+    let req = site.db.act_as(&mut app, ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    assert_eq!(week_calendar(&req, CalendarViewer::Subject(Subject::Group(gid::SIDR_FIRST_A)), from, to, None).await.unwrap().len(), 7);
+    assert_eq!(week_calendar(&req, CalendarViewer::Subject(Subject::Student(both)), from, to, None).await.unwrap().len(), 7);
+    assert!(week_calendar(&req, CalendarViewer::Subject(Subject::Teacher(staff::STAFF_SIDR_KHALED)), from, to, None).await.unwrap().is_empty());
+    assert!(week_calendar(&req, CalendarViewer::Subject(Subject::Room(seed::scheduling::calendar::ids::SIDR_ROOM_3)), from, to, None).await.unwrap().is_empty());
+    drop(req);
+    let req = site.db.act_as(&mut app, ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN).await;
+    assert!(week_calendar(&req, CalendarViewer::Subject(Subject::Student(people::STUDENT_SALMA)), from, to, None).await.unwrap().is_empty());
+    drop(req);
+
+    // The second school: its own weekend (Saturday and Sunday), and none of Sidr's closures.
+    let req = site.db.act_as(&mut app, ids::MEMBERSHIP_NOUR_DIRECTOR).await;
+    let days = week_calendar(&req, CalendarViewer::Subject(Subject::Group(gid::NOUR_FIRST)), from, to, None).await.unwrap();
+    assert_eq!(days.len(), 7);
+    assert!(days.iter().all(|d| d.rest == matches!(d.date.weekday().number_from_monday(), 6 | 7)), "Nour's weekend");
+    assert!(!shaded(&days));
+    assert!(!shaded(&week_calendar(&req, CalendarViewer::Subject(Subject::Group(gid::SIDR_ARABIC_BEGINNERS)), from, to, None).await.unwrap()), "Sidr's group from Nour");
+}
+
+// ---------------------------------------------------------------------------------------------
+// T007: the subject heading, the teacher's link set, and the reach check that answers like "unknown"
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_subject_resolves_only_in_its_own_school_and_reach_follows_the_policy() {
+    use app::web::subject_week::{LinkSet, may_view};
+    use db::timetable::reads::{Filter, office_sessions, subject_heading, teacher_links};
+    let Some(site) = site().await else { return };
+    let (_, _, from, _) = published_sidr_week(&site.db, 0).await;
+    let to = from + Duration::days(7);
+    let pupil = site.pupil_of(gid::SIDR_FIRST_A, None).await;
+    // A room more than one group meets in.
+    let room: Uuid = site
+        .db
+        .owner
+        .query_one("SELECT room_id FROM sessions WHERE room_id IS NOT NULL GROUP BY room_id HAVING count(DISTINCT group_id) > 1 ORDER BY count(*) DESC LIMIT 1", &[])
+        .await
+        .unwrap()
+        .get(0);
+    let mut app = site.db.app().await;
+
+    let req = site.db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let links = LinkSet::load(&req, from).await.unwrap();
+    for subject in [Subject::Group(gid::SIDR_FIRST_A), Subject::Teacher(staff::STAFF_SIDR_AMINA), Subject::Room(room), Subject::Student(pupil)] {
+        let (_, heading) = subject_heading(&req.tx, subject, &req.actor.school.timezone).await.unwrap();
+        let heading = heading.unwrap_or_else(|| panic!("{subject:?}"));
+        assert!(heading.active && (heading.name_ar.is_some() || heading.name_latin.is_some()), "{subject:?}");
+        assert!(may_view(&req.actor, subject, &links), "the office opens {subject:?}");
+    }
+    let (today, _) = subject_heading(&req.tx, Subject::Group(gid::SIDR_FIRST_A), &req.actor.school.timezone).await.unwrap();
+    assert_eq!(today, db::timetable::today(&req).await.unwrap(), "the heading carries the school's today");
+    for subject in [Subject::Group(gid::NOUR_FIRST), Subject::Student(people::STUDENT_NOUR_FIRST), Subject::Group(new_id())] {
+        assert!(subject_heading(&req.tx, subject, &req.actor.school.timezone).await.unwrap().1.is_none(), "{subject:?} is not Sidr's");
+    }
+    // The office reads a pupil's week through the student read.
+    assert!(family_week(&req.tx, req.actor.person_id, Reach::Office, pupil, today, from, to).await.unwrap().is_some_and(|w| !w.sessions.is_empty()));
+    let in_room = office_sessions(&req.tx, from, to, &Filter { room_id: Some(room), ..Filter::default() }).await.unwrap();
+    assert!(in_room.iter().any(|v| v.group_id != in_room[0].group_id), "a shared room's week holds several groups");
+    drop(req);
+
+    let req = site.db.act_as(&mut app, ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let (groups, own) = teacher_links(&req.tx, ids::PERSON_SIDR_AMINA, today).await.unwrap();
+    assert!(groups.contains(&gid::SIDR_FIRST_A) && !groups.contains(&gid::SIDR_SECOND_B), "{groups:?}");
+    assert_eq!(own, [staff::STAFF_SIDR_AMINA]);
+    let links = LinkSet::load(&req, today).await.unwrap();
+    assert!(may_view(&req.actor, Subject::Group(gid::SIDR_FIRST_A), &links));
+    // A pupil's week passes the role here; the student read decides reach.
+    assert!(may_view(&req.actor, Subject::Student(people::STUDENT_SALMA), &links));
+    for subject in [Subject::Group(gid::SIDR_SECOND_B), Subject::Teacher(staff::STAFF_SIDR_KHALED), Subject::Room(room)] {
+        assert!(!may_view(&req.actor, subject, &links), "a teacher does not open {subject:?}");
+    }
+    // A teacher's group week is the group's sessions, whoever teaches them.
+    let week = office_sessions(&req.tx, from, to, &Filter { group_id: Some(gid::SIDR_FIRST_A), ..Filter::default() }).await.unwrap();
+    assert!(!week.is_empty() && week.iter().all(|v| v.group_id == gid::SIDR_FIRST_A));
+    drop(req);
+
+    let req = site.db.act_as(&mut app, ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN).await;
+    let links = LinkSet::load(&req, today).await.unwrap();
+    assert!(!may_view(&req.actor, Subject::Group(gid::SIDR_SECOND_B), &links), "a guardian opens no group");
+    assert!(!may_view(&req.actor, Subject::Room(room), &links), "nor a room");
+}
+
+// ---------------------------------------------------------------------------------------------
+// T015 (US1): the office opens every subject's week; nobody else opens the office routes
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn only_the_office_opens_the_office_subject_weeks_and_a_refusal_looks_like_an_unknown_id() {
+    use seed::attendance::ids as att;
+    let Some(site) = attendance_site().await else { return };
+    let (_, _, from, _) = published_sidr_week(&site.db, 0).await;
+    let pupil = site.pupil_of(gid::SIDR_ARABIC_BEGINNERS, Some(gid::SIDR_FIRST_A)).await;
+    let room: Uuid = site
+        .db
+        .owner
+        .query_one("SELECT room_id FROM sessions WHERE room_id IS NOT NULL AND school_id = $1 GROUP BY room_id ORDER BY count(DISTINCT group_id) DESC LIMIT 1", &[&ids::SIDR])
+        .await
+        .unwrap()
+        .get(0);
+    let paths = |role: &str, slug: &str, g: Uuid, t: Uuid, r: Uuid, s: Uuid| {
+        [
+            format!("/s/{slug}/{role}/office/groups/{g}/timetable?week={from}"),
+            format!("/s/{slug}/{role}/office/staff/{t}/timetable?week={from}"),
+            format!("/s/{slug}/{role}/office/rooms/{r}?week={from}"),
+            format!("/s/{slug}/{role}/students/{s}/timetable?week={from}"),
+        ]
+    };
+    let sidr = |role: &str| paths(role, "sidr", gid::SIDR_FIRST_A, staff::STAFF_SIDR_AMINA, room, pupil);
+
+    // Director and administrator: every kind opens, with the cells' links to the other subjects.
+    for (membership, role) in [(ids::MEMBERSHIP_SIDR_DIRECTOR, "director"), (ids::MEMBERSHIP_SIDR_YUSUF, "administrator")] {
+        let cookie = site.cookie_for(membership).await;
+        for path in sidr(role) {
+            let page = site.get(&path, &cookie).await;
+            assert_eq!(page.status, StatusCode::OK, "{path}: {}", page.body);
+            assert!(page.body.contains(r#"data-testid="subject-week""#) && page.body.contains(r#"data-testid="subject-link""#), "{path}");
+            assert!(page.body.contains(&format!("?week={from}")), "{path}: the links keep the week");
+        }
+    }
+    // The student in two groups: both groups' sessions in one week (US1 scenario 3).
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let page = site.get(&format!("/s/sidr/director/students/{pupil}/timetable?week={from}"), &director).await;
+    assert!(page.body.contains("الأولى أ") && page.body.contains("العربية للمبتدئين"), "both groups");
+
+    // Guardian, student, teacher and finance officer: not found on every office route, the same
+    // answer as an unknown id.
+    site.db.owner.execute("UPDATE memberships SET role = 'finance_officer' WHERE id = $1", &[&people::MEMBERSHIP_SIDR_DESK]).await.unwrap();
+    for (membership, role) in [
+        (ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN, "guardian"),
+        (att::MEMBERSHIP_SIDR_OMAR_STUDENT, "student"),
+        (ids::MEMBERSHIP_SIDR_AMINA_TEACHER, "teacher"),
+        (people::MEMBERSHIP_SIDR_DESK, "finance_officer"),
+    ] {
+        let cookie = site.cookie_for(membership).await;
+        let unknown = paths(role, "sidr", new_id(), new_id(), new_id(), new_id());
+        for (refused, unknown) in sidr(role).iter().zip(&unknown).take(3) {
+            let (a, b) = (site.get(refused, &cookie).await, site.get(unknown, &cookie).await);
+            assert_eq!(a.status, StatusCode::NOT_FOUND, "{role} {refused}");
+            assert_same_refusal(&a, &b, refused);
+        }
+    }
+    // A teacher opens the week of a pupil of her group on the shared student route, not of another pupil.
+    let teacher = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let page = site.get(&format!("/s/sidr/teacher/students/{pupil}/timetable"), &teacher).await;
+    assert_eq!(page.status, StatusCode::OK, "{}", page.body);
+    let (a, b) = (
+        site.get(&format!("/s/sidr/teacher/students/{}/timetable", people::STUDENT_SALMA), &teacher).await,
+        site.get(&format!("/s/sidr/teacher/students/{}/timetable", new_id()), &teacher).await,
+    );
+    assert_same_refusal(&a, &b, "a pupil out of reach");
+    for (membership, role) in [(ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN, "guardian"), (people::MEMBERSHIP_SIDR_DESK, "finance_officer")] {
+        let cookie = site.cookie_for(membership).await;
+        let page = site.get(&format!("/s/sidr/{role}/students/{pupil}/timetable"), &cookie).await;
+        assert!(page.status.is_client_error(), "{role}: {}", page.status);
+    }
+
+    // The second school's director: every subject of the first is not found, like an unknown id.
+    let nour = site.cookie_for(ids::MEMBERSHIP_NOUR_DIRECTOR).await;
+    let unknown = paths("director", "nour", new_id(), new_id(), new_id(), new_id());
+    for (refused, unknown) in paths("director", "nour", gid::SIDR_FIRST_A, staff::STAFF_SIDR_AMINA, room, pupil).iter().zip(&unknown) {
+        let (a, b) = (site.get(refused, &nour).await, site.get(unknown, &nour).await);
+        assert_eq!(a.status, StatusCode::NOT_FOUND, "{refused}");
+        assert_same_refusal(&a, &b, refused);
+    }
+}

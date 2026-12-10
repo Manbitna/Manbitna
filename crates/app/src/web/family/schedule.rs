@@ -72,9 +72,12 @@ async fn read_and_render(auth: Auth, db: Db, query: HashMap<String, String>, rol
         views.push(holiday_marker(*date, kind, label));
     }
     let calendar = db::timetable::reads::week_calendar(&req, db::timetable::reads::CalendarViewer::Family { reach, student: student_id }, w.from, w.to, None).await.map_err(internal)?;
-    let grid = schedule::week_grid(&views, &calendar, w.from, w.today, query.get("day").map(String::as_str), &base, tr, &fmt, |_| match student {
-        Some(id) => school_path(&actor.school.slug, format_args!("/guardian/child/{id}/attendance")),
-        None => school_path(&actor.school.slug, "/student/attendance"),
+    let grid = schedule::week_grid(&views, &calendar, w.from, w.today, query.get("day").map(String::as_str), &base, tr, &fmt, |_| {
+        match student {
+            Some(id) => school_path(&actor.school.slug, format_args!("/guardian/child/{id}/attendance")),
+            None => school_path(&actor.school.slug, "/student/attendance"),
+        }
+        .into()
     });
     let back_href = student.map(|id| school_path(&actor.school.slug, format_args!("/{}/child/{id}", actor.role.as_str()))).unwrap_or_default();
     let page = WeekPage {

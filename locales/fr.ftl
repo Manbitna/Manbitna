@@ -1790,6 +1790,20 @@ schedule-teacher-empty = Vous n'avez aucune séance cette semaine.
 schedule-family-title = Emploi du temps des cours
 schedule-family-empty = Aucune séance cette semaine.
 schedule-error-window = La période doit durer de un à 31 jours.
+## 019 timetables where you look for them
+subject-timetable-action = Emploi du temps
+nav-children-timetable = Emplois du temps des enfants
+subject-week-title-group = Emploi du temps de { $name }
+subject-week-title-teacher = Emploi du temps de l'enseignant { $name }
+subject-week-title-student = Emploi du temps de { $name }
+subject-week-title-room = Emploi du temps de { $name }
+subject-week-inactive = Ceci n'est plus actif. L'emploi du temps s'affiche pour les semaines où il l'était.
+subject-week-empty = Aucune séance cette semaine.
+subject-week-in-force = Emploi du temps en vigueur
+subject-week-draft = Brouillon
+subject-week-draft-label = { $name } (début le { $start })
+subject-week-overlap = Chevauchement
+subject-week-child = Enfant
 ## 013 week tables and timetables page
 
 wg-current-week = Semaine actuelle

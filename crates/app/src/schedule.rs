@@ -15,7 +15,58 @@ use db::timetable::reads::{Mark, SessionView};
 use i18n::{Args, Translator};
 
 use crate::render::SchoolFormat;
-use crate::ui::{DayShade, GridDay, GridSlot, GridTick, SessionMark, WeekGrid, WeekNav, grid_hours};
+use crate::ui::{DayShade, GridDay, GridSlot, GridTick, SessionMark, SlotSubject, WeekGrid, WeekNav, grid_hours};
+
+/// How one subject's name shows on a cell (feature 019 data-model.md "Cell").
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum Name {
+    /// Not shown: the page is that subject's own week (FR-008).
+    Hidden,
+    /// Shown as text: the viewer may not open that subject.
+    #[default]
+    Plain,
+    /// Shown as a link to that subject's week.
+    Link(String),
+}
+
+/// The names of a cell's group, teacher and room, each with what the viewer may open.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SubjectLinks {
+    pub group: Name,
+    pub teacher: Name,
+    pub room: Name,
+}
+
+/// Where a cell leads: its primary link (the register or the session change; empty for none) and, on
+/// the subject weeks only, its subject names. Without `subjects` a cell shows its group and room as before.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CellLinks {
+    pub primary: String,
+    pub subjects: Option<SubjectLinks>,
+    /// The session overlaps another one of the week (a student's week, feature 019 US1 scenario 3).
+    pub overlap: bool,
+}
+
+impl From<String> for CellLinks {
+    fn from(primary: String) -> Self {
+        Self { primary, subjects: None, overlap: false }
+    }
+}
+
+/// The sessions that overlap another of the same day in time; holidays and cancelled sessions do not count.
+pub fn overlaps(views: &[SessionView]) -> std::collections::HashSet<uuid::Uuid> {
+    let live: Vec<_> = views.iter().filter(|v| !v.is_holiday() && v.status != "cancelled").collect();
+    let mut out = std::collections::HashSet::new();
+    for (i, a) in live.iter().enumerate() {
+        for b in &live[i + 1..] {
+            if a.date == b.date && a.start < b.end && b.start < a.end {
+                out.insert(a.id);
+                out.insert(b.id);
+            }
+        }
+    }
+    out
+}
 
 /// The shared dated table, after the role's guarded session and calendar reads.
 #[allow(clippy::too_many_arguments)]
@@ -28,7 +79,7 @@ pub fn week_grid(
     base: &str,
     tr: Translator,
     fmt: &SchoolFormat,
-    href: impl Fn(&SessionView) -> String,
+    links: impl Fn(&SessionView) -> CellLinks,
 ) -> WeekGrid {
     use chrono::Timelike;
     let mins = |t: chrono::NaiveTime| t.hour() * 60 + t.minute();
@@ -111,12 +162,32 @@ pub fn week_grid(
                     if v.cover {
                         marks.push(SessionMark::Cover);
                     }
+                    let CellLinks { primary, subjects, overlap } = links(v);
+                    if overlap {
+                        marks.push(SessionMark::Overlap);
+                    }
+                    let (title, sub, subjects) = match subjects {
+                        None => (r.group, r.room, Vec::new()),
+                        Some(l) => {
+                            let names = [(l.group, Some(r.group)), (l.teacher, v.teacher_name.clone()), (l.room, v.room_name.clone())];
+                            let shown = names
+                                .into_iter()
+                                .filter_map(|(name, label)| match (name, label.filter(|l| !l.is_empty())) {
+                                    (Name::Hidden, _) | (_, None) => None,
+                                    (Name::Plain, Some(label)) => Some(SlotSubject { label, href: String::new() }),
+                                    (Name::Link(href), Some(label)) => Some(SlotSubject { label, href }),
+                                })
+                                .collect();
+                            (String::new(), String::new(), shown)
+                        }
+                    };
                     GridSlot {
                         id: v.id.to_string(),
-                        href: href(v),
+                        href: primary,
                         weekday,
-                        title: r.group,
-                        sub: r.room,
+                        title,
+                        sub,
+                        subjects,
                         time: r.time,
                         start: domain::timetable::format_time(v.start),
                         end: domain::timetable::format_time(v.end),
@@ -543,7 +614,7 @@ mod tests {
             },
             CalendarDay { date: from + chrono::Duration::days(5), rest: true, teaching: false, exceptions: Vec::new() },
         ];
-        let grid = week_grid(&[v.clone()], &calendar, from, v.date, Some("6"), "/week", tr, &fmt, |_| "/session".into());
+        let grid = week_grid(&[v.clone()], &calendar, from, v.date, Some("6"), "/week", tr, &fmt, |_| String::from("/session").into());
         assert_eq!(grid.days.len(), 7);
         let day = grid.days.iter().find(|d| d.date_iso == v.date.to_string()).unwrap();
         assert!(day.is_today && day.shade.is_some());
@@ -555,8 +626,47 @@ mod tests {
         holiday.status = "cancelled".into();
         holiday.cancel_reason = Some("holiday".into());
         holiday.holiday_label = Some("عطلة الشتاء".into());
-        let grid = week_grid(&[holiday.clone()], &[], from, holiday.date, None, "/week", tr, &fmt, |_| String::new());
+        let grid = week_grid(&[holiday.clone()], &[], from, holiday.date, None, "/week", tr, &fmt, |_| CellLinks::default());
         assert!(grid.days[3].slots.is_empty());
         assert!(grid.days[3].reason.contains("عطلة الشتاء"));
+    }
+
+    #[test]
+    fn two_sessions_overlap_only_when_their_times_cross_on_one_day() {
+        let a = view();
+        let mut b = view();
+        b.id = Uuid::from_u128(2);
+        b.start = time(8, 30);
+        b.end = a.end;
+        let mut c = view();
+        c.id = Uuid::from_u128(3);
+        c.start = a.end;
+        c.end = time(10, 0);
+        let mut d = b.clone();
+        d.id = Uuid::from_u128(4);
+        d.date = a.date.succ_opt().unwrap();
+        let found = overlaps(&[a.clone(), b.clone(), c.clone(), d]);
+        assert_eq!(found, [a.id, b.id].into_iter().collect(), "back to back is not a clash, nor another day");
+        b.status = "cancelled".into();
+        assert!(overlaps(&[a, b]).is_empty(), "a cancelled session clashes with nothing");
+    }
+
+    #[test]
+    fn a_subject_cell_hides_its_own_kind_and_links_only_what_the_viewer_may_open() {
+        let (tr, fmt) = setup();
+        let mut v = view();
+        v.teacher_name = Some("أمينة".into());
+        v.room_name = Some("الغرفة ٢".into());
+        let from = v.date - chrono::Duration::days(3);
+        let links = SubjectLinks { group: Name::Hidden, teacher: Name::Link("/t".into()), room: Name::Plain };
+        let grid = week_grid(&[v.clone()], &[], from, v.date, None, "/week", tr, &fmt, |_| CellLinks { primary: "/change".into(), subjects: Some(links.clone()), overlap: true });
+        let day = grid.days.iter().find(|d| d.date_iso == v.date.to_string()).unwrap();
+        // Two marks make the cell a count to open (015 FR-005): look there too.
+        let slot = day.slots.iter().chain(day.overflow.iter().flat_map(|o| &o.slots)).next().unwrap();
+        assert!(slot.title.is_empty() && slot.sub.is_empty(), "the group page does not repeat the group");
+        let names: Vec<_> = slot.subjects.iter().map(|s| (s.label.as_str(), s.href.as_str())).collect();
+        assert_eq!(names, [("أمينة", "/t"), ("الغرفة ٢", "")]);
+        assert_eq!(slot.href, "/change");
+        assert!(slot.session_marks.iter().any(|m| m.key() == "subject-week-overlap"));
     }
 }

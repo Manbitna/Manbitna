@@ -119,7 +119,7 @@ async fn one(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(
     let mut sessions = db::timetable::reads::teacher_sessions(&req.tx, actor.person_id, window.from, window.to).await.map_err(|e| auth.internal(e))?;
     sessions.retain(|s| s.group_id == id);
     let calendar = db::timetable::reads::week_calendar(&req, db::timetable::reads::CalendarViewer::Teacher, window.from, window.to, Some(id)).await.map_err(|e| auth.internal(e))?;
-    let grid = crate::schedule::week_grid(&sessions, &calendar, window.from, today, query.get("day").map(String::as_str), &base, tr, &fmt, |s| school_path(&actor.school.slug, format_args!("/teacher/sessions/{}/register", s.id)));
+    let grid = crate::schedule::week_grid(&sessions, &calendar, window.from, today, query.get("day").map(String::as_str), &base, tr, &fmt, |s| school_path(&actor.school.slug, format_args!("/teacher/sessions/{}/register", s.id)).into());
     let page = OnePage {
         layout,
         tr,
