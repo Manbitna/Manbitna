@@ -256,6 +256,30 @@
   line-height: var(--mb-caption-line);
 }
 
+/* Subject names on a subject week (019): small links under the time. */
+.wg-subject {
+  overflow-wrap: anywhere;
+}
+
+a.wg-subject,
+a.wg-primary {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+a.wg-subject:focus-visible,
+a.wg-primary:focus-visible {
+  outline: var(--mb-focus-width) solid var(--mb-focus);
+  outline-offset: 1px;
+}
+
+.wg-subject:not(.wg-title) {
+  color: var(--mb-fg2);
+  font-size: var(--mb-caption-size);
+  line-height: var(--mb-caption-line);
+}
+
 .wg-range {
   display: flex;
   flex-wrap: wrap;

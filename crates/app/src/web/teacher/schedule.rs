@@ -52,6 +52,11 @@ pub struct WeekPage {
     pub next_href: String,
     pub empty_text: String,
     pub grid: WeekGrid,
+    /// 019 US4: the guardian's other children, as tabs; empty with one child and for other roles.
+    pub switch: Vec<crate::ui::Tab>,
+    pub switch_label: String,
+    /// Shown instead of the week when there is no week to show (a guardian with no current child).
+    pub notice: String,
 }
 
 /// The pieces of a week page that do not depend on whose week it is.
@@ -76,8 +81,8 @@ pub fn window(actor: &db::context::Actor, tr: Translator, today: chrono::NaiveDa
         to,
         today,
         label: tr.t_args("schedule-week-label", &Args::new().str("from", fmt.date(from)).str("to", fmt.date(last))),
-        prev: format!("{base}?week={}", from - chrono::Duration::days(7)),
-        next: format!("{base}?week={}", to),
+        prev: format!("{base}{}week={}", schedule::query_sep(base), from - chrono::Duration::days(7)),
+        next: format!("{base}{}week={}", schedule::query_sep(base), to),
     }
 }
 
@@ -85,6 +90,7 @@ async fn week(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension
     match params.get("role").and_then(|r| Role::parse(r)) {
         Some(Role::Teacher) => teacher_week(auth, db, query).await,
         Some(Role::Student) => crate::web::family::schedule::student_week(auth, db, query).await,
+        Some(Role::Guardian) => crate::web::family::schedule::guardian_first(auth, db, query).await,
         _ => Err(auth.problem(ProblemCode::NotFound)),
     }
 }
@@ -102,7 +108,13 @@ async fn teacher_week(auth: Auth, db: Db, query: HashMap<String, String>) -> Res
     let w = window(actor, tr, today, query.get("week").map(String::as_str), &base);
     let views = db::timetable::reads::teacher_sessions(&req.tx, actor.person_id, w.from, w.to).await.map_err(|e| auth.internal(e))?;
     let calendar = db::timetable::reads::week_calendar(&req, db::timetable::reads::CalendarViewer::Teacher, w.from, w.to, None).await.map_err(|e| auth.internal(e))?;
-    let grid = schedule::week_grid(&views, &calendar, w.from, w.today, query.get("day").map(String::as_str), &base, tr, &fmt, |v| school_path(&actor.school.slug, format_args!("/teacher/sessions/{}/register", v.id)));
+    // 019 US3: a group the teacher teaches today opens its week; teacher (their own) and room stay plain.
+    let links = crate::web::subject_week::LinkSet::load(&req, today).await.map_err(|e| auth.internal(e))?;
+    let grid = schedule::week_grid(&views, &calendar, w.from, w.today, query.get("day").map(String::as_str), &base, tr, &fmt, |v| schedule::CellLinks {
+        primary: school_path(&actor.school.slug, format_args!("/teacher/sessions/{}/register", v.id)),
+        subjects: Some(schedule::SubjectLinks { group: links.group(v.group_id, w.from), teacher: schedule::Name::Hidden, room: schedule::Name::Plain }),
+        overlap: false,
+    });
     let page = WeekPage {
         layout,
         tr,
@@ -121,6 +133,9 @@ async fn teacher_week(auth: Auth, db: Db, query: HashMap<String, String>) -> Res
         next_href: w.next,
         empty_text: tr.t("schedule-teacher-empty"),
         grid,
+        switch: Vec::new(),
+        switch_label: String::new(),
+        notice: String::new(),
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }

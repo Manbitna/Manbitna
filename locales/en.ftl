@@ -1791,7 +1791,23 @@ schedule-teacher-title = My timetable
 schedule-teacher-empty = You have no session this week.
 schedule-family-title = Class timetable
 schedule-family-empty = No sessions this week.
+schedule-family-no-child = No child is linked to your account today.
 schedule-error-window = The period must be between one and 31 days.
+## 019 timetables where you look for them
+subject-timetable-action = Timetable
+nav-children-timetable = Children's timetables
+subject-week-title-group = { $name } timetable
+subject-week-title-teacher = Teacher { $name } timetable
+subject-week-title-student = { $name } timetable
+subject-week-title-room = { $name } timetable
+subject-week-inactive = This is no longer active. The timetable shows the weeks when it was.
+subject-week-empty = No sessions this week.
+subject-week-versions = Timetable version
+subject-week-in-force = Timetable in force
+subject-week-draft = Draft
+subject-week-draft-label = { $name } (starts { $start })
+subject-week-overlap = Overlap
+subject-week-child = Child
 ## 013 week tables and timetables page
 
 wg-current-week = Current week

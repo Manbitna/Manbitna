@@ -25,6 +25,7 @@ use db::timetable::preview::Plan;
 use db::timetable::publish::PublicationRow;
 use db::timetable::slots::SlotRow;
 use db::timetable::versions::TimetableRow;
+use crate::timetable::governing;
 use domain::Action;
 use domain::calendar::{exclusive_end, inclusive_end};
 use domain::timetable::{Blocking, BlockingCode, ChangeKind, Clash, WarningCode};
@@ -290,10 +291,6 @@ enum VersionState {
     Hidden,
 }
 
-fn governing(rows: &[TimetableRow], date: chrono::NaiveDate) -> Option<&TimetableRow> {
-    rows.iter().filter(|t| matches!(t.status.as_str(), "published" | "superseded") && t.effective_from <= date && t.effective_to.is_none_or(|to| date < to)).max_by_key(|t| (t.kind == "special", t.effective_from, t.id))
-}
-
 fn classify(t: &TimetableRow, current: Option<Uuid>, today: chrono::NaiveDate) -> VersionState {
     if t.status == "discarded" {
         return VersionState::Hidden;
@@ -359,9 +356,7 @@ async fn build_list(req: &Request<'_>, auth: &Auth, view: &View) -> Result<ListP
     let years = db::calendar::years::list(&req.tx).await.map_err(db_problem(auth))?;
     let source = governing(&rows, today);
     let (week_from, week_to) = crate::schedule::week_window(None, today, domain::calendar::week_start(&actor.school.weekend_days));
-    let mut ids: Vec<_> = (0..7).filter_map(|d| governing(&rows, week_from + chrono::Duration::days(d)).map(|t| t.id)).collect();
-    ids.sort_unstable();
-    ids.dedup();
+    let ids = crate::timetable::week_versions(&rows, None, week_from);
     let slots = db::timetable::slots::list_many(&req.tx, &ids).await.map_err(db_problem(auth))?;
     let regular_draft = rows.iter().any(|t| t.kind == "regular" && t.status == "draft");
     let (mut current, mut drafts, specials, mut history) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
@@ -409,24 +404,7 @@ async fn build_list(req: &Request<'_>, auth: &Auth, view: &View) -> Result<ListP
         use chrono::Datelike;
         let (from, to) = (week_from, week_to);
         let calendar = db::timetable::reads::week_calendar(req, db::timetable::reads::CalendarViewer::Office, from, to, None).await.map_err(db_problem(auth))?;
-        let mut week_slots = Vec::new();
-        for offset in 0..7 {
-            let date = from + chrono::Duration::days(offset);
-            if let Some(version) = governing(&rows, date) {
-                week_slots.extend(
-                    slots
-                        .iter()
-                        .filter(|s| {
-                            s.slot.timetable_id == version.id
-                                && s.slot.weekday == date.weekday().number_from_monday() as i16
-                                && s.term_from <= date
-                                && date < s.term_to
-                                && !calendar.iter().filter(|d| d.date == date).flat_map(|d| &d.exceptions).any(|e| e.programme_id.is_none() || e.programme_id == Some(s.programme_id))
-                        })
-                        .map(|s| s.slot.clone()),
-                );
-            }
-        }
+        let week_slots = crate::timetable::project_week(&rows, None, &slots, &calendar, from, None).into_iter().map(|(_, s)| s).collect();
         let editor = Editor { row: source.clone(), slots: week_slots, check: Default::default(), today, groups: Vec::new(), teachers: Vec::new(), rooms: Vec::new(), week_order: WeekGrid::weekdays(&actor.school.weekend_days) };
         let mut g = grid_of(tr, &fmt, actor, &editor, None, false);
         g.selected_day = WeekGrid::selected(view.selected_day.as_deref(), today.weekday().number_from_monday() as i16);

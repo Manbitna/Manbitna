@@ -178,6 +178,11 @@ struct StudentRecordPage: View {
             if page.access.allows(.PupilAttendance) {
                 MbButton(l10n.t("pupil-attendance-title")) { page.open(.PupilAttendance, id: current.studentId) }
             }
+            if page.access.allows(.SubjectWeek) {
+                MbButton(l10n.t("subject-timetable-action"), variant: .secondary) {
+                    page.page.open(SubjectWeekRoute.route(.student, id: current.studentId))
+                }
+            }
         }
         .padding(Tokens.Space.s4)
     }

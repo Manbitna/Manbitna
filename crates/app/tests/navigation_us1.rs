@@ -79,6 +79,7 @@ async fn site() -> Option<Site> {
 struct Reply {
     status: StatusCode,
     body: String,
+    location: String,
 }
 
 impl Site {
@@ -86,7 +87,8 @@ impl Site {
         let req = Request::builder().uri(uri).header("cookie", cookie).body(Body::empty()).unwrap();
         let res: Response<Body> = self.app.clone().oneshot(req).await.unwrap();
         let (parts, body) = res.into_parts();
-        Reply { status: parts.status, body: String::from_utf8_lossy(&body.collect().await.unwrap().to_bytes()).into_owned() }
+        let location = parts.headers.get("location").and_then(|v| v.to_str().ok()).unwrap_or_default().to_string();
+        Reply { status: parts.status, body: String::from_utf8_lossy(&body.collect().await.unwrap().to_bytes()).into_owned(), location }
     }
 
     async fn cookie_for(&self, membership: Uuid) -> String {
@@ -223,7 +225,11 @@ async fn every_role_sees_a_navigation_whose_addresses_all_open_for_it() {
         reach.insert(p.home.to_string());
         assert_eq!(side.iter().filter(|h| h.as_str() != p.home).cloned().collect::<BTreeSet<_>>(), reach.iter().filter(|h| h.as_str() != p.home).cloned().collect::<BTreeSet<_>>(), "{}: bar and side navigation list the same pages", p.name);
         for href in &side {
-            let page = site.get(href, &p.cookie).await;
+            let mut page = site.get(href, &p.cookie).await;
+            // 019 US4: the guardian's timetable entry sends them to their first child's week.
+            if page.status == StatusCode::SEE_OTHER {
+                page = site.get(&page.location, &p.cookie).await;
+            }
             assert_eq!(page.status, StatusCode::OK, "{}: the navigation lists {href}", p.name);
             // The same navigation on every page of it.
             let (again, _) = nav_hrefs(&page.body);
@@ -284,10 +290,11 @@ async fn the_items_of_each_role_and_the_current_page() {
     let teacher_side = ids_of(&home.body);
     assert_eq!(teacher_side, ["/s/sidr/teacher/", "/s/sidr/teacher/groups", "/s/sidr/teacher/inbox", "/s/sidr/teacher/me", "/s/sidr/teacher/schedule"]);
 
-    // A guardian: home and inbox only; the children are a switcher on the home, never entries (012 FR-017).
+    // A guardian: home, inbox and the children's timetable (019 US4); the children themselves are a switcher,
+    // never entries (012 FR-017).
     let fatima = site.cookie_for(sids::MEMBERSHIP_SIDR_FATIMA).await;
     let home = site.get("/s/sidr/guardian/", &fatima).await;
-    assert_eq!(ids_of(&home.body), ["/s/sidr/guardian/", "/s/sidr/guardian/inbox"]);
+    assert_eq!(ids_of(&home.body), ["/s/sidr/guardian/", "/s/sidr/guardian/inbox", "/s/sidr/guardian/schedule"]);
     assert!(!nav_html(&home.body, "side-nav").contains("/child/") && !nav_html(&home.body, "bottom-bar").contains("/child/"));
 }
 

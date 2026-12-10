@@ -49,6 +49,7 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{m}/timetable-slots/{{slotId}}"), patch(change_slot))
         .route(&format!("{m}/timetable-slots/{{slotId}}/remove"), post(remove_slot))
         .route(&format!("{m}/timetables/{{timetableId}}/check"), get(check))
+        .route(&format!("{m}/timetables/{{timetableId}}/projection"), get(projection))
         .route(&format!("{m}/timetables/{{timetableId}}/publish-preview"), post(publish_preview))
         .route(&format!("{m}/timetables/{{timetableId}}/publish"), post(publish))
         .route(&format!("{m}/staff/free"), get(free))
@@ -296,6 +297,57 @@ async fn one(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(
         map.insert("week_order".into(), json!(editor.week_order));
     }
     Ok(reply(StatusCode::OK, &body))
+}
+
+/// `GET /timetables/{timetableId}/projection?from&to&{subject}` (019 US2): an open draft read as the timetable
+/// of its dates, for one subject: on the draft's own dates its slots, elsewhere the timetable in force. The
+/// office only; an id that is not an open draft of the school is not found.
+async fn projection(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+    use db::timetable::reads::Subject;
+    use crate::timetable::{Narrow, project_window, window_versions};
+    let id = path_id(&params, "timetableId", &auth)?;
+    begin!(auth, db, conn, req, Action::ViewDraftTimetable);
+    let internal = |e: db::Error| auth.internal(e);
+    let rows = db::timetable::versions::list(&req.tx, None, None).await.map_err(internal)?;
+    if !rows.iter().any(|t| t.id == id && t.status == "draft") {
+        return Err(auth.problem(ProblemCode::NotFound));
+    }
+    let tr = translator_for_actor(&req.actor);
+    let (from, to) = crate::api::schedule::window(&query, &auth, tr)?;
+    let subject = crate::api::schedule::subject_query(&query, &auth)?;
+    let (_, heading) = db::timetable::reads::subject_heading(&req.tx, subject, &req.actor.school.timezone).await.map_err(internal)?;
+    if heading.is_none() {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let calendar = db::timetable::reads::week_calendar(&req, db::timetable::reads::CalendarViewer::Subject(subject), from, to, None).await.map_err(internal)?;
+    let slots = db::timetable::slots::list_many(&req.tx, &window_versions(&rows, Some(id), from, to)).await.map_err(internal)?;
+    let enrolments = match subject {
+        Subject::Student(student) => db::groups::enrolments_for_student(&req.tx, student).await.map_err(internal)?,
+        _ => Vec::new(),
+    };
+    let narrow = match subject {
+        Subject::Group(g) => Narrow::Group(g),
+        Subject::Teacher(t) => Narrow::Teacher(t),
+        Subject::Room(r) => Narrow::Room(r),
+        Subject::Student(_) => Narrow::Student(&enrolments),
+    };
+    let items: Vec<Value> = project_window(&rows, Some(id), &slots, &calendar, from, to, Some(&narrow))
+        .into_iter()
+        .map(|(date, s)| {
+            json!({
+                "date": date.to_string(),
+                "start": s.start_time.format("%H:%M").to_string(),
+                "end": s.end_time.format("%H:%M").to_string(),
+                "group_id": s.group_id,
+                "group_label": s.group_label,
+                "teacher_id": s.teacher_id,
+                "teacher_name": s.teacher_name,
+                "room_id": s.room_id,
+                "room_name": s.room_name,
+            })
+        })
+        .collect();
+    Ok(reply(StatusCode::OK, &Value::Array(items)))
 }
 
 async fn change(

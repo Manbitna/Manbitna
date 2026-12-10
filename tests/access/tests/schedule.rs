@@ -389,7 +389,7 @@ async fn an_unrelated_child_a_sibling_or_an_ended_link_answers_403_and_the_links
     assert_eq!(group.status, StatusCode::OK);
     assert!(group.body.contains("<table class=\"wg\""));
     assert_eq!(group.body.matches("scope=\"col\" class=\"wg-head").count(), 7);
-    assert!(!group.body.contains("الثانية ب"), "the group page never substitutes an unrestricted office schedule read");
+    assert!(!group.body.contains("الثانية ب"), "the group page reads this group's sessions only");
     assert_eq!(site.get(&format!("/s/sidr/teacher/groups/{}", gid::SIDR_SECOND_B), &t_cookie).await.status, StatusCode::FORBIDDEN, "another group's roster");
     site.db.owner.execute("UPDATE teaching_assignments SET ends_on = current_date, ended_reason = 'اختبار' WHERE group_id = $1 AND staff_id = $2", &[&gid::SIDR_THIRD_A, &staff::STAFF_SIDR_AMINA]).await.unwrap();
     assert_eq!(site.get(&format!("/s/sidr/teacher/groups/{}", gid::SIDR_THIRD_A), &t_cookie).await.status, StatusCode::FORBIDDEN, "an ended assignment reaches no roster");

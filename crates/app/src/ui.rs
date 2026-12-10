@@ -289,6 +289,16 @@ pub struct GridSlot {
     pub session_marks: Vec<SessionMark>,
     pub notes: Vec<String>,
     pub cancelled: bool,
+    /// On a subject week (feature 019): the group, teacher and room names under the time, in that
+    /// order, each a link when the viewer may open it. Empty elsewhere: `title` and `sub` show instead.
+    pub subjects: Vec<SlotSubject>,
+}
+
+/// A subject name on a cell; `href` is empty when it is plain text.
+#[derive(Clone, Debug, Default)]
+pub struct SlotSubject {
+    pub label: String,
+    pub href: String,
 }
 
 impl GridSlot {
@@ -307,6 +317,8 @@ pub enum SessionMark {
     TimeChanged,
     Cover,
     Substitute,
+    /// The session overlaps another of the same week (a student in two groups, feature 019 US1).
+    Overlap,
 }
 
 impl SessionMark {
@@ -317,6 +329,7 @@ impl SessionMark {
             Self::TimeChanged => "wg-time-changed",
             Self::Cover => "wg-cover",
             Self::Substitute => "wg-substitute",
+            Self::Overlap => "subject-week-overlap",
         }
     }
     pub fn icon(&self) -> &'static str {
@@ -325,6 +338,7 @@ impl SessionMark {
             Self::RoomChanged => "edit",
             Self::TimeChanged => "clock",
             Self::Cover | Self::Substitute => "users",
+            Self::Overlap => "clock",
         }
     }
 }
@@ -488,7 +502,7 @@ fn assign_day_lanes(slots: &mut Vec<GridSlot>) -> Vec<GridOverflow> {
         // marks would not fit a lane's block is a count to open instead (015 FR-005).
         let dense = cluster.iter().any(|&(idx, _, _)| {
             let s = &slots[idx];
-            let text = s.title.chars().count() + s.sub.chars().count();
+            let text = s.title.chars().count() + s.sub.chars().count() + s.subjects.iter().map(|n| n.label.chars().count()).sum::<usize>();
             (lanes == 4 && text > 8) || (lanes == 3 && text > 24) || (lanes == 2 && text > 48) || s.session_marks.len() + s.marks.len() > 1
         });
         if lanes > 4 || too_short || dense {

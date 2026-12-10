@@ -11,7 +11,7 @@
     {% for r in rooms %}
     <li class="sched-row" data-testid="room" data-state="{% if r.archived %}archived{% else %}active{% endif %}">
       <div class="sched-row-main">
-        <span class="row-primary">{{ r.name }}</span>
+        {% if r.href.is_empty() %}<span class="row-primary">{{ r.name }}</span>{% else %}<a class="row-primary" href="{{ r.href }}" data-testid="room-week">{{ r.name }}</a>{% endif %}
         {% if !r.campus.is_empty() %}<span class="row-secondary">{{ r.campus }}</span>{% endif %}
       </div>
       {% if r.archived %}{{ content::status("neutral", tr.t("calendar-room-archived")) }}{% endif %}

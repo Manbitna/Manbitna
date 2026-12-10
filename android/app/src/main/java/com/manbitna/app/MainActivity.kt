@@ -530,6 +530,7 @@ private fun SignedInSchool(
                     route.page in studentPages -> StudentsNavGraph(students, membership, access, route, ::open, ::back, ::replace, detailInsets)
                     route.page in schedulingPages -> SchedulingDestination(
                         clients.scheduling, students, membership, route, access, today, context.settings.digitSystem == "arab", ::open, ::back, detailInsets,
+                        weekendDays = context.settings.weekendDays,
                     )
                     route.page == SchoolPage.Register -> RegisterScreen(
                         vm = requireNotNull(registerVm), sessionId = route.requiredId,

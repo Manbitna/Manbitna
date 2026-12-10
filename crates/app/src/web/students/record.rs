@@ -641,8 +641,16 @@ async fn record(auth: Auth, headers: HeaderMap, db: Db, student_id: Uuid, tab: &
         tr,
         shell,
         title: student_name(r.name_ar.as_deref(), r.name_latin.as_deref()),
-        no_actions: if guardians.add_href.is_empty() { Vec::new() } else {
-            vec![HeaderAction { href: guardians.add_href.clone(), icon: "user-plus".into(), label: tr.t("guardians-add-action") }]
+        no_actions: {
+            let mut a = Vec::new();
+            // 019 FR-001: the student's week; a teacher on this page already reaches the student.
+            if matches!(actor.role, domain::Role::Director | domain::Role::Administrator | domain::Role::Teacher) {
+                a.push(HeaderAction { href: format!("{record_href}/timetable"), icon: "calendar".into(), label: tr.t("subject-timetable-action") });
+            }
+            if !guardians.add_href.is_empty() {
+                a.push(HeaderAction { href: guardians.add_href.clone(), icon: "user-plus".into(), label: tr.t("guardians-add-action") });
+            }
+            a
         },
         back_href: home_path(actor),
         notice: query.get("notice").and_then(|n| notice_key(n)).map(|k| tr.t(k)),

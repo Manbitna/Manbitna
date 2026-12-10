@@ -191,6 +191,56 @@ async fn the_template_holds_the_content_of_the_data_model() {
     assert!(n("contact_numbers", "AND verified_at IS NULL").await >= 1, "unverified numbers");
 }
 
+/// 019 FR-017: the demo shows every timetable view with something in it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_template_has_what_the_timetable_views_show() {
+    let Some(mut db) = TestDb::start_demo().await else {
+        return;
+    };
+    db.write_template().await;
+    let anchor = seed::demo::ANCHOR;
+    let count = |sql: &'static str| {
+        let c = &db.owner;
+        async move { c.query_one(sql, &[&TEMPLATE, &anchor]).await.unwrap().get::<_, i64>(0) }
+    };
+    let shared_rooms = count(
+        "SELECT count(*) FROM (SELECT s.room_id FROM timetable_slots s JOIN timetables t ON t.id = s.timetable_id AND t.status = 'published' \
+          WHERE s.school_id = $1 AND $2::date IS NOT NULL GROUP BY s.room_id HAVING count(DISTINCT s.group_id) >= 2) x",
+    )
+    .await;
+    assert!(shared_rooms >= 1, "a room used by two groups");
+    let two_groups = count(
+        "SELECT count(*) FROM (SELECT student_id FROM group_enrolments WHERE school_id = $1 AND starts_on <= $2 AND (ends_on IS NULL OR $2 < ends_on) \
+          GROUP BY student_id HAVING count(DISTINCT group_id) >= 2) x",
+    )
+    .await;
+    assert!(two_groups >= 1, "a student enrolled in two groups");
+    assert!(count("SELECT count(*) FROM cover_assignments WHERE school_id = $1 AND $2::date IS NOT NULL").await >= 1, "a cover session");
+    let children = count(
+        "SELECT count(DISTINCT l.student_id) FROM demo_personas p JOIN memberships m ON m.id = p.membership_id \
+           JOIN guardians g ON g.school_id = p.school_id AND g.person_id = m.person_id \
+           JOIN guardian_links l ON l.school_id = p.school_id AND l.guardian_id = g.id AND l.starts_on <= $2 AND (l.ends_on IS NULL OR $2 < l.ends_on) \
+          WHERE p.school_id = $1 AND p.key = 'guardian'",
+    )
+    .await;
+    assert!(children >= 2, "the guardian persona has two current children, found {children}");
+    // The open exam-week draft differs from the timetable in force by a moved day and a changed room.
+    let differences = db
+        .owner
+        .query_one(
+            "SELECT count(*) FILTER (WHERE d.weekday <> p.weekday), count(*) FILTER (WHERE d.room_id IS DISTINCT FROM p.room_id), min(t.effective_from) \
+               FROM timetables t JOIN timetable_slots d ON d.timetable_id = t.id \
+               JOIN timetable_slots p ON p.timetable_id = t.based_on_id AND p.slot_key = d.slot_key \
+              WHERE t.school_id = $1 AND t.kind = 'special' AND t.status = 'draft'",
+            &[&TEMPLATE],
+        )
+        .await
+        .unwrap();
+    let (moved, rooms, from): (i64, i64, Option<chrono::NaiveDate>) = (differences.get(0), differences.get(1), differences.get(2));
+    assert_eq!((moved, rooms), (1, 1), "one class moved to another day, one room changed");
+    assert!(from.is_some_and(|f| f > anchor), "the draft starts after the visit");
+}
+
 /// The first session of every group-day of `[from, from + 7)` that has no submitted register: the registers
 /// the school still owes, as `(date, group label)`. Cancelled sessions are not expected (the product's own
 /// `app.expected_registers` needs a request context, so the same rule is read here as the owner).

@@ -1627,6 +1627,76 @@ paths:
           $ref: '#/components/responses/Problem'
         '409':
           $ref: '#/components/responses/Problem'
+  /m/{membershipId}/timetables/{timetableId}/projection:
+    get:
+      operationId: getTimetableProjection
+      tags:
+      - timetable
+      summary: An open draft read as the timetable of its dates, for one subject (019 FR-013)
+      description: Office only (director and administrator). On the draft's own dates its slots; elsewhere the timetable
+        in force. A special draft covers only its dates, a regular draft takes over from its start. An id that is not an
+        open draft of the school answers 404.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: timetableId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: from
+        in: query
+        description: First date of the window, inclusive. Query windows are half-open, [from, to).
+        schema:
+          $ref: '#/components/schemas/Date'
+        required: true
+      - name: to
+        in: query
+        description: End of the window, exclusive (the first date not included). At most 31 days after `from`.
+        schema:
+          $ref: '#/components/schemas/Date'
+        required: true
+      - name: group_id
+        in: query
+        description: The subject, a group. Exactly one of group_id, teacher_id, room_id and student_id.
+        schema:
+          type: string
+          format: uuid
+      - name: teacher_id
+        in: query
+        description: The subject, a staff record.
+        schema:
+          type: string
+          format: uuid
+      - name: room_id
+        in: query
+        description: The subject, a room.
+        schema:
+          type: string
+          format: uuid
+      - name: student_id
+        in: query
+        description: The subject, a student.
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProjectedSlot'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
   /m/{membershipId}/timetables/{timetableId}/check:
     get:
       operationId: checkTimetable
@@ -2011,6 +2081,7 @@ paths:
       summary: A student's published schedule (FR-019)
       description: Through the student's own account or a verified guardian link (002), re-checked on every read. A guardian
         membership calls it with the child's student id, the same id as 001's `/children` and 002's `/children/{studentId}`.
+        The office reads any student of the school, and a teacher a pupil of a group they teach today (019 FR-010).
         Cancelled sessions and changes are marked; holiday cancellations are omitted.
       parameters:
       - $ref: '#/components/parameters/MembershipId'
@@ -2046,6 +2117,111 @@ paths:
         '403':
           $ref: '#/components/responses/Problem'
         '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/groups/{groupId}/sessions:
+    get:
+      operationId: listGroupSessions
+      tags:
+      - schedule
+      summary: A group's week (019 FR-001, FR-010)
+      description: The office reads any group of the school; a teacher a group they teach today. A refused group and an
+        unknown one both answer 403 (FR-012). Holiday cancellations are omitted.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: from
+        in: query
+        description: First date of the window, inclusive. Query windows are half-open, [from, to).
+        schema:
+          $ref: '#/components/schemas/Date'
+        required: true
+      - name: to
+        in: query
+        description: End of the window, exclusive (the first date not included). At most 31 days after `from`.
+        schema:
+          $ref: '#/components/schemas/Date'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SessionView'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+  /m/{membershipId}/calendar/week:
+    get:
+      operationId: getCalendarWeek
+      tags:
+      - schedule
+      summary: The days of one subject's week (019 research R3)
+      description: Rest days, teaching days and the holidays and closures of the programmes the subject meets in. Access is
+        the subject's own (office for a teacher or a room; office or a teacher's reach for a group or a student; a guardian
+        or a student for their own student), decided before the calendar is read. Refused and unknown both answer 403.
+      parameters:
+      - $ref: '#/components/parameters/MembershipId'
+      - name: from
+        in: query
+        description: First date of the window, inclusive. Query windows are half-open, [from, to).
+        schema:
+          $ref: '#/components/schemas/Date'
+        required: true
+      - name: to
+        in: query
+        description: End of the window, exclusive (the first date not included). At most 31 days after `from`.
+        schema:
+          $ref: '#/components/schemas/Date'
+        required: true
+      - name: group_id
+        in: query
+        description: The subject, a group. Exactly one of group_id, teacher_id, room_id and student_id.
+        schema:
+          type: string
+          format: uuid
+      - name: teacher_id
+        in: query
+        description: The subject, a staff record.
+        schema:
+          type: string
+          format: uuid
+      - name: room_id
+        in: query
+        description: The subject, a room.
+        schema:
+          type: string
+          format: uuid
+      - name: student_id
+        in: query
+        description: The subject, a student.
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CalendarDay'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
           $ref: '#/components/responses/Problem'
         '422':
           $ref: '#/components/responses/Problem'
@@ -3560,6 +3736,60 @@ components:
             type: string
             format: uuid
       description: At least one id.
+    CalendarDay:
+      type: object
+      required: [date, rest, teaching, exceptions]
+      properties:
+        date:
+          $ref: '#/components/schemas/Date'
+        rest:
+          type: boolean
+          description: A weekend day of the school.
+        teaching:
+          type: boolean
+          description: A teaching day of a term of one of the subject's programmes.
+        exceptions:
+          type: array
+          items:
+            $ref: '#/components/schemas/CalendarDayException'
+    CalendarDayException:
+      type: object
+      required: [kind, name]
+      properties:
+        kind:
+          type: string
+          description: holiday or closure.
+        name:
+          type: string
+        programme_id:
+          type: [string, 'null']
+          format: uuid
+          description: Null when the exception is the whole school's.
+    ProjectedSlot:
+      type: object
+      required: [date, start, end, group_id, group_label]
+      properties:
+        date:
+          $ref: '#/components/schemas/Date'
+        start:
+          $ref: '#/components/schemas/TimeOfDay'
+        end:
+          $ref: '#/components/schemas/TimeOfDay'
+        group_id:
+          type: string
+          format: uuid
+        group_label:
+          type: string
+        teacher_id:
+          type: [string, 'null']
+          format: uuid
+        teacher_name:
+          type: [string, 'null']
+        room_id:
+          type: [string, 'null']
+          format: uuid
+        room_name:
+          type: [string, 'null']
     SessionView:
       type: object
       required:

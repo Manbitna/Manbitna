@@ -192,9 +192,12 @@ pub enum Action {
     /// A teacher's own timetable: only their own sessions, the query narrows by person (resource:
     /// School). Teachers only.
     ViewOwnSchedule,
-    /// A student's schedule (resource: Student): the office, the guardian linked to the child and
-    /// the student themselves.
+    /// A student's schedule (resource: Student): the office, the guardian linked to the child, the
+    /// student themselves, and a teacher of one of the student's current groups (feature 019).
     ViewChildSchedule,
+    /// One group's published week (resource: Group, feature 019): the office, and a teacher with a
+    /// current teaching assignment to the group. Cover gives no reach.
+    ViewGroupSchedule,
 
     // Teacher absence, cover and student attendance (feature 004, research R7, R10). "Office" is the
     // director and the administrator; the cover coordinator is a teacher-role membership designated in
@@ -638,7 +641,13 @@ fn can_member(m: &Member, action: Action, resource: &Resource) -> Decision {
             Role::Director | Role::Administrator => Allow,
             Role::Guardian => guardian_view(m, *student_id),
             Role::Student => student_own(m, *student_id),
-            Role::Teacher | Role::FinanceOfficer => Deny(DenyReason::RoleNotAllowed),
+            Role::Teacher => Decision::Defer(RelationshipCheck::TeacherReachesStudent { person_id: m.person_id, student_id: *student_id }),
+            Role::FinanceOfficer => Deny(DenyReason::RoleNotAllowed),
+        },
+        (ViewGroupSchedule, Resource::Group { group_id, .. }) => match role {
+            Role::Director | Role::Administrator => Allow,
+            Role::Teacher => Decision::Defer(RelationshipCheck::TeacherReachesGroup { person_id: m.person_id, group_id: *group_id }),
+            _ => Deny(DenyReason::RoleNotAllowed),
         },
 
         // Feature 004: teacher absence, cover and student attendance (research R7, R10).
@@ -1127,6 +1136,8 @@ mod tests {
             (Action::ViewGuardianNames, student, [Yes, Yes, TUITION, TEACHER, GUARDIAN, No]),
             // Link flags.
             (Action::ViewLinkFlags, student, [Yes, Yes, TUITION, No, No, No]),
+            // A student's week (feature 019).
+            (Action::ViewChildSchedule, student, [Yes, Yes, No, TEACHER, GUARDIAN, OWN]),
             // Guardian number, email, verified state; and calling.
             (Action::ViewGuardianContact, student, [CONTACT, CONTACT, CONTACT, TEACHER_CONTACT, No, No]),
             (Action::CallGuardian, student, [CONTACT, CONTACT, CONTACT, TEACHER_CONTACT, No, No]),
@@ -1476,12 +1487,28 @@ mod timetable_matrix {
             assert!(ask(role, child).is_allowed(), "{role:?}");
             assert_eq!(ask(role, other), Decision::Deny(DenyReason::NoRelationship), "{role:?}");
         }
-        assert_eq!(ask(Role::Teacher, child), Decision::Deny(DenyReason::RoleNotAllowed));
+        // Feature 019: a teacher reaches a pupil of a group they teach (Linked holds no such pupil).
+        assert_eq!(ask(Role::Teacher, child), Decision::Deny(DenyReason::NoRelationship));
         assert_eq!(ask(Role::FinanceOfficer, child), Decision::Deny(DenyReason::RoleNotAllowed));
         assert_eq!(
             block_on(can_with(&member(Role::Guardian, &[]), Action::ViewChildSchedule, &child, &DenyAll, today())),
             Decision::Deny(DenyReason::NoRelationship)
         );
+    }
+
+    #[test]
+    fn a_group_week_is_the_assigned_teachers_and_the_offices() {
+        let group = Resource::Group { school_id: SCHOOL_A, group_id: GROUP };
+        let other = Resource::Group { school_id: SCHOOL_A, group_id: Uuid::from_u128(201) };
+        let ask = |role: Role, resource: Resource| {
+            block_on(can_with(&member(role, &[]), Action::ViewGroupSchedule, &resource, &Linked, today()))
+        };
+        assert!(ask(Role::Teacher, group).is_allowed());
+        assert_eq!(ask(Role::Teacher, other), Decision::Deny(DenyReason::NoRelationship));
+        assert!(ask(Role::Director, other).is_allowed() && ask(Role::Administrator, other).is_allowed());
+        for role in [Role::Guardian, Role::Student, Role::FinanceOfficer] {
+            assert_eq!(ask(role, group), Decision::Deny(DenyReason::RoleNotAllowed), "{role:?}");
+        }
     }
 
     #[test]

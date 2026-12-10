@@ -1,0 +1,15 @@
+{% extends "layouts/app.html" %}
+{# 019 FR-001 to FR-008: one group's, teacher's, room's or student's week, with links between subjects.
+   US2: the office switches between the timetable in force and each open draft (FR-013). #}
+{% import "components/navigation.html" as nav %}
+{% import "components/week_grid.html" as wg %}
+{% block page %}
+{{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), subtitle, false, true) }}
+{% if !versions.is_empty() %}<div data-testid="version-switch">{{ nav::tabs(tr.t("subject-week-versions"), versions) }}</div>{% endif %}
+<section class="stack" aria-labelledby="week-h" data-testid="subject-week">
+  <h2 class="t-heading visually-hidden" id="week-h">{{ title }}</h2>
+  {% if inactive %}<p class="t-small" data-testid="subject-week-inactive">{{ tr.t("subject-week-inactive") }}</p>{% endif %}
+  {% if empty %}<p class="t-small" data-testid="subject-week-empty">{{ tr.t("subject-week-empty") }}</p>{% endif %}
+  {% call wg::week_grid(grid) %}{% endcall %}
+</section>
+{% endblock %}

@@ -341,6 +341,8 @@ data class SessionView(
     val extra: Boolean = false,
     val changes: List<SessionChangeMark> = emptyList(),
     val needsTeacher: String = "none",
+    /** The substitute when the teacher shown comes from cover (004; shown with the cover word in 019). */
+    val cover: NamedRef? = null,
 )
 
 data class TodayGroup(
@@ -361,4 +363,24 @@ data class OfficeToday(
     val groups: List<TodayGroup>,
     val needsTeacher: List<SessionView>,
     val counts: TodayCounts,
+)
+
+// 019: subject weeks.
+enum class SubjectKind(val query: String) { Group("group_id"), Teacher("teacher_id"), Room("room_id"), Student("student_id") }
+
+data class WeekSubject(val kind: SubjectKind, val id: String)
+
+data class CalendarDayException(val kind: String, val name: String, val programmeId: String?)
+
+/** One day of a subject's week: a weekend day, a teaching day of one of its programmes, and its holidays and closures. */
+data class CalendarDay(val date: String, val rest: Boolean, val teaching: Boolean, val exceptions: List<CalendarDayException>)
+
+/** A slot of an open draft on one date of the window (or of the timetable in force on the dates the draft leaves). */
+data class ProjectedSlot(
+    val date: String,
+    val start: String,
+    val end: String,
+    val group: GroupRef,
+    val teacher: NamedRef?,
+    val room: NamedRef?,
 )

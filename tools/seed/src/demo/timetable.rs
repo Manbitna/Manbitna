@@ -1,5 +1,5 @@
 //! The timetable of the template (data-model.md "Template content": Timetable): a published regular
-//! timetable with the term's sessions materialised, and one drafted one-off change.
+//! timetable with the term's sessions materialised, one drafted one-off change and an open exam-week draft.
 //!
 //! It goes through 003's own paths. The timetable is written as a draft with its slots (the guards
 //! allow a draft), then published (draft to published, the transition the guard allows), with the
@@ -99,6 +99,25 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
         "UPDATE public.timetables SET status = 'published', published_by = $3, published_at = $4::text::timestamptz, publication_id = $5 \
           WHERE school_id = $1 AND id = $2",
         &[&SCHOOL, &r.timetable, &r.director, &published_at, &r.publication],
+    )
+    .await?;
+
+    // 019 research R9: an open special period draft, the exam week two weeks after the visit, copied from
+    // the published timetable with the Qur'an circle's Monday class moved to Thursday and the first
+    // class's Sunday class in the hall, so the office's draft switch shows a difference. Its ids come from
+    // the database: the generator's fixed ids stay as they are.
+    let exams = (ANCHOR + chrono::Duration::days(14), ANCHOR + chrono::Duration::days(21));
+    tx.execute(
+        "WITH t AS ( \
+             INSERT INTO public.timetables (id, school_id, kind, label, status, effective_from, effective_to, based_on_id, created_by) \
+             VALUES (app.uuid_v7(), $1, 'special', 'أسبوع الامتحانات', 'draft', $3, $4, $2, $5) RETURNING id) \
+         INSERT INTO public.timetable_slots (id, school_id, timetable_id, slot_key, group_id, weekday, start_time, end_time, \
+                 teacher_id, room_id, created_by, updated_by) \
+         SELECT app.uuid_v7(), s.school_id, t.id, s.slot_key, s.group_id, \
+                CASE WHEN s.group_id = $6 AND s.weekday = 1 THEN 4 ELSE s.weekday END, s.start_time, s.end_time, s.teacher_id, \
+                CASE WHEN s.group_id = $7 AND s.weekday = 7 THEN $8 ELSE s.room_id END, $5, $5 \
+           FROM public.timetable_slots s, t WHERE s.school_id = $1 AND s.timetable_id = $2",
+        &[&SCHOOL, &r.timetable, &exams.0, &exams.1, &r.director, &r.groups[super::groups::QURAN_CIRCLE].id, &r.groups[super::groups::FIRST_A].id, &r.rooms[5].0],
     )
     .await?;
 

@@ -83,11 +83,13 @@ const DEFS: &[Def] = &[
     Def { id: "today", label: "today-title", icon: "sun", path: "office/today", also: &["office/sessions", "office/changes", "cover", "registers", "attendance", "office/attendance"], action: Action::ViewSchedule, hide_from: &[Role::Teacher], section: Some(Today) },
     Def { id: "my-week", label: "schedule-teacher-title", icon: "calendar-days", path: "schedule", also: &["registers", "sessions", "absences"], action: Action::ViewOwnSchedule, hide_from: &[], section: Some(Today) },
     Def { id: "my-week", label: "schedule-family-title", icon: "calendar-days", path: "schedule", also: &[], action: Action::ViewHome(Role::Student), hide_from: &[], section: Some(Today) },
+    // 019 US4: one entry to the children's weeks; the children themselves stay a switcher (012 FR-017).
+    Def { id: "children-timetable", label: "nav-children-timetable", icon: "calendar-days", path: "schedule", also: &[], action: Action::ViewHome(Role::Guardian), hide_from: &[], section: Some(Today) },
     Def { id: "timetable", label: "timetable-title", icon: "calendar-days", path: "office/timetables", also: &["office/publications"], action: Action::ViewDraftTimetable, hide_from: &[], section: Some(Today) },
-    Def { id: "calendar", label: "calendar-title", icon: "calendar", path: "office/calendar", also: &[], action: Action::ViewCalendar, hide_from: &[Role::Teacher], section: Some(Today) },
+    Def { id: "calendar", label: "calendar-title", icon: "calendar", path: "office/calendar", also: &["office/rooms"], action: Action::ViewCalendar, hide_from: &[Role::Teacher], section: Some(Today) },
     Def { id: "students", label: "students-directory-title", icon: "graduation-cap", path: "students", also: &[], action: Action::ListStudents, hide_from: &[Role::Teacher], section: Some(Community) },
     Def { id: "groups", label: "groups-title", icon: "users", path: "office/groups", also: &["office/enrolments", "office/students"], action: Action::ViewGroups, hide_from: &[], section: Some(Community) },
-    Def { id: "my-groups", label: "groups-teacher-title", icon: "users", path: "groups", also: &[], action: Action::ViewOwnSchedule, hide_from: &[], section: Some(Community) },
+    Def { id: "my-groups", label: "groups-teacher-title", icon: "users", path: "groups", also: &["students"], action: Action::ViewOwnSchedule, hide_from: &[], section: Some(Community) },
     Def { id: "staff", label: "teachers-directory-title", icon: "user", path: "office/staff", also: &[], action: Action::ViewStaffDirectory, hide_from: &[], section: Some(Community) },
     Def { id: "my-record", label: "staff-me-title", icon: "user", path: "me", also: &[], action: Action::ViewOwnSchedule, hide_from: &[], section: Some(Community) },
     Def { id: "people", label: "admin-nav-people", icon: "user-plus", path: "admin/people", also: &["admin"], action: Action::ViewPeople, hide_from: &[], section: Some(Community) },
@@ -330,8 +332,9 @@ mod tests {
 
     #[test]
     fn a_guardian_gets_no_child_entries() {
-        // 012 FR-017: children are a switcher on the guardian's page, never navigation entries.
-        assert_eq!(ids(Role::Guardian, &Permission::ALL), ["home", "inbox"]);
+        // 012 FR-017: children are a switcher on the guardian's page, never navigation entries; 019 US4 adds
+        // one entry to their weeks.
+        assert_eq!(ids(Role::Guardian, &Permission::ALL), ["home", "inbox", "children-timetable"]);
     }
 
     #[test]
@@ -379,7 +382,16 @@ mod tests {
         assert_eq!(at("/s/sidr/director/admin/grants").as_deref(), Some("people"));
         assert_eq!(at("/s/sidr/director/admin/settings").as_deref(), Some("settings"));
         assert_eq!(at("/s/sidr/director/admin/campuses").as_deref(), Some("settings"));
+        // 019 FR-004: a subject's week marks its own section; the timetable item still opens the timetables.
+        assert_eq!(at("/s/sidr/director/office/groups/7/timetable").as_deref(), Some("groups"));
+        assert_eq!(at("/s/sidr/director/office/staff/7/timetable").as_deref(), Some("staff"));
+        assert_eq!(at("/s/sidr/director/students/7/timetable").as_deref(), Some("students"));
+        assert_eq!(at("/s/sidr/director/office/rooms/7").as_deref(), Some("calendar"));
+        assert_eq!(at("/s/sidr/director/office/timetables").as_deref(), Some("timetable"));
         assert_eq!(at("/s/sidr/director/office/staffing"), None, "a prefix of letters is not a parent");
+        // 019 research R5: a teacher's pupil week stays under "my groups".
+        assert_eq!(current(Role::Teacher, &[], "/s/sidr/teacher/students/7/timetable").as_deref(), Some("my-groups"));
+        assert_eq!(current(Role::Teacher, &[], "/s/sidr/teacher/groups/7").as_deref(), Some("my-groups"));
         assert_eq!(at("/account"), None);
     }
 

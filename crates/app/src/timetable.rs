@@ -413,3 +413,202 @@ async fn finish(req: Request<'_>, queue: &dyn TimetableJobs, published: Publishe
 pub fn pending(p: &PublicationRow) -> bool {
     !p.done()
 }
+
+// ---------------------------------------------------------------------------------------------
+// One week as the timetable versions lay it out (feature 019 T017; research R4)
+
+/// The version that governs `date`: a special period over the regular timetable, the latest start first.
+pub fn governing(rows: &[TimetableRow], date: NaiveDate) -> Option<&TimetableRow> {
+    rows.iter().filter(|t| matches!(t.status.as_str(), "published" | "superseded") && t.effective_from <= date && t.effective_to.is_none_or(|to| date < to)).max_by_key(|t| (t.kind == "special", t.effective_from, t.id))
+}
+
+/// What narrows a projected week to one subject (feature 019): a student follows their enrolments per date.
+pub enum Narrow<'a> {
+    Group(Uuid),
+    Teacher(Uuid),
+    Room(Uuid),
+    Student(&'a [db::groups::EnrolmentRow]),
+}
+
+/// The version rows with `draft` read as published from its planned start.
+fn with_draft(rows: &[TimetableRow], draft: Option<Uuid>) -> std::borrow::Cow<'_, [TimetableRow]> {
+    match draft {
+        None => rows.into(),
+        Some(id) => rows
+            .iter()
+            .cloned()
+            .map(|mut t| {
+                if t.id == id {
+                    t.status = "published".into();
+                }
+                t
+            })
+            .collect::<Vec<_>>()
+            .into(),
+    }
+}
+
+/// The versions governing a day of the seven from `from`: the slots [`project_week`] needs.
+pub fn week_versions(rows: &[TimetableRow], draft: Option<Uuid>, from: NaiveDate) -> Vec<Uuid> {
+    let rows = with_draft(rows, draft);
+    let mut ids: Vec<_> = (0..7).filter_map(|d| governing(&rows, from + chrono::Duration::days(d)).map(|t| t.id)).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    ids
+}
+
+/// The week's slots, day by day: the governing version's slots for the weekday, inside the group's term and
+/// not on a holiday or closure of its programme, narrowed to the subject when there is one.
+pub fn project_week(rows: &[TimetableRow], draft: Option<Uuid>, slots: &[slots::PreviewSlot], calendar: &[db::timetable::reads::CalendarDay], from: NaiveDate, subject: Option<&Narrow>) -> Vec<(NaiveDate, SlotRow)> {
+    use chrono::Datelike;
+    let rows = with_draft(rows, draft);
+    let mut out = Vec::new();
+    for offset in 0..7 {
+        let date = from + chrono::Duration::days(offset);
+        let Some(version) = governing(&rows, date) else { continue };
+        let closed = |p: Uuid| calendar.iter().filter(|d| d.date == date).flat_map(|d| &d.exceptions).any(|e| e.programme_id.is_none_or(|x| x == p));
+        let keep = |s: &SlotRow| match subject {
+            None => true,
+            Some(Narrow::Group(id)) => s.group_id == *id,
+            Some(Narrow::Teacher(id)) => s.teacher_id == Some(*id),
+            Some(Narrow::Room(id)) => s.room_id == Some(*id),
+            Some(Narrow::Student(enrolments)) => enrolments.iter().any(|e| e.group_id == s.group_id && e.starts_on <= date && e.ends_on.is_none_or(|end| date < end)),
+        };
+        out.extend(
+            slots
+                .iter()
+                .filter(|s| s.slot.timetable_id == version.id && s.slot.weekday == date.weekday().number_from_monday() as i16 && s.term_from <= date && date < s.term_to && !closed(s.programme_id) && keep(&s.slot))
+                .map(|s| (date, s.slot.clone())),
+        );
+    }
+    out
+}
+
+/// The versions a window `[from, to)` reads, week by week from `from` (019 JSON API "projection"): one list for
+/// a single slot read.
+pub fn window_versions(rows: &[TimetableRow], draft: Option<Uuid>, from: NaiveDate, to: NaiveDate) -> Vec<Uuid> {
+    let mut ids = Vec::new();
+    let mut week = from;
+    while week < to {
+        for id in week_versions(rows, draft, week) {
+            if !ids.contains(&id) {
+                ids.push(id);
+            }
+        }
+        week += chrono::Duration::days(7);
+    }
+    ids
+}
+
+/// [`project_week`] over a window of up to 31 days: each week from `from`, the dates before `to` only.
+pub fn project_window(rows: &[TimetableRow], draft: Option<Uuid>, slots: &[slots::PreviewSlot], calendar: &[db::timetable::reads::CalendarDay], from: NaiveDate, to: NaiveDate, subject: Option<&Narrow>) -> Vec<(NaiveDate, SlotRow)> {
+    let mut out = Vec::new();
+    let mut week = from;
+    while week < to {
+        out.extend(project_week(rows, draft, slots, calendar, week, subject).into_iter().filter(|(date, _)| *date < to));
+        week += chrono::Duration::days(7);
+    }
+    out
+}
+
+#[cfg(test)]
+mod projection_tests {
+    use super::*;
+    use chrono::{Datelike, NaiveTime};
+    use db::groups::EnrolmentRow;
+    use db::timetable::reads::{CalendarDay, CalendarShade};
+    use db::timetable::slots::PreviewSlot;
+
+    // 2027-01-03 is a Sunday.
+    fn date(day: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(2027, 1, day).unwrap()
+    }
+    fn version(id: u128, kind: &str, status: &str, from: u32, to: Option<u32>) -> TimetableRow {
+        TimetableRow { id: Uuid::from_u128(id), kind: kind.into(), status: status.into(), label: id.to_string(), effective_from: date(from), effective_to: to.map(date), based_on_id: None, replaces_id: None, publication_id: None, published_at: None, closed_reason: None, slot_count: 0 }
+    }
+    /// A slot of `version` for `group` on `weekday` (1 = Monday, 7 = Sunday), teacher 50, room 60, programme 7.
+    fn slot(version: u128, group: u128, weekday: i16) -> PreviewSlot {
+        PreviewSlot {
+            slot: SlotRow {
+                id: Uuid::from_u128(version * 100 + group * 10 + weekday as u128),
+                timetable_id: Uuid::from_u128(version),
+                slot_key: Uuid::nil(),
+                group_id: Uuid::from_u128(group),
+                group_label: group.to_string(),
+                weekday,
+                start_time: NaiveTime::from_hms_opt(8, 0, 0).unwrap(),
+                end_time: NaiveTime::from_hms_opt(9, 0, 0).unwrap(),
+                teacher_id: Some(Uuid::from_u128(50)),
+                teacher_name: None,
+                room_id: Some(Uuid::from_u128(60)),
+                room_name: None,
+                revision: 1,
+            },
+            programme_id: Uuid::from_u128(7),
+            term_from: date(1),
+            term_to: date(31),
+        }
+    }
+    /// (day of month, version) per projected slot.
+    fn days(week: &[(NaiveDate, SlotRow)]) -> Vec<(u32, u128)> {
+        week.iter().map(|(d, s)| (d.day(), s.timetable_id.as_u128())).collect()
+    }
+
+    #[test]
+    fn a_special_draft_lies_over_the_regular_timetable_only_on_its_dates() {
+        // Regular Sunday, Monday, Tuesday; an exam draft for Monday 4 only, with a Wednesday class instead.
+        let rows = vec![version(1, "regular", "published", 1, None), version(2, "special", "draft", 4, Some(5))];
+        let slots = vec![slot(1, 3, 7), slot(1, 3, 1), slot(1, 3, 2), slot(2, 3, 3)];
+        assert_eq!(days(&project_week(&rows, None, &slots, &[], date(3), None)), [(3, 1), (4, 1), (5, 1)], "published: the draft is not there");
+        let draft = Some(Uuid::from_u128(2));
+        assert_eq!(week_versions(&rows, draft, date(3)), [Uuid::from_u128(1), Uuid::from_u128(2)]);
+        assert_eq!(days(&project_week(&rows, draft, &slots, &[], date(3), None)), [(3, 1), (5, 1)], "Monday is the draft's, which has no Monday class; Wednesday is not its date");
+    }
+
+    #[test]
+    fn a_regular_draft_replaces_the_regular_timetable_from_its_start_and_a_straddling_week_mixes_both() {
+        let rows = vec![version(1, "regular", "published", 1, None), version(2, "regular", "draft", 5, None)];
+        let slots = vec![slot(1, 3, 7), slot(1, 3, 3), slot(2, 3, 7), slot(2, 3, 4)];
+        let draft = Some(Uuid::from_u128(2));
+        assert_eq!(days(&project_week(&rows, draft, &slots, &[], date(3), None)), [(3, 1), (7, 2)], "Sunday before the start, Thursday after");
+        assert_eq!(days(&project_week(&rows, draft, &slots, &[], date(10), None)), [(10, 2), (14, 2)]);
+    }
+
+    #[test]
+    fn a_closure_of_the_programme_and_a_term_not_started_drop_the_slot() {
+        let rows = vec![version(1, "regular", "published", 1, None)];
+        let mut late = slot(1, 4, 1);
+        late.term_from = date(5);
+        let slots = vec![slot(1, 3, 7), slot(1, 3, 1), late];
+        let shade = |programme: u128| CalendarShade { kind: "closure".into(), name: "x".into(), programme: None, programme_id: Some(Uuid::from_u128(programme)) };
+        let calendar = vec![CalendarDay { date: date(3), rest: false, teaching: false, exceptions: vec![shade(7)] }, CalendarDay { date: date(4), rest: false, teaching: true, exceptions: vec![shade(8)] }];
+        assert_eq!(days(&project_week(&rows, None, &slots, &calendar, date(3), None)), [(4, 1)], "another programme's closure leaves Monday; the late group has not started");
+    }
+
+    #[test]
+    fn a_student_subject_follows_the_enrolments_per_date() {
+        let rows = vec![version(1, "regular", "published", 1, None)];
+        let slots = vec![slot(1, 3, 7), slot(1, 4, 7), slot(1, 3, 2), slot(1, 4, 2), slot(1, 5, 2)];
+        let enrolment = |group: u128, from: u32, to: Option<u32>| EnrolmentRow {
+            id: Uuid::nil(),
+            group_id: Uuid::from_u128(group),
+            group_label: String::new(),
+            programme_name: String::new(),
+            student_id: Uuid::nil(),
+            student_name: String::new(),
+            starts_on: date(from),
+            ends_on: to.map(date),
+            ended_reason: None,
+            transferred_from_id: None,
+            capacity_override_reason: None,
+        };
+        // In group 3 until Monday, in group 4 from Monday, never in group 5.
+        let enrolments = [enrolment(3, 1, Some(4)), enrolment(4, 4, None)];
+        let week = project_week(&rows, None, &slots, &[], date(3), Some(&Narrow::Student(&enrolments)));
+        let groups: Vec<_> = week.iter().map(|(d, s)| (d.day(), s.group_id.as_u128())).collect();
+        assert_eq!(groups, [(3, 3), (5, 4)]);
+        assert_eq!(project_week(&rows, None, &slots, &[], date(3), Some(&Narrow::Room(Uuid::from_u128(60)))).len(), 5, "every slot is in room 60");
+        assert!(project_week(&rows, None, &slots, &[], date(3), Some(&Narrow::Teacher(Uuid::from_u128(51)))).is_empty());
+        assert_eq!(project_week(&rows, None, &slots, &[], date(3), Some(&Narrow::Group(Uuid::from_u128(5)))).len(), 1);
+    }
+}

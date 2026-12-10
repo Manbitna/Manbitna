@@ -60,16 +60,21 @@ struct GroupDetailView: View {
     let teacherMode: Bool
     let monthNames: String?
     let onOpenStudent: (String) -> Void
+    var onOpenWeek: (() -> Void)?
 
     @State private var onDate: LocalDate?
     @State private var overrideReason = ""
     @Environment(\.l10n) private var l10n
 
-    init(model: GroupsModel, groupId: String, teacherMode: Bool, monthNames: String?, onOpenStudent: @escaping (String) -> Void) {
+    init(
+        model: GroupsModel, groupId: String, teacherMode: Bool, monthNames: String?,
+        onOpenWeek: (() -> Void)? = nil, onOpenStudent: @escaping (String) -> Void
+    ) {
         _model = State(initialValue: model)
         self.groupId = groupId
         self.teacherMode = teacherMode
         self.monthNames = monthNames
+        self.onOpenWeek = onOpenWeek
         self.onOpenStudent = onOpenStudent
     }
 
@@ -88,6 +93,9 @@ struct GroupDetailView: View {
                             value: group.capacity.map(format.number) ?? l10n.t("groups-capacity-none")
                         ),
                     ])
+                    if let onOpenWeek {
+                        MbButton(l10n.t("subject-timetable-action"), variant: .secondary, action: onOpenWeek)
+                    }
                 } else if model.failure == nil {
                     MbSkeleton(rows: 3)
                 }

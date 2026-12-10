@@ -25,6 +25,10 @@ open class FakeSchedulingApi : SchedulingApi {
     var mySessions = mutableListOf<SessionView>()
     var studentSessions = mutableMapOf<String, List<SessionView>>()
     var officeToday: OfficeToday? = null
+    /** 019: sessions by subject; a subject not in the map is refused (403), as the server answers. */
+    var subjectSessions = mutableMapOf<WeekSubject, List<SessionView>>()
+    var calendarWeek = mutableListOf<CalendarDay>()
+    var projections = mutableMapOf<String, List<ProjectedSlot>>()
 
     /** Optional error hook; when set for an operation name, throws that [ApiProblem]. */
     val problems = mutableMapOf<String, ApiProblem>()
@@ -354,5 +358,14 @@ open class FakeSchedulingApi : SchedulingApi {
     override suspend fun getOfficeToday(date: String?): OfficeToday {
         failIfSet("getOfficeToday")
         return officeToday ?: error("officeToday not set")
+    }
+    override suspend fun listSubjectSessions(subject: WeekSubject, from: String, to: String): List<SessionView> {
+        failIfSet("listSubjectSessions")
+        return subjectSessions[subject] ?: throw ProblemException(ApiProblem(403, "forbidden", "لا تملك صلاحية الاطلاع"))
+    }
+    override suspend fun getCalendarWeek(subject: WeekSubject, from: String, to: String): List<CalendarDay> { failIfSet("getCalendarWeek"); return calendarWeek.toList() }
+    override suspend fun getTimetableProjection(timetableId: String, subject: WeekSubject, from: String, to: String): List<ProjectedSlot> {
+        failIfSet("getTimetableProjection")
+        return projections[timetableId] ?: throw ProblemException(ApiProblem(404, "not_found", "غير موجود"))
     }
 }

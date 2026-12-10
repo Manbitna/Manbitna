@@ -63,6 +63,7 @@ fun StudentRecordScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenAttendance: (() -> Unit)? = null,
+    onOpenTimetable: (() -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
@@ -166,6 +167,9 @@ fun StudentRecordScreen(
                         OverviewTab(current)
                         onOpenAttendance?.let {
                             MbButton(stringResource(R.string.pupil_attendance_title), it, modifier = Modifier.padding(space.s4))
+                        }
+                        onOpenTimetable?.let {
+                            MbButton(stringResource(R.string.subject_timetable_action), it, modifier = Modifier.padding(horizontal = space.s4))
                         }
                     }
                     "guardians" -> GuardiansTab(

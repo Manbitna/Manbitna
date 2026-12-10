@@ -145,13 +145,14 @@ class ScheduleViewModel(private val api: SchedulingApi) {
         }
     }
 
-    /**
-     * The problem a failure stands for: the school's own answer, or, when the school did not
-     * answer (no connection, no answer in time, an unreadable answer), a transport problem that
-     * the screen reports in the person's language. It is never a crash and never an empty list.
-     */
-    private fun problemOf(error: Exception): ApiProblem =
-        (error as? ProblemException)?.problem
-            ?: transportFailureOf(error)?.problem()
-            ?: ApiProblem(status = 0, code = "unexpected_response", title = "")
 }
+
+/**
+ * The problem a failure stands for: the school's own answer, or, when the school did not
+ * answer (no connection, no answer in time, an unreadable answer), a transport problem that
+ * the screen reports in the person's language. It is never a crash and never an empty list.
+ */
+internal fun problemOf(error: Exception): ApiProblem =
+    (error as? ProblemException)?.problem
+        ?: transportFailureOf(error)?.problem()
+        ?: ApiProblem(status = 0, code = "unexpected_response", title = "")

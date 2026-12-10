@@ -27,6 +27,7 @@ These feature specs are the source of truth for what Manbitna does. They were co
 | 016 | [Branded emails](016-branded-emails/spec.md) | Consistent Manbitna emails, school identity for invitations, inbox alerts and school-context sign-in codes | 001, 005, 009, 010, 012, 014 | 0 |
 | 017 | [Native iPhone app](017-ios-app/spec.md) | Every school role's Android functions on iPhone: offline registers, notifications, school links, demo build; distribution deferred (added 2026-12-05, founder decision) | 001–016 | 0 |
 | 018 | [School directories](018-school-directories/spec.md) | Teachers and employees, direct profile links, and printable office directories | 001–003, 009, 017 | 0 |
+| 019 | [Timetables where you look for them](019-timetable-access/spec.md) | The week of any group, teacher, student or room from its own page; teacher reach to pupils' weeks; office draft switch; guardian child switcher; web, Android and iPhone (added 2026-12-09, founder request) | 003, 004, 013, 017, 018 | 0 |
 
 **002 status (2026-12-01).** Built on the web, API, database and Android (Jetpack Compose + `:api`
 OpenAPI generation): all five user stories (enrolment and guardians, Arabic-tolerant directory

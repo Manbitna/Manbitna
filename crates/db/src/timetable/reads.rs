@@ -41,13 +41,48 @@ pub enum CalendarViewer {
     Office,
     Teacher,
     Family { reach: Reach, student: Uuid },
+    /// One subject's week (feature 019 research R3): only the programmes the subject meets in shade a day.
+    /// The office may ask for any subject, a teacher for a group or a student. This read does not check
+    /// reach: the caller has decided it in the same request before asking.
+    Subject(Subject),
+}
+
+/// What a timetable is about (feature 019 data-model.md "Subject").
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Subject {
+    Group(Uuid),
+    /// A staff record: the teacher of record of its sessions, its teaching assignments.
+    Teacher(Uuid),
+    Room(Uuid),
+    Student(Uuid),
+}
+
+impl Subject {
+    fn parts(self) -> (&'static str, Uuid) {
+        match self {
+            Subject::Group(id) => ("group", id),
+            Subject::Teacher(id) => ("teacher", id),
+            Subject::Room(id) => ("room", id),
+            Subject::Student(id) => ("student", id),
+        }
+    }
 }
 
 /// One bounded read of the calendar visible through this request's relationships. A programme-specific
 /// exception never escapes its audience, including weeks without materialised sessions.
 pub async fn week_calendar(req: &crate::context::Request<'_>, viewer: CalendarViewer, from: NaiveDate, to: NaiveDate, group: Option<Uuid>) -> Result<Vec<CalendarDay>> {
+    let office = matches!(req.actor.role, domain::Role::Director | domain::Role::Administrator);
+    let (kind, subject) = match viewer {
+        CalendarViewer::Subject(s) => {
+            let (kind, id) = s.parts();
+            (Some(kind), Some(id))
+        }
+        _ => (None, None),
+    };
     let (role, student) = match viewer {
-        CalendarViewer::Office if matches!(req.actor.role, domain::Role::Director | domain::Role::Administrator) => ("office", None),
+        CalendarViewer::Subject(Subject::Group(_) | Subject::Student(_)) if office || req.actor.role == domain::Role::Teacher => ("subject", None),
+        CalendarViewer::Subject(_) if office => ("subject", None),
+        CalendarViewer::Office if office => ("office", None),
         CalendarViewer::Teacher if req.actor.role == domain::Role::Teacher => ("teacher", None),
         CalendarViewer::Family { reach: Reach::Guardian, student } if req.actor.role == domain::Role::Guardian => ("guardian", Some(student)),
         CalendarViewer::Family { reach: Reach::Student, student } if req.actor.role == domain::Role::Student => ("student", Some(student)),
@@ -59,7 +94,19 @@ pub async fn week_calendar(req: &crate::context::Request<'_>, viewer: CalendarVi
             "WITH dates AS (SELECT d::date AS day FROM generate_series($1::date, $2::date - 1, interval '1 day') d), \
          visible AS (SELECT d.day, p.id, p.name, p.teaching_days FROM dates d CROSS JOIN programmes p \
            WHERE p.school_id = (SELECT app.current_school_id()) AND ( \
-             $3::text = 'office' OR EXISTS ( \
+             $3::text = 'office' \
+             OR ($3 = 'subject' AND EXISTS ( \
+               SELECT FROM groups g WHERE g.school_id = p.school_id AND g.programme_id = p.id AND ( \
+                 ($8::text = 'group' AND g.id = $9) \
+                 OR ($8 = 'student' AND EXISTS (SELECT FROM group_enrolments e WHERE e.school_id = g.school_id AND e.group_id = g.id \
+                       AND e.student_id = $9 AND e.starts_on <= d.day AND (e.ends_on IS NULL OR d.day < e.ends_on))) \
+                 OR ($8 = 'teacher' AND (EXISTS (SELECT FROM teaching_assignments a WHERE a.school_id = g.school_id AND a.group_id = g.id \
+                       AND a.staff_id = $9 AND a.starts_on <= d.day AND (a.ends_on IS NULL OR d.day < a.ends_on)) \
+                     OR EXISTS (SELECT FROM sessions s JOIN app.session_teacher_of_record sor ON sor.school_id = s.school_id AND sor.session_id = s.id \
+                       WHERE s.school_id = g.school_id AND s.group_id = g.id AND s.session_date = d.day AND s.status <> 'withdrawn' AND sor.staff_id = $9))) \
+                 OR ($8 = 'room' AND EXISTS (SELECT FROM sessions s WHERE s.school_id = g.school_id AND s.group_id = g.id \
+                       AND s.session_date = d.day AND s.status <> 'withdrawn' AND s.room_id = $9))))) \
+             OR EXISTS ( \
                SELECT FROM groups g WHERE g.school_id = p.school_id AND g.programme_id = p.id \
                  AND ($7::uuid IS NULL OR g.id = $7) AND ( \
                    ($3 = 'teacher' AND (EXISTS (SELECT FROM teaching_assignments a JOIN staff st ON st.school_id = a.school_id AND st.id = a.staff_id \
@@ -83,7 +130,7 @@ pub async fn week_calendar(req: &crate::context::Request<'_>, viewer: CalendarVi
              AND ce.status = 'published' AND ce.starts_on <= d.day AND d.day < ce.ends_on \
              AND v.id IS NOT NULL AND (ce.programme_id IS NULL OR ce.programme_id = v.id) \
            ORDER BY d.day, v.id, ce.id",
-            &[(&from, Type::DATE), (&to, Type::DATE), (&role, Type::TEXT), (&req.actor.person_id, Type::UUID), (&student, Type::UUID), (&req.actor.school.today, Type::DATE), (&group, Type::UUID)],
+            &[(&from, Type::DATE), (&to, Type::DATE), (&role, Type::TEXT), (&req.actor.person_id, Type::UUID), (&student, Type::UUID), (&req.actor.school.today, Type::DATE), (&group, Type::UUID), (&kind, Type::TEXT), (&subject, Type::UUID)],
         )
         .await?;
     let mut days: Vec<CalendarDay> = Vec::new();
@@ -300,12 +347,15 @@ pub async fn teacher_sessions(tx: &impl GenericClient, person_id: Uuid, from: Na
 }
 
 /// How the reader reaches a child's schedule (decided by the access policy before the read): the office reads
-/// any child of the school; a guardian needs a current link; a student needs the record to be their own.
+/// any child of the school; a guardian needs a current link; a student needs the record to be their own; a
+/// teacher needs the child, enrolled, on the roster of a group they teach (feature 019, the same rule as
+/// `relationships::teacher::reaches_student`). Cover gives no reach.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reach {
     Office,
     Guardian,
     Student,
+    Teacher,
 }
 
 impl Reach {
@@ -314,6 +364,7 @@ impl Reach {
             Reach::Office => "office",
             Reach::Guardian => "guardian",
             Reach::Student => "student",
+            Reach::Teacher => "teacher",
         }
     }
 }
@@ -332,8 +383,9 @@ pub struct FamilyWeek {
 
 /// The week of `student_id` over `[from, to)`, or `None` when the person has no right to it: the reach is
 /// folded into the query and re-checked on every read. A guardian needs a link to the child that covers
-/// `today`; a student needs the record to be their own. Neither staff nor another family reaches it
-/// through this function (the office reads the sessions of a group, not a child's schedule).
+/// `today`; a student needs the record to be their own; a teacher needs a staff stint, a teaching assignment
+/// and the child's enrolment in that group, all covering `today`, and the child enrolled. Another family
+/// never reaches it through this function.
 pub async fn family_week(tx: &impl GenericClient, person_id: Uuid, reach: Reach, student_id: Uuid, today: NaiveDate, from: NaiveDate, to: NaiveDate) -> Result<Option<FamilyWeek>> {
     let rows = tx
         .query_typed(
@@ -343,6 +395,15 @@ pub async fn family_week(tx: &impl GenericClient, person_id: Uuid, reach: Reach,
                               SELECT FROM guardian_links l JOIN guardians gd ON gd.school_id = l.school_id AND gd.id = l.guardian_id \
                                WHERE l.school_id = (SELECT app.current_school_id()) AND gd.person_id = $2 AND l.student_id = $1 \
                                  AND l.starts_on <= $4 AND (l.ends_on IS NULL OR $4 < l.ends_on)) \
+                           WHEN $3::text = 'teacher' THEN EXISTS ( \
+                              SELECT FROM staff st \
+                                JOIN teaching_assignments a ON a.school_id = st.school_id AND a.staff_id = st.id \
+                                JOIN group_enrolments e ON e.school_id = a.school_id AND e.group_id = a.group_id \
+                                JOIN students sd ON sd.school_id = e.school_id AND sd.id = e.student_id AND sd.status = 'enrolled' \
+                               WHERE st.school_id = (SELECT app.current_school_id()) AND st.person_id = $2 AND e.student_id = $1 \
+                                 AND st.starts_on <= $4 AND (st.ends_on IS NULL OR $4 < st.ends_on) \
+                                 AND a.starts_on <= $4 AND (a.ends_on IS NULL OR $4 < a.ends_on) \
+                                 AND e.starts_on <= $4 AND (e.ends_on IS NULL OR $4 < e.ends_on)) \
                            ELSE EXISTS ( \
                               SELECT FROM students st WHERE st.school_id = (SELECT app.current_school_id()) AND st.id = $1 AND st.person_id = $2) \
                            END AS ok) \
@@ -481,4 +542,55 @@ pub async fn teacher_upcoming(tx: &impl GenericClient, person_id: Uuid, days: i3
         )
         .await?;
     rows.iter().map(view_of).collect()
+}
+
+/// A subject's name and whether it is active today (feature 019 data-model.md "Subject week"): a group
+/// not archived, a staff stint covering today, a room not archived, an enrolled student. A room's name
+/// carries its campus.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SubjectHeading {
+    pub name_ar: Option<String>,
+    pub name_latin: Option<String>,
+    pub active: bool,
+}
+
+/// The school's today in `timezone` and the subject's heading, in one query; the heading is `None` when
+/// the id is not one of the current school's.
+pub async fn subject_heading(tx: &impl GenericClient, subject: Subject, timezone: &str) -> Result<(NaiveDate, Option<SubjectHeading>)> {
+    let (inner, id) = match subject {
+        Subject::Group(id) => ("SELECT g.label, NULL::text, g.archived_at IS NULL FROM groups g \
+              WHERE g.school_id = (SELECT app.current_school_id()) AND g.id = $1", id),
+        Subject::Teacher(id) => ("SELECT p.name_ar, p.name_latin, st.starts_on <= t.d AND (st.ends_on IS NULL OR t.d < st.ends_on) \
+               FROM staff st JOIN persons p ON p.school_id = st.school_id AND p.id = st.person_id \
+              WHERE st.school_id = (SELECT app.current_school_id()) AND st.id = $1", id),
+        Subject::Room(id) => ("SELECT r.name || coalesce(' · ' || c.name, ''), NULL::text, r.archived_at IS NULL \
+               FROM rooms r LEFT JOIN campuses c ON c.school_id = r.school_id AND c.id = r.campus_id \
+              WHERE r.school_id = (SELECT app.current_school_id()) AND r.id = $1", id),
+        Subject::Student(id) => ("SELECT p.name_ar, p.name_latin, s.status = 'enrolled' \
+               FROM students s JOIN persons p ON p.school_id = s.school_id AND p.id = s.person_id \
+              WHERE s.school_id = (SELECT app.current_school_id()) AND s.id = $1", id),
+    };
+    let sql = format!("SELECT t.d, x.a, x.b, x.c FROM (SELECT (now() AT TIME ZONE $2)::date AS d) t LEFT JOIN LATERAL ({inner}) x(a, b, c) ON true");
+    let rows = tx.query_typed(&sql, &[(&id, Type::UUID), (&timezone, Type::TEXT)]).await?;
+    let row = &rows[0];
+    let active: Option<bool> = row.get(3);
+    Ok((row.get(0), active.map(|active| SubjectHeading { name_ar: row.get(1), name_latin: row.get(2), active })))
+}
+
+/// What a teacher may open from a subject week's cells, at `today` (feature 019 research R7): the groups
+/// they teach (a teaching assignment and a staff stint covering today; cover gives none) and their own
+/// staff records, whose sessions' registers they write.
+pub async fn teacher_links(tx: &impl GenericClient, person_id: Uuid, today: NaiveDate) -> Result<(Vec<Uuid>, Vec<Uuid>)> {
+    let row = tx
+        .query_typed(
+            "SELECT coalesce(array_agg(DISTINCT a.group_id) FILTER (WHERE a.group_id IS NOT NULL), '{}'), coalesce(array_agg(DISTINCT st.id), '{}') \
+               FROM staff st \
+               LEFT JOIN teaching_assignments a ON a.school_id = st.school_id AND a.staff_id = st.id \
+                    AND a.starts_on <= $2 AND (a.ends_on IS NULL OR $2 < a.ends_on) \
+                    AND st.starts_on <= $2 AND (st.ends_on IS NULL OR $2 < st.ends_on) \
+              WHERE st.school_id = (SELECT app.current_school_id()) AND st.person_id = $1",
+            &[(&person_id, Type::UUID), (&today, Type::DATE)],
+        )
+        .await?;
+    Ok(row.first().map(|r| (r.get(0), r.get(1))).unwrap_or_default())
 }

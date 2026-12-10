@@ -53,8 +53,12 @@ internal fun SessionWeekTable(
     monthNames: String?,
     digits: MbDigits,
     modifier: Modifier = Modifier,
+    markOverlaps: Boolean = false,
 ) {
     val language = uiLanguage()
+    val overlap = stringResource(R.string.subject_week_overlap)
+    val coverWord = stringResource(R.string.cover_badge)
+    val overlapping = if (markOverlaps) overlappingIds(sessions) else emptySet()
     val cancelled = stringResource(R.string.schedule_chip_cancelled)
     val extra = stringResource(R.string.schedule_chip_extra)
     val changed = stringResource(R.string.schedule_chip_changed)
@@ -75,6 +79,10 @@ internal fun SessionWeekTable(
         val notes = buildList {
             if (isCancelled && !s.cancelNote.isNullOrBlank()) add(stringResource(R.string.schedule_cancel_note, s.cancelNote))
             s.changes.forEach { add(formatMark(s, it)) }
+            // The status word says overlap only when nothing else claims it; otherwise it is a note.
+            val claimed = isCancelled || s.extra || s.changes.isNotEmpty() || s.status == "changed"
+            if (s.cover != null && claimed) add(coverWord)
+            if (s.id in overlapping && (claimed || s.cover != null)) add(overlap)
         }
         MbLesson(
             id = s.id,
@@ -90,12 +98,25 @@ internal fun SessionWeekTable(
                 isCancelled -> cancelled
                 s.extra -> extra
                 s.changes.isNotEmpty() || s.status == "changed" -> changed
+                s.cover != null -> coverWord
+                s.id in overlapping -> overlap
                 else -> null
             },
             notes = notes,
         )
     }
     MbWeekTable(days = tableDays, lessons = lessons, modifier = modifier, weekKey = days.firstOrNull()?.toString().orEmpty())
+}
+
+/**
+ * The sessions that meet at the same time as another session of the same day, neither cancelled
+ * (019: a pupil in two groups, or a room or teacher booked twice). Times are `HH:mm`, so text order is time order.
+ */
+internal fun overlappingIds(sessions: List<SessionView>): Set<String> {
+    val live = sessions.filter { it.status != "cancelled" }
+    return live.filter { a ->
+        live.any { b -> b !== a && b.sessionDate == a.sessionDate && b.startTime < a.endTime && a.startTime < b.endTime }
+    }.mapTo(mutableSetOf()) { it.id }
 }
 
 /** Previous, current and next week, with the dates of the week shown (013 FR-004). */

@@ -47,6 +47,7 @@ fun CalendarScreen(
     vm: CalendarViewModel,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    onOpenRoomWeek: ((String) -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
@@ -91,7 +92,7 @@ fun CalendarScreen(
                 "years" -> YearsAndTermsTab(vm = vm, onLaunch = { block -> scope.launch { block() } })
                 "exceptions" -> ExceptionsTab(vm = vm, onLaunch = { block -> scope.launch { block() } })
                 "programmes" -> ProgrammesTab(vm = vm, onLaunch = { block -> scope.launch { block() } })
-                "rooms" -> RoomsTab(vm = vm, onLaunch = { block -> scope.launch { block() } })
+                "rooms" -> RoomsTab(vm = vm, onLaunch = { block -> scope.launch { block() } }, onOpenWeek = onOpenRoomWeek)
             }
         }
     }
@@ -279,7 +280,7 @@ private fun ProgrammesTab(vm: CalendarViewModel, onLaunch: (suspend () -> Unit) 
 }
 
 @Composable
-private fun RoomsTab(vm: CalendarViewModel, onLaunch: (suspend () -> Unit) -> Unit) {
+private fun RoomsTab(vm: CalendarViewModel, onLaunch: (suspend () -> Unit) -> Unit, onOpenWeek: ((String) -> Unit)? = null) {
     val space = LocalMbSpacing.current
     var roomName by remember { mutableStateOf("") }
     val errors = vm.problem?.errors.orEmpty()
@@ -292,6 +293,9 @@ private fun RoomsTab(vm: CalendarViewModel, onLaunch: (suspend () -> Unit) -> Un
                     MbStatusChip(MbStatusKind.Neutral, stringResource(R.string.calendar_room_archived))
                 } else {
                     Row {
+                        onOpenWeek?.let { open ->
+                            MbButton(stringResource(R.string.subject_timetable_action), { open(room.id) }, variant = MbButtonVariant.Quiet)
+                        }
                         MbButton(
                             text = stringResource(R.string.action_archive),
                             onClick = { onLaunch { vm.archiveRoom(room.id) } },

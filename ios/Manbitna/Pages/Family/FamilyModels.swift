@@ -257,6 +257,8 @@ struct FamilySession: Identifiable, Equatable, Sendable {
     var teacher: String?
     var extra: Bool
     var changes: [FamilySessionChange]
+    /// The teacher shown is a substitute (004 cover; 019 shows the cover word).
+    var cover = false
 }
 
 enum FamilyWeekLogic {
@@ -278,7 +280,7 @@ enum FamilyWeekLogic {
     /// The sessions as lessons of a week table. A session outside `days`, or without a readable date or
     /// time, is left out rather than guessed. A cancelled, changed or extra class carries that word.
     static func lessons(
-        sessions: [FamilySession], days: [LocalDate], l10n: L10n, digits: SchoolDigits
+        sessions: [FamilySession], days: [LocalDate], l10n: L10n, digits: SchoolDigits, overlapping: Set<String> = []
     ) -> [MbLesson] {
         sessions.compactMap { session in
             guard let date = LocalDate(iso: session.date), let index = days.firstIndex(of: date),
@@ -290,11 +292,17 @@ enum FamilyWeekLogic {
                 notes.append(l10n.t("schedule-cancel-note", note))
             }
             notes += session.changes.map { describe($0, of: session, l10n: l10n, digits: digits) }
+            let overlaps = overlapping.contains(session.id)
             let word: String? =
                 if cancelled { l10n.t("schedule-chip-cancelled") }
                 else if session.extra { l10n.t("schedule-chip-extra") }
                 else if !session.changes.isEmpty || session.status == "changed" { l10n.t("schedule-chip-changed") }
+                else if session.cover { l10n.t("cover-badge") }
+                else if overlaps { l10n.t("subject-week-overlap") }
                 else { nil }
+            if session.cover && word != l10n.t("cover-badge") { notes.append(l10n.t("cover-badge")) }
+            // The status word says overlap only when nothing else claims it; otherwise it is a note (019).
+            if overlaps && word != l10n.t("subject-week-overlap") { notes.append(l10n.t("subject-week-overlap")) }
             return MbLesson(
                 id: session.id, dayIndex: index, startMinute: start, endMinute: end, group: session.group,
                 timeLabel: digits.format("\(session.start)–\(session.end)"), room: session.room,

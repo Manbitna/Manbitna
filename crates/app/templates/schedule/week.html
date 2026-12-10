@@ -5,8 +5,11 @@
 {% import "components/week_grid.html" as wg %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back_href, tr.t("action-back"), subtitle, false, true) }}
+{% if !switch.is_empty() %}<div data-testid="child-switch">{{ nav::tabs(switch_label, switch) }}</div>{% endif %}
+{% if notice.is_empty() %}
 <section class="stack" aria-labelledby="week-h" data-testid="week">
   <h2 class="t-heading visually-hidden" id="week-h">{{ title }}</h2>
   {% call wg::week_grid(grid) %}{% endcall %}
 </section>
+{% else %}{{ fb::empty(notice) }}{% endif %}
 {% endblock %}

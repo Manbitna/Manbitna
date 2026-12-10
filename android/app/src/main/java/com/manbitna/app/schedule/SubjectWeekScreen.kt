@@ -1,0 +1,202 @@
+package com.manbitna.app.schedule
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.manbitna.app.R
+import com.manbitna.app.api.SubjectKind
+import com.manbitna.app.api.WeekSubject
+import com.manbitna.app.ui.LocalMbDigits
+import com.manbitna.app.ui.MbDigits
+import com.manbitna.app.ui.components.MbBanner
+import com.manbitna.app.ui.components.MbBannerKind
+import com.manbitna.app.ui.components.MbButton
+import com.manbitna.app.ui.components.MbButtonVariant
+import com.manbitna.app.ui.components.MbEmptyState
+import com.manbitna.app.ui.components.MbListRow
+import com.manbitna.app.ui.components.MbSectionHeader
+import com.manbitna.app.ui.components.MbSkeleton
+import com.manbitna.app.ui.components.MbTopBar
+import com.manbitna.app.ui.formatShortDate
+import com.manbitna.app.ui.problemText
+import com.manbitna.app.ui.theme.LocalMbColors
+import com.manbitna.app.ui.theme.LocalMbSpacing
+import com.manbitna.app.ui.uiLanguage
+import com.manbitna.app.ui.weekdayName
+import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
+
+/**
+ * 019 US1 to US3: the week of one group, teacher, room or student, as on the web. The office can
+ * switch to an open draft read as that week; the week links to the other subjects the viewer may
+ * open; overlapping sessions carry the overlap word; holidays and closures are listed under the
+ * table. A refused or unknown subject reads as unavailable, never as an empty week.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SubjectWeekScreen(
+    vm: SubjectWeekViewModel,
+    subject: WeekSubject,
+    office: Boolean,
+    today: LocalDate,
+    week: LocalDate? = null,
+    weekendDays: List<Int> = emptyList(),
+    arabicIndic: Boolean = false,
+    monthNames: String? = null,
+    loadHeading: suspend () -> SubjectHeading? = { null },
+    onOpenSubject: (WeekSubject) -> Unit = {},
+    onBack: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalMbColors.current
+    val space = LocalMbSpacing.current
+    val language = uiLanguage()
+    val digits = if (arabicIndic) MbDigits(arabicIndic = true) else LocalMbDigits.current
+    var weekOffset by rememberSaveable(subject) { mutableIntStateOf(0) }
+    var draftId by rememberSaveable(subject) { mutableStateOf<String?>(null) }
+    var attempt by remember(subject) { mutableIntStateOf(0) }
+    var heading by remember(subject) { mutableStateOf<SubjectHeading?>(null) }
+    val weekDays = remember(week, today, weekendDays, weekOffset) {
+        schoolWeekDays(week ?: today, weekendDays).map { it.plusDays(7L * weekOffset) }
+    }
+
+    LaunchedEffect(vm, subject, office) {
+        vm.loadContext(office)
+        heading = try {
+            loadHeading()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+    LaunchedEffect(vm, subject, weekDays, draftId, attempt) {
+        vm.load(subject, weekDays.first().toString(), weekDays.last().plusDays(1).toString(), draftId)
+    }
+
+    val title = heading?.name?.let { name ->
+        when (subject.kind) {
+            SubjectKind.Group -> stringResource(R.string.subject_week_title_group, name)
+            SubjectKind.Teacher -> stringResource(R.string.subject_week_title_teacher, name)
+            SubjectKind.Room -> stringResource(R.string.subject_week_title_room, name)
+            SubjectKind.Student -> stringResource(R.string.subject_week_title_student, name)
+        }
+    } ?: stringResource(R.string.subject_timetable_action)
+    val draft = vm.drafts.firstOrNull { it.id == draftId }
+
+    Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
+        MbTopBar(
+            title = title,
+            subtitle = draft?.let { stringResource(R.string.subject_week_draft) + " · " + it.label },
+            onBack = onBack,
+            backLabel = stringResource(R.string.action_back),
+        )
+        vm.problem?.let { p ->
+            MbBanner(
+                kind = MbBannerKind.Error,
+                text = problemText(p),
+                actionLabel = stringResource(R.string.sync_retry),
+                onAction = { attempt++ },
+                modifier = Modifier.padding(horizontal = space.s4, vertical = space.s2),
+            )
+        }
+        Column(
+            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = space.s6),
+            verticalArrangement = Arrangement.spacedBy(space.s3),
+        ) {
+            if (heading?.active == false) {
+                MbBanner(
+                    kind = MbBannerKind.Info,
+                    text = stringResource(R.string.subject_week_inactive),
+                    modifier = Modifier.padding(horizontal = space.s4),
+                )
+            }
+            // The office's version switch: the timetable in force, then each open draft (FR-013).
+            if (office && vm.drafts.isNotEmpty()) {
+                MbSectionHeader(text = stringResource(R.string.subject_week_versions))
+                FlowRow(
+                    modifier = Modifier.padding(horizontal = space.s4),
+                    horizontalArrangement = Arrangement.spacedBy(space.s2),
+                    verticalArrangement = Arrangement.spacedBy(space.s2),
+                ) {
+                    MbButton(
+                        stringResource(R.string.subject_week_in_force),
+                        { draftId = null },
+                        variant = if (draftId == null) MbButtonVariant.Primary else MbButtonVariant.Secondary,
+                    )
+                    vm.drafts.forEach { d ->
+                        val start = runCatching { LocalDate.parse(d.effectiveFrom) }.getOrNull()
+                        MbButton(
+                            stringResource(
+                                R.string.subject_week_draft_label,
+                                d.label,
+                                start?.let { formatShortDate(it, language, monthNames, digits) } ?: d.effectiveFrom,
+                            ),
+                            {
+                                // A draft that starts after the week shown opens on its own first week.
+                                if (start != null && start > weekDays.last()) {
+                                    weekOffset += ((start.toEpochDay() - weekDays.first().toEpochDay()) / 7).toInt()
+                                }
+                                draftId = d.id
+                            },
+                            variant = if (draftId == d.id) MbButtonVariant.Primary else MbButtonVariant.Secondary,
+                        )
+                    }
+                }
+            }
+            WeekNavigator(
+                label = stringResource(
+                    R.string.schedule_week_label,
+                    formatShortDate(weekDays.first(), language, monthNames, digits),
+                    formatShortDate(weekDays.last(), language, monthNames, digits),
+                ),
+                onPrevious = { weekOffset-- },
+                onNext = { weekOffset++ },
+                onCurrent = { weekOffset = 0 }.takeIf { weekOffset != 0 },
+                modifier = Modifier.padding(horizontal = space.s4),
+            )
+            when {
+                vm.sessions.isNotEmpty() -> SessionWeekTable(
+                    sessions = vm.sessions,
+                    days = weekDays,
+                    today = today,
+                    weekendDays = weekendDays,
+                    monthNames = monthNames,
+                    digits = digits,
+                    markOverlaps = true,
+                    modifier = Modifier.padding(horizontal = space.s4),
+                )
+                vm.answer == Answer.Received -> MbEmptyState(text = stringResource(R.string.subject_week_empty))
+                vm.answer == Answer.Unavailable -> MbEmptyState(text = stringResource(R.string.android_schedule_unavailable))
+                else -> MbSkeleton(rows = 4, modifier = Modifier.padding(horizontal = space.s4))
+            }
+            // Holidays and closures of the programmes this subject meets in.
+            vm.days.filter { it.exceptions.isNotEmpty() }.forEach { day ->
+                val date = runCatching { LocalDate.parse(day.date) }.getOrNull() ?: return@forEach
+                MbListRow(
+                    primary = day.exceptions.joinToString(" · ") { it.name },
+                    secondary = "${weekdayName(date, language)} ${formatShortDate(date, language, monthNames, digits)}",
+                )
+            }
+            subjectLinks(vm.sessions, if (office) null else vm.linkableGroups, office)
+                .filter { it.first != subject }
+                .forEach { (target, name) -> MbListRow(primary = name, onClick = { onOpenSubject(target) }) }
+        }
+    }
+}
