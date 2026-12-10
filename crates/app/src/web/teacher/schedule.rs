@@ -52,6 +52,11 @@ pub struct WeekPage {
     pub next_href: String,
     pub empty_text: String,
     pub grid: WeekGrid,
+    /// 019 US4: the guardian's other children, as tabs; empty with one child and for other roles.
+    pub switch: Vec<crate::ui::Tab>,
+    pub switch_label: String,
+    /// Shown instead of the week when there is no week to show (a guardian with no current child).
+    pub notice: String,
 }
 
 /// The pieces of a week page that do not depend on whose week it is.
@@ -85,6 +90,7 @@ async fn week(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension
     match params.get("role").and_then(|r| Role::parse(r)) {
         Some(Role::Teacher) => teacher_week(auth, db, query).await,
         Some(Role::Student) => crate::web::family::schedule::student_week(auth, db, query).await,
+        Some(Role::Guardian) => crate::web::family::schedule::guardian_first(auth, db, query).await,
         _ => Err(auth.problem(ProblemCode::NotFound)),
     }
 }
@@ -127,6 +133,9 @@ async fn teacher_week(auth: Auth, db: Db, query: HashMap<String, String>) -> Res
         next_href: w.next,
         empty_text: tr.t("schedule-teacher-empty"),
         grid,
+        switch: Vec::new(),
+        switch_label: String::new(),
+        notice: String::new(),
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }

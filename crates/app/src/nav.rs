@@ -83,6 +83,8 @@ const DEFS: &[Def] = &[
     Def { id: "today", label: "today-title", icon: "sun", path: "office/today", also: &["office/sessions", "office/changes", "cover", "registers", "attendance", "office/attendance"], action: Action::ViewSchedule, hide_from: &[Role::Teacher], section: Some(Today) },
     Def { id: "my-week", label: "schedule-teacher-title", icon: "calendar-days", path: "schedule", also: &["registers", "sessions", "absences"], action: Action::ViewOwnSchedule, hide_from: &[], section: Some(Today) },
     Def { id: "my-week", label: "schedule-family-title", icon: "calendar-days", path: "schedule", also: &[], action: Action::ViewHome(Role::Student), hide_from: &[], section: Some(Today) },
+    // 019 US4: one entry to the children's weeks; the children themselves stay a switcher (012 FR-017).
+    Def { id: "children-timetable", label: "nav-children-timetable", icon: "calendar-days", path: "schedule", also: &[], action: Action::ViewHome(Role::Guardian), hide_from: &[], section: Some(Today) },
     Def { id: "timetable", label: "timetable-title", icon: "calendar-days", path: "office/timetables", also: &["office/publications"], action: Action::ViewDraftTimetable, hide_from: &[], section: Some(Today) },
     Def { id: "calendar", label: "calendar-title", icon: "calendar", path: "office/calendar", also: &["office/rooms"], action: Action::ViewCalendar, hide_from: &[Role::Teacher], section: Some(Today) },
     Def { id: "students", label: "students-directory-title", icon: "graduation-cap", path: "students", also: &[], action: Action::ListStudents, hide_from: &[Role::Teacher], section: Some(Community) },
@@ -330,8 +332,9 @@ mod tests {
 
     #[test]
     fn a_guardian_gets_no_child_entries() {
-        // 012 FR-017: children are a switcher on the guardian's page, never navigation entries.
-        assert_eq!(ids(Role::Guardian, &Permission::ALL), ["home", "inbox"]);
+        // 012 FR-017: children are a switcher on the guardian's page, never navigation entries; 019 US4 adds
+        // one entry to their weeks.
+        assert_eq!(ids(Role::Guardian, &Permission::ALL), ["home", "inbox", "children-timetable"]);
     }
 
     #[test]

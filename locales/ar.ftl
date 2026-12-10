@@ -1839,6 +1839,7 @@ schedule-teacher-title = جدولي
 schedule-teacher-empty = لا حصص لك هذا الأسبوع.
 schedule-family-title = جدول الحصص
 schedule-family-empty = لا حصص هذا الأسبوع.
+schedule-family-no-child = لا يرتبط بحسابك أي طالب اليوم.
 schedule-error-window = يجب أن تكون الفترة بين يوم و31 يومًا.
 ## 019 timetables where you look for them
 subject-timetable-action = الجدول

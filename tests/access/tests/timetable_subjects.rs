@@ -91,6 +91,7 @@ fn site_on(db: TestDb) -> Site {
 struct Reply {
     status: StatusCode,
     body: String,
+    location: String,
 }
 
 #[allow(dead_code)]
@@ -98,7 +99,8 @@ impl Site {
     async fn send(&self, req: Request<Body>) -> Reply {
         let res: Response<Body> = self.app.clone().oneshot(req).await.unwrap();
         let (parts, body) = res.into_parts();
-        Reply { status: parts.status, body: String::from_utf8_lossy(&body.collect().await.unwrap().to_bytes()).into_owned() }
+        let location = parts.headers.get("location").and_then(|v| v.to_str().ok()).unwrap_or_default().to_string();
+        Reply { status: parts.status, body: String::from_utf8_lossy(&body.collect().await.unwrap().to_bytes()).into_owned(), location }
     }
 
     async fn get(&self, uri: &str, cookie: &str) -> Reply {
@@ -580,3 +582,54 @@ async fn a_teacher_opens_their_groups_and_pupils_and_every_other_subject_looks_u
     assert!(site.get(&format!("/s/sidr/guardian/students/{unrelated}/timetable"), &guardian).await.status.is_client_error());
 }
 
+// ---------------------------------------------------------------------------------------------
+// T030 (US4): the guardian's entry opens the first child; the switcher lists the children linked today
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_guardian_switches_between_the_children_linked_today_and_an_ended_link_leaves_the_switcher() {
+    let Some(site) = site().await else { return };
+    let (_, _, from, today) = published_sidr_week(&site.db, 0).await;
+    let owner = &site.db.owner;
+    let guardian = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN).await;
+    let child_page = |s: Uuid| format!("/s/sidr/guardian/child/{s}/schedule");
+    let switch_count = |body: &str| body.split(r#"data-testid="child-switch""#).nth(1).map_or(0, |rest| rest.split("</nav>").next().unwrap_or("").matches(r#"class="tab""#).count());
+
+    // One child: the entry redirects to her week, which has no switcher.
+    let entry = site.get(&format!("/s/sidr/guardian/schedule?week={from}&day=2"), &guardian).await;
+    assert_eq!(entry.status, StatusCode::SEE_OTHER, "{}", entry.body);
+    assert_eq!(entry.location, format!("{}?week={from}&day=2", child_page(people::STUDENT_SALMA)));
+    let one = site.get(&child_page(people::STUDENT_SALMA), &guardian).await;
+    assert_eq!(one.status, StatusCode::OK);
+    assert_eq!(switch_count(&one.body), 0, "no switcher with one child");
+
+    // A second child linked from today: both are named, and switching keeps the week and the day.
+    let other = site.pupil_of(gid::SIDR_FIRST_A, None).await;
+    let link = new_id();
+    owner
+        .execute(
+            "INSERT INTO guardian_links (id, school_id, guardian_id, student_id, relationship, priority, is_payer, starts_on, reason, created_by) \
+             SELECT $1, g.school_id, g.id, $2, 'mother', 2, false, $3, 'اختبار', g.created_by FROM guardians g WHERE g.person_id = $4",
+            &[&link, &other, &today, &ids::PERSON_SIDR_AMINA],
+        )
+        .await
+        .unwrap();
+    let two = site.get(&format!("{}?week={from}&day=2", child_page(people::STUDENT_SALMA)), &guardian).await;
+    assert_eq!(two.status, StatusCode::OK);
+    assert_eq!(switch_count(&two.body), 2, "a switcher names both children");
+    assert!(two.body.contains(&format!("{}?week={from}&#38;day=2", child_page(other))), "switching keeps the week and the day");
+    assert_eq!(site.get(&child_page(other), &guardian).await.status, StatusCode::OK);
+
+    // The link ends today: the child leaves the switcher and her address answers like an unknown child.
+    owner.execute("UPDATE guardian_links SET ends_on = $2, ended_reason = 'اختبار' WHERE id = $1", &[&link, &today]).await.unwrap();
+    let after = site.get(&child_page(people::STUDENT_SALMA), &guardian).await;
+    assert_eq!(switch_count(&after.body), 0, "the ended child leaves the switcher");
+    let (a, b) = (site.get(&child_page(other), &guardian).await, site.get(&child_page(new_id()), &guardian).await);
+    assert!(a.status.is_client_error(), "{}", a.status);
+    assert_same_refusal(&a, &b, "a child whose link ended today");
+
+    // No child linked today: the entry shows the empty state, not a redirect.
+    owner.execute("UPDATE guardian_links SET ends_on = $2, ended_reason = 'اختبار' WHERE guardian_id IN (SELECT id FROM guardians WHERE person_id = $1) AND ends_on IS NULL", &[&ids::PERSON_SIDR_AMINA, &today]).await.unwrap();
+    let none = site.get("/s/sidr/guardian/schedule", &guardian).await;
+    assert_eq!(none.status, StatusCode::OK, "{}", none.body);
+    assert!(none.body.contains(r#"class="empty""#) && !none.body.contains(r#"data-testid="week""#));
+}

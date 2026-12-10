@@ -1789,6 +1789,7 @@ schedule-teacher-title = Mon emploi du temps
 schedule-teacher-empty = Vous n'avez aucune séance cette semaine.
 schedule-family-title = Emploi du temps des cours
 schedule-family-empty = Aucune séance cette semaine.
+schedule-family-no-child = Aucun enfant n’est lié à votre compte aujourd’hui.
 schedule-error-window = La période doit durer de un à 31 jours.
 ## 019 timetables where you look for them
 subject-timetable-action = Emploi du temps

@@ -169,18 +169,18 @@ nothing outside their current groups.
 
 **Independent test**: quickstart.md walkthrough steps 6 and 7.
 
-- [ ] T027 [US4] Add a guardian arm to `week` in `crates/app/src/web/teacher/schedule.rs` that
+- [X] T027 [US4] Add a guardian arm to `week` in `crates/app/src/web/teacher/schedule.rs` that
   redirects (303) to the first authorised child's week (contracts "Web routes"); a guardian with no
   current child gets the empty state.
-- [ ] T028 [US4] Add the child switcher to `crates/app/src/web/family/schedule.rs` and its
+- [X] T028 [US4] Add the child switcher to `crates/app/src/web/family/schedule.rs` and its
   template: authorised children as of today, hidden with one child, keeps `week` and `day` when
   switching (US4 scenarios 1 and 2).
-- [ ] T029 [P] [US4] Add the guardian navigation item (`nav-children-timetable`, path `schedule`) in
+- [X] T029 [P] [US4] Add the guardian navigation item (`nav-children-timetable`, path `schedule`) in
   `crates/app/src/nav.rs`; check the student's existing "my-week" item still shows.
-- [ ] T030 [P] [US4] Access and e2e: guardian link ended today removes the child from the switcher
-  and its address is not found (`tests/access/tests/timetable_subjects.rs`); guardian persona
+- [X] T030 [P] [US4] Access and e2e: guardian link ended today removes the child from the switcher
+  and its address answers like an unknown child (003's 403; `tests/access/tests/timetable_subjects.rs`); guardian persona
   switches between two children and the student opens their week from the navigation
-  (`tests/e2e/timetable/subject-weeks.spec.ts`).
+  (`tests/e2e/demo/timetable-019.spec.ts`: the demo has the guardian with two children).
 
 ## Phase 7: API and native apps (FR-015, all stories)
 

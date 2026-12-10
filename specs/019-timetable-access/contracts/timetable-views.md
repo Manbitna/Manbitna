@@ -24,7 +24,9 @@ the wanted week; default this week) and `day` (ISO weekday for the phone day vie
 that is not an open draft answers not found.
 
 Refusals: an unknown id and an id outside the viewer's reach both render the not-found page
-(404). A wrong role in the path keeps the existing 404.
+(404). A wrong role in the path keeps the existing 404. The two pages that predate 019, the
+teacher's group page and the guardian's child week, keep 003's 403 page for both cases, so the
+two answers still match (FR-012).
 
 Header band links ("الجدول", key `subject-timetable-action`) are added to:
 `office/group.html`, `office/staff_detail.html`, the student record page, and each row of the

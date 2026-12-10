@@ -1791,6 +1791,7 @@ schedule-teacher-title = My timetable
 schedule-teacher-empty = You have no session this week.
 schedule-family-title = Class timetable
 schedule-family-empty = No sessions this week.
+schedule-family-no-child = No child is linked to your account today.
 schedule-error-window = The period must be between one and 31 days.
 ## 019 timetables where you look for them
 subject-timetable-action = Timetable
