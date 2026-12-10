@@ -137,6 +137,25 @@
   font-weight: 600;
 }
 
+/* What is worth knowing but needs no decision (FR-045): quiet lines under the rows or the calm state. */
+.home-info {
+  display: grid;
+  gap: var(--mb-space-2);
+  padding-block-start: var(--mb-space-3);
+  border-block-start: var(--mb-hair) solid var(--mb-line);
+  color: var(--mb-fg2);
+  font-size: var(--mb-small-size);
+  line-height: var(--mb-small-line);
+}
+
+.home-info li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--mb-space-1) var(--mb-space-3);
+}
+
 /* ---- Decisions ---- */
 .decision {
   display: grid;
@@ -354,8 +373,7 @@
   font-size: var(--mb-small-size);
 }
 
-.tile-cap,
-.home-read {
+.tile-cap {
   display: flex;
   align-items: center;
   gap: var(--mb-space-2);
@@ -363,8 +381,7 @@
   font-size: var(--mb-small-size);
 }
 
-.tile-cap .bar,
-.home-read .bar {
+.tile-cap .bar {
   flex: 1;
   block-size: 6px;
 }

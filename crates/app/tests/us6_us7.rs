@@ -278,22 +278,18 @@ async fn the_grants_page_is_for_those_who_manage_roles_and_grants_open_only_thei
     let forbidden = site.get(&format!("{YUSUF_AREA}/pay"), &yusuf).await;
     assert_eq!(forbidden.status, StatusCode::FORBIDDEN);
     assert!(!forbidden.body.contains("Paie des enseignants"), "a refused page shows nothing of the area");
-    // Her home links the area she may open and no other.
+    // 012 FR-050: while 006/007 are not built, no home links to either area.
     let home = site.get("/s/sidr/administrator/", &yusuf).await;
-    assert!(home.body.contains(r#"data-area="tuition""#) && !home.body.contains(r#"data-area="pay""#));
+    assert!(!home.body.contains("data-area="));
     // A teacher never reaches either area, whatever the URL.
     assert_eq!(site.get("/s/sidr/teacher/finance/tuition", &amina).await.status, StatusCode::FORBIDDEN);
 
-    // The director sees no pay area by default; granting salary visibility shows it.
-    let home = site.get("/s/sidr/director/", &director).await;
-    assert!(home.body.contains(r#"data-area="tuition""#) && !home.body.contains(r#"data-area="pay""#), "no pay by default");
+    // The director may not open the pay area by default; granting salary visibility opens it.
     assert_eq!(site.get("/s/sidr/director/finance/pay", &director).await.status, StatusCode::FORBIDDEN);
     let own = site
         .form("/s/sidr/director/admin/grants", &director, &grant_body(ids::MEMBERSHIP_SIDR_DIRECTOR, "salary_visibility", REASON))
         .await;
     assert_eq!(own.status, StatusCode::SEE_OTHER);
-    let home = site.get("/s/sidr/director/", &director).await;
-    assert!(home.body.contains(r#"data-area="pay""#));
     assert_eq!(site.get("/s/sidr/director/finance/pay", &director).await.status, StatusCode::OK);
 
     // Granting the same permission again, or one that means nothing for the role, is explained.

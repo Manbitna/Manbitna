@@ -185,10 +185,10 @@ From the director-home critique (`.impeccable/critique/2026-12-10T11-41-14Z__cra
 
 **One fact, one place**
 
-- [ ] T073 [US1] [web] Decision rows: zero rows hidden, ordered overdue then waiting, filled action on the first overdue row only, notice reach and contracts as one information line, calm state over the remaining rows (FR-045; F3, F4, F24) in `crates/app/src/homes.rs`, `components/home.html`
-- [ ] T074 [US1] [web] Remove repeats: notice card keeps the quote only, no contracts card when its line shows, band subtitle no longer repeats a row (FR-046; F2) in `crates/app/templates/homes/director.html`, `crates/app/src/homes.rs`
-- [ ] T075 [US1] [web] No link to an area the release does not offer (FR-050; F10) in `crates/app/templates/homes/director.html`
-- [ ] T076 [US1] [web] Group count and "see all (N)" only when tiles are cut (F8) in `components/home.html`
+- [X] T073 [US1] [web] Decision rows: zero rows hidden, ordered overdue then waiting, filled action on the first overdue row only, notice reach and contracts as one information line, calm state over the remaining rows (FR-045; F3, F4, F24) in `crates/app/src/homes.rs`, `components/home.html`
+- [X] T074 [US1] [web] Remove repeats: notice card keeps the quote only, no contracts card when its line shows, band subtitle no longer repeats a row (FR-046; F2) in `crates/app/templates/homes/director.html`, `crates/app/src/homes.rs`
+- [X] T075 [US1] [web] No link to an area the release does not offer (FR-050; F10) in `crates/app/templates/homes/director.html`
+- [X] T076 [US1] [web] Group count and "see all (N)" only when tiles are cut (F8) in `components/home.html`
 
 **Layout**
 

@@ -2208,10 +2208,8 @@
     <string name="home_decisions_calm">Rien ne vous attend pour l\'instant, tout va bien.</string>
     <string name="home_decision_registers">Registres d\'appel non envoyés cette semaine</string>
     <string name="home_decision_registers_oldest">Le plus ancien : %1$s · %2$s · %3$s</string>
-    <string name="home_decision_registers_none">Tous les registres de la semaine sont envoyés.</string>
     <string name="home_decision_registers_action">Revoir les registres</string>
     <string name="home_decision_enrolment">Demandes d\'inscription en attente de votre accord</string>
-    <string name="home_decision_enrolment_none">Aucune nouvelle demande d\'inscription.</string>
     <string name="home_decision_enrolment_unverified">Numéros non vérifiés : %1$d</string>
     <string name="home_decision_enrolment_action">Revoir les demandes</string>
     <string name="home_decision_uncovered">Séances sans enseignant</string>
@@ -2230,6 +2228,8 @@
     <string name="home_marks_expected">attendus aujourd\'hui</string>
     <string name="home_and_more_people">et %1$d de plus</string>
     <string name="home_and_more_groups">et %1$d de plus</string>
+    <string name="home_info_contract">%1$s, se termine le %2$s</string>
+    <string name="home_open_groups">Tous les groupes</string>
     <string name="home_timeline_title">Séances du jour</string>
     <string name="home_timeline_done">Séances terminées aujourd\'hui : %1$d</string>
     <string name="home_timeline_empty">Plus aucune séance aujourd\'hui.</string>
@@ -2238,8 +2238,6 @@
     <string name="home_groups_seats">Places occupées %1$s · groupes complets : %2$s</string>
     <string name="home_notice_title">Dernière annonce</string>
     <string name="home_notice_read">Lue par %1$s familles sur %2$s</string>
-    <string name="home_contracts_title">Contrats bientôt terminés</string>
-    <string name="home_contract_ends">Contrat %1$s · fin le %2$s</string>
     <string name="home_finance_empty">Le suivi des frais et des rémunérations n’est pas disponible dans cette version.</string>
     <string name="home_details">Détails</string>
     <string name="home_view_all">Tout voir (%1$d)</string>

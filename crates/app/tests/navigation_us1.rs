@@ -309,7 +309,8 @@ async fn office_homes_show_only_the_blocks_their_access_allows() {
     for block in ["decisions", "today-marks", "timeline"] {
         assert!(body.contains(&format!(r#"data-block="{block}""#)), "director home lacks {block}");
     }
-    assert!(body.contains(r#"data-decision="registers""#) && body.contains(r#"data-decision="enrolment""#));
+    // FR-045: only rows with something to do; the fixtures leave applicants waiting.
+    assert!(body.contains(r#"data-decision="enrolment""#));
     let desk = site.cookie_for(sids::MEMBERSHIP_SIDR_DESK).await;
     let body = site.get("/s/sidr/administrator/", &desk).await.body;
     for block in ["decisions", "today-marks", "timeline"] {
@@ -321,7 +322,7 @@ async fn office_homes_show_only_the_blocks_their_access_allows() {
     let cookie = site.cookie_for(finance).await;
     let reply = site.get("/s/sidr/finance_officer/", &cookie).await;
     assert_eq!(reply.status, StatusCode::OK);
-    assert!(reply.body.contains(r#"data-area="tuition""#), "the finance area its grant opens");
+    assert!(!reply.body.contains("data-area="), "no link to the unbuilt finance areas (FR-050)");
     for block in ["decisions", "today-marks", "timeline", "groups", "notice", "contracts"] {
         assert!(!reply.body.contains(&format!(r#"data-block="{block}""#)), "finance home shows {block}");
     }

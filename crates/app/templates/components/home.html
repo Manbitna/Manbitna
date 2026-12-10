@@ -20,9 +20,10 @@
 </header>
 {% endmacro %}
 
-{# The decisions (FR-021): a count tile, what it is, a detail line and one action each; the calm
-   state replaces them when nothing needs the viewer. `items`: homes::Decision. #}
-{% macro decisions(title, items, calm) %}
+{# The decisions (FR-021, FR-045): only rows with something to do, overdue first, each with a count
+   tile, what it is, a detail line and one action; the calm state when none is left. Under them, what
+   is worth knowing but needs no decision. `items`: homes::Decision; `info`: homes::InfoLine. #}
+{% macro decisions(title, items, calm, info) %}
 <section class="card home-card home-wide" data-block="decisions" aria-labelledby="home-decisions">
   <h2 class="home-card-title" id="home-decisions">{{ title }}</h2>
   {% if !calm.is_empty() %}
@@ -40,6 +41,11 @@
       <a class="btn" data-variant="{% if d.primary %}primary{% else %}secondary{% endif %}" data-size="small" href="{{ d.action_href }}">{{ d.action_label }}</a>
     </li>
     {% endfor %}
+  </ul>
+  {% endif %}
+  {% if !info.is_empty() %}
+  <ul class="home-info">
+    {% for i in info %}<li data-info="{{ i.id }}"><span>{{ i.text }}</span><a class="home-more" href="{{ i.action_href }}">{{ i.action_label }}</a></li>{% endfor %}
   </ul>
   {% endif %}
 </section>
@@ -79,7 +85,7 @@
 {# The groups as tiles with a capacity bar (FR-021, at most 8, FR-026). `g`: homes::Tiles. #}
 {% macro group_tiles(title, g, full_label) %}
 <section class="card home-card home-wide" data-block="groups" aria-labelledby="home-groups">
-  <header class="home-card-head"><h2 class="home-card-title" id="home-groups">{{ title }}</h2><span class="home-muted">{{ g.count }}</span><a class="home-more" id="home-groups-more" aria-labelledby="home-groups-more home-groups" href="{{ g.href }}">{{ g.more }}</a></header>
+  <header class="home-card-head"><h2 class="home-card-title" id="home-groups">{{ title }}</h2>{% if !g.count.is_empty() %}<span class="home-muted">{{ g.count }}</span>{% endif %}<a class="home-more" id="home-groups-more" aria-labelledby="home-groups-more home-groups" href="{{ g.href }}">{{ g.more }}</a></header>
   <ul class="tiles">
     {% for t in g.tiles %}
     <li><a class="tile" href="{{ t.href }}"{% if t.full %} data-full="true"{% endif %}>

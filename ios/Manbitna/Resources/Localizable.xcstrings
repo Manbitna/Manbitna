@@ -23032,52 +23032,6 @@
         }
       }
     },
-    "home-contract-ends" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "عقد %1$@ · ينتهي %2$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ contract · ends %2$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Contrat %1$@ · fin le %2$@"
-          }
-        }
-      }
-    },
-    "home-contracts-title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "عقود تنتهي قريبًا"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Contracts ending soon"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Contrats bientôt terminés"
-          }
-        }
-      }
-    },
     "home-decision-contracts" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23166,29 +23120,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Revoir les demandes"
-          }
-        }
-      }
-    },
-    "home-decision-enrolment-none" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لا طلبات تسجيل جديدة."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No new enrolment requests."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucune nouvelle demande d'inscription."
           }
         }
       }
@@ -23304,29 +23235,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Revoir les registres"
-          }
-        }
-      }
-    },
-    "home-decision-registers-none" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أُرسلت كل سجلات هذا الأسبوع."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Every register of the week has been sent."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tous les registres de la semaine sont envoyés."
           }
         }
       }
@@ -23653,6 +23561,29 @@
         }
       }
     },
+    "home-info-contract" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@، ينتهي %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, ends %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, se termine le %2$@"
+          }
+        }
+      }
+    },
     "home-marks-absent-list" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23925,6 +23856,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ouvrir le bureau de remplacement"
+          }
+        }
+      }
+    },
+    "home-open-groups" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل المجموعات"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All groups"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les groupes"
           }
         }
       }
