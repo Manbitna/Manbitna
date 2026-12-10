@@ -10,7 +10,7 @@
 use std::sync::Arc;
 
 use access_tests::TestDb;
-use access_tests::demo::ANCHOR;
+use access_tests::demo::{ANCHOR, day_in_week};
 use app::demo::Settings;
 use app::http::{BoxFuture, Db, Holder, Lease, Source};
 use app::mail::{DevMailer, EmailQueue, InvitationSender, QueueError, QueuedInvitation, Quota};
@@ -42,8 +42,14 @@ impl Source for TestSource {
     }
 }
 
+/// Wednesday 09:00 UTC of the real week. The database dates rows with its own `now()` (an invitation's
+/// `created_at`), so the app's clock must stay within days of it: a fixed day made the invitation's expiry,
+/// seven days after the clock, fall before `created_at` once that week was over (`invitations_expiry`).
 fn clock() -> u64 {
-    u64::try_from(ANCHOR.and_hms_opt(9, 0, 0).unwrap().and_utc().timestamp_millis()).unwrap() + 3 * 86_400_000
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis();
+    let today = chrono::DateTime::from_timestamp_millis(i64::try_from(now).unwrap()).unwrap().date_naive();
+    let wednesday = day_in_week((today - ANCHOR).num_days().div_euclid(7));
+    u64::try_from(wednesday.and_hms_opt(9, 0, 0).unwrap().and_utc().timestamp_millis()).unwrap()
 }
 
 #[derive(Default)]
