@@ -10,7 +10,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AMINA, DIRECTOR, needsDatabase, sessionCookies } from '../auth/support';
 import { portOf, withLock } from '../locks';
-import { CALENDAR, FIRST_A, addSlot, createSpecial, discard, inDays, nextWeekday } from './support';
+import { CALENDAR, FIRST_A, addSlot, createSpecial, discard, inDays, nextWeekday, openChange, publishAll } from './support';
 
 needsDatabase(test.skip);
 test.setTimeout(120_000);
@@ -75,6 +75,38 @@ test('the office opens a group, a teacher, a room and a pupil week from their pa
   await page.goto(`${page.url().split('?')[0]}?week=${week}`);
   await expect(page.getByTestId('subject-week')).toContainText('العربية للمبتدئين');
   await expect(page.getByTestId('subject-week')).toContainText(/الأولى أ|الثانية ب|الثالثة أ/);
+});
+
+// US1 scenario 3 (T016): a pupil of the Arabic class and a full-time group sees the clash when one Monday's Arabic
+// class moves onto the full-time classes' hour. The change is published on a Monday five weeks or more ahead, so no
+// other suite reads that day.
+test('a pupil whose two groups meet at the same time sees an overlap mark on that session', async ({ browser, baseURL, page }) => {
+  await page.context().addCookies(await sessionCookies(browser, baseURL!, DIRECTOR));
+  const monday = nextWeekday(1, 35);
+  const port = portOf(baseURL);
+  await withLock(port, 'timetable', () => withLock(port, 'calendar', async () => {
+    await openChange(page, monday, ARABIC);
+    await page.getByText('تغيير الوقت', { exact: true }).click();
+    await page.locator('#start_time').fill('08:30');
+    await page.locator('#end_time').fill('09:30');
+    await page.locator('#reason').fill('حصة مشتركة مع الصف الأول');
+    await page.getByRole('button', { name: 'حفظ المسودّة' }).click();
+    await expect(page.locator('.banner').first()).toContainText('حُفظ التعديل مسودّة');
+    await publishAll(page);
+  }));
+
+  // Every pupil of the Arabic class is also in a full-time group, whose Monday class is 08:00 to 09:00.
+  await page.goto(`${GROUPS}/${ARABIC}`);
+  await page.getByTestId('group-roster').locator('a.cell-link').first().click();
+  await page.getByRole('link', { name: 'الجدول' }).click();
+  await page.goto(`${page.url().split('?')[0]}?week=${monday}&day=1`);
+  await expectWeek(page);
+  const day = page.locator('.wg-col[data-weekday="1"]');
+  // Both sessions carry the mark (the day's overflow summary repeats its cells' marks).
+  await expect(day.locator('.wg-mark', { hasText: 'تداخل' })).not.toHaveCount(0);
+  // The office's group week of the Arabic class alone has nothing to clash with.
+  await page.goto(`${GROUPS}/${ARABIC}/timetable?week=${monday}&day=1`);
+  await expect(page.locator('.wg-mark', { hasText: 'تداخل' })).toHaveCount(0);
 });
 
 // US2 (T021; quickstart step 4; FR-013): the office checks an exam-week draft against the timetable in force.

@@ -97,7 +97,7 @@ page, and move between them from any session.
   administrator open all four kinds; finance officer, guardian and student get not found on all
   office routes; director of the second fixture school gets not found for every subject of the
   first; unknown and refused ids are identical (SC-005).
-- [ ] T016 [P] [US1] Create `tests/e2e/timetable/subject-weeks.spec.ts` with the office cases at
+- [X] T016 [P] [US1] Create `tests/e2e/timetable/subject-weeks.spec.ts` with the office cases at
   desktop and 390 px: group week from the group page, jump to teacher and room, cover mark on the
   substitute's previous week, student in two groups with overlap mark, room page from the rooms
   tab, and no day-by-day list (013).

@@ -38,6 +38,30 @@ test('a guardian opens the children timetable from the navigation and switches c
   await expect(page.locator('table.wg')).toHaveCount(1);
 });
 
+// 019 US1 (T016): a covered session carries the cover mark on its group's week and on the substitute's.
+// The demo's story: the teacher persona was absent on Tuesday of last week and the external substitute
+// took «الأولى أ» (tools/seed/src/demo/attendance.rs).
+test('the office sees last week\'s cover on the group week and on the substitute\'s week', async ({ page }) => {
+  const root = await enter(page, 'director');
+  await page.goto(`${root}/office/groups`);
+  // The group's own page, by the address its row links to (the phone and desktop lists differ in layout).
+  const group = await page.locator('a[href*="/office/groups/"]').evaluateAll((links) =>
+    links.find((a) => a.textContent?.includes('الأولى أ') && /\/office\/groups\/[0-9a-f-]{36}$/.test(a.getAttribute('href') ?? ''))?.getAttribute('href'));
+  expect(group, 'a row for الأولى أ').toBeTruthy();
+  await page.goto(`${group}/timetable`);
+  await page.getByTestId('week-prev').click();
+  await page.goto(`${page.url()}&day=2`);
+  const covered = page.locator('.wg-col[data-weekday="2"] [data-testid=session-row]').filter({ has: page.locator('.wg-mark', { hasText: 'تعويض' }) });
+  await expect(covered).toHaveCount(1);
+  const label = await page.getByTestId('week-label').innerText();
+
+  // The substitute's week, the same week: the same session, with the same mark.
+  const staff = await covered.locator('a[data-testid=subject-link][href*="/office/staff/"]').getAttribute('href');
+  await page.goto(`${staff}&day=2`);
+  await expect(page.getByTestId('week-label')).toHaveText(label);
+  await expect(page.locator('.wg-col[data-weekday="2"] .wg-mark', { hasText: 'تعويض' }).first()).toBeVisible();
+});
+
 test('a student opens their week from the navigation', async ({ page }) => {
   const root = await enter(page, 'student');
   await follow(page, `${root}/schedule`);
