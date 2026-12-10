@@ -95,10 +95,15 @@ extension ContractTests {
             ).ok.body.json
         }
         let substitute = try #require(options.free.first, "a free substitute")
+        // The seeded absence is on Wednesday of the visit's week: from Thursday its session has started, and a late
+        // decision needs a reason (004 FR-011). A reason on time is accepted too, so the test holds every day.
         let assigned = try await read("decideCover(assigned)") {
             try await director.api.attendance.decideCover(
                 path: .init(membershipId: membershipId, sessionId: session.session.id),
-                body: .json(.init(absenceId: seeded.id, kind: .assigned, substituteStaffId: substitute.staffId, note: "contract test"))
+                body: .json(.init(
+                    absenceId: seeded.id, kind: .assigned, substituteStaffId: substitute.staffId, note: "contract test",
+                    changeReason: "contract test"
+                ))
             ).ok.body.json
         }
         #expect(assigned.kind == .assigned)
