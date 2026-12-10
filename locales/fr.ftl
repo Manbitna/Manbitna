@@ -1799,6 +1799,7 @@ subject-week-title-student = Emploi du temps de { $name }
 subject-week-title-room = Emploi du temps de { $name }
 subject-week-inactive = Ceci n'est plus actif. L'emploi du temps s'affiche pour les semaines où il l'était.
 subject-week-empty = Aucune séance cette semaine.
+subject-week-versions = Version de l’emploi du temps
 subject-week-in-force = Emploi du temps en vigueur
 subject-week-draft = Brouillon
 subject-week-draft-label = { $name } (début le { $start })

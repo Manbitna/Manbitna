@@ -1849,6 +1849,7 @@ subject-week-title-student = جدول { $name }
 subject-week-title-room = جدول { $name }
 subject-week-inactive = لم يعد هذا نشطًا. يظهر الجدول للأسابيع التي كان فيها نشطًا.
 subject-week-empty = لا حصص في هذا الأسبوع.
+subject-week-versions = نسخة الجدول
 subject-week-in-force = الجدول المعتمد
 subject-week-draft = مسودة
 subject-week-draft-label = { $name } (يبدأ { $start })

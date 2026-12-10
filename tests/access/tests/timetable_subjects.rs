@@ -154,11 +154,12 @@ impl Site {
 fn assert_same_refusal(refused: &Reply, unknown: &Reply, what: &str) {
     assert!(refused.status.is_client_error(), "{what}: refused answered {}", refused.status);
     assert_eq!(refused.status, unknown.status, "{what}: refused and unknown differ in status");
-    // The script nonce is new on every response, whatever it answers.
-    let strip = |body: &str| {
-        body.split("nonce=\"").enumerate().map(|(i, part)| if i == 0 { part } else { part.split_once('"').map_or(part, |(_, rest)| rest) }).collect::<String>()
-    };
-    assert_eq!(strip(&refused.body), strip(&unknown.body), "{what}: refused and unknown differ in body");
+    assert_eq!(strip_nonce(&refused.body), strip_nonce(&unknown.body), "{what}: refused and unknown differ in body");
+}
+
+/// The page without its script nonce, which is new on every response whatever it answers.
+fn strip_nonce(body: &str) -> String {
+    body.split("nonce=\"").enumerate().map(|(i, part)| if i == 0 { part } else { part.split_once('"').map_or(part, |(_, rest)| rest) }).collect()
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -419,4 +420,80 @@ async fn only_the_office_opens_the_office_subject_weeks_and_a_refusal_looks_like
         assert_eq!(a.status, StatusCode::NOT_FOUND, "{refused}");
         assert_same_refusal(&a, &b, refused);
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// T020 (US2): only the office sees a draft (SC-006)
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn only_the_office_sees_a_draft_and_another_schools_draft_is_not_found() {
+    use access_tests::timetable::{add_slot, draft, new_slot};
+    use seed::attendance::ids as att;
+    let Some(site) = attendance_site().await else { return };
+    let (_, _, from, _) = published_sidr_week(&site.db, 0).await;
+    let exam_week = from + Duration::days(7);
+    // An exam week the week after: the first class meets on Wednesday only, instead of Sunday and Monday.
+    let exams = {
+        let mut app = site.db.app().await;
+        let req = site.db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+        let today = db::timetable::today(&req).await.unwrap();
+        let d = draft(&req, today, domain::timetable::Kind::Special, "أسبوع الامتحانات", exam_week, Some(exam_week + Duration::days(7)), None).await;
+        add_slot(&req, today, new_slot(d.id, gid::SIDR_FIRST_A, 3, "12:00", "13:00", Some(staff::STAFF_SIDR_AMINA), None)).await;
+        req.commit().await.unwrap();
+        d.id
+    };
+    let cells = |body: &str| body.matches(r#"data-testid="session-row""#).count();
+
+    // The director: the switch offers the draft on its own first week; the draft view names it and lays it out.
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let group = format!("/s/sidr/director/office/groups/{}/timetable", gid::SIDR_FIRST_A);
+    let page = site.get(&format!("{group}?week={from}"), &director).await;
+    assert!(page.body.contains(r#"data-testid="version-switch""#), "the office has the switch");
+    let switch = page.body.split(r#"data-testid="version-switch""#).nth(1).and_then(|s| s.split("</nav>").next()).unwrap_or_default();
+    let tab = switch.split("href=\"").find(|h| h.starts_with(&format!("{group}?version={exams}"))).and_then(|h| h.split('"').next()).unwrap_or_default();
+    assert!(tab.ends_with(&format!("week={exam_week}")), "the draft opens on its first week: {switch}");
+    let published = site.get(&format!("{group}?week={exam_week}"), &director).await;
+    let drafted = site.get(&format!("{group}?version={exams}&week={exam_week}"), &director).await;
+    assert_eq!(drafted.status, StatusCode::OK, "{}", drafted.body);
+    assert!(drafted.body.contains("أسبوع الامتحانات") && !published.body.contains("page-sub"), "the header names the draft");
+    assert_eq!((cells(&published.body), cells(&drafted.body)), (2, 1), "Sunday and Monday in force, Wednesday in the draft");
+    // A draft for one Monday, with no class: the rest of its week stays the timetable in force (research R4).
+    let monday_week = from + Duration::days(14);
+    let monday = {
+        let mut app = site.db.app().await;
+        let req = site.db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+        let today = db::timetable::today(&req).await.unwrap();
+        let d = draft(&req, today, domain::timetable::Kind::Special, "يوم الاثنين", monday_week + Duration::days(1), Some(monday_week + Duration::days(2)), None).await;
+        req.commit().await.unwrap();
+        d.id
+    };
+    let one_day = site.get(&format!("{group}?version={monday}&week={monday_week}"), &director).await;
+    assert_eq!(cells(&one_day.body), 1, "Sunday in force, Monday the draft's (none)");
+    // A version that is not an open draft of the school is not found, like an unknown one.
+    let (a, b) = (site.get(&format!("{group}?version={}", ids::SIDR), &director).await, site.get(&format!("{group}?version=nope"), &director).await);
+    assert_eq!(a.status, StatusCode::NOT_FOUND);
+    assert_same_refusal(&a, &b, "not a draft");
+
+    // Teacher, guardian and student: `version` changes nothing, and the draft is nowhere on their pages.
+    let pupil = site.pupil_of(gid::SIDR_FIRST_A, None).await;
+    for (membership, path) in [
+        (ids::MEMBERSHIP_SIDR_AMINA_TEACHER, format!("/s/sidr/teacher/students/{pupil}/timetable")),
+        (ids::MEMBERSHIP_SIDR_AMINA_TEACHER, "/s/sidr/teacher/schedule".to_string()),
+        (ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN, format!("/s/sidr/guardian/child/{}/schedule", people::STUDENT_SALMA)),
+        (att::MEMBERSHIP_SIDR_OMAR_STUDENT, "/s/sidr/student/schedule".to_string()),
+    ] {
+        let cookie = site.cookie_for(membership).await;
+        let plain = site.get(&format!("{path}?week={exam_week}"), &cookie).await;
+        let asked = site.get(&format!("{path}?week={exam_week}&version={exams}"), &cookie).await;
+        assert_eq!(plain.status, StatusCode::OK, "{path}: {}", plain.body);
+        assert_eq!(strip_nonce(&plain.body), strip_nonce(&asked.body), "{path}: the version is ignored");
+        assert!(!asked.body.contains("أسبوع الامتحانات") && !asked.body.contains(&exams.to_string()) && !asked.body.contains("version-switch"), "{path}: no draft");
+    }
+
+    // The second school's director: Sidr's draft is not found on Nour's group, like an unknown id.
+    let nour = site.cookie_for(ids::MEMBERSHIP_NOUR_DIRECTOR).await;
+    let nour_group = format!("/s/nour/director/office/groups/{}/timetable", gid::NOUR_FIRST);
+    let (a, b) = (site.get(&format!("{nour_group}?version={exams}"), &nour).await, site.get(&format!("{nour_group}?version={}", new_id()), &nour).await);
+    assert_eq!(a.status, StatusCode::NOT_FOUND);
+    assert_same_refusal(&a, &b, "another school's draft");
 }

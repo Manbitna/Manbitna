@@ -27,7 +27,7 @@ use crate::page::{Shell, display_name, member};
 use crate::render::SchoolFormat;
 use crate::schedule::{self, CellLinks, Name, SubjectLinks};
 use crate::school_host::school_path;
-use crate::ui::{HeaderAction, WeekGrid};
+use crate::ui::{HeaderAction, Tab, WeekGrid};
 use crate::web::students::common::chrome;
 use crate::web::teacher::schedule::window;
 use crate::web::{no_store, render};
@@ -87,8 +87,12 @@ pub struct SubjectWeekPage {
     pub tr: Translator,
     pub shell: Shell,
     pub title: String,
+    /// Names the draft on a draft view (FR-013), empty otherwise.
+    pub subtitle: String,
     pub no_actions: Vec<HeaderAction>,
     pub back_href: String,
+    /// The office's switch between the timetable in force and each open draft; empty for other roles.
+    pub versions: Vec<Tab>,
     /// The subject is no longer active today: archived group or room, ended stint, not enrolled.
     pub inactive: bool,
     pub empty: bool,
@@ -226,31 +230,105 @@ pub async fn published(auth: Auth, db: Db, subject: Subject, route: Route, query
     let title = crate::page::translator_for_actor(actor).t_args(&format!("subject-week-title-{kind}"), &Args::new().str("name", name));
     let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
     let fmt = SchoolFormat::new(&actor.school, tr);
-    let w = window(actor, tr, today, query.get("week").map(String::as_str), &base);
-    let views = match subject {
-        Subject::Student(student) => {
+    // US2: the office's open drafts, regular first. Other roles never read them and their `version` is
+    // ignored (SC-006); an id that is not an open draft of this school is not found.
+    // Every version, not only the drafts: a draft lies over the timetable in force only on its own dates.
+    let rows = if is_office { db::timetable::versions::list(&req.tx, None, None).await.map_err(|e| auth.internal(e))? } else { Vec::new() };
+    let mut drafts: Vec<_> = rows.iter().filter(|t| t.status == "draft").collect();
+    drafts.sort_by_key(|t| (t.kind != "regular", t.effective_from, t.id));
+    let draft = match query.get("version").filter(|v| is_office && !v.is_empty() && v.as_str() != "published") {
+        None => None,
+        Some(v) => Some(*drafts.iter().find(|t| Uuid::parse_str(v).is_ok_and(|id| id == t.id)).ok_or_else(|| not_found(&auth))?),
+    };
+    let page_base = draft.map_or_else(|| base.clone(), |d| format!("{base}?version={}", d.id));
+    let w = window(actor, tr, today, query.get("week").map(String::as_str), &page_base);
+    let versions: Vec<Tab> = if drafts.is_empty() {
+        Vec::new()
+    } else {
+        let in_force = Tab { label: tr.t("subject-week-in-force"), href: format!("{base}?week={}", w.from), selected: draft.is_none(), badge: String::new() };
+        std::iter::once(in_force)
+            .chain(drafts.iter().map(|d| Tab {
+                label: tr.t_args("subject-week-draft-label", &Args::new().str("name", d.label.clone()).str("start", fmt.date(d.effective_from))),
+                // A draft that starts after the viewed week opens on its first week.
+                href: format!("{base}?version={}&week={}", d.id, w.from.max(d.effective_from)),
+                selected: draft.is_some_and(|x| x.id == d.id),
+                badge: String::new(),
+            }))
+            .collect()
+    };
+    let subtitle = draft.map_or_else(String::new, |d| format!("{} · {}", tr.t("subject-week-draft"), tr.t_args("subject-week-draft-label", &Args::new().str("name", d.label.clone()).str("start", fmt.date(d.effective_from)))));
+    let calendar = reads::week_calendar(&req, CalendarViewer::Subject(subject), w.from, w.to, None).await.map_err(|e| auth.internal(e))?;
+    let views = match (draft, subject) {
+        (Some(d), _) => draft_week(&req, &auth, &rows, d.id, subject, w.from, &calendar).await?,
+        (None, Subject::Student(student)) => {
             let Some(reach) = reach_of(actor.role) else { return Err(not_found(&auth)) };
             let week = reads::family_week(&req.tx, actor.person_id, reach, student, today, w.from, w.to).await.map_err(|e| auth.internal(e))?;
             // The read re-checks reach: no reach is the same not-found answer as an unknown student.
             let Some(week) = week else { return Err(not_found(&auth)) };
             week.sessions
         }
-        Subject::Group(id) => office(&req, &auth, w.from, w.to, Filter { group_id: Some(id), ..Filter::default() }).await?,
-        Subject::Teacher(id) => office(&req, &auth, w.from, w.to, Filter { teacher_id: Some(id), ..Filter::default() }).await?,
-        Subject::Room(id) => office(&req, &auth, w.from, w.to, Filter { room_id: Some(id), ..Filter::default() }).await?,
+        (None, Subject::Group(id)) => office(&req, &auth, w.from, w.to, Filter { group_id: Some(id), ..Filter::default() }).await?,
+        (None, Subject::Teacher(id)) => office(&req, &auth, w.from, w.to, Filter { teacher_id: Some(id), ..Filter::default() }).await?,
+        (None, Subject::Room(id)) => office(&req, &auth, w.from, w.to, Filter { room_id: Some(id), ..Filter::default() }).await?,
     };
-    let calendar = reads::week_calendar(&req, CalendarViewer::Subject(subject), w.from, w.to, None).await.map_err(|e| auth.internal(e))?;
     // Holiday rows never become cells: week_grid drops them and the calendar shades their day.
     let empty = !views.iter().any(|v| !v.is_holiday());
     // A student's two groups can meet at once (US1 scenario 3); a group, teacher or room clash is the
     // timetable editor's to show.
     let overlapping = if matches!(subject, Subject::Student(_)) { schedule::overlaps(&views) } else { HashSet::new() };
-    let grid = schedule::week_grid(&views, &calendar, w.from, w.today, query.get("day").map(String::as_str), &base, tr, &fmt, |v| CellLinks {
+    let grid = schedule::week_grid(&views, &calendar, w.from, w.today, query.get("day").map(String::as_str), &page_base, tr, &fmt, |v| CellLinks {
         overlap: overlapping.contains(&v.id),
         ..links.cell(subject, v, w.from)
     });
-    let page = SubjectWeekPage { layout, tr, shell, title, no_actions: Vec::new(), back_href, inactive: !heading.active, empty, grid };
+    let page = SubjectWeekPage { layout, tr, shell, title, subtitle, no_actions: Vec::new(), back_href, versions, inactive: !heading.active, empty, grid };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+}
+
+/// The subject's week as `draft` would lay it out (US2; research R4): plain cells, with no session behind
+/// them, so no status, marks or action.
+async fn draft_week(req: &Request<'_>, auth: &Auth, rows: &[db::timetable::versions::TimetableRow], draft: Uuid, subject: Subject, from: chrono::NaiveDate, calendar: &[reads::CalendarDay]) -> Result<Vec<SessionView>, Problem> {
+    use crate::timetable::{Narrow, project_week, week_versions};
+    let slots = db::timetable::slots::list_many(&req.tx, &week_versions(rows, Some(draft), from)).await.map_err(|e| auth.internal(e))?;
+    let enrolments = match subject {
+        Subject::Student(id) => db::groups::enrolments_for_student(&req.tx, id).await.map_err(|e| auth.internal(e))?,
+        _ => Vec::new(),
+    };
+    let narrow = match subject {
+        Subject::Group(id) => Narrow::Group(id),
+        Subject::Teacher(id) => Narrow::Teacher(id),
+        Subject::Room(id) => Narrow::Room(id),
+        Subject::Student(_) => Narrow::Student(&enrolments),
+    };
+    Ok(project_week(rows, Some(draft), &slots, calendar, from, Some(&narrow))
+        .into_iter()
+        .map(|(date, s)| SessionView {
+            id: s.id,
+            group_id: s.group_id,
+            group_label: s.group_label,
+            date,
+            start: s.start_time,
+            end: s.end_time,
+            status: "scheduled".into(),
+            cancel_reason: None,
+            cancel_note: None,
+            holiday_label: None,
+            room_id: s.room_id,
+            room_name: s.room_name,
+            teacher_id: s.teacher_id,
+            teacher_name: s.teacher_name,
+            extra: false,
+            has_slot: false,
+            usual_start: None,
+            usual_end: None,
+            usual_room_id: None,
+            usual_room_name: None,
+            usual_teacher_id: None,
+            usual_teacher_name: None,
+            needs_teacher: "none".into(),
+            editable: false,
+            cover: false,
+        })
+        .collect())
 }
 
 async fn office(req: &Request<'_>, auth: &Auth, from: chrono::NaiveDate, to: chrono::NaiveDate, filter: Filter) -> Result<Vec<SessionView>, Problem> {

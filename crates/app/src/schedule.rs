@@ -68,6 +68,11 @@ pub fn overlaps(views: &[SessionView]) -> std::collections::HashSet<uuid::Uuid> 
     out
 }
 
+/// `?` or `&`: a page's own path may already carry a query (019's `?version=` of a draft view).
+pub fn query_sep(base: &str) -> char {
+    if base.contains('?') { '&' } else { '?' }
+}
+
 /// The shared dated table, after the role's guarded session and calendar reads.
 #[allow(clippy::too_many_arguments)]
 pub fn week_grid(
@@ -92,8 +97,8 @@ pub fn week_grid(
         selected_day: WeekGrid::selected(selected, today.weekday().number_from_monday() as i16),
         week: Some(WeekNav {
             label: tr.t_args("schedule-week-label", &Args::new().str("from", fmt.date(from)).str("to", fmt.date(from + chrono::Duration::days(6)))),
-            previous: format!("{base}?week={}", from - chrono::Duration::days(7)),
-            next: format!("{base}?week={}", from + chrono::Duration::days(7)),
+            previous: format!("{base}{}week={}", query_sep(base), from - chrono::Duration::days(7)),
+            next: format!("{base}{}week={}", query_sep(base), from + chrono::Duration::days(7)),
             current: base.to_string(),
         }),
         ..WeekGrid::default()
@@ -111,7 +116,7 @@ pub fn week_grid(
                 date_iso: date.to_string(),
                 is_today: date == today,
                 date_day,
-                href: format!("{base}?week={from}&day={weekday}"),
+                href: format!("{base}{}week={from}&day={weekday}", query_sep(base)),
                 ..GridDay::default()
             };
             if let Some(meta) = calendar.iter().find(|c| c.date == date) {

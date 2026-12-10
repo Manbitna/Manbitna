@@ -76,8 +76,8 @@ pub fn window(actor: &db::context::Actor, tr: Translator, today: chrono::NaiveDa
         to,
         today,
         label: tr.t_args("schedule-week-label", &Args::new().str("from", fmt.date(from)).str("to", fmt.date(last))),
-        prev: format!("{base}?week={}", from - chrono::Duration::days(7)),
-        next: format!("{base}?week={}", to),
+        prev: format!("{base}{}week={}", schedule::query_sep(base), from - chrono::Duration::days(7)),
+        next: format!("{base}{}week={}", schedule::query_sep(base), to),
     }
 }
 

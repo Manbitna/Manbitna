@@ -111,29 +111,29 @@ draft; nobody else ever sees a draft.
 
 **Independent test**: quickstart.md walkthrough step 4, plus SC-006.
 
-- [ ] T017 [US2] Move the week projection out of `build_list` in
+- [X] T017 [US2] Move the week projection out of `build_list` in
   `crates/app/src/web/office/timetable.rs` into `crates/app/src/timetable.rs` as one function
   taking version rows, an optional draft treated as published from its start, the slots, the
   calendar and an optional subject, using `governing` per day (research R4); `build_list` calls it
   with no draft and no subject and renders as before. Unit tests: a special draft lies over the
   regular timetable only on its dates; a regular draft replaces it from its start; a week that
   straddles the start mixes both; a student subject follows enrolments per date.
-- [ ] T018 [US2] Add the `version` parameter and the draft switch to `crates/app/src/web/subject_week.rs`
+- [X] T018 [US2] Add the `version` parameter and the draft switch to `crates/app/src/web/subject_week.rs`
   and `subject_week.html` for office roles (data-model.md "Subject week": `version`, `drafts`;
   "Draft projection"): list open drafts regular first, label with name and planned start (FR-013),
   open on the draft's first week when it starts after the viewed week, render projected cells
   without status or marks, ignore `version` for other roles, not found for an id that is not an
   open draft of the school. Applies to all four subjects from Phase 3.
-- [ ] T019 [P] [US2] Seed an open special period draft (exam week a few weeks after the visit) with
+- [X] T019 [P] [US2] Seed an open special period draft (exam week a few weeks after the visit) with
   one group moved to another day and one room change in `tools/seed/src/demo/timetable.rs`
   (research R9); update the demo expectation of `tests/e2e/timetable/index.spec.ts` (013 US5) and
   any draft count in the template coverage test `tests/access/tests/demo_template.rs`. Add a seed
   test that the demo has everything FR-017 lists: a room used by two groups, a student enrolled in
   two groups, a cover session, the guardian persona with two current children and the open draft.
-- [ ] T020 [P] [US2] Access cases in `tests/access/tests/timetable_subjects.rs`: teacher, guardian
+- [X] T020 [P] [US2] Access cases in `tests/access/tests/timetable_subjects.rs`: teacher, guardian
   and student requests with `version=<draft id>` return the published week only and no draft slot
   appears anywhere in their pages (SC-006); a draft id of the second school is not found.
-- [ ] T021 [P] [US2] E2e in `tests/e2e/timetable/subject-weeks.spec.ts`: switch a group to the
+- [X] T021 [P] [US2] E2e in `tests/e2e/timetable/subject-weeks.spec.ts`: switch a group to the
   draft and back; the moved session changes day; the header names the draft.
 
 ## Phase 5: User Story 3, teacher finds their own, their groups' and their pupils' weeks (P2)

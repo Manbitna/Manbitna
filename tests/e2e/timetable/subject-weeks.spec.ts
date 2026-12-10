@@ -9,7 +9,8 @@
 // By the lead's rule (009 research R8) no `toHaveScreenshot` on app pages: they show live dates. Fictional data only.
 import { test, expect, type Page } from '@playwright/test';
 import { DIRECTOR, needsDatabase, sessionCookies } from '../auth/support';
-import { CALENDAR, FIRST_A, nextWeekday } from './support';
+import { portOf, withLock } from '../locks';
+import { CALENDAR, FIRST_A, addSlot, createSpecial, discard, inDays, nextWeekday } from './support';
 
 needsDatabase(test.skip);
 test.setTimeout(120_000);
@@ -74,4 +75,44 @@ test('the office opens a group, a teacher, a room and a pupil week from their pa
   await page.goto(`${page.url().split('?')[0]}?week=${week}`);
   await expect(page.getByTestId('subject-week')).toContainText('العربية للمبتدئين');
   await expect(page.getByTestId('subject-week')).toContainText(/الأولى أ|الثانية ب|الثالثة أ/);
+});
+
+// US2 (T021; quickstart step 4; FR-013): the office checks an exam-week draft against the timetable in force.
+// The draft holds one Wednesday class for the first group, so its Sunday class leaves and Wednesday's moves.
+test('the office switches a group week to a draft and back', async ({ browser, baseURL, page }) => {
+  await page.context().addCookies(await sessionCookies(browser, baseURL!, DIRECTOR));
+  // A Sunday four weeks or more ahead, in the school's time zone, and its whole week.
+  let start = 28;
+  while (new Date(`${inDays(start)}T00:00:00Z`).getUTCDay() !== 0) start++;
+  const week = inDays(start);
+  const label = 'امتحانات 019';
+  await withLock(portOf(baseURL), 'timetable', async () => {
+    const editor = await createSpecial(page, label, start, start + 6);
+    try {
+      await addSlot(page, editor, { group: FIRST_A, day: '3', start: '12:00', end: '13:00' });
+      await expect(page.locator('.banner').first()).toContainText('أُضيفت الحصة');
+
+      const sunday = page.locator('.wg-col[data-weekday="7"] [data-testid=session-row]');
+      const wednesday = page.locator('.wg-col[data-weekday="3"] [data-testid=session-row]');
+      await page.goto(`${GROUPS}/${FIRST_A}/timetable?week=${week}`);
+      await expect(sunday).not.toHaveCount(0);
+      await expect(page.locator('.page-sub')).toHaveCount(0);
+
+      // To the draft: the header names it, Sunday is empty and Wednesday holds the one class.
+      await page.getByTestId('version-switch').getByRole('link', { name: label }).click();
+      await expect(page).toHaveURL(/version=/);
+      await expectWeek(page);
+      await expect(page.locator('.page-sub')).toContainText(label);
+      await expect(sunday).toHaveCount(0);
+      await expect(wednesday).toHaveCount(1);
+
+      // And back to the timetable in force, on the same week.
+      await page.getByTestId('version-switch').getByRole('link', { name: 'الجدول المعتمد' }).click();
+      await expect(page).not.toHaveURL(/version=/);
+      await expect(page.locator('.page-sub')).toHaveCount(0);
+      await expect(sunday).not.toHaveCount(0);
+    } finally {
+      await discard(page, editor);
+    }
+  });
 });

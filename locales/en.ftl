@@ -1801,6 +1801,7 @@ subject-week-title-student = { $name } timetable
 subject-week-title-room = { $name } timetable
 subject-week-inactive = This is no longer active. The timetable shows the weeks when it was.
 subject-week-empty = No sessions this week.
+subject-week-versions = Timetable version
 subject-week-in-force = Timetable in force
 subject-week-draft = Draft
 subject-week-draft-label = { $name } (starts { $start })
