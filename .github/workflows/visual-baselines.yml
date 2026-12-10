@@ -15,8 +15,22 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.63.0-noble
+    # Same database as the CI shards, so the screens that need one are shot too (they skip without it).
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        options: >-
+          --tmpfs /var/lib/postgresql/data:rw,size=512m
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       VISUAL: "1"
+      DATABASE_URL_OWNER: postgres://postgres@postgres:5432/postgres?sslmode=disable
+      MANBITNA_REQUIRE_DB: "1"
     steps:
       - uses: actions/checkout@v4
       - name: C toolchain for Rust (not in the Playwright image)
