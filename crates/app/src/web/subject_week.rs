@@ -160,7 +160,7 @@ impl LinkSet {
         Ok(Self { root, office, taught, own_staff })
     }
 
-    fn group(&self, id: Uuid, week: chrono::NaiveDate) -> Name {
+    pub fn group(&self, id: Uuid, week: chrono::NaiveDate) -> Name {
         if self.office {
             Name::Link(format!("{}/office/groups/{id}/timetable?week={week}", self.root))
         } else if self.taught.contains(&id) {

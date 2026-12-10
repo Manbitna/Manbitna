@@ -8,7 +8,7 @@
 //
 // By the lead's rule (009 research R8) no `toHaveScreenshot` on app pages: they show live dates. Fictional data only.
 import { test, expect, type Page } from '@playwright/test';
-import { DIRECTOR, needsDatabase, sessionCookies } from '../auth/support';
+import { AMINA, DIRECTOR, needsDatabase, sessionCookies } from '../auth/support';
 import { portOf, withLock } from '../locks';
 import { CALENDAR, FIRST_A, addSlot, createSpecial, discard, inDays, nextWeekday } from './support';
 
@@ -115,4 +115,28 @@ test('the office switches a group week to a draft and back', async ({ browser, b
       await discard(page, editor);
     }
   });
+});
+
+// US3 (T026; quickstart step 5): from "جدولي" a teacher opens a group's week, then a pupil's week from its
+// roster; a pupil outside her groups, typed by address, is not found and shows nothing of the pupil.
+test('a teacher opens her group from a session and a pupil from the roster, and nothing else', async ({ browser, baseURL, page }) => {
+  await page.context().addCookies(await sessionCookies(browser, baseURL!, AMINA));
+  const week = nextWeekday(1, 7);
+  await page.goto(`/s/sidr/teacher/schedule?week=${week}`);
+  const group = await page.getByTestId('subject-link').evaluateAll((links) => links.map((a) => a.getAttribute('href') ?? '').find((h) => h.includes('/teacher/groups/')) ?? '');
+  expect(group, 'a session links to its group').not.toBe('');
+  expect(group).toContain('week=');
+  await page.goto(group);
+  await expect(page.locator('table.wg')).toHaveCount(1);
+  // Teacher and room names are never links for a teacher.
+  await expect(page.locator('a.wg-subject[href*="/office/"]')).toHaveCount(0);
+
+  await page.getByTestId('roster-week').first().click();
+  await expect(page).toHaveURL(/\/teacher\/students\/[^/]+\/timetable/);
+  await expectWeek(page);
+
+  const salma = '01930000-0000-7000-8000-000000090045'; // in a colleague's group
+  const refused = await page.goto(`/s/sidr/teacher/students/${salma}/timetable`);
+  expect(refused?.status()).toBe(404);
+  await expect(page.locator('body')).not.toContainText('سلمى');
 });

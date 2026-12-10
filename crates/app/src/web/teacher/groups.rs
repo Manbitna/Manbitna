@@ -31,6 +31,8 @@ use crate::page::Shell;
 use crate::render::SchoolFormat;
 use crate::ui::{Detail as Fact, HeaderAction};
 use crate::web::students::common::{allow, chrome};
+use crate::web::subject_week::{LinkSet, may_view};
+use db::timetable::reads::{self, Filter, Subject};
 use crate::web::{no_store, render};
 
 pub fn routes() -> Router<Config> {
@@ -93,8 +95,13 @@ struct OnePage {
     back_href: String,
     facts: Vec<Fact>,
     count: String,
-    names: Vec<String>,
+    names: Vec<RosterName>,
     grid: crate::ui::WeekGrid,
+}
+
+struct RosterName {
+    name: String,
+    href: String,
 }
 
 async fn one(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
@@ -102,24 +109,31 @@ async fn one(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(
     let id = params.get("id").and_then(|p| Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    allow(&auth, &req.actor, Action::ViewOwnSchedule)?;
     let actor = &req.actor;
-    // Today's roster, and only while an assignment covers today.
+    // Today's roster, and only while an assignment covers today. A group the teacher does not teach today
+    // and an unknown one both answer 403 (003; 019 FR-012 holds: the two answers are the same).
     let detail = groups::load(&req, id, None).await.map_err(|e| match e {
         LoadError::NotFound => auth.problem(ProblemCode::NotFound),
         LoadError::Forbidden => auth.problem(ProblemCode::Forbidden),
         LoadError::Db(e) => auth.internal(e),
     })?;
+    let today = db::timetable::today(&req).await.map_err(|e| auth.internal(e))?;
+    // 019 research R6: the group's whole week, after the policy (a teacher of the group today).
+    let subject = Subject::Group(id);
+    let links = LinkSet::load(&req, today).await.map_err(|e| auth.internal(e))?;
+    if !may_view(actor, subject, &links) {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
     let (tr, layout, shell) = chrome(&req, &auth, &detail.group.label).await?;
     let fmt = SchoolFormat::new(&actor.school, tr);
     let g = &detail.group;
-    let today = db::timetable::today(&req).await.map_err(|e| auth.internal(e))?;
     let base = school_path(&actor.school.slug, format_args!("/teacher/groups/{id}"));
     let window = crate::web::teacher::schedule::window(actor, tr, today, query.get("week").map(String::as_str), &base);
-    let mut sessions = db::timetable::reads::teacher_sessions(&req.tx, actor.person_id, window.from, window.to).await.map_err(|e| auth.internal(e))?;
-    sessions.retain(|s| s.group_id == id);
-    let calendar = db::timetable::reads::week_calendar(&req, db::timetable::reads::CalendarViewer::Teacher, window.from, window.to, Some(id)).await.map_err(|e| auth.internal(e))?;
-    let grid = crate::schedule::week_grid(&sessions, &calendar, window.from, today, query.get("day").map(String::as_str), &base, tr, &fmt, |s| school_path(&actor.school.slug, format_args!("/teacher/sessions/{}/register", s.id)).into());
+    let filter = Filter { group_id: Some(id), ..Filter::default() };
+    let sessions = reads::office_sessions(&req.tx, window.from, window.to, &filter).await.map_err(|e| auth.internal(e))?;
+    let calendar = reads::week_calendar(&req, reads::CalendarViewer::Subject(subject), window.from, window.to, None).await.map_err(|e| auth.internal(e))?;
+    // A cell opens its register only for the teacher of record; teacher and room names stay plain.
+    let grid = crate::schedule::week_grid(&sessions, &calendar, window.from, today, query.get("day").map(String::as_str), &base, tr, &fmt, |s| links.cell(subject, s, window.from));
     let page = OnePage {
         layout,
         tr,
@@ -129,7 +143,8 @@ async fn one(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(
         back_href: school_path(&actor.school.slug, format_args!("/{}/groups", actor.role.as_str())),
         facts: vec![Fact { label: tr.t("groups-fact-programme"), value: g.programme_name.clone(), ltr: false }, Fact { label: tr.t("groups-fact-term"), value: g.term_label.clone(), ltr: false }],
         count: tr.t_args("groups-roster-count", &Args::new().num("count", detail.roster.len() as i64).str("date", fmt.date(detail.on))),
-        names: detail.roster.iter().map(|r| r.name.clone()).collect(),
+        // Each pupil's week, on the shared student route (019 US3).
+        names: detail.roster.iter().map(|r| RosterName { name: r.name.clone(), href: school_path(&actor.school.slug, format_args!("/teacher/students/{}/timetable", r.student_id)) }).collect(),
         grid,
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))

@@ -87,7 +87,7 @@ const DEFS: &[Def] = &[
     Def { id: "calendar", label: "calendar-title", icon: "calendar", path: "office/calendar", also: &["office/rooms"], action: Action::ViewCalendar, hide_from: &[Role::Teacher], section: Some(Today) },
     Def { id: "students", label: "students-directory-title", icon: "graduation-cap", path: "students", also: &[], action: Action::ListStudents, hide_from: &[Role::Teacher], section: Some(Community) },
     Def { id: "groups", label: "groups-title", icon: "users", path: "office/groups", also: &["office/enrolments", "office/students"], action: Action::ViewGroups, hide_from: &[], section: Some(Community) },
-    Def { id: "my-groups", label: "groups-teacher-title", icon: "users", path: "groups", also: &[], action: Action::ViewOwnSchedule, hide_from: &[], section: Some(Community) },
+    Def { id: "my-groups", label: "groups-teacher-title", icon: "users", path: "groups", also: &["students"], action: Action::ViewOwnSchedule, hide_from: &[], section: Some(Community) },
     Def { id: "staff", label: "teachers-directory-title", icon: "user", path: "office/staff", also: &[], action: Action::ViewStaffDirectory, hide_from: &[], section: Some(Community) },
     Def { id: "my-record", label: "staff-me-title", icon: "user", path: "me", also: &[], action: Action::ViewOwnSchedule, hide_from: &[], section: Some(Community) },
     Def { id: "people", label: "admin-nav-people", icon: "user-plus", path: "admin/people", also: &["admin"], action: Action::ViewPeople, hide_from: &[], section: Some(Community) },
@@ -386,6 +386,9 @@ mod tests {
         assert_eq!(at("/s/sidr/director/office/rooms/7").as_deref(), Some("calendar"));
         assert_eq!(at("/s/sidr/director/office/timetables").as_deref(), Some("timetable"));
         assert_eq!(at("/s/sidr/director/office/staffing"), None, "a prefix of letters is not a parent");
+        // 019 research R5: a teacher's pupil week stays under "my groups".
+        assert_eq!(current(Role::Teacher, &[], "/s/sidr/teacher/students/7/timetable").as_deref(), Some("my-groups"));
+        assert_eq!(current(Role::Teacher, &[], "/s/sidr/teacher/groups/7").as_deref(), Some("my-groups"));
         assert_eq!(at("/account"), None);
     }
 

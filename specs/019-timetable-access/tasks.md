@@ -57,7 +57,7 @@ no dependency on an unfinished task.
   states, hide the subject's own kind on its cells (FR-008), and answer an unknown or refused
   subject with the same `ProblemCode::NotFound` (FR-012). Mount it from `crates/app/src/web/mod.rs`.
   Routes are added per story.
-- [ ] T008 [P] Create `tests/access/tests/timetable_subjects.rs` with the fixture setup (both
+- [X] T008 [P] Create `tests/access/tests/timetable_subjects.rs` with the fixture setup (both
   fixture schools, the personas of each role, one group per programme, a shared room, a student in
   two groups, a cover substitute) and a helper that asserts a refused request and an unknown id
   give byte-identical status and body. Story phases add their cases.
@@ -143,23 +143,23 @@ nothing outside their current groups.
 
 **Independent test**: quickstart.md walkthrough step 5.
 
-- [ ] T022 [US3] Rewrite `one` in `crates/app/src/web/teacher/groups.rs` (research R6): check
+- [X] T022 [US3] Rewrite `one` in `crates/app/src/web/teacher/groups.rs` (research R6): check
   `ViewGroupSchedule`, read the group's sessions with `office_sessions(Filter { group_id })`, read
   the viewer's groups today once (reach, link set and own staff ids), link a cell to its register
   only when the viewer is its teacher of record, link group names to the group's week, never
   teacher or room names; roster names link to `…/teacher/students/{id}/timetable`. Update
   `crates/app/templates/schedule/teacher_group.html`.
-- [ ] T023 [US3] Make the "جدولي" cells in `crates/app/src/web/teacher/schedule.rs` link their
+- [X] T023 [US3] Make the "جدولي" cells in `crates/app/src/web/teacher/schedule.rs` link their
   group names to `…/teacher/groups/{id}` (US3 scenario 1).
-- [ ] T024 [US3] Serve `GET …/students/{id}/timetable` for teachers in
+- [X] T024 [US3] Serve `GET …/students/{id}/timetable` for teachers in
   `crates/app/src/web/subject_week.rs` with `family_week(.., Reach::Teacher, ..)` and the teacher
   link set; keep "my groups" active in `crates/app/src/nav.rs` (research R5).
-- [ ] T025 [P] [US3] Access cases in `tests/access/tests/timetable_subjects.rs`: unrelated pupil,
+- [X] T025 [P] [US3] Access cases in `tests/access/tests/timetable_subjects.rs`: unrelated pupil,
   pupil of a group whose assignment ends today, the cover substitute for the covered group and its
   pupils, a teacher who is also a guardian (teacher role cannot open their own child's classmates
   outside their groups; guardian role sees only their child), colleague's and room's weeks, second
-  school: all not found and identical to unknown ids.
-- [ ] T026 [P] [US3] E2e: teacher cases in `tests/e2e/timetable/subject-weeks.spec.ts` (group from
+  school: each answers exactly like an unknown id (404 on the 019 pages, 403 on 003's group page).
+- [X] T026 [P] [US3] E2e: teacher cases in `tests/e2e/timetable/subject-weeks.spec.ts` (group from
   a session, pupil from the roster, refused pupil by address); update `tests/e2e/timetable/groups.spec.ts`
   where it expected only the teacher's own sessions on the group page.
 

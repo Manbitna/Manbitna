@@ -1,5 +1,5 @@
 {% extends "layouts/app.html" %}
-{# The roster of one of the teacher's groups, as of today (feature 003 US3 T059; web-routes.md "Teacher
+{# The week and roster of one of the teacher's groups (feature 003 US3 T059; 019 research R6: the group's whole week, each pupil a link to their week; web-routes.md "Teacher
    pages"; FR-008, FR-021): names only, no number, no guardian. Reach is asked of the database on every
    request, so an assignment that ended removes this page the same day. #}
 {% import "components/content.html" as content %}
@@ -25,7 +25,7 @@
   <div class="table-responsive-wrap">
   <table class="table table-responsive">
     <thead><tr><th scope="col">{{ tr.t("ui-col-name") }}</th></tr></thead>
-    <tbody>{% for n in names %}<tr data-testid="roster-row"><td><bdi>{{ n }}</bdi></td></tr>{% endfor %}</tbody>
+    <tbody>{% for n in names %}<tr data-testid="roster-row"><td><a class="cell-link link" href="{{ n.href }}" data-testid="roster-week"><bdi>{{ n.name }}</bdi></a></td></tr>{% endfor %}</tbody>
   </table>
   </div>
   {% endif %}

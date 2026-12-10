@@ -102,7 +102,13 @@ async fn teacher_week(auth: Auth, db: Db, query: HashMap<String, String>) -> Res
     let w = window(actor, tr, today, query.get("week").map(String::as_str), &base);
     let views = db::timetable::reads::teacher_sessions(&req.tx, actor.person_id, w.from, w.to).await.map_err(|e| auth.internal(e))?;
     let calendar = db::timetable::reads::week_calendar(&req, db::timetable::reads::CalendarViewer::Teacher, w.from, w.to, None).await.map_err(|e| auth.internal(e))?;
-    let grid = schedule::week_grid(&views, &calendar, w.from, w.today, query.get("day").map(String::as_str), &base, tr, &fmt, |v| school_path(&actor.school.slug, format_args!("/teacher/sessions/{}/register", v.id)).into());
+    // 019 US3: a group the teacher teaches today opens its week; teacher (their own) and room stay plain.
+    let links = crate::web::subject_week::LinkSet::load(&req, today).await.map_err(|e| auth.internal(e))?;
+    let grid = schedule::week_grid(&views, &calendar, w.from, w.today, query.get("day").map(String::as_str), &base, tr, &fmt, |v| schedule::CellLinks {
+        primary: school_path(&actor.school.slug, format_args!("/teacher/sessions/{}/register", v.id)),
+        subjects: Some(schedule::SubjectLinks { group: links.group(v.group_id, w.from), teacher: schedule::Name::Hidden, room: schedule::Name::Plain }),
+        overlap: false,
+    });
     let page = WeekPage {
         layout,
         tr,

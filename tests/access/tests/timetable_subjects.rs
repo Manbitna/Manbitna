@@ -497,3 +497,86 @@ async fn only_the_office_sees_a_draft_and_another_schools_draft_is_not_found() {
     assert_eq!(a.status, StatusCode::NOT_FOUND);
     assert_same_refusal(&a, &b, "another school's draft");
 }
+
+// ---------------------------------------------------------------------------------------------
+// T025 (US3): a teacher opens their groups and those groups' pupils; every other subject looks unknown
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_teacher_opens_their_groups_and_pupils_and_every_other_subject_looks_unknown() {
+    use seed::attendance::ids as att;
+    let Some(site) = attendance_site().await else { return };
+    // 004's rows: Khaled covers today's session of a test group he does not teach.
+    let (sidr, nour) = access_tests::attendance::seed_both_schools(&site.db.owner).await;
+    let owner = &site.db.owner;
+    let today: chrono::NaiveDate = owner.query_one("SELECT (now() AT TIME ZONE timezone)::date FROM schools WHERE id = $1", &[&ids::SIDR]).await.unwrap().get(0);
+    let group_page = |g: Uuid| format!("/s/sidr/teacher/groups/{g}");
+    let pupil_page = |s: Uuid| format!("/s/sidr/teacher/students/{s}/timetable");
+    // A pupil of `group` who is in no group `staff` teaches today.
+    let outside = |group: Uuid, staff: Uuid| async move {
+        owner
+            .query_one(
+                // Never Salma: Amina is her guardian.
+                "SELECT e.student_id FROM group_enrolments e WHERE e.group_id = $1 AND e.starts_on <= $3 AND (e.ends_on IS NULL OR $3 < e.ends_on) \
+                    AND e.student_id <> $4 \
+                    AND NOT EXISTS (SELECT FROM group_enrolments o JOIN teaching_assignments a ON a.group_id = o.group_id AND a.staff_id = $2 \
+                                     AND a.starts_on <= $3 AND (a.ends_on IS NULL OR $3 < a.ends_on) \
+                                    WHERE o.student_id = e.student_id AND o.starts_on <= $3 AND (o.ends_on IS NULL OR $3 < o.ends_on)) \
+                  ORDER BY e.student_id LIMIT 1",
+                &[&group, &staff, &today, &people::STUDENT_SALMA],
+            )
+            .await
+            .unwrap_or_else(|e| panic!("no pupil of {group} outside the groups of {staff}: {e}"))
+            .get::<_, Uuid>(0)
+    };
+
+    // Amina's own group: the whole week; each roster name opens that pupil's week.
+    let amina = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let page = site.get(&group_page(gid::SIDR_FIRST_A), &amina).await;
+    assert_eq!(page.status, StatusCode::OK, "{}", page.body);
+    let pupil = site.pupil_of(gid::SIDR_FIRST_A, None).await;
+    assert!(page.body.contains(&pupil_page(pupil)), "the roster links to the pupil's week");
+    assert_eq!(site.get(&pupil_page(pupil), &amina).await.status, StatusCode::OK);
+
+    // Every refusal answers exactly like an unknown id of the same kind.
+    let refused = |who: &'static str, cookie: String, path: String, unknown: String| {
+        let site = &site;
+        async move {
+            let (a, b) = (site.get(&path, &cookie).await, site.get(&unknown, &cookie).await);
+            // 003's group page answers 403, the 019 pages 404: either way, the same as an unknown id.
+            assert!(matches!(a.status, StatusCode::NOT_FOUND | StatusCode::FORBIDDEN), "{who}: {path}: {}", a.status);
+            assert_same_refusal(&a, &b, who);
+        }
+    };
+    let unrelated = outside(gid::SIDR_SECOND_B, staff::STAFF_SIDR_AMINA).await;
+    refused("an unrelated pupil", amina.clone(), pupil_page(unrelated), pupil_page(new_id())).await;
+    refused("a colleague's group", amina.clone(), group_page(gid::SIDR_SECOND_B), group_page(new_id())).await;
+    refused("a colleague's week", amina.clone(), format!("/s/sidr/teacher/office/staff/{}/timetable", gid::STAFF_SIDR_HALA), format!("/s/sidr/teacher/office/staff/{}/timetable", new_id())).await;
+    refused("a room's week", amina.clone(), format!("/s/sidr/teacher/office/rooms/{}", sidr.rows.room), format!("/s/sidr/teacher/office/rooms/{}", new_id())).await;
+    // As a teacher she reaches her own child only through a group she teaches: Salma is in a colleague's.
+    refused("her own child through the teacher role", amina.clone(), pupil_page(people::STUDENT_SALMA), pupil_page(new_id())).await;
+    refused("another school's pupil", amina.clone(), pupil_page(nour.rows.student), pupil_page(new_id())).await;
+    refused("another school's group", amina.clone(), group_page(gid::NOUR_FIRST), group_page(new_id())).await;
+
+    // An assignment that ends today reaches neither the group nor its pupils from today on.
+    // Her two full-time groups share pupils, so both assignments end.
+    let ended = [gid::SIDR_THIRD_A, gid::SIDR_FIRST_A];
+    owner.execute("UPDATE teaching_assignments SET ends_on = $3, ended_reason = 'اختبار' WHERE group_id = ANY($1) AND staff_id = $2", &[&&ended[..], &staff::STAFF_SIDR_AMINA, &today]).await.unwrap();
+    refused("a group whose assignment ends today", amina.clone(), group_page(gid::SIDR_THIRD_A), group_page(new_id())).await;
+    // A pupil of that group in none of her remaining groups (read after the end: her reach is today's).
+    let third = outside(gid::SIDR_THIRD_A, staff::STAFF_SIDR_AMINA).await;
+    refused("a pupil of a group whose assignment ends today", amina.clone(), pupil_page(third), pupil_page(new_id())).await;
+
+    // The cover substitute: covering a session gives no reach to its group or its pupils.
+    let khaled = site.cookie_for(att::MEMBERSHIP_SIDR_KHALED).await;
+    let covered_pupil = outside(sidr.rows.group, staff::STAFF_SIDR_KHALED).await;
+    refused("the covered group", khaled.clone(), group_page(sidr.rows.group), group_page(new_id())).await;
+    refused("a pupil of the covered group", khaled, pupil_page(covered_pupil), pupil_page(new_id())).await;
+
+    // Amina as a guardian sees her child only, never a classmate, and never a pupil week of the teacher route.
+    let guardian = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN).await;
+    assert_eq!(site.get(&format!("/s/sidr/guardian/child/{}/schedule", people::STUDENT_SALMA), &guardian).await.status, StatusCode::OK);
+    let classmate = site.get(&format!("/s/sidr/guardian/child/{unrelated}/schedule"), &guardian).await;
+    assert!(classmate.status.is_client_error(), "a classmate: {}", classmate.status);
+    assert!(site.get(&format!("/s/sidr/guardian/students/{unrelated}/timetable"), &guardian).await.status.is_client_error());
+}
+
