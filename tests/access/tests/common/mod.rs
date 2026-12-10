@@ -93,6 +93,12 @@ impl AttendanceSite {
         Some(Self { app, db })
     }
 
+    /// The database handle background jobs use (queue consumers, sweeps), on this site's test database.
+    #[allow(dead_code, reason = "used by the suites that run jobs")]
+    pub fn jobs_db(&self) -> Db {
+        Db::new(SiteSource(self.db.clone()))
+    }
+
     pub async fn token_for(&self, who: Who) -> String {
         let tok = Token::generate();
         let hash = tok.hash().to_vec();
