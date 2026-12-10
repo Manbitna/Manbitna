@@ -186,35 +186,35 @@ nothing outside their current groups.
 
 **Goal**: Every timetable above on Android and iPhone with the same access rules.
 
-- [ ] T031 Add `GET /groups/{groupId}/sessions`, `GET /calendar/week` and teacher reach on
+- [X] T031 Add `GET /groups/{groupId}/sessions`, `GET /calendar/week` and teacher reach on
   `GET /students/{studentId}/sessions` (`reach_of(Role::Teacher) => Some(Reach::Teacher)`) in
   `crates/app/src/api/schedule.rs`, and `GET /timetables/{timetableId}/projection` in
   `crates/app/src/api/timetable.rs`, per contracts "JSON API"; `/calendar/week` runs the subject's
   policy check before reading the calendar (research R3).
-- [ ] T032 Add the four endpoints to `specs/003-staff-groups-timetable/contracts/openapi.yaml`,
+- [X] T032 Add the four endpoints to `specs/003-staff-groups-timetable/contracts/openapi.yaml`,
   copy it to `ios/ManbitnaAPI/Sources/Scheduling003/openapi.yaml` and regenerate the Swift client
   with that folder's `openapi-generator-config.yaml`.
-- [ ] T033 [P] API access cases in `tests/access/tests/timetable_subjects.rs`: each endpoint per
+- [X] T033 [P] API access cases in `tests/access/tests/timetable_subjects.rs`: each endpoint per
   role, refused and unknown both `403 forbidden` (projection: `404` for a non-draft id), second
   school, and a teacher calling `/calendar/week` for a stranger's group or pupil gets `403`.
-- [ ] T034 [P] Android client: methods for the new and widened endpoints in
+- [X] T034 [P] Android client: methods for the new and widened endpoints in
   `android/app/src/main/java/com/manbitna/app/api/SchedulingApi.kt` and models in
   `SchedulingModels.kt`; matching fakes in
   `android/app/src/test/java/com/manbitna/app/api/FakeSchedulingApi.kt`.
-- [ ] T035 Android `SubjectWeekScreen` and `SubjectWeekViewModel` in
+- [X] T035 Android `SubjectWeekScreen` and `SubjectWeekViewModel` in
   `android/app/src/main/java/com/manbitna/app/schedule/`, on `SessionWeekTable` and
   `WeekNavigator`, with subject links, cover and overlap marks, the office draft switch and the
   empty and inactive states.
-- [ ] T036 Android entries: group detail (`groups/`), staff detail (`staff/StaffScreens.kt`),
+- [X] T036 Android entries: group detail (`groups/`), staff detail (`staff/StaffScreens.kt`),
   student record (`students/`), room rows (`calendar/`), the teacher group screen showing the full
   week with pupil links, and the guardian child switcher plus navigation item (`schedule/ScheduleScreens.kt`,
   `home/SchoolNavigation.kt`). Strings in `android/app/src/main/res/values{,-ar,-fr}/strings.xml`.
-- [ ] T037 [P] iPhone service: the new and widened reads in
+- [X] T037 [P] iPhone service: the new and widened reads in
   `ios/Manbitna/Pages/Staff/LiveSchedulingService.swift` and the family service
   `ios/Manbitna/Pages/Family/FamilyService.swift`.
-- [ ] T038 iPhone `ios/Manbitna/Pages/Schedule/SubjectWeekView.swift` on
+- [X] T038 iPhone `ios/Manbitna/Pages/Schedule/SubjectWeekView.swift` on
   `ios/Manbitna/UI/Components/WeekTable.swift`, same states, links and draft switch as T035.
-- [ ] T039 iPhone entries: `ios/Manbitna/Pages/Staff/GroupsViews.swift`, `StaffViews.swift`,
+- [X] T039 iPhone entries: `ios/Manbitna/Pages/Staff/GroupsViews.swift`, `StaffViews.swift`,
   `CalendarViews.swift` (rooms), `ios/Manbitna/Pages/Student/StudentRecordPage.swift`, the teacher
   group view, and the guardian child switcher and navigation item in
   `ios/Manbitna/Pages/Family/FamilyWeekView.swift` and `ios/Manbitna/Navigation/`.
@@ -222,6 +222,9 @@ nothing outside their current groups.
   `android/app/src/androidTest/java/com/manbitna/app/timetable/` and unit tests for the view model;
   XCTest in `ios/ManbitnaTests/` and an XCUITest journey in `ios/ManbitnaUITests/` (group to
   teacher to room, teacher to pupil, guardian switch); then `cargo run -p tokens -- parity`.
+  Progress: view model unit tests on both platforms (`SubjectWeekViewModelTest.kt`,
+  `SubjectWeekModelTests.swift`) and `parity` pass. Still open: the Compose tests in `androidTest/timetable/`
+  and the XCUITest journey.
 
 ## Phase 8: Polish
 

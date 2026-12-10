@@ -13,7 +13,7 @@ enum SchoolPage: String, CaseIterable, Codable, Sendable {
     case ReportMyAbsence, MyAbsences, MyAbsence, OfficeAbsences, OfficeAbsence
     case PickAbsentTeacher, ReportTeacherAbsence, CoverDesk, CoverOptions, CoverHistory
     case AttendanceSettings, Outstanding, PupilAttendance, ReleaseQueue, AbsentPupils, CallGuardian
-    case Registers, Register, Correction, FamilyAttendance, FamilyWeek
+    case Registers, Register, Correction, FamilyAttendance, FamilyWeek, SubjectWeek
 }
 
 /// Route arguments are identifiers or ISO dates, never profiles, phone numbers or drafts.
@@ -34,6 +34,8 @@ struct SchoolRoute: Hashable, Codable, Sendable {
         switch page {
         case .MembershipManage, .Correction: id != nil && relatedId != nil
         case .CoverOptions: id != nil && relatedId != nil && date != nil
+        // 019: id is the subject, relatedId its kind (group, teacher, room or student), date the week shown.
+        case .SubjectWeek: id != nil && SubjectKind(rawValue: relatedId ?? "") != nil
         case .FamilyThread, .StudentRecord, .EditStudent, .GuardianRecord, .ChildProfile, .StaffDetail,
              .GroupDetail, .Timetable, .MyAbsence, .OfficeAbsence, .ReportTeacherAbsence, .CoverHistory,
              .PupilAttendance, .CallGuardian, .Register: id != nil
@@ -67,7 +69,7 @@ struct SchoolAccess: Sendable, Equatable {
              .Staff, .Employees, .StaffDetail, .Timetables, .Timetable, .Calendar, .Changes, .Today, .PickAbsentTeacher,
              .ReportTeacherAbsence, .AttendanceSettings, .Outstanding, .ReleaseQueue, .AbsentPupils:
             office
-        case .Groups, .GroupDetail, .Register, .Correction, .PupilAttendance: office || role == "teacher"
+        case .Groups, .GroupDetail, .Register, .Correction, .PupilAttendance, .SubjectWeek: office || role == "teacher"
         case .OwnStaff: role == "teacher" || role == "finance_officer"
         case .Registers, .ReportMyAbsence, .MyAbsences, .MyAbsence: role == "teacher"
         case .OfficeAbsences, .OfficeAbsence, .CoverDesk, .CoverOptions, .CoverHistory: coverDesk

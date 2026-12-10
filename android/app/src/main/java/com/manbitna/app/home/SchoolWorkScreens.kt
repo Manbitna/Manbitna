@@ -39,6 +39,8 @@ import com.manbitna.app.api.DeskItemDto
 import com.manbitna.app.api.GroupRef
 import com.manbitna.app.api.NamedRef
 import com.manbitna.app.api.SchedulingApi
+import com.manbitna.app.api.SubjectKind
+import com.manbitna.app.api.WeekSubject
 import com.manbitna.app.calendar.CalendarScreen
 import com.manbitna.app.calendar.CalendarViewModel
 import com.manbitna.app.changes.ChangesScreen
@@ -63,6 +65,9 @@ import com.manbitna.app.groups.GroupsListScreen
 import com.manbitna.app.groups.GroupsViewModel
 import com.manbitna.app.schedule.OfficeTodayScreen
 import com.manbitna.app.schedule.ScheduleViewModel
+import com.manbitna.app.schedule.SubjectHeading
+import com.manbitna.app.schedule.SubjectWeekScreen
+import com.manbitna.app.schedule.SubjectWeekViewModel
 import com.manbitna.app.staff.StaffDetailScreen
 import com.manbitna.app.staff.StaffDirectoryScreen
 import com.manbitna.app.staff.StaffViewModel
@@ -82,7 +87,7 @@ import kotlinx.coroutines.coroutineScope
 internal val schedulingPages = setOf(
     SchoolPage.Today, SchoolPage.Staff, SchoolPage.Employees, SchoolPage.StaffDetail, SchoolPage.OwnStaff,
     SchoolPage.Calendar, SchoolPage.Groups, SchoolPage.GroupDetail, SchoolPage.Timetables,
-    SchoolPage.Timetable, SchoolPage.Changes,
+    SchoolPage.Timetable, SchoolPage.Changes, SchoolPage.SubjectWeek,
 )
 
 @Composable
@@ -164,6 +169,7 @@ internal fun SchedulingDestination(
     open: (SchoolRoute) -> Unit,
     back: () -> Unit,
     modifier: Modifier = Modifier,
+    weekendDays: List<Int> = emptyList(),
 ) {
     when (route.page) {
         SchoolPage.Today -> {
@@ -182,7 +188,12 @@ internal fun SchedulingDestination(
         }
         SchoolPage.StaffDetail, SchoolPage.OwnStaff -> {
             val vm = remember(api) { StaffViewModel(api) }
-            StaffDetailScreen(vm, route.id, route.page == SchoolPage.OwnStaff, back, modifier, today = today)
+            StaffDetailScreen(
+                vm, route.id, route.page == SchoolPage.OwnStaff, back, modifier, today = today,
+                onOpenWeek = route.id?.takeIf { route.page == SchoolPage.StaffDetail }?.let { id ->
+                    { open(subjectWeek(SubjectKind.Teacher, id)) }
+                },
+            )
         }
         SchoolPage.Groups -> {
             val vm = remember(api) { GroupsViewModel(api) }
@@ -193,6 +204,7 @@ internal fun SchedulingDestination(
             GroupDetailScreen(
                 vm, route.requiredId, !access.office, back, modifier,
                 onOpenStudent = { open(SchoolRoute(SchoolPage.StudentRecord, it)) },
+                onOpenWeek = { open(subjectWeek(SubjectKind.Group, route.requiredId)) },
                 searchStudents = if (!access.office) null else { query ->
                     val result = studentRequest { students.listStudents(membershipId, q = query, statuses = listOf(StudentStatus.Enrolled), limit = 25) }
                     when (result) {
@@ -204,7 +216,33 @@ internal fun SchedulingDestination(
         }
         SchoolPage.Calendar -> {
             val vm = remember(api) { CalendarViewModel(api) }
-            CalendarScreen(vm, back, modifier)
+            CalendarScreen(vm, back, modifier, onOpenRoomWeek = { open(subjectWeek(SubjectKind.Room, it)) })
+        }
+        SchoolPage.SubjectWeek -> {
+            val kind = requireNotNull(SubjectKindRoute.of(route.relatedId))
+            val subject = WeekSubject(kind, route.requiredId)
+            val vm = remember(api, subject) { SubjectWeekViewModel(api) }
+            SubjectWeekScreen(
+                vm = vm,
+                subject = subject,
+                office = access.office,
+                today = today,
+                week = route.date?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+                weekendDays = weekendDays,
+                arabicIndic = arabicIndic,
+                loadHeading = {
+                    when (kind) {
+                        SubjectKind.Group -> api.getGroup(subject.id).let { SubjectHeading(it.label, !it.archived) }
+                        SubjectKind.Teacher -> api.getStaff(subject.id).let { SubjectHeading(it.name, it.endsOn == null || it.endsOn > today.toString()) }
+                        SubjectKind.Room -> api.listRooms(includeArchived = true).firstOrNull { it.id == subject.id }?.let { SubjectHeading(it.name, !it.archived) }
+                        SubjectKind.Student -> (studentRequest { students.getStudent(membershipId, subject.id) } as? ApiResult.Ok)
+                            ?.value?.let { SubjectHeading(it.displayName, it.status == StudentStatus.Enrolled) }
+                    }
+                },
+                onOpenSubject = { open(subjectWeek(it.kind, it.id)) },
+                onBack = back,
+                modifier = modifier,
+            )
         }
         SchoolPage.Timetables -> {
             val vm = remember(api) { TimetableEditorViewModel(api) }
@@ -233,6 +271,8 @@ internal fun SchedulingDestination(
         else -> error("Not a scheduling destination: ${route.page}")
     }
 }
+
+internal fun subjectWeek(kind: SubjectKind, id: String) = SchoolRoute(SchoolPage.SubjectWeek, id, SubjectKindRoute.name(kind))
 
 private data class SchedulingChoices(val groups: List<GroupRef>, val teachers: List<NamedRef>, val rooms: List<NamedRef>)
 

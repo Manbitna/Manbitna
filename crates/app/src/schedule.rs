@@ -386,7 +386,8 @@ pub fn session_json(v: &SessionView) -> serde_json::Value {
         "extra": v.extra,
         "changes": changes,
         "needs_teacher": v.needs_teacher,
-        "cover": null,
+        // The teacher of record is the substitute when it comes from cover (004 T073); 019 shows it as cover.
+        "cover": v.teacher_id.filter(|_| v.cover).map(|id| json!({ "staff_id": id, "name": v.teacher_name })),
     })
 }
 

@@ -19,6 +19,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.manbitna.app.R
+import com.manbitna.app.api.CalendarDay
+import com.manbitna.app.api.ProjectedSlot
+import com.manbitna.app.api.WeekSubject
 import com.manbitna.app.api.AcademicYear
 import com.manbitna.app.api.ApiProblem
 import com.manbitna.app.api.AvailabilityWindow
@@ -185,5 +188,8 @@ private class StubTimetableApi(private val detail: TimetableDetail) : Scheduling
     override suspend fun publishChanges(sessionChangeIds: List<String>, calendarExceptionIds: List<String>): ChangesPreview = error("unused")
     override suspend fun getMySessions(from: String, to: String): List<SessionView> = emptyList()
     override suspend fun getStudentSessions(studentId: String, from: String, to: String): List<SessionView> = emptyList()
+    override suspend fun listSubjectSessions(subject: WeekSubject, from: String, to: String): List<SessionView> = emptyList()
+    override suspend fun getCalendarWeek(subject: WeekSubject, from: String, to: String): List<CalendarDay> = emptyList()
+    override suspend fun getTimetableProjection(timetableId: String, subject: WeekSubject, from: String, to: String): List<ProjectedSlot> = emptyList()
     override suspend fun getOfficeToday(date: String?): OfficeToday = error("unused")
 }

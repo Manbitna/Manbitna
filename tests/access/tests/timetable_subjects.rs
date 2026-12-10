@@ -633,3 +633,93 @@ async fn a_guardian_switches_between_the_children_linked_today_and_an_ended_link
     assert_eq!(none.status, StatusCode::OK, "{}", none.body);
     assert!(none.body.contains(r#"class="empty""#) && !none.body.contains(r#"data-testid="week""#));
 }
+
+// ---------------------------------------------------------------------------------------------
+// T033 (phase 7): the JSON API of the subject weeks, role by role; refused and unknown answer alike
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_subject_week_api_answers_each_role_and_a_refusal_looks_like_an_unknown_id() {
+    use access_tests::timetable::{add_slot, draft, new_slot};
+    let Some(site) = site().await else { return };
+    let (published, _, from, _) = published_sidr_week(&site.db, 0).await;
+    let to = from + Duration::days(7);
+    let window = format!("from={from}&to={to}");
+    let pupil = site.pupil_of(gid::SIDR_FIRST_A, None).await;
+    let room: Uuid = site.db.owner.query_one("SELECT id FROM rooms WHERE school_id = $1 ORDER BY id LIMIT 1", &[&ids::SIDR]).await.unwrap().get(0);
+    let exams = {
+        let mut app = site.db.app().await;
+        let req = site.db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+        let today = db::timetable::today(&req).await.unwrap();
+        let d = draft(&req, today, domain::timetable::Kind::Special, "أسبوع الامتحانات", from, Some(to), None).await;
+        add_slot(&req, today, new_slot(d.id, gid::SIDR_FIRST_A, 3, "12:00", "13:00", Some(staff::STAFF_SIDR_AMINA), None)).await;
+        req.commit().await.unwrap();
+        d.id
+    };
+    let get = |m: Uuid, token: String, path: String| {
+        let site = &site;
+        async move { site.api(Method::GET, &format!("/api/v1/m/{m}{path}"), &token, None).await }
+    };
+    // A refusal answers exactly like an unknown id: status and body.
+    let refused = |who: &'static str, m: Uuid, token: String, path: String, unknown: String| {
+        let get = &get;
+        async move {
+            let (a, b) = (get(m, token.clone(), path.clone()).await, get(m, token, unknown).await);
+            assert_eq!(a.status, StatusCode::FORBIDDEN, "{who}: {path}: {}", a.body);
+            assert_eq!((a.status, a.body.clone()), (b.status, b.body), "{who}: {path}");
+        }
+    };
+
+    // The director: every subject, and the draft read as the timetable of its week.
+    let d = ids::MEMBERSHIP_SIDR_DIRECTOR;
+    let dt = site.token_for(d).await;
+    let group = get(d, dt.clone(), format!("/groups/{}/sessions?{window}", gid::SIDR_FIRST_A)).await;
+    assert_eq!(group.status, StatusCode::OK, "{}", group.body);
+    assert!(!serde_json::from_str::<Value>(&group.body).unwrap().as_array().unwrap().is_empty());
+    for subject in [format!("group_id={}", gid::SIDR_FIRST_A), format!("teacher_id={}", staff::STAFF_SIDR_AMINA), format!("room_id={room}"), format!("student_id={pupil}")] {
+        let week = get(d, dt.clone(), format!("/calendar/week?{window}&{subject}")).await;
+        assert_eq!(week.status, StatusCode::OK, "{subject}: {}", week.body);
+        assert_eq!(serde_json::from_str::<Value>(&week.body).unwrap().as_array().unwrap().len(), 7, "{subject}: one row a day");
+    }
+    let projected = get(d, dt.clone(), format!("/timetables/{exams}/projection?{window}&group_id={}", gid::SIDR_FIRST_A)).await;
+    assert_eq!(projected.status, StatusCode::OK, "{}", projected.body);
+    let rows: Value = serde_json::from_str(&projected.body).unwrap();
+    let rows = rows.as_array().unwrap();
+    assert_eq!(rows.len(), 1, "the exam week holds the one Wednesday class: {rows:?}");
+    assert_eq!((rows[0]["start"].as_str(), rows[0]["end"].as_str()), (Some("12:00"), Some("13:00")));
+    assert_eq!(get(d, dt.clone(), format!("/timetables/{published}/projection?{window}&group_id={}", gid::SIDR_FIRST_A)).await.status, StatusCode::NOT_FOUND, "the timetable in force is not a draft");
+    assert_eq!(get(d, dt.clone(), format!("/timetables/{}/projection?{window}&group_id={}", new_id(), gid::SIDR_FIRST_A)).await.status, StatusCode::NOT_FOUND);
+    // Exactly one subject.
+    assert_eq!(get(d, dt.clone(), format!("/calendar/week?{window}")).await.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(get(d, dt.clone(), format!("/calendar/week?{window}&group_id={}&room_id={room}", gid::SIDR_FIRST_A)).await.status, StatusCode::UNPROCESSABLE_ENTITY);
+    refused("the director, another school's group", d, dt.clone(), format!("/groups/{}/sessions?{window}", gid::NOUR_FIRST), format!("/groups/{}/sessions?{window}", new_id())).await;
+
+    // A teacher: her groups and their pupils; not a colleague's group or pupil, a teacher, a room or a draft.
+    let t = ids::MEMBERSHIP_SIDR_AMINA_TEACHER;
+    let tt = site.token_for(t).await;
+    assert_eq!(get(t, tt.clone(), format!("/groups/{}/sessions?{window}", gid::SIDR_FIRST_A)).await.status, StatusCode::OK);
+    assert_eq!(get(t, tt.clone(), format!("/students/{pupil}/sessions?{window}")).await.status, StatusCode::OK, "019 FR-010: a pupil of her group");
+    assert_eq!(get(t, tt.clone(), format!("/calendar/week?{window}&group_id={}", gid::SIDR_FIRST_A)).await.status, StatusCode::OK);
+    assert_eq!(get(t, tt.clone(), format!("/calendar/week?{window}&student_id={pupil}")).await.status, StatusCode::OK);
+    refused("a teacher, a colleague's group", t, tt.clone(), format!("/groups/{}/sessions?{window}", gid::SIDR_SECOND_B), format!("/groups/{}/sessions?{window}", new_id())).await;
+    refused("a teacher, a colleague's group's calendar", t, tt.clone(), format!("/calendar/week?{window}&group_id={}", gid::SIDR_SECOND_B), format!("/calendar/week?{window}&group_id={}", new_id())).await;
+    refused("a teacher, Salma (a colleague's pupil)", t, tt.clone(), format!("/students/{}/sessions?{window}", people::STUDENT_SALMA), format!("/students/{}/sessions?{window}", new_id())).await;
+    refused("a teacher, Salma's calendar", t, tt.clone(), format!("/calendar/week?{window}&student_id={}", people::STUDENT_SALMA), format!("/calendar/week?{window}&student_id={}", new_id())).await;
+    refused("a teacher, a colleague's week", t, tt.clone(), format!("/calendar/week?{window}&teacher_id={}", gid::STAFF_SIDR_HALA), format!("/calendar/week?{window}&teacher_id={}", new_id())).await;
+    refused("a teacher, a room", t, tt.clone(), format!("/calendar/week?{window}&room_id={room}"), format!("/calendar/week?{window}&room_id={}", new_id())).await;
+    assert_eq!(get(t, tt.clone(), format!("/timetables/{exams}/projection?{window}&group_id={}", gid::SIDR_FIRST_A)).await.status, StatusCode::FORBIDDEN, "drafts are the office's");
+
+    // A guardian: her child's calendar, no group, no other child.
+    let g = ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN;
+    let gt = site.token_for(g).await;
+    assert_eq!(get(g, gt.clone(), format!("/calendar/week?{window}&student_id={}", people::STUDENT_SALMA)).await.status, StatusCode::OK);
+    refused("a guardian, a group", g, gt.clone(), format!("/groups/{}/sessions?{window}", gid::SIDR_SECOND_B), format!("/groups/{}/sessions?{window}", new_id())).await;
+    refused("a guardian, another child's calendar", g, gt.clone(), format!("/calendar/week?{window}&student_id={pupil}"), format!("/calendar/week?{window}&student_id={}", new_id())).await;
+
+    // The finance officer reads no week at all (the desk administrator, made a finance officer for this test).
+    site.db.owner.execute("UPDATE memberships SET role = 'finance_officer' WHERE id = $1", &[&people::MEMBERSHIP_SIDR_DESK]).await.unwrap();
+    let f = people::MEMBERSHIP_SIDR_DESK;
+    let ft = site.token_for(f).await;
+    refused("the finance officer, a group", f, ft.clone(), format!("/groups/{}/sessions?{window}", gid::SIDR_FIRST_A), format!("/groups/{}/sessions?{window}", new_id())).await;
+    refused("the finance officer, a calendar", f, ft.clone(), format!("/calendar/week?{window}&student_id={pupil}"), format!("/calendar/week?{window}&student_id={}", new_id())).await;
+    assert_eq!(get(f, ft, format!("/timetables/{exams}/projection?{window}&group_id={}", gid::SIDR_FIRST_A)).await.status, StatusCode::FORBIDDEN);
+}

@@ -108,6 +108,11 @@ interface SchedulingApi {
     suspend fun getMySessions(from: String, to: String): List<SessionView>
     suspend fun getStudentSessions(studentId: String, from: String, to: String): List<SessionView>
     suspend fun getOfficeToday(date: String? = null): OfficeToday
+
+    // 019: one subject's week (group, teacher, room or student), its days, and an open draft read as that week.
+    suspend fun listSubjectSessions(subject: WeekSubject, from: String, to: String): List<SessionView>
+    suspend fun getCalendarWeek(subject: WeekSubject, from: String, to: String): List<CalendarDay>
+    suspend fun getTimetableProjection(timetableId: String, subject: WeekSubject, from: String, to: String): List<ProjectedSlot>
 }
 
 /**
@@ -609,6 +614,42 @@ class HttpSchedulingApi(
     override suspend fun getStudentSessions(studentId: String, from: String, to: String): List<SessionView> =
         JSONArray(request("GET", "/students/$studentId/sessions?from=${enc(from)}&to=${enc(to)}")).mapObjects(::parseSessionView)
 
+    override suspend fun listSubjectSessions(subject: WeekSubject, from: String, to: String): List<SessionView> {
+        val window = "from=${enc(from)}&to=${enc(to)}"
+        val path = when (subject.kind) {
+            SubjectKind.Group -> "/groups/${subject.id}/sessions?$window"
+            SubjectKind.Student -> "/students/${subject.id}/sessions?$window"
+            SubjectKind.Teacher, SubjectKind.Room -> "/sessions?$window&${subject.query()}"
+        }
+        return JSONArray(request("GET", path)).mapObjects(::parseSessionView)
+    }
+
+    override suspend fun getCalendarWeek(subject: WeekSubject, from: String, to: String): List<CalendarDay> =
+        JSONArray(request("GET", "/calendar/week?from=${enc(from)}&to=${enc(to)}&${subject.query()}")).mapObjects { o ->
+            CalendarDay(
+                date = o.getString("date"),
+                rest = o.optBoolean("rest", false),
+                teaching = o.optBoolean("teaching", true),
+                exceptions = o.optJSONArray("exceptions")?.mapObjects { e ->
+                    CalendarDayException(e.getString("kind"), e.getString("name"), e.optNullableString("programme_id"))
+                }.orEmpty(),
+            )
+        }
+
+    override suspend fun getTimetableProjection(timetableId: String, subject: WeekSubject, from: String, to: String): List<ProjectedSlot> =
+        JSONArray(request("GET", "/timetables/$timetableId/projection?from=${enc(from)}&to=${enc(to)}&${subject.query()}")).mapObjects { o ->
+            ProjectedSlot(
+                date = o.getString("date"),
+                start = o.getString("start"),
+                end = o.getString("end"),
+                group = GroupRef(o.getString("group_id"), o.getString("group_label")),
+                teacher = o.optNullableString("teacher_id")?.let { NamedRef(it, o.optNullableString("teacher_name").orEmpty()) },
+                room = o.optNullableString("room_id")?.let { NamedRef(it, o.optNullableString("room_name").orEmpty()) },
+            )
+        }
+
+    private fun WeekSubject.query() = "${kind.query}=${enc(id)}"
+
     override suspend fun getOfficeToday(date: String?): OfficeToday {
         val qs = if (date.isNullOrBlank()) "" else "?date=${enc(date)}"
         val obj = JSONObject(request("GET", "/today$qs"))
@@ -945,4 +986,5 @@ private fun parseSessionView(o: JSONObject) = SessionView(
         )
     }.orEmpty(),
     needsTeacher = o.optString("needs_teacher", "none"),
+    cover = o.optJSONObject("cover")?.let { NamedRef(it.getString("staff_id"), it.optString("name")) },
 )

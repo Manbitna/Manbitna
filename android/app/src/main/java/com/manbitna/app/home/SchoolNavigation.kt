@@ -11,7 +11,7 @@ internal enum class SchoolPage {
     ReportMyAbsence, MyAbsences, MyAbsence, OfficeAbsences, OfficeAbsence,
     PickAbsentTeacher, ReportTeacherAbsence, CoverDesk, CoverOptions, CoverHistory,
     AttendanceSettings, Outstanding, PupilAttendance, ReleaseQueue, AbsentPupils, CallGuardian,
-    Registers, Register, Correction, FamilyAttendance, FamilyWeek,
+    Registers, Register, Correction, FamilyAttendance, FamilyWeek, SubjectWeek,
 }
 
 /** Route arguments are identifiers or ISO dates, never profiles, phone numbers, or drafts. */
@@ -26,6 +26,8 @@ internal data class SchoolRoute(
     fun hasRequiredArguments(): Boolean = when (page) {
         SchoolPage.MembershipManage, SchoolPage.Correction -> id != null && relatedId != null
         SchoolPage.CoverOptions -> id != null && relatedId != null && date != null
+        // 019: id is the subject, relatedId its kind (group, teacher, room or student), date the week shown.
+        SchoolPage.SubjectWeek -> id != null && SubjectKindRoute.of(relatedId) != null
         SchoolPage.FamilyThread, SchoolPage.StudentRecord, SchoolPage.EditStudent, SchoolPage.GuardianRecord,
         SchoolPage.ChildProfile, SchoolPage.StaffDetail, SchoolPage.GroupDetail, SchoolPage.Timetable,
         SchoolPage.MyAbsence, SchoolPage.OfficeAbsence, SchoolPage.ReportTeacherAbsence,
@@ -58,7 +60,7 @@ internal data class SchoolAccess(
         SchoolPage.Changes, SchoolPage.Today, SchoolPage.PickAbsentTeacher, SchoolPage.ReportTeacherAbsence,
         SchoolPage.AttendanceSettings, SchoolPage.Outstanding, SchoolPage.ReleaseQueue, SchoolPage.AbsentPupils -> office
         SchoolPage.Groups, SchoolPage.GroupDetail, SchoolPage.Register, SchoolPage.Correction,
-        SchoolPage.PupilAttendance -> office || role == "teacher"
+        SchoolPage.PupilAttendance, SchoolPage.SubjectWeek -> office || role == "teacher"
         SchoolPage.OwnStaff -> role == "teacher" || role == "finance_officer"
         SchoolPage.Registers, SchoolPage.ReportMyAbsence,
         SchoolPage.MyAbsences, SchoolPage.MyAbsence -> role == "teacher"
@@ -72,6 +74,12 @@ internal data class SchoolAccess(
 
     fun awaitsCoordinator(page: SchoolPage): Boolean =
         role == "teacher" && !allows(page) && copy(verifiedCoverCoordinator = true).allows(page)
+}
+
+/** A subject kind as a route argument: the lower-case name, read back strictly. */
+internal object SubjectKindRoute {
+    fun name(kind: com.manbitna.app.api.SubjectKind): String = kind.name.lowercase()
+    fun of(value: String?): com.manbitna.app.api.SubjectKind? = com.manbitna.app.api.SubjectKind.entries.firstOrNull { name(it) == value }
 }
 
 internal data class SchoolEntry(val key: Int, val route: SchoolRoute)

@@ -143,15 +143,17 @@ struct StaffDetailView: View {
     let staffId: String?
     let selfView: Bool
     let monthNames: String?
+    var onOpenWeek: (() -> Void)?
 
     @State private var endOpen = false
     @Environment(\.l10n) private var l10n
 
-    init(model: StaffModel, staffId: String?, selfView: Bool, monthNames: String?) {
+    init(model: StaffModel, staffId: String?, selfView: Bool, monthNames: String?, onOpenWeek: (() -> Void)? = nil) {
         _model = State(initialValue: model)
         self.staffId = staffId
         self.selfView = selfView
         self.monthNames = monthNames
+        self.onOpenWeek = onOpenWeek
     }
 
     var body: some View {
@@ -162,6 +164,9 @@ struct StaffDetailView: View {
                 if let detail = model.detail {
                     SchedHeading(text: selfView ? l10n.t("staff-me-title") : detail.name)
                     if selfView { MbFieldMessage(text: l10n.t("staff-me-help")) }
+                    if let onOpenWeek {
+                        MbButton(l10n.t("subject-timetable-action"), variant: .secondary, action: onOpenWeek)
+                    }
                     facts(detail, format)
                     // One label for the number: the section header and the field label read the same.
                     if let phone = detail.phone {

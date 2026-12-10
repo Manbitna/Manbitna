@@ -117,7 +117,7 @@ extension FamilyAttendance {
 }
 
 extension FamilySession {
-    fileprivate init(_ view: Scheduling003.Components.Schemas.SessionView) {
+    init(_ view: Scheduling003.Components.Schemas.SessionView) {
         self.init(
             id: view.id, group: view.group.label, date: view.sessionDate, start: view.startTime, end: view.endTime,
             status: view.status.rawValue, cancelNote: view.cancelNote, room: view.room?.name,
@@ -127,7 +127,8 @@ extension FamilySession {
                     field: $0.field.rawValue, usualRoom: $0.usualRoom, usualStart: $0.usualStartTime,
                     usualEnd: $0.usualEndTime, usualTeacher: $0.usualTeacher
                 )
-            }
+            },
+            cover: view.cover != nil
         )
     }
 }

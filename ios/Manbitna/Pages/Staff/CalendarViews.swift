@@ -19,12 +19,15 @@ struct CalendarView: View {
     @State private var model: CalendarModel
     let monthNames: String?
 
+    var onOpenRoomWeek: ((String) -> Void)?
+
     @State private var tab = Tab.years
     @Environment(\.l10n) private var l10n
 
-    init(model: CalendarModel, monthNames: String?) {
+    init(model: CalendarModel, monthNames: String?, onOpenRoomWeek: ((String) -> Void)? = nil) {
         _model = State(initialValue: model)
         self.monthNames = monthNames
+        self.onOpenRoomWeek = onOpenRoomWeek
     }
 
     var body: some View {
@@ -40,7 +43,7 @@ struct CalendarView: View {
                     case .years: YearsTab(model: model, format: format)
                     case .exceptions: ExceptionsTab(model: model, format: format)
                     case .programmes: ProgrammesTab(model: model, format: format)
-                    case .rooms: RoomsTab(model: model)
+                    case .rooms: RoomsTab(model: model, onOpenWeek: onOpenRoomWeek)
                     }
                 }
             }
@@ -237,6 +240,7 @@ private struct ProgrammesTab: View {
 
 private struct RoomsTab: View {
     let model: CalendarModel
+    var onOpenWeek: ((String) -> Void)?
 
     @State private var name = ""
     @Environment(\.l10n) private var l10n
@@ -251,7 +255,12 @@ private struct RoomsTab: View {
                         if room.archived {
                             MbStatusChip(kind: .neutral, label: l10n.t("calendar-room-archived"))
                         } else {
-                            MbButton(l10n.t("action-archive"), variant: .quiet) { Task { await model.archiveRoom(id: room.id) } }
+                            HStack(spacing: Tokens.Space.s2) {
+                                if let onOpenWeek {
+                                    MbButton(l10n.t("subject-timetable-action"), variant: .quiet) { onOpenWeek(room.id) }
+                                }
+                                MbButton(l10n.t("action-archive"), variant: .quiet) { Task { await model.archiveRoom(id: room.id) } }
+                            }
                         }
                     }
                 )

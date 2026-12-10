@@ -13,7 +13,7 @@ enum StaffPages: PageArea {
     private static func pageView(_ context: PageContext) -> AnyView? {
         let route = context.route
         switch route.page {
-        case .Staff, .Employees, .StaffDetail, .OwnStaff, .Groups, .GroupDetail, .Timetables, .Timetable, .Calendar, .Changes: break
+        case .Staff, .Employees, .StaffDetail, .OwnStaff, .Groups, .GroupDetail, .Timetables, .Timetable, .Calendar, .Changes, .SubjectWeek: break
         default: return nil
         }
         guard let school = context.app.context else { return nil }
@@ -30,8 +30,10 @@ enum StaffPages: PageArea {
                 open(SchoolRoute(.StaffDetail, id: $0))
             })
         case .StaffDetail, .OwnStaff:
+            let weekOf = route.page == .StaffDetail ? route.id : nil
             return AnyView(StaffDetailView(
-                model: StaffModel(service: service), staffId: route.id, selfView: route.page == .OwnStaff, monthNames: monthNames
+                model: StaffModel(service: service), staffId: route.id, selfView: route.page == .OwnStaff, monthNames: monthNames,
+                onOpenWeek: weekOf.map { id in { open(SubjectWeekRoute.route(.teacher, id: id)) } }
             ))
         case .Groups:
             return AnyView(GroupsListView(model: GroupsModel(service: service), teacherMode: teacherMode, monthNames: monthNames) {
@@ -40,7 +42,8 @@ enum StaffPages: PageArea {
         case .GroupDetail:
             guard let id = route.id else { return nil }
             return AnyView(GroupDetailView(
-                model: GroupsModel(service: service), groupId: id, teacherMode: teacherMode, monthNames: monthNames
+                model: GroupsModel(service: service), groupId: id, teacherMode: teacherMode, monthNames: monthNames,
+                onOpenWeek: { open(SubjectWeekRoute.route(.group, id: id)) }
             ) { open(SchoolRoute(.StudentRecord, id: $0)) })
         case .Timetables:
             return AnyView(TimetablesView(model: TimetableEditorModel(service: service, weekendDays: weekendDays), monthNames: monthNames) {
@@ -50,13 +53,25 @@ enum StaffPages: PageArea {
             guard let id = route.id else { return nil }
             return AnyView(TimetableEditorView(model: TimetableEditorModel(service: service, weekendDays: weekendDays), timetableId: id, monthNames: monthNames))
         case .Calendar:
-            return AnyView(CalendarView(model: CalendarModel(service: service), monthNames: monthNames))
+            return AnyView(CalendarView(model: CalendarModel(service: service), monthNames: monthNames) {
+                open(SubjectWeekRoute.route(.room, id: $0))
+            })
         case .Changes:
             let from = route.date ?? SchedDates.iso(SchedDates.today(zone: school.school.timezone))
             let to = SchedDates.addingDays(7, to: from) ?? from
             return AnyView(ChangesView(
                 model: ChangesModel(service: service), from: from, to: to, initialSessionId: route.id, monthNames: monthNames
             ))
+        case .SubjectWeek:
+            guard let id = route.id, let kind = SubjectKind(rawValue: route.relatedId ?? "") else { return nil }
+            return AnyView(SubjectWeekView(
+                model: SubjectWeekModel(
+                    service: service, subject: WeekSubject(kind: kind, id: id), office: !teacherMode,
+                    today: SchedDates.today(zone: school.school.timezone),
+                    week: route.date.flatMap { LocalDate(iso: $0) }, weekendDays: weekendDays ?? []
+                ),
+                monthNames: monthNames
+            ) { open(SubjectWeekRoute.route($0.kind, id: $0.id)) })
         default:
             return nil
         }

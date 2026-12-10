@@ -104,6 +104,7 @@ fun GroupDetailScreen(
     modifier: Modifier = Modifier,
     onOpenStudent: ((String) -> Unit)? = null,
     searchStudents: (suspend (String) -> List<NamedRef>?)? = null,
+    onOpenWeek: (() -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
@@ -173,6 +174,9 @@ fun GroupDetailScreen(
                     ),
                     modifier = Modifier.padding(horizontal = space.s4),
                 )
+                onOpenWeek?.let {
+                    MbButton(stringResource(R.string.subject_timetable_action), it, variant = MbButtonVariant.Secondary, modifier = Modifier.padding(horizontal = space.s4))
+                }
             }
 
             // Roster by date (names only — FR-010, Constitution III).

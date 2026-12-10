@@ -67,7 +67,7 @@ Windows are `[from, to)`, ISO dates, at most 31 days, as in 003.
 ]
 ```
 
-- `400 validation_failed`: zero or several subjects, bad window. `403 forbidden`: as above.
+- `422 validation_failed`: zero or several subjects, bad window. `403 forbidden`: as above.
 
 ### New: `GET /timetables/{timetableId}/projection?from&to&{subject}`
 
@@ -82,7 +82,7 @@ Windows are `[from, to)`, ISO dates, at most 31 days, as in 003.
 ```
 
 - `403 forbidden`: other roles. `404 not_found`: not an open draft of this school.
-- `400 validation_failed`: zero or several subjects, bad window.
+- `422 validation_failed`: zero or several subjects, bad window.
 
 ### Unchanged, used for office teacher and room weeks
 

@@ -484,6 +484,33 @@ pub fn project_week(rows: &[TimetableRow], draft: Option<Uuid>, slots: &[slots::
     out
 }
 
+/// The versions a window `[from, to)` reads, week by week from `from` (019 JSON API "projection"): one list for
+/// a single slot read.
+pub fn window_versions(rows: &[TimetableRow], draft: Option<Uuid>, from: NaiveDate, to: NaiveDate) -> Vec<Uuid> {
+    let mut ids = Vec::new();
+    let mut week = from;
+    while week < to {
+        for id in week_versions(rows, draft, week) {
+            if !ids.contains(&id) {
+                ids.push(id);
+            }
+        }
+        week += chrono::Duration::days(7);
+    }
+    ids
+}
+
+/// [`project_week`] over a window of up to 31 days: each week from `from`, the dates before `to` only.
+pub fn project_window(rows: &[TimetableRow], draft: Option<Uuid>, slots: &[slots::PreviewSlot], calendar: &[db::timetable::reads::CalendarDay], from: NaiveDate, to: NaiveDate, subject: Option<&Narrow>) -> Vec<(NaiveDate, SlotRow)> {
+    let mut out = Vec::new();
+    let mut week = from;
+    while week < to {
+        out.extend(project_week(rows, draft, slots, calendar, week, subject).into_iter().filter(|(date, _)| *date < to));
+        week += chrono::Duration::days(7);
+    }
+    out
+}
+
 #[cfg(test)]
 mod projection_tests {
     use super::*;

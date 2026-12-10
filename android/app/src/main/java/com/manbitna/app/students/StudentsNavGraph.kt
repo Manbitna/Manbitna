@@ -1,5 +1,7 @@
 package com.manbitna.app.students
 
+import com.manbitna.app.api.SubjectKind
+import com.manbitna.app.home.subjectWeek
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -82,6 +84,9 @@ internal fun StudentsNavGraph(
             onOpenGuardian = if (access.office) ({ open(SchoolRoute(SchoolPage.GuardianRecord, it)) }) else null,
             onOpenAttendance = if (access.allows(SchoolPage.PupilAttendance)) {
                 { open(SchoolRoute(SchoolPage.PupilAttendance, route.requiredId)) }
+            } else null,
+            onOpenTimetable = if (access.allows(SchoolPage.SubjectWeek)) {
+                { open(subjectWeek(SubjectKind.Student, route.requiredId)) }
             } else null,
             onBack = back,
             modifier = modifier,

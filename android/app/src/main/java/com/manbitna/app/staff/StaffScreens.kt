@@ -193,6 +193,7 @@ fun StaffDetailScreen(
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     today: LocalDate = LocalDate.now(),
+    onOpenWeek: (() -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
@@ -245,6 +246,9 @@ fun StaffDetailScreen(
                     .padding(bottom = space.s6),
                 verticalArrangement = Arrangement.spacedBy(space.s3),
             ) {
+                onOpenWeek?.let {
+                    MbButton(stringResource(R.string.subject_timetable_action), it, variant = MbButtonVariant.Secondary, modifier = Modifier.padding(horizontal = space.s4))
+                }
                 val dates = if (detail.endsOn == null) {
                     stringResource(R.string.staff_dates_open, detail.startsOn)
                 } else {

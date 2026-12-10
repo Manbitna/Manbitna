@@ -16,7 +16,7 @@ use axum::response::Response;
 use axum::routing::get;
 use axum::{Extension, Router};
 use chrono::NaiveDate;
-use db::timetable::reads::{Filter, Reach, SessionView};
+use db::timetable::reads::{self, CalendarViewer, Filter, Reach, SessionView, Subject};
 use domain::{Action, Role};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -29,6 +29,7 @@ use crate::auth::Auth;
 use crate::http::{Db, Problem, ProblemCode};
 use crate::page::translator_for_actor;
 use crate::schedule::session_json;
+use crate::web::subject_week::{LinkSet, may_view};
 
 /// The routes of this group, mounted by [`super::routes`].
 pub fn routes() -> Router<Config> {
@@ -38,6 +39,8 @@ pub fn routes() -> Router<Config> {
         .route(&format!("{m}/sessions/{{sessionId}}"), get(session))
         .route(&format!("{m}/my/sessions"), get(my_sessions))
         .route(&format!("{m}/students/{{studentId}}/sessions"), get(student_sessions))
+        .route(&format!("{m}/groups/{{groupId}}/sessions"), get(group_sessions))
+        .route(&format!("{m}/calendar/week"), get(calendar_week))
         .route(&format!("{m}/today"), get(today))
 }
 
@@ -49,7 +52,7 @@ macro_rules! begin {
 }
 
 /// `from` and `to` of a request: both required, ISO dates, `to` after `from`, at most 31 days.
-fn window(query: &HashMap<String, String>, auth: &Auth, tr: i18n::Translator) -> Result<(NaiveDate, NaiveDate), Problem> {
+pub(crate) fn window(query: &HashMap<String, String>, auth: &Auth, tr: i18n::Translator) -> Result<(NaiveDate, NaiveDate), Problem> {
     let mut errors: Vec<(&str, String)> = Vec::new();
     let mut date = |name: &'static str| -> Option<NaiveDate> {
         domain::calendar::parse_date(query.get(name).map_or("", String::as_str)).map_err(|key| errors.push((name, tr.t(key)))).ok()
@@ -105,15 +108,96 @@ async fn my_sessions(auth: Auth, Extension(db): Extension<Db>, Query(query): Que
 }
 
 /// How the signed-in person reaches a child's schedule, from the access policy's role rule: the office reads any
-/// child of the school, a guardian needs a current link and a student the record that is their own (both
-/// re-checked in the one query of the read). Anyone else has no right to it.
+/// child of the school, a teacher a pupil of a group they teach today (019 FR-010), a guardian needs a current
+/// link and a student the record that is their own (all re-checked in the one query of the read). Anyone else
+/// has no right to it.
 fn reach_of(role: Role) -> Option<Reach> {
     match role {
         Role::Director | Role::Administrator => Some(Reach::Office),
+        Role::Teacher => Some(Reach::Teacher),
         Role::Guardian => Some(Reach::Guardian),
         Role::Student => Some(Reach::Student),
-        Role::Teacher | Role::FinanceOfficer => None,
+        Role::FinanceOfficer => None,
     }
+}
+
+/// Exactly one subject among the query's `group_id`, `teacher_id`, `room_id` and `student_id` (019 contracts
+/// "JSON API"); none or several is a validation error.
+pub(crate) fn subject_query(query: &HashMap<String, String>, auth: &Auth) -> Result<Subject, Problem> {
+    let mut found = Vec::new();
+    for (key, make) in [("group_id", Subject::Group as fn(Uuid) -> Subject), ("teacher_id", Subject::Teacher), ("room_id", Subject::Room), ("student_id", Subject::Student)] {
+        if let Some(id) = uuid_query(query, key, auth)? {
+            found.push(make(id));
+        }
+    }
+    match found.as_slice() {
+        [one] => Ok(*one),
+        _ => Err(auth.problem(ProblemCode::ValidationFailed)),
+    }
+}
+
+/// Whether the actor may read `subject`'s week today (019 FR-009 to FR-012): the subject must exist in this
+/// school and the policy must allow it, a pupil's reach being checked by its read. A refusal and an unknown
+/// subject both answer `403 forbidden`, like the rest of 003's API. Returns today in the school.
+async fn reach_subject(req: &db::context::Request<'_>, auth: &Auth, subject: Subject, from: NaiveDate, to: NaiveDate) -> Result<NaiveDate, Problem> {
+    let internal = |e: db::Error| auth.internal(e);
+    let (today, heading) = reads::subject_heading(&req.tx, subject, &req.actor.school.timezone).await.map_err(internal)?;
+    let links = LinkSet::load(req, today).await.map_err(internal)?;
+    if heading.is_none() || !may_view(&req.actor, subject, &links) {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    if let Subject::Student(id) = subject {
+        let reach = reach_of(req.actor.role).ok_or_else(|| auth.problem(ProblemCode::Forbidden))?;
+        if reads::family_week(&req.tx, req.actor.person_id, reach, id, today, from, to).await.map_err(internal)?.is_none() {
+            return Err(auth.problem(ProblemCode::Forbidden));
+        }
+    }
+    Ok(today)
+}
+
+/// `GET /groups/{groupId}/sessions?from&to` (019): a group's week, for the office and for a teacher of the
+/// group today. Holiday rows are left out, as on the other family and teacher reads.
+async fn group_sessions(
+    auth: Auth,
+    Path(params): Path<HashMap<String, String>>,
+    Extension(db): Extension<Db>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Result<Response, Problem> {
+    let group = path_id(&params, "groupId", &auth)?;
+    begin!(auth, db, conn, req);
+    let tr = translator_for_actor(&req.actor);
+    let (from, to) = window(&query, &auth, tr)?;
+    reach_subject(&req, &auth, Subject::Group(group), from, to).await?;
+    let filter = Filter { group_id: Some(group), ..Filter::default() };
+    let views = reads::office_sessions(&req.tx, from, to, &filter).await.map_err(|e| auth.internal(e))?;
+    let shown: Vec<SessionView> = views.into_iter().filter(|v| !v.is_holiday()).collect();
+    Ok(reply(StatusCode::OK, &list_json(&shown)))
+}
+
+/// `GET /calendar/week?from&to&{subject}` (019 research R3): the days of a subject's week, shaded by the
+/// programmes the subject meets in. The subject's access is decided first, then the calendar is read.
+async fn calendar_week(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req);
+    let tr = translator_for_actor(&req.actor);
+    let (from, to) = window(&query, &auth, tr)?;
+    let subject = subject_query(&query, &auth)?;
+    reach_subject(&req, &auth, subject, from, to).await?;
+    let viewer = match (subject, req.actor.role) {
+        (Subject::Student(student), Role::Guardian) => CalendarViewer::Family { reach: Reach::Guardian, student },
+        (Subject::Student(student), Role::Student) => CalendarViewer::Family { reach: Reach::Student, student },
+        _ => CalendarViewer::Subject(subject),
+    };
+    let days = reads::week_calendar(&req, viewer, from, to, None).await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &Value::Array(days.iter().map(calendar_day_json).collect())))
+}
+
+pub(crate) fn calendar_day_json(d: &reads::CalendarDay) -> Value {
+    json!({
+        "date": d.date.to_string(),
+        "rest": d.rest,
+        "teaching": d.teaching,
+        "exceptions": d.exceptions.iter().map(|e| json!({ "kind": e.kind, "name": e.name, "programme_id": e.programme_id })).collect::<Vec<_>>(),
+    })
 }
 
 async fn student_sessions(
