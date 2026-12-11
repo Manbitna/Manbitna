@@ -7,6 +7,7 @@
   gap: var(--mb-space-4);
 }
 
+
 /* The rail takes ~15rem, so three columns wait for 1280px: below it a card's row text had no room. */
 @media (min-width: 1024px) {
   .home-grid {
@@ -16,11 +17,35 @@
   .home-wide {
     grid-column: span 2;
   }
+
+  /* A short card keeps its own height beside a tall one. */
+  .home-grid {
+    align-items: start;
+  }
+
+  .home-grid > [data-block="notice"] {
+    grid-column: span 2;
+  }
 }
 
+/* Three columns: the day and the latest notice stack in the first, beside the groups, so no cell is
+   left empty. The last row is the flexible one, so the day's card keeps its own height. */
 @media (min-width: 1280px) {
   .home-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto auto 1fr;
+  }
+
+  .home-grid > [data-block="timeline"] {
+    grid-area: 2 / 1;
+  }
+
+  .home-grid > [data-block="notice"] {
+    grid-area: 3 / 1;
+  }
+
+  .home-grid > [data-block="groups"] {
+    grid-area: 2 / 2 / span 2 / span 2;
   }
 }
 
@@ -28,7 +53,8 @@
   display: flex;
   align-items: center;
   gap: var(--mb-space-2);
-  color: color-mix(in srgb, var(--mb-second) 70%, var(--mb-on-main));
+  /* 30% keeps 4.5:1 on every palette's band; `tokens check` holds the same figure. */
+  color: color-mix(in srgb, var(--mb-second) 30%, var(--mb-on-main));
   font-weight: var(--mb-body-strong-weight);
 }
 
@@ -62,8 +88,10 @@
 
 .btn[data-variant="sand"] {
   --btn-bg: var(--mb-second);
-  --btn-fg: var(--mb-ink);
-  --btn-bg-on: color-mix(in srgb, var(--mb-second) 85%, var(--mb-ink));
+  /* The sand is light in both modes, so neither its text nor its pressed shade follows the theme
+     (`tokens check`: ink on second, every palette). */
+  --btn-fg: var(--mb-on-second);
+  --btn-bg-on: color-mix(in srgb, var(--mb-second) 85%, var(--mb-on-main));
 }
 
 .btn[data-variant="ghost"] {
@@ -85,6 +113,13 @@
   flex-direction: column;
   gap: var(--mb-space-3);
   min-inline-size: 0;
+  /* No one-word last lines. */
+  text-wrap: pretty;
+}
+
+.marks-hint {
+  color: var(--mb-fg2);
+  font-size: var(--mb-caption-size);
 }
 
 .home-card-head {
@@ -137,6 +172,25 @@
   font-weight: 600;
 }
 
+/* What is worth knowing but needs no decision (FR-045): quiet lines under the rows or the calm state. */
+.home-info {
+  display: grid;
+  gap: var(--mb-space-2);
+  padding-block-start: var(--mb-space-3);
+  border-block-start: var(--mb-hair) solid var(--mb-line);
+  color: var(--mb-fg2);
+  font-size: var(--mb-small-size);
+  line-height: var(--mb-small-line);
+}
+
+.home-info li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--mb-space-1) var(--mb-space-3);
+}
+
 /* ---- Decisions ---- */
 .decision {
   display: grid;
@@ -152,19 +206,74 @@
   border: 0;
 }
 
+.decision-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--mb-space-2);
+}
+
+.decision-actions form {
+  display: contents;
+}
+
+.decision-go {
+  display: none;
+}
+
+/* On a phone the whole row is the link. Only the filled action stays visible; an outlined one gives
+   way to a chevron, its label still there for screen readers and the focus ring around the row. */
 @media (max-width: 599px) {
   .decision {
-    grid-template-columns: auto minmax(0, 1fr);
+    position: relative;
   }
 
-  .decision > .btn {
+  /* The actions join the row's grid; a second action sits above the row's own link. */
+  .decision-actions {
+    display: contents;
+  }
+
+  .decision-actions button {
+    position: relative;
+    z-index: 1;
     grid-column: 1 / -1;
+  }
+
+  .decision-actions > a[data-variant="primary"] {
+    position: static;
+    grid-column: 1 / -1;
+  }
+
+  .decision-actions > a[data-variant="primary"]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  .decision-actions > a[data-variant="secondary"] {
+    position: absolute;
+    inset: 0;
+    min-block-size: 100%;
+    /* Pressing tints the row without hiding its text. */
+    --btn-bg: transparent;
+    --btn-fg: transparent;
+    --btn-bd: transparent;
+    --btn-bg-on: color-mix(in srgb, var(--mb-main) 8%, transparent);
+  }
+
+  .decision:has(a[data-variant="secondary"]) > .decision-go {
+    display: block;
+    grid-area: 1 / 3;
+    color: var(--mb-fg2);
   }
 }
 
+/* The icon says overdue or waiting without relying on the tile's colour. */
 .decision-count {
   display: grid;
-  place-items: center;
+  place-content: center;
+  justify-items: center;
+  line-height: 1;
   inline-size: 50px;
   block-size: 50px;
   border-radius: var(--mb-radius-control);
@@ -321,6 +430,12 @@
   gap: var(--mb-space-3);
 }
 
+@media (max-width: 599px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .tile {
   display: grid;
   gap: var(--mb-space-1);
@@ -354,8 +469,7 @@
   font-size: var(--mb-small-size);
 }
 
-.tile-cap,
-.home-read {
+.tile-cap {
   display: flex;
   align-items: center;
   gap: var(--mb-space-2);
@@ -363,8 +477,7 @@
   font-size: var(--mb-small-size);
 }
 
-.tile-cap .bar,
-.home-read .bar {
+.tile-cap .bar {
   flex: 1;
   block-size: 6px;
 }

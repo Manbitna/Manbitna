@@ -171,6 +171,52 @@ sessions start from it.
 
 ---
 
+## Phase 11: Director home review (clarification 2026-12-10)
+
+From the director-home critique (`.impeccable/critique/2026-12-10T11-41-14Z__crates-app-templates-homes-director-html.md`, findings F1–F30). Web first, phase by phase; the apps follow in the same branch (017 FR-003).
+
+**Counts and states**
+
+- [X] T068 [US1] [web] Outstanding registers count only due, unsubmitted registers of the past seven days (FR-044, F1) in `crates/db/src/homes.rs`; a test with a session later today in `crates/db/tests/`
+- [X] T069 [US1] [web] Early-morning attendance: expected total with "no register sent yet" instead of a large zero (edge case, F27) in `crates/app/templates/components/home.html`
+- [X] T070 [US1] [web] "+N others" on capped name lists, a cap on the done-groups line, an ellipsis on cut quotes (FR-049; F13, F20, F21) in `crates/app/src/homes.rs`
+- [X] T071 [US1] [web] No capacity bar for a group without capacity (F22) in `crates/app/src/homes.rs`
+- [X] T072 [US1] [web] Refresh the home's blocks every 5 minutes while visible and on return, inside the JS budget (FR-047, FR-039; F5) in `crates/app/src/web/home.rs`, `static/js/`
+
+**One fact, one place**
+
+- [X] T073 [US1] [web] Decision rows: zero rows hidden, ordered overdue then waiting, filled action on the first overdue row only, notice reach and contracts as one information line, calm state over the remaining rows (FR-045; F3, F4, F24) in `crates/app/src/homes.rs`, `components/home.html`
+- [X] T074 [US1] [web] Remove repeats: notice card keeps the quote only, no contracts card when its line shows, band subtitle no longer repeats a row (FR-046; F2) in `crates/app/templates/homes/director.html`, `crates/app/src/homes.rs`
+- [X] T075 [US1] [web] No link to an area the release does not offer (FR-050; F10) in `crates/app/templates/homes/director.html`
+- [X] T076 [US1] [web] Group count and "see all (N)" only when tiles are cut (F8) in `components/home.html`
+
+**Layout**
+
+- [X] T077 [US1] [web] Grid without holes at 1280 and 1024; short cards keep their height (F11) in `static/css/components/home.css`
+- [X] T078 [US1] [web] Phone: decision rows as whole-row links with one visible action; two columns of group tiles (F18, F19) in `static/css/components/home.css`
+
+**Colour and contrast**
+
+- [X] T079 [US1] [web] Sand button text readable in dark mode, date line at 4.5:1, rail search placeholder, an icon on each count tile; add the pairs to `tools/tokens` check for all eight palettes (FR-035, FR-036; F28, F12, F29, F24) in `design/tokens.json`, `static/css/components/`, `tools/tokens/src/check.rs`
+
+**Words**
+
+- [X] T080 [US1] [web] Link labels that name their destination, one "see all" pattern, whose unverified number, the earliest uncovered session, block title, midday greeting, one-line hints (FR-051; F6, F7, F14, F15, F16, F17, F25) in `locales/{ar,fr,en}.ftl`, `crates/app/src/homes.rs`
+- [X] T081 [US1] [web] Count read with its heading by screen readers; no one-word last lines (F23, F30) in `components/home.html`, `home.css`
+
+**Act from the home**
+
+- [X] T082 [US1] [web] Remind the teacher of the oldest overdue register from its row, same action and audit as the outstanding-registers page, with a toast (FR-048; F26) in `crates/app/src/web/home.rs`, `components/home.html`; test in `tests/access/tests/attendance_outstanding.rs`
+
+**Apps and close**
+
+- [ ] T083 [US6] [and] Android director home follows FR-044 to FR-051
+- [ ] T084 [ios] iPhone director home follows FR-044 to FR-051 (017 FR-003); `cargo run -p tokens -- parity`
+- [ ] T085 [web] Demo data still fills every block at any hour (FR-043): `tests/access/tests/demo_template.rs`; budgets (FR-039, FR-040); re-run the critique on the director home
+- [ ] T086 Group tiles in the school's level order: blocked on a specification that adds a level order to groups (clarification 2026-12-10, F9)
+
+---
+
 ## Dependencies & execution order
 
 - Phase 1 → 2a → 2b → 2c (M0, this branch) → commit.

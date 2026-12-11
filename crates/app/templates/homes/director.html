@@ -1,16 +1,33 @@
 {% extends "layouts/app.html" %}
 {# Director and administrator home (012 US1, FR-021, FR-025 to FR-027), as in the Waha reference:
    the band with the greeting and the two main actions, what needs a decision, today's marks, the
-   rest of the day, the groups, then the latest notice and the contracts ending. Every block is
+   rest of the day, the groups, then the latest notice. Each fact appears once (FR-046). Every block is
    built only from what the viewer may read (crate::homes::office_view, `OfficeAccess`); a finance
-   officer's home shows only the finance areas its grants open. Variables: `v`
-   (homes::OfficeHomeView), `areas` (web::home::AreaView: links only), `tr`. #}
+   officer's home shows no school counts. Variables: `v`
+   (homes::OfficeHomeView), `tuition` (006 US5), `tr`. #}
 {% import "components/home.html" as home %}
+{% import "components/feedback.html" as fb %}
+{% block page_head %}<script nonce="{{ layout.nonce }}" src="/js/toast.js" defer></script>{% endblock %}
 {% block page %}
+{#- The whole home refreshes itself every few minutes while it is visible (FR-047): static/js/ui.js sends
+    `mb:refresh` and htmx swaps in the same block of a fresh copy of this page. -#}
+<div id="home-live" class="stack" data-refresh hx-get="{{ v.refresh_href }}" hx-trigger="mb:refresh" hx-select="#home-live" hx-swap="outerHTML" hx-disinherit="*">
 {{ home::band(v.date, v.greeting, v.sub, v.now, v.actions) }}
-{#- The finance areas the person's grants open, as links: their pages exist, but their blocks stay hidden until 006/007 fill them (spec assumption). -#}
-{% if !areas.is_empty() %}<nav class="home-areas" aria-label="{{ tr.t("nav-section-admin") }}">{% for a in areas %}<a class="btn" data-variant="secondary" data-size="small" data-area="{{ a.id }}" href="{{ a.href }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-wallet"/></svg><span class="btn-label">{{ a.title }}</span></a>{% endfor %}</nav>{% endif %}
-{% if v.decisions.is_empty() && v.marks.is_none() && v.timeline.is_none() && tuition.is_none() %}<p class="home-muted">{{ tr.t("home-finance-empty") }}</p>{% endif %}
+{#- No separate finance links: tuition is its own block below, and nothing links the unbuilt pay area (FR-050). -#}
+{% if !v.decisions_shown && v.marks.is_none() && v.timeline.is_none() && tuition.is_none() %}<p class="home-muted">{{ tr.t("home-finance-empty") }}</p>{% endif %}
+<div class="home-grid">
+  {% if v.decisions_shown %}{{ home::decisions(v.decisions_title, v.decisions, v.calm, v.info) }}{% endif %}
+  {% if let Some(m) = v.marks %}{{ home::today_marks(v.marks_title, m, tr.t("home-marks-details")) }}{% endif %}
+  {% if let Some(t) = v.timeline %}{{ home::timeline(v.timeline_title, t) }}{% endif %}
+  {% if let Some(g) = v.groups %}{{ home::group_tiles(v.groups_title, g, tr.t("home-groups-full")) }}{% endif %}
+  {% if let Some(n) = v.notice %}
+  <section class="card home-card" data-block="notice" aria-labelledby="home-notice">
+    <header class="home-card-head"><h2 class="home-card-title" id="home-notice">{{ v.notice_title }}</h2><a class="home-more" href="{{ n.href }}">{{ tr.t("home-open-notice") }}</a></header>
+    <blockquote class="home-quote">{{ n.quote }}</blockquote>
+    <p class="home-muted">{{ n.meta }}</p>
+  </section>
+  {% endif %}
+</div>
 {% if let Some(t) = tuition %}
 <section class="card home-card money-figures" data-block="tuition" aria-labelledby="home-tuition">
   <header class="home-card-head"><h2 class="home-card-title" id="home-tuition">{{ tr.t("tuition-home-title") }}</h2><a class="home-more" href="{{ t.href }}">{{ tr.t("tuition-home-open") }}</a></header>
@@ -22,24 +39,7 @@
   {% endif %}
 </section>
 {% endif %}
-<div class="home-grid">
-  {% if !v.decisions.is_empty() %}{{ home::decisions(v.decisions_title, v.decisions, v.calm) }}{% endif %}
-  {% if let Some(m) = v.marks %}{{ home::today_marks(v.marks_title, m, tr.t("home-marks-details")) }}{% endif %}
-  {% if let Some(t) = v.timeline %}{{ home::timeline(v.timeline_title, t) }}{% endif %}
-  {% if let Some(g) = v.groups %}{{ home::group_tiles(v.groups_title, g, tr.t("home-groups-full")) }}{% endif %}
-  {% if let Some(n) = v.notice %}
-  <section class="card home-card" data-block="notice" aria-labelledby="home-notice">
-    <header class="home-card-head"><h2 class="home-card-title" id="home-notice">{{ v.notice_title }}</h2><a class="home-more" href="{{ n.href }}">{{ tr.t("home-open-inbox") }}</a></header>
-    <blockquote class="home-quote">{{ n.quote }}</blockquote>
-    <p class="home-muted">{{ n.meta }}</p>
-    <p class="home-read"><svg class="bar" viewBox="0 0 {{ n.families }} 1" preserveAspectRatio="none" aria-hidden="true"><rect x="0" width="{{ n.opened }}" height="1"/></svg><span>{{ n.read }}</span></p>
-  </section>
-  {% endif %}
-  {% if let Some(c) = v.contracts %}
-  <section class="card home-card" data-block="contracts" aria-labelledby="home-contracts">
-    <header class="home-card-head"><h2 class="home-card-title" id="home-contracts">{{ v.contracts_title }}</h2><a class="home-more" id="home-contracts-more" aria-labelledby="home-contracts-more home-contracts" href="{{ c.href }}">{{ c.more }}</a></header>
-    <ul class="home-people">{% for p in c.rows %}<li><span class="avatar" data-size="32" aria-hidden="true">{% if let Some(ch) = p.name.chars().next() %}{{ ch }}{% endif %}</span><span><b>{{ p.name }}</b><small>{{ p.detail }}</small></span></li>{% endfor %}</ul>
-  </section>
-  {% endif %}
 </div>
+{#- Outside #home-live, so a refresh does not remove a toast that is showing. -#}
+{{ fb::toast_region() }}
 {% endblock %}

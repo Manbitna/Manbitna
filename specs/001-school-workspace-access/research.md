@@ -503,8 +503,7 @@ parity costs screens, not logic.
 - **Accounts.** Operator accounts live in `platform_operators`. They sign in with the same
   email codes and must also confirm on each new device. Their sessions are separate from
   school sessions.
-- **Console.** `/ops` lists schools with setup status, subscription status (feature 008) and
-  support requests. No school records.
+- **Console.** `/ops` lists schools with setup status and support requests. No school records.
 - **Support grants.**
   - Created by a school director or an administrator with `manage_roles`.
   - Fields: purpose, operator, start, end (maximum 7 days).
@@ -515,8 +514,8 @@ parity costs screens, not logic.
 - **Console entry and sign-in.** The console uses `app.begin_operator_console` (R2), not a school
   context. An operator signs in at `/sign-in` with the usual email code (a new device is a new
   session, so a new code); a signed-in person with no school who is an operator is sent from `/choose`
-  to `/ops/`. The schools list is metadata (status, support access in force); subscription status and
-  support requests arrive with feature 008, which owns that data.
+  to `/ops/`. The schools list is metadata (status, support access in force); support requests arrive with feature 008, which owns that
+  data. Schools are not billed (constitution 1.8.0), so there is no subscription status.
 - **Choosing the operator.** A school's administrators choose the operator of a grant from
   `app.support_operators()` (active operators' addresses; only for those who manage the school).
 - **Support grant rules.** Purpose required, at most 7 days, active operator, audited creation and

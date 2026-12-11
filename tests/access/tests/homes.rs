@@ -171,6 +171,32 @@ async fn the_uncovered_count_is_the_cover_desks_open_sessions() {
         assert_eq!(open.is_empty(), !reopen, "reopened: {reopen}");
         let home = db::homes::office(&req, day, Utc::now()).await.unwrap();
         assert_eq!(home.uncovered, open.len() as i64, "the home counts what the desk shows open (reopened: {reopen})");
+        assert_eq!(home.first_uncovered.is_some(), home.uncovered > 0, "an open session is named, and only then");
         drop(req);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_outstanding_count_holds_only_registers_already_due() {
+    // 012 FR-044: a session later today is not counted as a register not sent; once its due time has
+    // passed it is. The home counts what the outstanding page marks overdue.
+    let Some(db) = start().await else { return };
+    seed_both_schools(&db.owner).await;
+    let mut app = db.app().await;
+    let req = act_as(&db, &mut app, Who::Director).await;
+    let day = req.actor.school.today;
+    let page = db::registers::outstanding(&req.tx, day - Duration::days(6), day + Duration::days(1), None, None, Utc::now(), 200, 0)
+        .await
+        .unwrap();
+    // Two instants: before every register of the window is due, and after all of them.
+    let (first, last) = page.items.iter().fold((None, None), |(lo, hi): (Option<chrono::DateTime<Utc>>, Option<chrono::DateTime<Utc>>), i| {
+        (Some(lo.map_or(i.due_at, |d| d.min(i.due_at))), Some(hi.map_or(i.due_at, |d| d.max(i.due_at))))
+    });
+    let (Some(first), Some(last)) = (first, last) else { panic!("the fixtures leave registers outstanding: {page:?}") };
+    for now in [first - Duration::minutes(1), first, last, last + Duration::minutes(1)] {
+        let due = page.items.iter().filter(|i| i.due_at <= now).count() as i64;
+        let home = db::homes::office(&req, day, now).await.unwrap();
+        assert_eq!(home.outstanding, due, "at {now}, the home counts the registers due by then");
+        assert_eq!(home.oldest_outstanding.is_some(), due > 0, "the oldest is named only when one is due (at {now})");
     }
 }

@@ -215,15 +215,29 @@ pub fn segments(parts: &[(&'static str, i64)]) -> Vec<Segment> {
 pub struct Decision {
     pub id: &'static str,
     pub count: String,
-    /// `late` (needs attention), `school` (waits for a decision) or `ok` (good news).
+    /// `late` (overdue: needs attention first) or `school` (waits for a decision). A row with
+    /// nothing to do is not built (FR-045).
     pub tone: &'static str,
     pub title: String,
     pub detail: String,
     pub flag: String,
     pub action_label: String,
     pub action_href: String,
-    /// Primary (filled) for the decision only the viewer can take; otherwise outlined.
+    /// Filled for the first overdue row only; every other row is outlined (FR-045).
     pub primary: bool,
+    /// Where to post a second action done without leaving the home (FR-048); empty for none.
+    pub remind_href: String,
+    pub remind_label: String,
+}
+
+/// Something to know rather than decide (FR-045): notice reach, contracts ending. One quiet line
+/// under the decisions; it never keeps the calm state away.
+#[derive(Clone, Debug, Default)]
+pub struct InfoLine {
+    pub id: &'static str,
+    pub text: String,
+    pub action_label: String,
+    pub action_href: String,
 }
 
 /// Today's attendance block.
@@ -238,7 +252,12 @@ pub struct MarksBlock {
     pub details_href: String,
     pub absent_label: String,
     pub absent_href: String,
+    /// Before any register is sent: the message, with the expected total in place of a large zero.
     pub empty: String,
+    pub expected: String,
+    pub expected_label: String,
+    /// What "expected" counts, in one line (FR-051).
+    pub hint: String,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -267,6 +286,8 @@ pub struct Tile {
     pub enrolled: i64,
     pub capacity: i64,
     pub full: bool,
+    /// A group without a capacity has no bar (F22): it would look full.
+    pub has_capacity: bool,
     pub href: String,
 }
 
@@ -283,22 +304,6 @@ pub struct Tiles {
 pub struct NoticeCard {
     pub quote: String,
     pub meta: String,
-    pub read: String,
-    pub opened: i64,
-    pub families: i64,
-    pub href: String,
-}
-
-#[derive(Clone, Debug, Default)]
-pub struct PersonLine {
-    pub name: String,
-    pub detail: String,
-}
-
-#[derive(Clone, Debug, Default)]
-pub struct ContractsCard {
-    pub rows: Vec<PersonLine>,
-    pub more: String,
     pub href: String,
 }
 
@@ -315,15 +320,21 @@ pub struct BandAction {
 /// What the office home page shows, in FR-021 order.
 #[derive(Clone, Debug, Default)]
 pub struct OfficeHomeView {
+    /// The page itself, fetched again every few minutes while it is visible (FR-047).
+    pub refresh_href: String,
     pub date: String,
     pub greeting: String,
     pub sub: String,
     pub now: String,
     pub actions: Vec<BandAction>,
+    /// Whether the viewer may see any decision at all; the block shows even when none is left.
+    pub decisions_shown: bool,
     pub decisions_title: String,
+    /// Only rows with something to do, overdue first (FR-045).
     pub decisions: Vec<Decision>,
-    /// The calm "nothing needs you now" state when every decision is zero (edge case).
+    /// The calm "nothing needs you now" state when no row is left (edge case, FR-045).
     pub calm: String,
+    pub info: Vec<InfoLine>,
     pub marks_title: String,
     pub marks: Option<MarksBlock>,
     pub timeline_title: String,
@@ -332,8 +343,6 @@ pub struct OfficeHomeView {
     pub groups: Option<Tiles>,
     pub notice_title: String,
     pub notice: Option<NoticeCard>,
-    pub contracts_title: String,
-    pub contracts: Option<ContractsCard>,
 }
 
 /// What the viewer may see on the office home (FR-027): the caller decides from the policy.
@@ -356,6 +365,23 @@ fn hhmm(fmt: &SchoolFormat, t: &str) -> String {
     fmt.digits(t)
 }
 
+/// `names` joined, then how many of `total` are not shown (FR-049).
+fn names_and_more(names: &[String], total: i64, sep: &str, key: &str, tr: Translator) -> String {
+    let mut line = names.join(sep);
+    let rest = total - names.len() as i64;
+    if rest > 0 && !names.is_empty() {
+        line.push_str(sep);
+        line.push_str(&tr.t_args(key, &Args::new().num("count", rest)));
+    }
+    line
+}
+
+/// Labels of the groups whose sessions are over: at most this many by name (F20).
+const DONE_GROUPS_SHOWN: usize = 3;
+
+/// The quotation of a notice on the home, in characters; a longer body ends with an ellipsis (FR-049).
+const QUOTE_CHARS: usize = 160;
+
 /// Builds the office home from its one-statement read. `root` is `/s/{slug}/{role}`.
 #[allow(clippy::too_many_arguments)]
 pub fn office_view(
@@ -370,7 +396,8 @@ pub fn office_view(
 ) -> OfficeHomeView {
     let n = |v: i64| fmt.digits(&v.to_string());
     let local = fmt.local(now);
-    let greeting_key = if local.hour() < 12 { "home-greeting-morning" } else { "home-greeting-evening" };
+    // "Good morning" holds through the school's midday (012 T080).
+    let greeting_key = if local.hour() < 14 { "home-greeting-morning" } else { "home-greeting-evening" };
     let weekday = tr.t(&format!("weekday-{}", today.weekday().number_from_monday()));
     let mut actions = Vec::new();
     if access.enrolment {
@@ -380,32 +407,55 @@ pub fn office_view(
         actions.push(BandAction { label: tr.t("home-action-new-notice"), icon: "bell", href: format!("{root}/inbox/drafts"), variant: "sand" });
     }
 
+    // Only rows with something to do (FR-045): an uncovered session today first, then overdue
+    // registers, then what waits for a decision. Notice reach and contracts are information lines.
     let mut decisions = Vec::new();
-    if access.registers {
+    if access.cover && home.uncovered > 0 {
+        decisions.push(Decision {
+            id: "uncovered",
+            count: n(home.uncovered),
+            tone: "late",
+            title: tr.t("home-decision-uncovered"),
+            detail: home.first_uncovered.as_ref().map_or_else(
+                || tr.t("home-decision-uncovered-some"),
+                |s| {
+                    let time = format!("\u{2066}{}–{}\u{2069}", hhmm(fmt, &s.start), hhmm(fmt, &s.end));
+                    tr.t_args("home-decision-uncovered-first", &Args::new().str("group", s.group.clone()).str("time", time))
+                },
+            ),
+            action_label: tr.t("home-decision-uncovered-action"),
+            action_href: format!("{root}/cover"),
+            ..Decision::default()
+        });
+    }
+    if access.registers && home.outstanding > 0 {
         let detail = home.oldest_outstanding.as_ref().map(|o| {
             tr.t_args(
                 "home-decision-registers-oldest",
                 &Args::new().str("group", o.group.clone()).str("date", fmt.date(o.date)).str("time", format!("\u{2066}{}\u{2069}", fmt.digits(&format!("{}–{}", o.start, o.end)))),
             )
         });
+        let remind = home.oldest_outstanding.as_ref().map(|o| format!("{root}/sessions/{}/register/remind", o.session_id));
         decisions.push(Decision {
             id: "registers",
+            remind_href: remind.unwrap_or_default(),
+            remind_label: tr.t("home-remind"),
             count: n(home.outstanding),
-            tone: if home.outstanding > 0 { "late" } else { "ok" },
+            tone: "late",
             title: tr.t("home-decision-registers"),
-            detail: detail.unwrap_or_else(|| tr.t("home-decision-registers-none")),
+            detail: detail.unwrap_or_default(),
             action_label: tr.t("home-decision-registers-action"),
             action_href: format!("{root}/registers/outstanding?from={}&to={}", today - chrono::Duration::days(6), today + chrono::Duration::days(1)),
             ..Decision::default()
         });
     }
-    if access.enrolment {
+    if access.enrolment && home.applicants > 0 {
         decisions.push(Decision {
             id: "enrolment",
             count: n(home.applicants),
-            tone: if home.applicants > 0 { "school" } else { "ok" },
+            tone: "school",
             title: tr.t("home-decision-enrolment"),
-            detail: if home.applicant_names.is_empty() { tr.t("home-decision-enrolment-none") } else { home.applicant_names.join(" · ") },
+            detail: names_and_more(&home.applicant_names, home.applicants, " · ", "home-and-more-people", tr),
             flag: if home.applicants_unverified > 0 {
                 tr.t_args("home-decision-enrolment-unverified", &Args::new().num("count", home.applicants_unverified))
             } else {
@@ -413,46 +463,43 @@ pub fn office_view(
             },
             action_label: tr.t("home-decision-enrolment-action"),
             action_href: format!("{root}/students"),
-            primary: home.applicants > 0,
-        });
-    }
-    if access.cover {
-        decisions.push(Decision {
-            id: "uncovered",
-            count: n(home.uncovered),
-            tone: if home.uncovered > 0 { "late" } else { "ok" },
-            title: tr.t("home-decision-uncovered"),
-            detail: tr.t(if home.uncovered > 0 { "home-decision-uncovered-some" } else { "home-decision-uncovered-none" }),
-            action_label: tr.t("home-decision-uncovered-action"),
-            action_href: format!("{root}/cover"),
             ..Decision::default()
         });
     }
-    if let Some(r) = home.reach.as_ref().filter(|r| !r.archived && r.families > r.opened) {
-        decisions.push(Decision {
+    // The filled action goes to the most urgent row, and only when it is overdue.
+    if let Some(first) = decisions.first_mut().filter(|d| d.tone == "late") {
+        first.primary = true;
+    }
+    let decisions_shown = access.registers || access.enrolment || access.cover;
+    let calm = if decisions_shown && decisions.is_empty() { tr.t("home-decisions-calm") } else { String::new() };
+
+    let mut info = Vec::new();
+    if let Some(r) = home.reach.as_ref().filter(|r| access.inbox && !r.archived && r.families > r.opened) {
+        info.push(InfoLine {
             id: "notice",
-            count: n(r.families - r.opened),
-            tone: "school",
-            title: tr.t("home-decision-notice"),
-            detail: tr.t_args("home-notice-read", &Args::new().num("opened", r.opened).num("families", r.families)),
+            text: format!(
+                "{}: {} · {}",
+                tr.t("home-decision-notice"),
+                n(r.families - r.opened),
+                tr.t_args("home-notice-read", &Args::new().num("opened", r.opened).num("families", r.families))
+            ),
             action_label: tr.t("home-decision-notice-action"),
             action_href: format!("{root}/inbox/notices/{}/recipients", r.notice_id),
-            ..Decision::default()
         });
     }
-    if access.staff && home.contracts_total > 0 {
-        decisions.push(Decision {
+    if let Some(c) = home.contracts.first().filter(|_| access.staff) {
+        let first = tr.t_args("home-info-contract", &Args::new().str("name", c.name.clone()).str("date", fmt.date(c.ends_on)));
+        info.push(InfoLine {
             id: "contracts",
-            count: n(home.contracts_total),
-            tone: "school",
-            title: tr.t("home-decision-contracts"),
-            detail: home.contracts.iter().map(|c| c.name.clone()).collect::<Vec<_>>().join(" · "),
+            text: format!(
+                "{}: {}",
+                tr.t("home-decision-contracts"),
+                names_and_more(&[first], home.contracts_total, " · ", "home-and-more-people", tr)
+            ),
             action_label: tr.t("home-decision-contracts-action"),
             action_href: format!("{root}/office/staff"),
-            ..Decision::default()
         });
     }
-    let calm = if !decisions.is_empty() && decisions.iter().all(|d| d.tone == "ok") { tr.t("home-decisions-calm") } else { String::new() };
 
     let m = &home.marks;
     let marks = access.registers.then(|| MarksBlock {
@@ -469,11 +516,17 @@ pub fn office_view(
         absent_label: tr.t("home-marks-absent-list"),
         absent_href: format!("{root}/attendance/absent"),
         empty: if m.marked() == 0 { tr.t("home-marks-empty") } else { String::new() },
+        expected: if m.expected > 0 { n(m.expected) } else { String::new() },
+        expected_label: tr.t("home-marks-expected"),
+        hint: if m.expected > 0 { tr.t("home-marks-hint") } else { String::new() },
     });
 
     let timeline = access.groups.then(|| Timeline {
         done: if home.done > 0 { tr.t_args("home-timeline-done", &Args::new().num("count", home.done)) } else { String::new() },
-        done_detail: home.done_groups.join("، "),
+        done_detail: {
+            let shown: Vec<String> = home.done_groups.iter().take(DONE_GROUPS_SHOWN).cloned().collect();
+            names_and_more(&shown, home.done_groups.len() as i64, "، ", "home-and-more-groups", tr)
+        },
         now: tr.t_args("home-now", &Args::new().str("time", fmt.time(now))),
         rows: home
             .upcoming
@@ -485,16 +538,22 @@ pub fn office_view(
             })
             .collect(),
         empty: if home.upcoming.is_empty() { tr.t("home-timeline-empty") } else { String::new() },
+        // One pattern for "see all" links (FR-051): "all …", with the count when rows are left out.
         more: if home.upcoming_total > home.upcoming.len() as i64 {
-            tr.t_args("home-view-all", &Args::new().num("count", home.upcoming_total))
+            format!("{} ({})", tr.t("home-open-today"), n(home.upcoming_total))
         } else {
-            tr.t("today-title")
+            tr.t("home-open-today")
         },
         href: format!("{root}/office/today"),
     });
 
     let groups = (access.groups && home.groups_total > 0).then(|| Tiles {
-        count: tr.t_args("home-groups-count", &Args::new().num("count", home.groups_total)),
+        // The count and "view all (N)" only say something when tiles are left out (F8).
+        count: if home.groups_total > home.groups.len() as i64 {
+            tr.t_args("home-groups-count", &Args::new().num("count", home.groups_total))
+        } else {
+            String::new()
+        },
         tiles: home
             .groups
             .iter()
@@ -507,6 +566,7 @@ pub fn office_view(
                     enrolled: g.enrolled.min(cap.max(g.enrolled)),
                     capacity: cap.max(g.enrolled).max(1),
                     full: cap > 0 && g.enrolled >= cap,
+                    has_capacity: cap > 0,
                     href: format!("{root}/office/groups/{}", g.id),
                 }
             })
@@ -515,46 +575,39 @@ pub fn office_view(
             "home-groups-seats",
             &Args::new().str("seats", fmt.digits(&format!("{}/{}", home.seats_taken, home.seats_total))).num("full", home.groups_full),
         ),
-        more: tr.t_args("home-view-all", &Args::new().num("count", home.groups_total)),
+        more: tr.t("home-open-groups"),
         href: format!("{root}/office/groups"),
     });
 
     let notice = home.reach.as_ref().filter(|r| !r.archived).and_then(|r| {
         Some(NoticeCard {
-            quote: r.body.clone()?.chars().take(160).collect(),
+            quote: {
+                let body = r.body.clone()?;
+                let mut q: String = body.chars().take(QUOTE_CHARS).collect();
+                if body.chars().nth(QUOTE_CHARS).is_some() {
+                    q = q.trim_end().to_string();
+                    q.push('…');
+                }
+                q
+            },
             meta: fmt.datetime(r.published_at),
-            read: tr.t_args("home-notice-read", &Args::new().num("opened", r.opened).num("families", r.families)),
-            opened: r.opened,
-            families: r.families.max(1),
             href: format!("{root}/inbox/notices/{}", r.notice_id),
         })
     });
 
-    let contracts = (access.staff && home.contracts_total > 0).then(|| ContractsCard {
-        rows: home
-            .contracts
-            .iter()
-            .map(|c| PersonLine {
-                name: c.name.clone(),
-                detail: tr.t_args(
-                    "home-contract-ends",
-                    &Args::new().str("kind", tr.t(&format!("staff-kind-{}", c.kind))).str("date", fmt.date(c.ends_on)),
-                ),
-            })
-            .collect(),
-        more: tr.t_args("home-view-all", &Args::new().num("count", home.contracts_total)),
-        href: format!("{root}/office/staff"),
-    });
 
     OfficeHomeView {
+        refresh_href: format!("{root}/"),
         date: format!("{weekday} {}", fmt.date(today)),
         greeting: tr.t_args(greeting_key, &Args::new().str("name", person.to_string())),
         sub: if home.uncovered == 0 && access.cover { tr.t("home-decision-uncovered-none") } else { String::new() },
         now: tr.t_args("home-now", &Args::new().str("time", fmt.time(now))),
         actions,
+        decisions_shown,
         decisions_title: tr.t("home-decisions-title"),
         decisions,
         calm,
+        info,
         marks_title: tr.t("home-marks-title"),
         marks,
         timeline_title: tr.t("home-timeline-title"),
@@ -563,7 +616,69 @@ pub fn office_view(
         groups,
         notice_title: tr.t("home-notice-title"),
         notice,
-        contracts_title: tr.t("home-contracts-title"),
-        contracts,
+    }
+}
+
+#[cfg(test)]
+mod office_tests {
+    use super::*;
+    use arabic::DigitSystem;
+    use i18n::Lang;
+
+    #[test]
+    fn a_capped_name_list_says_how_many_more() {
+        let tr = Translator::new(Lang::Ar, DigitSystem::Latn);
+        let names = ["بلال".to_string(), "رياض".to_string()];
+        assert_eq!(names_and_more(&names, 2, " · ", "home-and-more-people", tr), "بلال · رياض");
+        let line = names_and_more(&names, 5, " · ", "home-and-more-people", tr);
+        assert!(line.starts_with("بلال · رياض · ") && line.contains('3'), "{line}");
+        assert_eq!(names_and_more(&[], 4, " · ", "home-and-more-people", tr), "", "no names, no tail");
+    }
+
+    fn view(home: &OfficeHome) -> OfficeHomeView {
+        let tr = Translator::new(Lang::Ar, DigitSystem::Latn);
+        let school = db::context::SchoolContext {
+            slug: "x".into(),
+            status: "active".into(),
+            name_ar: "مدرسة".into(),
+            name_latin: None,
+            timezone: "Africa/Algiers".into(),
+            today: NaiveDate::from_ymd_opt(2026, 12, 10).unwrap(),
+            currency: "DZD".into(),
+            currency_minor_units: 2,
+            weekend_days: vec![5, 6],
+            digit_system: "latn".into(),
+            month_names: "maghreb".into(),
+            calendar_display: "gregorian".into(),
+            default_language: "ar".into(),
+            enabled_languages: vec!["ar".into()],
+            attendance_mode: "daily".into(),
+            phone_region: "DZ".into(),
+            palette_id: "sidr".into(),
+            typeface: "readex_pro".into(),
+            logo_object_key: None,
+            contact_phone: None,
+            contact_email: None,
+            contact_address: None,
+        };
+        let access = OfficeAccess { registers: true, enrolment: true, cover: true, groups: true, staff: true, inbox: true };
+        let today = school.today;
+        let now = today.and_hms_opt(9, 0, 0).unwrap().and_utc();
+        office_view(home, access, "نبيلة", "/s/x/director", today, now, &crate::render::SchoolFormat::new(&school, tr), tr)
+    }
+
+    #[test]
+    fn only_rows_with_something_to_do_show_and_the_calm_state_can_appear() {
+        // FR-045: nothing to do leaves no row and shows the calm line.
+        let calm = view(&OfficeHome::default());
+        assert!(calm.decisions_shown && calm.decisions.is_empty() && !calm.calm.is_empty());
+        // Overdue first; the filled action only on the overdue row.
+        let busy = view(&OfficeHome { outstanding: 2, applicants: 3, ..OfficeHome::default() });
+        let ids: Vec<_> = busy.decisions.iter().map(|d| (d.id, d.primary)).collect();
+        assert_eq!(ids, [("registers", true), ("enrolment", false)]);
+        assert!(busy.calm.is_empty());
+        // Only applicants waiting: no row is overdue, so no action is filled.
+        let waiting = view(&OfficeHome { applicants: 1, ..OfficeHome::default() });
+        assert!(waiting.decisions.iter().all(|d| !d.primary));
     }
 }

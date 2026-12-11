@@ -22986,48 +22986,48 @@
         }
       }
     },
-    "home-contract-ends" : {
+    "home-and-more-groups" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "عقد %1$@ · ينتهي %2$@"
+            "value" : "وغيرها: %1$lld"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ contract · ends %2$@"
+            "value" : "and %1$lld more"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Contrat %1$@ · fin le %2$@"
+            "value" : "et %1$lld de plus"
           }
         }
       }
     },
-    "home-contracts-title" : {
+    "home-and-more-people" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "عقود تنتهي قريبًا"
+            "value" : "وغيرهم: %1$lld"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Contracts ending soon"
+            "value" : "and %1$lld more"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Contrats bientôt terminés"
+            "value" : "et %1$lld de plus"
           }
         }
       }
@@ -23124,48 +23124,25 @@
         }
       }
     },
-    "home-decision-enrolment-none" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لا طلبات تسجيل جديدة."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No new enrolment requests."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucune nouvelle demande d'inscription."
-          }
-        }
-      }
-    },
     "home-decision-enrolment-unverified" : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "أرقام غير مؤكدة: %1$lld"
+            "value" : "طلبات لم يُؤكَّد فيها رقم وليّ الأمر أو صلته: %1$lld"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unverified numbers: %1$lld"
+            "value" : "Requests with a guardian's number or link not yet confirmed: %1$lld"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Numéros non vérifiés : %1$lld"
+            "value" : "Demandes dont le numéro ou le lien du responsable n'est pas confirmé : %1$lld"
           }
         }
       }
@@ -23262,29 +23239,6 @@
         }
       }
     },
-    "home-decision-registers-none" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أُرسلت كل سجلات هذا الأسبوع."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Every register of the week has been sent."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tous les registres de la semaine sont envoyés."
-          }
-        }
-      }
-    },
     "home-decision-registers-oldest" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23350,6 +23304,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bureau des remplacements"
+          }
+        }
+      }
+    },
+    "home-decision-uncovered-first" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أولها %1$@ · %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First: %1$@ · %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La première : %1$@ · %2$@"
           }
         }
       }
@@ -23429,19 +23406,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ما يحتاجك اليوم"
+            "value" : "ما يحتاج متابعتك"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "What needs you today"
+            "value" : "What needs your attention"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce qui vous attend aujourd'hui"
+            "value" : "Ce qui attend votre action"
           }
         }
       }
@@ -23607,6 +23584,29 @@
         }
       }
     },
+    "home-info-contract" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@، ينتهي %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, ends %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, se termine le %2$@"
+          }
+        }
+      }
+    },
     "home-marks-absent-list" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23672,6 +23672,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun registre envoyé aujourd'hui pour l'instant."
+          }
+        }
+      }
+    },
+    "home-marks-expected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "متوقَّعًا اليوم"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "expected today"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "attendus aujourd'hui"
+          }
+        }
+      }
+    },
+    "home-marks-hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المتوقَّعون: طلاب حصص اليوم التي بدأت حتى الآن."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expected: students of today's sessions that have started."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attendus : les élèves des séances d'aujourd'hui déjà commencées."
           }
         }
       }
@@ -23860,6 +23906,29 @@
         }
       }
     },
+    "home-open-groups" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل المجموعات"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All groups"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les groupes"
+          }
+        }
+      }
+    },
     "home-open-inbox" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23879,6 +23948,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ouvrir la boîte de réception"
+          }
+        }
+      }
+    },
+    "home-open-notice" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فتح الإعلان"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open notice"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir l'annonce"
           }
         }
       }
@@ -23906,6 +23998,29 @@
         }
       }
     },
+    "home-open-today" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل حصص اليوم"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All of today's sessions"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toutes les séances du jour"
+          }
+        }
+      }
+    },
     "home-pending-confirmation-count" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23925,6 +24040,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Absences à confirmer : %1$lld"
+          }
+        }
+      }
+    },
+    "home-remind" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تذكير المعلّم"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remind teacher"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relancer l'enseignant"
+          }
+        }
+      }
+    },
+    "home-remind-submitted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أُرسل هذا السجل قبل قليل."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This register has just been sent."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce registre vient d'être envoyé."
           }
         }
       }
@@ -24040,29 +24201,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Séances sans décision : %1$lld"
-          }
-        }
-      }
-    },
-    "home-view-all" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "عرض الكل (%1$lld)"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "View all (%1$lld)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tout voir (%1$lld)"
           }
         }
       }

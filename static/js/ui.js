@@ -137,4 +137,30 @@
     if (d) modal(d);
   });
   init(document);
+
+  // A [data-refresh] block (012 FR-047) asks htmx for a fresh copy every 5 minutes while the page is
+  // visible, and when the person comes back to it after a minute away. Never while keyboard focus is
+  // inside it, so a keyboard user does not lose their place; a clicked button does not hold it back.
+  let fresh = Date.now();
+  const refresh = (age) => {
+    if (document.hidden || Date.now() - fresh < age || !window.htmx) return;
+    document.querySelectorAll("[data-refresh]").forEach((el) => {
+      if (el.querySelector(":focus-visible")) return;
+      fresh = Date.now();
+      htmx.trigger(el, "mb:refresh");
+    });
+  };
+  if (document.querySelector("[data-refresh]")) {
+    setInterval(() => refresh(300000), 30000);
+    document.addEventListener("visibilitychange", () => refresh(60000));
+    // An expired session answers with the sign-in page, which has no such block: swapping it would
+    // leave the page blank. Reload instead, and the person sees where they are.
+    document.addEventListener("htmx:beforeSwap", (e) => {
+      const t = e.detail.target;
+      // An error answer is not swapped anyway: the stale home stays.
+      if (!e.detail.shouldSwap || !t.hasAttribute("data-refresh") || e.detail.serverResponse.includes(`id="${t.id}"`)) return;
+      e.detail.shouldSwap = false;
+      location.reload();
+    });
+  }
 })();

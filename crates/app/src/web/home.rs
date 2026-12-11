@@ -170,7 +170,6 @@ struct OfficeHomePage {
     tr: Translator,
     shell: Shell,
     v: crate::homes::OfficeHomeView,
-    areas: Vec<AreaView>,
     tuition: Option<crate::web::finance::follow_up::HomeBlock>,
 }
 
@@ -210,7 +209,6 @@ async fn office_home(auth: &Auth, config: &Config, request: db::context::Request
     let page = OfficeHomePage {
         layout: layout_for_actor(&actor, tr, tr.t("home-title")),
         shell: Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path),
-        areas: area_views(&actor, tr),
         tuition,
         tr,
         v,

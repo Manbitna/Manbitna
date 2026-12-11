@@ -63,8 +63,9 @@ test('V12: tuition without salary visibility opens the tuition area only, and re
   expect((await person.page.goto(pay))?.status()).toBe(403);
   await expect(person.page.getByRole('heading', { name: 'تعذّر فتح هذه الصفحة' })).toBeVisible();
   await person.page.goto('/s/sidr/administrator/');
-  await expect(person.page.locator('[data-area="tuition"]')).toBeVisible();
-  await expect(person.page.locator('[data-area="pay"]')).toHaveCount(0);
+  // 006 + 012 FR-050: the home shows the tuition block and links nothing about teacher pay.
+  await expect(person.page.locator('[data-block="tuition"]')).toBeVisible();
+  await expect(person.page.locator('#home-live a[href$="/finance/pay"]')).toHaveCount(0);
 
   // Revoking needs a reason (the confirm button waits for it) and closes the area at the next request.
   await page.goto('/s/sidr/director/admin/grants');
@@ -97,8 +98,8 @@ test('V12: a director never sees pay by default, and salary visibility is a sepa
   await withLock(portOf(baseURL), 'nour-salary', async () => {
     await page.context().addCookies(nour);
     await page.goto('/s/nour/director/');
-    await expect(page.locator('[data-area="tuition"]')).toBeVisible();
-    await expect(page.locator('[data-area="pay"]')).toHaveCount(0);
+    await expect(page.locator('[data-block="tuition"]')).toBeVisible();
+    await expect(page.locator('#home-live a[href$="/finance/pay"]')).toHaveCount(0);
     expect((await page.goto('/s/nour/director/finance/pay'))?.status()).toBe(403);
 
     await page.goto('/s/nour/director/admin/grants');
@@ -111,7 +112,8 @@ test('V12: a director never sees pay by default, and salary visibility is a sepa
     await expect(page.locator('.banner')).toContainText('مُنحت الصلاحية');
     try {
       await page.goto('/s/nour/director/');
-      await expect(page.locator('[data-area="pay"]')).toBeVisible();
+      // The grant opens the page, but the home still links nothing: 007 is not built (012 FR-050).
+      await expect(page.locator('#home-live a[href$="/finance/pay"]')).toHaveCount(0);
       expect((await page.goto('/s/nour/director/finance/pay'))?.status()).toBe(200);
       await expect(page.locator('[data-area="pay"]')).toContainText('متابعة أجور المعلّمين غير متاحة في هذا الإصدار');
     } finally {

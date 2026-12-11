@@ -49,6 +49,13 @@ pub fn contrast_hex(a: &str, b: &str) -> Option<f64> {
     Some(contrast(parse_hex(a)?, parse_hex(b)?))
 }
 
+/// CSS `color-mix(in srgb, a <share>, b)` for two `#RRGGBB` strings.
+pub fn mix_hex(a: &str, b: &str, share: f64) -> Option<String> {
+    let (a, b) = (parse_hex(a)?, parse_hex(b)?);
+    let ch = |i: usize| (f64::from(a[i]) * share + f64::from(b[i]) * (1.0 - share)).round() as u8;
+    Some(to_hex([ch(0), ch(1), ch(2)]))
+}
+
 /// A colour in OKLCH: perceptual lightness `l` (0..1), chroma `c`, hue `h` in radians.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Oklch {

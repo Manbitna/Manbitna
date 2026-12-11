@@ -131,7 +131,7 @@ context explicit.
 
 | Method & path | Purpose | Spec |
 |---|---|---|
-| `GET /ops/` | Schools: setup status, subscription status, support requests, service status. No school records. | FR-021 |
+| `GET /ops/` | Schools: setup status, support requests, service status. No school records. | FR-021 |
 | `GET /ops/schools/{schoolId}` | School metadata. Records visible only under an active support grant; every request audited in that school | FR-022 |
 | `GET /ops/schools/{schoolId}/people` | Under an active support grant: 50 people per page (`?offset=`), visible range and total, names and roles only. Every page rechecks the grant and records one `support.access` event; 403 without the grant. | FR-022, 015 FR-020 |
 | `GET /ops/usage` | Free-tier figures against their daily limits; alert at 70% | FR-021, research R14 |

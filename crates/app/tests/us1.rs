@@ -864,8 +864,11 @@ async fn the_director_adds_a_person_invites_them_and_they_sign_in() {
     assert_eq!(accepted.header("location"), "/s/sidr/finance_officer/");
     let home = site.get("/s/sidr/finance_officer/", &accepted.cookie()).await;
     assert_eq!(home.status, StatusCode::OK);
-    // 012 FR-025, FR-027: the finance areas her grant opens, and no school counts.
-    assert!(home.body.contains(r#"data-area="tuition""#) && !home.body.contains(r#"data-area="pay""#) && !home.body.contains("data-decision"));
+    // 012 FR-025, FR-027, FR-050: no school counts and no link to the unbuilt finance areas; the
+    // area her grant opens is still hers by its address.
+    assert!(!home.body.contains("data-area=") && !home.body.contains("data-decision"));
+    assert_eq!(site.get("/s/sidr/finance_officer/finance/tuition", &accepted.cookie()).await.status, StatusCode::OK);
+    assert_eq!(site.get("/s/sidr/finance_officer/finance/pay", &accepted.cookie()).await.status, StatusCode::FORBIDDEN);
 
     // The trail has it all.
     let actions: Vec<String> = site

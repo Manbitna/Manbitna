@@ -28,6 +28,38 @@ direction-b.html (Daftar); direction C rejected. Founder decision 2026-12-03."
   choose, built later; direction C rejected as "too much".
 - Q: Register control per pupil? → A: Four visible states, one tap each (as in mockups A and B).
 
+### Session 2026-12-09
+
+- Q: Do schools pay for Manbitna? → A: No. Manbitna is a charity project (constitution 1.8.0);
+  other independent schools are onboarded free, with no subscription, pricing or sales. Founder
+  decision 2026-12-09.
+
+### Session 2026-12-10
+
+A design critique of the director home (24/40, `.impeccable/critique/`) found that its most
+urgent count was inflated, that facts repeated, and that the calm state could never appear.
+Directors are not very comfortable with technology, so the home must be plain and trustworthy.
+
+- Q: Which registers count as "not sent"? → A: Only registers past their due time under 004
+  (the session's end plus the school's grace, or the daily cut-off for a day register), from the
+  past seven days to now. Registers not yet due are not counted.
+- Q: How are the decision rows ordered and emphasised? → A: By urgency: overdue first, then
+  waiting, and rows with nothing to do are not rows at all. Only the first overdue row has a
+  filled action.
+- Q: Notice reach and contracts ending never reach zero, so "nothing needs you now" never shows.
+  → A: They are for information, not decisions. They no longer count towards the calm state and
+  show as one quiet line under the decision block.
+- Q: The page stays open all day; how does it stay current? → A: Its blocks refresh on their own
+  every 5 minutes while the page is visible and when the director comes back to it.
+- Q: May the director act from the home? → A: Yes, for one thing: remind the teacher of the
+  oldest overdue register, using the reminder that the outstanding-registers page already sends.
+  Reminding every teacher at once would be a new action and is out of scope (FR-042).
+- Q: In what order do group tiles appear? → A: In the school's own level order. Groups have no
+  such order today; storing one is a new value outside this feature (FR-042), so it needs its own
+  specification. Until then tiles keep their current order.
+- Q: Do these rules apply to the apps? → A: Yes. The Android and iPhone director homes follow the
+  same counts, order, calm state and reminder (017 FR-003).
+
 ## Relation to other features
 
 - **009 (design system and brand)** set a flat, monochrome, hairline-only visual language with
@@ -56,14 +88,15 @@ direction-b.html (Daftar); direction C rejected. Founder decision 2026-12-03."
 The director of Al-Nour opens Manbitna on her laptop in the morning. Under a header band in the
 school's main colour, with a fine eight-point star lattice drawn in the school's accent colour, she
 is greeted by name with today's date. The first block lists what needs her decision, each with a
-count and one action: 28 registers not yet sent this week, 3 enrolment requests (one with an
-unverified guardian number), and a clear "0 uncovered sessions" shown as good news. Beside it,
+count and one action, the most urgent first: 28 registers overdue this week, then 3 enrolment
+requests (one with an unverified guardian number). Nothing is listed for uncovered sessions,
+because every session has a teacher. Beside it,
 today's attendance appears as numbers (87 present of 98 expected, 6 absent, 3 late, 2 excused).
 Below, the afternoon is a short timeline with a "now" marker, and the eight groups are summary
 tiles with capacity bars. Long lists never appear inline; each block ends with "view all".
 
-**Why this priority**: The director is the buyer and the person the founder shows the product to
-first, so her home is the first impression of the whole product.
+**Why this priority**: The director decides whether her school adopts Manbitna and is the person the founder
+shows the product to first, so her home is the first impression of the whole product.
 
 **Independent Test**: Open the demo as the director on a 1280×800 screen; verify the decision
 block, attendance numbers, afternoon timeline and group summary are all visible without
@@ -75,8 +108,9 @@ scrolling past one screen height, and that each count matches the underlying scr
    **Then** she sees a greeting with her name, the date, a decision block with counts for
    outstanding registers, enrolment requests and uncovered sessions, and today's attendance as
    four labelled numbers out of the expected total.
-2. **Given** zero uncovered sessions, **When** the home renders, **Then** that item reads as a
-   positive state ("every session has a teacher") and not as an empty list.
+2. **Given** zero uncovered sessions, **When** the home renders, **Then** no uncovered-sessions
+   row is shown; **given** nothing needs a decision, **Then** the block shows the calm "nothing
+   needs you now" state (FR-045).
 3. **Given** 28 outstanding registers, **When** the home renders, **Then** at most the oldest one
    is named inline and the rest are reached through one "review registers" action.
 4. **Given** a finance officer (who may not see student records), **When** she opens her home,
@@ -185,8 +219,8 @@ colour, a primary button and an attendance chip. She keeps the palette she alrea
 choice of typeface is gone: the style defines the type. A school with its own logo sees it in the
 navigation and header; otherwise the book-and-arch mark appears in its colours.
 
-**Why this priority**: Per-school identity is a constitutional promise and the commercial case for
-the second school, but the first impression (US1 to US4) comes first.
+**Why this priority**: Per-school identity is a constitutional promise and the reason a second school
+can adopt Manbitna as its own, but the first impression (US1 to US4) comes first.
 
 **Independent Test**: Give two fixture schools different palettes; open the same screens in both
 and verify each shows only its own main colour, accent lattice and mark colours, and that every
@@ -259,7 +293,14 @@ palette still passes contrast in Daftar light and dark.
 - A school with very long names (school, groups, people) or Latin names in an Arabic screen: text
   truncates with an ellipsis only in dense tables and lists, never in headings or the register.
 - A home with nothing to decide (0 registers, 0 requests, 0 uncovered): the decision block shows a
-  single calm "nothing needs you now" state rather than three zeros.
+  single calm "nothing needs you now" state rather than three zeros. Notice reach and contracts
+  ending do not prevent it (FR-045).
+- Early morning, before any register is due: the registers row is absent and today's attendance
+  shows the expected total with "no register sent yet", not a large zero.
+- More names than a row shows (12 enrolment requests, 3 names): the row says how many others
+  there are.
+- An area the release does not offer yet (for example tuition follow-up): the home does not link
+  to it.
 - A parent with one child: no switcher, just the child's name. A parent with more than three
   children: the switcher scrolls horizontally.
 - A register with 40 pupils: the progress card and send button stay visible while scrolling.
@@ -353,7 +394,8 @@ palette still passes contrast in Daftar light and dark.
 - **FR-021**: The director home MUST show, in this order: greeting with name and date (and a
   primary "new notice" and "enrol a student" action); a decision block with counts for outstanding
   registers, enrolment requests, uncovered sessions and, where the viewer may see them, overdue
-  tuition, families who have not read the latest notice and contracts ending within 120 days;
+  tuition, with families who have not read the latest notice and contracts ending within 120 days
+  as information under it (FR-045);
   today's attendance as present/absent/late/excused out of expected; today's remaining sessions as
   a timeline with a "now" marker; a summary of groups with capacity. Each block links to its full
   screen.
@@ -372,6 +414,29 @@ palette still passes contrast in Daftar light and dark.
   group summary shows at most 8 tiles; the timeline shows only today's remaining sessions.
 - **FR-027**: Every count and figure on a home MUST be computed only from data the viewer may
   already read under 001's access rules, at read time.
+- **FR-044**: The outstanding-registers count on a home MUST include only registers past their
+  due time (004: session end plus grace, or the daily cut-off) and not submitted, from the past
+  seven days up to now. The row names
+  the oldest of them.
+- **FR-045**: The decision block MUST list only rows that need the director's action, ordered
+  overdue first, then waiting. A row whose count is zero is not shown. Only the first overdue row
+  has a filled action; other rows have plain actions. Notice reach and contracts ending are
+  information, not decisions: they never count towards the calm state and show as one quiet line
+  under the block. When no row is left, the block shows the calm "nothing needs you now" state.
+- **FR-046**: Each fact on the director home MUST appear once. A block below the decision block
+  MUST NOT repeat a count, name or sentence the decision block or the header band already shows.
+- **FR-047**: While the home is visible it MUST refresh its blocks at least every 5 minutes and
+  when the director returns to it, without a full page reload; the "now" marker and the next
+  session follow.
+- **FR-048**: The outstanding-registers row MUST offer a reminder to the teacher of the oldest
+  overdue register, the same reminder (and audit entry) as on the outstanding-registers page,
+  confirmed with a toast.
+- **FR-049**: A row that names people or groups MUST say how many more there are when it shows
+  fewer than its count; a cut quotation ends with an ellipsis.
+- **FR-050**: A home MUST NOT link to an area the release does not offer.
+- **FR-051**: The labels of a home's links MUST name where they lead, with one wording pattern
+  for "see all" links. Terms a director may not know ("expected", "unverified number", the
+  120-day contract window) carry a one-line explanation where they appear.
 
 **Register**
 

@@ -29,6 +29,12 @@ can login and each should see their appropriate interface; be Arabic first (RTL)
   logo; outside any school, Manbitna is shown uncoloured (ink). (Founder decision; constitution
   v1.4.0; catalog defined in feature 009.)
 
+### Session 2026-12-09
+
+- Q: Do schools pay for Manbitna? → A: No. Manbitna is a charity project (constitution 1.8.0);
+  other independent schools are onboarded free, with no subscription, pricing or sales. Founder
+  decision 2026-12-09.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Staff sign in by invitation and land on their role's home (Priority: P1)
@@ -74,7 +80,7 @@ language preferences and attendance mode (one daily register or per-session regi
 settings appear immediately on every screen, invitation and printed document of that school.
 
 **Why this priority**: The pilot needs Algeria, DA and the school's own branding; the second
-customer needs different values without code changes (Constitution Principle VI).
+school needs different values without code changes (Constitution Principle VI).
 
 **Independent Test**: Configure two schools with different names, logos, weekends, currencies and
 digit styles; verify that each school's screens and invitations reflect only its own settings.
@@ -197,8 +203,7 @@ pages open and teacher-pay pages do not.
 
 ### User Story 7 - Platform support with a school-approved, time-limited grant (Priority: P3)
 
-A platform operator sees school setup status, subscription status, support requests and service
-status, but no school records. When a school needs help, an authorised school user grants the
+A platform operator sees school setup status, support requests and service status, but no school records. When a school needs help, an authorised school user grants the
 operator time-limited access for a stated purpose. Every access during the grant is recorded and
 visible to the school; the grant ends automatically.
 
@@ -307,8 +312,7 @@ access appears in the school's audit trail and stops after expiry.
 
 **Platform operator**
 
-- **FR-021**: Platform operators MUST see school setup, subscription, support-request and service
-  status without access to school records.
+- **FR-021**: Platform operators MUST see school setup, support-request and service status without access to school records.
 - **FR-022**: Operator access to school records MUST require a school-approved support grant with
   a stated purpose and an end time; every access under the grant MUST be recorded and visible to
   the school; the grant MUST end automatically.
@@ -337,7 +341,7 @@ access appears in the school's audit trail and stops after expiry.
 
 ### Key Entities
 
-- **School**: an independent customer workspace; owns all of its records. Attributes: name,
+- **School**: an independent school's workspace; owns all of its records. Attributes: name,
   logo, palette and typeface (from the catalog), contacts, timezone, currency, weekend days, digit/date display, languages,
   attendance mode, enabled programmes, status.
 - **Campus**: an optional physical site within one school.
@@ -390,4 +394,5 @@ access appears in the school's audit trail and stops after expiry.
 - Single sign-on with external identity providers is out of scope for the pilot.
 - Home-screen content (groups, registers, balances, notices) is delivered by features 002–007;
   this feature delivers the role routing, shell and empty states.
-- School provisioning, demo workspaces and subscription tracking are covered by feature 008.
+- School provisioning and demo workspaces are covered by feature 008. Schools are not billed
+  (constitution 1.8.0), so there is no subscription tracking.

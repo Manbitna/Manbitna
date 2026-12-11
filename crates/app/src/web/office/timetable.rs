@@ -984,7 +984,7 @@ async fn timetable_of(req: &Request<'_>, slot: Uuid) -> Option<Uuid> {
 }
 
 /// The toast header of an island gesture: `{"toast":{"message":"…"}}`.
-fn toast(message: &str) -> HeaderValue {
+pub(crate) fn toast(message: &str) -> HeaderValue {
     // A header is bytes read as Latin-1 by the browser: every non-ASCII character goes out as a \u escape, which
     // JSON.parse turns back into the Arabic text.
     let json = serde_json::json!({ "toast": { "message": message } }).to_string();

@@ -1,7 +1,7 @@
 //! `tokens check` (feature 009 T015): contrast rules, catalog stability, typeface coverage,
 //! icon files. Thresholds are the WCAG 2.2 gates of research R2 and are never loosened here.
 
-use crate::colour::contrast_hex;
+use crate::colour::{contrast_hex, mix_hex};
 use crate::derive::{self, resolve, resolve_ink};
 use crate::model::{Catalog, Mode, Palette, PaletteStatus, RETIRED_TYPEFACES, StyleStatus, Tokens};
 use std::path::Path;
@@ -71,6 +71,10 @@ pub fn check_palette(p: &Palette, cat: &Catalog, tokens: &Tokens) -> Result<Repo
         let on_main = tokens.colour("on_main")?.get(m).to_string();
         let tag = format!("{} {}", p.id, m.name());
         r.contrast(format!("{tag}: on_main on main"), &on_main, &c.main, TEXT_MIN);
+        // 012 home band: the sand button's text, and the date line (30% second in on_main, home.css).
+        r.contrast(format!("{tag}: ink on second"), &tokens.colour("ink")?.light, &c.second, TEXT_MIN);
+        let date = mix_hex(&c.second, &on_main, 0.30).ok_or_else(|| format!("{tag}: malformed colour"))?;
+        r.contrast(format!("{tag}: band date on main"), &date, &c.main, TEXT_MIN);
         let roles = if m == Mode::Light { &res.light } else { &res.dark };
         for st in &cat.styles {
             let n = st.neutrals(m);

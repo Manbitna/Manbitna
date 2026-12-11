@@ -63,6 +63,8 @@ fn neutral_decls(ctx: &Context, m: Mode) -> Result<Vec<(String, String)>, String
     for (n, val) in ctx.status(m)? {
         v.push(d(&format!("--mb-{n}"), val));
     }
+    // Text on the second colour: it is light in both modes, so this is light-mode ink in both.
+    v.push(d("--mb-on-second", &ctx.tokens.colour("ink")?.light));
     v.push(d("--mb-lattice-opacity", num(ctx.cat.default_style()?.lattice_opacity.get(m))));
     Ok(v)
 }
