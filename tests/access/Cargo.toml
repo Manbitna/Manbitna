@@ -3,10 +3,16 @@ name = "access-tests"
 version = "0.1.0"
 edition.workspace = true
 publish.workspace = true
+autotests = false
 description = "Tenant isolation, unset-context and audit immutability suites against PostgreSQL with the real migrations (feature 001 T032-T035)."
 
 [lib]
 name = "access_tests"
+
+# One test binary for every suite (see tests/main.rs): a target per file cost ~75 MB of executable each.
+[[test]]
+name = "access"
+path = "tests/main.rs"
 
 [dependencies]
 migrate = { path = "../../tools/migrate" }

@@ -2,7 +2,7 @@
 //! (T025, T026; research R5), whatever the clocks say, and the register read tells where it came from
 //! (T010).
 
-mod common;
+use crate::common;
 
 use access_tests::attendance::Who;
 use access_tests::new_id;

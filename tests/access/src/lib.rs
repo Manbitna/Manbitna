@@ -454,8 +454,23 @@ impl TestDb {
 
         let mut owner = migrate::connect_config(&owner_config).await?;
         if template.is_none() {
+            // Migration 0001 creates the cluster-wide roles. On a new cluster every test of the single
+            // `access` binary reaches it at once and they collide on `CREATE ROLE`, so until the roles
+            // exist the migrations run one at a time (same lock as the template path above).
+            let admin = migrate::connect_config(&admin_config).await?;
+            let roles_exist = admin
+                .query_opt("SELECT 1 FROM pg_roles WHERE rolname = 'manbitna_owner'", &[])
+                .await?
+                .is_some();
+            if !roles_exist {
+                admin.execute("SELECT pg_advisory_lock(728391042)", &[]).await?;
+            }
             let migrations = migrate::load_set(&migrate::default_dir(), demo)?;
-            migrate::up(&mut owner, &migrations).await?;
+            let migrated = migrate::up(&mut owner, &migrations).await;
+            if !roles_exist {
+                let _ = admin.execute("SELECT pg_advisory_unlock(728391042)", &[]).await;
+            }
+            migrated?;
             seed::fixtures(&mut owner).await?;
         }
         Ok(TestDb {

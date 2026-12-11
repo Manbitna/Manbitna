@@ -16,8 +16,8 @@ Uses the fictional fixture schools and the demo school. See [data-model.md](data
 ```bash
 cargo test -p domain check_in
 cargo test -p db check_in
-cargo test -p access-tests --test check_in
-cargo test -p access-tests --test attendance_budget
+cargo test -p access-tests --test access -- check_in::
+cargo test -p access-tests --test access -- attendance_budget::
 cargo run -p tokens -- parity
 ```
 

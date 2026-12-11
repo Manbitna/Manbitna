@@ -1,7 +1,7 @@
 //! Cover access boundaries and immediate revocation on removal (feature 004 US2 T063;
 //! constitution II, III; SC-006; research R7, R17).
 
-mod common;
+use crate::common;
 
 use access_tests::attendance::{Who, act_as};
 use axum::http::{Method, StatusCode};

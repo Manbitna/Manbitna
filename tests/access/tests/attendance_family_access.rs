@@ -2,7 +2,7 @@
 //! unlinked child refused, teacher-who-is-a-parent (AminaGuardian), student own only, never exposes
 //! unreleased marks, reasons or teachers (feature 004 US5 T123; V25, V27; constitution II, III).
 
-mod common;
+use crate::common;
 
 use access_tests::attendance::Who;
 use access_tests::new_id;

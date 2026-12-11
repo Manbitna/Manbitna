@@ -10,7 +10,7 @@ Use fictional fixture schools only; do not send preview emails through a real pr
 
 1. Run `cargo test -p app --lib mail::tests` for Arabic/French rendering, escaping,
    image-independent identity, code isolation, school branding and existing payloads.
-2. Run `cargo test -p access-tests --test school_hosts --test request_context` for
+2. Run `cargo test -p access-tests --test access -- school_hosts:: request_context::` for
    exact-school public branding, closed/unknown lookup, absent tenant context, RLS and
    the EXECUTE allowlist.
 3. Run the app's existing school-host, inbox and demo-mailbox integration tests with
@@ -42,7 +42,7 @@ Arabic copy additionally needs an Arabic-speaking school user's review.
 |---|---|
 | `cargo test -p app --lib mail::tests` | 17 passed |
 | `cargo test -p app --test us1 --test inbox` | 18 sign-in/invitation/host tests and 5 inbox tests passed |
-| `cargo test -p access-tests --test school_hosts --test request_context` | 3 school-host and 9 context/privilege tests passed |
+| `cargo test -p access-tests --test access -- school_hosts:: request_context::` | 3 school-host and 9 context/privilege tests passed |
 | `cargo test -p app --features demo --test demo_mailbox` | 6 passed, including queued notice delivery and no real sender |
 | `cargo run -q -p brand -- export` / `check` | 9 new PNG exports; all 69 generated files verified |
 | `cargo test -p brand --test inventory` | 13 passed |

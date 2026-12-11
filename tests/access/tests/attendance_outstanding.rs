@@ -1,7 +1,7 @@
 //! Outstanding registers, overdue ordering, cancelled exclusion, hourly remind rate limit and
 //! tenant isolation (feature 004 US4 T110; V22; FR-018, SC-001).
 
-mod common;
+use crate::common;
 
 use access_tests::attendance::Who;
 use access_tests::new_id;

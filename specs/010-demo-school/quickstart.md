@@ -46,6 +46,6 @@ instead of the test fixtures.
 | V12 | Budget | Create a copy on staging-sized hardware (the demo environment or a local Neon-like 0.25 CU) | One call under 2 s; Worker CPU under 5 ms; ≤ 4 subrequests | FR-018 |
 | V13 | Limits | Make 11 copies from one address within an hour; fill the demo to `DEMO_MAX_COPIES` | The 11th is refused with the limit message; at capacity an idle copy is erased or "busy" is shown | FR-007 |
 | V14 | Local demo | On a computer with Docker only, run `docker compose up --build`, then stop it, cut the network and start it again | Ready within 10 minutes the first time and 2 after; works offline | US3, FR-003, SC-004 |
-| V15 | Template coverage | `cargo test -p access-tests --test demo_template` after `seed demo-template` | Every tenant table except the allow-list has template rows | FR-014 |
+| V15 | Template coverage | `cargo test -p access-tests --test access -- demo_template::` after `seed demo-template` | Every tenant table except the allow-list has template rows | FR-014 |
 | V16 | Imports | In a copy, upload any spreadsheet to the import | Refused; the sample rosters are offered and import | FR-013 |
 | V17 | Things to try | As each persona, follow every suggestion | Each opens a page that answers 200 | US6 |

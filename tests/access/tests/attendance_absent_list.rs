@@ -1,7 +1,7 @@
 //! Absent-pupils list returns only effective marks absent/late/excused from submitted registers of
 //! non-cancelled sessions with follow-up status; office only (feature 004 US6 T134).
 
-mod common;
+use crate::common;
 
 use access_tests::attendance::Who;
 use access_tests::new_id;

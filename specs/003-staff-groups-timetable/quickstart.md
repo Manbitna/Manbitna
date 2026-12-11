@@ -52,7 +52,7 @@ with the 002 and 004 quickstarts):
 
 ```bash
 cargo test --workspace                          # domain, SQL constraints, reconcile, access matrix, isolation
-cargo test -p access-tests --test timetable      # the 003 negative-access suite (research R15)
+cargo test -p access-tests --test access -- timetable::      # the 003 negative-access suite (research R15)
 npx playwright test tests/e2e/timetable          # editor, preview, publish, family and teacher views, RTL screenshots
 (cd android && ./gradlew test connectedCheck)    # view-models and Compose tests for the 003 screens
 ```
@@ -86,7 +86,7 @@ examples: every effective date must be today or later (V7), so use dates relativ
 | V18 | Everyone sees their own timetable | As a teacher, a student and a guardian, view today and this week, including a published room change | Each sees only their own sessions; the change is visibly marked with the usual value; the teacher's home shows the next session (group, time, room) first | US6, FR-018, FR-019 |
 | V19 | Next session within 5 seconds | Playwright on the throttled "slow 4G, low-end Android" profile: open the teacher home | The next session is visible within 5 seconds of opening | SC-005 |
 | V20 | Director today | As the director, open today with one session lacking a teacher | Groups meeting today are listed; the session without a teacher is on the needs-a-teacher list | US6, FR-020 |
-| V21 | Access matrix, negative cases | `cargo test -p access-tests --test timetable` | Unrelated child's schedule, ended guardian link, sibling under another guardian, ended teaching assignment, an unassigned group's roster, another group's roster, a colleague's staff record, draft access by a family member: all refused; Amina sees her groups as a teacher and her child as a guardian, never mixed | Constitution III |
+| V21 | Access matrix, negative cases | `cargo test -p access-tests --test access -- timetable::` | Unrelated child's schedule, ended guardian link, sibling under another guardian, ended teaching assignment, an unassigned group's roster, another group's roster, a colleague's staff record, draft access by a family member: all refused; Amina sees her groups as a teacher and her child as a guardian, never mixed | Constitution III |
 | V22 | Tenant isolation | Run the isolation suite with Yusuf's two schools | No group, staff row, session, timetable or count of one school appears in the other; a composite foreign key from a Nour slot to a Sidr group is rejected by the database | Constitution II |
 | V23 | Second school | Compare the Sidr and Nour editors | Nour's week starts on Monday and shows Arabic-Indic digits, Mashreq month names and its own palette and typeface; Sidr's week starts on Sunday; no code change between them | Constitution VI |
 | V24 | Reconcile is idempotent | Run the same generation message twice; kill the consumer halfway through a publish and let the daily catch-up run | The session rows are identical after each; no duplicates (`UNIQUE (school_id, slot_key, session_date)`) | R4 |

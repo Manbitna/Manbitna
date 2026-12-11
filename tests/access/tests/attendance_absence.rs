@@ -1,7 +1,7 @@
 //! Teacher absence lifecycle, overlap, on-behalf late reason, amendment, affected sessions and
 //! audit trail (feature 004 US1 T042; FR-001, FR-002, FR-004, FR-011; quickstart V1, V2, V3).
 
-mod common;
+use crate::common;
 
 use access_tests::attendance::{Who, act_as, start};
 use access_tests::new_id;

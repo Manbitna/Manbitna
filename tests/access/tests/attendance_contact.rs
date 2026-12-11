@@ -2,7 +2,7 @@
 //! digits stored, `guardian_link_ended`, idempotent `client_id`, outcome set once, audit without
 //! digits, tenant isolation (feature 004 US6 T133; V26; FR-024; research R13, R17).
 
-mod common;
+use crate::common;
 
 use access_tests::attendance::Who;
 use access_tests::new_id;

@@ -76,9 +76,9 @@ also compile for Workers: `cargo build -p app -p design -p db -p domain -p arabi
 **Checks.** `MANBITNA_REQUIRE_DB=1 DATABASE_URL_OWNER=… cargo test --workspace`; `cargo clippy
 --workspace --all-targets`; `cargo run -p tokens -- verify`; `cargo run -p tokens -- budget`;
 `cargo run -p brand -- check`; `cargo run -p i18n-export -- --check`; `npx stylelint "static/css/**/*.css"`;
-targeted 002 suites (`cargo test -p access-tests --test 'students_*'`, `cargo test -p app --test 'students_*'`,
+targeted 002 suites (`cargo test -p access-tests --test access -- students_`, `cargo test -p app --test 'students_*'`,
 `cargo test -p arch-tests`, `npx playwright test tests/e2e/students tests/e2e/family`), targeted 004
-suites (`cargo test -p access-tests --test 'attendance_*'`,
+suites (`cargo test -p access-tests --test access -- attendance_`,
 `npx playwright test tests/e2e/attendance-*.spec.ts tests/e2e/budget.spec.ts --project desktop --project phone`,
 and the offline Safari/iPhone project `npx playwright test tests/e2e/attendance-offline.spec.ts --project phone --project webkit`); and the full
 end-to-end suite `npm ci && npx playwright install chromium && npx playwright test --trace off` (it
