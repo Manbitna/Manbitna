@@ -1,7 +1,7 @@
 //! Cover desk options, assignment, overrides, conflicts, cancel with has_marks, replacement/removal
 //! and absence withdrawal/amendment superseding (feature 004 US2 T062; V4–V10).
 
-mod common;
+use crate::common;
 
 use access_tests::attendance::Who;
 use access_tests::new_id;

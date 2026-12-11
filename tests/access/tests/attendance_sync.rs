@@ -1,7 +1,7 @@
 //! Offline sync protocol suite replaying the shared fixture `tests/fixtures/attendance/offline-scenario.json`
 //! (feature 004 US3 T083; V16, V17, V18; research R3, R17).
 
-mod common;
+use crate::common;
 
 use access_tests::attendance::Who;
 use access_tests::new_id;

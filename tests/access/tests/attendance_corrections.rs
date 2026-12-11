@@ -1,7 +1,7 @@
 //! Teacher correction window (Sidr 1 day vs closed past grace) and excuse-conversion role gating
 //! (feature 004 US3 T085; V20, V21; FR-017, FR-025).
 
-mod common;
+use crate::common;
 
 use access_tests::attendance::Who;
 use access_tests::new_id;

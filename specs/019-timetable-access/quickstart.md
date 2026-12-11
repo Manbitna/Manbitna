@@ -20,7 +20,7 @@ cargo test -p db timetable::reads
 ```
 
 ```bash
-cargo test -p access-tests --test timetable_subjects
+cargo test -p access-tests --test access -- timetable_subjects::
 ```
 
 ```bash

@@ -2,7 +2,7 @@
 //! teacher-who-is-a-parent (Amina cannot read her child's group register as teacher), and tenant
 //! isolation (feature 004 US3 T084; constitution II, III; research R7, R17).
 
-mod common;
+use crate::common;
 
 use access_tests::attendance::Who;
 use access_tests::new_id;

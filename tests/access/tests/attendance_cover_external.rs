@@ -1,7 +1,7 @@
 //! External substitute invitation window and optional `cover_announcements` grant lifecycle
 //! (feature 004 US2 T064; V11, V12; FR-007, FR-009, FR-010; research R11).
 
-mod common;
+use crate::common;
 
 use access_tests::attendance::Who;
 use axum::http::{Method, StatusCode};

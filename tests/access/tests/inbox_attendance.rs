@@ -4,7 +4,7 @@
 //! nothing twice; a message naming another school's rows touches nothing; a correction back to
 //! present is told; a register reminder reaches the teacher of record.
 
-mod common;
+use crate::common;
 
 use access_tests::attendance::Who;
 use access_tests::new_id;

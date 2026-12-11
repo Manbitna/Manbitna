@@ -2,7 +2,7 @@
 //! anchor session movement vs locked-anchor `session_has_marks`, and DST `due_at`
 //! (feature 004 US7 T144; V23; FR-019, FR-021; research R1, R14).
 
-mod common;
+use crate::common;
 
 use access_tests::attendance::{Who, act_as};
 use access_tests::new_id;

@@ -100,12 +100,12 @@ and opt in or out without external credentials.
 ```bash
 export MANBITNA_REQUIRE_DB=1
 cargo test -p domain inbox
-cargo test -p access-tests --test inbox_access --test inbox_budget --test inbox_followup \
-  --test inbox_office --test inbox_publish --test inbox_receive --test inbox_students \
-  --test inbox_threads --test inbox_history --test demo_template --test demo_copy -- --test-threads=1
+cargo test -p access-tests --test access -- inbox_access:: inbox_budget:: inbox_followup:: \
+  inbox_office:: inbox_publish:: inbox_receive:: inbox_students:: \
+  inbox_threads:: inbox_history:: demo_template:: demo_copy:: --test-threads=1
 cargo test -p app --test inbox --test jobs
 cargo test -p app --features demo --test demo_mailbox
-MANBITNA_TEST_DEMO=1 cargo test -p access-tests --test demo_template
+MANBITNA_TEST_DEMO=1 cargo test -p access-tests --test access -- demo_template::
 node --test crates/worker/tests/inbox_push.test.mjs
 npx playwright test tests/e2e/inbox/ --project desktop --project phone --workers 1
 MANBITNA_E2E_DEMO=1 MANBITNA_PORT=8857 npx playwright test \

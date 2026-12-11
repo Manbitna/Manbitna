@@ -2,7 +2,7 @@
 //! cancelled session exclusion and per-session multi-mark (feature 004 US3 T082; V13, V14, V19;
 //! FR-012, FR-015, FR-020, FR-021, SC-005).
 
-mod common;
+use crate::common;
 
 use access_tests::attendance::Who;
 use access_tests::new_id;

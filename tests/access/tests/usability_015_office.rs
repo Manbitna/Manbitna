@@ -5,7 +5,7 @@
 //! Each test names the requirement it keeps, the page the person actually sees, and what a refused or
 //! repeated action leaves behind in the school's records.
 
-mod common;
+use crate::common;
 
 use access_tests::attendance::Who;
 use access_tests::new_id;

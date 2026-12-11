@@ -1,7 +1,7 @@
 //! Access matrix and tenant isolation for absences and cover coordinator (feature 004 US1 T043;
 //! constitution II, III; research R10).
 
-mod common;
+use crate::common;
 
 use access_tests::attendance::Who;
 use common::AttendanceSite;

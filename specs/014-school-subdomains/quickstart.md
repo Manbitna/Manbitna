@@ -5,7 +5,7 @@ PostgreSQL instance, `MANBITNA_REQUIRE_DB=1`). Only the fictional `sidr` and `no
 
 1. Run `cargo test -p app --test us1` for the real router, email sign-in, invitations and role
    homes. The school-host cases send requests to both addresses without changing public DNS.
-2. Run `cargo test -p access-tests --test school_hosts --test request_context` for slug validation, the function allowlist and
+2. Run `cargo test -p access-tests --test access -- school_hosts:: request_context::` for slug validation, the function allowlist and
    unforgeable context. The lookup must not expose records through an ordinary table read.
 3. Run `python3 tools/deploy/test-render-wrangler.py` to check all three environments. Only production
    receives a wildcard route, and the exact demo/staging routes must take precedence.

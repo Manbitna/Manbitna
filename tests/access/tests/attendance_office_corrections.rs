@@ -2,7 +2,7 @@
 //! submission (`from_mark: null`, `added_after_submit = true`), history and `mark_changed`
 //! (feature 004 US4 T111; V20, V21; FR-017, FR-025).
 
-mod common;
+use crate::common;
 
 use access_tests::attendance::Who;
 use access_tests::new_id;

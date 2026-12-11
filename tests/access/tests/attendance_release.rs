@@ -2,7 +2,7 @@
 //! idempotent release; `attendance.visible` outbox rows on release and on correction (including back
 //! to `present`) (feature 004 US5 T122; V24; FR-022, FR-023).
 
-mod common;
+use crate::common;
 
 use access_tests::attendance::Who;
 use access_tests::new_id;

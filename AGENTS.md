@@ -44,6 +44,10 @@ instructions in `.claude/skills/speckit-*/SKILL.md`.
   a way to send something out of the product (an email, a push, an alert) gives the demo build its own
   implementation of that port, which stores the message in the demo mailbox; no demo build wires a
   real sender (`crates/app/tests/demo_mailbox.rs`).
+- Access suites are modules of one test binary: a new `tests/access/tests/<name>.rs` gets a `mod <name>;` line
+  in `tests/access/tests/main.rs` (a test fails when it is missing) and runs with
+  `cargo test -p access-tests --test access -- <name>::`. Never add a second `[[test]]` target per file: each
+  links ~75 MB and a target directory grows by gigabytes.
 - A feature that adds an Android screen adds its iPhone screen in the same change (017 FR-003);
   `cargo run -p tokens -- parity` fails when the school pages or components differ.
 - Stack: Rust on Cloudflare Workers (web pages rendered server-side: Askama + htmx), Postgres

@@ -15,11 +15,11 @@
 | Check | Command | Proves |
 |---|---|---|
 | Money parsing and the policy matrix | `cargo test -p domain` | integers only, RecordTuition, AdjustCharges, ApproveAboveLimit, ManageTuitionSettings |
-| Ledger invariants and functions | `cargo test -p access-tests --test tuition_ledger` | allocation limits, credit, reversal once, refund ≤ credit, limit rule, preview hash |
+| Ledger invariants and functions | `cargo test -p access-tests --test access -- tuition_ledger::` | allocation limits, credit, reversal once, refund ≤ credit, limit rule, preview hash |
 | Access and isolation | `cargo test -p access-tests tuition` | school B, teacher, non-payer guardian, sibling under another payer, ended link, administrator without grant; `APP_CALLABLE_FUNCTIONS` up to date |
 | Demo template | `cargo test -p access-tests demo_template` | every new table filled; overdue list not empty on the visit day |
 | Web pages | `npx playwright test tests/e2e/tuition/` | the scenarios below, RTL, phone and desktop widths |
-| Budget | `cargo test -p access-tests --test tuition_budget` | follow-up list, payer account and reconciliation stay within 5 queries after `begin_request` |
+| Budget | `cargo test -p access-tests --test access -- tuition_budget::` | follow-up list, payer account and reconciliation stay within 5 queries after `begin_request` |
 
 ## Scenarios (by hand or in e2e)
 
