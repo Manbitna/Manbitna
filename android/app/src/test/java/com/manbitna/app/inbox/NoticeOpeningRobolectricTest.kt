@@ -56,7 +56,7 @@ class NoticeOpeningRobolectricTest {
 
         // The opening is recorded by viewing; the second read is the reload that follows its receipt.
         rule.waitUntil(5_000) { reads.get() >= 2 }
-        rule.waitForIdle()
+        awaitText(EXAMPLE_BODY)
         rule.onNodeWithText(EXAMPLE_BODY).assertIsDisplayed()
         assertEquals("opened once, without a tap", listOf("opened"), receipts.toList())
         rule.onNodeWithText(acknowledged).assertDoesNotExist()
@@ -93,7 +93,8 @@ class NoticeOpeningRobolectricTest {
 
         // The second read is the reload that follows the confirmed opening.
         rule.waitUntil(5_000) { reads.get() >= 2 }
-        rule.waitForIdle()
+        // The request arriving is not yet the screen showing its answer.
+        awaitText(EXAMPLE_BODY)
         assertEquals(listOf("opened"), receipts.toList())
         rule.onNodeWithText(EXAMPLE_BODY).assertIsDisplayed()
         rule.onNodeWithText(acknowledge).assertDoesNotExist()
