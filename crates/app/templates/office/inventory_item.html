@@ -1,0 +1,48 @@
+{% extends "layouts/app.html" %}
+{# One item of the inventory (021 FR-005 to FR-007): change or move it, retire or restore it with a
+   reason, and read its history. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% import "components/content.html" as content %}
+{% block page %}
+{{ nav::page_header(title, actions, back_href, tr.t("action-back"), "", false, true) }}
+{% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
+{% if retired %}
+<section class="stack">
+  {{ fb::banner("info", tr.t("inventory-retired-note")) }}
+  {{ content::details(facts) }}
+  <div>{{ fb::dialog_open("restore-item", tr.t("inventory-restore"), "primary") }}</div>
+  {{ fb::dialog("restore-item", tr.t("inventory-restore"), "", tr.t("inventory-restore"), tr.t("action-cancel"), action ~ "/restore", true, tr.t("inventory-reason")) }}
+</section>
+{% else %}
+<form method="post" action="{{ action }}" class="stack" novalidate>
+  {% call inputs::field("number", tr.t("inventory-number"), "number", form.number, "", errors.get("number").cloned().unwrap_or_default(), true) %}{% endcall %}
+  {% call inputs::field("type", tr.t("inventory-type"), "text", form.kind, "", errors.get("type").cloned().unwrap_or_default(), true, false, false, "", "", "off", false, "", "inventory-types") %}{% endcall %}
+  <datalist id="inventory-types">{% for t in types %}<option value="{{ t }}"></option>{% endfor %}</datalist>
+  {% call inputs::select("room", tr.t("inventory-room"), rooms, form.room, "", errors.get("room").cloned().unwrap_or_default()) %}{% endcall %}
+  {% call inputs::select("condition", tr.t("inventory-condition"), conditions, form.condition()) %}{% endcall %}
+  {% call inputs::field("note", tr.t("inventory-note"), "text", form.note, "", errors.get("note").cloned().unwrap_or_default()) %}{% endcall %}
+  <div>{% call actions::button(tr.t("inventory-save"), "primary", "submit") %}{% endcall %}</div>
+</form>
+<div>{{ fb::dialog_open("retire-item", tr.t("inventory-retire"), "secondary") }}</div>
+{{ fb::dialog("retire-item", tr.t("inventory-retire"), tr.t("inventory-retire-effect"), tr.t("inventory-retire"), tr.t("action-cancel"), action ~ "/retire", true, tr.t("inventory-reason"), "", true) }}
+{% endif %}
+<section class="stack" aria-labelledby="history-h">
+  <h2 class="t-heading" id="history-h">{{ tr.t("inventory-history") }}</h2>
+  <ul class="rows" data-testid="item-history">
+    {% for e in history %}
+    <li class="row">
+      <div class="row-main">
+        <span class="row-text">
+          <span class="row-primary">{{ e.heading }}</span>
+          {% for line in e.changes %}<span class="row-secondary">{{ line }}</span>{% endfor %}
+          {% if let Some(reason) = e.reason %}<span class="row-secondary">{{ tr.t("inventory-reason") }}: {{ reason }}</span>{% endif %}
+        </span>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

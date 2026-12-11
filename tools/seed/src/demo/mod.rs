@@ -44,9 +44,10 @@ pub mod rng;
 pub mod school;
 pub mod timetable;
 pub mod tuition;
+pub mod inventory;
 
 /// The template's version: bumped when the content changes (`demo_template.version`, research R9).
-pub const VERSION: i32 = 10;
+pub const VERSION: i32 = 11;
 
 /// A date from a year, month and day known to be valid.
 pub const fn day(y: i32, m: u32, d: u32) -> NaiveDate {
@@ -293,6 +294,8 @@ pub struct Rows {
     pub inbox: inbox::Data,
     /// Feature 006: schedules, charges and the money received (`tuition`).
     pub tuition: tuition::Data,
+    /// Feature 021: the equipment (`inventory`).
+    pub inventory: Vec<inventory::Item>,
     /// (key, membership id, sort).
     pub personas: Vec<(&'static str, Uuid, i16)>,
     /// A pending invitation: (id, membership, email, token).
@@ -344,6 +347,8 @@ pub fn build() -> Rows {
     rows.inbox = inbox;
     // Feature 006: last, so that the ids before it stay as they were.
     rows.tuition = tuition::build(&rows, &mut ids);
+    // Feature 021: last, for the same reason.
+    rows.inventory = inventory::build(&rows, &mut ids);
     rows
 }
 
@@ -470,6 +475,7 @@ async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     attendance::write(tx, r).await?;
     inbox::write(tx, r).await?;
     tuition::write(tx, r).await?;
+    inventory::write(tx, r).await?;
     write_audit(tx, r).await?;
 
     tx.execute(

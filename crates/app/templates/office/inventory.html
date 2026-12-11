@@ -1,0 +1,40 @@
+{% extends "layouts/app.html" %}
+{# The school inventory (021 FR-004): filters, one data table and the add sheet. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% import "components/content.html" as content %}
+{% block page %}
+{{ nav::page_header(title, actions, "", tr.t("action-back"), "", false, true) }}
+{% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", tr.t("action-close")) }}{% endif %}
+<section class="stack" aria-labelledby="inventory-h">
+  <h2 class="t-heading visually-hidden" id="inventory-h">{{ title }}</h2>
+  <form method="get" action="{{ action }}" class="filter-bar" role="search">
+    {% call inputs::field("number", tr.t("inventory-number"), "number", number, "", "", false, false, false, "", "", "", false, "filter-") %}{% endcall %}
+    {% call inputs::select("room", tr.t("inventory-room"), rooms, room, "", "", false, false, "filter-") %}{% endcall %}
+    {% call inputs::select("type", tr.t("inventory-type"), kinds, kind, "", "", false, false, "filter-") %}{% endcall %}
+    {% call inputs::select("state", tr.t("inventory-condition"), states, state, "", "", false, false, "filter-") %}{% endcall %}
+    {% call actions::button(tr.t("action-search"), "secondary", "submit") %}{% endcall %}
+  </form>
+  {% if table.is_empty() %}
+    {{ fb::empty(empty, "", "", "", "layout-grid") }}
+  {% else %}
+    <p class="t-small" data-testid="inventory-count">{{ count }}</p>
+    {{ content::table(title, columns, table, "", true) }}
+  {% endif %}
+  {% if let Some(href) = next_href %}<p><a class="btn" data-variant="secondary" href="{{ href }}">{{ tr.t("directory-more") }}</a></p>{% endif %}
+</section>
+{% call fb::sheet("add-item", tr.t("inventory-add"), tr.t("action-close"), "action", open, action) %}
+  <form method="post" action="{{ action }}" class="stack" novalidate>
+    {% call inputs::field("type", tr.t("inventory-type"), "text", form.kind, "", errors.get("type").cloned().unwrap_or_default(), true, false, false, "", "", "off", false, "", "inventory-types") %}{% endcall %}
+    <datalist id="inventory-types">{% for t in types %}<option value="{{ t }}"></option>{% endfor %}</datalist>
+    {% call inputs::field("quantity", tr.t("inventory-quantity"), "number", form.quantity, quantity_help, errors.get("quantity").cloned().unwrap_or_default()) %}{% endcall %}
+    {% call inputs::field("number", tr.t("inventory-number"), "number", form.number, number_help, errors.get("number").cloned().unwrap_or_default()) %}{% endcall %}
+    {% call inputs::select("room", tr.t("inventory-room"), form_rooms, form.room, "", errors.get("room").cloned().unwrap_or_default()) %}{% endcall %}
+    {% call inputs::select("condition", tr.t("inventory-condition"), conditions, form.condition()) %}{% endcall %}
+    {% call inputs::field("note", tr.t("inventory-note"), "text", form.note, "", errors.get("note").cloned().unwrap_or_default()) %}{% endcall %}
+    <div class="sheet-actions">{% call actions::button(tr.t("inventory-add"), "primary", "submit") %}{% endcall %}</div>
+  </form>
+{% endcall %}
+{% endblock %}

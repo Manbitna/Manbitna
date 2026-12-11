@@ -167,6 +167,8 @@ pub enum Action {
     ManageProgrammes,
     /// Create, rename and archive rooms (resource: School).
     ManageRooms,
+    /// The school inventory: read and change equipment (feature 021 FR-008; resource: School). Office.
+    ManageInventory,
     /// Draft, change, discard and withdraw holidays and closures (resource: School).
     ManageCalendarExceptions,
     /// Create, clone, edit, check and discard timetable drafts (resource: School).
@@ -642,7 +644,7 @@ fn can_member(m: &Member, action: Action, resource: &Resource) -> Decision {
         // Feature 003: staff, groups and the weekly timetable (research R8).
         (ViewCalendar, Resource::School(_)) => role_only(role.is_office() || role == Role::Teacher),
         (
-            ManageCalendar | ManageProgrammes | ManageRooms | ManageCalendarExceptions | ManageTimetable
+            ManageCalendar | ManageProgrammes | ManageRooms | ManageInventory | ManageCalendarExceptions | ManageTimetable
             | ViewDraftTimetable | PublishTimetable | ManageSessionChanges | PublishChanges
             | ViewStaffDirectory | ManageStaff | ViewGroups | ManageGroups | ManageEnrolments | ViewSchedule,
             Resource::School(_),
@@ -1406,6 +1408,7 @@ mod timetable_matrix {
             (Action::ManageCalendar, OFFICE),
             (Action::ManageProgrammes, OFFICE),
             (Action::ManageRooms, OFFICE),
+            (Action::ManageInventory, OFFICE),
             (Action::ManageCalendarExceptions, OFFICE),
             (Action::ManageTimetable, OFFICE),
             (Action::ViewDraftTimetable, OFFICE),

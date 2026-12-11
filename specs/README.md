@@ -114,6 +114,11 @@ Android and iPhone screens, and closed periods (007). Pending: the staging Worke
 the Arabic review (`006-family-tuition/checklists/arabic-review.md`) and the reconciliation against the
 school's own records (SC-001).
 
+**021 status (2026-12-11).** Built on the web: the numbered list with filters and batch adding, the
+item page with moves, retirement, restoration and history, and demo data (migration `0066`).
+Deferred: the JSON API and the Android and iPhone screens. Pending: the staging Worker CPU
+measurement and the Arabic review of the new copy.
+
 **Founding-school pilot** = 001–007, built on the 009 design system (its foundations and core components come first). **Ready for school two** = 008 plus the second-school checks
 in every feature's success criteria.
 

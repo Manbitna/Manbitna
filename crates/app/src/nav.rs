@@ -94,6 +94,7 @@ const DEFS: &[Def] = &[
     Def { id: "my-record", label: "staff-me-title", icon: "user", path: "me", also: &[], action: Action::ViewOwnSchedule, hide_from: &[], section: Some(Community) },
     Def { id: "people", label: "admin-nav-people", icon: "user-plus", path: "admin/people", also: &["admin"], action: Action::ViewPeople, hide_from: &[], section: Some(Community) },
     Def { id: "employees", label: "employees-directory-title", icon: "users", path: "admin/employees", also: &[], action: Action::ViewStaffDirectory, hide_from: &[], section: Some(Admin) },
+    Def { id: "inventory", label: "inventory-title", icon: "layout-grid", path: "office/inventory", also: &[], action: Action::ManageInventory, hide_from: &[], section: Some(Admin) },
     Def { id: "tuition", label: "area-tuition-title", icon: "banknote", path: "finance/tuition", also: &[], action: Action::ViewTuition, hide_from: &[], section: Some(Admin) },
     Def { id: "pay", label: "area-pay-title", icon: "wallet", path: "finance/pay", also: &[], action: Action::ViewSalary, hide_from: &[], section: Some(Admin) },
     Def { id: "settings", label: "settings-title", icon: "settings", path: "admin/settings", also: &["admin/campuses"], action: Action::ManageSettings, hide_from: &[], section: Some(Admin) },
@@ -284,14 +285,14 @@ mod tests {
         // FR-012: each role has its own navigation.
         assert_eq!(
             ids(Role::Director, &[]),
-            ["home", "inbox", "today", "timetable", "calendar", "students", "groups", "staff", "employees"]
+            ["home", "inbox", "today", "timetable", "calendar", "students", "groups", "staff", "employees", "inventory"]
         );
         let admin = [Permission::ManageRoles];
         assert_eq!(
             ids(Role::Director, &admin),
-            ["home", "inbox", "today", "timetable", "calendar", "students", "groups", "staff", "people", "employees", "settings"]
+            ["home", "inbox", "today", "timetable", "calendar", "students", "groups", "staff", "people", "employees", "inventory", "settings"]
         );
-        // Both office roles get Employees. Settings and People still need their own grant.
+        // Both office roles get Employees and the inventory. Settings and People still need their own grant.
         assert_eq!(ids(Role::Administrator, &[]), ids(Role::Director, &[]));
         assert_eq!(ids(Role::Administrator, &admin), ids(Role::Director, &admin));
     }
@@ -321,7 +322,7 @@ mod tests {
         // FR-012: the teacher's navigation is their own.
         for grants in [&[][..], &Permission::ALL[..]] {
             let got = ids(Role::Teacher, grants);
-            for office in ["students", "staff", "groups", "timetable", "calendar", "people", "settings", "tuition", "pay"] {
+            for office in ["students", "staff", "groups", "timetable", "calendar", "inventory", "people", "settings", "tuition", "pay"] {
                 assert!(!got.contains(&office.to_string()), "{office} for a teacher with {grants:?}");
             }
             assert_eq!(got, ["home", "inbox", "my-week", "my-groups", "my-record"]);
@@ -377,6 +378,7 @@ mod tests {
         assert_eq!(at("/s/sidr/director/office/changes/preview").as_deref(), Some("today"));
         assert_eq!(at("/s/sidr/director/students/import").as_deref(), Some("students"));
         assert_eq!(at("/s/sidr/director/office/staff/123").as_deref(), Some("staff"));
+        assert_eq!(at("/s/sidr/director/office/inventory/9").as_deref(), Some("inventory"));
         assert_eq!(at("/s/sidr/director/office/publications/9").as_deref(), Some("timetable"));
         assert_eq!(at("/s/sidr/director/admin/employees/new").as_deref(), Some("employees"));
         assert_eq!(at("/s/sidr/director/admin/grants").as_deref(), Some("people"));
@@ -401,11 +403,11 @@ mod tests {
         let mut list = items(&member(Role::Director, &[Permission::ManageRoles]), "sidr");
         mark(&mut list, "/s/sidr/director/admin/settings");
         let v = view(&list, tr).unwrap();
-        assert_eq!(v.side.iter().map(|g| g.items.len()).sum::<usize>(), 11);
+        assert_eq!(v.side.iter().map(|g| g.items.len()).sum::<usize>(), 12);
         assert_eq!(v.bar.len(), BAR_MAX);
         assert_eq!(v.bar[BAR_MAX - 1].label, tr.t("nav-more"));
         assert!(v.bar[BAR_MAX - 1].current, "the current page is under المزيد");
-        assert_eq!(v.more.as_ref().unwrap().items.len(), 11 - (BAR_MAX - 1));
+        assert_eq!(v.more.as_ref().unwrap().items.len(), 12 - (BAR_MAX - 1));
         // Few entries: no folding.
         let teacher = items(&member(Role::Teacher, &[]), "sidr");
         let v = view(&teacher, tr).unwrap();
@@ -428,7 +430,7 @@ mod tests {
                 (String::new(), 2),
                 (tr.t("nav-section-today"), 3),
                 (tr.t("nav-section-community"), 4),
-                (tr.t("nav-section-admin"), 3),
+                (tr.t("nav-section-admin"), 4),
             ]
         );
     }
