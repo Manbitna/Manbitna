@@ -7,6 +7,7 @@
   gap: var(--mb-space-4);
 }
 
+
 /* The rail takes ~15rem, so three columns wait for 1280px: below it a card's row text had no room. */
 @media (min-width: 1024px) {
   .home-grid {
@@ -16,11 +17,35 @@
   .home-wide {
     grid-column: span 2;
   }
+
+  /* A short card keeps its own height beside a tall one. */
+  .home-grid {
+    align-items: start;
+  }
+
+  .home-grid > [data-block="notice"] {
+    grid-column: span 2;
+  }
 }
 
+/* Three columns: the day and the latest notice stack in the first, beside the groups, so no cell is
+   left empty. The last row is the flexible one, so the day's card keeps its own height. */
 @media (min-width: 1280px) {
   .home-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto auto 1fr;
+  }
+
+  .home-grid > [data-block="timeline"] {
+    grid-area: 2 / 1;
+  }
+
+  .home-grid > [data-block="notice"] {
+    grid-area: 3 / 1;
+  }
+
+  .home-grid > [data-block="groups"] {
+    grid-area: 2 / 2 / span 2 / span 2;
   }
 }
 
@@ -171,13 +196,42 @@
   border: 0;
 }
 
+.decision-go {
+  display: none;
+}
+
+/* On a phone the whole row is the link. Only the filled action stays visible; an outlined one gives
+   way to a chevron, its label still there for screen readers and the focus ring around the row. */
 @media (max-width: 599px) {
   .decision {
-    grid-template-columns: auto minmax(0, 1fr);
+    position: relative;
   }
 
-  .decision > .btn {
+  .decision > .btn[data-variant="primary"] {
+    position: static;
     grid-column: 1 / -1;
+  }
+
+  .decision > .btn[data-variant="primary"]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  .decision > .btn[data-variant="secondary"] {
+    position: absolute;
+    inset: 0;
+    min-block-size: 100%;
+    /* Pressing tints the row without hiding its text. */
+    --btn-bg: transparent;
+    --btn-fg: transparent;
+    --btn-bd: transparent;
+    --btn-bg-on: color-mix(in srgb, var(--mb-main) 8%, transparent);
+  }
+
+  .decision > .btn[data-variant="secondary"] ~ .decision-go {
+    display: block;
+    color: var(--mb-fg2);
   }
 }
 
@@ -338,6 +392,12 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
   gap: var(--mb-space-3);
+}
+
+@media (max-width: 599px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .tile {

@@ -192,8 +192,8 @@ From the director-home critique (`.impeccable/critique/2026-12-10T11-41-14Z__cra
 
 **Layout**
 
-- [ ] T077 [US1] [web] Grid without holes at 1280 and 1024; short cards keep their height (F11) in `static/css/components/home.css`
-- [ ] T078 [US1] [web] Phone: decision rows as whole-row links with one visible action; two columns of group tiles (F18, F19) in `static/css/components/home.css`
+- [X] T077 [US1] [web] Grid without holes at 1280 and 1024; short cards keep their height (F11) in `static/css/components/home.css`
+- [X] T078 [US1] [web] Phone: decision rows as whole-row links with one visible action; two columns of group tiles (F18, F19) in `static/css/components/home.css`
 
 **Colour and contrast**
 

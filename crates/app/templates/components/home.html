@@ -39,6 +39,7 @@
         <p class="decision-detail">{{ d.detail }}</p>
       </div>
       <a class="btn" data-variant="{% if d.primary %}primary{% else %}secondary{% endif %}" data-size="small" href="{{ d.action_href }}">{{ d.action_label }}</a>
+      <svg class="icon icon-md decision-go" aria-hidden="true" data-mirror="true"><use href="#i-chevron-right"/></svg>
     </li>
     {% endfor %}
   </ul>

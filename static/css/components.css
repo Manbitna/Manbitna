@@ -2128,10 +2128,26 @@ dialog.sheet.action-sheet:not([open]):target {
   .home-wide {
     grid-column: span 2;
   }
+  .home-grid {
+    align-items: start;
+  }
+  .home-grid > [data-block="notice"] {
+    grid-column: span 2;
+  }
 }
 @media (min-width: 1280px) {
   .home-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto auto 1fr;
+  }
+  .home-grid > [data-block="timeline"] {
+    grid-area: 2 / 1;
+  }
+  .home-grid > [data-block="notice"] {
+    grid-area: 3 / 1;
+  }
+  .home-grid > [data-block="groups"] {
+    grid-area: 2 / 2 / span 2 / span 2;
   }
 }
 .home-date {
@@ -2258,12 +2274,34 @@ dialog.sheet.action-sheet:not([open]):target {
   padding-block-start: 0;
   border: 0;
 }
+.decision-go {
+  display: none;
+}
 @media (max-width: 599px) {
   .decision {
-    grid-template-columns: auto minmax(0, 1fr);
+    position: relative;
   }
-  .decision > .btn {
+  .decision > .btn[data-variant="primary"] {
+    position: static;
     grid-column: 1 / -1;
+  }
+  .decision > .btn[data-variant="primary"]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+  .decision > .btn[data-variant="secondary"] {
+    position: absolute;
+    inset: 0;
+    min-block-size: 100%;
+    --btn-bg: transparent;
+    --btn-fg: transparent;
+    --btn-bd: transparent;
+    --btn-bg-on: color-mix(in srgb, var(--mb-main) 8%, transparent);
+  }
+  .decision > .btn[data-variant="secondary"] ~ .decision-go {
+    display: block;
+    color: var(--mb-fg2);
   }
 }
 .decision-count {
@@ -2397,6 +2435,11 @@ dialog.sheet.action-sheet:not([open]):target {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
   gap: var(--mb-space-3);
+}
+@media (max-width: 599px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .tile {
   display: grid;
