@@ -149,18 +149,21 @@ pub struct Data {
     pub corrections: Vec<Correction>,
     pub contact: Option<Contact>,
     pub events: Vec<Event>,
-    /// Feature 020: the student persona's scan of one story register (accepted, its mark self-recorded),
-    /// and a refused scan of a stale code: (row id, scan id) of each.
-    pub check_ins: Option<CheckIns>,
+    /// Feature 020: the scans of one story register, by the student persona and a classmate.
+    pub check_ins: Vec<CheckIn>,
 }
 
-/// The two log rows of feature 020 and the mark the accepted scan wrote.
+/// One log row of feature 020; an `accepted` one wrote its pupil's mark.
 #[derive(Clone, Debug)]
-pub struct CheckIns {
+pub struct CheckIn {
     pub register: usize,
     pub mark: usize,
-    pub accepted: (Uuid, Uuid),
-    pub expired: (Uuid, Uuid),
+    pub membership: Uuid,
+    pub id: Uuid,
+    pub scan: Uuid,
+    pub outcome: &'static str,
+    /// How old the code was.
+    pub minutes: i32,
 }
 
 /// The weekdays of the history: the Sunday to Wednesday of the week before last, then Sunday, Monday and
@@ -364,18 +367,24 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
         });
     }
 
-    // Feature 020: the student persona checked in to their latest register of last week (never trimmed
-    // from a copy) where they are present.
-    d.check_ins = r.student_persona.and_then(|student| {
-        d.registers.iter().enumerate().rev().filter(|(_, reg)| reg.date < ANCHOR).find_map(|(i, reg)| {
-            reg.marks.iter().position(|m| m.student == student && m.mark == "present").map(|mark| CheckIns {
-                register: i,
-                mark,
-                accepted: (ids.id(), ids.id()),
-                expired: (ids.id(), ids.id()),
-            })
-        })
-    });
+    // Feature 020: the student persona and a classmate checked in to their latest register of last week
+    // (never trimmed from a copy) where both are present; the persona also tried a stale code.
+    let persona = r.student_persona.zip(r.personas.iter().find(|p| p.0 == "student").map(|p| p.1));
+    if let Some((student, membership)) = persona {
+        let present = |reg: &Register, who: Uuid| reg.marks.iter().position(|m| m.student == who && m.mark == "present");
+        let found = d.registers.iter().enumerate().rev().filter(|(_, reg)| reg.date < ANCHOR).find_map(|(i, reg)| {
+            let mine = present(reg, student)?;
+            let (mate, theirs) = r.classmates.iter().find_map(|(s, m)| present(reg, *s).map(|mark| (*m, mark)))?;
+            Some((i, mine, mate, theirs))
+        });
+        if let Some((register, mine, mate, theirs)) = found {
+            for (mark, membership, outcome, minutes) in
+                [(mine, membership, "accepted", 0), (theirs, mate, "accepted", 0), (mine, membership, "expired", 2)]
+            {
+                d.check_ins.push(CheckIn { register, mark, membership, id: ids.id(), scan: ids.id(), outcome, minutes });
+            }
+        }
+    }
 
     // The events the outbox announced, all processed; the keys and the payloads hold ids only.
     let reg = &d.registers[focus];
@@ -527,9 +536,14 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
         let m_ids: Vec<Uuid> = reg.marks.iter().map(|m| m.id).collect();
         let m_students: Vec<Uuid> = reg.marks.iter().map(|m| m.student).collect();
         let m_marks: Vec<&str> = reg.marks.iter().map(|m| m.mark).collect();
-        let scanned = d.check_ins.as_ref().filter(|c| c.register == registers.len()).map(|c| reg.marks[c.mark].id);
+        let scanned: Vec<Uuid> = d
+            .check_ins
+            .iter()
+            .filter(|c| c.register == registers.len() && c.outcome == "accepted")
+            .map(|c| reg.marks[c.mark].id)
+            .collect();
         let m_sources: Vec<&str> =
-            reg.marks.iter().map(|m| if Some(m.id) == scanned { "check_in_phone" } else { "teacher" }).collect();
+            reg.marks.iter().map(|m| if scanned.contains(&m.id) { "check_in_phone" } else { "teacher" }).collect();
         tx.execute(
             "INSERT INTO public.attendance_marks (id, school_id, register_id, student_id, mark, marked_by, marked_at, received_at, batch_id, source) \
              SELECT m.id, $1, $2, m.student, m.mark::text::public.attendance_mark, $3, $4::text::timestamptz, $5::text::timestamptz, $6, \
@@ -605,24 +619,21 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
         .await?;
     }
 
-    // Feature 020: the student persona's accepted scan, and a refused one of a code 2 minutes old.
-    if let Some(c) = &d.check_ins {
+    // Feature 020: the accepted scans, and the persona's refused one of a code 2 minutes old.
+    for c in &d.check_ins {
         let reg = &d.registers[c.register];
         let (session, register) = registers[c.register];
         let student = reg.marks[c.mark].student;
-        let membership = r.personas.iter().find(|p| p.0 == "student").map(|p| p.1).ok_or("the student persona")?;
-        for ((id, scan), outcome, minutes) in [(c.accepted, "accepted", 0i32), (c.expired, "expired", 2)] {
-            tx.execute(
-                "INSERT INTO public.check_in_attempts (id, school_id, scan_id, membership_id, student_id, session_id, register_id, \
-                        code_kind, code_step, teacher_membership_id, scanned_at, received_at, outcome, request_hash) \
-                 SELECT $1, $2, $3, $4, $5, $6, CASE WHEN $10 = 'accepted' THEN $7::uuid END, 'phone', \
-                        floor(extract(epoch FROM $9::text::timestamptz - make_interval(mins => $11)) / 10)::bigint, $8, \
-                        $9::text::timestamptz, $9::text::timestamptz, $10::text::public.check_in_outcome, $12",
-                &[&id, &SCHOOL, &scan, &membership, &student, &session, &register, &reg.by, &reg.created_at, &outcome, &minutes,
-                  &digest(&format!("demo-check-in-{scan}"))],
-            )
-            .await?;
-        }
+        tx.execute(
+            "INSERT INTO public.check_in_attempts (id, school_id, scan_id, membership_id, student_id, session_id, register_id, \
+                    code_kind, code_step, teacher_membership_id, scanned_at, received_at, outcome, request_hash) \
+             SELECT $1, $2, $3, $4, $5, $6, CASE WHEN $10 = 'accepted' THEN $7::uuid END, 'phone', \
+                    floor(extract(epoch FROM $9::text::timestamptz - make_interval(mins => $11)) / 10)::bigint, $8, \
+                    $9::text::timestamptz, $9::text::timestamptz, $10::text::public.check_in_outcome, $12",
+            &[&c.id, &SCHOOL, &c.scan, &c.membership, &student, &session, &register, &reg.by, &reg.created_at, &c.outcome, &c.minutes,
+              &digest(&format!("demo-check-in-{}", c.scan))],
+        )
+        .await?;
     }
 
     // The outbox: every event announced and processed.

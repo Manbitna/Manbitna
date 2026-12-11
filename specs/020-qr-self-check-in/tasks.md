@@ -229,7 +229,7 @@ another school (invalid), and offline then reconnected (accepted).
   - XCUITest: the same journey.
   - Add the check-in screen to the parity list.
 
-  Not done: no Android emulator on the build machine, and the XCUITest journey needs the T037 demo data. The view models have unit tests on both platforms. The parity-list item does not apply: the scan screen is a state of the student home, not a `SchoolPage`.
+  Not done: no Android emulator on the build machine, and the XCUITest journey is not written (it needs a signed code from the devserver). The view models have unit tests on both platforms. The parity-list item does not apply: the scan screen is a state of the student home, not a `SchoolPage`.
 
 **Checkpoint**: MVP. Teachers show, students scan, marks fill in.
 
@@ -318,14 +318,14 @@ events queue the Worker keeps until the projector exists will start delivering o
 
 ## Phase 8: Polish and cross-cutting
 
-- [ ] T037 Seed the demo per research R13 in `tools/seed/src/demo/attendance.rs`:
+- [x] T037 Seed the demo per research R13 in `tools/seed/src/demo/attendance.rs`:
   - A check-in session today.
   - Three demo students with accounts, two of them already scanned (data-model.md
     `attendance_marks.source`).
   - A flagged guardian.
   - Two `check_in_attempts` rows.
 
-  Partly done: the template has the student persona's accepted and expired scans (coverage test passes). Still missing: a session today and two more students with accounts.
+  The session today comes from the demo timetable: a copy leaves the sessions that have not ended without a register. Three log rows (two accepted, one expired), one per scanned mark. The classmates' accounts are not personas.
 
   `tests/access/tests/demo_template.rs` must pass.
 - [x] T038 Register `purge_check_in_attempts` in the cron dispatch table in

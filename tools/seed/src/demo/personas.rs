@@ -18,6 +18,7 @@
 
 use tokio_postgres::Transaction;
 
+use super::groups::THIRD_A;
 use super::people::{ADMINISTRATOR, DIRECTOR, FINANCE_OFFICER, TEACHER_1};
 use super::{Account, Audit, Grant, Ids, Membership, Rows, SCHOOL};
 use crate::Result;
@@ -75,6 +76,27 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
         r.memberships.push(membership);
     }
     r.teacher_persona = Some(r.staff[TEACHER_1].id);
+
+    // Feature 020: self check-in is for pupils with an account, so two classmates of the student persona
+    // have one too. Nobody enters as them.
+    let persona = r.student_persona.expect("the student persona");
+    let class = r.groups[THIRD_A].id;
+    let classmates: Vec<(uuid::Uuid, uuid::Uuid)> = r
+        .enrolments
+        .iter()
+        .filter(|e| e.group == class && e.ends_on.is_none() && e.student != persona)
+        .filter_map(|e| person_of_student(r, e.student).map(|person| (e.student, person)))
+        .filter(|(_, person)| !r.memberships.iter().any(|m| m.person == *person))
+        .take(2)
+        .collect();
+    for (n, (student, person)) in classmates.into_iter().enumerate() {
+        let account = Account { id: ids.id(), email: format!("template.classmate.{}@demo.manbitna.invalid", n + 1) };
+        let membership =
+            Membership { id: ids.id(), person, account: Some(account.id), role: "student", status: "active", created_by: director };
+        r.classmates.push((student, membership.id));
+        r.accounts.push(account);
+        r.memberships.push(membership);
+    }
 
     // The director's role defaults (data-model.md of 001): salary_visibility is never a default.
     for permission in ["manage_roles", "tuition", "contact_visibility"] {

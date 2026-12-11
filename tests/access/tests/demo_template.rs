@@ -178,6 +178,14 @@ async fn the_template_holds_the_content_of_the_data_model() {
     assert_eq!(n("staff", "").await, 12, "twelve staff");
     assert_eq!(n("groups", "").await, 8, "eight groups");
     assert_eq!(n("demo_personas", "").await, 7, "seven personas");
+    // 020: three pupils with accounts, two checked in, and a guardian who is told.
+    assert_eq!(n("memberships", " AND role = 'student' AND account_id IS NOT NULL").await, 4, "the persona, two classmates and the adult learner");
+    assert_eq!(n("attendance_marks", " AND source = 'check_in_phone'").await, 2);
+    assert_eq!(n("check_in_attempts", "").await, 3);
+    assert!(
+        n("guardian_links", " AND receives_attendance AND student_id IN (SELECT student_id FROM check_in_attempts WHERE outcome = 'accepted')").await > 0,
+        "a flagged guardian of a pupil who checked in"
+    );
     let students = n("students", "").await;
     assert!((90..=110).contains(&students), "about 100 students, found {students}");
     // About 60 families: their guardians are at least as many (a family has one or two).
