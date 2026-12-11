@@ -42,7 +42,7 @@ pub mod reach;
 /// Tenant tables and the column that holds the school (`schools` is the tenant root). The fixtures
 /// of `tools/seed` hold rows of both schools in every one of them, feature 002's tables included
 /// (T027), so the isolation suites mean something for each.
-pub const TENANT_TABLES: [(&str, &str); 25] = [
+pub const TENANT_TABLES: [(&str, &str); 26] = [
     ("schools", "id"),
     ("campuses", "school_id"),
     ("persons", "school_id"),
@@ -64,6 +64,8 @@ pub const TENANT_TABLES: [(&str, &str); 25] = [
     ("programmes", "school_id"),
     ("calendar_exceptions", "school_id"),
     ("rooms", "school_id"),
+    // Feature 021: filled in both schools by `seed::scheduling::calendar`.
+    ("inventory_items", "school_id"),
     // The staff directory (T049): `seed::scheduling::staff` fills both schools.
     ("staff", "school_id"),
     ("staff_availability", "school_id"),

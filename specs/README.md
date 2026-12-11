@@ -29,6 +29,7 @@ These feature specs are the source of truth for what Manbitna does. They were co
 | 018 | [School directories](018-school-directories/spec.md) | Teachers and employees, direct profile links, and printable office directories | 001–003, 009, 017 | 0 |
 | 019 | [Timetables where you look for them](019-timetable-access/spec.md) | The week of any group, teacher, student or room from its own page; teacher reach to pupils' weeks; office draft switch; guardian child switcher; web, Android and iPhone (added 2026-12-09, founder request) | 003, 004, 013, 017, 018 | 0 |
 | 020 | [QR self check-in for attendance](020-qr-self-check-in/spec.md) | Students with accounts scan a per-register code on the teacher's phone or a page the office prints; scans pre-fill "present"; flagged guardians told at the scan; scanning on Android and iPhone only (added 2026-12-10, founder request) | 001, 004, 005, 010, 017, 018 | 0 |
+| 021 | [School inventory](021-school-inventory/spec.md) | Numbered equipment (tables, computers) with an optional room, condition, retirement and history; office on the web (added 2026-12-11, founder request) | 001, 003 | 0 |
 
 **002 status (2026-12-01).** Built on the web, API, database and Android (Jetpack Compose + `:api`
 OpenAPI generation): all five user stories (enrolment and guardians, Arabic-tolerant directory
@@ -112,6 +113,11 @@ data (migrations `0065` and `D007`). Deferred: numbered receipts (FR-008, FR-009
 Android and iPhone screens, and closed periods (007). Pending: the staging Worker CPU measurement,
 the Arabic review (`006-family-tuition/checklists/arabic-review.md`) and the reconciliation against the
 school's own records (SC-001).
+
+**021 status (2026-12-11).** Built on the web: the numbered list with filters and batch adding, the
+item page with moves, retirement, restoration and history, and demo data (migration `0066`).
+Deferred: the JSON API and the Android and iPhone screens. Pending: the staging Worker CPU
+measurement and the Arabic review of the new copy.
 
 **Founding-school pilot** = 001–007, built on the 009 design system (its foundations and core components come first). **Ready for school two** = 008 plus the second-school checks
 in every feature's success criteria.

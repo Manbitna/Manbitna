@@ -17,7 +17,7 @@
              the time in the device locale; the value is always HH:MM.
      amount  as number, plus `suffix` (the school's currency code) and tabular digits.
    `error` sets aria-invalid and links the message; `help` is linked too. #}
-{% macro field(name, label, kind="text", value="", help="", error="", required=false, disabled=false, readonly=false, suffix="", inputmode="", autocomplete="", mono=false, uid="") %}
+{% macro field(name, label, kind="text", value="", help="", error="", required=false, disabled=false, readonly=false, suffix="", inputmode="", autocomplete="", mono=false, uid="", list="") %}
 <div class="field" data-kind="{{ kind }}"{% if !error.is_empty() %} data-invalid="true"{% endif %}>
   <label class="field-label" for="{{ uid }}{{ name }}">{{ label }}{% if required %}<span class="req" aria-hidden="true"></span>{% endif %}</label>
   <span class="field-wrap">
@@ -26,6 +26,7 @@
       {%- if kind == "number" || kind == "amount" %} inputmode="numeric" data-digits="true"{% else if !inputmode.is_empty() %} inputmode="{{ inputmode }}"{% endif -%}
       {%- if !autocomplete.is_empty() %} autocomplete="{{ autocomplete }}"{% endif -%}
       {%- if mono %} data-mono="true"{% endif -%}
+      {%- if !list.is_empty() %} list="{{ list }}"{% endif -%}
       {%- if required %} required{% endif -%}
       {%- if disabled %} disabled{% endif -%}
       {%- if readonly %} readonly{% endif -%}

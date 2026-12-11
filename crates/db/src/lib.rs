@@ -28,6 +28,8 @@
 //!   `relationships::cover` (the cover coordinator, register access and cover reach) and the skeletons
 //!   [`registers`], [`absences`], [`cover`] and [`contact`] that the user stories fill.
 //!
+//! - Feature 021, the school inventory: [`inventory`].
+//!
 //! - Feature 006, family tuition: [`tuition`] (the ledger of migration 0065: dated balances and the write
 //!   functions, each audited in the request's transaction).
 //!
@@ -58,6 +60,7 @@ pub mod guardians;
 pub mod homes;
 pub mod imports;
 pub mod inbox;
+pub mod inventory;
 pub mod invitations;
 pub mod links;
 pub mod memberships;

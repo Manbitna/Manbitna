@@ -1,0 +1,38 @@
+# Implementation Plan: School inventory
+
+**Feature**: [spec.md](spec.md) | **Date**: 2026-12-11
+
+## Summary
+
+One tenant table, one office list with an add sheet, one item page. Rooms come from feature 003 and
+the history is read from the existing audit trail, so no history table is added.
+
+## Technical Context
+
+Rust (Askama pages on Cloudflare Workers), Postgres with row-level security. No new dependency, no
+JavaScript, no JSON API.
+
+- Migration `0066_inventory.sql`: `inventory_items` ([data-model.md](data-model.md)).
+- `crates/domain/src/inventory.rs`: what a person typed (number, quantity, type, note).
+- `crates/domain/src/policy.rs`: `Action::ManageInventory`, director and administrator.
+- `crates/db/src/inventory.rs`: list, get, types, rooms, add, update, retire, restore, history.
+- `crates/app/src/web/office/inventory.rs` and `templates/office/inventory*.html`.
+- Navigation entry under Administration; audit actions in the audit page's filter.
+- Demo data in `tools/seed/src/demo/inventory.rs`; fixtures for both schools in `tools/seed`.
+
+Routes under `/s/{slug}/{role}/office/inventory`: `GET` list (`number`, `room`, `type`, `state`,
+`cursor`), `POST` add, `GET {id}`, `POST {id}`, `POST {id}/retire`, `POST {id}/restore`.
+
+Adding up to 50 items is one insert and one audit insert, well inside 50 subrequests.
+
+## Constitution Check
+
+| Principle | Result |
+|---|---|
+| I Arabic first | All copy in the Fluent catalog; Arabic-Indic digits accepted and shown by school preference. Arabic review pending. |
+| II One tenant | Row-level security on the new table; composite foreign key to rooms; isolation test. |
+| III Access | One action, office only, checked per request; negative tests for teacher, guardian, student, finance officer and other school. |
+| IV History | No delete grant; every write audits in its transaction; retire and restore need a reason. |
+| VI Per school | Types are the school's own words; second school in the tests. |
+| VII Phone-first | Office screen, desktop-first, usable on a phone. |
+| Parity | **Android and iPhone screens deferred** (founder decision 2026-12-11), with the JSON API. The office registers equipment at the desk; no phone-only journey depends on it. |

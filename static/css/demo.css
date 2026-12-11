@@ -247,14 +247,21 @@
     min-block-size: calc(100dvh - 48px);
   }
 
+  /* 021 added a director entry (44 px); the rail's top padding, its gaps and the heading's foot give it back. */
   .demo-strip + .app-shell:has(.side-nav) > .app-rail {
     inset-block-start: 48px;
     block-size: calc(100dvh - 48px);
+    padding-block-start: var(--mb-space-2);
+    gap: var(--mb-space-1);
+  }
+
+  .demo-strip + .app-shell .app-rail > .school-header {
+    padding-block-end: 0;
   }
 
   .demo-strip + .app-shell .side-h {
     line-height: var(--mb-caption-line);
-    padding-block-start: var(--mb-space-1);
+    padding-block: var(--mb-space-1) 0;
   }
 
   .demo-strip + .app-shell .side-items {

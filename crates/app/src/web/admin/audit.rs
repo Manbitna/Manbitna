@@ -77,7 +77,7 @@ struct AuditPage {
 
 /// The label of an action: `membership.ended` is `audit-action-membership-ended`; an action the
 /// catalog does not know (a later feature's) is shown as written.
-fn action_text(tr: Translator, action: &str) -> String {
+pub(crate) fn action_text(tr: Translator, action: &str) -> String {
     let key = format!("audit-action-{}", action.replace(['.', '_'], "-"));
     let text = tr.t(&key);
     if text == key { action.to_string() } else { text }
@@ -109,12 +109,13 @@ fn value_text(tr: Translator, field: &str, value: &Value) -> String {
             _ => localise_digits(s, tr.digits),
         },
         Value::Number(n) => localise_digits(&n.to_string(), tr.digits),
+        Value::Bool(b) => tr.t(if *b { "audit-value-yes" } else { "audit-value-no" }),
         other => other.to_string(),
     }
 }
 
 /// One line per changed field: "field: from X to Y", or "field: Y" when it appears or disappears.
-fn change_lines(tr: Translator, changes: &Value) -> Vec<String> {
+pub(crate) fn change_lines(tr: Translator, changes: &Value) -> Vec<String> {
     let Some(map) = changes.as_object() else { return Vec::new() };
     map.iter()
         .map(|(field, pair)| {

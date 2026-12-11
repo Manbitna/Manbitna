@@ -208,6 +208,10 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         .str("start", "2027-01-03")
         // Tuition (feature 006).
         .str("limit", "1000.00 DA")
+        // School inventory (feature 021).
+        .str("next", "12")
+        .num("min", 1)
+        .num("max", 50)
         // Attendance notices in the inbox (feature 005 FR-028).
         .str("child", "سارة")
         .str("mark", "غائب")

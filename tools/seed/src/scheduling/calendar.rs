@@ -151,6 +151,15 @@ async fn write(tx: &Transaction<'_>, c: &Calendar) -> Result<()> {
         )
         .await?;
     }
+    // Feature 021: numbers start at 1 in each school; the second item of a school has no room.
+    for (n, kind, room, needs_repair) in [(1, "طاولة", c.rooms.first().map(|r| r.0), false), (2, "حاسوب", None, true)] {
+        let id = Uuid::from_u128(c.year.0.as_u128() + 0x1000 + n as u128);
+        tx.execute(
+            "INSERT INTO public.inventory_items (id, school_id, number, kind, room_id, needs_repair) VALUES ($1, $2, $3, $4, $5, $6)",
+            &[&id, &c.school, &n, &kind, &room, &needs_repair],
+        )
+        .await?;
+    }
     // A draft in the future: publishing it needs the changes story.
     let (id, kind, label, from, days) = c.exception;
     tx.execute(
