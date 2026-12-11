@@ -102,6 +102,9 @@ open class FakeAttendanceApi : AttendanceApi {
             correctionWindowTeachingDays = update.correctionWindowTeachingDays ?: settings.correctionWindowTeachingDays,
             dailyCutoffTime = update.dailyCutoffTime ?: settings.dailyCutoffTime,
             sessionGraceMinutes = update.sessionGraceMinutes ?: settings.sessionGraceMinutes,
+            selfCheckIn = update.selfCheckIn ?: settings.selfCheckIn,
+            arrivalNotifications = update.arrivalNotifications ?: settings.arrivalNotifications,
+            checkInLeadMinutes = update.checkInLeadMinutes ?: settings.checkInLeadMinutes,
         )
         return settings
     }

@@ -123,3 +123,15 @@ fn a_printed_code_is_judged_by_the_scans_time_only() {
     assert_eq!(check_time(&print, w, false, at(5_001), at(5_002), at(80_000)), Err(Outcome::Expired));
     assert_eq!(check_time(&print, w, false, at(999), at(999) + Duration::seconds(1), at(80_000)), Err(Outcome::Expired));
 }
+
+#[test]
+fn self_check_in_is_on_by_default_and_the_lead_is_bounded() {
+    use domain::attendance::{AttendanceSettings, SettingsError};
+    let mut s = AttendanceSettings::defaults();
+    assert!(s.self_check_in && s.arrival_notifications);
+    assert_eq!(s.check_in_lead_minutes, 15);
+    s.check_in_lead_minutes = 60;
+    assert_eq!(s.validate(), Ok(()));
+    s.check_in_lead_minutes = 61;
+    assert_eq!(s.validate(), Err(SettingsError::CheckInLead));
+}

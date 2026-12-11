@@ -43,11 +43,11 @@ use uuid::Uuid;
 use crate::timetable::{SchoolRows, seed_both_schools as seed_003_rows};
 use crate::{TestDb, new_id};
 
-/// The twelve tenant tables of feature 004 and the column that holds the school: not in
+/// The tenant tables of features 004 and 020 and the column that holds the school: not in
 /// [`crate::TENANT_TABLES`], whose fixtures every suite relies on, but chained to it by the structural suites
 /// (row-level security on, nothing without a context, nothing of the other school). The views
 /// `student_attendance_effective`, `absence_evidence_v` and `cover_given_v` follow the same wall.
-pub const ATTENDANCE_TABLES: [(&str, &str); 12] = [
+pub const ATTENDANCE_TABLES: [(&str, &str); 13] = [
     ("attendance_settings", "school_id"),
     ("attendance_mode_periods", "school_id"),
     ("cover_coordinators", "school_id"),
@@ -60,6 +60,7 @@ pub const ATTENDANCE_TABLES: [(&str, &str); 12] = [
     ("register_syncs", "school_id"),
     ("family_contact_attempts", "school_id"),
     ("attendance_outbox", "school_id"),
+    ("check_in_attempts", "school_id"),
 ];
 
 /// The read-only views of feature 004.
@@ -340,6 +341,15 @@ async fn seed_school(owner: &Client, r: SchoolRows, substitute: Uuid) -> School0
         )
         .await
         .expect("an outbox row");
+    // Feature 020: a refused scan, which needs no register.
+    owner
+        .execute(
+            "INSERT INTO check_in_attempts (id, school_id, scan_id, membership_id, student_id, scanned_at, outcome, request_hash) \
+             VALUES ($1, $2, $3, $4, $5, now(), 'invalid', decode(repeat('cd', 32), 'hex'))",
+            &[&new_id(), &school, &new_id(), &by, &r.student],
+        )
+        .await
+        .expect("a check-in attempt");
     s
 }
 

@@ -2002,6 +2002,11 @@ attendance-labels-error-key = Only the wording of the four marks can be changed:
 attendance-labels-error-length = The wording is longer than allowed (24 characters).
 attendance-settings-error-window = The correction window is from zero to five teaching days.
 attendance-settings-error-grace = The grace after a session ends is from zero to 240 minutes.
+attendance-settings-check-in-title = QR self check-in
+attendance-settings-self-check-in = Students with an account check in by scanning the session’s code
+attendance-settings-arrival-notifications = Notify guardians on arrival
+attendance-settings-check-in-lead = Minutes before the start when a scan is accepted
+attendance-settings-error-check-in-lead = The lead time is 0 to 60 minutes.
 attendance-settings-error-excuse-roles = Only the administrator and the teacher can be allowed to convert an absence to excused.
 
 ## Feature 004 US1: absences and attendance settings

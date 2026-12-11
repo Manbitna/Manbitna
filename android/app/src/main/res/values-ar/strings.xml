@@ -1817,6 +1817,11 @@
     <string name="attendance_labels_error_length">التسمية أطول من الحدّ المسموح (٢٤ حرفًا).</string>
     <string name="attendance_settings_error_window">مهلة التصحيح من صفر إلى خمسة أيام تدريس.</string>
     <string name="attendance_settings_error_grace">مهلة التسجيل بعد نهاية الحصة من صفر إلى ٢٤٠ دقيقة.</string>
+    <string name="attendance_settings_check_in_title">تسجيل الحضور برمز QR</string>
+    <string name="attendance_settings_self_check_in">يسجّل الطلاب أصحاب الحسابات حضورهم بمسح رمز الحصة</string>
+    <string name="attendance_settings_arrival_notifications">إشعار الأولياء عند تسجيل الوصول</string>
+    <string name="attendance_settings_check_in_lead">يُقبل المسح قبل بداية الحصة بعدد الدقائق</string>
+    <string name="attendance_settings_error_check_in_lead">المهلة بين 0 و60 دقيقة.</string>
     <string name="attendance_settings_error_excuse_roles">يمكن أن يكون الإداري والمعلّم فقط ممن يحوّلون الغياب إلى غياب بعذر.</string>
     <string name="absence_my_title">غياباتي</string>
     <string name="absence_office_title">غيابات المعلّمين</string>
@@ -2109,6 +2114,12 @@
     <string name="inbox_student_ages_hint">أدخل كل نطاق بشرطة وافصل النطاقات بفاصلة. اترك الحقل فارغاً لإيقاف الأسئلة.</string>
     <string name="inbox_author_corrections">السماح للمرسلين بتصحيح إعلاناتهم</string>
     <string name="inbox_alert_prompt">لديك تنبيه جديد في بريد المدرسة.</string>
+    <string name="inbox_att_absence_reported">أُبلغ عن غياب معلّم يوم %1$s. افتح مكتب التعويض لمعالجته.</string>
+    <string name="inbox_att_absence_confirmed">أكّدت الإدارة غيابك يوم %1$s.</string>
+    <string name="inbox_att_absence_withdrawn">سُحب الغياب المسجَّل يوم %1$s. راجع جدولك.</string>
+    <string name="inbox_att_cover_decided">تغيّر التعويض لحصة %1$s يوم %2$s الساعة %3$s. راجع جدولك.</string>
+    <string name="inbox_att_register_reminder">لم يُرسَل سجل حضور %1$s ليوم %2$s بعد.</string>
+    <string name="inbox_att_visible">تحديث الحضور لـ%1$s: %2$s، %3$s، يوم %4$s.</string>
     <string name="inbox_alert_open">فتح بريد المدرسة</string>
     <string name="inbox_remind">تذكير من لم يؤكّد الاطّلاع بعد</string>
     <string name="inbox_reminded">أُرسل تذكير</string>

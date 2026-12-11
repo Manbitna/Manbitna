@@ -1756,6 +1756,11 @@
     <string name="attendance_labels_error_length">Le libellé dépasse la longueur permise (24 caractères).</string>
     <string name="attendance_settings_error_window">Le délai de correction va de zéro à cinq jours d\'enseignement.</string>
     <string name="attendance_settings_error_grace">Le délai de saisie après la fin de la séance va de zéro à 240 minutes.</string>
+    <string name="attendance_settings_check_in_title">Pointage par code QR</string>
+    <string name="attendance_settings_self_check_in">Les élèves ayant un compte signalent leur présence en scannant le code de la séance</string>
+    <string name="attendance_settings_arrival_notifications">Prévenir les responsables à l’arrivée</string>
+    <string name="attendance_settings_check_in_lead">Minutes avant le début où le scan est accepté</string>
+    <string name="attendance_settings_error_check_in_lead">Le délai va de 0 à 60 minutes.</string>
     <string name="attendance_settings_error_excuse_roles">Seuls l\'administrateur et l\'enseignant peuvent être autorisés à convertir une absence en absence excusée.</string>
     <string name="absence_my_title">Mes absences</string>
     <string name="absence_office_title">Absences des enseignants</string>
@@ -2048,6 +2053,12 @@
     <string name="inbox_student_ages_hint">Saisissez les bornes avec un tiret et séparez les tranches par des virgules. Laissez vide pour désactiver les questions.</string>
     <string name="inbox_author_corrections">Autoriser la correction des annonces par leur auteur</string>
     <string name="inbox_alert_prompt">Vous avez une nouvelle alerte dans votre messagerie scolaire.</string>
+    <string name="inbox_att_absence_reported">Une absence d’enseignant a été signalée pour le %1$s. Ouvrez le bureau des remplacements pour la traiter.</string>
+    <string name="inbox_att_absence_confirmed">L’administration a confirmé votre absence du %1$s.</string>
+    <string name="inbox_att_absence_withdrawn">L’absence enregistrée pour le %1$s a été retirée. Vérifiez votre emploi du temps.</string>
+    <string name="inbox_att_cover_decided">Le remplacement de la séance de %1$s du %2$s à %3$s a changé. Vérifiez votre emploi du temps.</string>
+    <string name="inbox_att_register_reminder">La feuille d’appel de %1$s du %2$s n’a pas encore été envoyée.</string>
+    <string name="inbox_att_visible">Présence de %1$s : %2$s, %3$s, le %4$s.</string>
     <string name="inbox_alert_open">Ouvrir la messagerie scolaire</string>
     <string name="inbox_remind">Relancer les destinataires en attente de confirmation</string>
     <string name="inbox_reminded">Rappel envoyé</string>

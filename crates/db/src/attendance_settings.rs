@@ -96,7 +96,8 @@ pub struct Stored {
 }
 
 const SELECT_SETTINGS: &str = "SELECT release_policy::text, correction_window_teaching_days, daily_cutoff_time, \
-        session_grace_minutes, excuse_conversion_roles::text[], mark_labels, updated_at, updated_by \
+        session_grace_minutes, excuse_conversion_roles::text[], mark_labels, updated_at, updated_by, \
+        self_check_in, arrival_notifications, check_in_lead_minutes \
      FROM attendance_settings WHERE school_id = (SELECT app.current_school_id())";
 
 fn stored(r: &tokio_postgres::Row) -> Result<Stored> {
@@ -106,6 +107,7 @@ fn stored(r: &tokio_postgres::Row) -> Result<Stored> {
     let grace: i16 = r.try_get(3)?;
     let roles: Vec<String> = r.try_get(4)?;
     let labels: Option<Value> = r.try_get(5)?;
+    let lead: i16 = r.try_get(10)?;
     let mark_labels = match labels {
         None => MarkLabels::standard(),
         Some(Value::Object(map)) => {
@@ -125,6 +127,9 @@ fn stored(r: &tokio_postgres::Row) -> Result<Stored> {
                 .map(|r| Role::parse(r).ok_or_else(|| Error::Data(format!("unknown role `{r}`"))))
                 .collect::<Result<Vec<_>>>()?,
             mark_labels,
+            self_check_in: r.try_get(8)?,
+            arrival_notifications: r.try_get(9)?,
+            check_in_lead_minutes: u8::try_from(lead).map_err(|_| Error::Data(format!("check-in lead {lead}")))?,
         },
         updated_at: r.try_get(6)?,
         updated_by: r.try_get(7)?,
@@ -180,6 +185,15 @@ pub fn diff(old: &AttendanceSettings, new: &AttendanceSettings) -> Vec<(&'static
     if old.mark_labels != new.mark_labels {
         out.push(("mark_labels", labels_json(&old.mark_labels).unwrap_or(Value::Null), labels_json(&new.mark_labels).unwrap_or(Value::Null)));
     }
+    if old.self_check_in != new.self_check_in {
+        out.push(("self_check_in", json!(old.self_check_in), json!(new.self_check_in)));
+    }
+    if old.arrival_notifications != new.arrival_notifications {
+        out.push(("arrival_notifications", json!(old.arrival_notifications), json!(new.arrival_notifications)));
+    }
+    if old.check_in_lead_minutes != new.check_in_lead_minutes {
+        out.push(("check_in_lead_minutes", json!(old.check_in_lead_minutes), json!(new.check_in_lead_minutes)));
+    }
     out
 }
 
@@ -199,13 +213,15 @@ pub async fn update(req: &Request<'_>, new: &AttendanceSettings) -> std::result:
     let grace = i16::try_from(new.session_grace_minutes).unwrap_or(i16::MAX);
     let roles: Vec<&str> = new.excuse_conversion_roles.iter().map(|r| r.as_str()).collect();
     let labels = labels_json(&new.mark_labels);
+    let lead = i16::from(new.check_in_lead_minutes);
     let done = req
         .tx
         .query_typed(
             "UPDATE attendance_settings SET release_policy = $1::text::release_policy, \
                     correction_window_teaching_days = $2, daily_cutoff_time = $3, session_grace_minutes = $4, \
                     excuse_conversion_roles = $5::text[]::role[], mark_labels = $6, \
-                    updated_at = now(), updated_by = $7 \
+                    updated_at = now(), updated_by = $7, self_check_in = $8, arrival_notifications = $9, \
+                    check_in_lead_minutes = $10 \
               WHERE school_id = (SELECT app.current_school_id()) RETURNING school_id",
             &[
                 (&policy, Type::TEXT),
@@ -215,6 +231,9 @@ pub async fn update(req: &Request<'_>, new: &AttendanceSettings) -> std::result:
                 (&roles, Type::TEXT_ARRAY),
                 (&labels, Type::JSONB),
                 (&req.actor.membership_id, Type::UUID),
+                (&new.self_check_in, Type::BOOL),
+                (&new.arrival_notifications, Type::BOOL),
+                (&lead, Type::INT2),
             ],
         )
         .await

@@ -68,7 +68,7 @@ no dependency on an unfinished task.
   `crates/worker/src/runtime.rs` and `crates/devserver/src/main.rs`; the devserver and tests use a
   fixed fictional value. Unit tests: one key per school, session and teacher; different kinds give
   different keys.
-- [ ] T009 Read and write the three new settings (data-model.md
+- [x] T009 Read and write the three new settings (data-model.md
   `attendance_settings.self_check_in`, `attendance_settings.arrival_notifications`,
   `attendance_settings.check_in_lead_minutes`):
   - The db layer in `crates/db/src/attendance_settings.rs`.
@@ -76,7 +76,7 @@ no dependency on an unfinished task.
   - The web settings form in `crates/app/src/web/office/attendance/settings.rs` and its template.
   - The audit is `attendance_settings.updated`.
   - Add the fields to `specs/004-attendance-and-cover/contracts/openapi.yaml`.
-- [ ] T009a [P] Add the same three settings to the mobile attendance settings screens:
+- [x] T009a [P] Add the same three settings to the mobile attendance settings screens:
   - Android: `android/app/src/main/java/com/manbitna/app/admin/attendance/AttendanceSettingsScreen.kt`
     (and its `AttendanceSettingsViewModel`), with the models in
     `android/app/src/main/java/com/manbitna/app/api/AttendanceModels.kt`.

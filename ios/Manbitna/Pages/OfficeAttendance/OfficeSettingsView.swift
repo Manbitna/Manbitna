@@ -76,6 +76,13 @@ private struct OfficeSettingsForm: View {
                     label: l10n.t("attendance-settings-grace-label"), text: $draft.graceMinutes, kind: .number,
                     error: model.invalid.contains(.grace) ? l10n.t("attendance-settings-error-grace") : nil
                 )
+                AbsenceLine(text: l10n.t("attendance-settings-check-in-title"), muted: true)
+                MbSwitch(label: l10n.t("attendance-settings-self-check-in"), isOn: $draft.selfCheckIn)
+                MbSwitch(label: l10n.t("attendance-settings-arrival-notifications"), isOn: $draft.arrivalNotifications)
+                MbTextField(
+                    label: l10n.t("attendance-settings-check-in-lead"), text: $draft.leadMinutes, kind: .number,
+                    error: model.invalid.contains(.lead) ? l10n.t("attendance-settings-error-check-in-lead") : nil
+                )
                 MbButton(l10n.t("attendance-settings-save"), size: .wide, loading: model.saving, enabled: !model.saving) {
                     Task { await model.save(draft) }
                 }

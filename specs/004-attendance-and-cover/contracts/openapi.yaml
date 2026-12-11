@@ -2120,7 +2120,7 @@ components:
           format: date
     AttendanceSettings:
       type: object
-      required: [attendance_mode, release_policy, correction_window_teaching_days, daily_cutoff_time, session_grace_minutes, excuse_conversion_roles]
+      required: [attendance_mode, release_policy, correction_window_teaching_days, daily_cutoff_time, session_grace_minutes, excuse_conversion_roles, self_check_in, arrival_notifications, check_in_lead_minutes]
       properties:
         attendance_mode:
           type: string
@@ -2136,6 +2136,16 @@ components:
           type: string
           format: time
           description: School-local time.
+        self_check_in:
+          type: boolean
+          description: Students with an account scan the session's code (feature 020).
+        arrival_notifications:
+          type: boolean
+          description: Flagged guardians are told when a scan is accepted (feature 020).
+        check_in_lead_minutes:
+          type: integer
+          minimum: 0
+          maximum: 60
         session_grace_minutes:
           type: integer
           minimum: 0
@@ -2163,6 +2173,16 @@ components:
         daily_cutoff_time:
           type: string
           format: time
+        self_check_in:
+          type: boolean
+          description: Students with an account scan the session's code (feature 020).
+        arrival_notifications:
+          type: boolean
+          description: Flagged guardians are told when a scan is accepted (feature 020).
+        check_in_lead_minutes:
+          type: integer
+          minimum: 0
+          maximum: 60
         session_grace_minutes:
           type: integer
           minimum: 0

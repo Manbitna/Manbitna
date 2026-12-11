@@ -40,6 +40,9 @@ data class AttendanceSettingsDto(
     val excuseConversionRoles: List<String>,
     val markLabels: MarkLabelsDto? = null,
     val coverCoordinator: CoordinatorRef? = null,
+    val selfCheckIn: Boolean = true,
+    val arrivalNotifications: Boolean = true,
+    val checkInLeadMinutes: Int = 15,
 )
 
 data class AttendanceSettingsUpdate(
@@ -52,6 +55,9 @@ data class AttendanceSettingsUpdate(
     val coverCoordinatorMembershipId: String? = null,
     val updateCoordinator: Boolean = false,
     val coordinatorChangeReason: String? = null,
+    val selfCheckIn: Boolean? = null,
+    val arrivalNotifications: Boolean? = null,
+    val checkInLeadMinutes: Int? = null,
 )
 
 data class SubstituteDto(

@@ -302,6 +302,9 @@ class HttpAttendanceApi(
             update.sessionGraceMinutes?.let { put("session_grace_minutes", it) }
             update.excuseConversionRoles?.let { put("excuse_conversion_roles", JSONArray(it)) }
             update.markLabels?.let { put("mark_labels", JSONObject(it)) }
+            update.selfCheckIn?.let { put("self_check_in", it) }
+            update.arrivalNotifications?.let { put("arrival_notifications", it) }
+            update.checkInLeadMinutes?.let { put("check_in_lead_minutes", it) }
             if (update.updateCoordinator) {
                 put("cover_coordinator_membership_id", update.coverCoordinatorMembershipId ?: JSONObject.NULL)
                 update.coordinatorChangeReason?.let { put("coordinator_change_reason", it) }
@@ -324,6 +327,9 @@ class HttpAttendanceApi(
             excuseConversionRoles = roles,
             markLabels = o.optJSONObject("mark_labels")?.let(::parseLabels),
             coverCoordinator = coord,
+            selfCheckIn = o.getBoolean("self_check_in"),
+            arrivalNotifications = o.getBoolean("arrival_notifications"),
+            checkInLeadMinutes = o.getInt("check_in_lead_minutes"),
         )
     }
 

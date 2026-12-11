@@ -2066,6 +2066,11 @@ attendance-labels-error-key = يمكن تغيير تسمية العلامات ا
 attendance-labels-error-length = التسمية أطول من الحدّ المسموح (٢٤ حرفًا).
 attendance-settings-error-window = مهلة التصحيح من صفر إلى خمسة أيام تدريس.
 attendance-settings-error-grace = مهلة التسجيل بعد نهاية الحصة من صفر إلى ٢٤٠ دقيقة.
+attendance-settings-check-in-title = تسجيل الحضور برمز QR
+attendance-settings-self-check-in = يسجّل الطلاب أصحاب الحسابات حضورهم بمسح رمز الحصة
+attendance-settings-arrival-notifications = إشعار الأولياء عند تسجيل الوصول
+attendance-settings-check-in-lead = يُقبل المسح قبل بداية الحصة بعدد الدقائق
+attendance-settings-error-check-in-lead = المهلة بين 0 و60 دقيقة.
 attendance-settings-error-excuse-roles = يمكن أن يكون الإداري والمعلّم فقط ممن يحوّلون الغياب إلى غياب بعذر.
 
 ## Feature 004 US1: absences and attendance settings

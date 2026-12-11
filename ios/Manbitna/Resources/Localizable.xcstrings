@@ -3051,6 +3051,75 @@
         }
       }
     },
+    "attendance-settings-arrival-notifications" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إشعار الأولياء عند تسجيل الوصول"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notify guardians on arrival"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prévenir les responsables à l’arrivée"
+          }
+        }
+      }
+    },
+    "attendance-settings-check-in-lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُقبل المسح قبل بداية الحصة بعدد الدقائق"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minutes before the start when a scan is accepted"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minutes avant le début où le scan est accepté"
+          }
+        }
+      }
+    },
+    "attendance-settings-check-in-title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تسجيل الحضور برمز QR"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QR self check-in"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pointage par code QR"
+          }
+        }
+      }
+    },
     "attendance-settings-coordinator-current" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3185,6 +3254,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Heure limite du registre quotidien"
+          }
+        }
+      }
+    },
+    "attendance-settings-error-check-in-lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المهلة بين 0 و60 دقيقة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The lead time is 0 to 60 minutes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le délai va de 0 à 60 minutes."
           }
         }
       }
@@ -3576,6 +3668,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Paramètres enregistrés."
+          }
+        }
+      }
+    },
+    "attendance-settings-self-check-in" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يسجّل الطلاب أصحاب الحسابات حضورهم بمسح رمز الحصة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Students with an account check in by scanning the session’s code"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les élèves ayant un compte signalent leur présence en scannant le code de la séance"
           }
         }
       }
@@ -26296,6 +26411,144 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Personne chargée du suivi"
+          }
+        }
+      }
+    },
+    "inbox-att-absence-confirmed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أكّدت الإدارة غيابك يوم %1$@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The office confirmed your absence on %1$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’administration a confirmé votre absence du %1$@."
+          }
+        }
+      }
+    },
+    "inbox-att-absence-reported" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أُبلغ عن غياب معلّم يوم %1$@. افتح مكتب التعويض لمعالجته."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A teacher absence was reported for %1$@. Open the cover desk to handle it."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une absence d’enseignant a été signalée pour le %1$@. Ouvrez le bureau des remplacements pour la traiter."
+          }
+        }
+      }
+    },
+    "inbox-att-absence-withdrawn" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سُحب الغياب المسجَّل يوم %1$@. راجع جدولك."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The absence recorded for %1$@ was withdrawn. Check your timetable."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’absence enregistrée pour le %1$@ a été retirée. Vérifiez votre emploi du temps."
+          }
+        }
+      }
+    },
+    "inbox-att-cover-decided" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تغيّر التعويض لحصة %1$@ يوم %2$@ الساعة %3$@. راجع جدولك."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The cover for %1$@ on %2$@ at %3$@ changed. Check your timetable."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le remplacement de la séance de %1$@ du %2$@ à %3$@ a changé. Vérifiez votre emploi du temps."
+          }
+        }
+      }
+    },
+    "inbox-att-register-reminder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يُرسَل سجل حضور %1$@ ليوم %2$@ بعد."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The register for %1$@ on %2$@ has not been sent yet."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La feuille d’appel de %1$@ du %2$@ n’a pas encore été envoyée."
+          }
+        }
+      }
+    },
+    "inbox-att-visible" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحديث الحضور لـ%1$@: %2$@، %3$@، يوم %4$@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attendance for %1$@: %2$@, %3$@, on %4$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Présence de %1$@ : %2$@, %3$@, le %4$@."
           }
         }
       }

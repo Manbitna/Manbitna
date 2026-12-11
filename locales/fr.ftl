@@ -1996,6 +1996,11 @@ attendance-labels-error-key = Seul le libellé des quatre marques peut être cha
 attendance-labels-error-length = Le libellé dépasse la longueur permise (24 caractères).
 attendance-settings-error-window = Le délai de correction va de zéro à cinq jours d'enseignement.
 attendance-settings-error-grace = Le délai de saisie après la fin de la séance va de zéro à 240 minutes.
+attendance-settings-check-in-title = Pointage par code QR
+attendance-settings-self-check-in = Les élèves ayant un compte signalent leur présence en scannant le code de la séance
+attendance-settings-arrival-notifications = Prévenir les responsables à l’arrivée
+attendance-settings-check-in-lead = Minutes avant le début où le scan est accepté
+attendance-settings-error-check-in-lead = Le délai va de 0 à 60 minutes.
 attendance-settings-error-excuse-roles = Seuls l'administrateur et l'enseignant peuvent être autorisés à convertir une absence en absence excusée.
 
 ## Feature 004 US1: absences and attendance settings

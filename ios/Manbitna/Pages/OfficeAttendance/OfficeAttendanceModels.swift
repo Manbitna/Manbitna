@@ -39,21 +39,28 @@ struct OfficeSettingsDraft: Equatable, Sendable {
     var windowDays: String
     var cutoff: String
     var graceMinutes: String
+    var selfCheckIn: Bool
+    var arrivalNotifications: Bool
+    var leadMinutes: String
 
     init(_ settings: OfficeAttendanceSettings) {
         releasePolicy = settings.releasePolicy
         windowDays = String(settings.correctionWindowTeachingDays)
         cutoff = settings.dailyCutoffTime
         graceMinutes = String(settings.sessionGraceMinutes)
+        selfCheckIn = settings.selfCheckIn
+        arrivalNotifications = settings.arrivalNotifications
+        leadMinutes = String(settings.checkInLeadMinutes)
     }
 
     enum Invalid: Equatable, Sendable {
         /// Fluent ids of the field messages.
-        case window, grace
+        case window, grace, lead
     }
 
     static let windowRange = 0...5
     static let graceRange = 0...240
+    static let leadRange = 0...60
 
     /// People may type Arabic-Indic digits.
     static func number(_ text: String) -> Int? {
@@ -71,10 +78,13 @@ struct OfficeSettingsDraft: Equatable, Sendable {
         let grace = Self.number(graceMinutes).flatMap { Self.graceRange.contains($0) ? $0 : nil }
         if window == nil { invalid.append(.window) }
         if grace == nil { invalid.append(.grace) }
-        guard let window, let grace else { return .failure(Refusal(fields: invalid)) }
+        let lead = Self.number(leadMinutes).flatMap { Self.leadRange.contains($0) ? $0 : nil }
+        if lead == nil { invalid.append(.lead) }
+        guard let window, let grace, let lead else { return .failure(Refusal(fields: invalid)) }
         return .success(OfficeSettingsChange(
             releasePolicy: releasePolicy, correctionWindowTeachingDays: window,
-            dailyCutoffTime: cutoff.trimmingCharacters(in: .whitespaces), sessionGraceMinutes: grace
+            dailyCutoffTime: cutoff.trimmingCharacters(in: .whitespaces), sessionGraceMinutes: grace,
+            selfCheckIn: selfCheckIn, arrivalNotifications: arrivalNotifications, checkInLeadMinutes: lead
         ))
     }
 }
