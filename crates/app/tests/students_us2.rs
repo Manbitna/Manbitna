@@ -758,7 +758,7 @@ async fn the_office_homes_list_the_enrolment_queue_at_most_twenty_with_the_reaso
     assert!(!site.get("/s/sidr/teacher/", &teacher).await.body.contains("data-decision"));
     let applicants = |body: &str| -> u32 {
         let tile = body.split(r#"data-decision="enrolment""#).nth(1).unwrap().split("decision-count").nth(1).unwrap();
-        tile.split('>').nth(1).unwrap().split('<').next().unwrap().trim().parse().unwrap()
+        tile.split("</svg>").nth(1).unwrap().split('<').next().unwrap().trim().parse().unwrap()
     };
     let before = applicants(&home.body);
     // A new applicant is counted at once.

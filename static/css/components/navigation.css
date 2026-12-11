@@ -107,6 +107,11 @@
     font: inherit;
   }
 
+  .rail-search input::placeholder {
+    color: var(--mb-fg2);
+    opacity: 1;
+  }
+
   .rail-person {
     display: flex;
     align-items: center;

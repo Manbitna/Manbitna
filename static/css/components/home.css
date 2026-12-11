@@ -53,7 +53,8 @@
   display: flex;
   align-items: center;
   gap: var(--mb-space-2);
-  color: color-mix(in srgb, var(--mb-second) 70%, var(--mb-on-main));
+  /* 30% keeps 4.5:1 on every palette's band; `tokens check` holds the same figure. */
+  color: color-mix(in srgb, var(--mb-second) 30%, var(--mb-on-main));
   font-weight: var(--mb-body-strong-weight);
 }
 
@@ -87,8 +88,10 @@
 
 .btn[data-variant="sand"] {
   --btn-bg: var(--mb-second);
-  --btn-fg: var(--mb-ink);
-  --btn-bg-on: color-mix(in srgb, var(--mb-second) 85%, var(--mb-ink));
+  /* The sand is light in both modes, so neither its text nor its pressed shade follows the theme
+     (`tokens check`: ink on second, every palette). */
+  --btn-fg: var(--mb-on-second);
+  --btn-bg-on: color-mix(in srgb, var(--mb-second) 85%, var(--mb-on-main));
 }
 
 .btn[data-variant="ghost"] {
@@ -235,9 +238,12 @@
   }
 }
 
+/* The icon says overdue or waiting without relying on the tile's colour. */
 .decision-count {
   display: grid;
-  place-items: center;
+  place-content: center;
+  justify-items: center;
+  line-height: 1;
   inline-size: 50px;
   block-size: 50px;
   border-radius: var(--mb-radius-control);

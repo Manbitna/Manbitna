@@ -197,7 +197,7 @@ From the director-home critique (`.impeccable/critique/2026-12-10T11-41-14Z__cra
 
 **Colour and contrast**
 
-- [ ] T079 [US1] [web] Sand button text readable in dark mode, date line at 4.5:1, rail search placeholder, an icon on each count tile; add the pairs to `tools/tokens` check for all eight palettes (FR-035, FR-036; F28, F12, F29, F24) in `design/tokens.json`, `static/css/components/`, `tools/tokens/src/check.rs`
+- [X] T079 [US1] [web] Sand button text readable in dark mode, date line at 4.5:1, rail search placeholder, an icon on each count tile; add the pairs to `tools/tokens` check for all eight palettes (FR-035, FR-036; F28, F12, F29, F24) in `design/tokens.json`, `static/css/components/`, `tools/tokens/src/check.rs`
 
 **Words**
 

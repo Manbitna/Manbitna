@@ -2154,7 +2154,7 @@ dialog.sheet.action-sheet:not([open]):target {
   display: flex;
   align-items: center;
   gap: var(--mb-space-2);
-  color: color-mix(in srgb, var(--mb-second) 70%, var(--mb-on-main));
+  color: color-mix(in srgb, var(--mb-second) 30%, var(--mb-on-main));
   font-weight: var(--mb-body-strong-weight);
 }
 .home-band {
@@ -2182,8 +2182,8 @@ dialog.sheet.action-sheet:not([open]):target {
 }
 .btn[data-variant="sand"] {
   --btn-bg: var(--mb-second);
-  --btn-fg: var(--mb-ink);
-  --btn-bg-on: color-mix(in srgb, var(--mb-second) 85%, var(--mb-ink));
+  --btn-fg: var(--mb-on-second);
+  --btn-bg-on: color-mix(in srgb, var(--mb-second) 85%, var(--mb-on-main));
 }
 .btn[data-variant="ghost"] {
   --btn-bg: color-mix(in srgb, var(--mb-on-main) 10%, transparent);
@@ -2306,7 +2306,9 @@ dialog.sheet.action-sheet:not([open]):target {
 }
 .decision-count {
   display: grid;
-  place-items: center;
+  place-content: center;
+  justify-items: center;
+  line-height: 1;
   inline-size: 50px;
   block-size: 50px;
   border-radius: var(--mb-radius-control);
@@ -3431,6 +3433,10 @@ dialog.sheet.action-sheet:not([open]):target {
     outline: 0;
     color: var(--mb-fg);
     font: inherit;
+  }
+  .rail-search input::placeholder {
+    color: var(--mb-fg2);
+    opacity: 1;
   }
   .rail-person {
     display: flex;

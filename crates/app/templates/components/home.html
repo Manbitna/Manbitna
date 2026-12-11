@@ -32,7 +32,7 @@
   <ul class="decisions">
     {% for d in items %}
     <li class="decision" data-decision="{{ d.id }}">
-      <span class="decision-count" data-tone="{{ d.tone }}">{{ d.count }}</span>
+      <span class="decision-count" data-tone="{{ d.tone }}"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-{% if d.tone == "late" %}clock{% else %}inbox{% endif %}"/></svg>{{ d.count }}</span>
       <div class="decision-text">
         <h3 class="decision-title">{{ d.title }}</h3>
         {% if !d.flag.is_empty() %}<span class="decision-flag"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-triangle-alert"/></svg>{{ d.flag }}</span>{% endif %}
