@@ -58,7 +58,6 @@ pub struct GroupTile {
     pub capacity: Option<i64>,
 }
 
-/// Everything the office home shows.
 /// One of today's sessions: its group and times.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SessionRef {
@@ -67,6 +66,7 @@ pub struct SessionRef {
     pub end: String,
 }
 
+/// Everything the office home shows.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct OfficeHome {
     /// Registers already due and not sent, in the last seven days and today (FR-044).
