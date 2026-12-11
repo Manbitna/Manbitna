@@ -214,7 +214,7 @@ another school (invalid), and offline then reconnected (accepted).
   - A "check in" action on the student home in
     `android/app/src/main/java/com/manbitna/app/home/`.
   The student home opens the scan screen as a state of the home page, so no new `SchoolPage`. The queue is in SharedPreferences, sent by one WorkManager job.
-- [ ] T023 [P] [US2] Build the iPhone student check-in:
+- [x] T023 [P] [US2] Build the iPhone student check-in:
   - Scanning through AVFoundation, in `ios/Manbitna/Pages/CheckIn/CheckInView.swift` and
     `CheckInModel.swift`.
   - The same outcomes and queue as T022, in `CheckInQueue.swift`, using background sending as in
@@ -222,6 +222,7 @@ another school (invalid), and offline then reconnected (accepted).
   - The home action in `ios/Manbitna/Home/RoleHomeView.swift`.
   - `NSCameraUsageDescription` in `ios/Manbitna/Info.plist`.
   - A test hook that injects scanned text for UI tests.
+  The student home presents the scan screen as a cover, so no new `SchoolPage`. `MANBITNA_SCAN_TEXT` (debug builds) stands in for the camera. The camera reason is in Arabic only. Not run against a real camera.
 - [ ] T024 [US2] Write the UI journeys:
   - Android `connectedDebugAndroidTest`: student scans (with the code text injected), the
     confirmation shows, and the refusal "already recorded" appears.
