@@ -162,7 +162,7 @@ telling the student to see the teacher.
 - A new outbox kind `attendance.arrived` is written in the same transaction as an accepted scan,
   when the school's `arrival_notifications` setting is on. Its payload is `{register_id,
   student_id}` (ids only, like every 004 event). The dedupe key is
-  `arrived:<register_id>:<student_id>`, so a replay never notifies twice.
+  `attendance.arrived:<register_id>:<student_id>`, so a replay never notifies twice.
 - Delivery uses the attendance projector of 005 (T053, T054), with the existing `'attendance'`
   intent kind. `dispatch_scope.sql` already keeps only guardians whose current, verified link has
   `receives_attendance`. The projector maps `attendance.arrived` to a localised "arrived" text.

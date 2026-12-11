@@ -31,7 +31,7 @@ Rules (R5):
 ## Changed: `outbox_kind` (004)
 
 Adds `attendance.arrived`. Payload `{register_id, student_id}`. Dedupe key
-`arrived:<register_id>:<student_id>`.
+`attendance.arrived:<register_id>:<student_id>`.
 
 ## New: `check_in_attempts`
 

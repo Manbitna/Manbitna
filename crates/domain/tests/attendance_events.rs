@@ -1,4 +1,4 @@
-//! The events 004 emits (T031; research R12): the six kinds, their dedupe keys and id-only payloads, the
+//! The events 004 emits (T031; research R12): the six kinds (and feature 020's arrival), their dedupe keys and id-only payloads, the
 //! queue message chunking and the sweep rule. The outbox suite (`tests/access/tests/attendance_outbox.rs`)
 //! holds the database to the same rules.
 
@@ -15,11 +15,11 @@ fn id(n: u128) -> Uuid {
 }
 
 #[test]
-fn attendance_events_there_are_six_kinds_with_their_database_names() {
+fn attendance_events_there_are_seven_kinds_with_their_database_names() {
     let names: Vec<&str> = OutboxKind::ALL.iter().map(|k| k.as_str()).collect();
     assert_eq!(
         names,
-        ["absence.reported", "absence.confirmed", "absence.withdrawn", "cover.decided", "register.reminder", "attendance.visible"]
+        ["absence.reported", "absence.confirmed", "absence.withdrawn", "cover.decided", "register.reminder", "attendance.visible", "attendance.arrived"]
     );
     for kind in OutboxKind::ALL {
         assert_eq!(OutboxKind::parse(kind.as_str()), Some(kind));
@@ -44,6 +44,8 @@ fn attendance_events_the_dedupe_key_of_each_kind_is_the_one_of_the_data_model() 
         Event::attendance_visible(register, student, mark, MarkOrSeq::Seq(2)).dedupe_key,
         format!("attendance.visible:{register}:{student}:2")
     );
+    // Feature 020: one arrival per register and student, whatever the number of scans.
+    assert_eq!(Event::attendance_arrived(register, student).dedupe_key, format!("attendance.arrived:{register}:{student}"));
 }
 
 #[test]
@@ -80,6 +82,7 @@ fn attendance_events_payloads_hold_ids_and_numbers_only() {
         Event::cover_decided(id(2), id(3), id(1)),
         Event::register_reminder(id(3), Utc.with_ymd_and_hms(2026, 11, 29, 8, 0, 0).unwrap()),
         Event::attendance_visible(id(4), id(5), id(6), MarkOrSeq::Seq(3)),
+        Event::attendance_arrived(id(4), id(5)),
     ];
     for event in events {
         assert!(!event.payload.is_empty(), "{:?}", event.kind);

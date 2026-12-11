@@ -1,0 +1,23 @@
+{
+  "_comment": "Feature 020 check-in code vectors (fictional). Shared by the domain, app, Android and iPhone tests.",
+  "secret_utf8": "fictional-check-in-secret-for-tests-only",
+  "school": "01930000-0000-7000-8000-000000000101",
+  "session": "01930000-0000-7000-8000-0000000a0001",
+  "teacher": "01930000-0000-7000-8000-0000000b0002",
+  "phone_key_b64": "fhG0DrlENBhsWxBecjpIy1TWBM8pwaV7tD99z2gqQr0=",
+  "phone": [
+    {
+      "unix_seconds": 1780000007,
+      "step": 178000000,
+      "code": "MB1.T.AZMAAAAAcACAAAAAAAoAAQ.AZMAAAAAcACAAAAAAAsAAg.178000000.dK_962qG28A42w"
+    },
+    {
+      "unix_seconds": 1780000017,
+      "step": 178000001,
+      "code": "MB1.T.AZMAAAAAcACAAAAAAAoAAQ.AZMAAAAAcACAAAAAAAsAAg.178000001.N64NUnGQE8MKvw"
+    }
+  ],
+  "print": {
+    "code": "MB1.P.AZMAAAAAcACAAAAAAAoAAQ.W0l4SBu_dCtuUA"
+  }
+}

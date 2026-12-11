@@ -13,7 +13,7 @@ no dependency on an unfinished task.
 
 ## Phase 1: Setup
 
-- [ ] T001 Confirm the worktree branch is based on `main` at 44bcba36 or later. Confirm migration
+- [x] T001 Confirm the worktree branch is based on `main` at 44bcba36 or later. Confirm migration
   `0063` is the latest in `migrations/` and `crates/worker/src/events.rs` still holds 004 events
   for the projector (research R9).
 - [ ] T002 [P] Add the 020 keys to `locales/ar.ftl`, `locales/fr.ftl`, `locales/en.ftl` and the
@@ -33,7 +33,7 @@ no dependency on an unfinished task.
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T005 Write `migrations/0064_self_check_in.sql`, following data-model.md:
+- [x] T005 Write `migrations/0064_self_check_in.sql`, following data-model.md:
   - `attendance_settings.self_check_in`, `attendance_settings.arrival_notifications` and
     `attendance_settings.check_in_lead_minutes`.
   - The enum `mark_source` and `attendance_marks.source`, and the `app.attendance_marks_guard`
@@ -50,7 +50,7 @@ no dependency on an unfinished task.
     data-model.md.
   - The append-only trigger, `app.enable_tenant_rls('check_in_attempts')`, and the grants.
   - `app.purge_check_in_attempts()` (120 days), revoked from `PUBLIC`.
-- [ ] T006 [P] Write the code rules as pure functions in
+- [x] T006 [P] Write the code rules as pure functions in
   `crates/domain/src/attendance/check_in.rs`, and export them from
   `crates/domain/src/attendance/mod.rs`:
   - Format and parse `MB1.T` and `MB1.P` codes, with the MAC given as an argument.
@@ -60,8 +60,8 @@ no dependency on an unfinished task.
   - The outcome precedence.
   - Unit tests with fixed vectors in `crates/domain/tests/check_in.rs`. The Android and iPhone
     generators reuse these vectors.
-- [ ] T007 [P] Add `OutboxKind::AttendanceArrived` with payload `{register_id, student_id}` and the
-  dedupe key `arrived:<register>:<student>` in `crates/domain/src/events.rs`, with tests in
+- [x] T007 [P] Add `OutboxKind::AttendanceArrived` with payload `{register_id, student_id}` and the
+  dedupe key `attendance.arrived:<register>:<student>` in `crates/domain/src/events.rs`, with tests in
   `crates/domain/tests/attendance_events.rs` (data-model.md `outbox_kind`).
 - [ ] T008 Derive the keys in `crates/app/src/check_in.rs` (`K_phone` and `K_print` of research R1,
   using `code::hmac_sha256`). Read `CHECK_IN_SECRET` in `crates/app/src/services.rs`,
