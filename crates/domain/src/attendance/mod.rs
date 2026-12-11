@@ -11,6 +11,7 @@
 //! half-open.
 
 pub mod canonical;
+pub mod check_in;
 pub mod effective;
 pub mod expected;
 pub mod mark;

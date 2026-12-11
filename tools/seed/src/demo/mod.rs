@@ -46,7 +46,7 @@ pub mod timetable;
 pub mod tuition;
 
 /// The template's version: bumped when the content changes (`demo_template.version`, research R9).
-pub const VERSION: i32 = 9;
+pub const VERSION: i32 = 10;
 
 /// A date from a year, month and day known to be valid.
 pub const fn day(y: i32, m: u32, d: u32) -> NaiveDate {
@@ -300,6 +300,8 @@ pub struct Rows {
     /// The students of the family of the guardian persona, and that guardian's person.
     pub guardian_persona: Option<(Uuid, Vec<Uuid>)>,
     pub student_persona: Option<Uuid>,
+    /// Feature 020: two classmates of the student persona who also have an account: (student, membership).
+    pub classmates: Vec<(Uuid, Uuid)>,
     pub adult_persona: Option<Uuid>,
     pub teacher_persona: Option<Uuid>,
     /// The number of families (an adult learner counts as their own).

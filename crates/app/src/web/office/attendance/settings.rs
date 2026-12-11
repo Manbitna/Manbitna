@@ -60,6 +60,9 @@ struct SettingsPage {
     window_days: String,
     daily_cutoff: String,
     session_grace: String,
+    self_check_in: bool,
+    arrival_notifications: bool,
+    check_in_lead: String,
     excuse_admin: bool,
     excuse_teacher: bool,
     label_present: String,
@@ -164,6 +167,9 @@ async fn build_page(
         window_days: s.correction_window_teaching_days.to_string(),
         daily_cutoff: s.daily_cutoff_time.format("%H:%M").to_string(),
         session_grace: s.session_grace_minutes.to_string(),
+        self_check_in: s.self_check_in,
+        arrival_notifications: s.arrival_notifications,
+        check_in_lead: s.check_in_lead_minutes.to_string(),
         excuse_admin: s.excuse_conversion_roles.contains(&Role::Administrator),
         excuse_teacher: s.excuse_conversion_roles.contains(&Role::Teacher),
         label_present: label_of(Mark::Present),
@@ -229,6 +235,10 @@ async fn save(
             .get("session_grace_minutes")
             .and_then(|s| s.parse::<u16>().ok())
             .ok_or_else(|| tr.t("attendance-settings-error-grace"))?;
+        let lead = form
+            .get("check_in_lead_minutes")
+            .and_then(|s| s.parse::<u8>().ok())
+            .ok_or_else(|| tr.t("attendance-settings-error-check-in-lead"))?;
         let excuse_roles: Vec<Role> = form
             .all("excuse_roles")
             .into_iter()
@@ -256,6 +266,9 @@ async fn save(
             session_grace_minutes: grace,
             excuse_conversion_roles: excuse_roles,
             mark_labels,
+            self_check_in: form.get("self_check_in").is_some(),
+            arrival_notifications: form.get("arrival_notifications").is_some(),
+            check_in_lead_minutes: lead,
         })
     })();
 

@@ -187,7 +187,7 @@ fn timetable_catch_up(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
 fn register_syncs_purge(ctx: &JobContext) -> BoxFuture<'_, JobResult> {
     Box::pin(async move {
         let removed = jobs::purge_register_syncs(&ctx.db, ctx.now_ms).await?;
-        Ok(format!("purged {removed} expired register sync receipts"))
+        Ok(format!("purged {removed} expired register sync receipts and check-in attempts"))
     })
 }
 

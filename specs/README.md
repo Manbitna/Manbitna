@@ -28,6 +28,7 @@ These feature specs are the source of truth for what Manbitna does. They were co
 | 017 | [Native iPhone app](017-ios-app/spec.md) | Every school role's Android functions on iPhone: offline registers, notifications, school links, demo build; distribution deferred (added 2026-12-05, founder decision) | 001–016 | 0 |
 | 018 | [School directories](018-school-directories/spec.md) | Teachers and employees, direct profile links, and printable office directories | 001–003, 009, 017 | 0 |
 | 019 | [Timetables where you look for them](019-timetable-access/spec.md) | The week of any group, teacher, student or room from its own page; teacher reach to pupils' weeks; office draft switch; guardian child switcher; web, Android and iPhone (added 2026-12-09, founder request) | 003, 004, 013, 017, 018 | 0 |
+| 020 | [QR self check-in for attendance](020-qr-self-check-in/spec.md) | Students with accounts scan a per-register code on the teacher's phone or a page the office prints; scans pre-fill "present"; flagged guardians told at the scan; scanning on Android and iPhone only (added 2026-12-10, founder request) | 001, 004, 005, 010, 017, 018 | 0 |
 
 **002 status (2026-12-01).** Built on the web, API, database and Android (Jetpack Compose + `:api`
 OpenAPI generation): all five user stories (enrolment and guardians, Arabic-tolerant directory
@@ -107,7 +108,7 @@ follow-ups found while planning: App Links do not list school hosts (014), and
 charges and opening balances, discounts, waivers and corrections under the school's approval limit,
 desk payments with allocation and credit, reversals and refunds, the follow-up of who has not paid,
 cash and transfer reconciliation, the home figures, the guardian statement, the JSON API and demo
-data (migrations `0064` and `D006`). Deferred: numbered receipts (FR-008, FR-009, FR-011), the
+data (migrations `0065` and `D007`). Deferred: numbered receipts (FR-008, FR-009, FR-011), the
 Android and iPhone screens, and closed periods (007). Pending: the staging Worker CPU measurement,
 the Arabic review (`006-family-tuition/checklists/arabic-review.md`) and the reconciliation against the
 school's own records (SC-001).

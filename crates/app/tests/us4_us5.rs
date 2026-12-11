@@ -81,7 +81,7 @@ async fn site_with_queue(single: bool, failure: Arc<AtomicU8>) -> Option<Site> {
     let db = Arc::new(TestDb::start().await?);
     let mailer = DevMailer::new(|_| {});
     let services = Services {
-        settings: Settings { app_origin: "http://localhost:8787".into(), otp_pepper: "test-pepper".into() },
+        settings: Settings { app_origin: "http://localhost:8787".into(), otp_pepper: "test-pepper".into(), check_in_secret: "fictional-check-in-secret".into() },
         mailer: Arc::new(mailer.clone()),
         inbox: None,
         invitations: InvitationSender::new(Arc::new(InlineQueue(mailer.clone(), failure)), Quota::default()),

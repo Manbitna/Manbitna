@@ -58,7 +58,7 @@ fn router(db: Arc<TestDb>, queue: Arc<TestQueue>, quota: Quota) -> axum::Router 
     let services = Services {
         settings: Settings {
             app_origin: app::school_host::WebOrigin::production("https://manbitna.com", true).unwrap(),
-            otp_pepper: "fictional-test-pepper".into(),
+            otp_pepper: "fictional-test-pepper".into(), check_in_secret: "fictional-check-in-secret".into(),
         },
         mailer: Arc::new(DevMailer::new(|_| {})),
         inbox: None,
@@ -400,7 +400,7 @@ async fn demo_operator_route_uses_only_the_demo_mailbox_and_existing_copy_cleanu
     let handle = Db::new(TestSource(db.clone()));
     let (mailer, invitations, inbox) = app::demo::mailer::outbound(handle.clone(), app::Config::default().now_ms);
     let services = Services {
-        settings: Settings { app_origin: "http://localhost:8857".into(), otp_pepper: "fictional-test-pepper".into() },
+        settings: Settings { app_origin: "http://localhost:8857".into(), otp_pepper: "fictional-test-pepper".into(), check_in_secret: "fictional-check-in-secret".into() },
         mailer,
         invitations,
         inbox: Some(inbox),

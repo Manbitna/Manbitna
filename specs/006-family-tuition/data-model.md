@@ -1,6 +1,6 @@
 # Data Model: Family Tuition (006), web and API milestone
 
-One migration, `migrations/0064_tuition.sql`. Every table has `school_id`, a composite foreign key to
+One migration, `migrations/0065_tuition.sql`. Every table has `school_id`, a composite foreign key to
 `(school_id, id)` of what it references, `app.enable_tenant_rls`, and the restrictive policies of
 [research R8](research.md#r8-access). Money is `bigint` in the school currency's minor unit.
 No money row gets an `UPDATE` or `DELETE` grant.
@@ -185,7 +185,7 @@ credit ──(refund with reason)──▶ paid back; can itself be reversed
 
 `app.demo_make_copy` (D001) shifts every `date` column by whole weeks. That would move
 `charges.period_month` off the first of the month and could fold two months into one. A demo
-migration, `D006_tuition_months.sql`, replaces `app.demo_make_copy` with one more case:
+migration, `D007_tuition_months.sql`, replaces `app.demo_make_copy` with one more case:
 `period_month` moves by whole months, `period_month + make_interval(months => round(v_days / 30.4375)::int)`.
 Instalment due dates keep the week shift.
 

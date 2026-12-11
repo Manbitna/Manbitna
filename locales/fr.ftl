@@ -1941,6 +1941,7 @@ ops-demo-col-busy = Refusées : démo pleine
 ops-demo-col-limited = Refusées : limite par adresse
 ops-demo-none = Aucune copie n'a encore été faite.
 ## Absence des enseignants, remplacement et présence des élèves : textes communs (fonctionnalité 004)
+problem-scan-id-reused = Ce scan a déjà été envoyé avec un contenu différent.
 problem-batch-id-reused = Ce lot a déjà été envoyé avec un contenu différent. Réessayez avec un nouveau lot.
 problem-session-cancelled = Cette séance est annulée : aucune présence n'y est saisie.
 problem-session-in-future = Cette séance n'a pas encore commencé : sa présence ne peut pas être saisie.
@@ -1996,6 +1997,11 @@ attendance-labels-error-key = Seul le libellé des quatre marques peut être cha
 attendance-labels-error-length = Le libellé dépasse la longueur permise (24 caractères).
 attendance-settings-error-window = Le délai de correction va de zéro à cinq jours d'enseignement.
 attendance-settings-error-grace = Le délai de saisie après la fin de la séance va de zéro à 240 minutes.
+attendance-settings-check-in-title = Pointage par code QR
+attendance-settings-self-check-in = Les élèves ayant un compte signalent leur présence en scannant le code de la séance
+attendance-settings-arrival-notifications = Prévenir les responsables à l’arrivée
+attendance-settings-check-in-lead = Minutes avant le début où le scan est accepté
+attendance-settings-error-check-in-lead = Le délai va de 0 à 60 minutes.
 attendance-settings-error-excuse-roles = Seuls l'administrateur et l'enseignant peuvent être autorisés à convertir une absence en absence excusée.
 
 ## Feature 004 US1: absences and attendance settings
@@ -2297,6 +2303,13 @@ inbox-student-ages-hint = Saisissez les bornes avec un tiret et séparez les tra
 inbox-author-corrections = Autoriser la correction des annonces par leur auteur
 
 inbox-alert-prompt = Vous avez une nouvelle alerte dans votre messagerie scolaire.
+inbox-att-absence-reported = Une absence d’enseignant a été signalée pour le { $date }. Ouvrez le bureau des remplacements pour la traiter.
+inbox-att-absence-confirmed = L’administration a confirmé votre absence du { $date }.
+inbox-att-absence-withdrawn = L’absence enregistrée pour le { $date } a été retirée. Vérifiez votre emploi du temps.
+inbox-att-cover-decided = Le remplacement de la séance de { $group } du { $date } à { $time } a changé. Vérifiez votre emploi du temps.
+inbox-att-register-reminder = La feuille d’appel de { $group } du { $date } n’a pas encore été envoyée.
+inbox-att-visible = Présence de { $child } : { $mark }, { $group }, le { $date }.
+inbox-att-arrived = Présence signalée pour { $child } : { $group }, le { $date } à { $time }.
 inbox-alert-open = Ouvrir la messagerie scolaire
 inbox-remind = Relancer les destinataires en attente de confirmation
 inbox-reminded = Rappel envoyé
@@ -2868,3 +2881,30 @@ tuition-home-title = Scolarité
 tuition-home-overdue = Impayés en retard
 tuition-home-recent = Derniers paiements
 tuition-home-open = Ouvrir le suivi
+
+# 020: the teacher's check-in code
+check-in-show = Afficher le code de présence
+check-in-hide = Masquer le code
+check-in-hint = Les élèves scannent ce code avec l’application Manbitna.
+check-in-closed = L’enregistrement n’est pas ouvert pour le moment.
+check-in-count =
+    { $count ->
+        [one] { $n } élève enregistré
+       *[other] { $n } élèves enregistrés
+    }
+
+# 020: the student's scan
+check-in-scan = Signaler ma présence
+check-in-again = Scanner à nouveau
+check-in-sending = Envoi de votre présence…
+check-in-queued = Pas de connexion. Votre scan est enregistré et sera envoyé automatiquement.
+check-in-unavailable = Le scan n’est pas disponible sur ce téléphone. Prévenez votre enseignant.
+check-in-outcome-accepted = Votre présence est enregistrée.
+check-in-outcome-already-recorded = Votre présence était déjà enregistrée.
+check-in-outcome-already-taken = Votre enseignant a déjà noté cette séance.
+check-in-outcome-not-on-roster = Vous n’êtes pas sur la liste de cette séance.
+check-in-outcome-expired = Ce code a expiré. Scannez celui affiché maintenant.
+check-in-outcome-invalid = Ce n’est pas un code de présence de votre école.
+check-in-outcome-not-in-charge = Ce code n’est plus utilisable. Demandez à votre enseignant.
+check-in-outcome-closed = L’enregistrement est fermé pour cette séance.
+check-in-outcome-disabled = Votre école a désactivé l’enregistrement par les élèves.

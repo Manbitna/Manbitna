@@ -2007,6 +2007,7 @@ ops-demo-col-busy = المرفوضة: التجربة ممتلئة
 ops-demo-col-limited = المرفوضة: حد العنوان
 ops-demo-none = لم تُنشأ أي نسخة بعد.
 ## Teacher absence, cover and student attendance: shared strings (feature 004)
+problem-scan-id-reused = أُرسل هذا المسح من قبل بمحتوى مختلف.
 problem-batch-id-reused = أُرسلت هذه الدفعة من قبل بمحتوى مختلف. أعد المحاولة بدفعة جديدة.
 problem-session-cancelled = أُلغيت هذه الحصة، فلا يُسجَّل لها حضور.
 problem-session-in-future = لم تبدأ هذه الحصة بعد، فلا يمكن تسجيل حضورها.
@@ -2066,6 +2067,11 @@ attendance-labels-error-key = يمكن تغيير تسمية العلامات ا
 attendance-labels-error-length = التسمية أطول من الحدّ المسموح (٢٤ حرفًا).
 attendance-settings-error-window = مهلة التصحيح من صفر إلى خمسة أيام تدريس.
 attendance-settings-error-grace = مهلة التسجيل بعد نهاية الحصة من صفر إلى ٢٤٠ دقيقة.
+attendance-settings-check-in-title = تسجيل الحضور برمز QR
+attendance-settings-self-check-in = يسجّل الطلاب أصحاب الحسابات حضورهم بمسح رمز الحصة
+attendance-settings-arrival-notifications = إشعار الأولياء عند تسجيل الوصول
+attendance-settings-check-in-lead = يُقبل المسح قبل بداية الحصة بعدد الدقائق
+attendance-settings-error-check-in-lead = المهلة بين 0 و60 دقيقة.
 attendance-settings-error-excuse-roles = يمكن أن يكون الإداري والمعلّم فقط ممن يحوّلون الغياب إلى غياب بعذر.
 
 ## Feature 004 US1: absences and attendance settings
@@ -2367,6 +2373,13 @@ inbox-student-ages-hint = أدخل كل نطاق بشرطة وافصل النط�
 inbox-author-corrections = السماح للمرسلين بتصحيح إعلاناتهم
 
 inbox-alert-prompt = لديك تنبيه جديد في بريد المدرسة.
+inbox-att-absence-reported = أُبلغ عن غياب معلّم يوم { $date }. افتح مكتب التعويض لمعالجته.
+inbox-att-absence-confirmed = أكّدت الإدارة غيابك يوم { $date }.
+inbox-att-absence-withdrawn = سُحب الغياب المسجَّل يوم { $date }. راجع جدولك.
+inbox-att-cover-decided = تغيّر التعويض لحصة { $group } يوم { $date } الساعة { $time }. راجع جدولك.
+inbox-att-register-reminder = لم يُرسَل سجل حضور { $group } ليوم { $date } بعد.
+inbox-att-visible = تحديث الحضور لـ{ $child }: { $mark }، { $group }، يوم { $date }.
+inbox-att-arrived = سُجّل حضور { $child }: { $group }، يوم { $date } على الساعة { $time }.
 inbox-alert-open = فتح بريد المدرسة
 inbox-remind = تذكير من لم يؤكّد الاطّلاع بعد
 inbox-reminded = أُرسل تذكير
@@ -2936,3 +2949,34 @@ tuition-home-title = الرسوم
 tuition-home-overdue = متأخرات
 tuition-home-recent = آخر الدفعات
 tuition-home-open = فتح المتابعة
+
+# 020: the teacher's check-in code
+check-in-show = عرض رمز الحضور
+check-in-hide = إخفاء الرمز
+check-in-hint = يمسح التلاميذ هذا الرمز بتطبيق منبتنا.
+check-in-closed = تسجيل الحضور غير مفتوح الآن.
+check-in-count =
+    { $count ->
+        [zero] لم يسجّل أي تلميذ حضوره
+        [one] تلميذ واحد سجّل حضوره
+        [two] تلميذان سجّلا حضورهما
+        [few] { $n } تلاميذ سجّلوا حضورهم
+        [many] { $n } تلميذًا سجّلوا حضورهم
+       *[other] { $n } تلميذ سجّلوا حضورهم
+    }
+
+# 020: the student's scan
+check-in-scan = تسجيل حضوري
+check-in-again = امسح مرة أخرى
+check-in-sending = جارٍ إرسال تسجيل حضورك…
+check-in-queued = لا يوجد اتصال. حُفظ المسح وسيُرسل تلقائيًا.
+check-in-unavailable = المسح غير متاح على هذا الهاتف. أخبر معلّمك.
+check-in-outcome-accepted = سُجّل حضورك.
+check-in-outcome-already-recorded = حضورك مسجّل من قبل.
+check-in-outcome-already-taken = سجّل معلّمك هذه الحصة من قبل.
+check-in-outcome-not-on-roster = لست في قائمة هذه الحصة.
+check-in-outcome-expired = انتهت صلاحية هذا الرمز. امسح الرمز المعروض الآن.
+check-in-outcome-invalid = هذا ليس رمز حضور لمدرستك.
+check-in-outcome-not-in-charge = لم يعد هذا الرمز صالحًا. اسأل معلّمك.
+check-in-outcome-closed = تسجيل الحضور مغلق لهذه الحصة.
+check-in-outcome-disabled = أوقفت مدرستك تسجيل الحضور من التلاميذ.

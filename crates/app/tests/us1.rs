@@ -75,7 +75,7 @@ async fn site_at(code_limiter: Arc<dyn RateLimiter>, origin: WebOrigin) -> Optio
     let logos = Arc::new(MemoryLogoStore::default());
     let app = router_for_origin(Config::default(), &origin);
     let services = Services {
-        settings: Settings { app_origin: origin, otp_pepper: "test-pepper".into() },
+        settings: Settings { app_origin: origin, otp_pepper: "test-pepper".into(), check_in_secret: "fictional-check-in-secret".into() },
         mailer: Arc::new(mailer.clone()),
         inbox: None,
         invitations: InvitationSender::new(Arc::new(InlineQueue(mailer.clone())), Quota::default()),

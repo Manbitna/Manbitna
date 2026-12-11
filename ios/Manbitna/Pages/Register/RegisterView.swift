@@ -13,6 +13,7 @@ struct RegisterPage: View {
     let sessionId: String
 
     @State private var model: RegisterModel?
+    @State private var showCode = false
 
     @Environment(\.scenePhase) private var scenePhase
 
@@ -27,7 +28,19 @@ struct RegisterPage: View {
     var body: some View {
         Group {
             if let model, let register = model.register, register.session.id == sessionId {
-                RegisterContent(model: model, register: register, context: context)
+                let canShowCode = register.checkIn != nil && register.status != "submitted"
+                if showCode, canShowCode {
+                    // Reading the register again brings the scanned marks into the list.
+                    ShowCodeView(model: model, register: register) {
+                        showCode = false
+                        Task { await model.open(sessionId) }
+                    }
+                } else {
+                    RegisterContent(
+                        model: model, register: register, context: context,
+                        onShowCode: canShowCode ? { showCode = true } : nil
+                    )
+                }
             } else {
                 RegisterLoading(model: model, sessionId: sessionId, context: context)
             }
@@ -90,6 +103,7 @@ private struct RegisterContent: View {
     let model: RegisterModel
     let register: RegisterSnapshot
     let context: PageContext
+    let onShowCode: (() -> Void)?
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
@@ -131,6 +145,12 @@ private struct RegisterContent: View {
             .pullUp(Self.overlap)
             .accessibilityIdentifier("register-progress")
             EndedRoleNotice(offline: context.app.offline, monthNames: school?.monthNames)
+            if let onShowCode {
+                MbButton(l10n.t("check-in-show"), size: .wide, action: onShowCode)
+                    .padding(.horizontal, Tokens.Space.s4)
+                    .padding(.top, Tokens.Space.s3)
+                    .accessibilityIdentifier("register-show-code")
+            }
             ForEach(banners) { banner in
                 MbBanner(kind: banner.kind, text: banner.text, actionLabel: banner.actionLabel, onAction: banner.onAction)
                     .padding(.horizontal, Tokens.Space.s4)

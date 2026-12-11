@@ -1,4 +1,4 @@
-//! Tuition writes: one call to a 0064 function, then its audit event, in the request's transaction.
+//! Tuition writes: one call to a 0065 function, then its audit event, in the request's transaction.
 
 use chrono::NaiveDate;
 use serde_json::{Value, json};

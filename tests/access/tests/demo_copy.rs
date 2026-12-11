@@ -22,7 +22,7 @@ use uuid::Uuid;
 
 /// Uuid columns whose value names no row: a request id, and the key a slot hands its sessions.
 /// They are mapped like every uuid, so they must not equal the template's either.
-const IDENTITIES: [(&str, &str); 9] = [
+const IDENTITIES: [(&str, &str); 10] = [
     ("audit_events", "request_id"),
     ("timetable_slots", "slot_key"),
     ("sessions", "slot_key"),
@@ -32,6 +32,7 @@ const IDENTITIES: [(&str, &str); 9] = [
     ("attendance_corrections", "batch_id"),
     ("attendance_corrections", "op_id"),
     ("inbox_command_receipts", "command_key"),
+    ("check_in_attempts", "scan_id"),
 ];
 
 async fn ready() -> Option<TestDb> {
@@ -225,7 +226,7 @@ async fn dates_move_by_exactly_the_week_shift_and_times_do_not() {
             }
             let key = |alias: &str| format!("{alias}.id");
             for column in columns(&db.owner, &table, &["date"]).await {
-                // A charge's month moves by whole months, not days (D006); checked below.
+                // A charge's month moves by whole months, not days (D007); checked below.
                 if table == "charges" && column == "period_month" {
                     continue;
                 }

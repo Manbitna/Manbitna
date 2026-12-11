@@ -1,4 +1,4 @@
--- D006: demo copies move a tuition charge's month by whole months (feature 006, data-model.md "Demo copies").
+-- D007: demo copies move a tuition charge's month by whole months (feature 006, data-model.md "Demo copies").
 -- Applied only by `migrate up --demo`, like D001 to D005.
 --
 -- `app.demo_copy_template` (D001's copy function, renamed by D004) shifts every date column by whole weeks.
@@ -93,7 +93,7 @@ BEGIN
                 WHEN v_plan.tbl = 'invitations' AND v_col.name = 'token_hash' THEN
                     format('sha256(%L::bytea || t.token_hash)', v_salt)
                 -- 006: a charge's month is the first of a month; it moves by whole months, never by days,
-                -- so that two months never fold into one (D006).
+                -- so that two months never fold into one (D007).
                 WHEN v_plan.tbl = 'charges' AND v_col.name = 'period_month' THEN
                     format('(t.period_month + make_interval(months => round(%s / 30.4375)::int))::date', v_days)
                 WHEN v_col.typ = 'uuid' THEN format('app.demo_map(%L::bytea, t.%I)', v_salt, v_col.name)

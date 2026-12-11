@@ -31,7 +31,8 @@ output "events_dlq" {
 output "worker_secrets" {
   description = "Worker secrets, pushed with `wrangler secret bulk`. No EMAIL_API_KEY in demo (010 FR-012)."
   value = {
-    OTP_PEPPER = module.cloudflare.otp_pepper
+    OTP_PEPPER      = module.cloudflare.otp_pepper
+    CHECK_IN_SECRET = module.cloudflare.check_in_secret
   }
   sensitive = true
 }

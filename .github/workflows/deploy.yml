@@ -225,7 +225,7 @@ jobs:
       - name: wrangler deploy (demo code, static assets, custom domain)
         run: npx --yes wrangler@"$WRANGLER_VERSION" deploy --config wrangler.jsonc
 
-      - name: wrangler secret bulk (OTP_PEPPER only; no email or push secrets)
+      - name: wrangler secret bulk (generated secrets only; no email or push secrets)
         run: |
           umask 077
           jq '.worker_secrets.value | del(.EMAIL_API_KEY)' "$RUNNER_TEMP/outputs.json" > "$RUNNER_TEMP/worker-secrets.json"

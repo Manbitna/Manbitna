@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>تستعمل منبتنا الكاميرا لمسح رمز الحضور الذي يعرضه معلّمك.</string>
 	<key>ManbitnaAPIURL</key>
 	<string>$(MANBITNA_API_URL)</string>
 	<key>CFBundleAllowMixedLocalizations</key>

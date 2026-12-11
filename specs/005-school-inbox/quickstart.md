@@ -42,8 +42,13 @@ registration to the demo server when a demo session opts in. Both outbound trans
 demo mailbox. Use the browser demo for persona selection and mailbox inspection until 010
 ships the native demo entrance.
 
-Keep the staging and production Events subscription disabled until the 004 projector and the
-lower-numbered migrations are ready. Staging delivery, low-end device timings, data-handling
+The 004 projector is built (T053, T054). The Worker's events consumer and the devserver turn each
+`{school_id, outbox_ids}` message into attendance notices with the audience resolved at delivery,
+then hand the intents to the inbox fan-out. **Cutover**, per environment: once deployed, events
+that are still unprocessed are projected like new ones. Their alert is skipped by the 23-hour
+window of `dispatch_scope.sql` when they are older, and the notice stays in the inbox. Rows that
+were already swept six times are never re-enqueued and stay as history. Enable the staging and
+production Events subscription once the lower-numbered migrations are applied there. Staging delivery, low-end device timings, data-handling
 approval and Arabic-speaking school-user approval for inbox, error, push and email copy remain
 release gates. The [task checklist](tasks.md) records completion by task.
 

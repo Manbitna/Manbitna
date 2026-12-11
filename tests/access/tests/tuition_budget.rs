@@ -228,7 +228,7 @@ impl BudgetHarness {
         let db = TestDb::start().await?;
         let proxy = Arc::new(CountingProxy::start(&db).await);
         let services = Services {
-            settings: Settings { app_origin: "http://localhost:8787".into(), otp_pepper: "budget-test".into() },
+            settings: Settings { app_origin: "http://localhost:8787".into(), otp_pepper: "budget-test".into(), check_in_secret: "fictional-check-in-secret".into() },
             mailer: Arc::new(NoMail),
             inbox: None,
             invitations: InvitationSender::new(Arc::new(NoQueue), Quota::default()),

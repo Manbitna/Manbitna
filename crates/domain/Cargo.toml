@@ -9,7 +9,13 @@ description = "Pure rules for Manbitna: roles, permissions and the access policy
 arabic = { path = "../arabic" }
 design = { path = "../design" }
 uuid = { version = "1", default-features = false }
+# Feature 020: self check-in codes carry uuids and a MAC in base64url.
+base64 = { version = "0.22", default-features = false, features = ["alloc"] }
 chrono = { version = "0.4", default-features = false }
 # Feature 004: due times and the correction window are wall-clock times of the school turned into instants.
 # The build keeps only the zones a school can choose (`CHRONO_TZ_TIMEZONE_FILTER`, .cargo/config.toml).
 chrono-tz = { version = "0.10", default-features = false, features = ["filter-by-regex"] }
+
+[dev-dependencies]
+# Feature 020: the shared check-in vectors are a JSON fixture.
+serde_json = "1"

@@ -40,6 +40,9 @@ data class AttendanceSettingsDto(
     val excuseConversionRoles: List<String>,
     val markLabels: MarkLabelsDto? = null,
     val coverCoordinator: CoordinatorRef? = null,
+    val selfCheckIn: Boolean = true,
+    val arrivalNotifications: Boolean = true,
+    val checkInLeadMinutes: Int = 15,
 )
 
 data class AttendanceSettingsUpdate(
@@ -52,6 +55,9 @@ data class AttendanceSettingsUpdate(
     val coverCoordinatorMembershipId: String? = null,
     val updateCoordinator: Boolean = false,
     val coordinatorChangeReason: String? = null,
+    val selfCheckIn: Boolean? = null,
+    val arrivalNotifications: Boolean? = null,
+    val checkInLeadMinutes: Int? = null,
 )
 
 data class SubstituteDto(
@@ -151,6 +157,8 @@ data class RosterEntryDto(
     val submittedMark: String? = null,
     val corrected: Boolean = false,
     val markedAt: String? = null,
+    /** `teacher`, `check_in_phone` or `check_in_print` (feature 020); null without a mark. */
+    val source: String? = null,
 )
 
 data class RegisterSummaryDto(
@@ -175,6 +183,18 @@ data class TeacherOfRecordDto(
     val source: String,
 )
 
+/** The teacher's key for this session's changing code (feature 020), sent only to the teacher of record. */
+data class CheckInDto(
+    val phoneKey: String,
+    val teacherMembershipId: String,
+    val windowOpensAt: String,
+    val windowClosesAt: String,
+    val serverTime: String,
+)
+
+/** What a scan did (feature 020); the session is named for `accepted` and `already_recorded`. */
+data class CheckInResultDto(val outcome: String, val groupLabel: String? = null, val startsAt: String? = null)
+
 data class RegisterViewDto(
     val session: AttendanceSessionRef,
     val scope: String,
@@ -190,6 +210,7 @@ data class RegisterViewDto(
     val correctionWindowEndsAt: String,
     val can: RegisterCanDto,
     val serverTime: String,
+    val checkIn: CheckInDto? = null,
 )
 
 data class MyRegisterItemDto(

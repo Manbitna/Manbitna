@@ -634,9 +634,11 @@ name = "domain"
 version = "0.1.0"
 dependencies = [
  "arabic",
+ "base64",
  "chrono",
  "chrono-tz",
  "design",
+ "serde_json",
  "uuid",
 ]
 

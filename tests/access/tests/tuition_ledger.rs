@@ -1,4 +1,4 @@
-//! The ledger rules of the 0064 functions (feature 006 T012; research R2 to R7; FR-002 to FR-007,
+//! The ledger rules of the 0065 functions (feature 006 T012; research R2 to R7; FR-002 to FR-007,
 //! FR-010; constitution V). Amounts are in centimes of DZD: 1,200,000 is 12,000 DA.
 //!
 //! The seeded Sidr ledger: أمين's charge of 12,000 DA with a 2,000 DA discount, and 4,000 DA paid by

@@ -74,6 +74,9 @@ fn settings_json(mode: &str, stored: &Stored, coord: Option<&Coordinator>) -> Va
         "correction_window_teaching_days": stored.settings.correction_window_teaching_days,
         "daily_cutoff_time": stored.settings.daily_cutoff_time.format("%H:%M").to_string(),
         "session_grace_minutes": stored.settings.session_grace_minutes,
+        "self_check_in": stored.settings.self_check_in,
+        "arrival_notifications": stored.settings.arrival_notifications,
+        "check_in_lead_minutes": stored.settings.check_in_lead_minutes,
         "excuse_conversion_roles": stored.settings.excuse_conversion_roles.iter().map(|r| r.as_str()).collect::<Vec<_>>(),
         "mark_labels": labels,
         "cover_coordinator": coord.map(coordinator_json),
@@ -147,6 +150,16 @@ async fn update_settings(
     if let Some(v) = input.get("session_grace_minutes") {
         let n = v.as_u64().and_then(|x| u16::try_from(x).ok()).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
         next.session_grace_minutes = n;
+    }
+    if let Some(v) = input.get("self_check_in") {
+        next.self_check_in = v.as_bool().ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+    }
+    if let Some(v) = input.get("arrival_notifications") {
+        next.arrival_notifications = v.as_bool().ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
+    }
+    if let Some(v) = input.get("check_in_lead_minutes") {
+        next.check_in_lead_minutes =
+            v.as_u64().and_then(|x| u8::try_from(x).ok()).ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;
     }
     if let Some(v) = input.get("excuse_conversion_roles") {
         let arr = v.as_array().ok_or_else(|| auth.problem(ProblemCode::ValidationFailed))?;

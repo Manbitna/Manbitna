@@ -190,6 +190,7 @@ struct ManbitnaMiddleware: ClientMiddleware {
         if let language = await credentials.language() { request.headerFields[.acceptLanguage] = language }
         request.headerFields[.accept] = request.headerFields[.accept] ?? "application/json"
         let (response, responseBody) = try await next(request, body, baseURL)
+        ServerClock.observe(response.headerFields[.date])
         guard response.status.code >= 400 else { return (response, responseBody) }
         if response.status.code == 401 { await credentials.sessionRejected() }
         var data = Data()

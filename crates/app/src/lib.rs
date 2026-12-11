@@ -35,6 +35,7 @@ pub mod assets;
 pub mod auth;
 pub mod calendar;
 pub mod changes;
+pub mod check_in;
 pub mod code;
 pub mod family;
 pub mod forms;

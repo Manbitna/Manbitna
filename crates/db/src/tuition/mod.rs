@@ -1,8 +1,8 @@
-//! Feature 006, family tuition: the ledger of migration 0064 (specs/006-family-tuition, data-model.md).
+//! Feature 006, family tuition: the ledger of migration 0065 (specs/006-family-tuition, data-model.md).
 //!
 //! - [`reads`]: the dated balances (`app.tuition_charge_balances`, `app.tuition_payer_accounts`), the
 //!   generation preview and the settings.
-//! - [`writes`]: thin calls to the write functions of 0064, each followed by its audit event in the same
+//! - [`writes`]: thin calls to the write functions of 0065, each followed by its audit event in the same
 //!   transaction (the SQL functions cannot see the request id).
 //!
 //! Every amount is an `i64` in the school currency's minor unit. The functions check the role, the
@@ -82,7 +82,7 @@ impl From<Error> for TuitionError {
     }
 }
 
-/// The problem codes the 0064 functions raise with SQLSTATE 22023.
+/// The problem codes the 0065 functions raise with SQLSTATE 22023.
 pub const RULE_CODES: [&str; 13] = [
     "amount_invalid",
     "allocation_exceeds_payment",

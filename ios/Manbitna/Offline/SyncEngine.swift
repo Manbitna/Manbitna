@@ -478,7 +478,8 @@ struct LiveRegisterAPI: RegisterSyncAPI {
             correctionWindowEndsAt: WireTime.string(v.correctionWindowEndsAt),
             can: RegisterCan(write: v.can.write, submit: v.can.submit, correct: v.can.correct, release: v.can.release, submitLate: v.can.submitLate),
             dueAt: WireTime.string(v.dueAt),
-            serverTime: WireTime.string(v.serverTime)
+            serverTime: WireTime.string(v.serverTime),
+            checkIn: v.checkIn.map(RegisterCheckIn.init)
         )
     }
 

@@ -211,7 +211,7 @@ Receipt documents (FR-008, FR-009, FR-011) and the native screens are deferred (
 
   The demo copy plan (`app.demo_copy_plan`, D001) copies tenant tables generically, but
   `app.demo_make_copy` shifts every date by whole weeks. That would break `charges.period_month`
-  (first of a month), so `D006_tuition_months.sql` adds a case that moves it by whole months
+  (first of a month), so `D007_tuition_months.sql` adds a case that moves it by whole months
   (data-model, Demo copies). A test (`demo_template.rs`) confirms every new table is
   filled, and the tuition demo checks that the overdue list is not empty on the visit day.
 - **Rationale**: AGENTS.md demo rule. The admin view needs something to show.

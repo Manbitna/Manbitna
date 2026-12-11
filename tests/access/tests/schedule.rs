@@ -68,7 +68,7 @@ struct Site {
 async fn site() -> Option<Site> {
     let db = Arc::new(TestDb::start().await?);
     let services = Services {
-        settings: Settings { app_origin: "http://localhost:8787".into(), otp_pepper: "test-pepper".into() },
+        settings: Settings { app_origin: "http://localhost:8787".into(), otp_pepper: "test-pepper".into(), check_in_secret: "fictional-check-in-secret".into() },
         mailer: Arc::new(DevMailer::new(|_| {})),
         inbox: None,
         invitations: InvitationSender::new(Arc::new(NoMail), Quota::default()),

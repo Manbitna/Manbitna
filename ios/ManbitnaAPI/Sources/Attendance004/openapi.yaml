@@ -931,6 +931,37 @@ paths:
           $ref: '#/components/responses/Problem'
         '422':
           $ref: '#/components/responses/Problem'
+  /m/{membershipId}/check-ins:
+    post:
+      tags: [registers]
+      operationId: checkIn
+      summary: A student's scan of a session's check-in code (feature 020, idempotent)
+      description: |
+        Student memberships only; any other role gets the uniform 404. Every answered scan is a `200` with
+        an outcome, so a queued offline scan can tell the student what happened. The same `scan_id` with the
+        same body returns the stored outcome; with another body it is `422 scan_id_reused`.
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckInRequest'
+      responses:
+        '200':
+          description: What the scan did.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckInResult'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1201,6 +1232,26 @@ components:
           type: string
           description: The 003 session status (`withdrawn` sessions are never returned).
           enum: [scheduled, changed, cancelled, taught]
+    CheckInKey:
+      type: object
+      description: Only for the teacher of record while self check-in is open to the school (feature 020).
+      required: [phone_key, teacher_membership_id, window_opens_at, window_closes_at, server_time]
+      properties:
+        phone_key:
+          type: string
+          format: byte
+        teacher_membership_id:
+          type: string
+          format: uuid
+        window_opens_at:
+          type: string
+          format: date-time
+        window_closes_at:
+          type: string
+          format: date-time
+        server_time:
+          type: string
+          format: date-time
     RosterEntry:
       type: object
       required: [student_id, name]
@@ -1221,6 +1272,10 @@ components:
         marked_at:
           type: [string, 'null']
           format: date-time
+        source:
+          type: [string, 'null']
+          description: >-
+            `teacher`, `check_in_phone` or `check_in_print` (feature 020); `null` without a mark.
     RegisterSummary:
       type: object
       required: [session_id, status, revision]
@@ -1293,6 +1348,8 @@ components:
             correct: {type: boolean}
             release: {type: boolean}
             submit_late: {type: boolean}
+        check_in:
+          $ref: '#/components/schemas/CheckInKey'
         server_time:
           type: string
           format: date-time
@@ -1333,6 +1390,40 @@ components:
           minLength: 3
           maxLength: 280
           description: Required for a late submission by an administrator or director.
+    CheckInRequest:
+      type: object
+      required: [scan_id, code, scanned_at]
+      properties:
+        scan_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          maxLength: 256
+        scanned_at:
+          type: string
+          format: date-time
+
+    CheckInResult:
+      type: object
+      required: [outcome]
+      properties:
+        outcome:
+          type: string
+          enum: [accepted, already_recorded, already_taken, not_on_roster, expired, invalid, not_in_charge, closed, disabled]
+        session:
+          $ref: '#/components/schemas/CheckInSession'
+
+    CheckInSession:
+      type: object
+      required: [group_label, starts_at]
+      properties:
+        group_label:
+          type: string
+        starts_at:
+          type: string
+          format: date-time
+
     SyncRequest:
       type: object
       required: [batch_id, ops]
@@ -2120,7 +2211,7 @@ components:
           format: date
     AttendanceSettings:
       type: object
-      required: [attendance_mode, release_policy, correction_window_teaching_days, daily_cutoff_time, session_grace_minutes, excuse_conversion_roles]
+      required: [attendance_mode, release_policy, correction_window_teaching_days, daily_cutoff_time, session_grace_minutes, excuse_conversion_roles, self_check_in, arrival_notifications, check_in_lead_minutes]
       properties:
         attendance_mode:
           type: string
@@ -2136,6 +2227,16 @@ components:
           type: string
           format: time
           description: School-local time.
+        self_check_in:
+          type: boolean
+          description: Students with an account scan the session's code (feature 020).
+        arrival_notifications:
+          type: boolean
+          description: Flagged guardians are told when a scan is accepted (feature 020).
+        check_in_lead_minutes:
+          type: integer
+          minimum: 0
+          maximum: 60
         session_grace_minutes:
           type: integer
           minimum: 0
@@ -2163,6 +2264,16 @@ components:
         daily_cutoff_time:
           type: string
           format: time
+        self_check_in:
+          type: boolean
+          description: Students with an account scan the session's code (feature 020).
+        arrival_notifications:
+          type: boolean
+          description: Flagged guardians are told when a scan is accepted (feature 020).
+        check_in_lead_minutes:
+          type: integer
+          minimum: 0
+          maximum: 60
         session_grace_minutes:
           type: integer
           minimum: 0

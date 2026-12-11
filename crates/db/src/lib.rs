@@ -28,7 +28,7 @@
 //!   `relationships::cover` (the cover coordinator, register access and cover reach) and the skeletons
 //!   [`registers`], [`absences`], [`cover`] and [`contact`] that the user stories fill.
 //!
-//! - Feature 006, family tuition: [`tuition`] (the ledger of migration 0064: dated balances and the write
+//! - Feature 006, family tuition: [`tuition`] (the ledger of migration 0065: dated balances and the write
 //!   functions, each audited in the request's transaction).
 //!
 //! - Feature 010, the demo school: [`demo`] (feature `demo` only: copy, enter, start over, erase and the
@@ -46,6 +46,7 @@ pub mod audit_trail;
 pub mod auth;
 pub mod calendar;
 pub mod changes;
+pub mod check_in;
 pub mod contact;
 pub mod context;
 pub mod cover;

@@ -17,7 +17,7 @@ no dependency on an unfinished task. Field rules are cited as `data-model.md Ent
 
 - [x] T001 Branch `006-family-tuition-web` from `main` at 44bcba36 (done in planning). Confirm
   that the highest migration is `0063_staff_teaching.sql` and the highest demo migration is
-  `D005`, so the new ones are `0064` and `D006`.
+  `D005`, so the new ones were `0064` and `D006`; renumbered to `0065` and `D007` when 020 took those first.
 - [x] T002 [P] Add the 006 keys to `locales/ar.ftl`, `locales/fr.ftl` and `locales/en.ftl`, with
   Arabic as the source text:
   - page titles: follow-up, payer account, charge, new charge, schedules, generate, reconciliation,
@@ -32,7 +32,7 @@ no dependency on an unfinished task. Field rules are cited as `data-model.md Ent
 
 ## Phase 2: Foundational (blocks every story)
 
-- [x] T003 Create `migrations/0064_tuition.sql` with:
+- [x] T003 Create `migrations/0065_tuition.sql` with:
   - the enums of data-model.md `charges.kind` (`charge_kind`), `charge_adjustments.kind`
     (`charge_adjustment_kind`), `payments.kind` (`payment_kind`) and `payments.method`
     (`payment_method`);
@@ -54,7 +54,7 @@ no dependency on an unfinished task. Field rules are cited as `data-model.md Ent
     (data-model.md "Today, in row-level security");
   - `GRANT SELECT, INSERT` only (no `UPDATE` or `DELETE`), except `fee_schedules
     (archived_at, archived_by)` and `tuition_settings`.
-- [x] T004 In `migrations/0064_tuition.sql`, write the thirteen functions of data-model.md "New SQL
+- [x] T004 In `migrations/0065_tuition.sql`, write the thirteen functions of data-model.md "New SQL
   functions":
   - `app.tuition_today`, `app.tuition_charge_balances` and `app.tuition_payer_accounts`
     (`SECURITY INVOKER`, `STABLE`, status rules of research R5);
@@ -68,7 +68,7 @@ no dependency on an unfinished task. Field rules are cited as `data-model.md Ent
   `contracts/openapi.yaml` as `SQLSTATE` with a `code` detail, reads the school only from
   `app.current_school_id()`, and inserts its `audit_events` row (data-model.md "Audit"). Each
   function gets `REVOKE … FROM PUBLIC` and `GRANT EXECUTE … TO manbitna_app`.
-- [x] T005 [P] Create `migrations/demo/D006_tuition_months.sql`. It replaces `app.demo_make_copy`
+- [x] T005 [P] Create `migrations/demo/D007_tuition_months.sql`. It replaces `app.demo_make_copy`
   with one added case: `charges.period_month` moves by whole months (data-model.md "Demo copies").
   Everything else stays identical to the current definition in D001 (copy it verbatim, then add
   the case).

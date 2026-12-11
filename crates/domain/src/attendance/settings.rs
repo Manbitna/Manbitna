@@ -35,6 +35,9 @@ pub const WINDOW_MAX_DAYS: u8 = 5;
 /// The grace of a per-session register is 0 to this many minutes.
 pub const GRACE_MAX_MINUTES: u16 = 240;
 
+/// A scan window opens at most this many minutes before the session starts (feature 020 FR-007).
+pub const CHECK_IN_LEAD_MAX_MINUTES: u8 = 60;
+
 /// The attendance settings of one school.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AttendanceSettings {
@@ -49,6 +52,12 @@ pub struct AttendanceSettings {
     /// teacher. The director is always allowed.
     pub excuse_conversion_roles: Vec<Role>,
     pub mark_labels: MarkLabels,
+    /// Students with an account scan the session's code (feature 020 FR-004).
+    pub self_check_in: bool,
+    /// Flagged guardians are told when a scan is accepted, without waiting for release (FR-014).
+    pub arrival_notifications: bool,
+    /// How long before the start a scan is taken (0 to 60).
+    pub check_in_lead_minutes: u8,
 }
 
 /// Why a setting is refused.
@@ -60,6 +69,8 @@ pub enum SettingsError {
     Grace,
     /// A role other than administrator and teacher in the excuse-conversion list.
     ExcuseRole(Role),
+    /// The check-in lead is more than [`CHECK_IN_LEAD_MAX_MINUTES`] minutes.
+    CheckInLead,
     Labels(LabelError),
 }
 
@@ -70,6 +81,7 @@ impl SettingsError {
             SettingsError::Window => ("correction_window_teaching_days", "attendance-settings-error-window"),
             SettingsError::Grace => ("session_grace_minutes", "attendance-settings-error-grace"),
             SettingsError::ExcuseRole(_) => ("excuse_conversion_roles", "attendance-settings-error-excuse-roles"),
+            SettingsError::CheckInLead => ("check_in_lead_minutes", "attendance-settings-error-check-in-lead"),
             SettingsError::Labels(e) => ("mark_labels", e.message_key()),
         }
     }
@@ -87,6 +99,9 @@ impl AttendanceSettings {
             session_grace_minutes: 15,
             excuse_conversion_roles: vec![Role::Administrator],
             mark_labels: MarkLabels::standard(),
+            self_check_in: true,
+            arrival_notifications: true,
+            check_in_lead_minutes: 15,
         }
     }
 
@@ -100,6 +115,9 @@ impl AttendanceSettings {
         }
         if let Some(role) = self.excuse_conversion_roles.iter().find(|r| !matches!(r, Role::Administrator | Role::Teacher)) {
             return Err(SettingsError::ExcuseRole(*role));
+        }
+        if self.check_in_lead_minutes > CHECK_IN_LEAD_MAX_MINUTES {
+            return Err(SettingsError::CheckInLead);
         }
         Ok(())
     }

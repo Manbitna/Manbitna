@@ -38,6 +38,7 @@ interface AttendanceApi {
     // US3: Registers & offline sync
     suspend fun listMyRegisters(from: String, to: String): List<MyRegisterItemDto>
     suspend fun getRegister(sessionId: String): RegisterViewDto
+    suspend fun checkIn(scanId: String, code: String, scannedAt: String): CheckInResultDto
     suspend fun syncRegister(sessionId: String, request: SyncRequestDto): SyncResultDto
     suspend fun correctRegister(sessionId: String, request: CorrectionRequestDto): CorrectionResultDto
 
@@ -66,6 +67,18 @@ interface AttendanceApi {
         note: String? = null,
     ): ContactAttemptStartedDto
     suspend fun recordContactOutcome(attemptId: String, outcome: String, note: String? = null): ContactAttemptDto
+}
+
+/** The school's clock minus this phone's, from the last answer's `Date` header (020 research R7). */
+object ServerClock {
+    @Volatile
+    var offsetMs: Long? = null
+        private set
+
+    fun observe(serverMs: Long, localMs: Long) {
+        // The header has whole seconds, cut off: the middle of the second is the best guess.
+        if (serverMs > 0) offsetMs = serverMs + 500 - localMs
+    }
 }
 
 /**
@@ -110,6 +123,7 @@ class HttpAttendanceApi(
         try {
             if (body != null) conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val status = conn.responseCode
+            ServerClock.observe(conn.date, System.currentTimeMillis())
             val stream = if (status in 200..299) conn.inputStream else conn.errorStream
             val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             if (status !in 200..299) throw ProblemException(parseProblem(status, text))
@@ -243,6 +257,7 @@ class HttpAttendanceApi(
         submittedMark = optStr(o, "submitted_mark"),
         corrected = o.optBoolean("corrected"),
         markedAt = optStr(o, "marked_at"),
+        source = optStr(o, "source"),
     )
 
     private fun parseRegisterSummary(o: JSONObject): RegisterSummaryDto = RegisterSummaryDto(
@@ -302,6 +317,9 @@ class HttpAttendanceApi(
             update.sessionGraceMinutes?.let { put("session_grace_minutes", it) }
             update.excuseConversionRoles?.let { put("excuse_conversion_roles", JSONArray(it)) }
             update.markLabels?.let { put("mark_labels", JSONObject(it)) }
+            update.selfCheckIn?.let { put("self_check_in", it) }
+            update.arrivalNotifications?.let { put("arrival_notifications", it) }
+            update.checkInLeadMinutes?.let { put("check_in_lead_minutes", it) }
             if (update.updateCoordinator) {
                 put("cover_coordinator_membership_id", update.coverCoordinatorMembershipId ?: JSONObject.NULL)
                 update.coordinatorChangeReason?.let { put("coordinator_change_reason", it) }
@@ -324,6 +342,9 @@ class HttpAttendanceApi(
             excuseConversionRoles = roles,
             markLabels = o.optJSONObject("mark_labels")?.let(::parseLabels),
             coverCoordinator = coord,
+            selfCheckIn = o.getBoolean("self_check_in"),
+            arrivalNotifications = o.getBoolean("arrival_notifications"),
+            checkInLeadMinutes = o.getInt("check_in_lead_minutes"),
         )
     }
 
@@ -400,6 +421,12 @@ class HttpAttendanceApi(
         }
     }
 
+    override suspend fun checkIn(scanId: String, code: String, scannedAt: String): CheckInResultDto {
+        val o = request("POST", "/check-ins", JSONObject().put("scan_id", scanId).put("code", code).put("scanned_at", scannedAt))!!
+        val session = o.optJSONObject("session")
+        return CheckInResultDto(o.getString("outcome"), session?.getString("group_label"), session?.getString("starts_at"))
+    }
+
     override suspend fun getRegister(sessionId: String): RegisterViewDto {
         val o = request("GET", "/sessions/$sessionId/register")!!
         val tor = o.getJSONObject("teacher_of_record")
@@ -420,6 +447,12 @@ class HttpAttendanceApi(
             correctionWindowEndsAt = o.getString("correction_window_ends_at"),
             can = RegisterCanDto(can.getBoolean("write"), can.getBoolean("submit"), can.getBoolean("correct"), can.getBoolean("release"), can.getBoolean("submit_late")),
             serverTime = o.getString("server_time"),
+            checkIn = o.optJSONObject("check_in")?.let {
+                CheckInDto(
+                    it.getString("phone_key"), it.getString("teacher_membership_id"), it.getString("window_opens_at"),
+                    it.getString("window_closes_at"), it.getString("server_time"),
+                )
+            },
         )
     }
 

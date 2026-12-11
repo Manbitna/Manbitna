@@ -27,8 +27,8 @@ Details are in [research.md](research.md).
 
 **Primary Dependencies**: Askama + htmx, axum, tokio-postgres, Fluent. No new dependency.
 
-**Storage**: Postgres on Neon. One migration, `0064_tuition.sql`: seven tables, four enums, a
-settings trigger, and thirteen app-callable functions, plus the demo migration `D006` ([data-model.md](data-model.md)).
+**Storage**: Postgres on Neon. One migration, `0065_tuition.sql`: seven tables, four enums, a
+settings trigger, and thirteen app-callable functions, plus the demo migration `D007` ([data-model.md](data-model.md)).
 
 **Testing**: `cargo test` (domain money and policy matrix; db ledger invariants against the fixture
 schools; `tests/access` isolation, the relationship matrix, `APP_CALLABLE_FUNCTIONS` and the demo
@@ -107,8 +107,8 @@ specs/006-family-tuition/
 ### Source Code (repository root)
 
 ```text
-migrations/0064_tuition.sql                        # tables, enums, RLS, settings trigger, functions
-migrations/demo/D006_tuition_months.sql            # demo copies move period_month by whole months
+migrations/0065_tuition.sql                        # tables, enums, RLS, settings trigger, functions
+migrations/demo/D007_tuition_months.sql            # demo copies move period_month by whole months
 crates/domain/src/money.rs                         # NEW: parse and split minor units (tests)
 crates/domain/src/policy.rs                        # RecordTuition, AdjustCharges, ApproveAboveLimit, ManageTuitionSettings; matrix
 crates/db/src/tuition/{mod,reads,writes}.rs        # NEW: typed calls to the functions and dated reads
@@ -161,7 +161,7 @@ tests/e2e/tuition/*.spec.ts                        # NEW
   in the preview (R6). Founder confirmation is a task.
 - **Limit default 0**: until the director sets it, every adjustment needs the director. That is the
   safe default, and it is shown on the adjustment form.
-- **Demo copy dates**: D001 shifts dates by whole weeks, so `D006` redefines `app.demo_make_copy`
+- **Demo copy dates**: D001 shifts dates by whole weeks, so `D007` redefines `app.demo_make_copy`
   to move `period_month` by months. A later change to D001's function must keep that case.
 
 ## Complexity Tracking

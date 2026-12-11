@@ -71,7 +71,7 @@ async fn site_with(settings: Settings) -> Option<Site> {
     let db = Arc::new(db);
     let mailer = DevMailer::new(|_| {});
     let services = Services {
-        settings: ServiceSettings { app_origin: "http://localhost:8857".into(), otp_pepper: "test-pepper".into() },
+        settings: ServiceSettings { app_origin: "http://localhost:8857".into(), otp_pepper: "test-pepper".into(), check_in_secret: "fictional-check-in-secret".into() },
         mailer: Arc::new(mailer.clone()),
         inbox: None,
         invitations: InvitationSender::new(Arc::new(NoQueue), Quota::default()),
