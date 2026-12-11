@@ -96,6 +96,7 @@ android {
 dependencies {
     implementation(project(":api"))
     implementation(libs.ktor.client.okhttp)
+    implementation(libs.zxing.core)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

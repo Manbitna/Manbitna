@@ -110,12 +110,12 @@ register and on a cancelled session.
   `crates/app/src/api/registers.rs`. It contains `phone_key` for the caller's membership, the
   window from `crates/domain/src/attendance/check_in.rs`, and `server_time`. In daily mode it is
   for the day's anchor session (research R4). Update the contract and both clients as in T010.
-- [ ] T013 [P] [US1] Write the Android code generator and its tests:
+- [x] T013 [P] [US1] Write the Android code generator and its tests:
   - `android/app/src/main/java/com/manbitna/app/attendance/CheckInCode.kt` builds the `MB1.T` text
     from the stored key, the corrected clock and the step.
   - It draws the QR with ZXing.
   - Unit tests with the T006 vectors.
-- [ ] T014 [P] [US1] Write the iPhone code generator and its tests:
+- [x] T014 [P] [US1] Write the iPhone code generator and its tests:
   - `ios/Manbitna/Pages/Register/CheckInCode.swift` builds the same text and draws it with Core
     Image.
   - XCTest with the T006 vectors.
