@@ -193,3 +193,9 @@ resource "random_password" "otp_pepper" {
   length  = 48
   special = false
 }
+
+# Root of the self check-in code keys (feature 020 research R1).
+resource "random_password" "check_in_secret" {
+  length  = 48
+  special = false
+}

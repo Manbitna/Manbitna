@@ -7,6 +7,9 @@
 #   openssl rand -hex 32
 OTP_PEPPER=replace-me-with-a-local-random-string
 
+# Root of the QR self check-in keys (feature 020). Same kind of value as the pepper.
+CHECK_IN_SECRET=replace-me-with-another-local-random-string
+
 # "dev" selects the dev mailer: codes are printed to the console, nothing is sent.
 EMAIL_API_KEY=dev
 

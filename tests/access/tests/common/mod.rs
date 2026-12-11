@@ -76,7 +76,7 @@ impl AttendanceSite {
         let services = Services {
             settings: Settings {
                 app_origin: "http://localhost:8787".into(),
-                otp_pepper: "test-pepper".into(),
+                otp_pepper: "test-pepper".into(), check_in_secret: "fictional-check-in-secret".into(),
             },
             mailer: Arc::new(DevMailer::new(|_| {})),
             inbox: None,

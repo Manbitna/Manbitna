@@ -80,7 +80,7 @@ async fn site() -> Option<Site> {
     let db = Arc::new(db);
     let (mailer, invitations, inbox) = app::demo::mailer::outbound(Db::new(TestSource(db.clone())), clock);
     let services = Services {
-        settings: ServiceSettings { app_origin: "http://localhost:8857".into(), otp_pepper: "test-pepper".into() },
+        settings: ServiceSettings { app_origin: "http://localhost:8857".into(), otp_pepper: "test-pepper".into(), check_in_secret: "fictional-check-in-secret".into() },
         mailer,
         inbox: Some(inbox),
         invitations,
@@ -336,7 +336,7 @@ async fn a_demo_build_wires_no_outbound_sender_that_is_not_the_demo_mailbox() {
     // feature's new port does not compile until it is listed, and then fails here until it is demo.
     let (mailer, invitations, inbox) = app::demo::mailer::outbound(Db::new(TestSource(site.db.clone())), clock);
     let demo = Services {
-        settings: ServiceSettings { app_origin: String::new().into(), otp_pepper: String::new() },
+        settings: ServiceSettings { app_origin: String::new().into(), otp_pepper: String::new(), check_in_secret: "fictional-check-in-secret".into() },
         mailer,
         inbox: Some(inbox),
         invitations,
@@ -477,7 +477,7 @@ async fn publishing_a_notice_drives_both_demo_channels_through_the_queue() {
     assert_eq!(seed.len(), 2);
     let db = Db::new(TestSource(site.db.clone()));
     let (_, _, ports) = app::demo::mailer::outbound(db.clone(), clock);
-    let settings = ServiceSettings { app_origin: "http://localhost:8857".into(), otp_pepper: "test-pepper".into() };
+    let settings = ServiceSettings { app_origin: "http://localhost:8857".into(), otp_pepper: "test-pepper".into(), check_in_secret: "fictional-check-in-secret".into() };
     let mut work: std::collections::VecDeque<_> = seed.into();
     while let Some(message) = work.pop_front() {
         let next = delivery::process(&db, &ports, &settings, message.clone(), clock()).await.unwrap();
@@ -534,7 +534,7 @@ async fn demo_inbox_jobs_exclude_the_template_and_its_terminal_rows() {
     assert!(db::demo::inbox_copies(&*conn, Some(TEMPLATE)).await.unwrap().is_empty());
     drop(conn);
     let (_, _, ports) = app::demo::mailer::outbound(source.clone(), clock);
-    let settings = ServiceSettings { app_origin: "http://localhost:8857".into(), otp_pepper: "test-pepper".into() };
+    let settings = ServiceSettings { app_origin: "http://localhost:8857".into(), otp_pepper: "test-pepper".into(), check_in_secret: "fictional-check-in-secret".into() };
     assert!(delivery::process(&source, &ports, &settings, Work::InboxDispatch {
         school_id: TEMPLATE, dispatch_ids: vec![new_id()],
     }, clock()).await.unwrap().is_empty());

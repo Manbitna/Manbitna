@@ -531,6 +531,11 @@ fn code_limiter() -> Arc<dyn RateLimiter> {
     }
 }
 
+/// A fixed fictional value without `CHECK_IN_SECRET`, so that codes survive a restart.
+fn check_in_secret() -> String {
+    std::env::var("CHECK_IN_SECRET").unwrap_or_else(|_| "fictional-local-check-in-secret".into())
+}
+
 #[cfg(feature = "demo")]
 fn services(port: &str, db: Db, logos: PathBuf) -> Services {
     let pepper = std::env::var("OTP_PEPPER").unwrap_or_else(|_| {
@@ -540,7 +545,7 @@ fn services(port: &str, db: Db, logos: PathBuf) -> Services {
     // (feature 010 FR-012). `app::demo::mailer::outbound` is the one place its senders are chosen.
     let (mailer, invitations, inbox) = app::demo::mailer::outbound(db, Config::default().now_ms);
     Services {
-        settings: Settings { app_origin: format!("http://localhost:{port}").into(), otp_pepper: pepper },
+        settings: Settings { app_origin: format!("http://localhost:{port}").into(), otp_pepper: pepper, check_in_secret: check_in_secret() },
         mailer,
         inbox: Some(inbox),
         invitations,
@@ -575,6 +580,7 @@ fn services(port: &str, mailer: DevMailer, logos: PathBuf) -> Services {
         settings: Settings {
             app_origin: format!("http://localhost:{port}").into(),
             otp_pepper: pepper,
+            check_in_secret: check_in_secret(),
         },
         mailer: Arc::new(mailer.clone()),
         inbox: Some(app::inbox::delivery::Outbound {

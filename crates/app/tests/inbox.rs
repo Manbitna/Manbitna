@@ -732,7 +732,7 @@ async fn delivery_retries_the_same_dispatch_then_skips_a_reminder_acknowledged_a
     let source = Db::new(FromTestDb(db.clone()));
     let settings = Settings {
         app_origin: app::school_host::WebOrigin::production("https://example.test", true).unwrap(),
-        otp_pepper: "fictional-pepper".into(),
+        otp_pepper: "fictional-pepper".into(), check_in_secret: "fictional-check-in-secret".into(),
     };
     let now = (app::Config::default().now_ms)();
     let school_id = ids::SIDR;

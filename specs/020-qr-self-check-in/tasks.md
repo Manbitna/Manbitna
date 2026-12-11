@@ -22,7 +22,7 @@ no dependency on an unfinished task.
   (data-model.md `check_in_attempts.outcome`), "check your phone's time", "scan not available",
   the print page title, card line and filters, the three settings, the arrival notification
   title and body, and `NSCameraUsageDescription`. Arabic is the source text.
-- [ ] T003 [P] Add `CHECK_IN_SECRET` as a `random_password` with an output in
+- [x] T003 [P] Add `CHECK_IN_SECRET` as a `random_password` with an output in
   `infra/modules/cloudflare/main.tf` and `infra/modules/cloudflare/outputs.tf`. Pass it in
   `infra/envs/*/outputs.tf` and push it as a Worker secret in `.github/workflows/deploy.yml`, next
   to `OTP_PEPPER`. Document it in `infra/README.md` (research R1).
@@ -63,7 +63,7 @@ no dependency on an unfinished task.
 - [x] T007 [P] Add `OutboxKind::AttendanceArrived` with payload `{register_id, student_id}` and the
   dedupe key `attendance.arrived:<register>:<student>` in `crates/domain/src/events.rs`, with tests in
   `crates/domain/tests/attendance_events.rs` (data-model.md `outbox_kind`).
-- [ ] T008 Derive the keys in `crates/app/src/check_in.rs` (`K_phone` and `K_print` of research R1,
+- [x] T008 Derive the keys in `crates/app/src/check_in.rs` (`K_phone` and `K_print` of research R1,
   using `code::hmac_sha256`). Read `CHECK_IN_SECRET` in `crates/app/src/services.rs`,
   `crates/worker/src/runtime.rs` and `crates/devserver/src/main.rs`; the devserver and tests use a
   fixed fictional value. Unit tests: one key per school, session and teacher; different kinds give
