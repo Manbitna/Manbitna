@@ -103,6 +103,15 @@ APNs spike and device checks (T046, T079: need the Apple Developer membership). 
 follow-ups found while planning: App Links do not list school hosts (014), and
 `ANDROID_APP_CERT_SHA256` is not forwarded by `deploy.yml`.
 
+**006 status (2026-12-11).** Built on the web and API: fee schedules and monthly generation, single
+charges and opening balances, discounts, waivers and corrections under the school's approval limit,
+desk payments with allocation and credit, reversals and refunds, the follow-up of who has not paid,
+cash and transfer reconciliation, the home figures, the guardian statement, the JSON API and demo
+data (migrations `0064` and `D006`). Deferred: numbered receipts (FR-008, FR-009, FR-011), the
+Android and iPhone screens, and closed periods (007). Pending: the staging Worker CPU measurement,
+the Arabic review (`006-family-tuition/checklists/arabic-review.md`) and the reconciliation against the
+school's own records (SC-001).
+
 **Founding-school pilot** = 001–007, built on the 009 design system (its foundations and core components come first). **Ready for school two** = 008 plus the second-school checks
 in every feature's success criteria.
 
