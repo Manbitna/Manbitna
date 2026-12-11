@@ -106,3 +106,40 @@ END
 $$;
 REVOKE EXECUTE ON FUNCTION app.purge_check_in_attempts() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.purge_check_in_attempts() TO manbitna_app;
+
+-- app.lock_session refuses students, so a scan that opens a register locks its session here: only for a
+-- student enrolled in the session's group on its date. It also serialises the scans of one session with
+-- the teacher's sync, which locks the same row.
+CREATE FUNCTION app.lock_session_for_check_in(p_session_id uuid) RETURNS boolean
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path = pg_catalog, public, pg_temp
+    AS $$
+DECLARE
+    v_school uuid := app.current_school_id();
+    v_session public.sessions;
+BEGIN
+    IF v_school IS NULL OR coalesce(app.current_actor_role(), '') <> 'student' THEN
+        RAISE EXCEPTION 'no student context' USING ERRCODE = '42501';
+    END IF;
+    SELECT * INTO v_session FROM public.sessions s
+     WHERE s.school_id = v_school AND s.id = p_session_id
+       FOR UPDATE;
+    IF NOT FOUND OR NOT EXISTS (
+        SELECT FROM public.students st
+          JOIN public.group_enrolments ge ON ge.school_id = st.school_id AND ge.student_id = st.id
+         WHERE st.school_id = v_school AND st.person_id = app.current_person_id() AND st.status = 'enrolled'
+           AND ge.group_id = v_session.group_id AND ge.starts_on <= v_session.session_date
+           AND (ge.ends_on IS NULL OR v_session.session_date < ge.ends_on)) THEN
+        RAISE EXCEPTION 'not a session of this student' USING ERRCODE = '42501';
+    END IF;
+    IF v_session.status NOT IN ('scheduled', 'changed') OR v_session.locked_at IS NOT NULL THEN
+        RETURN false;
+    END IF;
+    UPDATE public.sessions s SET locked_at = now(), updated_at = now()
+     WHERE s.school_id = v_school AND s.id = p_session_id;
+    RETURN true;
+END
+$$;
+REVOKE EXECUTE ON FUNCTION app.lock_session_for_check_in(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.lock_session_for_check_in(uuid) TO manbitna_app;

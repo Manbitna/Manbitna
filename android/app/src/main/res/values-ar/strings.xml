@@ -1759,6 +1759,7 @@
     <string name="ops_demo_col_busy">المرفوضة: التجربة ممتلئة</string>
     <string name="ops_demo_col_limited">المرفوضة: حد العنوان</string>
     <string name="ops_demo_none">لم تُنشأ أي نسخة بعد.</string>
+    <string name="problem_scan_id_reused">أُرسل هذا المسح من قبل بمحتوى مختلف.</string>
     <string name="problem_batch_id_reused">أُرسلت هذه الدفعة من قبل بمحتوى مختلف. أعد المحاولة بدفعة جديدة.</string>
     <string name="problem_session_cancelled">أُلغيت هذه الحصة، فلا يُسجَّل لها حضور.</string>
     <string name="problem_session_in_future">لم تبدأ هذه الحصة بعد، فلا يمكن تسجيل حضورها.</string>
@@ -2470,4 +2471,18 @@
         <item quantity="many">%2$s تلميذًا سجّلوا حضورهم</item>
         <item quantity="other">%2$s تلميذ سجّلوا حضورهم</item>
     </plurals>
+    <string name="check_in_scan">تسجيل حضوري</string>
+    <string name="check_in_again">امسح مرة أخرى</string>
+    <string name="check_in_sending">جارٍ إرسال تسجيل حضورك…</string>
+    <string name="check_in_queued">لا يوجد اتصال. حُفظ المسح وسيُرسل تلقائيًا.</string>
+    <string name="check_in_unavailable">المسح غير متاح على هذا الهاتف. أخبر معلّمك.</string>
+    <string name="check_in_outcome_accepted">سُجّل حضورك.</string>
+    <string name="check_in_outcome_already_recorded">حضورك مسجّل من قبل.</string>
+    <string name="check_in_outcome_already_taken">سجّل معلّمك هذه الحصة من قبل.</string>
+    <string name="check_in_outcome_not_on_roster">لست في قائمة هذه الحصة.</string>
+    <string name="check_in_outcome_expired">انتهت صلاحية هذا الرمز. امسح الرمز المعروض الآن.</string>
+    <string name="check_in_outcome_invalid">هذا ليس رمز حضور لمدرستك.</string>
+    <string name="check_in_outcome_not_in_charge">لم يعد هذا الرمز صالحًا. اسأل معلّمك.</string>
+    <string name="check_in_outcome_closed">تسجيل الحضور مغلق لهذه الحصة.</string>
+    <string name="check_in_outcome_disabled">أوقفت مدرستك تسجيل الحضور من التلاميذ.</string>
 </resources>

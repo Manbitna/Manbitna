@@ -2007,6 +2007,7 @@ ops-demo-col-busy = المرفوضة: التجربة ممتلئة
 ops-demo-col-limited = المرفوضة: حد العنوان
 ops-demo-none = لم تُنشأ أي نسخة بعد.
 ## Teacher absence, cover and student attendance: shared strings (feature 004)
+problem-scan-id-reused = أُرسل هذا المسح من قبل بمحتوى مختلف.
 problem-batch-id-reused = أُرسلت هذه الدفعة من قبل بمحتوى مختلف. أعد المحاولة بدفعة جديدة.
 problem-session-cancelled = أُلغيت هذه الحصة، فلا يُسجَّل لها حضور.
 problem-session-in-future = لم تبدأ هذه الحصة بعد، فلا يمكن تسجيل حضورها.
@@ -2780,3 +2781,19 @@ check-in-count =
         [many] { $n } تلميذًا سجّلوا حضورهم
        *[other] { $n } تلميذ سجّلوا حضورهم
     }
+
+# 020: the student's scan
+check-in-scan = تسجيل حضوري
+check-in-again = امسح مرة أخرى
+check-in-sending = جارٍ إرسال تسجيل حضورك…
+check-in-queued = لا يوجد اتصال. حُفظ المسح وسيُرسل تلقائيًا.
+check-in-unavailable = المسح غير متاح على هذا الهاتف. أخبر معلّمك.
+check-in-outcome-accepted = سُجّل حضورك.
+check-in-outcome-already-recorded = حضورك مسجّل من قبل.
+check-in-outcome-already-taken = سجّل معلّمك هذه الحصة من قبل.
+check-in-outcome-not-on-roster = لست في قائمة هذه الحصة.
+check-in-outcome-expired = انتهت صلاحية هذا الرمز. امسح الرمز المعروض الآن.
+check-in-outcome-invalid = هذا ليس رمز حضور لمدرستك.
+check-in-outcome-not-in-charge = لم يعد هذا الرمز صالحًا. اسأل معلّمك.
+check-in-outcome-closed = تسجيل الحضور مغلق لهذه الحصة.
+check-in-outcome-disabled = أوقفت مدرستك تسجيل الحضور من التلاميذ.

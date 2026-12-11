@@ -1707,6 +1707,7 @@
     <string name="ops_demo_col_busy">Refused: demo full</string>
     <string name="ops_demo_col_limited">Refused: address limit</string>
     <string name="ops_demo_none">No copy has been made yet.</string>
+    <string name="problem_scan_id_reused">This scan was already sent with different content.</string>
     <string name="problem_batch_id_reused">This batch was already sent with different content. Try again with a new batch.</string>
     <string name="problem_session_cancelled">This session is cancelled: no attendance is recorded for it.</string>
     <string name="problem_session_in_future">This session has not started yet: its attendance cannot be recorded.</string>
@@ -2414,4 +2415,18 @@
         <item quantity="one">%2$s student checked in</item>
         <item quantity="other">%2$s students checked in</item>
     </plurals>
+    <string name="check_in_scan">Check in</string>
+    <string name="check_in_again">Scan again</string>
+    <string name="check_in_sending">Sending your check-in…</string>
+    <string name="check_in_queued">No connection. Your scan is saved and will be sent automatically.</string>
+    <string name="check_in_unavailable">Scanning is not available on this phone. Tell your teacher.</string>
+    <string name="check_in_outcome_accepted">You are checked in.</string>
+    <string name="check_in_outcome_already_recorded">You were already checked in.</string>
+    <string name="check_in_outcome_already_taken">Your teacher has already marked this session.</string>
+    <string name="check_in_outcome_not_on_roster">You are not on the list for this session.</string>
+    <string name="check_in_outcome_expired">This code has expired. Scan the one on screen now.</string>
+    <string name="check_in_outcome_invalid">This is not a check-in code of your school.</string>
+    <string name="check_in_outcome_not_in_charge">This code can no longer be used. Ask your teacher.</string>
+    <string name="check_in_outcome_closed">Check-in is closed for this session.</string>
+    <string name="check_in_outcome_disabled">Your school has turned self check-in off.</string>
 </resources>

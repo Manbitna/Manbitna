@@ -380,6 +380,7 @@ pub enum ProblemCode {
     // Feature 004 (contracts/openapi.yaml, schema `Problem`). `rate_limited` and 003's `session_has_marks`
     // are the ones above.
     BatchIdReused,
+    ScanIdReused,
     SessionCancelled,
     SessionInFuture,
     NoRegisterForSession,
@@ -429,8 +430,9 @@ impl ProblemCode {
 
     /// The codes feature 004 adds: stable machine codes with a Fluent title each. `rate_limited` (the reminder
     /// limit) and `session_has_marks` (a cancel refused by the register) are the generic and 003's.
-    pub const FEATURE_004: [ProblemCode; 19] = [
+    pub const FEATURE_004: [ProblemCode; 20] = [
         ProblemCode::BatchIdReused,
+        ProblemCode::ScanIdReused,
         ProblemCode::SessionCancelled,
         ProblemCode::SessionInFuture,
         ProblemCode::NoRegisterForSession,
@@ -487,6 +489,7 @@ impl ProblemCode {
             ProblemCode::EnrolmentOverlap => "enrolment_overlap",
             ProblemCode::PublicationBlocked => "publication_blocked",
             ProblemCode::BatchIdReused => "batch_id_reused",
+            ProblemCode::ScanIdReused => "scan_id_reused",
             ProblemCode::SessionCancelled => "session_cancelled",
             ProblemCode::SessionInFuture => "session_in_future",
             ProblemCode::NoRegisterForSession => "no_register_for_session",
@@ -547,6 +550,7 @@ impl ProblemCode {
             ProblemCode::EnrolmentOverlap => StatusCode::CONFLICT,
             ProblemCode::PublicationBlocked => StatusCode::UNPROCESSABLE_ENTITY,
             ProblemCode::BatchIdReused => StatusCode::UNPROCESSABLE_ENTITY,
+            ProblemCode::ScanIdReused => StatusCode::UNPROCESSABLE_ENTITY,
             ProblemCode::SessionCancelled => StatusCode::CONFLICT,
             ProblemCode::SessionInFuture => StatusCode::UNPROCESSABLE_ENTITY,
             ProblemCode::NoRegisterForSession => StatusCode::NOT_FOUND,
@@ -606,6 +610,7 @@ impl ProblemCode {
             ProblemCode::EnrolmentOverlap => "problem-enrolment-overlap",
             ProblemCode::PublicationBlocked => "problem-publication-blocked",
             ProblemCode::BatchIdReused => "problem-batch-id-reused",
+            ProblemCode::ScanIdReused => "problem-scan-id-reused",
             ProblemCode::SessionCancelled => "problem-session-cancelled",
             ProblemCode::SessionInFuture => "problem-session-in-future",
             ProblemCode::NoRegisterForSession => "problem-no-register-for-session",
@@ -1099,6 +1104,7 @@ mod tests {
     fn the_004_codes_have_stable_names_statuses_titles_in_every_language_and_extras() {
         let expected = [
             (ProblemCode::BatchIdReused, "batch_id_reused", 422),
+            (ProblemCode::ScanIdReused, "scan_id_reused", 422),
             (ProblemCode::SessionCancelled, "session_cancelled", 409),
             (ProblemCode::SessionInFuture, "session_in_future", 422),
             (ProblemCode::NoRegisterForSession, "no_register_for_session", 404),

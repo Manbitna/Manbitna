@@ -1941,6 +1941,7 @@ ops-demo-col-busy = Refusées : démo pleine
 ops-demo-col-limited = Refusées : limite par adresse
 ops-demo-none = Aucune copie n'a encore été faite.
 ## Absence des enseignants, remplacement et présence des élèves : textes communs (fonctionnalité 004)
+problem-scan-id-reused = Ce scan a déjà été envoyé avec un contenu différent.
 problem-batch-id-reused = Ce lot a déjà été envoyé avec un contenu différent. Réessayez avec un nouveau lot.
 problem-session-cancelled = Cette séance est annulée : aucune présence n'y est saisie.
 problem-session-in-future = Cette séance n'a pas encore commencé : sa présence ne peut pas être saisie.
@@ -2712,3 +2713,19 @@ check-in-count =
         [one] { $n } élève enregistré
        *[other] { $n } élèves enregistrés
     }
+
+# 020: the student's scan
+check-in-scan = Signaler ma présence
+check-in-again = Scanner à nouveau
+check-in-sending = Envoi de votre présence…
+check-in-queued = Pas de connexion. Votre scan est enregistré et sera envoyé automatiquement.
+check-in-unavailable = Le scan n’est pas disponible sur ce téléphone. Prévenez votre enseignant.
+check-in-outcome-accepted = Votre présence est enregistrée.
+check-in-outcome-already-recorded = Votre présence était déjà enregistrée.
+check-in-outcome-already-taken = Votre enseignant a déjà noté cette séance.
+check-in-outcome-not-on-roster = Vous n’êtes pas sur la liste de cette séance.
+check-in-outcome-expired = Ce code a expiré. Scannez celui affiché maintenant.
+check-in-outcome-invalid = Ce n’est pas un code de présence de votre école.
+check-in-outcome-not-in-charge = Ce code n’est plus utilisable. Demandez à votre enseignant.
+check-in-outcome-closed = L’enregistrement est fermé pour cette séance.
+check-in-outcome-disabled = Votre école a désactivé l’enregistrement par les élèves.

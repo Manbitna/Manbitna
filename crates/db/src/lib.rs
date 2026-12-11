@@ -43,6 +43,7 @@ pub mod audit_trail;
 pub mod auth;
 pub mod calendar;
 pub mod changes;
+pub mod check_in;
 pub mod contact;
 pub mod context;
 pub mod cover;

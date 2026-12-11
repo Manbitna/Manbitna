@@ -931,6 +931,37 @@ paths:
           $ref: '#/components/responses/Problem'
         '422':
           $ref: '#/components/responses/Problem'
+  /m/{membershipId}/check-ins:
+    post:
+      tags: [registers]
+      operationId: checkIn
+      summary: A student's scan of a session's check-in code (feature 020, idempotent)
+      description: |
+        Student memberships only; any other role gets the uniform 404. Every answered scan is a `200` with
+        an outcome, so a queued offline scan can tell the student what happened. The same `scan_id` with the
+        same body returns the stored outcome; with another body it is `422 scan_id_reused`.
+      parameters:
+        - $ref: '#/components/parameters/MembershipId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckInRequest'
+      responses:
+        '200':
+          description: What the scan did.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckInResult'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/Problem'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1359,6 +1390,40 @@ components:
           minLength: 3
           maxLength: 280
           description: Required for a late submission by an administrator or director.
+    CheckInRequest:
+      type: object
+      required: [scan_id, code, scanned_at]
+      properties:
+        scan_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          maxLength: 256
+        scanned_at:
+          type: string
+          format: date-time
+
+    CheckInResult:
+      type: object
+      required: [outcome]
+      properties:
+        outcome:
+          type: string
+          enum: [accepted, already_recorded, already_taken, not_on_roster, expired, invalid, not_in_charge, closed, disabled]
+        session:
+          $ref: '#/components/schemas/CheckInSession'
+
+    CheckInSession:
+      type: object
+      required: [group_label, starts_at]
+      properties:
+        group_label:
+          type: string
+        starts_at:
+          type: string
+          format: date-time
+
     SyncRequest:
       type: object
       required: [batch_id, ops]
