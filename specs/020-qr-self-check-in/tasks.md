@@ -190,7 +190,7 @@ another school (invalid), and offline then reconnected (accepted).
      `check_in_attempts.scan_id`: a replay returns the stored outcome.
   6. Insert the `attendance.arrived` outbox row when an accepted scan meets
      `attendance_settings.arrival_notifications`.
-  Statement behaviour is covered through the T019 endpoint tests; the `<= 6` query count is not asserted by a test.
+  Statement behaviour is covered through the T019 endpoint tests; the `<= 6` round-trip budget is asserted in `tests/access/tests/attendance_budget.rs`.
 
   Keep it to at most 6 queries. Add db tests against the fixture schools.
 - [x] T021 [US2] Add the endpoint `POST /api/v1/m/{membershipId}/check-ins` in
@@ -297,11 +297,12 @@ off.
 Build or merge those first; they are not repeated here. T020 already writes the event, so the
 events queue the Worker keeps until the projector exists will start delivering once it does.
 
-- [ ] T033 [US4] Extend 005's attendance projector (from 005 T054, in
+- [x] T033 [US4] Extend 005's attendance projector (from 005 T054, in
   `crates/app/src/inbox/attendance.rs` and `crates/db/src/inbox/attendance.rs`) to project
   `attendance.arrived` into an `'attendance'` notice. Use the localised arrival title and body of
   T002, a discreet lock-screen text (005 FR-010) and no release check. `dispatch_scope.sql`
   already limits delivery to current, verified, flagged guardian links.
+  The audience and facts queries already covered the kind; only the notice text was missing.
 - [ ] T034 [P] [US4] Tests in `tests/access/tests/inbox_attendance.rs` (from 005 T053):
   - The flagged linked guardian gets the notice and the unflagged one does not.
   - An ended link gets nothing.

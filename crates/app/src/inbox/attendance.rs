@@ -61,6 +61,11 @@ pub fn body(f: &EventFacts) -> Option<String> {
             "inbox-att-visible",
             Args::new().str("child", child).str("mark", mark).str("group", group).str("date", date),
         ),
+        // 020: the pupil scanned in; sent at once, without waiting for a release.
+        "attendance.arrived" => (
+            "inbox-att-arrived",
+            Args::new().str("child", child).str("group", group).str("date", date).str("time", time),
+        ),
         _ => return None,
     };
     Some(tr.t_args(key, &args))
@@ -89,7 +94,7 @@ mod tests {
 
     #[test]
     fn every_004_kind_has_a_text_that_names_its_facts() {
-        for kind in ["absence.reported", "absence.confirmed", "absence.withdrawn", "cover.decided", "register.reminder", "attendance.visible"] {
+        for kind in ["absence.reported", "absence.confirmed", "absence.withdrawn", "cover.decided", "register.reminder", "attendance.visible", "attendance.arrived"] {
             let text = body(&facts(kind)).expect(kind);
             assert!(!text.trim().is_empty() && text.chars().count() <= 4000, "{kind}");
             assert!(text.contains("2026-12-10"), "{kind}: {text}");

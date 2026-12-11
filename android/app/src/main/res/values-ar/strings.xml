@@ -2121,6 +2121,7 @@
     <string name="inbox_att_cover_decided">تغيّر التعويض لحصة %1$s يوم %2$s الساعة %3$s. راجع جدولك.</string>
     <string name="inbox_att_register_reminder">لم يُرسَل سجل حضور %1$s ليوم %2$s بعد.</string>
     <string name="inbox_att_visible">تحديث الحضور لـ%1$s: %2$s، %3$s، يوم %4$s.</string>
+    <string name="inbox_att_arrived">سُجّل حضور %1$s: %2$s، يوم %3$s على الساعة %4$s.</string>
     <string name="inbox_alert_open">فتح بريد المدرسة</string>
     <string name="inbox_remind">تذكير من لم يؤكّد الاطّلاع بعد</string>
     <string name="inbox_reminded">أُرسل تذكير</string>

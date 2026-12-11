@@ -5,7 +5,6 @@ import com.manbitna.app.checkin.PrefsScanStore
 import com.manbitna.app.checkin.CheckInWorker
 import com.manbitna.app.checkin.CheckInViewModel
 import com.manbitna.app.checkin.CheckInScreen
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import androidx.annotation.DrawableRes
@@ -207,13 +206,6 @@ fun StudentHomeScreen(
         CheckInScreen(vm, onBack = { checkingIn = false; load.retry() }, modifier = modifier)
         return
     }
-    Column(modifier.fillMaxSize()) {
-    MbButton(
-        text = stringResource(R.string.check_in_scan),
-        onClick = { checkingIn = true },
-        size = MbButtonSize.Wide,
-        modifier = Modifier.statusBarsPadding().padding(horizontal = LocalMbSpacing.current.s4, vertical = LocalMbSpacing.current.s2),
-    )
     FamilyHomeContent(
         data = data.copy(childName = context.personName),
         onSelectChild = {},
@@ -225,9 +217,9 @@ fun StudentHomeScreen(
         onMessageSchool = { onMessageSchool(null) },
         onOpenProfile = onOpenProfile,
         onRetry = load.retry,
-        modifier = Modifier.weight(1f),
+        onCheckIn = { checkingIn = true },
+        modifier = modifier,
     )
-    }
 }
 
 /** Marker for "the signed-in student's own record" in [rememberFamilyData]. */
@@ -343,6 +335,7 @@ fun FamilyHomeContent(
     onMessageSchool: (() -> Unit)? = null,
     onOpenProfile: (() -> Unit)? = null,
     onRetry: (() -> Unit)? = null,
+    onCheckIn: (() -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
@@ -366,6 +359,17 @@ fun FamilyHomeContent(
                     text = stringResource(R.string.android_family_unavailable),
                     actionLabel = stringResource(R.string.sync_retry).takeIf { onRetry != null },
                     onAction = onRetry,
+                    modifier = Modifier.padding(horizontal = space.s4),
+                )
+            }
+        }
+        // 020: only the student's own home offers it.
+        if (onCheckIn != null) {
+            item(key = "check-in") {
+                MbButton(
+                    text = stringResource(R.string.check_in_scan),
+                    onClick = onCheckIn,
+                    size = MbButtonSize.Wide,
                     modifier = Modifier.padding(horizontal = space.s4),
                 )
             }

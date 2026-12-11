@@ -2060,6 +2060,7 @@
     <string name="inbox_att_cover_decided">Le remplacement de la séance de %1$s du %2$s à %3$s a changé. Vérifiez votre emploi du temps.</string>
     <string name="inbox_att_register_reminder">La feuille d’appel de %1$s du %2$s n’a pas encore été envoyée.</string>
     <string name="inbox_att_visible">Présence de %1$s : %2$s, %3$s, le %4$s.</string>
+    <string name="inbox_att_arrived">Présence signalée pour %1$s : %2$s, le %3$s à %4$s.</string>
     <string name="inbox_alert_open">Ouvrir la messagerie scolaire</string>
     <string name="inbox_remind">Relancer les destinataires en attente de confirmation</string>
     <string name="inbox_reminded">Rappel envoyé</string>

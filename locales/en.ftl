@@ -2315,6 +2315,7 @@ inbox-att-absence-withdrawn = The absence recorded for { $date } was withdrawn. 
 inbox-att-cover-decided = The cover for { $group } on { $date } at { $time } changed. Check your timetable.
 inbox-att-register-reminder = The register for { $group } on { $date } has not been sent yet.
 inbox-att-visible = Attendance for { $child }: { $mark }, { $group }, on { $date }.
+inbox-att-arrived = { $child } has checked in: { $group }, { $date }, { $time }.
 inbox-alert-open = Open the school inbox
 inbox-remind = Remind recipients who have yet to acknowledge
 inbox-reminded = Reminder sent

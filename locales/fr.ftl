@@ -2309,6 +2309,7 @@ inbox-att-absence-withdrawn = L’absence enregistrée pour le { $date } a été
 inbox-att-cover-decided = Le remplacement de la séance de { $group } du { $date } à { $time } a changé. Vérifiez votre emploi du temps.
 inbox-att-register-reminder = La feuille d’appel de { $group } du { $date } n’a pas encore été envoyée.
 inbox-att-visible = Présence de { $child } : { $mark }, { $group }, le { $date }.
+inbox-att-arrived = Présence signalée pour { $child } : { $group }, le { $date } à { $time }.
 inbox-alert-open = Ouvrir la messagerie scolaire
 inbox-remind = Relancer les destinataires en attente de confirmation
 inbox-reminded = Rappel envoyé

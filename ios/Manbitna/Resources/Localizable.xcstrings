@@ -27011,6 +27011,29 @@
         }
       }
     },
+    "inbox-att-arrived" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سُجّل حضور %1$@: %2$@، يوم %3$@ على الساعة %4$@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ has checked in: %2$@, %3$@, %4$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Présence signalée pour %1$@ : %2$@, le %3$@ à %4$@."
+          }
+        }
+      }
+    },
     "inbox-att-cover-decided" : {
       "extractionState" : "manual",
       "localizations" : {

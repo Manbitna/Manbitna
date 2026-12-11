@@ -2065,6 +2065,7 @@
     <string name="inbox_att_cover_decided">The cover for %1$s on %2$s at %3$s changed. Check your timetable.</string>
     <string name="inbox_att_register_reminder">The register for %1$s on %2$s has not been sent yet.</string>
     <string name="inbox_att_visible">Attendance for %1$s: %2$s, %3$s, on %4$s.</string>
+    <string name="inbox_att_arrived">%1$s has checked in: %2$s, %3$s, %4$s.</string>
     <string name="inbox_alert_open">Open the school inbox</string>
     <string name="inbox_remind">Remind recipients who have yet to acknowledge</string>
     <string name="inbox_reminded">Reminder sent</string>

@@ -205,6 +205,25 @@ async fn a_scan_records_presence_once_and_never_over_the_teacher() {
         assert_eq!(reply.status, StatusCode::NOT_FOUND, "{who:?}: {}", reply.body);
     }
 
+    // A verified guardian of Omar who receives attendance updates.
+    let (person, guardian) = (new_id(), new_id());
+    site.db
+        .owner
+        .batch_execute(&format!(
+            "INSERT INTO persons (id, school_id, name_ar, name_search) VALUES ('{person}', '{s}', 'ولي', 'ولي'); \
+             INSERT INTO guardians (id, school_id, person_id, contact_language, created_by) \
+               SELECT '{guardian}', '{s}', '{person}', 'ar', created_by FROM students WHERE id = '{student}'; \
+             INSERT INTO guardian_links (id, school_id, guardian_id, student_id, relationship, priority, receives_attendance, \
+                                         can_see_charges, is_payer, starts_on, reason, verified_at, verified_by, \
+                                         verification_document, created_by) \
+               SELECT '{link}', '{s}', '{guardian}', '{student}', 'uncle', 8, true, false, false, \
+                      DATE '2020-01-01', 'test', now(), created_by, 'id_card', created_by FROM students WHERE id = '{student}';",
+            s = ids::SIDR,
+            link = new_id(),
+        ))
+        .await
+        .unwrap();
+
     // Refusals open no register.
     assert_eq!(scan(&site, "MB1.T.nonsense").await, "invalid");
     assert_eq!(scan(&site, &print_code(ids::NOUR, session)).await, "invalid", "made for another school");
@@ -237,6 +256,24 @@ async fn a_scan_records_presence_once_and_never_over_the_teacher() {
     assert_eq!(reused.json()["code"], "scan_id_reused");
     assert_eq!(scan(&site, &print_code(ids::SIDR, session)).await, "already_recorded");
     assert_eq!(count(&site, "SELECT count(*) FROM attendance_outbox WHERE kind = 'attendance.arrived'").await, 1);
+    // The arrival reaches the flagged guardians' inbox, once however often it is consumed.
+    let event: Uuid = site.db.owner.query_one("SELECT id FROM attendance_outbox WHERE kind = 'attendance.arrived'", &[]).await.unwrap().get(0);
+    let message = app::jobs::EventsMessage { school_id: ids::SIDR, outbox_ids: vec![event] };
+    let now_ms = Utc::now().timestamp_millis() as u64;
+    for _ in 0..2 {
+        app::inbox::attendance::project(&site.jobs_db(), &message, now_ms).await.unwrap();
+    }
+    let flagged = format!(
+        "SELECT count(DISTINCT g.person_id) FROM guardian_links l JOIN guardians g ON g.school_id = l.school_id AND g.id = l.guardian_id \
+          WHERE l.student_id = '{student}' AND l.verified_at IS NOT NULL AND l.receives_attendance \
+            AND daterange(l.starts_on, l.ends_on) @> current_date"
+    );
+    let told = format!(
+        "SELECT count(*) FROM inbox_recipients r JOIN inbox_notices n ON n.id = r.notice_id WHERE n.attendance_event_id = '{event}'"
+    );
+    let guardians = count(&site, &flagged).await;
+    assert!(guardians > 0);
+    assert_eq!(count(&site, &told).await, guardians);
 
     let path = format!("/sessions/{session}/register");
     let reg = site.api(Who::Amina, Method::GET, &path, None).await.json();

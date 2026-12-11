@@ -2379,6 +2379,7 @@ inbox-att-absence-withdrawn = سُحب الغياب المسجَّل يوم { $d
 inbox-att-cover-decided = تغيّر التعويض لحصة { $group } يوم { $date } الساعة { $time }. راجع جدولك.
 inbox-att-register-reminder = لم يُرسَل سجل حضور { $group } ليوم { $date } بعد.
 inbox-att-visible = تحديث الحضور لـ{ $child }: { $mark }، { $group }، يوم { $date }.
+inbox-att-arrived = سُجّل حضور { $child }: { $group }، يوم { $date } على الساعة { $time }.
 inbox-alert-open = فتح بريد المدرسة
 inbox-remind = تذكير من لم يؤكّد الاطّلاع بعد
 inbox-reminded = أُرسل تذكير
