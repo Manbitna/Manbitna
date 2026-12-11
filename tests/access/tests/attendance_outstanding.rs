@@ -94,6 +94,27 @@ async fn attendance_outstanding_lists_missing_excludes_cancelled_and_rate_limits
     assert_eq!(rem2.status, StatusCode::TOO_MANY_REQUESTS, "{}", rem2.body);
     assert_eq!(rem2.json()["code"], "rate_limited");
 
+    // 012 FR-048: the director home posts the same route with htmx and gets a toast, not a redirect:
+    // the hourly limit, a register sent meanwhile, and a first reminder, which is audited.
+    let s4 = new_id();
+    site.db
+        .owner
+        .execute(
+            "INSERT INTO sessions (id, school_id, group_id, session_date, start_time, end_time, teacher_id, status, source) \
+             VALUES ($1, $2, $3, $4, TIME '12:00', TIME '13:00', $5, 'scheduled', 'one_off')",
+            &[&s4, &ids::SIDR, &gid::SIDR_THIRD_A, &day, &staff::STAFF_SIDR_AMINA],
+        )
+        .await
+        .unwrap();
+    for (session, told) in [(s2, "rate"), (s1, "submitted"), (s4, "sent")] {
+        let path = format!("/s/sidr/administrator/sessions/{session}/register/remind");
+        let reply = site.web_with(Who::DeskAdmin, Method::POST, &path, &[("hx-request", "true"), ("sec-fetch-site", "same-origin")], None).await;
+        assert_eq!(reply.status, StatusCode::NO_CONTENT, "{told}: {}", reply.body);
+        assert!(reply.headers["hx-trigger"].to_str().unwrap().starts_with(r#"{"toast":{"message":"#), "{told}");
+    }
+    let audited: i64 = site.db.owner.query_one("SELECT count(*) FROM audit_events WHERE entity_id = $1", &[&s4]).await.unwrap().get(0);
+    assert_eq!(audited, 1, "the reminder from the home is audited like any other");
+
     // Other school (Nour) gets 404 when reminding Sidr's session.
     assert_eq!(
         site.api(Who::NourDirector, Method::POST, &format!("/sessions/{s2}/register/remind"), None).await.status,

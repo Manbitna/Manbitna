@@ -6,6 +6,8 @@
    officer's home shows no school counts. Variables: `v`
    (homes::OfficeHomeView), `tuition` (006 US5), `tr`. #}
 {% import "components/home.html" as home %}
+{% import "components/feedback.html" as fb %}
+{% block page_head %}<script nonce="{{ layout.nonce }}" src="/js/toast.js" defer></script>{% endblock %}
 {% block page %}
 {#- The whole home refreshes itself every few minutes while it is visible (FR-047): static/js/ui.js sends
     `mb:refresh` and htmx swaps in the same block of a fresh copy of this page. -#}
@@ -38,4 +40,6 @@
 </section>
 {% endif %}
 </div>
+{#- Outside #home-live, so a refresh does not remove a toast that is showing. -#}
+{{ fb::toast_region() }}
 {% endblock %}

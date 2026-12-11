@@ -38,7 +38,11 @@
         {% if !d.flag.is_empty() %}<span class="decision-flag"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-triangle-alert"/></svg>{{ d.flag }}</span>{% endif %}
         <p class="decision-detail">{{ d.detail }}</p>
       </div>
-      <a class="btn" data-variant="{% if d.primary %}primary{% else %}secondary{% endif %}" data-size="small" href="{{ d.action_href }}">{{ d.action_label }}</a>
+      <div class="decision-actions">
+        <a class="btn" data-variant="{% if d.primary %}primary{% else %}secondary{% endif %}" data-size="small" href="{{ d.action_href }}">{{ d.action_label }}</a>
+        {#- The outstanding page's own reminder; from here it answers with a toast (FR-048). -#}
+        {% if !d.remind_href.is_empty() %}<form method="post" action="{{ d.remind_href }}" hx-post="{{ d.remind_href }}" hx-swap="none" hx-disabled-elt="find button"><button class="btn" data-variant="secondary" data-size="small" type="submit">{{ d.remind_label }}</button></form>{% endif %}
+      </div>
       <svg class="icon icon-md decision-go" aria-hidden="true" data-mirror="true"><use href="#i-chevron-right"/></svg>
     </li>
     {% endfor %}

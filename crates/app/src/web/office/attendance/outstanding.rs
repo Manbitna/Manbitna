@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use askama::Template;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
-use axum::response::Response;
+use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Extension, Router};
 use chrono::{Duration, NaiveDate};
@@ -157,6 +157,7 @@ async fn remind(
     State(config): State<Config>,
     Path(params): Path<HashMap<String, String>>,
     Extension(db): Extension<Db>,
+    headers: HeaderMap,
 ) -> Result<Response, Problem> {
     let session_id = params
         .get("sessionId")
@@ -170,11 +171,26 @@ async fn remind(
         return Err(auth.problem(ProblemCode::Forbidden));
     }
     let root = school_path(&req.actor.school.slug, format_args!("/{}", req.actor.role.as_str()));
+    // The director home posts with htmx and stays where it is (012 FR-048): same reminder and audit,
+    // answered by a toast instead of a redirect.
+    let in_place = headers.contains_key("hx-request") && !headers.contains_key("hx-boosted");
+    let tr = crate::page::translator_for_actor(&req.actor);
+    let toast = |key: &str| {
+        let mut reply = StatusCode::NO_CONTENT.into_response();
+        reply.headers_mut().insert("hx-trigger", crate::web::office::timetable::toast(&tr.t(key)));
+        Ok(private_no_store(reply))
+    };
     match registers::remind(&req, session_id, uuid_v7((config.now_ms)()), now).await {
         Ok(_) => {
             req.commit().await.map_err(|e| auth.internal(e))?;
+            if in_place {
+                return toast("outstanding-reminded-toast");
+            }
             Ok(private_no_store(see_other(&format!("{root}/registers/outstanding?notice=outstanding-reminded-toast"))))
         }
+        Err(Refusal::RateLimited(_)) if in_place => toast("problem-rate-limited"),
+        // The register arrived after the home was loaded.
+        Err(Refusal::RegisterSubmitted(_)) if in_place => toast("home-remind-submitted"),
         Err(Refusal::RateLimited(_)) => Ok(private_no_store(see_other(&format!(
             "{root}/registers/outstanding?problem=problem-rate-limited"
         )))),

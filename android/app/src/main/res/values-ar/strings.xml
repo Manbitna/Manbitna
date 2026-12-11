@@ -2270,6 +2270,8 @@
     <string name="home_decision_registers">سجلات حضور لم تُرسل هذا الأسبوع</string>
     <string name="home_decision_registers_oldest">أقدمها %1$s · %2$s · %3$s</string>
     <string name="home_decision_registers_action">مراجعة السجلات</string>
+    <string name="home_remind">تذكير المعلّم</string>
+    <string name="home_remind_submitted">أُرسل هذا السجل قبل قليل.</string>
     <string name="home_decision_enrolment">طلبات تسجيل بانتظار موافقتك</string>
     <string name="home_decision_enrolment_unverified">طلبات لم يُؤكَّد فيها رقم وليّ الأمر أو صلته: %1$d</string>
     <string name="home_decision_enrolment_action">مراجعة الطلبات</string>

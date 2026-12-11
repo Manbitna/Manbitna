@@ -2214,6 +2214,8 @@
     <string name="home_decision_registers">Registers not sent this week</string>
     <string name="home_decision_registers_oldest">Oldest: %1$s · %2$s · %3$s</string>
     <string name="home_decision_registers_action">Review registers</string>
+    <string name="home_remind">Remind teacher</string>
+    <string name="home_remind_submitted">This register has just been sent.</string>
     <string name="home_decision_enrolment">Enrolment requests awaiting your decision</string>
     <string name="home_decision_enrolment_unverified">Requests with a guardian\'s number or link not yet confirmed: %1$d</string>
     <string name="home_decision_enrolment_action">Review requests</string>

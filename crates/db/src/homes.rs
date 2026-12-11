@@ -12,6 +12,7 @@
 use chrono::{DateTime, NaiveDate, Utc};
 use serde_json::Value;
 use tokio_postgres::types::Type;
+use uuid::Uuid;
 
 use crate::context::Request;
 use crate::inbox::NoticeReach;
@@ -29,6 +30,7 @@ pub const GROUP_TILES: i64 = 8;
 /// The oldest register not sent yet.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RegisterRef {
+    pub session_id: Uuid,
     pub group: String,
     pub date: NaiveDate,
     /// `HH:MM`.
@@ -102,7 +104,7 @@ fn sql() -> String {
     format!(
         "{reach}, {marks}, {contracts},
         outstanding AS (
-            SELECT g.label, e.register_date, s.start_time, s.end_time
+            SELECT g.label, e.register_date, s.start_time, s.end_time, s.id AS session_id
               FROM app.expected_registers($1 - 6, $1 + 1) e
               JOIN sessions s ON s.school_id = (SELECT app.current_school_id()) AND s.id = e.session_id
               JOIN groups g ON g.school_id = s.school_id AND g.id = e.group_id
@@ -161,7 +163,7 @@ fn sql() -> String {
                AND t.starts_on <= $1 AND $1 <= t.ends_on)
         SELECT
             (SELECT count(*) FROM outstanding),
-            (SELECT json_build_object('group', label, 'date', register_date, 'start', to_char(start_time, 'HH24:MI'), 'end', to_char(end_time, 'HH24:MI'))
+            (SELECT json_build_object('group', label, 'date', register_date, 'start', to_char(start_time, 'HH24:MI'), 'end', to_char(end_time, 'HH24:MI'), 'session', session_id)
                FROM outstanding ORDER BY register_date, start_time, label LIMIT 1),
             (SELECT count(*) FROM applicants),
             (SELECT coalesce(json_agg(name), '[]') FROM (SELECT name FROM applicants ORDER BY name LIMIT 3) x),
@@ -221,7 +223,7 @@ pub async fn office(req: &Request<'_>, today: NaiveDate, now: DateTime<Utc>) -> 
     Ok(OfficeHome {
         outstanding: r.try_get(0)?,
         oldest_outstanding: oldest.and_then(|v| {
-            Some(RegisterRef { group: text(&v, "group")?, date: date(&v, "date")?, start: text(&v, "start")?, end: text(&v, "end")? })
+            Some(RegisterRef { group: text(&v, "group")?, date: date(&v, "date")?, start: text(&v, "start")?, end: text(&v, "end")?, session_id: text(&v, "session")?.parse().ok()? })
         }),
         applicants: r.try_get(2)?,
         applicant_names: list(r.try_get(3)?, |v| v.as_str().map(str::to_string))?,

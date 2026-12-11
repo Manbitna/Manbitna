@@ -206,7 +206,7 @@ From the director-home critique (`.impeccable/critique/2026-12-10T11-41-14Z__cra
 
 **Act from the home**
 
-- [ ] T082 [US1] [web] Remind the teacher of the oldest overdue register from its row, same action and audit as the outstanding-registers page, with a toast (FR-048; F26) in `crates/app/src/web/home.rs`, `components/home.html`; e2e in `tests/e2e/`
+- [X] T082 [US1] [web] Remind the teacher of the oldest overdue register from its row, same action and audit as the outstanding-registers page, with a toast (FR-048; F26) in `crates/app/src/web/home.rs`, `components/home.html`; test in `tests/access/tests/attendance_outstanding.rs`
 
 **Apps and close**
 

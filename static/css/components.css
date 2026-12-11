@@ -2279,6 +2279,15 @@ dialog.sheet.action-sheet:not([open]):target {
   padding-block-start: 0;
   border: 0;
 }
+.decision-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--mb-space-2);
+}
+.decision-actions form {
+  display: contents;
+}
 .decision-go {
   display: none;
 }
@@ -2286,16 +2295,24 @@ dialog.sheet.action-sheet:not([open]):target {
   .decision {
     position: relative;
   }
-  .decision > .btn[data-variant="primary"] {
+  .decision-actions {
+    display: contents;
+  }
+  .decision-actions button {
+    position: relative;
+    z-index: 1;
+    grid-column: 1 / -1;
+  }
+  .decision-actions > a[data-variant="primary"] {
     position: static;
     grid-column: 1 / -1;
   }
-  .decision > .btn[data-variant="primary"]::after {
+  .decision-actions > a[data-variant="primary"]::after {
     content: "";
     position: absolute;
     inset: 0;
   }
-  .decision > .btn[data-variant="secondary"] {
+  .decision-actions > a[data-variant="secondary"] {
     position: absolute;
     inset: 0;
     min-block-size: 100%;
@@ -2304,8 +2321,9 @@ dialog.sheet.action-sheet:not([open]):target {
     --btn-bd: transparent;
     --btn-bg-on: color-mix(in srgb, var(--mb-main) 8%, transparent);
   }
-  .decision > .btn[data-variant="secondary"] ~ .decision-go {
+  .decision:has(a[data-variant="secondary"]) > .decision-go {
     display: block;
+    grid-area: 1 / 3;
     color: var(--mb-fg2);
   }
 }

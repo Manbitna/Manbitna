@@ -225,6 +225,9 @@ pub struct Decision {
     pub action_href: String,
     /// Filled for the first overdue row only; every other row is outlined (FR-045).
     pub primary: bool,
+    /// Where to post a second action done without leaving the home (FR-048); empty for none.
+    pub remind_href: String,
+    pub remind_label: String,
 }
 
 /// Something to know rather than decide (FR-045): notice reach, contracts ending. One quiet line
@@ -432,8 +435,11 @@ pub fn office_view(
                 &Args::new().str("group", o.group.clone()).str("date", fmt.date(o.date)).str("time", format!("\u{2066}{}\u{2069}", fmt.digits(&format!("{}–{}", o.start, o.end)))),
             )
         });
+        let remind = home.oldest_outstanding.as_ref().map(|o| format!("{root}/sessions/{}/register/remind", o.session_id));
         decisions.push(Decision {
             id: "registers",
+            remind_href: remind.unwrap_or_default(),
+            remind_label: tr.t("home-remind"),
             count: n(home.outstanding),
             tone: "late",
             title: tr.t("home-decision-registers"),

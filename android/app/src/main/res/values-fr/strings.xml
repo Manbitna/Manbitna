@@ -2209,6 +2209,8 @@
     <string name="home_decision_registers">Registres d\'appel non envoyés cette semaine</string>
     <string name="home_decision_registers_oldest">Le plus ancien : %1$s · %2$s · %3$s</string>
     <string name="home_decision_registers_action">Revoir les registres</string>
+    <string name="home_remind">Relancer l\'enseignant</string>
+    <string name="home_remind_submitted">Ce registre vient d\'être envoyé.</string>
     <string name="home_decision_enrolment">Demandes d\'inscription en attente de votre accord</string>
     <string name="home_decision_enrolment_unverified">Demandes dont le numéro ou le lien du responsable n\'est pas confirmé : %1$d</string>
     <string name="home_decision_enrolment_action">Revoir les demandes</string>
