@@ -69,6 +69,7 @@ pub mod staff;
 pub mod students;
 pub mod support;
 pub mod timetable;
+pub mod tuition;
 pub mod ui;
 pub mod ui_forms;
 pub mod web;

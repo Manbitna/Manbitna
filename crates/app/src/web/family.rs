@@ -43,12 +43,14 @@ use crate::web::{no_store, render};
 pub mod attendance;
 pub mod home;
 pub mod schedule;
+pub mod statement;
 
 pub fn routes() -> Router<Config> {
     Router::new()
         .route("/s/{slug}/{role}/child/{student_id}", get(child))
         .merge(schedule::routes())
         .merge(attendance::routes())
+        .merge(statement::routes())
         .route("/s/{slug}/{role}/profile", get(student_profile))
 }
 
@@ -124,6 +126,8 @@ struct ChildPage {
     show_statement: bool,
     statement_title: String,
     statement_empty: String,
+    statement_columns: Vec<crate::ui::Column>,
+    statement_rows: Vec<crate::ui::TableRow>,
 }
 
 /// The guardian's home (012 US3): the children as a switcher and the selected child's day. `child`
@@ -153,6 +157,9 @@ pub async fn guardian_home(auth: &Auth, req: Request<'_>, child: Option<&str>, n
         family = Some(v);
     }
     let enquiry_child = enquiry_for(&req, auth, chosen).await?;
+    // 006: the statement link, also for someone billed who is no longer anyone's payer today.
+    let pays = linked.iter().any(|c| c.is_payer)
+        || db::tuition::reads::has_account(&req.tx, actor.person_id).await.map_err(|e| auth.internal(e))?;
     req.commit().await.map_err(|e| auth.internal(e))?;
 
     let children = linked
@@ -173,7 +180,7 @@ pub async fn guardian_home(auth: &Auth, req: Request<'_>, child: Option<&str>, n
         crate::page::role_title(tr, actor.role, actor.form_of_address.as_deref()),
         children.iter().map(|c| c.name.as_str()).collect::<Vec<_>>().join("، ")
     );
-    page(auth, &actor, tr, &memberships, person, if children.is_empty() { String::new() } else { sub }, children, family, enquiry_child, notice_rows, tr.t("empty-child-chooser"), now)
+    page(auth, &actor, tr, &memberships, person, if children.is_empty() { String::new() } else { sub }, children, family, enquiry_child, notice_rows, tr.t("empty-child-chooser"), now, pays)
 }
 
 async fn enquiry_for(req: &Request<'_>, auth: &Auth, child: Option<Uuid>) -> Result<Option<Uuid>, Problem> {
@@ -227,6 +234,7 @@ fn page(
     notices: Vec<crate::web::home::NoticeLink>,
     empty: String,
     now: chrono::DateTime<chrono::Utc>,
+    pays: bool,
 ) -> Result<Response, Problem> {
     let fmt = SchoolFormat::new(&actor.school, tr);
     let root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
@@ -239,7 +247,14 @@ fn page(
         switch_label: tr.t("section-child-chooser"),
         children,
         family,
-        actions: if may(actor, domain::Action::ViewInbox) { home::actions(actor.school.contact_phone.as_deref(), &root, enquiry_child, tr) } else { Vec::new() },
+        actions: {
+            let mut list = if may(actor, domain::Action::ViewInbox) { home::actions(actor.school.contact_phone.as_deref(), &root, enquiry_child, tr) } else { Vec::new() };
+            // 006: a payer reaches the statement from the home.
+            if pays {
+                list.push(crate::ui::Stat { kind: "wallet".into(), label: tr.t("tuition-statement-title"), value: format!("{root}/statement") });
+            }
+            list
+        },
         notice: notices.into_iter().next(),
         notices_href: format!("{root}/inbox"),
         empty,
@@ -269,7 +284,7 @@ pub async fn student_home(auth: &Auth, req: Request<'_>, now: chrono::DateTime<c
     let enquiry_child = enquiry_for(&req, auth, own.as_ref().map(|o| o.record.student_id)).await?;
     req.commit().await.map_err(|e| auth.internal(e))?;
     let person = crate::page::display_name_for(tr.lang, actor.person_name_ar.as_deref(), actor.person_name_latin.as_deref());
-    page(auth, &actor, tr, &memberships, person, String::new(), Vec::new(), family, enquiry_child, notices, tr.t("home-no-access"), now)
+    page(auth, &actor, tr, &memberships, person, String::new(), Vec::new(), family, enquiry_child, notices, tr.t("home-no-access"), now, false)
 }
 
 /// The details list of a student record, for the family pages.
@@ -331,6 +346,7 @@ async fn child(
     let actor = req.actor.clone();
     let memberships =
         db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
+    let (statement_columns, statement_rows) = if statement { statement::child_charges(&req, &auth, student_id).await? } else { Default::default() };
     req.commit().await.map_err(|e| auth.internal(e))?;
 
     let tr = translator_for_actor(&actor);
@@ -367,6 +383,8 @@ async fn child(
         show_statement: statement,
         statement_title: tr.t("section-child-statement"),
         statement_empty: tr.t("empty-child-statement"),
+        statement_columns,
+        statement_rows,
     };
     Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }

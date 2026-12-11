@@ -17,6 +17,11 @@
   gap: var(--mb-space-3);
 }
 
+/* Amounts of money are wider than counts: a phone gets one per row. */
+.money-figures .stats {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+
 .stat {
   display: grid;
   gap: var(--mb-space-1);

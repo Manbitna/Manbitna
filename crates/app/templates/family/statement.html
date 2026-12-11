@@ -1,0 +1,17 @@
+{% extends "layouts/app.html" %}
+{# A payer's statement (006 T031, FR-012): balance, charges, payments (reversals marked). #}
+{% import "components/navigation.html" as nav %}
+{% import "components/content.html" as content %}
+{% import "components/feedback.html" as fb %}
+{% block page %}
+{{ nav::page_header(title, actions, back_href, back_label) }}
+<section data-testid="statement-totals">{{ content::details(totals) }}</section>
+<section class="stack" aria-labelledby="st-charges">
+  <h2 class="t-heading" id="st-charges">{{ tr.t("tuition-charges") }}</h2>
+  {{ content::table(tr.t("tuition-charges"), charge_columns, charges, tr.t("tuition-charges-empty")) }}
+</section>
+<section class="stack" aria-labelledby="st-payments">
+  <h2 class="t-heading" id="st-payments">{{ tr.t("tuition-payments") }}</h2>
+  {{ content::table(tr.t("tuition-payments"), payment_columns, payments, tr.t("tuition-payments-empty")) }}
+</section>
+{% endblock %}

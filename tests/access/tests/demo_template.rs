@@ -393,3 +393,41 @@ async fn a_rewritten_template_has_its_attendance_settings_like_a_first_write() {
     assert_eq!((settings, periods), (1, 1));
     assert_eq!(registers_owed(&db.owner, access_tests::demo::ANCHOR).await.len(), 2);
 }
+
+/// 006 T035: a copy made today shows the finance persona families who are behind, and its three
+/// billing months stay three months, each on the first.
+#[tokio::test]
+async fn a_copy_has_overdue_families_and_whole_billing_months() {
+    use db::tuition::reads;
+    let Some(mut db) = TestDb::start_demo().await else {
+        return;
+    };
+    db.write_template().await;
+    let today: chrono::NaiveDate = db.owner.query_one("SELECT current_date", &[]).await.unwrap().get(0);
+    let visit = access_tests::demo::visit(914);
+    let school = access_tests::demo::new_copy_at(&db.owner, &visit, today, "infinity").await;
+    let months: (i64, bool) = {
+        let row = db
+            .owner
+            .query_one(
+                "SELECT count(DISTINCT period_month), bool_and(extract(day FROM period_month) = 1) FROM charges \
+                  WHERE school_id = $1 AND period_month IS NOT NULL",
+                &[&school],
+            )
+            .await
+            .unwrap();
+        (row.get(0), row.get(1))
+    };
+    assert_eq!(months, (3, true));
+
+    let mut app = db.app().await;
+    let hash = vec![96; 32];
+    let (status, membership) = access_tests::demo::enter(&db.owner, &visit, "finance_officer", &hash).await;
+    assert_eq!(status, "ok");
+    let req = db::context::begin_request(&mut app, &hash, membership.unwrap(), access_tests::new_id()).await.unwrap().unwrap();
+    let on = req.actor.school.today;
+    let summary = reads::summary(&req.tx, on).await.unwrap();
+    assert!(summary.overdue_payers >= 3 && summary.overdue > 0, "{summary:?}");
+    let page = reads::follow_up(&req.tx, on, &reads::FollowUpFilter { status: Some("overdue".into()), ..Default::default() }).await.unwrap();
+    assert!(!page.rows.is_empty() && page.overdue == summary.overdue);
+}

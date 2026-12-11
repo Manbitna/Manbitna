@@ -101,6 +101,17 @@ pub enum Action {
     // Sensitive areas (resource: School).
     ViewFinanceHome,
     ViewTuition,
+    // Tuition writes (feature 006, research R8; resource: School). Each needs the `tuition` grant.
+    /// Charges, opening balances, fee schedules, generation, payments, allocations, reversals and
+    /// refunds. Every finance-capable role.
+    RecordTuition,
+    /// Discounts, waivers, cancellations and corrections. Every finance-capable role (006 FR-004:
+    /// the administrator too, founder decision 2026-12-10); below the director, within the limit.
+    AdjustCharges,
+    /// An adjustment above the school's approval limit. The director only (006 FR-004).
+    ApproveAboveLimit,
+    /// The approval limit itself. The director or the finance officer (006 FR-004).
+    ManageTuitionSettings,
     ViewSalary,
     ViewContacts,
     AnnounceCover,
@@ -530,6 +541,18 @@ fn can_member(m: &Member, action: Action, resource: &Resource) -> Decision {
         (ViewFinanceHome, Resource::School(_)) => role_only(role == Role::FinanceOfficer),
         (ViewTuition, Resource::School(_)) => {
             if role.is_finance_capable() { need(Permission::Tuition) } else { Deny(DenyReason::RoleNotAllowed) }
+        }
+        (RecordTuition, Resource::School(_)) => {
+            if role.is_finance_capable() { need(Permission::Tuition) } else { Deny(DenyReason::RoleNotAllowed) }
+        }
+        (AdjustCharges, Resource::School(_)) => {
+            if role.is_finance_capable() { need(Permission::Tuition) } else { Deny(DenyReason::RoleNotAllowed) }
+        }
+        (ApproveAboveLimit, Resource::School(_)) => {
+            if role == Role::Director { need(Permission::Tuition) } else { Deny(DenyReason::RoleNotAllowed) }
+        }
+        (ManageTuitionSettings, Resource::School(_)) => {
+            if matches!(role, Role::Director | Role::FinanceOfficer) { need(Permission::Tuition) } else { Deny(DenyReason::RoleNotAllowed) }
         }
         (ViewSalary, Resource::School(_)) => {
             if role.is_finance_capable() { need(Permission::SalaryVisibility) } else { Deny(DenyReason::RoleNotAllowed) }
@@ -993,6 +1016,24 @@ mod tests {
                 let a = member(role, &[grant]);
                 assert_eq!(areas.map(|act| allowed(&a, act, school())), opens, "{role:?} {grant:?}");
             }
+        }
+    }
+
+    #[test]
+    fn tuition_writes_follow_the_role_and_the_tuition_grant() {
+        // 006 research R8: [RecordTuition, AdjustCharges, ApproveAboveLimit, ManageTuitionSettings].
+        let acts = [Action::RecordTuition, Action::AdjustCharges, Action::ApproveAboveLimit, Action::ManageTuitionSettings];
+        for (role, with_grant) in [
+            (Role::Director, [true, true, true, true]),
+            (Role::Administrator, [true, true, false, false]),
+            (Role::FinanceOfficer, [true, true, false, true]),
+            (Role::Teacher, [false; 4]),
+            (Role::Guardian, [false; 4]),
+            (Role::Student, [false; 4]),
+        ] {
+            assert_eq!(acts.map(|act| allowed(&member(role, &[Permission::Tuition]), act, school())), with_grant, "{role:?}");
+            let others = [Permission::ManageRoles, Permission::SalaryVisibility, Permission::ContactVisibility];
+            assert_eq!(acts.map(|act| allowed(&member(role, &others), act, school())), [false; 4], "{role:?} without tuition");
         }
     }
 

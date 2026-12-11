@@ -1,0 +1,43 @@
+{% extends "layouts/app.html" %}
+{# A payer'"'"'s account (006 T020, US2, US3): totals, children, charges billed to them, payments, credit. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% import "components/content.html" as content %}
+{% block page %}
+{% include "finance/_frame.html" %}
+<section class="stack" data-testid="payer-account">
+  {% if !children.is_empty() %}
+  <div class="stack" data-testid="payer-children"><p class="t-small">{{ tr.t("tuition-children") }}</p>
+    <ul class="cluster" role="list">{% for c in children %}<li>{{ c }}</li>{% endfor %}</ul></div>
+  {% endif %}
+  {{ content::details(totals) }}
+  {% if can_record %}
+  <div class="cluster">
+    <a class="btn" data-variant="primary" href="{{ pay_href }}" data-testid="record-payment">{{ tr.t("tuition-record-payment") }}</a>
+    {% if has_credit %}<a class="btn" data-variant="secondary" href="{{ refund_href }}" data-testid="refund">{{ tr.t("tuition-refund") }}</a>{% endif %}
+  </div>
+  {% endif %}
+</section>
+{% if !open_lines.is_empty() %}
+<section class="stack" aria-labelledby="credit-h">
+  <h2 class="t-heading" id="credit-h">{{ tr.t("tuition-allocate-credit") }}</h2>
+  <form method="post" action="{{ allocate_action }}" class="stack" novalidate data-testid="allocate-form">
+    {% if let Some(e) = errors.get("allocations") %}{{ inputs::field_message("allocations-error", "error", e) }}{% endif %}
+    {% for l in open_lines %}
+    {% call inputs::field(l.name, l.label, "text", l.value, l.owed, "", false, false, false, "", "decimal") %}{% endcall %}
+    {% endfor %}
+    <div>{% call actions::button(tr.t("tuition-allocate-credit"), "secondary", "submit") %}{% endcall %}</div>
+  </form>
+</section>
+{% endif %}
+<section class="stack" aria-labelledby="charges-h">
+  <h2 class="t-heading" id="charges-h">{{ tr.t("tuition-charges") }}</h2>
+  {{ content::table(tr.t("tuition-charges"), charge_columns, charges, tr.t("tuition-charges-empty")) }}
+</section>
+<section class="stack" aria-labelledby="payments-h">
+  <h2 class="t-heading" id="payments-h">{{ tr.t("tuition-payments") }}</h2>
+  {{ content::table(tr.t("tuition-payments"), payment_columns, payments, tr.t("tuition-payments-empty")) }}
+</section>
+{% endblock %}

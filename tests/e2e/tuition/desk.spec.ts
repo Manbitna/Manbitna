@@ -1,0 +1,63 @@
+// Feature 006 (T037; quickstart scenarios 1, 3, 5; SC-002): the desk journey in a real browser, at
+// phone and desktop widths (the two projects), right to left. The ledger rules and the other
+// scenarios are covered over HTTP in crates/app/tests/tuition_*.rs.
+import { expect, test } from '@playwright/test';
+import { DIRECTOR, needsDatabase, sessionCookies } from '../auth/support';
+
+const BASE = '/s/sidr/director/finance/tuition';
+// The fixtures' Benali family: كريم pays for أمين.
+
+test.beforeEach(() => needsDatabase(test.skip));
+
+test('a charge, the follow-up, a desk payment and the new balance', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL: baseURL! });
+  await context.addCookies(await sessionCookies(browser, baseURL!, DIRECTOR));
+  const page = await context.newPage();
+
+  await page.goto(`${BASE}/charges/new`);
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await page.fill('#q', 'أمين');
+  await page.locator('[data-testid="charge-student-search"] button[type="submit"]').click();
+  await page.locator('[data-testid="charge-student-results"] a').first().click();
+  const stamp = `رسوم ${Date.now()}`;
+  const payer = page.locator('select[name="payer"]');
+  await expect(payer.locator('option', { hasText: 'كريم' })).toHaveCount(1);
+  await payer.selectOption((await payer.locator('option', { hasText: 'كريم' }).getAttribute('value'))!);
+  await page.locator('select[name="kind"]').selectOption('tuition');
+  await page.fill('input[name="description"]', stamp);
+  await page.fill('input[name="month"]', '2026-10');
+  await page.fill('input[name="amount"]', '12000');
+  await page.fill('input[name="due_on"]', '2026-10-05');
+  await page.locator('[data-testid="charge-form"] button[type="submit"]').click();
+  await expect(page).toHaveURL(/\/charges\/[0-9a-f-]{36}/);
+  const charge = new URL(page.url()).pathname.split('/charges/')[1];
+
+  // Overdue, and listed on the follow-up.
+  await page.goto(BASE);
+  await expect(page.locator(`[data-testid="due-${charge}"]:visible`)).toHaveCount(1);
+
+  // SC-002: from the payer's account to the new balance.
+  const started = Date.now();
+  // The row opens the charge (on a phone it is the row's only link), and the charge its payer.
+  await page.locator(`[data-testid="due-${charge}"]:visible a[href*="/charges/"]`).first().click();
+  await page.locator('main a[href*="/payers/"]').first().click();
+  await expect(page).toHaveURL(/\/payers\/[0-9a-f-]{36}/);
+  const account = new URL(page.url()).pathname;
+  await page.goto(`${account}/payments/new`);
+  await page.fill('input[name="received_on"]', '2026-10-03');
+  await page.fill('input[name="amount"]', '4000');
+  await page.fill(`input[name="alloc_${charge}"]`, '4000');
+  await page.locator('main form button[type="submit"]').last().click();
+  await expect(page).toHaveURL(new RegExp(`${account}(\\?|$)`));
+  await expect(page.locator('main')).toContainText('8 000.00');
+  expect(Date.now() - started).toBeLessThan(120_000);
+
+  // Nothing scrolls sideways.
+  for (const url of [BASE, account, `${BASE}/reconciliation?from=2026-10-01&to=2026-10-31`]) {
+    await page.goto(url);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow, url).toBeLessThanOrEqual(0);
+  }
+  await expect(page.locator('[data-testid="total-cash"]')).toBeVisible();
+  await context.close();
+});

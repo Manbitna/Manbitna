@@ -18,6 +18,7 @@ pub mod groups;
 pub mod inbox;
 pub mod import;
 pub mod logo;
+pub mod money;
 pub mod phone;
 pub mod policy;
 pub mod ports;

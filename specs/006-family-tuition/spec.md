@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-30
 
-**Status**: Draft
+**Status**: Planned (receipts deferred)
 
 **Input**: Converted from `docs/Manbitna-Product-Spec.md` section "Family tuition · الرسوم
 الدراسية", the tuition rows of the illustrative DA table, step 3 of "The day the pilot should
@@ -17,6 +17,29 @@ handle", and the Arabic director brief ("مراجعة الرسوم والأجو�
 
 - Q: What is the school's fee unit and instalment rule? → A: A monthly fee per child. (Founder decision 2026-11-30, question page.)
 - Q: Which discounts, waivers and corrections does the director approve personally, and which are delegated to the finance officer? → A: The finance officer approves up to an amount; the director approves above it. The amount was not given, so it is a school setting the director sets. (Founder decision 2026-11-30, question page.)
+
+### Session 2026-12-10
+
+- Q: What does the first build of 006 cover? → A: Every user story, on the web and the JSON API.
+  Receipt documents are deferred: FR-008, FR-009 and FR-011 (the numbered, school-branded receipt,
+  its marked reprint, and printing or sharing it) wait for a later milestone, and so does the
+  printed-receipt check of SC-002 and SC-005. Payments are still recorded, allocated, corrected and
+  listed on statements; they carry no receipt number until receipts are built. The Android and iPhone
+  finance screens are a later milestone too. (Founder decision 2026-12-10.)
+- Q: US3 scenario 3 needs a closed period. → A: Periods are closed by feature 007. Until 007 is built
+  no period is closed, so every correction follows scenarios 1 and 2. (Founder decision 2026-12-10.)
+- Q: What does a guardian holding "can see charges" for a child see? → A: That child's charges,
+  their adjustments and the amounts allocated to them, whoever the payer is. Never another child's
+  charges, a payer's other payments or a payer's unapplied credit. (Planning decision 2026-12-10.)
+- Q: May the administrator adjust charges? → A: Yes, with the `tuition` grant, up to the approval
+  limit like the finance officer. Above the limit only the director approves. (Founder decision
+  2026-12-10.)
+- Q: A child has two current payers. Who is billed, and who may pay? → A: The charge is billed to one
+  payer, the one listed first (lowest priority) on the period start. Any guardian who is a current
+  payer of that child may pay it at the desk, and every current payer sees the child's charges. No
+  charge is split. (Founder decision 2026-12-10.)
+- Q: Who sets the approval limit? → A: The director or the finance officer. Adjustments above it
+  still need the director. (Founder decision 2026-12-10.)
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -58,6 +81,9 @@ evidence families keep.
 **Independent Test**: Record a 4,000 DA cash payment against the 10,000 DA charge above; print the
 receipt; verify the receipt number, the school identity, the amount in the school's digit style and
 the 6,000 DA outstanding balance.
+
+**Deferred (2026-12-10)**: the receipt in this story (number, print, copy) waits for the receipts
+milestone. Until then the payment is recorded and the statement updates; scenario 3 is deferred.
 
 **Acceptance Scenarios**:
 
@@ -102,6 +128,10 @@ assigned to them, payments, receipts and remaining balance, and can view or down
 guardian who is not the payer for a child sees no amounts for that child unless explicitly allowed.
 
 **Why this priority**: Reduces desk visits and disputes; depends on Stories 1–3.
+
+**Deferred (2026-12-10)**: viewing and downloading receipts, and the reversed-receipt mark of
+scenario 2, wait for the receipts milestone. Until then the statement lists payments, and a reversed
+payment is marked with a reference to its replacement.
 
 **Independent Test**: Sign in as the payer and as the non-paying other parent; verify the first sees
 the statement and receipts, and the second sees nothing financial unless granted.
@@ -164,8 +194,9 @@ per day; verify totals and the overdue list.
 - **FR-003**: Finance MUST be able to generate a period's charges for a group or programme from a fee
   schedule with a preview before posting.
 - **FR-004**: Discounts, waivers and corrections MUST record amount, reason and approver. The
-  finance officer approves them up to an amount the director sets in school settings; above that
-  amount only the director approves.
+  finance officer or the administrator (with the tuition grant) approves them up to an amount the
+  director or the finance officer sets in school settings; above that amount only the director
+  approves.
 - **FR-005**: Finance MUST be able to enter opening balances per payer and student with a reference
   to their source.
 
@@ -174,15 +205,17 @@ per day; verify totals and the overdue list.
 - **FR-006**: Finance MUST be able to record a payment with date, method (cash or transfer),
   reference, payer and amount.
 - **FR-007**: A payment MUST be allocated explicitly to one or more of the payer's charges, across
-  siblings if needed; any unallocated amount MUST be held as unapplied credit.
-- **FR-008**: Each payment MUST produce a receipt with a number that is unique and sequential within
+  siblings if needed; any unallocated amount MUST be held as unapplied credit. The payer's charges
+  are those billed to them and those of any child for whom they are a current payer (a charge is
+  billed to one payer; a second payer of the same child may pay it).
+- **FR-008** *(deferred 2026-12-10, receipts milestone)*: Each payment MUST produce a receipt with a number that is unique and sequential within
   the school, the school's name, logo, contact details and configured legal identifiers, the
   payer, the allocations, and amounts in the school's digit style.
-- **FR-009**: Receipts MUST be immutable; a reprint MUST keep the original number and be marked as a
+- **FR-009** *(deferred 2026-12-10, receipts milestone)*: Receipts MUST be immutable; a reprint MUST keep the original number and be marked as a
   copy.
 - **FR-010**: Corrections MUST be recorded as a linked reversal (and, if needed, a replacement
   payment or refund) with actor, date and reason; the original remains visible to finance.
-- **FR-011**: Receipts MUST be printable on standard office printers and shareable as a document,
+- **FR-011** *(deferred 2026-12-10, receipts milestone)*: Receipts MUST be printable on standard office printers and shareable as a document,
   with correct Arabic RTL layout.
 
 **Statements and follow-up**
@@ -222,7 +255,8 @@ per day; verify totals and the overdue list.
 - **SC-002**: Finance records a desk payment and hands over a printed Arabic receipt in under 2
   minutes.
 - **SC-003**: Zero cases in the agreed checks where a payer sees another payer's charges or
-  transactions, including through search, receipts or notifications.
+  transactions, including through search, receipts or notifications. A current payer of a child
+  is not "another payer" for that child's charges (founder decision 2026-12-10).
 - **SC-004**: 100% of receipts carry a unique number; no number is reused or skipped without a
   recorded reason.
 - **SC-005**: Arabic-speaking school staff confirm the printed receipt's layout, digits and dates

@@ -43,9 +43,10 @@ pub mod personas;
 pub mod rng;
 pub mod school;
 pub mod timetable;
+pub mod tuition;
 
 /// The template's version: bumped when the content changes (`demo_template.version`, research R9).
-pub const VERSION: i32 = 9;
+pub const VERSION: i32 = 10;
 
 /// A date from a year, month and day known to be valid.
 pub const fn day(y: i32, m: u32, d: u32) -> NaiveDate {
@@ -290,6 +291,8 @@ pub struct Rows {
     /// Feature 004: the absences, cover, registers and their follow-up (`attendance`).
     pub attendance: attendance::Data,
     pub inbox: inbox::Data,
+    /// Feature 006: schedules, charges and the money received (`tuition`).
+    pub tuition: tuition::Data,
     /// (key, membership id, sort).
     pub personas: Vec<(&'static str, Uuid, i16)>,
     /// A pending invitation: (id, membership, email, token).
@@ -339,6 +342,8 @@ pub fn build() -> Rows {
     // Feature 012: after the families and the personas, whose people it addresses and opens for.
     let inbox = inbox::build(&mut rows, &mut ids);
     rows.inbox = inbox;
+    // Feature 006: last, so that the ids before it stay as they were.
+    rows.tuition = tuition::build(&rows, &mut ids);
     rows
 }
 
@@ -464,6 +469,7 @@ async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
     // Feature 004: the registers need the sessions the timetable materialised, and the template's system context.
     attendance::write(tx, r).await?;
     inbox::write(tx, r).await?;
+    tuition::write(tx, r).await?;
     write_audit(tx, r).await?;
 
     tx.execute(

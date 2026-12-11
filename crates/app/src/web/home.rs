@@ -171,6 +171,7 @@ struct OfficeHomePage {
     shell: Shell,
     v: crate::homes::OfficeHomeView,
     areas: Vec<AreaView>,
+    tuition: Option<crate::web::finance::follow_up::HomeBlock>,
 }
 
 /// The office home: one statement for every block (`db::homes::office`), only for office roles; a
@@ -184,6 +185,12 @@ async fn office_home(auth: &Auth, config: &Config, request: db::context::Request
         db::homes::office(&request, today, now).await.map_err(|e| auth.internal(e))?
     } else {
         db::homes::OfficeHome::default()
+    };
+    // 006 US5: the tuition figures for whoever may view tuition, the same as the follow-up page.
+    let tuition = if may(&actor, Action::ViewTuition) {
+        Some(crate::web::finance::follow_up::home_block(&request, auth).await?)
+    } else {
+        None
     };
     request.commit().await.map_err(|e| auth.internal(e))?;
     let tr = translator_for_actor(&actor);
@@ -204,6 +211,7 @@ async fn office_home(auth: &Auth, config: &Config, request: db::context::Request
         layout: layout_for_actor(&actor, tr, tr.t("home-title")),
         shell: Shell::new(&actor, tr, &memberships, auth.school_host.as_ref()).at(&auth.path),
         areas: area_views(&actor, tr),
+        tuition,
         tr,
         v,
     };

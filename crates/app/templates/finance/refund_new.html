@@ -1,0 +1,18 @@
+{% extends "layouts/app.html" %}
+{# A refund from the payer'"'"'s credit, with a reason (006 T023, FR-010). #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% import "components/content.html" as content %}
+{% block page %}
+{% include "finance/_frame.html" %}
+<form method="post" action="{{ action }}" class="stack" novalidate data-testid="refund-form">
+  <p class="t-small" data-testid="credit">{{ credit_text }}</p>
+  {% call inputs::field("received_on", tr.t("tuition-date"), "text", v.get("received_on").cloned().unwrap_or_default(), tr.t("tuition-date-help"), errors.get("received_on").cloned().unwrap_or_default(), true) %}{% endcall %}
+  {{ inputs::select("method", tr.t("tuition-method"), methods, v.get("method").cloned().unwrap_or_default(), "", errors.get("method").cloned().unwrap_or_default(), true) }}
+  {% call inputs::field("amount", tr.t("tuition-amount"), "text", v.get("amount").cloned().unwrap_or_default(), "", errors.get("amount").cloned().unwrap_or_default(), true, false, false, "", "decimal") %}{% endcall %}
+  {% call inputs::textarea("reason", tr.t("tuition-reason"), 500, v.get("reason").cloned().unwrap_or_default(), "", errors.get("reason").cloned().unwrap_or_default(), true) %}{% endcall %}
+  <div>{% call actions::button(tr.t("tuition-refund"), "primary", "submit") %}{% endcall %}</div>
+</form>
+{% endblock %}

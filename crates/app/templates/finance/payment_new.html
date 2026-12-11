@@ -1,0 +1,30 @@
+{% extends "layouts/app.html" %}
+{# A payment at the desk (006 T021, FR-006, FR-007): allocation lines, the rest held as credit.
+   "Fill" reloads the form (GET) with the amount spread oldest due first. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% import "components/content.html" as content %}
+{% block page %}
+{% include "finance/_frame.html" %}
+<form method="post" action="{{ action }}" class="stack" novalidate data-testid="payment-form">
+  <input type="hidden" name="replaces" value="{{ v.get("replaces").cloned().unwrap_or_default() }}">
+  {% call inputs::field("received_on", tr.t("tuition-received-on"), "text", v.get("received_on").cloned().unwrap_or_default(), tr.t("tuition-date-help"), errors.get("received_on").cloned().unwrap_or_default(), true) %}{% endcall %}
+  {{ inputs::select("method", tr.t("tuition-method"), methods, v.get("method").cloned().unwrap_or_default(), "", errors.get("method").cloned().unwrap_or_default(), true) }}
+  {% call inputs::field("reference", tr.t("tuition-reference"), "text", v.get("reference").cloned().unwrap_or_default(), "", errors.get("reference").cloned().unwrap_or_default()) %}{% endcall %}
+  {% call inputs::field("amount", tr.t("tuition-amount"), "text", v.get("amount").cloned().unwrap_or_default(), "", errors.get("amount").cloned().unwrap_or_default(), true, false, false, "", "decimal") %}{% endcall %}
+  <div><button class="btn" data-variant="secondary" type="submit" formmethod="get" formaction="{{ action }}" data-testid="fill">{{ tr.t("tuition-fill") }}</button></div>
+  <fieldset class="stack" data-testid="allocation-lines">
+    <legend class="t-heading">{{ tr.t("tuition-allocations") }}</legend>
+    {% if let Some(e) = errors.get("allocations") %}{{ inputs::field_message("allocations-error", "error", e) }}{% endif %}
+    {% for l in lines %}
+    {% call inputs::field(l.name, l.label, "text", l.value, l.owed, "", false, false, false, "", "decimal") %}{% endcall %}
+    {% else %}
+    <p class="t-small">{{ tr.t("tuition-open-charges-empty") }}</p>
+    {% endfor %}
+    <p class="t-small" data-testid="remainder">{{ tr.t("tuition-remainder-credit") }}: <bdi>{{ remainder }}</bdi></p>
+  </fieldset>
+  <div>{% call actions::button(tr.t("tuition-record-payment"), "primary", "submit") %}{% endcall %}</div>
+</form>
+{% endblock %}
