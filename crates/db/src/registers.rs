@@ -78,9 +78,10 @@ impl<C: GenericClient + Sync> RegisterMarksPort for RegisterMarks<'_, C> {
     }
 }
 
-/// Daily purge wrapper for `register_syncs` older than 30 days (feature 004 T097; max 2,000/call).
+/// Daily purge wrapper for `register_syncs` older than 30 days (feature 004 T097; max 2,000/call) and
+/// for check-in attempts older than 120 days (020), in one round trip.
 pub async fn purge_register_syncs(tx: &impl GenericClient) -> Result<i32> {
-    let rows = tx.query_typed("SELECT app.purge_register_syncs()", &[]).await?;
+    let rows = tx.query_typed("SELECT app.purge_register_syncs() + app.purge_check_in_attempts()", &[]).await?;
     Ok(rows[0].try_get(0)?)
 }
 

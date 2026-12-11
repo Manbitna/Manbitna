@@ -384,7 +384,7 @@ async fn get_one(
     State(config): State<Config>,
     Path(params): Path<HashMap<String, String>>,
     Extension(db): Extension<Db>,
-    Extension(services): Extension<Services>,
+    services: Option<Extension<Services>>,
 ) -> Result<Response, Problem> {
     let session_id = parse_uuid(&params, "sessionId", &auth)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
@@ -395,9 +395,10 @@ async fn get_one(
         .await
         .map_err(|r| map_register_refusal(r, &auth))?;
     let mut body = register_view_json(&view, &tr);
-    let secret = &services.settings.check_in_secret;
+    // No secret, no check-in: a host without it still serves the register.
+    let secret = services.as_ref().map(|s| s.settings.check_in_secret.as_str()).filter(|s| !s.is_empty());
     if let Some((opens, closes)) = view.check_in
-        && !secret.is_empty()
+        && let Some(secret) = secret
     {
         // The key of this teacher for this session, for codes made offline (feature 020 research R1, R7).
         let teacher = req.actor.membership_id;

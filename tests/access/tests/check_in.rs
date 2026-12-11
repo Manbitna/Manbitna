@@ -256,6 +256,20 @@ async fn a_scan_records_presence_once_and_never_over_the_teacher() {
     assert_eq!(reused.json()["code"], "scan_id_reused");
     assert_eq!(scan(&site, &print_code(ids::SIDR, session)).await, "already_recorded");
     assert_eq!(count(&site, "SELECT count(*) FROM attendance_outbox WHERE kind = 'attendance.arrived'").await, 1);
+    // The daily purge keeps attempts for 120 days.
+    let rows = "SELECT count(*) FROM check_in_attempts";
+    let before = count(&site, rows).await;
+    site.db
+        .owner
+        .batch_execute(
+            "INSERT INTO check_in_attempts SELECT (jsonb_populate_record(a, jsonb_build_object( \
+                    'id', app.uuid_v7(), 'scan_id', app.uuid_v7(), 'received_at', now() - interval '121 days'))).* \
+               FROM check_in_attempts a LIMIT 1",
+        )
+        .await
+        .unwrap();
+    app::jobs::purge_register_syncs(&site.jobs_db(), Utc::now().timestamp_millis() as u64).await.unwrap();
+    assert_eq!(count(&site, rows).await, before, "only the old row is gone");
     // The arrival reaches the flagged guardians' inbox, once however often it is consumed.
     let event: Uuid = site.db.owner.query_one("SELECT id FROM attendance_outbox WHERE kind = 'attendance.arrived'", &[]).await.unwrap().get(0);
     let message = app::jobs::EventsMessage { school_id: ids::SIDR, outbox_ids: vec![event] };

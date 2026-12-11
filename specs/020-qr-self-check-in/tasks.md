@@ -324,8 +324,9 @@ events queue the Worker keeps until the projector exists will start delivering o
   - Two `check_in_attempts` rows.
 
   `tests/access/tests/demo_template.rs` must pass.
-- [ ] T038 Register `purge_check_in_attempts` in the cron dispatch table in
+- [x] T038 Register `purge_check_in_attempts` in the cron dispatch table in
   `crates/app/src/jobs.rs`, next to `purge_register_syncs`. Test it in `crates/app/tests/jobs.rs`.
+  Deviation: folded into the `register_syncs_purge` job (one query for both, no extra round trip per school); tested in `tests/access/tests/check_in.rs`.
 - [ ] T039 [P] Budget: add a scan request and the print page (one school day, ~40 cards) to
   `tests/access/tests/attendance_budget.rs`, within 10 ms CPU and at most 6 queries per scan.
 - [ ] T040 [P] Record the Arabic review of the refusal messages, the arrival notification and the
