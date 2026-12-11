@@ -229,6 +229,8 @@ another school (invalid), and offline then reconnected (accepted).
   - XCUITest: the same journey.
   - Add the check-in screen to the parity list.
 
+  Not done: no Android emulator on the build machine, and the XCUITest journey needs the T037 demo data. The view models have unit tests on both platforms.
+
 **Checkpoint**: MVP. Teachers show, students scan, marks fill in.
 
 ## Phase 5: User Story 3 - The teacher keeps control of the register (P1)
@@ -322,6 +324,8 @@ events queue the Worker keeps until the projector exists will start delivering o
     `attendance_marks.source`).
   - A flagged guardian.
   - Two `check_in_attempts` rows.
+
+  Partly done: the template has the student persona's accepted and expired scans (coverage test passes). Still missing: a session today and two more students with accounts.
 
   `tests/access/tests/demo_template.rs` must pass.
 - [x] T038 Register `purge_check_in_attempts` in the cron dispatch table in
