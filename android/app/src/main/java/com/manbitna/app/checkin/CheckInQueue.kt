@@ -36,6 +36,8 @@ interface ScanStore {
     var offsetMs: Long
 }
 
+private val LOCK = Any()
+
 class PrefsScanStore(context: Context) : ScanStore {
     private val prefs = context.applicationContext.getSharedPreferences("check_in", Context.MODE_PRIVATE)
 
@@ -53,8 +55,9 @@ class PrefsScanStore(context: Context) : ScanStore {
         prefs.edit().putString("pending", array.toString()).commit()
     }
 
-    override fun add(scan: PendingScan) = synchronized(this) { write(pending() + scan) }
-    override fun remove(scanId: String) = synchronized(this) { write(pending().filterNot { it.scanId == scanId }) }
+    // The screen and the worker each have their own store: the lock is shared by all of them.
+    override fun add(scan: PendingScan) = synchronized(LOCK) { write(pending() + scan) }
+    override fun remove(scanId: String) = synchronized(LOCK) { write(pending().filterNot { it.scanId == scanId }) }
 
     override fun saveAnswer(membershipId: String, outcome: String?) {
         prefs.edit().putString("answer-$membershipId", outcome).apply()

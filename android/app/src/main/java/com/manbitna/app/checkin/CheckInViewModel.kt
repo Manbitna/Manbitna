@@ -57,10 +57,15 @@ class CheckInViewModel(
 
     private suspend fun send(scan: PendingScan) {
         state = CheckInState.Sending
-        state = when (val sent = sendScan(store, api, scan)) {
-            is Sent.Answered -> CheckInState.Answered(sent.result.outcome, sent.result.groupLabel)
-            Sent.Kept -> CheckInState.Queued.also { onQueued() }
-            is Sent.Refused -> CheckInState.Failed(sent.problem.problem)
+        try {
+            state = when (val sent = sendScan(store, api, scan)) {
+                is Sent.Answered -> CheckInState.Answered(sent.result.outcome, sent.result.groupLabel)
+                Sent.Kept -> CheckInState.Queued
+                is Sent.Refused -> CheckInState.Failed(sent.problem.problem)
+            }
+        } finally {
+            // Still stored: no connection, or the student left the screen while it was being sent.
+            if (store.pending().any { it.scanId == scan.scanId }) onQueued()
         }
     }
 }
