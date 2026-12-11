@@ -119,14 +119,15 @@ register and on a cancelled session.
   - `ios/Manbitna/Pages/Register/CheckInCode.swift` builds the same text and draws it with Core
     Image.
   - XCTest with the T006 vectors.
-- [ ] T015 [US1] Store `check_in` with the offline register:
+- [x] T015 [US1] Store `check_in` with the offline register:
   - Android: a Room migration in
     `android/app/src/main/java/com/manbitna/app/attendance/local/RegisterMigrations.kt`, plus the
     entity and JSON.
   - iPhone: the field in `ios/Manbitna/Pages/Register/OfflineWork.swift` and the register store.
   - Keep a server-time offset from the last successful response's `Date` header on both apps
     (research R7).
-- [ ] T016 [US1] Build the Android show-code screen in
+  Built: Done without a Room migration: both stores already keep the register view as JSON, so the key travels with it. The clock offset is `check_in.server_time` minus the time the view was received.
+- [x] T016 [US1] Build the Android show-code screen in
   `android/app/src/main/java/com/manbitna/app/attendance/ShowCodeScreen.kt`, opened from
   `RegisterScreens.kt`:
   - Full-width QR with the group and time.
@@ -135,11 +136,13 @@ register and on a cancelled session.
   - A hide action.
   - "Check your phone's time" when the offset is unknown and the clock looks wrong.
   - Wire it in `RegisterViewModel.kt`.
-- [ ] T017 [US1] Build the iPhone show-code screen in
+  Built: The offset is always known when a key is present, so there is no "check your phone's time" message.
+- [x] T017 [US1] Build the iPhone show-code screen in
   `ios/Manbitna/Pages/Register/ShowCodeView.swift`, opened from `RegisterView.swift`, with the same
   behaviour as T016 and wired in `RegisterModel.swift`.
-- [ ] T018 [US1] Add the show-code screen to the parity list. `cargo run -p tokens -- parity`
+- [x] T018 [US1] Add the show-code screen to the parity list. `cargo run -p tokens -- parity`
   passes.
+  Built: The code is a state of the register page on both phones, not a new `SchoolPage`; `tokens parity` passes.
 
 **Checkpoint**: a teacher can show a code on both phones, online or offline.
 
