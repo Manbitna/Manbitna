@@ -12,7 +12,7 @@
 {% if !areas.is_empty() %}<nav class="home-areas" aria-label="{{ tr.t("nav-section-admin") }}">{% for a in areas %}<a class="btn" data-variant="secondary" data-size="small" data-area="{{ a.id }}" href="{{ a.href }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-wallet"/></svg><span class="btn-label">{{ a.title }}</span></a>{% endfor %}</nav>{% endif %}
 {% if v.decisions.is_empty() && v.marks.is_none() && v.timeline.is_none() && tuition.is_none() %}<p class="home-muted">{{ tr.t("home-finance-empty") }}</p>{% endif %}
 {% if let Some(t) = tuition %}
-<section class="card home-card" data-block="tuition" aria-labelledby="home-tuition">
+<section class="card home-card money-figures" data-block="tuition" aria-labelledby="home-tuition">
   <header class="home-card-head"><h2 class="home-card-title" id="home-tuition">{{ tr.t("tuition-home-title") }}</h2><a class="home-more" href="{{ t.href }}">{{ tr.t("tuition-home-open") }}</a></header>
   <dl class="stats">{% for s in t.stats %}<div class="card stat" data-kind="{{ s.kind }}"><dt class="stat-label">{{ s.label }}</dt><dd class="stat-value">{{ s.value }}</dd></div>{% endfor %}</dl>
   <p><a href="{{ t.overdue_href }}" data-testid="home-overdue">{{ t.overdue_line }}</a></p>

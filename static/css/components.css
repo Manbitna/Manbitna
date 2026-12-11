@@ -874,6 +874,9 @@ li > a:not([class]):active,
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
   gap: var(--mb-space-3);
 }
+.money-figures .stats {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
 .stat {
   display: grid;
   gap: var(--mb-space-1);

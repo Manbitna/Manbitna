@@ -7,7 +7,7 @@
 {% import "components/content.html" as content %}
 {% block page %}
 {% include "finance/_frame.html" %}
-<section data-testid="tuition-figures">{{ content::stat_row(stats) }}</section>
+<section class="money-figures" data-testid="tuition-figures">{{ content::stat_row(stats) }}</section>
 <form method="get" action="{{ action }}" class="stack" data-testid="followup-filter">
   <div class="cluster">
     {{ inputs::select("status", tr.t("tuition-filter-status"), statuses, status, "", "", false) }}

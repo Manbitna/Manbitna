@@ -37,7 +37,7 @@ test('V12: tuition without salary visibility opens the tuition area only, and re
 
   // Before any grant: both areas are refused, and the refusal shows nothing of the area.
   expect((await person.page.goto(tuition))?.status()).toBe(403);
-  await expect(person.page.locator('body')).not.toContainText('متابعة الرسوم غير متاحة');
+  await expect(person.page.getByTestId('tuition-figures')).toHaveCount(0);
 
   await page.context().addCookies(director);
   // A reason is required: the form answers with its Arabic message and grants nothing.
@@ -59,7 +59,7 @@ test('V12: tuition without salary visibility opens the tuition area only, and re
   await expect(row.locator('.chip')).toContainText('سارية');
 
   expect((await person.page.goto(tuition))?.status()).toBe(200);
-  await expect(person.page.locator('[data-area="tuition"]')).toContainText('متابعة الرسوم غير متاحة في هذا الإصدار');
+  await expect(person.page.getByTestId('tuition-figures')).toBeVisible();
   expect((await person.page.goto(pay))?.status()).toBe(403);
   await expect(person.page.getByRole('heading', { name: 'تعذّر فتح هذه الصفحة' })).toBeVisible();
   await person.page.goto('/s/sidr/administrator/');
