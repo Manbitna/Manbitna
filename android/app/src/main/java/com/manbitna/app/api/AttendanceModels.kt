@@ -192,6 +192,9 @@ data class CheckInDto(
     val serverTime: String,
 )
 
+/** What a scan did (feature 020); the session is named for `accepted` and `already_recorded`. */
+data class CheckInResultDto(val outcome: String, val groupLabel: String? = null, val startsAt: String? = null)
+
 data class RegisterViewDto(
     val session: AttendanceSessionRef,
     val scope: String,

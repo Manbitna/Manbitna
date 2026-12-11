@@ -1,5 +1,13 @@
 package com.manbitna.app.home.family
 
+import com.manbitna.app.ui.components.MbButtonSize
+import com.manbitna.app.checkin.PrefsScanStore
+import com.manbitna.app.checkin.CheckInWorker
+import com.manbitna.app.checkin.CheckInViewModel
+import com.manbitna.app.checkin.CheckInScreen
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalContext
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -190,6 +198,22 @@ fun StudentHomeScreen(
     )
     val data = load.data
     val dial = rememberSchoolDialer()
+    val android = LocalContext.current
+    var checkingIn by rememberSaveable(context.membershipId) { mutableStateOf(false) }
+    if (checkingIn) {
+        val vm = remember(clients, context.membershipId) {
+            CheckInViewModel(clients.attendance, PrefsScanStore(android), context.membershipId, onQueued = { CheckInWorker.schedule(android) })
+        }
+        CheckInScreen(vm, onBack = { checkingIn = false; load.retry() }, modifier = modifier)
+        return
+    }
+    Column(modifier.fillMaxSize()) {
+    MbButton(
+        text = stringResource(R.string.check_in_scan),
+        onClick = { checkingIn = true },
+        size = MbButtonSize.Wide,
+        modifier = Modifier.statusBarsPadding().padding(horizontal = LocalMbSpacing.current.s4, vertical = LocalMbSpacing.current.s2),
+    )
     FamilyHomeContent(
         data = data.copy(childName = context.personName),
         onSelectChild = {},
@@ -201,8 +225,9 @@ fun StudentHomeScreen(
         onMessageSchool = { onMessageSchool(null) },
         onOpenProfile = onOpenProfile,
         onRetry = load.retry,
-        modifier = modifier,
+        modifier = Modifier.weight(1f),
     )
+    }
 }
 
 /** Marker for "the signed-in student's own record" in [rememberFamilyData]. */

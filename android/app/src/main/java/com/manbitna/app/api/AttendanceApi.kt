@@ -38,6 +38,7 @@ interface AttendanceApi {
     // US3: Registers & offline sync
     suspend fun listMyRegisters(from: String, to: String): List<MyRegisterItemDto>
     suspend fun getRegister(sessionId: String): RegisterViewDto
+    suspend fun checkIn(scanId: String, code: String, scannedAt: String): CheckInResultDto
     suspend fun syncRegister(sessionId: String, request: SyncRequestDto): SyncResultDto
     suspend fun correctRegister(sessionId: String, request: CorrectionRequestDto): CorrectionResultDto
 
@@ -66,6 +67,18 @@ interface AttendanceApi {
         note: String? = null,
     ): ContactAttemptStartedDto
     suspend fun recordContactOutcome(attemptId: String, outcome: String, note: String? = null): ContactAttemptDto
+}
+
+/** The school's clock minus this phone's, from the last answer's `Date` header (020 research R7). */
+object ServerClock {
+    @Volatile
+    var offsetMs: Long? = null
+        private set
+
+    fun observe(serverMs: Long, localMs: Long) {
+        // The header has whole seconds, cut off: the middle of the second is the best guess.
+        if (serverMs > 0) offsetMs = serverMs + 500 - localMs
+    }
 }
 
 /**
@@ -110,6 +123,7 @@ class HttpAttendanceApi(
         try {
             if (body != null) conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val status = conn.responseCode
+            ServerClock.observe(conn.date, System.currentTimeMillis())
             val stream = if (status in 200..299) conn.inputStream else conn.errorStream
             val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             if (status !in 200..299) throw ProblemException(parseProblem(status, text))
@@ -405,6 +419,12 @@ class HttpAttendanceApi(
                 canWrite = item.getBoolean("can_write"),
             )
         }
+    }
+
+    override suspend fun checkIn(scanId: String, code: String, scannedAt: String): CheckInResultDto {
+        val o = request("POST", "/check-ins", JSONObject().put("scan_id", scanId).put("code", code).put("scanned_at", scannedAt))!!
+        val session = o.optJSONObject("session")
+        return CheckInResultDto(o.getString("outcome"), session?.getString("group_label"), session?.getString("starts_at"))
     }
 
     override suspend fun getRegister(sessionId: String): RegisterViewDto {
