@@ -30,7 +30,7 @@
 {% if show_statement %}
 <section class="home-section" data-section="child-statement" aria-label="{{ statement_title }}">
   {{ content::section_header(statement_title, "", "", "") }}
-  {{ fb::empty(statement_empty, "", "", "", "wallet") }}
+  {{ content::table(statement_title, statement_columns, statement_rows, statement_empty) }}
 </section>
 {% endif %}
 {% endblock %}

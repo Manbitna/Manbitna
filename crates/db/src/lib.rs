@@ -28,6 +28,9 @@
 //!   `relationships::cover` (the cover coordinator, register access and cover reach) and the skeletons
 //!   [`registers`], [`absences`], [`cover`] and [`contact`] that the user stories fill.
 //!
+//! - Feature 006, family tuition: [`tuition`] (the ledger of migration 0064: dated balances and the write
+//!   functions, each audited in the request's transaction).
+//!
 //! - Feature 010, the demo school: [`demo`] (feature `demo` only: copy, enter, start over, erase and the
 //!   mailbox, calls to functions that exist only in demo databases).
 //!
@@ -72,6 +75,7 @@ pub mod support;
 pub mod students;
 pub mod summaries;
 pub mod timetable;
+pub mod tuition;
 pub mod usage;
 
 pub use tokio_postgres;

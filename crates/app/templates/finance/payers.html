@@ -1,0 +1,17 @@
+{% extends "layouts/app.html" %}
+{# Pick a payer to record a payment (006 T026). #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% import "components/content.html" as content %}
+{% block page %}
+{% include "finance/_frame.html" %}
+<form method="get" action="{{ action }}" class="stack" data-testid="payer-search">
+  {% call inputs::field("q", tr.t("tuition-filter-search"), "text", q, "", "", false) %}{% endcall %}
+  <div>{% call actions::button(tr.t("tuition-filter-apply"), "secondary", "submit") %}{% endcall %}</div>
+</form>
+<ul class="stack" role="list" data-testid="payers">
+  {% for (name, href) in found %}<li><a href="{{ href }}">{{ name }}</a></li>{% else %}<li class="t-small">{{ tr.t("tuition-payers-empty") }}</li>{% endfor %}
+</ul>
+{% endblock %}

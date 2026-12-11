@@ -35,6 +35,7 @@ pub mod inbox;
 pub mod family;
 pub mod imports;
 pub mod timetable;
+pub mod tuition;
 pub mod fake_reach;
 pub mod reach;
 
@@ -133,7 +134,7 @@ pub const GLOBAL_TABLES: [&str; 7] = [
 /// call as the invoker. Anything else (the private helpers, `app.start_session` above all) is
 /// owner-only. A feature that adds a function for the app role adds it here, in the same change as
 /// its `GRANT EXECUTE`; a new function that is not granted must `REVOKE EXECUTE ... FROM PUBLIC`.
-pub const APP_CALLABLE_FUNCTIONS: [&str; 62] = [
+pub const APP_CALLABLE_FUNCTIONS: [&str; 77] = [
     "accept_invitation",
     "active_school_ids",
     "affected_sessions",
@@ -190,6 +191,21 @@ pub const APP_CALLABLE_FUNCTIONS: [&str; 62] = [
     "sign_out_all",
     "student_ids_in_reach",
     "support_operators",
+    "tuition_add_charge",
+    "tuition_adjust_charge",
+    "tuition_allocate",
+    "tuition_charge_balances",
+    "tuition_is_copayer",
+    "tuition_lock_charge",
+    "tuition_lock_payer",
+    "tuition_payer_accounts",
+    "tuition_post_charges",
+    "tuition_preview_charges",
+    "tuition_record_payment",
+    "tuition_refund",
+    "tuition_require_finance",
+    "tuition_reverse_payment",
+    "tuition_today",
     "update_account_preferences",
     "usage_summary",
     "uuid_v7",

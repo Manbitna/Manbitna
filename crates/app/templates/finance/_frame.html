@@ -1,0 +1,5 @@
+{# The top of every finance page (006): header, sub-navigation and banners. `f` is web::finance::Frame. #}
+{{ nav::page_header(f.title, f.actions, f.back_href, f.back_label, "", false, true) }}
+{% if f.back_href.is_empty() %}{{ nav::tabs(f.tabs_label, f.tabs) }}{% endif %}
+{% if let Some(text) = f.notice %}{{ fb::banner("success", text, "", "", f.close_label) }}{% endif %}
+{% if let Some(text) = f.problem %}{{ fb::banner("error", text) }}{% endif %}

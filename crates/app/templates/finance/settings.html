@@ -1,0 +1,16 @@
+{% extends "layouts/app.html" %}
+{# The tuition tab of the school settings (006 T018, FR-004): the approval limit. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% block page %}
+{{ nav::page_header(title, no_actions, "", "", "", false, true) }}
+{{ nav::tabs(tabs_label, tabs) }}
+{% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", close_label) }}{% endif %}
+{% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
+<form method="post" action="{{ action }}" class="stack" novalidate data-testid="tuition-settings">
+  {% call inputs::field("limit", tr.t("tuition-approval-limit"), "text", limit, tr.t("tuition-approval-limit-help"), error, true, false, false, "", "decimal") %}{% endcall %}
+  <div>{% call actions::button(tr.t("action-save"), "primary", "submit") %}{% endcall %}</div>
+</form>
+{% endblock %}

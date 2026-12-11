@@ -10,7 +10,18 @@
 {{ home::band(v.date, v.greeting, v.sub, v.now, v.actions) }}
 {#- The finance areas the person's grants open, as links: their pages exist, but their blocks stay hidden until 006/007 fill them (spec assumption). -#}
 {% if !areas.is_empty() %}<nav class="home-areas" aria-label="{{ tr.t("nav-section-admin") }}">{% for a in areas %}<a class="btn" data-variant="secondary" data-size="small" data-area="{{ a.id }}" href="{{ a.href }}"><svg class="icon icon-md" aria-hidden="true"><use href="#i-wallet"/></svg><span class="btn-label">{{ a.title }}</span></a>{% endfor %}</nav>{% endif %}
-{% if v.decisions.is_empty() && v.marks.is_none() && v.timeline.is_none() %}<p class="home-muted">{{ tr.t("home-finance-empty") }}</p>{% endif %}
+{% if v.decisions.is_empty() && v.marks.is_none() && v.timeline.is_none() && tuition.is_none() %}<p class="home-muted">{{ tr.t("home-finance-empty") }}</p>{% endif %}
+{% if let Some(t) = tuition %}
+<section class="card home-card" data-block="tuition" aria-labelledby="home-tuition">
+  <header class="home-card-head"><h2 class="home-card-title" id="home-tuition">{{ tr.t("tuition-home-title") }}</h2><a class="home-more" href="{{ t.href }}">{{ tr.t("tuition-home-open") }}</a></header>
+  <dl class="stats">{% for s in t.stats %}<div class="card stat" data-kind="{{ s.kind }}"><dt class="stat-label">{{ s.label }}</dt><dd class="stat-value">{{ s.value }}</dd></div>{% endfor %}</dl>
+  <p><a href="{{ t.overdue_href }}" data-testid="home-overdue">{{ t.overdue_line }}</a></p>
+  {% if !t.recent.is_empty() %}
+  <h3 class="t-small">{{ tr.t("tuition-home-recent") }}</h3>
+  <ul class="home-people" data-testid="home-recent">{% for r in t.recent %}<li><span><b><a href="{{ r.href }}">{{ r.name }}</a></b><small>{{ r.detail }}</small></span></li>{% endfor %}</ul>
+  {% endif %}
+</section>
+{% endif %}
 <div class="home-grid">
   {% if !v.decisions.is_empty() %}{{ home::decisions(v.decisions_title, v.decisions, v.calm) }}{% endif %}
   {% if let Some(m) = v.marks %}{{ home::today_marks(v.marks_title, m, tr.t("home-marks-details")) }}{% endif %}

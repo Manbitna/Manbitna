@@ -1,0 +1,25 @@
+{% extends "layouts/app.html" %}
+{# The follow-up (006 T026, US5): figures, filter (default overdue), table, next page. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% import "components/content.html" as content %}
+{% block page %}
+{% include "finance/_frame.html" %}
+<section data-testid="tuition-figures">{{ content::stat_row(stats) }}</section>
+<form method="get" action="{{ action }}" class="stack" data-testid="followup-filter">
+  <div class="cluster">
+    {{ inputs::select("status", tr.t("tuition-filter-status"), statuses, status, "", "", false) }}
+    {% call inputs::field("month", tr.t("tuition-filter-month"), "text", month, "", "", false) %}{% endcall %}
+    {{ inputs::select("group", tr.t("tuition-filter-group"), groups, group, "", "", false) }}
+    {{ inputs::select("programme", tr.t("tuition-filter-programme"), programmes, programme, "", "", false) }}
+    {% call inputs::field("q", tr.t("tuition-filter-search"), "text", q, "", "", false) %}{% endcall %}
+    {{ inputs::select("by", tr.t("tuition-view"), views, by, "", "", false) }}
+  </div>
+  <div>{% call actions::button(tr.t("tuition-filter-apply"), "secondary", "submit") %}{% endcall %}</div>
+</form>
+<p class="t-small" data-testid="found">{{ found }}</p>
+{{ content::table(tr.t("tuition-followup-title"), columns, rows, tr.t("tuition-followup-empty"), true) }}
+{% if !next_href.is_empty() %}<p><a class="btn" data-variant="secondary" href="{{ next_href }}" data-testid="next-page">{{ tr.t("tuition-next-page") }}</a></p>{% endif %}
+{% endblock %}

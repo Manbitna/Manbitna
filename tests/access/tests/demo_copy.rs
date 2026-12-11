@@ -218,12 +218,17 @@ async fn dates_move_by_exactly_the_week_shift_and_times_do_not() {
         for (table, _) in plan(&db.owner, false).await {
             // Tables with no `id` column to align the template's row with its copy by: the counter has no date;
             // feature 004's settings (one row, keyed by the school) and receipts (keyed by `batch_id`) have only
-            // `updated_at` and `received_at`, which the generic copy moves like every timestamp.
-            if ["student_number_counters", "attendance_settings", "register_syncs"].contains(&table.as_str()) {
+            // `updated_at` and `received_at`, which the generic copy moves like every timestamp. 006's
+            // `tuition_settings` is the same: one row keyed by the school, with only `updated_at`.
+            if ["student_number_counters", "attendance_settings", "register_syncs", "tuition_settings"].contains(&table.as_str()) {
                 continue;
             }
             let key = |alias: &str| format!("{alias}.id");
             for column in columns(&db.owner, &table, &["date"]).await {
+                // A charge's month moves by whole months, not days (D006); checked below.
+                if table == "charges" && column == "period_month" {
+                    continue;
+                }
                 let bad: i64 = db
                     .owner
                     .query_one(
@@ -279,6 +284,19 @@ async fn dates_move_by_exactly_the_week_shift_and_times_do_not() {
             }
         }
         assert!(checked > 40, "only {checked} date and time columns were compared");
+        // A charge's month stays the first of a month and moves by the shift rounded to whole months.
+        let months = (f64::from(days) / 30.4375).round() as i32;
+        let bad_months: i64 = db
+            .owner
+            .query_one(
+                "SELECT count(*) FROM charges t JOIN charges c ON c.school_id = $2 AND c.id = app.demo_map($3, t.id) \
+                  WHERE t.school_id = $1 AND c.period_month IS DISTINCT FROM (t.period_month + make_interval(months => $4))::date",
+                &[&TEMPLATE, &copy, &salt, &months],
+            )
+            .await
+            .unwrap()
+            .get(0);
+        assert_eq!(bad_months, 0, "charges.period_month did not move by {months} months");
         // The weekday alignment is kept: a session of the copy falls on the same weekday as its template twin.
         let off: i64 = db
             .owner

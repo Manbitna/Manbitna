@@ -1,0 +1,25 @@
+{% extends "layouts/app.html" %}
+{# Cash and transfers (006 T027, FR-015). #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% import "components/content.html" as content %}
+{% block page %}
+{% include "finance/_frame.html" %}
+<form method="get" action="{{ action }}" class="stack" data-testid="recon-range">
+  <div class="cluster">
+    {% call inputs::field("from", tr.t("tuition-from"), "text", from, tr.t("tuition-date-help"), "", false) %}{% endcall %}
+    {% call inputs::field("to", tr.t("tuition-to"), "text", to, tr.t("tuition-date-help"), "", false) %}{% endcall %}
+  </div>
+  <div>{% call actions::button(tr.t("tuition-filter-apply"), "secondary", "submit") %}{% endcall %}</div>
+</form>
+<section class="stack" data-testid="method-cash">
+  <h2 class="t-heading">{{ cash_label }}: <bdi data-testid="total-cash">{{ cash_total }}</bdi></h2>
+  {{ content::table(cash_label, cash_columns, cash_rows, tr.t("tuition-payments-empty")) }}
+</section>
+<section class="stack" data-testid="method-transfer">
+  <h2 class="t-heading">{{ transfer_label }}: <bdi data-testid="total-transfer">{{ transfer_total }}</bdi></h2>
+  {{ content::table(transfer_label, transfer_columns, transfer_rows, tr.t("tuition-payments-empty")) }}
+</section>
+{% endblock %}

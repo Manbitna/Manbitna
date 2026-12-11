@@ -4,8 +4,8 @@
 //! `GET /s/{slug}/{role}/finance/pay` only with `salary_visibility`, for a role that can ever reach
 //! finance (`domain::Action::ViewTuition`, `ViewSalary`). The grants are read from the database on
 //! every request, so a revoked grant closes the area at once. A grant of one never opens the other:
-//! an administrator with tuition only is refused at teacher pay. Features 006 and 007 fill the pages;
-//! until then each shows its empty state, which is enough to see who may open what.
+//! an administrator with tuition only is refused at teacher pay. Feature 006 moved the tuition route
+//! to [`crate::web::finance`]; feature 007 fills teacher pay, which until then shows its empty state.
 
 use askama::Template;
 use axum::http::StatusCode;
@@ -17,16 +17,16 @@ use i18n::Translator;
 
 use crate::Config;
 use crate::auth::Auth;
-use crate::homes::{AreaDef, PAY_AREA, TUITION_AREA};
-use crate::http::{Db, Problem, ProblemCode};
+use crate::homes::{AreaDef, PAY_AREA};
+use crate::http::{Db, Problem};
 use crate::layout::Layout;
-use crate::page::{Shell, home_path, layout_for_actor, may, translator_for_actor};
+use crate::page::{Shell, home_path, layout_for_actor, translator_for_actor};
 use crate::ui::HeaderAction;
+use crate::web::finance::guard;
 use crate::web::{no_store, render};
 
 pub fn routes() -> Router<Config> {
     Router::new()
-        .route("/s/{slug}/{role}/finance/tuition", get(tuition))
         .route("/s/{slug}/{role}/finance/pay", get(pay))
 }
 
@@ -45,12 +45,10 @@ struct AreaPage {
     back_label: String,
 }
 
-async fn show(auth: Auth, db: Db, area: AreaDef, action: Action) -> Result<Response, Problem> {
+pub(crate) async fn show(auth: Auth, db: Db, area: AreaDef, action: Action) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
-    if !may(&req.actor, action) {
-        return Err(auth.problem(ProblemCode::Forbidden));
-    }
+    guard(&auth, &req.actor, action)?;
     let actor = req.actor.clone();
     let memberships = db::context::my_memberships(&req.tx, &auth.token.hash())
         .await
@@ -70,10 +68,6 @@ async fn show(auth: Auth, db: Db, area: AreaDef, action: Action) -> Result<Respo
         tr,
     };
     Ok(no_store(render(StatusCode::OK, &page, &axum::http::HeaderMap::new())?))
-}
-
-async fn tuition(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {
-    show(auth, db, TUITION_AREA, Action::ViewTuition).await
 }
 
 async fn pay(auth: Auth, Extension(db): Extension<Db>) -> Result<Response, Problem> {

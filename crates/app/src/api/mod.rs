@@ -38,6 +38,7 @@ pub mod schedule;
 pub mod staff;
 pub mod students;
 pub mod timetable;
+pub mod tuition;
 
 /// The API routes of every feature.
 pub fn routes() -> Router<Config> {
@@ -58,6 +59,7 @@ pub fn routes() -> Router<Config> {
         .merge(absences::routes())
         .merge(cover::routes())
         .merge(attendance::routes())
+        .merge(tuition::routes())
 }
 
 /// A JSON answer.

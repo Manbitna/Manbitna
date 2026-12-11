@@ -263,13 +263,21 @@ fn base(actor: &Actor) -> String {
     school_path(&actor.school.slug, format_args!("/{}/admin", actor.role.as_str()))
 }
 
-/// The three tabs of the school administration, with `selected` current.
+/// The tabs of the school administration, with `selected` current.
 pub fn admin_tabs(actor: &Actor, tr: Translator, selected: &str) -> Vec<Tab> {
     let b = base(actor);
-    [("people", "admin-nav-people"), ("settings", "admin-nav-settings"), ("campuses", "admin-nav-campuses")]
-        .into_iter()
+    // A finance officer reaches only the tuition tab; the others would answer 403 (006).
+    let admin = if may(actor, Action::ManageSettings) { &[("people", "admin-nav-people"), ("settings", "admin-nav-settings"), ("campuses", "admin-nav-campuses")][..] } else { &[] };
+    let mut tabs: Vec<Tab> = admin
+        .iter()
+        .copied()
         .map(|(id, key)| Tab { label: tr.t(key), href: format!("{b}/{id}"), selected: id == selected, badge: String::new() })
-        .collect()
+        .collect();
+    // 006: the approval limit, for the director and the finance officer (ManageTuitionSettings).
+    if may(actor, Action::ManageTuitionSettings) {
+        tabs.push(Tab { label: tr.t("tuition-settings-title"), href: format!("{b}/settings/tuition"), selected: selected == "tuition", badge: String::new() });
+    }
+    tabs
 }
 
 fn back(actor: &Actor, notice: &str) -> Response {

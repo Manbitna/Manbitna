@@ -192,6 +192,35 @@ pub mod filters {
     }
 }
 
+/// An amount of money (006 T009): `minor` in the currency's minor unit, shown with the school's
+/// digits, thousands grouped by a narrow no-break space, the decimal separator of the digits (`٫`
+/// with Arabic-Indic digits, `.` otherwise) and the localised symbol (`currency-DZD`, else the
+/// code). Wrapped in `<bdi>` so a number never reorders an RTL line; render it with `|safe`.
+pub fn format_amount(minor: i64, minor_units: u8, digits: DigitSystem, currency: &str, tr: &Translator) -> String {
+    format!("<bdi>{}</bdi>", amount_text(minor, minor_units, digits, currency, tr))
+}
+
+/// [`format_amount`] without the `<bdi>`, for places that isolate the text themselves (a table cell
+/// flagged `ltr`, an escaped template value).
+pub fn amount_text(minor: i64, minor_units: u8, digits: DigitSystem, currency: &str, tr: &Translator) -> String {
+    let scale = 10_i64.pow(u32::from(minor_units));
+    let whole = arabic::digits::format_grouped(minor.abs() / scale, digits);
+    let sign = if minor < 0 { "-" } else { "" };
+    let number = if minor_units == 0 {
+        format!("{sign}{whole}")
+    } else {
+        let sep = if digits == DigitSystem::Arab { '٫' } else { '.' };
+        let frac = format_padded((minor.abs() % scale) as u64, minor_units.into(), digits);
+        format!("{sign}{whole}{sep}{frac}")
+    };
+    let key = format!("currency-{currency}");
+    let symbol = match tr.t(&key) {
+        s if s == key => currency.to_string(),
+        s => s,
+    };
+    format!("{number}\u{a0}{symbol}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -346,4 +375,18 @@ mod tests {
         let out = Probe { fmt: &sidr, n: 2026, d: day(), t: at }.render().unwrap();
         assert_eq!(out, "2026|أوت|15 جانفي 2026|00:30|15 جانفي 2026 00:30");
     }
+    #[test]
+    fn amounts_use_the_school_digits_grouping_and_minor_units() {
+        let tr = Translator::new(Lang::Ar, DigitSystem::Latn);
+        assert_eq!(format_amount(1_200_050, 2, DigitSystem::Latn, "XYZ", &tr), "<bdi>12\u{202F}000.50\u{a0}XYZ</bdi>");
+        assert_eq!(format_amount(1_234_567, 3, DigitSystem::Latn, "XYZ", &tr), "<bdi>1\u{202F}234.567\u{a0}XYZ</bdi>");
+        assert_eq!(format_amount(-5, 2, DigitSystem::Latn, "XYZ", &tr), "<bdi>-0.05\u{a0}XYZ</bdi>");
+        assert_eq!(format_amount(700, 0, DigitSystem::Latn, "XYZ", &tr), "<bdi>700\u{a0}XYZ</bdi>");
+        let tr = Translator::new(Lang::Ar, DigitSystem::Arab);
+        assert_eq!(format_amount(1_200_050, 2, DigitSystem::Arab, "XYZ", &tr), "<bdi>١٢\u{202F}٠٠٠٫٥٠\u{a0}XYZ</bdi>");
+        // DZD has its localised symbol.
+        let dzd = format_amount(100, 2, DigitSystem::Latn, "DZD", &Translator::new(Lang::Ar, DigitSystem::Latn));
+        assert!(dzd.ends_with("\u{a0}د.ج</bdi>"), "{dzd}");
+    }
+
 }

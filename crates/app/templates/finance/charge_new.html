@@ -1,0 +1,47 @@
+{% extends "layouts/app.html" %}
+{# A new charge or opening balance (006 T015; FR-001, FR-002, FR-005): find the student, then the form. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% import "components/content.html" as content %}
+{% block page %}
+{% include "finance/_frame.html" %}
+{% if student.is_empty() %}
+<form method="get" action="{{ action }}" class="stack" role="search" data-testid="charge-student-search">
+  {% call inputs::field("q", tr.t("tuition-student"), "search", q, tr.t("tuition-student-search-help"), "", true) %}{% endcall %}
+  <div>{% call actions::button(tr.t("tuition-filter-apply"), "secondary", "submit") %}{% endcall %}</div>
+</form>
+{% if !q.is_empty() %}
+<ul class="rows" data-testid="charge-student-results">
+  {% for (name, href) in found %}{{ content::row(name, "", href, "user", "", "", "", "", true) }}{% endfor %}
+  {% if found.is_empty() %}<li class="t-body">{{ tr.t("tuition-student-none") }}</li>{% endif %}
+</ul>
+{% endif %}
+{% else %}
+<form method="post" action="{{ action }}" class="stack" novalidate data-testid="charge-form">
+  <input type="hidden" name="student" value="{{ student }}">
+  <p class="t-heading">{{ student_name }}</p>
+  {% if payers.is_empty() %}{{ fb::banner("error", tr.t("problem-no-payer")) }}{% endif %}
+  {{ inputs::select("payer", tr.t("tuition-payer"), payers, v.get("payer").cloned().unwrap_or_default(), "", errors.get("payer").cloned().unwrap_or_default(), true) }}
+  {{ inputs::select("kind", tr.t("tuition-kind"), kinds, v.get("kind").cloned().unwrap_or_default(), "", errors.get("kind").cloned().unwrap_or_default(), true) }}
+  {% call inputs::field("description", tr.t("tuition-description"), "text", v.get("description").cloned().unwrap_or_default(), "", errors.get("description").cloned().unwrap_or_default(), true) %}{% endcall %}
+  {% call inputs::field("month", tr.t("tuition-filter-month"), "month", v.get("month").cloned().unwrap_or_default(), tr.t("tuition-month-help"), errors.get("month").cloned().unwrap_or_default()) %}{% endcall %}
+  {% call inputs::field("amount", tr.t("tuition-amount"), "text", v.get("amount").cloned().unwrap_or_default(), "", errors.get("amount").cloned().unwrap_or_default(), true, false, false, "", "decimal") %}{% endcall %}
+  {% call inputs::field("due_on", tr.t("tuition-due-on"), "date", v.get("due_on").cloned().unwrap_or_default(), tr.t("tuition-due-on-help"), errors.get("due_on").cloned().unwrap_or_default()) %}{% endcall %}
+  <fieldset class="stack" data-testid="charge-instalments">
+    <legend class="t-label">{{ tr.t("tuition-instalments") }}</legend>
+    <p class="t-small">{{ tr.t("tuition-instalments-help") }}</p>
+    {% if let Some(e) = errors.get("instalments") %}{{ fb::banner("error", e) }}{% endif %}
+    {% for i in lines %}
+    <div class="cluster">
+      {% call inputs::field(format!("inst_amount_{}", i), tr.t("tuition-amount"), "text", v.get(format!("inst_amount_{}", i).as_str()).cloned().unwrap_or_default(), "", "", false, false, false, "", "decimal") %}{% endcall %}
+      {% call inputs::field(format!("inst_due_{}", i), tr.t("tuition-due-on"), "date", v.get(format!("inst_due_{}", i).as_str()).cloned().unwrap_or_default()) %}{% endcall %}
+    </div>
+    {% endfor %}
+  </fieldset>
+  {% call inputs::field("source_reference", tr.t("tuition-source-reference"), "text", v.get("source_reference").cloned().unwrap_or_default(), tr.t("tuition-source-reference-help"), errors.get("source_reference").cloned().unwrap_or_default()) %}{% endcall %}
+  <div>{% call actions::button(tr.t("tuition-new-charge-title"), "primary", "submit") %}{% endcall %}</div>
+</form>
+{% endif %}
+{% endblock %}

@@ -402,6 +402,19 @@ pub enum ProblemCode {
     InboxAudienceChanged,
     InboxKeyReused,
     InboxAcknowledgementUnavailable,
+    // Feature 006 (contracts/openapi.yaml). `reason_required`, `validation_failed`, `forbidden` and
+    // `not_found` are the ones above.
+    AmountInvalid,
+    AllocationExceedsPayment,
+    AllocationExceedsOutstanding,
+    AllocationWrongPayer,
+    RefundExceedsCredit,
+    AlreadyReversed,
+    AboveApprovalLimit,
+    AdjustmentBelowPaid,
+    InstalmentsMismatch,
+    PreviewChanged,
+    NoPayer,
 }
 
 impl ProblemCode {
@@ -450,6 +463,26 @@ impl ProblemCode {
         ProblemCode::GuardianLinkEnded,
         ProblemCode::OutcomeAlreadyRecorded,
     ];
+
+    /// The codes feature 006 adds (the tuition ledger's refusals).
+    pub const FEATURE_006: [ProblemCode; 11] = [
+        ProblemCode::AmountInvalid,
+        ProblemCode::AllocationExceedsPayment,
+        ProblemCode::AllocationExceedsOutstanding,
+        ProblemCode::AllocationWrongPayer,
+        ProblemCode::RefundExceedsCredit,
+        ProblemCode::AlreadyReversed,
+        ProblemCode::AboveApprovalLimit,
+        ProblemCode::AdjustmentBelowPaid,
+        ProblemCode::InstalmentsMismatch,
+        ProblemCode::PreviewChanged,
+        ProblemCode::NoPayer,
+    ];
+
+    /// The ledger refusal of a `db::tuition` problem code, if it is one of 006's.
+    pub fn of_tuition(code: &str) -> Option<ProblemCode> {
+        ProblemCode::FEATURE_006.into_iter().find(|c| c.as_str() == code)
+    }
 
     /// The `code` of the JSON body.
     pub fn as_str(self) -> &'static str {
@@ -509,6 +542,17 @@ impl ProblemCode {
             ProblemCode::InboxAudienceChanged => "audience_changed",
             ProblemCode::InboxKeyReused => "idempotency_key_reused",
             ProblemCode::InboxAcknowledgementUnavailable => "acknowledgement_unavailable",
+            ProblemCode::AmountInvalid => "amount_invalid",
+            ProblemCode::AllocationExceedsPayment => "allocation_exceeds_payment",
+            ProblemCode::AllocationExceedsOutstanding => "allocation_exceeds_outstanding",
+            ProblemCode::AllocationWrongPayer => "allocation_wrong_payer",
+            ProblemCode::RefundExceedsCredit => "refund_exceeds_credit",
+            ProblemCode::AlreadyReversed => "already_reversed",
+            ProblemCode::AboveApprovalLimit => "above_approval_limit",
+            ProblemCode::AdjustmentBelowPaid => "adjustment_below_paid",
+            ProblemCode::InstalmentsMismatch => "instalments_mismatch",
+            ProblemCode::PreviewChanged => "preview_changed",
+            ProblemCode::NoPayer => "no_payer",
         }
     }
 
@@ -567,6 +611,17 @@ impl ProblemCode {
             ProblemCode::OutcomeAlreadyRecorded => StatusCode::CONFLICT,
             ProblemCode::InboxRevisionConflict | ProblemCode::InboxAudienceChanged | ProblemCode::InboxKeyReused
             | ProblemCode::InboxAcknowledgementUnavailable => StatusCode::CONFLICT,
+            ProblemCode::AmountInvalid => StatusCode::UNPROCESSABLE_ENTITY,
+            ProblemCode::AllocationExceedsPayment => StatusCode::UNPROCESSABLE_ENTITY,
+            ProblemCode::AllocationExceedsOutstanding => StatusCode::UNPROCESSABLE_ENTITY,
+            ProblemCode::AllocationWrongPayer => StatusCode::UNPROCESSABLE_ENTITY,
+            ProblemCode::RefundExceedsCredit => StatusCode::UNPROCESSABLE_ENTITY,
+            ProblemCode::AlreadyReversed => StatusCode::CONFLICT,
+            ProblemCode::AboveApprovalLimit => StatusCode::FORBIDDEN,
+            ProblemCode::AdjustmentBelowPaid => StatusCode::UNPROCESSABLE_ENTITY,
+            ProblemCode::InstalmentsMismatch => StatusCode::UNPROCESSABLE_ENTITY,
+            ProblemCode::PreviewChanged => StatusCode::CONFLICT,
+            ProblemCode::NoPayer => StatusCode::UNPROCESSABLE_ENTITY,
         }
     }
 
@@ -628,6 +683,17 @@ impl ProblemCode {
             ProblemCode::InboxAudienceChanged => "problem-inbox-audience",
             ProblemCode::InboxKeyReused => "problem-inbox-key-reused",
             ProblemCode::InboxAcknowledgementUnavailable => "problem-inbox-acknowledgement-unavailable",
+            ProblemCode::AmountInvalid => "problem-amount-invalid",
+            ProblemCode::AllocationExceedsPayment => "problem-allocation-exceeds-payment",
+            ProblemCode::AllocationExceedsOutstanding => "problem-allocation-exceeds-outstanding",
+            ProblemCode::AllocationWrongPayer => "problem-allocation-wrong-payer",
+            ProblemCode::RefundExceedsCredit => "problem-refund-exceeds-credit",
+            ProblemCode::AlreadyReversed => "problem-already-reversed",
+            ProblemCode::AboveApprovalLimit => "problem-above-approval-limit",
+            ProblemCode::AdjustmentBelowPaid => "problem-adjustment-below-paid",
+            ProblemCode::InstalmentsMismatch => "problem-instalments-mismatch",
+            ProblemCode::PreviewChanged => "problem-preview-changed",
+            ProblemCode::NoPayer => "problem-no-payer",
         }
     }
 
@@ -643,6 +709,7 @@ impl ProblemCode {
             ProblemCode::Internal => ("server-error-title", "server-error-body"),
             // A refusal of the timetable: its own title over a shared hint, never the generic error.
             code if ProblemCode::FEATURE_003.contains(&code) || ProblemCode::FEATURE_004.contains(&code)
+                || ProblemCode::FEATURE_006.contains(&code)
                 || matches!(code, ProblemCode::InboxRevisionConflict | ProblemCode::InboxAudienceChanged
                     | ProblemCode::InboxKeyReused | ProblemCode::InboxAcknowledgementUnavailable) => {
                 (code.title_key(), "problem-page-body")
@@ -1044,6 +1111,7 @@ mod tests {
         .into_iter()
         .chain(ProblemCode::FEATURE_003)
         .chain(ProblemCode::FEATURE_004)
+        .chain(ProblemCode::FEATURE_006)
         {
             assert_ne!(tr.t(code.title_key()), code.title_key(), "{code:?}");
             let (t, b) = code.page_keys();

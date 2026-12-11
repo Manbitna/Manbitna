@@ -1,0 +1,30 @@
+{% extends "layouts/app.html" %}
+{# Generate a month's charges (006 T017, FR-003): pick a schedule and a month, check the preview,
+   then post it with the preview's hash. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% import "components/content.html" as content %}
+{% block page %}
+{% include "finance/_frame.html" %}
+<form method="get" action="{{ action }}" class="stack" data-testid="generate-pick">
+  {{ inputs::select("schedule", tr.t("tuition-schedule-name"), schedules, schedule, "", "", true) }}
+  {% call inputs::field("month", tr.t("tuition-filter-month"), "month", month, "", "", true) %}{% endcall %}
+  <div>{% call actions::button(tr.t("tuition-preview"), "secondary", "submit") %}{% endcall %}</div>
+</form>
+{% if preview %}
+<section class="stack" aria-labelledby="preview-h">
+  <h2 class="t-heading" id="preview-h">{{ tr.t("tuition-preview") }}</h2>
+  {{ content::table(tr.t("tuition-preview"), columns, rows, tr.t("tuition-preview-empty")) }}
+  {% if !confirm_label.is_empty() %}
+  <form method="post" action="{{ action }}" data-testid="generate-post">
+    <input type="hidden" name="schedule" value="{{ schedule }}">
+    <input type="hidden" name="month" value="{{ month }}">
+    <input type="hidden" name="hash" value="{{ hash }}">
+    {% call actions::button(confirm_label, "primary", "submit") %}{% endcall %}
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

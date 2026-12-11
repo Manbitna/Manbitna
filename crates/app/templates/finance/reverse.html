@@ -1,0 +1,18 @@
+{% extends "layouts/app.html" %}
+{# A reversal with its reason (006 T023, FR-010); the original stays visible. #}
+{% import "components/inputs.html" as inputs %}
+{% import "components/actions.html" as actions %}
+{% import "components/feedback.html" as fb %}
+{% import "components/navigation.html" as nav %}
+{% import "components/content.html" as content %}
+{% block page %}
+{% include "finance/_frame.html" %}
+{{ content::details(facts) }}
+<form method="post" action="{{ action }}" class="stack" novalidate data-testid="reverse-form">
+  {% call inputs::textarea("reason", tr.t("tuition-reason"), 500, reason, "", errors.get("reason").cloned().unwrap_or_default(), true) %}{% endcall %}
+  <div class="cluster">
+    {% call actions::button(tr.t("tuition-reverse"), "primary", "submit") %}{% endcall %}
+    {% if can_replace %}<button class="btn" data-variant="secondary" type="submit" name="then" value="replace" data-testid="reverse-replace">{{ tr.t("tuition-reverse-and-replace") }}</button>{% endif %}
+  </div>
+</form>
+{% endblock %}
