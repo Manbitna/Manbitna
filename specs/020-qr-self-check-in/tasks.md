@@ -101,7 +101,7 @@ teachers or students.
 seconds. Check that it is refused to a non-teacher, to an expired substitute, on a submitted
 register and on a cancelled session.
 
-- [ ] T011 [P] [US1] Access tests in `tests/access/tests/check_in.rs`. The register read returns
+- [x] T011 [P] [US1] Access tests in `tests/access/tests/check_in.rs`. The register read returns
   `check_in` only to the teacher of record:
   - Regular teacher: yes. Current substitute: yes. Expired substitute: no. Another teacher: no.
   - Office: no key. Second school: uniform 404.

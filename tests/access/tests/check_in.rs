@@ -6,6 +6,7 @@ mod common;
 
 use access_tests::attendance::Who;
 use access_tests::new_id;
+use seed::scheduling::staff::ids as staff;
 use axum::http::{Method, StatusCode};
 use chrono::{Duration, NaiveDate, Utc};
 use common::AttendanceSite;
@@ -42,6 +43,78 @@ async fn only_the_teacher_of_record_gets_a_key_and_only_while_the_register_is_op
     let sent = site.api(Who::Amina, Method::POST, &format!("{path}/sync"), Some(body)).await;
     assert_eq!(sent.status, StatusCode::OK, "{}", sent.body);
     assert!(site.api(Who::Amina, Method::GET, &path, None).await.json().get("check_in").is_none(), "submitted");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_key_follows_the_cover_and_never_leaves_the_school() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    let today: NaiveDate =
+        site.db.owner.query_one("SELECT (now() AT TIME ZONE 'Africa/Algiers')::date", &[]).await.unwrap().get(0);
+    let (session, _) = site.seed_amina_sessions(today).await;
+    let path = format!("/sessions/{session}/register");
+    let key_for = |who: Who| {
+        let (site, path) = (&site, path.clone());
+        async move {
+            let reply = site.api(who, Method::GET, &path, None).await;
+            (reply.status, reply.json().get("check_in").map(|k| k["teacher_membership_id"].clone()))
+        }
+    };
+    let mine = |who: Who| Some(json!(who.membership()));
+
+    assert_eq!(key_for(Who::Amina).await.1, mine(Who::Amina));
+    assert!(key_for(Who::Afternoon).await.1.is_none(), "another teacher");
+    assert_eq!(key_for(Who::NourDirector).await, (StatusCode::NOT_FOUND, None), "a second school");
+    // Daily mode: only the day's first session carries the group's register, so only it carries a key.
+    let later = new_id();
+    site.db
+        .owner
+        .execute(
+            "INSERT INTO sessions (id, school_id, group_id, session_date, start_time, end_time, teacher_id, status, source) \
+             SELECT $1, school_id, group_id, session_date, TIME '13:00', TIME '14:00', teacher_id, status, source \
+               FROM sessions WHERE id = $2",
+            &[&later, &session],
+        )
+        .await
+        .unwrap();
+    let reply = site.api(Who::Amina, Method::GET, &format!("/sessions/{later}/register"), None).await;
+    assert!(reply.json().get("check_in").is_none(), "not the anchor: {}", reply.body);
+
+    let absence = site
+        .api(
+            Who::Amina,
+            Method::POST,
+            "/absences",
+            Some(json!({
+                "starts_at": format!("{today}T00:00:00+01:00"),
+                "ends_at": format!("{today}T23:59:00+01:00"),
+            })),
+        )
+        .await;
+    assert_eq!(absence.status, StatusCode::CREATED, "{}", absence.body);
+    let absence = absence.json()["id"].as_str().unwrap().to_string();
+    let confirmed = site.api(Who::Coordinator, Method::POST, &format!("/absences/{absence}/confirm"), None).await;
+    assert_eq!(confirmed.status, StatusCode::OK, "{}", confirmed.body);
+    let assign = |substitute: uuid::Uuid, previous: Value| {
+        json!({
+            "absence_id": absence, "expected_decision_id": previous, "kind": "assigned",
+            "substitute_staff_id": substitute, "override_reason": "تغطية للاختبار", "change_reason": "تبديل المعلم"
+        })
+    };
+
+    let cover = format!("/sessions/{session}/cover");
+    let first = site.api(Who::Coordinator, Method::PUT, &cover, Some(assign(staff::STAFF_SIDR_KHALED, Value::Null))).await;
+    assert_eq!(first.status, StatusCode::OK, "{}", first.body);
+    assert_eq!(key_for(Who::Morning).await.1, mine(Who::Morning), "the current substitute");
+    assert!(key_for(Who::Amina).await.1.is_none(), "the covered teacher");
+
+    let next = assign(staff::STAFF_SIDR_SAID, first.json()["id"].clone());
+    let replaced = site.api(Who::Coordinator, Method::PUT, &cover, Some(next)).await;
+    assert_eq!(replaced.status, StatusCode::OK, "{}", replaced.body);
+    assert_eq!(key_for(Who::Afternoon).await.1, mine(Who::Afternoon));
+    assert!(key_for(Who::Morning).await.1.is_none(), "an ended cover");
+
+    site.db.owner.execute("UPDATE sessions SET status = 'cancelled', cancel_reason = 'holiday' WHERE id = $1", &[&session]).await.unwrap();
+    assert!(key_for(Who::Afternoon).await.1.is_none(), "a cancelled session");
 }
 
 fn entry(register: &Value, student: &str) -> Value {
