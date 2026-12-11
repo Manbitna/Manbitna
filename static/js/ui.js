@@ -157,7 +157,8 @@
     // leave the page blank. Reload instead, and the person sees where they are.
     document.addEventListener("htmx:beforeSwap", (e) => {
       const t = e.detail.target;
-      if (!t.hasAttribute("data-refresh") || e.detail.serverResponse.includes(`id="${t.id}"`)) return;
+      // An error answer is not swapped anyway: the stale home stays.
+      if (!e.detail.shouldSwap || !t.hasAttribute("data-refresh") || e.detail.serverResponse.includes(`id="${t.id}"`)) return;
       e.detail.shouldSwap = false;
       location.reload();
     });
