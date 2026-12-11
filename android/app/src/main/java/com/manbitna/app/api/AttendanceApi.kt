@@ -243,6 +243,7 @@ class HttpAttendanceApi(
         submittedMark = optStr(o, "submitted_mark"),
         corrected = o.optBoolean("corrected"),
         markedAt = optStr(o, "marked_at"),
+        source = optStr(o, "source"),
     )
 
     private fun parseRegisterSummary(o: JSONObject): RegisterSummaryDto = RegisterSummaryDto(

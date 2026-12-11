@@ -83,7 +83,7 @@ no dependency on an unfinished task.
   - iPhone: `ios/Manbitna/Pages/OfficeAttendance/OfficeSettingsView.swift`,
     `OfficeAttendanceModels.swift` and `OfficeAttendanceService.swift`.
   - Both apps in the same change; `cargo run -p tokens -- parity` passes.
-- [ ] T010 Add `source` to the mark reads (data-model.md `attendance_marks.source`) in
+- [x] T010 Add `source` to the mark reads (data-model.md `attendance_marks.source`) in
   `crates/db/src/registers.rs` and the register API response in `crates/app/src/api/registers.rs`.
   Add it to the contract in `specs/004-attendance-and-cover/contracts/openapi.yaml`. Copy the
   contract to `ios/ManbitnaAPI/Sources/Attendance004/openapi.yaml`, regenerate the iPhone client,
@@ -222,14 +222,14 @@ another school (invalid), and offline then reconnected (accepted).
 History shows the scan and the change. A teacher's offline absent mark beats a scan that arrived
 first.
 
-- [ ] T025 [P] [US3] Write db tests for the apply rule in the db crate's register tests:
+- [x] T025 [P] [US3] Write db tests for the apply rule in the db crate's register tests:
   - A teacher op beats a self-recorded mark regardless of `marked_at` and `received_at`.
   - A scan on a teacher-cleared pupil writes nothing (`already_taken`).
   - A scan on a scan-cleared pupil fills it.
   - "Mark remaining present" skips scanned pupils.
   - Submission still needs the teacher's submit.
   - An unsubmitted register with scans counts no absence (004 FR-021).
-- [ ] T026 [US3] Change the sync apply in `crates/db/src/registers.rs` per research R5. When the
+- [x] T026 [US3] Change the sync apply in `crates/db/src/registers.rs` per research R5. When the
   stored row's data-model.md `attendance_marks.source` is not `teacher`, apply the teacher op
   without the time comparison and set `source = 'teacher'`. Between teacher ops the 004 rule is
   unchanged. All existing 004 sync tests must stay green.

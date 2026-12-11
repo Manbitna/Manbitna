@@ -157,6 +157,8 @@ data class RosterEntryDto(
     val submittedMark: String? = null,
     val corrected: Boolean = false,
     val markedAt: String? = null,
+    /** `teacher`, `check_in_phone` or `check_in_print` (feature 020); null without a mark. */
+    val source: String? = null,
 )
 
 data class RegisterSummaryDto(

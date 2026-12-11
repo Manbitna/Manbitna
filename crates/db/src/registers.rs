@@ -152,6 +152,9 @@ pub struct RosterEntry {
     pub submitted_mark: Option<String>,
     pub corrected: bool,
     pub marked_at: Option<DateTime<Utc>>,
+    /// `teacher`, or `check_in_phone` / `check_in_print` for a self-recorded mark (feature 020). `None`
+    /// when the pupil has no mark row.
+    pub source: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -457,7 +460,7 @@ async fn load_roster(
                     m.mark::text, \
                     coalesce(c.to_mark, m.mark)::text, \
                     (c.id IS NOT NULL), \
-                    m.marked_at \
+                    m.marked_at, m.source::text \
                FROM roster r \
                LEFT JOIN attendance_marks m ON $3::uuid IS NOT NULL \
                     AND m.school_id = (SELECT app.current_school_id()) AND m.register_id = $3 AND m.student_id = r.student_id \
@@ -478,6 +481,7 @@ async fn load_roster(
                 mark: r.try_get(4)?,
                 corrected: r.try_get(5)?,
                 marked_at: r.try_get(6)?,
+                source: r.try_get(7)?,
             })
         })
         .collect()
@@ -637,6 +641,7 @@ fn roster_entry_to_json(e: &RosterEntry) -> Value {
         "submitted_mark": e.submitted_mark,
         "corrected": e.corrected,
         "marked_at": e.marked_at.map(|t| t.to_rfc3339()),
+        "source": e.source,
     })
 }
 
@@ -648,6 +653,7 @@ fn roster_entry_from_json(v: &Value) -> Option<RosterEntry> {
         submitted_mark: v["submitted_mark"].as_str().map(str::to_string),
         corrected: v["corrected"].as_bool().unwrap_or(false),
         marked_at: parse_dt_opt(&v["marked_at"]),
+        source: v["source"].as_str().map(str::to_string),
     })
 }
 
@@ -803,7 +809,7 @@ pub async fn sync_batch(req: &Request<'_>, inp: &SyncBatchInput) -> std::result:
                     AND ge.starts_on <= $2 AND (ge.ends_on IS NULL OR $2 < ge.ends_on)) \
              SELECT r.student_id, r.name_ar, r.name_latin, \
                     m.id, m.mark::text, m.marked_at, m.received_at, m.batch_id, \
-                    mp.name_ar, mp.name_latin \
+                    mp.name_ar, mp.name_latin, m.source <> 'teacher' \
                FROM roster r \
                LEFT JOIN attendance_marks m ON $3::uuid IS NOT NULL \
                     AND m.school_id = (SELECT app.current_school_id()) AND m.register_id = $3 AND m.student_id = r.student_id \
@@ -819,6 +825,16 @@ pub async fn sync_batch(req: &Request<'_>, inp: &SyncBatchInput) -> std::result:
         draft: Option<StoredDraft>,
         name: String,
         set_by_name: Option<String>,
+        /// The stored mark was recorded by the pupil's scan (feature 020).
+        scanned: bool,
+    }
+
+    impl ExistingDraft {
+        // shortcut: a refusal's roster says `check_in_phone` for a printed scan too; the client reloads
+        // the register for the exact source.
+        fn source(&self) -> Option<String> {
+            self.draft.map(|_| if self.scanned { "check_in_phone" } else { "teacher" }.to_string())
+        }
     }
 
     let mut roster_ids: Vec<Uuid> = Vec::with_capacity(draft_rows.len());
@@ -844,7 +860,8 @@ pub async fn sync_batch(req: &Request<'_>, inp: &SyncBatchInput) -> std::result:
         let set_by = mark_id.map(|_| display_name(r.try_get(8).ok().flatten(), r.try_get(9).ok().flatten()));
         roster_ids.push(sid);
         post_marks.insert(sid, mark);
-        state_map.insert(sid, ExistingDraft { mark_id, draft, name, set_by_name: set_by });
+        let scanned = r.try_get::<_, Option<bool>>(10)?.unwrap_or(false);
+        state_map.insert(sid, ExistingDraft { mark_id, draft, name, set_by_name: set_by, scanned });
     }
 
     // 4. Merge ops in Rust via domain::attendance::decide_merge.
@@ -869,8 +886,11 @@ pub async fn sync_batch(req: &Request<'_>, inp: &SyncBatchInput) -> std::result:
             marked_at: op.marked_at,
             batch_id: inp.batch_id,
         };
-        match decide_merge(entry.draft, incoming, inp.now) {
+        // A teacher's op always beats a self-recorded mark, whatever the times (feature 020 research R5).
+        let stored = if entry.scanned { None } else { entry.draft };
+        match decide_merge(stored, incoming, inp.now) {
             MergeOutcome::Apply => {
+                entry.scanned = false;
                 entry.draft = Some(StoredDraft {
                     mark: op.mark,
                     marked_at: op.marked_at,
@@ -909,6 +929,7 @@ pub async fn sync_batch(req: &Request<'_>, inp: &SyncBatchInput) -> std::result:
                     mark: m,
                     corrected: false,
                     marked_at: e.draft.map(|d| d.marked_at),
+                    source: e.source(),
                 }
             })
             .collect();
@@ -965,7 +986,8 @@ pub async fn sync_batch(req: &Request<'_>, inp: &SyncBatchInput) -> std::result:
                    FROM unnest($5::uuid[], $6::uuid[], $7::text[], $8::timestamptz[]) AS t (id, student_id, mark, marked_at) \
                  ON CONFLICT (school_id, register_id, student_id) DO UPDATE \
                     SET mark = EXCLUDED.mark, marked_by = EXCLUDED.marked_by, \
-                        marked_at = EXCLUDED.marked_at, received_at = EXCLUDED.received_at, batch_id = EXCLUDED.batch_id \
+                        marked_at = EXCLUDED.marked_at, received_at = EXCLUDED.received_at, batch_id = EXCLUDED.batch_id, \
+                        source = 'teacher' \
                  RETURNING student_id, id",
                 &[
                     (&register_id, Type::UUID),
@@ -1081,6 +1103,7 @@ pub async fn sync_batch(req: &Request<'_>, inp: &SyncBatchInput) -> std::result:
                         mark: m,
                         corrected: false,
                         marked_at: e.draft.map(|d| d.marked_at),
+                        source: e.source(),
                     }
                 })
                 .collect()

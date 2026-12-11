@@ -78,6 +78,7 @@ pub fn roster_entry_json(e: &RosterEntry) -> Value {
         "submitted_mark": e.submitted_mark,
         "corrected": e.corrected,
         "marked_at": e.marked_at.map(|t| t.to_rfc3339()),
+        "source": e.source,
     })
 }
 
