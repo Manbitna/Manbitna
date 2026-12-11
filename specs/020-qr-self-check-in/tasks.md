@@ -106,7 +106,7 @@ register and on a cancelled session.
   - Regular teacher: yes. Current substitute: yes. Expired substitute: no. Another teacher: no.
   - Office: no key. Second school: uniform 404.
   - Self check-in off: absent. Cancelled session: absent. Submitted register: absent.
-- [ ] T012 [US1] Add the `check_in` object (contracts/self-check-in.md) to the register read in
+- [x] T012 [US1] Add the `check_in` object (contracts/self-check-in.md) to the register read in
   `crates/app/src/api/registers.rs`. It contains `phone_key` for the caller's membership, the
   window from `crates/domain/src/attendance/check_in.rs`, and `server_time`. In daily mode it is
   for the day's anchor session (research R4). Update the contract and both clients as in T010.

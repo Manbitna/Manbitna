@@ -11,6 +11,39 @@ use chrono::{Duration, NaiveDate, Utc};
 use common::AttendanceSite;
 use serde_json::{Value, json};
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn only_the_teacher_of_record_gets_a_key_and_only_while_the_register_is_open() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    let today: NaiveDate =
+        site.db.owner.query_one("SELECT (now() AT TIME ZONE 'Africa/Algiers')::date", &[]).await.unwrap().get(0);
+    let (session, _) = site.seed_amina_sessions(today).await;
+    let path = format!("/sessions/{session}/register");
+
+    let reg = site.api(Who::Amina, Method::GET, &path, None).await.json();
+    let key = &reg["check_in"];
+    assert_eq!(key["phone_key"].as_str().map(str::len), Some(44), "{reg}");
+    assert!(key["window_opens_at"].as_str() < key["window_closes_at"].as_str());
+
+    let office = site.api(Who::Director, Method::GET, &path, None).await;
+    assert_eq!(office.status, StatusCode::OK, "{}", office.body);
+    assert!(office.json().get("check_in").is_none(), "the office gets no key");
+
+    let set = |on: bool| format!("UPDATE attendance_settings SET self_check_in = {on}");
+    site.db.owner.batch_execute(&set(false)).await.unwrap();
+    assert!(site.api(Who::Amina, Method::GET, &path, None).await.json().get("check_in").is_none(), "turned off");
+    site.db.owner.batch_execute(&set(true)).await.unwrap();
+
+    let roster: Vec<String> =
+        reg["roster"].as_array().unwrap().iter().map(|r| r["student_id"].as_str().unwrap().to_string()).collect();
+    let now = Utc::now().to_rfc3339();
+    let ops: Vec<_> =
+        roster.iter().map(|s| json!({"op_id": new_id(), "student_id": s, "mark": "present", "marked_at": now})).collect();
+    let body = json!({"batch_id": new_id(), "ops": ops, "submit": {"submitted_at": now, "student_ids": roster}});
+    let sent = site.api(Who::Amina, Method::POST, &format!("{path}/sync"), Some(body)).await;
+    assert_eq!(sent.status, StatusCode::OK, "{}", sent.body);
+    assert!(site.api(Who::Amina, Method::GET, &path, None).await.json().get("check_in").is_none(), "submitted");
+}
+
 fn entry(register: &Value, student: &str) -> Value {
     register["roster"].as_array().unwrap().iter().find(|r| r["student_id"] == student).unwrap().clone()
 }

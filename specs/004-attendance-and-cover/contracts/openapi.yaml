@@ -1201,6 +1201,26 @@ components:
           type: string
           description: The 003 session status (`withdrawn` sessions are never returned).
           enum: [scheduled, changed, cancelled, taught]
+    CheckInKey:
+      type: object
+      description: Only for the teacher of record while self check-in is open to the school (feature 020).
+      required: [phone_key, teacher_membership_id, window_opens_at, window_closes_at, server_time]
+      properties:
+        phone_key:
+          type: string
+          format: byte
+        teacher_membership_id:
+          type: string
+          format: uuid
+        window_opens_at:
+          type: string
+          format: date-time
+        window_closes_at:
+          type: string
+          format: date-time
+        server_time:
+          type: string
+          format: date-time
     RosterEntry:
       type: object
       required: [student_id, name]
@@ -1297,6 +1317,8 @@ components:
             correct: {type: boolean}
             release: {type: boolean}
             submit_late: {type: boolean}
+        check_in:
+          $ref: '#/components/schemas/CheckInKey'
         server_time:
           type: string
           format: date-time

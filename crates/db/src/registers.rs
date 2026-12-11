@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use chrono::{DateTime, NaiveDate, NaiveTime, Utc};
 use domain::Role;
+use domain::attendance::check_in;
 use domain::attendance::{
     CanonicalCorrectionOp, CanonicalMarkOp, CanonicalSubmit, IncomingOp, Mark, MarkLabels,
     MergeOutcome, RegisterState, RegisterStatus, ReleasePolicy, Scope, StoredDraft, WindowCheck,
@@ -197,6 +198,9 @@ pub struct RegisterView {
     pub submitted_by_name: Option<String>,
     pub can: RegisterCan,
     pub server_time: DateTime<Utc>,
+    /// The scan window, only for the teacher of record of an unsubmitted register of a school with self
+    /// check-in on (feature 020 FR-001).
+    pub check_in: Option<(DateTime<Utc>, DateTime<Utc>)>,
 }
 
 #[derive(Clone, Debug)]
@@ -299,6 +303,10 @@ struct SessionContext {
     teaches_group: bool,
     had_ended_cover: bool,
     membership_ends_at: Option<DateTime<Utc>>,
+    self_check_in: bool,
+    check_in_lead_minutes: i16,
+    starts_at: DateTime<Utc>,
+    ends_at: DateTime<Utc>,
 }
 
 /// Loads session, register, settings, mode/anchor and caller access in **one query** (research R16).
@@ -343,7 +351,9 @@ async fn load_context(
                         EXISTS (SELECT 1 FROM m JOIN staff st ON st.school_id = s.school_id AND st.person_id = m.person_id \
                                   JOIN cover_assignments ca ON ca.school_id = st.school_id AND ca.session_id = s.id AND ca.substitute_staff_id = st.id AND ca.ended_at IS NOT NULL), \
                         submitter.name_ar, submitter.name_latin, \
-                        (SELECT m.ends_on::timestamp AT TIME ZONE sc.timezone FROM m) \
+                        (SELECT m.ends_on::timestamp AT TIME ZONE sc.timezone FROM m), \
+                        att.self_check_in, att.check_in_lead_minutes, \
+                        (s.session_date + s.start_time) AT TIME ZONE sc.timezone, (s.session_date + s.end_time) AT TIME ZONE sc.timezone \
                    FROM sessions s \
                    JOIN schools sc ON sc.id = s.school_id \
                    JOIN attendance_settings att ON att.school_id = s.school_id \
@@ -413,6 +423,10 @@ async fn load_context(
         teaches_group: r.try_get(28)?,
         had_ended_cover: r.try_get(29)?,
         membership_ends_at: r.try_get(32)?,
+        self_check_in: r.try_get(33)?,
+        check_in_lead_minutes: r.try_get(34)?,
+        starts_at: r.try_get(35)?,
+        ends_at: r.try_get(36)?,
     })
 }
 
@@ -526,7 +540,13 @@ pub async fn get_register(
         None
     };
 
+    // A cancelled session was already refused above, and `window` needs no submission time here.
+    let check_in = (ctx.self_check_in && ctx.is_teacher_of_record && !is_submitted)
+        .then(|| check_in::window(ctx.starts_at, ctx.ends_at, u8::try_from(ctx.check_in_lead_minutes).unwrap_or(0), None, false))
+        .flatten();
+
     Ok(RegisterView {
+        check_in,
         register_id: ctx.register_id,
         session: ctx.session,
         scope: ctx.scope,
