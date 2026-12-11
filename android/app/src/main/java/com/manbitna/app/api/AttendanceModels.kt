@@ -183,6 +183,15 @@ data class TeacherOfRecordDto(
     val source: String,
 )
 
+/** The teacher's key for this session's changing code (feature 020), sent only to the teacher of record. */
+data class CheckInDto(
+    val phoneKey: String,
+    val teacherMembershipId: String,
+    val windowOpensAt: String,
+    val windowClosesAt: String,
+    val serverTime: String,
+)
+
 data class RegisterViewDto(
     val session: AttendanceSessionRef,
     val scope: String,
@@ -198,6 +207,7 @@ data class RegisterViewDto(
     val correctionWindowEndsAt: String,
     val can: RegisterCanDto,
     val serverTime: String,
+    val checkIn: CheckInDto? = null,
 )
 
 data class MyRegisterItemDto(

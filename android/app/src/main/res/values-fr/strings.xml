@@ -2403,4 +2403,12 @@
     <string name="directory_print_next">Lot suivant à imprimer</string>
     <string name="audit_action_directory_printed">Préparation d’une liste pour impression</string>
     <string name="directory_more">Voir la suite</string>
+    <string name="check_in_show">Afficher le code de présence</string>
+    <string name="check_in_hide">Masquer le code</string>
+    <string name="check_in_hint">Les élèves scannent ce code avec l’application Manbitna.</string>
+    <string name="check_in_closed">L’enregistrement n’est pas ouvert pour le moment.</string>
+    <plurals name="check_in_count">
+        <item quantity="one">%2$s élève enregistré</item>
+        <item quantity="other">%2$s élèves enregistrés</item>
+    </plurals>
 </resources>

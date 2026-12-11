@@ -2765,3 +2765,18 @@ directory-print-empty = لا توجد نتائج للطباعة
 directory-print-next = الدفعة التالية للطباعة
 audit-action-directory-printed = تجهيز قائمة للطباعة
 directory-more = عرض المزيد
+
+# 020: the teacher's check-in code
+check-in-show = عرض رمز الحضور
+check-in-hide = إخفاء الرمز
+check-in-hint = يمسح التلاميذ هذا الرمز بتطبيق منبتنا.
+check-in-closed = تسجيل الحضور غير مفتوح الآن.
+check-in-count =
+    { $count ->
+        [zero] لم يسجّل أي تلميذ حضوره
+        [one] تلميذ واحد سجّل حضوره
+        [two] تلميذان سجّلا حضورهما
+        [few] { $n } تلاميذ سجّلوا حضورهم
+        [many] { $n } تلميذًا سجّلوا حضورهم
+       *[other] { $n } تلميذ سجّلوا حضورهم
+    }

@@ -2458,4 +2458,16 @@
     <string name="directory_print_next">الدفعة التالية للطباعة</string>
     <string name="audit_action_directory_printed">تجهيز قائمة للطباعة</string>
     <string name="directory_more">عرض المزيد</string>
+    <string name="check_in_show">عرض رمز الحضور</string>
+    <string name="check_in_hide">إخفاء الرمز</string>
+    <string name="check_in_hint">يمسح التلاميذ هذا الرمز بتطبيق منبتنا.</string>
+    <string name="check_in_closed">تسجيل الحضور غير مفتوح الآن.</string>
+    <plurals name="check_in_count">
+        <item quantity="zero">لم يسجّل أي تلميذ حضوره</item>
+        <item quantity="one">تلميذ واحد سجّل حضوره</item>
+        <item quantity="two">تلميذان سجّلا حضورهما</item>
+        <item quantity="few">%2$s تلاميذ سجّلوا حضورهم</item>
+        <item quantity="many">%2$s تلميذًا سجّلوا حضورهم</item>
+        <item quantity="other">%2$s تلميذ سجّلوا حضورهم</item>
+    </plurals>
 </resources>

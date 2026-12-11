@@ -1,6 +1,7 @@
 package com.manbitna.app.attendance.local
 
 import com.manbitna.app.api.AttendanceSessionRef
+import com.manbitna.app.api.CheckInDto
 import com.manbitna.app.api.GroupRef
 import com.manbitna.app.api.MarkLabelsDto
 import com.manbitna.app.api.MarkOpDto
@@ -46,7 +47,11 @@ private data class RosterJ(
     val submittedMark: String? = null,
     val corrected: Boolean = false,
     val markedAt: String? = null,
+    val source: String? = null,
 )
+
+@Serializable
+private data class CheckInJ(val key: String, val teacher: String, val opens: String, val closes: String, val serverTime: String)
 
 @Serializable
 private data class ViewJ(
@@ -66,6 +71,7 @@ private data class ViewJ(
     val correctionWindowEndsAt: String,
     val can: List<Boolean>,
     val serverTime: String,
+    val checkIn: CheckInJ? = null,
 )
 
 @Serializable
@@ -113,12 +119,13 @@ fun encodeRegisterView(v: RegisterViewDto): String = storeJson.encodeToString(
         teacherName = v.teacherOfRecord.name,
         teacherSource = v.teacherOfRecord.source,
         labels = listOf(v.labels.present, v.labels.absent, v.labels.late, v.labels.excused),
-        roster = v.roster.map { RosterJ(it.studentId, it.name, it.mark, it.submittedMark, it.corrected, it.markedAt) },
+        roster = v.roster.map { RosterJ(it.studentId, it.name, it.mark, it.submittedMark, it.corrected, it.markedAt, it.source) },
         submittedAt = v.submittedAt,
         releasedAt = v.releasedAt,
         correctionWindowEndsAt = v.correctionWindowEndsAt,
         can = listOf(v.can.write, v.can.submit, v.can.correct, v.can.release, v.can.submitLate),
         serverTime = v.serverTime,
+        checkIn = v.checkIn?.let { CheckInJ(it.phoneKey, it.teacherMembershipId, it.windowOpensAt, it.windowClosesAt, it.serverTime) },
     ),
 )
 
@@ -134,12 +141,13 @@ fun decodeRegisterView(json: String?): RegisterViewDto? = json?.let {
             overdue = j.overdue,
             teacherOfRecord = TeacherOfRecordDto(j.teacherStaffId, j.teacherName, j.teacherSource),
             labels = MarkLabelsDto(j.labels[0], j.labels[1], j.labels[2], j.labels[3]),
-            roster = j.roster.map { r -> RosterEntryDto(r.studentId, r.name, r.mark, r.submittedMark, r.corrected, r.markedAt) },
+            roster = j.roster.map { r -> RosterEntryDto(r.studentId, r.name, r.mark, r.submittedMark, r.corrected, r.markedAt, source = r.source) },
             submittedAt = j.submittedAt,
             releasedAt = j.releasedAt,
             correctionWindowEndsAt = j.correctionWindowEndsAt,
             can = RegisterCanDto(j.can[0], j.can[1], j.can[2], j.can[3], j.can[4]),
             serverTime = j.serverTime,
+            checkIn = j.checkIn?.let { CheckInDto(it.key, it.teacher, it.opens, it.closes, it.serverTime) },
         )
     }.getOrNull()
 }

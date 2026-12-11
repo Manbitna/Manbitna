@@ -2406,4 +2406,12 @@
     <string name="directory_print_next">Next print batch</string>
     <string name="audit_action_directory_printed">Prepared a directory for printing</string>
     <string name="directory_more">Show more</string>
+    <string name="check_in_show">Show check-in code</string>
+    <string name="check_in_hide">Hide the code</string>
+    <string name="check_in_hint">Students scan this code with the Manbitna app.</string>
+    <string name="check_in_closed">Check-in is not open now.</string>
+    <plurals name="check_in_count">
+        <item quantity="one">%2$s student checked in</item>
+        <item quantity="other">%2$s students checked in</item>
+    </plurals>
 </resources>

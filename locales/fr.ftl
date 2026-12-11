@@ -2701,3 +2701,14 @@ directory-print-empty = Aucun résultat à imprimer
 directory-print-next = Lot suivant à imprimer
 audit-action-directory-printed = Préparation d’une liste pour impression
 directory-more = Voir la suite
+
+# 020: the teacher's check-in code
+check-in-show = Afficher le code de présence
+check-in-hide = Masquer le code
+check-in-hint = Les élèves scannent ce code avec l’application Manbitna.
+check-in-closed = L’enregistrement n’est pas ouvert pour le moment.
+check-in-count =
+    { $count ->
+        [one] { $n } élève enregistré
+       *[other] { $n } élèves enregistrés
+    }

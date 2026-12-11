@@ -427,6 +427,12 @@ class HttpAttendanceApi(
             correctionWindowEndsAt = o.getString("correction_window_ends_at"),
             can = RegisterCanDto(can.getBoolean("write"), can.getBoolean("submit"), can.getBoolean("correct"), can.getBoolean("release"), can.getBoolean("submit_late")),
             serverTime = o.getString("server_time"),
+            checkIn = o.optJSONObject("check_in")?.let {
+                CheckInDto(
+                    it.getString("phone_key"), it.getString("teacher_membership_id"), it.getString("window_opens_at"),
+                    it.getString("window_closes_at"), it.getString("server_time"),
+                )
+            },
         )
     }
 

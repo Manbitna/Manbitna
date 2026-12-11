@@ -2705,3 +2705,14 @@ directory-print-empty = No results to print
 directory-print-next = Next print batch
 audit-action-directory-printed = Prepared a directory for printing
 directory-more = Show more
+
+# 020: the teacher's check-in code
+check-in-show = Show check-in code
+check-in-hide = Hide the code
+check-in-hint = Students scan this code with the Manbitna app.
+check-in-closed = Check-in is not open now.
+check-in-count =
+    { $count ->
+        [one] { $n } student checked in
+       *[other] { $n } students checked in
+    }
