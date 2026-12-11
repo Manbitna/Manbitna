@@ -201,8 +201,8 @@ From the director-home critique (`.impeccable/critique/2026-12-10T11-41-14Z__cra
 
 **Words**
 
-- [ ] T080 [US1] [web] Link labels that name their destination, one "see all" pattern, whose unverified number, the earliest uncovered session, block title, midday greeting, one-line hints (FR-051; F6, F7, F14, F15, F16, F17, F25) in `locales/{ar,fr,en}.ftl`, `crates/app/src/homes.rs`
-- [ ] T081 [US1] [web] Count read with its heading by screen readers; no one-word last lines (F23, F30) in `components/home.html`, `home.css`
+- [X] T080 [US1] [web] Link labels that name their destination, one "see all" pattern, whose unverified number, the earliest uncovered session, block title, midday greeting, one-line hints (FR-051; F6, F7, F14, F15, F16, F17, F25) in `locales/{ar,fr,en}.ftl`, `crates/app/src/homes.rs`
+- [X] T081 [US1] [web] Count read with its heading by screen readers; no one-word last lines (F23, F30) in `components/home.html`, `home.css`
 
 **Act from the home**
 

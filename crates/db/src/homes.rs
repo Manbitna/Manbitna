@@ -57,6 +57,14 @@ pub struct GroupTile {
 }
 
 /// Everything the office home shows.
+/// One of today's sessions: its group and times.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SessionRef {
+    pub group: String,
+    pub start: String,
+    pub end: String,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct OfficeHome {
     /// Registers already due and not sent, in the last seven days and today (FR-044).
@@ -68,6 +76,8 @@ pub struct OfficeHome {
     pub applicants_unverified: i64,
     /// Today's sessions the cover desk still has open (pending, waiting for confirmation, uncovered).
     pub uncovered: i64,
+    /// The earliest of them (012 T080).
+    pub first_uncovered: Option<SessionRef>,
     pub marks: TodayMarks,
     pub reach: Option<NoticeReach>,
     pub contracts: Vec<ContractEnd>,
@@ -109,10 +119,11 @@ fn sql() -> String {
         uncovered AS (
             -- The cover desk's open sessions (004 FR-005): today's sessions whose teacher of record is
             -- away (reported or confirmed), with no decision yet or one that left them uncovered.
-            SELECT count(DISTINCT s.id) AS n
+            SELECT DISTINCT s.id, s.start_time, s.end_time, g.label
               FROM teacher_absences a
               JOIN schools sc ON sc.id = a.school_id
               JOIN sessions s ON s.school_id = a.school_id AND s.session_date = $1
+              JOIN groups g ON g.school_id = s.school_id AND g.id = s.group_id
               JOIN app.session_teacher_of_record tr ON tr.school_id = s.school_id AND tr.session_id = s.id
               LEFT JOIN cover_decisions d ON d.school_id = s.school_id AND d.session_id = s.id
                                          AND d.absence_id = a.id AND d.superseded_at IS NULL
@@ -155,7 +166,7 @@ fn sql() -> String {
             (SELECT count(*) FROM applicants),
             (SELECT coalesce(json_agg(name), '[]') FROM (SELECT name FROM applicants ORDER BY name LIMIT 3) x),
             (SELECT count(*) FILTER (WHERE unverified) FROM applicants),
-            (SELECT n FROM uncovered),
+            (SELECT count(*) FROM uncovered),
             m.present, m.absent, m.late, m.excused, te.expected,
             nr.id, nr.published_at, nr.archived, nr.body, nr.families, nr.opened,
             (SELECT coalesce(json_agg(json_build_object('id', id, 'name', name, 'kind', kind, 'ends_on', ends_on) ORDER BY ends_on, name), '[]')
@@ -172,7 +183,9 @@ fn sql() -> String {
             (SELECT count(*) FROM group_tiles),
             (SELECT coalesce(sum(enrolled), 0)::bigint FROM group_tiles),
             (SELECT coalesce(sum(capacity), 0)::bigint FROM group_tiles),
-            (SELECT count(*) FROM group_tiles WHERE capacity IS NOT NULL AND enrolled >= capacity)
+            (SELECT count(*) FROM group_tiles WHERE capacity IS NOT NULL AND enrolled >= capacity),
+            (SELECT json_build_object('group', label, 'start', to_char(start_time, 'HH24:MI'), 'end', to_char(end_time, 'HH24:MI'))
+               FROM uncovered ORDER BY start_time, label LIMIT 1)
           FROM today_marks m CROSS JOIN today_expected te LEFT JOIN notice_reach nr ON true",
         rows = BLOCK_ROWS,
         tiles = GROUP_TILES,
@@ -204,6 +217,7 @@ pub async fn office(req: &Request<'_>, today: NaiveDate, now: DateTime<Utc>) -> 
         .await?;
     let r = &rows[0];
     let oldest: Option<Value> = r.try_get(1)?;
+    let first_uncovered: Option<Value> = r.try_get(28)?;
     Ok(OfficeHome {
         outstanding: r.try_get(0)?,
         oldest_outstanding: oldest.and_then(|v| {
@@ -213,6 +227,7 @@ pub async fn office(req: &Request<'_>, today: NaiveDate, now: DateTime<Utc>) -> 
         applicant_names: list(r.try_get(3)?, |v| v.as_str().map(str::to_string))?,
         applicants_unverified: r.try_get(4)?,
         uncovered: r.try_get(5)?,
+        first_uncovered: first_uncovered.and_then(|v| Some(SessionRef { group: text(&v, "group")?, start: text(&v, "start")?, end: text(&v, "end")? })),
         marks: TodayMarks { present: r.try_get(6)?, absent: r.try_get(7)?, late: r.try_get(8)?, excused: r.try_get(9)?, expected: r.try_get(10)? },
         reach: NoticeReach::from_row(r, 11)?,
         contracts: list(r.try_get(17)?, |v| {

@@ -2470,13 +2470,13 @@ home-greeting-evening = Good afternoon, { $name }
 home-now = Now { $time }
 home-action-enrol = Enrol a student
 home-action-new-notice = New notice
-home-decisions-title = What needs you today
+home-decisions-title = What needs your attention
 home-decisions-calm = Nothing needs you right now; all is well.
 home-decision-registers = Registers not sent this week
 home-decision-registers-oldest = Oldest: { $group } · { $date } · { $time }
 home-decision-registers-action = Review registers
 home-decision-enrolment = Enrolment requests awaiting your decision
-home-decision-enrolment-unverified = Unverified numbers: { $count }
+home-decision-enrolment-unverified = Requests with a guardian's number or link not yet confirmed: { $count }
 home-decision-enrolment-action = Review requests
 home-decision-uncovered = Uncovered sessions
 home-decision-uncovered-none = Every session today has a teacher; nothing needs cover.
@@ -2506,7 +2506,10 @@ home-notice-title = Latest notice
 home-notice-read = Read by { $opened } of { $families } families
 home-finance-empty = Tuition and pay figures are not available in this version.
 home-details = Details
-home-view-all = View all ({ $count })
+home-decision-uncovered-first = First: { $group } · { $time }
+home-marks-hint = Expected: students of today's sessions that have started.
+home-open-today = All of today's sessions
+home-open-notice = Open notice
 
 ## Family homes (012 FR-023, FR-024)
 

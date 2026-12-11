@@ -2534,13 +2534,13 @@ home-greeting-evening = مساء الخير، { $name }
 home-now = الآن { $time }
 home-action-enrol = تسجيل طالب
 home-action-new-notice = إعلان جديد
-home-decisions-title = ما يحتاجك اليوم
+home-decisions-title = ما يحتاج متابعتك
 home-decisions-calm = لا شيء يحتاجك الآن، كل شيء على ما يرام.
 home-decision-registers = سجلات حضور لم تُرسل هذا الأسبوع
 home-decision-registers-oldest = أقدمها { $group } · { $date } · { $time }
 home-decision-registers-action = مراجعة السجلات
 home-decision-enrolment = طلبات تسجيل بانتظار موافقتك
-home-decision-enrolment-unverified = أرقام غير مؤكدة: { $count }
+home-decision-enrolment-unverified = طلبات لم يُؤكَّد فيها رقم وليّ الأمر أو صلته: { $count }
 home-decision-enrolment-action = مراجعة الطلبات
 home-decision-uncovered = حصص غير مغطاة
 home-decision-uncovered-none = لكل حصص اليوم معلّم، لا شيء يحتاج تعويضًا.
@@ -2570,7 +2570,10 @@ home-notice-title = آخر إعلان
 home-notice-read = قرأته { $opened } من { $families } عائلة
 home-finance-empty = متابعة الرسوم والأجور غير متاحة في هذا الإصدار.
 home-details = التفاصيل
-home-view-all = عرض الكل ({ $count })
+home-decision-uncovered-first = أولها { $group } · { $time }
+home-marks-hint = المتوقَّعون: طلاب حصص اليوم التي بدأت حتى الآن.
+home-open-today = كل حصص اليوم
+home-open-notice = فتح الإعلان
 
 ## Family homes (012 FR-023, FR-024)
 

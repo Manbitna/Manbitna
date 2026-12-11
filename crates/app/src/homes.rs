@@ -253,6 +253,8 @@ pub struct MarksBlock {
     pub empty: String,
     pub expected: String,
     pub expected_label: String,
+    /// What "expected" counts, in one line (FR-051).
+    pub hint: String,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -391,7 +393,8 @@ pub fn office_view(
 ) -> OfficeHomeView {
     let n = |v: i64| fmt.digits(&v.to_string());
     let local = fmt.local(now);
-    let greeting_key = if local.hour() < 12 { "home-greeting-morning" } else { "home-greeting-evening" };
+    // "Good morning" holds through the school's midday (012 T080).
+    let greeting_key = if local.hour() < 14 { "home-greeting-morning" } else { "home-greeting-evening" };
     let weekday = tr.t(&format!("weekday-{}", today.weekday().number_from_monday()));
     let mut actions = Vec::new();
     if access.enrolment {
@@ -410,7 +413,13 @@ pub fn office_view(
             count: n(home.uncovered),
             tone: "late",
             title: tr.t("home-decision-uncovered"),
-            detail: tr.t("home-decision-uncovered-some"),
+            detail: home.first_uncovered.as_ref().map_or_else(
+                || tr.t("home-decision-uncovered-some"),
+                |s| {
+                    let time = format!("\u{2066}{}–{}\u{2069}", hhmm(fmt, &s.start), hhmm(fmt, &s.end));
+                    tr.t_args("home-decision-uncovered-first", &Args::new().str("group", s.group.clone()).str("time", time))
+                },
+            ),
             action_label: tr.t("home-decision-uncovered-action"),
             action_href: format!("{root}/cover"),
             ..Decision::default()
@@ -503,6 +512,7 @@ pub fn office_view(
         empty: if m.marked() == 0 { tr.t("home-marks-empty") } else { String::new() },
         expected: if m.expected > 0 { n(m.expected) } else { String::new() },
         expected_label: tr.t("home-marks-expected"),
+        hint: if m.expected > 0 { tr.t("home-marks-hint") } else { String::new() },
     });
 
     let timeline = access.groups.then(|| Timeline {
@@ -522,10 +532,11 @@ pub fn office_view(
             })
             .collect(),
         empty: if home.upcoming.is_empty() { tr.t("home-timeline-empty") } else { String::new() },
+        // One pattern for "see all" links (FR-051): "all …", with the count when rows are left out.
         more: if home.upcoming_total > home.upcoming.len() as i64 {
-            tr.t_args("home-view-all", &Args::new().num("count", home.upcoming_total))
+            format!("{} ({})", tr.t("home-open-today"), n(home.upcoming_total))
         } else {
-            tr.t("today-title")
+            tr.t("home-open-today")
         },
         href: format!("{root}/office/today"),
     });
@@ -558,11 +569,7 @@ pub fn office_view(
             "home-groups-seats",
             &Args::new().str("seats", fmt.digits(&format!("{}/{}", home.seats_taken, home.seats_total))).num("full", home.groups_full),
         ),
-        more: if home.groups_total > home.groups.len() as i64 {
-            tr.t_args("home-view-all", &Args::new().num("count", home.groups_total))
-        } else {
-            tr.t("home-open-groups")
-        },
+        more: tr.t("home-open-groups"),
         href: format!("{root}/office/groups"),
     });
 

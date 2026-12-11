@@ -2209,13 +2209,13 @@
     <string name="home_now">Now %1$s</string>
     <string name="home_action_enrol">Enrol a student</string>
     <string name="home_action_new_notice">New notice</string>
-    <string name="home_decisions_title">What needs you today</string>
+    <string name="home_decisions_title">What needs your attention</string>
     <string name="home_decisions_calm">Nothing needs you right now; all is well.</string>
     <string name="home_decision_registers">Registers not sent this week</string>
     <string name="home_decision_registers_oldest">Oldest: %1$s · %2$s · %3$s</string>
     <string name="home_decision_registers_action">Review registers</string>
     <string name="home_decision_enrolment">Enrolment requests awaiting your decision</string>
-    <string name="home_decision_enrolment_unverified">Unverified numbers: %1$d</string>
+    <string name="home_decision_enrolment_unverified">Requests with a guardian\'s number or link not yet confirmed: %1$d</string>
     <string name="home_decision_enrolment_action">Review requests</string>
     <string name="home_decision_uncovered">Uncovered sessions</string>
     <string name="home_decision_uncovered_none">Every session today has a teacher; nothing needs cover.</string>
@@ -2245,7 +2245,10 @@
     <string name="home_notice_read">Read by %1$s of %2$s families</string>
     <string name="home_finance_empty">Tuition and pay figures are not available in this version.</string>
     <string name="home_details">Details</string>
-    <string name="home_view_all">View all (%1$d)</string>
+    <string name="home_decision_uncovered_first">First: %1$s · %2$s</string>
+    <string name="home_marks_hint">Expected: students of today\'s sessions that have started.</string>
+    <string name="home_open_today">All of today\'s sessions</string>
+    <string name="home_open_notice">Open notice</string>
     <string name="family_today_title">Today, %1$s</string>
     <string name="family_today_word">Today</string>
     <string name="family_today_present_female">Arrived on time for %2$s.</string>

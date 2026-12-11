@@ -20,7 +20,7 @@
   {% if let Some(g) = v.groups %}{{ home::group_tiles(v.groups_title, g, tr.t("home-groups-full")) }}{% endif %}
   {% if let Some(n) = v.notice %}
   <section class="card home-card" data-block="notice" aria-labelledby="home-notice">
-    <header class="home-card-head"><h2 class="home-card-title" id="home-notice">{{ v.notice_title }}</h2><a class="home-more" href="{{ n.href }}">{{ tr.t("home-open-inbox") }}</a></header>
+    <header class="home-card-head"><h2 class="home-card-title" id="home-notice">{{ v.notice_title }}</h2><a class="home-more" href="{{ n.href }}">{{ tr.t("home-open-notice") }}</a></header>
     <blockquote class="home-quote">{{ n.quote }}</blockquote>
     <p class="home-muted">{{ n.meta }}</p>
   </section>

@@ -171,6 +171,7 @@ async fn the_uncovered_count_is_the_cover_desks_open_sessions() {
         assert_eq!(open.is_empty(), !reopen, "reopened: {reopen}");
         let home = db::homes::office(&req, day, Utc::now()).await.unwrap();
         assert_eq!(home.uncovered, open.len() as i64, "the home counts what the desk shows open (reopened: {reopen})");
+        assert_eq!(home.first_uncovered.is_some(), home.uncovered > 0, "an open session is named, and only then");
         drop(req);
     }
 }

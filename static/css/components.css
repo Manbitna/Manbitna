@@ -2201,6 +2201,11 @@ dialog.sheet.action-sheet:not([open]):target {
   flex-direction: column;
   gap: var(--mb-space-3);
   min-inline-size: 0;
+  text-wrap: pretty;
+}
+.marks-hint {
+  color: var(--mb-fg2);
+  font-size: var(--mb-caption-size);
 }
 .home-card-head {
   display: flex;

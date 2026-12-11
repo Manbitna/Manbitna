@@ -2204,13 +2204,13 @@
     <string name="home_now">Maintenant %1$s</string>
     <string name="home_action_enrol">Inscrire un élève</string>
     <string name="home_action_new_notice">Nouvelle annonce</string>
-    <string name="home_decisions_title">Ce qui vous attend aujourd\'hui</string>
+    <string name="home_decisions_title">Ce qui attend votre action</string>
     <string name="home_decisions_calm">Rien ne vous attend pour l\'instant, tout va bien.</string>
     <string name="home_decision_registers">Registres d\'appel non envoyés cette semaine</string>
     <string name="home_decision_registers_oldest">Le plus ancien : %1$s · %2$s · %3$s</string>
     <string name="home_decision_registers_action">Revoir les registres</string>
     <string name="home_decision_enrolment">Demandes d\'inscription en attente de votre accord</string>
-    <string name="home_decision_enrolment_unverified">Numéros non vérifiés : %1$d</string>
+    <string name="home_decision_enrolment_unverified">Demandes dont le numéro ou le lien du responsable n\'est pas confirmé : %1$d</string>
     <string name="home_decision_enrolment_action">Revoir les demandes</string>
     <string name="home_decision_uncovered">Séances sans enseignant</string>
     <string name="home_decision_uncovered_none">Chaque séance du jour a un enseignant, rien à remplacer.</string>
@@ -2240,7 +2240,10 @@
     <string name="home_notice_read">Lue par %1$s familles sur %2$s</string>
     <string name="home_finance_empty">Le suivi des frais et des rémunérations n’est pas disponible dans cette version.</string>
     <string name="home_details">Détails</string>
-    <string name="home_view_all">Tout voir (%1$d)</string>
+    <string name="home_decision_uncovered_first">La première : %1$s · %2$s</string>
+    <string name="home_marks_hint">Attendus : les élèves des séances d\'aujourd\'hui déjà commencées.</string>
+    <string name="home_open_today">Toutes les séances du jour</string>
+    <string name="home_open_notice">Ouvrir l\'annonce</string>
     <string name="family_today_title">Aujourd\'hui, %1$s</string>
     <string name="family_today_word">Aujourd\'hui</string>
     <string name="family_today_present_female">Arrivée à l\'heure en %2$s.</string>

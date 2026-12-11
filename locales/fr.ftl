@@ -2464,13 +2464,13 @@ home-greeting-evening = Bonsoir, { $name }
 home-now = Maintenant { $time }
 home-action-enrol = Inscrire un élève
 home-action-new-notice = Nouvelle annonce
-home-decisions-title = Ce qui vous attend aujourd'hui
+home-decisions-title = Ce qui attend votre action
 home-decisions-calm = Rien ne vous attend pour l'instant, tout va bien.
 home-decision-registers = Registres d'appel non envoyés cette semaine
 home-decision-registers-oldest = Le plus ancien : { $group } · { $date } · { $time }
 home-decision-registers-action = Revoir les registres
 home-decision-enrolment = Demandes d'inscription en attente de votre accord
-home-decision-enrolment-unverified = Numéros non vérifiés : { $count }
+home-decision-enrolment-unverified = Demandes dont le numéro ou le lien du responsable n'est pas confirmé : { $count }
 home-decision-enrolment-action = Revoir les demandes
 home-decision-uncovered = Séances sans enseignant
 home-decision-uncovered-none = Chaque séance du jour a un enseignant, rien à remplacer.
@@ -2500,7 +2500,10 @@ home-notice-title = Dernière annonce
 home-notice-read = Lue par { $opened } familles sur { $families }
 home-finance-empty = Le suivi des frais et des rémunérations n’est pas disponible dans cette version.
 home-details = Détails
-home-view-all = Tout voir ({ $count })
+home-decision-uncovered-first = La première : { $group } · { $time }
+home-marks-hint = Attendus : les élèves des séances d'aujourd'hui déjà commencées.
+home-open-today = Toutes les séances du jour
+home-open-notice = Ouvrir l'annonce
 
 ## Family homes (012 FR-023, FR-024)
 
