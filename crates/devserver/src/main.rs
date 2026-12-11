@@ -296,9 +296,9 @@ impl TimetableJobs for InProcessTimetable {
     }
 }
 
-/// `EVENTS_QUEUE` without Cloudflare: each message is consumed on a background task of this process by
-/// `app::jobs::acknowledge_events`, which marks the rows processed and delivers nothing (the consumer is feature
-/// 005's). Local development therefore never piles up unprocessed rows.
+/// `EVENTS_QUEUE` without Cloudflare: each message is consumed on a background task of this process by the
+/// attendance projector (`app::inbox::attendance::project`, 005 FR-028), and its inbox work is run in process
+/// like `send_inbox`'s. Without inbox transports the events are only projected, so nothing piles up.
 struct InProcessEvents(Db, Services);
 
 impl EventsJobs for InProcessEvents {
@@ -306,10 +306,22 @@ impl EventsJobs for InProcessEvents {
         Box::pin(async move {
             for message in messages {
                 let (db, message) = (self.0.clone(), message.clone());
+                let (ports, settings) = (self.1.inbox.clone(), self.1.settings.clone());
                 tokio::spawn(async move {
                     let now_ms = Config::default().now_ms;
-                    if let Err(e) = app::jobs::acknowledge_events(&db, &message, now_ms()).await {
-                        eprintln!("devserver: events.acknowledge failed: {e}");
+                    let mut work: std::collections::VecDeque<_> = match app::inbox::attendance::project(&db, &message, now_ms()).await {
+                        Ok(next) => next.into(),
+                        Err(e) => {
+                            eprintln!("devserver: attendance projection failed: {e}");
+                            return;
+                        }
+                    };
+                    let Some(ports) = ports else { return };
+                    while let Some(job) = work.pop_front() {
+                        match app::inbox::delivery::process(&db, &ports, &settings, job, now_ms()).await {
+                            Ok(next) => work.extend(next),
+                            Err(_) => eprintln!("devserver: inbox job failed"),
+                        }
                     }
                 });
             }
@@ -519,6 +531,11 @@ fn code_limiter() -> Arc<dyn RateLimiter> {
     }
 }
 
+/// A fixed fictional value without `CHECK_IN_SECRET`, so that codes survive a restart.
+fn check_in_secret() -> String {
+    std::env::var("CHECK_IN_SECRET").unwrap_or_else(|_| "fictional-local-check-in-secret".into())
+}
+
 #[cfg(feature = "demo")]
 fn services(port: &str, db: Db, logos: PathBuf) -> Services {
     let pepper = std::env::var("OTP_PEPPER").unwrap_or_else(|_| {
@@ -528,7 +545,7 @@ fn services(port: &str, db: Db, logos: PathBuf) -> Services {
     // (feature 010 FR-012). `app::demo::mailer::outbound` is the one place its senders are chosen.
     let (mailer, invitations, inbox) = app::demo::mailer::outbound(db, Config::default().now_ms);
     Services {
-        settings: Settings { app_origin: format!("http://localhost:{port}").into(), otp_pepper: pepper },
+        settings: Settings { app_origin: format!("http://localhost:{port}").into(), otp_pepper: pepper, check_in_secret: check_in_secret() },
         mailer,
         inbox: Some(inbox),
         invitations,
@@ -563,6 +580,7 @@ fn services(port: &str, mailer: DevMailer, logos: PathBuf) -> Services {
         settings: Settings {
             app_origin: format!("http://localhost:{port}").into(),
             otp_pepper: pepper,
+            check_in_secret: check_in_secret(),
         },
         mailer: Arc::new(mailer.clone()),
         inbox: Some(app::inbox::delivery::Outbound {

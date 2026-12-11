@@ -206,6 +206,9 @@ fn every_message_without_arguments_or_with_standard_ones_formats() {
         .num("groups", 8)
         // Subject weeks (feature 019).
         .str("start", "2027-01-03")
+        // Attendance notices in the inbox (feature 005 FR-028).
+        .str("child", "سارة")
+        .str("mark", "غائب")
         .gender(Gender::Female);
     for lang in Lang::ALL {
         for id in Catalog::message_ids(lang) {

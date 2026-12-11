@@ -2,6 +2,9 @@
 //! `listMyRegisters`, `getRegister`, `syncRegister`, `correctRegister`, `getRegisterHistory`,
 //! `releaseRegister`, `remindRegisterTeacher`, `listOutstandingRegisters`, `listAwaitingRelease`.
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use crate::services::Services;
 use std::collections::HashMap;
 
 use axum::body::Bytes;
@@ -78,6 +81,7 @@ pub fn roster_entry_json(e: &RosterEntry) -> Value {
         "submitted_mark": e.submitted_mark,
         "corrected": e.corrected,
         "marked_at": e.marked_at.map(|t| t.to_rfc3339()),
+        "source": e.source,
     })
 }
 
@@ -380,6 +384,7 @@ async fn get_one(
     State(config): State<Config>,
     Path(params): Path<HashMap<String, String>>,
     Extension(db): Extension<Db>,
+    services: Option<Extension<Services>>,
 ) -> Result<Response, Problem> {
     let session_id = parse_uuid(&params, "sessionId", &auth)?;
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
@@ -389,7 +394,24 @@ async fn get_one(
     let view = registers::get_register(&req.tx, req.actor.membership_id, req.actor.role, session_id, now)
         .await
         .map_err(|r| map_register_refusal(r, &auth))?;
-    Ok(reply(StatusCode::OK, &register_view_json(&view, &tr)))
+    let mut body = register_view_json(&view, &tr);
+    // No secret, no check-in: a host without it still serves the register.
+    let secret = services.as_ref().map(|s| s.settings.check_in_secret.as_str()).filter(|s| !s.is_empty());
+    if let Some((opens, closes)) = view.check_in
+        && let Some(secret) = secret
+    {
+        // The key of this teacher for this session, for codes made offline (feature 020 research R1, R7).
+        let teacher = req.actor.membership_id;
+        let key = crate::check_in::phone_key(secret, req.actor.school_id, view.session.id, teacher);
+        body["check_in"] = json!({
+            "phone_key": STANDARD.encode(key),
+            "teacher_membership_id": teacher,
+            "window_opens_at": opens.to_rfc3339(),
+            "window_closes_at": closes.to_rfc3339(),
+            "server_time": view.server_time.to_rfc3339(),
+        });
+    }
+    Ok(reply(StatusCode::OK, &body))
 }
 
 async fn sync_one(

@@ -1702,6 +1702,7 @@
     <string name="ops_demo_col_busy">Refusées : démo pleine</string>
     <string name="ops_demo_col_limited">Refusées : limite par adresse</string>
     <string name="ops_demo_none">Aucune copie n\'a encore été faite.</string>
+    <string name="problem_scan_id_reused">Ce scan a déjà été envoyé avec un contenu différent.</string>
     <string name="problem_batch_id_reused">Ce lot a déjà été envoyé avec un contenu différent. Réessayez avec un nouveau lot.</string>
     <string name="problem_session_cancelled">Cette séance est annulée : aucune présence n\'y est saisie.</string>
     <string name="problem_session_in_future">Cette séance n\'a pas encore commencé : sa présence ne peut pas être saisie.</string>
@@ -1756,6 +1757,11 @@
     <string name="attendance_labels_error_length">Le libellé dépasse la longueur permise (24 caractères).</string>
     <string name="attendance_settings_error_window">Le délai de correction va de zéro à cinq jours d\'enseignement.</string>
     <string name="attendance_settings_error_grace">Le délai de saisie après la fin de la séance va de zéro à 240 minutes.</string>
+    <string name="attendance_settings_check_in_title">Pointage par code QR</string>
+    <string name="attendance_settings_self_check_in">Les élèves ayant un compte signalent leur présence en scannant le code de la séance</string>
+    <string name="attendance_settings_arrival_notifications">Prévenir les responsables à l’arrivée</string>
+    <string name="attendance_settings_check_in_lead">Minutes avant le début où le scan est accepté</string>
+    <string name="attendance_settings_error_check_in_lead">Le délai va de 0 à 60 minutes.</string>
     <string name="attendance_settings_error_excuse_roles">Seuls l\'administrateur et l\'enseignant peuvent être autorisés à convertir une absence en absence excusée.</string>
     <string name="absence_my_title">Mes absences</string>
     <string name="absence_office_title">Absences des enseignants</string>
@@ -2048,6 +2054,13 @@
     <string name="inbox_student_ages_hint">Saisissez les bornes avec un tiret et séparez les tranches par des virgules. Laissez vide pour désactiver les questions.</string>
     <string name="inbox_author_corrections">Autoriser la correction des annonces par leur auteur</string>
     <string name="inbox_alert_prompt">Vous avez une nouvelle alerte dans votre messagerie scolaire.</string>
+    <string name="inbox_att_absence_reported">Une absence d’enseignant a été signalée pour le %1$s. Ouvrez le bureau des remplacements pour la traiter.</string>
+    <string name="inbox_att_absence_confirmed">L’administration a confirmé votre absence du %1$s.</string>
+    <string name="inbox_att_absence_withdrawn">L’absence enregistrée pour le %1$s a été retirée. Vérifiez votre emploi du temps.</string>
+    <string name="inbox_att_cover_decided">Le remplacement de la séance de %1$s du %2$s à %3$s a changé. Vérifiez votre emploi du temps.</string>
+    <string name="inbox_att_register_reminder">La feuille d’appel de %1$s du %2$s n’a pas encore été envoyée.</string>
+    <string name="inbox_att_visible">Présence de %1$s : %2$s, %3$s, le %4$s.</string>
+    <string name="inbox_att_arrived">Présence signalée pour %1$s : %2$s, le %3$s à %4$s.</string>
     <string name="inbox_alert_open">Ouvrir la messagerie scolaire</string>
     <string name="inbox_remind">Relancer les destinataires en attente de confirmation</string>
     <string name="inbox_reminded">Rappel envoyé</string>
@@ -2392,4 +2405,26 @@
     <string name="directory_print_next">Lot suivant à imprimer</string>
     <string name="audit_action_directory_printed">Préparation d’une liste pour impression</string>
     <string name="directory_more">Voir la suite</string>
+    <string name="check_in_show">Afficher le code de présence</string>
+    <string name="check_in_hide">Masquer le code</string>
+    <string name="check_in_hint">Les élèves scannent ce code avec l’application Manbitna.</string>
+    <string name="check_in_closed">L’enregistrement n’est pas ouvert pour le moment.</string>
+    <plurals name="check_in_count">
+        <item quantity="one">%2$s élève enregistré</item>
+        <item quantity="other">%2$s élèves enregistrés</item>
+    </plurals>
+    <string name="check_in_scan">Signaler ma présence</string>
+    <string name="check_in_again">Scanner à nouveau</string>
+    <string name="check_in_sending">Envoi de votre présence…</string>
+    <string name="check_in_queued">Pas de connexion. Votre scan est enregistré et sera envoyé automatiquement.</string>
+    <string name="check_in_unavailable">Le scan n’est pas disponible sur ce téléphone. Prévenez votre enseignant.</string>
+    <string name="check_in_outcome_accepted">Votre présence est enregistrée.</string>
+    <string name="check_in_outcome_already_recorded">Votre présence était déjà enregistrée.</string>
+    <string name="check_in_outcome_already_taken">Votre enseignant a déjà noté cette séance.</string>
+    <string name="check_in_outcome_not_on_roster">Vous n’êtes pas sur la liste de cette séance.</string>
+    <string name="check_in_outcome_expired">Ce code a expiré. Scannez celui affiché maintenant.</string>
+    <string name="check_in_outcome_invalid">Ce n’est pas un code de présence de votre école.</string>
+    <string name="check_in_outcome_not_in_charge">Ce code n’est plus utilisable. Demandez à votre enseignant.</string>
+    <string name="check_in_outcome_closed">L’enregistrement est fermé pour cette séance.</string>
+    <string name="check_in_outcome_disabled">Votre école a désactivé l’enregistrement par les élèves.</string>
 </resources>

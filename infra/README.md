@@ -35,7 +35,7 @@ time-limited support grant.
 |---|---|
 | `bootstrap/` | Applied once from a laptop: the R2 bucket `manbitna-tofu-state` and the scoped CI API token. Local state, encrypted, committed. |
 | `modules/neon/` | Neon project (EU), root branch named after the environment, database `manbitna`, roles `manbitna_owner` and `manbitna_app`. |
-| `modules/cloudflare/` | Zone and registrar settings and DNS (production only), R2 buckets, the email, timetable and events queues (each with a dead-letter queue), Hyperdrive (query caching off), `OTP_PEPPER`, and the deploy outputs. |
+| `modules/cloudflare/` | Zone and registrar settings and DNS (production only), R2 buckets, the email, timetable and events queues (each with a dead-letter queue), Hyperdrive (query caching off), the generated Worker secrets `OTP_PEPPER` and `CHECK_IN_SECRET` (QR self check-in, feature 020), and the deploy outputs. |
 | `modules/github/` | Repository settings (production only), the GitHub Actions environment, its variables and secrets. |
 | `envs/staging/`, `envs/demo/`, `envs/production/` | One root per environment, each with its own state key, encryption and the same modules (`envs/demo/` omits the email queue and email secret, 010 R11). |
 | `.opentofu-version` | The OpenTofu version CI installs. |

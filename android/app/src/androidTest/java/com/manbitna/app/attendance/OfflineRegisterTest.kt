@@ -169,6 +169,7 @@ class OfflineRegisterTest {
         override suspend fun getCoverHistory(sessionId: String) = nope()
         override suspend fun listMyRegisters(from: String, to: String) = nope()
         override suspend fun getRegister(sessionId: String) = nope()
+        override suspend fun checkIn(scanId: String, code: String, scannedAt: String) = nope()
         override suspend fun syncRegister(sessionId: String, request: SyncRequestDto) = nope()
         override suspend fun correctRegister(sessionId: String, request: com.manbitna.app.api.CorrectionRequestDto) = nope()
         override suspend fun listOutstandingRegisters(from: String?, to: String?) = nope()

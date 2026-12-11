@@ -47,6 +47,16 @@
     </div>
   </section>
 
+  <fieldset class="stack" data-testid="check-in-settings">
+    <legend class="field-label">{{ tr.t("attendance-settings-check-in-title") }}</legend>
+    {% call choices::checkbox("self_check_in", tr.t("attendance-settings-self-check-in"), self_check_in, false, false, "", "on") %}{% endcall %}
+    {% call choices::checkbox("arrival_notifications", tr.t("attendance-settings-arrival-notifications"), arrival_notifications, false, false, "", "on") %}{% endcall %}
+    <div class="field">
+      <label class="field-label" for="check_in_lead_minutes">{{ tr.t("attendance-settings-check-in-lead") }}</label>
+      <div class="field-wrap"><input class="field-input" id="check_in_lead_minutes" name="check_in_lead_minutes" type="number" min="0" max="60" value="{{ check_in_lead }}"></div>
+    </div>
+  </fieldset>
+
   <fieldset class="stack">
     <legend class="field-label">{{ tr.t("attendance-settings-excuse-label") }}</legend>
     {% call choices::checkbox("excuse_roles", tr.t("role-administrator"), excuse_admin, false, false, "", "administrator") %}{% endcall %}

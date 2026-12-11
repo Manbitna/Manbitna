@@ -45,3 +45,9 @@ output "otp_pepper" {
   value       = random_password.otp_pepper.result
   sensitive   = true
 }
+
+output "check_in_secret" {
+  description = "CHECK_IN_SECRET, pushed as a Worker secret by the deploy step."
+  value       = random_password.check_in_secret.result
+  sensitive   = true
+}

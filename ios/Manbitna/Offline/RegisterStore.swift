@@ -113,9 +113,11 @@ struct RosterPupil: Codable, Equatable, Hashable, Sendable {
     var studentId: String
     var name: String
     var mark: RegisterMark?
+    /// `teacher`, `check_in_phone` or `check_in_print` (feature 020).
+    var source: String?
 
     enum CodingKeys: String, CodingKey {
-        case studentId = "student_id", name, mark
+        case studentId = "student_id", name, mark, source
     }
 }
 
@@ -168,6 +170,15 @@ struct TeacherOfRecord: Codable, Equatable, Sendable {
     }
 }
 
+/// The teacher's key for this session's changing code (feature 020), sent only to the teacher of record.
+struct RegisterCheckIn: Codable, Equatable, Sendable {
+    var phoneKey: String
+    var teacherMembershipId: String
+    var windowOpensAt: String
+    var windowClosesAt: String
+    var serverTime: String
+}
+
 /// 004 `RegisterView`, as the school last answered it.
 struct RegisterSnapshot: Codable, Equatable, Sendable {
     var session: RegisterSession
@@ -182,11 +193,12 @@ struct RegisterSnapshot: Codable, Equatable, Sendable {
     var can: RegisterCan
     var dueAt: String?
     var serverTime: String?
+    var checkIn: RegisterCheckIn?
 
     enum CodingKeys: String, CodingKey {
         case session, scope, status, revision, teacherOfRecord = "teacher_of_record", labels, roster
         case submittedAt = "submitted_at", correctionWindowEndsAt = "correction_window_ends_at", can
-        case dueAt = "due_at", serverTime = "server_time"
+        case dueAt = "due_at", serverTime = "server_time", checkIn = "check_in"
     }
 }
 

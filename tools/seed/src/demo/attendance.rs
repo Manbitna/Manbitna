@@ -149,6 +149,21 @@ pub struct Data {
     pub corrections: Vec<Correction>,
     pub contact: Option<Contact>,
     pub events: Vec<Event>,
+    /// Feature 020: the scans of one story register, by the student persona and a classmate.
+    pub check_ins: Vec<CheckIn>,
+}
+
+/// One log row of feature 020; an `accepted` one wrote its pupil's mark.
+#[derive(Clone, Debug)]
+pub struct CheckIn {
+    pub register: usize,
+    pub mark: usize,
+    pub membership: Uuid,
+    pub id: Uuid,
+    pub scan: Uuid,
+    pub outcome: &'static str,
+    /// How old the code was.
+    pub minutes: i32,
 }
 
 /// The weekdays of the history: the Sunday to Wednesday of the week before last, then Sunday, Monday and
@@ -352,6 +367,25 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
         });
     }
 
+    // Feature 020: the student persona and a classmate checked in to their latest register of last week
+    // (never trimmed from a copy) where both are present; the persona also tried a stale code.
+    let persona = r.student_persona.zip(r.personas.iter().find(|p| p.0 == "student").map(|p| p.1));
+    if let Some((student, membership)) = persona {
+        let present = |reg: &Register, who: Uuid| reg.marks.iter().position(|m| m.student == who && m.mark == "present");
+        let found = d.registers.iter().enumerate().rev().filter(|(_, reg)| reg.date < ANCHOR).find_map(|(i, reg)| {
+            let mine = present(reg, student)?;
+            let (mate, theirs) = r.classmates.iter().find_map(|(s, m)| present(reg, *s).map(|mark| (*m, mark)))?;
+            Some((i, mine, mate, theirs))
+        });
+        if let Some((register, mine, mate, theirs)) = found {
+            for (mark, membership, outcome, minutes) in
+                [(mine, membership, "accepted", 0), (theirs, mate, "accepted", 0), (mine, membership, "expired", 2)]
+            {
+                d.check_ins.push(CheckIn { register, mark, membership, id: ids.id(), scan: ids.id(), outcome, minutes });
+            }
+        }
+    }
+
     // The events the outbox announced, all processed; the keys and the payloads hold ids only.
     let reg = &d.registers[focus];
     let mut event = |kind: &'static str, key: String, payload: String, at: String| Event { id: ids.id(), kind, key, payload, at };
@@ -502,11 +536,20 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
         let m_ids: Vec<Uuid> = reg.marks.iter().map(|m| m.id).collect();
         let m_students: Vec<Uuid> = reg.marks.iter().map(|m| m.student).collect();
         let m_marks: Vec<&str> = reg.marks.iter().map(|m| m.mark).collect();
+        let scanned: Vec<Uuid> = d
+            .check_ins
+            .iter()
+            .filter(|c| c.register == registers.len() && c.outcome == "accepted")
+            .map(|c| reg.marks[c.mark].id)
+            .collect();
+        let m_sources: Vec<&str> =
+            reg.marks.iter().map(|m| if scanned.contains(&m.id) { "check_in_phone" } else { "teacher" }).collect();
         tx.execute(
-            "INSERT INTO public.attendance_marks (id, school_id, register_id, student_id, mark, marked_by, marked_at, received_at, batch_id) \
-             SELECT m.id, $1, $2, m.student, m.mark::text::public.attendance_mark, $3, $4::text::timestamptz, $5::text::timestamptz, $6 \
-               FROM unnest($7::uuid[], $8::uuid[], $9::text[]) AS m(id, student, mark)",
-            &[&SCHOOL, &reg.id, &by, &reg.created_at, &reg.submitted_at, &reg.batch, &m_ids, &m_students, &m_marks],
+            "INSERT INTO public.attendance_marks (id, school_id, register_id, student_id, mark, marked_by, marked_at, received_at, batch_id, source) \
+             SELECT m.id, $1, $2, m.student, m.mark::text::public.attendance_mark, $3, $4::text::timestamptz, $5::text::timestamptz, $6, \
+                    m.source::text::public.mark_source \
+               FROM unnest($7::uuid[], $8::uuid[], $9::text[], $10::text[]) AS m(id, student, mark, source)",
+            &[&SCHOOL, &reg.id, &by, &reg.created_at, &reg.submitted_at, &reg.batch, &m_ids, &m_students, &m_marks, &m_sources],
         )
         .await?;
         tx.execute("SELECT app.lock_session($1, true)", &[&session]).await?;
@@ -572,6 +615,23 @@ pub async fn write(tx: &Transaction<'_>, r: &Rows) -> Result<()> {
                     started_by, started_at, outcome, outcome_by, outcome_at, note) \
              VALUES ($1, $2, $3, $4, $5, 'absence_follow_up', $6, $7, $8::text::timestamptz, 'no_answer', $7, $9::text::timestamptz, 'لم يُجب أحد، ستُعاد المحاولة')",
             &[&c.id, &SCHOOL, &student, &guardian, &number, &reg.marks[c.mark].id, &administrator, &started, &done],
+        )
+        .await?;
+    }
+
+    // Feature 020: the accepted scans, and the persona's refused one of a code 2 minutes old.
+    for c in &d.check_ins {
+        let reg = &d.registers[c.register];
+        let (session, register) = registers[c.register];
+        let student = reg.marks[c.mark].student;
+        tx.execute(
+            "INSERT INTO public.check_in_attempts (id, school_id, scan_id, membership_id, student_id, session_id, register_id, \
+                    code_kind, code_step, teacher_membership_id, scanned_at, received_at, outcome, request_hash) \
+             SELECT $1, $2, $3, $4, $5, $6, CASE WHEN $10 = 'accepted' THEN $7::uuid END, 'phone', \
+                    floor(extract(epoch FROM $9::text::timestamptz - make_interval(mins => $11)) / 10)::bigint, $8, \
+                    $9::text::timestamptz, $9::text::timestamptz, $10::text::public.check_in_outcome, $12",
+            &[&c.id, &SCHOOL, &c.scan, &c.membership, &student, &session, &register, &reg.by, &reg.created_at, &c.outcome, &c.minutes,
+              &digest(&format!("demo-check-in-{}", c.scan))],
         )
         .await?;
     }

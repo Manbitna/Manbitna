@@ -62,6 +62,9 @@ struct OfficeAttendanceSettings: Equatable, Sendable {
     var dailyCutoffTime: String
     var sessionGraceMinutes: Int
     var coordinatorName: String?
+    var selfCheckIn = true
+    var arrivalNotifications = true
+    var checkInLeadMinutes = 15
 }
 
 /// The four fields the screen changes; the others stay as the school has them.
@@ -70,6 +73,9 @@ struct OfficeSettingsChange: Equatable, Sendable {
     var correctionWindowTeachingDays: Int
     var dailyCutoffTime: String
     var sessionGraceMinutes: Int
+    var selfCheckIn = true
+    var arrivalNotifications = true
+    var checkInLeadMinutes = 15
 }
 
 // MARK: - Registers (P36)
@@ -212,7 +218,9 @@ struct LiveOfficeService: OfficeTodayService, OfficeSettingsService, OfficeRegis
                 path: .init(membershipId: membershipId),
                 body: .json(.init(
                     releasePolicy: policy, correctionWindowTeachingDays: change.correctionWindowTeachingDays,
-                    dailyCutoffTime: change.dailyCutoffTime, sessionGraceMinutes: change.sessionGraceMinutes
+                    dailyCutoffTime: change.dailyCutoffTime,
+                    selfCheckIn: change.selfCheckIn, arrivalNotifications: change.arrivalNotifications,
+                    checkInLeadMinutes: change.checkInLeadMinutes, sessionGraceMinutes: change.sessionGraceMinutes
                 ))
             ).ok.body.json
         }
@@ -354,7 +362,9 @@ private extension OfficeAttendanceSettings {
             attendanceMode: settings.attendanceMode.rawValue, releasePolicy: settings.releasePolicy.rawValue,
             correctionWindowTeachingDays: settings.correctionWindowTeachingDays,
             dailyCutoffTime: settings.dailyCutoffTime, sessionGraceMinutes: settings.sessionGraceMinutes,
-            coordinatorName: settings.coverCoordinator?.personName
+            coordinatorName: settings.coverCoordinator?.personName,
+            selfCheckIn: settings.selfCheckIn, arrivalNotifications: settings.arrivalNotifications,
+            checkInLeadMinutes: settings.checkInLeadMinutes
         )
     }
 }

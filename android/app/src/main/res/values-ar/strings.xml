@@ -1759,6 +1759,7 @@
     <string name="ops_demo_col_busy">المرفوضة: التجربة ممتلئة</string>
     <string name="ops_demo_col_limited">المرفوضة: حد العنوان</string>
     <string name="ops_demo_none">لم تُنشأ أي نسخة بعد.</string>
+    <string name="problem_scan_id_reused">أُرسل هذا المسح من قبل بمحتوى مختلف.</string>
     <string name="problem_batch_id_reused">أُرسلت هذه الدفعة من قبل بمحتوى مختلف. أعد المحاولة بدفعة جديدة.</string>
     <string name="problem_session_cancelled">أُلغيت هذه الحصة، فلا يُسجَّل لها حضور.</string>
     <string name="problem_session_in_future">لم تبدأ هذه الحصة بعد، فلا يمكن تسجيل حضورها.</string>
@@ -1817,6 +1818,11 @@
     <string name="attendance_labels_error_length">التسمية أطول من الحدّ المسموح (٢٤ حرفًا).</string>
     <string name="attendance_settings_error_window">مهلة التصحيح من صفر إلى خمسة أيام تدريس.</string>
     <string name="attendance_settings_error_grace">مهلة التسجيل بعد نهاية الحصة من صفر إلى ٢٤٠ دقيقة.</string>
+    <string name="attendance_settings_check_in_title">تسجيل الحضور برمز QR</string>
+    <string name="attendance_settings_self_check_in">يسجّل الطلاب أصحاب الحسابات حضورهم بمسح رمز الحصة</string>
+    <string name="attendance_settings_arrival_notifications">إشعار الأولياء عند تسجيل الوصول</string>
+    <string name="attendance_settings_check_in_lead">يُقبل المسح قبل بداية الحصة بعدد الدقائق</string>
+    <string name="attendance_settings_error_check_in_lead">المهلة بين 0 و60 دقيقة.</string>
     <string name="attendance_settings_error_excuse_roles">يمكن أن يكون الإداري والمعلّم فقط ممن يحوّلون الغياب إلى غياب بعذر.</string>
     <string name="absence_my_title">غياباتي</string>
     <string name="absence_office_title">غيابات المعلّمين</string>
@@ -2109,6 +2115,13 @@
     <string name="inbox_student_ages_hint">أدخل كل نطاق بشرطة وافصل النطاقات بفاصلة. اترك الحقل فارغاً لإيقاف الأسئلة.</string>
     <string name="inbox_author_corrections">السماح للمرسلين بتصحيح إعلاناتهم</string>
     <string name="inbox_alert_prompt">لديك تنبيه جديد في بريد المدرسة.</string>
+    <string name="inbox_att_absence_reported">أُبلغ عن غياب معلّم يوم %1$s. افتح مكتب التعويض لمعالجته.</string>
+    <string name="inbox_att_absence_confirmed">أكّدت الإدارة غيابك يوم %1$s.</string>
+    <string name="inbox_att_absence_withdrawn">سُحب الغياب المسجَّل يوم %1$s. راجع جدولك.</string>
+    <string name="inbox_att_cover_decided">تغيّر التعويض لحصة %1$s يوم %2$s الساعة %3$s. راجع جدولك.</string>
+    <string name="inbox_att_register_reminder">لم يُرسَل سجل حضور %1$s ليوم %2$s بعد.</string>
+    <string name="inbox_att_visible">تحديث الحضور لـ%1$s: %2$s، %3$s، يوم %4$s.</string>
+    <string name="inbox_att_arrived">سُجّل حضور %1$s: %2$s، يوم %3$s على الساعة %4$s.</string>
     <string name="inbox_alert_open">فتح بريد المدرسة</string>
     <string name="inbox_remind">تذكير من لم يؤكّد الاطّلاع بعد</string>
     <string name="inbox_reminded">أُرسل تذكير</string>
@@ -2447,4 +2460,30 @@
     <string name="directory_print_next">الدفعة التالية للطباعة</string>
     <string name="audit_action_directory_printed">تجهيز قائمة للطباعة</string>
     <string name="directory_more">عرض المزيد</string>
+    <string name="check_in_show">عرض رمز الحضور</string>
+    <string name="check_in_hide">إخفاء الرمز</string>
+    <string name="check_in_hint">يمسح التلاميذ هذا الرمز بتطبيق منبتنا.</string>
+    <string name="check_in_closed">تسجيل الحضور غير مفتوح الآن.</string>
+    <plurals name="check_in_count">
+        <item quantity="zero">لم يسجّل أي تلميذ حضوره</item>
+        <item quantity="one">تلميذ واحد سجّل حضوره</item>
+        <item quantity="two">تلميذان سجّلا حضورهما</item>
+        <item quantity="few">%2$s تلاميذ سجّلوا حضورهم</item>
+        <item quantity="many">%2$s تلميذًا سجّلوا حضورهم</item>
+        <item quantity="other">%2$s تلميذ سجّلوا حضورهم</item>
+    </plurals>
+    <string name="check_in_scan">تسجيل حضوري</string>
+    <string name="check_in_again">امسح مرة أخرى</string>
+    <string name="check_in_sending">جارٍ إرسال تسجيل حضورك…</string>
+    <string name="check_in_queued">لا يوجد اتصال. حُفظ المسح وسيُرسل تلقائيًا.</string>
+    <string name="check_in_unavailable">المسح غير متاح على هذا الهاتف. أخبر معلّمك.</string>
+    <string name="check_in_outcome_accepted">سُجّل حضورك.</string>
+    <string name="check_in_outcome_already_recorded">حضورك مسجّل من قبل.</string>
+    <string name="check_in_outcome_already_taken">سجّل معلّمك هذه الحصة من قبل.</string>
+    <string name="check_in_outcome_not_on_roster">لست في قائمة هذه الحصة.</string>
+    <string name="check_in_outcome_expired">انتهت صلاحية هذا الرمز. امسح الرمز المعروض الآن.</string>
+    <string name="check_in_outcome_invalid">هذا ليس رمز حضور لمدرستك.</string>
+    <string name="check_in_outcome_not_in_charge">لم يعد هذا الرمز صالحًا. اسأل معلّمك.</string>
+    <string name="check_in_outcome_closed">تسجيل الحضور مغلق لهذه الحصة.</string>
+    <string name="check_in_outcome_disabled">أوقفت مدرستك تسجيل الحضور من التلاميذ.</string>
 </resources>

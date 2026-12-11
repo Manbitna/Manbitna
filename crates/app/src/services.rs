@@ -18,6 +18,9 @@ pub struct Settings {
     pub app_origin: crate::school_host::WebOrigin,
     /// `OTP_PEPPER`: the HMAC key of sign-in codes (research R4).
     pub otp_pepper: String,
+    /// `CHECK_IN_SECRET`: the root of the self check-in keys (feature 020 research R1). Empty on a
+    /// deployment that has no secret yet: self check-in is then unavailable.
+    pub check_in_secret: String,
 }
 
 impl std::fmt::Debug for Settings {
@@ -25,6 +28,7 @@ impl std::fmt::Debug for Settings {
         f.debug_struct("Settings")
             .field("app_origin", &self.app_origin)
             .field("otp_pepper", &"<secret>")
+            .field("check_in_secret", &"<secret>")
             .finish()
     }
 }
@@ -244,8 +248,10 @@ mod tests {
         let s = Settings {
             app_origin: "http://localhost:8787".into(),
             otp_pepper: "super-secret-value".into(),
+            check_in_secret: "other-secret-value".into(),
         };
         assert!(!format!("{s:?}").contains("super-secret-value"));
+        assert!(!format!("{s:?}").contains("other-secret-value"));
     }
 
     #[tokio::test]

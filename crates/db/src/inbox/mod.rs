@@ -1,6 +1,7 @@
 //! School-scoped publications and inbox reads. A refused write must leave its request uncommitted.
 
 mod access;
+pub mod attendance;
 mod audience;
 mod commands;
 pub mod dispatch;

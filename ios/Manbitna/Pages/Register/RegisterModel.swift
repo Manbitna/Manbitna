@@ -52,6 +52,10 @@ final class RegisterModel {
     private(set) var storageFailed = false
     private(set) var isLoading = false
     private(set) var isSubmitting = false
+    /// The school's clock minus this phone's, measured when the check-in key arrived (020 research R7).
+    private(set) var clockOffset: TimeInterval = 0
+    /// The last re-read of the checked-in count did not reach the school.
+    private(set) var checkInOffline = false
 
     let owner: OfflineScope
     private let offline: OfflineWork
@@ -170,6 +174,8 @@ final class RegisterModel {
             }
         }
         register = view
+        checkInOffline = savedAt != nil
+        measureClock(view, receivedAt: savedAt ?? Date())
         corrected = opened.corrected
         room = opened.room
         marks = merged
@@ -181,6 +187,38 @@ final class RegisterModel {
         await refreshState(view.session.id)
         // Marks left waiting by a closed app or a restart travel now, as a draft.
         if await store.hasWaitingMarks(owner, view.session.id) { scheduleDraft(view.session.id) }
+    }
+
+    private func measureClock(_ view: RegisterSnapshot, receivedAt: Date) {
+        guard let server = view.checkIn.flatMap({ WireTime.date($0.serverTime) }) else { return }
+        clockOffset = server.timeIntervalSince(receivedAt)
+    }
+
+    /// Re-reads who has checked in while the code is on screen. Unlike `open` it leaves undo, conflicts and
+    /// the waiting marks alone. A register that lost its key (submitted, turned off, no longer the teacher
+    /// of record) loses it here too.
+    func refreshCheckIns() async {
+        guard let sid = register?.session.id else { return }
+        let fresh: OpenedRegister
+        do throws(APIError) {
+            fresh = try await reader.register(sid)
+        } catch {
+            checkInOffline = error.isRetryable
+            if case .problem(let p) = error, Self.accessEnded.contains(p.status) { await open(sid) }
+            return
+        }
+        checkInOffline = false
+        guard register?.session.id == sid else { return }
+        // The code closes (submitted elsewhere, turned off, cover changed): the register screen returns,
+        // so it needs the school's marks, scanned ones included.
+        if fresh.snapshot.checkIn == nil {
+            await open(sid)
+            return
+        }
+        try? await store.cacheView(fresh.snapshot, owner: owner)
+        measureClock(fresh.snapshot, receivedAt: Date())
+        register?.roster = fresh.snapshot.roster
+        register?.checkIn = fresh.snapshot.checkIn
     }
 
     /// Keeps rows steady while marking; rebuilt when a register opens or the school makes it read-only.

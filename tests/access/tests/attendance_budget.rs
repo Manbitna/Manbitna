@@ -15,6 +15,7 @@ use db::registers::{self, MarkOpInput, SubmitInput, SyncBatchInput};
 use db::tokio_postgres::config::{Host, SslMode};
 use db::tokio_postgres::{Client, Config, NoTls};
 use domain::attendance::Mark;
+use domain::attendance::check_in::{Code, CodeKind};
 use domain::cover::DecisionKind;
 use seed::ids;
 use seed::scheduling::groups::ids as gid;
@@ -227,4 +228,62 @@ async fn attendance_budget_hot_paths_stay_within_worker_limits() {
     assert!(fetch_trips > 0 && fetch_trips <= 8, "register fetch round trips {fetch_trips} out of (0, 8]");
     assert!(sync_trips > 0 && sync_trips <= 16, "25-pupil submit round trips {sync_trips} out of (0, 16]");
     assert!(cover_trips > 0 && cover_trips <= 16, "cover decision round trips {cover_trips} out of (0, 16]");
+}
+
+/// 020 T020: a student's accepted scan, the longest path, stays within 6 round trips.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_students_scan_stays_within_six_round_trips() {
+    let Some(db) = start().await else { return };
+    let row = db
+        .owner
+        .query_one(
+            "SELECT ge.group_id, (now() AT TIME ZONE 'Africa/Algiers')::date, \
+                    date_trunc('minute', now() AT TIME ZONE 'Africa/Algiers')::time \
+               FROM memberships m \
+               JOIN students st ON st.school_id = m.school_id AND st.person_id = m.person_id \
+               JOIN group_enrolments ge ON ge.school_id = st.school_id AND ge.student_id = st.id AND ge.ends_on IS NULL \
+              WHERE m.id = $1 LIMIT 1",
+            &[&Who::Omar.membership()],
+        )
+        .await
+        .unwrap();
+    let (group, date, time): (uuid::Uuid, NaiveDate, chrono::NaiveTime) = (row.get(0), row.get(1), row.get(2));
+    let session = new_id();
+    let end = time.overflowing_add_signed(Duration::minutes(30)).0.max(time);
+    db.owner
+        .execute(
+            "INSERT INTO sessions (id, school_id, group_id, session_date, start_time, end_time, teacher_id, status, source) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, 'scheduled', 'one_off')",
+            &[&session, &ids::SIDR, &group, &date, &time, &end, &staff::STAFF_SIDR_AMINA],
+        )
+        .await
+        .unwrap();
+
+    let mut wire = WireCounter::connect(db.app_config()).await;
+    let trips = wire.trips.clone();
+    let req = act_as(&db, &mut wire.client, Who::Omar).await;
+    trips.store(0, Ordering::SeqCst);
+    let now = Utc::now();
+    let receipt = db::check_in::scan(
+        &req,
+        &db::check_in::Scan {
+            scan_id: new_id(),
+            code_text: "an authentic printed code",
+            scanned_at: now,
+            now,
+            code: Some(Code { kind: CodeKind::Print, session, teacher: None, step: None, mac: [0; 10] }),
+            available: true,
+            grace_ends_at: &|_| Some(now + Duration::hours(1)),
+            register_id: new_id(),
+            mark_id: new_id(),
+            attempt_id: new_id(),
+            outbox_id: new_id(),
+        },
+    )
+    .await
+    .unwrap();
+    let scan_trips = trips.load(Ordering::SeqCst);
+    req.commit().await.unwrap();
+    assert_eq!(receipt.outcome, "accepted");
+    assert!(scan_trips > 0 && scan_trips <= 6, "scan round trips {scan_trips} out of (0, 6]");
 }

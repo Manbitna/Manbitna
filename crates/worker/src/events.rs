@@ -86,12 +86,20 @@ pub async fn handle<T>(batch: MessageBatch<T>, env: Env) -> worker::Result<()> {
         let work: Work = match serde_wasm_bindgen::from_value(message.body()) {
             Ok(work) => work,
             Err(_) => {
-                if serde_wasm_bindgen::from_value::<EventsMessage>(message.body()).is_ok() {
-                    // Preserve feature 004's work until the attendance projector is installed.
-                    message.retry();
-                } else {
-                    worker::console_error!("events queue: unreadable message");
-                    message.ack();
+                match serde_wasm_bindgen::from_value::<EventsMessage>(message.body()) {
+                    // Feature 004's events become inbox notices (005 FR-028).
+                    Ok(events) => match app::inbox::attendance::project(&db, &events, crate::runtime::now_ms()).await {
+                        Ok(next) if next.is_empty() => message.ack(),
+                        Ok(next) if producer.send_inbox(&next).await.is_ok() => message.ack(),
+                        _ => {
+                            worker::console_error!("events queue: attendance projection failed");
+                            message.retry();
+                        }
+                    },
+                    Err(_) => {
+                        worker::console_error!("events queue: unreadable message");
+                        message.ack();
+                    }
                 }
                 continue;
             }

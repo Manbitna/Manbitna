@@ -76,7 +76,7 @@ impl AttendanceSite {
         let services = Services {
             settings: Settings {
                 app_origin: "http://localhost:8787".into(),
-                otp_pepper: "test-pepper".into(),
+                otp_pepper: "test-pepper".into(), check_in_secret: "fictional-check-in-secret".into(),
             },
             mailer: Arc::new(DevMailer::new(|_| {})),
             inbox: None,
@@ -91,6 +91,12 @@ impl AttendanceSite {
             .layer(axum::Extension(services))
             .layer(axum::Extension(shared));
         Some(Self { app, db })
+    }
+
+    /// The database handle background jobs use (queue consumers, sweeps), on this site's test database.
+    #[allow(dead_code, reason = "used by the suites that run jobs")]
+    pub fn jobs_db(&self) -> Db {
+        Db::new(SiteSource(self.db.clone()))
     }
 
     pub async fn token_for(&self, who: Who) -> String {

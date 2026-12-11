@@ -241,6 +241,8 @@ pub fn settings(env: &Env) -> worker::Result<Settings> {
     Ok(Settings {
         app_origin: web_origin(env)?,
         otp_pepper: setting(env, "OTP_PEPPER")?,
+        // Optional: the secret is pushed after the code on a deploy (feature 020).
+        check_in_secret: setting(env, "CHECK_IN_SECRET").unwrap_or_default(),
     })
 }
 

@@ -36,16 +36,19 @@ pub enum OutboxKind {
     CoverDecided,
     RegisterReminder,
     AttendanceVisible,
+    /// Feature 020: a student checked in; told to the flagged guardians without waiting for release.
+    AttendanceArrived,
 }
 
 impl OutboxKind {
-    pub const ALL: [OutboxKind; 6] = [
+    pub const ALL: [OutboxKind; 7] = [
         OutboxKind::AbsenceReported,
         OutboxKind::AbsenceConfirmed,
         OutboxKind::AbsenceWithdrawn,
         OutboxKind::CoverDecided,
         OutboxKind::RegisterReminder,
         OutboxKind::AttendanceVisible,
+        OutboxKind::AttendanceArrived,
     ];
 
     /// The database value (`outbox_kind`) and the prefix of the dedupe key.
@@ -57,6 +60,7 @@ impl OutboxKind {
             OutboxKind::CoverDecided => "cover.decided",
             OutboxKind::RegisterReminder => "register.reminder",
             OutboxKind::AttendanceVisible => "attendance.visible",
+            OutboxKind::AttendanceArrived => "attendance.arrived",
         }
     }
 
@@ -167,6 +171,18 @@ impl Event {
             kind: OutboxKind::AttendanceVisible,
             dedupe_key: format!("attendance.visible:{register_id}:{student_id}:{}", key.key_part()),
             payload,
+        }
+    }
+}
+
+impl Event {
+    /// A student checked in to a register (feature 020 FR-014): one per register and student, so a
+    /// replayed scan never notifies twice.
+    pub fn attendance_arrived(register_id: Uuid, student_id: Uuid) -> Event {
+        Event {
+            kind: OutboxKind::AttendanceArrived,
+            dedupe_key: format!("attendance.arrived:{register_id}:{student_id}"),
+            payload: vec![("register_id", PayloadValue::Id(register_id)), ("student_id", PayloadValue::Id(student_id))],
         }
     }
 }

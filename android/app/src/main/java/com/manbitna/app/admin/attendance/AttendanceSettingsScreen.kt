@@ -29,6 +29,7 @@ import com.manbitna.app.api.AttendanceSettingsUpdate
 import com.manbitna.app.api.ProblemException
 import com.manbitna.app.ui.components.MbOption
 import com.manbitna.app.ui.components.MbSelect
+import com.manbitna.app.ui.components.MbSwitch
 import kotlinx.coroutines.launch
 
 /** State holder for AttendanceSettingsScreen (feature 004 US1 T061, US7 T150). */
@@ -88,6 +89,9 @@ fun AttendanceSettingsScreen(
         var cutoff by rememberSaveable { mutableStateOf(s.dailyCutoffTime) }
         var grace by rememberSaveable { mutableStateOf(s.sessionGraceMinutes.toString()) }
         var releasePolicy by rememberSaveable { mutableStateOf(s.releasePolicy) }
+        var selfCheckIn by rememberSaveable { mutableStateOf(s.selfCheckIn) }
+        var arrivalNotifications by rememberSaveable { mutableStateOf(s.arrivalNotifications) }
+        var lead by rememberSaveable { mutableStateOf(s.checkInLeadMinutes.toString()) }
         Text(
             stringResource(
                 if (s.attendanceMode == "daily") R.string.attendance_settings_mode_daily
@@ -109,7 +113,11 @@ fun AttendanceSettingsScreen(
         OutlinedTextField(value = windowDays, onValueChange = { windowDays = it }, label = { Text(stringResource(R.string.attendance_settings_window_label)) }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(value = cutoff, onValueChange = { cutoff = it }, label = { Text(stringResource(R.string.attendance_settings_cutoff_label)) }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(value = grace, onValueChange = { grace = it }, label = { Text(stringResource(R.string.attendance_settings_grace_label)) }, modifier = Modifier.fillMaxWidth())
-        Button(enabled = !saving && windowDays.toIntOrNull() != null && grace.toIntOrNull() != null, onClick = {
+        Text(stringResource(R.string.attendance_settings_check_in_title))
+        MbSwitch(selfCheckIn, { selfCheckIn = it }, stringResource(R.string.attendance_settings_self_check_in))
+        MbSwitch(arrivalNotifications, { arrivalNotifications = it }, stringResource(R.string.attendance_settings_arrival_notifications))
+        OutlinedTextField(value = lead, onValueChange = { lead = it }, label = { Text(stringResource(R.string.attendance_settings_check_in_lead)) }, modifier = Modifier.fillMaxWidth())
+        Button(enabled = !saving && windowDays.toIntOrNull() != null && grace.toIntOrNull() != null && lead.toIntOrNull() != null, onClick = {
             saving = true
             scope.launch {
                 try {
@@ -119,6 +127,9 @@ fun AttendanceSettingsScreen(
                             correctionWindowTeachingDays = windowDays.toIntOrNull(),
                             dailyCutoffTime = cutoff,
                             sessionGraceMinutes = grace.toIntOrNull(),
+                            selfCheckIn = selfCheckIn,
+                            arrivalNotifications = arrivalNotifications,
+                            checkInLeadMinutes = lead.toIntOrNull(),
                         )
                     )
                 } finally {

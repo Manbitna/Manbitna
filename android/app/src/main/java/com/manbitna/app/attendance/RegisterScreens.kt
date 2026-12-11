@@ -230,7 +230,16 @@ fun RegisterScreen(
     val names = remember(reg.roster) { reg.roster.associate { it.studentId to it.name } }
     val receivedAt = vm.lastReceivedAt?.let { clockOf(it, timezone, digits) }
 
+    var showCode by rememberSaveable(sessionId) { mutableStateOf(false) }
+    val canShowCode = reg.checkIn != null && reg.status != "submitted"
+    if (showCode && canShowCode) {
+        // Reading the register again brings the scanned marks into the list.
+        ShowCodeScreen(vm, reg, onHide = { showCode = false; scope.launch { vm.open(sessionId) } }, modifier = modifier)
+        return
+    }
+
     RegisterContent(
+        onShowCode = if (canShowCode) ({ showCode = true }) else null,
         reg = reg,
         marks = vm.marks,
         order = order,
@@ -404,6 +413,7 @@ fun RegisterContent(
     modifier: Modifier = Modifier,
     banners: List<RegisterBanner> = emptyList(),
     needsMark: Set<String> = emptySet(),
+    onShowCode: (() -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
@@ -472,6 +482,17 @@ fun RegisterContent(
                 words = words,
                 modifier = Modifier.padding(horizontal = space.s4).pullUp(PROGRESS_OVERLAP),
             )
+        }
+        onShowCode?.let { show ->
+            item(key = "show-code") {
+                MbButton(
+                    text = stringResource(R.string.check_in_show),
+                    onClick = show,
+                    variant = MbButtonVariant.Tinted,
+                    size = MbButtonSize.Wide,
+                    modifier = Modifier.padding(start = space.s4, end = space.s4, top = space.s3),
+                )
+            }
         }
         problem?.let { text ->
             item(key = "problem") {

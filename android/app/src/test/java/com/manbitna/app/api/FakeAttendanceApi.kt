@@ -102,6 +102,9 @@ open class FakeAttendanceApi : AttendanceApi {
             correctionWindowTeachingDays = update.correctionWindowTeachingDays ?: settings.correctionWindowTeachingDays,
             dailyCutoffTime = update.dailyCutoffTime ?: settings.dailyCutoffTime,
             sessionGraceMinutes = update.sessionGraceMinutes ?: settings.sessionGraceMinutes,
+            selfCheckIn = update.selfCheckIn ?: settings.selfCheckIn,
+            arrivalNotifications = update.arrivalNotifications ?: settings.arrivalNotifications,
+            checkInLeadMinutes = update.checkInLeadMinutes ?: settings.checkInLeadMinutes,
         )
         return settings
     }
@@ -127,6 +130,14 @@ open class FakeAttendanceApi : AttendanceApi {
     }
     override suspend fun getCoverHistory(sessionId: String): List<CoverDecisionDto> { maybeThrow(); return coverHistory.toList() }
     override suspend fun listMyRegisters(from: String, to: String): List<MyRegisterItemDto> { maybeThrow(); return myRegisters.toList() }
+    var checkInResult = CheckInResultDto("accepted", "الأولى أ", "2026-12-10T08:00:00Z")
+    val scans = mutableListOf<Triple<String, String, String>>()
+    override suspend fun checkIn(scanId: String, code: String, scannedAt: String): CheckInResultDto {
+        maybeThrow()
+        scans += Triple(scanId, code, scannedAt)
+        return checkInResult
+    }
+
     override suspend fun getRegister(sessionId: String): RegisterViewDto { maybeThrow(); return registers.getValue(sessionId) }
     override suspend fun syncRegister(sessionId: String, request: SyncRequestDto): SyncResultDto {
         maybeThrow()

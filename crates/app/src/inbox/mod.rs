@@ -1,5 +1,6 @@
 //! Shared request and display rules for the inbox web and JSON routes.
 
+pub mod attendance;
 pub mod delivery;
 
 use db::inbox::{Notice, Refusal};

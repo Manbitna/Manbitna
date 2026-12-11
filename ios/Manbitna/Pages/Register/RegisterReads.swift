@@ -48,6 +48,16 @@ struct ContactAttemptRow: Sendable, Equatable, Identifiable {
     var startedAt: String
 }
 
+extension RegisterCheckIn {
+    init(_ key: Components.Schemas.CheckInKey) {
+        self.init(
+            phoneKey: key.phoneKey, teacherMembershipId: key.teacherMembershipId,
+            windowOpensAt: WireTime.string(key.windowOpensAt), windowClosesAt: WireTime.string(key.windowClosesAt),
+            serverTime: WireTime.string(key.serverTime)
+        )
+    }
+}
+
 struct RegisterReader: Sendable {
     let api: API
     let membershipId: String
@@ -67,11 +77,11 @@ struct RegisterReader: Sendable {
                 staffId: v.teacherOfRecord.staffId, name: v.teacherOfRecord.name, source: v.teacherOfRecord.source.rawValue
             ),
             labels: RegisterLabels(present: v.labels.present, absent: v.labels.absent, late: v.labels.late, excused: v.labels.excused),
-            roster: v.roster.map { RosterPupil(studentId: $0.studentId, name: $0.name, mark: $0.mark.flatMap { RegisterMark(rawValue: $0.rawValue) }) },
+            roster: v.roster.map { RosterPupil(studentId: $0.studentId, name: $0.name, mark: $0.mark.flatMap { RegisterMark(rawValue: $0.rawValue) }, source: $0.source) },
             submittedAt: v.submittedAt.map(WireTime.string),
             correctionWindowEndsAt: WireTime.string(v.correctionWindowEndsAt),
             can: RegisterCan(write: v.can.write, submit: v.can.submit, correct: v.can.correct, release: v.can.release, submitLate: v.can.submitLate),
-            dueAt: WireTime.string(v.dueAt), serverTime: WireTime.string(v.serverTime)
+            dueAt: WireTime.string(v.dueAt), serverTime: WireTime.string(v.serverTime), checkIn: v.checkIn.map(RegisterCheckIn.init)
         )
         return OpenedRegister(
             snapshot: snapshot, corrected: Set(v.roster.filter { $0.corrected == true }.map(\.studentId)), room: v.session.room?.name

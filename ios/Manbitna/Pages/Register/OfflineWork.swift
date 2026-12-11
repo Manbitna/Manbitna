@@ -36,6 +36,8 @@ final class OfflineWork {
     @ObservationIgnored private var verifiedFingerprint: String?
     @ObservationIgnored private var zones: [String: TimeZone] = [:]
     @ObservationIgnored private var installed = false
+    /// The student's queued check-ins (020) follow the same triggers as the registers.
+    @ObservationIgnored private lazy var checkIns: CheckInSender? = app.map { CheckInSender(app: $0) }
 
     init(app: AppModel, store: RegisterStore = RegisterStore(), engine: SyncEngine? = nil) {
         self.app = app
@@ -58,6 +60,7 @@ final class OfflineWork {
             self?.verified(accountKey: accountKey, membershipIds: membershipIds)
         }
         Task { [engine] in await engine.startPathMonitoring() }
+        checkIns?.startPathMonitoring()
     }
 
     // MARK: Triggers
@@ -67,6 +70,7 @@ final class OfflineWork {
         switch phase {
         case .active:
             Task {
+                await checkIns?.send()
                 await engine.sendPending()
                 stateRevision += 1
                 await scheduleRefresh()
@@ -101,6 +105,7 @@ final class OfflineWork {
         verifiedFingerprint = app?.session?.fingerprint
         // Housekeeping and the send must not hold the sign-in back (a send waits up to its timeout).
         Task {
+            await checkIns?.send()
             await engine.onVerified()
             stateRevision += 1
             await scheduleRefresh()

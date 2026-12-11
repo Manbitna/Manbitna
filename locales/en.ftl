@@ -1947,6 +1947,7 @@ ops-demo-col-busy = Refused: demo full
 ops-demo-col-limited = Refused: address limit
 ops-demo-none = No copy has been made yet.
 ## Teacher absence, cover and student attendance: shared strings (feature 004)
+problem-scan-id-reused = This scan was already sent with different content.
 problem-batch-id-reused = This batch was already sent with different content. Try again with a new batch.
 problem-session-cancelled = This session is cancelled: no attendance is recorded for it.
 problem-session-in-future = This session has not started yet: its attendance cannot be recorded.
@@ -2002,6 +2003,11 @@ attendance-labels-error-key = Only the wording of the four marks can be changed:
 attendance-labels-error-length = The wording is longer than allowed (24 characters).
 attendance-settings-error-window = The correction window is from zero to five teaching days.
 attendance-settings-error-grace = The grace after a session ends is from zero to 240 minutes.
+attendance-settings-check-in-title = QR self check-in
+attendance-settings-self-check-in = Students with an account check in by scanning the session’s code
+attendance-settings-arrival-notifications = Notify guardians on arrival
+attendance-settings-check-in-lead = Minutes before the start when a scan is accepted
+attendance-settings-error-check-in-lead = The lead time is 0 to 60 minutes.
 attendance-settings-error-excuse-roles = Only the administrator and the teacher can be allowed to convert an absence to excused.
 
 ## Feature 004 US1: absences and attendance settings
@@ -2303,6 +2309,13 @@ inbox-student-ages-hint = Use a hyphen for each range and commas between ranges.
 inbox-author-corrections = Let senders correct their notices
 
 inbox-alert-prompt = You have a new school inbox alert.
+inbox-att-absence-reported = A teacher absence was reported for { $date }. Open the cover desk to handle it.
+inbox-att-absence-confirmed = The office confirmed your absence on { $date }.
+inbox-att-absence-withdrawn = The absence recorded for { $date } was withdrawn. Check your timetable.
+inbox-att-cover-decided = The cover for { $group } on { $date } at { $time } changed. Check your timetable.
+inbox-att-register-reminder = The register for { $group } on { $date } has not been sent yet.
+inbox-att-visible = Attendance for { $child }: { $mark }, { $group }, on { $date }.
+inbox-att-arrived = { $child } has checked in: { $group }, { $date }, { $time }.
 inbox-alert-open = Open the school inbox
 inbox-remind = Remind recipients who have yet to acknowledge
 inbox-reminded = Reminder sent
@@ -2694,3 +2707,30 @@ directory-print-empty = No results to print
 directory-print-next = Next print batch
 audit-action-directory-printed = Prepared a directory for printing
 directory-more = Show more
+
+# 020: the teacher's check-in code
+check-in-show = Show check-in code
+check-in-hide = Hide the code
+check-in-hint = Students scan this code with the Manbitna app.
+check-in-closed = Check-in is not open now.
+check-in-count =
+    { $count ->
+        [one] { $n } student checked in
+       *[other] { $n } students checked in
+    }
+
+# 020: the student's scan
+check-in-scan = Check in
+check-in-again = Scan again
+check-in-sending = Sending your check-in…
+check-in-queued = No connection. Your scan is saved and will be sent automatically.
+check-in-unavailable = Scanning is not available on this phone. Tell your teacher.
+check-in-outcome-accepted = You are checked in.
+check-in-outcome-already-recorded = You were already checked in.
+check-in-outcome-already-taken = Your teacher has already marked this session.
+check-in-outcome-not-on-roster = You are not on the list for this session.
+check-in-outcome-expired = This code has expired. Scan the one on screen now.
+check-in-outcome-invalid = This is not a check-in code of your school.
+check-in-outcome-not-in-charge = This code can no longer be used. Ask your teacher.
+check-in-outcome-closed = Check-in is closed for this session.
+check-in-outcome-disabled = Your school has turned self check-in off.
