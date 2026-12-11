@@ -229,7 +229,7 @@ another school (invalid), and offline then reconnected (accepted).
   - XCUITest: the same journey.
   - Add the check-in screen to the parity list.
 
-  Not done: no Android emulator on the build machine, and the XCUITest journey needs the T037 demo data. The view models have unit tests on both platforms.
+  Not done: no Android emulator on the build machine, and the XCUITest journey needs the T037 demo data. The view models have unit tests on both platforms. The parity-list item does not apply: the scan screen is a state of the student home, not a `SchoolPage`.
 
 **Checkpoint**: MVP. Teachers show, students scan, marks fill in.
 
@@ -333,6 +333,8 @@ events queue the Worker keeps until the projector exists will start delivering o
   Deviation: folded into the `register_syncs_purge` job (one query for both, no extra round trip per school); tested in `tests/access/tests/check_in.rs`.
 - [ ] T039 [P] Budget: add a scan request and the print page (one school day, ~40 cards) to
   `tests/access/tests/attendance_budget.rs`, within 10 ms CPU and at most 6 queries per scan.
+
+  The scan half is done (round trips, in `attendance_budget.rs`); the print page is not built yet.
 - [ ] T040 [P] Record the Arabic review of the refusal messages, the arrival notification and the
   print card in `specs/020-qr-self-check-in/checklists/arabic-review.md` (constitution I).
 - [ ] T041 Run [quickstart.md](quickstart.md) end to end. Record the results in

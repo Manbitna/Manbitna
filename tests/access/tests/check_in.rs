@@ -288,6 +288,22 @@ async fn a_scan_records_presence_once_and_never_over_the_teacher() {
     let guardians = count(&site, &flagged).await;
     assert!(guardians > 0);
     assert_eq!(count(&site, &told).await, guardians);
+    let row = site
+        .db
+        .owner
+        .query_one(
+            "SELECT v.body, g.label FROM inbox_notices n \
+               JOIN inbox_notice_revisions v ON v.notice_id = n.id \
+               JOIN sessions s ON s.id = $2 JOIN groups g ON g.id = s.group_id \
+              WHERE n.attendance_event_id = $1",
+            &[&event, &session],
+        )
+        .await
+        .unwrap();
+    let (text, label): (String, String) = (row.get(0), row.get(1));
+    assert!(text.contains(&label), "{text}");
+    assert!(!text.contains(", ,") && !text.contains("، يوم  "), "an empty fact: {text}");
+    eprintln!("arrival notice: {text}");
 
     let path = format!("/sessions/{session}/register");
     let reg = site.api(Who::Amina, Method::GET, &path, None).await.json();
