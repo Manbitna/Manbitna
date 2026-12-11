@@ -129,11 +129,17 @@ class RegisterViewModel(
         } catch (e: ProblemException) {
             checkInOffline = e.problem.isRetryable
             if (e.problem.status == 401) onSignInExpired()
-            if (e.problem.status in ACCESS_ENDED) register = register?.copy(checkIn = null)
+            if (e.problem.status in ACCESS_ENDED) open(sid)
             return
         }
         checkInOffline = false
         if (register?.session?.id != sid) return
+        // The code closes (submitted elsewhere, turned off, cover changed): the register screen returns,
+        // so it needs the school's marks, scanned ones included.
+        if (fresh.checkIn == null) {
+            open(sid)
+            return
+        }
         syncEngine?.cacheView(fresh)
         measureClock(fresh, nowMs())
         register = register?.copy(roster = fresh.roster, checkIn = fresh.checkIn)

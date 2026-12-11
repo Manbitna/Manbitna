@@ -76,5 +76,6 @@ class ShowCodeTest {
         api.registers[session] = view(null, "check_in_phone")
         vm.refreshCheckIns()
         assertNull(vm.register!!.checkIn)
+        assertEquals("the scanned mark is on the register again", "present", vm.marks["p-1"])
     }
 }

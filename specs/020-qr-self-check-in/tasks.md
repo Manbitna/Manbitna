@@ -154,6 +154,15 @@ register and on a cancelled session.
 Scan as a student of another group (not on roster), with a stale code (expired), with a code from
 another school (invalid), and offline then reconnected (accepted).
 
+**Before building** (found while building US1):
+
+- Freshness compares the code's step with `scanned_at`, so the student app needs the server-time
+  offset of research R7; the student never receives `check_in.server_time`.
+- The scan runs as a student: read the insert policies on `registers`, `attendance_marks`,
+  `check_in_attempts` and `attendance_outbox` before choosing plain SQL or one function.
+- "Teacher of record at the code's step time" needs cover start and end times; the current view only
+  shows the cover that is still open.
+
 - [ ] T019 [P] [US2] Extend the access matrix in `tests/access/tests/check_in.rs` for
   `POST …/check-ins`:
   - Allowed: a student on the roster. Refused with the uniform 404: teacher, guardian and office

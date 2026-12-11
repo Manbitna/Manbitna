@@ -204,11 +204,17 @@ final class RegisterModel {
             fresh = try await reader.register(sid)
         } catch {
             checkInOffline = error.isRetryable
-            if case .problem(let p) = error, Self.accessEnded.contains(p.status) { register?.checkIn = nil }
+            if case .problem(let p) = error, Self.accessEnded.contains(p.status) { await open(sid) }
             return
         }
         checkInOffline = false
         guard register?.session.id == sid else { return }
+        // The code closes (submitted elsewhere, turned off, cover changed): the register screen returns,
+        // so it needs the school's marks, scanned ones included.
+        if fresh.snapshot.checkIn == nil {
+            await open(sid)
+            return
+        }
         try? await store.cacheView(fresh.snapshot, owner: owner)
         measureClock(fresh.snapshot, receivedAt: Date())
         register?.roster = fresh.snapshot.roster
