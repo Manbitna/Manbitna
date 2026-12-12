@@ -1,4 +1,4 @@
-// School installation (022). A missing desktop prompt can also mean policy,
+// School installation (023). A missing desktop prompt can also mean policy,
 // browser choice or timing. Keep the manual steps available in all those cases.
 (() => {
   const standalone = matchMedia('(display-mode: standalone)');

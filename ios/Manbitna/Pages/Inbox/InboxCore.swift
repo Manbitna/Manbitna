@@ -265,9 +265,6 @@ struct InboxPage<Content: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let title {
-                MbTopBar(title: title, onBack: onBack)
-            }
             ScrollView {
                 VStack(alignment: .leading, spacing: Tokens.Space.s3) { content }
                     .padding(Tokens.Space.s4)
@@ -277,6 +274,8 @@ struct InboxPage<Content: View>: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(theme.colors.bg)
+        .navigationTitle(title ?? "")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

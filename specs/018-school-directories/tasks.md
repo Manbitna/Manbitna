@@ -29,3 +29,11 @@
 
 - [x] T007 Cover classification, second-school isolation, links and printing in
   `tests/access/tests/staff.rs` and `tests/e2e/`. Run the available checks in the current environment.
+
+## Phase 6 — Apps
+
+- [x] T008 [US3] Add `GET /students/print` and `GET /staff/print` (bearer, `text/html`) in
+  `crates/app/src/api/students/students.rs` and `crates/app/src/api/staff.rs`, sharing the web
+  batch builders; contract in `contracts/openapi.yaml`; tests in `crates/app/tests/home_api.rs` (FR-007).
+- [ ] T009 [US3] Android and iPhone print actions on the student, teacher and employee directories:
+  fetch the document with the bearer and open the platform print or share sheet (FR-007).

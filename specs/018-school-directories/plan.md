@@ -24,7 +24,9 @@ and staff pickers. Use the existing print stylesheet and a small shared print vi
 - Existing records, permissions and effective dates are preserved. The new flag is a work
   designation only. Its value is audited on creation. Demo fixtures cover both lists.
 - Android and iPhone use the same staff filter and creation flag. A4 printing uses the browser
-  because it is an office-desk workflow and can use existing HTML and system printing.
+  because it is an office-desk workflow and can use existing HTML and system printing. From
+  2026-12-12 the phone apps open that printable page in the system share and print flow
+  ([022](../022-phone-app-readiness/spec.md) FR-009).
 - Each print request reads up to 100 results using existing paging and writes a single audit
   event. Use a second filtered batch if needed. No dependency, service, or new callable SQL function.
 - Test separation before pagination, second-school and role denial, profile links and RTL print.

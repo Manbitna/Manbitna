@@ -7,6 +7,10 @@ import Demo010
 import Inbox005
 import Scheduling003
 import Students002
+import Tuition006
+import Home012
+import Inventory021
+import Directories018
 import Workspace001
 
 /// A request that got no usable answer from the school (015 FR-030, FR-039), as on Android
@@ -227,6 +231,10 @@ struct API: Sendable {
     let attendance: Attendance004.Client
     let inbox: Inbox005.Client
     let demo: Demo010.Client
+    let tuition: Tuition006.Client
+    let home: Home012.Client
+    let inventory: Inventory021.Client
+    let directories: Directories018.Client
 
     /// 10 s to connect and 20 s per request, as Android (`CONNECT_TIMEOUT_MS`, `READ_TIMEOUT_MS`).
     init(baseURL: URL = API.configuredBaseURL, credentials: any APICredentials, session: URLSession? = nil) {
@@ -248,6 +256,10 @@ struct API: Sendable {
         attendance = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
         inbox = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
         demo = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
+        tuition = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
+        home = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
+        inventory = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
+        directories = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
     }
 
     /// `ManbitnaAPIURL` from Info.plist, set per configuration in `ios/Config/*.xcconfig`. A UI test
@@ -257,6 +269,13 @@ struct API: Sendable {
             ?? Bundle.main.object(forInfoDictionaryKey: "ManbitnaAPIURL") as? String
             ?? "https://manbitna.com/api/v1"
         return URL(string: raw)!
+    }
+
+    /// A page of the school's web host (the API host without `/api/v1`), for a screen only the web has.
+    static func webURL(path: String) -> URL? {
+        var parts = URLComponents(url: configuredBaseURL, resolvingAgainstBaseURL: false)
+        parts?.path = path
+        return parts?.url
     }
 
     /// Runs one call and maps every failure to `APIError`, so screens handle one error type.

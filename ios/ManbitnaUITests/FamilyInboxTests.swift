@@ -155,16 +155,21 @@ final class FamilyInboxTests: InboxUITestCase {
             let rows = app.buttons.matching(identifier: "register-row")
             expect(rows.firstMatch, "the registers", timeout: 40)
             guard !halted else { return }
-            // The list builds its rows as they scroll into view: today's are at the end.
-            for _ in 0..<4 { app.swipeUp() }
+            // The registers still to do come first (017 FR-040) and the list builds its rows as they scroll into view:
+            // try the rows in sight, then scroll a little for the next ones.
             let untouched = rows.matching(labels.predicate("register-status-untouched", "CONTAINS"))
             expect(untouched.firstMatch, "a register not started")
             guard !halted else { return }
-            for index in (0..<untouched.count).reversed() {
-                tap(untouched.element(boundBy: index), "register \(index) not started")
-                if app.buttons["register-mark-remaining"].waitForExistence(timeout: 15) { return }
-                goBack()
-                for _ in 0..<4 { app.swipeUp() }
+            var tried = Set<String>()
+            for _ in 0..<6 {
+                for index in (0..<untouched.count).reversed() {
+                    let row = untouched.element(boundBy: index)
+                    guard row.exists, tried.insert(row.label).inserted else { continue }
+                    tap(row, "a register not started")
+                    if app.buttons["register-mark-remaining"].waitForExistence(timeout: 15) { return }
+                    goBack()
+                }
+                app.swipeUp()
             }
             fail("no register not started lets the teacher mark")
         }

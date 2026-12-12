@@ -85,7 +85,7 @@ mod tests {
 
     #[test]
     fn status_and_neutrals_are_present() {
-        assert_eq!(STATUS_LIGHT.present, "#22774A");
+        assert_eq!(STATUS_LIGHT.present, "#1F6D44");
         assert_eq!(STATUS_DARK.unmarked, NEUTRALS_DARK.stone);
         assert_eq!(NEUTRALS_LIGHT.bg, "#F6F2EA");
         assert_eq!(NEUTRALS_LIGHT.sunken, "#EFE8DB");

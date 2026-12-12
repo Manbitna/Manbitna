@@ -62,6 +62,7 @@ fn context_json(actor: &Actor, origin: &crate::school_host::WebOrigin) -> Value 
         "settings": {
             "timezone": s.timezone,
             "currency": s.currency,
+            "currency_minor_units": s.currency_minor_units,
             "digit_system": s.digit_system,
             "month_names": s.month_names,
             "calendar_display": s.calendar_display,

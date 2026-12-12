@@ -38,6 +38,14 @@ extension SchoolPage {
         case .OwnStaff: "android-own-staff-record"
         case .ReportMyAbsence: "android-report-my-absence"
         case .MyAbsences: "absence-my-title"
+        case .Tuition: "tuition-followup-title"
+        case .TuitionCharge: "tuition-charge-title"
+        case .TuitionPayer: "tuition-payer-title"
+        case .RecordPayment: "tuition-record-payment"
+        case .ReversePayment: "tuition-reverse-title"
+        case .Statement: "tuition-statement-title"
+        case .Inventory: "inventory-title"
+        case .Search: "search-title"
         default: nil
         }
     }
@@ -71,7 +79,7 @@ enum HomeLinks {
                 ]),
                 Group(titleKey: "nav-section-community", pages: [.Students, .Guardians, .Staff, .Groups]),
                 Group(titleKey: "nav-section-today", pages: [.Timetables, .Calendar, .Changes, .AttendanceSettings]),
-                Group(titleKey: "admin-title", pages: [.Employees, .PeopleAdmin, .Settings, .Campuses, .Grants, .Audit, .Support]),
+                Group(titleKey: "admin-title", pages: [.Tuition, .Employees, .PeopleAdmin, .Settings, .Campuses, .Grants, .Audit, .Support]),
                 Group(titleKey: nil, pages: [.OwnStaff]),
             ]
         }
@@ -116,10 +124,14 @@ final class HomeModel {
 struct RoleHomeView: View {
     let app: AppModel
     let home: HomeModel
+    var officeHome: OfficeHomeModel?
     let open: (SchoolRoute) -> Void
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var teacherStaffId: String?
 
     var body: some View {
         if let role = app.context?.role, role == "guardian" || role == "student" {
@@ -151,9 +163,25 @@ struct RoleHomeView: View {
                 if home.loading, home.content == nil {
                     MbSkeleton(rows: 3).padding(Tokens.Space.s4)
                 }
-                if let access { links(access) }
-                if let content = home.content {
-                    ForEach(content.sections) { section in sectionView(section) }
+                if let officeHome {
+                    OfficeHomeView(
+                        model: officeHome, money: SchoolMoney(school: app.context?.school),
+                        monthNames: app.context?.school.monthNames, open: open,
+                        openWeb: { if let url = API.webURL(path: $0) { openURL(url) } }
+                    )
+                    // Without an answer from the school the old shortcuts stay, so nobody is stranded.
+                    if officeHome.summary == nil, officeHome.failure != nil, let access { links(access) }
+                } else if app.context?.role == "teacher" {
+                    teacherLead
+                    if let access { links(access) }
+                    if let content = home.content {
+                        ForEach(content.sections.filter { $0.id != "next_session" }) { section in sectionView(section) }
+                    }
+                } else {
+                    if let access { links(access) }
+                    if let content = home.content {
+                        ForEach(content.sections) { section in sectionView(section) }
+                    }
                 }
                 Text(verbatim: l10n.t("provider-endorsement"))
                     .mbText(theme.type.caption).foregroundStyle(colors.fg2)
@@ -161,8 +189,54 @@ struct RoleHomeView: View {
             }
         }
         .background(colors.bg)
-        .refreshable { await home.load() }
-        .task(id: app.context?.membershipId) { await home.load() }
+        .refreshable {
+            await home.load()
+            await officeHome?.load()
+        }
+        .task(id: app.context?.membershipId) {
+            if let officeHome {
+                // The summary asks again every five minutes while this page is on screen (012 FR-047).
+                await officeHome.keepFresh()
+            } else {
+                await home.load()
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await officeHome?.load() } }
+        }
+    }
+
+    // MARK: - Teacher lead
+
+    @ViewBuilder private var teacherLead: some View {
+        let next = home.content?.section("next_session")?.items.compactMap { item -> HomeSession? in
+            if case .session(let session) = item { session } else { nil }
+        }.first
+        let opens = next?.id != nil && next?.cancelled == false && app.access?.allows(.Register) == true
+        VStack(alignment: .leading, spacing: Tokens.Space.s3) {
+            TeacherNextSessionCard(
+                session: next, monthNames: app.context?.school.monthNames,
+                onOpen: opens ? { if let id = next?.id { open(SchoolRoute(.Register, id: id)) } } : nil
+            )
+            if let weekend = app.weekendDays {
+                TeacherWeekSelector(
+                    today: FamilyClock.today(zone: app.context?.school.timezone), weekendDays: weekend,
+                    monthNames: app.context?.school.monthNames
+                ) { day in
+                    if let id = teacherStaffId {
+                        var route = SubjectWeekRoute.route(.teacher, id: id)
+                        route.date = FamilyWeekLogic.iso(day)
+                        open(route)
+                    }
+                }
+            }
+        }
+        .padding(.vertical, Tokens.Space.s3)
+        .task(id: app.context?.membershipId) {
+            guard teacherStaffId == nil, let membershipId = app.context?.membershipId else { return }
+            let service = LiveSchedulingService(api: app.api, membershipId: membershipId)
+            teacherStaffId = try? await service.myStaff().id
+        }
     }
 
     // MARK: - Greeting

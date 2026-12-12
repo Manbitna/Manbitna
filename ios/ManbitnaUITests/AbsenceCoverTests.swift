@@ -35,7 +35,7 @@ final class AbsenceCoverTests: ManbitnaUITestCase {
 
         // The teacher reports her absence from Home: today, all day (the form's defaults).
         let report = shortcut("Report my absence")
-        XCTAssertTrue(report.waitForExistence(timeout: 30), "Report my absence is on the teacher's Home")
+        XCTAssertTrue(report.waitForExistence(timeout: 30), "Report my absence is on the teacher's Home: \(app.buttons.allElementsBoundByIndex.map(\.label).joined(separator: " | "))")
         report.tap()
         let submit = button("Submit report")
         XCTAssertTrue(submit.waitForExistence(timeout: 15))

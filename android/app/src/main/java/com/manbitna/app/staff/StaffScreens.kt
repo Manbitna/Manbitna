@@ -98,6 +98,11 @@ fun StaffDirectoryScreen(
             )
         }
 
+        val printFilters = com.manbitna.app.home.LocalPrintFilters.current
+        androidx.compose.runtime.SideEffect {
+            printFilters.q = vm.query
+            printFilters.kind = vm.kindFilter
+        }
         Column(
             modifier = Modifier
                 .weight(1f)

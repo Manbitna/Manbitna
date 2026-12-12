@@ -200,6 +200,13 @@ enum FamilyAttendanceLogic {
         entries.min { ($0.start ?? "99:99") < ($1.start ?? "99:99") }
     }
 
+    /// "Session X · 08:00"; without a start time just "Session X", never a dangling separator and an empty
+    /// isolate (017 FR-040).
+    static func arrivalLine(_ entry: FamilyDayEntry, l10n: L10n, digits: SchoolDigits) -> String {
+        guard let start = entry.start, !start.isEmpty else { return l10n.t("family-today-group", entry.group) }
+        return l10n.t("family-today-detail", entry.group, isolate(digits.format(start)))
+    }
+
     /// The days the week strip shows: every school day, plus a weekend day only when the child has a class or
     /// a released mark that day (a weekend programme), so it is never silently left out.
     static func stripDays(week: [LocalDate], weekendDays: [Int], active: Set<LocalDate>) -> [LocalDate] {

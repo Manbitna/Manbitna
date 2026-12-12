@@ -437,6 +437,23 @@ palette still passes contrast in Daftar light and dark.
 - **FR-051**: The labels of a home's links MUST name where they lead, with one wording pattern
   for "see all" links. Terms a director may not know ("expected", "unverified number", the
   120-day contract window) carry a one-line explanation where they appear.
+- **FR-052**: The Android and iPhone apps MUST show the same office home as the web: the decision
+  block, today's attendance, the afternoon timeline with its "now" marker, the group tiles with
+  capacity, the latest notice and its reach, contracts ending within 120 days, and (for whoever may
+  view tuition) the fee figures with recent payments, plus the two quick actions. A JSON summary
+  (`GET /api/v1/m/{membershipId}/home/summary`, `contracts/openapi.yaml`) carries it, built by the
+  same code as the web page so counts, order, which rows exist, the filled action, the calm state and
+  the reminder (FR-044 to FR-051) are the web's and no client re-derives them.
+- **FR-053**: The summary MUST leave out, not zero, every block the viewer may not see (FR-027): a
+  finance officer receives only the fee figures, never a student, attendance, group, notice or staff
+  figure. Each action is a named destination the apps already offer, with the web path as a fallback
+  (FR-050).
+- **FR-054**: The apps' search box MUST find students, guardians and staff exactly as FR-016 does,
+  through `GET /api/v1/m/{membershipId}/search`, with at most five people per kind and a way to open
+  the full directory.
+- **FR-055**: Every block of the apps' home MUST have a row in `specs/017-ios-app/contracts/parity.md`,
+  checked by `cargo run -p tokens -- parity` for both apps, as must the shell (navigation model,
+  header band, back pattern).
 
 **Register**
 

@@ -10,3 +10,6 @@
 - [x] T008 Demo data in `tools/seed/src/demo/inventory.rs`
 - [x] T009 HTTP tests `crates/app/tests/inventory.rs`: stories, access, second school, RTL (SC-001 to SC-004)
 - [x] T010 Full checks and `specs/README.md` status
+- [x] T011 JSON API `crates/app/src/api/inventory.rs` and contract `contracts/openapi.yaml`, with contract tests in `crates/app/tests/inventory_api.rs`: list and filters, add batch, options, item and history, update and move, retire, restore, refused fields, other roles and other school (FR-010, FR-011)
+- [ ] T012 [and] Android inventory screens: list, item, add sheet (FR-012)
+- [ ] T013 [ios] iPhone inventory screens (FR-012, 017 FR-003)

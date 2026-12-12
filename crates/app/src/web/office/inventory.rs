@@ -33,7 +33,7 @@ use crate::web::admin::audit::{action_text, change_lines};
 use crate::web::students::common::{allow, chrome};
 use crate::web::{no_store, render, see_other};
 
-const PAGE: i64 = 50;
+pub(crate) const PAGE: i64 = 50;
 
 pub fn routes() -> Router<Config> {
     let base = "/s/{slug}/{role}/office/inventory";
@@ -113,7 +113,7 @@ fn refused(auth: &Auth, refusal: Refusal) -> Result<Errors, Problem> {
 }
 
 /// A message with its limits as arguments, so the numbers follow the school's digits.
-fn limited(tr: Translator, key: &str) -> String {
+pub(crate) fn limited(tr: Translator, key: &str) -> String {
     let max = match key {
         "inventory-error-quantity" | "inventory-quantity-help" => i64::from(rules::MAX_BATCH),
         "inventory-error-type" => rules::MAX_KIND as i64,

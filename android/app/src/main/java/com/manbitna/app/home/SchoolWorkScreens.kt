@@ -5,11 +5,13 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.annotation.StringRes
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -79,6 +81,7 @@ import com.manbitna.app.ui.components.MbButton
 import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbEmptyState
 import com.manbitna.app.ui.components.MbSectionHeader
+import com.manbitna.app.ui.components.MbTopBar
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -252,6 +255,7 @@ internal fun SchedulingDestination(
             key = api,
             load = { loadSchedulingChoices(api) },
             onBack = back,
+            title = if (route.page == SchoolPage.Timetable) R.string.timetable_title else R.string.changes_title,
         ) { choices ->
             if (route.page == SchoolPage.Timetable) {
                 val vm = remember(api) { TimetableEditorViewModel(api) }
@@ -439,6 +443,7 @@ internal fun <T> LoadForRoute(
     key: Any,
     load: suspend () -> T,
     onBack: (() -> Unit)? = null,
+    @StringRes title: Int = R.string.home_title,
     content: @Composable (T) -> Unit,
 ) {
     var retry by remember(key) { mutableIntStateOf(0) }
@@ -453,16 +458,19 @@ internal fun <T> LoadForRoute(
         }
     }
     val loaded = result
+    // A placeholder keeps the page's header, so Back is the same control while it loads or fails.
     if (loaded == null) {
-        Column(Modifier.padding(16.dp)) {
-            onBack?.let { MbButton(stringResource(R.string.action_back), it, variant = MbButtonVariant.Quiet) }
-            CircularProgressIndicator()
+        Column {
+            onBack?.let { MbTopBar(title = stringResource(title), onBack = it) }
+            Box(Modifier.padding(16.dp)) { CircularProgressIndicator() }
         }
     } else if (loaded.isFailure) {
-        Column(Modifier.padding(16.dp)) {
-            onBack?.let { MbButton(stringResource(R.string.action_back), it, variant = MbButtonVariant.Quiet) }
-            MbEmptyState(text = stringResource(R.string.android_school_work_unavailable))
-            MbButton(text = stringResource(R.string.sync_retry), onClick = { retry++ })
+        Column {
+            onBack?.let { MbTopBar(title = stringResource(title), onBack = it) }
+            Column(Modifier.padding(16.dp)) {
+                MbEmptyState(text = stringResource(R.string.android_school_work_unavailable))
+                MbButton(text = stringResource(R.string.sync_retry), onClick = { retry++ })
+            }
         }
     } else {
         content(loaded.getOrThrow())

@@ -73,12 +73,14 @@ previous commit's: an id, once published, never disappears.
 
 ### Status colours (fixed for all schools, FR-013)
 
+Light values were darkened on 2026-12-12 so the status colour as text on its own tint (12–14% over the panel) reaches 4.5:1 on every client; `tokens check` now enforces it.
+
 | Status | Word | Shape | Light | Dark | Contrast |
 |---|---|---|---|---|---|
-| present | حاضر | check | #22774A | #4FBF8B | 5.5:1 white text / 8.3:1 on dark page |
-| absent | غائب | cross | #C5362B | #F2766B | 5.3:1 / 6.9:1 |
-| late | متأخر | clock | #9A6110 | #E2A54E | 5.1:1 / 8.8:1 |
-| excused | غياب بعذر | dash in circle | #4F6584 | #9DB0CC | 6.0:1 / 8.6:1 |
+| present | حاضر | check | #1F6D44 | #4FBF8B | 6.3:1 white text / 4.8:1 as text on its tint / 8.3:1 on dark page |
+| absent | غائب | cross | #AF3026 | #F2766B | 6.4:1 / 4.8:1 / 6.9:1 |
+| late | متأخر | clock | #88550E | #E2A54E | 6.3:1 / 4.8:1 / 8.8:1 |
+| excused | غياب بعذر | dash in circle | #4D6280 | #9DB0CC | 6.2:1 / 4.8:1 / 8.6:1 |
 | unmarked | لم يُسجَّل | empty dashed circle | `stone` | `stone` | Boundary 3.4:1 / 3.9:1 |
 
 The same hues serve feedback: error = absent, warning = late, success = present, info = excused.

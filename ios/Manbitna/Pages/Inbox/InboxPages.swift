@@ -6,11 +6,17 @@ import SwiftUI
 /// Inbox page, as on Android, so the shell's back button leaves the inbox and the screen's own leads back.
 @MainActor
 enum InboxPages: PageArea {
+    /// The inbox of a bottom bar is a tab: it has no back.
+    private static func isTab(_ context: PageContext) -> Bool {
+        ["teacher", "guardian", "student"].contains(context.app.access?.role)
+            && context.route.id == nil && context.route.relatedId == nil
+    }
+
     static func view(_ context: PageContext) -> AnyView? {
         switch context.route.page {
         case .Inbox:
-            AnyView(InboxPageHost(app: context.app) { env in
-                InboxView(env: env, initialNotice: context.route.id, onExit: context.back)
+            AnyView(InboxPageHost(app: context.app, showsBar: !isTab(context)) { env in
+                InboxView(env: env, route: context.route, onOpen: context.open, onExit: context.back)
             })
         case .Enquiry:
             AnyView(InboxPageHost(app: context.app) { env in
@@ -37,15 +43,18 @@ enum InboxPages: PageArea {
 struct InboxPageHost<Content: View>: View {
     @State private var env: InboxEnv?
     private let content: (InboxEnv) -> Content
+    private let showsBar: Bool
 
-    init(app: AppModel, @ViewBuilder content: @escaping (InboxEnv) -> Content) {
+    init(app: AppModel, showsBar: Bool = true, @ViewBuilder content: @escaping (InboxEnv) -> Content) {
+        self.showsBar = showsBar
         _env = State(initialValue: InboxEnv.make(app: app, push: app.inbox?.push))
         self.content = content
     }
 
     var body: some View {
-        // Every inbox screen has its own top bar and back (Android `InboxPage`): the shell's bar would repeat them.
-        if let env { content(env).toolbar(.hidden, for: .navigationBar) }
+        // Every inbox screen is a page of the shell's stack with the standard bar and its back (so the edge swipe works);
+        // the inbox of a bottom bar is a tab, with no back.
+        if let env { content(env).toolbar(showsBar ? .visible : .hidden, for: .navigationBar) }
     }
 }
 
@@ -62,76 +71,98 @@ enum InboxRoute: Hashable {
     case settings
 }
 
-/// The inbox: its list and every screen reached from it (Android `InboxScreen`).
+/// The inbox: its list and every screen reached from it (Android `InboxScreen`). Each screen is a page of the shell's
+/// stack, so back and the edge swipe are the navigation controller's.
 struct InboxView: View {
     let env: InboxEnv
-    /// A notice the inbox was opened for (Home, a link, an alert), shown first.
-    let initialNotice: String?
+    let route: InboxRoute
+    let onOpen: (SchoolRoute) -> Void
     let onExit: () -> Void
 
-    @State private var route: InboxRoute
     @State private var view = InboxNoticeView.received
     @State private var child: String?
     @State private var threadView = InboxThreadView.mine
 
-    init(env: InboxEnv, initialNotice: String?, onExit: @escaping () -> Void) {
+    init(env: InboxEnv, route: SchoolRoute, onOpen: @escaping (SchoolRoute) -> Void, onExit: @escaping () -> Void) {
         self.env = env
-        self.initialNotice = initialNotice
+        self.route = InboxRoute(route)
+        self.onOpen = onOpen
         self.onExit = onExit
-        _route = State(initialValue: initialNotice.map { .notice($0) } ?? .list)
     }
 
     var body: some View {
         screen
-            .id(route)
             // The first time the inbox opens is when the system is asked about alerts (FR-016).
             .task { await env.push?.inboxOpened(membershipId: env.membershipId) }
     }
 
+    private func go(_ next: InboxRoute) { onOpen(next.schoolRoute) }
+
     @ViewBuilder private var screen: some View {
         switch route {
         case .list:
-            InboxListView(env: env, view: $view, child: $child, onBack: onExit) { route = $0 }
+            InboxListView(env: env, view: $view, child: $child, onBack: onExit) { go($0) }
         case .drafts:
-            DraftsView(env: env, onOpen: { route = .compose($0) }, onBack: back)
+            DraftsView(env: env, onOpen: { go(.compose($0)) }, onBack: onExit)
         case .compose(let id):
-            ComposeNoticeView(env: env, routeId: id, onBack: back) { route = .notice($0) }
+            ComposeNoticeView(env: env, routeId: id, onBack: onExit) { sent in
+                onExit()
+                go(.notice(sent))
+            }
         case .notice(let id):
             NoticeView(
-                env: env, id: id, onBack: back, onHistory: { route = .history(id) }, onStatus: { route = .status(id) },
-                onThread: { route = .thread($0, review: false, canAssign: false) }
+                env: env, id: id, onBack: onExit, onHistory: { go(.history(id)) }, onStatus: { go(.status(id)) },
+                onThread: { go(.thread($0, review: false, canAssign: false)) }
             )
         case .history(let id):
-            NoticeHistoryView(env: env, id: id, onBack: back)
+            NoticeHistoryView(env: env, id: id, onBack: onExit)
         case .status(let id):
-            NoticeStatusView(env: env, id: id, onBack: back)
+            NoticeStatusView(env: env, id: id, onBack: onExit)
         case .threads:
-            OfficeThreadsView(env: env, view: $threadView, onBack: back) { id, review, canAssign in
-                route = .thread(id, review: review, canAssign: canAssign)
+            OfficeThreadsView(env: env, view: $threadView, onBack: onExit) { id, review, canAssign in
+                go(.thread(id, review: review, canAssign: canAssign))
             }
         case .thread(let id, let review, let canAssign):
-            ThreadView(env: env, id: id, review: review, initialCanAssign: canAssign, onBack: back)
+            ThreadView(env: env, id: id, review: review, initialCanAssign: canAssign, onBack: onExit)
         case .preferences:
-            NotificationPreferencesView(env: env, onBack: back)
+            NotificationPreferencesView(env: env, onBack: onExit)
         case .settings:
-            InboxSettingsView(env: env, onBack: back)
+            InboxSettingsView(env: env, onBack: onExit)
+        }
+    }
+}
+
+extension InboxRoute {
+    /// The inbox screen a page of the stack shows: `relatedId` names the screen, `id` its notice or thread.
+    init(_ route: SchoolRoute) {
+        switch (route.relatedId, route.id) {
+        case ("status", let id?): self = .status(id)
+        case ("history", let id?): self = .history(id)
+        case ("drafts", _): self = .drafts
+        case ("compose", let id): self = .compose(id)
+        case ("threads", _): self = .threads
+        case ("preferences", _): self = .preferences
+        case ("settings", _): self = .settings
+        case (let kind?, let id?) where kind.hasPrefix("thread"):
+            self = .thread(id, review: kind.contains("review"), canAssign: kind.contains("assign"))
+        case (_, let id?): self = .notice(id)
+        default: self = .list
         }
     }
 
-    private func back() {
-        if let next = Self.destination(from: route, initialNotice: initialNotice) { route = next } else { onExit() }
-    }
-
-    /// Where back leads from `route`; nil when it leaves the inbox (a notice opened from outside it
-    /// returns to where it came from, not to a list the person never visited).
-    nonisolated static func destination(from route: InboxRoute, initialNotice: String?) -> InboxRoute? {
-        switch route {
-        case .compose: .drafts
-        case .notice(let id): id == initialNotice ? nil : .list
-        case .history(let id), .status(let id): .notice(id)
-        case .thread: .threads
-        case .list: nil
-        case .drafts, .threads, .preferences, .settings: .list
+    var schoolRoute: SchoolRoute {
+        switch self {
+        case .list: SchoolRoute(.Inbox)
+        case .drafts: SchoolRoute(.Inbox, relatedId: "drafts")
+        case .compose(let id): SchoolRoute(.Inbox, id: id, relatedId: "compose")
+        case .notice(let id): SchoolRoute(.Inbox, id: id)
+        case .history(let id): SchoolRoute(.Inbox, id: id, relatedId: "history")
+        case .status(let id): SchoolRoute(.Inbox, id: id, relatedId: "status")
+        case .threads: SchoolRoute(.Inbox, relatedId: "threads")
+        case .thread(let id, let review, let canAssign):
+            SchoolRoute(.Inbox, id: id, relatedId: "thread" + (review ? "-review" : "") + (canAssign ? "-assign" : ""))
+        case .preferences: SchoolRoute(.Inbox, relatedId: "preferences")
+        case .settings: SchoolRoute(.Inbox, relatedId: "settings")
         }
     }
 }

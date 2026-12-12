@@ -15,6 +15,11 @@ info:
     `ManageTuitionSettings` (research R8). The guardian statement needs a payer link or
     `can_see_charges`. No receipts in this milestone (FR-008, FR-009, FR-011 deferred).
 
+    Android and iPhone (2026-12-12): the screens use this contract as it is. Follow-up list:
+    `/tuition/charges` with `/tuition/summary`; desk payment: `/tuition/payers/{payerId}` then
+    `/tuition/payments`; guardian statement: `/statement` and `/children/{studentId}/charges`. The
+    director, administrator and finance officer home figures come from 012's `home/summary`.
+
     Problem codes added by 006: `amount_invalid`, `allocation_exceeds_payment`,
     `allocation_exceeds_outstanding`, `allocation_wrong_payer`, `refund_exceeds_credit`,
     `already_reversed`, `reason_required`, `above_approval_limit`, `adjustment_below_paid`,
@@ -31,6 +36,7 @@ tags:
 paths:
   /m/{membershipId}/tuition/summary:
     get:
+      operationId: getTuitionSummary
       tags: [tuition]
       summary: Outstanding, overdue and collected this month (director and finance homes)
       parameters: [{$ref: '#/components/parameters/membershipId'}]
@@ -39,6 +45,7 @@ paths:
         '403': {$ref: '#/components/responses/Problem'}
   /m/{membershipId}/tuition/charges:
     get:
+      operationId: listCharges
       tags: [tuition]
       summary: Follow-up list (FR-014)
       parameters:
@@ -48,7 +55,7 @@ paths:
       - {name: groupId, in: query, schema: {type: string, format: uuid}}
       - {name: programmeId, in: query, schema: {type: string, format: uuid}}
       - {name: payerId, in: query, schema: {type: string, format: uuid}}
-      - {name: q, in: query, schema: {type: string, maxLength: 80}, description: Student or payer name, Arabic-tolerant}
+      - {name: q, in: query, schema: {type: string, maxLength: 80}, description: "Student or payer name, Arabic-tolerant"}
       - {name: cursor, in: query, schema: {type: string}}
       responses:
         '200':
@@ -63,6 +70,7 @@ paths:
                   nextCursor: {type: [string, 'null']}
         '403': {$ref: '#/components/responses/Problem'}
     post:
+      operationId: createCharge
       tags: [tuition]
       summary: Add one charge or opening balance (FR-001, FR-002, FR-005)
       parameters: [{$ref: '#/components/parameters/membershipId'}]
@@ -75,6 +83,7 @@ paths:
         '422': {$ref: '#/components/responses/Problem'}
   /m/{membershipId}/tuition/charges/{chargeId}:
     get:
+      operationId: getCharge
       tags: [tuition]
       parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/chargeId'}]
       responses:
@@ -82,6 +91,7 @@ paths:
         '404': {$ref: '#/components/responses/Problem'}
   /m/{membershipId}/tuition/charges/{chargeId}/adjustments:
     post:
+      operationId: adjustCharge
       tags: [tuition]
       summary: Discount, waiver, cancellation or correction (FR-004)
       parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/chargeId'}]
@@ -102,11 +112,13 @@ paths:
         '422': {$ref: '#/components/responses/Problem'}
   /m/{membershipId}/tuition/fee-schedules:
     get:
+      operationId: listFeeSchedules
       tags: [tuition]
       parameters: [{$ref: '#/components/parameters/membershipId'}]
       responses:
         '200': {description: Live schedules, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/FeeSchedule'}}}}}
     post:
+      operationId: createFeeSchedule
       tags: [tuition]
       parameters: [{$ref: '#/components/parameters/membershipId'}]
       requestBody:
@@ -117,12 +129,14 @@ paths:
         '422': {$ref: '#/components/responses/Problem'}
   /m/{membershipId}/tuition/fee-schedules/{scheduleId}/archive:
     post:
+      operationId: archiveFeeSchedule
       tags: [tuition]
       parameters: [{$ref: '#/components/parameters/membershipId'}, {name: scheduleId, in: path, required: true, schema: {type: string, format: uuid}}]
       responses:
         '204': {description: Archived}
   /m/{membershipId}/tuition/generations/preview:
     get:
+      operationId: previewGeneration
       tags: [tuition]
       summary: Preview a month's charges from a schedule (FR-003)
       parameters:
@@ -154,6 +168,7 @@ paths:
                         state: {type: string, enum: [new, already_charged, no_payer]}
   /m/{membershipId}/tuition/generations:
     post:
+      operationId: postGeneration
       tags: [tuition]
       summary: Post a previewed month (refused with preview_changed if it differs)
       parameters: [{$ref: '#/components/parameters/membershipId'}]
@@ -173,6 +188,7 @@ paths:
         '409': {$ref: '#/components/responses/Problem'}
   /m/{membershipId}/tuition/payers/{payerId}:
     get:
+      operationId: getPayerAccount
       tags: [tuition]
       summary: Payer account (charges, payments, credit)
       parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/payerId'}]
@@ -181,6 +197,7 @@ paths:
         '404': {$ref: '#/components/responses/Problem'}
   /m/{membershipId}/tuition/payments:
     post:
+      operationId: recordPayment
       tags: [tuition]
       summary: Record a payment with allocations to charges billed to the payer or of a child they are a current payer of; the remainder becomes credit (FR-006, FR-007)
       parameters: [{$ref: '#/components/parameters/membershipId'}]
@@ -192,6 +209,7 @@ paths:
         '422': {$ref: '#/components/responses/Problem'}
   /m/{membershipId}/tuition/payments/{paymentId}/allocations:
     post:
+      operationId: allocatePayment
       tags: [tuition]
       summary: Allocate a payment's unapplied credit
       parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/paymentId'}]
@@ -203,6 +221,7 @@ paths:
         '422': {$ref: '#/components/responses/Problem'}
   /m/{membershipId}/tuition/payments/{paymentId}/reversal:
     post:
+      operationId: reversePayment
       tags: [tuition]
       summary: Reverse a payment or refund with a reason (FR-010)
       parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/paymentId'}]
@@ -215,6 +234,7 @@ paths:
         '422': {$ref: '#/components/responses/Problem'}
   /m/{membershipId}/tuition/refunds:
     post:
+      operationId: recordRefund
       tags: [tuition]
       parameters: [{$ref: '#/components/parameters/membershipId'}]
       requestBody:
@@ -235,6 +255,7 @@ paths:
         '422': {$ref: '#/components/responses/Problem'}
   /m/{membershipId}/tuition/reconciliation:
     get:
+      operationId: getReconciliation
       tags: [tuition]
       summary: Cash and transfer totals with their payments (FR-015)
       parameters:
@@ -254,11 +275,13 @@ paths:
                   transfer: {$ref: '#/components/schemas/MethodTotal'}
   /m/{membershipId}/tuition/settings:
     get:
+      operationId: getTuitionSettings
       tags: [tuition]
       parameters: [{$ref: '#/components/parameters/membershipId'}]
       responses:
         '200': {description: Settings, content: {application/json: {schema: {$ref: '#/components/schemas/Settings'}}}}
     put:
+      operationId: updateTuitionSettings
       tags: [tuition]
       summary: Director or finance officer (FR-004)
       parameters: [{$ref: '#/components/parameters/membershipId'}]
@@ -270,6 +293,7 @@ paths:
         '403': {$ref: '#/components/responses/Problem'}
   /m/{membershipId}/statement:
     get:
+      operationId: getStatement
       tags: [statement]
       summary: The guardian's own payer account (FR-012)
       parameters: [{$ref: '#/components/parameters/membershipId'}]
@@ -278,6 +302,7 @@ paths:
         '404': {$ref: '#/components/responses/Problem'}
   /m/{membershipId}/children/{studentId}/charges:
     get:
+      operationId: listChildCharges
       tags: [statement]
       summary: A child's charges for a payer or a guardian who may see charges (FR-013)
       parameters: [{$ref: '#/components/parameters/membershipId'}, {name: studentId, in: path, required: true, schema: {type: string, format: uuid}}]

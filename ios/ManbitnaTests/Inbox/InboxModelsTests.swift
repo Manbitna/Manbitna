@@ -20,11 +20,12 @@ struct InboxModelsTests {
         #expect(!ComposeModel.isValidPin("soon"))
     }
 
-    @Test func backLeavesInboxOnlyFromTheEntryNotice() {
-        #expect(InboxView.destination(from: .notice("n"), initialNotice: "n") == nil)
-        #expect(InboxView.destination(from: .notice("n"), initialNotice: nil) == .list)
-        #expect(InboxView.destination(from: .history("n"), initialNotice: "n") == .notice("n"))
-        #expect(InboxView.destination(from: .compose(nil), initialNotice: nil) == .drafts)
+    @Test func everyInboxScreenIsAPageOfTheStackAndComesBack() {
+        let screens: [InboxRoute] = [
+            .list, .drafts, .compose(nil), .compose("d"), .notice("n"), .history("n"), .status("n"), .threads,
+            .thread("t", review: false, canAssign: false), .thread("t", review: true, canAssign: true), .preferences, .settings,
+        ]
+        for screen in screens { #expect(InboxRoute(screen.schoolRoute) == screen) }
     }
 
     // MARK: Link gate

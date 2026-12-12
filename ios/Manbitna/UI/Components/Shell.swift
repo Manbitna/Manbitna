@@ -151,7 +151,8 @@ struct MbBandTitle: View {
         Text(verbatim: text)
             .mbText(theme.type.title)
             .foregroundStyle(theme.colors.onMain)
-            .lineLimit(2)
+            // Never cut off: at the largest text sizes a greeting wraps onto as many lines as it needs (017 FR-041).
+            .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -160,10 +161,11 @@ struct MbBandTitle: View {
 /// scrolling body and a sticky action bar kept in thumb reach.
 struct MbTaskScaffold<BandExtras: View, Content: View, ActionBar: View>: View {
     let title: String
-    let backLabel: String
+    /// Pushed pages leave the back to the navigation bar; only a page that is not pushed passes one.
+    var backLabel: String = ""
     var overline: String?
     var bandBottomPadding: CGFloat = Tokens.Space.s5
-    let onBack: () -> Void
+    var onBack: (() -> Void)?
     @ViewBuilder var bandExtras: () -> BandExtras
     @ViewBuilder var content: () -> Content
     @ViewBuilder var actionBar: () -> ActionBar
@@ -176,7 +178,7 @@ struct MbTaskScaffold<BandExtras: View, Content: View, ActionBar: View>: View {
                 LazyVStack(spacing: 0) {
                     MbHeaderBand(bottomPadding: bandBottomPadding) {
                         HStack(spacing: Tokens.Space.s3) {
-                            MbBandButton(icon: "arrow-left", label: backLabel, action: onBack)
+                            if let onBack { MbBandButton(icon: "arrow-left", label: backLabel, action: onBack) }
                             VStack(alignment: .leading, spacing: 0) {
                                 if let overline { MbBandMeta(text: overline) }
                                 MbBandTitle(text: title)
