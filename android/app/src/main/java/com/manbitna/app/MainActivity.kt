@@ -95,6 +95,7 @@ import com.manbitna.app.home.RoleShell
 import com.manbitna.app.home.SHELL_ROLES
 import com.manbitna.app.home.SchedulingDestination
 import com.manbitna.app.home.SchoolAccess
+import com.manbitna.app.home.schoolNavigator
 import com.manbitna.app.home.SchoolNavigation
 import com.manbitna.app.home.SchoolPage
 import com.manbitna.app.home.SchoolRoute
@@ -356,7 +357,7 @@ private fun ManbitnaAppRoot(
                         }
                     }
                     val belowStrip = if (demoState.isDemoServer || showSessionBanner) {
-                        Modifier.consumeWindowInsets(WindowInsets.statusBars)
+                        Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
                     } else Modifier
                     Box(Modifier.weight(1f).then(belowStrip)) {
                         when {
@@ -494,28 +495,18 @@ private fun SignedInSchool(
     val current = navigation.current
     val route = current.route
     val detailInsets = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-    fun open(target: SchoolRoute) {
-        if (access.allows(target.page)) updateNavigation(navigation.push(target))
-    }
-    fun back() {
-        if (navigation.hasPrevious) {
-            removeState(current.key)
-            drafts.entries.drop(current.key)
-            updateNavigation(navigation.pop())
-        }
-    }
-    fun replace(target: SchoolRoute) {
-        if (!access.allows(target.page)) return
-        removeState(current.key)
-        drafts.entries.drop(current.key)
-        updateNavigation(navigation.pop().push(target))
-    }
-    BackHandler(navigation.hasPrevious, onBack = ::back)
+    val navigator = schoolNavigator(
+        navigation, access, updateNavigation, removeState,
+        dropDraft = { drafts.entries.drop(it) },
+    )
+    val open = navigator.open
+    val back = navigator.back
+    val replace = navigator.replace
 
     key(current.key, route) {
         provideState(current.key) {
             CompositionLocalProvider(LocalScreenDraft provides ScreenDraftOwner(drafts.entries, draftScope, current.key)) {
-                val backAction = ::back.takeIf { navigation.hasPrevious }
+                val backAction = back.takeIf { navigation.hasPrevious }
                 when {
                     !access.allows(route.page) && !state.offline && coordinator == null && access.awaitsCoordinator(route.page) -> BusyScreen()
                     !access.allows(route.page) -> SchoolFrame(api, context, state, onSwitchContext, { open(SchoolRoute(SchoolPage.Account)) }, backAction) { modifier ->
@@ -524,29 +515,29 @@ private fun SignedInSchool(
                     context.role in SHELL_ROLES && route.page in shellPages -> RoleShell(
                         api, clients, context, session, access, route, registerVm, today, zone,
                         state.effectiveLanguage, context.settings.digitSystem == "arab", selectedChildId,
-                        onSelectChild = onSelectChild, open = ::open, back = ::back,
+                        onSelectChild = onSelectChild, open = open, back = back,
                         onSwitchContext = onSwitchContext.takeIf { state.memberships.size > 1 },
                     )
-                    route.page in studentPages -> StudentsNavGraph(students, membership, access, route, ::open, ::back, ::replace, detailInsets)
+                    route.page in studentPages -> StudentsNavGraph(students, membership, access, route, open, back, replace, detailInsets)
                     route.page in schedulingPages -> SchedulingDestination(
-                        clients.scheduling, students, membership, route, access, today, context.settings.digitSystem == "arab", ::open, ::back, detailInsets,
+                        clients.scheduling, students, membership, route, access, today, context.settings.digitSystem == "arab", open, back, detailInsets,
                         weekendDays = context.settings.weekendDays,
                     )
                     route.page == SchoolPage.Register -> RegisterScreen(
                         vm = requireNotNull(registerVm), sessionId = route.requiredId,
                         onCorrectPupil = { id, _ -> open(SchoolRoute(SchoolPage.Correction, route.requiredId, id)) },
-                        onBack = ::back, language = state.effectiveLanguage, monthNames = context.settings.monthNames,
+                        onBack = back, language = state.effectiveLanguage, monthNames = context.settings.monthNames,
                     )
                     route.page == SchoolPage.Enquiry -> EnquiryScreen(
-                        api, context, session, route.id, ::back,
+                        api, context, session, route.id, back,
                         onOpenThread = { replace(SchoolRoute(SchoolPage.FamilyThread, it)) },
                         modifier = detailInsets,
                     )
                     route.page == SchoolPage.FamilyThread -> {
                         val inbox = remember(api, session, membership) { api.inbox.withSession(session).forMembership(membership) }
-                        ThreadScreen(inbox, route.requiredId, false, false, false, context.settings.timezone, detailInsets, ::back)
+                        ThreadScreen(inbox, route.requiredId, false, false, false, context.settings.timezone, detailInsets, back)
                     }
-                    route.page == SchoolPage.Inbox -> InboxScreen(api, context, session, route.id, ::back, detailInsets)
+                    route.page == SchoolPage.Inbox -> InboxScreen(api, context, session, route.id, back, detailInsets)
                     else -> SchoolFrame(api, context, state, onSwitchContext, { open(SchoolRoute(SchoolPage.Account)) }, backAction) { modifier ->
                         when (route.page) {
                             SchoolPage.Home -> Column(modifier.fillMaxSize()) {
@@ -556,7 +547,7 @@ private fun SignedInSchool(
                                         if (access.allows(SchoolPage.Inbox)) {
                                             InboxButton(R.string.inbox_title) { open(SchoolRoute(SchoolPage.Inbox)) }
                                         }
-                                        OfficeWorkShortcuts(access, ::open)
+                                        OfficeWorkShortcuts(access, open)
                                     },
                                 )
                             }
@@ -588,7 +579,7 @@ private fun SignedInSchool(
                                 throw NoSuchElementException()
                             }) { (person, target) ->
                                 ManageMembershipScreen(
-                                    api, membership, person, target, ::back, modifier,
+                                    api, membership, person, target, back, modifier,
                                     monthNames = context.settings.monthNames,
                                     weekendDays = context.settings.weekendDays,
                                 )
@@ -629,12 +620,12 @@ private fun SignedInSchool(
                                 when {
                                     register == null && vm.problem == null -> BusyScreen()
                                     pupil == null || register?.can?.correct != true -> MbEmptyState(text = stringResource(R.string.problem_forbidden), modifier = modifier)
-                                    else -> CorrectionSheet(vm, route.requiredId, studentId, pupil.mark, ::back, modifier)
+                                    else -> CorrectionSheet(vm, route.requiredId, studentId, pupil.mark, back, modifier)
                                 }
                             }
                             else -> AttendanceWorkDestination(
                                 clients.attendance, clients.scheduling, context.settings.timezone,
-                                route, access, ::open, ::back, ::replace, modifier,
+                                route, access, open, back, replace, modifier,
                                 weekendDays = context.settings.weekendDays,
                                 monthNames = context.settings.monthNames,
                                 loadStudentContact = { id -> studentRequest { students.getStudent(membership, id) } },
