@@ -13,6 +13,7 @@
 		B10000000000000000000103 /* Attendance004 in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000203 /* Attendance004 */; };
 		B10000000000000000000104 /* Inbox005 in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000204 /* Inbox005 */; };
 		B10000000000000000000105 /* Demo010 in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000205 /* Demo010 */; };
+		B10000000000000000000106 /* Tuition006 in Frameworks */ = {isa = PBXBuildFile; productRef = B10000000000000000000206 /* Tuition006 */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -85,6 +86,7 @@
 				B10000000000000000000103 /* Attendance004 in Frameworks */,
 				B10000000000000000000104 /* Inbox005 in Frameworks */,
 				B10000000000000000000105 /* Demo010 in Frameworks */,
+				B10000000000000000000106 /* Tuition006 in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -163,6 +165,7 @@
 				B10000000000000000000203 /* Attendance004 */,
 				B10000000000000000000204 /* Inbox005 */,
 				B10000000000000000000205 /* Demo010 */,
+				B10000000000000000000206 /* Tuition006 */,
 			);
 			productName = Manbitna;
 			productReference = A10000000000000000000201 /* Manbitna.app */;
@@ -563,6 +566,10 @@
 		B10000000000000000000205 /* Demo010 */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = Demo010;
+		};
+		B10000000000000000000206 /* Tuition006 */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Tuition006;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

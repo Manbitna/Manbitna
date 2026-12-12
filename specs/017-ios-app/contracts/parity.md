@@ -64,6 +64,22 @@ brackets.
 | P40 | AbsentPupils, CallGuardian | office; CallGuardian needs [contact_visibility] | `followup/*`, `students/CallSheet.kt`, `ui/MbCallSheet.kt` | 004 US6; 015 FR-028 |
 | P41 | FamilyAttendance, FamilyWeek | G, S | `family/FamilyAttendanceScreens.kt`, `home/family/FamilyWeek.kt` | 004 US5; 015 FR-004, FR-033 |
 
+### Added by the UX audit of 2026-12-12 (spec FR-034 to FR-040)
+
+Page names are the same on Android (`SchoolPage`), checked by `cargo run -p tokens -- parity`. Receipts
+stay deferred: the 006 API has none.
+
+| # | Page | Who | Android source | Acceptance check |
+|---|---|---|---|---|
+| P42 | Tuition (follow-up list, figures, filters) | D, A, F with `tuition` | `tuition/` | 006 FR-014, US5 |
+| P43 | TuitionCharge (detail, adjustments listed) | D, A, F with `tuition` | `tuition/` | 006 FR-004 |
+| P44 | TuitionPayer (account, payments, credit) | D, A, F with `tuition` | `tuition/` | 006 FR-007, FR-010 |
+| P45 | RecordPayment, ReversePayment | D, A, F with `tuition` | `tuition/` | 006 FR-006, FR-007, FR-010 |
+| P46 | Statement (guardian's own payer account) | G (payer) | `family/` | 006 FR-012, FR-013 |
+| P47 | Inventory (list, add, edit, move, retire) | D, A | `inventory/` | 021 FR-001 to FR-008 |
+| P48 | Search (students, families, staff) | role-dependent | `search/` | 012 research R10 |
+| P49 | Directory print (web printable page through the share sheet), notice read-tracking | D, A | `students/`, `inbox/` | 018 FR-004; 005 FR-021 |
+
 ### iPhone status, P16 to P40 (T071)
 
 A row is **done** only when all four checks of the rule at the top hold. The table records each one as it was
