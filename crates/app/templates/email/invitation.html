@@ -6,6 +6,7 @@
 <p style="margin:0 0 24px;"><a href="{{ link }}" style="display:inline-block;padding:14px 24px;border-radius:10px;background:{{ frame.main }};color:{{ frame.on_main }};font-weight:600;line-height:1.6;text-decoration:none;">{{ button }}</a></p>
 <p style="margin:0 0 24px;color:{{ frame.fg2 }};font-size:13px;line-height:1.8;word-break:break-all;"><bdi dir="ltr">{{ link }}</bdi></p>
 <p style="margin:0 0 8px;">{{ expiry }}</p>
+{% if let Some(hint) = install_hint %}<p style="margin:0 0 16px;">{{ hint }}</p>{% endif %}
 <p style="margin:0;color:{{ frame.fg2 }};font-size:14px;line-height:1.8;">{{ ignore }}</p>
 {% endblock %}
 {% block contacts %}

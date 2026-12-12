@@ -3036,3 +3036,32 @@ audit-field-needs-repair = يحتاج إصلاحًا
 audit-field-note = ملاحظة
 audit-value-yes = نعم
 audit-value-no = لا
+
+## 022 — Desktop installation
+email-invitation-google-play = تطبيق منبتنا لهواتف أندرويد متاح على Google Play.
+email-invitation-app-store = تطبيق منبتنا لآيفون متاح على App Store.
+email-invitation-both-stores = تطبيق منبتنا للهواتف متاح على Google Play وApp Store.
+school-native-title = تطبيق منبتنا لهاتفك
+school-native-preview = يمكنك الآن متابعة العمل في المتصفّح. ستجد رابط التنزيل هنا عند إتاحة التطبيق.
+school-native-android-soon = قريبًا على Google Play
+school-native-iphone-soon = قريبًا على App Store
+school-native-intro = بعد تثبيت التطبيق، سجّل الدخول بالبريد الإلكتروني نفسه للوصول إلى مدرستك.
+school-native-android = تنزيل من Google Play
+school-native-iphone = تنزيل من App Store
+
+email-invitation-install = بعد تفعيل حسابك، يمكنك تثبيت تطبيق المدرسة على حاسوبك لفتحها من الأيقونة دون الحاجة إلى تذكّر عنوان الموقع.
+school-install-title = افتح مدرستك بضغطة واحدة
+school-install-intro = ثبّت التطبيق على حاسوبك لفتح المدرسة من أيقونتها دون كتابة عنوان الموقع.
+school-install-action = تثبيت التطبيق
+school-install-help = خطوات التثبيت
+school-install-later = لاحقًا
+school-install-browser = اختر متصفّحك
+school-install-edge = مايكروسوفت إيدج
+school-install-chrome = جوجل كروم
+school-install-safari = سفاري على ماك
+school-install-edge-steps = افتح قائمة المتصفّح، ثم «المزيد من الأدوات»، ثم «التطبيقات». اختر تثبيت هذا الموقع كتطبيق وأكّد التثبيت.
+school-install-chrome-steps = افتح قائمة المتصفّح، ثم «البثّ والحفظ والمشاركة». اختر تثبيت الصفحة كتطبيق وأكّد التثبيت.
+school-install-safari-steps = على ماك بإصدار 14 أو أحدث، اختر «ملف» ثم «إضافة إلى شريط الأيقونات» وأكّد الإضافة.
+school-install-launch = ابحث عن اسم المدرسة في قائمة «ابدأ» على ويندوز أو في مجلّد التطبيقات على ماك. ثبّت الأيقونة في شريط المهام أو شريط الأيقونات لفتح المدرسة مباشرةً.
+school-install-shared = على حاسوب مشترك، سجّل الخروج من التطبيق ومن المتصفّح قبل المغادرة. إغلاق النافذة وحده لا يكفي.
+school-install-blocked = إذا تعذّر التثبيت، يمكنك متابعة العمل هنا في المتصفّح.

@@ -86,6 +86,11 @@ pub struct SchoolHost {
 }
 
 impl SchoolHost {
+    /// Only populated on public and account routes by the validated host lookup.
+    pub(crate) fn branding(&self) -> Option<&db::context::SchoolEmailIdentity> {
+        self.email_identity.as_ref()
+    }
+
     pub(crate) fn slug(&self) -> &str {
         &self.slug
     }
@@ -154,6 +159,10 @@ fn legacy_path<'a>(path: &'a str, slug: &str) -> Option<&'a str> {
         Some(b'/') => Some(tail),
         _ => None,
     }
+}
+
+pub(crate) fn on_school_host() -> bool {
+    PATH_SCHOOL.with(|school| school.borrow().is_some())
 }
 
 pub(crate) fn is_role_path(path: &str) -> bool {
@@ -275,9 +284,8 @@ pub(crate) async fn route(
                 | "/account/sign-out"
                 | "/account/sign-out-all"
                 | "/.well-known/apple-app-site-association"
-        ) || ["/i/", "/inbox/open/", "/logos/"]
-            .iter()
-            .any(|prefix| path.starts_with(prefix));
+        ) || (read && matches!(path, "/school.webmanifest" | "/school-touch.png"))
+            || ["/i/", "/inbox/open/", "/logos/"].iter().any(|prefix| path.starts_with(prefix));
         if !public_or_account {
             return Err(missing());
         }

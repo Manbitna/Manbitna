@@ -1,0 +1,45 @@
+# 022 research decisions
+
+## Launch identity
+
+Use the school origin and a stable root for identity, start and scope. The existing
+`static/manifest.webmanifest` already uses that triple. Keeping it allows a school
+installation to retain its identity when its label changes in browsers using manifest IDs.
+A shared apex launcher would add a school choice. A desktop wrapper adds a distribution
+and update channel without improving the return journey.
+See [manifest identity](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest/Reference/id)
+and [scope](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest/Reference/scope).
+
+## Routing and disclosure
+
+`crates/app/src/lib.rs` and `tools/deploy/render-wrangler.sh` put static assets first.
+Keep the generator's global manifest. Give school pages a different path with no static
+collision. Select links using the existing request-scoped school host in
+`crates/app/src/school_host.rs`. A palette or a path alone is insufficient because
+legacy main-site pages can have both. The existing public school lookup supplies name,
+palette and current logo. Never forward the full email identity or require a cookie for
+manifest fetches. Keep the existing service worker for registers and push untouched.
+
+## Artwork
+
+`crates/domain/src/logo.rs` accepts several image types up to 512 KiB without guaranteeing
+dimensions. Use a matching current square 512 px PNG as the preferred large icon when
+its header qualifies. Generate guaranteed PNG alternatives per palette at build time
+with the existing renderer in `tools/brand/src/lib.rs`. Include valid 192 and 512 px
+entries even if an uploaded image fails to decode. Browsers choose the final image.
+Avoid per-request rasterisation and new logo writes. A later icon change can require
+[user confirmation](https://support.google.com/chrome/answer/9658361?hl=en).
+See [Chromium install criteria](https://web.dev/articles/install-criteria).
+
+## Prompts and sessions
+
+Capture [beforeinstallprompt](https://web.dev/articles/customize-install) when available.
+It can arrive late or never. Only invoke it once per captured event and from a user
+gesture. Always provide menu help. See [Edge installation](https://support.microsoft.com/en-us/edge/install-manage-or-uninstall-apps-in-microsoft-edge)
+and [Chrome installation](https://support.google.com/chrome/answer/9658361?hl=en).
+Use [Safari Add to Dock](https://support.apple.com/en-us/104996) from macOS 14.
+[WebKit describes an initial cookie copy](https://webkit.org/blog/14787/webkit-features-in-safari-17-2/).
+Subsequent Safari and installed sessions can diverge. Explain signing out of each open
+context on shared desks. Do not copy tokens or promise a fresh login or a retained one.
+A simulated prompt proves only the controls. Verify installation, icon selection,
+toolbar and relaunch on actual computers.

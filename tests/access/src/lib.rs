@@ -441,6 +441,7 @@ impl TestDb {
                 for host in owner_config.get_hosts() {
                     match host {
                         Host::Tcp(h) => c.host(h),
+                        #[cfg(unix)]
                         Host::Unix(p) => c.host_path(p),
                     };
                 }

@@ -357,11 +357,16 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: build devserver binary for Playwright shards
-        run: cargo build -p devserver
+        run: |
+          cargo build -p devserver
+          cargo test -p app --test us1 render_school_install_fixture
+          cp target/debug/devserver target/devserver
       - uses: actions/upload-artifact@v4
         with:
           name: devserver
-          path: target/debug/devserver
+          path: |
+            target/devserver
+            target/school-install/
           retention-days: 1
 
   build-devserver-demo:

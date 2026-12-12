@@ -2968,3 +2968,32 @@ audit-field-needs-repair = Needs repair
 audit-field-note = Note
 audit-value-yes = Yes
 audit-value-no = No
+
+## 022 — Desktop installation
+email-invitation-google-play = Manbitna for Android is available on Google Play.
+email-invitation-app-store = Manbitna for iPhone is available on the App Store.
+email-invitation-both-stores = Manbitna for phones is available on Google Play and the App Store.
+school-native-title = Manbitna for your phone
+school-native-preview = Keep using your browser for now. The download link will appear here when the app is available.
+school-native-android-soon = Coming soon to Google Play
+school-native-iphone-soon = Coming soon to the App Store
+school-native-intro = After installing, sign in with the same email address to access your school.
+school-native-android = Get it on Google Play
+school-native-iphone = Download on the App Store
+
+email-invitation-install = After activating your account, you can install the school app on your computer and open it from its icon without remembering the web address.
+school-install-title = Open your school in one click
+school-install-intro = Install the app on this computer to open your school from its icon without typing a web address.
+school-install-action = Install app
+school-install-help = Installation steps
+school-install-later = Later
+school-install-browser = Choose your browser
+school-install-edge = Microsoft Edge
+school-install-chrome = Google Chrome
+school-install-safari = Safari on Mac
+school-install-edge-steps = Open the browser menu, then More tools and Apps. Choose Install this site as an app and confirm.
+school-install-chrome-steps = Open the browser menu, then Cast, save and share. Choose Install page as app and confirm.
+school-install-safari-steps = On macOS 14 or later, choose File, then Add to Dock and confirm.
+school-install-launch = Find the school by name in Start on Windows or Applications on Mac. Pin the icon to the taskbar or Dock for easy access.
+school-install-shared = On a shared computer, sign out of both the app and the browser before leaving. Closing the window alone is not enough.
+school-install-blocked = If installation is unavailable, you can keep working here in the browser.

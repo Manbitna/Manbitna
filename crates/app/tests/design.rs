@@ -116,6 +116,8 @@ async fn design_is_not_served_when_the_config_disables_it() {
 #[tokio::test]
 async fn layout_links_assets_and_inlines_the_sprite_once() {
     let (_, html) = get(on(), "/design/icons").await;
+    assert_eq!(html.matches("rel=\"manifest\"").count(), 1);
+    assert!(!html.contains("/school.webmanifest") && !html.contains("/js/install.js"));
     for needle in [
         r#"href="/css/tokens.css""#,
         r#"href="/css/base.css""#,

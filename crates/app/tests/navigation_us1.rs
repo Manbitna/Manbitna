@@ -219,6 +219,10 @@ async fn every_role_sees_a_navigation_whose_addresses_all_open_for_it() {
         let home = site.get(p.home, &p.cookie).await;
         assert_eq!(home.status, StatusCode::OK, "{}: home", p.name);
         let (side, phone) = nav_hrefs(&home.body);
+        assert!(home.body.contains("class=\"rail-person\"") && home.body.contains("class=\"switch-row\""), "{}", p.name);
+        assert!(home.body.contains("href=\"/account/sign-out\""), "{}", p.name);
+        assert!(home.body.contains(&format!("href=\"{}\"", p.home)), "{}", p.name);
+        assert!(!home.body.contains("data-school-install"), "legacy main-site paths do not promote installation");
         // The phone bar and its sheet reach every page of the side navigation (the sheet is how the
         // bar folds more than five), and nothing else.
         let mut reach = phone.clone();
@@ -404,17 +408,21 @@ async fn global_search_lists_only_what_each_role_may_already_find() {
     let page = site.get(&format!("/s/sidr/director/search?q={}", app::forms::url_encode("أمين")), &director).await;
     assert_eq!(page.status, StatusCode::OK);
     assert!(search_group(&page.body, "students").unwrap().contains("أمين"), "a student by name");
-    assert!(search_group(&page.body, "guardians").is_some() && search_group(&page.body, "staff").is_some());
+    // 018 FR-001 split the former staff group into two directory destinations.
+    let restricted = ["guardians", "teachers", "employees"];
+    for kind in restricted {
+        assert!(search_group(&page.body, kind).is_some(), "missing {kind} search results");
+    }
 
     // A teacher has no box and no group; a finance officer with tuition finds students only.
     let teacher = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
     assert!(!site.get("/s/sidr/teacher/", &teacher).await.body.contains("/search\""));
     let t = site.get("/s/sidr/teacher/search?q=ab", &teacher).await.body;
-    assert!(search_group(&t, "students").is_none() && search_group(&t, "guardians").is_none() && search_group(&t, "staff").is_none());
+    assert!(search_group(&t, "students").is_none() && restricted.iter().all(|kind| search_group(&t, kind).is_none()));
     let finance = site.member("finance_officer", "finance-search@example.test", None).await;
     site.grant(finance, "tuition").await;
     let f = site.get(&format!("/s/sidr/finance_officer/search?q={}", app::forms::url_encode("أمين")), &site.cookie_for(finance).await).await.body;
-    assert!(search_group(&f, "students").is_some() && search_group(&f, "guardians").is_none() && search_group(&f, "staff").is_none());
+    assert!(search_group(&f, "students").is_some() && restricted.iter().all(|kind| search_group(&f, kind).is_none()));
 
     // Another school's director finds no Sidr student.
     let nour = site.cookie_for(ids::MEMBERSHIP_NOUR_DIRECTOR).await;
