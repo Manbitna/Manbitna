@@ -2656,4 +2656,7 @@
     <string name="audit_field_note">Remarque</string>
     <string name="audit_value_yes">Oui</string>
     <string name="audit_value_no">Non</string>
+    <string name="tuition_payment_uncertain">Nous ne sommes pas certains que le paiement ait été enregistré. Vérifiez le compte avant de réessayer.</string>
+    <string name="tuition_payment_check">Vérifier le compte</string>
+    <string name="tuition_statement_empty">Pas de relevé : aucun frais ni paiement à votre nom.</string>
 </resources>

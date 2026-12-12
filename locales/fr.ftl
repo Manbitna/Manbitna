@@ -2964,3 +2964,8 @@ audit-field-needs-repair = À réparer
 audit-field-note = Remarque
 audit-value-yes = Oui
 audit-value-no = Non
+
+# 017 iPhone: UX audit of 2026-12-12
+tuition-payment-uncertain = Nous ne sommes pas certains que le paiement ait été enregistré. Vérifiez le compte avant de réessayer.
+tuition-payment-check = Vérifier le compte
+tuition-statement-empty = Pas de relevé : aucun frais ni paiement à votre nom.

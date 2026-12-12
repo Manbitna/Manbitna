@@ -58224,6 +58224,29 @@
         }
       }
     },
+    "tuition-payment-check" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحقق من الحساب"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check the account"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifier le compte"
+          }
+        }
+      }
+    },
     "tuition-payment-kind-payment" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -58289,6 +58312,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Annulation de paiement"
+          }
+        }
+      }
+    },
+    "tuition-payment-uncertain" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم نتأكد من تسجيل الدفعة. افتح الحساب وتحقق قبل تسجيلها مرة أخرى."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We are not sure the payment was recorded. Check the account before trying again."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nous ne sommes pas certains que le paiement ait été enregistré. Vérifiez le compte avant de réessayer."
           }
         }
       }
@@ -59094,6 +59140,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pour un solde d'ouverture seulement."
+          }
+        }
+      }
+    },
+    "tuition-statement-empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا كشف حساب لك: لا رسوم ولا دفعات باسمك."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No statement: no charges or payments in your name."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de relevé : aucun frais ni paiement à votre nom."
           }
         }
       }

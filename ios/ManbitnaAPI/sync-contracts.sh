@@ -15,6 +15,7 @@ for pair in Workspace001:001-school-workspace-access Students002:002-student-fam
     cmp -s "$src" "$dst" || { echo "stale: $dst (run ios/ManbitnaAPI/sync-contracts.sh)"; status=1; }
   else
     mkdir -p "Sources/$module"; cp "$src" "$dst"
+    mkdir -p "Sources/$module"; [ -f "Sources/$module/Module.swift" ] || echo "// Generated client for $module: see openapi.yaml (feature 017, research R3)." > "Sources/$module/Module.swift"
     printf 'generate:\n  - types\n  - client\naccessModifier: public\nnamingStrategy: idiomatic\n' > "Sources/$module/openapi-generator-config.yaml"
   fi
 done

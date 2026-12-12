@@ -50,7 +50,7 @@ paths:
       - {name: groupId, in: query, schema: {type: string, format: uuid}}
       - {name: programmeId, in: query, schema: {type: string, format: uuid}}
       - {name: payerId, in: query, schema: {type: string, format: uuid}}
-      - {name: q, in: query, schema: {type: string, maxLength: 80}, description: Student or payer name, Arabic-tolerant}
+      - {name: q, in: query, schema: {type: string, maxLength: 80}, description: "Student or payer name, Arabic-tolerant"}
       - {name: cursor, in: query, schema: {type: string}}
       responses:
         '200':

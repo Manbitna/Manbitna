@@ -38,6 +38,12 @@ extension SchoolPage {
         case .OwnStaff: "android-own-staff-record"
         case .ReportMyAbsence: "android-report-my-absence"
         case .MyAbsences: "absence-my-title"
+        case .Tuition: "tuition-followup-title"
+        case .TuitionCharge: "tuition-charge-title"
+        case .TuitionPayer: "tuition-payer-title"
+        case .RecordPayment: "tuition-record-payment"
+        case .ReversePayment: "tuition-reverse-title"
+        case .Statement: "tuition-statement-title"
         default: nil
         }
     }
@@ -71,7 +77,7 @@ enum HomeLinks {
                 ]),
                 Group(titleKey: "nav-section-community", pages: [.Students, .Guardians, .Staff, .Groups]),
                 Group(titleKey: "nav-section-today", pages: [.Timetables, .Calendar, .Changes, .AttendanceSettings]),
-                Group(titleKey: "admin-title", pages: [.Employees, .PeopleAdmin, .Settings, .Campuses, .Grants, .Audit, .Support]),
+                Group(titleKey: "admin-title", pages: [.Tuition, .Employees, .PeopleAdmin, .Settings, .Campuses, .Grants, .Audit, .Support]),
                 Group(titleKey: nil, pages: [.OwnStaff]),
             ]
         }

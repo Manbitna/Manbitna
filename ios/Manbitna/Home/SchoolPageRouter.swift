@@ -22,6 +22,7 @@ enum SchoolPageRouter {
     static let areas: [any PageArea.Type] = [
         RegisterPages.self, InboxPages.self, FamilyPages.self, StudentPages.self, StaffPages.self,
         AbsenceCoverPages.self, OfficeAttendancePages.self, AdminPages.self, SettingsPages.self, DemoPages.self,
+        TuitionPages.self,
     ]
 
     static func view(_ context: PageContext) -> AnyView? {

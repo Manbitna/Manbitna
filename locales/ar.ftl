@@ -3036,3 +3036,8 @@ audit-field-needs-repair = يحتاج إصلاحًا
 audit-field-note = ملاحظة
 audit-value-yes = نعم
 audit-value-no = لا
+
+# 017 iPhone: UX audit of 2026-12-12
+tuition-payment-uncertain = لم نتأكد من تسجيل الدفعة. افتح الحساب وتحقق قبل تسجيلها مرة أخرى.
+tuition-payment-check = تحقق من الحساب
+tuition-statement-empty = لا كشف حساب لك: لا رسوم ولا دفعات باسمك.
