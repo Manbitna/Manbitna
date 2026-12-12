@@ -134,7 +134,7 @@ Contract identifiers: `012:` is the home summary and search, `021:` the inventor
 |---|---|---|---|---|---|
 | S01 | Navigation model: office roles get the same grouped entries as the web rail (012 FR-015), phone bottom bar of five at most (FR-017) | — | `OfficeDrawerSheet`, `officeDrawer` | `NavSections, MbNavigationRail` | built |
 | S02 | Header band: school identity, greeting, date, quick actions (012 FR-021) | `012:quickActions` | `OfficeHomeScreen` | `OfficeHomeView` | built |
-| S03 | Back pattern: a pushed screen offers back, the arrow mirrors in RTL | — | `SchoolBackHandler`, `MbTopBar` | — | pending |
+| S03 | Back pattern: a pushed screen offers back, the arrow mirrors in RTL | — | `SchoolBackHandler`, `MbTopBar` | `MbTaskScaffold` | built |
 | H01 | Decision block with count, detail, action and the filled first row (FR-044, FR-045) | `012:decisions` | `MbDecisionList` | `OfficeHomeView` | built |
 | H02 | Calm state and the reminder to the teacher of the oldest register (FR-045, FR-048) | `012:remindSessionId`, `004:remindRegisterTeacher` | `MbDecisionList`, `OfficeHomeScreen` | `OfficeHomeModel` | built |
 | H03 | Information lines: notice reach, contracts ending (FR-045) | `012:info` | `MbInfoLine` | `OfficeHomeView` | built |

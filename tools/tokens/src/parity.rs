@@ -203,7 +203,11 @@ pub fn scan_android_symbols(dir: &Path) -> Result<BTreeSet<String>, String> {
         }
         let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         for line in text.lines() {
-            let trimmed = line.trim_start();
+            let mut trimmed = line.trim_start();
+            // A visibility modifier does not change what the symbol is (`internal fun InventoryScreen`).
+            for modifier in ["public ", "internal ", "private "] {
+                trimmed = trimmed.strip_prefix(modifier).unwrap_or(trimmed);
+            }
             for prefix in ["fun ", "object "] {
                 if let Some(rest) = trimmed.strip_prefix(prefix) {
                     let name: String = rest
