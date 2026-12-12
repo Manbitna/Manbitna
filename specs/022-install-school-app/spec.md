@@ -155,6 +155,10 @@ Check the first phone home, dismissal, repeat visits and Account on both platfor
   Never pass a referrer, school, account, invitation or session to the store. A
   school invitation may name available stores as plain text alongside the desktop
   hint, preserving one activation action. Never claim an unpublished app is available.
+- **FR-014** Use the familiar official Google Play and App Store download badges in
+  Arabic, French and English for the corresponding phone. Keep preview status visible
+  outside the artwork, and keep the preview inactive until publication. Give each
+  control an accessible name and avoid third-party requests for the artwork.
 
 ### Key Entities
 

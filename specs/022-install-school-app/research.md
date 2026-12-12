@@ -43,3 +43,22 @@ Subsequent Safari and installed sessions can diverge. Explain signing out of eac
 context on shared desks. Do not copy tokens or promise a fresh login or a retained one.
 A simulated prompt proves only the controls. Verify installation, icon selection,
 toolbar and relaunch on actual computers.
+
+## Localized store badges · FR-014
+
+The six files in `static/store/` are vendor SVGs retrieved on 2026-12-12. Preserve
+their artwork, including the border. The existing member language selects the
+image and its accessible name. The preview includes a separate coming-soon message.
+Neither platform makes an external request to render the card.
+
+- Use the preferred black badge from [Apple Marketing Tools](https://developer.apple.com/app-store/marketing/guidelines/).
+  The files use the [Arabic](https://toolbox.marketingtools.apple.com/api/v2/badges/download-on-the-app-store/black/ar-ar),
+  [French](https://toolbox.marketingtools.apple.com/api/v2/badges/download-on-the-app-store/black/fr-fr)
+  and [English](https://toolbox.marketingtools.apple.com/api/v2/badges/download-on-the-app-store/black/en-us)
+  artwork.
+- Use the digital full-colour SVGs from the [Google Play badge library](https://partnermarketinghub.withgoogle.com/brands/google-play/google-play/lockups-icons-badges/?folder=65627).
+  The GetItOnGP files use arsa, frfr and enus respectively.
+
+Verify the listings and badge usage with each store before public release.
+Apple, the Apple logo and App Store are marks of Apple Inc. Google Play and the
+Google Play logo are trademarks of Google LLC.

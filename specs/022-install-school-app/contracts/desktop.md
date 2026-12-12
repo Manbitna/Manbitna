@@ -62,3 +62,6 @@ referrer and opener. Keep invitations and protected routes out of store URLs.
 The store opens only by user action. Sign-in stays in the existing native flow.
 Before publication the matching control is disabled, labelled coming soon and has
 no destination. Keep the web usable and allow a fresh introduction on publication.
+Use the official localized badge for both states. Keep the preview message separate
+from the image. Only the matching phone badge should load. Published links retain
+their accessible names, fixed destinations and referrer isolation.

@@ -10,6 +10,10 @@
 <script src="/js/install.js" defer></script>
 {% endmacro %}
 
+{% macro badge(platform, lang, label) %}
+<img src="/store/{{ platform }}-{{ lang }}.svg" alt="{{ label }}" loading="lazy" width="162" height="48">
+{% endmacro %}
+
 {% macro offer(tr, school, home, stores) %}
 <section id="school-install" class="school-install" data-school-install="{% if home %}home{% else %}account{% endif %}" aria-labelledby="install-title">
   <div class="install-row">
@@ -57,14 +61,22 @@
   </div>
   <div class="install-actions">
     {% if stores.google_play %}
-    <a class="btn" data-store="android" href="https://play.google.com/store/apps/details?id={{ stores.android_package() }}" rel="noopener noreferrer" target="_blank" hidden>{{ tr.t("school-native-android") }}</a>
+    <a class="store-badge" data-store="android" href="https://play.google.com/store/apps/details?id={{ stores.android_package() }}" rel="noopener noreferrer" target="_blank" hidden>
+      {{ badge("android", tr.lang.code(), tr.t("school-native-android")) }}
+    </a>
     {% else %}
-    <button class="btn" type="button" data-store="android" disabled hidden>{{ tr.t("school-native-android-soon") }}</button>
+    <button class="store-badge" type="button" data-store="android" disabled hidden>
+      {{ badge("android", tr.lang.code(), tr.t("school-native-android-soon")) }}
+    </button>
     {% endif %}
     {% if let Some(id) = stores.apple_id %}
-    <a class="btn" data-store="iphone" href="https://apps.apple.com/app/id{{ id }}" rel="noopener noreferrer" target="_blank" hidden>{{ tr.t("school-native-iphone") }}</a>
+    <a class="store-badge" data-store="iphone" href="https://apps.apple.com/app/id{{ id }}" rel="noopener noreferrer" target="_blank" hidden>
+      {{ badge("iphone", tr.lang.code(), tr.t("school-native-iphone")) }}
+    </a>
     {% else %}
-    <button class="btn" type="button" data-store="iphone" disabled hidden>{{ tr.t("school-native-iphone-soon") }}</button>
+    <button class="store-badge" type="button" data-store="iphone" disabled hidden>
+      {{ badge("iphone", tr.lang.code(), tr.t("school-native-iphone-soon")) }}
+    </button>
     {% endif %}
     {% if home %}<button type="button" class="btn" data-variant="quiet" data-install-later>{{ tr.t("school-install-later") }}</button>{% endif %}
   </div>

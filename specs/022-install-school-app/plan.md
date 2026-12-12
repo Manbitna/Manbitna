@@ -62,6 +62,14 @@ translations, scope, repeated visits, mobile and standalone suppression, keyboar
 focus, absence of storage, budgets and both directions. The original access and
 release gates still apply.
 
+### Store artwork · FR-014
+
+Serve unmodified localized vendor badges as same-origin images on phone home and
+Account cards. Reserve space for each mark, retain its aspect ratio and use the
+existing platform and release checks. Show the upcoming status in the localized
+text above the unlinked badge. Test loading, accessible names, link state and small
+screens in all three languages. No new script, dependency or data collection.
+
 ## Native discovery amendment · FR-012 and FR-013
 
 Keep the existing native clients and verified invitation links unchanged. As in 017,

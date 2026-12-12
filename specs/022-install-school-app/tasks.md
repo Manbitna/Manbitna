@@ -75,6 +75,8 @@ sign out locally, then revoke access. The other school remains independent throu
 
 - [X] T028 [US4] Keep upcoming store controls visible and inactive, then reintroduce the published app in `crates/app/templates/components/install.html`, `locales/*.ftl` and `static/js/install.js`. Verify missing URLs and release transitions in `tests/e2e/school-install.spec.ts` (FR-012, SC-006).
 
+- [X] T029 [US4] Add official localized badges to `static/store/` and document sources in `specs/022-install-school-app/research.md`. Update `crates/app/templates/components/install.html`, `locales/*.ftl`, `static/css/components/install.css` and the generated stylesheet. Test both stores, release states, languages, sizing and accessibility in `tests/e2e/school-install.spec.ts` (FR-012 to FR-014).
+
 ## Dependencies and execution order
 
 T001 → T002–T004 → US1. Within US1 run T005 before the handlers, T006 before T007,

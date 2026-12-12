@@ -3210,6 +3210,26 @@ dialog.sheet.action-sheet:not([open]):target {
   flex: none;
   color: var(--mb-main);
 }
+.school-native p {
+  text-wrap: balance;
+}
+.school-native .install-actions {
+  gap: var(--mb-space-3);
+}
+.store-badge {
+  display: block;
+  max-inline-size: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.store-badge:disabled {
+  cursor: default;
+}
+.store-badge img {
+  inline-size: auto;
+  object-fit: contain;
+}
 .school-install summary {
   cursor: pointer;
   padding-block: var(--mb-space-2);
