@@ -26,9 +26,14 @@ enum StaffPages: PageArea {
         switch route.page {
         case .Staff, .Employees:
             let directory: Sched.StaffDirectory = route.page == .Staff ? .teachers : .employees
-            return AnyView(StaffDirectoryView(model: StaffModel(service: service, directory: directory), monthNames: monthNames) {
+            var view = StaffDirectoryView(model: StaffModel(service: service, directory: directory), monthNames: monthNames) {
                 open(SchoolRoute(.StaffDetail, id: $0))
-            })
+            }
+            if !teacherMode {
+                let (api, membershipId) = (context.app.api, school.membershipId)
+                view.print = { StaffDirectoryPrint(api: api, membershipId: membershipId, employees: directory == .employees, query: $0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+            }
+            return AnyView(view)
         case .StaffDetail, .OwnStaff:
             let weekOf = route.page == .StaffDetail ? route.id : nil
             return AnyView(StaffDetailView(

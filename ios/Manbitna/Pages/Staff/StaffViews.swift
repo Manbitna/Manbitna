@@ -18,6 +18,8 @@ struct StaffDirectoryView: View {
 
     @State private var text = ""
     @State private var showAdd = false
+    @State private var printing = DirectoryPrintModel()
+    var print: ((String) -> any DirectoryPrinting)?
     @Environment(\.l10n) private var l10n
 
     init(model: StaffModel, monthNames: String?, selectionOnly: Bool = false, onOpen: @escaping (String) -> Void) {
@@ -34,9 +36,15 @@ struct StaffDirectoryView: View {
                     if !selectionOnly {
                         MbButton(l10n.t(model.directoryFilter == .teachers ? "teachers-directory-add" : "staff-add"), variant: .secondary, icon: "user-plus") { showAdd.toggle() }
                     }
-                    FailureBanner(failure: model.failure, onRetry: { Task { await model.search(text) } }) { model.failure = nil }
+                    FailureBanner(failure: model.failure ?? printing.failure, onRetry: { Task { await model.search(text) } }) { model.failure = nil }
                     NoticeBanner(text: noticeText(format), onClose: model.clearNotice)
                     MbSearchField(label: l10n.t("staff-search-label"), query: $text, loading: model.loading)
+                    if let print, !selectionOnly {
+                        MbButton(l10n.t("directory-print-action"), variant: .secondary, icon: "printer") {
+                            Task { await printing.print(print(text), title: l10n.t(directoryTitleKey)) }
+                        }
+                        .disabled(printing.busy)
+                    }
                     if showAdd && !selectionOnly {
                         AddStaffForm(model: model, format: format) { id in
                             showAdd = false

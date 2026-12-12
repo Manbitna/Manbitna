@@ -10,6 +10,7 @@ import Students002
 import Tuition006
 import Home012
 import Inventory021
+import Directories018
 import Workspace001
 
 /// A request that got no usable answer from the school (015 FR-030, FR-039), as on Android
@@ -233,6 +234,7 @@ struct API: Sendable {
     let tuition: Tuition006.Client
     let home: Home012.Client
     let inventory: Inventory021.Client
+    let directories: Directories018.Client
 
     /// 10 s to connect and 20 s per request, as Android (`CONNECT_TIMEOUT_MS`, `READ_TIMEOUT_MS`).
     init(baseURL: URL = API.configuredBaseURL, credentials: any APICredentials, session: URLSession? = nil) {
@@ -257,6 +259,7 @@ struct API: Sendable {
         tuition = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
         home = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
         inventory = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
+        directories = .init(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: middlewares)
     }
 
     /// `ManbitnaAPIURL` from Info.plist, set per configuration in `ios/Config/*.xcconfig`. A UI test

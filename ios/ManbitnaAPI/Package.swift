@@ -3,7 +3,7 @@
 // The contracts are copied from specs/*/contracts/openapi.yaml by sync-contracts.sh.
 import PackageDescription
 
-let modules = ["Workspace001", "Students002", "Scheduling003", "Attendance004", "Inbox005", "Demo010", "Tuition006", "Home012", "Inventory021"]
+let modules = ["Workspace001", "Students002", "Scheduling003", "Attendance004", "Inbox005", "Demo010", "Tuition006", "Home012", "Inventory021", "Directories018"]
 
 let package = Package(
     name: "ManbitnaAPI",
