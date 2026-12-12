@@ -1,0 +1,329 @@
+openapi: 3.1.0
+info:
+  title: Manbitna API — 012 Office home summary and global search
+  version: 0.1.0
+  description: |
+    JSON behind the web office home (012 FR-021, FR-044 to FR-051) and the web rail search
+    (012 FR-016), for the Android and iPhone apps (012 FR-052 to FR-055; added 2026-12-12 from the UX
+    audit). Conventions are those of 001: bearer sign-in token, context in `/m/{membershipId}`,
+    RFC 9457 problems with a localised `title` and a stable `code`.
+
+    **The server decides, the client draws.** The same function builds the web page and this
+    payload, so counts, order, which rows exist, the filled (`primary`) action, the calm state and the
+    reminder are those of the web (FR-044 to FR-051). A client never re-derives them: it shows
+    `decisions.items` as given, shows its calm text when `decisions.calm` is true, and puts the filled
+    button on the item whose `primary` is true.
+    - A block the viewer may not see is **absent** (the key is not there), never zero. A finance
+      officer therefore receives only `fees` (and `quickActions` is empty): no student, attendance,
+      group, notice or staff figure.
+    - Text: the payload carries data (counts, names, dates, `HH:MM` times, ids) and **action
+      targets**. Words come from the app's own strings. Names of people and groups come as stored.
+    - `date` is the school-local day `YYYY-MM-DD`; times are school-local `HH:MM`; instants are
+      RFC 3339. Amounts are integers in the minor unit of the school currency (006).
+    - Every count is computed from data the viewer may already read, at request time (FR-027).
+
+    **Targets.** An action never carries a web URL as its only destination. `target.screen` names a
+    screen both apps already have or build for the same area; `id` and `query` fill it. `webPath` is
+    the path of the same page on the school's web host, for a client that has no such screen yet
+    (open it in the browser). Screens: `cover_desk`, `outstanding_registers` (query `from`, `to`),
+    `students` (query `status=applicant`), `notice` (id), `notice_recipients` (id), `staff_directory`
+    (query `contractsEnding=120`), `office_today`, `absent_today`, `groups`, `group` (id),
+    `enrol_student`, `inbox_drafts`, `tuition_follow_up` (query `status`), `payer` (id: the guardian),
+    `student` (id), `guardian` (id), `staff_member` (id).
+
+    **Refresh.** `refreshSeconds` (300) is how often a visible home asks again (FR-047); the `now`
+    marker and the next session move with each answer.
+
+    **Reminder.** The registers decision carries `remindSessionId`. The client calls the existing
+    `POST /m/{membershipId}/sessions/{sessionId}/register/remind` (004; same action and audit entry
+    as the outstanding-registers page, FR-048) and confirms with a toast.
+servers:
+- url: https://manbitna.com/api/v1
+- url: http://localhost:8787/api/v1
+security:
+- bearerAuth: []
+tags:
+- name: home
+- name: search
+paths:
+  /m/{membershipId}/home/summary:
+    get:
+      tags: [home]
+      operationId: getHomeSummary
+      summary: The director, administrator or finance officer home (012 US1, FR-021, FR-025, FR-044 to FR-051)
+      description: |
+        Roles: director, administrator and finance officer. Any other role gets 403 `forbidden`; a
+        teacher, guardian or student keeps `GET /m/{membershipId}/home` (001).
+        Blocks, with the access that shows each (a block without access is absent):
+        - `decisions` (director, administrator): `uncovered` needs the cover desk, `registers` the
+          registers, `enrolment` the student list. Only rows with a count above zero, overdue first.
+        - `info` (one quiet line each, never a decision): `notice` needs the inbox, `contracts` the
+          staff directory.
+        - `attendance` (director, administrator), `timeline` and `groups` (need the groups view),
+          `lastNotice` (needs the inbox).
+        - `fees` (`ViewTuition`): director and administrator when granted, finance officer always.
+      parameters: [{$ref: '#/components/parameters/membershipId'}]
+      responses:
+        '200': {description: The home, content: {application/json: {schema: {$ref: '#/components/schemas/HomeSummary'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/search:
+    get:
+      tags: [search]
+      operationId: searchPeople
+      summary: Global search: students, guardians and staff (012 FR-016)
+      description: |
+        The same three searches as the web rail box, each only when the role may run it, so it never
+        returns anyone the viewer could not already find: students (`ListStudents`; not for a
+        teacher; a finance officer sees no guardians), guardians (`SearchGuardians`; phone numbers only
+        where the viewer may already see them), staff by name (`ViewStaffDirectory`; never a number).
+        At most 5 people per kind; `hasMore` says more match, `allTarget` opens the full directory
+        with the same query. A query shorter than `minChars` returns no group. A role that may search
+        nothing gets 200 with no group (the app hides its search box using `/context` permissions).
+      parameters:
+      - {$ref: '#/components/parameters/membershipId'}
+      - {name: q, in: query, required: true, schema: {type: string, maxLength: 80}, description: Name, phone or school ID, Arabic-tolerant}
+      responses:
+        '200': {description: Results, content: {application/json: {schema: {$ref: '#/components/schemas/SearchResults'}}}}
+        '401': {$ref: '#/components/responses/Problem'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
+  parameters:
+    membershipId: {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+  responses:
+    Problem:
+      description: RFC 9457 problem (`code` is stable)
+      content:
+        application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        code: {type: string}
+    Target:
+      type: object
+      required: [screen, webPath]
+      properties:
+        screen:
+          type: string
+          enum: [cover_desk, outstanding_registers, students, notice, notice_recipients, staff_directory, office_today, absent_today, groups, group, enrol_student, inbox_drafts, tuition_follow_up, payer, student, guardian, staff_member]
+        id: {type: [string, 'null'], format: uuid}
+        query: {type: object, additionalProperties: {type: string}}
+        webPath: {type: string, description: 'Path on the school web host, for example /s/{slug}/director/cover'}
+    QuickAction:
+      type: object
+      description: The header band actions, in order. Empty when the role may do neither.
+      required: [id, variant, target]
+      properties:
+        id: {type: string, enum: [enrol_student, new_notice]}
+        variant: {type: string, enum: [primary, secondary], description: 'primary = the accent button (new notice); secondary = outlined (enrol)'}
+        target: {$ref: '#/components/schemas/Target'}
+    HomeSummary:
+      type: object
+      required: [role, date, weekday, now, refreshSeconds, quickActions]
+      properties:
+        role: {type: string, enum: [director, administrator, finance_officer]}
+        date: {type: string, format: date}
+        weekday: {type: integer, minimum: 1, maximum: 7, description: 'ISO, Monday = 1'}
+        now: {type: string, pattern: '^[0-2][0-9]:[0-5][0-9]$', description: School-local time of this answer}
+        refreshSeconds: {type: integer, const: 300}
+        quickActions: {type: array, items: {$ref: '#/components/schemas/QuickAction'}}
+        decisions: {$ref: '#/components/schemas/Decisions'}
+        info: {type: array, items: {$ref: '#/components/schemas/InfoLine'}, description: 'Absent for a finance officer; at most one `notice` and one `contracts`'}
+        attendance: {$ref: '#/components/schemas/AttendanceToday'}
+        timeline: {$ref: '#/components/schemas/Timeline'}
+        groups: {$ref: '#/components/schemas/GroupTiles'}
+        lastNotice: {$ref: '#/components/schemas/LastNotice'}
+        fees: {$ref: '#/components/schemas/Fees'}
+        uncoveredNone:
+          type: boolean
+          description: True when the viewer may use the cover desk and no session today is uncovered (the web header says so)
+    Decisions:
+      type: object
+      required: [items, calm]
+      properties:
+        items:
+          type: array
+          description: Only rows with a count above zero. Order is final, overdue first (FR-045).
+          items: {$ref: '#/components/schemas/Decision'}
+        calm:
+          type: boolean
+          description: True when `items` is empty (the "nothing needs you now" state). Information lines never prevent it.
+    Decision:
+      type: object
+      required: [id, count, tone, primary, action]
+      properties:
+        id: {type: string, enum: [uncovered, registers, enrolment]}
+        count: {type: integer, minimum: 1}
+        tone: {type: string, enum: [overdue, waiting]}
+        primary: {type: boolean, description: True for the first overdue row only (FR-045)}
+        action: {$ref: '#/components/schemas/Target'}
+        first:
+          description: '`uncovered`: the earliest open session today'
+          oneOf: [{$ref: '#/components/schemas/SessionRef'}, {type: 'null'}]
+        oldest:
+          description: '`registers`: the oldest register not sent, past its due time (FR-044)'
+          oneOf: [{$ref: '#/components/schemas/RegisterRef'}, {type: 'null'}]
+        remindSessionId:
+          type: [string, 'null']
+          format: uuid
+          description: '`registers`: the session to remind its teacher about (FR-048); null when there is no oldest register'
+        names:
+          type: array
+          items: {type: string}
+          description: '`enrolment`: the first applicant names. When `count` is larger than `names`, say how many more (FR-049).'
+        unverifiedGuardians: {type: integer, description: '`enrolment`: applicants with an unverified guardian number'}
+    SessionRef:
+      type: object
+      required: [groupName, start, end]
+      properties:
+        groupName: {type: string}
+        start: {type: string, description: HH:MM}
+        end: {type: string, description: HH:MM}
+    RegisterRef:
+      allOf:
+      - {$ref: '#/components/schemas/SessionRef'}
+      - type: object
+        required: [sessionId, date]
+        properties:
+          sessionId: {type: string, format: uuid}
+          date: {type: string, format: date}
+    InfoLine:
+      type: object
+      required: [id, action]
+      properties:
+        id: {type: string, enum: [notice, contracts]}
+        action: {$ref: '#/components/schemas/Target'}
+        noticeId: {type: string, format: uuid, description: '`notice`: the latest notice'}
+        families: {type: integer, description: '`notice`: families it went to'}
+        opened: {type: integer, description: '`notice`: families that opened it. The line exists only when opened < families.'}
+        unread: {type: integer, description: '`notice`: families who have not read it'}
+        firstName: {type: string, description: '`contracts`: the staff member whose contract ends first'}
+        firstEndsOn: {type: string, format: date}
+        total: {type: integer, description: '`contracts`: contracts ending within `windowDays`'}
+        windowDays: {type: integer, const: 120}
+    AttendanceToday:
+      type: object
+      description: Today's marks across the school (a fraction of the pupils expected so far).
+      required: [present, late, absent, excused, marked, expected, detailsTarget, absentTarget]
+      properties:
+        present: {type: integer}
+        late: {type: integer}
+        absent: {type: integer, description: Absent without an excuse}
+        excused: {type: integer}
+        marked: {type: integer, description: present + late + absent + excused}
+        expected: {type: integer, description: 'Pupils expected so far (sessions already started); the bar total is max(expected, marked)'}
+        detailsTarget: {$ref: '#/components/schemas/Target'}
+        absentTarget: {$ref: '#/components/schemas/Target'}
+    Timeline:
+      type: object
+      description: The rest of today's sessions with the "now" marker between what is done and what is next.
+      required: [now, done, doneGroups, upcoming, upcomingTotal, target]
+      properties:
+        now: {type: string, description: HH:MM, the marker's position}
+        done: {type: integer, description: Sessions already over}
+        doneGroups: {type: array, items: {type: string}, description: 'Labels of the first 3 groups whose sessions are over; "and N more" when done > shown'}
+        upcoming:
+          type: array
+          description: At most 5, in time order
+          items:
+            type: object
+            required: [start, end, groupName]
+            properties:
+              start: {type: string}
+              end: {type: string}
+              groupName: {type: string}
+              room: {type: [string, 'null']}
+              teacherName: {type: [string, 'null']}
+        upcomingTotal: {type: integer}
+        target: {$ref: '#/components/schemas/Target'}
+    GroupTiles:
+      type: object
+      description: Absent when the school has no group. At most 8 tiles.
+      required: [total, tiles, seatsTaken, seatsTotal, groupsFull, target]
+      properties:
+        total: {type: integer, description: 'Groups in all; when it exceeds `tiles`, show "view all (N)"'}
+        tiles:
+          type: array
+          items:
+            type: object
+            required: [id, label, enrolled, full, target]
+            properties:
+              id: {type: string, format: uuid}
+              label: {type: string}
+              teacherName: {type: [string, 'null']}
+              enrolled: {type: integer}
+              capacity: {type: [integer, 'null'], description: 'Null: no capacity set, draw no bar (it would look full)'}
+              full: {type: boolean}
+              target: {$ref: '#/components/schemas/Target'}
+        seatsTaken: {type: integer}
+        seatsTotal: {type: integer}
+        groupsFull: {type: integer}
+        target: {$ref: '#/components/schemas/Target'}
+    LastNotice:
+      type: object
+      description: Absent when there is no live notice. The quotation is cut at 160 characters with an ellipsis (FR-049).
+      required: [noticeId, quote, publishedAt, target]
+      properties:
+        noticeId: {type: string, format: uuid}
+        quote: {type: string}
+        publishedAt: {type: string, format: date-time}
+        target: {$ref: '#/components/schemas/Target'}
+    Fees:
+      type: object
+      description: The tuition figures (006 US5), the same as the web finance block. Amounts in minor units.
+      required: [outstanding, overdue, collectedThisMonth, overdueCharges, overduePayers, recentPayments, target, overdueTarget]
+      properties:
+        outstanding: {type: integer, format: int64, description: Remaining to collect}
+        overdue: {type: integer, format: int64, description: Late}
+        collectedThisMonth: {type: integer, format: int64}
+        overdueCharges: {type: integer, description: Charges in arrears (the count next to the late amount)}
+        overduePayers: {type: integer, description: Families in arrears}
+        recentPayments:
+          type: array
+          description: The last 5 payments, newest first
+          items:
+            type: object
+            required: [payerId, payerName, kind, amount, receivedOn, target]
+            properties:
+              payerId: {type: string, format: uuid}
+              payerName: {type: string}
+              kind: {type: string, description: 'Payment kind as in 006 (cash, transfer, ...)'}
+              amount: {type: integer, format: int64}
+              receivedOn: {type: string, format: date}
+              target: {$ref: '#/components/schemas/Target'}
+        target: {$ref: '#/components/schemas/Target'}
+        overdueTarget: {$ref: '#/components/schemas/Target'}
+    SearchResults:
+      type: object
+      required: [q, minChars, groups]
+      properties:
+        q: {type: string}
+        minChars: {type: integer, const: 2}
+        groups:
+          type: array
+          description: In the order students, guardians, teachers, employees; a kind the role may not search is absent. A kind with no match is present with an empty `items`.
+          items:
+            type: object
+            required: [kind, hasMore, items, allTarget]
+            properties:
+              kind: {type: string, enum: [students, guardians, teachers, employees]}
+              hasMore: {type: boolean, description: 'More than 5 match: show "view all" (`allTarget`)'}
+              items:
+                type: array
+                items:
+                  type: object
+                  required: [id, nameAr, detailKind, target]
+                  properties:
+                    id: {type: string, format: uuid}
+                    nameAr: {type: [string, 'null']}
+                    nameLatin: {type: [string, 'null']}
+                    detailKind: {type: string, enum: [school_number, phone, title, staff_kind, none]}
+                    detail: {type: [string, 'null'], description: 'School ID (students), phone in E.164 (guardians, only where visible), job title or staff kind (staff)'}
+                    target: {$ref: '#/components/schemas/Target'}
+              allTarget: {$ref: '#/components/schemas/Target'}

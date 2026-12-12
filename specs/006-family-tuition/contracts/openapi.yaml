@@ -15,6 +15,11 @@ info:
     `ManageTuitionSettings` (research R8). The guardian statement needs a payer link or
     `can_see_charges`. No receipts in this milestone (FR-008, FR-009, FR-011 deferred).
 
+    Android and iPhone (2026-12-12): the screens use this contract as it is. Follow-up list:
+    `/tuition/charges` with `/tuition/summary`; desk payment: `/tuition/payers/{payerId}` then
+    `/tuition/payments`; guardian statement: `/statement` and `/children/{studentId}/charges`. The
+    director, administrator and finance officer home figures come from 012's `home/summary`.
+
     Problem codes added by 006: `amount_invalid`, `allocation_exceeds_payment`,
     `allocation_exceeds_outstanding`, `allocation_wrong_payer`, `refund_exceeds_credit`,
     `already_reversed`, `reason_required`, `above_approval_limit`, `adjustment_below_paid`,

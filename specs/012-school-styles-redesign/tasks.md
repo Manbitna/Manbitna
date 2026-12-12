@@ -213,6 +213,9 @@ From the director-home critique (`.impeccable/critique/2026-12-10T11-41-14Z__cra
 - [ ] T083 [US6] [and] Android director home follows FR-044 to FR-051
 - [ ] T084 [ios] iPhone director home follows FR-044 to FR-051 (017 FR-003); `cargo run -p tokens -- parity`
 - [ ] T085 [web] Demo data still fills every block at any hour (FR-043): `tests/access/tests/demo_template.rs`; budgets (FR-039, FR-040); re-run the critique on the director home
+- [ ] T087 [api] `GET /api/v1/m/{membershipId}/home/summary`: one builder shared with the web home (access, decisions, ordering, calm state), contract `contracts/openapi.yaml`, contract test, finance officer sees fees only (FR-052, FR-053) in `crates/app/src/homes.rs`, `crates/app/src/api/home.rs`
+- [ ] T088 [api] `GET /api/v1/m/{membershipId}/search`: the web rail search's three searches behind one function (FR-054) in `crates/app/src/search.rs`, `crates/app/src/api/search.rs`
+- [ ] T089 [ios] [and] Parity rows for the shell and every home block, and the `tokens parity` check of them (FR-055) in `specs/017-ios-app/contracts/parity.md`, `tools/tokens/src/parity.rs`
 - [ ] T086 Group tiles in the school's level order: blocked on a specification that adds a level order to groups (clarification 2026-12-10, F9)
 
 ---
