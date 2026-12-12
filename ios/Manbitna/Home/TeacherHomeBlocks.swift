@@ -22,7 +22,7 @@ struct TeacherNextSessionCard: View {
                             Text(verbatim: formatDayDate(date, language: l10n.language.rawValue, monthNames: monthNames, digits: digits))
                                 .mbText(theme.type.body).foregroundStyle(theme.colors.fg)
                         }
-                        Text(verbatim: isolate(digits.format("\(session.start)–\(session.end)"))).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.main)
+                        Text(verbatim: isolate(digits.format("\(session.start)–\(session.end)"))).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.mainText)
                         if let room = session.room { Text(verbatim: room).mbText(theme.type.small).foregroundStyle(theme.colors.fg2) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

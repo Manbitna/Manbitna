@@ -273,7 +273,9 @@ class InboxUITestCase: ManbitnaUITestCase {
 
     func openInbox(office: Bool) {
         if office {
-            tap(button("inbox-title"), "the inbox link on the office Home")
+            // The office home shows blocks, not links (017 FR-036): the inbox is the first entry of the drawer.
+            tap(button("nav-label"), "the menu button")
+            tap(button("inbox-title"), "the inbox entry of the drawer")
         } else {
             tap(button("nav-messages", prefix: true), "the Messages tab")
         }

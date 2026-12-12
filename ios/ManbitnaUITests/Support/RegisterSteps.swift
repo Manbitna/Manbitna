@@ -122,6 +122,13 @@ struct RegisterSteps {
             _ = bar.waitForExistence(timeout: 45)
         }
         XCTAssertTrue(bar.waitForExistence(timeout: 60), "the demo bar after entering", file: file, line: line)
+        // A copy this phone holds may be in another role (an earlier test's): change to the teacher by the role sheet.
+        if !navRegisters.waitForExistence(timeout: 10) {
+            bar.tap()
+            let row = button(containing: Self.teacherName)
+            XCTAssertTrue(row.waitForExistence(timeout: 15), "the role sheet lists the teacher", file: file, line: line)
+            row.tap()
+        }
         XCTAssertTrue(navRegisters.waitForExistence(timeout: 60), "the teacher's Home", file: file, line: line)
     }
 

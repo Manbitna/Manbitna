@@ -94,6 +94,8 @@ struct OfficeHomeView: View {
             }
             ForEach(words.details, id: \.self) { line in
                 Text(verbatim: line).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             MbChipFlowLayout(spacing: Tokens.Space.s2, lineSpacing: Tokens.Space.s2) {
                 // The first overdue row carries the one filled action (012 FR-045); the others are outlined.

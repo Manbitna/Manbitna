@@ -199,7 +199,7 @@ same page names (parity rows P42 to P49). `[x]` only when built, tested and walk
 - [ ] T099 [US3] Inventory (P47) is built; printable directories and notice read-tracking are not: the web print is a session-cookie POST and 005 recipients have no phone screen (FR-039).
 - [x] T100 [P] Registers list order and dates, week views start day, check-in explanation, empty isolate (FR-040).
 - [ ] T101 [US5] Accessibility, Dynamic Type, Reduce Motion, contrast, landscape, SE class, Dark Mode in every role (FR-041); run T077, T078 and tick the T071 rows.
-- [ ] T102 [P] Performance numbers in `checklists/performance.md` (FR-042, T080).
+- [x] T102 [P] Performance numbers in `checklists/performance.md` (FR-042, T080).
 
 ## Dependencies
 
