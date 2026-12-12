@@ -13,7 +13,7 @@ internal enum class SchoolPage {
     AttendanceSettings, Outstanding, PupilAttendance, ReleaseQueue, AbsentPupils, CallGuardian,
     Registers, Register, Correction, FamilyAttendance, FamilyWeek, SubjectWeek,
     // 022: global search, tuition desk (006), guardian statement, inventory (021).
-    Search, Tuition, TuitionPayer, RecordPayment, Statement, Inventory, InventoryItem,
+    Search, Tuition, TuitionCharge, TuitionPayer, RecordPayment, ReversePayment, Statement, Inventory,
 }
 
 /** Route arguments are identifiers or ISO dates, never profiles, phone numbers, or drafts. */
@@ -34,7 +34,8 @@ internal data class SchoolRoute(
         SchoolPage.ChildProfile, SchoolPage.StaffDetail, SchoolPage.GroupDetail, SchoolPage.Timetable,
         SchoolPage.MyAbsence, SchoolPage.OfficeAbsence, SchoolPage.ReportTeacherAbsence,
         SchoolPage.CoverHistory, SchoolPage.PupilAttendance, SchoolPage.CallGuardian, SchoolPage.Register,
-        SchoolPage.TuitionPayer, SchoolPage.RecordPayment, SchoolPage.InventoryItem -> id != null
+        SchoolPage.TuitionPayer, SchoolPage.RecordPayment, SchoolPage.TuitionCharge -> id != null
+        SchoolPage.ReversePayment -> id != null && relatedId != null
         else -> true
     }
 }
@@ -76,9 +77,9 @@ internal data class SchoolAccess(
         SchoolPage.OwnStudentProfile -> role == "student"
         SchoolPage.FamilyAttendance, SchoolPage.FamilyWeek, SchoolPage.Enquiry, SchoolPage.FamilyThread -> family
         SchoolPage.Search -> office || role == "finance_officer" || role == "teacher"
-        SchoolPage.Tuition, SchoolPage.TuitionPayer, SchoolPage.RecordPayment -> tuition
+        SchoolPage.Tuition, SchoolPage.TuitionCharge, SchoolPage.TuitionPayer, SchoolPage.RecordPayment, SchoolPage.ReversePayment -> tuition
         SchoolPage.Statement -> role == "guardian"
-        SchoolPage.Inventory, SchoolPage.InventoryItem -> office
+        SchoolPage.Inventory -> office
     }
 
     fun awaitsCoordinator(page: SchoolPage): Boolean =

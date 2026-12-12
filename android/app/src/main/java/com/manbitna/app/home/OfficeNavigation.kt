@@ -116,8 +116,7 @@ internal fun drawerOwner(page: SchoolPage): SchoolPage = when (page) {
     SchoolPage.OfficeAbsence, SchoolPage.PickAbsentTeacher, SchoolPage.ReportTeacherAbsence -> SchoolPage.OfficeAbsences
     SchoolPage.CoverOptions, SchoolPage.CoverHistory -> SchoolPage.CoverDesk
     SchoolPage.PupilAttendance, SchoolPage.CallGuardian -> SchoolPage.AbsentPupils
-    SchoolPage.TuitionPayer, SchoolPage.RecordPayment -> SchoolPage.Tuition
-    SchoolPage.InventoryItem -> SchoolPage.Inventory
+    SchoolPage.TuitionPayer, SchoolPage.RecordPayment, SchoolPage.TuitionCharge, SchoolPage.ReversePayment -> SchoolPage.Tuition
     SchoolPage.FamilyThread, SchoolPage.Enquiry -> SchoolPage.Inbox
     else -> page
 }

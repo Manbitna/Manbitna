@@ -97,6 +97,8 @@ import com.manbitna.app.home.RoleShell
 import com.manbitna.app.home.SHELL_ROLES
 import com.manbitna.app.home.RecordPaymentScreen
 import com.manbitna.app.home.StatementScreen
+import com.manbitna.app.home.TuitionChargeScreen
+import com.manbitna.app.home.ReversePaymentScreen
 import com.manbitna.app.home.TuitionPayerScreen
 import com.manbitna.app.home.TuitionScreen
 import androidx.compose.material3.DrawerValue
@@ -601,8 +603,13 @@ private fun SignedInSchool(
                             )
                             SchoolPage.TuitionPayer -> TuitionPayerScreen(
                                 clients.tuition, route.requiredId, context.settings.currency, tuitionVersion,
-                                { open(SchoolRoute(SchoolPage.RecordPayment, route.requiredId)) }, modifier,
+                                { open(SchoolRoute(SchoolPage.RecordPayment, route.requiredId)) },
+                                { open(SchoolRoute(SchoolPage.TuitionCharge, it)) },
+                                { open(SchoolRoute(SchoolPage.ReversePayment, it, route.requiredId)) },
+                                modifier,
                             )
+                            SchoolPage.TuitionCharge -> TuitionChargeScreen(clients.tuition, route.requiredId, context.settings.currency, tuitionVersion, modifier)
+                            SchoolPage.ReversePayment -> ReversePaymentScreen(clients.tuition, route.requiredId, { tuitionVersion++; back() }, modifier)
                             SchoolPage.RecordPayment -> RecordPaymentScreen(
                                 clients.tuition, route.requiredId, context.settings.currency, today,
                                 { tuitionVersion++; back() }, modifier,

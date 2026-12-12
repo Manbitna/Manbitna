@@ -201,8 +201,9 @@ internal fun TuitionScreen(api: TuitionApi, currency: String, version: Int, onOp
 }
 
 @Composable
-private fun PaymentRow(payment: TuitionPayment, currency: String) {
+private fun PaymentRow(payment: TuitionPayment, currency: String, onClick: (() -> Unit)?) {
     MbListRow(
+        onClick = onClick,
         primary = paymentKindLabel(if (payment.kind == "payment") payment.method else payment.kind),
         secondary = listOfNotNull(dayText(payment.receivedOn), payment.reference?.let { isolate(it) }, if (payment.reversed) stringResource(R.string.tuition_reversed) else null)
             .filter { it.isNotEmpty() }.joinToString(" · "),
@@ -212,7 +213,14 @@ private fun PaymentRow(payment: TuitionPayment, currency: String) {
 
 /** A payer's account: the totals, the charges, the payments. [onRecord] is null when the viewer may not record. */
 @Composable
-private fun AccountView(account: PayerAccount, currency: String, onRecord: (() -> Unit)?, modifier: Modifier = Modifier) {
+private fun AccountView(
+    account: PayerAccount,
+    currency: String,
+    onRecord: (() -> Unit)?,
+    onCharge: ((String) -> Unit)?,
+    onReverse: ((String) -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
     val space = LocalMbSpacing.current
     LazyColumn(modifier.fillMaxSize()) {
         item(key = "totals") {
@@ -228,17 +236,28 @@ private fun AccountView(account: PayerAccount, currency: String, onRecord: (() -
         }
         item(key = "charges-h") { MbSectionHeader(stringResource(R.string.tuition_charges)) }
         if (account.charges.isEmpty()) item(key = "charges-e") { MbEmptyState(stringResource(R.string.tuition_charges_empty), Modifier.padding(space.s4)) }
-        items(account.charges, key = { "c-${it.id}" }) { ChargeRowItem(it, currency, null) }
+        items(account.charges, key = { "c-${it.id}" }) { c -> ChargeRowItem(c, currency, onCharge?.let { go -> { go(c.id) } }) }
         item(key = "payments-h") { MbSectionHeader(stringResource(R.string.tuition_payments)) }
         if (account.payments.isEmpty()) item(key = "payments-e") { MbEmptyState(stringResource(R.string.tuition_payments_empty), Modifier.padding(space.s4)) }
-        items(account.payments, key = { "p-${it.id}" }) { PaymentRow(it, currency) }
+        items(account.payments, key = { "p-${it.id}" }) { p ->
+            PaymentRow(p, currency, if (onReverse != null && p.kind == "payment" && !p.reversed) ({ onReverse(p.id) }) else null)
+        }
     }
 }
 
 /** The finance desk's view of one payer (006 US2): their account and the way to record a payment. */
 @Composable
-internal fun TuitionPayerScreen(api: TuitionApi, payerId: String, currency: String, version: Int, onRecord: () -> Unit, modifier: Modifier = Modifier) {
-    Loaded(payerId to version, { api.payer(payerId) }) { account, _ -> AccountView(account, currency, onRecord, modifier) }
+internal fun TuitionPayerScreen(
+    api: TuitionApi,
+    payerId: String,
+    currency: String,
+    version: Int,
+    onRecord: () -> Unit,
+    onCharge: (String) -> Unit,
+    onReverse: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Loaded(payerId to version, { api.payer(payerId) }) { account, _ -> AccountView(account, currency, onRecord, onCharge, onReverse, modifier) }
 }
 
 /** The result of the statement read: no payer link is a normal state, not a failure. */
@@ -256,7 +275,7 @@ internal fun StatementScreen(api: TuitionApi, currency: String, modifier: Modifi
     }) { result, _ ->
         val account = result.account
         if (account == null) MbEmptyState(stringResource(R.string.tuition_charges_empty), modifier.padding(LocalMbSpacing.current.s4))
-        else AccountView(account, currency, null, modifier)
+        else AccountView(account, currency, null, null, null, modifier)
     }
 }
 
@@ -362,5 +381,93 @@ private fun PaymentForm(api: TuitionApi, account: PayerAccount, currency: String
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+    }
+}
+
+/** One charge: what it was for, its amounts, the adjustments made to it and the payments applied (006 FR-004). */
+@Composable
+internal fun TuitionChargeScreen(api: TuitionApi, chargeId: String, currency: String, version: Int, modifier: Modifier = Modifier) {
+    val space = LocalMbSpacing.current
+    Loaded(chargeId to version, { api.charge(chargeId) }) { detail, _ ->
+        val c = detail.charge
+        LazyColumn(modifier.fillMaxSize()) {
+            item(key = "head") {
+                Column(Modifier.padding(horizontal = space.s4, vertical = space.s2)) {
+                    BasicText(c.studentName, Modifier.semantics { heading() }, style = LocalMbType.current.heading.copy(color = LocalMbColors.current.fg))
+                    BasicText(listOfNotNull(c.description, c.payerName, c.groupName).joinToString(" · "), style = LocalMbType.current.body.copy(color = LocalMbColors.current.fg2))
+                    MbStatusChip(statusKind(c.status), stringResource(statusLabel(c.status)))
+                    Figure(stringResource(R.string.tuition_amount), detail.amount, currency)
+                    Figure(stringResource(R.string.tuition_adjusted_amount), c.adjustedAmount, currency)
+                    Figure(stringResource(R.string.tuition_paid_amount), c.paidAmount, currency)
+                    Figure(stringResource(R.string.tuition_outstanding), c.outstanding, currency, late = c.overdueAmount > 0)
+                }
+            }
+            item(key = "adj-h") { MbSectionHeader(stringResource(R.string.tuition_adjustments)) }
+            if (detail.adjustments.isEmpty()) item(key = "adj-e") { MbEmptyState(stringResource(R.string.tuition_adjustments_empty), Modifier.padding(space.s4)) }
+            items(detail.adjustments.size, key = { "a$it" }) { i ->
+                val a = detail.adjustments[i]
+                MbListRow(
+                    primary = stringResource(adjustmentLabel(a.kind)),
+                    secondary = a.reason,
+                    trailing = { BasicText(moneyText(a.amount, currency), style = LocalMbType.current.bodyStrong.copy(color = LocalMbColors.current.fg)) },
+                )
+            }
+            item(key = "alloc-h") { MbSectionHeader(stringResource(R.string.tuition_allocations)) }
+            if (detail.allocations.isEmpty()) item(key = "alloc-e") { MbEmptyState(stringResource(R.string.tuition_allocations_empty), Modifier.padding(space.s4)) }
+            items(detail.allocations.size, key = { "p$it" }) { i ->
+                val a = detail.allocations[i]
+                MbListRow(
+                    primary = dayText(a.receivedOn),
+                    trailing = { BasicText(moneyText(a.amount, currency), style = LocalMbType.current.bodyStrong.copy(color = LocalMbColors.current.fg)) },
+                )
+            }
+        }
+    }
+}
+
+private fun adjustmentLabel(kind: String): Int = when (kind) {
+    "discount" -> R.string.tuition_adjustment_discount
+    "waiver" -> R.string.tuition_adjustment_waiver
+    "cancellation" -> R.string.tuition_adjustment_cancellation
+    else -> R.string.tuition_adjustment_correction
+}
+
+/**
+ * Reverses a payment with a reason (006 FR-010): a new record that cancels it, with the original kept
+ * (constitution: history is never rewritten). The reason needs at least three characters.
+ */
+@Composable
+internal fun ReversePaymentScreen(api: TuitionApi, paymentId: String, onDone: () -> Unit, modifier: Modifier = Modifier) {
+    val space = LocalMbSpacing.current
+    var reason by rememberSaveable { mutableStateOf("") }
+    var saving by remember { mutableStateOf(false) }
+    var failure by remember { mutableStateOf<Throwable?>(null) }
+    val scope = rememberCoroutineScope()
+    Column(modifier.fillMaxSize().padding(space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
+        BasicText(stringResource(R.string.tuition_reverse_title), Modifier.semantics { heading() }, style = LocalMbType.current.heading.copy(color = LocalMbColors.current.fg))
+        MbTextField(reason, { reason = it.take(200) }, stringResource(R.string.tuition_reason), required = true)
+        failure?.let { MbBanner(MbBannerKind.Error, failureText(it)) }
+        MbButton(
+            text = stringResource(R.string.tuition_reverse),
+            onClick = {
+                saving = true
+                failure = null
+                scope.launch {
+                    try {
+                        api.reversePayment(paymentId, reason.trim())
+                        onDone()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        failure = error
+                    }
+                    saving = false
+                }
+            },
+            variant = MbButtonVariant.Danger,
+            enabled = reason.trim().length >= 3 && !saving,
+            loading = saving,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }

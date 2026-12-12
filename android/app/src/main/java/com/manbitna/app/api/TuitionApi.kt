@@ -50,6 +50,19 @@ data class PayerAccount(
     val payments: List<TuitionPayment>,
 )
 
+data class ChargeAdjustment(val kind: String, val amount: Long, val reason: String?, val createdAt: String)
+
+data class ChargeAllocation(val paymentId: String, val amount: Long, val receivedOn: String)
+
+/** One charge with its adjustments and the payments applied to it (006 `Charge`). */
+data class ChargeDetail(
+    val charge: TuitionCharge,
+    val kind: String,
+    val amount: Long,
+    val adjustments: List<ChargeAdjustment>,
+    val allocations: List<ChargeAllocation>,
+)
+
 data class NewPayment(
     val payerId: String,
     val receivedOn: String,
@@ -66,6 +79,8 @@ interface TuitionApi {
     suspend fun payer(payerId: String): PayerAccount
     suspend fun recordPayment(payment: NewPayment): TuitionPayment
     suspend fun statement(): PayerAccount
+    suspend fun charge(chargeId: String): ChargeDetail
+    suspend fun reversePayment(paymentId: String, reason: String): TuitionPayment
 }
 
 class HttpTuitionApi(baseUrl: String, membershipId: String, token: String, language: () -> String? = { null }) : TuitionApi {
@@ -94,6 +109,19 @@ class HttpTuitionApi(baseUrl: String, membershipId: String, token: String, langu
     }
 
     override suspend fun statement(): PayerAccount = parseAccount(http.get("/statement"))
+
+    override suspend fun charge(chargeId: String): ChargeDetail = http.get("/tuition/charges/$chargeId").let { o ->
+        ChargeDetail(
+            charge = parseCharge(o),
+            kind = o.optString("kind"),
+            amount = o.optLong("amount"),
+            adjustments = o.list("adjustments").mapJson { ChargeAdjustment(it.optString("kind"), it.optLong("amount"), it.str("reason"), it.optString("createdAt")) },
+            allocations = o.list("allocations").mapJson { ChargeAllocation(it.optString("paymentId"), it.optLong("amount"), it.optString("receivedOn")) },
+        )
+    }
+
+    override suspend fun reversePayment(paymentId: String, reason: String): TuitionPayment =
+        parsePayment(JSONObject(http.request("POST", "/tuition/payments/$paymentId/reversal", JSONObject().put("reason", reason))))
 }
 
 internal fun parseCharge(o: JSONObject) = TuitionCharge(
