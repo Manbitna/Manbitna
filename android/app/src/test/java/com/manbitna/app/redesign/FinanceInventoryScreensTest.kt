@@ -1,0 +1,87 @@
+package com.manbitna.app.redesign
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import app.cash.paparazzi.DeviceConfig
+import app.cash.paparazzi.Paparazzi
+import com.android.ide.common.rendering.api.SessionParams
+import com.manbitna.app.api.ChargePage
+import com.manbitna.app.api.ChargeDetail
+import com.manbitna.app.api.InventoryItem
+import com.manbitna.app.api.InventoryOptions
+import com.manbitna.app.api.InventoryRoom
+import com.manbitna.app.api.NewPayment
+import com.manbitna.app.api.PayerAccount
+import com.manbitna.app.api.TuitionApi
+import com.manbitna.app.api.TuitionCharge
+import com.manbitna.app.api.TuitionPayment
+import com.manbitna.app.api.TuitionSummary
+import com.manbitna.app.home.AccountView
+import com.manbitna.app.home.InventoryForm
+import com.manbitna.app.home.PaymentForm
+import com.manbitna.app.ui.theme.LocalMbColors
+import com.manbitna.app.ui.theme.MbAppearance
+import com.manbitna.app.ui.theme.MbStyle
+import com.manbitna.app.ui.theme.MbTheme
+import org.junit.Rule
+import org.junit.Test
+import java.time.LocalDate
+
+/** 022 finance and inventory screens in Waha with the السدر palette, light and dark. Fictional data only. */
+class FinanceInventoryScreensTest {
+    @get:Rule
+    val paparazzi = Paparazzi(
+        deviceConfig = DeviceConfig.PIXEL_5.copy(locale = "ar", softButtons = false, screenHeight = 2600),
+        renderingMode = SessionParams.RenderingMode.NORMAL,
+        maxPercentDifference = 1.5,
+    )
+
+    private val noApi = object : TuitionApi {
+        override suspend fun summary(): TuitionSummary = error("not used")
+        override suspend fun charges(status: String?, q: String?, cursor: String?): ChargePage = error("not used")
+        override suspend fun payer(payerId: String): PayerAccount = error("not used")
+        override suspend fun recordPayment(payment: NewPayment): TuitionPayment = error("not used")
+        override suspend fun statement(): PayerAccount = error("not used")
+        override suspend fun charge(chargeId: String): ChargeDetail = error("not used")
+        override suspend fun reversePayment(paymentId: String, reason: String): TuitionPayment = error("not used")
+    }
+
+    private fun charge(id: String, name: String, month: String, adjusted: Long, paid: Long, status: String, overdue: Long = 0) = TuitionCharge(
+        id, name, "A1", "p1", "ليلى عمراني", "رسوم $month", month, adjusted, paid, adjusted - paid, overdue, "2026-12-05", status,
+    )
+
+    private val account = PayerAccount(
+        "p1", "ليلى عمراني", 4_800_000, 3_200_000, 1_600_000, 800_000, 0,
+        charges = listOf(
+            charge("c1", "إلياس عمراني", "2026-10", 800_000, 800_000, "paid"),
+            charge("c2", "سعاد عمراني", "2026-11", 800_000, 0, "overdue", overdue = 800_000),
+            charge("c3", "إلياس عمراني", "2026-12", 800_000, 0, "open"),
+        ),
+        payments = listOf(TuitionPayment("m1", "payment", "2026-11-03", "cash", null, 1_600_000, 0, false)),
+    )
+
+    private val options = InventoryOptions(
+        4, listOf("كرسي", "طاولة"),
+        listOf(InventoryRoom("r1", "قاعة 1", null), InventoryRoom("r2", "المكتبة", "الفرع الشمالي")),
+    )
+
+    private fun snap(name: String, appearance: MbAppearance, content: @Composable () -> Unit) {
+        paparazzi.snapshot(name = name) {
+            MbTheme(paletteId = "sidr", style = MbStyle.Waha, appearance = appearance, reducedMotion = true) {
+                Box(Modifier.background(LocalMbColors.current.bg)) { content() }
+            }
+        }
+    }
+
+    @Test fun accountLight() = snap("tuition_account_sidr_waha_light", MbAppearance.Light) { AccountView(account, "DZD", {}, {}, {}) }
+    @Test fun accountDark() = snap("tuition_account_sidr_waha_dark", MbAppearance.Dark) { AccountView(account, "DZD", {}, {}, {}) }
+    @Test fun paymentFormLight() = snap("tuition_payment_form_sidr_waha_light", MbAppearance.Light) {
+        PaymentForm(noApi, account, "DZD", LocalDate.of(2026, 12, 12), {}, Modifier)
+    }
+    @Test fun inventoryAddLight() = snap("inventory_add_sidr_waha_light", MbAppearance.Light) { InventoryForm(options, null, { }, {}) }
+    @Test fun inventoryEditDark() = snap("inventory_edit_sidr_waha_dark", MbAppearance.Dark) {
+        InventoryForm(options, InventoryItem("i1", 3, "كرسي", "r1", "قاعة 1", "repair", "ساق مكسورة", false), { }, {})
+    }
+}

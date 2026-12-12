@@ -2973,3 +2973,6 @@ audit-value-no = No
 
 # 022 FR-013: what the student check-in does, said before the button.
 check-in-explain = When class starts, your teacher shows a code on their screen. Scan it with your phone to record that you are here.
+
+# 022 FR-014: the empty right pane of a list and detail layout on a tablet.
+master-detail-choose = Choose an item in the list to see its details.

@@ -213,7 +213,7 @@ private fun PaymentRow(payment: TuitionPayment, currency: String, onClick: (() -
 
 /** A payer's account: the totals, the charges, the payments. [onRecord] is null when the viewer may not record. */
 @Composable
-private fun AccountView(
+internal fun AccountView(
     account: PayerAccount,
     currency: String,
     onRecord: (() -> Unit)?,
@@ -299,7 +299,7 @@ internal fun RecordPaymentScreen(
 }
 
 @Composable
-private fun PaymentForm(api: TuitionApi, account: PayerAccount, currency: String, today: LocalDate, onDone: () -> Unit, modifier: Modifier) {
+internal fun PaymentForm(api: TuitionApi, account: PayerAccount, currency: String, today: LocalDate, onDone: () -> Unit, modifier: Modifier) {
     val space = LocalMbSpacing.current
     val units = com.manbitna.app.ui.schoolMinorUnits(currency)
     var amountText by rememberSaveable { mutableStateOf("") }

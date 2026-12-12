@@ -3041,3 +3041,6 @@ audit-value-no = لا
 
 # 022 FR-013: what the student check-in does, said before the button.
 check-in-explain = عند بدء الحصة يعرض معلّمك رمزًا على شاشته. امسحه بهاتفك لتسجيل حضورك.
+
+# 022 FR-014: the empty right pane of a list and detail layout on a tablet.
+master-detail-choose = اختر عنصرًا من القائمة لعرض تفاصيله.

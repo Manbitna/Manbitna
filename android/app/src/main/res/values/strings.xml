@@ -2662,4 +2662,5 @@
     <string name="audit_value_yes">Yes</string>
     <string name="audit_value_no">No</string>
     <string name="check_in_explain">When class starts, your teacher shows a code on their screen. Scan it with your phone to record that you are here.</string>
+    <string name="master_detail_choose">Choose an item in the list to see its details.</string>
 </resources>

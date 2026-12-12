@@ -232,7 +232,7 @@ private fun InventoryItemView(api: InventoryApi, id: String, version: Int, onEdi
 
 /** The add form (item null) and the change form, with the server's per-field messages shown under each field. */
 @Composable
-private fun InventoryForm(options: InventoryOptions, item: InventoryItem?, onSubmit: suspend (InventoryFields) -> Any, onDone: () -> Unit) {
+internal fun InventoryForm(options: InventoryOptions, item: InventoryItem?, onSubmit: suspend (InventoryFields) -> Any, onDone: () -> Unit) {
     val space = LocalMbSpacing.current
     val digits = LocalMbDigits.current
     var number by rememberSaveable { mutableStateOf(item?.number?.toString().orEmpty()) }

@@ -2973,3 +2973,6 @@ audit-value-no = Non
 
 # 022 FR-013: what the student check-in does, said before the button.
 check-in-explain = Au début du cours, votre enseignant affiche un code à l’écran. Scannez-le avec votre téléphone pour signaler votre présence.
+
+# 022 FR-014: the empty right pane of a list and detail layout on a tablet.
+master-detail-choose = Choisissez un élément de la liste pour voir ses détails.

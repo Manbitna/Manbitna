@@ -2722,4 +2722,5 @@
     <string name="audit_value_yes">نعم</string>
     <string name="audit_value_no">لا</string>
     <string name="check_in_explain">عند بدء الحصة يعرض معلّمك رمزًا على شاشته. امسحه بهاتفك لتسجيل حضورك.</string>
+    <string name="master_detail_choose">اختر عنصرًا من القائمة لعرض تفاصيله.</string>
 </resources>

@@ -519,6 +519,7 @@ fun MbTopBar(
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
     val shell = LocalMbShell.current
+    val crowded = actions != null && shell.onPrint != null
 
     Column(modifier = modifier.fillMaxWidth().background(colors.bg)) {
         Row(
@@ -549,7 +550,8 @@ fun MbTopBar(
                 }
                 BasicText(
                     text = title,
-                    style = (if (home) type.display else type.title).copy(color = colors.fg),
+                    // Four or more icons leave a title no room: it steps down a size instead of breaking inside the word.
+                    style = (if (home) type.display else if (crowded) type.heading else type.title).copy(color = colors.fg),
                     modifier = Modifier.semantics { heading() },
                 )
                 if (!subtitle.isNullOrEmpty()) {

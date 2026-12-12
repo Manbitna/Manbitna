@@ -552,6 +552,7 @@ private fun SignedInSchool(
     val androidContext = LocalContext.current
     val printLabel = stringResource(R.string.directory_print_action)
     val printPath = directoryWebPath(route.page)?.takeIf { access.allows(route.page) && context.role in DRAWER_ROLES }
+    val printFilters = remember(current.key) { com.manbitna.app.api.PrintFilters() }
     var printFailure by remember { mutableStateOf<Throwable?>(null) }
     printFailure?.let { error ->
         val text = com.manbitna.app.ui.failureText(error)
@@ -564,7 +565,7 @@ private fun SignedInSchool(
         {
             scope.launch {
                 try {
-                    printHtml(androidContext, printLabel, directoryDocument(clients.directories, route.page))
+                    printHtml(androidContext, printLabel, directoryDocument(clients.directories, route.page, printFilters))
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
@@ -573,10 +574,22 @@ private fun SignedInSchool(
             }
         }
     }
+    val masterDetail = twoPane && masterOf(route.page) != null && access.allows(masterOf(route.page)!!)
+    val pageFor: @Composable (SchoolRoute, Modifier) -> Unit = { r, _ ->
+        if (r.page in studentPages) {
+            StudentsNavGraph(students, membership, access, r, open, back, replace, detailInsets)
+        } else {
+            SchedulingDestination(
+                clients.scheduling, students, membership, r, access, today, context.settings.digitSystem == "arab", open, back, detailInsets,
+                weekendDays = context.settings.weekendDays,
+            )
+        }
+    }
     val screen: @Composable () -> Unit = { key(current.key, route) {
         provideState(current.key) {
             CompositionLocalProvider(
                 LocalScreenDraft provides ScreenDraftOwner(drafts.entries, draftScope, current.key),
+                com.manbitna.app.home.LocalPrintFilters provides printFilters,
                 LocalMbShell provides shell.copy(onPrint = printAction, printLabel = printLabel),
                 com.manbitna.app.ui.LocalMinorUnits provides context.settings.currencyMinorUnits,
             ) {
@@ -601,6 +614,22 @@ private fun SignedInSchool(
                         onOpen = open,
                         allows = access::allows,
                     )
+                    masterDetail -> {
+                        // List and detail side by side (022 FR-014): the list keeps its place while a row is open.
+                        val listPage = requireNotNull(masterOf(route.page))
+                        val master = if (listPage == route.page) route else SchoolRoute(listPage)
+                        Row(Modifier.fillMaxSize()) {
+                            Box(Modifier.weight(0.4f).fillMaxHeight()) { pageFor(master, Modifier) }
+                            Box(Modifier.width(1.dp).fillMaxHeight().background(LocalMbColors.current.line))
+                            Box(Modifier.weight(0.6f).fillMaxHeight()) {
+                                if (listPage == route.page) {
+                                    MbEmptyState(text = stringResource(R.string.master_detail_choose), modifier = Modifier.fillMaxSize())
+                                } else {
+                                    pageFor(route, Modifier)
+                                }
+                            }
+                        }
+                    }
                     route.page in studentPages -> StudentsNavGraph(students, membership, access, route, open, back, replace, detailInsets)
                     route.page in schedulingPages -> SchedulingDestination(
                         clients.scheduling, students, membership, route, access, today, context.settings.digitSystem == "arab", open, back, detailInsets,
@@ -747,7 +776,7 @@ private fun SignedInSchool(
     val adaptive: @Composable () -> Unit = {
         Box(Modifier.fillMaxSize().background(LocalMbColors.current.bg), contentAlignment = Alignment.TopCenter) {
             Box(
-                Modifier.widthIn(max = READING_WIDTH).fillMaxSize().graphicsLayer {
+                Modifier.widthIn(max = if (masterDetail) 1200.dp else READING_WIDTH).fillMaxSize().graphicsLayer {
                     // Predictive back: the page shrinks and slides a little while the gesture is held (022 FR-002).
                     val p = navigator.backProgress()
                     scaleX = 1f - 0.06f * p
@@ -790,6 +819,14 @@ private fun SignedInSchool(
     } else {
         adaptive()
     }
+}
+
+/** The list a detail page belongs to when both can show side by side; the list page itself answers for itself. */
+internal fun masterOf(page: SchoolPage): SchoolPage? = when (page) {
+    SchoolPage.Students, SchoolPage.StudentRecord -> SchoolPage.Students
+    SchoolPage.Staff, SchoolPage.StaffDetail -> SchoolPage.Staff
+    SchoolPage.Groups, SchoolPage.GroupDetail -> SchoolPage.Groups
+    else -> null
 }
 
 /** Window width from which the office drawer sits beside the page. */
