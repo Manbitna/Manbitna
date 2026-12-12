@@ -348,3 +348,182 @@ mod school_pages_tests {
         assert_eq!(page_names(enum_body(s, "enum SchoolPage").unwrap()).len(), 3);
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// The shell and the home blocks (012 FR-055, 017 FR-003)
+// ---------------------------------------------------------------------------------------------
+
+/// The rows of `parity.md` under "Shell and home blocks".
+pub const PARITY_PATH: &str = "specs/017-ios-app/contracts/parity.md";
+const ANDROID_SRC: &str = "android/app/src/main/java/com/manbitna/app";
+const IOS_SRC: &str = "ios/Manbitna";
+
+/// One row: a piece of the shell or a home block, its server contract, and the Android and iPhone
+/// types that draw it once it is built.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BlockRow {
+    pub id: String,
+    pub name: String,
+    /// `(feature number, identifier)`: the identifier must appear in that feature's `openapi.yaml`.
+    pub contracts: Vec<(String, String)>,
+    pub android: Vec<String>,
+    pub ios: Vec<String>,
+    pub built: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct BlockResult {
+    pub row: BlockRow,
+    pub problems: Vec<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct BlockReport {
+    pub rows: Vec<BlockResult>,
+}
+
+impl BlockReport {
+    pub fn failures(&self) -> Vec<&BlockResult> {
+        self.rows.iter().filter(|r| !r.problems.is_empty()).collect()
+    }
+
+    pub fn pending(&self) -> usize {
+        self.rows.iter().filter(|r| !r.row.built).count()
+    }
+
+    pub fn render(&self) -> String {
+        let mut out = String::from("\nShell and home blocks (012 FR-055)\n");
+        for r in &self.rows {
+            let status = if !r.problems.is_empty() { "FAIL" } else if r.row.built { "OK" } else { "pending" };
+            out.push_str(&format!("{:<4} {:<44} {status}\n", r.row.id, r.row.name));
+            for p in &r.problems {
+                out.push_str(&format!("       {p}\n"));
+            }
+        }
+        out
+    }
+}
+
+fn cells(line: &str) -> Vec<String> {
+    line.trim().trim_matches('|').split('|').map(|c| c.trim().to_string()).collect()
+}
+
+fn ticked(cell: &str) -> Vec<String> {
+    cell.split(',').map(|s| s.trim().trim_matches('`').to_string()).filter(|s| !s.is_empty() && s != "—").collect()
+}
+
+/// Parses the table under `## Shell and home blocks`: `| # | Block | Contract | Android | iPhone | Status |`.
+pub fn parse_block_rows(markdown: &str) -> Vec<BlockRow> {
+    let Some(start) = markdown.find("## Shell and home blocks") else { return Vec::new() };
+    let section = &markdown[start..];
+    let end = section[3..].find("\n## ").map_or(section.len(), |e| e + 3);
+    section[..end]
+        .lines()
+        .filter(|l| l.starts_with("| ") && !l.starts_with("| #") && !l.starts_with("|---"))
+        .filter_map(|l| {
+            let c = cells(l);
+            let [id, name, contract, android, ios, status] = c.as_slice() else { return None };
+            let contracts = ticked(contract)
+                .into_iter()
+                .filter_map(|t| t.split_once(':').map(|(f, i)| (f.trim().to_string(), i.trim().to_string())))
+                .collect();
+            Some(BlockRow { id: id.clone(), name: name.clone(), contracts, android: ticked(android), ios: ticked(ios), built: status == "built" })
+        })
+        .collect()
+}
+
+fn walk_symbols(dir: &Path, scan: fn(&Path) -> Result<BTreeSet<String>, String>) -> Result<BTreeSet<String>, String> {
+    let mut all = scan(dir)?;
+    if dir.is_dir() {
+        for entry in std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))? {
+            let path = entry.map_err(|e| e.to_string())?.path();
+            if path.is_dir() {
+                all.extend(walk_symbols(&path, scan)?);
+            }
+        }
+    }
+    Ok(all)
+}
+
+fn contract_text(root: &Path, feature: &str) -> Option<String> {
+    let specs = root.join("specs");
+    let dir = std::fs::read_dir(specs).ok()?.filter_map(Result::ok).map(|e| e.path()).find(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with(&format!("{feature}-"))))?;
+    std::fs::read_to_string(dir.join("contracts/openapi.yaml")).ok()
+}
+
+/// Checks the rows: every contract identifier exists in its `openapi.yaml`; a row marked `built`
+/// names its Android and iPhone types, and both exist (the apps draw the same block, FR-055).
+pub fn check_blocks(root: &Path) -> Result<BlockReport, String> {
+    let md = std::fs::read_to_string(root.join(PARITY_PATH)).map_err(|e| format!("{PARITY_PATH}: {e}"))?;
+    let rows = parse_block_rows(&md);
+    if rows.is_empty() {
+        return Err(format!("no rows under `## Shell and home blocks` in {PARITY_PATH}"));
+    }
+    let android = walk_symbols(&root.join(ANDROID_SRC), scan_android_symbols)?;
+    let ios = walk_symbols(&root.join(IOS_SRC), scan_ios_symbols)?;
+    let results = rows
+        .into_iter()
+        .map(|row| {
+            let mut problems = Vec::new();
+            for (feature, ident) in &row.contracts {
+                match contract_text(root, feature) {
+                    Some(text) if text.contains(ident.as_str()) => {}
+                    Some(_) => problems.push(format!("contract {feature} has no `{ident}`")),
+                    None => problems.push(format!("no contracts/openapi.yaml for feature {feature}")),
+                }
+            }
+            if row.built {
+                if row.android.is_empty() || row.ios.is_empty() {
+                    problems.push("built, but the Android and iPhone types are not both named".into());
+                }
+                problems.extend(row.android.iter().filter(|s| !android.contains(*s)).map(|s| format!("Android type `{s}` not found")));
+                problems.extend(row.ios.iter().filter(|s| !ios.contains(*s)).map(|s| format!("iPhone type `{s}` not found")));
+            } else if !row.android.is_empty() != !row.ios.is_empty() {
+                problems.push("only one app names its type: the other must follow in the same change (017 FR-003)".into());
+            }
+            BlockResult { row, problems }
+        })
+        .collect();
+    Ok(BlockReport { rows: results })
+}
+
+#[cfg(test)]
+mod block_tests {
+    use super::*;
+
+    const MD: &str = "## Shell and home blocks\n\n| # | Block | Contract | Android type | iPhone type | Status |\n|---|---|---|---|---|---|\n| H01 | Decisions | `012:decisions` | `DecisionBlock` | `DecisionBlock` | built |\n| H02 | Calm | `012:calm`, `006:x` | — | — | pending |\n\n## Next\n| X | y | z | a | b | built |\n";
+
+    #[test]
+    fn rows_parse_with_contracts_and_types() {
+        let rows = parse_block_rows(MD);
+        assert_eq!(rows.len(), 2, "the next section is not read");
+        assert_eq!(rows[0].android, ["DecisionBlock"]);
+        assert!(rows[0].built && !rows[1].built);
+        assert_eq!(rows[1].contracts, [("012".to_string(), "calm".to_string()), ("006".to_string(), "x".to_string())]);
+    }
+
+    #[test]
+    fn a_built_row_needs_both_apps_and_the_contract() {
+        let dir = std::env::temp_dir().join(format!("manbitna-blocks-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("specs/017-ios-app/contracts")).unwrap();
+        std::fs::create_dir_all(dir.join("specs/012-x/contracts")).unwrap();
+        std::fs::create_dir_all(dir.join(ANDROID_SRC).join("home")).unwrap();
+        std::fs::create_dir_all(dir.join(IOS_SRC).join("Home")).unwrap();
+        std::fs::write(dir.join(PARITY_PATH), MD).unwrap();
+        std::fs::write(dir.join("specs/012-x/contracts/openapi.yaml"), "decisions:\n").unwrap();
+        std::fs::write(dir.join(ANDROID_SRC).join("home/D.kt"), "fun DecisionBlock() {}\n").unwrap();
+        // iPhone lacks the type: the row fails; the pending row's missing contract fails too.
+        let report = check_blocks(&dir).unwrap();
+        let problems: Vec<_> = report.failures().iter().flat_map(|r| r.problems.clone()).collect();
+        assert!(problems.iter().any(|p| p.contains("iPhone type `DecisionBlock`")), "{problems:?}");
+        assert!(problems.iter().any(|p| p.contains("`calm`")), "{problems:?}");
+        std::fs::write(dir.join(IOS_SRC).join("Home/D.swift"), "struct DecisionBlock: View {}\n").unwrap();
+        std::fs::write(dir.join("specs/012-x/contracts/openapi.yaml"), "decisions:\ncalm:\n").unwrap();
+        std::fs::create_dir_all(dir.join("specs/006-y/contracts")).unwrap();
+        std::fs::write(dir.join("specs/006-y/contracts/openapi.yaml"), "x:\n").unwrap();
+        let report = check_blocks(&dir).unwrap();
+        assert!(report.failures().is_empty(), "{}", report.render());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-11
 
-**Status**: Web built; JSON API and app screens amended 2026-12-12
+**Status**: Web and JSON API built; app screens amended 2026-12-12
 
 **Input**: Keep an inventory of the school's equipment (tables, computers and so on). Each item has
 a number and may be assigned to a room. Founder decisions of 2026-12-11: the room is optional and
