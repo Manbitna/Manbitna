@@ -106,6 +106,8 @@ final class SubjectWeekModel: Failing {
     private(set) var answer = Answer.waiting
 
     @ObservationIgnored private let anchor: LocalDate
+    /// The day a link asked for (the teacher home's day buttons): the table opens on it.
+    let focus: LocalDate?
     @ObservationIgnored private let service: any SubjectWeekReading
 
     init(service: any SubjectWeekReading, subject: WeekSubject, office: Bool, today: LocalDate, week: LocalDate? = nil, weekendDays: [Int]) {
@@ -114,6 +116,7 @@ final class SubjectWeekModel: Failing {
         self.office = office
         self.today = today
         self.anchor = week ?? today
+        self.focus = week
         self.weekendDays = weekendDays
     }
 

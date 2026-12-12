@@ -49,7 +49,7 @@ struct TeacherWeekSelector: View {
     let today: LocalDate
     let weekendDays: [Int]
     let monthNames: String?
-    let onOpen: () -> Void
+    let onOpen: (LocalDate) -> Void
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
@@ -70,7 +70,7 @@ struct TeacherWeekSelector: View {
     @ViewBuilder private func buttons(_ days: [LocalDate]) -> some View {
         ForEach(days, id: \.self) { day in
             let isToday = day == today
-            Button(action: onOpen) {
+            Button { onOpen(day) } label: {
                 VStack(spacing: 2) {
                     Text(verbatim: weekdayName(day, language: l10n.language.rawValue)).mbText(theme.type.small)
                     Text(verbatim: digits.format(day.day)).mbText(theme.type.bodyStrong)

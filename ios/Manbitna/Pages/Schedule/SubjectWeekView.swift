@@ -95,7 +95,8 @@ struct SubjectWeekView: View {
                     days: days, today: model.today, weekendDays: model.weekendDays,
                     language: language, monthNames: monthNames, digits: digits
                 ),
-                lessons: lessons, weekKey: FamilyWeekLogic.iso(days[0])
+                lessons: lessons, weekKey: FamilyWeekLogic.iso(days[0]),
+                initialDay: model.focus.flatMap { days.firstIndex(of: $0) }
             )
         } else {
             switch model.answer {

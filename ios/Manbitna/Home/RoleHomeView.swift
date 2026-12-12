@@ -222,8 +222,12 @@ struct RoleHomeView: View {
                 TeacherWeekSelector(
                     today: FamilyClock.today(zone: app.context?.school.timezone), weekendDays: weekend,
                     monthNames: app.context?.school.monthNames
-                ) {
-                    if let id = teacherStaffId { open(SubjectWeekRoute.route(.teacher, id: id)) }
+                ) { day in
+                    if let id = teacherStaffId {
+                        var route = SubjectWeekRoute.route(.teacher, id: id)
+                        route.date = FamilyWeekLogic.iso(day)
+                        open(route)
+                    }
                 }
             }
         }
