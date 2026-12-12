@@ -116,24 +116,24 @@ Contract identifiers: `012:` is the home summary and search, `021:` the inventor
 
 | # | Block | Contract | Android type | iPhone type | Status |
 |---|---|---|---|---|---|
-| S01 | Navigation model: office roles get the same grouped entries as the web rail (012 FR-015), phone bottom bar of five at most (FR-017) | — | — | — | pending |
-| S02 | Header band: school identity, greeting, date, quick actions (012 FR-021) | `012:quickActions` | — | — | pending |
-| S03 | Back pattern: a pushed screen offers back, the arrow mirrors in RTL | — | — | — | pending |
-| H01 | Decision block with count, detail, action and the filled first row (FR-044, FR-045) | `012:decisions` | — | — | pending |
-| H02 | Calm state and the reminder to the teacher of the oldest register (FR-045, FR-048) | `012:remindSessionId`, `004:remindRegisterTeacher` | — | — | pending |
-| H03 | Information lines: notice reach, contracts ending (FR-045) | `012:info` | — | — | pending |
-| H04 | Today's attendance: present, late, absent, excused of expected (FR-021) | `012:attendance` | — | — | pending |
-| H05 | Afternoon timeline with the "now" marker (FR-021) | `012:timeline` | — | — | pending |
-| H06 | Group tiles with capacity (FR-026) | `012:groups` | — | — | pending |
-| H07 | Last announcement and who has not read it | `012:lastNotice` | — | — | pending |
-| H08 | Fee figures and recent payments, finance blocks only for a finance officer (FR-053) | `012:fees` | — | — | pending |
-| Q01 | Global search of students, guardians and staff (FR-054) | `012:searchPeople` | — | — | pending |
-| F01 | Finance follow-up list of who has not paid (006 FR-014) | `006:tuition/charges:` | — | — | pending |
-| F02 | Desk payment (006 FR-006) | `006:tuition/payments:` | — | — | pending |
-| F03 | Guardian statement (006 FR-012) | `006:/statement:` | — | — | pending |
-| I01 | Inventory list with filters (021 FR-004) | `021:listInventory` | — | — | pending |
-| I02 | Inventory item with history (021 FR-007) | `021:getInventoryItem` | — | — | pending |
-| I03 | Inventory add sheet, batch of up to 50 (021 FR-003) | `021:addInventoryItems`, `021:getInventoryOptions` | — | — | pending |
+| S01 | Navigation model: office roles get the same grouped entries as the web rail (012 FR-015), phone bottom bar of five at most (FR-017) | — | `OfficeDrawerSheet`, `officeDrawer` | — | pending |
+| S02 | Header band: school identity, greeting, date, quick actions (012 FR-021) | `012:quickActions` | `OfficeHomeScreen` | — | pending |
+| S03 | Back pattern: a pushed screen offers back, the arrow mirrors in RTL | — | `SchoolBackHandler`, `MbTopBar` | — | pending |
+| H01 | Decision block with count, detail, action and the filled first row (FR-044, FR-045) | `012:decisions` | `MbDecisionList` | — | pending |
+| H02 | Calm state and the reminder to the teacher of the oldest register (FR-045, FR-048) | `012:remindSessionId`, `004:remindRegisterTeacher` | `MbDecisionList`, `OfficeHomeScreen` | — | pending |
+| H03 | Information lines: notice reach, contracts ending (FR-045) | `012:info` | `MbInfoLine` | — | pending |
+| H04 | Today's attendance: present, late, absent, excused of expected (FR-021) | `012:attendance` | `MbTodayMarks` | — | pending |
+| H05 | Afternoon timeline with the "now" marker (FR-021) | `012:timeline` | `MbTimeline` | — | pending |
+| H06 | Group tiles with capacity (FR-026) | `012:groups` | `MbGroupTiles` | — | pending |
+| H07 | Last announcement and who has not read it | `012:lastNotice` | `MbLastNotice` | — | pending |
+| H08 | Fee figures and recent payments, finance blocks only for a finance officer (FR-053) | `012:fees` | `MbFeesBlock` | — | pending |
+| Q01 | Global search of students, guardians and staff (FR-054) | `012:searchPeople` | `SearchScreen` | — | pending |
+| F01 | Finance follow-up list of who has not paid (006 FR-014) | `006:tuition/charges:` | `TuitionScreen` | — | pending |
+| F02 | Desk payment (006 FR-006) | `006:tuition/payments:` | `RecordPaymentScreen` | — | pending |
+| F03 | Guardian statement (006 FR-012) | `006:/statement:` | `StatementScreen` | — | pending |
+| I01 | Inventory list with filters (021 FR-004) | `021:listInventory` | `InventoryScreen` | — | pending |
+| I02 | Inventory item with history (021 FR-007) | `021:getInventoryItem` | `InventoryScreen` | — | pending |
+| I03 | Inventory add sheet, batch of up to 50 (021 FR-003) | `021:addInventoryItems`, `021:getInventoryOptions` | `InventoryScreen` | — | pending |
 | I04 | Inventory change, move, retire and restore (021 FR-005, FR-006) | `021:updateInventoryItem`, `021:retireInventoryItem`, `021:restoreInventoryItem` | — | — | pending |
 
 ## Shared building blocks
