@@ -19,7 +19,7 @@ struct StaffDirectoryView: View {
     @State private var text = ""
     @State private var showAdd = false
     @State private var printing = DirectoryPrintModel()
-    var print: ((String) -> any DirectoryPrinting)?
+    var printer: ((String) -> any DirectoryPrinting)?
     @Environment(\.l10n) private var l10n
 
     init(model: StaffModel, monthNames: String?, selectionOnly: Bool = false, onOpen: @escaping (String) -> Void) {
@@ -39,9 +39,9 @@ struct StaffDirectoryView: View {
                     FailureBanner(failure: model.failure ?? printing.failure, onRetry: { Task { await model.search(text) } }) { model.failure = nil }
                     NoticeBanner(text: noticeText(format), onClose: model.clearNotice)
                     MbSearchField(label: l10n.t("staff-search-label"), query: $text, loading: model.loading)
-                    if let print, !selectionOnly {
+                    if let printer, !selectionOnly {
                         MbButton(l10n.t("directory-print-action"), variant: .secondary, icon: "printer") {
-                            Task { await printing.print(print(text), title: l10n.t(directoryTitleKey)) }
+                            Task { await printing.run(printer(text), title: l10n.t(directoryTitleKey)) }
                         }
                         .disabled(printing.busy)
                     }

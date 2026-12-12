@@ -50,7 +50,7 @@ final class DirectoryPrintModel {
     private(set) var failure: APIError?
 
     /// Fetches the document and opens the print sheet; the answer is read once, never kept.
-    func print(_ source: any DirectoryPrinting, title: String) async {
+    func run(_ source: any DirectoryPrinting, title: String) async {
         guard !busy else { return }
         busy = true
         failure = nil
@@ -74,7 +74,7 @@ struct DirectoryPrintButton: View {
 
     var body: some View {
         MbIconButton(icon: "printer", label: l10n.t("directory-print-action")) {
-            Task { await model.print(source(), title: title) }
+            Task { await model.run(source(), title: title) }
         }
         .disabled(model.busy)
     }

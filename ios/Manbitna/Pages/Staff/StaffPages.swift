@@ -31,7 +31,7 @@ enum StaffPages: PageArea {
             }
             if !teacherMode {
                 let (api, membershipId) = (context.app.api, school.membershipId)
-                view.print = { StaffDirectoryPrint(api: api, membershipId: membershipId, employees: directory == .employees, query: $0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+                view.printer = { StaffDirectoryPrint(api: api, membershipId: membershipId, employees: directory == .employees, query: $0.trimmingCharacters(in: .whitespacesAndNewlines)) }
             }
             return AnyView(view)
         case .StaffDetail, .OwnStaff:
