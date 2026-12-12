@@ -71,7 +71,7 @@ paths:
     get:
       tags: [search]
       operationId: searchPeople
-      summary: Global search: students, guardians and staff (012 FR-016)
+      summary: 'Global search of students, guardians and staff (012 FR-016)'
       description: |
         The same three searches as the web rail box, each only when the role may run it, so it never
         returns anyone the viewer could not already find: students (`ListStudents`; not for a
@@ -183,8 +183,8 @@ components:
       required: [groupName, start, end]
       properties:
         groupName: {type: string}
-        start: {type: string, description: HH:MM}
-        end: {type: string, description: HH:MM}
+        start: {type: string, description: 'HH:MM'}
+        end: {type: string, description: 'HH:MM'}
     RegisterRef:
       allOf:
       - {$ref: '#/components/schemas/SessionRef'}
@@ -225,7 +225,7 @@ components:
       description: The rest of today's sessions with the "now" marker between what is done and what is next.
       required: [now, done, doneGroups, upcoming, upcomingTotal, target]
       properties:
-        now: {type: string, description: HH:MM, the marker's position}
+        now: {type: string, description: "HH:MM, the marker's position"}
         done: {type: integer, description: Sessions already over}
         doneGroups: {type: array, items: {type: string}, description: 'Labels of the first 3 groups whose sessions are over; "and N more" when done > shown'}
         upcoming:

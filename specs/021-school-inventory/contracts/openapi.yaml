@@ -121,7 +121,7 @@ paths:
       tags: [inventory]
       operationId: updateInventoryItem
       summary: Change the number, type, room (a move), condition or note of an item in service (FR-005)
-      description: Every field is sent, as the screen shows it. Moving an item is a change of `roomId` (null: no room); the history records from where to where.
+      description: 'Every field is sent, as the screen shows it. Moving an item is a change of `roomId` (null for no room); the history records from where to where.'
       parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/itemId'}]
       requestBody:
         required: true
