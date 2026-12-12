@@ -64,6 +64,15 @@ import Testing
         #expect(HomeAction(payer).route == SchoolRoute(.TuitionPayer, id: "p-1"))
     }
 
+    /// 005 FR-021: the home's unread line opens the list of families that have not opened the notice.
+    @Test func noticeTargetsOpenTheNoticeAndItsReadList() throws {
+        func target(_ screen: String) throws -> HomeWire.Target {
+            try JSONDecoder().decode(HomeWire.Target.self, from: Data(#"{"screen":"\#(screen)","id":"n-1","webPath":"/n"}"#.utf8))
+        }
+        #expect(HomeAction(try target("notice")).route == SchoolRoute(.Inbox, id: "n-1"))
+        #expect(HomeAction(try target("notice_recipients")).route == SchoolRoute(.Inbox, id: "n-1", relatedId: "status"))
+    }
+
     // MARK: Model
 
     private final class Script: OfficeHomeService, @unchecked Sendable {

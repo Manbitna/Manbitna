@@ -18,8 +18,10 @@ struct HomeAction: Equatable, Sendable {
         case .outstandingRegisters: SchoolRoute(.Outstanding)
         case .students: SchoolRoute(.Students)
         case .guardians: SchoolRoute(.Guardians)
-        // The inbox opens its own notice and drafts; no separate page exists on the phone.
-        case .notice, .noticeRecipients, .inboxDrafts: SchoolRoute(.Inbox)
+        // The inbox opens its own notice, its read-tracking list (who has not opened it) and its drafts.
+        case .notice: SchoolRoute(.Inbox, id: id)
+        case .noticeRecipients: SchoolRoute(.Inbox, id: id, relatedId: "status")
+        case .inboxDrafts: SchoolRoute(.Inbox, relatedId: "drafts")
         case .staffDirectory: SchoolRoute(.Staff)
         case .officeToday: SchoolRoute(.Today)
         case .absentToday: SchoolRoute(.AbsentPupils)
