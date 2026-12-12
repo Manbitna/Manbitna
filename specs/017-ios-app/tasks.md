@@ -196,9 +196,9 @@ same page names (parity rows P42 to P49). `[x]` only when built, tested and walk
 - [x] T096 [US3] Home blocks (FR-036): decisions, marks, timeline, group tiles, announcement, contracts, fees, quick actions in `ios/Manbitna/Home/` from the shared home contract; 5-minute refresh; finance-only home.
 - [x] T097 [US3] Navigation (FR-037): sectioned full-height drawer and global search (P48).
 - [x] T098 [US3] Teacher home (FR-038): next-session card and week-day selector.
-- [ ] T099 [US3] Inventory (P47) is built; printable directories and notice read-tracking are not: the web print is a session-cookie POST and 005 recipients have no phone screen (FR-039).
+- [x] T099 [US3] Inventory (P47), the printable student and staff directories (018 bearer print API, system print sheet, first batch of 100 rows) and notice read-tracking (home notice line opens the notice and its read list, 005 FR-021) are built (FR-039). Not built: the print's "next batch" cursor.
 - [x] T100 [P] Registers list order and dates, week views start day, check-in explanation, empty isolate (FR-040).
-- [ ] T101 [US5] Accessibility, Dynamic Type, Reduce Motion, contrast, landscape, SE class, Dark Mode in every role (FR-041); run T077, T078 and tick the T071 rows.
+- [ ] T101 [US5] (audit-clean walks in dark, landscape and at the largest text on the SE class for every role; VoiceOver pass, Reduce Motion and a device run still open) Accessibility, Dynamic Type, Reduce Motion, contrast, landscape, SE class, Dark Mode in every role (FR-041); run T077, T078 and tick the T071 rows.
 - [x] T102 [P] Performance numbers in `checklists/performance.md` (FR-042, T080).
 
 ## Dependencies
