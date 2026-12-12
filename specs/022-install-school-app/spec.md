@@ -1,0 +1,146 @@
+# Feature Specification: Install a school on Windows and Mac
+
+**Feature Branch**: `codex/022-install-school-app`
+
+**Created**: 2026-12-12
+
+**Status**: Draft for review
+
+**Input**: Let people who struggle to remember web addresses reopen their own school from a
+familiar icon on Windows or Mac. Keep the existing web experience and one installation per school.
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - Open my school tomorrow (Priority: P1)
+
+A secretary follows her invitation. With help if needed, she installs the school once.
+The next morning she recognises its name and icon and starts work without finding the email.
+
+**Why this priority**: Remembering the address should never be part of the morning routine.
+
+**Independent Test**: Install from the school's home on each platform. Close every window,
+reopen from the icon with a live session, then sign out and repeat.
+
+**Acceptance Scenarios**
+
+1. **Given** a member on the school home, **when** they choose installation, **then** the
+   offer identifies the school and lets them confirm or decline without interrupting work.
+2. **Given** a completed installation, **when** the member opens it afresh, **then** the
+   school opens in its own window without a normal address bar or tabs, at their role home
+   or the school's role choice if needed. No school selection or typing an address is required.
+3. **Given** no valid session in that window, **when** the icon opens, **then** the same
+   school's sign-in appears. After verification only active roles there are available.
+4. **Given** a member in the window, **when** they open a record, return to its list, open
+   home, change role if allowed and sign out, **then** each step works using visible controls.
+
+### User Story 2 - Get help installing or try later (Priority: P1)
+
+A director on a Mac sees instructions for the controls on her computer. A colleague who
+dismissed the offer on Windows can find it again without asking for another invitation.
+
+**Why this priority**: Setup must work even when the browser cannot show an invitation to install.
+
+**Independent Test**: On a Mac use Safari's Add to Dock. On Windows cancel installation,
+continue working, then retry from account settings. Repeat with installation unavailable.
+
+**Acceptance Scenarios**
+
+1. **Given** a supported browser without a direct prompt, **when** help opens, **then**
+   it explains the available menu steps and where to find the icon, in Arabic by default.
+2. **Given** a dismissal, **when** the member returns home in the same visit, **then**
+   the suggestion stays dismissed and the manual action remains available.
+3. **Given** a managed computer blocking installation, **when** the member seeks help,
+   **then** the guidance offers continued web use and never claims installation succeeded.
+4. **Given** an installed window, **when** the member visits home or account, **then**
+   no install invitation appears.
+
+### User Story 3 - Keep two schools apart (Priority: P2)
+
+A teacher at Sidr who is a guardian at Nour wants to recognise each school before opening it.
+
+**Why this priority**: Two installations are less common. Isolation is mandatory from the first release.
+
+**Independent Test**: Install two differently branded fictional schools under one computer
+profile. Alternate launches, sign out of one, then end the person's membership there.
+
+**Acceptance Scenarios**
+
+1. **Given** both icons, **when** either opens, **then** the intended school appears with
+   its own branding and sign-in state. Neither installation replaces the other.
+2. **Given** two live sessions, **when** the member signs out locally at Sidr, **then**
+   Nour still opens normally. With access ended at Sidr the icon grants no further access.
+3. **Given** a link leaving the school, **when** followed, **then** the destination is
+   distinguishable from the original school and another school requires its own access check.
+
+### Edge Cases
+
+- A missing or unsuitable logo uses the school-coloured Manbitna mark. Long and mixed-script
+  names stay readable in our guidance even when the computer shortens an icon label.
+- A school rename or logo change leaves the launch destination intact. The computer may
+  retain an older label or icon until it accepts an update or the user reinstalls.
+- A first launch may require sign-in even after setup. Closing a window on a shared desk
+  does not guarantee sign-out. The person must be able to sign out explicitly.
+- An unknown or closed school cannot open another workspace. Suspended schools retain
+  their existing restrictions. A failed connection grants no additional offline access.
+
+## Requirements *(mandatory)*
+
+### Functional Requirements
+
+- **FR-001** The school home MUST offer optional desktop installation to signed-in school
+  members of every role on supported computers. Account settings MUST allow a later retry.
+  The main site, demo, operator area and mobile journeys MUST receive no desktop promotion.
+- **FR-002** Installation MUST propose the current school's Arabic name, logo when suitable
+  or school-coloured fallback, and palette where supported. No account, role, pupil,
+  invitation or private data may appear in the installation identity or saved destination.
+- **FR-003** A fresh launch MUST open that school's usual entry in a dedicated window
+  without ordinary browser tabs or address bar on supported systems. It MUST never replay
+  a setup link, form or last private page. The school and current role remain visible in use.
+- **FR-004** Guidance MUST use the available installation prompt on user action or explain
+  the browser menu, confirmation and how to launch afterwards. It MUST cover Windows
+  (Edge and Chrome) and Mac (Safari on macOS 14+, Chrome and Edge).
+- **FR-005** A member MUST be able to decline, cancel, retry or continue on the web.
+  Dismissal suppresses repeat suggestions for that school in the current tab's visit.
+  Installed windows MUST hide the offer. Absence of a prompt alone cannot imply success.
+- **FR-006** All new guidance MUST follow language preferences, Arabic RTL by default,
+  support keyboard navigation and visible focus, and explain sign-out on shared computers.
+- **FR-007** Existing web tasks MUST work in the installed window, including visible
+  return and home navigation, role choice, sign-out, printing and downloads where offered.
+  External destinations MUST be distinguishable from the school window.
+- **FR-008** Two schools MUST install independently. Each launch and protected action
+  MUST honour that school's ordinary sign-in, expiry, revocation, relationships and grants.
+  Local sign-out MUST leave other schools unaffected. No silent school switch is allowed.
+- **FR-009** Only the addressed school's public branding may be offered. Changes to branding
+  MUST leave the destination stable. Unknown or closed addresses MUST yield no school
+  installation identity or workspace. Existing suspension rules continue to apply.
+
+### Key Entities
+
+- **School identity** combines the stable school address and its public name and artwork.
+- **Installed school** is a local way to reopen one school. Anyone using that computer
+  profile can see the icon. It carries no membership rights.
+
+## Success Criteria *(mandatory)*
+
+### Measurable Outcomes
+
+- **SC-001** At least four of five Arabic-speaking pilot users reopen the right school
+  unassisted within 30 seconds the next day, without an address, search or invitation.
+  Stop timing at the school's sign-in, role choice or home.
+- **SC-002** On all five supported browser and platform pairs a tester can install from
+  home in under two minutes using the guidance, close and reopen, and reach the right school.
+- **SC-003** Across ten alternating launches per platform with two schools there are zero
+  wrong destinations or disclosures, including after local sign-out and revoked membership.
+- **SC-004** On each platform testers complete the navigation, print, file-saving and sign-out
+  checks without typing an address. Cancellation and unavailable installation never block work.
+
+## Assumptions
+
+- Features [001](../001-school-workspace-access/spec.md), [009](../009-design-system/spec.md),
+  [012](../012-school-styles-redesign/spec.md) and [014](../014-school-subdomains/spec.md)
+  supply the existing access rules, identity, homes and school addresses.
+- Target current desktop releases on supported operating systems with installation enabled.
+  The computer controls confirmation, icon placement, window decorations and updates.
+  Other browsers keep normal web access. Setup can be assisted once.
+- No separate desktop download, store listing, new offline functions, automatic start,
+  new sign-in method, device tracking or change to native phone apps.
