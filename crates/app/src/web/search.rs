@@ -16,21 +16,18 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use axum::routing::get;
 use axum::{Extension, Router};
-use domain::{Action, Role};
 use i18n::Translator;
 
 use crate::school_host::school_path;
+use crate::search::{Detail, Kind};
 use crate::Config;
 use crate::auth::Auth;
 use crate::http::{Db, Problem};
 use crate::layout::Layout;
-use crate::page::{Shell, display_name, layout_for_actor, may, translator_for_actor};
+use crate::page::{Shell, display_name, layout_for_actor, translator_for_actor};
 use crate::web::{no_store, render};
 
-/// People listed per kind (research R10).
-pub const PER_KIND: i64 = 5;
-/// Shorter queries list nothing.
-const MIN_CHARS: usize = 2;
+pub use crate::search::{MIN_CHARS, PER_KIND, offered};
 
 pub fn routes() -> Router<Config> {
     Router::new().route("/s/{slug}/{role}/search", get(search))
@@ -39,13 +36,6 @@ pub fn routes() -> Router<Config> {
 /// IDs and phone numbers keep their own direction inside Arabic text (contracts/ui-screens.md rule 4).
 fn ltr(text: &str) -> String {
     format!("\u{2066}{text}\u{2069}")
-}
-
-/// Whether the role may search anything, so the rail shows the box (FR-014, FR-016).
-pub fn offered(actor: &db::context::Actor) -> bool {
-    (may(actor, Action::ListStudents) && actor.role != Role::Teacher)
-        || may(actor, Action::SearchGuardians)
-        || may(actor, Action::ViewStaffDirectory)
 }
 
 pub struct Hit {
@@ -97,78 +87,39 @@ async fn search(
     let tr = translator_for_actor(&actor);
     let root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
     let enc = crate::forms::url_encode(&q);
-    let mut groups = Vec::new();
-    if q.chars().count() >= MIN_CHARS {
-        if actor.role != Role::Teacher
-            && let Some(page) = crate::students::directory(
-                &req,
-                &crate::students::DirectoryQuery { q: q.clone(), statuses: Vec::new(), attention: None, cursor: None, limit: Some(PER_KIND) },
-            )
-            .await
-            .map_err(|e| auth.internal(e))?
-        {
-            groups.push(Group {
-                kind: "students",
-                title: tr.t("students-directory-title"),
-                hits: page
-                    .hits
-                    .iter()
-                    .take(PER_KIND as usize)
-                    .map(|h| Hit {
-                        name: display_name(h.name_ar.as_deref(), h.name_latin.as_deref()),
-                        detail: ltr(&arabic::digits::localise_digits(&h.school_number, tr.digits)),
-                        href: format!("{root}/students/{}", h.student_id),
-                    })
-                    .collect(),
-                all_label: tr.t("search-all"),
-                all_href: format!("{root}/students?q={enc}"),
-            });
-        }
-        if let Some(page) = crate::students::guardian_directory(&req, &q, None, Some(PER_KIND)).await.map_err(|e| auth.internal(e))? {
-            groups.push(Group {
-                kind: "guardians",
-                title: tr.t("search-guardians"),
-                hits: page
-                    .hits
-                    .iter()
-                    .take(PER_KIND as usize)
-                    .map(|h| Hit {
-                        name: display_name(h.name_ar.as_deref(), h.name_latin.as_deref()),
-                        detail: h.number.as_ref().map(|n| ltr(&arabic::digits::localise_digits(&n.number_e164, tr.digits))).unwrap_or_default(),
-                        href: format!("{root}/guardians/{}", h.guardian_id),
-                    })
-                    .collect(),
-                all_label: tr.t("search-all"),
-                all_href: format!("{root}/guardians?q={enc}"),
-            });
-        }
-        if may(&actor, Action::ViewStaffDirectory) {
-            for directory in db::staff::Directory::ALL {
-                let today = actor.school.today;
-                let rows = db::staff::directory::list(
-                    &req.tx,
-                    &db::staff::Query { q: Some(q.clone()), kind: None, active_on: None, directory: Some(directory), limit: PER_KIND, offset: 0 },
-                    today,
-                )
-                .await
-                .map_err(|e| auth.internal(e))?;
-                groups.push(Group {
-                    kind: directory.as_str(),
-                    title: tr.t(crate::web::office::staff::directory_title(directory)),
-                    hits: rows
-                        .iter()
-                        .map(|r| Hit {
-                            name: display_name(r.name_ar.as_deref(), r.name_latin.as_deref()),
-                            detail: r.title.clone().unwrap_or_else(|| tr.t(&format!("staff-kind-{}", r.kind))),
-                            href: format!("{root}/office/staff/{}", r.id),
-                        })
-                        .collect(),
-                    all_label: tr.t("search-all"),
-                    all_href: format!("{}?q={enc}", crate::web::office::staff::directory_path(&actor, directory)),
-            });
-            }
-        }
-    }
+    let groups: Vec<Group> = crate::search::run(&req, &q)
+        .await
+        .map_err(|e| auth.internal(e))?
+        .into_iter()
+        .map(|g| {
+            let (title, all_href) = match g.kind {
+                Kind::Students => (tr.t("students-directory-title"), format!("{root}/students?q={enc}")),
+                Kind::Guardians => (tr.t("search-guardians"), format!("{root}/guardians?q={enc}")),
+                Kind::Staff(d) => (
+                    tr.t(crate::web::office::staff::directory_title(d)),
+                    format!("{}?q={enc}", crate::web::office::staff::directory_path(&actor, d)),
+                ),
+            };
+            let hits = g
+                .hits
+                .iter()
+                .map(|h| Hit {
+                    name: display_name(h.name_ar.as_deref(), h.name_latin.as_deref()),
+                    detail: match &h.detail {
+                        Detail::SchoolNumber(n) => ltr(&arabic::digits::localise_digits(n, tr.digits)),
+                        Detail::Phone(n) => n.as_ref().map(|n| ltr(&arabic::digits::localise_digits(n, tr.digits))).unwrap_or_default(),
+                        Detail::Title(title, kind) => title.clone().unwrap_or_else(|| tr.t(&format!("staff-kind-{kind}"))),
+                    },
+                    href: match g.kind {
+                        Kind::Students => format!("{root}/students/{}", h.id),
+                        Kind::Guardians => format!("{root}/guardians/{}", h.id),
+                        Kind::Staff(_) => format!("{root}/office/staff/{}", h.id),
+                    },
+                })
+                .collect();
+            Group { kind: g.kind.as_str(), title, hits, all_label: tr.t("search-all"), all_href }
+        })
+        .collect();
     let memberships = db::context::my_memberships(&req.tx, &auth.token.hash()).await.map_err(|e| auth.internal(e))?;
     req.commit().await.map_err(|e| auth.internal(e))?;
     let hint = if q.chars().count() < MIN_CHARS {

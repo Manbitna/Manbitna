@@ -26,7 +26,7 @@ info:
     screen both apps already have or build for the same area; `id` and `query` fill it. `webPath` is
     the path of the same page on the school's web host, for a client that has no such screen yet
     (open it in the browser). Screens: `cover_desk`, `outstanding_registers` (query `from`, `to`),
-    `students` (query `status=applicant`), `notice` (id), `notice_recipients` (id), `staff_directory`
+    `students` (query `status=applicant` or `q`), `guardians` (query `q`), `notice` (id), `notice_recipients` (id), `staff_directory`
     (query `contractsEnding=120`), `office_today`, `absent_today`, `groups`, `group` (id),
     `enrol_student`, `inbox_drafts`, `tuition_follow_up` (query `status`), `payer` (id: the guardian),
     `student` (id), `guardian` (id), `staff_member` (id).
@@ -111,7 +111,7 @@ components:
       properties:
         screen:
           type: string
-          enum: [cover_desk, outstanding_registers, students, notice, notice_recipients, staff_directory, office_today, absent_today, groups, group, enrol_student, inbox_drafts, tuition_follow_up, payer, student, guardian, staff_member]
+          enum: [cover_desk, outstanding_registers, students, guardians, notice, notice_recipients, staff_directory, office_today, absent_today, groups, group, enrol_student, inbox_drafts, tuition_follow_up, payer, student, guardian, staff_member]
         id: {type: [string, 'null'], format: uuid}
         query: {type: object, additionalProperties: {type: string}}
         webPath: {type: string, description: 'Path on the school web host, for example /s/{slug}/director/cover'}
