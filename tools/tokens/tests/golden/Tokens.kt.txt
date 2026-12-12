@@ -341,10 +341,10 @@ object MbTokens {
     )
 
     val statusLight: MbStatusColors = MbStatusColors(
-        present = Color(0xFF22774A),
-        absent = Color(0xFFC5362B),
-        late = Color(0xFF9A6110),
-        excused = Color(0xFF4F6584),
+        present = Color(0xFF1F6D44),
+        absent = Color(0xFFAF3026),
+        late = Color(0xFF88550E),
+        excused = Color(0xFF4D6280),
         unmarked = Color(0xFF6E6556),
     )
 

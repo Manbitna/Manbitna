@@ -93,8 +93,8 @@ struct DemoBar: View {
         // in French, whose words are longer), so it stops growing at xxxLarge, like the shell's own header and
         // bottom bar. The school's screens, the role sheet and the dialog keep the full size.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .background(colors.surface)
-        .overlay(alignment: .top) { Rectangle().fill(colors.late).frame(height: Tokens.Size.hair) }
+        // A soft tint says "demo"; the one hairline is at the bottom edge, not clashing with the school header.
+        .background(colors.late.opacity(0.08).background(colors.surface))
         .task(id: l10n.language) { await model.load(showProgress: false) }
         .mbBottomSheet(isPresented: $choosingRole, title: l10n.t("demo-bar-role")) { roles }
         // The bar is a strip: the confirmation covers the whole screen, so it is presented from a clear cover.

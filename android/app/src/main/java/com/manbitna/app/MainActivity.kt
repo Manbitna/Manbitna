@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.CircularProgressIndicator
@@ -78,7 +80,7 @@ import com.manbitna.app.context.ContextViewModel
 import com.manbitna.app.context.EndedRoleUnsentNotice
 import com.manbitna.app.context.OfflineBanner
 import com.manbitna.app.context.SchoolLogo
-import com.manbitna.app.context.SchoolRoleTopBar
+import com.manbitna.app.context.roleLabel
 import com.manbitna.app.context.UnsentSignOutDialog
 import com.manbitna.app.context.LegacyRegisterDataNotice
 import com.manbitna.app.demo.DemoBar
@@ -93,11 +95,37 @@ import com.manbitna.app.home.LocalScreenDraft
 import com.manbitna.app.home.OfficeWorkShortcuts
 import com.manbitna.app.home.RoleShell
 import com.manbitna.app.home.SHELL_ROLES
+import com.manbitna.app.home.InventoryScreen
+import com.manbitna.app.home.RecordPaymentScreen
+import com.manbitna.app.home.StatementScreen
+import com.manbitna.app.home.TuitionChargeScreen
+import com.manbitna.app.home.ReversePaymentScreen
+import com.manbitna.app.home.TuitionPayerScreen
+import com.manbitna.app.home.TuitionScreen
+import androidx.compose.material3.DrawerValue
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.rememberDrawerState
+import com.manbitna.app.home.DRAWER_ROLES
+import com.manbitna.app.home.OfficeDrawerSheet
+import com.manbitna.app.home.OfficeHomeScreen
+import com.manbitna.app.home.directoryDocument
+import com.manbitna.app.home.directoryWebPath
+import com.manbitna.app.home.printHtml
+import com.manbitna.app.home.SearchScreen
+import com.manbitna.app.home.officeDrawer
+import com.manbitna.app.home.routeFor
 import com.manbitna.app.home.SchedulingDestination
 import com.manbitna.app.home.SchoolAccess
+import com.manbitna.app.home.schoolNavigator
 import com.manbitna.app.home.SchoolNavigation
 import com.manbitna.app.home.SchoolPage
 import com.manbitna.app.home.SchoolRoute
+import com.manbitna.app.home.framedPageTitle
 import com.manbitna.app.home.ScreenDraftOwner
 import com.manbitna.app.home.ScreenDrafts
 import com.manbitna.app.home.StaffRoleHomeScreen
@@ -115,7 +143,11 @@ import com.manbitna.app.inbox.inboxLocatorFromUri
 import com.manbitna.app.inbox.refreshInboxPush
 import com.manbitna.app.students.StudentsNavGraph
 import com.manbitna.app.students.studentPages
+import com.manbitna.app.ui.components.LocalMbShell
 import com.manbitna.app.ui.components.MbEmptyState
+import com.manbitna.app.ui.components.MbShell
+import com.manbitna.app.ui.components.MbTopBar
+import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.MbAppearance
 import com.manbitna.app.ui.theme.MbTheme
 import io.ktor.client.engine.okhttp.OkHttp
@@ -356,7 +388,7 @@ private fun ManbitnaAppRoot(
                         }
                     }
                     val belowStrip = if (demoState.isDemoServer || showSessionBanner) {
-                        Modifier.consumeWindowInsets(WindowInsets.statusBars)
+                        Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
                     } else Modifier
                     Box(Modifier.weight(1f).then(belowStrip)) {
                         when {
@@ -494,60 +526,131 @@ private fun SignedInSchool(
     val current = navigation.current
     val route = current.route
     val detailInsets = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-    fun open(target: SchoolRoute) {
-        if (access.allows(target.page)) updateNavigation(navigation.push(target))
+    val navigator = schoolNavigator(
+        navigation, access, updateNavigation, removeState,
+        dropDraft = { drafts.entries.drop(it) },
+    )
+    val open = navigator.open
+    val back = navigator.back
+    val replace = navigator.replace
+
+    var tuitionVersion by remember(stateKey) { mutableIntStateOf(0) }
+    val identity = "${context.school.nameAr} · ${roleLabel(context.role, context.person?.formOfAddress)}"
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val hasDrawer = context.role in DRAWER_ROLES
+    // Tablets, unfolded foldables and landscape tablets: the drawer stays open beside the page (022 FR-014).
+    val twoPane = hasDrawer && LocalConfiguration.current.screenWidthDp >= TWO_PANE_DP
+    val menuLabel = stringResource(R.string.nav_label)
+    val shell = remember(identity, hasDrawer, twoPane, menuLabel) {
+        MbShell(
+            identity = identity,
+            onMenu = if (hasDrawer && !twoPane) ({ scope.launch { drawerState.open() } }) else null,
+            menuLabel = menuLabel,
+        )
     }
-    fun back() {
-        if (navigation.hasPrevious) {
-            removeState(current.key)
-            drafts.entries.drop(current.key)
-            updateNavigation(navigation.pop())
+    // The directories print from the web page, in the system browser (018 plan, 022 FR-009).
+    val androidContext = LocalContext.current
+    val printLabel = stringResource(R.string.directory_print_action)
+    val printPath = directoryWebPath(route.page)?.takeIf { access.allows(route.page) && context.role in DRAWER_ROLES }
+    val printFilters = remember(current.key) { com.manbitna.app.api.PrintFilters() }
+    var printFailure by remember { mutableStateOf<Throwable?>(null) }
+    printFailure?.let { error ->
+        val text = com.manbitna.app.ui.failureText(error)
+        LaunchedEffect(error) {
+            android.widget.Toast.makeText(androidContext, text, android.widget.Toast.LENGTH_LONG).show()
+            printFailure = null
         }
     }
-    fun replace(target: SchoolRoute) {
-        if (!access.allows(target.page)) return
-        removeState(current.key)
-        drafts.entries.drop(current.key)
-        updateNavigation(navigation.pop().push(target))
+    val printAction: (() -> Unit)? = printPath?.let {
+        {
+            scope.launch {
+                try {
+                    printHtml(androidContext, printLabel, directoryDocument(clients.directories, route.page, printFilters))
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    printFailure = error
+                }
+            }
+        }
     }
-    BackHandler(navigation.hasPrevious, onBack = ::back)
-
-    key(current.key, route) {
+    val masterDetail = twoPane && masterOf(route.page) != null && access.allows(masterOf(route.page)!!)
+    val pageFor: @Composable (SchoolRoute, Modifier) -> Unit = { r, _ ->
+        if (r.page in studentPages) {
+            StudentsNavGraph(students, membership, access, r, open, back, replace, detailInsets)
+        } else {
+            SchedulingDestination(
+                clients.scheduling, students, membership, r, access, today, context.settings.digitSystem == "arab", open, back, detailInsets,
+                weekendDays = context.settings.weekendDays,
+            )
+        }
+    }
+    val screen: @Composable () -> Unit = { key(current.key, route) {
         provideState(current.key) {
-            CompositionLocalProvider(LocalScreenDraft provides ScreenDraftOwner(drafts.entries, draftScope, current.key)) {
-                val backAction = ::back.takeIf { navigation.hasPrevious }
+            CompositionLocalProvider(
+                LocalScreenDraft provides ScreenDraftOwner(drafts.entries, draftScope, current.key),
+                com.manbitna.app.home.LocalPrintFilters provides printFilters,
+                LocalMbShell provides shell.copy(onPrint = printAction, printLabel = printLabel),
+                com.manbitna.app.ui.LocalMinorUnits provides context.settings.currencyMinorUnits,
+            ) {
+                val backAction = back.takeIf { navigation.hasPrevious }
                 when {
                     !access.allows(route.page) && !state.offline && coordinator == null && access.awaitsCoordinator(route.page) -> BusyScreen()
-                    !access.allows(route.page) -> SchoolFrame(api, context, state, onSwitchContext, { open(SchoolRoute(SchoolPage.Account)) }, backAction) { modifier ->
+                    !access.allows(route.page) -> SchoolFrame(route, backAction, detailInsets) { modifier ->
                         MbEmptyState(text = stringResource(R.string.problem_forbidden), modifier = modifier)
                     }
                     context.role in SHELL_ROLES && route.page in shellPages -> RoleShell(
                         api, clients, context, session, access, route, registerVm, today, zone,
                         state.effectiveLanguage, context.settings.digitSystem == "arab", selectedChildId,
-                        onSelectChild = onSelectChild, open = ::open, back = ::back,
+                        onSelectChild = onSelectChild, open = open, back = back,
                         onSwitchContext = onSwitchContext.takeIf { state.memberships.size > 1 },
                     )
-                    route.page in studentPages -> StudentsNavGraph(students, membership, access, route, ::open, ::back, ::replace, detailInsets)
+                    hasDrawer && route.page == SchoolPage.Home -> OfficeHomeScreen(
+                        office = clients.office,
+                        context = context,
+                        logo = { SchoolLogo(api, context.school) },
+                        onMenu = shell.onMenu,
+                        onSwitch = onSwitchContext.takeIf { state.memberships.size > 1 },
+                        onOpen = open,
+                        allows = access::allows,
+                    )
+                    masterDetail -> {
+                        // List and detail side by side (022 FR-014): the list keeps its place while a row is open.
+                        val listPage = requireNotNull(masterOf(route.page))
+                        val master = if (listPage == route.page) route else SchoolRoute(listPage)
+                        Row(Modifier.fillMaxSize()) {
+                            Box(Modifier.weight(0.4f).fillMaxHeight()) { pageFor(master, Modifier) }
+                            Box(Modifier.width(1.dp).fillMaxHeight().background(LocalMbColors.current.line))
+                            Box(Modifier.weight(0.6f).fillMaxHeight()) {
+                                if (listPage == route.page) {
+                                    MbEmptyState(text = stringResource(R.string.master_detail_choose), modifier = Modifier.fillMaxSize())
+                                } else {
+                                    pageFor(route, Modifier)
+                                }
+                            }
+                        }
+                    }
+                    route.page in studentPages -> StudentsNavGraph(students, membership, access, route, open, back, replace, detailInsets)
                     route.page in schedulingPages -> SchedulingDestination(
-                        clients.scheduling, students, membership, route, access, today, context.settings.digitSystem == "arab", ::open, ::back, detailInsets,
+                        clients.scheduling, students, membership, route, access, today, context.settings.digitSystem == "arab", open, back, detailInsets,
                         weekendDays = context.settings.weekendDays,
                     )
                     route.page == SchoolPage.Register -> RegisterScreen(
                         vm = requireNotNull(registerVm), sessionId = route.requiredId,
                         onCorrectPupil = { id, _ -> open(SchoolRoute(SchoolPage.Correction, route.requiredId, id)) },
-                        onBack = ::back, language = state.effectiveLanguage, monthNames = context.settings.monthNames,
+                        onBack = back, language = state.effectiveLanguage, monthNames = context.settings.monthNames,
                     )
                     route.page == SchoolPage.Enquiry -> EnquiryScreen(
-                        api, context, session, route.id, ::back,
+                        api, context, session, route.id, back,
                         onOpenThread = { replace(SchoolRoute(SchoolPage.FamilyThread, it)) },
                         modifier = detailInsets,
                     )
                     route.page == SchoolPage.FamilyThread -> {
                         val inbox = remember(api, session, membership) { api.inbox.withSession(session).forMembership(membership) }
-                        ThreadScreen(inbox, route.requiredId, false, false, false, context.settings.timezone, detailInsets, ::back)
+                        ThreadScreen(inbox, route.requiredId, false, false, false, context.settings.timezone, detailInsets, back)
                     }
-                    route.page == SchoolPage.Inbox -> InboxScreen(api, context, session, route.id, ::back, detailInsets)
-                    else -> SchoolFrame(api, context, state, onSwitchContext, { open(SchoolRoute(SchoolPage.Account)) }, backAction) { modifier ->
+                    route.page == SchoolPage.Inbox -> InboxScreen(api, context, session, route.id, back, detailInsets)
+                    else -> SchoolFrame(route, backAction, detailInsets) { modifier ->
                         when (route.page) {
                             SchoolPage.Home -> Column(modifier.fillMaxSize()) {
                                 StaffRoleHomeScreen(
@@ -556,10 +659,34 @@ private fun SignedInSchool(
                                         if (access.allows(SchoolPage.Inbox)) {
                                             InboxButton(R.string.inbox_title) { open(SchoolRoute(SchoolPage.Inbox)) }
                                         }
-                                        OfficeWorkShortcuts(access, ::open)
+                                        OfficeWorkShortcuts(access, open)
                                     },
                                 )
                             }
+                            SchoolPage.Tuition -> TuitionScreen(
+                                clients.tuition, context.settings.currency, tuitionVersion,
+                                { open(SchoolRoute(SchoolPage.TuitionPayer, it)) }, modifier,
+                            )
+                            SchoolPage.TuitionPayer -> TuitionPayerScreen(
+                                clients.tuition, route.requiredId, context.settings.currency, tuitionVersion,
+                                { open(SchoolRoute(SchoolPage.RecordPayment, route.requiredId)) },
+                                { open(SchoolRoute(SchoolPage.TuitionCharge, it)) },
+                                { open(SchoolRoute(SchoolPage.ReversePayment, it, route.requiredId)) },
+                                modifier,
+                            )
+                            SchoolPage.TuitionCharge -> TuitionChargeScreen(clients.tuition, route.requiredId, context.settings.currency, tuitionVersion, modifier)
+                            SchoolPage.ReversePayment -> ReversePaymentScreen(clients.tuition, route.requiredId, { tuitionVersion++; back() }, modifier)
+                            SchoolPage.RecordPayment -> RecordPaymentScreen(
+                                clients.tuition, route.requiredId, context.settings.currency, today,
+                                { tuitionVersion++; back() }, modifier,
+                            )
+                            SchoolPage.Inventory -> InventoryScreen(clients.inventory, modifier)
+                            SchoolPage.Statement -> StatementScreen(clients.tuition, context.settings.currency, modifier)
+                            SchoolPage.Search -> SearchScreen(
+                                clients.office,
+                                { target -> routeFor(target)?.takeIf { access.allows(it.page) }?.let(open) },
+                                modifier,
+                            )
                             SchoolPage.Account -> state.me?.let {
                                 AccountScreen(it, state.errorTitle, updatePreferences, onSignOut, modifier, state.signOutAllUnconfirmed)
                             }
@@ -588,7 +715,7 @@ private fun SignedInSchool(
                                 throw NoSuchElementException()
                             }) { (person, target) ->
                                 ManageMembershipScreen(
-                                    api, membership, person, target, ::back, modifier,
+                                    api, membership, person, target, back, modifier,
                                     monthNames = context.settings.monthNames,
                                     weekendDays = context.settings.weekendDays,
                                 )
@@ -629,12 +756,12 @@ private fun SignedInSchool(
                                 when {
                                     register == null && vm.problem == null -> BusyScreen()
                                     pupil == null || register?.can?.correct != true -> MbEmptyState(text = stringResource(R.string.problem_forbidden), modifier = modifier)
-                                    else -> CorrectionSheet(vm, route.requiredId, studentId, pupil.mark, ::back, modifier)
+                                    else -> CorrectionSheet(vm, route.requiredId, studentId, pupil.mark, back, modifier)
                                 }
                             }
                             else -> AttendanceWorkDestination(
                                 clients.attendance, clients.scheduling, context.settings.timezone,
-                                route, access, ::open, ::back, ::replace, modifier,
+                                route, access, open, back, replace, modifier,
                                 weekendDays = context.settings.weekendDays,
                                 monthNames = context.settings.monthNames,
                                 loadStudentContact = { id -> studentRequest { students.getStudent(membership, id) } },
@@ -644,26 +771,82 @@ private fun SignedInSchool(
                 }
             }
         }
+    } }
+    // Tablets, foldables and landscape: the page keeps a phone reading width, centred (022 FR-015).
+    val adaptive: @Composable () -> Unit = {
+        Box(Modifier.fillMaxSize().background(LocalMbColors.current.bg), contentAlignment = Alignment.TopCenter) {
+            Box(
+                Modifier.widthIn(max = if (masterDetail) 1200.dp else READING_WIDTH).fillMaxSize().graphicsLayer {
+                    // Predictive back: the page shrinks and slides a little while the gesture is held (022 FR-002).
+                    val p = navigator.backProgress()
+                    scaleX = 1f - 0.06f * p
+                    scaleY = 1f - 0.06f * p
+                    translationX = 24.dp.toPx() * p
+                },
+            ) { screen() }
+        }
+    }
+    if (twoPane) {
+        val sections = remember(access) { officeDrawer(access) }
+        Row(Modifier.fillMaxSize()) {
+            OfficeDrawerSheet(
+                sections, route.page, identity,
+                onSelect = { page -> navigator.top(SchoolRoute(page)) },
+                onSwitchContext = onSwitchContext.takeIf { state.memberships.size > 1 },
+                modifier = Modifier.width(320.dp).fillMaxHeight(),
+            )
+            Box(Modifier.weight(1f).fillMaxHeight()) { adaptive() }
+        }
+    } else if (hasDrawer) {
+        val sections = remember(access) { officeDrawer(access) }
+        ModalNavigationDrawer(
+            drawerState = drawerState,
+            drawerContent = {
+                OfficeDrawerSheet(
+                    sections, route.page, identity,
+                    onSelect = { page ->
+                        scope.launch { drawerState.close() }
+                        navigator.top(SchoolRoute(page))
+                    },
+                    onSwitchContext = onSwitchContext.takeIf { state.memberships.size > 1 }?.let { switch ->
+                        { scope.launch { drawerState.close() }; switch() }
+                    },
+                )
+            },
+            gesturesEnabled = drawerState.isOpen,
+            content = adaptive,
+        )
+    } else {
+        adaptive()
     }
 }
 
+/** The list a detail page belongs to when both can show side by side; the list page itself answers for itself. */
+internal fun masterOf(page: SchoolPage): SchoolPage? = when (page) {
+    SchoolPage.Students, SchoolPage.StudentRecord -> SchoolPage.Students
+    SchoolPage.Staff, SchoolPage.StaffDetail -> SchoolPage.Staff
+    SchoolPage.Groups, SchoolPage.GroupDetail -> SchoolPage.Groups
+    else -> null
+}
+
+/** Window width from which the office drawer sits beside the page. */
+private const val TWO_PANE_DP = 840
+
+/** Widest a page reads: beyond this a tablet shows margins instead of stretched rows. */
+private val READING_WIDTH = 640.dp
+
+/** The one frame of every page the shell titles itself: the header (022 FR-001), then the page. */
 @Composable
 private fun SchoolFrame(
-    api: KtorManbitnaApi,
-    context: MembershipContext,
-    state: AppContextState,
-    switch: () -> Unit,
-    account: () -> Unit,
+    route: SchoolRoute,
     back: (() -> Unit)?,
+    insets: Modifier,
     content: @Composable (Modifier) -> Unit,
 ) {
-    Scaffold(topBar = {
-        SchoolRoleTopBar(
-            context, state.memberships.size > 1, switch, account,
-            onBack = back,
-            logo = { SchoolLogo(api, context.school) },
-        )
-    }) { padding -> content(Modifier.padding(padding).consumeWindowInsets(padding)) }
+    Column(insets.fillMaxSize().background(LocalMbColors.current.bg)) {
+        MbTopBar(title = stringResource(framedPageTitle(route)), onBack = back)
+        Box(Modifier.weight(1f).fillMaxWidth()) { content(Modifier) }
+    }
 }
 
 private val AdminDestination.page: SchoolPage

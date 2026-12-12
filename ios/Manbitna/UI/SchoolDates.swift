@@ -182,7 +182,8 @@ func formatMoment(
 /// Bidi-isolates times, IDs and numbers inside text in either direction (contracts/ui-screens.md
 /// rule 4): first strong isolate, then pop directional isolate.
 func isolate(_ text: String) -> String {
-    "\u{2068}\(text)\u{2069}"
+    // An empty value stays empty: an isolate with nothing in it reads as stray marks (017 FR-040).
+    text.isEmpty ? "" : "\u{2068}\(text)\u{2069}"
 }
 
 extension Calendar {

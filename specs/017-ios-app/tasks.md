@@ -168,6 +168,8 @@ in Arabic RTL, and CI runs everything above.
 - [ ] T081 [P] Create `specs/017-ios-app/checklists/arabic-review.md` for the Arabic-speaking school users' review of the iPhone wording and first-use journeys, and the SC-002 session with founding-school teachers on fictional data.
 - [x] T082 [P] Update `specs/README.md` with 017's status, and annotate `docs/Technical-Brainstorm.md` where it says iOS is deferred.
 - [x] T083 [P] Record the Android gaps found while planning (App Links do not list school hosts; `ANDROID_APP_CERT_SHA256` is not forwarded by `deploy.yml`) as follow-ups in `specs/README.md` under 015/014.
+- [x] T084a Parity rows for the shell and the home blocks (2026-12-12, 012 FR-055): `contracts/parity.md` `## Shell and home blocks`, checked by `cargo run -p tokens -- parity` (`tools/tokens/src/parity.rs`); each row turns `built` when its Android and iPhone types are named.
+- [ ] T085a iPhone office home, search, finance and inventory screens on the 012 and 021 JSON contracts (the parity rows S01 to I04).
 
 ## Phase 9 — Gaps found while building (added 2026-12-06)
 
@@ -182,6 +184,22 @@ Found by the build sessions of 2026-12-06; each is a difference from Android or 
 - [x] T090 [P] Account sessions list (015 FR-016): the API lists no sessions, so Account shows only this device. Amend 001 (contract and server) with a session list, then show it in `ios/Manbitna/Account/AccountView.swift` (Android shares the gap).
 - [x] T091 [P] Wire the Messages unread badge in the bottom bar (`ios/Manbitna/Home/RoleShell.swift`) and load the school logo instead of the mark in the header.
 - [x] T092 [P] Add accessibility identifiers used by the UI tests (`register-row`, `register-submit`, `register-mark-remaining`, `register-sync`, `register-progress`, `register-correct`, `correction-save`) and the session-expiry hook V2b needs (revoke the session from the test through the devserver).
+
+## Phase 10 — UX audit findings (added 2026-12-12)
+
+Closes the iPhone findings of the 2026-12-12 audit (spec FR-034 to FR-042). Android closes its own with the
+same page names (parity rows P42 to P49). `[x]` only when built, tested and walked.
+
+- [x] T093 Amend the 017 spec, tasks and parity rows (P42 to P49); add `operationId` to the 006 contract and the `Tuition006` module to `ios/ManbitnaAPI` (`Package.swift`, `sync-contracts.sh`).
+- [x] T094 [US3] Finance (P42 to P45, FR-034): `ios/Manbitna/Pages/Tuition/` follow-up list, charge, payer account, record payment, reverse payment; `SchoolAccess` cases for `tuition`; contract tests against the demo devserver.
+- [x] T095 [US3] Guardian statement (P46, FR-035): `ios/Manbitna/Pages/Tuition/StatementPage.swift`, the home action only for a payer, 404 as "no statement".
+- [x] T096 [US3] Home blocks (FR-036): decisions, marks, timeline, group tiles, announcement, contracts, fees, quick actions in `ios/Manbitna/Home/` from the shared home contract; 5-minute refresh; finance-only home.
+- [x] T097 [US3] Navigation (FR-037): sectioned full-height drawer and global search (P48).
+- [x] T098 [US3] Teacher home (FR-038): next-session card and week-day selector.
+- [ ] T099 [US3] Inventory (P47) is built; printable directories and notice read-tracking are not: the web print is a session-cookie POST and 005 recipients have no phone screen (FR-039).
+- [x] T100 [P] Registers list order and dates, week views start day, check-in explanation, empty isolate (FR-040).
+- [ ] T101 [US5] Accessibility, Dynamic Type, Reduce Motion, contrast, landscape, SE class, Dark Mode in every role (FR-041); run T077, T078 and tick the T071 rows.
+- [x] T102 [P] Performance numbers in `checklists/performance.md` (FR-042, T080).
 
 ## Dependencies
 

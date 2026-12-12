@@ -45,6 +45,7 @@ pub mod homes;
 pub mod imports;
 pub mod page;
 pub mod people;
+pub mod search;
 #[cfg(feature = "demo")]
 pub mod demo;
 pub mod design;

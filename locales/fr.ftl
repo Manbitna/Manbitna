@@ -1821,7 +1821,11 @@ wg-time-changed = Horaire modifié
 wg-cover = Remplacement
 wg-substitute = Enseignant modifié
 wg-session-details = Détails du cours
-wg-overflow = { $count } cours, voir les détails
+wg-overflow =
+    { $count ->
+        [one] Un cours, voir les détails
+       *[other] { $count } cours, voir les détails
+    }
 tt-in-force = Emploi du temps en vigueur
 tt-no-current = Aucun emploi du temps en vigueur.
 tt-preparing = En préparation
@@ -2953,6 +2957,8 @@ inventory-error-type = Saisissez le type, { $max } caractères au plus
 inventory-error-note = La remarque fait { $max } caractères au plus
 inventory-error-contact = N’indiquez pas d’adresse e-mail ni de numéro de téléphone ici
 inventory-error-room = Choisissez une salle dans la liste
+inventory-error-condition = Choisissez bon état ou à réparer
+inventory-error-reason = Indiquez un motif de 3 à 200 caractères
 audit-action-inventory-item-created = Article ajouté à l’inventaire
 audit-action-inventory-item-updated = Article modifié
 audit-action-inventory-item-retired = Article retiré du service
@@ -2964,3 +2970,15 @@ audit-field-needs-repair = À réparer
 audit-field-note = Remarque
 audit-value-yes = Oui
 audit-value-no = Non
+
+
+# 022 FR-014: the empty right pane of a list and detail layout on a tablet.
+master-detail-choose = Choisissez un élément de la liste pour voir ses détails.
+# 017 iPhone: UX audit of 2026-12-12
+tuition-payment-uncertain = Nous ne sommes pas certains que le paiement ait été enregistré. Vérifiez le compte avant de réessayer.
+tuition-payment-check = Vérifier le compte
+tuition-statement-empty = Pas de relevé : aucun frais ni paiement à votre nom.
+register-scope-daily = Registre journalier
+check-in-explain = Demandez à votre enseignant d’afficher le code de la séance, puis touchez « Signaler ma présence » et visez-le avec la caméra.
+check-in-when = L’enregistrement ouvre quelques minutes avant la séance et ferme à sa fin. S’il ne marche pas, votre enseignant vous marque présent.
+family-today-group = Séance { $group }

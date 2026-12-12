@@ -2957,6 +2957,8 @@ inventory-error-type = Enter the type, { $max } characters at most
 inventory-error-note = The note is { $max } characters at most
 inventory-error-contact = Do not put an email address or a phone number here
 inventory-error-room = Choose a room from the list
+inventory-error-condition = Choose good or needs repair
+inventory-error-reason = Give a reason of 3 to 200 characters
 audit-action-inventory-item-created = Inventory item added
 audit-action-inventory-item-updated = Inventory item updated
 audit-action-inventory-item-retired = Inventory item retired
@@ -2968,3 +2970,15 @@ audit-field-needs-repair = Needs repair
 audit-field-note = Note
 audit-value-yes = Yes
 audit-value-no = No
+
+
+# 022 FR-014: the empty right pane of a list and detail layout on a tablet.
+master-detail-choose = Choose an item in the list to see its details.
+# 017 iPhone: UX audit of 2026-12-12
+tuition-payment-uncertain = We are not sure the payment was recorded. Check the account before trying again.
+tuition-payment-check = Check the account
+tuition-statement-empty = No statement: no charges or payments in your name.
+register-scope-daily = Daily register
+check-in-explain = Ask your teacher to show the session code, then tap “Check in” and point the camera at it.
+check-in-when = Check-in opens a few minutes before the session and closes when it ends. If it does not work, your teacher marks you present.
+family-today-group = { $group } session

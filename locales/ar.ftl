@@ -3025,6 +3025,8 @@ inventory-error-type = اكتب النوع، { $max } حرفًا على الأك
 inventory-error-note = الملاحظة { $max } حرف على الأكثر
 inventory-error-contact = لا تكتب بريدًا إلكترونيًا أو رقم هاتف هنا
 inventory-error-room = اختر قاعة من القائمة
+inventory-error-condition = اختر «سليم» أو «يحتاج إصلاحًا»
+inventory-error-reason = اكتب سببًا من ٣ إلى ٢٠٠ حرف
 audit-action-inventory-item-created = إضافة عنصر إلى الجرد
 audit-action-inventory-item-updated = تعديل عنصر في الجرد
 audit-action-inventory-item-retired = سحب عنصر من الخدمة
@@ -3036,3 +3038,15 @@ audit-field-needs-repair = يحتاج إصلاحًا
 audit-field-note = ملاحظة
 audit-value-yes = نعم
 audit-value-no = لا
+
+
+# 022 FR-014: the empty right pane of a list and detail layout on a tablet.
+master-detail-choose = اختر عنصرًا من القائمة لعرض تفاصيله.
+# 017 iPhone: UX audit of 2026-12-12
+tuition-payment-uncertain = لم نتأكد من تسجيل الدفعة. افتح الحساب وتحقق قبل تسجيلها مرة أخرى.
+tuition-payment-check = تحقق من الحساب
+tuition-statement-empty = لا كشف حساب لك: لا رسوم ولا دفعات باسمك.
+register-scope-daily = سجل يومي
+check-in-explain = اطلب من معلّمك أن يعرض رمز الحصة، ثم اضغط «تسجيل حضوري» ووجّه الكاميرا نحوه.
+check-in-when = يُفتح التسجيل قبل بداية الحصة بدقائق ويُغلق عند انتهائها. إن لم يعمل، يسجّل معلّمك حضورك.
+family-today-group = حصة { $group }

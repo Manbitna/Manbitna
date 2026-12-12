@@ -38,6 +38,7 @@ pub fn routes() -> Router<Config> {
     let base = "/api/v1/m/{membershipId}/students";
     Router::new()
         .route(base, get(list).post(create))
+        .route(&format!("{base}/print"), get(print))
         .route(&format!("{base}/{{studentId}}"), get(read).patch(patch))
         .route(&format!("{base}/{{studentId}}/status"), axum::routing::post(status))
         .route(&format!("{base}/{{studentId}}/history"), get(history))
@@ -643,4 +644,10 @@ async fn history(
         })).collect::<Vec<_>>(),
     });
     Ok(reply(StatusCode::OK, &body))
+}
+
+/// `GET /students/print?q&status&attention&cursor` (018 FR-004): the same audited print document as
+/// the web `POST …/students/print`, as `text/html`.
+pub async fn print(auth: Auth, Extension(db): Extension<Db>, uri: axum::http::Uri) -> Result<Response, Problem> {
+    crate::web::students::directory::print_directory(auth, &db, uri.query().unwrap_or("").as_bytes()).await
 }

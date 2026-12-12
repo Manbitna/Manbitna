@@ -1,0 +1,239 @@
+package com.manbitna.app.api
+
+import org.json.JSONObject
+
+/** A destination the server names in the home and search payloads (012 contract, `Target`). */
+data class Target(val screen: String, val id: String?, val query: Map<String, String>, val webPath: String)
+
+data class QuickAction(val id: String, val primary: Boolean, val target: Target)
+
+data class SessionRef(val groupName: String, val start: String, val end: String)
+
+data class RegisterRef(val session: SessionRef, val sessionId: String, val date: String)
+
+data class Decision(
+    val id: String,
+    val count: Int,
+    val overdue: Boolean,
+    val primary: Boolean,
+    val action: Target,
+    val first: SessionRef?,
+    val oldest: RegisterRef?,
+    val remindSessionId: String?,
+    val names: List<String>,
+    val unverifiedGuardians: Int,
+)
+
+data class InfoLine(
+    val id: String,
+    val action: Target,
+    val noticeId: String?,
+    val families: Int,
+    val opened: Int,
+    val unread: Int,
+    val firstName: String?,
+    val firstEndsOn: String?,
+    val total: Int,
+)
+
+data class AttendanceToday(
+    val present: Int,
+    val late: Int,
+    val absent: Int,
+    val excused: Int,
+    val marked: Int,
+    val expected: Int,
+    val detailsTarget: Target,
+    val absentTarget: Target,
+)
+
+data class UpcomingSession(val start: String, val end: String, val groupName: String, val room: String?, val teacherName: String?)
+
+data class Timeline(
+    val now: String,
+    val done: Int,
+    val doneGroups: List<String>,
+    val upcoming: List<UpcomingSession>,
+    val upcomingTotal: Int,
+    val target: Target,
+)
+
+data class GroupTile(val id: String, val label: String, val teacherName: String?, val enrolled: Int, val capacity: Int?, val full: Boolean, val target: Target)
+
+data class GroupTiles(val total: Int, val tiles: List<GroupTile>, val seatsTaken: Int, val seatsTotal: Int, val groupsFull: Int, val target: Target)
+
+data class LastNotice(val noticeId: String, val quote: String, val publishedAt: String, val target: Target)
+
+data class RecentPayment(val payerId: String, val payerName: String, val kind: String, val amount: Long, val receivedOn: String, val target: Target)
+
+data class Fees(
+    val outstanding: Long,
+    val overdue: Long,
+    val collectedThisMonth: Long,
+    val overdueCharges: Int,
+    val overduePayers: Int,
+    val recentPayments: List<RecentPayment>,
+    val target: Target,
+    val overdueTarget: Target,
+)
+
+/** `GET /home/summary`: each block is null when the viewer may not see it (012 FR-052). */
+data class HomeSummary(
+    val role: String,
+    val date: String,
+    val weekday: Int,
+    val now: String,
+    val refreshSeconds: Int,
+    val quickActions: List<QuickAction>,
+    val decisions: List<Decision>?,
+    val calm: Boolean,
+    val info: List<InfoLine>,
+    val attendance: AttendanceToday?,
+    val timeline: Timeline?,
+    val groups: GroupTiles?,
+    val lastNotice: LastNotice?,
+    val fees: Fees?,
+    val uncoveredNone: Boolean,
+)
+
+data class SearchHit(val id: String, val nameAr: String?, val nameLatin: String?, val detailKind: String, val detail: String?, val target: Target)
+
+data class SearchGroup(val kind: String, val hasMore: Boolean, val items: List<SearchHit>, val allTarget: Target)
+
+data class SearchResults(val q: String, val minChars: Int, val groups: List<SearchGroup>)
+
+/** The office home and global search endpoints (012 contract). */
+interface OfficeApi {
+    suspend fun homeSummary(): HomeSummary
+    suspend fun search(q: String): SearchResults
+    suspend fun remind(sessionId: String)
+}
+
+class HttpOfficeApi(
+    baseUrl: String,
+    membershipId: String,
+    token: String,
+    language: () -> String? = { null },
+) : OfficeApi {
+    private val http = MembershipHttp(baseUrl, membershipId, token, language)
+
+    override suspend fun homeSummary(): HomeSummary = parseHomeSummary(http.get("/home/summary"))
+
+    override suspend fun search(q: String): SearchResults = parseSearch(http.get("/search", "q" to q))
+
+    override suspend fun remind(sessionId: String) {
+        http.request("POST", "/sessions/$sessionId/register/remind", JSONObject())
+    }
+}
+
+internal fun parseTarget(o: JSONObject): Target {
+    val query = o.obj("query")?.let { q -> q.keys().asSequence().associateWith { q.optString(it) } }.orEmpty()
+    return Target(o.getString("screen"), o.str("id"), query, o.optString("webPath"))
+}
+
+private fun target(o: JSONObject, key: String): Target = parseTarget(o.getJSONObject(key))
+
+private fun parseSessionRef(o: JSONObject) = SessionRef(o.optString("groupName"), o.optString("start"), o.optString("end"))
+
+internal fun parseHomeSummary(o: JSONObject): HomeSummary {
+    val decisions = o.obj("decisions")
+    return HomeSummary(
+        role = o.getString("role"),
+        date = o.getString("date"),
+        weekday = o.optInt("weekday"),
+        now = o.optString("now"),
+        refreshSeconds = o.optInt("refreshSeconds", 300),
+        quickActions = o.list("quickActions").mapJson {
+            QuickAction(it.getString("id"), it.optString("variant") == "primary", target(it, "target"))
+        },
+        decisions = decisions?.list("items")?.mapJson { d ->
+            Decision(
+                id = d.getString("id"),
+                count = d.optInt("count"),
+                overdue = d.optString("tone") == "overdue",
+                primary = d.optBoolean("primary"),
+                action = target(d, "action"),
+                first = d.obj("first")?.let(::parseSessionRef),
+                oldest = d.obj("oldest")?.let { RegisterRef(parseSessionRef(it), it.optString("sessionId"), it.optString("date")) },
+                remindSessionId = d.str("remindSessionId"),
+                names = d.list("names").strings(),
+                unverifiedGuardians = d.optInt("unverifiedGuardians"),
+            )
+        },
+        calm = decisions?.optBoolean("calm") ?: false,
+        info = o.list("info").mapJson { i ->
+            InfoLine(
+                id = i.getString("id"),
+                action = target(i, "action"),
+                noticeId = i.str("noticeId"),
+                families = i.optInt("families"),
+                opened = i.optInt("opened"),
+                unread = i.optInt("unread"),
+                firstName = i.str("firstName"),
+                firstEndsOn = i.str("firstEndsOn"),
+                total = i.optInt("total"),
+            )
+        },
+        attendance = o.obj("attendance")?.let { a ->
+            AttendanceToday(
+                a.optInt("present"), a.optInt("late"), a.optInt("absent"), a.optInt("excused"),
+                a.optInt("marked"), a.optInt("expected"), target(a, "detailsTarget"), target(a, "absentTarget"),
+            )
+        },
+        timeline = o.obj("timeline")?.let { t ->
+            Timeline(
+                now = t.optString("now"),
+                done = t.optInt("done"),
+                doneGroups = t.list("doneGroups").strings(),
+                upcoming = t.list("upcoming").mapJson {
+                    UpcomingSession(it.optString("start"), it.optString("end"), it.optString("groupName"), it.str("room"), it.str("teacherName"))
+                },
+                upcomingTotal = t.optInt("upcomingTotal"),
+                target = target(t, "target"),
+            )
+        },
+        groups = o.obj("groups")?.let { g ->
+            GroupTiles(
+                total = g.optInt("total"),
+                tiles = g.list("tiles").mapJson {
+                    GroupTile(it.getString("id"), it.optString("label"), it.str("teacherName"), it.optInt("enrolled"), it.int("capacity"), it.optBoolean("full"), target(it, "target"))
+                },
+                seatsTaken = g.optInt("seatsTaken"),
+                seatsTotal = g.optInt("seatsTotal"),
+                groupsFull = g.optInt("groupsFull"),
+                target = target(g, "target"),
+            )
+        },
+        lastNotice = o.obj("lastNotice")?.let { LastNotice(it.getString("noticeId"), it.optString("quote"), it.optString("publishedAt"), target(it, "target")) },
+        fees = o.obj("fees")?.let { f ->
+            Fees(
+                outstanding = f.optLong("outstanding"),
+                overdue = f.optLong("overdue"),
+                collectedThisMonth = f.optLong("collectedThisMonth"),
+                overdueCharges = f.optInt("overdueCharges"),
+                overduePayers = f.optInt("overduePayers"),
+                recentPayments = f.list("recentPayments").mapJson {
+                    RecentPayment(it.getString("payerId"), it.optString("payerName"), it.optString("kind"), it.optLong("amount"), it.optString("receivedOn"), target(it, "target"))
+                },
+                target = target(f, "target"),
+                overdueTarget = target(f, "overdueTarget"),
+            )
+        },
+        uncoveredNone = o.optBoolean("uncoveredNone"),
+    )
+}
+
+internal fun parseSearch(o: JSONObject) = SearchResults(
+    q = o.optString("q"),
+    minChars = o.optInt("minChars", 2),
+    groups = o.list("groups").mapJson { g ->
+        SearchGroup(
+            kind = g.getString("kind"),
+            hasMore = g.optBoolean("hasMore"),
+            items = g.list("items").mapJson {
+                SearchHit(it.getString("id"), it.str("nameAr"), it.str("nameLatin"), it.optString("detailKind"), it.str("detail"), target(it, "target"))
+            },
+            allTarget = target(g, "allTarget"),
+        )
+    },
+)

@@ -1590,7 +1590,10 @@
     <string name="wg_cover">Remplacement</string>
     <string name="wg_substitute">Enseignant modifié</string>
     <string name="wg_session_details">Détails du cours</string>
-    <string name="wg_overflow">%1$d cours, voir les détails</string>
+    <plurals name="wg_overflow">
+        <item quantity="one">Un cours, voir les détails</item>
+        <item quantity="other">%1$d cours, voir les détails</item>
+    </plurals>
     <string name="tt_in_force">Emploi du temps en vigueur</string>
     <string name="tt_no_current">Aucun emploi du temps en vigueur.</string>
     <string name="tt_preparing">En préparation</string>
@@ -2645,6 +2648,8 @@
     <string name="inventory_error_note">La remarque fait %1$s caractères au plus</string>
     <string name="inventory_error_contact">N’indiquez pas d’adresse e-mail ni de numéro de téléphone ici</string>
     <string name="inventory_error_room">Choisissez une salle dans la liste</string>
+    <string name="inventory_error_condition">Choisissez bon état ou à réparer</string>
+    <string name="inventory_error_reason">Indiquez un motif de 3 à 200 caractères</string>
     <string name="audit_action_inventory_item_created">Article ajouté à l’inventaire</string>
     <string name="audit_action_inventory_item_updated">Article modifié</string>
     <string name="audit_action_inventory_item_retired">Article retiré du service</string>
@@ -2656,4 +2661,12 @@
     <string name="audit_field_note">Remarque</string>
     <string name="audit_value_yes">Oui</string>
     <string name="audit_value_no">Non</string>
+    <string name="master_detail_choose">Choisissez un élément de la liste pour voir ses détails.</string>
+    <string name="tuition_payment_uncertain">Nous ne sommes pas certains que le paiement ait été enregistré. Vérifiez le compte avant de réessayer.</string>
+    <string name="tuition_payment_check">Vérifier le compte</string>
+    <string name="tuition_statement_empty">Pas de relevé : aucun frais ni paiement à votre nom.</string>
+    <string name="register_scope_daily">Registre journalier</string>
+    <string name="check_in_explain">Demandez à votre enseignant d’afficher le code de la séance, puis touchez « Signaler ma présence » et visez-le avec la caméra.</string>
+    <string name="check_in_when">L’enregistrement ouvre quelques minutes avant la séance et ferme à sa fin. S’il ne marche pas, votre enseignant vous marque présent.</string>
+    <string name="family_today_group">Séance %1$s</string>
 </resources>

@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -61,6 +62,12 @@ fun StudentDirectoryScreen(
         if (state.items.isEmpty() && !state.loading) requests.withLock { studentRequest { viewModel.refresh() } }
     }
 
+    val printFilters = com.manbitna.app.home.LocalPrintFilters.current
+    SideEffect {
+        printFilters.q = state.query
+        printFilters.status = state.statusFilter.takeIf { it != "current" }
+        printFilters.attention = state.attention?.wire
+    }
     Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
         MbTopBar(
             title = stringResource(R.string.students_directory_title),

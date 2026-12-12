@@ -2708,6 +2708,8 @@
     <string name="inventory_error_note">الملاحظة %1$s حرف على الأكثر</string>
     <string name="inventory_error_contact">لا تكتب بريدًا إلكترونيًا أو رقم هاتف هنا</string>
     <string name="inventory_error_room">اختر قاعة من القائمة</string>
+    <string name="inventory_error_condition">اختر «سليم» أو «يحتاج إصلاحًا»</string>
+    <string name="inventory_error_reason">اكتب سببًا من ٣ إلى ٢٠٠ حرف</string>
     <string name="audit_action_inventory_item_created">إضافة عنصر إلى الجرد</string>
     <string name="audit_action_inventory_item_updated">تعديل عنصر في الجرد</string>
     <string name="audit_action_inventory_item_retired">سحب عنصر من الخدمة</string>
@@ -2719,4 +2721,12 @@
     <string name="audit_field_note">ملاحظة</string>
     <string name="audit_value_yes">نعم</string>
     <string name="audit_value_no">لا</string>
+    <string name="master_detail_choose">اختر عنصرًا من القائمة لعرض تفاصيله.</string>
+    <string name="tuition_payment_uncertain">لم نتأكد من تسجيل الدفعة. افتح الحساب وتحقق قبل تسجيلها مرة أخرى.</string>
+    <string name="tuition_payment_check">تحقق من الحساب</string>
+    <string name="tuition_statement_empty">لا كشف حساب لك: لا رسوم ولا دفعات باسمك.</string>
+    <string name="register_scope_daily">سجل يومي</string>
+    <string name="check_in_explain">اطلب من معلّمك أن يعرض رمز الحصة، ثم اضغط «تسجيل حضوري» ووجّه الكاميرا نحوه.</string>
+    <string name="check_in_when">يُفتح التسجيل قبل بداية الحصة بدقائق ويُغلق عند انتهائها. إن لم يعمل، يسجّل معلّمك حضورك.</string>
+    <string name="family_today_group">حصة %1$s</string>
 </resources>
