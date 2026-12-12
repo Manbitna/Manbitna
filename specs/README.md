@@ -30,6 +30,7 @@ These feature specs are the source of truth for what Manbitna does. They were co
 | 019 | [Timetables where you look for them](019-timetable-access/spec.md) | The week of any group, teacher, student or room from its own page; teacher reach to pupils' weeks; office draft switch; guardian child switcher; web, Android and iPhone (added 2026-12-09, founder request) | 003, 004, 013, 017, 018 | 0 |
 | 020 | [QR self check-in for attendance](020-qr-self-check-in/spec.md) | Students with accounts scan a per-register code on the teacher's phone or a page the office prints; scans pre-fill "present"; flagged guardians told at the scan; scanning on Android and iPhone only (added 2026-12-10, founder request) | 001, 004, 005, 010, 017, 018 | 0 |
 | 021 | [School inventory](021-school-inventory/spec.md) | Numbered equipment (tables, computers) with an optional room, condition, retirement and history; office on the web (added 2026-12-11, founder request) | 001, 003 | 0 |
+| 022 | [Phone app readiness](022-phone-app-readiness/spec.md) | The UX audit of the Android and iPhone apps: finance screens, Waha office homes, office drawer and search, one header and system Back, web-only functions on the phone, accessibility, adaptivity, performance numbers; target 16 of 16 on the re-audit (added 2026-12-12, founder decision) | 004–006, 012, 017–021 | 0 |
 
 **002 status (2026-12-01).** Built on the web, API, database and Android (Jetpack Compose + `:api`
 OpenAPI generation): all five user stories (enrolment and guardians, Arabic-tolerant directory

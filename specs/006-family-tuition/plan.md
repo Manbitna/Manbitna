@@ -168,5 +168,5 @@ tests/e2e/tuition/*.spec.ts                        # NEW
 
 | Exception | Why needed | Simpler alternative rejected because |
 |---|---|---|
-| Finance desk and guardian statement are web-only in this milestone (constitution "Parity") | Founder decision 2026-12-10: get the follow-up view to the school first. The office desk is desktop-first (Principle VII). The JSON API ships now, so the native screens only need clients | Building Android and iPhone now about triples the change. The guardian statement on the phone is the first item of the native milestone |
+| Finance desk and guardian statement are web-only in this milestone (constitution "Parity"); closed 2026-12-12 by [022](../022-phone-app-readiness/spec.md) FR-007 | Founder decision 2026-12-10: get the follow-up view to the school first. The office desk is desktop-first (Principle VII). The JSON API ships now, so the native screens only need clients | Building Android and iPhone now about triples the change. The guardian statement on the phone is the first item of the native milestone |
 | Receipts deferred (Principle V "receipts uniquely numbered") | Founder decision 2026-12-10 | No receipt is issued in this milestone, so no number can be reused or skipped. Payments are kept insert-only, so receipts can number them later in the order they were recorded |
