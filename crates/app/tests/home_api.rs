@@ -295,3 +295,12 @@ async fn search_follows_the_web_rail_search_and_its_access() {
     assert!(!kinds.contains(&"guardians".into()), "{kinds:?}");
     assert_eq!(site.api(Method::GET, &search(&q), "nope", None).await.status, StatusCode::UNAUTHORIZED);
 }
+
+#[tokio::test]
+async fn the_context_tells_the_apps_the_currency_minor_units() {
+    let Some(site) = site().await else { return };
+    let m = ids::MEMBERSHIP_SIDR_DIRECTOR;
+    let t = site.token_for(m).await;
+    let ctx = site.api(Method::GET, &format!("/api/v1/m/{m}/context"), &t, None).await.json();
+    assert!(ctx["settings"]["currency_minor_units"].as_i64().is_some_and(|n| (0..=3).contains(&n)), "{ctx}");
+}
