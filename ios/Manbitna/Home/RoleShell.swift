@@ -13,13 +13,21 @@ extension SchoolPage {
         case .Registers, .FamilyAttendance, .Outstanding: "clipboard-check"
         case .FamilyWeek, .Calendar, .Timetables: "calendar-days"
         case .Today, .Changes: "clock"
-        case .Students, .Guardians, .Staff, .Employees, .Groups: "users"
+        case .Students, .Staff, .Employees, .Groups: "users"
         case .OfficeAbsences, .CoverDesk, .AbsentPupils, .ReleaseQueue: "user-plus"
         case .PeopleAdmin: "user"
         case .Settings, .Campuses, .AttendanceSettings: "settings"
         case .Grants: "lock"
         case .Audit: "shield-check"
         case .Support: "circle-help"
+        case .Tuition, .TuitionCharge, .TuitionPayer, .RecordPayment, .ReversePayment: "banknote"
+        case .Statement: "wallet"
+        case .Inventory: "layout-grid"
+        case .Search: "search"
+        case .Guardians, .FamilyProfiles: "users"
+        case .OwnStaff, .OwnStudentProfile: "user"
+        case .ReportMyAbsence, .MyAbsences: "file-text"
+        case .Enquiry: "message-circle"
         default: "list"
         }
     }
@@ -287,11 +295,22 @@ private struct ShellContent: View {
     }
 
     private var drawer: some View {
-        let pages = [SchoolPage.Home] + HomeLinks.groups(for: access).flatMap(\.pages)
+        let sections = [MbNavSection(id: "home", title: nil, items: [navItem(.Home)])]
+            + NavSections.sections(for: access).enumerated().map { index, section in
+                MbNavSection(
+                    id: section.titleKey ?? "plain\(index)", title: section.titleKey.map { l10n.t($0) },
+                    items: section.pages.map { navItem($0, badge: $0 == .Inbox ? unread : nil) }
+                )
+            }
         return MbNavigationRail(
             schoolName: app.context?.school.name ?? "",
-            items: pages.map { navItem($0) }, selectedId: navigation.current.route.page.rawValue,
+            sections: sections, selectedId: navigation.current.route.page.rawValue,
+            searchLabel: access.allows(.Search) ? l10n.t("search-title") : nil,
             footerItems: [navItem(.Account)],
+            onSearch: {
+                showingDrawer = false
+                go(to: .Search)
+            },
             onSelect: { id in
                 showingDrawer = false
                 if let page = SchoolPage(rawValue: id) {

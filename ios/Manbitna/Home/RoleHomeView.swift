@@ -44,6 +44,8 @@ extension SchoolPage {
         case .RecordPayment: "tuition-record-payment"
         case .ReversePayment: "tuition-reverse-title"
         case .Statement: "tuition-statement-title"
+        case .Inventory: "inventory-title"
+        case .Search: "search-title"
         default: nil
         }
     }

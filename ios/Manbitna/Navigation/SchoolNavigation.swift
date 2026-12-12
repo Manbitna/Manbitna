@@ -90,7 +90,8 @@ struct SchoolAccess: Sendable, Equatable {
         case .Statement: role == "guardian"
         // 021 FR-008: the director and administrators only.
         case .Inventory: office
-        case .Search: role != "operator"
+        // 012 R10: the office and a finance officer who may read students search the directory.
+        case .Search: office || (role == "finance_officer" && permissions.contains("tuition"))
         }
     }
 

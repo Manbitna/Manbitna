@@ -25,7 +25,6 @@ struct TuitionFollowUpView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Tokens.Space.s3) {
-                AbsenceHeading(text: l10n.t("tuition-followup-title"))
                 if let problem = model.problem { AbsenceProblemBanner(error: problem) { Task { await model.load() } } }
                 if let summary = model.summary { TuitionFigures(figures: figures(summary)) }
                 filters
@@ -110,7 +109,6 @@ struct TuitionChargeView: View {
 
     var body: some View {
         AbsenceScroll {
-            AbsenceHeading(text: l10n.t("tuition-charge-title"))
             if let problem = model.problem { AbsenceProblemBanner(error: problem, retry: { Task { await model.load() } }) }
             if let charge = model.charge {
                 TuitionChargeBody(charge: charge, words: words, open: open, canRecord: canRecord)
@@ -221,7 +219,6 @@ struct TuitionAccountView: View {
 
     var body: some View {
         AbsenceScroll {
-            AbsenceHeading(text: model.source == .statement ? l10n.t("tuition-statement-title") : l10n.t("tuition-payer-title"))
             if let problem = model.problem { AbsenceProblemBanner(error: problem, retry: { Task { await model.load() } }) }
             if let account = model.account {
                 content(account)
@@ -319,7 +316,6 @@ struct RecordPaymentView: View {
 
     var body: some View {
         AbsenceScroll {
-            AbsenceHeading(text: l10n.t("tuition-record-payment"))
             if let problem = model.problem { AbsenceProblemBanner(error: problem, retry: { Task { await model.load() } }) }
             if let account = model.account {
                 AbsenceLine(text: account.payerName, strong: true)
@@ -433,7 +429,6 @@ struct ReversePaymentView: View {
 
     var body: some View {
         AbsenceScroll {
-            AbsenceHeading(text: l10n.t("tuition-reverse-title"))
             if let problem = model.problem { AbsenceProblemBanner(error: problem) }
             MbTextArea(label: l10n.t("tuition-reason"), text: $model.reason, maxChars: 500, required: true)
                 .padding(.horizontal, Tokens.Space.s4)
