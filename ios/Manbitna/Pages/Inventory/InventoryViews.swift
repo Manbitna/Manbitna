@@ -54,7 +54,7 @@ extension InventoryListView {
         let title = "\(digits.format(String(item.number))) · \(item._type)"
         let repair: String? = item.condition == .repair ? l10n.t("inventory-condition-repair") : nil
         let detail = [item.roomName, repair].compactMap { $0 }.joined(separator: " · ")
-        MbListRow(primary: title, secondary: detail, onTap: { open(SchoolRoute(.InventoryItem, id: item.id)) })
+        MbListRow(primary: title, secondary: detail, onTap: { open(SchoolRoute(.Inventory, id: item.id)) })
     }
 }
 
@@ -205,12 +205,10 @@ struct InventoryItemView: View {
 @MainActor
 enum InventoryPages: PageArea {
     static func view(_ context: PageContext) -> AnyView? {
-        guard context.route.page == .Inventory || context.route.page == .InventoryItem,
-              let id = context.app.context?.membershipId else { return nil }
+        guard context.route.page == .Inventory, let id = context.app.context?.membershipId else { return nil }
         let service = LiveInventoryService(client: context.app.api.inventory, membershipId: id)
-        if context.route.page == .Inventory {
-            return AnyView(InventoryListView(model: InventoryListModel(service: service), open: context.open))
-        }
-        return context.route.id.map { AnyView(InventoryItemView(service: service, itemId: $0)) }
+        // Android's page names: Inventory is the list, and with an id the item.
+        if let itemId = context.route.id { return AnyView(InventoryItemView(service: service, itemId: itemId)) }
+        return AnyView(InventoryListView(model: InventoryListModel(service: service), open: context.open))
     }
 }
