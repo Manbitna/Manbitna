@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.manbitna.api.ProblemException
 import com.manbitna.app.R
 import com.manbitna.app.ui.components.MbButton
+import com.manbitna.app.ui.components.MbTopBar
 import com.manbitna.app.ui.components.MbButtonVariant
 import com.manbitna.app.ui.components.MbListRow
 import com.manbitna.app.ui.theme.LocalMbColors
@@ -120,13 +121,16 @@ internal fun InboxPage(
     back: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        back?.let { InboxButton(R.string.action_back, onClick = it) }
-        InboxHeading(title)
-        content()
+    Column(modifier.fillMaxSize()) {
+        // The page's header is the one header of the app (022 FR-001), not a full-width Back button.
+        back?.let { MbTopBar(title = stringResource(title), onBack = it) }
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (back == null) InboxHeading(title)
+            content()
+        }
     }
 }
 

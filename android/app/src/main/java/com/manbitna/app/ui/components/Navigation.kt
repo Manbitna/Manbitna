@@ -25,6 +25,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -481,7 +483,24 @@ private fun RailItem(item: MbNavItem, isSelected: Boolean, onClick: () -> Unit) 
     }
 }
 
-/** #21 Page header · رأس الصفحة. */
+/**
+ * What the signed-in shell tells every header (022 FR-001, FR-003): where the person is (school and
+ * role stay visible on every page, 001 FR-014) and how to open the office menu.
+ */
+@Immutable
+data class MbShell(
+    val identity: String? = null,
+    val onMenu: (() -> Unit)? = null,
+    val menuLabel: String = "",
+)
+
+val LocalMbShell = compositionLocalOf { MbShell() }
+
+/**
+ * #21 Page header · رأس الصفحة (022 FR-001): the one header of every page below a home. Back arrow
+ * (48 dp, labelled), the school and role as a small line above the title, the title, an optional
+ * subtitle, the screen's actions and, for office roles, the menu button of [LocalMbShell].
+ */
 @Composable
 fun MbTopBar(
     title: String,
@@ -496,6 +515,7 @@ fun MbTopBar(
     val colors = LocalMbColors.current
     val type = LocalMbType.current
     val space = LocalMbSpacing.current
+    val shell = LocalMbShell.current
 
     Column(modifier = modifier.fillMaxWidth().background(colors.bg)) {
         Row(
@@ -516,6 +536,14 @@ fun MbTopBar(
                 Spacer(Modifier.width(space.s2))
             }
             Column(modifier = Modifier.weight(1f)) {
+                shell.identity?.let {
+                    BasicText(
+                        text = it,
+                        style = type.small.copy(color = colors.fg2),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 BasicText(
                     text = title,
                     style = (if (home) type.display else type.title).copy(color = colors.fg),
@@ -528,12 +556,15 @@ fun MbTopBar(
                     )
                 }
             }
-            if (actions != null) {
+            if (actions != null || shell.onMenu != null) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(space.s1),
                 ) {
-                    actions()
+                    actions?.invoke()
+                    shell.onMenu?.let {
+                        MbIconButton(icon = R.drawable.ic_menu, contentDescription = shell.menuLabel, onClick = it)
+                    }
                 }
             }
         }

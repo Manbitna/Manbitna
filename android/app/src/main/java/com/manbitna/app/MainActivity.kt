@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.CircularProgressIndicator
@@ -78,7 +80,7 @@ import com.manbitna.app.context.ContextViewModel
 import com.manbitna.app.context.EndedRoleUnsentNotice
 import com.manbitna.app.context.OfflineBanner
 import com.manbitna.app.context.SchoolLogo
-import com.manbitna.app.context.SchoolRoleTopBar
+import com.manbitna.app.context.roleLabel
 import com.manbitna.app.context.UnsentSignOutDialog
 import com.manbitna.app.context.LegacyRegisterDataNotice
 import com.manbitna.app.demo.DemoBar
@@ -99,6 +101,7 @@ import com.manbitna.app.home.schoolNavigator
 import com.manbitna.app.home.SchoolNavigation
 import com.manbitna.app.home.SchoolPage
 import com.manbitna.app.home.SchoolRoute
+import com.manbitna.app.home.framedPageTitle
 import com.manbitna.app.home.ScreenDraftOwner
 import com.manbitna.app.home.ScreenDrafts
 import com.manbitna.app.home.StaffRoleHomeScreen
@@ -116,7 +119,11 @@ import com.manbitna.app.inbox.inboxLocatorFromUri
 import com.manbitna.app.inbox.refreshInboxPush
 import com.manbitna.app.students.StudentsNavGraph
 import com.manbitna.app.students.studentPages
+import com.manbitna.app.ui.components.LocalMbShell
 import com.manbitna.app.ui.components.MbEmptyState
+import com.manbitna.app.ui.components.MbShell
+import com.manbitna.app.ui.components.MbTopBar
+import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.MbAppearance
 import com.manbitna.app.ui.theme.MbTheme
 import io.ktor.client.engine.okhttp.OkHttp
@@ -503,13 +510,18 @@ private fun SignedInSchool(
     val back = navigator.back
     val replace = navigator.replace
 
+    val identity = "${context.school.nameAr} · ${roleLabel(context.role, context.person?.formOfAddress)}"
+    val shell = remember(identity) { MbShell(identity = identity) }
     key(current.key, route) {
         provideState(current.key) {
-            CompositionLocalProvider(LocalScreenDraft provides ScreenDraftOwner(drafts.entries, draftScope, current.key)) {
+            CompositionLocalProvider(
+                LocalScreenDraft provides ScreenDraftOwner(drafts.entries, draftScope, current.key),
+                LocalMbShell provides shell,
+            ) {
                 val backAction = back.takeIf { navigation.hasPrevious }
                 when {
                     !access.allows(route.page) && !state.offline && coordinator == null && access.awaitsCoordinator(route.page) -> BusyScreen()
-                    !access.allows(route.page) -> SchoolFrame(api, context, state, onSwitchContext, { open(SchoolRoute(SchoolPage.Account)) }, backAction) { modifier ->
+                    !access.allows(route.page) -> SchoolFrame(route, backAction, detailInsets) { modifier ->
                         MbEmptyState(text = stringResource(R.string.problem_forbidden), modifier = modifier)
                     }
                     context.role in SHELL_ROLES && route.page in shellPages -> RoleShell(
@@ -538,7 +550,7 @@ private fun SignedInSchool(
                         ThreadScreen(inbox, route.requiredId, false, false, false, context.settings.timezone, detailInsets, back)
                     }
                     route.page == SchoolPage.Inbox -> InboxScreen(api, context, session, route.id, back, detailInsets)
-                    else -> SchoolFrame(api, context, state, onSwitchContext, { open(SchoolRoute(SchoolPage.Account)) }, backAction) { modifier ->
+                    else -> SchoolFrame(route, backAction, detailInsets) { modifier ->
                         when (route.page) {
                             SchoolPage.Home -> Column(modifier.fillMaxSize()) {
                                 StaffRoleHomeScreen(
@@ -638,23 +650,18 @@ private fun SignedInSchool(
     }
 }
 
+/** The one frame of every page the shell titles itself: the header (022 FR-001), then the page. */
 @Composable
 private fun SchoolFrame(
-    api: KtorManbitnaApi,
-    context: MembershipContext,
-    state: AppContextState,
-    switch: () -> Unit,
-    account: () -> Unit,
+    route: SchoolRoute,
     back: (() -> Unit)?,
+    insets: Modifier,
     content: @Composable (Modifier) -> Unit,
 ) {
-    Scaffold(topBar = {
-        SchoolRoleTopBar(
-            context, state.memberships.size > 1, switch, account,
-            onBack = back,
-            logo = { SchoolLogo(api, context.school) },
-        )
-    }) { padding -> content(Modifier.padding(padding).consumeWindowInsets(padding)) }
+    Column(insets.fillMaxSize().background(LocalMbColors.current.bg)) {
+        MbTopBar(title = stringResource(framedPageTitle(route)), onBack = back)
+        Box(Modifier.weight(1f).fillMaxWidth()) { content(Modifier) }
+    }
 }
 
 private val AdminDestination.page: SchoolPage

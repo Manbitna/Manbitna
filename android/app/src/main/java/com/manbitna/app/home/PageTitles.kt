@@ -1,0 +1,39 @@
+package com.manbitna.app.home
+
+import androidx.annotation.StringRes
+import com.manbitna.app.R
+
+/**
+ * The title of the pages that the shell frames (022 FR-001). Pages that draw their own `MbTopBar`
+ * (students, schedules, groups, ...) keep their titles; these are the ones that had none and used
+ * to sit under a school and role bar.
+ */
+@StringRes
+internal fun framedPageTitle(route: SchoolRoute): Int = when (route.page) {
+    SchoolPage.Home -> R.string.home_title
+    SchoolPage.Account -> R.string.nav_account
+    SchoolPage.DemoMailbox -> R.string.demo_mailbox_title
+    SchoolPage.PeopleAdmin, SchoolPage.MembershipManage -> R.string.admin_nav_people
+    SchoolPage.Settings -> R.string.admin_nav_settings
+    SchoolPage.Campuses -> R.string.admin_nav_campuses
+    SchoolPage.Grants -> R.string.admin_nav_grants
+    SchoolPage.Audit -> R.string.admin_nav_audit
+    SchoolPage.Support -> R.string.admin_nav_support
+    SchoolPage.Correction -> R.string.register_correct_action
+    SchoolPage.ReportMyAbsence -> R.string.android_report_my_absence
+    SchoolPage.ReportTeacherAbsence -> R.string.absence_new_title
+    SchoolPage.MyAbsences -> R.string.absence_my_title
+    SchoolPage.OfficeAbsences -> R.string.absence_office_title
+    SchoolPage.PickAbsentTeacher -> R.string.absence_on_behalf_title
+    SchoolPage.MyAbsence, SchoolPage.OfficeAbsence -> R.string.absence_detail_title
+    SchoolPage.CoverDesk -> R.string.cover_desk_title
+    SchoolPage.CoverOptions -> R.string.cover_options_title
+    SchoolPage.CoverHistory -> R.string.cover_history_title
+    SchoolPage.Outstanding -> R.string.outstanding_title
+    SchoolPage.ReleaseQueue -> R.string.release_queue_title
+    SchoolPage.AbsentPupils -> R.string.contact_absent_title
+    SchoolPage.CallGuardian -> R.string.contact_call_sheet_title
+    SchoolPage.PupilAttendance -> R.string.pupil_attendance_title
+    SchoolPage.AttendanceSettings -> R.string.attendance_settings_title
+    else -> R.string.home_title
+}
