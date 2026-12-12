@@ -81,6 +81,8 @@ private struct ShellContent: View {
 
     @State private var navigation: SchoolNavigation
     @State private var home: HomeModel
+    /// The summary of the director, administrator and finance-officer home; nil for any other role.
+    @State private var officeHome: OfficeHomeModel?
     @State private var showingSwitcher = false
     @State private var showingDrawer = false
     /// Unread notices of the received inbox, for the Messages tab; nil until the school answers.
@@ -96,6 +98,9 @@ private struct ShellContent: View {
         self.onSave = onSave
         _navigation = State(initialValue: SchoolNavigation.restore(scope: scope, from: saved))
         _home = State(initialValue: HomeModel(app: app))
+        if ["director", "administrator", "finance_officer"].contains(access.role), let id = app.context?.membershipId {
+            _officeHome = State(initialValue: OfficeHomeModel(service: LiveOfficeHomeService(api: app.api, membershipId: id)))
+        }
     }
 
     private var hasBottomBarRole: Bool { ["teacher", "guardian", "student"].contains(access.role) }
@@ -121,7 +126,7 @@ private struct ShellContent: View {
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .accessibilityHidden(gateBlocksShell)
             NavigationStack(path: $navigation.path) {
-                RoleHomeView(app: app, home: home, open: open)
+                RoleHomeView(app: app, home: home, officeHome: officeHome, open: open)
                     .toolbar(.hidden, for: .navigationBar)
                     .background(SwipeBackEnabler())
                     .navigationDestination(for: SchoolEntry.self) { entry in
@@ -262,7 +267,7 @@ private struct ShellContent: View {
             .background(theme.colors.bg)
         } else {
             switch page {
-            case .Home: RoleHomeView(app: app, home: home, open: open)
+            case .Home: RoleHomeView(app: app, home: home, officeHome: officeHome, open: open)
             case .Account: AccountView(model: app)
             default:
                 if let view = SchoolPageRouter.view(PageContext(app: app, route: entry.route, open: open, back: { navigation = navigation.pop() })) {

@@ -82,7 +82,7 @@ paths:
         nothing gets 200 with no group (the app hides its search box using `/context` permissions).
       parameters:
       - {$ref: '#/components/parameters/membershipId'}
-      - {name: q, in: query, required: true, schema: {type: string, maxLength: 80}, description: Name, phone or school ID, Arabic-tolerant}
+      - {name: q, in: query, required: true, schema: {type: string, maxLength: 80}, description: 'Name, phone or school ID, Arabic-tolerant'}
       responses:
         '200': {description: Results, content: {application/json: {schema: {$ref: '#/components/schemas/SearchResults'}}}}
         '401': {$ref: '#/components/responses/Problem'}
@@ -163,12 +163,12 @@ components:
         tone: {type: string, enum: [overdue, waiting]}
         primary: {type: boolean, description: True for the first overdue row only (FR-045)}
         action: {$ref: '#/components/schemas/Target'}
+        # `first` and `oldest` are plain references, optional and nullable on the wire: swift-openapi-generator
+        # drops a `oneOf` with `null` plus a description, which lost both properties on the iPhone.
         first:
-          description: '`uncovered`: the earliest open session today'
-          oneOf: [{$ref: '#/components/schemas/SessionRef'}, {type: 'null'}]
+          $ref: '#/components/schemas/SessionRef'
         oldest:
-          description: '`registers`: the oldest register not sent, past its due time (FR-044)'
-          oneOf: [{$ref: '#/components/schemas/RegisterRef'}, {type: 'null'}]
+          $ref: '#/components/schemas/RegisterRef'
         remindSessionId:
           type: [string, 'null']
           format: uuid

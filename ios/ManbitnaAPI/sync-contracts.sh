@@ -8,7 +8,8 @@ status=0
 for pair in Workspace001:001-school-workspace-access Students002:002-student-family-records \
     Scheduling003:003-staff-groups-timetable Attendance004:004-attendance-and-cover \
     Inbox005:005-school-inbox Demo010:010-demo-school \
-    Tuition006:006-family-tuition; do
+    Tuition006:006-family-tuition Home012:012-school-styles-redesign \
+    Inventory021:021-school-inventory; do
   module=${pair%%:*}; spec=${pair#*:}
   src="$root/specs/$spec/contracts/openapi.yaml"; dst="Sources/$module/openapi.yaml"
   if [ "${1:-}" = "--check" ]; then

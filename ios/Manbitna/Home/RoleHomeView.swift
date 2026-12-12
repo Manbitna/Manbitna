@@ -124,10 +124,13 @@ final class HomeModel {
 struct RoleHomeView: View {
     let app: AppModel
     let home: HomeModel
+    var officeHome: OfficeHomeModel?
     let open: (SchoolRoute) -> Void
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         if let role = app.context?.role, role == "guardian" || role == "student" {
@@ -159,9 +162,19 @@ struct RoleHomeView: View {
                 if home.loading, home.content == nil {
                     MbSkeleton(rows: 3).padding(Tokens.Space.s4)
                 }
-                if let access { links(access) }
-                if let content = home.content {
-                    ForEach(content.sections) { section in sectionView(section) }
+                if let officeHome {
+                    OfficeHomeView(
+                        model: officeHome, money: SchoolMoney(school: app.context?.school),
+                        monthNames: app.context?.school.monthNames, open: open,
+                        openWeb: { if let url = API.webURL(path: $0) { openURL(url) } }
+                    )
+                    // Without an answer from the school the old shortcuts stay, so nobody is stranded.
+                    if officeHome.summary == nil, officeHome.failure != nil, let access { links(access) }
+                } else {
+                    if let access { links(access) }
+                    if let content = home.content {
+                        ForEach(content.sections) { section in sectionView(section) }
+                    }
                 }
                 Text(verbatim: l10n.t("provider-endorsement"))
                     .mbText(theme.type.caption).foregroundStyle(colors.fg2)
@@ -169,8 +182,21 @@ struct RoleHomeView: View {
             }
         }
         .background(colors.bg)
-        .refreshable { await home.load() }
-        .task(id: app.context?.membershipId) { await home.load() }
+        .refreshable {
+            await home.load()
+            await officeHome?.load()
+        }
+        .task(id: app.context?.membershipId) {
+            if let officeHome {
+                // The summary asks again every five minutes while this page is on screen (012 FR-047).
+                await officeHome.keepFresh()
+            } else {
+                await home.load()
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await officeHome?.load() } }
+        }
     }
 
     // MARK: - Greeting
