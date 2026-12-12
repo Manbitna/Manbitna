@@ -13,14 +13,6 @@ struct CheckInView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            MbHeaderBand {
-                HStack(spacing: Tokens.Space.s3) {
-                    MbBandButton(icon: "arrow-left", label: l10n.t("action-back"), action: onBack)
-                    MbBandTitle(text: l10n.t("check-in-scan"))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .padding(.top, Tokens.Space.s1)
-            }
             VStack(alignment: .leading, spacing: Tokens.Space.s3) {
                 status
                 if scanning {
@@ -46,6 +38,15 @@ struct CheckInView: View {
             .padding(Tokens.Space.s4)
         }
         .background(theme.colors.bg)
+        .navigationTitle(l10n.t("check-in-scan"))
+        .navigationBarTitleDisplayMode(.inline)
+        // The standard bar's back (the cover is not a pushed page, so it closes the cover).
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button(action: onBack) { Label(l10n.t("action-back"), systemImage: "chevron.backward") }
+                    .accessibilityIdentifier("check-in-back")
+            }
+        }
         .task { await model.open() }
     }
 
