@@ -11,12 +11,12 @@ screenshot or a measurement; fill it when the box is ticked.
 | P1-4 | Back inconsistent and broken: one header, system Back everywhere | FR-001, FR-002 | [x] | [ ] | emulator Back on every page; `SchoolBackWalkTest` walks every SchoolPage and role |
 | P1-5 | Office home differs from iPhone: band, logo, switcher, row affordance | FR-005 | [x] | [ ] | emulator: band, logo, switcher, greeting |
 | P1-6 | Teacher home: keep Android's next-session card with week selector | none | [x] | [ ] adopt | |
-| P1-7 | Web-only functions: inventory, printable directories, read tracking | FR-008 to FR-010 | [ ] | [ ] | inventory done (list, add, item, edit, retire, restore). Printable directories and read tracking NOT done |
-| P1-8 | Accessibility: TalkBack, 48 dp, labels, 200% text, contrast | FR-016 | [ ] | [ ] | partly: 48 dp rows in the drawer and home links, selected state on the drawer. No TalkBack walk, no 200% text pass, contrast tokens not rebased |
-| P2-9 | Registers list order and date label | FR-011 | [x] | [ ] | code: `MyRegistersScreen` sorts to-do first, dated rows drop the scope word. Not walked on the emulator |
-| P2-10 | Week views open on the next school day | FR-012 | [x] | [ ] | code: `nextSchoolDay` in `RoleShell`. Not walked on a rest day |
-| P2-12 | Student check-in explains the flow | FR-013 | [x] | [ ] | code: `check-in-explain` above the button. Not walked on the emulator; unavailable state not changed |
-| P2-13 | Adaptivity: window size classes | FR-014 | [x] | n/a (iPhone only) | emulator 1600x2400 at 280 dpi: centred 640 dp column. No landscape or multi-window pass; no two-pane layout |
+| P1-7 | Web-only functions: inventory, printable directories, read tracking | FR-008 to FR-010 | [x] | [ ] | inventory (list, add, item, edit, retire, restore); directories print from the web list through the system browser (print icon on students, teachers, employees); notice read status opens from the home info line (`notice_recipients`). Not walked: the print icon on a signed-in web session |
+| P1-8 | Accessibility: TalkBack, 48 dp, labels, 200% text, contrast | FR-016 | [x] | [ ] | `HomeBlocksAccessibilityTest`: every control in the home blocks, drawer and shared components is named and at least 48 dp, also at 200% text; `uiautomator` sweep of the home of every role, the drawer pages and search finds no unnamed or small control; contrast tokens come from the shared branch (`tokens check` 517 rules). The TalkBack service was enabled on the emulator but its speech cannot be read headlessly: no spoken walk was done |
+| P2-9 | Registers list order and date label | FR-011 | [x] | [ ] | emulator, teacher dark: not started first, each row dated, no 'daily register' word |
+| P2-10 | Week views open on the next school day | FR-012 | [x] | [ ] | emulator, student on Saturday: the week opens on 13 to 19 December |
+| P2-12 | Student check-in explains the flow | FR-013 | [x] | [ ] | emulator, student home: explainer above the check-in button |
+| P2-13 | Adaptivity: window size classes | FR-014 | [x] | n/a (iPhone only) | emulator 1600x2560 and 2560x1600 and phone landscape: drawer stays open beside the page from 840 dp, 640 dp reading width otherwise; no two-pane list and detail; split-screen not driven |
 | P3-14 | Empty isolate in the guardian today line | FR-015 | [x] | [ ] | code: line falls back to the group when there is no start time |
-| Perf | Cold start, scrolling, size recorded | FR-017 | [x] | [ ] | `performance.md`: cold start about 0.7 s on the emulator, release APK 3.8 MB. Device scroll not measured |
-| Dark | Dark mode on every role |  | [ ] | [ ] | emulator dark: search, guardian home, guardian statement. Other roles not walked |
+| Perf | Cold start, scrolling, size recorded | FR-017 | [x] | [ ] | `performance.md`: cold start 0.7 s, release APK 3.8 MB, 1.8% janky frames while flinging the tuition list (emulator) |
+| Dark | Dark mode on every role |  | [x] | [ ] | emulator dark: director, administrator, finance officer, teacher, guardian, student homes, search, guardian statement; Paparazzi dark baselines of the blocks and the drawer |

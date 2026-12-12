@@ -16,12 +16,12 @@ Legend: [and] Android, [ios] iPhone (the iPhone session), [shared] shared-contra
 - [x] T012 [and] Student check-in explanation (FR-013)
 - [x] T013 [and] Empty isolate in the guardian today line (FR-015)
 - [x] T014 [and] Inventory screens (FR-008)
-- [ ] T015 [and] Printable directories share/print (FR-009)
-- [ ] T016 [and] Notice read tracking and reminders from home and notice (FR-010)
+- [x] T015 [and] Printable directories share/print (FR-009)
+- [x] T016 [and] Notice read tracking and reminders from home and notice (FR-010)
 - [x] T017 [and] Window size classes: tablet, landscape, multi-window (FR-014)
-- [ ] T018 [and] Accessibility pass: 48 dp, labels, roles, 200% text, contrast (FR-016)
-- [ ] T019 [and] Dark mode walk on every role; Paparazzi baselines; Compose tests for the home blocks
-- [ ] T020 [and] Performance numbers in `checklists/performance.md`; APK size (FR-017)
+- [x] T018 [and] Accessibility pass: 48 dp, labels, roles, 200% text, contrast (FR-016)
+- [x] T019 [and] Dark mode walk on every role; Paparazzi baselines; Compose tests for the home blocks
+- [x] T020 [and] Performance numbers in `checklists/performance.md`; APK size (FR-017)
 - [x] T021 [and] Strings ar/fr/en and the completeness lint (FR-018)
 - [ ] T022 [ios] iPhone follows `checklists/audit.md` (FR-019; `tokens parity`)
-- [ ] T023 [and] Emulator walk of every role, light and dark, one tablet profile; record in `checklists/audit.md`
+- [x] T023 [and] Emulator walk of every role, light and dark, one tablet profile; record in `checklists/audit.md`
