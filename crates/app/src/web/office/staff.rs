@@ -440,13 +440,19 @@ fn directory_offset(cursor: &str, batch_size: i64) -> i64 {
 }
 
 async fn print(auth: Auth, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
+    let directory = directory_of(&auth);
+    print_directory(auth, &db, directory, &body).await
+}
+
+/// The print batch of one staff directory; the web posts the form, the API (018) sends the same
+/// fields as a query string.
+pub(crate) async fn print_directory(auth: Auth, db: &Db, directory: Directory, body: &[u8]) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     allow(&auth, &req.actor, Action::ViewStaffDirectory)?;
-    let directory = directory_of(&auth);
     let tr = crate::page::translator_for_actor(&req.actor);
     let fmt = SchoolFormat::new(&req.actor.school, tr);
-    let form = Form::parse(&body);
+    let form = Form::parse(body);
     let q = form.text("q");
     let kind = form.text("kind");
     let on = form.text("on");

@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-11
 
-**Status**: Ready for planning
+**Status**: Web and JSON API built; app screens amended 2026-12-12
 
 **Input**: Keep an inventory of the school's equipment (tables, computers and so on). Each item has
 a number and may be assigned to a room. Founder decisions of 2026-12-11: the room is optional and
@@ -100,6 +100,15 @@ it. Read both histories.
   school. Access is re-checked on every read.
 - **FR-009**: Every screen MUST follow the school's language and direction, with the school's digit
   style, and work on a phone.
+- **FR-010**: The apps' inventory screens MUST use a JSON API with the same rules as the web pages
+  (`contracts/openapi.yaml`): the numbered list with its filters and count, one item with its
+  history, a move or other change, retirement and restoration with a reason, and adding up to 50
+  identical items all or none. Every operation needs the same access as the web (FR-008), checked on
+  each request.
+- **FR-011**: A refused input MUST name the field and say why in the school's language, as on the web;
+  an app never sends a number that the school already holds without being told.
+- **FR-012**: The Android and iPhone apps MUST offer the inventory to the director and administrators
+  only, with the same list, item page and add sheet (017 FR-003).
 
 ### Key Entities
 
@@ -119,8 +128,7 @@ it. Read both histories.
 ## Out of scope
 
 Purchase price, value and depreciation; lending an item to a person; photos; printed labels and
-scanning; consumable stock counted by quantity; import from a spreadsheet; the JSON API and the
-Android and iPhone screens (a later milestone).
+scanning; consumable stock counted by quantity; import from a spreadsheet.
 
 ## Assumptions
 

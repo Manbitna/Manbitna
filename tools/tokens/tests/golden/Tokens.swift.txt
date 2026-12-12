@@ -494,10 +494,10 @@ public enum Tokens {
     )
 
     public static let statusLight = StatusColors(
-        present: hex(0x22774A),
-        absent: hex(0xC5362B),
-        late: hex(0x9A6110),
-        excused: hex(0x4F6584),
+        present: hex(0x1F6D44),
+        absent: hex(0xAF3026),
+        late: hex(0x88550E),
+        excused: hex(0x4D6280),
         unmarked: hex(0x6E6556)
     )
 

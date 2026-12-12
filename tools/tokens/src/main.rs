@@ -122,6 +122,14 @@ fn run() -> Result<bool, String> {
                 println!("\ntokens parity: school pages differ between Android and iPhone (017 FR-003): Android only {android_only:?}, iPhone only {ios_only:?}");
                 return Ok(false);
             }
+            let blocks = tokens::parity::check_blocks(&root)?;
+            print!("{}", blocks.render());
+            let block_gaps = blocks.failures().len();
+            if block_gaps > 0 {
+                println!("\ntokens parity: {block_gaps} shell or home block rows have gaps (012 FR-055)");
+                return Ok(false);
+            }
+            println!("\ntokens parity: shell and home blocks: {} rows, {} not built yet", blocks.rows.len(), blocks.pending());
             let missing = report.failures().len();
             let ios_missing = report.ios_missing().len();
             if missing == 0 {

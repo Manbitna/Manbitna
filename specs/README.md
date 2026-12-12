@@ -72,8 +72,12 @@ lattice on every page; the director, administrator, finance, teacher, guardian a
 the register as a focused task with live progress; the office lists as one data table under their summary numbers;
 sectioned forms with a form of address on people and staff (migration `0057`); palette previews in
 settings; the compact demo strip; and demo data that fills every home block (`D004`). The Android
-app (M2) is built in its own session, and Daftar (M3) comes after both are merged. Pending: the
-founder's showing record (SC-008) and the tokens parity of the new blocks (T067).
+app (M2) is built in its own session, and Daftar (M3) comes after both are merged. Since 2026-12-12 the
+office home and the rail search also come as JSON for the apps (`GET /api/v1/m/{membershipId}/home/summary`
+and `/search`, FR-052 to FR-054, built from the same code as the web home and search), and
+`cargo run -p tokens -- parity` lists the shell and every home block (FR-055, T087 to T089). Pending:
+the founder's showing record (SC-008), the Android and iPhone homes that draw the summary (T083, T084)
+and the parity rows turning `built`.
 
 **013 status (2026-12-04).** Built on the web from the founder's review of the same day (approved
 mockups in `design/mockups/013-ui-ergonomics/`): every timetable is a seven-day week table, with weekly
@@ -99,9 +103,7 @@ unit tests, contract tests of every operation the app calls, and the UI journeys
 offline 20/20, family, office, demo, negative access, accessibility) pass; every screen was run against
 the demo school (`checklists/validation.md`). Deferred (`specs/017-ios-app/tasks.md`): ticking the parity
 rows (T071), the audit in every UI test file (T077), the fixture-school walk-through (T078), launch
-timing (T080), the Arabic review (T081), a CI job for the UI journeys, the status-word contrast of
-the design system (009: the status colour as text on its tint is under 4.5:1 on every client), and the
-APNs spike and device checks (T046, T079: need the Apple Developer membership). Android
+timing (T080), the Arabic review (T081), a CI job for the UI journeys, the APNs spike and device checks (T046, T079: need the Apple Developer membership). Android
 follow-ups found while planning: App Links do not list school hosts (014), and
 `ANDROID_APP_CERT_SHA256` is not forwarded by `deploy.yml`.
 
@@ -109,14 +111,18 @@ follow-ups found while planning: App Links do not list school hosts (014), and
 charges and opening balances, discounts, waivers and corrections under the school's approval limit,
 desk payments with allocation and credit, reversals and refunds, the follow-up of who has not paid,
 cash and transfer reconciliation, the home figures, the guardian statement, the JSON API and demo
-data (migrations `0065` and `D007`). Deferred: numbered receipts (FR-008, FR-009, FR-011), the
+data (migrations `0065` and `D007`). Audited on 2026-12-12 for the apps: the follow-up list, desk payment and guardian statement are all in the JSON API
+(`tuition/charges`, `tuition/payers`, `tuition/payments`, `statement`), and the home figures come with
+012's `home/summary`. Deferred: numbered receipts (FR-008, FR-009, FR-011), the
 Android and iPhone screens, and closed periods (007). Pending: the staging Worker CPU measurement,
 the Arabic review (`006-family-tuition/checklists/arabic-review.md`) and the reconciliation against the
 school's own records (SC-001).
 
 **021 status (2026-12-11).** Built on the web: the numbered list with filters and batch adding, the
 item page with moves, retirement, restoration and history, and demo data (migration `0066`).
-Deferred: the JSON API and the Android and iPhone screens. Pending: the staging Worker CPU
+The JSON API (`/api/v1/m/{membershipId}/inventory`, FR-010, FR-011, contract in
+`021-school-inventory/contracts/openapi.yaml`, T011) is built on 2026-12-12. Deferred: the Android and iPhone screens
+(FR-012, T012, T013). Pending: the staging Worker CPU
 measurement and the Arabic review of the new copy.
 
 **Founding-school pilot** = 001–007, built on the 009 design system (its foundations and core components come first). **Ready for school two** = 008 plus the second-school checks

@@ -10,7 +10,7 @@ the history is read from the existing audit trail, so no history table is added.
 ## Technical Context
 
 Rust (Askama pages on Cloudflare Workers), Postgres with row-level security. No new dependency, no
-JavaScript, no JSON API.
+JavaScript.
 
 - Migration `0066_inventory.sql`: `inventory_items` ([data-model.md](data-model.md)).
 - `crates/domain/src/inventory.rs`: what a person typed (number, quantity, type, note).
@@ -22,6 +22,11 @@ JavaScript, no JSON API.
 
 Routes under `/s/{slug}/{role}/office/inventory`: `GET` list (`number`, `room`, `type`, `state`,
 `cursor`), `POST` add, `GET {id}`, `POST {id}`, `POST {id}/retire`, `POST {id}/restore`.
+
+JSON API (2026-12-12, FR-010 to FR-012, [contracts/openapi.yaml](contracts/openapi.yaml)) in
+`crates/app/src/api/inventory.rs`, under `/api/v1/m/{membershipId}/inventory`: `GET` list, `POST` add,
+`GET options`, `GET {id}`, `PUT {id}`, `POST {id}/retire`, `POST {id}/restore`. It calls the same
+`db::inventory` functions and `domain::inventory` rules as the web handlers; no migration.
 
 Adding up to 50 items is one insert and one audit insert, well inside 50 subrequests.
 
@@ -35,4 +40,4 @@ Adding up to 50 items is one insert and one audit insert, well inside 50 subrequ
 | IV History | No delete grant; every write audits in its transaction; retire and restore need a reason. |
 | VI Per school | Types are the school's own words; second school in the tests. |
 | VII Phone-first | Office screen, desktop-first, usable on a phone. |
-| Parity | **Android and iPhone screens deferred** (founder decision 2026-12-11), with the JSON API. The office registers equipment at the desk; no phone-only journey depends on it. |
+| Parity | **Android and iPhone screens** were deferred on 2026-12-11; the JSON API is built (2026-12-12) so the apps can add them (017 FR-003, parity row P60). The office registers equipment at the desk; no phone-only journey depends on it. |

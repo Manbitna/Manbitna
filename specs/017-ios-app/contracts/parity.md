@@ -103,6 +103,39 @@ verified, so a row is ticked by the task that completes its last check and never
 | P39 | yes (teacher) | `getStudentAttendance` | pending (T078) | pending (T077) | no |
 | P40 | yes (director; the call outcome after a real dial needs a device, D-checks) | `listAbsentPupils`, `getStudent`, `listContactAttempts`, `startContactAttempt`, `recordContactOutcome` | pending (T078) | pending (T077) | no |
 
+## Shell and home blocks
+
+The screens above are not the whole app: the 2026-12-12 audit found both apps showed a link menu where the web
+shows the office home. Each row here is a piece of the shell or a block of a home, with the server contract that
+feeds it (`NNN:identifier` must appear in that feature's `contracts/openapi.yaml`) and the types that draw it.
+`cargo run -p tokens -- parity` fails when a contract identifier is missing, when a row is `built` and a named
+type is not found on either app, or when only one app names its type. The session that builds a block fills in
+its two types and sets `built` in the same change (012 FR-055).
+
+Contract identifiers: `012:` is the home summary and search, `021:` the inventory, `006:` tuition.
+
+| # | Block | Contract | Android type | iPhone type | Status |
+|---|---|---|---|---|---|
+| S01 | Navigation model: office roles get the same grouped entries as the web rail (012 FR-015), phone bottom bar of five at most (FR-017) | — | — | — | pending |
+| S02 | Header band: school identity, greeting, date, quick actions (012 FR-021) | `012:quickActions` | — | — | pending |
+| S03 | Back pattern: a pushed screen offers back, the arrow mirrors in RTL | — | — | — | pending |
+| H01 | Decision block with count, detail, action and the filled first row (FR-044, FR-045) | `012:decisions` | — | — | pending |
+| H02 | Calm state and the reminder to the teacher of the oldest register (FR-045, FR-048) | `012:remindSessionId`, `004:remindRegisterTeacher` | — | — | pending |
+| H03 | Information lines: notice reach, contracts ending (FR-045) | `012:info` | — | — | pending |
+| H04 | Today's attendance: present, late, absent, excused of expected (FR-021) | `012:attendance` | — | — | pending |
+| H05 | Afternoon timeline with the "now" marker (FR-021) | `012:timeline` | — | — | pending |
+| H06 | Group tiles with capacity (FR-026) | `012:groups` | — | — | pending |
+| H07 | Last announcement and who has not read it | `012:lastNotice` | — | — | pending |
+| H08 | Fee figures and recent payments, finance blocks only for a finance officer (FR-053) | `012:fees` | — | — | pending |
+| Q01 | Global search of students, guardians and staff (FR-054) | `012:searchPeople` | — | — | pending |
+| F01 | Finance follow-up list of who has not paid (006 FR-014) | `006:tuition/charges:` | — | — | pending |
+| F02 | Desk payment (006 FR-006) | `006:tuition/payments:` | — | — | pending |
+| F03 | Guardian statement (006 FR-012) | `006:/statement:` | — | — | pending |
+| I01 | Inventory list with filters (021 FR-004) | `021:listInventory` | — | — | pending |
+| I02 | Inventory item with history (021 FR-007) | `021:getInventoryItem` | — | — | pending |
+| I03 | Inventory add sheet, batch of up to 50 (021 FR-003) | `021:addInventoryItems`, `021:getInventoryOptions` | — | — | pending |
+| I04 | Inventory change, move, retire and restore (021 FR-005, FR-006) | `021:updateInventoryItem`, `021:retireInventoryItem`, `021:restoreInventoryItem` | — | — | pending |
+
 ## Shared building blocks
 
 | # | Item | Check |

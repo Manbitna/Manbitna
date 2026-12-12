@@ -194,15 +194,7 @@ async fn office_home(auth: &Auth, config: &Config, request: db::context::Request
     request.commit().await.map_err(|e| auth.internal(e))?;
     let tr = translator_for_actor(&actor);
     let fmt = SchoolFormat::new(&actor.school, tr);
-    let office = actor.role.is_office();
-    let access = crate::homes::OfficeAccess {
-        registers: office,
-        enrolment: office && may(&actor, Action::ListStudents),
-        cover: office && may(&actor, Action::CoverDesk),
-        groups: office && may(&actor, Action::ViewGroups),
-        staff: office && may(&actor, Action::ViewStaffDirectory),
-        inbox: office && may(&actor, Action::ViewInbox),
-    };
+    let access = crate::homes::OfficeAccess::of(&actor);
     let person = crate::page::display_name_for(tr.lang, actor.person_name_ar.as_deref(), actor.person_name_latin.as_deref());
     let root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
     let v = crate::homes::office_view(&data, access, &person, &root, today, now, &fmt, tr);
