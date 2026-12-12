@@ -2968,3 +2968,20 @@ audit-field-needs-repair = Needs repair
 audit-field-note = Note
 audit-value-yes = Yes
 audit-value-no = No
+
+## 022 — Desktop installation
+
+school-install-title = Open your school from an icon on this computer
+school-install-action = Install app
+school-install-help = Installation steps
+school-install-later = Later
+school-install-browser = Choose your browser
+school-install-edge = Microsoft Edge
+school-install-chrome = Google Chrome
+school-install-safari = Safari on Mac
+school-install-edge-steps = Open the browser menu, then More tools and Apps. Choose Install this site as an app and confirm.
+school-install-chrome-steps = Open the browser menu, then Cast, save and share. Choose Install page as app and confirm.
+school-install-safari-steps = On macOS 14 or later, choose File, then Add to Dock and confirm.
+school-install-launch = Find the school by name in Start on Windows or Applications on Mac. Pin the icon to the taskbar or Dock for easy access.
+school-install-shared = On a shared computer, sign out of both the app and the browser before leaving. Closing the window alone is not enough.
+school-install-blocked = If installation is unavailable, you can keep working here in the browser.

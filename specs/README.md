@@ -32,6 +32,10 @@ These feature specs are the source of truth for what Manbitna does. They were co
 | 021 | [School inventory](021-school-inventory/spec.md) | Numbered equipment (tables, computers) with an optional room, condition, retirement and history; office on the web (added 2026-12-11, founder request) | 001, 003 | 0 |
 | 022 | [Install a school on Windows and Mac](022-install-school-app/spec.md) | Reopen a school from its own icon, Arabic installation guidance and separate school sessions (added 2026-12-12) | 001, 009, 012, 014 | 0 |
 
+**022 status (2026-12-12).** Implemented school-specific desktop installation for the existing
+web app, with Arabic-first help and independent launch addresses. Physical Windows and Mac
+installation, deployed performance and school review are [pending](022-install-school-app/checklists/validation.md).
+
 **002 status (2026-12-01).** Built on the web, API, database and Android (Jetpack Compose + `:api`
 OpenAPI generation): all five user stories (enrolment and guardians, Arabic-tolerant directory
 search and two-tap `ACTION_DIAL` call sheet + shared `MbCallSheet`, client-parsed chunked

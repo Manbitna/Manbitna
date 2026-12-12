@@ -7,13 +7,13 @@ phase once prerequisites pass. Keep access tests in the existing single binary.
 
 ## Phase 1 — Setup
 
-- [ ] T001 Create `specs/022-install-school-app/checklists/validation.md` from the quickstart matrix. Record baseline generic discovery, school-root redirects and the fictional two-school fixture setup (FR-003, FR-008).
+- [X] T001 Create `specs/022-install-school-app/checklists/validation.md` from the quickstart matrix. Record baseline generic discovery, school-root redirects and the fictional two-school fixture setup (FR-003, FR-008).
 
 ## Phase 2 — Foundations
 
-- [ ] T002 [P] Add isolation cases in `crates/app/tests/us1.rs` with site_at for two school hosts, unknown and closed schools, forged host mismatches, non-school origins, credentialless reads and denied writes. Check no cookies or private fields (FR-008, FR-009).
-- [ ] T003 [P] Extend `tools/brand/tests/inventory.rs` and `tools/brand/src/lib.rs` for fallback art per catalog palette, run brand export and check, and include generated `static/brand/install/` PNGs. Guard generic assets against changes (FR-002).
-- [ ] T004 Implement the scoped layout predicate and exact read route allowlist in `crates/app/src/school_host.rs` and `crates/app/src/layout.rs` using [data-model.md](data-model.md#schoolinstall) `SchoolInstall.origin`. Reuse the public projection without changing protected request context (FR-008, FR-009).
+- [X] T002 [P] Add isolation cases in `crates/app/tests/us1.rs` with site_at for two school hosts, unknown and closed schools, forged host mismatches, non-school origins, credentialless reads and denied writes. Check no cookies or private fields (FR-008, FR-009).
+- [X] T003 [P] Extend `tools/brand/tests/inventory.rs` and `tools/brand/src/lib.rs` for fallback art per catalog palette, run brand export and check, and include generated `static/brand/install/` PNGs. Guard generic assets against changes (FR-002).
+- [X] T004 Implement the scoped layout predicate and exact read route allowlist in `crates/app/src/school_host.rs` and `crates/app/src/layout.rs` using [data-model.md](data-model.md#schoolinstall) `SchoolInstall.origin`. Reuse the public projection without changing protected request context (FR-008, FR-009).
 
 **Checkpoint** The denial cases pass. Success cases for the new resources are expected
 to fail until T006–T007. No installation is promoted yet.
@@ -23,23 +23,28 @@ to fail until T006–T007. No installation is promoted yet.
 **Independent test** Install from one school, quit and relaunch with and without a valid
 session. Reach the right home, chooser or sign-in without the address.
 
-- [ ] T005 [P] [US1] Cover JSON, HEAD, touch redirect, suitable and missing artwork, stable launch after a deep page, sign-out and expiry in `crates/app/tests/us1.rs`. Check role homes and account discovery links (FR-001, FR-002, FR-003, FR-008).
-- [ ] T006 [US1] Implement the public presentation and fallback selection in `crates/app/src/web/install.rs` per [data-model.md](data-model.md#schoolinstall) `SchoolInstall.name`, `SchoolInstall.palette` and `SchoolInstall.logo`. Add unit cases for malformed headers, wrong owner, missing storage and mixed-script names (FR-002, FR-009).
-- [ ] T007 [US1] Register GET/HEAD in `crates/app/src/web/mod.rs` and implement both responses in `crates/app/src/web/install.rs` using [data-model.md](data-model.md#schoolinstall) `SchoolInstall.origin`. Apply the contract's cache and header rules. Select exactly one manifest and touch link in `crates/app/templates/layouts/base.html` (FR-002, FR-003, FR-009).
-- [ ] T008 [P] [US1] Add translated install, later, menu help, launch and shared-desk sign-out messages in `locales/ar.ftl`, `locales/fr.ftl` and `locales/en.ftl`. Check catalog parity (FR-001, FR-004, FR-006).
-- [ ] T009 [US1] Add `crates/app/templates/components/install.html` to `crates/app/templates/homes/director.html`, `crates/app/templates/homes/teacher.html`, `crates/app/templates/homes/guardian.html` and `crates/app/templates/account/sessions.html`. Supply school identity from `crates/app/src/web/account.rs`. Gate to school members, isolate names, offer cancel and manual installation, hide on mobile, in standalone and in print via `static/css/components.css` (FR-001, FR-005, FR-006).
-- [ ] T010 [P] [US1] Exercise navigation in `crates/app/tests/navigation_us1.rs`. Ensure visible list return, home, role switch and sign-out using `crates/app/templates/layouts/app.html` and `crates/app/templates/components/navigation.html`. Preserve print and download actions (FR-003, FR-007).
+- [X] T005 [P] [US1] Cover JSON, HEAD, touch redirect, suitable and missing artwork, stable launch after a deep page, sign-out and expiry in `crates/app/tests/us1.rs`. Check role homes and account discovery links (FR-001, FR-002, FR-003, FR-008).
+- [X] T006 [US1] Implement the public presentation and fallback selection in `crates/app/src/web/install.rs` per [data-model.md](data-model.md#schoolinstall) `SchoolInstall.name`, `SchoolInstall.palette` and `SchoolInstall.logo`. Add unit cases for malformed headers, wrong owner, missing storage and mixed-script names (FR-002, FR-009).
+- [X] T007 [US1] Register GET/HEAD in `crates/app/src/web/mod.rs` and implement both responses in `crates/app/src/web/install.rs` using [data-model.md](data-model.md#schoolinstall) `SchoolInstall.origin`. Apply the contract's cache and header rules. Select exactly one manifest and touch link in `crates/app/templates/layouts/base.html` (FR-002, FR-003, FR-009).
+- [X] T008 [P] [US1] Add translated install, later, menu help, launch and shared-desk sign-out messages in `locales/ar.ftl`, `locales/fr.ftl` and `locales/en.ftl`. Check catalog parity (FR-001, FR-004, FR-006).
+- [X] T009 [US1] Add `crates/app/templates/components/install.html` to `crates/app/templates/homes/director.html`, `crates/app/templates/homes/teacher.html`, `crates/app/templates/homes/guardian.html` and `crates/app/templates/account/sessions.html`. Supply school identity from `crates/app/src/web/account.rs`. Gate to school members, isolate names, offer cancel and manual installation, hide on mobile, in standalone and in print via `static/css/components.css` (FR-001, FR-005, FR-006).
+- [X] T010 [P] [US1] Exercise navigation in `crates/app/tests/navigation_us1.rs`. Ensure visible list return, home, role switch and sign-out using `crates/app/templates/layouts/app.html` and `crates/app/templates/components/navigation.html`. Preserve print and download actions (FR-003, FR-007).
 - [ ] T011 [US1] Run the one-school quit and return scenario on Windows and Mac and record results in `specs/022-install-school-app/checklists/validation.md` including first sign-in and the role chooser (SC-002, SC-004).
 
 ## Phase 4 — US2 Get help installing or try later (P1)
 
+T012 includes shipping the rendered fixture alongside the prebuilt test server in
+`.github/workflows/ci.yml` so browser shards use the same markup without rebuilding Rust.
+To build the fixture on Windows, guard the Unix socket match arm in
+`tests/access/src/lib.rs` with the same platform condition as the driver.
+
 **Independent test** Decline in Windows, reload, recover via account, then use Safari
 menu guidance and simulate a blocked prompt without interrupting work.
 
-- [ ] T012 [P] [US2] Add `tests/e2e/school-install.spec.ts` with a rendered fixture of the actual partial from a test-only `render_school_install_fixture` test in `crates/app/tests/us1.rs`. Write it under `target/` and load it with Playwright on localhost using the real CSS and JS. Cover late, absent, cancelled and accepted events, denied storage, dismissal, retry, standalone, phone, keyboard and RTL (FR-004, FR-005, FR-006).
-- [ ] T013 [P] [US2] Add browser-specific menu instructions, blocked-install guidance and browser selection strings in `locales/ar.ftl`, `locales/fr.ftl` and `locales/en.ftl` covering all five pairs (FR-004, FR-006).
-- [ ] T014 [US2] Implement prompt capture, user-triggered consumption, dismissal, manual retry and standalone suppression in `static/js/install.js` per [data-model.md](data-model.md#installvisit) `InstallVisit.prompt` and `InstallVisit.dismissed`. Keep manual help when the event is unavailable (FR-004, FR-005).
-- [ ] T015 [US2] Load the island early only on eligible homes and account via `crates/app/templates/layouts/app.html` and `crates/app/templates/account/sessions.html`. Wire translated choices, focus restoration and continued web use in `crates/app/templates/components/install.html` and `static/css/components.css` (FR-001, FR-004, FR-005, FR-006).
+- [X] T012 [P] [US2] Add `tests/e2e/school-install.spec.ts` with a rendered fixture of the actual partial from a test-only `render_school_install_fixture` test in `crates/app/tests/us1.rs`. Write it under `target/` and load it with Playwright on localhost using the real CSS and JS. Cover late, absent, cancelled and accepted events, denied storage, dismissal, retry, standalone, phone, keyboard and RTL (FR-004, FR-005, FR-006).
+- [X] T013 [P] [US2] Add browser-specific menu instructions, blocked-install guidance and browser selection strings in `locales/ar.ftl`, `locales/fr.ftl` and `locales/en.ftl` covering all five pairs (FR-004, FR-006).
+- [X] T014 [US2] Implement prompt capture, user-triggered consumption, dismissal, manual retry and standalone suppression in `static/js/install.js` per [data-model.md](data-model.md#installvisit) `InstallVisit.prompt` and `InstallVisit.dismissed`. Keep manual help when the event is unavailable (FR-004, FR-005).
+- [X] T015 [US2] Load the island early only on eligible homes and account via `crates/app/templates/layouts/app.html` and `crates/app/templates/account/sessions.html`. Wire translated choices, focus restoration and continued web use in `crates/app/templates/components/install.html` and `static/css/components.css` (FR-001, FR-004, FR-005, FR-006).
 - [ ] T016 [US2] Run the cancellation, retry and blocked setup checks across the matrix and record outcomes in `specs/022-install-school-app/checklists/validation.md` (SC-002, SC-004).
 
 ## Phase 5 — US3 Keep two schools apart (P2)
@@ -47,13 +52,13 @@ menu guidance and simulate a blocked prompt without interrupting work.
 **Independent test** Install Sidr and Nour together, alternate launches, change branding,
 sign out locally, then revoke access. The other school remains independent throughout.
 
-- [ ] T017 [P] [US3] Extend `crates/app/tests/us1.rs` to alternate two host identities, verify local sign-out and access loss, closed and suspended states, wrong-school links, changed palette and removed logo without a changed launch target (FR-002, FR-008, FR-009).
-- [ ] T018 [P] [US3] Check cross-school and external links in `crates/app/src/page.rs` and `crates/app/templates/components/navigation.html`. Implement explicit destination labels and opener isolation where necessary without altering same-school role selection. Cover links in `crates/app/tests/navigation_us1.rs` (FR-007, FR-008).
+- [X] T017 [P] [US3] Extend `crates/app/tests/us1.rs` to alternate two host identities, verify local sign-out and access loss, closed and suspended states, wrong-school links, changed palette and removed logo without a changed launch target (FR-002, FR-008, FR-009).
+- [X] T018 [P] [US3] Check cross-school and external links in `crates/app/src/page.rs` and `crates/app/templates/components/navigation.html`. Implement explicit destination labels and opener isolation where necessary without altering same-school role selection. Cover links in `crates/app/tests/navigation_us1.rs` (FR-007, FR-008).
 - [ ] T019 [US3] Run the access suites and ten alternating launches per platform in the quickstart. Record unrelated child, other payer, expired cover, closed host and local sign-out evidence in `specs/022-install-school-app/checklists/validation.md` (FR-008, FR-009, SC-003).
 
 ## Phase 6 — Polish and release checks
 
-- [ ] T020 [P] Check full home and account script totals including htmx in `tests/e2e/budget.spec.ts` and generic manifest regression in `crates/app/tests/design.rs`. Run the quickstart suites (FR-001, FR-007).
+- [X] T020 [P] Check full home and account script totals including htmx in `tests/e2e/budget.spec.ts` and generic manifest regression in `crates/app/tests/design.rs`. Run the quickstart suites (FR-001, FR-007).
 - [ ] T021 Complete all physical install rows, print, save, offline register, push, desktop-only promotion, slow-mobile usability and Worker cost measurements in `specs/022-install-school-app/checklists/validation.md` (FR-001, FR-002, FR-003, FR-004, FR-005, FR-006, FR-007, FR-008, FR-009, SC-002, SC-003, SC-004).
 - [ ] T022 Record Arabic staff review and the five-person next-day trial in `specs/022-install-school-app/checklists/validation.md`. Report anonymous counts and times against SC-001 and list any unverified gates (FR-006).
 

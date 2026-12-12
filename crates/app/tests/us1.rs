@@ -192,6 +192,83 @@ fn enc(s: &str) -> String {
 }
 
 #[cfg(not(feature = "demo"))]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn school_install_requires_a_valid_host_and_never_uses_a_supplied_school() {
+    let Some(site) = site_at(Arc::new(Unlimited), WebOrigin::production("https://manbitna.com", true).unwrap()).await else { return };
+    for path in ["/school.webmanifest", "/school-touch.png"] {
+        for host in ["manbitna.com", "unknown.manbitna.com", "a.b.manbitna.com"] {
+            assert_eq!(site.get(&format!("https://{host}{path}"), "").await.status, StatusCode::NOT_FOUND);
+        }
+        let url = format!("https://sidr.manbitna.com{path}");
+        let forged = Request::get(&url).header("host", "nour.manbitna.com").body(Body::empty()).unwrap();
+        assert_eq!(site.send(forged).await.status, StatusCode::NOT_FOUND);
+        assert!(site.form(&url, "", "").await.status.is_client_error());
+        let read = site.get(&format!("{url}?slug=nour&key=private&return=/i/secret"), "").await;
+        assert!(read.cookie().is_empty() && read.header("access-control-allow-origin").is_empty());
+        assert_eq!(read.header("cache-control"), "no-store");
+        let head = site.send(Request::head(&url).body(Body::empty()).unwrap()).await;
+        assert!(head.body.is_empty());
+        assert_eq!(head.status, read.status);
+        assert_eq!(head.header("content-type"), read.header("content-type"));
+        assert_eq!(head.header("location"), read.header("location"));
+        if path.ends_with("png") {
+            assert_eq!(read.status, StatusCode::FOUND);
+            assert_eq!(read.header("location"), "/brand/install/sidr-512.png");
+        } else {
+            assert_eq!(read.status, StatusCode::OK);
+            assert_eq!(read.header("content-type"), "application/manifest+json");
+            let m = read.json();
+            assert_eq!(m.as_object().unwrap().len(), 11);
+            assert_eq!(m["name"], "مدرسة السدر");
+            assert_eq!(m["short_name"], m["name"]);
+            for key in ["id", "scope", "start_url"] {
+                assert_eq!(m[key], "/");
+            }
+            assert_eq!(m["display"], "standalone");
+            assert_eq!(m["dir"], "rtl");
+            assert_eq!(m["lang"], "ar");
+            assert_eq!(m["icons"][0]["src"], "/brand/install/sidr-192.png");
+            assert_eq!(m["icons"][1]["src"], "/brand/install/sidr-512.png");
+            for private in ["nour", "private", "secret", "@", "role", "account", "token"] {
+                assert!(!read.body.contains(private));
+            }
+        }
+    }
+    site.db.owner.execute("UPDATE schools SET status='closed' WHERE id=$1", &[&ids::SIDR]).await.unwrap();
+    for path in ["/school.webmanifest", "/school-touch.png"] {
+        assert_eq!(site.get(&format!("https://sidr.manbitna.com{path}"), "").await.status, StatusCode::NOT_FOUND);
+    }
+    assert_eq!(site.get("https://nour.manbitna.com/school.webmanifest", "").await.json()["name"], "مدرسة النور");
+}
+
+#[cfg(not(feature = "demo"))]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn school_install_tracks_current_public_artwork_without_changing_the_launch() {
+    use app::services::LogoStore as _;
+    let Some(site) = site_at(Arc::new(Unlimited), WebOrigin::production("https://manbitna.com", true).unwrap()).await else { return };
+    let sidr = "https://sidr.manbitna.com/school.webmanifest";
+    let nour = "https://nour.manbitna.com/school.webmanifest";
+    let original = site.get(nour, "").await.json();
+    let key = format!("{}-0000000000000001.png", ids::SIDR);
+    site.db.owner.execute("UPDATE schools SET logo_object_key=$2 WHERE id=$1", &[&ids::SIDR, &key]).await.unwrap();
+    assert_eq!(site.get(sidr, "").await.json()["icons"].as_array().unwrap().len(), 2);
+    site.logos.put(&key, include_bytes!("../../../static/icon-512.png").to_vec(), "image/png").await.unwrap();
+    let member = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    let branded = site.get(sidr, &member).await.json();
+    assert_eq!(branded, site.get(sidr, "").await.json());
+    assert_eq!(branded["icons"][2]["src"], format!("/logos/{key}"));
+    assert_eq!(site.get("https://sidr.manbitna.com/school-touch.png", "").await.header("location"), format!("/logos/{key}"));
+    assert_eq!(original, site.get(nour, "").await.json());
+    site.db.owner.execute("UPDATE schools SET palette_id='nour', logo_object_key=NULL WHERE id=$1", &[&ids::SIDR]).await.unwrap();
+    let updated = site.get(sidr, "").await.json();
+    assert_eq!(updated["icons"], original["icons"]);
+    assert_eq!(updated["id"], branded["id"]);
+    assert_eq!(updated["start_url"], branded["start_url"]);
+    assert_eq!(updated["name"], branded["name"]);
+    assert_ne!(updated["theme_color"], branded["theme_color"]);
+}
+
+#[cfg(not(feature = "demo"))]
 #[tokio::test]
 async fn school_hosts_keep_sign_in_roles_and_bookmarks_on_the_requested_school() {
     let Some(site) = site_at(Arc::new(Unlimited), WebOrigin::production("https://manbitna.com", true).unwrap()).await else { return };
@@ -229,8 +306,13 @@ async fn school_hosts_keep_sign_in_roles_and_bookmarks_on_the_requested_school()
         assert_eq!(landing, home);
         let page = site.get(&format!("{host}{home}"), &cookie).await;
         assert_eq!(page.status, StatusCode::OK);
+        for html in [&page.body, &site.get(&format!("{host}/account"), &cookie).await.body] {
+            assert_eq!(html.matches("rel=\"manifest\"").count(), 1);
+            assert!(html.contains("href=\"/school.webmanifest\"") && html.contains("href=\"/school-touch.png\""));
+            assert!(html.contains("data-school-install") && html.contains("/js/install.js"));
+        }
         if host == sidr {
-            assert!(page.body.contains(r#"href="https://nour.manbitna.com/teacher/""#));
+            assert!(page.body.contains(r#"href="https://nour.manbitna.com/teacher/" target="_blank" rel="noopener""#));
             assert!(page.body.contains(r#"href="/administrator/office/today""#));
             let today = site.get(&format!("{sidr}/administrator/office/today"), &cookie).await;
             assert_eq!(today.status, StatusCode::OK);
@@ -274,9 +356,61 @@ async fn school_hosts_keep_sign_in_roles_and_bookmarks_on_the_requested_school()
         .body(Body::empty()).unwrap();
     assert_eq!(site.send(sibling_post).await.status, StatusCode::FORBIDDEN);
     site.form(&format!("{sidr}/account/sign-out"), &cookies[0], "").await;
+    // A stale cookie goes through the chooser, which re-checks the session.
+    assert_eq!(site.get(&format!("{sidr}/choose"), &cookies[0]).await.header("location"), "/sign-in");
     assert_eq!(site.get(&format!("{nour}/teacher/"), &cookies[1]).await.status, StatusCode::OK);
     let apex = site.cookie_for(ids::MEMBERSHIP_NOUR_YUSUF).await;
     assert_eq!(site.get("https://manbitna.com/s/nour/teacher/", &apex).await.status, StatusCode::OK);
+}
+
+#[cfg(not(feature = "demo"))]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn school_install_rechecks_access_when_launching_or_switching_roles() {
+    let Some(site) = site_at(Arc::new(Unlimited), WebOrigin::production("https://manbitna.com", true).unwrap()).await else { return };
+    let cookie = site.cookie_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let teacher = "https://sidr.manbitna.com/teacher/";
+    assert_eq!(site.get(teacher, &cookie).await.status, StatusCode::OK);
+    site.db.owner.execute(
+        "UPDATE memberships SET status='ended', ends_on=current_date, ended_reason='test' WHERE id=$1",
+        &[&ids::MEMBERSHIP_SIDR_AMINA_TEACHER],
+    ).await.unwrap();
+    assert_eq!(site.get(teacher, &cookie).await.status, StatusCode::FORBIDDEN);
+    assert_eq!(site.get("https://sidr.manbitna.com/choose", &cookie).await.header("location"), "/guardian/");
+    site.db.owner.execute("UPDATE auth_sessions SET expires_at=now()-interval '1 minute'", &[]).await.unwrap();
+    assert_eq!(site.get("https://sidr.manbitna.com/choose", &cookie).await.header("location"), "/sign-in");
+    site.db.owner.execute("UPDATE schools SET status='suspended' WHERE id=$1", &[&ids::SIDR]).await.unwrap();
+    assert_eq!(site.get("https://sidr.manbitna.com/school.webmanifest", "").await.json()["name"], "مدرسة السدر");
+    let director = site.cookie_for(ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    // Suspension keeps the ordinary web policy. Installation cannot grant a new role.
+    let standard = site.get("https://manbitna.com/s/sidr/director/", &director).await;
+    assert_eq!(site.get("https://sidr.manbitna.com/director/", &director).await.status, standard.status);
+    assert_eq!(site.get(teacher, &director).await.status, StatusCode::FORBIDDEN);
+}
+
+// Playwright runs against localhost, where real production school hosts are disabled.
+#[test]
+fn render_school_install_fixture() {
+    use askama::Template;
+    #[derive(Template)]
+    #[template(source = r#"{% import "components/install.html" as install %}{{ install::offer(tr, school, home) }}"#, ext = "html")]
+    struct Offer {
+        tr: i18n::Translator,
+        school: &'static str,
+        home: bool,
+    }
+
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/school-install");
+    std::fs::create_dir_all(&dir).unwrap();
+    for lang in i18n::Lang::ALL {
+        let tr = i18n::Translator::new(lang, arabic::DigitSystem::Latn);
+        for home in [true, false] {
+            let page = if home { "home" } else { "account" };
+            let html = Offer { tr, school: "مدرسة السدر A & B", home }.render().unwrap();
+            assert!(html.contains("A &#38; B") || html.contains("A &amp; B"), "{html}");
+            assert!(!html.contains("school-install-title"));
+            std::fs::write(dir.join(format!("{}-{page}.html", lang.code())), html).unwrap();
+        }
+    }
 }
 
 #[cfg(not(feature = "demo"))]

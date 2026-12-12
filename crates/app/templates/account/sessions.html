@@ -8,10 +8,12 @@
 {% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
 {% import "components/navigation.html" as nav %}
-{% block head %}<script src="/js/ui.js" defer></script>{% endblock %}
+{% import "components/install.html" as install %}
+{% block head %}<script src="/js/ui.js" defer></script>{% if layout.school_install() && install_school.is_some() %}{{ install::script() }}{% endif %}{% endblock %}
 {% block content %}
 <div class="page page-reading stack" data-page="account">
   {{ nav::page_header(title, no_actions, back_href, back_label) }}
+  {% if layout.school_install() %}{% if let Some(name) = install_school %}{{ install::offer(tr, name, false) }}{% endif %}{% endif %}
   {% if let Some(text) = notice %}{{ fb::banner("success", text, "", "", close_label) }}{% endif %}
   {% if let Some(text) = problem %}{{ fb::banner("error", text) }}{% endif %}
 

@@ -53,6 +53,7 @@ pub struct SessionView {
 #[template(path = "account/sessions.html")]
 #[allow(dead_code)]
 struct AccountPage {
+    install_school: Option<String>,
     layout: Layout,
     tr: Translator,
     title: String,
@@ -151,6 +152,8 @@ async fn build(
     let appearance = shown.appearance.clone().unwrap_or_else(|| account.appearance.clone());
     let count = i64::try_from(sessions.len()).unwrap_or(0);
     let page = AccountPage {
+        // Session has already verified a current membership on this host.
+        install_school: session.school_host.as_ref().and_then(|host| host.branding()).map(|s| s.name_ar.clone()),
         layout: layout_for_account(&account.appearance, tr, tr.t("account-title")),
         title: tr.t("account-title"),
         back_href: "/choose".to_string(),

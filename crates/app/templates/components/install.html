@@ -1,0 +1,44 @@
+{# 022: only on a school home or a verified school account page. #}
+{% macro script() %}
+<script src="/js/install.js" defer></script>
+{% endmacro %}
+
+{% macro offer(tr, school, home) %}
+<section class="school-install" data-school-install="{% if home %}home{% else %}account{% endif %}" aria-labelledby="install-title">
+  <div class="install-row">
+    <div class="install-title">
+      <svg class="icon icon-lg" aria-hidden="true"><use href="#i-download"/></svg>
+      <div>
+        <p id="install-title" class="t-body-strong">{{ tr.t("school-install-title") }}</p>
+        <bdi class="t-small">{{ school }}</bdi>
+      </div>
+    </div>
+    <div class="install-actions">
+      <button type="button" class="btn" data-install-prompt hidden>{{ tr.t("school-install-action") }}</button>
+      {% if home %}<button type="button" class="btn" data-variant="quiet" data-install-later hidden>{{ tr.t("school-install-later") }}</button>{% endif %}
+    </div>
+  </div>
+  <details data-install-help>
+    <summary class="t-small">{{ tr.t("school-install-help") }}</summary>
+    <div class="install-steps t-small">
+      <p class="t-body-strong">{{ tr.t("school-install-browser") }}</p>
+      <details name="install-browser" data-browser="edge">
+        <summary>{{ tr.t("school-install-edge") }}</summary>
+        <p>{{ tr.t("school-install-edge-steps") }}</p>
+      </details>
+      <details name="install-browser" data-browser="chrome">
+        <summary>{{ tr.t("school-install-chrome") }}</summary>
+        <p>{{ tr.t("school-install-chrome-steps") }}</p>
+      </details>
+      <details name="install-browser" data-browser="safari">
+        <summary>{{ tr.t("school-install-safari") }}</summary>
+        <p>{{ tr.t("school-install-safari-steps") }}</p>
+      </details>
+      <p>{{ tr.t("school-install-launch") }}</p>
+      <p>{{ tr.t("school-install-shared") }}</p>
+      <p>{{ tr.t("school-install-blocked") }}</p>
+      <button type="button" class="btn" data-variant="secondary" data-install-close hidden>{{ tr.t("action-close") }}</button>
+    </div>
+  </details>
+</section>
+{% endmacro %}

@@ -9,6 +9,8 @@
 {% import "components/family.html" as fam %}
 {% import "components/content.html" as content %}
 {% import "components/feedback.html" as fb %}
+{% import "components/install.html" as install %}
+{% block page_head %}{% if layout.school_install() %}{{ install::script() }}{% endif %}{% endblock %}
 {% block page %}
 <header class="page-header lattice fam-band">
   <div class="page-titles">
@@ -17,6 +19,7 @@
   </div>
   {% if children.len() > 1 %}{{ fam::child_switcher(&children, switch_label) }}{% endif %}
 </header>
+{% if layout.school_install() %}{{ install::offer(tr, shell.school, true) }}{% endif %}
 {% if let Some(f) = family %}
 <section class="card home-card fam-today" data-block="today" aria-label="{{ f.today_title }}">
   <div class="fam-who"><span><b>{{ f.name }}</b><small><bdi>{{ f.meta }}</bdi></small></span>{% if !f.note.is_empty() %}{% call content::status("neutral", f.note) %}{% endcall %}{% endif %}<a class="home-more" href="{{ f.profile_href }}">{{ tr.t("family-profile-title") }}</a></div>

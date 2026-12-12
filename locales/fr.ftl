@@ -2964,3 +2964,20 @@ audit-field-needs-repair = À réparer
 audit-field-note = Remarque
 audit-value-yes = Oui
 audit-value-no = Non
+
+## 022 — Desktop installation
+
+school-install-title = Ouvrez votre école depuis une icône sur cet ordinateur
+school-install-action = Installer l’application
+school-install-help = Étapes d’installation
+school-install-later = Plus tard
+school-install-browser = Choisissez votre navigateur
+school-install-edge = Microsoft Edge
+school-install-chrome = Google Chrome
+school-install-safari = Safari sur Mac
+school-install-edge-steps = Ouvrez le menu du navigateur, puis « Autres outils » et « Applications ». Choisissez d’installer ce site en tant qu’application et confirmez.
+school-install-chrome-steps = Ouvrez le menu du navigateur, puis « Caster, enregistrer et partager ». Choisissez d’installer la page en tant qu’application et confirmez.
+school-install-safari-steps = Sous macOS 14 ou version ultérieure, ouvrez « Fichier », puis « Ajouter au Dock » et confirmez.
+school-install-launch = Retrouvez votre école par son nom dans le menu Démarrer de Windows ou dans le dossier Applications du Mac. Épinglez son icône à la barre des tâches ou au Dock.
+school-install-shared = Sur un ordinateur partagé, déconnectez-vous de l’application et du navigateur avant de partir. Fermer la fenêtre ne suffit pas.
+school-install-blocked = Si l’installation est indisponible, vous pouvez continuer à travailler ici dans le navigateur.

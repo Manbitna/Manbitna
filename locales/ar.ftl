@@ -3036,3 +3036,20 @@ audit-field-needs-repair = يحتاج إصلاحًا
 audit-field-note = ملاحظة
 audit-value-yes = نعم
 audit-value-no = لا
+
+## 022 — Desktop installation
+
+school-install-title = افتح مدرستك من أيقونة على الحاسوب
+school-install-action = تثبيت التطبيق
+school-install-help = خطوات التثبيت
+school-install-later = لاحقًا
+school-install-browser = اختر متصفّحك
+school-install-edge = مايكروسوفت إيدج
+school-install-chrome = جوجل كروم
+school-install-safari = سفاري على ماك
+school-install-edge-steps = افتح قائمة المتصفّح، ثم «المزيد من الأدوات»، ثم «التطبيقات». اختر تثبيت هذا الموقع كتطبيق وأكّد التثبيت.
+school-install-chrome-steps = افتح قائمة المتصفّح، ثم «البثّ والحفظ والمشاركة». اختر تثبيت الصفحة كتطبيق وأكّد التثبيت.
+school-install-safari-steps = على ماك بإصدار 14 أو أحدث، اختر «ملف» ثم «إضافة إلى شريط الأيقونات» وأكّد الإضافة.
+school-install-launch = ابحث عن اسم المدرسة في قائمة «ابدأ» على ويندوز أو في مجلّد التطبيقات على ماك. ثبّت الأيقونة في شريط المهام أو شريط الأيقونات لفتح المدرسة مباشرةً.
+school-install-shared = على حاسوب مشترك، سجّل الخروج من التطبيق ومن المتصفّح قبل المغادرة. إغلاق النافذة وحده لا يكفي.
+school-install-blocked = إذا تعذّر التثبيت، يمكنك متابعة العمل هنا في المتصفّح.

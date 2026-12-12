@@ -4,8 +4,11 @@
    The cover desk belongs to the designated cover coordinator (feature 004) and comes first when she
    is one. #}
 {% import "components/home.html" as home %}
+{% import "components/install.html" as install %}
+{% block page_head %}{% if layout.school_install() %}{{ install::script() }}{% endif %}{% endblock %}
 {% block page %}
 {{ home::band(date, greeting, "", "", band_actions) }}
+{% if layout.school_install() %}{{ install::offer(tr, shell.school, true) }}{% endif %}
 <div class="home-grid">
 {% include "homes/_sections.html" %}
 </div>

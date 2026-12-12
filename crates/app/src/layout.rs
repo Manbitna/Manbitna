@@ -34,6 +34,10 @@ pub struct Layout {
 }
 
 impl Layout {
+    pub fn school_install(&self) -> bool {
+        !self.noindex && crate::school_host::on_school_host()
+    }
+
     /// Arabic, right-to-left, the default style, outside a school, following the device.
     pub fn arabic(title: impl Into<String>, nonce: String, skip_label: impl Into<String>) -> Self {
         Layout {
