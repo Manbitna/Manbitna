@@ -22,7 +22,7 @@ extension SchoolPage {
         case .Support: "circle-help"
         case .Tuition, .TuitionCharge, .TuitionPayer, .RecordPayment, .ReversePayment: "banknote"
         case .Statement: "wallet"
-        case .Inventory: "layout-grid"
+        case .Inventory, .InventoryItem: "layout-grid"
         case .Search: "search"
         case .Guardians, .FamilyProfiles: "users"
         case .OwnStaff, .OwnStudentProfile: "user"
