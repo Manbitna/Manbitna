@@ -87,10 +87,10 @@ struct OfficeHomeView: View {
         let words = decisionWords(decision)
         return VStack(alignment: .leading, spacing: Tokens.Space.s2) {
             HStack(alignment: .firstTextBaseline, spacing: Tokens.Space.s3) {
-                Text(verbatim: number(decision.count)).mbText(theme.type.title).foregroundStyle(theme.colors.fg).monospacedDigit()
+                // As on the web and Android: the count in a chip, late-coloured when the decision is overdue.
+                MbStatusChip(kind: decision.tone == .overdue ? .late : .neutral, label: number(decision.count))
                 Text(verbatim: words.title).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if decision.tone == .overdue { MbStatusChip(kind: .absent, label: l10n.t("tuition-status-overdue")) }
             }
             ForEach(words.details, id: \.self) { line in
                 Text(verbatim: line).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)

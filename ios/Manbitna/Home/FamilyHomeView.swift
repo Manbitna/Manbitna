@@ -101,9 +101,11 @@ struct FamilyHomeView: View {
         .task { await model.reload() }
         .fullScreenCover(isPresented: Binding(get: { checkIn != nil }, set: { if !$0 { checkIn = nil } })) {
             if let checkIn {
-                CheckInView(model: checkIn) {
-                    self.checkIn = nil
-                    Task { await model.reload() }
+                NavigationStack {
+                    CheckInView(model: checkIn) {
+                        self.checkIn = nil
+                        Task { await model.reload() }
+                    }
                 }
             }
         }

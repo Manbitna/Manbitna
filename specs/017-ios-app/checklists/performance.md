@@ -46,3 +46,10 @@ Lists page by cursor (50 rows, `LazyColumn` with stable keys), so a long list ne
 
 Open: scroll jank (frame time) on a physical mid-range device, and cold start of the release build on a device. Neither
 could be measured here; the number to beat is 2 s and 0 janky frames in a 3 s fling of the tuition list.
+
+
+## Reduce Motion
+
+Every file that starts an animation or a moving transition reads `accessibilityReduceMotion`; `ReduceMotionTests` fails when a new one does not. Not walked on a device.
+
+Scroll hitches: the simulator returns no hitch values (`XCTHitchMetric`, signpost metrics), so no scroll number is recorded; the `LaunchTests` scroll test stays for a phone.
