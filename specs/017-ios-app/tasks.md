@@ -190,14 +190,14 @@ Found by the build sessions of 2026-12-06; each is a difference from Android or 
 Closes the iPhone findings of the 2026-12-12 audit (spec FR-034 to FR-042). Android closes its own with the
 same page names (parity rows P42 to P49). `[x]` only when built, tested and walked.
 
-- [ ] T093 Amend the 017 spec, tasks and parity rows (P42 to P49); add `operationId` to the 006 contract and the `Tuition006` module to `ios/ManbitnaAPI` (`Package.swift`, `sync-contracts.sh`).
-- [ ] T094 [US3] Finance (P42 to P45, FR-034): `ios/Manbitna/Pages/Tuition/` follow-up list, charge, payer account, record payment, reverse payment; `SchoolAccess` cases for `tuition`; contract tests against the demo devserver.
-- [ ] T095 [US3] Guardian statement (P46, FR-035): `ios/Manbitna/Pages/Tuition/StatementPage.swift`, the home action only for a payer, 404 as "no statement".
-- [ ] T096 [US3] Home blocks (FR-036): decisions, marks, timeline, group tiles, announcement, contracts, fees, quick actions in `ios/Manbitna/Home/` from the shared home contract; 5-minute refresh; finance-only home.
-- [ ] T097 [US3] Navigation (FR-037): sectioned full-height drawer and global search (P48).
-- [ ] T098 [US3] Teacher home (FR-038): next-session card and week-day selector.
-- [ ] T099 [US3] Inventory (P47), printable directories and notice read-tracking (FR-039).
-- [ ] T100 [P] Registers list order and dates, week views start day, check-in explanation, empty isolate (FR-040).
+- [x] T093 Amend the 017 spec, tasks and parity rows (P42 to P49); add `operationId` to the 006 contract and the `Tuition006` module to `ios/ManbitnaAPI` (`Package.swift`, `sync-contracts.sh`).
+- [x] T094 [US3] Finance (P42 to P45, FR-034): `ios/Manbitna/Pages/Tuition/` follow-up list, charge, payer account, record payment, reverse payment; `SchoolAccess` cases for `tuition`; contract tests against the demo devserver.
+- [x] T095 [US3] Guardian statement (P46, FR-035): `ios/Manbitna/Pages/Tuition/StatementPage.swift`, the home action only for a payer, 404 as "no statement".
+- [x] T096 [US3] Home blocks (FR-036): decisions, marks, timeline, group tiles, announcement, contracts, fees, quick actions in `ios/Manbitna/Home/` from the shared home contract; 5-minute refresh; finance-only home.
+- [x] T097 [US3] Navigation (FR-037): sectioned full-height drawer and global search (P48).
+- [x] T098 [US3] Teacher home (FR-038): next-session card and week-day selector.
+- [ ] T099 [US3] Inventory (P47) is built; printable directories and notice read-tracking are not: the web print is a session-cookie POST and 005 recipients have no phone screen (FR-039).
+- [x] T100 [P] Registers list order and dates, week views start day, check-in explanation, empty isolate (FR-040).
 - [ ] T101 [US5] Accessibility, Dynamic Type, Reduce Motion, contrast, landscape, SE class, Dark Mode in every role (FR-041); run T077, T078 and tick the T071 rows.
 - [ ] T102 [P] Performance numbers in `checklists/performance.md` (FR-042, T080).
 

@@ -75,6 +75,34 @@ final class AccessibilityTests: ManbitnaUITestCase {
         try await walkDemo()
     }
 
+    /// 017 FR-041: the office roles, which the guardian and teacher walks above never reached: the director's home
+    /// blocks, the drawer and the search, then the finance officer's home and follow-up list. Largest text, dark, Arabic.
+    func testOfficeHomeDrawerSearchAndFinanceInArabicLargestTextDark() async throws {
+        try requireDemo()
+        try start(.ar, dark: true)
+        OfficeSteps(app: app).enterDemo(as: "نبيلة حداد")
+        let drawerButton = app.buttons[labels.t("nav-label")].firstMatch
+        XCTAssertTrue(drawerButton.waitForExistence(timeout: 40), "the director's menu button")
+        try steps.wait("the home blocks load", timeout: 40) {
+            self.app.descendants(matching: .any).matching(identifier: "home.decision.registers").firstMatch.exists
+                || self.app.descendants(matching: .any).matching(identifier: "home.calm").firstMatch.exists
+        }
+        check("director home")
+        swipeUp()
+        check("director home scrolled")
+        swipeDown()
+        drawerButton.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "drawer.search").firstMatch.waitForExistence(timeout: 20), "the drawer's search entry")
+        check("drawer")
+        app.descendants(matching: .any).matching(identifier: "drawer.search").firstMatch.tap()
+        XCTAssertTrue(steps.backButton().waitForExistence(timeout: 20), "the search page has a back button")
+        check("search")
+        try goBack()
+        OfficeSteps(app: app).enterDemo(as: "حورية خليفي")
+        XCTAssertTrue(app.buttons[labels.t("nav-label")].firstMatch.waitForExistence(timeout: 40), "the finance officer's menu button")
+        check("finance home")
+    }
+
     // MARK: The screens
 
     private func signIn(_ language: UILanguage, dark: Bool) throws {

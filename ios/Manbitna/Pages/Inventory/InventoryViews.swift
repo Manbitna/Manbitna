@@ -149,7 +149,7 @@ struct InventoryItemView: View {
                 if let failure { MbBanner(kind: .error, text: failure) }
                 if let loaded {
                     let item = loaded.item
-                    Text(verbatim: "\(digits.format(String(item.number))) · \(item._type)").mbText(theme.type.title).foregroundStyle(theme.colors.fg)
+                    Text(verbatim: [digits.format(String(item.number)), item._type].joined(separator: " · ")).mbText(theme.type.title).foregroundStyle(theme.colors.fg)
                     MbDetails(rows: [
                         MbDetailRow(label: l10n.t("inventory-room"), value: item.roomName ?? l10n.t("inventory-no-room")),
                         MbDetailRow(label: l10n.t("inventory-condition"), value: l10n.t(item.condition == .repair ? "inventory-condition-repair" : "inventory-condition-good")),

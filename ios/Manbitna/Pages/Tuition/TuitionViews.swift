@@ -389,7 +389,7 @@ struct RecordPaymentView: View {
                 VStack(alignment: .leading, spacing: Tokens.Space.s1) {
                     Text(verbatim: "\(charge.studentName) · \(words.chargeTitle(charge))").mbText(theme.type.body)
                         .foregroundStyle(theme.colors.fg)
-                    Text(verbatim: "\(l10n.t("tuition-outstanding")) \(words.amount(charge.outstanding))").mbText(theme.type.small)
+                    Text(verbatim: [l10n.t("tuition-outstanding"), words.amount(charge.outstanding)].joined(separator: " ")).mbText(theme.type.small)
                         .foregroundStyle(theme.colors.fg2)
                     MbTextField(
                         label: l10n.t("tuition-amount"),
