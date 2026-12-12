@@ -197,7 +197,7 @@ struct FamilyHomeView: View {
             HStack(spacing: 10) {
                 MbStatusChip(kind: MbStatusKind(mark: mark), label: words.label(of: mark))
                 if let arrival = FamilyAttendanceLogic.arrival(model.todayEntries) {
-                    Text(verbatim: l10n.t("family-today-detail", arrival.group, isolate(digits.format(arrival.start ?? ""))))
+                    Text(verbatim: FamilyAttendanceLogic.arrivalLine(arrival, l10n: l10n, digits: digits))
                         .mbText(theme.type.body).foregroundStyle(colors.fg)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -259,7 +259,7 @@ struct FamilyHomeView: View {
                     onClose: { dialUnavailable = false }, closeLabel: l10n.t("action-close")
                 )
             }
-            HStack(alignment: .top, spacing: Tokens.Space.s2) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: Tokens.Space.s2, alignment: .top)], alignment: .center, spacing: Tokens.Space.s2) {
                 // Dial only the school's own number, when the school supplied one (015 FR-040).
                 if let phone = schoolPhone {
                     actionTile("phone", l10n.t("family-action-call"), id: "family.call") { call(phone) }
@@ -272,6 +272,10 @@ struct FamilyHomeView: View {
                     actionTile(
                         "user", l10n.t(model.isGuardian ? "android-family-records" : "android-my-school-record"), id: "family.profile"
                     ) { open(SchoolRoute(profilePage)) }
+                }
+                // 006 FR-012: only a guardian who pays has a statement; the others read charges on the child's page.
+                if model.isGuardian, model.children.contains(where: \.isPayer), app.access?.allows(.Statement) == true {
+                    actionTile("wallet", l10n.t("tuition-statement-title"), id: "family.statement") { open(SchoolRoute(.Statement)) }
                 }
             }
         }

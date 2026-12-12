@@ -2661,4 +2661,11 @@
     <string name="audit_field_note">Note</string>
     <string name="audit_value_yes">Yes</string>
     <string name="audit_value_no">No</string>
+    <string name="tuition_payment_uncertain">We are not sure the payment was recorded. Check the account before trying again.</string>
+    <string name="tuition_payment_check">Check the account</string>
+    <string name="tuition_statement_empty">No statement: no charges or payments in your name.</string>
+    <string name="register_scope_daily">Daily register</string>
+    <string name="check_in_explain">Ask your teacher to show the session code, then tap “Check in” and point the camera at it.</string>
+    <string name="check_in_when">Check-in opens a few minutes before the session and closes when it ends. If it does not work, your teacher marks you present.</string>
+    <string name="family_today_group">%1$s session</string>
 </resources>

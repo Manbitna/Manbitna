@@ -10685,6 +10685,29 @@
         }
       }
     },
+    "check-in-explain" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اطلب من معلّمك أن يعرض رمز الحصة، ثم اضغط «تسجيل حضوري» ووجّه الكاميرا نحوه."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask your teacher to show the session code, then tap “Check in” and point the camera at it."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demandez à votre enseignant d’afficher le code de la séance, puis touchez « Signaler ma présence » et visez-le avec la caméra."
+          }
+        }
+      }
+    },
     "check-in-hide" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11049,6 +11072,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le scan n’est pas disponible sur ce téléphone. Prévenez votre enseignant."
+          }
+        }
+      }
+    },
+    "check-in-when" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُفتح التسجيل قبل بداية الحصة بدقائق ويُغلق عند انتهائها. إن لم يعمل، يسجّل معلّمك حضورك."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check-in opens a few minutes before the session and closes when it ends. If it does not work, your teacher marks you present."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’enregistrement ouvre quelques minutes avant la séance et ferme à sa fin. S’il ne marche pas, votre enseignant vous marque présent."
           }
         }
       }
@@ -17333,6 +17379,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Absence justifiée en %2$@."
+          }
+        }
+      }
+    },
+    "family-today-group" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حصة %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ session"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Séance %1$@"
           }
         }
       }
@@ -41732,6 +41801,29 @@
         }
       }
     },
+    "register-scope-daily" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سجل يومي"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daily register"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registre journalier"
+          }
+        }
+      }
+    },
     "register-scope-day" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -58270,6 +58362,29 @@
         }
       }
     },
+    "tuition-payment-check" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحقق من الحساب"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check the account"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifier le compte"
+          }
+        }
+      }
+    },
     "tuition-payment-kind-payment" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -58335,6 +58450,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Annulation de paiement"
+          }
+        }
+      }
+    },
+    "tuition-payment-uncertain" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم نتأكد من تسجيل الدفعة. افتح الحساب وتحقق قبل تسجيلها مرة أخرى."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We are not sure the payment was recorded. Check the account before trying again."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nous ne sommes pas certains que le paiement ait été enregistré. Vérifiez le compte avant de réessayer."
           }
         }
       }
@@ -59140,6 +59278,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pour un solde d'ouverture seulement."
+          }
+        }
+      }
+    },
+    "tuition-statement-empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا كشف حساب لك: لا رسوم ولا دفعات باسمك."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No statement: no charges or payments in your name."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de relevé : aucun frais ni paiement à votre nom."
           }
         }
       }
@@ -60933,9 +61094,21 @@
           }
         },
         "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld cours, voir les détails"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Un cours, voir les détails"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld cours, voir les détails"
+                }
+              }
+            }
           }
         }
       }

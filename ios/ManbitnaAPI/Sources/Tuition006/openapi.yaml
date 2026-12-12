@@ -1,0 +1,502 @@
+openapi: 3.1.0
+info:
+  title: Manbitna API — 006 Family tuition
+  version: 0.1.0
+  description: |
+    JSON API for tuition (web and API milestone, 2026-12-10). The Android and iPhone clients are
+    generated from it in a later milestone. Conventions are those of 001 and 002:
+    - bearer sign-in token, context in `/m/{membershipId}`, RFC 9457 problems with a localised
+      `title` and a stable `code`;
+    - dates are school-local `YYYY-MM-DD`;
+    - every amount is an integer in the school currency's minor unit (`currency_minor_units` in
+      the school settings), never a float.
+
+    Access: finance reads need `ViewTuition`, writes `RecordTuition`, adjustments `AdjustCharges`, the limit setting
+    `ManageTuitionSettings` (research R8). The guardian statement needs a payer link or
+    `can_see_charges`. No receipts in this milestone (FR-008, FR-009, FR-011 deferred).
+
+    Android and iPhone (2026-12-12): the screens use this contract as it is. Follow-up list:
+    `/tuition/charges` with `/tuition/summary`; desk payment: `/tuition/payers/{payerId}` then
+    `/tuition/payments`; guardian statement: `/statement` and `/children/{studentId}/charges`. The
+    director, administrator and finance officer home figures come from 012's `home/summary`.
+
+    Problem codes added by 006: `amount_invalid`, `allocation_exceeds_payment`,
+    `allocation_exceeds_outstanding`, `allocation_wrong_payer`, `refund_exceeds_credit`,
+    `already_reversed`, `reason_required`, `above_approval_limit`, `adjustment_below_paid`,
+    `instalments_mismatch`, `preview_changed`, `no_payer`, `validation_failed`, `forbidden`,
+    `not_found`.
+servers:
+- url: https://manbitna.com/api/v1
+- url: http://localhost:8787/api/v1
+security:
+- bearerAuth: []
+tags:
+- name: tuition
+- name: statement
+paths:
+  /m/{membershipId}/tuition/summary:
+    get:
+      operationId: getTuitionSummary
+      tags: [tuition]
+      summary: Outstanding, overdue and collected this month (director and finance homes)
+      parameters: [{$ref: '#/components/parameters/membershipId'}]
+      responses:
+        '200': {description: Totals, content: {application/json: {schema: {$ref: '#/components/schemas/Summary'}}}}
+        '403': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/tuition/charges:
+    get:
+      operationId: listCharges
+      tags: [tuition]
+      summary: Follow-up list (FR-014)
+      parameters:
+      - {$ref: '#/components/parameters/membershipId'}
+      - {name: status, in: query, schema: {type: string, enum: [due, overdue, paid, waived]}}
+      - {name: month, in: query, schema: {type: string, format: date}, description: Any day of the month}
+      - {name: groupId, in: query, schema: {type: string, format: uuid}}
+      - {name: programmeId, in: query, schema: {type: string, format: uuid}}
+      - {name: payerId, in: query, schema: {type: string, format: uuid}}
+      - {name: q, in: query, schema: {type: string, maxLength: 80}, description: "Student or payer name, Arabic-tolerant"}
+      - {name: cursor, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: One page of charges, largest overdue first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/ChargeRow'}}
+                  nextCursor: {type: [string, 'null']}
+        '403': {$ref: '#/components/responses/Problem'}
+    post:
+      operationId: createCharge
+      tags: [tuition]
+      summary: Add one charge or opening balance (FR-001, FR-002, FR-005)
+      parameters: [{$ref: '#/components/parameters/membershipId'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/NewCharge'}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/Charge'}}}}
+        '403': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/tuition/charges/{chargeId}:
+    get:
+      operationId: getCharge
+      tags: [tuition]
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/chargeId'}]
+      responses:
+        '200': {description: Charge, content: {application/json: {schema: {$ref: '#/components/schemas/Charge'}}}}
+        '404': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/tuition/charges/{chargeId}/adjustments:
+    post:
+      operationId: adjustCharge
+      tags: [tuition]
+      summary: Discount, waiver, cancellation or correction (FR-004)
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/chargeId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, amount, reason]
+              properties:
+                kind: {type: string, enum: [discount, waiver, cancellation, correction]}
+                amount: {type: integer, format: int64, description: Positive for discount, waiver and cancellation (the reduction); signed for correction}
+                reason: {type: string, minLength: 3}
+      responses:
+        '201': {description: Adjusted, content: {application/json: {schema: {$ref: '#/components/schemas/Charge'}}}}
+        '403': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/tuition/fee-schedules:
+    get:
+      operationId: listFeeSchedules
+      tags: [tuition]
+      parameters: [{$ref: '#/components/parameters/membershipId'}]
+      responses:
+        '200': {description: Live schedules, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/FeeSchedule'}}}}}
+    post:
+      operationId: createFeeSchedule
+      tags: [tuition]
+      parameters: [{$ref: '#/components/parameters/membershipId'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/NewFeeSchedule'}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/FeeSchedule'}}}}
+        '422': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/tuition/fee-schedules/{scheduleId}/archive:
+    post:
+      operationId: archiveFeeSchedule
+      tags: [tuition]
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {name: scheduleId, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        '204': {description: Archived}
+  /m/{membershipId}/tuition/generations/preview:
+    get:
+      operationId: previewGeneration
+      tags: [tuition]
+      summary: Preview a month's charges from a schedule (FR-003)
+      parameters:
+      - {$ref: '#/components/parameters/membershipId'}
+      - {name: scheduleId, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: month, in: query, required: true, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: Preview
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [hash, rows]
+                properties:
+                  hash: {type: string}
+                  rows:
+                    type: array
+                    items:
+                      type: object
+                      required: [studentId, studentName, amount, dueOn, state]
+                      properties:
+                        studentId: {type: string, format: uuid}
+                        studentName: {type: string}
+                        payerId: {type: [string, 'null'], format: uuid}
+                        payerName: {type: [string, 'null']}
+                        amount: {type: integer, format: int64}
+                        dueOn: {type: string, format: date}
+                        state: {type: string, enum: [new, already_charged, no_payer]}
+  /m/{membershipId}/tuition/generations:
+    post:
+      operationId: postGeneration
+      tags: [tuition]
+      summary: Post a previewed month (refused with preview_changed if it differs)
+      parameters: [{$ref: '#/components/parameters/membershipId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scheduleId, month, hash]
+              properties:
+                scheduleId: {type: string, format: uuid}
+                month: {type: string, format: date}
+                hash: {type: string}
+      responses:
+        '201': {description: Posted, content: {application/json: {schema: {type: object, required: [posted], properties: {posted: {type: integer}}}}}}
+        '409': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/tuition/payers/{payerId}:
+    get:
+      operationId: getPayerAccount
+      tags: [tuition]
+      summary: Payer account (charges, payments, credit)
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/payerId'}]
+      responses:
+        '200': {description: Account, content: {application/json: {schema: {$ref: '#/components/schemas/Account'}}}}
+        '404': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/tuition/payments:
+    post:
+      operationId: recordPayment
+      tags: [tuition]
+      summary: Record a payment with allocations to charges billed to the payer or of a child they are a current payer of; the remainder becomes credit (FR-006, FR-007)
+      parameters: [{$ref: '#/components/parameters/membershipId'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/NewPayment'}}}
+      responses:
+        '201': {description: Recorded, content: {application/json: {schema: {$ref: '#/components/schemas/Payment'}}}}
+        '422': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/tuition/payments/{paymentId}/allocations:
+    post:
+      operationId: allocatePayment
+      tags: [tuition]
+      summary: Allocate a payment's unapplied credit
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/paymentId'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: array, minItems: 1, items: {$ref: '#/components/schemas/Allocation'}}}}
+      responses:
+        '201': {description: Allocated, content: {application/json: {schema: {$ref: '#/components/schemas/Payment'}}}}
+        '422': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/tuition/payments/{paymentId}/reversal:
+    post:
+      operationId: reversePayment
+      tags: [tuition]
+      summary: Reverse a payment or refund with a reason (FR-010)
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/paymentId'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [reason], properties: {reason: {type: string, minLength: 3}}}}}
+      responses:
+        '201': {description: Reversal, content: {application/json: {schema: {$ref: '#/components/schemas/Payment'}}}}
+        '409': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/tuition/refunds:
+    post:
+      operationId: recordRefund
+      tags: [tuition]
+      parameters: [{$ref: '#/components/parameters/membershipId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [payerId, amount, method, paidOn, reason]
+              properties:
+                payerId: {type: string, format: uuid}
+                amount: {type: integer, format: int64, minimum: 1}
+                method: {$ref: '#/components/schemas/Method'}
+                paidOn: {type: string, format: date}
+                reason: {type: string, minLength: 3}
+      responses:
+        '201': {description: Refund, content: {application/json: {schema: {$ref: '#/components/schemas/Payment'}}}}
+        '422': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/tuition/reconciliation:
+    get:
+      operationId: getReconciliation
+      tags: [tuition]
+      summary: Cash and transfer totals with their payments (FR-015)
+      parameters:
+      - {$ref: '#/components/parameters/membershipId'}
+      - {name: from, in: query, required: true, schema: {type: string, format: date}}
+      - {name: to, in: query, required: true, schema: {type: string, format: date}, description: Inclusive}
+      responses:
+        '200':
+          description: Totals
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cash, transfer]
+                properties:
+                  cash: {$ref: '#/components/schemas/MethodTotal'}
+                  transfer: {$ref: '#/components/schemas/MethodTotal'}
+  /m/{membershipId}/tuition/settings:
+    get:
+      operationId: getTuitionSettings
+      tags: [tuition]
+      parameters: [{$ref: '#/components/parameters/membershipId'}]
+      responses:
+        '200': {description: Settings, content: {application/json: {schema: {$ref: '#/components/schemas/Settings'}}}}
+    put:
+      operationId: updateTuitionSettings
+      tags: [tuition]
+      summary: Director or finance officer (FR-004)
+      parameters: [{$ref: '#/components/parameters/membershipId'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/Settings'}}}
+      responses:
+        '200': {description: Saved, content: {application/json: {schema: {$ref: '#/components/schemas/Settings'}}}}
+        '403': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/statement:
+    get:
+      operationId: getStatement
+      tags: [statement]
+      summary: The guardian's own payer account (FR-012)
+      parameters: [{$ref: '#/components/parameters/membershipId'}]
+      responses:
+        '200': {description: Account, content: {application/json: {schema: {$ref: '#/components/schemas/Account'}}}}
+        '404': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/children/{studentId}/charges:
+    get:
+      operationId: listChildCharges
+      tags: [statement]
+      summary: A child's charges for a payer or a guardian who may see charges (FR-013)
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {name: studentId, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        '200': {description: Charges, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Charge'}}}}}
+        '403': {$ref: '#/components/responses/Problem'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
+  parameters:
+    membershipId: {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+    chargeId: {name: chargeId, in: path, required: true, schema: {type: string, format: uuid}}
+    payerId: {name: payerId, in: path, required: true, schema: {type: string, format: uuid}}
+    paymentId: {name: paymentId, in: path, required: true, schema: {type: string, format: uuid}}
+  responses:
+    Problem:
+      description: RFC 9457 problem
+      content:
+        application/problem+json:
+          schema:
+            type: object
+            required: [title, code, status]
+            properties:
+              title: {type: string}
+              code: {type: string}
+              status: {type: integer}
+              errors: {type: object, additionalProperties: {type: string}}
+  schemas:
+    Method: {type: string, enum: [cash, transfer]}
+    Status: {type: string, enum: [due, overdue, paid, waived]}
+    Summary:
+      type: object
+      required: [outstanding, overdue, collectedThisMonth, overdueCharges, overduePayers]
+      properties:
+        outstanding: {type: integer, format: int64}
+        overdue: {type: integer, format: int64}
+        collectedThisMonth: {type: integer, format: int64}
+        overdueCharges: {type: integer}
+        overduePayers: {type: integer}
+    ChargeRow:
+      type: object
+      required: [id, studentId, studentName, payerId, payerName, description, adjustedAmount, paidAmount, outstanding, overdueAmount, status]
+      properties:
+        id: {type: string, format: uuid}
+        studentId: {type: string, format: uuid}
+        studentName: {type: string}
+        groupName: {type: [string, 'null']}
+        payerId: {type: [string, 'null'], format: uuid, description: "null in a guardian's view when billed to someone else"}
+        payerName: {type: [string, 'null']}
+        description: {type: string}
+        periodMonth: {type: [string, 'null'], format: date}
+        adjustedAmount: {type: integer, format: int64}
+        paidAmount: {type: integer, format: int64}
+        outstanding: {type: integer, format: int64}
+        overdueAmount: {type: integer, format: int64}
+        nextDueOn: {type: [string, 'null'], format: date}
+        status: {$ref: '#/components/schemas/Status'}
+    Instalment:
+      type: object
+      required: [amount, dueOn]
+      properties:
+        amount: {type: integer, format: int64, minimum: 1}
+        dueOn: {type: string, format: date}
+    NewCharge:
+      type: object
+      required: [studentId, payerId, kind, description, amount]
+      properties:
+        studentId: {type: string, format: uuid}
+        payerId: {type: string, format: uuid}
+        kind: {type: string, enum: [tuition, opening_balance, other]}
+        description: {type: string, minLength: 1, maxLength: 120}
+        periodMonth: {type: [string, 'null'], format: date}
+        amount: {type: integer, format: int64, minimum: 1}
+        dueOn: {type: string, format: date, description: Required unless instalments are given}
+        instalments: {type: array, items: {$ref: '#/components/schemas/Instalment'}, description: Must add up to amount}
+        sourceReference: {type: [string, 'null'], description: Required for opening_balance}
+    Charge:
+      allOf:
+      - {$ref: '#/components/schemas/ChargeRow'}
+      - type: object
+        properties:
+          kind: {type: string, enum: [tuition, opening_balance, other]}
+          amount: {type: integer, format: int64}
+          sourceReference: {type: [string, 'null']}
+          instalments: {type: array, items: {$ref: '#/components/schemas/Instalment'}}
+          adjustments:
+            type: array
+            items:
+              type: object
+              description: reason and approvedBy are left out of a guardian's view
+              required: [kind, amount, createdAt]
+              properties:
+                kind: {type: string, enum: [discount, waiver, cancellation, correction]}
+                amount: {type: integer, format: int64}
+                reason: {type: string}
+                approvedBy: {type: string}
+                createdAt: {type: string, format: date-time}
+          allocations:
+            type: array
+            items:
+              type: object
+              required: [paymentId, amount, receivedOn]
+              properties:
+                paymentId: {type: string, format: uuid}
+                amount: {type: integer, format: int64}
+                receivedOn: {type: string, format: date}
+    FeeSchedule:
+      type: object
+      required: [id, name, amount, dueDay]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        amount: {type: integer, format: int64}
+        dueDay: {type: integer, minimum: 1, maximum: 28}
+        programmeId: {type: [string, 'null'], format: uuid}
+        groupId: {type: [string, 'null'], format: uuid}
+    NewFeeSchedule:
+      type: object
+      required: [name, amount, dueDay]
+      description: Exactly one of programmeId and groupId
+      properties:
+        name: {type: string, minLength: 1, maxLength: 80}
+        amount: {type: integer, format: int64, minimum: 1}
+        dueDay: {type: integer, minimum: 1, maximum: 28}
+        programmeId: {type: string, format: uuid}
+        groupId: {type: string, format: uuid}
+    Allocation:
+      type: object
+      required: [chargeId, amount]
+      properties:
+        chargeId: {type: string, format: uuid}
+        amount: {type: integer, format: int64, minimum: 1}
+    NewPayment:
+      type: object
+      required: [payerId, receivedOn, method, amount]
+      properties:
+        payerId: {type: string, format: uuid}
+        receivedOn: {type: string, format: date}
+        method: {$ref: '#/components/schemas/Method'}
+        reference: {type: [string, 'null'], maxLength: 80}
+        amount: {type: integer, format: int64, minimum: 1}
+        allocations: {type: array, items: {$ref: '#/components/schemas/Allocation'}}
+        replacesId: {type: [string, 'null'], format: uuid, description: A reversed payment this one corrects}
+    Payment:
+      type: object
+      required: [id, kind, payerId, receivedOn, method, amount, unapplied]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {type: string, enum: [payment, reversal, refund]}
+        payerId: {type: string, format: uuid}
+        receivedOn: {type: string, format: date}
+        method: {$ref: '#/components/schemas/Method'}
+        reference: {type: [string, 'null']}
+        amount: {type: integer, format: int64}
+        unapplied: {type: integer, format: int64}
+        reason: {type: [string, 'null']}
+        reversesId: {type: [string, 'null'], format: uuid}
+        reversedById: {type: [string, 'null'], format: uuid}
+        replacesId: {type: [string, 'null'], format: uuid}
+        allocations: {type: array, items: {$ref: '#/components/schemas/Allocation'}}
+    Account:
+      type: object
+      required: [payerId, payerName, charged, paid, outstanding, overdue, credit, charges, payments]
+      properties:
+        payerId: {type: string, format: uuid}
+        payerName: {type: string}
+        charged: {type: integer, format: int64}
+        paid: {type: integer, format: int64}
+        outstanding: {type: integer, format: int64}
+        overdue: {type: integer, format: int64}
+        credit: {type: integer, format: int64}
+        charges: {type: array, items: {$ref: '#/components/schemas/Charge'}}
+        payments: {type: array, items: {$ref: '#/components/schemas/Payment'}}
+    MethodTotal:
+      type: object
+      required: [total, payments]
+      properties:
+        total: {type: integer, format: int64}
+        payments:
+          type: array
+          items:
+            type: object
+            required: [id, kind, payerId, payerName, receivedOn, method, amount]
+            properties:
+              id: {type: string, format: uuid}
+              kind: {type: string, enum: [payment, reversal, refund]}
+              payerId: {type: string, format: uuid}
+              payerName: {type: string}
+              receivedOn: {type: string, format: date}
+              method: {$ref: '#/components/schemas/Method'}
+              reference: {type: [string, 'null']}
+              amount: {type: integer, format: int64, description: Signed; refunds and reversed payments are negative}
+    Settings:
+      type: object
+      required: [approvalLimit]
+      properties:
+        approvalLimit: {type: integer, format: int64, minimum: 0}

@@ -27,6 +27,13 @@ fun weekStart(weekendDays: List<Int>): Int {
     return best?.second ?: 1
 }
 
+/** [day], or the next school day when [day] is a weekly rest day: a week view opens on what is coming (022 FR-012). */
+fun nextSchoolDay(day: LocalDate, weekendDays: List<Int>): LocalDate {
+    var d = day
+    repeat(7) { if (d.dayOfWeek.value in weekendDays) d = d.plusDays(1) }
+    return d
+}
+
 /** The school days of the week that contains [today], in order (weekend days left out). */
 fun schoolWeek(today: LocalDate, weekendDays: List<Int>): List<LocalDate> {
     val offset = (today.dayOfWeek.value - weekStart(weekendDays) + 7) % 7

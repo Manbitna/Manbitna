@@ -5,7 +5,8 @@
 [contracts/openapi.yaml](contracts/openapi.yaml), [quickstart.md](quickstart.md)
 
 **Scope**: every user story on the web and the JSON API. Receipts (FR-008, FR-009, FR-011) and
-the Android and iPhone screens are deferred (spec, session 2026-12-10).
+the Android and iPhone screens are deferred (spec, session 2026-12-10); amended 2026-12-12: they
+are built in [022](../022-phone-app-readiness/tasks.md) T007 to T009.
 
 **Tests**: Included. Constitution II and III require isolation and negative access tests. Principle V
 requires ledger invariant tests. SC-001 and SC-003 are properties these tests check.

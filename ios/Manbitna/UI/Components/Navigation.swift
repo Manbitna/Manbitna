@@ -421,22 +421,36 @@ private struct MbBottomBarContent: View {
     }
 }
 
-/// #20 Side navigation · القائمة الجانبية. On phones it is the drawer (`.mbNavigationDrawer`): 248
-/// points wide on `surface`, the compact school header, 48-point item rows (`selected`: `bg` fill,
-/// weight 600, a 2-point `main` bar on the start edge), then footer items and the endorsement.
+/// One run of the side navigation under a heading (`title` nil for the unlabelled first run).
+struct MbNavSection: Identifiable, Equatable, Sendable {
+    let id: String
+    var title: String?
+    var items: [MbNavItem]
+}
+
+/// #20 Side navigation · القائمة الجانبية. On phones it is the drawer (`.mbNavigationDrawer`): at least 248
+/// points wide (it grows with the text size, never past 86% of the screen) on `surface`, the compact school
+/// header, a search entry, the sections of the web side navigation (012 FR-015) with their headings, 48-point
+/// item rows (`selected`: `bg` fill, weight 600, a 2-point `main` bar on the start edge), then the footer items
+/// and the endorsement. The whole list scrolls as one: nothing is pinned, so no blank band opens between a
+/// short list and its footer (017 FR-037).
 struct MbNavigationRail: View {
     static let width: CGFloat = 248
 
     let schoolName: String
-    let items: [MbNavItem]
+    let sections: [MbNavSection]
     let selectedId: String
+    /// The search entry's label; nil hides the entry.
+    var searchLabel: String?
     var footerItems: [MbNavItem] = []
     var endorsement: String?
+    var onSearch: (() -> Void)?
     let onSelect: (String) -> Void
     let onSwitchSchool: () -> Void
 
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
+    @ScaledMetric(relativeTo: .body) private var scaledWidth = MbNavigationRail.width
 
     var body: some View {
         let colors = theme.colors
@@ -444,20 +458,51 @@ struct MbNavigationRail: View {
             MbSchoolHeader(schoolName: schoolName, variant: .compact, onSwitch: onSwitchSchool)
             Spacer().frame(height: Tokens.Space.s2)
             ScrollView {
-                VStack(spacing: 0) {
-                    ForEach(items) { item in row(item) }
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    if let searchLabel, let onSearch { searchRow(searchLabel, onSearch) }
+                    ForEach(sections) { section in
+                        if let title = section.title {
+                            Text(verbatim: title)
+                                .mbText(theme.type.small).fontWeight(.semibold).foregroundStyle(colors.fg2)
+                                .padding(.horizontal, Tokens.Space.s4).padding(.top, Tokens.Space.s3)
+                                .padding(.bottom, Tokens.Space.s1)
+                                .accessibilityAddTraits(.isHeader)
+                        }
+                        ForEach(section.items) { item in row(item) }
+                    }
+                    if !footerItems.isEmpty { MbHairline().padding(.vertical, Tokens.Space.s2) }
+                    ForEach(footerItems) { item in row(item) }
+                    Text(verbatim: endorsement ?? l10n.t("provider-endorsement"))
+                        .mbText(theme.type.caption).foregroundStyle(colors.fg2)
+                        .padding(.horizontal, Tokens.Space.s4).padding(.vertical, Tokens.Space.s3)
                 }
             }
-            ForEach(footerItems) { item in row(item) }
-            Text(verbatim: endorsement ?? l10n.t("provider-endorsement"))
-                .mbText(theme.type.caption).foregroundStyle(colors.fg2)
-                .padding(.horizontal, Tokens.Space.s4).padding(.vertical, Tokens.Space.s3)
         }
         .padding(.vertical, Tokens.Space.s3)
-        .frame(width: Self.width)
-        .frame(maxHeight: .infinity)
+        .containerRelativeFrame(.horizontal) { screen, _ in min(max(scaledWidth, Self.width), screen * 0.86) }
+        .frame(maxHeight: .infinity, alignment: .top)
         .background(colors.surface.ignoresSafeArea())
         .accessibilityElement(children: .contain)
+    }
+
+    private func searchRow(_ label: String, _ action: @escaping () -> Void) -> some View {
+        let colors = theme.colors
+        return Button(action: action) {
+            HStack(spacing: Tokens.Space.s3) {
+                MbIconImage(name: "search", color: colors.fg2)
+                Text(verbatim: label).mbText(theme.type.body).foregroundStyle(colors.fg2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, Tokens.Space.s3).padding(.vertical, Tokens.Space.s2)
+            .frame(minHeight: Tokens.Size.touchTarget)
+            .background(colors.bg, in: RoundedRectangle(cornerRadius: theme.radius.control))
+            .overlay { RoundedRectangle(cornerRadius: theme.radius.control).strokeBorder(colors.stone, lineWidth: Tokens.Size.hair) }
+            .padding(.horizontal, Tokens.Space.s3).padding(.bottom, Tokens.Space.s2)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(.isSearchField)
+        .accessibilityIdentifier("drawer.search")
     }
 
     private func row(_ item: MbNavItem) -> some View {
@@ -485,6 +530,7 @@ struct MbNavigationRail: View {
         .buttonStyle(.plain)
         .accessibilityLabel(item.accessibleName { l10n.t("android-unread-count", $0) })
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityIdentifier("drawer.\(item.id)")
     }
 }
 
@@ -624,8 +670,13 @@ extension MbTopBar where Actions == EmptyView {
 #Preview("Side navigation · RTL · Daftar dark") {
     MbNavigationRail(
         schoolName: "مدرسة السدر",
-        items: [MbNavItem(id: "home", label: "الرئيسية", icon: "house"), MbNavItem(id: "inbox", label: "الرسائل", icon: "inbox", badgeCount: 3)],
-        selectedId: "home", onSelect: { _ in }, onSwitchSchool: {}
+        sections: [
+            MbNavSection(id: "a", title: nil, items: [
+                MbNavItem(id: "home", label: "الرئيسية", icon: "house"), MbNavItem(id: "inbox", label: "الرسائل", icon: "inbox", badgeCount: 3),
+            ]),
+            MbNavSection(id: "b", title: "الإدارة", items: [MbNavItem(id: "tuition", label: "الرسوم", icon: "banknote")]),
+        ],
+        selectedId: "home", searchLabel: "بحث", footerItems: [], onSearch: {}, onSelect: { _ in }, onSwitchSchool: {}
     )
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(Color.black)

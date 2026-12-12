@@ -151,7 +151,8 @@ struct MbBandTitle: View {
         Text(verbatim: text)
             .mbText(theme.type.title)
             .foregroundStyle(theme.colors.onMain)
-            .lineLimit(2)
+            // Never cut off: at the largest text sizes a greeting wraps onto as many lines as it needs (017 FR-041).
+            .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
     }
 }

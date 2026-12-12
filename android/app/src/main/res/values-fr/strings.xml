@@ -1590,7 +1590,10 @@
     <string name="wg_cover">Remplacement</string>
     <string name="wg_substitute">Enseignant modifié</string>
     <string name="wg_session_details">Détails du cours</string>
-    <string name="wg_overflow">%1$d cours, voir les détails</string>
+    <plurals name="wg_overflow">
+        <item quantity="one">Un cours, voir les détails</item>
+        <item quantity="other">%1$d cours, voir les détails</item>
+    </plurals>
     <string name="tt_in_force">Emploi du temps en vigueur</string>
     <string name="tt_no_current">Aucun emploi du temps en vigueur.</string>
     <string name="tt_preparing">En préparation</string>
@@ -2658,4 +2661,11 @@
     <string name="audit_field_note">Remarque</string>
     <string name="audit_value_yes">Oui</string>
     <string name="audit_value_no">Non</string>
+    <string name="tuition_payment_uncertain">Nous ne sommes pas certains que le paiement ait été enregistré. Vérifiez le compte avant de réessayer.</string>
+    <string name="tuition_payment_check">Vérifier le compte</string>
+    <string name="tuition_statement_empty">Pas de relevé : aucun frais ni paiement à votre nom.</string>
+    <string name="register_scope_daily">Registre journalier</string>
+    <string name="check_in_explain">Demandez à votre enseignant d’afficher le code de la séance, puis touchez « Signaler ma présence » et visez-le avec la caméra.</string>
+    <string name="check_in_when">L’enregistrement ouvre quelques minutes avant la séance et ferme à sa fin. S’il ne marche pas, votre enseignant vous marque présent.</string>
+    <string name="family_today_group">Séance %1$s</string>
 </resources>
