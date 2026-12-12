@@ -22,6 +22,8 @@ internal class SchoolNavigator(
     val open: (SchoolRoute) -> Unit,
     val back: () -> Unit,
     val replace: (SchoolRoute) -> Unit,
+    /** Drawer destination: the home, then that page. */
+    val top: (SchoolRoute) -> Unit,
 )
 
 /**
@@ -54,6 +56,13 @@ internal fun schoolNavigator(
         dropDraft(key)
         updateNavigation(navigation.pop().push(target))
     }
+    val top: (SchoolRoute) -> Unit = top@{ target ->
+        if (!access.allows(target.page)) return@top
+        val next = navigation.jump(target)
+        if (next === navigation) return@top
+        navigation.entries.drop(1).forEach { removeState(it.key); dropDraft(it.key) }
+        updateNavigation(next)
+    }
     SchoolBackHandler(navigation.hasPrevious, back)
-    return SchoolNavigator(open, back, replace)
+    return SchoolNavigator(open, back, replace, top)
 }

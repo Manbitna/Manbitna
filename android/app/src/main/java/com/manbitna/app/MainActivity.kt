@@ -95,6 +95,19 @@ import com.manbitna.app.home.LocalScreenDraft
 import com.manbitna.app.home.OfficeWorkShortcuts
 import com.manbitna.app.home.RoleShell
 import com.manbitna.app.home.SHELL_ROLES
+import com.manbitna.app.home.RecordPaymentScreen
+import com.manbitna.app.home.StatementScreen
+import com.manbitna.app.home.TuitionPayerScreen
+import com.manbitna.app.home.TuitionScreen
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.rememberDrawerState
+import com.manbitna.app.home.DRAWER_ROLES
+import com.manbitna.app.home.OfficeDrawerSheet
+import com.manbitna.app.home.OfficeHomeScreen
+import com.manbitna.app.home.SearchScreen
+import com.manbitna.app.home.officeDrawer
+import com.manbitna.app.home.routeFor
 import com.manbitna.app.home.SchedulingDestination
 import com.manbitna.app.home.SchoolAccess
 import com.manbitna.app.home.schoolNavigator
@@ -510,9 +523,19 @@ private fun SignedInSchool(
     val back = navigator.back
     val replace = navigator.replace
 
+    var tuitionVersion by remember(stateKey) { mutableIntStateOf(0) }
     val identity = "${context.school.nameAr} · ${roleLabel(context.role, context.person?.formOfAddress)}"
-    val shell = remember(identity) { MbShell(identity = identity) }
-    key(current.key, route) {
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val hasDrawer = context.role in DRAWER_ROLES
+    val menuLabel = stringResource(R.string.nav_label)
+    val shell = remember(identity, hasDrawer, menuLabel) {
+        MbShell(
+            identity = identity,
+            onMenu = if (hasDrawer) ({ scope.launch { drawerState.open() } }) else null,
+            menuLabel = menuLabel,
+        )
+    }
+    val screen: @Composable () -> Unit = { key(current.key, route) {
         provideState(current.key) {
             CompositionLocalProvider(
                 LocalScreenDraft provides ScreenDraftOwner(drafts.entries, draftScope, current.key),
@@ -529,6 +552,15 @@ private fun SignedInSchool(
                         state.effectiveLanguage, context.settings.digitSystem == "arab", selectedChildId,
                         onSelectChild = onSelectChild, open = open, back = back,
                         onSwitchContext = onSwitchContext.takeIf { state.memberships.size > 1 },
+                    )
+                    hasDrawer && route.page == SchoolPage.Home -> OfficeHomeScreen(
+                        office = clients.office,
+                        context = context,
+                        logo = { SchoolLogo(api, context.school) },
+                        onMenu = { scope.launch { drawerState.open() } },
+                        onSwitch = onSwitchContext.takeIf { state.memberships.size > 1 },
+                        onOpen = open,
+                        allows = access::allows,
                     )
                     route.page in studentPages -> StudentsNavGraph(students, membership, access, route, open, back, replace, detailInsets)
                     route.page in schedulingPages -> SchedulingDestination(
@@ -563,6 +595,24 @@ private fun SignedInSchool(
                                     },
                                 )
                             }
+                            SchoolPage.Tuition -> TuitionScreen(
+                                clients.tuition, context.settings.currency, tuitionVersion,
+                                { open(SchoolRoute(SchoolPage.TuitionPayer, it)) }, modifier,
+                            )
+                            SchoolPage.TuitionPayer -> TuitionPayerScreen(
+                                clients.tuition, route.requiredId, context.settings.currency, tuitionVersion,
+                                { open(SchoolRoute(SchoolPage.RecordPayment, route.requiredId)) }, modifier,
+                            )
+                            SchoolPage.RecordPayment -> RecordPaymentScreen(
+                                clients.tuition, route.requiredId, context.settings.currency, today,
+                                { tuitionVersion++; back() }, modifier,
+                            )
+                            SchoolPage.Statement -> StatementScreen(clients.tuition, context.settings.currency, modifier)
+                            SchoolPage.Search -> SearchScreen(
+                                clients.office,
+                                { target -> routeFor(target)?.takeIf { access.allows(it.page) }?.let(open) },
+                                modifier,
+                            )
                             SchoolPage.Account -> state.me?.let {
                                 AccountScreen(it, state.errorTitle, updatePreferences, onSignOut, modifier, state.signOutAllUnconfirmed)
                             }
@@ -647,6 +697,28 @@ private fun SignedInSchool(
                 }
             }
         }
+    } }
+    if (hasDrawer) {
+        val sections = remember(access) { officeDrawer(access) }
+        ModalNavigationDrawer(
+            drawerState = drawerState,
+            drawerContent = {
+                OfficeDrawerSheet(
+                    sections, route.page, identity,
+                    onSelect = { page ->
+                        scope.launch { drawerState.close() }
+                        navigator.top(SchoolRoute(page))
+                    },
+                    onSwitchContext = onSwitchContext.takeIf { state.memberships.size > 1 }?.let { switch ->
+                        { scope.launch { drawerState.close() }; switch() }
+                    },
+                )
+            },
+            gesturesEnabled = drawerState.isOpen,
+            content = screen,
+        )
+    } else {
+        screen()
     }
 }
 
