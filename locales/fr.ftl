@@ -2966,8 +2966,20 @@ audit-value-yes = Oui
 audit-value-no = Non
 
 ## 022 — Desktop installation
+email-invitation-google-play = Manbitna pour Android est disponible sur Google Play.
+email-invitation-app-store = Manbitna pour iPhone est disponible sur l’App Store.
+email-invitation-both-stores = Manbitna pour mobile est disponible sur Google Play et l’App Store.
+school-native-title = Manbitna sur votre téléphone
+school-native-preview = Continuez dans votre navigateur. Le lien de téléchargement apparaîtra ici dès que l’application sera disponible.
+school-native-android-soon = Bientôt sur Google Play
+school-native-iphone-soon = Bientôt sur l’App Store
+school-native-intro = Après l’installation, connectez-vous avec la même adresse e-mail pour retrouver votre école.
+school-native-android = Télécharger sur Google Play
+school-native-iphone = Télécharger sur l’App Store
 
-school-install-title = Ouvrez votre école depuis une icône sur cet ordinateur
+email-invitation-install = Après avoir activé votre compte, vous pouvez installer l’application de l’école sur votre ordinateur pour y accéder depuis son icône sans mémoriser l’adresse du site.
+school-install-title = Ouvrez votre école en un clic
+school-install-intro = Installez l’application sur cet ordinateur pour ouvrir votre école depuis son icône sans saisir d’adresse.
 school-install-action = Installer l’application
 school-install-help = Étapes d’installation
 school-install-later = Plus tard

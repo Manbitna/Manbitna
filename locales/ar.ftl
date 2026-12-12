@@ -3038,8 +3038,20 @@ audit-value-yes = نعم
 audit-value-no = لا
 
 ## 022 — Desktop installation
+email-invitation-google-play = تطبيق منبتنا لهواتف أندرويد متاح على Google Play.
+email-invitation-app-store = تطبيق منبتنا لآيفون متاح على App Store.
+email-invitation-both-stores = تطبيق منبتنا للهواتف متاح على Google Play وApp Store.
+school-native-title = تطبيق منبتنا لهاتفك
+school-native-preview = يمكنك الآن متابعة العمل في المتصفّح. ستجد رابط التنزيل هنا عند إتاحة التطبيق.
+school-native-android-soon = قريبًا على Google Play
+school-native-iphone-soon = قريبًا على App Store
+school-native-intro = بعد تثبيت التطبيق، سجّل الدخول بالبريد الإلكتروني نفسه للوصول إلى مدرستك.
+school-native-android = تنزيل من Google Play
+school-native-iphone = تنزيل من App Store
 
-school-install-title = افتح مدرستك من أيقونة على الحاسوب
+email-invitation-install = بعد تفعيل حسابك، يمكنك تثبيت تطبيق المدرسة على حاسوبك لفتحها من الأيقونة دون الحاجة إلى تذكّر عنوان الموقع.
+school-install-title = افتح مدرستك بضغطة واحدة
+school-install-intro = ثبّت التطبيق على حاسوبك لفتح المدرسة من أيقونتها دون كتابة عنوان الموقع.
 school-install-action = تثبيت التطبيق
 school-install-help = خطوات التثبيت
 school-install-later = لاحقًا

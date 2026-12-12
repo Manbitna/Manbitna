@@ -20,9 +20,19 @@ has no server-side effect. A school without an eligible public projection has no
 
 | Canonical field | Source and constraints |
 | --- | --- |
-| `InstallVisit.dismissed` | Boolean, false initially. Only a fixed non-personal flag in tab session storage for this origin. If storage is unavailable, keep in memory for the page. |
+| `InstallVisit.dismissed` | In-memory boolean for the current document. Cancelling or choosing Later hides the home suggestion through content refreshes. The introduction flag handles later visits. |
+| `InstallVisit.introduced` | One fixed local storage boolean per school origin, set after displaying the first desktop home offer. No account identifier. Fall back to the tab and then the document when storage is unavailable. |
 | `InstallVisit.prompt` | Optional browser event held in memory only. Replace on a new event and clear on use, installation or page disposal. |
 
 A member may open help even after dismissal. A cancellation dismisses the suggestion.
 A reported installation or standalone display hides promotion. A missing event leaves
 manual guidance available. No persistent installed flag, analytics or school list.
+
+`InvitationContent.school_install` is a presentation flag derived from the configured
+school-host origin. Absent flags on older queued messages default to false.
+
+`StoreListings` is public release configuration shared across schools. Android
+requires explicit publication. iPhone requires a published numeric App Store ID.
+No device, account or per-school store data is collected.
+The mobile preview and published introduction each have an independent boolean
+so previewing the upcoming app never suppresses a launch announcement.

@@ -62,6 +62,19 @@ sign out locally, then revoke access. The other school remains independent throu
 - [ ] T021 Complete all physical install rows, print, save, offline register, push, desktop-only promotion, slow-mobile usability and Worker cost measurements in `specs/022-install-school-app/checklists/validation.md` (FR-001, FR-002, FR-003, FR-004, FR-005, FR-006, FR-007, FR-008, FR-009, SC-002, SC-003, SC-004).
 - [ ] T022 Record Arabic staff review and the five-person next-day trial in `specs/022-install-school-app/checklists/validation.md`. Report anonymous counts and times against SC-001 and list any unverified gates (FR-006).
 
+## Phase 7 — Onboarding amendment
+
+- [X] T023 [US1] Test the translated invitation note, single action and older messages in `crates/app/src/mail.rs`. Update `crates/app/src/people.rs`, `crates/app/src/web/ops.rs`, `crates/app/tests/jobs.rs`, `crates/app/templates/email/invitation.html` and all three `locales/*.ftl` catalogs (FR-010).
+- [X] T024 [US1] Test and implement the first visible desktop introduction, repeat visits, school separation and storage fallback in `tests/e2e/school-install.spec.ts`, `static/js/install.js` and `crates/app/templates/components/install.html` (FR-001, FR-005, FR-011).
+- [X] T025 [US2] Test the sidebar entry and retry in `crates/app/tests/us1.rs` and `tests/e2e/school-install.spec.ts`. Add it above the user card via `crates/app/templates/layouts/app.html`, `crates/app/src/page.rs`, `static/js/ui.js` and `static/css/components/navigation.css`. Regenerate `static/css/components.css`. Verify focus, supported surfaces, both directions, budgets and update `specs/022-install-school-app/quickstart.md` (FR-004, FR-006, FR-011, SC-005).
+
+## Phase 8 — US4 Native app discovery
+
+- [X] T026 [US4] Add independent release gates in `crates/app/src/layout.rs`, translated availability in `crates/app/src/mail.rs`, `crates/app/templates/email/invitation.html` and `locales/*.ftl`. Test every listing combination and single-action mail (FR-010, FR-012, FR-013).
+- [X] T027 [US4] Render gated phone offers with `crates/app/templates/components/install.html`, `crates/app/templates/homes/{director,teacher,guardian}.html`, `crates/app/templates/account/sessions.html`, `static/css/components/install.css`, `static/js/install.js` and the generated stylesheet. Extend `crates/app/tests/us1.rs` and `tests/e2e/school-install.spec.ts` with phone tests. Document activation in `specs/022-install-school-app/quickstart.md` and update `specs/README.md` (FR-012, FR-013, SC-006).
+
+- [X] T028 [US4] Keep upcoming store controls visible and inactive, then reintroduce the published app in `crates/app/templates/components/install.html`, `locales/*.ftl` and `static/js/install.js`. Verify missing URLs and release transitions in `tests/e2e/school-install.spec.ts` (FR-012, SC-006).
+
 ## Dependencies and execution order
 
 T001 → T002–T004 → US1. Within US1 run T005 before the handlers, T006 before T007,

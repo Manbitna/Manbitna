@@ -298,9 +298,11 @@ fn first_message(
     first: &FirstInvitation,
     identity: db::context::SchoolEmailIdentity,
     token: &Token,
-    origin: String,
+    app_origin: &crate::school_host::WebOrigin,
+    slug: &str,
     now_ms: u64,
 ) -> crate::mail::QueuedInvitation {
+    let origin = app_origin.for_school(slug);
     crate::mail::QueuedInvitation {
         school_id,
         invitation_id: first.invitation_id,
@@ -317,6 +319,7 @@ fn first_message(
                 contact_address: None,
             },
             role: domain::Role::Director.as_str().to_string(),
+            school_install: matches!(app_origin.zone(), Some((_, true))),
             link: format!("{}/i/{}", origin.trim_end_matches('/'), token.encode()),
             expires_in_days: domain::auth::INVITATION_VALIDITY_DAYS,
             lang: "ar".into(),
@@ -409,7 +412,8 @@ async fn create_school(
         &first,
         identity,
         &token,
-        services.settings.app_origin.for_school(school.slug),
+        &services.settings.app_origin,
+        school.slug,
         now_ms,
     );
     drop(conn);
@@ -498,7 +502,7 @@ async fn resend_first(
     }
     first.invitation_id = invitation.id;
     let message =
-        first_message(id, &first, identity, &token, services.settings.app_origin.for_school(&school.slug), now_ms);
+        first_message(id, &first, identity, &token, &services.settings.app_origin, &school.slug, now_ms);
     drop(conn);
     let failed = crate::jobs::submit_invitation(&db, &services.invitations, message, now_ms).await.is_err();
     Ok(crate::web::see_other(&format!("/ops/schools/{id}{}", if failed { "?mail=failed" } else { "" })))

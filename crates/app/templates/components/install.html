@@ -1,16 +1,24 @@
-{# 022: only on a school home or a verified school account page. #}
+{# 022: signed-in school pages only. #}
+{% macro rail(label) %}
+<a class="side-item rail-install" data-install-rail href="/account#school-install">
+  <svg class="icon icon-md" aria-hidden="true"><use href="#i-download"/></svg>
+  <span class="side-label">{{ label }}</span>
+</a>
+{% endmacro %}
+
 {% macro script() %}
 <script src="/js/install.js" defer></script>
 {% endmacro %}
 
-{% macro offer(tr, school, home) %}
-<section class="school-install" data-school-install="{% if home %}home{% else %}account{% endif %}" aria-labelledby="install-title">
+{% macro offer(tr, school, home, stores) %}
+<section id="school-install" class="school-install" data-school-install="{% if home %}home{% else %}account{% endif %}" aria-labelledby="install-title">
   <div class="install-row">
     <div class="install-title">
       <svg class="icon icon-lg" aria-hidden="true"><use href="#i-download"/></svg>
       <div>
         <p id="install-title" class="t-body-strong">{{ tr.t("school-install-title") }}</p>
         <bdi class="t-small">{{ school }}</bdi>
+        {% if home %}<p class="t-small">{{ tr.t("school-install-intro") }}</p>{% endif %}
       </div>
     </div>
     <div class="install-actions">
@@ -40,5 +48,25 @@
       <button type="button" class="btn" data-variant="secondary" data-install-close hidden>{{ tr.t("action-close") }}</button>
     </div>
   </details>
+</section>
+<section class="school-native stack" data-native-install="{% if home %}home{% else %}account{% endif %}" aria-labelledby="native-title" hidden>
+  <div>
+    <h2 class="t-body-strong" id="native-title">{{ tr.t("school-native-title") }}</h2>
+    <p class="t-small" data-native-ready hidden>{{ tr.t("school-native-intro") }}</p>
+    <p class="t-small" data-native-preview hidden>{{ tr.t("school-native-preview") }}</p>
+  </div>
+  <div class="install-actions">
+    {% if stores.google_play %}
+    <a class="btn" data-store="android" href="https://play.google.com/store/apps/details?id={{ stores.android_package() }}" rel="noopener noreferrer" target="_blank" hidden>{{ tr.t("school-native-android") }}</a>
+    {% else %}
+    <button class="btn" type="button" data-store="android" disabled hidden>{{ tr.t("school-native-android-soon") }}</button>
+    {% endif %}
+    {% if let Some(id) = stores.apple_id %}
+    <a class="btn" data-store="iphone" href="https://apps.apple.com/app/id{{ id }}" rel="noopener noreferrer" target="_blank" hidden>{{ tr.t("school-native-iphone") }}</a>
+    {% else %}
+    <button class="btn" type="button" data-store="iphone" disabled hidden>{{ tr.t("school-native-iphone-soon") }}</button>
+    {% endif %}
+    {% if home %}<button type="button" class="btn" data-variant="quiet" data-install-later>{{ tr.t("school-install-later") }}</button>{% endif %}
+  </div>
 </section>
 {% endmacro %}

@@ -1,17 +1,24 @@
 /* Desktop school launcher (022). Preserve manual steps when scripts are unavailable. */
-.school-install {
+.school-install,
+.school-native {
   display: none;
+  padding: var(--mb-space-4) var(--mb-space-5);
+  border-inline-start: var(--mb-space-1) solid var(--mb-main);
+  border-radius: var(--mb-radius-card);
+  background: var(--mb-surface);
+  color: var(--mb-fg);
+  overflow-wrap: anywhere;
+}
+
+@media screen and (display-mode: browser) {
+  .school-native {
+    display: grid;
+  }
 }
 
 @media screen and (display-mode: browser) and (min-width: 600px) {
   .school-install {
     display: block;
-    padding: var(--mb-space-4) var(--mb-space-5);
-    border-inline-start: var(--mb-space-1) solid var(--mb-main);
-    border-radius: var(--mb-radius-card);
-    background: var(--mb-surface);
-    color: var(--mb-fg);
-    overflow-wrap: anywhere;
   }
 }
 

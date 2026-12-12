@@ -31,9 +31,14 @@ An unknown host must never fall back to another school's identity.
 
 ## Member controls
 
-- Offer a non-blocking suggestion on role homes and a persistent help action on the
+- Offer a non-blocking suggestion on the first eligible role home and a persistent help action on the
   school account page. Show the school name in isolation. Keep mobile, generic and
   standalone views free of desktop promotion. Keep help out of printed output.
+- Place a sidebar link to `/account#school-install` before the person card. Focus
+  the available action or open and focus the instructions there. Never launch
+  confirmation on navigation. Dismissing the introduction does not hide this link.
+- In school-host invitations add a translated sentence about setup after activation
+  to both bodies, without another URL. Keep generic, demo and code emails unchanged.
 - A user gesture consumes an available install event. Otherwise show manual steps.
   Include browser-specific paths for Chrome (Install page as app), Edge (Apps menu)
   and Safari (Add to Dock). Provide a browser selector when detection is uncertain.
@@ -47,3 +52,13 @@ An unknown host must never fall back to another school's identity.
   history navigation. External web destinations use a separate context with opener
   isolation where possible. Retain the browser's origin indicators on scope exits.
   A launch from a closed app and a link into an already running app are distinct cases.
+
+## Companion native offers
+
+On Android phones link only to Google Play for the existing Manbitna package.
+On iPhone link only to the configured Apple listing. Hide both offers on other
+devices, in installed windows, in print and on generic surfaces. Suppress the
+referrer and opener. Keep invitations and protected routes out of store URLs.
+The store opens only by user action. Sign-in stays in the existing native flow.
+Before publication the matching control is disabled, labelled coming soon and has
+no destination. Keep the web usable and allow a fresh introduction on publication.

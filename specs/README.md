@@ -33,7 +33,9 @@ These feature specs are the source of truth for what Manbitna does. They were co
 | 022 | [Install a school on Windows and Mac](022-install-school-app/spec.md) | Reopen a school from its own icon, Arabic installation guidance and separate school sessions (added 2026-12-12) | 001, 009, 012, 014 | 0 |
 
 **022 status (2026-12-12).** Implemented school-specific desktop installation for the existing
-web app, with Arabic-first help and independent launch addresses. Physical Windows and Mac
+web app, with an invitation note, first-home setup and sidebar retry. Android and iPhone
+show a coming-soon preview until each [store listing is enabled](022-install-school-app/quickstart.md#activate-a-published-app).
+Physical Windows and Mac
 installation, deployed performance and school review are [pending](022-install-school-app/checklists/validation.md).
 
 **002 status (2026-12-01).** Built on the web, API, database and Android (Jetpack Compose + `:api`

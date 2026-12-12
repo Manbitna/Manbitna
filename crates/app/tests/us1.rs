@@ -306,16 +306,22 @@ async fn school_hosts_keep_sign_in_roles_and_bookmarks_on_the_requested_school()
         assert_eq!(landing, home);
         let page = site.get(&format!("{host}{home}"), &cookie).await;
         assert_eq!(page.status, StatusCode::OK);
+        let rail = page.body.split_once("class=\"app-rail\"").unwrap().1.split_once("</aside>").unwrap().0;
+        assert_eq!(rail.matches(r#"href="/account#school-install""#).count(), 1);
+        assert!(rail.find("data-install-rail").unwrap() < rail.find("class=\"rail-person\"").unwrap());
         for html in [&page.body, &site.get(&format!("{host}/account"), &cookie).await.body] {
             assert_eq!(html.matches("rel=\"manifest\"").count(), 1);
             assert!(html.contains("href=\"/school.webmanifest\"") && html.contains("href=\"/school-touch.png\""));
             assert!(html.contains("data-school-install") && html.contains("/js/install.js"));
+            assert_eq!(html.matches(r#"id="school-install""#).count(), 1);
         }
         if host == sidr {
             assert!(page.body.contains(r#"href="https://nour.manbitna.com/teacher/" target="_blank" rel="noopener""#));
             assert!(page.body.contains(r#"href="/administrator/office/today""#));
             let today = site.get(&format!("{sidr}/administrator/office/today"), &cookie).await;
             assert_eq!(today.status, StatusCode::OK);
+            assert!(today.body.contains("data-install-rail"));
+            assert!(!today.body.contains("/js/install.js"));
             assert!(today.body.contains(r#"href="/administrator/office/today" aria-current="page""#));
             assert!(!today.body.contains("/s/sidr/"));
         }
@@ -360,7 +366,9 @@ async fn school_hosts_keep_sign_in_roles_and_bookmarks_on_the_requested_school()
     assert_eq!(site.get(&format!("{sidr}/choose"), &cookies[0]).await.header("location"), "/sign-in");
     assert_eq!(site.get(&format!("{nour}/teacher/"), &cookies[1]).await.status, StatusCode::OK);
     let apex = site.cookie_for(ids::MEMBERSHIP_NOUR_YUSUF).await;
-    assert_eq!(site.get("https://manbitna.com/s/nour/teacher/", &apex).await.status, StatusCode::OK);
+    let generic = site.get("https://manbitna.com/s/nour/teacher/", &apex).await;
+    assert_eq!(generic.status, StatusCode::OK);
+    assert!(!generic.body.contains("data-install-rail"));
 }
 
 #[cfg(not(feature = "demo"))]
@@ -392,11 +400,14 @@ async fn school_install_rechecks_access_when_launching_or_switching_roles() {
 fn render_school_install_fixture() {
     use askama::Template;
     #[derive(Template)]
-    #[template(source = r#"{% import "components/install.html" as install %}{{ install::offer(tr, school, home) }}"#, ext = "html")]
+    #[template(source = r#"{% import "components/install.html" as install %}
+        {% if home %}{{ install::rail(tr.t("school-install-action")) }}{% endif %}
+        {{ install::offer(tr, school, home, stores) }}"#, ext = "html")]
     struct Offer {
         tr: i18n::Translator,
         school: &'static str,
         home: bool,
+        stores: app::layout::StoreListings,
     }
 
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/school-install");
@@ -405,10 +416,20 @@ fn render_school_install_fixture() {
         let tr = i18n::Translator::new(lang, arabic::DigitSystem::Latn);
         for home in [true, false] {
             let page = if home { "home" } else { "account" };
-            let html = Offer { tr, school: "مدرسة السدر A & B", home }.render().unwrap();
-            assert!(html.contains("A &#38; B") || html.contains("A &amp; B"), "{html}");
-            assert!(!html.contains("school-install-title"));
-            std::fs::write(dir.join(format!("{}-{page}.html", lang.code())), html).unwrap();
+            for (suffix, google_play, iphone) in [
+                ("", false, false), ("-android", true, false), ("-iphone", false, true), ("-both", true, true),
+            ] {
+                let stores = app::layout::StoreListings {
+                    google_play,
+                    apple_id: std::num::NonZeroU64::new(if iphone { 123456789 } else { 0 }),
+                };
+                let html = Offer { tr, school: "مدرسة السدر A & B", home, stores }.render().unwrap();
+                assert!(html.contains("A &#38; B") || html.contains("A &amp; B"), "{html}");
+                assert!(!html.contains("school-install-title"));
+                assert_eq!(html.contains("https://play.google.com/store/apps/details?id=com.manbitna.app"), google_play);
+                assert_eq!(html.contains("https://apps.apple.com/app/id123456789"), iphone);
+                std::fs::write(dir.join(format!("{}-{page}{suffix}.html", lang.code())), html).unwrap();
+            }
         }
     }
 }

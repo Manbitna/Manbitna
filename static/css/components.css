@@ -3170,18 +3170,24 @@ dialog.sheet.action-sheet:not([open]):target {
 
 /* --- components/install.css --- */
 @layer components {
-.school-install {
+.school-install,
+.school-native {
   display: none;
+  padding: var(--mb-space-4) var(--mb-space-5);
+  border-inline-start: var(--mb-space-1) solid var(--mb-main);
+  border-radius: var(--mb-radius-card);
+  background: var(--mb-surface);
+  color: var(--mb-fg);
+  overflow-wrap: anywhere;
+}
+@media screen and (display-mode: browser) {
+  .school-native {
+    display: grid;
+  }
 }
 @media screen and (display-mode: browser) and (min-width: 600px) {
   .school-install {
     display: block;
-    padding: var(--mb-space-4) var(--mb-space-5);
-    border-inline-start: var(--mb-space-1) solid var(--mb-main);
-    border-radius: var(--mb-radius-card);
-    background: var(--mb-surface);
-    color: var(--mb-fg);
-    overflow-wrap: anywhere;
   }
 }
 .install-row,
@@ -3825,6 +3831,17 @@ nav.tabs .tab {
 }
 .side-item:focus-visible {
   outline-offset: -2px;
+}
+.rail-install {
+  display: none;
+}
+@media screen and (display-mode: browser) and (min-width: 600px) {
+  [data-install-desktop] .rail-install {
+    display: flex;
+    flex-shrink: 0;
+    color: var(--mb-main-text);
+    font-weight: var(--mb-body-strong-weight);
+  }
 }
 .page-header,
 .band {

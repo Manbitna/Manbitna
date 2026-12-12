@@ -13,6 +13,8 @@ Run from the repository root with the test database available.
 cargo run -p brand -- check
 cargo test -p brand --test inventory
 cargo test -p i18n
+cargo test -p app --lib mail::
+cargo test -p app --test jobs
 cargo test -p app --test us1 --test http --test design --test navigation_us1
 cargo test -p access-tests --test access -- school_hosts:: request_context:: students_link_access:: attendance_cover_access:: tuition::
 cargo run -p tokens -- budget
@@ -30,6 +32,33 @@ npx playwright test --project desktop --project phone school-install.spec.ts bud
   rendered install partial through a test fixture. Simulate prompt events, cancellation,
   no storage, standalone and mobile. Verify keyboard focus, RTL, alternate languages,
   blocked setup and the script budget. Do not equate simulation with an OS installation.
+
+## Onboarding and native availability
+
+1. Inspect both formats of the school invitation in the fictional outbox. Check one
+   activation action and the setup note in Arabic, French and English. Check generic
+   invitations and sign-in codes have no setup note. Older queue payloads still render.
+2. With a fresh desktop profile, sign in, select a role if needed and view home.
+   Reload or change role. The large offer should appear only once. From a different
+   page, use the sidebar link just above the person card. It should open Account
+   at the install controls, without invoking a prompt on navigation. Repeat in RTL
+   and LTR. Use a second school origin to verify an independent introduction.
+3. Check Android and iPhone web views with each of the four listing combinations.
+   When a listing is unavailable, its disabled control says coming soon. Dismiss
+   the card and reopen Account. Verify that publication allows a fresh suggestion.
+   The test fixtures contain a fictional numeric ID. Never follow their store URLs.
+
+### Activate a published app
+
+Both platforms initially show previews. After confirming the official listing is
+public in the intended region, update `PUBLISHED_STORES` in
+`crates/app/src/layout.rs` through a reviewed change. Set `google_play` to true
+for the existing Android package. For iPhone, set `apple_id` to
+`std::num::NonZeroU64::new(...)` with the actual numeric listing ID. This is
+distinct from the team and bundle identifier used for universal links. Enable
+each independently. Re-run the checks above, deploy through the normal workflow
+and check the destination on the corresponding device. No school configuration
+is required. Reverting the release flag restores the preview.
 
 ## Physical installation matrix
 

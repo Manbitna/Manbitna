@@ -14,11 +14,11 @@ to enforce every access decision.
 | Area | Decision |
 | --- | --- |
 | Runtime | Rust 2024, existing Axum router on Cloudflare Workers, Askama, Fluent, CSS and small plain JS |
-| Storage | Existing PostgreSQL public school projection and logo store, one tab-local dismissal flag |
+| Storage | Existing public school projection and logo store, one browser-local introduction flag per origin and tab-local dismissal |
 | Testing | Rust router and access suites, brand inventory, Playwright, real Windows and Mac installs |
 | Targets | Current Edge and Chrome on Windows and macOS, Safari on macOS 14+ |
 | Budget | ≤10 ms CPU and ≤50 subrequests per request, target ≤5 ms and ≤5 DB trips on common requests. ≤30 KB compressed JS per page including htmx. Usable within 2 s on low-end Android over slow mobile. |
-| Scope | Two read-only resources, existing homes and account, one identity per school origin. No schema, new dependency, native app, deployment or infrastructure changes. |
+| Scope | Two read-only resources, invitation copy, homes, sidebar and account. No schema, new dependency, native app, deployment or infrastructure changes. |
 
 ## Constitution Check
 
@@ -49,6 +49,31 @@ and controls. [Quickstart](quickstart.md) defines validation. [Tasks](tasks.md) 
 | Artwork | `tools/brand/src/lib.rs` generates `static/brand/install/` PNGs. Preserve generic manifest and favicons. |
 | UI | `crates/app/templates/layouts/`, `homes/`, `account/sessions.html`, shared install partial, `crates/app/src/web/account.rs`, `locales/`, `static/js/install.js` and `static/css/components.css`. Render only in eligible contexts. |
 | Checks | `crates/app/tests/`, `tools/brand/tests/`, existing `tests/access/tests/` modules and `tests/e2e/`. Use the real school router for host eligibility and a rendered test fixture for prompt simulation. |
+
+## Onboarding amendment · FR-010 and FR-011
+
+Use the existing school-host routing decision when composing invitations for members
+and first directors. Default older queue payloads to no hint. Keep a single activation
+action. Render the introduction after role selection on the first eligible home. A
+fixed origin-local flag avoids storing account data or adding server calls. Reuse
+the current account setup from a compact sidebar link above the person card outside
+the scrolling navigation. Keep the installation script off unrelated pages. Test
+translations, scope, repeated visits, mobile and standalone suppression, keyboard
+focus, absence of storage, budgets and both directions. The original access and
+release gates still apply.
+
+## Native discovery amendment · FR-012 and FR-013
+
+Keep the existing native clients and verified invitation links unchanged. As in 017,
+store submission and release are separate work. Use reviewed source configuration
+for each published listing, disabled by default, with the existing Android package
+and a positive numeric Apple listing ID. No live availability probe or new dependency.
+Render store actions only inside the validated school home and account components.
+Before publication render a translated, disabled coming-soon control without a URL.
+Distinguish preview and release introductions using separate origin-local flags.
+Select the platform locally, reuse the introduction preference and suppress referrers.
+Include only available store names in school invitation copy. Test both platforms
+and missing listings using fictional fixtures. The existing constitution checks apply.
 
 ## Delivery and release
 

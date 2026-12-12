@@ -316,6 +316,7 @@ struct InvitationHtml {
     body: String,
     button: String,
     link: String,
+    install_hint: Option<String>,
     expiry: String,
     ignore: String,
     has_contacts: bool,
@@ -347,6 +348,9 @@ pub struct InvitationContent {
     pub role: String,
     /// `https://manbitna.com/i/{token}`.
     pub link: String,
+    /// Only invitations that lead to a dedicated school origin can offer setup.
+    #[serde(default)]
+    pub school_install: bool,
     /// Whole days until the invitation expires, shown in the school's digits.
     pub expires_in_days: i64,
     /// `ar`, `fr` or `en`: the school's default language.
@@ -390,6 +394,14 @@ pub fn render_invitation(
     );
     let ignore = tr.t("email-invitation-ignore");
     let button = tr.t("invitation-accept");
+    let install_hint = (content.school_install && !cfg!(feature = "demo")).then(|| {
+        let mut hint = tr.t("email-invitation-install");
+        if let Some(key) = crate::layout::PUBLISHED_STORES.invitation_message() {
+            hint.push(' ');
+            hint.push_str(&tr.t(key));
+        }
+        hint
+    });
     let endorsement = tr.t("provider-endorsement");
 
     let mut text = vec![
@@ -398,8 +410,9 @@ pub fn render_invitation(
         body.clone(),
         content.link.clone(),
         expiry.clone(),
-        ignore.clone(),
     ];
+    text.extend(install_hint.iter().cloned());
+    text.push(ignore.clone());
     for (label, value) in [
         ("setting-contact-phone", &school.contact_phone),
         ("setting-contact-email", &school.contact_email),
@@ -417,6 +430,7 @@ pub fn render_invitation(
         body,
         button,
         link: content.link.clone(),
+        install_hint,
         expiry,
         ignore,
         has_contacts: school.contact_phone.is_some()
@@ -709,6 +723,7 @@ mod tests {
             school: school(),
             role: "teacher".into(),
             link: "https://manbitna.com/i/AbCdEf".into(),
+            school_install: false,
             expires_in_days: 7,
             lang: "ar".into(),
             digits: "latn".into(),
@@ -736,6 +751,49 @@ mod tests {
         assert_eq!(email.idempotency_key.as_deref(), Some("k"));
         assert!(!email.html.contains("<script") && !email.html.contains("<svg"));
         assert!(!email.html.contains("stylesheet"), "inline styles only");
+    }
+
+    #[test]
+    fn invitation_only_names_released_stores() {
+        for google_play in [false, true] {
+            for iphone in [false, true] {
+                let stores = crate::layout::StoreListings {
+                    google_play,
+                    apple_id: std::num::NonZeroU64::new(u64::from(iphone)),
+                };
+                for lang in ["ar", "fr", "en"] {
+                    let c = InvitationContent { lang: lang.into(), ..content() };
+                    let hint = stores.invitation_message().map(|key| c.translator().t(key)).unwrap_or_default();
+                    assert_eq!(hint.contains("Google Play"), google_play);
+                    assert_eq!(hint.contains("App Store"), iphone);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn school_invitation_explains_installation_without_a_second_action() {
+        for (lang, word) in [("ar", "حاسوبك"), ("fr", "ordinateur"), ("en", "computer")] {
+            let mut c = content();
+            c.lang = lang.into();
+            c.link = "https://sidr.example.test/i/token".into();
+            c.school_install = true;
+            let hint = c.translator().t("email-invitation-install");
+            assert!(hint.contains(word));
+            let email = render_invitation("a@example.test", &c, None).unwrap();
+            let expected = usize::from(!cfg!(feature = "demo"));
+            assert_eq!(email.html.matches(&hint).count(), expected);
+            assert_eq!(email.text.matches(&hint).count(), expected);
+            assert_eq!(email.html.matches("href=").count(), 1);
+            assert_eq!(email.text.matches(&c.link).count(), 1);
+
+            let mut old = serde_json::to_value(&c).unwrap();
+            old.as_object_mut().unwrap().remove("school_install");
+            let restored: InvitationContent = serde_json::from_value(old).unwrap();
+            assert!(!restored.school_install);
+            let legacy = render_invitation("a@example.test", &restored, None).unwrap();
+            assert!(!legacy.html.contains(&hint) && !legacy.text.contains(&hint));
+        }
     }
 
     #[test]

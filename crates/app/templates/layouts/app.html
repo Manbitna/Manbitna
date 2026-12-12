@@ -6,6 +6,7 @@
    Child templates fill `page` (and, if they need scripts or styles, `page_head`). Variables:
    `layout` (base) and `shell` (crate::page::Shell). #}
 {% import "components/navigation.html" as nav %}
+{% import "components/install.html" as install %}
 {% block head %}<script src="/js/ui.js" defer></script><script src="/js/forms.js" defer></script>{% block page_head %}{% endblock %}{% endblock %}
 {% block body %}
 {{ layout.banner|safe }}
@@ -16,6 +17,7 @@
     {{ nav::school_header(shell.school, shell.person_line, shell.switcher.id, shell.switch_label, "full", shell.logo_url) }}
     {% if !shell.search_href.is_empty() %}{{ nav::rail_search(shell.search_href, shell.search_label, shell.search_q) }}{% endif %}
     {% include "layouts/_app_nav.html" %}
+    {% if layout.school_install() && shell.nav.is_some() %}{{ install::rail(shell.install_label()) }}{% endif %}
     {{ nav::rail_person(shell.person_name, shell.role_title, shell.switcher.id, shell.switch_label) }}
   </aside>
   <div class="app-main"{% if shell.nav.is_some() %} data-nav="true"{% endif %}>
