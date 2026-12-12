@@ -539,11 +539,22 @@ private fun SignedInSchool(
             menuLabel = menuLabel,
         )
     }
+    // The directories print from the web page, in the system browser (018 plan, 022 FR-009).
+    val androidContext = LocalContext.current
+    val printLabel = stringResource(R.string.directory_print_action)
+    val printPath = directoryWebPath(route.page)?.takeIf { access.allows(route.page) && context.role in DRAWER_ROLES }
+    val printAction: (() -> Unit)? = printPath?.let { path ->
+        {
+            val base = android.net.Uri.parse(context.officeWebUrl)
+            val uri = android.net.Uri.Builder().scheme(base.scheme).encodedAuthority(base.encodedAuthority).encodedPath(path).build()
+            runCatching { androidContext.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri)) }
+        }
+    }
     val screen: @Composable () -> Unit = { key(current.key, route) {
         provideState(current.key) {
             CompositionLocalProvider(
                 LocalScreenDraft provides ScreenDraftOwner(drafts.entries, draftScope, current.key),
-                LocalMbShell provides shell,
+                LocalMbShell provides shell.copy(onPrint = printAction, printLabel = printLabel),
                 com.manbitna.app.ui.LocalMinorUnits provides context.settings.currencyMinorUnits,
             ) {
                 val backAction = back.takeIf { navigation.hasPrevious }
@@ -737,6 +748,14 @@ private fun SignedInSchool(
     } else {
         adaptive()
     }
+}
+
+/** The web list a directory prints from; null for a page that is not a directory. */
+internal fun directoryWebPath(page: SchoolPage): String? = when (page) {
+    SchoolPage.Students -> "students"
+    SchoolPage.Staff -> "office/staff"
+    SchoolPage.Employees -> "admin/employees"
+    else -> null
 }
 
 /** Widest a page reads: beyond this a tablet shows margins instead of stretched rows. */

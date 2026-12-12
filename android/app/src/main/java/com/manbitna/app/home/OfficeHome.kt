@@ -73,7 +73,8 @@ internal fun routeFor(target: Target): SchoolRoute? = when (target.screen) {
     "outstanding_registers" -> SchoolRoute(SchoolPage.Outstanding)
     "students" -> SchoolRoute(SchoolPage.Students)
     "guardians" -> SchoolRoute(SchoolPage.Guardians)
-    "notice", "notice_recipients" -> target.id?.let { SchoolRoute(SchoolPage.Inbox, it) }
+    "notice" -> target.id?.let { SchoolRoute(SchoolPage.Inbox, it) }
+    "notice_recipients" -> target.id?.let { SchoolRoute(SchoolPage.Inbox, com.manbitna.app.inbox.STATUS_PREFIX + it) }
     "inbox_drafts" -> SchoolRoute(SchoolPage.Inbox)
     "staff_directory" -> SchoolRoute(SchoolPage.Staff)
     "office_today" -> SchoolRoute(SchoolPage.Today)

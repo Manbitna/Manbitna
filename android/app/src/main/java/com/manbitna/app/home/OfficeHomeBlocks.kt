@@ -79,7 +79,7 @@ private fun Small(text: String, modifier: Modifier = Modifier) {
 internal fun MbHomeLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = LocalMbColors.current
     Box(
-        modifier.defaultMinSize(minHeight = 48.dp).clickable(role = Role.Button, onClick = onClick),
+        modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp).clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.CenterStart,
     ) {
         BasicText(text, style = LocalMbType.current.bodyStrong.copy(color = colors.mainText))
@@ -95,7 +95,7 @@ private fun namesAndMore(names: List<String>, total: Int, separator: String): St
         append(names.joinToString(separator))
         if (more > 0) {
             if (isNotEmpty()) append(separator)
-            append(stringResource(R.string.home_and_more_people, digits.format(more)))
+            append(digits.format(stringResource(R.string.home_and_more_people, more)))
         }
     }
 }
@@ -162,7 +162,7 @@ internal fun MbDecisionList(
                         BasicText(stringResource(decisionTitle(d.id)), style = LocalMbType.current.bodyStrong.copy(color = colors.fg))
                         decisionDetail(d).takeIf { it.isNotEmpty() }?.let { Small(it) }
                         if (d.id == "enrolment" && d.unverifiedGuardians > 0) {
-                            Small(stringResource(R.string.home_decision_enrolment_unverified, d.unverifiedGuardians))
+                            Small(digits.format(stringResource(R.string.home_decision_enrolment_unverified, d.unverifiedGuardians)))
                         }
                     }
                 }
@@ -239,7 +239,7 @@ internal fun MbTodayMarks(marks: AttendanceToday, onAction: (Target) -> Unit, mo
             MbStatusChip(MbStatusKind.Absent, "${stringResource(R.string.mark_absent)} ${digits.format(marks.absent)}")
             MbStatusChip(MbStatusKind.Excused, "${stringResource(R.string.mark_excused_short)} ${digits.format(marks.excused)}")
         }
-        Small(stringResource(R.string.home_marks_unexcused, marks.absent))
+        Small(digits.format(stringResource(R.string.home_marks_unexcused, marks.absent)))
         if (marks.expected > 0) Small(stringResource(R.string.home_marks_hint))
         Row(horizontalArrangement = Arrangement.spacedBy(space.s4)) {
             MbHomeLink(stringResource(R.string.home_details), { onAction(marks.detailsTarget) })
@@ -256,12 +256,12 @@ internal fun MbTimeline(timeline: Timeline, onAction: (Target) -> Unit, modifier
     val space = LocalMbSpacing.current
     MbHomeBlock(stringResource(R.string.home_timeline_title), modifier) {
         if (timeline.done > 0) {
-            Body(stringResource(R.string.home_timeline_done, timeline.done), muted = true)
+            Body(digits.format(stringResource(R.string.home_timeline_done, timeline.done)), muted = true)
             if (timeline.doneGroups.isNotEmpty()) {
                 val more = timeline.done - timeline.doneGroups.size
                 Small(
                     timeline.doneGroups.joinToString("، ") +
-                        if (more > 0) "، " + stringResource(R.string.home_and_more_groups, digits.format(more)) else "",
+                        if (more > 0) "، " + digits.format(stringResource(R.string.home_and_more_groups, more)) else "",
                 )
             }
         }
@@ -293,7 +293,7 @@ internal fun MbGroupTiles(groups: GroupTiles, onAction: (Target) -> Unit, modifi
     val digits = LocalMbDigits.current
     val space = LocalMbSpacing.current
     MbHomeBlock(stringResource(R.string.groups_title), modifier) {
-        if (groups.total > groups.tiles.size) Small(stringResource(R.string.home_groups_count, groups.total))
+        if (groups.total > groups.tiles.size) Small(digits.format(stringResource(R.string.home_groups_count, groups.total)))
         groups.tiles.forEach { g ->
             Column(
                 Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).clickable(role = Role.Button) { onAction(g.target) },

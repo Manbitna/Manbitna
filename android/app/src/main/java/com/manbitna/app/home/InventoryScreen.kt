@@ -135,7 +135,7 @@ private fun InventoryList(api: InventoryApi, version: Int, onAdd: () -> Unit, on
                     selectedId = if (retired) "out" else "in", onSelect = { retired = it == "out" },
                 )
                 MbTextField(numberText, { numberText = it.filter(Char::isDigit).take(6) }, stringResource(R.string.inventory_number), kind = MbFieldKind.Number)
-                if (loaded && failure == null) BasicText(stringResource(R.string.inventory_count, total), style = LocalMbType.current.small.copy(color = LocalMbColors.current.fg2))
+                if (loaded && failure == null) BasicText(digits.format(stringResource(R.string.inventory_count, total)), style = LocalMbType.current.small.copy(color = LocalMbColors.current.fg2))
             }
         }
         failure?.let { item(key = "failure") { MbBanner(MbBannerKind.Error, failureText(it), Modifier.padding(space.s4)) } }

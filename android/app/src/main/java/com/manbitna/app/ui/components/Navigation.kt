@@ -492,6 +492,9 @@ data class MbShell(
     val identity: String? = null,
     val onMenu: (() -> Unit)? = null,
     val menuLabel: String = "",
+    /** Opens the page's printable web version in the system browser's share and print flow (018, 022 FR-009). */
+    val onPrint: (() -> Unit)? = null,
+    val printLabel: String = "",
 )
 
 val LocalMbShell = compositionLocalOf { MbShell() }
@@ -556,12 +559,15 @@ fun MbTopBar(
                     )
                 }
             }
-            if (actions != null || shell.onMenu != null) {
+            if (actions != null || shell.onMenu != null || shell.onPrint != null) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(space.s1),
                 ) {
                     actions?.invoke()
+                    shell.onPrint?.let {
+                        MbIconButton(icon = R.drawable.ic_printer, contentDescription = shell.printLabel, onClick = it)
+                    }
                     shell.onMenu?.let {
                         MbIconButton(icon = R.drawable.ic_menu, contentDescription = shell.menuLabel, onClick = it)
                     }
