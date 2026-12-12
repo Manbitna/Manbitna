@@ -141,6 +141,7 @@ fun GuardianHomeScreen(
     modifier: Modifier = Modifier,
     onMessageSchool: (childId: String?) -> Unit = onOpenMessages,
     onOpenProfile: (() -> Unit)? = null,
+    onOpenStatement: (() -> Unit)? = null,
 ) {
     val load = rememberFamilyData(
         api = api,
@@ -163,6 +164,7 @@ fun GuardianHomeScreen(
         onCall = dial,
         onMessageSchool = { onMessageSchool(selectedChild?.studentId) },
         onOpenProfile = onOpenProfile,
+        onOpenStatement = onOpenStatement,
         onRetry = load.retry,
         modifier = modifier,
     )
@@ -336,6 +338,7 @@ fun FamilyHomeContent(
     onOpenProfile: (() -> Unit)? = null,
     onRetry: (() -> Unit)? = null,
     onCheckIn: (() -> Unit)? = null,
+    onOpenStatement: (() -> Unit)? = null,
 ) {
     val colors = LocalMbColors.current
     val type = LocalMbType.current
@@ -472,6 +475,9 @@ fun FamilyHomeContent(
                 onOpenProfile?.let { open ->
                     val label = stringResource(if (data.role == "guardian") R.string.android_family_records else R.string.android_my_school_record)
                     ActionTile(R.drawable.ic_user, label, open, Modifier.weight(1f))
+                }
+                onOpenStatement?.let { open ->
+                    ActionTile(R.drawable.ic_wallet, stringResource(R.string.tuition_statement_title), open, Modifier.weight(1f))
                 }
             }
         }

@@ -169,6 +169,7 @@ internal fun RoleShell(
                         language = language,
                         onMessageSchool = { id -> open(SchoolRoute(SchoolPage.Enquiry, id)) },
                         onOpenProfile = { open(SchoolRoute(SchoolPage.FamilyProfiles)) },
+                        onOpenStatement = { open(SchoolRoute(SchoolPage.Statement)) },
                     )
                     else -> StudentHomeScreen(
                         api = api,

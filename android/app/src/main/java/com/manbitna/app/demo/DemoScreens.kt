@@ -2,7 +2,6 @@ package com.manbitna.app.demo
 
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,6 +27,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -193,9 +195,12 @@ fun DemoBar(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(colors.surface)
+            .background(colors.late.copy(alpha = 0.10f).compositeOver(colors.bg))
             .statusBarsPadding()
-            .border(space.hair, colors.late),
+            .drawBehind {
+                // One hairline at the bottom edge, not a frame around the bar.
+                drawLine(colors.late, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = space.hair.toPx())
+            },
     ) {
         Row(
             modifier = Modifier

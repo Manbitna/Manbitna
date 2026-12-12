@@ -16,6 +16,7 @@ class SchoolClients(
     val scheduling: SchedulingApi = HttpSchedulingApi(root, membershipId, token, language)
     val office: OfficeApi = HttpOfficeApi(apiBaseUrl, membershipId, token, language)
     val tuition: TuitionApi = HttpTuitionApi(apiBaseUrl, membershipId, token, language)
+    val inventory: InventoryApi = HttpInventoryApi(apiBaseUrl, membershipId, token, language)
 }
 
 /** The host root the hand-written clients extend with `/api/v1/m/{membershipId}`. */

@@ -95,6 +95,7 @@ import com.manbitna.app.home.LocalScreenDraft
 import com.manbitna.app.home.OfficeWorkShortcuts
 import com.manbitna.app.home.RoleShell
 import com.manbitna.app.home.SHELL_ROLES
+import com.manbitna.app.home.InventoryScreen
 import com.manbitna.app.home.RecordPaymentScreen
 import com.manbitna.app.home.StatementScreen
 import com.manbitna.app.home.TuitionChargeScreen
@@ -614,6 +615,7 @@ private fun SignedInSchool(
                                 clients.tuition, route.requiredId, context.settings.currency, today,
                                 { tuitionVersion++; back() }, modifier,
                             )
+                            SchoolPage.Inventory -> InventoryScreen(clients.inventory, modifier)
                             SchoolPage.Statement -> StatementScreen(clients.tuition, context.settings.currency, modifier)
                             SchoolPage.Search -> SearchScreen(
                                 clients.office,
