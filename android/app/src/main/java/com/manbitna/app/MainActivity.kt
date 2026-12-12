@@ -103,6 +103,10 @@ import com.manbitna.app.home.ReversePaymentScreen
 import com.manbitna.app.home.TuitionPayerScreen
 import com.manbitna.app.home.TuitionScreen
 import androidx.compose.material3.DrawerValue
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
@@ -531,11 +535,13 @@ private fun SignedInSchool(
     val identity = "${context.school.nameAr} · ${roleLabel(context.role, context.person?.formOfAddress)}"
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val hasDrawer = context.role in DRAWER_ROLES
+    // Tablets, unfolded foldables and landscape tablets: the drawer stays open beside the page (022 FR-014).
+    val twoPane = hasDrawer && LocalConfiguration.current.screenWidthDp >= TWO_PANE_DP
     val menuLabel = stringResource(R.string.nav_label)
-    val shell = remember(identity, hasDrawer, menuLabel) {
+    val shell = remember(identity, hasDrawer, twoPane, menuLabel) {
         MbShell(
             identity = identity,
-            onMenu = if (hasDrawer) ({ scope.launch { drawerState.open() } }) else null,
+            onMenu = if (hasDrawer && !twoPane) ({ scope.launch { drawerState.open() } }) else null,
             menuLabel = menuLabel,
         )
     }
@@ -573,7 +579,7 @@ private fun SignedInSchool(
                         office = clients.office,
                         context = context,
                         logo = { SchoolLogo(api, context.school) },
-                        onMenu = { scope.launch { drawerState.open() } },
+                        onMenu = shell.onMenu,
                         onSwitch = onSwitchContext.takeIf { state.memberships.size > 1 },
                         onOpen = open,
                         allows = access::allows,
@@ -723,10 +729,29 @@ private fun SignedInSchool(
     // Tablets, foldables and landscape: the page keeps a phone reading width, centred (022 FR-015).
     val adaptive: @Composable () -> Unit = {
         Box(Modifier.fillMaxSize().background(LocalMbColors.current.bg), contentAlignment = Alignment.TopCenter) {
-            Box(Modifier.widthIn(max = READING_WIDTH).fillMaxSize()) { screen() }
+            Box(
+                Modifier.widthIn(max = READING_WIDTH).fillMaxSize().graphicsLayer {
+                    // Predictive back: the page shrinks and slides a little while the gesture is held (022 FR-002).
+                    val p = navigator.backProgress()
+                    scaleX = 1f - 0.06f * p
+                    scaleY = 1f - 0.06f * p
+                    translationX = 24.dp.toPx() * p
+                },
+            ) { screen() }
         }
     }
-    if (hasDrawer) {
+    if (twoPane) {
+        val sections = remember(access) { officeDrawer(access) }
+        Row(Modifier.fillMaxSize()) {
+            OfficeDrawerSheet(
+                sections, route.page, identity,
+                onSelect = { page -> navigator.top(SchoolRoute(page)) },
+                onSwitchContext = onSwitchContext.takeIf { state.memberships.size > 1 },
+                modifier = Modifier.width(320.dp).fillMaxHeight(),
+            )
+            Box(Modifier.weight(1f).fillMaxHeight()) { adaptive() }
+        }
+    } else if (hasDrawer) {
         val sections = remember(access) { officeDrawer(access) }
         ModalNavigationDrawer(
             drawerState = drawerState,
@@ -757,6 +782,9 @@ internal fun directoryWebPath(page: SchoolPage): String? = when (page) {
     SchoolPage.Employees -> "admin/employees"
     else -> null
 }
+
+/** Window width from which the office drawer sits beside the page. */
+private const val TWO_PANE_DP = 840
 
 /** Widest a page reads: beyond this a tablet shows margins instead of stretched rows. */
 private val READING_WIDTH = 640.dp

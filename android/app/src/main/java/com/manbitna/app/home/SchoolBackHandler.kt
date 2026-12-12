@@ -1,6 +1,10 @@
 package com.manbitna.app.home
 
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CancellationException
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -12,9 +16,19 @@ import androidx.compose.runtime.rememberUpdatedState
  * never pop a stack older than the one on screen.
  */
 @Composable
-internal fun SchoolBackHandler(enabled: Boolean, back: () -> Unit) {
+internal fun SchoolBackHandler(enabled: Boolean, progress: androidx.compose.runtime.MutableFloatState, back: () -> Unit) {
     val latest by rememberUpdatedState(back)
-    BackHandler(enabled) { latest() }
+    // The page follows the gesture while it is held (progress 0..1); a cancelled gesture snaps it back.
+    PredictiveBackHandler(enabled) { events ->
+        try {
+            events.collect { progress.floatValue = it.progress }
+            latest()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } finally {
+            progress.floatValue = 0f
+        }
+    }
 }
 
 /** The three ways a screen changes the stack. */
@@ -24,6 +38,8 @@ internal class SchoolNavigator(
     val replace: (SchoolRoute) -> Unit,
     /** Drawer destination: the home, then that page. */
     val top: (SchoolRoute) -> Unit,
+    /** How far the back gesture has gone, 0 to 1; the page frame reads it to move. */
+    val backProgress: () -> Float = { 0f },
 )
 
 /**
@@ -63,6 +79,7 @@ internal fun schoolNavigator(
         navigation.entries.drop(1).forEach { removeState(it.key); dropDraft(it.key) }
         updateNavigation(next)
     }
-    SchoolBackHandler(navigation.hasPrevious, back)
-    return SchoolNavigator(open, back, replace, top)
+    val progress = remember { mutableFloatStateOf(0f) }
+    SchoolBackHandler(navigation.hasPrevious, progress, back)
+    return SchoolNavigator(open, back, replace, top) { progress.floatValue }
 }

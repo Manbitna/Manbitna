@@ -102,7 +102,7 @@ internal fun OfficeHomeScreen(
     office: OfficeApi,
     context: MembershipContext,
     logo: @Composable () -> Unit,
-    onMenu: () -> Unit,
+    onMenu: (() -> Unit)?,
     onSwitch: (() -> Unit)?,
     onOpen: (SchoolRoute) -> Unit,
     allows: (SchoolPage) -> Boolean,
@@ -176,7 +176,7 @@ internal fun OfficeHomeScreen(
                         MbBandMeta(roleLabelFor(context), maxLines = 1)
                     }
                     onSwitch?.let { MbBandButton(R.drawable.ic_refresh_cw, stringResource(R.string.nav_switch_context), it) }
-                    MbBandButton(R.drawable.ic_menu, stringResource(R.string.nav_label), onMenu)
+                    onMenu?.let { MbBandButton(R.drawable.ic_menu, stringResource(R.string.nav_label), it) }
                 }
                 val hour = current?.now?.take(2)?.toIntOrNull()
                 val key = if (hour != null && hour >= 14) R.string.home_greeting_evening else R.string.home_greeting_morning

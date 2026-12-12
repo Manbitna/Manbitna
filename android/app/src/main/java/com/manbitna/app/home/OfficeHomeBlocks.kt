@@ -156,7 +156,8 @@ internal fun MbDecisionList(
         }
         decisions.forEach { d ->
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(space.s2)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(space.s3), verticalAlignment = Alignment.Top) {
+                // One announcement for TalkBack: the count and what it counts, then the buttons.
+                Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(space.s3), verticalAlignment = Alignment.Top) {
                     MbStatusChip(if (d.overdue) MbStatusKind.Late else MbStatusKind.Neutral, digits.format(d.count))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         BasicText(stringResource(decisionTitle(d.id)), style = LocalMbType.current.bodyStrong.copy(color = colors.fg))
