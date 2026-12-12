@@ -22,7 +22,8 @@ PostgreSQL 17, UUIDv7 keys, tenant tables with `school_id`, `ENABLE` + `FORCE RO
   default `[)`). Screens ask for and show the last covered day ("حتى"); the form handlers and the
   Android date-range field send `ends_on = last day + 1` (`domain::calendar::exclusive_end`), so a
   range ending on 14 March is stored with `ends_on = 15 March`.
-- **Effective dates** are never in the past (research R6). Ending "from E" stores `ends_on = E`.
+- **Effective dates** are today or later, with the late teaching assignment exception in R6.
+  Ending "from E" stores `ends_on = E`.
 - **Types** (migration `NNNN_calendar_types.sql`): `CREATE TYPE timerange AS RANGE (subtype = time)`.
   The `btree_gist` extension is created by 001's first migration; 003 relies on it and does not
   create it.
@@ -203,7 +204,7 @@ Weekly windows in which a staff member can teach. No rows means "not declared" a
 | id, school_id | uuid | |
 | group_id | uuid | FK `(school_id, group_id)` |
 | staff_id | uuid | FK `(school_id, staff_id)`; the stint must be active on `starts_on` |
-| starts_on | date | ≥ today when created (R6) |
+| starts_on | date | May be earlier than today if the staff stint also covers today (R6, FR-008a) |
 | ends_on | date? | Exclusive |
 | ended_reason | text? | Required with `ends_on` |
 | created_by | uuid | |

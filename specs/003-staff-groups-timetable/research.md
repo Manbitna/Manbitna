@@ -241,34 +241,36 @@ enters the database through `app.begin_job(school_id)`, and jobs stay inside one
 
 ---
 
-## R6. Effective dating: from today forward, no backdating
+## R6. Effective dating and late teaching assignments
 
 **Decision**:
-- Every effective-dated change in 003 takes an effective date **E ≥ today**:
-  - staff end dates, teaching assignments, group enrolments (start, end, transfer);
+- These effective-dated changes in 003 take an effective date **E ≥ today**:
+  - staff end dates, teaching assignment end dates, group enrolments (start, end, transfer);
   - timetable `effective_from`.
 - Ranges are half-open, `[starts_on, ends_on)`, as in 001, 002 and 004: `ends_on` is the first day not
   covered. Ending "from E" stores `ends_on = E`, so "ended today" removes access today and a
   successor can start on the same date with no gap or overlap.
 - A withdrawal from 002 may be dated in the past; `end_enrolments_for_student` then ends the
   enrolments at `max(effective_on, today)`, never earlier, so a past roster is not rewritten.
-- A past start or end is refused with `effective_date_in_past` (HTTP 422). A start date in the
-  future may be corrected until it takes effect.
+- FR-008a allows an earlier start for a new teaching assignment when the teacher's staff stint
+  covers both the start date and today. This inserts an audited assignment and leaves existing
+  session and register records intact. Other dates covered by this rule are refused with
+  `effective_date_in_past` (HTTP 422) when they precede today. A start date in the future may be
+  corrected until it takes effect.
 - A staff member who returns after leaving gets a **new `staff` row**, a new "stint". Rows for
   the same person cannot overlap (exclusion constraint), so earlier assignments and sessions
   keep pointing at the earlier stint.
 - Rosters, schedules and teacher reach evaluate effective dates against the **session date** (or
   the date asked for), never against "now".
 
-**Rationale**: FR-009 and FR-016 say a change must never alter past rosters, registers or
-charges. Refusing backdating is the simplest rule that guarantees it. Late changes the office
-discovers afterwards (for example a pupil who actually joined last week) are corrected with
-a dated entry from today, and any money effect is entered explicitly in feature 006.
+**Rationale**: FR-009 and FR-016 protect past rosters, registers and charges. The office can record
+an existing teaching relationship late because recording the new assignment does not change those
+records. A late pupil placement is entered from today, and any money effect is entered explicitly
+in feature 006.
 
 **Alternatives considered**:
-- **Allow backdating with a reason**: past rosters would silently change, which is exactly
-  what the constitution forbids; it needs a correction-record model and director approval, and
-  is deferred until the school needs it (recorded as an open risk in the plan).
+- **Apply the exception to enrolments too**: this would change past student rosters. A correction
+  model for past enrolments is deferred.
 - **One staff row, clear `ends_on` on return**: rewrites the gap in the person's history.
 
 ---

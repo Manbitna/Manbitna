@@ -96,6 +96,12 @@ unchanged history.
    group.
 2. **Given** a group with a capacity set by the school, **When** adding a student would exceed it,
    **Then** the administrator is warned and may override with a reason.
+3. **Given** a teacher already started teaching a group and is still in the same staff stint,
+   **When** the office records the assignment late, **Then** the assignment takes effect on its
+   recorded start date and previously taught sessions and submitted registers stay as recorded.
+4. **Given** a new assignment's start date falls outside the teacher's staff stint,
+   **When** the office submits it, **Then** the form retains the teacher and date and explains the
+   refusal next to the date.
 
 ---
 
@@ -220,6 +226,12 @@ correct sessions for today and this week, including a one-off room change.
 
 - **FR-008**: A group MUST belong to one programme and one term and have a school-chosen label, an
   optional capacity and one or more assigned teachers with effective dates.
+- **FR-008a**: The office MAY record a new teaching assignment with a past start date within the
+  teacher's still-active staff stint. The system MUST record who entered it, when they entered it,
+  and its effective start date. Access follows the assignment's dates and the existing relationship
+  rules. Taught sessions and submitted registers MUST be preserved. In the assignment form,
+  validation refusals MUST retain the submitted values and show a localised message at the field
+  that needs correction.
 - **FR-009**: Student memberships in groups MUST be effective-dated; a change applies from its
   effective date forward and never alters past rosters, registers or charges.
 - **FR-010**: A student MUST be able to belong to several groups simultaneously.

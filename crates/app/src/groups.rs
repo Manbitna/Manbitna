@@ -5,9 +5,9 @@
 //! an end or a transfer takes the first day the change applies, which is stored as the exclusive
 //! `ends_on`), calls one function and gets the stored row or a [`Failed`]. What was typed is checked by
 //! `domain::groups` and `domain::calendar`; what only the database can decide comes back as
-//! `db::groups::Refusal` and is worded here once, so both surfaces refuse the same way. Every
-//! effective date is today or later (`effective_date_in_past`, research R6), and every write is audited
-//! by `db::groups` in the request's transaction.
+//! `db::groups::Refusal` and is worded here once, so both surfaces refuse the same way. Effective dates
+//! follow research R6, including the late assignment start in FR-008a. Every write is audited by
+//! `db::groups` in the request's transaction.
 //!
 //! Reading follows research R8: the office reads and manages groups and memberships; a teacher reads
 //! the roster of a group they are assigned to on the date asked, names only (the policy asks
@@ -69,7 +69,7 @@ impl Failed {
             Refusal::Reason(key) => one("capacity_override_reason", key),
             Refusal::EnrolmentOverlap => Failed::Refused(Refused::Code { code: ProblemCode::EnrolmentOverlap, field: Some(date_field) }),
             Refusal::AssignmentOverlap => one("staff_id", "groups-error-assignment-overlap"),
-            Refusal::TeacherInactive => Failed::Refused(Refused::Code { code: ProblemCode::TeacherInactive, field: Some("staff_id") }),
+            Refusal::TeacherInactive => Failed::Refused(Refused::Code { code: ProblemCode::TeacherInactive, field: Some(date_field) }),
             Refusal::GroupInUse => Failed::Refused(Refused::Code { code: ProblemCode::GroupInUse, field: None }),
             Refusal::DuplicateLabel => one("label", "groups-error-label-taken"),
             Refusal::ProgrammeDisabled => one("programme_id", "groups-error-programme-disabled"),

@@ -324,7 +324,7 @@ test('V6 the director fills an Arabic group and a Qur\'an circle, transfers next
   });
 });
 
-test('V7 no backdating: a past start, assignment or transfer date is refused in the field and changes nothing', async ({ browser, baseURL, page }, info) => {
+test('V7 accepts a late teacher assignment and shows feedback for invalid effective dates', async ({ browser, baseURL, page }, info) => {
   const port = portOf(baseURL);
   const stamp = `${info.project.name.slice(0, 1)}${Date.now().toString(36)}`;
   await page.context().addCookies(await sessionCookies(browser, baseURL!, DIRECTOR));
@@ -342,13 +342,21 @@ test('V7 no backdating: a past start, assignment or transfer date is refused in 
       // Today is fine.
       await addStudent(page, a, 'طالب ٠٦', inDays(0));
       await expect(page.locator('.banner')).toContainText('أُضيف الطالب إلى المجموعة');
-      // A teacher assigned from yesterday: refused.
+      // The assignment may start in the past, within the teacher's recorded staff stint.
       await page.locator('[data-testid=group-teachers] details', { hasText: 'تكليف معلّم' }).locator('summary').click();
-      await page.locator('#assign_staff_id').selectOption({ label: 'خالد بن صالح' });
-      await page.locator('#assign_starts_on').fill(inDays(-1));
-      await page.locator('[data-testid=assign-form]').getByRole('button', { name: 'تكليف المعلّم' }).click();
-      await expect(page.locator('.fmsg[data-kind=error]').first()).toContainText('اليوم أو بعده');
+      const assign = page.getByTestId('assign-form');
+      const staffId = (await assign.locator('#assign_staff_id').selectOption({ label: 'خالد بن صالح' }))[0];
+      await assign.locator('#assign_starts_on').fill(inDays(-75));
+      await assign.getByRole('button', { name: 'تكليف المعلّم' }).click();
+      await expect(assign.locator('#assign_starts_on-error')).toBeVisible();
+      await expect(assign.locator('#assign_starts_on-error')).toContainText('المعلّم غير نشط في هذا التاريخ');
+      await expect(assign.locator('#assign_staff_id')).toHaveValue(staffId);
+      await expect(assign.locator('[name="assign_starts_on"]')).toHaveValue(inDays(-75));
       await expect(page.locator('[data-testid=teacher-row]')).toHaveCount(0);
+      await assign.locator('#assign_starts_on').fill(inDays(-1));
+      await assign.getByRole('button', { name: 'تكليف المعلّم' }).click();
+      await expect(page.locator('.banner')).toContainText('كُلّف المعلّم');
+      await expect(page.getByTestId('teacher-row')).toContainText('خالد بن صالح');
       // A transfer dated yesterday: refused, the membership stays where it is.
       await page.goto(`${GROUPS}/${a}`);
       await rosterRow(page, 'طالب ٠٦').getByRole('link', { name: 'نقل' }).click();
