@@ -86,6 +86,18 @@ fn lockup_sources_are_live_draft_text_with_the_master_icon() {
 }
 
 #[test]
+fn desktop_install_tiles_cover_every_palette() {
+    let generic = text("static/manifest.webmanifest");
+    assert!(generic.contains("/icon-512.png") && !generic.contains("/brand/install/"));
+    for palette in palettes(root()).unwrap() {
+        for size in [192, 512] {
+            let path = format!("static/brand/install/{}-{size}.png", palette.id);
+            assert_eq!(png_size(&path), (size, size));
+        }
+    }
+}
+
+#[test]
 fn marks_in_ink_white_and_each_school_palette() {
     assert_only_fills("brand/export/mark.svg", &[INK]);
     assert_only_fills("brand/export/mark-white.svg", &[WHITE]);

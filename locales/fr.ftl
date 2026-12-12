@@ -2982,3 +2982,32 @@ register-scope-daily = Registre journalier
 check-in-explain = Demandez à votre enseignant d’afficher le code de la séance, puis touchez « Signaler ma présence » et visez-le avec la caméra.
 check-in-when = L’enregistrement ouvre quelques minutes avant la séance et ferme à sa fin. S’il ne marche pas, votre enseignant vous marque présent.
 family-today-group = Séance { $group }
+
+## 023 — Desktop installation
+email-invitation-google-play = Manbitna pour Android est disponible sur Google Play.
+email-invitation-app-store = Manbitna pour iPhone est disponible sur l’App Store.
+email-invitation-both-stores = Manbitna pour mobile est disponible sur Google Play et l’App Store.
+school-native-title = Manbitna sur votre téléphone
+school-native-preview = L’application sera bientôt disponible. Vous pouvez continuer dans votre navigateur.
+school-native-android-soon = Bientôt sur Google Play
+school-native-iphone-soon = Bientôt sur l’App Store
+school-native-intro = Après l’installation, connectez-vous avec la même adresse e-mail pour retrouver votre école.
+school-native-android = Télécharger sur Google Play
+school-native-iphone = Télécharger sur l’App Store
+
+email-invitation-install = Après avoir activé votre compte, vous pouvez installer l’application de l’école sur votre ordinateur pour y accéder depuis son icône sans mémoriser l’adresse du site.
+school-install-title = Ouvrez votre école en un clic
+school-install-intro = Installez l’application sur cet ordinateur pour ouvrir votre école depuis son icône sans saisir d’adresse.
+school-install-action = Installer l’application
+school-install-help = Étapes d’installation
+school-install-later = Plus tard
+school-install-browser = Choisissez votre navigateur
+school-install-edge = Microsoft Edge
+school-install-chrome = Google Chrome
+school-install-safari = Safari sur Mac
+school-install-edge-steps = Ouvrez le menu du navigateur, puis « Autres outils » et « Applications ». Choisissez d’installer ce site en tant qu’application et confirmez.
+school-install-chrome-steps = Ouvrez le menu du navigateur, puis « Caster, enregistrer et partager ». Choisissez d’installer la page en tant qu’application et confirmez.
+school-install-safari-steps = Sous macOS 14 ou version ultérieure, ouvrez « Fichier », puis « Ajouter au Dock » et confirmez.
+school-install-launch = Retrouvez votre école par son nom dans le menu Démarrer de Windows ou dans le dossier Applications du Mac. Épinglez son icône à la barre des tâches ou au Dock.
+school-install-shared = Sur un ordinateur partagé, déconnectez-vous de l’application et du navigateur avant de partir. Fermer la fenêtre ne suffit pas.
+school-install-blocked = Si l’installation est indisponible, vous pouvez continuer à travailler ici dans le navigateur.

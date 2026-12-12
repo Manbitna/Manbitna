@@ -237,6 +237,10 @@ impl Shell {
 }
 
 impl Shell {
+    pub fn install_label(&self) -> String {
+        self.tr.t("school-install-action")
+    }
+
     /// Marks the navigation entry of the page at `path` (the request's path).
     #[must_use]
     pub fn at(mut self, path: &str) -> Shell {

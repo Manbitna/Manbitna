@@ -7,12 +7,14 @@
    (homes::OfficeHomeView), `tuition` (006 US5), `tr`. #}
 {% import "components/home.html" as home %}
 {% import "components/feedback.html" as fb %}
-{% block page_head %}<script nonce="{{ layout.nonce }}" src="/js/toast.js" defer></script>{% endblock %}
+{% import "components/install.html" as install %}
+{% block page_head %}{% if layout.school_install() %}{{ install::script() }}{% endif %}<script nonce="{{ layout.nonce }}" src="/js/toast.js" defer></script>{% endblock %}
 {% block page %}
 {#- The whole home refreshes itself every few minutes while it is visible (FR-047): static/js/ui.js sends
     `mb:refresh` and htmx swaps in the same block of a fresh copy of this page. -#}
 <div id="home-live" class="stack" data-refresh hx-get="{{ v.refresh_href }}" hx-trigger="mb:refresh" hx-select="#home-live" hx-swap="outerHTML" hx-disinherit="*">
 {{ home::band(v.date, v.greeting, v.sub, v.now, v.actions) }}
+{% if layout.school_install() %}{{ install::offer(tr, shell.school, true, layout.stores()) }}{% endif %}
 {#- No separate finance links: tuition is its own block below, and nothing links the unbuilt pay area (FR-050). -#}
 {% if !v.decisions_shown && v.marks.is_none() && v.timeline.is_none() && tuition.is_none() %}<p class="home-muted">{{ tr.t("home-finance-empty") }}</p>{% endif %}
 <div class="home-grid">

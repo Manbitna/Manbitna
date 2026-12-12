@@ -56,6 +56,7 @@ fn message(school: Uuid, invitation: Uuid, to: &str, not_before_ms: u64) -> Queu
             },
             role: "teacher".into(),
             link: "https://manbitna.test/i/token".into(),
+            school_install: false,
             expires_in_days: 7,
             lang: "ar".into(),
             digits: "latn".into(),

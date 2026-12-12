@@ -312,6 +312,7 @@ async fn message_for(
         .await?
         .ok_or(InviteError::NotFound)?;
     let actor = &req.actor;
+    let school_install = matches!(origin.zone(), Some((_, true)));
     let origin = origin.for_school(&actor.school.slug);
     Ok(QueuedInvitation {
         school_id: actor.school_id,
@@ -321,6 +322,7 @@ async fn message_for(
             recipient_name: display_name(person.name_ar.as_deref(), person.name_latin.as_deref()),
             school: school_identity(actor, &origin),
             role: record.role.as_str().to_string(),
+            school_install,
             link: format!("{}/i/{}", origin.trim_end_matches('/'), token.encode()),
             expires_in_days: INVITATION_VALIDITY_DAYS,
             lang: actor.school.default_language.clone(),

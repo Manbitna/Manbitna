@@ -257,6 +257,10 @@ pub fn generate(root: &Path) -> Result<Vec<Output>, String> {
     for p in &palettes {
         let mark = recolour(&master, &p.main, &p.second, None)?;
         put(&format!("static/brand/mark-{}.png", p.id), r.png(&mark, 96)?);
+        for size in [192, 512] {
+            let tile = tile_svg(size, &p.main, WHITE, 0.6, &book_d, &pages_d);
+            put(&format!("static/brand/install/{}-{size}.png", p.id), r.png(&tile, size)?);
+        }
         put(&format!("brand/export/mark-school-{}.svg", p.id), svg(mark));
     }
 

@@ -12,8 +12,13 @@
 <title>{{ layout.title }}</title>
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+{% if layout.school_install() %}
+<link rel="apple-touch-icon" href="/school-touch.png">
+<link rel="manifest" href="/school.webmanifest">
+{% else %}
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
+{% endif %}
 <link rel="preload" href="{{ layout.preload_font() }}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/tokens.css">
 <link rel="stylesheet" href="/css/base.css">

@@ -1,0 +1,91 @@
+/* Desktop school launcher (023). Preserve manual steps when scripts are unavailable. */
+.school-install,
+.school-native {
+  display: none;
+  padding: var(--mb-space-4) var(--mb-space-5);
+  border-inline-start: var(--mb-space-1) solid var(--mb-main);
+  border-radius: var(--mb-radius-card);
+  background: var(--mb-surface);
+  color: var(--mb-fg);
+  overflow-wrap: anywhere;
+}
+
+@media screen and (display-mode: browser) {
+  .school-native {
+    display: grid;
+  }
+}
+
+@media screen and (display-mode: browser) and (min-width: 600px) {
+  .school-install {
+    display: block;
+  }
+}
+
+.install-row,
+.install-title,
+.install-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-3);
+}
+
+.install-row,
+.install-actions {
+  flex-wrap: wrap;
+  gap: var(--mb-space-2);
+}
+
+.install-title {
+  flex: 1 1 18rem;
+  min-inline-size: 0;
+}
+
+.install-title .icon {
+  flex: none;
+  color: var(--mb-main);
+}
+
+/* Preserve the vendor artwork and leave clear space around each 48px badge. */
+.school-native p {
+  text-wrap: balance;
+}
+
+.school-native .install-actions {
+  gap: var(--mb-space-3);
+}
+
+.store-badge {
+  display: block;
+  max-inline-size: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.store-badge:disabled {
+  cursor: default;
+}
+
+.store-badge img {
+  inline-size: auto;
+  object-fit: contain;
+}
+
+.school-install summary {
+  cursor: pointer;
+  padding-block: var(--mb-space-2);
+  color: var(--mb-main-text);
+  font-weight: var(--mb-body-strong-weight);
+}
+
+.install-steps {
+  display: grid;
+  gap: var(--mb-space-2);
+  padding-block-start: var(--mb-space-3);
+  border-block-start: var(--mb-hair) solid var(--mb-line);
+}
+
+.install-steps .btn {
+  justify-self: start;
+}

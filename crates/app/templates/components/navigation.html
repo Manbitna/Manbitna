@@ -37,7 +37,7 @@
   <div class="sheet-body">
     <ul class="switch-list">
       {% for m in cs.memberships %}
-      <li><a class="switch-row" href="{{ m.href }}"{% if m.current %} aria-current="true" data-selected="true"{% endif %}>
+      <li><a class="switch-row" href="{{ m.href }}"{% if m.href.starts_with("https://") %} target="_blank" rel="noopener"{% endif %}{% if m.current %} aria-current="true" data-selected="true"{% endif %}>
         <span class="school-mark" aria-hidden="true"><svg class="icon icon-lg"><use href="#i-book-open"/></svg></span>
         <span class="switch-text"><span class="switch-school">{{ m.school }}</span><span class="switch-role">{{ m.role }} · {{ m.person }}</span></span>
         {% if m.current %}<svg class="icon icon-md switch-check" aria-hidden="true"><use href="#i-check"/></svg><span class="visually-hidden">{{ cs.current_label }}</span>{% endif %}

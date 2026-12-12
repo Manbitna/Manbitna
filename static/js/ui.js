@@ -17,6 +17,13 @@
      not be confirmed (5xx, lost connection, timeout: check first), and a tap, never the script, sends
      it again. */
 (() => {
+  // Only the home and account load install.js. Keep the same platform gate on the rail.
+  if (document.querySelector('[data-install-rail], [data-school-install]') &&
+      /^(Win|Mac)/.test(navigator.platform) && !/Android|iPhone|iPad|iPod/.test(navigator.userAgent) &&
+      !(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+    document.documentElement.setAttribute('data-install-desktop', '');
+    window.addEventListener('appinstalled', () => document.documentElement.removeAttribute('data-install-desktop'));
+  }
   const openers = new WeakMap();
   const focusError = (root) =>
     root.querySelector('[aria-invalid="true"]')?.focus();

@@ -491,6 +491,20 @@ nav.tabs .tab {
   outline-offset: -2px;
 }
 
+/* Keep setup next to the user card, outside the scrolling destinations. */
+.rail-install {
+  display: none;
+}
+
+@media screen and (display-mode: browser) and (min-width: 600px) {
+  [data-install-desktop] .rail-install {
+    display: flex;
+    flex-shrink: 0;
+    color: var(--mb-main-text);
+    font-weight: var(--mb-body-strong-weight);
+  }
+}
+
 /* ---- Page header #21 and header band (012 FR-004, research R3): every page opens on the school
    colour with the star lattice; full-bleed under the school header on phones, a rounded band from
    600 px ---- */

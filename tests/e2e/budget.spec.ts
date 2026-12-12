@@ -6,8 +6,17 @@ import { expect, test } from '@playwright/test';
 
 const KB = 1024;
 
+test('022 home and account stay within the full compressed page budget', () => {
+  for (const extra of [[], ['forms.js'], ['forms.js', 'toast.js']]) {
+    const scripts = ['htmx.min.js', 'ui.js', 'install.js', ...extra];
+    const bytes = scripts.reduce((total, file) => total + gzipSize('static/js/' + file), 0);
+    expect(bytes, scripts.join(' + ')).toBeLessThanOrEqual(30 * KB);
+  }
+});
+
 function gzipSize(relPath: string): number {
-  const bytes = readFileSync(join(process.cwd(), relPath));
+  // Measure the LF source served by the Linux build even in a Windows checkout.
+  const bytes = readFileSync(join(process.cwd(), relPath), 'utf8').replace(/\r\n/g, '\n');
   return gzipSync(bytes, { level: 6 }).length;
 }
 

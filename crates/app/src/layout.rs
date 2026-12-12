@@ -3,6 +3,31 @@
 
 use crate::assets::SPRITE;
 
+/// Enable each listing by review once it is publicly available (022 FR-012).
+/// Only store identifiers belong here, never a school URL or an invitation.
+pub const PUBLISHED_STORES: StoreListings = StoreListings { google_play: false, apple_id: None };
+
+#[derive(Clone, Copy, Default)]
+pub struct StoreListings {
+    pub google_play: bool,
+    pub apple_id: Option<std::num::NonZeroU64>,
+}
+
+impl StoreListings {
+    pub fn android_package(&self) -> &'static str {
+        crate::web::well_known::ANDROID_PACKAGE
+    }
+
+    pub fn invitation_message(&self) -> Option<&'static str> {
+        match (self.google_play, self.apple_id.is_some()) {
+            (true, true) => Some("email-invitation-both-stores"),
+            (true, false) => Some("email-invitation-google-play"),
+            (false, true) => Some("email-invitation-app-store"),
+            (false, false) => None,
+        }
+    }
+}
+
 /// Everything the base layout needs. Feature 001 (T057) fills it from the school row and the
 /// account; `/design` fills it from its query switches.
 #[derive(Clone, Debug)]
@@ -34,6 +59,14 @@ pub struct Layout {
 }
 
 impl Layout {
+    pub fn stores(&self) -> StoreListings {
+        PUBLISHED_STORES
+    }
+
+    pub fn school_install(&self) -> bool {
+        !self.noindex && crate::school_host::on_school_host()
+    }
+
     /// Arabic, right-to-left, the default style, outside a school, following the device.
     pub fn arabic(title: impl Into<String>, nonce: String, skip_label: impl Into<String>) -> Self {
         Layout {
