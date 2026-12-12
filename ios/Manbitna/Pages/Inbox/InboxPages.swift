@@ -10,7 +10,7 @@ enum InboxPages: PageArea {
         switch context.route.page {
         case .Inbox:
             AnyView(InboxPageHost(app: context.app) { env in
-                InboxView(env: env, initialNotice: context.route.id, onExit: context.back)
+                InboxView(env: env, initialNotice: context.route.id, mode: context.route.relatedId, onExit: context.back)
             })
         case .Enquiry:
             AnyView(InboxPageHost(app: context.app) { env in
@@ -74,11 +74,18 @@ struct InboxView: View {
     @State private var child: String?
     @State private var threadView = InboxThreadView.mine
 
-    init(env: InboxEnv, initialNotice: String?, onExit: @escaping () -> Void) {
+    /// `mode` is how a link asks for more than the notice: "status" opens who has not read it, "drafts" the drafts.
+    init(env: InboxEnv, initialNotice: String?, mode: String? = nil, onExit: @escaping () -> Void) {
         self.env = env
         self.initialNotice = initialNotice
         self.onExit = onExit
-        _route = State(initialValue: initialNotice.map { .notice($0) } ?? .list)
+        let first: InboxRoute = switch (mode, initialNotice) {
+        case ("status", let id?): .status(id)
+        case ("drafts", _): .drafts
+        case (_, let id?): .notice(id)
+        default: .list
+        }
+        _route = State(initialValue: first)
     }
 
     var body: some View {

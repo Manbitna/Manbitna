@@ -132,7 +132,7 @@ struct DemoSteps {
             row = roleRow(name)
         }
         // The header says who is in, and changes once the role's shell is open (the previous role's tabs show until then).
-        let header = app.buttons["school-header.switch"]
+        let header = app.buttons["school-header.switch"].firstMatch
         let before = header.exists ? header.value as? String : nil
         try tap(row, name, aboveBars: !viaSheet)
         try wait("\(name)'s shell", timeout: 150) {
@@ -171,7 +171,7 @@ extension DemoSteps {
     /// Content Viewer), so the audit reports their text as "partially unsupported". Every other text is the page's own.
     static func isCappedChromeFinding(_ issue: XCUIAccessibilityAuditIssue, in app: XCUIApplication) -> Bool {
         guard issue.auditType == .dynamicType, let frame = issue.element?.frame else { return false }
-        let switcher = app.buttons["school-header.switch"]
+        let switcher = app.buttons["school-header.switch"].firstMatch
         let demoRole = app.buttons["demo-bar.role"]
         if demoRole.exists, frame.maxY <= demoRole.frame.maxY + 40 { return true }
         if switcher.exists, frame.maxY <= switcher.frame.maxY + 60, frame.minY >= (demoRole.exists ? demoRole.frame.minY - 40 : 0) { return true }

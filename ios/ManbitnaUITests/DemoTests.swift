@@ -44,7 +44,9 @@ final class DemoTests: ManbitnaUITestCase {
 
         // The director sends a notice to every guardian.
         let marker = "V9-\(UUID().uuidString.prefix(8))"
-        try steps.tap(steps.button("inbox-title"), "the inbox link on the office Home")
+        // The office home shows blocks, not links (017 FR-036): the inbox is the first entry of the drawer.
+        try steps.tap(steps.button("nav-label"), "the menu button")
+        try steps.tap(steps.button("inbox-title"), "the inbox entry of the drawer")
         try steps.tap(steps.button("inbox-drafts"), "drafts")
         try steps.tap(steps.button("inbox-new-draft"), "new draft")
         try steps.tap(steps.any("inbox-all-guardians"), "the audience: every guardian")

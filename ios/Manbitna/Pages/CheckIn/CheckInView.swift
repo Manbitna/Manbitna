@@ -63,7 +63,12 @@ struct CheckInView: View {
     @ViewBuilder private var status: some View {
         switch model.state {
         case .ready:
-            EmptyView()
+            // 017 FR-041: say what the screen does and when it will not.
+            VStack(alignment: .leading, spacing: Tokens.Space.s2) {
+                Text(verbatim: l10n.t("check-in-explain")).mbText(theme.type.body).foregroundStyle(theme.colors.fg)
+                Text(verbatim: l10n.t("check-in-when")).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
+            }
+            .fixedSize(horizontal: false, vertical: true)
         case .sending:
             Text(verbatim: l10n.t("check-in-sending")).mbText(theme.type.body).foregroundStyle(theme.colors.fg)
             MbSkeleton(rows: 1)

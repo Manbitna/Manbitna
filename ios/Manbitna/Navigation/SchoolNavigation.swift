@@ -14,6 +14,8 @@ enum SchoolPage: String, CaseIterable, Codable, Sendable {
     case PickAbsentTeacher, ReportTeacherAbsence, CoverDesk, CoverOptions, CoverHistory
     case AttendanceSettings, Outstanding, PupilAttendance, ReleaseQueue, AbsentPupils, CallGuardian
     case Registers, Register, Correction, FamilyAttendance, FamilyWeek, SubjectWeek
+    // 017 FR-034 to FR-039 (UX audit 2026-12-12; parity P42 to P48).
+    case Tuition, TuitionCharge, TuitionPayer, RecordPayment, ReversePayment, Statement, Inventory, Search
 }
 
 /// Route arguments are identifiers or ISO dates, never profiles, phone numbers or drafts.
@@ -36,6 +38,8 @@ struct SchoolRoute: Hashable, Codable, Sendable {
         case .CoverOptions: id != nil && relatedId != nil && date != nil
         // 019: id is the subject, relatedId its kind (group, teacher, room or student), date the week shown.
         case .SubjectWeek: id != nil && SubjectKind(rawValue: relatedId ?? "") != nil
+        case .ReversePayment: id != nil && relatedId != nil
+        case .TuitionCharge, .TuitionPayer, .RecordPayment: id != nil
         case .FamilyThread, .StudentRecord, .EditStudent, .GuardianRecord, .ChildProfile, .StaffDetail,
              .GroupDetail, .Timetable, .MyAbsence, .OfficeAbsence, .ReportTeacherAbsence, .CoverHistory,
              .PupilAttendance, .CallGuardian, .Register: id != nil
@@ -54,6 +58,10 @@ struct SchoolAccess: Sendable, Equatable {
     var contacts: Bool { permissions.contains("contact_visibility") }
     var coverDesk: Bool { office || role == "teacher" && verifiedCoverCoordinator }
     private var family: Bool { role == "guardian" || role == "student" }
+    /// 006 research R8: every finance read and write needs a finance-capable role holding `tuition`.
+    private var tuition: Bool {
+        (office || role == "finance_officer") && permissions.contains("tuition")
+    }
     private var directory: Bool {
         office || role == "teacher" || role == "finance_officer" && permissions.contains("tuition")
     }
@@ -77,6 +85,13 @@ struct SchoolAccess: Sendable, Equatable {
         case .FamilyProfiles, .ChildProfile: role == "guardian"
         case .OwnStudentProfile: role == "student"
         case .FamilyAttendance, .FamilyWeek, .Enquiry, .FamilyThread: family
+        case .Tuition, .TuitionCharge, .TuitionPayer, .RecordPayment, .ReversePayment: tuition
+        // 006 FR-012: a payer's own account; the school answers 404 when the guardian pays nothing.
+        case .Statement: role == "guardian"
+        // 021 FR-008: the director and administrators only.
+        case .Inventory: office
+        // 012 R10: the office and a finance officer who may read students search the directory.
+        case .Search: office || (role == "finance_officer" && permissions.contains("tuition"))
         }
     }
 

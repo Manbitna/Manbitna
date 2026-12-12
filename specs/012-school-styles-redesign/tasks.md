@@ -210,7 +210,7 @@ From the director-home critique (`.impeccable/critique/2026-12-10T11-41-14Z__cra
 
 **Apps and close**
 
-- [ ] T083 [US6] [and] Android director home follows FR-044 to FR-051
+- [ ] T083 [US6] [and] Android director home follows FR-044 to FR-051 (built in [022](../022-phone-app-readiness/tasks.md) T006)
 - [ ] T084 [ios] iPhone director home follows FR-044 to FR-051 (017 FR-003); `cargo run -p tokens -- parity`
 - [ ] T085 [web] Demo data still fills every block at any hour (FR-043): `tests/access/tests/demo_template.rs`; budgets (FR-039, FR-040); re-run the critique on the director home
 - [x] T087 [api] `GET /api/v1/m/{membershipId}/home/summary`: one builder shared with the web home (access, decisions, ordering, calm state), contract `contracts/openapi.yaml`, contract test, finance officer sees fees only (FR-052, FR-053) in `crates/app/src/homes.rs`, `crates/app/src/api/home.rs`

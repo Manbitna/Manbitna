@@ -12,6 +12,8 @@ internal enum class SchoolPage {
     PickAbsentTeacher, ReportTeacherAbsence, CoverDesk, CoverOptions, CoverHistory,
     AttendanceSettings, Outstanding, PupilAttendance, ReleaseQueue, AbsentPupils, CallGuardian,
     Registers, Register, Correction, FamilyAttendance, FamilyWeek, SubjectWeek,
+    // 022: global search, tuition desk (006), guardian statement, inventory (021).
+    Search, Tuition, TuitionCharge, TuitionPayer, RecordPayment, ReversePayment, Statement, Inventory,
 }
 
 /** Route arguments are identifiers or ISO dates, never profiles, phone numbers, or drafts. */
@@ -31,7 +33,9 @@ internal data class SchoolRoute(
         SchoolPage.FamilyThread, SchoolPage.StudentRecord, SchoolPage.EditStudent, SchoolPage.GuardianRecord,
         SchoolPage.ChildProfile, SchoolPage.StaffDetail, SchoolPage.GroupDetail, SchoolPage.Timetable,
         SchoolPage.MyAbsence, SchoolPage.OfficeAbsence, SchoolPage.ReportTeacherAbsence,
-        SchoolPage.CoverHistory, SchoolPage.PupilAttendance, SchoolPage.CallGuardian, SchoolPage.Register -> id != null
+        SchoolPage.CoverHistory, SchoolPage.PupilAttendance, SchoolPage.CallGuardian, SchoolPage.Register,
+        SchoolPage.TuitionPayer, SchoolPage.RecordPayment, SchoolPage.TuitionCharge -> id != null
+        SchoolPage.ReversePayment -> id != null && relatedId != null
         else -> true
     }
 }
@@ -46,6 +50,8 @@ internal data class SchoolAccess(
     val contacts: Boolean get() = "contact_visibility" in permissions
     val coverDesk: Boolean get() = office || role == "teacher" && verifiedCoverCoordinator
     private val family: Boolean get() = role == "guardian" || role == "student"
+    /** Tuition follows the policy: a finance-capable role holding the `tuition` grant (006 FR-001). */
+    private val tuition: Boolean get() = (office || role == "finance_officer") && "tuition" in permissions
     private val directory: Boolean get() = office || role == "teacher" || role == "finance_officer" && "tuition" in permissions
 
     fun allows(page: SchoolPage): Boolean = when (page) {
@@ -70,6 +76,10 @@ internal data class SchoolAccess(
         SchoolPage.FamilyProfiles, SchoolPage.ChildProfile -> role == "guardian"
         SchoolPage.OwnStudentProfile -> role == "student"
         SchoolPage.FamilyAttendance, SchoolPage.FamilyWeek, SchoolPage.Enquiry, SchoolPage.FamilyThread -> family
+        SchoolPage.Search -> office || role == "finance_officer" || role == "teacher"
+        SchoolPage.Tuition, SchoolPage.TuitionCharge, SchoolPage.TuitionPayer, SchoolPage.RecordPayment, SchoolPage.ReversePayment -> tuition
+        SchoolPage.Statement -> role == "guardian"
+        SchoolPage.Inventory -> office
     }
 
     fun awaitsCoordinator(page: SchoolPage): Boolean =
@@ -106,6 +116,19 @@ internal class SchoolNavigation private constructor(
     fun push(route: SchoolRoute): SchoolNavigation =
         if (current.route == route || !route.hasRequiredArguments()) this
         else SchoolNavigation(scope, entries + SchoolEntry(nextKey, route), nextKey + 1)
+
+    /**
+     * A top-level destination of the drawer: the stack becomes the home and that page, so Back from
+     * it returns to the home and the drawer never builds a long stack (022 FR-003).
+     */
+    fun jump(route: SchoolRoute): SchoolNavigation {
+        val home = entries.first()
+        return when {
+            route.page == SchoolPage.Home -> if (entries.size == 1) this else SchoolNavigation(scope, listOf(home), nextKey)
+            !route.hasRequiredArguments() || entries.size == 2 && current.route == route -> this
+            else -> SchoolNavigation(scope, listOf(home, SchoolEntry(nextKey, route)), nextKey + 1)
+        }
+    }
 
     fun pop(): SchoolNavigation =
         if (hasPrevious) SchoolNavigation(scope, entries.dropLast(1), nextKey) else this

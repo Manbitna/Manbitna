@@ -26,6 +26,10 @@ handle", and the Arabic director brief ("مراجعة الرسوم والأجو�
   printed-receipt check of SC-002 and SC-005. Payments are still recorded, allocated, corrected and
   listed on statements; they carry no receipt number until receipts are built. The Android and iPhone
   finance screens are a later milestone too. (Founder decision 2026-12-10.)
+- Q: When do the phone screens come? → A: Amended 2026-12-12 (founder decision, UX audit): the Android
+  finance officer screens (follow-up list, payer account, desk payment, guardian statement) are built in
+  [022](../022-phone-app-readiness/spec.md) FR-007, with the iPhone screens in the same feature.
+  Receipts stay deferred.
 - Q: US3 scenario 3 needs a closed period. → A: Periods are closed by feature 007. Until 007 is built
   no period is closed, so every correction follows scenarios 1 and 2. (Founder decision 2026-12-10.)
 - Q: What does a guardian holding "can see charges" for a child see? → A: That child's charges,

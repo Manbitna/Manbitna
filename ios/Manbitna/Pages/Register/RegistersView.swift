@@ -69,7 +69,7 @@ struct RegistersPage: View {
                 if model.myRegisters.isEmpty {
                     MbEmptyState(text: l10n.t("register-empty"))
                 } else {
-                    ForEach(model.myRegisters, id: \.session.id) { item in
+                    ForEach(model.myRegisters.toDoFirst, id: \.session.id) { item in
                         RegisterDueCard(
                             item: item, state: model.localStates[item.session.id],
                             dateLabel: dateLabel(item.session.sessionDate)
@@ -115,7 +115,8 @@ struct RegisterDueCard: View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Space.s2))
             : AnyLayout(HStackLayout(alignment: .center, spacing: Tokens.Space.s3))
-        let scope = l10n.t(item.scope == "day" ? "register-scope-day" : "register-scope-session")
+        // "سجل اليوم" read as "today's register" on a past row; the scope is a whole-day register, not a date.
+        let scope = l10n.t(item.scope == "day" ? "register-scope-daily" : "register-scope-session")
         let times = isolate(digits.format("\(item.session.startTime)–\(item.session.endTime)"))
         let timeLine = [scope, times].joined(separator: " · ")
         Button(action: onOpen) {
@@ -163,5 +164,16 @@ struct RegisterDueCard: View {
         case "untouched": l10n.t("register-status-untouched")
         default: l10n.t("register-status-in-progress")
         }
+    }
+}
+
+extension Array where Element == RegisterListing {
+    /// What still needs the teacher first, the oldest day leading; the sent registers after, the newest first
+    /// (the last week's sent registers no longer bury the work to do, 017 FR-040).
+    var toDoFirst: [RegisterListing] {
+        func key(_ item: RegisterListing) -> (String, String) { (item.session.sessionDate, item.session.startTime) }
+        let todo = filter { $0.status != "submitted" }.sorted { key($0) < key($1) }
+        let sent = filter { $0.status == "submitted" }.sorted { key($0) > key($1) }
+        return todo + sent
     }
 }

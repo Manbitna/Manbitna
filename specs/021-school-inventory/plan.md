@@ -40,4 +40,4 @@ Adding up to 50 items is one insert and one audit insert, well inside 50 subrequ
 | IV History | No delete grant; every write audits in its transaction; retire and restore need a reason. |
 | VI Per school | Types are the school's own words; second school in the tests. |
 | VII Phone-first | Office screen, desktop-first, usable on a phone. |
-| Parity | **Android and iPhone screens** were deferred on 2026-12-11; the JSON API is built (2026-12-12) so the apps can add them (017 FR-003, parity row P60). The office registers equipment at the desk; no phone-only journey depends on it. |
+| Parity | **Android and iPhone screens** were deferred on 2026-12-11; the JSON API is built (2026-12-12) so the apps can add them (017 FR-003, parity row P60), which [022](../022-phone-app-readiness/spec.md) FR-008 does. The office registers equipment at the desk; no phone-only journey depends on it. |

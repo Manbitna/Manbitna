@@ -40,6 +40,11 @@ struct VerifiedSchool: Codable, Equatable, Sendable {
     /// `DisplaySettings.weekend_days`: ISO weekdays (1 Monday to 7 Sunday) the school rests on. Nil in
     /// snapshots saved by an app version that did not keep it; never guessed then.
     var weekendDays: [Int]?
+    /// `DisplaySettings.currency`: the ISO 4217 code. Nil in snapshots saved before 006 was built.
+    var currency: String?
+    /// `DisplaySettings.currency_minor_units` (0 to 3) when the school sends it; nil falls back to the
+    /// code's usual decimals (`SchoolMoney`).
+    var currencyMinorUnits: Int?
 }
 
 /// The school's last answer about one membership on this phone (data-model.md `VerifiedContext`).

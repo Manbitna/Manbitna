@@ -1,0 +1,75 @@
+package com.manbitna.app.api
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** The home summary and search payloads of the 012 contract, read as the app draws them (022 FR-006). */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class OfficeApiParseTest {
+    private val target = """{"screen":"cover_desk","webPath":"/s/x/director/cover"}"""
+
+    @Test fun aDirectorSummaryKeepsTheServersOrderAndPrimary() {
+        val json = JSONObject(
+            """
+            {"role":"director","date":"2026-12-12","weekday":6,"now":"13:01","refreshSeconds":300,
+             "quickActions":[{"id":"new_notice","variant":"primary","target":$target}],
+             "decisions":{"calm":false,"items":[
+               {"id":"registers","count":2,"tone":"overdue","primary":true,"action":$target,
+                "oldest":{"groupName":"أ","start":"08:00","end":"09:00","sessionId":"s1","date":"2026-12-09"},"remindSessionId":"s1"},
+               {"id":"enrolment","count":3,"tone":"waiting","primary":false,"action":$target,"names":["بلال"],"unverifiedGuardians":1}]},
+             "info":[{"id":"notice","action":$target,"families":76,"opened":61,"unread":15}],
+             "fees":{"outstanding":88850000,"overdue":15600000,"collectedThisMonth":0,"overdueCharges":4,"overduePayers":2,
+               "recentPayments":[],"target":$target,"overdueTarget":$target}}
+            """.trimIndent(),
+        )
+        val home = parseHomeSummary(json)
+        assertEquals(listOf("registers", "enrolment"), home.decisions!!.map { it.id })
+        assertEquals(listOf(true, false), home.decisions!!.map { it.primary })
+        assertEquals("s1", home.decisions!![0].remindSessionId)
+        assertEquals(listOf("بلال"), home.decisions!![1].names)
+        assertEquals(15, home.info.single().unread)
+        assertEquals(88_850_000L, home.fees!!.outstanding)
+        assertTrue(home.quickActions.single().primary)
+        assertEquals(300, home.refreshSeconds)
+    }
+
+    @Test fun aFinanceOfficerSummaryHasOnlyFees() {
+        val home = parseHomeSummary(
+            JSONObject(
+                """{"role":"finance_officer","date":"2026-12-12","weekday":6,"now":"09:00","refreshSeconds":300,"quickActions":[],
+                   "fees":{"outstanding":1,"overdue":0,"collectedThisMonth":0,"overdueCharges":0,"overduePayers":0,"recentPayments":[],
+                   "target":$target,"overdueTarget":$target}}""",
+            ),
+        )
+        assertNull(home.decisions)
+        assertNull(home.attendance)
+        assertNull(home.timeline)
+        assertNull(home.groups)
+        assertNull(home.lastNotice)
+        assertTrue(home.info.isEmpty())
+        assertFalse(home.fees == null)
+    }
+
+    @Test fun searchGroupsComeInTheServersOrder() {
+        val results = parseSearch(
+            JSONObject(
+                """{"q":"ريا","minChars":2,"groups":[
+                  {"kind":"students","hasMore":true,"allTarget":{"screen":"students","query":{"q":"ريا"},"webPath":"/x"},
+                   "items":[{"id":"a","nameAr":"رياض","detailKind":"school_number","detail":"1001","target":{"screen":"student","id":"a","webPath":"/x"}}]},
+                  {"kind":"guardians","hasMore":false,"allTarget":$target,"items":[]}]}""",
+            ),
+        )
+        assertEquals(listOf("students", "guardians"), results.groups.map { it.kind })
+        assertEquals("ريا", results.groups[0].allTarget.query["q"])
+        assertEquals("a", results.groups[0].items.single().target.id)
+        assertTrue(results.groups[1].items.isEmpty())
+    }
+}

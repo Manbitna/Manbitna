@@ -132,7 +132,8 @@ struct MbWeekStrip: View {
                 .mbText(theme.type.caption)
                 .fontWeight(day.isToday ? .semibold : .medium)
                 .foregroundStyle(day.isToday ? colors.mainText : colors.fg2)
-                .mbLineLimit(1)
+                .mbLineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
             ZStack {
                 Circle().fill(colors.raised)
                 Circle().fill(tint.opacity(0.14))
@@ -142,7 +143,8 @@ struct MbWeekStrip: View {
             Text(verbatim: day.word)
                 .mbText(theme.type.small).fontWeight(.semibold)
                 .foregroundStyle(day.mark == nil ? colors.fg2 : tint)
-                .mbLineLimit(1)
+                .mbLineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, Tokens.Space.s1)
         }
         .padding(.vertical, 7)

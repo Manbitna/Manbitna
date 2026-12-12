@@ -79,6 +79,7 @@ struct StudentDirectoryPage: View {
     let page: StudentPageContext
 
     @State private var model: StudentDirectoryModel
+    @State private var printing = DirectoryPrintModel()
     @Environment(\.l10n) private var l10n
     @Environment(\.mbTheme) private var theme
 
@@ -116,9 +117,17 @@ struct StudentDirectoryPage: View {
             await model.refresh()
             if let failure = model.failure { page.report(failure) }
         }
+        .onChange(of: printing.failure) { _, failure in if let failure { page.report(StudentFailure(api: failure)) } }
         .toolbar {
             if model.isOffice {
                 ToolbarItemGroup(placement: .topBarTrailing) {
+                    DirectoryPrintButton(model: printing, source: {
+                        StudentDirectoryPrint(
+                            api: page.app.api, membershipId: page.membershipId,
+                            query: model.query.trimmingCharacters(in: .whitespacesAndNewlines),
+                            status: model.statusFilter, attention: model.attention?.rawValue
+                        )
+                    }, title: l10n.t("students-directory-title"))
                     MbIconButton(icon: "plus", label: l10n.t("students-new-title")) { page.open(.Enrol) }
                     MbIconButton(icon: "upload", label: l10n.t("import-action")) { page.open(.Import) }
                     MbIconButton(icon: "list", label: l10n.t("duplicates-title")) { page.open(.Duplicates) }

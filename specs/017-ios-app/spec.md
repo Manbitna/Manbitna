@@ -310,6 +310,51 @@ verify every action is reachable, labelled and in the right direction.
 - **FR-033**: Over a slow or intermittent connection, every screen MUST distinguish loading, empty,
   unavailable and offline, and offer a retry, as Android does (015 FR-030, FR-033).
 
+**UX audit of 2026-12-12 (iPhone side)**
+
+A re-audit of the Android and iPhone apps against the web app scored 9 of 16 (accessibility,
+performance, theming, platform conformance, adaptivity). These requirements close the iPhone
+findings; the Android app closes its own with the same screens (FR-003).
+
+- **FR-034**: The finance officer, and the director and administrator holding `tuition`, MUST have
+  the tuition screens of 006 on the iPhone: the follow-up list with its three figures and filters
+  (006 FR-014), a charge, a payer's account, recording a payment with its allocations (006 FR-006,
+  FR-007) and reversing one with a reason (006 FR-010). Amounts are integers in the school's minor
+  unit, entered in the major unit without floating point, and bidi-isolated on screen. A payment is
+  never recorded twice by a retry.
+- **FR-035**: A guardian who pays, or has a charge billed to them, MUST be able to read their
+  statement (006 FR-012), and one who may only see charges MUST read a child's charges on the child's
+  page (006 FR-013). A guardian with no statement is not shown an error. Receipts (006 FR-008,
+  FR-009, FR-011) stay deferred, as FR-023 states, because the API has none.
+- **FR-036**: The director, administrator and finance officer homes MUST show the blocks of 012
+  FR-044 to FR-051, in the same order and with the same counts and calm state as the web and Android:
+  decisions with one action each, today's attendance, the afternoon timeline with a "now" marker,
+  group capacity, the last announcement with its unread follow-up, contracts ending, fee figures
+  and recent payments, and the quick actions "Enrol student" and "New announcement". A finance officer
+  sees finance blocks only. The home refreshes at least every 5 minutes while visible and when the
+  app returns to it (012 FR-047). A home MUST NOT link to an area the iPhone does not offer
+  (012 FR-050).
+- **FR-037**: The navigation MUST list every area the role may open, grouped by the web sections
+  of `crates/app/src/nav.rs`, in a list that fills the screen height and scrolls, and every area MUST
+  be reachable in one step from it. A global search MUST find students, families and staff the
+  role may read, from every screen of the shell.
+- **FR-038**: The teacher home MUST show the next session as a card and a selector of the week's
+  days, as on Android, then that day's sessions. The band, greeting, logo and chevron rows stay.
+- **FR-039**: The office MUST have the inventory (021) on the iPhone; the printable directories
+  (018) MUST open the web printable page through the share and print sheet; and a notice's read
+  tracking and unread-family follow-up (005 FR-021) MUST be shown to those who may see it.
+- **FR-040**: The registers list MUST start with the registers to do, label each row with its real
+  date, and never call a past register "today's". The student and guardian week views MUST open on the
+  next school day, never on the weekly rest day. The check-in screen MUST explain the flow and say
+  when it is unavailable. No text MUST contain an empty bidi isolate.
+- **FR-041**: Every screen MUST pass the system accessibility audit with VoiceOver reading order,
+  traits and labels checked for each role, support Dynamic Type up to the accessibility sizes without
+  fixed sizes or clipping, honour Reduce Motion and Increase Contrast, and hold in landscape, with the
+  keyboard open and on the smallest supported iPhone, in light and dark.
+- **FR-042**: Cold launch to a usable home, and scrolling of the longest list, MUST be measured on the
+  simulator and the numbers recorded in `checklists/performance.md` against FR-031. Lists use lazy
+  containers and no work on the main thread.
+
 ### Key Entities
 
 No new school data. The app uses the records of 001–016. Two device-side concepts matter:

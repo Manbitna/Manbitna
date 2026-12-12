@@ -72,6 +72,9 @@ enum class NoticeView(val query: String, val label: Int) {
     Archived("archived", R.string.inbox_archive),
 }
 
+/** Marks a route id as "open this notice's read status" rather than the notice itself. */
+const val STATUS_PREFIX = "status:"
+
 @Composable
 fun InboxScreen(
     api: KtorManbitnaApi,
@@ -89,7 +92,14 @@ fun InboxScreen(
         DraftRecovery(androidContext, token, context.membershipId)
     }
     var route by rememberSaveable(initialNotice, stateSaver = InboxRouteSaver) {
-        mutableStateOf<InboxRoute>(initialNotice?.let { InboxRoute.Notice(it) } ?: InboxRoute.List)
+        mutableStateOf<InboxRoute>(
+            when {
+                initialNotice == null -> InboxRoute.List
+                // Home opens "who has not read it" straight on the notice's status (022 FR-010).
+                initialNotice.startsWith(STATUS_PREFIX) -> InboxRoute.Status(initialNotice.removePrefix(STATUS_PREFIX))
+                else -> InboxRoute.Notice(initialNotice)
+            },
+        )
     }
     var view by rememberSaveable { mutableStateOf(NoticeView.Received) }
     var child by rememberSaveable { mutableStateOf<String?>(null) }
@@ -103,7 +113,7 @@ fun InboxScreen(
             // not to an inbox list the person never visited.
             is InboxRoute.Notice -> if (current.id == initialNotice) { onExit(); current } else InboxRoute.List
             is InboxRoute.History -> InboxRoute.Notice(current.id)
-            is InboxRoute.Status -> InboxRoute.Notice(current.id)
+            is InboxRoute.Status -> if (initialNotice == STATUS_PREFIX + current.id) { onExit(); current } else InboxRoute.Notice(current.id)
             is InboxRoute.Thread -> InboxRoute.Threads
             InboxRoute.List -> { onExit(); InboxRoute.List }
             else -> InboxRoute.List
