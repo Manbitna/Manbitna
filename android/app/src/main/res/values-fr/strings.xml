@@ -2658,4 +2658,5 @@
     <string name="audit_field_note">Remarque</string>
     <string name="audit_value_yes">Oui</string>
     <string name="audit_value_no">Non</string>
+    <string name="check_in_explain">Au début du cours, votre enseignant affiche un code à l’écran. Scannez-le avec votre téléphone pour signaler votre présence.</string>
 </resources>

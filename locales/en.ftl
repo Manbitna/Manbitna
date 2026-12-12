@@ -2970,3 +2970,6 @@ audit-field-needs-repair = Needs repair
 audit-field-note = Note
 audit-value-yes = Yes
 audit-value-no = No
+
+# 022 FR-013: what the student check-in does, said before the button.
+check-in-explain = When class starts, your teacher shows a code on their screen. Scan it with your phone to record that you are here.

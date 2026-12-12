@@ -119,6 +119,8 @@ data class DisplaySettings(
     @SerialName("weekend_days") val weekendDays: List<Int>,
     val language: String,
     @SerialName("phone_region") val phoneRegion: String = "DZ",
+    /** Decimals of the school currency (2026-12-12); null from older servers, which reads as the ISO default. */
+    @SerialName("currency_minor_units") val currencyMinorUnits: Int? = null,
 )
 
 @Serializable

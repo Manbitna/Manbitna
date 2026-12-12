@@ -301,7 +301,7 @@ internal fun RecordPaymentScreen(
 @Composable
 private fun PaymentForm(api: TuitionApi, account: PayerAccount, currency: String, today: LocalDate, onDone: () -> Unit, modifier: Modifier) {
     val space = LocalMbSpacing.current
-    val units = minorUnits(currency)
+    val units = com.manbitna.app.ui.schoolMinorUnits(currency)
     var amountText by rememberSaveable { mutableStateOf("") }
     var method by rememberSaveable { mutableStateOf("cash") }
     var reference by rememberSaveable { mutableStateOf("") }

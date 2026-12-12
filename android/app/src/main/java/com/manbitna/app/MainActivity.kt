@@ -543,6 +543,7 @@ private fun SignedInSchool(
             CompositionLocalProvider(
                 LocalScreenDraft provides ScreenDraftOwner(drafts.entries, draftScope, current.key),
                 LocalMbShell provides shell,
+                com.manbitna.app.ui.LocalMinorUnits provides context.settings.currencyMinorUnits,
             ) {
                 val backAction = back.takeIf { navigation.hasPrevious }
                 when {

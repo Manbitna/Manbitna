@@ -2721,4 +2721,5 @@
     <string name="audit_field_note">ملاحظة</string>
     <string name="audit_value_yes">نعم</string>
     <string name="audit_value_no">لا</string>
+    <string name="check_in_explain">عند بدء الحصة يعرض معلّمك رمزًا على شاشته. امسحه بهاتفك لتسجيل حضورك.</string>
 </resources>

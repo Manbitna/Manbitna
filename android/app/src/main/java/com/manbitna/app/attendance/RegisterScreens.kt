@@ -106,7 +106,8 @@ fun MyRegistersScreen(
     var attempt by remember { mutableStateOf(0) }
     var loaded by remember(vm, from, to, attempt) { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(vm, from, to, attempt) { loaded = vm.loadMine(from, to) }
-    val registers = vm.myRegisters
+    // What still needs the teacher comes first; the sent ones follow (022 FR-011). The sort is stable: dates keep their order.
+    val registers = remember(vm.myRegisters) { vm.myRegisters.sortedBy { it.status == "submitted" } }
     val colors = LocalMbColors.current
     val space = LocalMbSpacing.current
     val language = uiLanguage()
@@ -161,7 +162,9 @@ fun RegisterDueCard(item: MyRegisterItemDto, onOpen: () -> Unit, modifier: Modif
             BasicText(item.session.group.label, style = type.bodyStrong.copy(color = colors.fg))
             dateLabel?.let { BasicText(it, style = type.small.copy(color = colors.fg2)) }
             BasicText(
-                "$scopeWord · ${isolate(LocalMbDigits.current.format("${item.session.startTime}–${item.session.endTime}"))}",
+                // A dated row already says which day it is: "daily register" is only said when no date is shown (022 FR-011).
+                (if (dateLabel != null && item.scope == "day") "" else "$scopeWord · ") +
+                    isolate(LocalMbDigits.current.format("${item.session.startTime}–${item.session.endTime}")),
                 style = type.small.copy(color = colors.fg2),
             )
         }

@@ -369,6 +369,11 @@ fun FamilyHomeContent(
         // 020: only the student's own home offers it.
         if (onCheckIn != null) {
             item(key = "check-in") {
+                BasicText(
+                    stringResource(R.string.check_in_explain),
+                    style = type.small.copy(color = colors.fg2),
+                    modifier = Modifier.padding(horizontal = space.s4).padding(bottom = space.s2),
+                )
                 MbButton(
                     text = stringResource(R.string.check_in_scan),
                     onClick = onCheckIn,
@@ -405,7 +410,9 @@ fun FamilyHomeContent(
                             MbStatusChip(kind = todayMark.statusKind(), label = words.labelOf(todayMark))
                             arrivalEntry(todayEntries)?.let { e ->
                                 BasicText(
-                                    stringResource(R.string.family_today_detail, e.groupLabel, isolate(digits.format(e.startTime.orEmpty()))),
+                                    e.startTime?.takeIf { it.isNotBlank() }
+                                        ?.let { time -> stringResource(R.string.family_today_detail, e.groupLabel, isolate(digits.format(time))) }
+                                        ?: e.groupLabel,
                                     style = type.body.copy(color = colors.fg),
                                     modifier = Modifier.weight(1f),
                                 )

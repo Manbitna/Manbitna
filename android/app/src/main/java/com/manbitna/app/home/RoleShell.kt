@@ -206,20 +206,21 @@ internal fun RoleShell(
                         else MyAttendanceScreen(vm = vm)
                     } else {
                         val vm = remember(clients) { ScheduleViewModel(clients.scheduling) }
-                        val from = today.toString()
-                        val to = today.plusDays(7).toString()
+                        val weekDay = com.manbitna.app.home.family.nextSchoolDay(today, context.settings.weekendDays)
+                        val from = weekDay.toString()
+                        val to = weekDay.plusDays(7).toString()
                         if (isGuardian) {
                             val linked = requireNotNull(routeChild)
                             FamilyWeekScreen(
                                 vm, linked.studentId, linked.name, from, to, arabicIndic,
-                                today = today, weekendDays = context.settings.weekendDays,
+                                today = weekDay, weekendDays = context.settings.weekendDays,
                                 monthNames = context.settings.monthNames,
                             )
                         } else {
                             LoadForRoute(clients, { clients.attendance.getMyAttendance().student }) { own ->
                                 FamilyWeekScreen(
                                     vm, own.id, own.name, from, to, arabicIndic,
-                                    today = today, weekendDays = context.settings.weekendDays,
+                                    today = weekDay, weekendDays = context.settings.weekendDays,
                                     monthNames = context.settings.monthNames,
                                 )
                             }

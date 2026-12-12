@@ -3038,3 +3038,6 @@ audit-field-needs-repair = يحتاج إصلاحًا
 audit-field-note = ملاحظة
 audit-value-yes = نعم
 audit-value-no = لا
+
+# 022 FR-013: what the student check-in does, said before the button.
+check-in-explain = عند بدء الحصة يعرض معلّمك رمزًا على شاشته. امسحه بهاتفك لتسجيل حضورك.
