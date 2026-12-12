@@ -1,0 +1,40 @@
+openapi: 3.1.0
+info:
+  title: Manbitna school directories, print API (018 FR-007)
+  version: 1.0.0
+  description: >-
+    Printable office directories for the apps. The answer is the same self-contained RTL HTML
+    document the web prints (school name, title, rows, no navigation), for the platform print or
+    share sheet. At most 100 rows per document; a longer result has a continuation `cursor` inside
+    the document (a hidden `cursor` form field). One audit event per document. Office roles only.
+servers:
+  - url: /api/v1
+paths:
+  /m/{membershipId}/students/print:
+    get:
+      operationId: printStudentDirectory
+      parameters:
+        - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: q, in: query, schema: {type: string, maxLength: 200}}
+        - {name: status, in: query, schema: {type: string}, description: "Same values as the web directory filter; empty means active."}
+        - {name: attention, in: query, schema: {type: string}}
+        - {name: cursor, in: query, schema: {type: string}, description: "Continuation taken from the previous document."}
+      responses:
+        '200': {description: Printable document., content: {text/html: {schema: {type: string}}}}
+        '401': {description: Not signed in.}
+        '403': {description: Not an office role.}
+  /m/{membershipId}/staff/print:
+    get:
+      operationId: printStaffDirectory
+      parameters:
+        - {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: directory, in: query, schema: {type: string, enum: [teachers, employees], default: teachers}}
+        - {name: q, in: query, schema: {type: string, maxLength: 200}}
+        - {name: kind, in: query, schema: {type: string}}
+        - {name: on, in: query, schema: {type: string, format: date}, description: "Only staff active on this school-local date."}
+        - {name: cursor, in: query, schema: {type: string}}
+      responses:
+        '200': {description: Printable document., content: {text/html: {schema: {type: string}}}}
+        '401': {description: Not signed in.}
+        '403': {description: Not allowed to view the staff directory.}
+        '422': {description: Unknown directory.}

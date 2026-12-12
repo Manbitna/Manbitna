@@ -304,3 +304,38 @@ async fn the_context_tells_the_apps_the_currency_minor_units() {
     let ctx = site.api(Method::GET, &format!("/api/v1/m/{m}/context"), &t, None).await.json();
     assert!(ctx["settings"]["currency_minor_units"].as_i64().is_some_and(|n| (0..=3).contains(&n)), "{ctx}");
 }
+
+// ---------------------------------------------------------------------------------------------
+// Printable directories (018 FR-004 to FR-006)
+
+#[tokio::test]
+async fn the_office_prints_each_directory_with_a_bearer_and_it_is_audited() {
+    let Some(site) = site().await else { return };
+    let m = ids::MEMBERSHIP_SIDR_DIRECTOR;
+    let t = site.token_for(m).await;
+    let printed = || async { site.db.owner.query_one("SELECT count(*) FROM audit_events WHERE action = 'directory.printed'", &[]).await.unwrap().get::<_, i64>(0) };
+    let before = printed().await;
+    for path in ["students/print", "staff/print", "staff/print?directory=employees&q=a"] {
+        let r = site.api(Method::GET, &format!("/api/v1/m/{m}/{path}"), &t, None).await;
+        assert_eq!(r.status, StatusCode::OK, "{path}: {}", r.body);
+        assert!(r.header("content-type").starts_with("text/html"), "{path}");
+        assert!(r.body.contains("dir=\"rtl\""), "{path}");
+    }
+    assert_eq!(printed().await, before + 3);
+    let bad = site.api(Method::GET, &format!("/api/v1/m/{m}/staff/print?directory=nope"), &t, None).await;
+    assert!(bad.status.is_client_error(), "{}", bad.status);
+    assert_eq!(printed().await, before + 3);
+}
+
+#[tokio::test]
+async fn print_stays_with_the_office() {
+    let Some(site) = site().await else { return };
+    let m = member(&site.db.owner, ids::SIDR, ids::MEMBERSHIP_SIDR_DIRECTOR, "finance_officer", &["tuition"]).await;
+    let t = site.token_for(m).await;
+    for path in ["students/print", "staff/print"] {
+        let r = site.api(Method::GET, &format!("/api/v1/m/{m}/{path}"), &t, None).await;
+        assert_eq!(r.status, StatusCode::FORBIDDEN, "{path}");
+    }
+    let anon = site.api(Method::GET, &format!("/api/v1/m/{m}/students/print"), "", None).await;
+    assert_eq!(anon.status, StatusCode::UNAUTHORIZED);
+}

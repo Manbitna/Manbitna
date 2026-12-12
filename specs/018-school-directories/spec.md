@@ -82,6 +82,11 @@ view. Check the names, school identity, page continuation and right-to-left layo
 - **FR-006**: Recheck same-school office access when producing a print view and record one audit
   event per generated batch. Exclude search text and personal details from audit metadata.
 
+- **FR-007**: Serve the same print batches to the Android and iPhone apps over the bearer API
+  (`GET /students/print`, `GET /staff/print`), as the same printable HTML document with the same
+  access check, batch size, continuation and one audit event per batch as FR-004 to FR-006. The
+  apps hand the document to the platform print or share sheet; they do not build their own.
+
 ### Key Entities
 
 - Existing student, person, staff period, membership and teaching assignment.
