@@ -118,6 +118,7 @@ struct StudentDirectoryPage: View {
             if let failure = model.failure { page.report(failure) }
         }
         .onChange(of: printing.failure) { _, failure in if let failure { page.report(StudentFailure(api: failure)) } }
+        .directoryPrintNext(printing)
         .toolbar {
             if model.isOffice {
                 ToolbarItemGroup(placement: .topBarTrailing) {

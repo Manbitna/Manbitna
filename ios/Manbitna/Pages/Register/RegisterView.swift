@@ -45,7 +45,6 @@ struct RegisterPage: View {
                 RegisterLoading(model: model, sessionId: sessionId, context: context)
             }
         }
-        .toolbar(.hidden, for: .navigationBar)
         .task(id: offline.contentRevision) { await model?.open(sessionId) }
         .task(id: offline.stateRevision) { await model?.refreshState() }
         .onChange(of: scenePhase) { _, phase in
@@ -70,7 +69,6 @@ private struct RegisterLoading: View {
         VStack(spacing: 0) {
             MbHeaderBand {
                 HStack(spacing: Tokens.Space.s3) {
-                    MbBandButton(icon: "arrow-left", label: l10n.t("action-back"), action: context.back)
                     MbBandTitle(text: l10n.t("register-scope-session"))
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -130,10 +128,8 @@ private struct RegisterContent: View {
         )
         MbTaskScaffold(
             title: register.session.group.label,
-            backLabel: l10n.t("action-back"),
             overline: l10n.t("register-overline", dayLabel),
-            bandBottomPadding: Self.overlap + Tokens.Space.s3,
-            onBack: context.back
+            bandBottomPadding: Self.overlap + Tokens.Space.s3
         ) {
             MbChipFlowLayout(spacing: 6, lineSpacing: 6) { chips }
                 .padding(.top, Tokens.Space.s3)

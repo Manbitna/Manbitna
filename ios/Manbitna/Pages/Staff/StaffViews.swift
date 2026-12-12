@@ -61,6 +61,7 @@ struct StaffDirectoryView: View {
                 guard !Task.isCancelled else { return }
                 await model.search(text)
             }
+            .directoryPrintNext(printing)
         }
     }
 
