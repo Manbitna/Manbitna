@@ -387,8 +387,14 @@ internal fun PaymentForm(api: TuitionApi, account: PayerAccount, currency: Strin
 /** One charge: what it was for, its amounts, the adjustments made to it and the payments applied (006 FR-004). */
 @Composable
 internal fun TuitionChargeScreen(api: TuitionApi, chargeId: String, currency: String, version: Int, modifier: Modifier = Modifier) {
+    Loaded(chargeId to version, { api.charge(chargeId) }) { detail, _ -> ChargeView(detail, currency, modifier) }
+}
+
+/** The charge with its adjustments and allocations; apart from the load so a snapshot can draw it from fixed data. */
+@Composable
+internal fun ChargeView(detail: com.manbitna.app.api.ChargeDetail, currency: String, modifier: Modifier = Modifier) {
     val space = LocalMbSpacing.current
-    Loaded(chargeId to version, { api.charge(chargeId) }) { detail, _ ->
+    run {
         val c = detail.charge
         LazyColumn(modifier.fillMaxSize()) {
             item(key = "head") {

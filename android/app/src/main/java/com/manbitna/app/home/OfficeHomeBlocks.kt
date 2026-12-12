@@ -161,6 +161,8 @@ internal fun MbDecisionList(
                     MbStatusChip(if (d.overdue) MbStatusKind.Late else MbStatusKind.Neutral, digits.format(d.count))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         BasicText(stringResource(decisionTitle(d.id)), style = LocalMbType.current.bodyStrong.copy(color = colors.fg))
+                        // Overdue is said in words too (web flag, iPhone chip), not by the count's colour alone (022 FR-017).
+                        if (d.overdue) MbStatusChip(MbStatusKind.Late, stringResource(R.string.tuition_status_overdue))
                         decisionDetail(d).takeIf { it.isNotEmpty() }?.let { Small(it) }
                         if (d.id == "enrolment" && d.unverifiedGuardians > 0) {
                             Small(digits.format(stringResource(R.string.home_decision_enrolment_unverified, d.unverifiedGuardians)))

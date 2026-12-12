@@ -585,8 +585,9 @@ private fun SignedInSchool(
             )
         }
     }
-    val screen: @Composable () -> Unit = { key(current.key, route) {
-        provideState(current.key) {
+    // Side by side, the list keeps its state while rows open: its key is the list page, not the route (022 FR-014).
+    val screen: @Composable () -> Unit = { key(if (masterDetail) masterOf(route.page) else current.key, if (masterDetail) null else route) {
+        provideState(if (masterDetail) -1 - masterOf(route.page)!!.ordinal else current.key) {
             CompositionLocalProvider(
                 LocalScreenDraft provides ScreenDraftOwner(drafts.entries, draftScope, current.key),
                 com.manbitna.app.home.LocalPrintFilters provides printFilters,
@@ -625,7 +626,7 @@ private fun SignedInSchool(
                                 if (listPage == route.page) {
                                     MbEmptyState(text = stringResource(R.string.master_detail_choose), modifier = Modifier.fillMaxSize())
                                 } else {
-                                    pageFor(route, Modifier)
+                                    key(current.key, route) { pageFor(route, Modifier) }
                                 }
                             }
                         }

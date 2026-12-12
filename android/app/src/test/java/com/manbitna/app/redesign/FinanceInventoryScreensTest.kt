@@ -19,7 +19,19 @@ import com.manbitna.app.api.TuitionCharge
 import com.manbitna.app.api.TuitionPayment
 import com.manbitna.app.api.TuitionSummary
 import com.manbitna.app.home.AccountView
+import com.manbitna.app.api.ChargeAdjustment
+import com.manbitna.app.api.ChargeAllocation
+import com.manbitna.app.api.InventoryApi
+import com.manbitna.app.api.InventoryChange
+import com.manbitna.app.api.InventoryDetail
+import com.manbitna.app.api.InventoryFields
+import com.manbitna.app.api.InventoryHistory
+import com.manbitna.app.api.InventoryPage
+import com.manbitna.app.home.ChargeView
 import com.manbitna.app.home.InventoryForm
+import com.manbitna.app.home.InventoryItemBody
+import com.manbitna.app.home.InventoryListView
+import com.manbitna.app.home.ReversePaymentScreen
 import com.manbitna.app.home.PaymentForm
 import com.manbitna.app.ui.theme.LocalMbColors
 import com.manbitna.app.ui.theme.MbAppearance
@@ -84,4 +96,42 @@ class FinanceInventoryScreensTest {
     @Test fun inventoryEditDark() = snap("inventory_edit_sidr_waha_dark", MbAppearance.Dark) {
         InventoryForm(options, InventoryItem("i1", 3, "كرسي", "r1", "قاعة 1", "repair", "ساق مكسورة", false), { }, {})
     }
+
+    private val chair = InventoryItem("i1", 3, "كرسي", "r1", "قاعة 1", "repair", "ساق مكسورة", false)
+    private val items = listOf(chair, InventoryItem("i2", 4, "طاولة", "r2", "المكتبة", "good", null, false), InventoryItem("i3", 5, "كرسي", null, null, "good", null, false))
+
+    private val noInventory = object : InventoryApi {
+        override suspend fun list(retired: Boolean, number: Int?, cursor: String?): InventoryPage = error("not used")
+        override suspend fun options(): InventoryOptions = error("not used")
+        override suspend fun detail(id: String): InventoryDetail = error("not used")
+        override suspend fun add(fields: InventoryFields): List<InventoryItem> = error("not used")
+        override suspend fun update(id: String, fields: InventoryFields): InventoryItem = error("not used")
+        override suspend fun retire(id: String, reason: String): InventoryItem = error("not used")
+        override suspend fun restore(id: String, reason: String): InventoryItem = error("not used")
+    }
+
+    private val chargeDetail = ChargeDetail(
+        charge = charge("c2", "سعاد عمراني", "2026-11", 700_000, 200_000, "overdue", overdue = 500_000),
+        kind = "tuition", amount = 800_000,
+        adjustments = listOf(ChargeAdjustment("discount", 100_000, "أخ ثانٍ", "2026-11-01")),
+        allocations = listOf(ChargeAllocation("m1", 200_000, "2026-11-03")),
+    )
+
+    @Test fun inventoryListLight() = snap("inventory_list_sidr_waha_light", MbAppearance.Light) {
+        InventoryListView(items, 3, true, null, false, {}, "", {}, false, {}, {}, {})
+    }
+    @Test fun inventoryListDark() = snap("inventory_list_sidr_waha_dark", MbAppearance.Dark) {
+        InventoryListView(items, 3, true, null, false, {}, "", {}, true, {}, {}, {})
+    }
+    @Test fun inventoryItemLight() = snap("inventory_item_sidr_waha_light", MbAppearance.Light) {
+        InventoryItemBody(
+            noInventory, "i1",
+            InventoryDetail(chair, listOf(InventoryHistory("2026-11-20T09:00:00Z", "نبيلة حداد", "update", "بعد الفحص", listOf(InventoryChange("condition", "good", "repair"))))),
+            {}, {}, {},
+        )
+    }
+    @Test fun chargeLight() = snap("tuition_charge_sidr_waha_light", MbAppearance.Light) { ChargeView(chargeDetail, "DZD") }
+    @Test fun chargeDark() = snap("tuition_charge_sidr_waha_dark", MbAppearance.Dark) { ChargeView(chargeDetail, "DZD") }
+    @Test fun reversalLight() = snap("tuition_reversal_sidr_waha_light", MbAppearance.Light) { ReversePaymentScreen(noApi, "m1", {}) }
+    @Test fun reversalDark() = snap("tuition_reversal_sidr_waha_dark", MbAppearance.Dark) { ReversePaymentScreen(noApi, "m1", {}) }
 }

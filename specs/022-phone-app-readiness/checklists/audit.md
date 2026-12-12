@@ -20,3 +20,11 @@ screenshot or a measurement; fill it when the box is ticked.
 | P3-14 | Empty isolate in the guardian today line | FR-015 | [x] | [x] | code: line falls back to the group when there is no start time / iPhone: `AuditFixesTests` |
 | Perf | Cold start, scrolling, size recorded | FR-017 | [x] | [ ] | `performance.md`: cold start median 0.64 s over 10 runs, release APK 3.8 MB, 1.4 to 3.2% janky frames while flinging the tuition list (emulator) |
 | Dark | Dark mode on every role |  | [x] | [ ] | emulator dark: director, administrator, finance officer, teacher, guardian, student homes, search, guardian statement; Paparazzi dark baselines of the blocks and the drawer |
+
+## Android follow-ups (re-audit P2/P3)
+- Directory print follows the `cursor` field and joins up to 20 batches (2 000 rows) into one table (`DirectoryPrintPagingTest`).
+- List and detail: the list is keyed by its page, so opening a row keeps its search text and scroll.
+- Paparazzi baselines added for the inventory list and item, the tuition charge and the payment reversal, light and dark.
+- Split-screen: the system split could not be started on the emulator (`--windowingMode 6` stayed fullscreen). Checked instead by resizing the display to half height (1080x1150) and half width; the home lays out without clipping. Not a real multi-window run.
+- Unsent-registers decision: the web shows a count badge plus a flag word; Android now does the same (count chip plus an "Overdue" chip when late), matching the iPhone chip.
+- Back control: already at the leading edge beside the title on Android and iPhone; the Material predictive back animation is kept. No change.

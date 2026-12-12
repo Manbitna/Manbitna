@@ -126,15 +126,41 @@ private fun InventoryList(api: InventoryApi, version: Int, onAdd: () -> Unit, on
         }
         loaded = true
     }
+    InventoryListView(
+        rows, total, loaded, failure, retired, { retired = it }, numberText, { numberText = it }, next != null, onAdd, onOpen,
+        onMore = {
+            scope.launch {
+                try {
+                    val page = api.list(retired, number, next)
+                    rows.addAll(page.items.filter { n -> rows.none { it.id == n.id } }); next = page.nextCursor
+                } catch (c: CancellationException) {
+                    throw c
+                } catch (e: Exception) {
+                    failure = e
+                }
+            }
+        },
+    )
+}
+
+/** The list with its filters; apart from the load so a snapshot can draw it from fixed data. */
+@Composable
+internal fun InventoryListView(
+    rows: List<InventoryItem>, total: Int, loaded: Boolean, failure: Throwable?,
+    retired: Boolean, onRetired: (Boolean) -> Unit, numberText: String, onNumber: (String) -> Unit,
+    hasMore: Boolean, onAdd: () -> Unit, onOpen: (String) -> Unit, onMore: () -> Unit,
+) {
+    val space = LocalMbSpacing.current
+    val digits = LocalMbDigits.current
     LazyColumn(Modifier.fillMaxSize()) {
         item(key = "top") {
             Column(Modifier.padding(horizontal = space.s4, vertical = space.s2), verticalArrangement = Arrangement.spacedBy(space.s2)) {
                 MbButton(stringResource(R.string.inventory_add), onAdd, Modifier.fillMaxWidth())
                 MbSegmented(
                     options = listOf(MbOption("in", stringResource(R.string.inventory_state_service)), MbOption("out", stringResource(R.string.inventory_state_retired))),
-                    selectedId = if (retired) "out" else "in", onSelect = { retired = it == "out" },
+                    selectedId = if (retired) "out" else "in", onSelect = { onRetired(it == "out") },
                 )
-                MbTextField(numberText, { numberText = it.filter(Char::isDigit).take(6) }, stringResource(R.string.inventory_number), kind = MbFieldKind.Number)
+                MbTextField(numberText, { onNumber(it.filter(Char::isDigit).take(6)) }, stringResource(R.string.inventory_number), kind = MbFieldKind.Number)
                 if (loaded && failure == null) BasicText(digits.format(stringResource(R.string.inventory_count, total)), style = LocalMbType.current.small.copy(color = LocalMbColors.current.fg2))
             }
         }
@@ -150,20 +176,9 @@ private fun InventoryList(api: InventoryApi, version: Int, onAdd: () -> Unit, on
                 onClick = { onOpen(item.id) },
             )
         }
-        if (next != null) {
+        if (hasMore) {
             item(key = "more") {
-                MbButton(stringResource(R.string.tuition_next_page), {
-                    scope.launch {
-                        try {
-                            val page = api.list(retired, number, next)
-                            rows.addAll(page.items.filter { n -> rows.none { it.id == n.id } }); next = page.nextCursor
-                        } catch (c: CancellationException) {
-                            throw c
-                        } catch (e: Exception) {
-                            failure = e
-                        }
-                    }
-                }, Modifier.padding(space.s4), variant = MbButtonVariant.Secondary)
+                MbButton(stringResource(R.string.tuition_next_page), onMore, Modifier.padding(space.s4), variant = MbButtonVariant.Secondary)
             }
         }
     }
@@ -175,6 +190,19 @@ private fun InventoryItemView(api: InventoryApi, id: String, version: Int, onEdi
     val digits = LocalMbDigits.current
     var local by remember { mutableIntStateOf(0) }
     Loaded(Triple(id, version, local), { api.detail(id) }) { detail, _ ->
+        InventoryItemBody(api, id, detail, onEdit, onChanged) { local++ }
+    }
+}
+
+/** One item with its history and the retire or restore action; apart from the load so a snapshot can draw it. */
+@Composable
+internal fun InventoryItemBody(
+    api: InventoryApi, id: String, detail: com.manbitna.app.api.InventoryDetail,
+    onEdit: () -> Unit, onChanged: (Int) -> Unit, onReload: () -> Unit,
+) {
+    val space = LocalMbSpacing.current
+    val digits = LocalMbDigits.current
+    run {
         val item = detail.item
         var reason by rememberSaveable { mutableStateOf("") }
         var failure by remember { mutableStateOf<Throwable?>(null) }
@@ -204,7 +232,7 @@ private fun InventoryItemView(api: InventoryApi, id: String, version: Int, onEdi
                                 try {
                                     if (item.retired) api.restore(id, reason.trim()) else api.retire(id, reason.trim())
                                     onChanged(if (item.retired) R.string.inventory_notice_restored else R.string.inventory_notice_retired)
-                                    local++
+                                    onReload()
                                 } catch (c: CancellationException) {
                                     throw c
                                 } catch (e: Exception) {
