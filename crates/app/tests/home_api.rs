@@ -1,0 +1,297 @@
+//! The office home summary and global search JSON over HTTP (012 T087, T088; contracts/openapi.yaml):
+//! the shape, the blocks a finance officer never gets, who is refused, and the search access.
+//!
+//! The database suites skip without `DATABASE_URL_OWNER` unless `MANBITNA_REQUIRE_DB=1`.
+
+#![allow(dead_code)]
+
+use std::sync::Arc;
+
+use access_tests::seed::{self, ids};
+use access_tests::{TestDb, new_id};
+use app::auth::Token;
+use app::http::{BoxFuture, Db, Holder, Lease, Source};
+use app::mail::{DevMailer, EmailQueue, InvitationSender, Mailer, QueueError, QueuedInvitation, Quota, render_invitation};
+use app::services::{Inline, MemoryLogoStore, Services, Settings, Unlimited};
+use app::{Config, router};
+use axum::Router;
+use axum::body::Body;
+use axum::http::{Method, Request, Response, StatusCode};
+use db::tokio_postgres::Client;
+use http_body_util::BodyExt;
+use serde_json::Value;
+use tower::ServiceExt;
+use uuid::Uuid;
+
+struct TestSource(Arc<TestDb>);
+struct TestHolder(Client);
+
+impl Holder for TestHolder {
+    fn get(&self) -> &Client {
+        &self.0
+    }
+    fn get_mut(&mut self) -> &mut Client {
+        &mut self.0
+    }
+}
+
+impl Source for TestSource {
+    fn lease(&self) -> BoxFuture<'_, db::Result<Lease>> {
+        Box::pin(async move { Ok(Lease::new(TestHolder(self.0.app().await))) })
+    }
+}
+
+struct InlineQueue(DevMailer);
+
+impl EmailQueue for InlineQueue {
+    fn enqueue<'a>(&'a self, m: &'a QueuedInvitation, _delay: u32) -> BoxFuture<'a, Result<(), QueueError>> {
+        Box::pin(async move {
+            let email = render_invitation(&m.to, &m.content, Some(m.invitation_id.to_string())).map_err(|e| QueueError(e.to_string()))?;
+            self.0.send(&email).await.map_err(|e| QueueError(e.to_string()))
+        })
+    }
+}
+
+struct Site {
+    app: Router,
+    db: Arc<TestDb>,
+}
+
+async fn site() -> Option<Site> {
+    let db = Arc::new(TestDb::start().await?);
+    let mailer = DevMailer::new(|_| {});
+    let services = Services {
+        settings: Settings { app_origin: "http://localhost:8787".into(), otp_pepper: "test-pepper".into(), check_in_secret: "fictional-check-in-secret".into() },
+        mailer: Arc::new(mailer.clone()),
+        inbox: None,
+        invitations: InvitationSender::new(Arc::new(InlineQueue(mailer.clone())), Quota::default()),
+        logos: Arc::new(MemoryLogoStore::default()),
+        code_limiter: Arc::new(Unlimited),
+        background: Arc::new(Inline),
+    };
+    let app = router(Config::default()).layer(axum::Extension(Db::new(TestSource(db.clone())))).layer(axum::Extension(services));
+    Some(Site { app, db })
+}
+
+struct Reply {
+    status: StatusCode,
+    headers: axum::http::HeaderMap,
+    body: String,
+}
+
+impl Reply {
+    fn header(&self, name: &str) -> String {
+        self.headers.get(name).and_then(|v| v.to_str().ok()).unwrap_or_default().to_string()
+    }
+    fn json(&self) -> Value {
+        serde_json::from_str(&self.body).unwrap_or_else(|_| panic!("not JSON: {}", self.body))
+    }
+}
+
+impl Site {
+    async fn send(&self, req: Request<Body>) -> Reply {
+        let res: Response<Body> = self.app.clone().oneshot(req).await.unwrap();
+        let (parts, body) = res.into_parts();
+        Reply { status: parts.status, headers: parts.headers, body: String::from_utf8_lossy(&body.collect().await.unwrap().to_bytes()).into_owned() }
+    }
+
+    async fn get(&self, uri: &str, cookie: &str) -> Reply {
+        self.send(Request::builder().uri(uri).header("cookie", cookie).body(Body::empty()).unwrap()).await
+    }
+
+    async fn get_fragment(&self, uri: &str, cookie: &str) -> Reply {
+        self.send(Request::builder().uri(uri).header("cookie", cookie).header("hx-request", "true").body(Body::empty()).unwrap()).await
+    }
+
+    async fn form(&self, uri: &str, cookie: &str, fields: &[(&str, &str)]) -> Reply {
+        let body: String = fields.iter().map(|(k, v)| format!("{}={}", enc(k), enc(v))).collect::<Vec<_>>().join("&");
+        self.send(
+            Request::builder()
+                .method(Method::POST)
+                .uri(uri)
+                .header("content-type", "application/x-www-form-urlencoded")
+                .header("sec-fetch-site", "same-origin")
+                .header("cookie", cookie)
+                .body(Body::from(body))
+                .unwrap(),
+        )
+        .await
+    }
+
+    async fn api(&self, method: Method, uri: &str, token: &str, body: Option<Value>) -> Reply {
+        let body = body.map_or_else(Body::empty, |v| Body::from(v.to_string()));
+        self.send(Request::builder().method(method).uri(uri).header("content-type", "application/json").header("authorization", format!("Bearer {token}")).body(body).unwrap()).await
+    }
+
+    async fn token_for(&self, membership: Uuid) -> String {
+        let token = Token::generate();
+        self.db
+            .owner
+            .execute(
+                "INSERT INTO auth_sessions (id, account_id, token_hash, client, expires_at) \
+                 SELECT app.uuid_v7(), m.account_id, $2, 'web', now() + interval '30 days' \
+                   FROM memberships m WHERE m.id = $1 AND m.account_id IS NOT NULL",
+                &[&membership, &token.hash().to_vec()],
+            )
+            .await
+            .unwrap();
+        token.encode()
+    }
+
+    async fn cookie_for(&self, membership: Uuid) -> String {
+        format!("__Host-mb_session={}", self.token_for(membership).await)
+    }
+
+    /// A membership of `role` in Sidr for the matrix (the fixtures hold no finance officer or student).
+    async fn member(&self, role: &str, email: &str) -> Uuid {
+        let (account, person, membership) = (new_id(), new_id(), new_id());
+        let o = &self.db.owner;
+        o.execute("INSERT INTO accounts (id, email) VALUES ($1, $2::text::citext)", &[&account, &email]).await.unwrap();
+        db::persons::insert_person(o, ids::SIDR, &db::persons::NewPerson { id: person, name_ar: Some("عضو"), name_latin: None, email: None }).await.unwrap();
+        o.execute(
+            "INSERT INTO memberships (id, school_id, person_id, account_id, role, status, starts_on, created_by) \
+             VALUES ($1, $2, $3, $4, $5::text::role, 'active', DATE '2025-09-01', $6)",
+            &[&membership, &ids::SIDR, &person, &account, &role, &ids::MEMBERSHIP_SIDR_DIRECTOR],
+        )
+        .await
+        .unwrap();
+        membership
+    }
+
+    async fn count(&self, table: &str) -> i64 {
+        self.db.owner.query_one(&format!("SELECT count(*) FROM {table}"), &[]).await.unwrap().get(0)
+    }
+}
+
+fn enc(s: &str) -> String {
+    app::forms::url_encode(s)
+}
+
+impl Site {
+    async fn call(&self, method: Method, path: &str, token: &str, body: Option<Value>) -> Reply {
+        self.api(method, &format!("/api/v1/m/{path}"), token, body).await
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Home summary and search
+
+use access_tests::tuition::member;
+use serde_json::json;
+
+fn keys(v: &Value) -> std::collections::BTreeSet<String> {
+    v.as_object().unwrap().keys().cloned().collect()
+}
+
+#[tokio::test]
+async fn the_director_home_summary_has_the_contract_shape() {
+    let Some(site) = site().await else { return };
+    let m = ids::MEMBERSHIP_SIDR_DIRECTOR;
+    let t = site.token_for(m).await;
+    let r = site.api(Method::GET, &format!("/api/v1/m/{m}/home/summary"), &t, None).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.body);
+    assert_eq!(r.header("cache-control"), "no-store");
+    let home = r.json();
+    for key in ["role", "date", "weekday", "now", "refreshSeconds", "quickActions", "decisions", "attendance", "timeline", "info"] {
+        assert!(home.get(key).is_some(), "{key} in {home}");
+    }
+    assert_eq!(home["role"], "director");
+    assert_eq!(home["refreshSeconds"], 300);
+    assert!(home["now"].as_str().is_some_and(|t| t.len() == 5 && &t[2..3] == ":"), "{home}");
+    // The decision block is final: ordered rows with a count, one filled action, and the calm flag.
+    let items = home["decisions"]["items"].as_array().unwrap();
+    assert_eq!(home["decisions"]["calm"], items.is_empty());
+    assert!(items.iter().all(|d| d["count"].as_i64().unwrap() > 0 && d["action"]["screen"].is_string() && d["action"]["webPath"].as_str().is_some_and(|p| p.starts_with("/s/sidr/director"))));
+    assert!(items.iter().filter(|d| d["primary"] == true).count() <= 1);
+    let actions: Vec<_> = home["quickActions"].as_array().unwrap().iter().map(|a| a["id"].as_str().unwrap().to_string()).collect();
+    assert_eq!(actions, ["enrol_student", "new_notice"]);
+    for key in ["present", "late", "absent", "excused", "marked", "expected"] {
+        assert!(home["attendance"][key].is_i64(), "{key}");
+    }
+    // It reads the same data as the web home: the web page lists a row for each decision id.
+    let web = site.get("/s/sidr/director/", &site.cookie_for(m).await).await;
+    assert_eq!(web.status, StatusCode::OK);
+    for d in items {
+        let id = d["id"].as_str().unwrap();
+        let word = match id {
+            "uncovered" => "/director/cover",
+            "registers" => "/director/registers/outstanding",
+            _ => "/director/students",
+        };
+        assert!(web.body.contains(word), "the web home has the {id} row ({word})");
+    }
+}
+
+#[tokio::test]
+async fn a_finance_officer_gets_the_fees_and_nothing_about_pupils() {
+    let Some(site) = site().await else { return };
+    let m = member(&site.db.owner, ids::SIDR, ids::MEMBERSHIP_SIDR_DIRECTOR, "finance_officer", &["tuition"]).await;
+    let t = site.token_for(m).await;
+    let r = site.api(Method::GET, &format!("/api/v1/m/{m}/home/summary"), &t, None).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.body);
+    let home = r.json();
+    let expected = ["role", "date", "weekday", "now", "refreshSeconds", "quickActions", "fees"].map(String::from).into_iter().collect();
+    assert_eq!(keys(&home), expected, "{home}");
+    assert_eq!(home["role"], "finance_officer");
+    assert_eq!(home["quickActions"], json!([]));
+    for key in ["outstanding", "overdue", "collectedThisMonth", "overdueCharges", "overduePayers"] {
+        assert!(home["fees"][key].is_i64(), "{key}");
+    }
+    assert!(home["fees"]["recentPayments"].is_array());
+    assert_eq!(home["fees"]["overdueTarget"]["query"]["status"], "overdue");
+}
+
+#[tokio::test]
+async fn other_roles_keep_their_own_home() {
+    let Some(site) = site().await else { return };
+    for (role, m) in [("teacher", ids::MEMBERSHIP_SIDR_AMINA_TEACHER), ("guardian", ids::MEMBERSHIP_SIDR_AMINA_GUARDIAN)] {
+        let t = site.token_for(m).await;
+        let r = site.api(Method::GET, &format!("/api/v1/m/{m}/home/summary"), &t, None).await;
+        assert_eq!(r.status, StatusCode::FORBIDDEN, "{role}");
+    }
+    let r = site.api(Method::GET, &format!("/api/v1/m/{}/home/summary", ids::MEMBERSHIP_SIDR_DIRECTOR), "nope", None).await;
+    assert_eq!(r.status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn search_follows_the_web_rail_search_and_its_access() {
+    let Some(site) = site().await else { return };
+    let m = ids::MEMBERSHIP_SIDR_DIRECTOR;
+    let t = site.token_for(m).await;
+    let search = |q: &str| format!("/api/v1/m/{m}/search?q={}", enc(q));
+    // Too short: no group.
+    let short = site.api(Method::GET, &search("ا"), &t, None).await.json();
+    assert_eq!((short["minChars"].as_i64(), short["groups"].as_array().map(Vec::len)), (Some(2), Some(0)), "{short}");
+
+    // A student's name finds that student, with a target and the school number.
+    let name: String = site.db.owner.query_one(
+        "SELECT p.name_ar FROM students s JOIN persons p ON p.id = s.person_id WHERE s.school_id = $1 AND p.name_ar IS NOT NULL ORDER BY s.created_at LIMIT 1", &[&ids::SIDR],
+    ).await.unwrap().get(0);
+    let q: String = name.chars().take(3).collect();
+    let found = site.api(Method::GET, &search(&q), &t, None).await.json();
+    let kinds: Vec<_> = found["groups"].as_array().unwrap().iter().map(|g| g["kind"].as_str().unwrap().to_string()).collect();
+    assert_eq!(kinds, ["students", "guardians", "teachers", "employees"], "{found}");
+    let students = &found["groups"][0];
+    assert!(students["items"].as_array().is_some_and(|i| !i.is_empty() && i.len() <= 5), "{found}");
+    let first = &students["items"][0];
+    assert_eq!(first["detailKind"], "school_number");
+    assert_eq!(first["target"]["screen"], "student");
+    assert!(first["target"]["id"].is_string() && students["allTarget"]["query"]["q"] == q.as_str());
+    // The web rail search lists the same first student.
+    let web = site.get(&format!("/s/sidr/director/search?q={}", enc(&q)), &site.cookie_for(m).await).await;
+    assert!(web.body.contains(first["id"].as_str().unwrap()), "web and API find the same person");
+
+    // A teacher is offered no student or guardian search; a finance officer no guardians.
+    let teacher = site.token_for(ids::MEMBERSHIP_SIDR_AMINA_TEACHER).await;
+    let tm = ids::MEMBERSHIP_SIDR_AMINA_TEACHER;
+    let r = site.api(Method::GET, &format!("/api/v1/m/{tm}/search?q={}", enc(&q)), &teacher, None).await;
+    assert_eq!(r.status, StatusCode::OK);
+    let kinds: Vec<_> = r.json()["groups"].as_array().unwrap().iter().map(|g| g["kind"].as_str().unwrap().to_string()).collect();
+    assert!(!kinds.contains(&"students".into()) && !kinds.contains(&"guardians".into()), "{kinds:?}");
+    let fm = member(&site.db.owner, ids::SIDR, ids::MEMBERSHIP_SIDR_DIRECTOR, "finance_officer", &["tuition"]).await;
+    let ft = site.token_for(fm).await;
+    let r = site.api(Method::GET, &format!("/api/v1/m/{fm}/search?q={}", enc(&q)), &ft, None).await.json();
+    let kinds: Vec<_> = r["groups"].as_array().unwrap().iter().map(|g| g["kind"].as_str().unwrap().to_string()).collect();
+    assert!(!kinds.contains(&"guardians".into()), "{kinds:?}");
+    assert_eq!(site.api(Method::GET, &search(&q), "nope", None).await.status, StatusCode::UNAUTHORIZED);
+}

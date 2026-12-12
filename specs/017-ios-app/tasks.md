@@ -168,6 +168,8 @@ in Arabic RTL, and CI runs everything above.
 - [ ] T081 [P] Create `specs/017-ios-app/checklists/arabic-review.md` for the Arabic-speaking school users' review of the iPhone wording and first-use journeys, and the SC-002 session with founding-school teachers on fictional data.
 - [x] T082 [P] Update `specs/README.md` with 017's status, and annotate `docs/Technical-Brainstorm.md` where it says iOS is deferred.
 - [x] T083 [P] Record the Android gaps found while planning (App Links do not list school hosts; `ANDROID_APP_CERT_SHA256` is not forwarded by `deploy.yml`) as follow-ups in `specs/README.md` under 015/014.
+- [x] T084a Parity rows for the shell and the home blocks (2026-12-12, 012 FR-055): `contracts/parity.md` `## Shell and home blocks`, checked by `cargo run -p tokens -- parity` (`tools/tokens/src/parity.rs`); each row turns `built` when its Android and iPhone types are named.
+- [ ] T085a iPhone office home, search, finance and inventory screens on the 012 and 021 JSON contracts (the parity rows S01 to I04).
 
 ## Phase 9 — Gaps found while building (added 2026-12-06)
 

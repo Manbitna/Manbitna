@@ -2645,6 +2645,8 @@
     <string name="inventory_error_note">La remarque fait %1$s caractères au plus</string>
     <string name="inventory_error_contact">N’indiquez pas d’adresse e-mail ni de numéro de téléphone ici</string>
     <string name="inventory_error_room">Choisissez une salle dans la liste</string>
+    <string name="inventory_error_condition">Choisissez bon état ou à réparer</string>
+    <string name="inventory_error_reason">Indiquez un motif de 3 à 200 caractères</string>
     <string name="audit_action_inventory_item_created">Article ajouté à l’inventaire</string>
     <string name="audit_action_inventory_item_updated">Article modifié</string>
     <string name="audit_action_inventory_item_retired">Article retiré du service</string>

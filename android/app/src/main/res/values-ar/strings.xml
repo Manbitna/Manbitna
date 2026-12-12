@@ -2708,6 +2708,8 @@
     <string name="inventory_error_note">الملاحظة %1$s حرف على الأكثر</string>
     <string name="inventory_error_contact">لا تكتب بريدًا إلكترونيًا أو رقم هاتف هنا</string>
     <string name="inventory_error_room">اختر قاعة من القائمة</string>
+    <string name="inventory_error_condition">اختر «سليم» أو «يحتاج إصلاحًا»</string>
+    <string name="inventory_error_reason">اكتب سببًا من ٣ إلى ٢٠٠ حرف</string>
     <string name="audit_action_inventory_item_created">إضافة عنصر إلى الجرد</string>
     <string name="audit_action_inventory_item_updated">تعديل عنصر في الجرد</string>
     <string name="audit_action_inventory_item_retired">سحب عنصر من الخدمة</string>

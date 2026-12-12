@@ -557,7 +557,7 @@ fn cascade_print_forces_light_for_ink_and_neutrals() {
     }) {
         let c = cascade(&rules, &env);
         assert_roles(&c, &ctx.ink.light, "print ink");
-        for (k, want) in [("--mb-bg", "#FFFFFF"), ("--mb-surface", "#FFFFFF"), ("--mb-raised", "#FFFFFF"), ("--mb-sunken", "#FFFFFF"), ("--mb-fg", "#121417"), ("--mb-present", "#22774A"), ("--mb-scrim", "#1214177A"), ("color-scheme", "light")] {
+        for (k, want) in [("--mb-bg", "#FFFFFF"), ("--mb-surface", "#FFFFFF"), ("--mb-raised", "#FFFFFF"), ("--mb-sunken", "#FFFFFF"), ("--mb-fg", "#121417"), ("--mb-present", "#1F6D44"), ("--mb-scrim", "#1214177A"), ("color-scheme", "light")] {
             assert_eq!(c[k], want, "print {k}");
         }
     }
