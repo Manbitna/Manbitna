@@ -236,6 +236,11 @@ pub fn check_neutrals_and_status(cat: &Catalog, tokens: &Tokens) -> Result<Repor
                 r.contrast(format!("{t}: on_status on {name}"), &c("on_status")?, &fill, TEXT_MIN);
                 r.contrast(format!("{t}: {name} on page"), &fill, &bg, TEXT_MIN);
                 r.contrast(format!("{t}: {name} on surface"), &fill, &c("surface")?, TEXT_MIN);
+                // The status colour as text on its own tint (chips on the clients: 12-14% over the panel).
+                for (panel, share) in [("surface", 0.14), ("raised", 0.12)] {
+                    let tint = mix_hex(&fill, &c(panel)?, share).ok_or_else(|| format!("{t}: malformed colour"))?;
+                    r.contrast(format!("{t}: {name} on its tint over {panel}"), &fill, &tint, TEXT_MIN);
+                }
             }
             let unmarked = cat.status_colour(tokens, st, "unmarked", m)?.to_string();
             r.contrast(format!("{t}: unmarked boundary on page"), &unmarked, &bg, UI_MIN);

@@ -391,10 +391,10 @@ pub struct StatusColours {
 }
 
 pub static STATUS_LIGHT: StatusColours = StatusColours {
-    present: "#22774A",
-    absent: "#C5362B",
-    late: "#9A6110",
-    excused: "#4F6584",
+    present: "#1F6D44",
+    absent: "#AF3026",
+    late: "#88550E",
+    excused: "#4D6280",
     unmarked: "#6E6556",
 };
 

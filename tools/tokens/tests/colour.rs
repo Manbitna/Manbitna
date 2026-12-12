@@ -42,7 +42,7 @@ fn contrast_matches_data_model_figures() {
     assert_eq!(r("#A1A7AE", DARK_PAGE), 7.9);
     assert_eq!(r("#868C94", WHITE), 3.4);
     assert_eq!(r("#6B7179", DARK_PAGE), 3.9);
-    assert_eq!(r(WHITE, "#22774A"), 5.5);
+    assert_eq!(r(WHITE, "#1F6D44"), 6.3);
     assert_eq!(r("#4FBF8B", DARK_PAGE), 8.3);
 }
 
