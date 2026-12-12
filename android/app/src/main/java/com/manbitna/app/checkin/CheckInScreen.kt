@@ -67,7 +67,10 @@ fun CheckInScreen(vm: CheckInViewModel, onBack: () -> Unit, modifier: Modifier =
         Column(Modifier.fillMaxWidth().padding(space.s4), verticalArrangement = Arrangement.spacedBy(space.s3)) {
             val state = vm.state
             when (state) {
-                CheckInState.Ready -> Unit
+                CheckInState.Ready -> {
+                    BasicText(stringResource(R.string.check_in_explain), style = type.body.copy(color = colors.fg))
+                    BasicText(stringResource(R.string.check_in_when), style = type.small.copy(color = colors.fg2))
+                }
                 CheckInState.Sending -> {
                     BasicText(stringResource(R.string.check_in_sending), style = type.body.copy(color = colors.fg))
                     MbSkeleton(rows = 1)
