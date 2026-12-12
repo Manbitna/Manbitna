@@ -10685,6 +10685,29 @@
         }
       }
     },
+    "check-in-explain" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اطلب من معلّمك أن يعرض رمز الحصة، ثم اضغط «تسجيل حضوري» ووجّه الكاميرا نحوه."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask your teacher to show the session code, then tap “Check in” and point the camera at it."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demandez à votre enseignant d’afficher le code de la séance, puis touchez « Signaler ma présence » et visez-le avec la caméra."
+          }
+        }
+      }
+    },
     "check-in-hide" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11049,6 +11072,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le scan n’est pas disponible sur ce téléphone. Prévenez votre enseignant."
+          }
+        }
+      }
+    },
+    "check-in-when" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُفتح التسجيل قبل بداية الحصة بدقائق ويُغلق عند انتهائها. إن لم يعمل، يسجّل معلّمك حضورك."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check-in opens a few minutes before the session and closes when it ends. If it does not work, your teacher marks you present."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’enregistrement ouvre quelques minutes avant la séance et ferme à sa fin. S’il ne marche pas, votre enseignant vous marque présent."
           }
         }
       }
@@ -17333,6 +17379,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Absence justifiée en %2$@."
+          }
+        }
+      }
+    },
+    "family-today-group" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حصة %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ session"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Séance %1$@"
           }
         }
       }
@@ -41682,6 +41751,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Restants : %1$@"
+          }
+        }
+      }
+    },
+    "register-scope-daily" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سجل يومي"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daily register"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registre journalier"
           }
         }
       }

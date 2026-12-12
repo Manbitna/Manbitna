@@ -3041,3 +3041,7 @@ audit-value-no = لا
 tuition-payment-uncertain = لم نتأكد من تسجيل الدفعة. افتح الحساب وتحقق قبل تسجيلها مرة أخرى.
 tuition-payment-check = تحقق من الحساب
 tuition-statement-empty = لا كشف حساب لك: لا رسوم ولا دفعات باسمك.
+register-scope-daily = سجل يومي
+check-in-explain = اطلب من معلّمك أن يعرض رمز الحصة، ثم اضغط «تسجيل حضوري» ووجّه الكاميرا نحوه.
+check-in-when = يُفتح التسجيل قبل بداية الحصة بدقائق ويُغلق عند انتهائها. إن لم يعمل، يسجّل معلّمك حضورك.
+family-today-group = حصة { $group }

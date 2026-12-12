@@ -139,6 +139,24 @@ struct SchoolWeekTests {
         #expect(weekTableFirstDay(days: plain, lessonCounts: [:], initialDay: 9) == 2, "clamped to the week")
         #expect(weekTableFirstDay(days: [], lessonCounts: [:], initialDay: nil) == 0)
     }
+
+    @Test func aRestDayTodayOpensOnTheNextSchoolDay() {
+        // Sunday to Saturday, Friday and Saturday rest: today is Saturday, the week wraps to its first school day.
+        var days = (0..<7).map { MbWeekTableDay(label: "d\($0)") }
+        days[5].restDay = true
+        days[6].restDay = true
+        days[6].isToday = true
+        #expect(weekTableFirstDay(days: days, lessonCounts: [:], initialDay: nil) == 0)
+        // Friday rest, Saturday school: Friday today opens on Saturday.
+        var friday = (0..<7).map { MbWeekTableDay(label: "d\($0)") }
+        friday[5].restDay = true
+        friday[5].isToday = true
+        #expect(weekTableFirstDay(days: friday, lessonCounts: [:], initialDay: nil) == 6)
+        // A week with no today skips a rest day with no lessons.
+        var other = (0..<3).map { MbWeekTableDay(label: "d\($0)") }
+        other[0].restDay = true
+        #expect(weekTableFirstDay(days: other, lessonCounts: [:], initialDay: nil) == 1)
+    }
 }
 
 @MainActor

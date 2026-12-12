@@ -2969,3 +2969,7 @@ audit-value-no = Non
 tuition-payment-uncertain = Nous ne sommes pas certains que le paiement ait été enregistré. Vérifiez le compte avant de réessayer.
 tuition-payment-check = Vérifier le compte
 tuition-statement-empty = Pas de relevé : aucun frais ni paiement à votre nom.
+register-scope-daily = Registre journalier
+check-in-explain = Demandez à votre enseignant d’afficher le code de la séance, puis touchez « Signaler ma présence » et visez-le avec la caméra.
+check-in-when = L’enregistrement ouvre quelques minutes avant la séance et ferme à sa fin. S’il ne marche pas, votre enseignant vous marque présent.
+family-today-group = Séance { $group }

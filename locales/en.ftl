@@ -2973,3 +2973,7 @@ audit-value-no = No
 tuition-payment-uncertain = We are not sure the payment was recorded. Check the account before trying again.
 tuition-payment-check = Check the account
 tuition-statement-empty = No statement: no charges or payments in your name.
+register-scope-daily = Daily register
+check-in-explain = Ask your teacher to show the session code, then tap “Check in” and point the camera at it.
+check-in-when = Check-in opens a few minutes before the session and closes when it ends. If it does not work, your teacher marks you present.
+family-today-group = { $group } session
