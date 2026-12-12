@@ -2003,8 +2003,8 @@ attendance-labels-error-key = Only the wording of the four marks can be changed:
 attendance-labels-error-length = The wording is longer than allowed (24 characters).
 attendance-settings-error-window = The correction window is from zero to five teaching days.
 attendance-settings-error-grace = The grace after a session ends is from zero to 240 minutes.
-attendance-settings-check-in-title = QR self check-in
-attendance-settings-self-check-in = Students with an account check in by scanning the session’s code
+attendance-settings-check-in-title = Student card attendance
+attendance-settings-self-check-in = Teachers and office staff scan student cards
 attendance-settings-arrival-notifications = Notify guardians on arrival
 attendance-settings-check-in-lead = Minutes before the start when a scan is accepted
 attendance-settings-error-check-in-lead = The lead time is 0 to 60 minutes.
@@ -2893,31 +2893,19 @@ tuition-home-recent = Recent payments
 tuition-home-open = Open the follow-up
 
 # 020: the teacher's check-in code
-check-in-show = Show check-in code
-check-in-hide = Hide the code
-check-in-hint = Students scan this code with the Manbitna app.
-check-in-closed = Check-in is not open now.
-check-in-count =
-    { $count ->
-        [one] { $n } student checked in
-       *[other] { $n } students checked in
-    }
 
 # 020: the student's scan
-check-in-scan = Check in
-check-in-again = Scan again
-check-in-sending = Sending your check-in…
-check-in-queued = No connection. Your scan is saved and will be sent automatically.
-check-in-unavailable = Scanning is not available on this phone. Tell your teacher.
-check-in-outcome-accepted = You are checked in.
-check-in-outcome-already-recorded = You were already checked in.
-check-in-outcome-already-taken = Your teacher has already marked this session.
-check-in-outcome-not-on-roster = You are not on the list for this session.
-check-in-outcome-expired = This code has expired. Scan the one on screen now.
-check-in-outcome-invalid = This is not a check-in code of your school.
-check-in-outcome-not-in-charge = This code can no longer be used. Ask your teacher.
-check-in-outcome-closed = Check-in is closed for this session.
-check-in-outcome-disabled = Your school has turned self check-in off.
+check-in-scan = Scan student card
+check-in-again = Scan next card
+check-in-sending = Recording attendance…
+check-in-unavailable = Camera unavailable. You can mark attendance manually.
+check-in-outcome-accepted = Marked present.
+check-in-outcome-already-recorded = Already scanned.
+check-in-outcome-already-taken = Attendance already marked.
+check-in-outcome-not-on-roster = This pupil is outside this register’s roster.
+check-in-outcome-invalid = This code does not match a student card from your school.
+check-in-outcome-closed = Scanning is closed for this register.
+check-in-outcome-disabled = The school has turned off card scanning.
 
 ## 021: school inventory
 inventory-title = Inventory
@@ -2979,8 +2967,8 @@ tuition-payment-uncertain = We are not sure the payment was recorded. Check the 
 tuition-payment-check = Check the account
 tuition-statement-empty = No statement: no charges or payments in your name.
 register-scope-daily = Daily register
-check-in-explain = Ask your teacher to show the session code, then tap “Check in” and point the camera at it.
-check-in-when = Check-in opens a few minutes before the session and closes when it ends. If it does not work, your teacher marks you present.
+check-in-explain = Point the camera at the student card’s code.
+check-in-when = Scanning requires a connection. Manual marking is also available.
 family-today-group = { $group } session
 
 ## 023 — Desktop installation
@@ -3011,3 +2999,7 @@ school-install-safari-steps = On macOS 14 or later, choose File, then Add to Doc
 school-install-launch = Find the school by name in Start on Windows or Applications on Mac. Pin the icon to the taskbar or Dock for easy access.
 school-install-shared = On a shared computer, sign out of both the app and the browser before leaving. Closing the window alone is not enough.
 school-install-blocked = If installation is unavailable, you can keep working here in the browser.
+attendance-cards-print = Print student cards
+attendance-card-qr = Student card QR
+attendance-cards-unavailable = Printing attendance cards is currently unavailable.
+register-scanned-flag = Scanned

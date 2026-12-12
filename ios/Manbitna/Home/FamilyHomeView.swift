@@ -13,7 +13,6 @@ struct FamilyHomeView: View {
 
     @State private var model: FamilyHomeModel
     @State private var dialUnavailable = false
-    @State private var checkIn: CheckInModel?
     @Environment(\.mbTheme) private var theme
     @Environment(\.l10n) private var l10n
     @Environment(\.schoolDigits) private var digits
@@ -70,13 +69,6 @@ struct FamilyHomeView: View {
                     .padding(.horizontal, Tokens.Space.s4)
                 }
                 if model.subject != nil {
-                    if !model.isGuardian {
-                        MbButton(l10n.t("check-in-scan"), size: .wide) {
-                            checkIn = CheckInModel(api: LiveCheckInAPI(api: app.api), membershipId: app.context?.membershipId ?? "")
-                        }
-                        .accessibilityIdentifier("family.check-in")
-                        .padding(.horizontal, Tokens.Space.s4)
-                    }
                     todayCard
                     actions
                     if let notice = model.notice { noticeCard(notice) }
@@ -99,16 +91,7 @@ struct FamilyHomeView: View {
         }
         .task { await home.load() }
         .task { await model.reload() }
-        .fullScreenCover(isPresented: Binding(get: { checkIn != nil }, set: { if !$0 { checkIn = nil } })) {
-            if let checkIn {
-                NavigationStack {
-                    CheckInView(model: checkIn) {
-                        self.checkIn = nil
-                        Task { await model.reload() }
-                    }
-                }
-            }
-        }
+
     }
 
     // MARK: Band

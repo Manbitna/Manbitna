@@ -18,8 +18,8 @@ pub struct Settings {
     pub app_origin: crate::school_host::WebOrigin,
     /// `OTP_PEPPER`: the HMAC key of sign-in codes (research R4).
     pub otp_pepper: String,
-    /// `CHECK_IN_SECRET`: the root of the self check-in keys (feature 020 research R1). Empty on a
-    /// deployment that has no secret yet: self check-in is then unavailable.
+    /// `CHECK_IN_SECRET`: the signing key for attendance cards (020 FR-002). Empty when
+    /// card printing and scanning are unavailable.
     pub check_in_secret: String,
 }
 

@@ -77,8 +77,7 @@ pub fn build(r: &mut Rows, ids: &mut Ids) {
     }
     r.teacher_persona = Some(r.staff[TEACHER_1].id);
 
-    // Feature 020: self check-in is for pupils with an account, so two classmates of the student persona
-    // have one too. Nobody enters as them.
+    // Two fictional classmates have accounts for the demo. Visitors use the named student persona.
     let persona = r.student_persona.expect("the student persona");
     let class = r.groups[THIRD_A].id;
     let classmates: Vec<(uuid::Uuid, uuid::Uuid)> = r

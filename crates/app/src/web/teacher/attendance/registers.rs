@@ -140,6 +140,7 @@ struct PupilRow {
     mark: String,
     mark_label: String,
     corrected: bool,
+    scanned: bool,
 }
 
 #[derive(Template)]
@@ -360,6 +361,7 @@ async fn render_register_page(
                 mark: m,
                 mark_label: ml,
                 corrected: e.corrected,
+                scanned: e.source.as_deref().is_some_and(|source| source.starts_with("check_in_")),
             }
         })
         .collect();

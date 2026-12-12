@@ -263,7 +263,7 @@ counts for the same timetable shape.
   after office release); visibility applies only to linked guardians and the student's own account.
 - **FR-023**: Guardians flagged to receive attendance updates MUST receive an in-app notification
   when their child's absence or lateness becomes visible. Feature 020 adds an "arrived" notification
-  when a student checks in by scanning, sent at the scan unless the school turns it off
+  when a teacher or office staff member scans a student card, unless the school turns it off
   (020 FR-014).
 - **FR-024**: The office MUST be able to call an authorised guardian from an absence entry (name and
   relationship shown first) and record the call, its outcome and an optional short note (for example

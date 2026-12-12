@@ -1676,6 +1676,23 @@ th[aria-sort="descending"] .th-sort {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.attendance-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0.75rem;
+}
+.attendance-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border: 1px solid currentColor;
+  padding: 0.5rem;
+  break-inside: avoid;
+}
+.attendance-card img {
+  flex: none;
+}
 .banner {
   --k: var(--mb-excused);
   display: flex;

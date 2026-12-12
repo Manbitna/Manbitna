@@ -2001,8 +2001,8 @@ attendance-labels-error-key = Seul le libellé des quatre marques peut être cha
 attendance-labels-error-length = Le libellé dépasse la longueur permise (24 caractères).
 attendance-settings-error-window = Le délai de correction va de zéro à cinq jours d'enseignement.
 attendance-settings-error-grace = Le délai de saisie après la fin de la séance va de zéro à 240 minutes.
-attendance-settings-check-in-title = Pointage par code QR
-attendance-settings-self-check-in = Les élèves ayant un compte signalent leur présence en scannant le code de la séance
+attendance-settings-check-in-title = Présence par carte élève
+attendance-settings-self-check-in = Les enseignants et le secrétariat scannent les cartes des élèves
 attendance-settings-arrival-notifications = Prévenir les responsables à l’arrivée
 attendance-settings-check-in-lead = Minutes avant le début où le scan est accepté
 attendance-settings-error-check-in-lead = Le délai va de 0 à 60 minutes.
@@ -2893,31 +2893,19 @@ tuition-home-recent = Derniers paiements
 tuition-home-open = Ouvrir le suivi
 
 # 020: the teacher's check-in code
-check-in-show = Afficher le code de présence
-check-in-hide = Masquer le code
-check-in-hint = Les élèves scannent ce code avec l’application Manbitna.
-check-in-closed = L’enregistrement n’est pas ouvert pour le moment.
-check-in-count =
-    { $count ->
-        [one] { $n } élève enregistré
-       *[other] { $n } élèves enregistrés
-    }
 
 # 020: the student's scan
-check-in-scan = Signaler ma présence
-check-in-again = Scanner à nouveau
-check-in-sending = Envoi de votre présence…
-check-in-queued = Pas de connexion. Votre scan est enregistré et sera envoyé automatiquement.
-check-in-unavailable = Le scan n’est pas disponible sur ce téléphone. Prévenez votre enseignant.
-check-in-outcome-accepted = Votre présence est enregistrée.
-check-in-outcome-already-recorded = Votre présence était déjà enregistrée.
-check-in-outcome-already-taken = Votre enseignant a déjà noté cette séance.
-check-in-outcome-not-on-roster = Vous n’êtes pas sur la liste de cette séance.
-check-in-outcome-expired = Ce code a expiré. Scannez celui affiché maintenant.
-check-in-outcome-invalid = Ce n’est pas un code de présence de votre école.
-check-in-outcome-not-in-charge = Ce code n’est plus utilisable. Demandez à votre enseignant.
-check-in-outcome-closed = L’enregistrement est fermé pour cette séance.
-check-in-outcome-disabled = Votre école a désactivé l’enregistrement par les élèves.
+check-in-scan = Scanner une carte élève
+check-in-again = Scanner la carte suivante
+check-in-sending = Enregistrement de la présence…
+check-in-unavailable = Caméra indisponible. Vous pouvez saisir la présence manuellement.
+check-in-outcome-accepted = Présence enregistrée.
+check-in-outcome-already-recorded = Carte déjà scannée.
+check-in-outcome-already-taken = Présence déjà saisie.
+check-in-outcome-not-on-roster = Cet élève ne figure pas sur ce registre.
+check-in-outcome-invalid = Ce code ne correspond pas à une carte élève de votre école.
+check-in-outcome-closed = Le scan est fermé pour ce registre.
+check-in-outcome-disabled = L’école a désactivé le scan des cartes.
 
 ## 021: school inventory
 inventory-title = Inventaire
@@ -2979,8 +2967,8 @@ tuition-payment-uncertain = Nous ne sommes pas certains que le paiement ait ét�
 tuition-payment-check = Vérifier le compte
 tuition-statement-empty = Pas de relevé : aucun frais ni paiement à votre nom.
 register-scope-daily = Registre journalier
-check-in-explain = Demandez à votre enseignant d’afficher le code de la séance, puis touchez « Signaler ma présence » et visez-le avec la caméra.
-check-in-when = L’enregistrement ouvre quelques minutes avant la séance et ferme à sa fin. S’il ne marche pas, votre enseignant vous marque présent.
+check-in-explain = Pointez la caméra vers le code de la carte élève.
+check-in-when = Le scan nécessite une connexion. La saisie manuelle reste disponible.
 family-today-group = Séance { $group }
 
 ## 023 — Desktop installation
@@ -3011,3 +2999,7 @@ school-install-safari-steps = Sous macOS 14 ou version ultérieure, ouvrez « Fi
 school-install-launch = Retrouvez votre école par son nom dans le menu Démarrer de Windows ou dans le dossier Applications du Mac. Épinglez son icône à la barre des tâches ou au Dock.
 school-install-shared = Sur un ordinateur partagé, déconnectez-vous de l’application et du navigateur avant de partir. Fermer la fenêtre ne suffit pas.
 school-install-blocked = Si l’installation est indisponible, vous pouvez continuer à travailler ici dans le navigateur.
+attendance-cards-print = Imprimer les cartes élèves
+attendance-card-qr = Code QR de la carte élève
+attendance-cards-unavailable = L’impression des cartes de présence est actuellement indisponible.
+register-scanned-flag = Carte scannée

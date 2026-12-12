@@ -483,6 +483,7 @@ pub(crate) async fn print_directory(auth: Auth, db: &Db, directory: Directory, b
         next: more.then(|| (offset + directory_print::BATCH_SIZE).to_string()),
         columns: ["ui-col-name", "staff-kind-label", "staff-title-label", "ui-col-period"].map(|key| tr.t(key)).to_vec(),
         rows,
+        cards: None,
     };
     directory_print::prepare(req, &auth, batch).await
 }

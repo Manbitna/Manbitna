@@ -1,56 +1,34 @@
-import Foundation
 import Testing
 @testable import Manbitna
 
 @MainActor
 struct CheckInTests {
-    private final class FakeAPI: CheckInAPI, @unchecked Sendable {
-        var failure: APIError?
-        var sent: [PendingScan] = []
+    private actor FakeAPI: CheckInAPI {
+        let failure: APIError?
+        var sent: [String] = []
 
-        func checkIn(_ scan: PendingScan) async throws(APIError) -> CheckInResult {
+        init(failure: APIError? = nil) { self.failure = failure }
+
+        func checkIn(scanId: String, membershipId: String, sessionId: String, code: String) async throws(APIError) -> CheckInResult {
             if let failure { throw failure }
-            sent.append(scan)
-            return CheckInResult(outcome: "accepted", groupLabel: "الأولى أ")
+            sent = [membershipId, sessionId, code]
+            return CheckInResult(outcome: "accepted", studentName: "عمر")
         }
     }
 
-    private let now = Date(timeIntervalSince1970: 1_796_889_600)
-
-    private func store() -> CheckInStore {
-        let suite = "check-in-tests-\(UUID().uuidString)"
-        return CheckInStore(defaults: UserDefaults(suiteName: suite)!)
-    }
-
-    @Test func anOfflineScanKeepsItsTimeAndIsSentLater() async {
+    @Test func sendsTheCardForTheSelectedRegister() async {
         let api = FakeAPI()
-        let store = store()
-        let model = CheckInModel(api: api, membershipId: "m-1", store: store, now: { now }, clockOffset: { 90 })
-        api.failure = .transport(.offline)
-        await model.scanned("MB1.P.x.y")
-        #expect(model.state == .queued)
-        #expect(store.pending().first?.scannedAt == now.addingTimeInterval(90))
-
-        api.failure = nil
-        await model.open()
-        #expect(model.state == .answered(CheckInResult(outcome: "accepted", groupLabel: "الأولى أ")))
-        #expect(api.sent.first?.scannedAt == now.addingTimeInterval(90))
-        #expect(store.pending().isEmpty)
+        let model = CheckInModel(api: api, membershipId: "operator", sessionId: "register-session")
+        await model.scanned("mbc1:fictional")
+        #expect(model.state == .answered(CheckInResult(outcome: "accepted", studentName: "عمر")))
+        #expect(await api.sent == ["operator", "register-session", "mbc1:fictional"])
     }
 
-    @Test func aRefusedRequestIsNotSentAgain() async {
-        let api = FakeAPI()
-        let store = store()
-        api.failure = .problem(APIProblem(status: 422, code: "scan_id_reused", title: "", errors: nil))
-        let model = CheckInModel(api: api, membershipId: "m-1", store: store)
-        await model.scanned("MB1.P.x.y")
-        #expect(model.state == .failed(api.failure!))
-        #expect(store.pending().isEmpty)
-    }
-
-    @Test func theServerClockIsReadFromTheDateHeader() {
-        ServerClock.observe("Thu, 10 Dec 2026 08:01:00 GMT", now: Date(timeIntervalSince1970: 1_796_889_600))
-        #expect(abs(ServerClock.offset - 60.5) < 0.01)
-        ServerClock.observe("Thu, 10 Dec 2026 08:00:00 GMT", now: Date(timeIntervalSince1970: 1_796_889_600))
+    @Test func offlineScanShowsFailure() async {
+        let api = FakeAPI(failure: .transport(.offline))
+        let model = CheckInModel(api: api, membershipId: "operator", sessionId: "register-session")
+        await model.scanned("mbc1:fictional")
+        #expect(model.state == .failed(.transport(.offline)))
+        #expect(await api.sent.isEmpty)
     }
 }

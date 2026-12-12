@@ -2959,6 +2959,75 @@
         }
       }
     },
+    "attendance-card-qr" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رمز بطاقة الطالب"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Student card QR"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code QR de la carte élève"
+          }
+        }
+      }
+    },
+    "attendance-cards-print" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "طباعة بطاقات الطلاب"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Print student cards"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imprimer les cartes élèves"
+          }
+        }
+      }
+    },
+    "attendance-cards-unavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "طباعة بطاقات الحضور غير متاحة حاليًا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Printing attendance cards is currently unavailable."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’impression des cartes de présence est actuellement indisponible."
+          }
+        }
+      }
+    },
     "attendance-daily" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3103,19 +3172,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تسجيل الحضور برمز QR"
+            "value" : "الحضور ببطاقات الطلاب"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "QR self check-in"
+            "value" : "Student card attendance"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pointage par code QR"
+            "value" : "Présence par carte élève"
           }
         }
       }
@@ -3678,19 +3747,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "يسجّل الطلاب أصحاب الحسابات حضورهم بمسح رمز الحصة"
+            "value" : "يسجّل المعلّمون والإداريون الحضور بمسح بطاقات الطلاب"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Students with an account check in by scanning the session’s code"
+            "value" : "Teachers and office staff scan student cards"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les élèves ayant un compte signalent leur présence en scannant le code de la séance"
+            "value" : "Les enseignants et le secrétariat scannent les cartes des élèves"
           }
         }
       }
@@ -10532,155 +10601,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "امسح مرة أخرى"
+            "value" : "امسح البطاقة التالية"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scan again"
+            "value" : "Scan next card"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scanner à nouveau"
-          }
-        }
-      }
-    },
-    "check-in-closed" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تسجيل الحضور غير مفتوح الآن."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Check-in is not open now."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’enregistrement n’est pas ouvert pour le moment."
-          }
-        }
-      }
-    },
-    "check-in-count" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@count@"
-          },
-          "substitutions" : {
-            "count" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "few" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%2$@ تلاميذ سجّلوا حضورهم"
-                    }
-                  },
-                  "many" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%2$@ تلميذًا سجّلوا حضورهم"
-                    }
-                  },
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "تلميذ واحد سجّل حضوره"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%2$@ تلميذ سجّلوا حضورهم"
-                    }
-                  },
-                  "two" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "تلميذان سجّلا حضورهما"
-                    }
-                  },
-                  "zero" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "لم يسجّل أي تلميذ حضوره"
-                    }
-                  }
-                }
-              }
-}
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@count@"
-          },
-          "substitutions" : {
-            "count" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%2$@ student checked in"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%2$@ students checked in"
-                    }
-                  }
-                }
-              }
-}
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%#@count@"
-          },
-          "substitutions" : {
-            "count" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%2$@ élève enregistré"
-                    }
-                  },
-                  "other" : {
-                    "stringUnit" : {
-                      "state" : "translated",
-                      "value" : "%2$@ élèves enregistrés"
-                    }
-                  }
-                }
-              }
-}
+            "value" : "Scanner la carte suivante"
           }
         }
       }
@@ -10691,65 +10624,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "اطلب من معلّمك أن يعرض رمز الحصة، ثم اضغط «تسجيل حضوري» ووجّه الكاميرا نحوه."
+            "value" : "وجّه الكاميرا إلى رمز بطاقة الطالب."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ask your teacher to show the session code, then tap “Check in” and point the camera at it."
+            "value" : "Point the camera at the student card’s code."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Demandez à votre enseignant d’afficher le code de la séance, puis touchez « Signaler ma présence » et visez-le avec la caméra."
-          }
-        }
-      }
-    },
-    "check-in-hide" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "إخفاء الرمز"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hide the code"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Masquer le code"
-          }
-        }
-      }
-    },
-    "check-in-hint" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "يمسح التلاميذ هذا الرمز بتطبيق منبتنا."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Students scan this code with the Manbitna app."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les élèves scannent ce code avec l’application Manbitna."
+            "value" : "Pointez la caméra vers le code de la carte élève."
           }
         }
       }
@@ -10760,19 +10647,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "سُجّل حضورك."
+            "value" : "سُجّل الحضور."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You are checked in."
+            "value" : "Marked present."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Votre présence est enregistrée."
+            "value" : "Présence enregistrée."
           }
         }
       }
@@ -10783,19 +10670,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "حضورك مسجّل من قبل."
+            "value" : "الحضور مسجّل من قبل."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You were already checked in."
+            "value" : "Already scanned."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Votre présence était déjà enregistrée."
+            "value" : "Carte déjà scannée."
           }
         }
       }
@@ -10806,19 +10693,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "سجّل معلّمك هذه الحصة من قبل."
+            "value" : "سبق تسجيل حضور هذا الطالب."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your teacher has already marked this session."
+            "value" : "Attendance already marked."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Votre enseignant a déjà noté cette séance."
+            "value" : "Présence déjà saisie."
           }
         }
       }
@@ -10829,19 +10716,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تسجيل الحضور مغلق لهذه الحصة."
+            "value" : "المسح مغلق لسجل الحضور هذا."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Check-in is closed for this session."
+            "value" : "Scanning is closed for this register."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’enregistrement est fermé pour cette séance."
+            "value" : "Le scan est fermé pour ce registre."
           }
         }
       }
@@ -10852,42 +10739,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "أوقفت مدرستك تسجيل الحضور من التلاميذ."
+            "value" : "أوقفت المدرسة تسجيل الحضور بالبطاقات."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your school has turned self check-in off."
+            "value" : "The school has turned off card scanning."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Votre école a désactivé l’enregistrement par les élèves."
-          }
-        }
-      }
-    },
-    "check-in-outcome-expired" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "انتهت صلاحية هذا الرمز. امسح الرمز المعروض الآن."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This code has expired. Scan the one on screen now."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce code a expiré. Scannez celui affiché maintenant."
+            "value" : "L’école a désactivé le scan des cartes."
           }
         }
       }
@@ -10898,42 +10762,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "هذا ليس رمز حضور لمدرستك."
+            "value" : "هذا الرمز لا يطابق بطاقة حضور من مدرستك."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This is not a check-in code of your school."
+            "value" : "This code does not match a student card from your school."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce n’est pas un code de présence de votre école."
-          }
-        }
-      }
-    },
-    "check-in-outcome-not-in-charge" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لم يعد هذا الرمز صالحًا. اسأل معلّمك."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This code can no longer be used. Ask your teacher."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce code n’est plus utilisable. Demandez à votre enseignant."
+            "value" : "Ce code ne correspond pas à une carte élève de votre école."
           }
         }
       }
@@ -10944,42 +10785,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "لست في قائمة هذه الحصة."
+            "value" : "هذا الطالب ليس في قائمة الحضور هذه."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You are not on the list for this session."
+            "value" : "This pupil is outside this register’s roster."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vous n’êtes pas sur la liste de cette séance."
-          }
-        }
-      }
-    },
-    "check-in-queued" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لا يوجد اتصال. حُفظ المسح وسيُرسل تلقائيًا."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No connection. Your scan is saved and will be sent automatically."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pas de connexion. Votre scan est enregistré et sera envoyé automatiquement."
+            "value" : "Cet élève ne figure pas sur ce registre."
           }
         }
       }
@@ -10990,19 +10808,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تسجيل حضوري"
+            "value" : "امسح بطاقة طالب"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Check in"
+            "value" : "Scan student card"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Signaler ma présence"
+            "value" : "Scanner une carte élève"
           }
         }
       }
@@ -11013,42 +10831,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "جارٍ إرسال تسجيل حضورك…"
+            "value" : "جارٍ تسجيل الحضور…"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sending your check-in…"
+            "value" : "Recording attendance…"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Envoi de votre présence…"
-          }
-        }
-      }
-    },
-    "check-in-show" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "عرض رمز الحضور"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show check-in code"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher le code de présence"
+            "value" : "Enregistrement de la présence…"
           }
         }
       }
@@ -11059,19 +10854,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "المسح غير متاح على هذا الهاتف. أخبر معلّمك."
+            "value" : "الكاميرا غير متاحة. يمكنك تسجيل الحضور يدويًا."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scanning is not available on this phone. Tell your teacher."
+            "value" : "Camera unavailable. You can mark attendance manually."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le scan n’est pas disponible sur ce téléphone. Prévenez votre enseignant."
+            "value" : "Caméra indisponible. Vous pouvez saisir la présence manuellement."
           }
         }
       }
@@ -11082,19 +10877,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "يُفتح التسجيل قبل بداية الحصة بدقائق ويُغلق عند انتهائها. إن لم يعمل، يسجّل معلّمك حضورك."
+            "value" : "يلزم اتصال بالإنترنت لمسح البطاقات. يمكنك تسجيل الحضور يدويًا أيضًا."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Check-in opens a few minutes before the session and closes when it ends. If it does not work, your teacher marks you present."
+            "value" : "Scanning requires a connection. Manual marking is also available."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’enregistrement ouvre quelques minutes avant la séance et ferme à sa fin. S’il ne marche pas, votre enseignant vous marque présent."
+            "value" : "Le scan nécessite une connexion. La saisie manuelle reste disponible."
           }
         }
       }
@@ -41889,6 +41684,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Registre de séance"
+          }
+        }
+      }
+    },
+    "register-scanned-flag" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سُجّل بالمسح"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanned"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carte scannée"
           }
         }
       }

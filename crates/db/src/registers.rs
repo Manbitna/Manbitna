@@ -154,7 +154,7 @@ pub struct RosterEntry {
     pub submitted_mark: Option<String>,
     pub corrected: bool,
     pub marked_at: Option<DateTime<Utc>>,
-    /// `teacher`, or `check_in_phone` / `check_in_print` for a self-recorded mark (feature 020). `None`
+    /// `teacher`, or a scan source for a card or a historical self check-in (020). `None`
     /// when the pupil has no mark row.
     pub source: Option<String>,
 }
@@ -199,9 +199,8 @@ pub struct RegisterView {
     pub submitted_by_name: Option<String>,
     pub can: RegisterCan,
     pub server_time: DateTime<Utc>,
-    /// The scan window, only for the teacher of record of an unsubmitted register of a school with self
-    /// check-in on (feature 020 FR-001).
-    pub check_in: Option<(DateTime<Utc>, DateTime<Utc>)>,
+    /// Whether this caller can scan cards now.
+    pub can_scan_cards: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -280,13 +279,13 @@ pub async fn list_mine(
         .collect()
 }
 
-struct SessionContext {
-    session: SessionRefRow,
-    register_id: Option<Uuid>,
-    register_status: Option<RegisterStatus>,
+pub(crate) struct SessionContext {
+    pub(crate) session: SessionRefRow,
+    pub(crate) register_id: Option<Uuid>,
+    pub(crate) register_status: Option<RegisterStatus>,
     revision: i32,
-    scope: Scope,
-    due_at: DateTime<Utc>,
+    pub(crate) scope: Scope,
+    pub(crate) due_at: DateTime<Utc>,
     submitted_at: Option<DateTime<Utc>>,
     submitted_by_name: Option<String>,
     released_at: Option<DateTime<Utc>>,
@@ -299,19 +298,30 @@ struct SessionContext {
     release_policy: ReleasePolicy,
     excuse_roles: Vec<Role>,
     labels: MarkLabels,
-    is_teacher_of_record: bool,
+    pub(crate) is_teacher_of_record: bool,
     is_submitter: bool,
     teaches_group: bool,
-    had_ended_cover: bool,
+    pub(crate) had_ended_cover: bool,
     membership_ends_at: Option<DateTime<Utc>>,
-    self_check_in: bool,
-    check_in_lead_minutes: i16,
-    starts_at: DateTime<Utc>,
-    ends_at: DateTime<Utc>,
+    pub(crate) self_check_in: bool,
+    pub(crate) check_in_lead_minutes: i16,
+    pub(crate) starts_at: DateTime<Utc>,
+    pub(crate) ends_at: DateTime<Utc>,
+}
+
+impl SessionContext {
+    pub(crate) fn card_scan_open(&self, now: DateTime<Utc>) -> bool {
+        let end = if self.scope == Scope::Day { self.due_at.max(self.ends_at) } else { self.ends_at };
+        self.self_check_in
+            && self.register_status != Some(RegisterStatus::Submitted)
+            && matches!(self.session.status.as_str(), "scheduled" | "changed")
+            && check_in::window(self.starts_at, end, self.check_in_lead_minutes as u8, None, false)
+                .is_some_and(|(opens, closes)| opens <= now && now < closes)
+    }
 }
 
 /// Loads session, register, settings, mode/anchor and caller access in **one query** (research R16).
-async fn load_context(
+pub(crate) async fn load_context(
     tx: &impl GenericClient,
     membership_id: Uuid,
     session_id: Uuid,
@@ -431,7 +441,7 @@ async fn load_context(
     })
 }
 
-fn check_session_openable(ctx: &SessionContext) -> std::result::Result<(), Refusal> {
+pub(crate) fn check_session_openable(ctx: &SessionContext) -> std::result::Result<(), Refusal> {
     if ctx.session.status == "cancelled" {
         return Err(Refusal::SessionCancelled);
     }
@@ -541,13 +551,8 @@ pub async fn get_register(
         None
     };
 
-    // A cancelled session was already refused above, and `window` needs no submission time here.
-    let check_in = (ctx.self_check_in && ctx.is_teacher_of_record && !is_submitted)
-        .then(|| check_in::window(ctx.starts_at, ctx.ends_at, u8::try_from(ctx.check_in_lead_minutes).unwrap_or(0), None, false))
-        .flatten();
-
     Ok(RegisterView {
-        check_in,
+        can_scan_cards: (is_office || ctx.is_teacher_of_record) && ctx.card_scan_open(now),
         register_id: ctx.register_id,
         session: ctx.session,
         scope: ctx.scope,

@@ -76,6 +76,7 @@ struct OfficePupilRow {
     mark: String,
     mark_label: String,
     corrected: bool,
+    scanned: bool,
     recorded_at: String,
     correction_reason: String,
     pupil_href: String,
@@ -265,6 +266,7 @@ pub(crate) async fn render_register_page(
                 mark: m,
                 mark_label: ml,
                 corrected: e.corrected,
+                scanned: e.source.as_deref().is_some_and(|source| source.starts_with("check_in_")),
                 recorded_at: e
                     .marked_at
                     .map(|at| fmt.time(at))

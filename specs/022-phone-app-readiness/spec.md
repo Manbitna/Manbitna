@@ -112,8 +112,8 @@ person, group or student.
 1. **Registers list**: shows "to do" first; a past-dated row names its real date, never "today's
    register"; last week's sent registers come after.
 2. **Week views** of a student and guardian open on the next school day, not on the weekly rest day.
-3. **Student check-in** explains the flow (scan the code the teacher shows) and says when it is not
-   available instead of a title and a duplicate button.
+3. **Attendance card scanning** explains how to scan a pupil’s card from the register and when
+   the camera or connection is unavailable (020).
 4. **Guardian today line** never shows an empty isolate ("حصة … · ⁨⁩").
 
 ### User Story 7 - It works for everyone, on any phone (Priority: P1)

@@ -1,12 +1,9 @@
-//! Self check-in (feature 020). A mark recorded by a scan is a draft the teacher always overrides
-//! (T025, T026; research R5), whatever the clocks say, and the register read tells where it came from
-//! (T010).
+//! Student attendance cards (020 FR-001, FR-004a, FR-005, FR-006 and FR-014).
 
 use crate::common;
 
 use access_tests::attendance::Who;
 use access_tests::new_id;
-use domain::attendance::check_in::{Code, CodeKind, format_code, step_of};
 use seed::ids;
 use seed::scheduling::groups::ids as groups;
 use uuid::Uuid;
@@ -15,111 +12,6 @@ use axum::http::{Method, StatusCode};
 use chrono::{Duration, NaiveDate, Utc};
 use common::AttendanceSite;
 use serde_json::{Value, json};
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn only_the_teacher_of_record_gets_a_key_and_only_while_the_register_is_open() {
-    let Some(site) = AttendanceSite::start().await else { return };
-    let today: NaiveDate =
-        site.db.owner.query_one("SELECT (now() AT TIME ZONE 'Africa/Algiers')::date", &[]).await.unwrap().get(0);
-    let (session, _) = site.seed_amina_sessions(today).await;
-    let path = format!("/sessions/{session}/register");
-
-    let reg = site.api(Who::Amina, Method::GET, &path, None).await.json();
-    let key = &reg["check_in"];
-    assert_eq!(key["phone_key"].as_str().map(str::len), Some(44), "{reg}");
-    assert!(key["window_opens_at"].as_str() < key["window_closes_at"].as_str());
-
-    let office = site.api(Who::Director, Method::GET, &path, None).await;
-    assert_eq!(office.status, StatusCode::OK, "{}", office.body);
-    assert!(office.json().get("check_in").is_none(), "the office gets no key");
-
-    let set = |on: bool| format!("UPDATE attendance_settings SET self_check_in = {on}");
-    site.db.owner.batch_execute(&set(false)).await.unwrap();
-    assert!(site.api(Who::Amina, Method::GET, &path, None).await.json().get("check_in").is_none(), "turned off");
-    site.db.owner.batch_execute(&set(true)).await.unwrap();
-
-    let roster: Vec<String> =
-        reg["roster"].as_array().unwrap().iter().map(|r| r["student_id"].as_str().unwrap().to_string()).collect();
-    let now = Utc::now().to_rfc3339();
-    let ops: Vec<_> =
-        roster.iter().map(|s| json!({"op_id": new_id(), "student_id": s, "mark": "present", "marked_at": now})).collect();
-    let body = json!({"batch_id": new_id(), "ops": ops, "submit": {"submitted_at": now, "student_ids": roster}});
-    let sent = site.api(Who::Amina, Method::POST, &format!("{path}/sync"), Some(body)).await;
-    assert_eq!(sent.status, StatusCode::OK, "{}", sent.body);
-    assert!(site.api(Who::Amina, Method::GET, &path, None).await.json().get("check_in").is_none(), "submitted");
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn the_key_follows_the_cover_and_never_leaves_the_school() {
-    let Some(site) = AttendanceSite::start().await else { return };
-    let today: NaiveDate =
-        site.db.owner.query_one("SELECT (now() AT TIME ZONE 'Africa/Algiers')::date", &[]).await.unwrap().get(0);
-    let (session, _) = site.seed_amina_sessions(today).await;
-    let path = format!("/sessions/{session}/register");
-    let key_for = |who: Who| {
-        let (site, path) = (&site, path.clone());
-        async move {
-            let reply = site.api(who, Method::GET, &path, None).await;
-            (reply.status, reply.json().get("check_in").map(|k| k["teacher_membership_id"].clone()))
-        }
-    };
-    let mine = |who: Who| Some(json!(who.membership()));
-
-    assert_eq!(key_for(Who::Amina).await.1, mine(Who::Amina));
-    assert!(key_for(Who::Afternoon).await.1.is_none(), "another teacher");
-    assert_eq!(key_for(Who::NourDirector).await, (StatusCode::NOT_FOUND, None), "a second school");
-    // Daily mode: only the day's first session carries the group's register, so only it carries a key.
-    let later = new_id();
-    site.db
-        .owner
-        .execute(
-            "INSERT INTO sessions (id, school_id, group_id, session_date, start_time, end_time, teacher_id, status, source) \
-             SELECT $1, school_id, group_id, session_date, TIME '13:00', TIME '14:00', teacher_id, status, source \
-               FROM sessions WHERE id = $2",
-            &[&later, &session],
-        )
-        .await
-        .unwrap();
-    let reply = site.api(Who::Amina, Method::GET, &format!("/sessions/{later}/register"), None).await;
-    assert!(reply.json().get("check_in").is_none(), "not the anchor: {}", reply.body);
-
-    let absence = site
-        .api(
-            Who::Amina,
-            Method::POST,
-            "/absences",
-            Some(json!({
-                "starts_at": format!("{today}T00:00:00+01:00"),
-                "ends_at": format!("{today}T23:59:00+01:00"),
-            })),
-        )
-        .await;
-    assert_eq!(absence.status, StatusCode::CREATED, "{}", absence.body);
-    let absence = absence.json()["id"].as_str().unwrap().to_string();
-    let confirmed = site.api(Who::Coordinator, Method::POST, &format!("/absences/{absence}/confirm"), None).await;
-    assert_eq!(confirmed.status, StatusCode::OK, "{}", confirmed.body);
-    let assign = |substitute: Uuid, previous: Value| {
-        json!({
-            "absence_id": absence, "expected_decision_id": previous, "kind": "assigned",
-            "substitute_staff_id": substitute, "override_reason": "تغطية للاختبار", "change_reason": "تبديل المعلم"
-        })
-    };
-
-    let cover = format!("/sessions/{session}/cover");
-    let first = site.api(Who::Coordinator, Method::PUT, &cover, Some(assign(staff::STAFF_SIDR_KHALED, Value::Null))).await;
-    assert_eq!(first.status, StatusCode::OK, "{}", first.body);
-    assert_eq!(key_for(Who::Morning).await.1, mine(Who::Morning), "the current substitute");
-    assert!(key_for(Who::Amina).await.1.is_none(), "the covered teacher");
-
-    let next = assign(staff::STAFF_SIDR_SAID, first.json()["id"].clone());
-    let replaced = site.api(Who::Coordinator, Method::PUT, &cover, Some(next)).await;
-    assert_eq!(replaced.status, StatusCode::OK, "{}", replaced.body);
-    assert_eq!(key_for(Who::Afternoon).await.1, mine(Who::Afternoon));
-    assert!(key_for(Who::Morning).await.1.is_none(), "an ended cover");
-
-    site.db.owner.execute("UPDATE sessions SET status = 'cancelled', cancel_reason = 'holiday' WHERE id = $1", &[&session]).await.unwrap();
-    assert!(key_for(Who::Afternoon).await.1.is_none(), "a cancelled session");
-}
 
 /// A session today whose scan window is open now, in daily mode the group's only one.
 async fn open_session(site: &AttendanceSite, group: Uuid, date: NaiveDate) -> Uuid {
@@ -143,26 +35,16 @@ async fn open_session_of(site: &AttendanceSite, group: Uuid, date: NaiveDate, te
     id
 }
 
-/// The text of a phone code as `teacher`'s phone would show it `offset` steps from now.
-fn phone_code(session: Uuid, teacher: Who, step: i64) -> String {
-    let key = app::check_in::phone_key(SECRET, ids::SIDR, session, teacher.membership());
-    let mac = app::check_in::mac(&key, CodeKind::Phone, session, Some(step));
-    format_code(&Code { kind: CodeKind::Phone, session, teacher: Some(teacher.membership()), step: Some(step), mac })
+fn card(school: Uuid, student: Uuid) -> String {
+    app::check_in::card_code(SECRET, school, student)
 }
 
-fn print_code(school: Uuid, session: Uuid) -> String {
-    let key = app::check_in::print_key(SECRET, school, session);
-    let mac = app::check_in::mac(&key, CodeKind::Print, session, None);
-    format_code(&Code { kind: CodeKind::Print, session, teacher: None, step: None, mac })
+fn scan_body(session: Uuid, code: &str) -> Value {
+    json!({"scan_id": new_id(), "session_id": session, "code": code})
 }
 
-fn now_step() -> i64 {
-    step_of(Utc::now())
-}
-
-async fn scan(site: &AttendanceSite, code: &str) -> String {
-    let body = json!({"scan_id": new_id(), "code": code, "scanned_at": Utc::now().to_rfc3339()});
-    let reply = site.api(Who::Omar, Method::POST, "/check-ins", Some(body)).await;
+async fn scan(site: &AttendanceSite, operator: Who, session: Uuid, code: &str) -> String {
+    let reply = site.api(operator, Method::POST, "/check-ins", Some(scan_body(session, code))).await;
     assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
     reply.json()["outcome"].as_str().unwrap().to_string()
 }
@@ -199,10 +81,20 @@ async fn a_scan_records_presence_once_and_never_over_the_teacher() {
     let Some((site, today, student, group, other)) = omar().await else { return };
     let session = open_session(&site, group, today).await;
 
-    let body = json!({"scan_id": new_id(), "code": phone_code(session, Who::Amina, now_step()), "scanned_at": Utc::now().to_rfc3339()});
-    for who in [Who::Amina, Who::AminaGuardian, Who::Director] {
+    let code = card(ids::SIDR, student);
+    let body = scan_body(session, &code);
+    for who in [Who::Omar, Who::AminaGuardian, Who::NourDirector] {
         let reply = site.api(who, Method::POST, "/check-ins", Some(body.clone())).await;
         assert_eq!(reply.status, StatusCode::NOT_FOUND, "{who:?}: {}", reply.body);
+    }
+    let unrelated = site.api(Who::Afternoon, Method::POST, "/check-ins", Some(body.clone())).await;
+    assert_eq!(unrelated.status, StatusCode::FORBIDDEN, "{}", unrelated.body);
+
+    let path = format!("/sessions/{session}/register");
+    for who in [Who::Amina, Who::Director] {
+        let reg = site.api(who, Method::GET, &path, None).await.json();
+        assert_eq!(reg["can_scan_cards"], true, "{reg}");
+        assert!(reg.get("check_in").is_none());
     }
 
     // A verified guardian of Omar who receives attendance updates.
@@ -225,36 +117,32 @@ async fn a_scan_records_presence_once_and_never_over_the_teacher() {
         .unwrap();
 
     // Refusals open no register.
-    assert_eq!(scan(&site, "MB1.T.nonsense").await, "invalid");
-    assert_eq!(scan(&site, &print_code(ids::NOUR, session)).await, "invalid", "made for another school");
-    assert_eq!(scan(&site, &phone_code(session, Who::Amina, now_step() - 12)).await, "expired", "a forwarded photo");
-    assert_eq!(scan(&site, &phone_code(session, Who::Afternoon, now_step())).await, "not_in_charge");
+    assert_eq!(scan(&site, Who::Amina, session, "MB1.T.legacy").await, "invalid");
+    assert_eq!(scan(&site, Who::Director, session, &card(ids::NOUR, student)).await, "invalid");
     let elsewhere = open_session_of(&site, other, today, staff::STAFF_SIDR_SAID).await;
-    assert_eq!(scan(&site, &print_code(ids::SIDR, elsewhere)).await, "not_on_roster");
-    let ahead = json!({"scan_id": new_id(), "code": print_code(ids::SIDR, session), "scanned_at": (Utc::now() + Duration::minutes(5)).to_rfc3339()});
-    assert_eq!(site.api(Who::Omar, Method::POST, "/check-ins", Some(ahead)).await.json()["outcome"], "invalid", "from the future");
+    assert_eq!(scan(&site, Who::Director, elsewhere, &code).await, "not_on_roster");
     let past = open_session(&site, group, today - Duration::days(1)).await;
-    assert_eq!(scan(&site, &print_code(ids::SIDR, past)).await, "expired", "after the grace");
+    assert_eq!(scan(&site, Who::Amina, past, &code).await, "closed");
     site.db.owner.batch_execute("UPDATE attendance_settings SET self_check_in = false").await.unwrap();
-    assert_eq!(scan(&site, &print_code(ids::SIDR, session)).await, "disabled");
+    assert_eq!(scan(&site, Who::Amina, session, &code).await, "disabled");
     site.db.owner.batch_execute("UPDATE attendance_settings SET self_check_in = true").await.unwrap();
     let registers = format!("SELECT count(*) FROM registers WHERE session_id = '{session}'");
     assert_eq!(count(&site, &registers).await, 0);
 
-    let first = site.api(Who::Omar, Method::POST, "/check-ins", Some(body.clone())).await;
+    let first = site.api(Who::Director, Method::POST, "/check-ins", Some(body.clone())).await;
     assert_eq!(first.status, StatusCode::OK, "{}", first.body);
     assert_eq!(first.json()["outcome"], "accepted", "{}", first.body);
-    assert!(first.json()["session"]["group_label"].is_string());
-    let replay = site.api(Who::Omar, Method::POST, "/check-ins", Some(body.clone())).await;
+    assert!(first.json()["student_name"].is_string());
+    let replay = site.api(Who::Director, Method::POST, "/check-ins", Some(body.clone())).await;
     assert_eq!(replay.json(), first.json(), "a replay answers the same");
-    let attempts = format!("SELECT count(*) FROM check_in_attempts WHERE session_id = '{session}' AND outcome = 'accepted'");
+    let attempts = format!("SELECT count(*) FROM check_in_attempts WHERE session_id = '{session}' AND outcome = 'accepted' AND membership_id = '{}'", Who::Director.membership());
     assert_eq!(count(&site, &attempts).await, 1);
-    let mut changed = body.clone();
-    changed["code"] = json!(print_code(ids::SIDR, session));
-    let reused = site.api(Who::Omar, Method::POST, "/check-ins", Some(changed)).await;
+    let mut changed = body;
+    changed["code"] = json!("MB1.T.legacy");
+    let reused = site.api(Who::Director, Method::POST, "/check-ins", Some(changed)).await;
     assert_eq!(reused.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", reused.body);
     assert_eq!(reused.json()["code"], "scan_id_reused");
-    assert_eq!(scan(&site, &print_code(ids::SIDR, session)).await, "already_recorded");
+    assert_eq!(scan(&site, Who::Amina, session, &code).await, "already_recorded");
     assert_eq!(count(&site, "SELECT count(*) FROM attendance_outbox WHERE kind = 'attendance.arrived'").await, 1);
     // The daily purge keeps attempts for 120 days.
     let rows = "SELECT count(*) FROM check_in_attempts";
@@ -307,32 +195,32 @@ async fn a_scan_records_presence_once_and_never_over_the_teacher() {
 
     let path = format!("/sessions/{session}/register");
     let reg = site.api(Who::Amina, Method::GET, &path, None).await.json();
-    assert_eq!(entry(&reg, &student.to_string())["source"], "check_in_phone", "{reg}");
+    assert_eq!(entry(&reg, &student.to_string())["source"], "check_in_card", "{reg}");
 
     // The teacher decides: later scans write nothing.
     let now = Utc::now().to_rfc3339();
     let op = json!({"op_id": new_id(), "student_id": student, "mark": "absent", "marked_at": now});
     let sent = site.api(Who::Amina, Method::POST, &format!("{path}/sync"), Some(json!({"batch_id": new_id(), "ops": [op]}))).await;
     assert_eq!(sent.status, StatusCode::OK, "{}", sent.body);
-    assert_eq!(scan(&site, &print_code(ids::SIDR, session)).await, "already_taken");
+    assert_eq!(scan(&site, Who::Amina, session, &code).await, "already_taken");
 
     let roster: Vec<Value> = reg["roster"].as_array().unwrap().iter().map(|r| r["student_id"].clone()).collect();
     let ops: Vec<_> = roster.iter().map(|s| json!({"op_id": new_id(), "student_id": s, "mark": "present", "marked_at": now})).collect();
     let submit = json!({"batch_id": new_id(), "ops": ops, "submit": {"submitted_at": now, "student_ids": roster}});
     let sent = site.api(Who::Amina, Method::POST, &format!("{path}/sync"), Some(submit)).await;
     assert_eq!(sent.status, StatusCode::OK, "{}", sent.body);
-    assert_eq!(scan(&site, &print_code(ids::SIDR, session)).await, "closed", "submitted");
+    assert_eq!(scan(&site, Who::Amina, session, &code).await, "closed", "submitted");
     site.db
         .owner
         .execute("UPDATE sessions SET status = 'cancelled', cancel_reason = 'holiday' WHERE id = $1", &[&elsewhere])
         .await
         .unwrap();
-    assert_eq!(scan(&site, &print_code(ids::SIDR, elsewhere)).await, "closed", "cancelled");
+    assert_eq!(scan(&site, Who::Director, elsewhere, &code).await, "closed", "cancelled");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_substitutes_code_counts_only_for_the_time_they_were_in_charge() {
-    let Some((site, today, _, group, _)) = omar().await else { return };
+async fn only_the_current_cover_can_scan() {
+    let Some((site, today, student, group, _)) = omar().await else { return };
     let session = open_session(&site, group, today).await;
     let absence = site
         .api(
@@ -353,16 +241,19 @@ async fn a_substitutes_code_counts_only_for_the_time_they_were_in_charge() {
     let cover = format!("/sessions/{session}/cover");
     let first = site.api(Who::Coordinator, Method::PUT, &cover, Some(assign(staff::STAFF_SIDR_KHALED, Value::Null))).await;
     assert_eq!(first.status, StatusCode::OK, "{}", first.body);
-    let shown_while_in_charge = phone_code(session, Who::Morning, now_step());
+    let code = card(ids::SIDR, student);
+    let body = scan_body(session, &code);
+    let path = format!("/sessions/{session}/register");
+    assert_eq!(site.api(Who::Morning, Method::GET, &path, None).await.json()["can_scan_cards"], true);
     let next = assign(staff::STAFF_SIDR_SAID, first.json()["id"].clone());
     let replaced = site.api(Who::Coordinator, Method::PUT, &cover, Some(next)).await;
     assert_eq!(replaced.status, StatusCode::OK, "{}", replaced.body);
 
-    // Two steps ahead: shown after the replacement, still within the 60 s tolerance.
-    assert_eq!(scan(&site, &phone_code(session, Who::Morning, now_step() + 2)).await, "not_in_charge");
-    assert_eq!(scan(&site, &phone_code(session, Who::Amina, now_step() + 2)).await, "not_in_charge");
-    // A scan queued offline while they were in charge still counts.
-    assert_eq!(scan(&site, &shown_while_in_charge).await, "accepted");
+    for who in [Who::Morning, Who::Amina] {
+        let refused = site.api(who, Method::POST, "/check-ins", Some(body.clone())).await;
+        assert_eq!(refused.status, StatusCode::FORBIDDEN, "{}", refused.body);
+    }
+    assert_eq!(scan(&site, Who::Afternoon, session, &code).await, "accepted");
 }
 
 const SECRET: &str = "fictional-check-in-secret";
@@ -409,4 +300,45 @@ async fn a_teachers_mark_beats_a_self_recorded_one_even_when_it_is_older() {
     assert!(older.json()["conflicts"].as_array().is_none_or(Vec::is_empty), "{}", older.body);
     let reg = site.api(Who::Amina, Method::GET, &path, None).await.json();
     assert_eq!((&entry(&reg, &student)["mark"], &entry(&reg, &student)["source"]), (&json!("absent"), &json!("teacher")));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn student_cards_are_private_audited_and_printable_by_the_office() {
+    let Some(site) = AttendanceSite::start().await else { return };
+    let name = "عمر الشريف";
+    let query = format!("q={}", app::forms::url_encode(name));
+    let printed = site.web(Who::Director, Method::POST, "/s/sidr/director/students/print-cards", Some(&query)).await;
+    assert_eq!(printed.status, StatusCode::OK, "{}", printed.body);
+    assert!(printed.body.contains("dir=\"rtl\""));
+    assert!(printed.body.contains(name));
+    assert!(printed.body.contains("data:image/svg+xml;base64,"));
+    assert_eq!(printed.headers["cache-control"], "no-store");
+    let records = format!(
+        "SELECT count(*) FROM audit_events WHERE school_id = '{}' AND actor_membership_id = '{}' AND action = 'directory.printed'",
+        ids::SIDR, Who::Director.membership(),
+    );
+    assert_eq!(count(&site, &records).await, 1);
+
+    let refused = site.web(Who::Amina, Method::POST, "/s/sidr/teacher/students/print-cards", Some(&query)).await;
+    assert_eq!(refused.status, StatusCode::FORBIDDEN, "{}", refused.body);
+    let elsewhere = site.web(Who::NourDirector, Method::POST, "/s/nour/director/students/print-cards", Some(&query)).await;
+    assert_eq!(elsewhere.status, StatusCode::OK, "{}", elsewhere.body);
+    assert!(!elsewhere.body.contains("data:image/svg+xml;base64,"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_enrolled_pupil_without_an_account_can_use_a_card() {
+    let Some((site, today, _, group, _)) = omar().await else { return };
+    let student: Uuid = site.db.owner.query_one(
+        "SELECT st.id FROM group_enrolments ge JOIN students st
+             ON st.school_id = ge.school_id AND st.id = ge.student_id AND st.status = 'enrolled'
+          WHERE ge.school_id = $1 AND ge.group_id = $2 AND ge.starts_on <= $3
+            AND (ge.ends_on IS NULL OR ge.ends_on > $3)
+            AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.school_id = st.school_id
+                            AND m.person_id = st.person_id AND m.role = 'student')
+          ORDER BY st.id LIMIT 1",
+        &[&ids::SIDR, &group, &today],
+    ).await.unwrap().get(0);
+    let session = open_session(&site, group, today).await;
+    assert_eq!(scan(&site, Who::Amina, session, &card(ids::SIDR, student)).await, "accepted");
 }

@@ -37,6 +37,7 @@ pub fn routes() -> Router<Config> {
     Router::new()
         .route("/s/{slug}/{role}/students", get(index))
         .route("/s/{slug}/{role}/students/print", post(print))
+        .route("/s/{slug}/{role}/students/print-cards", post(print_cards))
 }
 
 /// One row of the directory (009 #22).
@@ -285,12 +286,29 @@ async fn print(auth: Auth, Extension(db): Extension<Db>, body: Bytes) -> Result<
     print_directory(auth, &db, &body).await
 }
 
+async fn print_cards(
+    auth: Auth,
+    Extension(db): Extension<Db>,
+    Extension(services): Extension<crate::services::Services>,
+    body: Bytes,
+) -> Result<Response, Problem> {
+    print_batch(auth, &db, &body, Some(&services.settings.check_in_secret)).await
+}
+
 /// The students print batch; the API (018) sends the same fields as a query string.
 pub(crate) async fn print_directory(auth: Auth, db: &Db, body: &[u8]) -> Result<Response, Problem> {
+    print_batch(auth, db, body, None).await
+}
+
+async fn print_batch(auth: Auth, db: &Db, body: &[u8], secret: Option<&str>) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     if !req.actor.role.is_office() {
         return Err(auth.problem(ProblemCode::Forbidden));
+    }
+
+    if secret == Some("") {
+        return Err(auth.problem(ProblemCode::ValidationFailed).with_page_body("attendance-cards-unavailable"));
     }
 
     let form = crate::forms::Form::parse(body);
@@ -299,26 +317,34 @@ pub(crate) async fn print_directory(auth: Auth, db: &Db, body: &[u8]) -> Result<
     let attention = Attention::parse(&form.text("attention"));
     let dir_query = DirectoryQuery {
         q: q.trim().to_owned(),
-        statuses: statuses_of(status),
+        statuses: if secret.is_some() { vec![StudentStatus::Enrolled] } else { statuses_of(status) },
         attention,
         cursor: Cursor::decode(&form.text("cursor")),
-        limit: Some(directory_print::BATCH_SIZE),
+        limit: Some(if secret.is_some() { 8 } else { directory_print::BATCH_SIZE }),
     };
     let DirectoryPage { hits, next, .. } = crate::students::directory(&req, &dir_query).await
         .map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::Forbidden))?;
     let tr = crate::page::translator_for_actor(&req.actor);
-    let rows = hits.iter().map(|hit| {
+    let mut rows = Vec::new();
+    let mut cards = secret.map(|_| Vec::new());
+    for hit in &hits {
         let row = row_of(hit, tr, &req.actor, false);
-        vec![row.name, row.number, row.status]
-    }).collect();
+        if let (Some(secret), Some(cards)) = (secret, cards.as_mut()) {
+            let code = crate::check_in::card_code(secret, req.actor.school_id, hit.student_id);
+            cards.push(directory_print::Card::new(row.name, row.number, &code).map_err(|e| auth.internal(e))?);
+        } else {
+            rows.push(vec![row.name, row.number, row.status]);
+        }
+    }
     let batch = directory_print::Batch {
-        kind: "students",
-        title_key: "students-directory-title",
+        kind: if secret.is_some() { "student_cards" } else { "students" },
+        title_key: if secret.is_some() { "attendance-cards-print" } else { "students-directory-title" },
         directory: base_path(&req.actor),
         filters: vec![("q", q), ("status", status.into()), ("attention", attention.map_or("", Attention::as_str).into())],
         next: next.map(|cursor| cursor.encode()),
         columns: ["ui-col-name", "ui-col-id", "ui-col-status"].map(|key| tr.t(key)).to_vec(),
         rows,
+        cards,
     };
     directory_print::prepare(req, &auth, batch).await
 }

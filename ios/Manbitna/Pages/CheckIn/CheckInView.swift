@@ -1,8 +1,7 @@
 import AVFoundation
 import SwiftUI
 
-/// The student's check-in (020 FR-005, FR-009; Android `CheckInScreen`): scan, then one sentence saying
-/// what happened.
+/// Scan a student card and show the result for the chosen register (020 FR-001, FR-009).
 struct CheckInView: View {
     let model: CheckInModel
     let onBack: () -> Void
@@ -47,7 +46,6 @@ struct CheckInView: View {
                     .accessibilityIdentifier("check-in-back")
             }
         }
-        .task { await model.open() }
     }
 
     private func scan() {
@@ -73,15 +71,13 @@ struct CheckInView: View {
         case .sending:
             Text(verbatim: l10n.t("check-in-sending")).mbText(theme.type.body).foregroundStyle(theme.colors.fg)
             MbSkeleton(rows: 1)
-        case .queued:
-            MbBanner(kind: .info, text: l10n.t("check-in-queued"))
         case .unavailable:
             MbBanner(kind: .warning, text: l10n.t("check-in-unavailable"))
         case .failed(let error):
             MbBanner(kind: .error, text: error.userMessage(l10n))
         case .answered(let result):
-            if let group = result.groupLabel {
-                Text(verbatim: group).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
+            if let name = result.studentName {
+                Text(verbatim: name).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
             }
             let accepted = result.outcome == "accepted" || result.outcome == "already_recorded"
             MbBanner(kind: accepted ? .info : .warning, text: l10n.t(CheckInModel.outcomeKey(result.outcome)))

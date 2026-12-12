@@ -52,7 +52,7 @@ pub struct AttendanceSettings {
     /// teacher. The director is always allowed.
     pub excuse_conversion_roles: Vec<Role>,
     pub mark_labels: MarkLabels,
-    /// Students with an account scan the session's code (feature 020 FR-004).
+    /// Eligible staff scan the pupils' student cards (feature 020 FR-004).
     pub self_check_in: bool,
     /// Flagged guardians are told when a scan is accepted, without waiting for release (FR-014).
     pub arrival_notifications: bool,

@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.manbitna.app.api.ApiProblem
 import com.manbitna.app.api.AttendanceApi
+import com.manbitna.app.checkin.CheckInViewModel
 import com.manbitna.app.api.CorrectionOpDto
 import com.manbitna.app.api.CorrectionRequestDto
 import com.manbitna.app.api.MyRegisterItemDto
@@ -107,48 +108,7 @@ class RegisterViewModel(
     val draftReceived: Boolean
         get() = syncState == SyncIndicatorState.SENT && lastReceivedAt != null && !finalAccepted
 
-    /** The school's clock minus this phone's, measured when the check-in key arrived (020 research R7). */
-    var clockOffsetMs = 0L
-        private set
-
-    /** The last re-read of the checked-in count did not reach the school. */
-    var checkInOffline by mutableStateOf(false)
-        private set
-
-    /**
-     * Re-reads who has checked in while the code is on screen. Unlike [open] it leaves undo, conflicts
-     * and the waiting marks alone. A register that lost its key (submitted, turned off, no longer the
-     * teacher of record) loses it here too.
-     */
-    suspend fun refreshCheckIns() {
-        val sid = register?.session?.id ?: return
-        val fresh = try {
-            api.getRegister(sid)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: ProblemException) {
-            checkInOffline = e.problem.isRetryable
-            if (e.problem.status == 401) onSignInExpired()
-            if (e.problem.status in ACCESS_ENDED) open(sid)
-            return
-        }
-        checkInOffline = false
-        if (register?.session?.id != sid) return
-        // The code closes (submitted elsewhere, turned off, cover changed): the register screen returns,
-        // so it needs the school's marks, scanned ones included.
-        if (fresh.checkIn == null) {
-            open(sid)
-            return
-        }
-        syncEngine?.cacheView(fresh)
-        measureClock(fresh, nowMs())
-        register = register?.copy(roster = fresh.roster, checkIn = fresh.checkIn)
-    }
-
-    private fun measureClock(view: RegisterViewDto, receivedAtMs: Long) {
-        val server = view.checkIn?.serverTime ?: return
-        runCatching { OffsetDateTime.parse(server).toInstant().toEpochMilli() }.getOrNull()?.let { clockOffsetMs = it - receivedAtMs }
-    }
+    fun cardScanner(sessionId: String) = CheckInViewModel(api, sessionId, onSignInExpired)
 
     /** The register last asked for, also when the school refused it (for [discardUnsent]). */
     private var openedSessionId: String? = null
@@ -239,8 +199,6 @@ class RegisterViewModel(
         // A submitted register shows the school's marks; this phone's differing ones become proposals.
         val waiting = if (view.status == "submitted") emptyMap() else syncEngine?.pendingMarks(view.session.id).orEmpty()
         register = view
-        checkInOffline = savedAt != null
-        measureClock(view, savedAt ?: nowMs())
         marks = school + waiting.filterKeys { it in onRoster }
         undoIds = emptyList()
         savedCopyAtMs = savedAt

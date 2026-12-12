@@ -184,16 +184,7 @@ data class TeacherOfRecordDto(
 )
 
 /** The teacher's key for this session's changing code (feature 020), sent only to the teacher of record. */
-data class CheckInDto(
-    val phoneKey: String,
-    val teacherMembershipId: String,
-    val windowOpensAt: String,
-    val windowClosesAt: String,
-    val serverTime: String,
-)
-
-/** What a scan did (feature 020); the session is named for `accepted` and `already_recorded`. */
-data class CheckInResultDto(val outcome: String, val groupLabel: String? = null, val startsAt: String? = null)
+data class CheckInResultDto(val outcome: String, val studentName: String? = null)
 
 data class RegisterViewDto(
     val session: AttendanceSessionRef,
@@ -210,7 +201,7 @@ data class RegisterViewDto(
     val correctionWindowEndsAt: String,
     val can: RegisterCanDto,
     val serverTime: String,
-    val checkIn: CheckInDto? = null,
+    val canScanCards: Boolean = false,
 )
 
 data class MyRegisterItemDto(
