@@ -113,6 +113,9 @@ import androidx.compose.material3.rememberDrawerState
 import com.manbitna.app.home.DRAWER_ROLES
 import com.manbitna.app.home.OfficeDrawerSheet
 import com.manbitna.app.home.OfficeHomeScreen
+import com.manbitna.app.home.directoryDocument
+import com.manbitna.app.home.directoryWebPath
+import com.manbitna.app.home.printHtml
 import com.manbitna.app.home.SearchScreen
 import com.manbitna.app.home.officeDrawer
 import com.manbitna.app.home.routeFor
@@ -549,11 +552,25 @@ private fun SignedInSchool(
     val androidContext = LocalContext.current
     val printLabel = stringResource(R.string.directory_print_action)
     val printPath = directoryWebPath(route.page)?.takeIf { access.allows(route.page) && context.role in DRAWER_ROLES }
-    val printAction: (() -> Unit)? = printPath?.let { path ->
+    var printFailure by remember { mutableStateOf<Throwable?>(null) }
+    printFailure?.let { error ->
+        val text = com.manbitna.app.ui.failureText(error)
+        LaunchedEffect(error) {
+            android.widget.Toast.makeText(androidContext, text, android.widget.Toast.LENGTH_LONG).show()
+            printFailure = null
+        }
+    }
+    val printAction: (() -> Unit)? = printPath?.let {
         {
-            val base = android.net.Uri.parse(context.officeWebUrl)
-            val uri = android.net.Uri.Builder().scheme(base.scheme).encodedAuthority(base.encodedAuthority).encodedPath(path).build()
-            runCatching { androidContext.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri)) }
+            scope.launch {
+                try {
+                    printHtml(androidContext, printLabel, directoryDocument(clients.directories, route.page))
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    printFailure = error
+                }
+            }
         }
     }
     val screen: @Composable () -> Unit = { key(current.key, route) {
@@ -773,14 +790,6 @@ private fun SignedInSchool(
     } else {
         adaptive()
     }
-}
-
-/** The web list a directory prints from; null for a page that is not a directory. */
-internal fun directoryWebPath(page: SchoolPage): String? = when (page) {
-    SchoolPage.Students -> "students"
-    SchoolPage.Staff -> "office/staff"
-    SchoolPage.Employees -> "admin/employees"
-    else -> null
 }
 
 /** Window width from which the office drawer sits beside the page. */
