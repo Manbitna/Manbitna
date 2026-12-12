@@ -23,6 +23,7 @@ enum SchoolPageRouter {
         RegisterPages.self, InboxPages.self, FamilyPages.self, StudentPages.self, StaffPages.self,
         AbsenceCoverPages.self, OfficeAttendancePages.self, AdminPages.self, SettingsPages.self, DemoPages.self,
         TuitionPages.self,
+        SearchPages.self,
     ]
 
     static func view(_ context: PageContext) -> AnyView? {
