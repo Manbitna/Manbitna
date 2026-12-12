@@ -122,10 +122,8 @@ struct TuitionFigures: View {
     @Environment(\.mbTheme) private var theme
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: Tokens.Space.s2) { cards }
-            VStack(spacing: Tokens.Space.s2) { cards }
-        }
+        // One column at every size: three figures side by side clipped at the largest text sizes (017 FR-041).
+        VStack(spacing: Tokens.Space.s2) { cards }
         .padding(.horizontal, Tokens.Space.s4)
     }
 
@@ -134,7 +132,6 @@ struct TuitionFigures: View {
             VStack(alignment: .leading, spacing: Tokens.Space.s1) {
                 Text(verbatim: figure.label).mbText(theme.type.small).foregroundStyle(theme.colors.fg2)
                 Text(verbatim: figure.value).mbText(theme.type.bodyStrong).foregroundStyle(theme.colors.fg)
-                    .monospacedDigit().fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(Tokens.Space.s3)

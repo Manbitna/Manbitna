@@ -80,7 +80,7 @@ final class AccessibilityTests: ManbitnaUITestCase {
     func testOfficeHomeDrawerSearchAndFinanceInArabicLargestTextDark() async throws {
         try requireDemo()
         try start(.ar, dark: true)
-        OfficeSteps(app: app).enterDemo(as: "نبيلة حداد")
+        try enterOffice("نبيلة حداد")
         let drawerButton = app.buttons[labels.t("nav-label")].firstMatch
         XCTAssertTrue(drawerButton.waitForExistence(timeout: 40), "the director's menu button")
         try steps.wait("the home blocks load", timeout: 40) {
@@ -98,9 +98,41 @@ final class AccessibilityTests: ManbitnaUITestCase {
         XCTAssertTrue(steps.backButton().waitForExistence(timeout: 20), "the search page has a back button")
         check("search")
         try goBack()
-        OfficeSteps(app: app).enterDemo(as: "حورية خليفي")
+        try enterOffice("حورية خليفي")
         XCTAssertTrue(app.buttons[labels.t("nav-label")].firstMatch.waitForExistence(timeout: 40), "the finance officer's menu button")
         check("finance home")
+        try openFromDrawer("tuition-followup-title")
+        check("tuition follow-up")
+        try goBack()
+        try enterOffice("نبيلة حداد")
+        try openFromDrawer("inventory-title")
+        check("inventory")
+        try goBack()
+        try openFromDrawer("students-directory-title")
+        check("students directory")
+        try goBack()
+        try enterOffice("أمينة بوزيد", drawer: false)
+        check("teacher home")
+        swipeUp()
+        check("teacher home scrolled")
+    }
+
+    private func openFromDrawer(_ key: String) throws {
+        app.buttons[labels.t("nav-label")].firstMatch.tap()
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", labels.t(key))).firstMatch
+        try steps.tap(row, labels.t(key), aboveBars: false)
+        XCTAssertTrue(steps.backButton().waitForExistence(timeout: 30), "\(key): the page has a back button")
+    }
+
+    /// The demo entrance, or the demo bar's role sheet, then the office shell (its drawer button, not a bottom bar).
+    private func enterOffice(_ name: String, drawer: Bool = true) throws {
+        let role = app.buttons["demo-bar.role"]
+        try steps.wait("the demo entrance or the demo bar", timeout: 40) { self.steps.entrance.exists || role.exists }
+        let viaSheet = role.exists
+        if viaSheet { role.tap() }
+        try steps.tap(viaSheet ? steps.roleRow(name) : steps.persona(name), name, aboveBars: !viaSheet)
+        let shell = drawer ? app.buttons[labels.t("nav-label")].firstMatch : tab("nav-registers")
+        XCTAssertTrue(shell.waitForExistence(timeout: 90), "\(name)'s shell")
     }
 
     // MARK: The screens
@@ -219,7 +251,7 @@ final class AccessibilityTests: ManbitnaUITestCase {
         // `DemoSteps.isCappedChromeFinding`); the audit's Dynamic Type finding on their text is the intended design.
         let bar = tab("nav-messages")
         let barTop: CGFloat? = bar.exists ? bar.frame.minY : nil
-        let switcher = app.buttons["school-header.switch"]
+        let switcher = app.buttons["school-header.switch"].firstMatch
         let windowFrame = app.windows.firstMatch.frame
         let windowBottom = windowFrame.maxY
         let contentTop: CGFloat? = switcher.exists ? switcher.frame.maxY + 8 : nil
@@ -353,7 +385,7 @@ final class AccessibilityTests: ManbitnaUITestCase {
         func current() -> UILabels? {
             [UILanguage.ar, .fr, .en].map { DemoSteps.labels($0) }.first { app.buttons[$0.t("nav-account")].exists }
         }
-        let header = app.buttons["school-header.switch"]
+        let header = app.buttons["school-header.switch"].firstMatch
         try steps.wait("the shell", timeout: 40) { header.exists && current() != nil }
         guard let shown = current() else { throw StepError(description: "no account button") }
         let shownSteps = DemoSteps(app: app, labels: shown)

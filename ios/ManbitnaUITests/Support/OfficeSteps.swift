@@ -136,7 +136,19 @@ struct OfficeSteps {
         home(file: file, line: line)
         // A shortcut's label may carry more than its name; another shortcut's name may begin with this one.
         let exact = button(shortcut)
-        tap(exact.waitForExistence(timeout: 5) ? exact : button(startingWith: shortcut), "Home shortcut \(shortcut)", file: file, line: line)
+        if exact.waitForExistence(timeout: 5) {
+            tap(exact, "Home shortcut \(shortcut)", file: file, line: line)
+            return
+        }
+        // The office home shows the school's blocks, not a link menu (017 FR-036): every area is one hop from the drawer.
+        let menu = button("التنقل الرئيس")
+        if menu.exists {
+            menu.tap()
+            let row = button(shortcut).exists ? button(shortcut) : button(startingWith: shortcut)
+            tap(row, "drawer entry \(shortcut)", file: file, line: line)
+            return
+        }
+        tap(button(startingWith: shortcut), "Home shortcut \(shortcut)", file: file, line: line)
     }
 
     func type(_ text: String, into field: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
