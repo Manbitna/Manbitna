@@ -2648,6 +2648,8 @@
     <string name="inventory_error_note">The note is %1$s characters at most</string>
     <string name="inventory_error_contact">Do not put an email address or a phone number here</string>
     <string name="inventory_error_room">Choose a room from the list</string>
+    <string name="inventory_error_condition">Choose good or needs repair</string>
+    <string name="inventory_error_reason">Give a reason of 3 to 200 characters</string>
     <string name="audit_action_inventory_item_created">Inventory item added</string>
     <string name="audit_action_inventory_item_updated">Inventory item updated</string>
     <string name="audit_action_inventory_item_retired">Inventory item retired</string>

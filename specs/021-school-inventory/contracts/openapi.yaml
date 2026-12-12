@@ -19,8 +19,8 @@ info:
     `reason` (3 to 200 characters). A batch is all or none. Two offices adding at once never share a
     number: the second gets `number` taken and may retry.
 
-    A retired item cannot be changed or moved: 403 `forbidden`. Restoring an item in service, or
-    retiring a retired one, is 404 `not_found`.
+    A retired item cannot be changed, moved or retired again: 403 `forbidden`. Restoring an item that
+    is in service is 404 `not_found`.
 servers:
 - url: https://manbitna.com/api/v1
 - url: http://localhost:8787/api/v1
