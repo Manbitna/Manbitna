@@ -858,6 +858,12 @@ paths:
       - $ref: '#/components/parameters/MembershipId'
       - name: term_id
         in: query
+        deprecated: true
+        schema:
+          type: string
+          format: uuid
+      - name: academic_year_id
+        in: query
         schema:
           type: string
           format: uuid
@@ -2940,9 +2946,9 @@ components:
           description: Sessions on or after the end date that keep this teacher and now need one.
     GroupCreate:
       type: object
+      description: Choose the academic year. Legacy clients may send a term instead. Activity dates are available with an academic year.
       required:
       - programme_id
-      - term_id
       - label
       properties:
         programme_id:
@@ -2951,6 +2957,18 @@ components:
         term_id:
           type: string
           format: uuid
+          deprecated: true
+        academic_year_id:
+          type: string
+          format: uuid
+        active_from:
+          type: string
+          format: date
+          description: First active day. Defaults to the start of the academic year.
+        active_until:
+          type: string
+          format: date
+          description: Exclusive end. Defaults to the end of the academic year.
         label:
           type: string
         capacity:
@@ -2968,7 +2986,6 @@ components:
       required:
       - id
       - programme_id
-      - term_id
       - label
       - student_count
       - teachers
@@ -2983,10 +3000,24 @@ components:
         programme_name:
           type: string
         term_id:
+          type: [string, 'null']
+          format: uuid
+          deprecated: true
+        term_label:
+          type: [string, 'null']
+          deprecated: true
+        academic_year_id:
           type: string
           format: uuid
-        term_label:
+        academic_year_label:
           type: string
+        active_from:
+          type: string
+          format: date
+        active_until:
+          type: string
+          format: date
+          description: Exclusive end.
         label:
           type: string
         capacity:

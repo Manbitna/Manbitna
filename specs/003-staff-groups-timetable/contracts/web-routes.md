@@ -72,8 +72,8 @@ UI components are cited by their number in
 
 | Method & path | Purpose | Spec | Components |
 |---|---|---|---|
-| `GET /s/{slug}/{role}/office/groups` | Groups by term and programme; student count against capacity | FR-008 | #31, #7, #25 |
-| `POST /s/{slug}/{role}/office/groups` · `…/{id}` · `…/{id}/archive` | Create, change label or capacity, archive (refused while the group has sessions from today) | FR-008 | #4, #8, #35 |
+| `GET /s/{slug}/{role}/office/groups` | Groups by academic year and programme; student count against capacity | FR-008 | #31, #7, #25 |
+| `POST /s/{slug}/{role}/office/groups` · `…/{id}` · `…/{id}/archive` | Create for a programme and academic year with optional activity dates, change label or capacity, archive (refused while the group has sessions from today) | FR-008 | #4, #8, #35 |
 | `GET /s/{slug}/{role}/office/groups/{id}` | Group page: teachers with dates, roster as of a chosen date, membership history | FR-008–FR-010 | #30, #31, #9 |
 | `POST /s/{slug}/{role}/office/groups/{id}/teachers` · `/teaching-assignments/{aid}/end` | Assign a teacher from a date; end an assignment (reason) | FR-008 | #8, #9, #35 |
 | `POST /s/{slug}/{role}/office/groups/{id}/enrolments` | Add a student from a date. Over capacity: the form comes back with a warning banner (#33) and a required reason field; sending it again overrides | FR-009, FR-010 | #7 (student search), #33, #5 |

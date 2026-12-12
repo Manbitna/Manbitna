@@ -56,7 +56,7 @@ async fn trail(request: &db::context::Request<'_>) -> Vec<(String, Option<String
 }
 
 fn new_group(programme: Uuid, term: Uuid, label: &str, capacity: Option<i32>) -> NewGroup {
-    NewGroup { id: new_id(), programme_id: programme, term_id: term, label: label.into(), capacity }
+    NewGroup { id: new_id(), programme_id: programme, term_id: Some(term), academic_year_id: None, active_from: None, active_until: None, label: label.into(), capacity }
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -31,7 +31,7 @@ struct GroupsListView: View {
                     LazyVStack(spacing: 0) {
                         ForEach(model.groups) { group in
                             MbListRow(
-                                primary: group.label, secondary: "\(group.programmeName) · \(group.termLabel)",
+                                primary: group.label, secondary: "\(group.programmeName) · \(group.periodLabel)",
                                 onTap: { onOpen(group.id) },
                                 trailing: { MbStatusChip(kind: .neutral, label: countLabel(group, format)) }
                             )
@@ -87,7 +87,7 @@ struct GroupDetailView: View {
                     SchedHeading(text: group.label)
                     MbDetails(rows: [
                         MbDetailRow(label: l10n.t("groups-fact-programme"), value: group.programmeName),
-                        MbDetailRow(label: l10n.t("groups-fact-term"), value: group.termLabel),
+                        MbDetailRow(label: l10n.t("groups-field-year"), value: group.periodLabel),
                         MbDetailRow(
                             label: l10n.t("groups-fact-capacity"),
                             value: group.capacity.map(format.number) ?? l10n.t("groups-capacity-none")

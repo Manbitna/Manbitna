@@ -22,7 +22,7 @@ test.use({ actionTimeout: 15_000, navigationTimeout: 20_000 });
 
 const GROUPS = '/s/sidr/director/office/groups';
 const FULL_TIME = '01930000-0000-7000-8000-0000000a0006';
-const TERM_1 = '01930000-0000-7000-8000-0000000a0002';
+const ACADEMIC_YEAR = '01930000-0000-7000-8000-0000000a0001';
 
 async function expectRtl(page: Page) {
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
@@ -43,7 +43,7 @@ test('V8 to V12 the director drafts a week, is refused a clash, assigns a teache
       // 013 FR-016/FR-017: create from the header action's sheet, not an inline disclosure.
       await page.locator('.band-actions a[href="#new-group"]').click();
       await page.locator('#create_programme_id').selectOption(FULL_TIME);
-      await page.locator('#create_term_id').selectOption(TERM_1);
+      await page.locator('#create_academic_year_id').selectOption(ACADEMIC_YEAR);
       await page.locator('#create_label').fill(`جدول ${stamp}`);
       await page.getByTestId('group-create').getByRole('button', { name: 'إضافة' }).click();
       const group = /\/office\/groups\/([0-9a-f-]{36})/.exec(page.url())![1];

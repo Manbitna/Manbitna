@@ -20,7 +20,7 @@
   <h2 class="t-heading visually-hidden" id="groups-h">{{ title }}</h2>
   <form method="get" action="{{ search_action }}" class="filter-bar" role="search">
     {{ inputs::search("q", tr.t("groups-search-label"), "", "", q, tr.t("action-close")) }}
-    {% call inputs::select("term", tr.t("groups-filter-term"), terms, term) %}{% endcall %}
+    {% call inputs::select("year", tr.t("groups-field-year"), years, year) %}{% endcall %}
     {% call inputs::select("programme", tr.t("groups-filter-programme"), programmes, programme) %}{% endcall %}
     {% call choices::checkbox("archived", tr.t("groups-filter-archived"), include_archived, false, false, "", "1") %}{% endcall %}
     {% call actions::button(tr.t("action-search"), "secondary", "submit") %}{% endcall %}
@@ -38,7 +38,9 @@
     <form method="post" action="{{ create.action }}" class="stack" novalidate data-testid="group-create">
       <div class="form-section-body">
       {% call inputs::select(create.name("programme_id"), tr.t("groups-field-programme"), create_programmes, create.v("programme_id"), "", create.e("programme_id"), true) %}{% endcall %}
-      {% call inputs::select(create.name("term_id"), tr.t("groups-field-term"), create_terms, create.v("term_id"), "", create.e("term_id"), true) %}{% endcall %}
+      {% call inputs::select(create.name("academic_year_id"), tr.t("groups-field-year"), create_years, create.v("academic_year_id"), "", create.e("academic_year_id"), true) %}{% endcall %}
+      {% call inputs::field(create.name("active_from"), tr.t("groups-field-active-from"), "date", create.v("active_from"), "", create.e("active_from")) %}{% endcall %}
+      {% call inputs::field(create.name("active_until"), tr.t("groups-field-active-until"), "date", create.v("active_until"), "", create.e("active_until")) %}{% endcall %}
       {% call inputs::field(create.name("label"), tr.t("groups-field-label"), "text", create.v("label"), "", create.e("label"), true) %}{% endcall %}
       {% call inputs::field(create.name("capacity"), tr.t("groups-field-capacity"), "text", create.v("capacity"), tr.t("groups-capacity-help"), create.e("capacity"), false, false, false, "", "numeric", "off") %}{% endcall %}
       </div>
