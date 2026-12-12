@@ -282,13 +282,18 @@ async fn index(
 }
 
 async fn print(auth: Auth, Extension(db): Extension<Db>, body: Bytes) -> Result<Response, Problem> {
+    print_directory(auth, &db, &body).await
+}
+
+/// The students print batch; the API (018) sends the same fields as a query string.
+pub(crate) async fn print_directory(auth: Auth, db: &Db, body: &[u8]) -> Result<Response, Problem> {
     let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
     let req = auth.begin(&mut conn).await?;
     if !req.actor.role.is_office() {
         return Err(auth.problem(ProblemCode::Forbidden));
     }
 
-    let form = crate::forms::Form::parse(&body);
+    let form = crate::forms::Form::parse(body);
     let q = form.text("q");
     let status = status_param(&form.text("status"));
     let attention = Attention::parse(&form.text("attention"));

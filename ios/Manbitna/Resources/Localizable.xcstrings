@@ -30231,6 +30231,29 @@
         }
       }
     },
+    "inventory-error-condition" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر «سليم» أو «يحتاج إصلاحًا»"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose good or needs repair"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez bon état ou à réparer"
+          }
+        }
+      }
+    },
     "inventory-error-contact" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -30319,6 +30342,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Saisissez une quantité de %1$@ à %2$@"
+          }
+        }
+      }
+    },
+    "inventory-error-reason" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتب سببًا من ٣ إلى ٢٠٠ حرف"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Give a reason of 3 to 200 characters"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indiquez un motif de 3 à 200 caractères"
           }
         }
       }

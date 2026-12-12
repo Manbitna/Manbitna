@@ -1,0 +1,439 @@
+//! The office home summary and global search for the apps (012 FR-052 to FR-054; contracts/openapi.yaml
+//! of 012). The page and this payload are built from the same pieces: `db::homes::office` reads
+//! every block in one statement, [`crate::homes::OfficeAccess::of`] decides what the viewer may see,
+//! [`crate::homes::decision_rows`] decides which decisions exist, in which order and which one is
+//! filled. This module only shapes JSON; a block the viewer may not see is left out, never zeroed.
+
+use axum::Extension;
+use axum::Router;
+use axum::extract::{Query, State};
+use axum::http::StatusCode;
+use axum::response::Response;
+use axum::routing::get;
+use chrono::{DateTime, Datelike, NaiveDate, Utc};
+use db::context::Actor;
+use db::homes::OfficeHome;
+use db::tuition::reads;
+use domain::{Action, Role};
+use serde_json::{Value, json};
+use uuid::Uuid;
+
+use crate::Config;
+use crate::api::reply;
+use crate::auth::Auth;
+use crate::homes::{OfficeAccess, decision_rows, info_ids, quote};
+use crate::http::{Db, Problem, ProblemCode};
+use crate::page::may;
+use crate::render::SchoolFormat;
+use crate::school_host::school_path;
+use crate::search::{Detail, Kind};
+use crate::web::attendance_ui::{now_utc, school_today};
+
+/// How often a visible home asks again (FR-047).
+const REFRESH_SECONDS: u32 = 300;
+/// Labels of finished groups named in the timeline.
+const DONE_GROUPS_SHOWN: usize = 3;
+
+pub fn routes() -> Router<Config> {
+    Router::new()
+        .route("/api/v1/m/{membershipId}/home/summary", get(summary))
+        .route("/api/v1/m/{membershipId}/search", get(search))
+}
+
+/// The fee block's data: the same two reads as the web finance block.
+pub struct Fees {
+    pub summary: reads::Summary,
+    pub recent: Vec<reads::Recent>,
+}
+
+/// A destination: the screen both apps offer, its ids and filters, and the same page on the web.
+fn target(screen: &str, id: Option<Uuid>, query: &[(&str, String)], web_path: String) -> Value {
+    json!({
+        "screen": screen,
+        "id": id,
+        "query": query.iter().map(|(k, v)| ((*k).to_string(), json!(v))).collect::<serde_json::Map<_, _>>(),
+        "webPath": web_path,
+    })
+}
+
+/// openapi `HomeSummary`. Pure: the caller read `data` and `fees` and holds the viewer's `access`.
+pub fn summary_json(
+    actor: &Actor,
+    data: &OfficeHome,
+    access: OfficeAccess,
+    fees: Option<&Fees>,
+    today: NaiveDate,
+    now: DateTime<Utc>,
+    fmt: &SchoolFormat,
+) -> Value {
+    let root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
+    let hhmm = |t: DateTime<Utc>| fmt.local(t).format("%H:%M").to_string();
+    let mut out = json!({
+        "role": actor.role.as_str(),
+        "date": today.to_string(),
+        "weekday": today.weekday().number_from_monday(),
+        "now": hhmm(now),
+        "refreshSeconds": REFRESH_SECONDS,
+    });
+    let o = out.as_object_mut().expect("object");
+
+    let mut quick = Vec::new();
+    if access.enrolment {
+        quick.push(json!({ "id": "enrol_student", "variant": "secondary", "target": target("enrol_student", None, &[], format!("{root}/students/new")) }));
+    }
+    if access.inbox {
+        quick.push(json!({ "id": "new_notice", "variant": "primary", "target": target("inbox_drafts", None, &[], format!("{root}/inbox/drafts")) }));
+    }
+    o.insert("quickActions".into(), json!(quick));
+
+    if access.decisions_shown() {
+        let items: Vec<Value> = decision_rows(data, access)
+            .into_iter()
+            .map(|row| {
+                let mut d = json!({ "id": row.id, "count": row.count, "tone": if row.late { "overdue" } else { "waiting" }, "primary": row.primary });
+                let m = d.as_object_mut().expect("object");
+                match row.id {
+                    "uncovered" => {
+                        m.insert("action".into(), target("cover_desk", None, &[], format!("{root}/cover")));
+                        m.insert("first".into(), json!(data.first_uncovered.as_ref().map(|s| json!({ "groupName": s.group, "start": s.start, "end": s.end }))));
+                    }
+                    "registers" => {
+                        let (from, to) = (today - chrono::Duration::days(6), today + chrono::Duration::days(1));
+                        m.insert(
+                            "action".into(),
+                            target("outstanding_registers", None, &[("from", from.to_string()), ("to", to.to_string())], format!("{root}/registers/outstanding?from={from}&to={to}")),
+                        );
+                        m.insert(
+                            "oldest".into(),
+                            json!(data.oldest_outstanding.as_ref().map(|o| json!({
+                                "sessionId": o.session_id, "groupName": o.group, "date": o.date.to_string(), "start": o.start, "end": o.end,
+                            }))),
+                        );
+                        m.insert("remindSessionId".into(), json!(data.oldest_outstanding.as_ref().map(|o| o.session_id)));
+                    }
+                    _ => {
+                        m.insert("action".into(), target("students", None, &[("status", "applicant".into())], format!("{root}/students")));
+                        m.insert("names".into(), json!(data.applicant_names));
+                        m.insert("unverifiedGuardians".into(), json!(data.applicants_unverified));
+                    }
+                }
+                d
+            })
+            .collect();
+        let calm = items.is_empty();
+        o.insert("decisions".into(), json!({ "items": items, "calm": calm }));
+    }
+    if access.cover {
+        o.insert("uncoveredNone".into(), json!(data.uncovered == 0));
+    }
+
+    let info: Vec<Value> = info_ids(data, access)
+        .into_iter()
+        .filter_map(|id| match id {
+            "notice" => data.reach.as_ref().map(|r| {
+                json!({
+                    "id": "notice", "noticeId": r.notice_id, "families": r.families, "opened": r.opened, "unread": r.families - r.opened,
+                    "action": target("notice_recipients", Some(r.notice_id), &[], format!("{root}/inbox/notices/{}/recipients", r.notice_id)),
+                })
+            }),
+            _ => data.contracts.first().map(|c| {
+                json!({
+                    "id": "contracts", "firstName": c.name, "firstEndsOn": c.ends_on.to_string(), "total": data.contracts_total,
+                    "windowDays": db::homes::CONTRACTS_WINDOW_DAYS,
+                    "action": target("staff_directory", None, &[("contractsEnding", db::homes::CONTRACTS_WINDOW_DAYS.to_string())], format!("{root}/office/staff")),
+                })
+            }),
+        })
+        .collect();
+    if access.inbox || access.staff {
+        o.insert("info".into(), json!(info));
+    }
+
+    if access.registers {
+        let m = &data.marks;
+        o.insert(
+            "attendance".into(),
+            json!({
+                "present": m.present, "late": m.late, "absent": m.absent, "excused": m.excused, "marked": m.marked(), "expected": m.expected,
+                "detailsTarget": target("office_today", None, &[], format!("{root}/office/today")),
+                "absentTarget": target("absent_today", None, &[], format!("{root}/attendance/absent")),
+            }),
+        );
+    }
+    if access.groups {
+        o.insert(
+            "timeline".into(),
+            json!({
+                "now": hhmm(now),
+                "done": data.done,
+                "doneGroups": data.done_groups.iter().take(DONE_GROUPS_SHOWN).collect::<Vec<_>>(),
+                "upcoming": data.upcoming.iter().map(|s| json!({
+                    "start": s.start, "end": s.end, "groupName": s.group, "room": s.room, "teacherName": s.teacher,
+                })).collect::<Vec<_>>(),
+                "upcomingTotal": data.upcoming_total,
+                "target": target("office_today", None, &[], format!("{root}/office/today")),
+            }),
+        );
+        if data.groups_total > 0 {
+            o.insert(
+                "groups".into(),
+                json!({
+                    "total": data.groups_total,
+                    "tiles": data.groups.iter().map(|g| json!({
+                        "id": g.id, "label": g.label, "teacherName": g.teacher, "enrolled": g.enrolled,
+                        "capacity": g.capacity.filter(|c| *c > 0),
+                        "full": g.capacity.is_some_and(|c| c > 0 && g.enrolled >= c),
+                        "target": target("group", Some(g.id), &[], format!("{root}/office/groups/{}", g.id)),
+                    })).collect::<Vec<_>>(),
+                    "seatsTaken": data.seats_taken, "seatsTotal": data.seats_total, "groupsFull": data.groups_full,
+                    "target": target("groups", None, &[], format!("{root}/office/groups")),
+                }),
+            );
+        }
+    }
+    if access.inbox
+        && let Some(r) = data.reach.as_ref().filter(|r| !r.archived)
+        && let Some(body) = r.body.as_deref()
+    {
+        o.insert(
+            "lastNotice".into(),
+            json!({
+                "noticeId": r.notice_id, "quote": quote(body), "publishedAt": r.published_at.to_rfc3339(),
+                "target": target("notice", Some(r.notice_id), &[], format!("{root}/inbox/notices/{}", r.notice_id)),
+            }),
+        );
+    }
+    if let Some(f) = fees {
+        let base = format!("{root}/finance/tuition");
+        o.insert(
+            "fees".into(),
+            json!({
+                "outstanding": f.summary.outstanding, "overdue": f.summary.overdue, "collectedThisMonth": f.summary.collected_month,
+                "overdueCharges": f.summary.overdue_charges, "overduePayers": f.summary.overdue_payers,
+                "recentPayments": f.recent.iter().map(|p| json!({
+                    "payerId": p.payer_guardian_id, "payerName": p.payer, "kind": p.kind, "amount": p.amount, "receivedOn": p.received_on.to_string(),
+                    "target": target("payer", Some(p.payer_guardian_id), &[], format!("{base}/payers/{}", p.payer_guardian_id)),
+                })).collect::<Vec<_>>(),
+                "target": target("tuition_follow_up", None, &[], base.clone()),
+                "overdueTarget": target("tuition_follow_up", None, &[("status", "overdue".into())], format!("{base}?status=overdue")),
+            }),
+        );
+    }
+    out
+}
+
+async fn summary(auth: Auth, State(config): State<Config>, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let actor = req.actor.clone();
+    if !matches!(actor.role, Role::Director | Role::Administrator | Role::FinanceOfficer) {
+        return Err(auth.problem(ProblemCode::Forbidden));
+    }
+    let now = now_utc(&config);
+    let today = school_today(&actor, now);
+    let access = OfficeAccess::of(&actor);
+    let data = if actor.role.is_office() {
+        db::homes::office(&req, today, now).await.map_err(|e| auth.internal(e))?
+    } else {
+        OfficeHome::default()
+    };
+    // 006 US5: the fee figures for whoever may view tuition, as on the web home.
+    let fees = if may(&actor, Action::ViewTuition) {
+        Some(Fees {
+            summary: reads::summary(&req.tx, actor.school.today).await.map_err(|e| auth.internal(e))?,
+            recent: reads::recent_payments(&req.tx, 5).await.map_err(|e| auth.internal(e))?,
+        })
+    } else {
+        None
+    };
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    let fmt = SchoolFormat::new(&actor.school, crate::page::translator_for_actor(&actor));
+    Ok(reply(StatusCode::OK, &summary_json(&actor, &data, access, fees.as_ref(), today, now, &fmt)))
+}
+
+/// openapi `SearchResults`.
+pub fn search_json(actor: &Actor, q: &str, groups: &[crate::search::Group]) -> Value {
+    let root = school_path(&actor.school.slug, format_args!("/{}", actor.role.as_str()));
+    let enc = crate::forms::url_encode(q);
+    let groups: Vec<Value> = groups
+        .iter()
+        .map(|g| {
+            let (item_screen, item_path, all_screen, all_path): (&str, &dyn Fn(Uuid) -> String, &str, String) = match g.kind {
+                Kind::Students => ("student", &|id| format!("{root}/students/{id}"), "students", format!("{root}/students?q={enc}")),
+                Kind::Guardians => ("guardian", &|id| format!("{root}/guardians/{id}"), "guardians", format!("{root}/guardians?q={enc}")),
+                Kind::Staff(d) => (
+                    "staff_member",
+                    &|id| format!("{root}/office/staff/{id}"),
+                    "staff_directory",
+                    format!("{}?q={enc}", crate::web::office::staff::directory_path(actor, d)),
+                ),
+            };
+            let items: Vec<Value> = g
+                .hits
+                .iter()
+                .map(|h| {
+                    let (kind, detail) = match &h.detail {
+                        Detail::SchoolNumber(n) => ("school_number", Some(n.clone())),
+                        Detail::Phone(n) => (if n.is_some() { "phone" } else { "none" }, n.clone()),
+                        Detail::Title(Some(t), _) => ("title", Some(t.clone())),
+                        Detail::Title(None, k) => ("staff_kind", Some(k.clone())),
+                    };
+                    json!({
+                        "id": h.id, "nameAr": h.name_ar, "nameLatin": h.name_latin, "detailKind": kind, "detail": detail,
+                        "target": target(item_screen, Some(h.id), &[], item_path(h.id)),
+                    })
+                })
+                .collect();
+            json!({
+                "kind": g.kind.as_str(), "hasMore": g.has_more, "items": items,
+                "allTarget": target(all_screen, None, &[("q", q.to_string())], all_path),
+            })
+        })
+        .collect();
+    json!({ "q": q, "minChars": crate::search::MIN_CHARS, "groups": groups })
+}
+
+async fn search(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<std::collections::HashMap<String, String>>) -> Result<Response, Problem> {
+    let q: String = query.get("q").map(|s| s.trim().chars().take(80).collect()).unwrap_or_default();
+    let mut conn = db.lease().await.map_err(|e| auth.internal(e))?;
+    let req = auth.begin(&mut conn).await?;
+    let groups = crate::search::run(&req, &q).await.map_err(|e| auth.internal(e))?;
+    let actor = req.actor.clone();
+    req.commit().await.map_err(|e| auth.internal(e))?;
+    Ok(reply(StatusCode::OK, &search_json(&actor, &q, &groups)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::homes::office_view;
+    use arabic::DigitSystem;
+    use db::context::SchoolContext;
+    use db::homes::{DaySession, GroupTile, RegisterRef, SessionRef};
+    use db::inbox::NoticeReach;
+    use db::staff::ContractEnd;
+    use domain::Permission;
+    use i18n::{Lang, Translator};
+
+    fn school() -> SchoolContext {
+        SchoolContext {
+            slug: "x".into(),
+            status: "active".into(),
+            name_ar: "مدرسة".into(),
+            name_latin: None,
+            timezone: "Africa/Algiers".into(),
+            today: NaiveDate::from_ymd_opt(2026, 12, 10).unwrap(),
+            currency: "DZD".into(),
+            currency_minor_units: 2,
+            weekend_days: vec![5, 6],
+            digit_system: "latn".into(),
+            month_names: "maghreb".into(),
+            calendar_display: "gregorian".into(),
+            default_language: "ar".into(),
+            enabled_languages: vec!["ar".into()],
+            attendance_mode: "daily".into(),
+            phone_region: "DZ".into(),
+            palette_id: "sidr".into(),
+            typeface: "readex_pro".into(),
+            logo_object_key: None,
+            contact_phone: None,
+            contact_email: None,
+            contact_address: None,
+        }
+    }
+
+    fn actor(role: Role) -> Actor {
+        Actor {
+            session_id: Uuid::nil(),
+            account_id: Uuid::nil(),
+            membership_id: Uuid::nil(),
+            person_id: Uuid::nil(),
+            school_id: Uuid::nil(),
+            role,
+            permissions: Vec::<Permission>::new(),
+            person_name_ar: None,
+            person_name_latin: None,
+            account_email: String::new(),
+            preferred_language: None,
+            appearance: "system".into(),
+            form_of_address: None,
+            school: school(),
+        }
+    }
+
+    fn busy() -> OfficeHome {
+        OfficeHome {
+            outstanding: 2,
+            oldest_outstanding: Some(RegisterRef { session_id: Uuid::from_u128(7), group: "A1".into(), date: NaiveDate::from_ymd_opt(2026, 12, 8).unwrap(), start: "09:00".into(), end: "10:00".into() }),
+            applicants: 3,
+            applicant_names: vec!["بلال".into()],
+            applicants_unverified: 1,
+            uncovered: 1,
+            first_uncovered: Some(SessionRef { group: "B2".into(), start: "14:00".into(), end: "15:00".into() }),
+            reach: Some(NoticeReach { notice_id: Uuid::from_u128(9), published_at: Utc::now(), archived: false, body: Some("نص".into()), families: 10, opened: 4 }),
+            contracts: vec![ContractEnd { staff_id: Uuid::nil(), name: "سمير".into(), kind: "regular".into(), ends_on: NaiveDate::from_ymd_opt(2027, 1, 5).unwrap() }],
+            contracts_total: 1,
+            upcoming: vec![DaySession { start: "16:00".into(), end: "17:00".into(), group: "C3".into(), room: None, teacher: None }],
+            upcoming_total: 1,
+            groups: vec![GroupTile { id: Uuid::from_u128(5), label: "C3".into(), teacher: None, enrolled: 12, capacity: Some(12) }],
+            groups_total: 1,
+            ..OfficeHome::default()
+        }
+    }
+
+    fn both(role: Role, home: &OfficeHome) -> (crate::homes::OfficeHomeView, Value) {
+        let tr = Translator::new(Lang::Ar, DigitSystem::Latn);
+        let a = actor(role);
+        let access = OfficeAccess { registers: true, enrolment: true, cover: true, groups: true, staff: true, inbox: true };
+        let fmt = SchoolFormat::new(&a.school, tr);
+        let today = a.school.today;
+        let now = today.and_hms_opt(9, 0, 0).unwrap().and_utc();
+        let view = office_view(home, access, "x", "/s/x/director", today, now, &fmt, tr);
+        (view, summary_json(&a, home, access, None, today, now, &fmt))
+    }
+
+    fn ids(v: &Value, key: &str) -> Vec<String> {
+        v.as_array().unwrap().iter().map(|d| d[key].as_str().unwrap().to_string()).collect()
+    }
+
+    #[test]
+    fn the_summary_lists_the_web_decisions_in_the_web_order() {
+        // FR-045, FR-052: one builder decides rows, order, the filled action and the calm state.
+        for home in [busy(), OfficeHome::default(), OfficeHome { applicants: 1, ..OfficeHome::default() }] {
+            let (view, json) = both(Role::Director, &home);
+            let web: Vec<_> = view.decisions.iter().map(|d| (d.id.to_string(), d.primary)).collect();
+            let api: Vec<_> = json["decisions"]["items"].as_array().unwrap().iter().map(|d| (d["id"].as_str().unwrap().to_string(), d["primary"].as_bool().unwrap())).collect();
+            assert_eq!(web, api);
+            assert_eq!(json["decisions"]["calm"].as_bool().unwrap(), !view.calm.is_empty());
+            let web_info: Vec<_> = view.info.iter().map(|i| i.id.to_string()).collect();
+            assert_eq!(web_info, ids(&json["info"], "id"));
+        }
+        let (_, json) = both(Role::Director, &busy());
+        assert_eq!(ids(&json["decisions"]["items"], "id"), ["uncovered", "registers", "enrolment"]);
+        assert_eq!(json["decisions"]["items"][0]["primary"], true);
+        assert_eq!(json["decisions"]["items"][1]["primary"], false);
+        assert_eq!(json["decisions"]["items"][1]["remindSessionId"], json!(Uuid::from_u128(7)));
+        assert_eq!(json["info"][0]["unread"], 6);
+        assert_eq!(json["groups"]["tiles"][0]["full"], true);
+        assert_eq!(json["quickActions"][1]["variant"], "primary");
+    }
+
+    #[test]
+    fn a_finance_officer_gets_the_fee_block_and_nothing_else() {
+        let a = actor(Role::FinanceOfficer);
+        let tr = Translator::new(Lang::Ar, DigitSystem::Latn);
+        let fmt = SchoolFormat::new(&a.school, tr);
+        let today = a.school.today;
+        let now = today.and_hms_opt(9, 0, 0).unwrap().and_utc();
+        let fees = Fees {
+            summary: reads::Summary { outstanding: 5, overdue: 3, overdue_charges: 2, overdue_payers: 1, collected_month: 9 },
+            recent: Vec::new(),
+        };
+        let json = summary_json(&a, &OfficeHome::default(), OfficeAccess::default(), Some(&fees), today, now, &fmt);
+        let keys: std::collections::BTreeSet<_> = json.as_object().unwrap().keys().map(String::as_str).collect();
+        let expected = ["role", "date", "weekday", "now", "refreshSeconds", "quickActions", "fees"].into_iter().collect();
+        assert_eq!(keys, expected, "no decision, info, attendance, timeline, group or notice key: {json}");
+        assert_eq!(json["fees"]["overdueCharges"], 2);
+        assert_eq!(json["quickActions"], json!([]));
+    }
+}

@@ -356,6 +356,75 @@ pub struct OfficeAccess {
     pub inbox: bool,
 }
 
+impl OfficeAccess {
+    /// What this person may see on the office home. A finance officer is not office staff, so every
+    /// flag is false for them (they read only the fee block).
+    pub fn of(actor: &db::context::Actor) -> Self {
+        use domain::Action;
+        let office = actor.role.is_office();
+        let may = crate::page::may;
+        OfficeAccess {
+            registers: office,
+            enrolment: office && may(actor, Action::ListStudents),
+            cover: office && may(actor, Action::CoverDesk),
+            groups: office && may(actor, Action::ViewGroups),
+            staff: office && may(actor, Action::ViewStaffDirectory),
+            inbox: office && may(actor, Action::ViewInbox),
+        }
+    }
+
+    /// Whether the decision block shows at all (it shows its calm state when no row is left).
+    pub fn decisions_shown(&self) -> bool {
+        self.registers || self.enrolment || self.cover
+    }
+}
+
+/// One row of the decision block before it has words: the part the web page and the JSON summary
+/// share, so both list the same rows in the same order (012 FR-044, FR-045, FR-052).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DecisionRow {
+    /// `uncovered`, `registers` or `enrolment`.
+    pub id: &'static str,
+    pub count: i64,
+    /// Overdue (`late`) rows come first; the others wait for a decision.
+    pub late: bool,
+    /// The one filled action: the first overdue row only.
+    pub primary: bool,
+}
+
+/// The rows that need the director's action: an uncovered session today first, then overdue
+/// registers, then what waits (FR-045). A row with a zero count is not built.
+pub fn decision_rows(home: &OfficeHome, access: OfficeAccess) -> Vec<DecisionRow> {
+    let mut rows = Vec::new();
+    let mut push = |id, count, late| rows.push(DecisionRow { id, count, late, primary: false });
+    if access.cover && home.uncovered > 0 {
+        push("uncovered", home.uncovered, true);
+    }
+    if access.registers && home.outstanding > 0 {
+        push("registers", home.outstanding, true);
+    }
+    if access.enrolment && home.applicants > 0 {
+        push("enrolment", home.applicants, false);
+    }
+    if let Some(first) = rows.first_mut().filter(|r| r.late) {
+        first.primary = true;
+    }
+    rows
+}
+
+/// The quiet information lines under the decisions (FR-045), by id: `notice` while some families have
+/// not opened the latest live notice, `contracts` while one ends inside the window.
+pub fn info_ids(home: &OfficeHome, access: OfficeAccess) -> Vec<&'static str> {
+    let mut ids = Vec::new();
+    if home.reach.as_ref().is_some_and(|r| access.inbox && !r.archived && r.families > r.opened) {
+        ids.push("notice");
+    }
+    if access.staff && !home.contracts.is_empty() {
+        ids.push("contracts");
+    }
+    ids
+}
+
 /// The short word of a mark (حاضر، غائب، متأخر، بعذر).
 pub fn mark_word(tr: Translator, kind: &str) -> String {
     if kind == "excused" { tr.t("mark-excused-short") } else { tr.t(&format!("mark-{kind}")) }
@@ -382,6 +451,16 @@ const DONE_GROUPS_SHOWN: usize = 3;
 /// The quotation of a notice on the home, in characters; a longer body ends with an ellipsis (FR-049).
 const QUOTE_CHARS: usize = 160;
 
+/// The quotation of a notice on the home: cut at [`QUOTE_CHARS`] with an ellipsis (FR-049).
+pub fn quote(body: &str) -> String {
+    let mut q: String = body.chars().take(QUOTE_CHARS).collect();
+    if body.chars().nth(QUOTE_CHARS).is_some() {
+        q = q.trim_end().to_string();
+        q.push('…');
+    }
+    q
+}
+
 /// Builds the office home from its one-statement read. `root` is `/s/{slug}/{role}`.
 #[allow(clippy::too_many_arguments)]
 pub fn office_view(
@@ -407,70 +486,66 @@ pub fn office_view(
         actions.push(BandAction { label: tr.t("home-action-new-notice"), icon: "bell", href: format!("{root}/inbox/drafts"), variant: "sand" });
     }
 
-    // Only rows with something to do (FR-045): an uncovered session today first, then overdue
-    // registers, then what waits for a decision. Notice reach and contracts are information lines.
+    // Only rows with something to do (FR-045), in `decision_rows` order. Notice reach and contracts
+    // are information lines.
     let mut decisions = Vec::new();
-    if access.cover && home.uncovered > 0 {
-        decisions.push(Decision {
-            id: "uncovered",
-            count: n(home.uncovered),
-            tone: "late",
-            title: tr.t("home-decision-uncovered"),
-            detail: home.first_uncovered.as_ref().map_or_else(
-                || tr.t("home-decision-uncovered-some"),
-                |s| {
-                    let time = format!("\u{2066}{}–{}\u{2069}", hhmm(fmt, &s.start), hhmm(fmt, &s.end));
-                    tr.t_args("home-decision-uncovered-first", &Args::new().str("group", s.group.clone()).str("time", time))
-                },
-            ),
-            action_label: tr.t("home-decision-uncovered-action"),
-            action_href: format!("{root}/cover"),
-            ..Decision::default()
-        });
-    }
-    if access.registers && home.outstanding > 0 {
-        let detail = home.oldest_outstanding.as_ref().map(|o| {
-            tr.t_args(
-                "home-decision-registers-oldest",
-                &Args::new().str("group", o.group.clone()).str("date", fmt.date(o.date)).str("time", format!("\u{2066}{}\u{2069}", fmt.digits(&format!("{}–{}", o.start, o.end)))),
-            )
-        });
-        let remind = home.oldest_outstanding.as_ref().map(|o| format!("{root}/sessions/{}/register/remind", o.session_id));
-        decisions.push(Decision {
-            id: "registers",
-            remind_href: remind.unwrap_or_default(),
-            remind_label: tr.t("home-remind"),
-            count: n(home.outstanding),
-            tone: "late",
-            title: tr.t("home-decision-registers"),
-            detail: detail.unwrap_or_default(),
-            action_label: tr.t("home-decision-registers-action"),
-            action_href: format!("{root}/registers/outstanding?from={}&to={}", today - chrono::Duration::days(6), today + chrono::Duration::days(1)),
-            ..Decision::default()
-        });
-    }
-    if access.enrolment && home.applicants > 0 {
-        decisions.push(Decision {
-            id: "enrolment",
-            count: n(home.applicants),
-            tone: "school",
-            title: tr.t("home-decision-enrolment"),
-            detail: names_and_more(&home.applicant_names, home.applicants, " · ", "home-and-more-people", tr),
-            flag: if home.applicants_unverified > 0 {
-                tr.t_args("home-decision-enrolment-unverified", &Args::new().num("count", home.applicants_unverified))
-            } else {
-                String::new()
+    for row in decision_rows(home, access) {
+        let mut d = match row.id {
+            "uncovered" => Decision {
+                id: "uncovered",
+                tone: "late",
+                title: tr.t("home-decision-uncovered"),
+                detail: home.first_uncovered.as_ref().map_or_else(
+                    || tr.t("home-decision-uncovered-some"),
+                    |s| {
+                        let time = format!("\u{2066}{}–{}\u{2069}", hhmm(fmt, &s.start), hhmm(fmt, &s.end));
+                        tr.t_args("home-decision-uncovered-first", &Args::new().str("group", s.group.clone()).str("time", time))
+                    },
+                ),
+                action_label: tr.t("home-decision-uncovered-action"),
+                action_href: format!("{root}/cover"),
+                ..Decision::default()
             },
-            action_label: tr.t("home-decision-enrolment-action"),
-            action_href: format!("{root}/students"),
-            ..Decision::default()
-        });
+            "registers" => {
+                let detail = home.oldest_outstanding.as_ref().map(|o| {
+                    tr.t_args(
+                        "home-decision-registers-oldest",
+                        &Args::new().str("group", o.group.clone()).str("date", fmt.date(o.date)).str("time", format!("\u{2066}{}\u{2069}", fmt.digits(&format!("{}–{}", o.start, o.end)))),
+                    )
+                });
+                let remind = home.oldest_outstanding.as_ref().map(|o| format!("{root}/sessions/{}/register/remind", o.session_id));
+                Decision {
+                    id: "registers",
+                    remind_href: remind.unwrap_or_default(),
+                    remind_label: tr.t("home-remind"),
+                    tone: "late",
+                    title: tr.t("home-decision-registers"),
+                    detail: detail.unwrap_or_default(),
+                    action_label: tr.t("home-decision-registers-action"),
+                    action_href: format!("{root}/registers/outstanding?from={}&to={}", today - chrono::Duration::days(6), today + chrono::Duration::days(1)),
+                    ..Decision::default()
+                }
+            }
+            _ => Decision {
+                id: "enrolment",
+                tone: "school",
+                title: tr.t("home-decision-enrolment"),
+                detail: names_and_more(&home.applicant_names, home.applicants, " · ", "home-and-more-people", tr),
+                flag: if home.applicants_unverified > 0 {
+                    tr.t_args("home-decision-enrolment-unverified", &Args::new().num("count", home.applicants_unverified))
+                } else {
+                    String::new()
+                },
+                action_label: tr.t("home-decision-enrolment-action"),
+                action_href: format!("{root}/students"),
+                ..Decision::default()
+            },
+        };
+        d.count = n(row.count);
+        d.primary = row.primary;
+        decisions.push(d);
     }
-    // The filled action goes to the most urgent row, and only when it is overdue.
-    if let Some(first) = decisions.first_mut().filter(|d| d.tone == "late") {
-        first.primary = true;
-    }
-    let decisions_shown = access.registers || access.enrolment || access.cover;
+    let decisions_shown = access.decisions_shown();
     let calm = if decisions_shown && decisions.is_empty() { tr.t("home-decisions-calm") } else { String::new() };
 
     let mut info = Vec::new();
@@ -581,20 +656,11 @@ pub fn office_view(
 
     let notice = home.reach.as_ref().filter(|r| !r.archived).and_then(|r| {
         Some(NoticeCard {
-            quote: {
-                let body = r.body.clone()?;
-                let mut q: String = body.chars().take(QUOTE_CHARS).collect();
-                if body.chars().nth(QUOTE_CHARS).is_some() {
-                    q = q.trim_end().to_string();
-                    q.push('…');
-                }
-                q
-            },
+            quote: quote(r.body.as_deref()?),
             meta: fmt.datetime(r.published_at),
             href: format!("{root}/inbox/notices/{}", r.notice_id),
         })
     });
-
 
     OfficeHomeView {
         refresh_href: format!("{root}/"),

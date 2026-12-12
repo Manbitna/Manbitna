@@ -75,6 +75,7 @@ pub fn settings_json(school_id: Uuid, s: &SchoolContext) -> Value {
     let more = json!({
         "timezone": s.timezone,
         "currency": s.currency,
+        "currency_minor_units": s.currency_minor_units,
         "digit_system": s.digit_system,
         "month_names": s.month_names,
         "calendar_display": s.calendar_display,

@@ -1,0 +1,243 @@
+openapi: 3.1.0
+info:
+  title: Manbitna API — 021 School inventory
+  version: 0.1.0
+  description: |
+    JSON API of the school inventory, for the Android and iPhone apps (021 FR-010 to FR-012; added
+    2026-12-12 from the UX audit). Same rules as the web pages: one code path decides each rule.
+    Conventions are those of 001: bearer sign-in token, context in `/m/{membershipId}`, RFC 9457
+    problems with a localised `title` and a stable `code`.
+
+    Access: `ManageInventory` (the director and administrators of the school) on every operation,
+    checked on every request; any other role gets 403 `forbidden`, another school's item is 404
+    `not_found`.
+
+    Refused input is 422 `validation_failed` with `errors`, one localised message per field:
+    `number` (not 1 to 999999, or already held by an item, retired ones included, or a batch that would
+    pass the highest number), `quantity` (1 to 50), `type` (1 to 60 characters), `note` (at most 200
+    characters, no email address or phone number), `room` (not a room of the school, or archived),
+    `reason` (3 to 200 characters). A batch is all or none. Two offices adding at once never share a
+    number: the second gets `number` taken and may retry.
+
+    A retired item cannot be changed, moved or retired again: 403 `forbidden`. Restoring an item that
+    is in service is 404 `not_found`.
+servers:
+- url: https://manbitna.com/api/v1
+- url: http://localhost:8787/api/v1
+security:
+- bearerAuth: []
+tags:
+- name: inventory
+paths:
+  /m/{membershipId}/inventory:
+    get:
+      tags: [inventory]
+      operationId: listInventory
+      summary: The numbered list with filters (FR-004)
+      parameters:
+      - {$ref: '#/components/parameters/membershipId'}
+      - {name: number, in: query, schema: {type: integer, minimum: 1, maximum: 999999}, description: Find one item by its number}
+      - {name: roomId, in: query, schema: {type: string, format: uuid}}
+      - {name: noRoom, in: query, schema: {type: boolean}, description: 'Only items with no room (wins over roomId)'}
+      - {name: type, in: query, schema: {type: string, maxLength: 60}, description: The school's own word, exact}
+      - {name: condition, in: query, schema: {type: string, enum: [good, repair]}}
+      - {name: retired, in: query, schema: {type: boolean, default: false}, description: 'true lists only retired items; the default lists only items in service'}
+      - {name: cursor, in: query, schema: {type: string}, description: Opaque, from nextCursor}
+      responses:
+        '200':
+          description: One page of 50, ordered by number, and how many items match in all
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Item'}}
+                  total: {type: integer}
+                  nextCursor: {type: [string, 'null']}
+        '403': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+    post:
+      tags: [inventory]
+      operationId: addInventoryItems
+      summary: Add 1 to 50 identical items, numbered consecutively, all or none (FR-001 to FR-003)
+      parameters: [{$ref: '#/components/parameters/membershipId'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/NewItems'}}}
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [firstNumber, quantity, items]
+                properties:
+                  firstNumber: {type: integer}
+                  quantity: {type: integer}
+                  items: {type: array, items: {$ref: '#/components/schemas/Item'}}
+        '403': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/inventory/options:
+    get:
+      tags: [inventory]
+      operationId: getInventoryOptions
+      summary: What the add sheet and the filters offer
+      parameters: [{$ref: '#/components/parameters/membershipId'}]
+      responses:
+        '200':
+          description: Types in use, rooms that can be chosen, the number proposed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [nextNumber, types, rooms]
+                properties:
+                  nextNumber: {type: integer, description: The highest number plus one}
+                  types: {type: array, items: {type: string}, description: The school's words already in use, for suggestions while typing}
+                  rooms: {type: array, items: {$ref: '#/components/schemas/Room'}, description: Rooms that are not archived}
+        '403': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/inventory/{itemId}:
+    get:
+      tags: [inventory]
+      operationId: getInventoryItem
+      summary: One item and its history, newest first (FR-007)
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/itemId'}]
+      responses:
+        '200':
+          description: The item, retired or not
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [item, history]
+                properties:
+                  item: {$ref: '#/components/schemas/Item'}
+                  history: {type: array, items: {$ref: '#/components/schemas/HistoryEntry'}, description: At most 100 entries}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+    put:
+      tags: [inventory]
+      operationId: updateInventoryItem
+      summary: Change the number, type, room (a move), condition or note of an item in service (FR-005)
+      description: 'Every field is sent, as the screen shows it. Moving an item is a change of `roomId` (null for no room); the history records from where to where.'
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/itemId'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ItemFields'}}}
+      responses:
+        '200': {description: Saved, content: {application/json: {schema: {$ref: '#/components/schemas/Item'}}}}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/inventory/{itemId}/retire:
+    post:
+      tags: [inventory]
+      operationId: retireInventoryItem
+      summary: Retire an item, with a reason; it keeps its number and its history (FR-006)
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/itemId'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/Reason'}}}
+      responses:
+        '200': {description: Retired, content: {application/json: {schema: {$ref: '#/components/schemas/Item'}}}}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+  /m/{membershipId}/inventory/{itemId}/restore:
+    post:
+      tags: [inventory]
+      operationId: restoreInventoryItem
+      summary: Bring a retired item back, with a reason (FR-006)
+      parameters: [{$ref: '#/components/parameters/membershipId'}, {$ref: '#/components/parameters/itemId'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/Reason'}}}
+      responses:
+        '200': {description: Restored, content: {application/json: {schema: {$ref: '#/components/schemas/Item'}}}}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
+  parameters:
+    membershipId: {name: membershipId, in: path, required: true, schema: {type: string, format: uuid}}
+    itemId: {name: itemId, in: path, required: true, schema: {type: string, format: uuid}}
+  responses:
+    Problem:
+      description: RFC 9457 problem (`code` is stable; `errors` maps a field to its localised message on 422)
+      content:
+        application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        code: {type: string}
+        errors: {type: object, additionalProperties: {type: string}}
+    Room:
+      type: object
+      required: [id, name]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        campus: {type: [string, 'null'], description: Set when the school's rooms are on several campuses}
+    Item:
+      type: object
+      required: [id, number, type, condition, retired]
+      properties:
+        id: {type: string, format: uuid}
+        number: {type: integer}
+        type: {type: string}
+        roomId: {type: [string, 'null'], format: uuid}
+        roomName: {type: [string, 'null'], description: 'Shown even when the room has since been archived'}
+        campus: {type: [string, 'null']}
+        condition: {type: string, enum: [good, repair]}
+        note: {type: [string, 'null']}
+        retired: {type: boolean}
+    ItemFields:
+      type: object
+      required: [number, type, condition]
+      properties:
+        number: {type: integer, minimum: 1, maximum: 999999}
+        type: {type: string, minLength: 1, maxLength: 60}
+        roomId: {type: [string, 'null'], format: uuid}
+        condition: {type: string, enum: [good, repair]}
+        note: {type: [string, 'null'], maxLength: 200}
+    NewItems:
+      type: object
+      required: [type, condition]
+      properties:
+        number: {type: [integer, 'null'], minimum: 1, maximum: 999999, description: 'First number; omit or null for the highest plus one'}
+        quantity: {type: integer, minimum: 1, maximum: 50, default: 1}
+        type: {type: string, minLength: 1, maxLength: 60}
+        roomId: {type: [string, 'null'], format: uuid}
+        condition: {type: string, enum: [good, repair]}
+        note: {type: [string, 'null'], maxLength: 200}
+    Reason:
+      type: object
+      required: [reason]
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 200}
+    HistoryEntry:
+      type: object
+      required: [at, action, changes]
+      properties:
+        at: {type: string, format: date-time}
+        actorName: {type: [string, 'null']}
+        action: {type: string, enum: [created, updated, retired, restored]}
+        reason: {type: [string, 'null'], description: Present for retired and restored}
+        changes:
+          type: array
+          items:
+            type: object
+            required: [field]
+            properties:
+              field: {type: string, enum: [number, type, room, condition, note]}
+              from: {description: 'null on created; the room by name; condition as good or repair'}
+              to: {}

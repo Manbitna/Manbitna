@@ -311,6 +311,12 @@ and payer, reconciles cash and transfers, and sees the figures on the homes.
     minutes of scripted steps (SC-002, without the receipt).
 
   Add the new pages to the no-hard-coded-strings and RTL checks.
+- [x] T040 Audited 2026-12-12 for the Android and iPhone screens (UX audit): the finance follow-up list is
+  `GET /tuition/charges` (+ `GET /tuition/summary` for its figures), the desk payment is `GET
+  /tuition/payers/{payerId}` then `POST /tuition/payments`, the guardian statement is `GET /statement`
+  and `GET /children/{studentId}/charges`; all exist in `contracts/openapi.yaml` with contract tests in
+  `crates/app/tests/tuition_api.rs`, so no endpoint is added. The home's fee figures and recent
+  payments are in 012's `home/summary` (012 FR-052). Receipts stay deferred (FR-008, FR-009, FR-011).
 - [ ] T038 Run the Arabic review of the finance and statement pages with
   `specs/006-family-tuition/checklists/arabic-review.md` (new; it lists the pages, labels and
   amounts to check). The printed receipt check (SC-005) moves to the receipts milestone.
