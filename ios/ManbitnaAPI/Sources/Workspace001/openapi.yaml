@@ -1128,7 +1128,7 @@ components:
             $ref: '#/components/schemas/Typeface'
     DisplaySettings:
       type: object
-      required: [timezone, currency, digit_system, month_names, calendar_display, weekend_days, language]
+      required: [timezone, currency, currency_minor_units, digit_system, month_names, calendar_display, weekend_days, language]
       properties:
         timezone:
           type: string
@@ -1136,6 +1136,12 @@ components:
         currency:
           type: string
           example: DZD
+        currency_minor_units:
+          type: integer
+          minimum: 0
+          maximum: 3
+          default: 2
+          description: Decimal places of the currency; every 006 amount is an integer in this minor unit (added 2026-12-12 for the apps)
         digit_system:
           type: string
           enum: [arab, latn]

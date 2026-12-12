@@ -103,15 +103,23 @@ func clusterOf(_ placed: [PlacedLesson], cluster: Int) -> [MbLesson] {
     placed.filter { $0.cluster == cluster }.map(\.lesson)
 }
 
-/// The day a one-day view opens on: the one asked for, else today, else the first day with a
-/// lesson, else the first day.
+/// The day a one-day view opens on: the one asked for, else today; on a rest day, the next school day of
+/// the week (the first one when none follows); else the first day with a lesson, else the first school day
+/// (017 FR-040: a student's week no longer opens on an empty Saturday).
 func weekTableFirstDay(
     days: [MbWeekTableDay], lessonCounts: [Int: Int], initialDay: Int?
 ) -> Int {
     guard !days.isEmpty else { return 0 }
-    let chosen = initialDay
-        ?? days.firstIndex(where: \.isToday)
-        ?? days.indices.first { (lessonCounts[$0] ?? 0) > 0 }
-        ?? 0
+    let firstSchoolDay = days.firstIndex { !$0.restDay } ?? 0
+    let chosen: Int
+    if let initialDay {
+        chosen = initialDay
+    } else if let today = days.firstIndex(where: \.isToday) {
+        chosen = days[today].restDay
+            ? days.indices.first { $0 > today && !days[$0].restDay } ?? firstSchoolDay
+            : today
+    } else {
+        chosen = days.indices.first { (lessonCounts[$0] ?? 0) > 0 } ?? firstSchoolDay
+    }
     return min(max(chosen, 0), days.count - 1)
 }

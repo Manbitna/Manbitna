@@ -91,7 +91,7 @@ struct FamilyAttendanceContent: View {
             HStack(spacing: 10) {
                 MbStatusChip(kind: MbStatusKind(mark: mark), label: words.label(of: mark))
                 if let arrival = FamilyAttendanceLogic.arrival(model.todayEntries) {
-                    Text(verbatim: l10n.t("family-today-detail", arrival.group, isolate(digits.format(arrival.start ?? ""))))
+                    Text(verbatim: FamilyAttendanceLogic.arrivalLine(arrival, l10n: l10n, digits: digits))
                         .mbText(theme.type.body).foregroundStyle(colors.fg)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }

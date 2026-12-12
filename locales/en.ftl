@@ -2971,8 +2971,14 @@ audit-field-note = Note
 audit-value-yes = Yes
 audit-value-no = No
 
-# 022 FR-013: what the student check-in does, said before the button.
-check-in-explain = When class starts, your teacher shows a code on their screen. Scan it with your phone to record that you are here.
 
 # 022 FR-014: the empty right pane of a list and detail layout on a tablet.
 master-detail-choose = Choose an item in the list to see its details.
+# 017 iPhone: UX audit of 2026-12-12
+tuition-payment-uncertain = We are not sure the payment was recorded. Check the account before trying again.
+tuition-payment-check = Check the account
+tuition-statement-empty = No statement: no charges or payments in your name.
+register-scope-daily = Daily register
+check-in-explain = Ask your teacher to show the session code, then tap “Check in” and point the camera at it.
+check-in-when = Check-in opens a few minutes before the session and closes when it ends. If it does not work, your teacher marks you present.
+family-today-group = { $group } session

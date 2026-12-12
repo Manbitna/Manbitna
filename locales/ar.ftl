@@ -3039,8 +3039,14 @@ audit-field-note = ملاحظة
 audit-value-yes = نعم
 audit-value-no = لا
 
-# 022 FR-013: what the student check-in does, said before the button.
-check-in-explain = عند بدء الحصة يعرض معلّمك رمزًا على شاشته. امسحه بهاتفك لتسجيل حضورك.
 
 # 022 FR-014: the empty right pane of a list and detail layout on a tablet.
 master-detail-choose = اختر عنصرًا من القائمة لعرض تفاصيله.
+# 017 iPhone: UX audit of 2026-12-12
+tuition-payment-uncertain = لم نتأكد من تسجيل الدفعة. افتح الحساب وتحقق قبل تسجيلها مرة أخرى.
+tuition-payment-check = تحقق من الحساب
+tuition-statement-empty = لا كشف حساب لك: لا رسوم ولا دفعات باسمك.
+register-scope-daily = سجل يومي
+check-in-explain = اطلب من معلّمك أن يعرض رمز الحصة، ثم اضغط «تسجيل حضوري» ووجّه الكاميرا نحوه.
+check-in-when = يُفتح التسجيل قبل بداية الحصة بدقائق ويُغلق عند انتهائها. إن لم يعمل، يسجّل معلّمك حضورك.
+family-today-group = حصة { $group }

@@ -2721,6 +2721,12 @@
     <string name="audit_field_note">ملاحظة</string>
     <string name="audit_value_yes">نعم</string>
     <string name="audit_value_no">لا</string>
-    <string name="check_in_explain">عند بدء الحصة يعرض معلّمك رمزًا على شاشته. امسحه بهاتفك لتسجيل حضورك.</string>
     <string name="master_detail_choose">اختر عنصرًا من القائمة لعرض تفاصيله.</string>
+    <string name="tuition_payment_uncertain">لم نتأكد من تسجيل الدفعة. افتح الحساب وتحقق قبل تسجيلها مرة أخرى.</string>
+    <string name="tuition_payment_check">تحقق من الحساب</string>
+    <string name="tuition_statement_empty">لا كشف حساب لك: لا رسوم ولا دفعات باسمك.</string>
+    <string name="register_scope_daily">سجل يومي</string>
+    <string name="check_in_explain">اطلب من معلّمك أن يعرض رمز الحصة، ثم اضغط «تسجيل حضوري» ووجّه الكاميرا نحوه.</string>
+    <string name="check_in_when">يُفتح التسجيل قبل بداية الحصة بدقائق ويُغلق عند انتهائها. إن لم يعمل، يسجّل معلّمك حضورك.</string>
+    <string name="family_today_group">حصة %1$s</string>
 </resources>

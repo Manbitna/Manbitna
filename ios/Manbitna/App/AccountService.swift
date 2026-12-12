@@ -184,7 +184,7 @@ private extension ContextSnapshot {
                 calendarDisplay: settings.calendarDisplay.rawValue, timezone: settings.timezone,
                 language: settings.language.rawValue,
                 contactPhone: SchoolContact.cleaned(school.contactPhone),
-                weekendDays: settings.weekendDays
+                weekendDays: settings.weekendDays, currency: settings.currency
             )
         )
     }
