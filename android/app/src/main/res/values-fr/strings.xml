@@ -1590,7 +1590,10 @@
     <string name="wg_cover">Remplacement</string>
     <string name="wg_substitute">Enseignant modifié</string>
     <string name="wg_session_details">Détails du cours</string>
-    <string name="wg_overflow">%1$d cours, voir les détails</string>
+    <plurals name="wg_overflow">
+        <item quantity="one">Un cours, voir les détails</item>
+        <item quantity="other">%1$d cours, voir les détails</item>
+    </plurals>
     <string name="tt_in_force">Emploi du temps en vigueur</string>
     <string name="tt_no_current">Aucun emploi du temps en vigueur.</string>
     <string name="tt_preparing">En préparation</string>

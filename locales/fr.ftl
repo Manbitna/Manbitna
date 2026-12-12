@@ -1821,7 +1821,11 @@ wg-time-changed = Horaire modifié
 wg-cover = Remplacement
 wg-substitute = Enseignant modifié
 wg-session-details = Détails du cours
-wg-overflow = { $count } cours, voir les détails
+wg-overflow =
+    { $count ->
+        [one] Un cours, voir les détails
+       *[other] { $count } cours, voir les détails
+    }
 tt-in-force = Emploi du temps en vigueur
 tt-no-current = Aucun emploi du temps en vigueur.
 tt-preparing = En préparation

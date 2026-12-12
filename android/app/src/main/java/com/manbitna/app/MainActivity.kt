@@ -103,6 +103,7 @@ import com.manbitna.app.home.ReversePaymentScreen
 import com.manbitna.app.home.TuitionPayerScreen
 import com.manbitna.app.home.TuitionScreen
 import androidx.compose.material3.DrawerValue
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
 import com.manbitna.app.home.DRAWER_ROLES
@@ -708,6 +709,12 @@ private fun SignedInSchool(
             }
         }
     } }
+    // Tablets, foldables and landscape: the page keeps a phone reading width, centred (022 FR-015).
+    val adaptive: @Composable () -> Unit = {
+        Box(Modifier.fillMaxSize().background(LocalMbColors.current.bg), contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.widthIn(max = READING_WIDTH).fillMaxSize()) { screen() }
+        }
+    }
     if (hasDrawer) {
         val sections = remember(access) { officeDrawer(access) }
         ModalNavigationDrawer(
@@ -725,12 +732,15 @@ private fun SignedInSchool(
                 )
             },
             gesturesEnabled = drawerState.isOpen,
-            content = screen,
+            content = adaptive,
         )
     } else {
-        screen()
+        adaptive()
     }
 }
+
+/** Widest a page reads: beyond this a tablet shows margins instead of stretched rows. */
+private val READING_WIDTH = 640.dp
 
 /** The one frame of every page the shell titles itself: the header (022 FR-001), then the page. */
 @Composable
