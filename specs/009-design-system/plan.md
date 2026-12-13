@@ -177,3 +177,9 @@ tests/e2e/design/             # Playwright visual + axe suites for /design
 | A custom token generator (`tools/tokens`) | One source must feed CSS, Kotlin and Rust, and must derive dark variants and check contrast. | Style Dictionary needs a Node build step and plugins for the checks. Hand-copying values across three languages drifts. |
 | Two component implementations | Founder decision: web pages plus native Android (constitution v1.2.0/v1.3.0). | A single cross-platform UI was rejected by the founder. Mitigation: one contract, shared tokens, and mirrored visual tests. |
 | Paparazzi screenshot tests | Visual parity on Android without running an emulator in CI (free-tier CI minutes). | Emulator-based tests are slow and costly in CI. |
+
+### Scroll indicators (FR-034)
+
+Hide web scrollbars in shared CSS, including the walkthrough; hide SwiftUI scroll indicators on
+scrollable surfaces. Compose scroll containers do not display scrollbars by default. Preserve
+scroll behavior and verify overflowing content remains reachable on web and native clients.

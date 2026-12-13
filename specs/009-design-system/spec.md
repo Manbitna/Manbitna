@@ -354,3 +354,9 @@ and check identity, digits and legibility.
   a screen's dark version is not ready; no screen may ship broken in dark mode.
 - The future iOS app will follow the same system.
 - Final logo files wait for the decision in FR-011; until then working files use Readex Pro.
+
+### Scroll indicators
+
+- **FR-034**: All scrollable product and demo surfaces MUST hide visible scrollbars and scroll
+  indicators while retaining scrolling by touch, wheel, trackpad and keyboard where supported.
+  Content and actions remain reachable at narrow widths and enlarged text.
