@@ -37,6 +37,18 @@ docker compose down           # every start is fresh: the demo keeps nothing
   DATABASE_URL_OWNER=postgres://postgres@localhost:5432/postgres cargo run -p devserver --features demo`.
 - **Imports** in the demo accept only the sample rosters it offers; any other file is refused.
 
+**Windows, with the app built on the host:** If Docker does not have enough memory to build the app,
+install Rust and start Docker Desktop, then run this from the repository root in PowerShell:
+
+```powershell
+.\tools\demo\run-host.ps1
+```
+
+Only the disposable PostgreSQL database runs in Docker. Cargo builds and runs the demo app on
+Windows; open http://localhost:8787 when it is ready. Ctrl+C stops the app and removes the demo
+database. The database is bound to `127.0.0.1:55432`; use `-DatabasePort 55433` or `-Port 8788`
+if a port is already in use. The first host build still needs resources and downloads Rust crates.
+
 The details are in [specs/010-demo-school](specs/010-demo-school/spec.md).
 
 ## Run it locally

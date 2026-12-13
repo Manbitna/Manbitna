@@ -180,6 +180,9 @@ limits and capacity.
 
 ### Implementation for User Story 3
 
+- [ ] T063 [US3] Add and document a Windows launcher that builds the demo on the host and runs only
+  a disposable loopback-bound database in Docker; check startup, cleanup and failure reporting (US3).
+
 - [x] T033 [US3] `Dockerfile` (research R10):
   - build stage `rust:1-bookworm` with BuildKit cache mounts, building `devserver --features demo`, `migrate` and `seed` in release mode;
   - runtime stage `debian:bookworm-slim` with the binaries, `static/`, `migrations/` and `locales/`, running as a non-root user.

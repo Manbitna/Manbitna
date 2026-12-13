@@ -6,6 +6,11 @@
 
 ## Summary
 
+**Host-run demo:** Offer a Windows PowerShell launcher for developers whose Docker VM cannot
+compile Rust: a separate Compose project exposes a disposable PostgreSQL only on loopback, while
+the existing demo devserver builds and runs on the host with its fresh-database path. Stop the
+database when the launcher exits. Keep the existing Docker-only path and its CI contract.
+
 Feature 010 builds a fictional demo school that anyone can try by picking a role, with each visitor
 working in a separate copy.
 - **Where it runs:** on any computer with one command (`docker compose up`), and at a demo address

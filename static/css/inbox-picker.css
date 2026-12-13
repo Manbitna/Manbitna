@@ -1,0 +1,14 @@
+.inbox-picker-selected, .inbox-picker-options {
+  display: grid;
+  gap: var(--mb-space-2);
+}
+
+.inbox-picker-options:not([hidden]) {
+  max-block-size: 15rem;
+  overflow-y: auto;
+  padding-block: var(--mb-space-2);
+}
+
+.inbox-picker-selected:not(:empty) {
+  padding-block: var(--mb-space-2);
+}

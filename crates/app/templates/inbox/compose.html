@@ -1,7 +1,7 @@
 {% extends "layouts/app.html" %}
 {% import "components/navigation.html" as nav %}
 {% import "components/choices.html" as choices %}
-{% block page_head %}<script src="/js/inbox-draft.js" defer></script>{% endblock %}
+{% block page_head %}<link rel="stylesheet" href="/css/inbox-picker.css"><script src="/js/inbox-draft.js" defer></script>{% endblock %}
 {% block page %}
 {{ nav::page_header(title, no_actions, back, tr.t("action-back")) }}
 {% if let Some(message) = error %}<p role="alert">{{ message }}</p>{% endif %}
@@ -29,7 +29,7 @@
     <label class="field-label" for="inbox-body">{{ tr.t("inbox-body") }}</label>
     <div class="field-wrap"><textarea class="field-input" id="inbox-body" name="body" dir="auto" rows="6">{{ draft.content.body }}</textarea></div>
   </div>
-  <div class="field">
+  <div class="field" data-inbox-mode-fallback>
     <label class="field-label" for="inbox-mode">{{ tr.t("inbox-audience") }}</label>
     <div class="field-wrap select-wrap">
     <select class="field-input" id="inbox-mode" name="mode">
@@ -38,11 +38,25 @@
     <span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span>
     </div>
   </div>
-  <fieldset class="stack">
+  <div class="field" data-inbox-audience-picker hidden>
+    <label class="field-label" for="inbox-audience">{{ tr.t("inbox-audience") }}</label>
+    <div class="field-wrap select-wrap"><select class="field-input" id="inbox-audience"></select><span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span></div>
+  </div>
+  <div class="field" data-inbox-staff-scope hidden>
+    <label class="field-label" for="inbox-staff-scope">{{ tr.t("inbox-staff-scope") }}</label>
+    <div class="field-wrap select-wrap"><select class="field-input" id="inbox-staff-scope"></select><span class="select-chevron" aria-hidden="true"><svg class="icon icon-md"><use href="#i-chevron-down"/></svg></span></div>
+  </div>
+  <fieldset class="stack" data-inbox-groups>
     <legend class="field-label">{{ tr.t("inbox-groups") }}</legend>
+    <div data-inbox-picker>
+    <div class="field" data-picker-search hidden><label class="field-label" for="inbox-group-search">{{ tr.t("inbox-search-groups") }}</label><input class="field-input" id="inbox-group-search" type="search" autocomplete="off" dir="auto" aria-controls="inbox-group-options" aria-describedby="inbox-group-no-results"></div>
+    <div class="inbox-picker-selected" data-picker-selected></div>
+    <div class="inbox-picker-options" id="inbox-group-options" data-picker-options>
     {% for g in groups %}
     <label class="check"><input class="check-input" type="checkbox" name="group" value="{{ g.value }}"{% if g.checked %} checked{% endif %}><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-check"/></svg><svg class="icon icon-sm"><use href="#i-minus"/></svg></span><span class="check-label"><bdi>{{ g.label }}</bdi></span></label>
     {% endfor %}
+    </div><p class="t-small" id="inbox-group-no-results" data-picker-empty hidden>{{ tr.t("inbox-search-empty") }}</p>
+    </div>
     <div class="field">
     <label class="field-label" for="inbox-group-recipients">{{ tr.t("inbox-group-recipients") }}</label>
     <div class="field-wrap select-wrap">
@@ -53,11 +67,17 @@
     </div></div>
   </fieldset>
   {% if !staff.is_empty() %}
-  <fieldset class="stack">
+  <fieldset class="stack" data-inbox-staff>
     <legend class="field-label">{{ tr.t("inbox-selected-staff") }}</legend>
+    <div data-inbox-picker>
+    <div class="field" data-picker-search hidden><label class="field-label" for="inbox-staff-search">{{ tr.t("inbox-search-staff") }}</label><input class="field-input" id="inbox-staff-search" type="search" autocomplete="off" dir="auto" aria-controls="inbox-staff-options" aria-describedby="inbox-staff-no-results"></div>
+    <div class="inbox-picker-selected" data-picker-selected></div>
+    <div class="inbox-picker-options" id="inbox-staff-options" data-picker-options>
     {% for s in staff %}
     <label class="check"><input class="check-input" type="checkbox" name="staff" value="{{ s.value }}"{% if s.checked %} checked{% endif %}><span class="check-mark" aria-hidden="true"><svg class="icon icon-sm"><use href="#i-check"/></svg><svg class="icon icon-sm"><use href="#i-minus"/></svg></span><span class="check-label"><bdi>{{ s.label }}</bdi></span></label>
     {% endfor %}
+    </div><p class="t-small" id="inbox-staff-no-results" data-picker-empty hidden>{{ tr.t("inbox-search-empty") }}</p>
+    </div>
   </fieldset>
   {% endif %}
   <fieldset class="stack">
