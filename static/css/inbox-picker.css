@@ -5,7 +5,7 @@
 
 .inbox-picker-options:not([hidden]) {
   max-block-size: 15rem;
-  overflow-y: auto;
+  overflow-block: auto;
   padding-block: var(--mb-space-2);
 }
 
