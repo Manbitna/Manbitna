@@ -82,6 +82,7 @@ async fn profile_photo_access_tracks_the_current_relationship_and_revision() {
     assert_eq!(response.status, StatusCode::OK);
     assert_eq!(response.header("content-type"), "image/jpeg");
     assert_eq!(response.header("cache-control"), "private, no-store");
+    assert_eq!(response.header("cross-origin-resource-policy"), "same-origin");
     assert_eq!(site.api(Method::GET, &image(membership), "", None).await.status, StatusCode::UNAUTHORIZED);
 
     let guardian = site.token_for(sids::MEMBERSHIP_SIDR_KARIM).await;

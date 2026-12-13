@@ -1,5 +1,6 @@
 // Resize and orient the selected portrait before posting the form.
 const processingPhotos = new WeakMap();
+const waitingForPhoto = new WeakSet();
 
 async function prepareProfilePhoto(file) {
   if (file.size > 20 * 1024 * 1024) throw new Error();
@@ -49,13 +50,17 @@ document.addEventListener("change", event => {
 });
 
 document.addEventListener("submit", async event => {
-  const field = event.target.querySelector("[data-profile-photo]");
+  const form = event.target;
+  const field = form.querySelector("[data-profile-photo]");
   if (!field || event.submitter?.getAttribute("formmethod") === "get") return;
   const pending = processingPhotos.get(field);
   if (pending) {
     event.preventDefault();
+    if (waitingForPhoto.has(form)) return;
+    waitingForPhoto.add(form);
     await pending;
-    if (event.target.isConnected && field.reportValidity()) event.target.requestSubmit(event.submitter ?? undefined);
+    waitingForPhoto.delete(form);
+    if (form.isConnected && field.reportValidity()) form.requestSubmit(event.submitter ?? undefined);
   } else if (!field.reportValidity()) {
     event.preventDefault();
   }
