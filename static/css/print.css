@@ -47,6 +47,10 @@
 
   /* Not part of the document. */
   .skip-link,
+  .app-rail,
+  .app-footer,
+  .bottom-bar,
+  .demo-bar,
   .ref-header,
   .ref-switches,
   .snapshot-bar,
@@ -137,6 +141,10 @@
     padding: 0;
     display: block;
   }
+
+  .app-page { max-inline-size: none; padding: 0; }
+  .directory-paper { padding: 0; border: 0; box-shadow: none; }
+  .directory-paper-head { break-inside: avoid; }
 
   .directory-print .doc-table {
     table-layout: fixed;
