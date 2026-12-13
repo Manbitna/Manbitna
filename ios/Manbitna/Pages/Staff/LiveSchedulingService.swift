@@ -147,6 +147,7 @@ struct LiveSchedulingService: StaffService, GroupsService, TimetableService, Cha
     private static func mapGroup(_ group: SC.Group) -> Sched.Group {
         .init(
             id: group.id, label: group.label, programmeName: group.programmeName ?? "", termLabel: group.termLabel ?? "",
+            academicYearLabel: group.academicYearLabel ?? "",
             capacity: group.capacity, studentCount: group.studentCount, archived: group.archived
         )
     }

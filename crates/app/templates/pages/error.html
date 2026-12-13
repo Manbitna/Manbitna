@@ -5,6 +5,9 @@
 <div class="empty page page-reading">
   <h1 class="t-title">{{ title }}</h1>
   <p class="empty-text t-body">{{ body }}</p>
+  {% if let Some(id) = reference %}
+  <p class="t-small">{{ reference_label }} <bdi dir="ltr">{{ id }}</bdi></p>
+  {% endif %}
   <a class="btn" data-variant="primary" href="/choose">{{ home_label }}</a>
 </div>
 {% endblock %}

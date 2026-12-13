@@ -4,8 +4,8 @@
    form that assigns one from a date, the roster as of a chosen date (the date field swaps only the roster
    over htmx; without JavaScript it is a plain GET), the form that adds a student from a date (a student
    search in plain GET, #17; over the capacity the page comes back with a warning banner #33 and a required
-   reason), and the membership history with an end form and a transfer link per open membership. Every
-   change takes effect from a date that is today or later. A refused form shows its message next to its
+   reason), and the membership history with an end form and a transfer link per open membership.
+   A new teaching assignment can start in the past. A refused form shows its message next to its
    field (#40). No phone number is ever here: a roster is names only. #}
 {% import "components/inputs.html" as inputs %}
 {% import "components/date.html" as dates %}

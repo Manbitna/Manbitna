@@ -55,6 +55,8 @@ enum Sched {
         var label: String
         var programmeName: String
         var termLabel: String
+        var academicYearLabel: String = ""
+        var periodLabel: String { [academicYearLabel, termLabel].filter { !$0.isEmpty }.joined(separator: " · ") }
         var capacity: Int?
         var studentCount: Int
         var archived: Bool

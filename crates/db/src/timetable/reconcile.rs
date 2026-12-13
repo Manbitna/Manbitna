@@ -179,8 +179,8 @@ pub async fn dry_run(tx: &impl GenericClient, from: NaiveDate, to: NaiveDate) ->
 pub async fn furthest_term_end(tx: &impl GenericClient, from: NaiveDate) -> Result<Option<NaiveDate>> {
     let rows = tx
         .query_typed(
-            "SELECT max(t.ends_on) FROM terms t \
-              WHERE t.school_id = (SELECT app.current_school_id()) AND t.ends_on > $1 AND EXISTS (SELECT 1 FROM groups g WHERE g.school_id = t.school_id AND g.term_id = t.id AND g.archived_at IS NULL)",
+            "SELECT max(g.active_until) FROM groups g \
+              WHERE g.school_id = (SELECT app.current_school_id()) AND g.active_until > $1 AND g.archived_at IS NULL",
             &[(&from, Type::DATE)],
         )
         .await?;

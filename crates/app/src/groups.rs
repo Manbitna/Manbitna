@@ -5,9 +5,9 @@
 //! an end or a transfer takes the first day the change applies, which is stored as the exclusive
 //! `ends_on`), calls one function and gets the stored row or a [`Failed`]. What was typed is checked by
 //! `domain::groups` and `domain::calendar`; what only the database can decide comes back as
-//! `db::groups::Refusal` and is worded here once, so both surfaces refuse the same way. Every
-//! effective date is today or later (`effective_date_in_past`, research R6), and every write is audited
-//! by `db::groups` in the request's transaction.
+//! `db::groups::Refusal` and is worded here once, so both surfaces refuse the same way. Effective dates
+//! follow research R6, including the late assignment start in FR-008c. Every write is audited by
+//! `db::groups` in the request's transaction.
 //!
 //! Reading follows research R8: the office reads and manages groups and memberships; a teacher reads
 //! the roster of a group they are assigned to on the date asked, names only (the policy asks
@@ -69,9 +69,10 @@ impl Failed {
             Refusal::Reason(key) => one("capacity_override_reason", key),
             Refusal::EnrolmentOverlap => Failed::Refused(Refused::Code { code: ProblemCode::EnrolmentOverlap, field: Some(date_field) }),
             Refusal::AssignmentOverlap => one("staff_id", "groups-error-assignment-overlap"),
-            Refusal::TeacherInactive => Failed::Refused(Refused::Code { code: ProblemCode::TeacherInactive, field: Some("staff_id") }),
+            Refusal::TeacherInactive => Failed::Refused(Refused::Code { code: ProblemCode::TeacherInactive, field: Some(date_field) }),
             Refusal::GroupInUse => Failed::Refused(Refused::Code { code: ProblemCode::GroupInUse, field: None }),
             Refusal::DuplicateLabel => one("label", "groups-error-label-taken"),
+            Refusal::InvalidActivityPeriod => one("active_until", "groups-error-activity-period"),
             Refusal::ProgrammeDisabled => one("programme_id", "groups-error-programme-disabled"),
             Refusal::UnknownReference(field) => one(field, "validation-choice-invalid"),
             Refusal::GroupArchived => one("group_id", "groups-error-archived"),
@@ -118,6 +119,9 @@ fn reason_field(text: &str, field: &'static str, errors: &mut Errors) -> Option<
 pub struct GroupForm {
     pub programme_id: String,
     pub term_id: String,
+    pub academic_year_id: String,
+    pub active_from: String,
+    pub active_until: String,
     pub label: String,
     /// Blank: no capacity.
     pub capacity: String,
@@ -170,15 +174,28 @@ pub struct TransferForm {
 pub async fn create_group(req: &Request<'_>, id: Uuid, form: &GroupForm) -> Outcome<GroupRow> {
     let mut errors = Errors::new();
     let programme_id = uuid_field(&form.programme_id, "programme_id", &mut errors);
-    let term_id = uuid_field(&form.term_id, "term_id", &mut errors);
+    let (term_id, academic_year_id) = if form.term_id.trim().is_empty() {
+        (None, uuid_field(&form.academic_year_id, "academic_year_id", &mut errors))
+    } else {
+        if [&form.academic_year_id, &form.active_from, &form.active_until].iter().any(|field| !field.trim().is_empty()) {
+            errors.insert("term_id", "validation-choice-invalid");
+        }
+        (uuid_field(&form.term_id, "term_id", &mut errors), None)
+    };
+    let mut optional_date = |text: &str, field| {
+        if text.trim().is_empty() { None } else { date_field(text, field, &mut errors) }
+    };
+    let active_from = optional_date(&form.active_from, "active_from");
+    let active_until = optional_date(&form.active_until, "active_until");
     let label = calendar_rules::label(&form.label).map_err(|key| errors.insert("label", key)).ok();
     let capacity = rules::capacity(&form.capacity).map_err(|key| errors.insert("capacity", key)).ok();
     invalid(errors)?;
-    let (Some(programme_id), Some(term_id), Some(label), Some(capacity)) = (programme_id, term_id, label, capacity) else {
+    let (Some(programme_id), Some(label), Some(capacity)) = (programme_id, label, capacity) else {
         return Err(internal("checked above"));
     };
     let today = groups::today(req).await?;
-    groups::create(req, today, &NewGroup { id, programme_id, term_id, label, capacity }).await.map_err(|r| Failed::of(r, "starts_on"))
+    groups::create(req, today, &NewGroup { id, programme_id, term_id, academic_year_id, active_from, active_until, label, capacity })
+        .await.map_err(|r| Failed::of(r, "active_until"))
 }
 
 /// Changes a group's label or capacity (`group.updated`).

@@ -289,7 +289,9 @@ minutes are free): check generated tokens, strings and contracts are fresh; `xco
 unit and UI tests on an iPhone simulator against the devserver built in the same job; build the
 `Demo` configuration; fail if the unsigned Release `.app` exceeds 15 MB (a conservative stand-in
 for the download size, which App Store thinning only reduces). Signing and uploading are out of
-scope until the distribution spec.
+scope until the distribution spec. Pull requests and pushes run the app checks for changes to iOS,
+contracts or iOS CI setup; server changes also run the contract tests. A failed change comparison
+runs all iOS checks.
 
 ## R18. Reference device and performance
 

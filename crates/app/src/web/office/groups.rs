@@ -2,7 +2,7 @@
 //! contracts/web-routes.md "Groups and rosters"; FR-008 to FR-010).
 //!
 //! `GET …/office/groups` lists the groups with the roster size against the capacity and, for the office,
-//! a form that creates one (programme, term, label, capacity). `…/groups/{id}` is the group page: the
+//! a form that creates one (programme, academic year, label, capacity and optional dates). `…/groups/{id}` is the group page: the
 //! teachers with their dates, the roster **as of a chosen date** (the same route with `HX-Request` and
 //! `?on=` is the htmx fragment, so changing the date swaps only the roster), the membership history, and
 //! the forms that change, archive, assign and end a teacher, add a student and end a membership. Adding a
@@ -129,7 +129,7 @@ fn facts(tr: Translator, fmt: &SchoolFormat, g: &GroupRow) -> Vec<Fact> {
     let none = tr.t("groups-capacity-none");
     vec![
         Fact { label: tr.t("groups-fact-programme"), value: g.programme_name.clone(), ltr: false },
-        Fact { label: tr.t("groups-fact-term"), value: g.term_label.clone(), ltr: false },
+        Fact { label: tr.t("groups-field-year"), value: g.period_label(), ltr: false },
         Fact {
             label: tr.t("groups-fact-capacity"),
             value: g.capacity.map_or(none, |c| fmt.digits(&c.to_string())),
@@ -146,7 +146,7 @@ pub struct GroupRowView {
     pub label: String,
     pub href: String,
     pub programme: String,
-    pub term: String,
+    pub period: String,
     pub count: String,
     pub teachers: String,
     pub chip_kind: &'static str,
@@ -165,7 +165,7 @@ fn row_view(tr: Translator, actor: &Actor, g: &GroupRow, teachers: &[db::groups:
         label: g.label.clone(),
         href: group_path(actor, g.id),
         programme: g.programme_name.clone(),
-        term: g.term_label.clone(),
+        period: g.period_label(),
         count: count_text(tr, g.student_count, g.capacity),
         teachers: teachers.iter().map(|t| t.name.clone()).collect::<Vec<_>>().join("، "),
         chip_kind,
@@ -177,7 +177,7 @@ fn row_view(tr: Translator, actor: &Actor, g: &GroupRow, teachers: &[db::groups:
 fn table(tr: Translator, rows: Vec<GroupRowView>) -> (Vec<Column>, Vec<TableRow>) {
     let column = |key: &str| Column { label: tr.t(key), ..Column::default() };
     let columns =
-        ["ui-col-group", "ui-col-programme", "ui-col-term", "ui-col-teacher", "ui-col-capacity", "ui-col-status"].map(column).to_vec();
+        ["ui-col-group", "ui-col-programme", "groups-field-year", "ui-col-teacher", "ui-col-capacity", "ui-col-status"].map(column).to_vec();
     let empty = || Cell::plain(tr.t("ui-empty-cell"));
     let rows = rows
         .into_iter()
@@ -185,7 +185,7 @@ fn table(tr: Translator, rows: Vec<GroupRowView>) -> (Vec<Column>, Vec<TableRow>
             cells: vec![
                 Cell::link(g.label, g.href),
                 Cell::plain(g.programme),
-                Cell::plain(g.term),
+                Cell::plain(g.period),
                 if g.teachers.is_empty() { empty() } else { Cell::plain(g.teachers) },
                 Cell::plain(g.count),
                 if g.chip_kind.is_empty() { empty() } else { Cell::chip(g.chip_kind, g.chip_label) },
@@ -213,25 +213,18 @@ struct ListPage {
     problem: Option<String>,
     search_action: String,
     q: String,
-    term: String,
+    year: String,
     programme: String,
-    terms: Vec<Choice>,
+    years: Vec<Choice>,
     programmes: Vec<Choice>,
     include_archived: bool,
     columns: Vec<Column>,
     table: Vec<TableRow>,
     manage: bool,
     create: FormView,
-    create_terms: Vec<Choice>,
+    create_years: Vec<Choice>,
     create_programmes: Vec<Choice>,
     create_open: bool,
-}
-
-async fn term_choices(req: &Request<'_>, auth: &Auth, tr: Translator, with_all: bool) -> Result<Vec<Choice>, Problem> {
-    let terms = db::calendar::terms::list(&req.tx).await.map_err(db_problem(auth))?;
-    let mut out = if with_all { vec![Choice::new("", tr.t("groups-filter-all-terms"))] } else { Vec::new() };
-    out.extend(terms.iter().map(|t| Choice::new(t.id.to_string(), t.label.clone())));
-    Ok(out)
 }
 
 async fn programme_choices(req: &Request<'_>, auth: &Auth, tr: Translator, with_all: bool) -> Result<Vec<Choice>, Problem> {
@@ -278,13 +271,14 @@ async fn build_list(req: &Request<'_>, auth: &Auth, query: &HashMap<String, Stri
     let tr_title = crate::page::translator_for_actor(actor).t("groups-title");
     let (tr, layout, shell) = chrome(req, auth, &tr_title).await?;
     let q = query.get("q").map(|q| q.trim().to_string()).unwrap_or_default();
-    let term = query.get("term").filter(|t| Uuid::parse_str(t).is_ok()).cloned().unwrap_or_default();
+    let year = query.get("year").filter(|t| Uuid::parse_str(t).is_ok()).cloned().unwrap_or_default();
     let programme = query.get("programme").filter(|t| Uuid::parse_str(t).is_ok()).cloned().unwrap_or_default();
     let include_archived = query.get("archived").is_some_and(|v| v == "1");
     let listed = groups::list(
         req,
         GroupQuery {
-            term_id: Uuid::parse_str(&term).ok(),
+            term_id: query.get("term").and_then(|id| Uuid::parse_str(id).ok()),
+            academic_year_id: Uuid::parse_str(&year).ok(),
             programme_id: Uuid::parse_str(&programme).ok(),
             q: Some(q.clone()).filter(|q| !q.is_empty()),
             include_archived,
@@ -296,11 +290,17 @@ async fn build_list(req: &Request<'_>, auth: &Auth, query: &HashMap<String, Stri
     .await
     .map_err(db_problem(auth))?;
     let (columns, table) = table(tr, listed.iter().map(|(g, t)| row_view(tr, actor, g, t)).collect());
+    let academic_years = db::calendar::years::list(&req.tx).await.map_err(db_problem(auth))?;
+    let year_options = || academic_years.iter().map(|y| Choice::new(y.id.to_string(), y.label.clone()));
+    let years = std::iter::once(Choice::new("", tr.t("groups-filter-all-years"))).chain(year_options()).collect();
+    let default_year = academic_years.iter().find(|y| y.id.to_string() == year)
+        .or_else(|| academic_years.iter().find(|y| y.starts_on <= actor.school.today && actor.school.today < y.ends_on))
+        .map_or_else(String::new, |y| y.id.to_string());
     let manage = may(actor, Action::ManageGroups);
     let create = FormView::new(
         "create",
         groups_path(actor),
-        &[("programme_id", String::new()), ("term_id", String::new()), ("label", String::new()), ("capacity", String::new())],
+        &[("programme_id", String::new()), ("academic_year_id", default_year), ("active_from", String::new()), ("active_until", String::new()), ("label", String::new()), ("capacity", String::new())],
     )
     .overlay(view.typed.as_ref());
     let create_open = view.typed.as_ref().is_some_and(|t| t.key == "create");
@@ -320,16 +320,16 @@ async fn build_list(req: &Request<'_>, auth: &Auth, query: &HashMap<String, Stri
         problem: view.problem.clone(),
         search_action: groups_path(actor),
         q,
-        term,
+        year,
         programme,
-        terms: term_choices(req, auth, tr, true).await?,
+        years,
         programmes: programme_choices(req, auth, tr, true).await?,
         include_archived,
         columns,
         table,
         manage,
         create,
-        create_terms: with_prompt(tr, term_choices(req, auth, tr, false).await?),
+        create_years: with_prompt(tr, year_options().collect()),
         create_programmes: with_prompt(tr, programme_choices(req, auth, tr, false).await?),
         create_open,
     })
@@ -349,6 +349,9 @@ async fn create(auth: Auth, State(config): State<Config>, Extension(db): Extensi
     let input = GroupForm {
         programme_id: form.text("programme_id"),
         term_id: form.text("term_id"),
+        academic_year_id: form.text("academic_year_id"),
+        active_from: form.text("active_from"),
+        active_until: form.text("active_until"),
         label: form.text("label"),
         capacity: form.text("capacity"),
     };
@@ -805,7 +808,7 @@ async fn assign(
             Ok(see_other(&back_to(&auth, id, "assigned")))
         }
         Err(failed) => {
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             refuse(&auth, &mut conn, failed, Back::Group { id, on: None }, Typed { key: "assign".into(), form, errors: BTreeMap::new() }).await
         }
     }
@@ -916,7 +919,7 @@ async fn build_transfer(req: &Request<'_>, auth: &Auth, student: Uuid, from: Uui
     let (tr, layout, shell) = chrome(req, auth, &tr_title).await?;
     let candidates = db::groups::list(
         &req.tx,
-        &GroupQuery { term_id: None, programme_id: None, q: None, include_archived: false, taught_by_person: None, limit: 500, offset: 0 },
+        &GroupQuery { term_id: None, academic_year_id: None, programme_id: None, q: None, include_archived: false, taught_by_person: None, limit: 500, offset: 0 },
         today,
     )
     .await
@@ -926,7 +929,7 @@ async fn build_transfer(req: &Request<'_>, auth: &Auth, student: Uuid, from: Uui
         candidates
             .iter()
             .filter(|g| g.id != from)
-            .map(|g| Choice::new(g.id.to_string(), format!("{} · {} · {}", g.label, g.programme_name, g.term_label))),
+            .map(|g| Choice::new(g.id.to_string(), format!("{} · {} · {}", g.label, g.programme_name, g.period_label()))),
     );
     let form = FormView::new(
         "",
@@ -965,7 +968,7 @@ async fn build_transfer(req: &Request<'_>, auth: &Auth, student: Uuid, from: Uui
 async fn transfer_choices(req: &Request<'_>, auth: &Auth, tr: Translator, from: Uuid, today: NaiveDate) -> Result<Vec<Choice>, Problem> {
     let candidates = db::groups::list(&req.tx, &GroupQuery { limit: 500, ..GroupQuery::default() }, today).await.map_err(db_problem(auth))?;
     let mut choices = vec![Choice::new("", tr.t("groups-choose"))];
-    choices.extend(candidates.iter().filter(|g| g.id != from).map(|g| Choice::new(g.id.to_string(), format!("{} · {} · {}", g.label, g.programme_name, g.term_label))));
+    choices.extend(candidates.iter().filter(|g| g.id != from).map(|g| Choice::new(g.id.to_string(), format!("{} · {} · {}", g.label, g.programme_name, g.period_label()))));
     Ok(choices)
 }
 

@@ -158,9 +158,9 @@ fn sql() -> String {
                      WHERE a.school_id = g.school_id AND a.group_id = g.id
                        AND a.starts_on <= $1 AND (a.ends_on IS NULL OR $1 < a.ends_on)
                      ORDER BY a.starts_on, a.id LIMIT 1) AS teacher
-              FROM groups g JOIN terms t ON t.school_id = g.school_id AND t.id = g.term_id
+              FROM groups g
              WHERE g.school_id = (SELECT app.current_school_id()) AND g.archived_at IS NULL
-               AND t.starts_on <= $1 AND $1 <= t.ends_on)
+               AND g.active_from <= $1 AND $1 < g.active_until)
         SELECT
             (SELECT count(*) FROM outstanding),
             (SELECT json_build_object('group', label, 'date', register_date, 'start', to_char(start_time, 'HH24:MI'), 'end', to_char(end_time, 'HH24:MI'), 'session', session_id)

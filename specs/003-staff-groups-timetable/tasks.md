@@ -184,7 +184,7 @@ Repository root, as in [plan.md](plan.md) → Source Code: `crates/`, `migration
   - a student can hold several memberships and the same student cannot overlap in one group (data-model.md `Group enrolment.starts_on`, `Group enrolment.ends_on`);
   - the 11th add to a group of capacity 10 is refused with `capacity_exceeded`, accepted with a reason that is stored (`Group enrolment.capacity_override_reason`);
   - transfer ends the old row at E and creates the new one from E with `Group enrolment.transferred_from_id`, in one transaction, and past rosters are unchanged;
-  - a past start, end, assignment or transfer date is refused with `effective_date_in_past` (V7);
+  - a past enrolment start, end, assignment end or transfer date is refused with `effective_date_in_past` (V7);
   - 002's withdrawal ends every open enrolment at `max(effective_on, today)` and an enrolment not yet started is ended at its own start;
   - `programme_id` and `term_id` cannot change after creation, a disabled programme takes no new groups, a duplicate label in a term and programme is refused;
   - a group with no sessions can be archived (the `group_in_use` refusal needs sessions and is tested in T066, US4);
@@ -362,6 +362,13 @@ Repository root, as in [plan.md](plan.md) → Source Code: `crates/`, `migration
 - [x] T129 [US2] Render localized access choices and recovery in `crates/app/templates/office/staff_new.html`, `crates/app/templates/office/staff_detail.html`, and `locales/{ar,fr,en}.ftl` using existing RTL components (FR-022, FR-023; after T128).
 - [x] T130 [US2] Verify single-connection handoff, transactional refusal, retry and tenant isolation with fictional data in `crates/app/tests/us4_us5.rs`, and exercise Arabic onboarding in `tests/e2e/auth/staff-invite.spec.ts` (V29; after T127–T129).
 
+## Academic-year groups amendment (US3)
+
+- [x] T131 [US3] Add the school-scoped year and immutable activity dates, backfill from each term, and exercise a year-wide demo group in `migrations/` and `tools/seed/src/demo/groups.rs` (`data-model.md` Group.academic_year_id, Group.active_from, Group.active_until; FR-008, FR-008b).
+- [x] T132 [US3] Use group activity dates in timetable, one-off change and office-home queries in `crates/db/src` (FR-008a, after T131).
+- [x] T133 [US3] Update group creation, filtering and display in `crates/app`, `locales/`, the scheduling contract and both phone apps (FR-008, after T131).
+- [ ] T134 [US3] Verify year-wide creation, period limits, another school's references and preserved legacy groups using fictional fixtures in `crates/app/tests/groups_us3.rs` and the access suite (FR-021, SC-007, after T132–T133).
+
 ## Dependencies & Execution Order
 
 ### Dependencies on other features
@@ -440,3 +447,10 @@ US1 → US2 → US3 → US4 (MVP) → US6 (visibility, the first moment teachers
 - Every task touching school data keeps the isolation suites green.
 - Commit after each task with the feature and requirement, e.g. `feat(003): block double-booking of a teacher (FR-012)`. Push to `main` (AGENTS.md).
 - The migration numbers `NNNN` are assigned when each migration is written, after the last 001 and 002 migration.
+
+## Follow-up — late teaching assignment entry
+
+- [x] T200 [US3] Allow a new assignment to start during a still-active staff stint (FR-008c).
+  Preserve the session and register history, complete rollback before redisplaying a refused web
+  form, and show the inactive-date error beside the preserved date. Update V7 and the existing
+  API, HTML and access checks for a successful past start and invalid dates.

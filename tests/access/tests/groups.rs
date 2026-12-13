@@ -2,7 +2,7 @@
 //! research R6, R16), through the repository the web pages and the API call, with the real migrations
 //! and the fixture schools (T064: five Sidr groups, two Nour groups).
 //!
-//! Every effective date is today or later; a past roster is never rewritten; the capacity is advisory and
+//! A new teacher assignment may start in the past; a past roster is never rewritten; the capacity is advisory and
 //! needs a reason; a transfer is one transaction; withdrawal ends memberships at `max(effective_on,
 //! today)`; every create, end, transfer and capacity override leaves an audit event with its reason.
 
@@ -56,7 +56,7 @@ async fn trail(request: &db::context::Request<'_>) -> Vec<(String, Option<String
 }
 
 fn new_group(programme: Uuid, term: Uuid, label: &str, capacity: Option<i32>) -> NewGroup {
-    NewGroup { id: new_id(), programme_id: programme, term_id: term, label: label.into(), capacity }
+    NewGroup { id: new_id(), programme_id: programme, term_id: Some(term), academic_year_id: None, active_from: None, active_until: None, label: label.into(), capacity }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -304,10 +304,10 @@ async fn a_refused_transfer_leaves_the_old_membership_open() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// No backdating (V7)
+// Effective dates (V7)
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_start_an_end_an_assignment_and_a_transfer_in_the_past_are_refused_and_change_nothing() {
+async fn a_past_teacher_start_is_allowed_but_enrolment_changes_and_assignment_ends_are_refused() {
     let Some(db) = TestDb::start().await else { return };
     let student = free_students(&db, &[gid::SIDR_ARABIC_BEGINNERS], 1).await[0];
     let mut app = db.app().await;
@@ -318,9 +318,6 @@ async fn a_start_an_end_an_assignment_and_a_transfer_in_the_past_are_refused_and
     let err = groups::add(&request, today, &enrol(gid::SIDR_ARABIC_BEGINNERS, student, yesterday, None)).await.unwrap_err();
     assert!(matches!(err, Refusal::EffectiveDateInPast), "add: {err:?}");
     let assignment = NewAssignment { id: new_id(), group_id: gid::SIDR_ARABIC_BEGINNERS, staff_id: staff_ids::STAFF_SIDR_HIND, starts_on: yesterday };
-    let err = groups::assign(&request, today, &assignment).await.unwrap_err();
-    assert!(matches!(err, Refusal::EffectiveDateInPast), "assign: {err:?}");
-
     let members = groups::enrolments_of_group(&request.tx, gid::SIDR_ARABIC_BEGINNERS, false, today).await.unwrap();
     let one = members.first().unwrap();
     let err = groups::end(&request, one.id, today, yesterday, "سبب").await.unwrap_err();
@@ -337,10 +334,17 @@ async fn a_start_an_end_an_assignment_and_a_transfer_in_the_past_are_refused_and
     .unwrap_err();
     assert!(matches!(err, Refusal::EffectiveDateInPast), "transfer: {err:?}");
 
-    // Nothing changed, and today itself is allowed.
+    // Nothing changed from the refusals, and today itself is allowed.
     assert_eq!(groups::enrolments_of_group(&request.tx, gid::SIDR_ARABIC_BEGINNERS, true, today).await.unwrap().len(), 8);
     assert_eq!(groups::enrolment(&request.tx, one.id).await.unwrap().unwrap().ends_on, None);
     groups::add(&request, today, &enrol(gid::SIDR_ARABIC_BEGINNERS, student, today, None)).await.unwrap();
+
+    let saved = groups::assign(&request, today, &assignment).await.unwrap();
+    assert_eq!(saved.starts_on, yesterday);
+    let reaches = |day| db::relationships::teacher::reaches_group(&request.tx, staff_ids::PERSON_SIDR_HIND, assignment.group_id, day);
+    assert!(!reaches(yesterday - DAY).await);
+    assert!(reaches(yesterday).await);
+    assert!(trail(&request).await.iter().any(|(action, _)| action == actions::ASSIGNMENT_CREATED));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -426,7 +430,7 @@ async fn a_group_is_created_changed_and_archived_with_the_rules_of_its_programme
 
     let group = new_group(cal::SIDR_ARABIC, cal::SIDR_TERM_1, "الأولى مساءً", Some(12));
     let row = groups::create(&request, today, &group).await.unwrap();
-    assert_eq!((row.programme_name.as_str(), row.term_label.as_str(), row.capacity, row.student_count), ("العربية", "الفصل الأول", Some(12), 0));
+    assert_eq!((row.programme_name.as_str(), row.term_label.as_deref(), row.capacity, row.student_count), ("العربية", Some("الفصل الأول"), Some(12), 0));
     let renamed = groups::update(&request, group.id, today, &GroupChange { label: Some("الأولى صباحًا".into()), capacity: Some(None) }).await.unwrap();
     assert_eq!((renamed.label.as_str(), renamed.capacity), ("الأولى صباحًا", None));
     let unchanged = groups::update(&request, group.id, today, &GroupChange::default()).await.unwrap();
@@ -560,8 +564,13 @@ async fn several_teachers_may_share_a_group_an_assignment_needs_an_active_stint_
     let err = groups::assign(&request, today, &assign(staff_ids::STAFF_SIDR_NADIA, today + DAY * 40)).await.unwrap_err();
     assert!(matches!(err, Refusal::TeacherInactive), "{err:?}");
     drop(request);
+
     let mut app = db.app().await;
     let request = db.act_as(&mut app, ids::MEMBERSHIP_SIDR_DIRECTOR).await;
+    // At the end of Nadia's stint, a late entry cannot create a new open assignment for her.
+    let err = groups::assign(&request, today + DAY * 35, &assign(staff_ids::STAFF_SIDR_NADIA, today)).await.unwrap_err();
+    assert!(matches!(err, Refusal::TeacherInactive), "{err:?}");
+
     let err = groups::assign(&request, today, &assign(new_id(), today)).await.unwrap_err();
     assert!(matches!(err, Refusal::UnknownReference("staff_id")), "{err:?}");
 }
@@ -577,6 +586,6 @@ async fn nothing_of_another_school_is_reachable_through_the_repository() {
     assert!(groups::roster(&request.tx, gid::SIDR_FIRST_A, today).await.unwrap().is_empty());
     let err = groups::add(&request, today, &enrol(gid::SIDR_FIRST_A, sids::STUDENT_SALMA, today, None)).await.unwrap_err();
     assert!(matches!(err, Refusal::NotFound), "{err:?}");
-    let err = groups::assign(&request, today, &NewAssignment { id: new_id(), group_id: gid::NOUR_FIRST, staff_id: staff_ids::STAFF_SIDR_AMINA, starts_on: today }).await.unwrap_err();
+    let err = groups::assign(&request, today, &NewAssignment { id: new_id(), group_id: gid::NOUR_FIRST, staff_id: staff_ids::STAFF_SIDR_AMINA, starts_on: today - DAY }).await.unwrap_err();
     assert!(matches!(err, Refusal::UnknownReference(_)), "{err:?}");
 }

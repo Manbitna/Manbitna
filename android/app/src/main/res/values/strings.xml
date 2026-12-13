@@ -175,6 +175,11 @@
     <string name="rate_limited_body">Wait a moment, then try again.</string>
     <string name="server_error_title">The request did not go through</string>
     <string name="server_error_body">Try again in a moment. If it keeps happening, contact the school office.</string>
+    <string name="request_timeout_title">The request took too long</string>
+    <string name="request_timeout_read">Try again in a moment.</string>
+    <string name="request_timeout_write">We could not confirm the result. Check whether the change was saved before submitting it again.</string>
+    <string name="database_unavailable_title">The database is temporarily unavailable</string>
+    <string name="request_reference">Request reference</string>
     <string name="staff_save_unconfirmed">We couldn’t confirm the save. Check the staff directory before trying again.</string>
     <string name="invitation_title">Invitation</string>
     <string name="invitation_intro">%1$s invites you to join as %2$s.</string>
@@ -934,7 +939,7 @@
     <string name="sched_empty_rooms">No room has been added yet.</string>
     <string name="sched_empty_staff">No matching staff.</string>
     <string name="sched_empty_assignments">No teacher is assigned to this group.</string>
-    <string name="sched_empty_groups">No groups in this term yet.</string>
+    <string name="sched_empty_groups">No groups found.</string>
     <string name="sched_empty_roster">No students in this group on this date.</string>
     <string name="sched_empty_history">No history yet.</string>
     <string name="sched_empty_timetables">No timetable has been created yet.</string>
@@ -1166,7 +1171,7 @@
     <string name="groups_teacher_empty">No group is assigned to you today.</string>
     <string name="groups_teacher_roster_help">Student names only.</string>
     <string name="groups_error_capacity">Enter a positive whole number or leave the field empty.</string>
-    <string name="groups_error_label_taken">A group with this name already exists in the same term and programme.</string>
+    <string name="groups_error_label_taken">A group with this name already exists for this programme and period.</string>
     <string name="groups_error_programme_disabled">This programme is disabled and takes no new groups.</string>
     <string name="groups_error_assignment_overlap">This teacher is already assigned to the group over a period that overlaps these dates.</string>
     <string name="groups_error_archived">The group is archived and takes no change.</string>
@@ -1246,14 +1251,14 @@
     <string name="timetable_warning_no_teacher">Slots with no teacher: %1$d</string>
     <string name="timetable_warning_no_room">Slots with no room: %1$d</string>
     <string name="timetable_warning_teacher_ends_during">Slots of a teacher whose employment ends during the period: %1$d</string>
-    <string name="timetable_warning_group_term_ends">Slots of a group whose term ends during the period: %1$d</string>
+    <string name="timetable_warning_group_term_ends">Slots for a group that ends during the period: %1$d</string>
     <string name="timetable_warning_outside_teaching_days">Slots on a day that is no longer a teaching day: %1$d</string>
     <string name="timetable_mark_teacher_outside_availability">Outside availability</string>
     <string name="timetable_mark_student_overlap">Shared students</string>
     <string name="timetable_mark_no_teacher">No teacher</string>
     <string name="timetable_mark_no_room">No room</string>
     <string name="timetable_mark_teacher_ends_during">Employment ends</string>
-    <string name="timetable_mark_group_term_ends">Term ends</string>
+    <string name="timetable_mark_group_term_ends">Group ends</string>
     <string name="timetable_mark_outside_teaching_days">Not a teaching day</string>
     <string name="timetable_clash_group">Group %1$s already meets %2$s %3$s.</string>
     <string name="timetable_clash_room">Room %1$s is already booked %2$s %3$s for group %4$s.</string>
@@ -1265,7 +1270,7 @@
     <string name="timetable_error_time_order">The end time must be after the start time.</string>
     <string name="timetable_error_time_step">Choose a time in steps of five minutes.</string>
     <string name="timetable_error_regular_open">A regular timetable has no end date: publishing a newer one ends it.</string>
-    <string name="timetable_error_group_term">This group\'s term does not overlap the timetable\'s period.</string>
+    <string name="timetable_error_group_term">The group is inactive throughout this timetable period.</string>
     <string name="timetable_error_not_published">Only a published timetable can be withdrawn.</string>
     <string name="timetable_error_confirm_one_offs">This publication will drop %1$d one-off session change(s). Confirm to continue.</string>
     <string name="timetable_preview_title">Publication preview</string>
@@ -1470,7 +1475,7 @@
     <string name="changes_discard">Discard</string>
     <string name="changes_draft_action">Save the draft</string>
     <string name="changes_error_empty">Choose at least one draft to publish.</string>
-    <string name="changes_error_outside_term">The date is outside the term of the group.</string>
+    <string name="changes_error_outside_term">The date is outside the group\'s active period.</string>
     <string name="changes_exception_withdraw">Withdraw</string>
     <string name="changes_exception_withdraw_title">Withdraw this holiday or closure?</string>
     <string name="changes_exception_withdraw_body">The sessions it cancelled return, unless they have already started. The reason is kept in the audit trail.</string>
@@ -2691,4 +2696,10 @@
     <string name="attendance_card_my">My attendance card</string>
     <string name="attendance_card_show_hint">Show this QR code to your teacher or school staff.</string>
     <string name="attendance_card_not_available">Your attendance card is currently unavailable.</string>
+    <string name="groups_field_year">Academic year</string>
+    <string name="groups_filter_all_years">All academic years</string>
+    <string name="groups_field_active_from">First active day (optional)</string>
+    <string name="groups_field_active_until">First day inactive (optional)</string>
+    <string name="groups_error_activity_period">Use dates within the academic year. The last active day must fall before the first inactive day.</string>
+    <string name="calendar_error_year_excludes_groups">Some groups would fall outside the new academic year dates.</string>
 </resources>

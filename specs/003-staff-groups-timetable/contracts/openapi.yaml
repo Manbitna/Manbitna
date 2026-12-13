@@ -7,7 +7,7 @@ info:
 
     - Same conventions as feature 001: bearer sign-in token (001 `auth_sessions`), context in the path (`/m/{membershipId}/…`), RFC 9457 problems with a stable `code` and a localised `title`.
     - Dates are school-local `YYYY-MM-DD` and times are school-local `HH:MM`; the school timezone and weekend days come from the 001 `Context`. Nothing here is a UTC timestamp except `published_at` and `created_at` stamps.
-    - Every effective-dated change takes an `effective_on` of today or later (`effective_date_in_past`).
+    - Effective dates are today or later (`effective_date_in_past`), except for the start of a new teaching assignment (FR-008c).
     - **Date ranges are half-open**, `[starts_on, ends_on)` (and `[effective_from, effective_to)`, `[affected_from, affected_to)`): an end date is the first day **not** covered. Ending "from E" stores `ends_on = E`. Screens ask for the last covered day and send that day plus one.
     - `sessions` are the dated class meetings (001's sign-in table is `auth_sessions`). `Problem.code` is an open string; the codes this contract defines are listed in the `Problem` schema.
     - Drafts (timetables, one-off changes, calendar exceptions) are visible only to the office; teachers, students and guardians read published sessions only.
@@ -857,6 +857,12 @@ paths:
       parameters:
       - $ref: '#/components/parameters/MembershipId'
       - name: term_id
+        in: query
+        deprecated: true
+        schema:
+          type: string
+          format: uuid
+      - name: academic_year_id
         in: query
         schema:
           type: string
@@ -2940,9 +2946,9 @@ components:
           description: Sessions on or after the end date that keep this teacher and now need one.
     GroupCreate:
       type: object
+      description: Choose the academic year. Legacy clients may send a term instead. Activity dates are available with an academic year.
       required:
       - programme_id
-      - term_id
       - label
       properties:
         programme_id:
@@ -2951,6 +2957,18 @@ components:
         term_id:
           type: string
           format: uuid
+          deprecated: true
+        academic_year_id:
+          type: string
+          format: uuid
+        active_from:
+          type: string
+          format: date
+          description: First active day. Defaults to the start of the academic year.
+        active_until:
+          type: string
+          format: date
+          description: Exclusive end. Defaults to the end of the academic year.
         label:
           type: string
         capacity:
@@ -2968,7 +2986,6 @@ components:
       required:
       - id
       - programme_id
-      - term_id
       - label
       - student_count
       - teachers
@@ -2983,10 +3000,24 @@ components:
         programme_name:
           type: string
         term_id:
+          type: [string, 'null']
+          format: uuid
+          deprecated: true
+        term_label:
+          type: [string, 'null']
+          deprecated: true
+        academic_year_id:
           type: string
           format: uuid
-        term_label:
+        academic_year_label:
           type: string
+        active_from:
+          type: string
+          format: date
+        active_until:
+          type: string
+          format: date
+          description: Exclusive end.
         label:
           type: string
         capacity:
@@ -3033,6 +3064,7 @@ components:
           format: uuid
         starts_on:
           $ref: '#/components/schemas/Date'
+          description: The staff stint must cover the start date. For a past start, it must also cover today.
     TeachingAssignment:
       type: object
       required:

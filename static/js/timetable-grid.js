@@ -7,7 +7,7 @@
    data attributes carry them. Without JavaScript, or on a phone, the day-by-day list is the editor. */
 (() => {
   const STEP = 5;
-  let wrap, drag, busy, timer, quiet, observer;
+  let wrap, savedGrid, drag, busy, timer, quiet, observer;
   const $ = (s, r = document) => r.querySelector(s);
   const pad = (n) => String(n).padStart(2, "0");
   const fmt = (m) => pad(Math.floor(m / 60)) + ":" + pad(m % 60);
@@ -55,8 +55,15 @@
           end_time: el.dataset.end,
         }),
       });
-      if (!r.ok) return location.reload();
       const toast = r.headers.get("HX-Trigger");
+      if (!r.ok) {
+        if (!toast || ![503, 504].includes(r.status)) return location.reload();
+        wrap.replaceWith(savedGrid);
+        init();
+        window.mbToast?.(JSON.parse(toast).toast);
+        $(`[data-slot="${id}"]`, wrap)?.focus();
+        return;
+      }
       wrap.outerHTML = await r.text();
       init();
       if (toast) window.mbToast?.(JSON.parse(toast).toast);
@@ -72,6 +79,7 @@
     observer?.disconnect();
     wrap = $('[data-island="timetable-grid"]');
     if (!wrap) return;
+    savedGrid = wrap.cloneNode(true);
     const size = () => wrap.toggleAttribute("data-ready", matchMedia("(min-width: 900px)").matches && cols().every(c => c.offsetParent));
     size();
     if (window.ResizeObserver) {

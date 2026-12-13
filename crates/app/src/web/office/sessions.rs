@@ -131,7 +131,7 @@ async fn load_choices(req: &Request<'_>, today: NaiveDate, on: NaiveDate, blank:
     let rooms = db::calendar::rooms::list(&req.tx, None, false).await?;
     let [bg, bt, br] = blank;
     Ok(Choices {
-        groups: with_blank(bg, groups.iter().filter(|g| !g.archived).map(|g| Choice::new(g.id.to_string(), format!("{} · {}", g.label, g.term_label))).collect()),
+        groups: with_blank(bg, groups.iter().filter(|g| !g.archived).map(|g| Choice::new(g.id.to_string(), format!("{} · {}", g.label, g.period_label()))).collect()),
         teachers: with_blank(bt, teachers.iter().map(|t| Choice::new(t.id.to_string(), t.name())).collect()),
         rooms: with_blank(br, rooms.iter().map(|r| Choice::new(r.id.to_string(), r.name.clone())).collect()),
     })

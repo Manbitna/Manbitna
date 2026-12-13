@@ -22,7 +22,8 @@ PostgreSQL 17, UUIDv7 keys, tenant tables with `school_id`, `ENABLE` + `FORCE RO
   default `[)`). Screens ask for and show the last covered day ("حتى"); the form handlers and the
   Android date-range field send `ends_on = last day + 1` (`domain::calendar::exclusive_end`), so a
   range ending on 14 March is stored with `ends_on = 15 March`.
-- **Effective dates** are never in the past (research R6). Ending "from E" stores `ends_on = E`.
+- **Effective dates** are today or later, with the late teaching assignment exception in R6.
+  Ending "from E" stores `ends_on = E`.
 - **Types** (migration `NNNN_calendar_types.sql`): `CREATE TYPE timerange AS RANGE (subtype = time)`.
   The `btree_gist` extension is created by 001's first migration; 003 relies on it and does not
   create it.
@@ -187,14 +188,16 @@ Weekly windows in which a staff member can teach. No rows means "not declared" a
 |---|---|---|
 | id, school_id | uuid | |
 | programme_id | uuid | FK `(school_id, programme_id)`; FR-008 |
-| term_id | uuid | FK `(school_id, term_id)`; FR-008 |
-| label | text | School-chosen, for example "العربية للمبتدئين"; unique per `(school_id, term_id, programme_id)` among non-archived |
+| academic_year_id | uuid | FK `(school_id, academic_year_id)`; FR-008 |
+| term_id | uuid? | Legacy FK `(school_id, term_id)`; retains the original term for historical groups and older clients |
+| active_from, active_until | date | Nonempty date range with an exclusive end. New groups default to their year's dates. Legacy groups take the term dates at migration or creation. |
+| label | text | School-chosen, for example "العربية للمبتدئين"; unique per programme and year among active year-based groups. Legacy groups retain uniqueness within their original terms. |
 | capacity | integer? | Advisory; `> 0` (FR-008, Assumptions) |
 | archived_at | timestamptz? | Refused while the group has sessions on or after today whose status is not `withdrawn` (`group_in_use`) |
 | created_by, created_at | | |
 
-- **Immutable after creation**: `programme_id` and `term_id` (history stays attributable).
-- Groups do not carry over to the next term automatically (spec edge case); roll-over is feature 008.
+- **Immutable after creation**: programme, year, legacy term and activity dates.
+- Members and staff continue with the same group across terms while their effective-dated records apply.
 
 ### Teaching assignment (`teaching_assignments`)
 
@@ -203,7 +206,7 @@ Weekly windows in which a staff member can teach. No rows means "not declared" a
 | id, school_id | uuid | |
 | group_id | uuid | FK `(school_id, group_id)` |
 | staff_id | uuid | FK `(school_id, staff_id)`; the stint must be active on `starts_on` |
-| starts_on | date | ≥ today when created (R6) |
+| starts_on | date | May be earlier than today if the staff stint also covers today (R6, FR-008c) |
 | ends_on | date? | Exclusive |
 | ended_reason | text? | Required with `ends_on` |
 | created_by | uuid | |
