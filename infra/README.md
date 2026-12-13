@@ -149,6 +149,14 @@ uses the plan-review and manual apply flow above. No dashboard change or paid up
 The free observability allowance is shared across logs and traces: 0.5 GB/day, after which ingestion
 stops until 00:00 UTC ([Cloudflare pricing](https://developers.cloudflare.com/observability/pricing/)).
 
+For an HTTP timeout or database disconnect, search Worker logs for the response's `X-Request-ID`
+(also visible on the error page). The `db_wait` line gives the operation outstanding at the deadline
+or the operation whose connection failed, and its elapsed wall time. The statement fingerprint is
+hexadecimal FNV-1a of the first 16 KiB of the outgoing statement template (minus its protocol framing
+and terminator). Compare it against a candidate query from the deployed revision. The line contains no
+SQL text, bind values or results. `http_wait` with `db_operation=none` means the timer fired with no
+database operation outstanding. Queue and scheduled jobs use their existing tracing and retry policy.
+
 ### Production school hosts (014 FR-001, FR-005)
 
 `enable_school_hosts = true` in the production root provisions a proxied wildcard `A` record,

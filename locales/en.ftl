@@ -230,6 +230,11 @@ rate-limited-title = Too many requests
 rate-limited-body = Wait a moment, then try again.
 server-error-title = The request did not go through
 server-error-body = Try again in a moment. If it keeps happening, contact the school office.
+request-timeout-title = The request took too long
+request-timeout-read = Try again in a moment.
+request-timeout-write = We could not confirm the result. Check whether the change was saved before submitting it again.
+database-unavailable-title = The database is temporarily unavailable
+request-reference = Request reference
 staff-save-unconfirmed = We couldn’t confirm the save. Check the staff directory before trying again.
 
 ## Invitation landing (FR-006, FR-007)

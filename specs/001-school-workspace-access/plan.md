@@ -217,3 +217,15 @@ wrangler.dev.jsonc            # Local development only (no account IDs); product
 | Two client UIs (web pages + native Android), each with every function including administration | Founder decisions (constitution v1.2.0 native Android; v1.3.0 parity). Mitigation: rules, validation and Arabic messages live once on the server; both clients render server answers; one Fluent catalog; contract tests run every admin action through both the web routes and the API. | One shared UI codebase and web-only administration were both rejected by the founder. |
 | OpenTofu with three providers and two environments | Constitution v1.5.0 requires every resource as code; staging is needed for the `/design` reference and pre-production checks. | Hand-created resources drift and can't be rebuilt; wrangler alone can't manage DNS, Neon or GitHub. |
 | `devserver` native binary | Runs access and isolation tests against real RLS without building WASM. It is the portability fallback. | Testing only through `wrangler dev` is slow and can't easily run hundreds of matrix cases. |
+## HTTP response deadline and database diagnostics (FR-026a)
+
+- Apply a five-second timer at the Worker HTTP boundary, including the demo preflight. Use the
+  shared HTTP error renderer and request ID on expiry. Keep successful responses and ordinary
+  validation refusals on their existing paths. Close the request's database connection on expiry
+  or cancellation. A commit in progress has an uncertain outcome and is never replayed.
+- Observe the existing PostgreSQL socket. Track startup, transaction commands, prepared statement
+  fingerprints and protocol completion per connection. Log only the operation identifier, elapsed
+  time and request ID on transport failure or deadline. No wire data enters the log. The platform
+  timer works even when the network is stalled before PostgreSQL can enforce a timeout.
+- Verify the deadline race, localised web/API responses, fragmented and pipelined protocol frames,
+  and that statement parameters and result contents are ignored. Validate wasm and demo builds.

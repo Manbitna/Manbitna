@@ -246,6 +246,11 @@ rate-limited-title = طلبات كثيرة
 rate-limited-body = انتظر قليلًا ثم أعد المحاولة.
 server-error-title = تعذّر إكمال الطلب
 server-error-body = أعد المحاولة بعد قليل. إن تكرّر الأمر فتواصل مع مكتب المدرسة.
+request-timeout-title = استغرق الطلب وقتًا أطول من المتوقع
+request-timeout-read = أعد المحاولة بعد قليل.
+request-timeout-write = تعذّر تأكيد النتيجة. تحقّق من حفظ التغيير قبل إرسال الطلب مرة أخرى.
+database-unavailable-title = يتعذّر الاتصال بقاعدة البيانات مؤقتًا
+request-reference = مرجع الطلب
 staff-save-unconfirmed = لم نتمكّن من تأكيد الحفظ. تحقّق من دليل الموظفين قبل المحاولة مجددًا.
 
 ## Invitation landing (FR-006, FR-007)

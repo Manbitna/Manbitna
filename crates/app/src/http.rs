@@ -358,6 +358,8 @@ pub enum ProblemCode {
     FileTooLarge,
     NotFound,
     Internal,
+    RequestTimeout,
+    DatabaseUnavailable,
     // Feature 003 (contracts/openapi.yaml, schema `Problem`).
     EffectiveDateInPast,
     SlotClash,
@@ -503,6 +505,8 @@ impl ProblemCode {
             ProblemCode::FileTooLarge => "file_too_large",
             ProblemCode::NotFound => "not_found",
             ProblemCode::Internal => "internal_error",
+            ProblemCode::RequestTimeout => "request_timeout",
+            ProblemCode::DatabaseUnavailable => "database_unavailable",
             ProblemCode::EffectiveDateInPast => "effective_date_in_past",
             ProblemCode::SlotClash => "slot_clash",
             ProblemCode::TeacherNotAssigned => "teacher_not_assigned",
@@ -575,6 +579,8 @@ impl ProblemCode {
             ProblemCode::FileTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             ProblemCode::NotFound => StatusCode::NOT_FOUND,
             ProblemCode::Internal => StatusCode::INTERNAL_SERVER_ERROR,
+            ProblemCode::RequestTimeout => StatusCode::GATEWAY_TIMEOUT,
+            ProblemCode::DatabaseUnavailable => StatusCode::SERVICE_UNAVAILABLE,
             ProblemCode::EffectiveDateInPast => StatusCode::UNPROCESSABLE_ENTITY,
             ProblemCode::SlotClash => StatusCode::CONFLICT,
             ProblemCode::TeacherNotAssigned => StatusCode::CONFLICT,
@@ -646,6 +652,8 @@ impl ProblemCode {
             ProblemCode::FileTooLarge => "problem-file-too-large",
             ProblemCode::NotFound => "not-found-title",
             ProblemCode::Internal => "server-error-title",
+            ProblemCode::RequestTimeout => "request-timeout-title",
+            ProblemCode::DatabaseUnavailable => "database-unavailable-title",
             ProblemCode::EffectiveDateInPast => "problem-effective-date-in-past",
             ProblemCode::SlotClash => "problem-slot-clash",
             ProblemCode::TeacherNotAssigned => "problem-teacher-not-assigned",
@@ -712,6 +720,8 @@ impl ProblemCode {
             ProblemCode::InvitationUnavailable => ("invitation-gone-title", "invitation-gone-body"),
             ProblemCode::RateLimited => ("rate-limited-title", "rate-limited-body"),
             ProblemCode::Internal => ("server-error-title", "server-error-body"),
+            ProblemCode::RequestTimeout => ("request-timeout-title", "request-timeout-read"),
+            ProblemCode::DatabaseUnavailable => ("database-unavailable-title", "request-timeout-read"),
             // A refusal of the timetable: its own title over a shared hint, never the generic error.
             code if ProblemCode::FEATURE_003.contains(&code) || ProblemCode::FEATURE_004.contains(&code)
                 || ProblemCode::FEATURE_006.contains(&code)
@@ -836,6 +846,8 @@ struct ErrorPage {
     title: String,
     body: String,
     home_label: String,
+    reference_label: String,
+    reference: Option<String>,
 }
 
 /// The page of a refused request (feature 001 T046): 403 with no data of the page asked for.
@@ -913,6 +925,8 @@ impl Problem {
             title: tr.t(title_key),
             body: tr.t(body_key),
             home_label: tr.t("action-return-home"),
+            reference_label: tr.t("request-reference"),
+            reference: self.details.get("request_id").and_then(serde_json::Value::as_str).map(str::to_owned),
         };
         let html = page.render()?;
         Ok((self.code.status(), axum::response::Html(html)).into_response())
@@ -963,7 +977,7 @@ pub fn content_security_policy(nonce: &str) -> String {
 
 /// The outermost layer: request id, nonce, same-origin check, security headers.
 pub async fn secure(State(config): State<Config>, mut request: Request, next: Next) -> Response {
-    let request_id = uuid_v7((config.now_ms)());
+    let request_id = request.extensions().get::<RequestId>().map_or_else(|| uuid_v7((config.now_ms)()), |id| id.0);
     let nonce = fresh_nonce();
     request.extensions_mut().insert(RequestId(request_id));
 
@@ -986,11 +1000,32 @@ pub async fn secure(State(config): State<Config>, mut request: Request, next: Ne
         })
     };
     let mut response = inner.await;
+    secure_headers(&mut response, request_id, &nonce);
+    response
+}
 
+/// Renders a deadline or transport failure without accessing the database again.
+pub async fn interrupted_response(code: ProblemCode, request_id: RequestId, method: &Method, path: &str, headers: &axum::http::HeaderMap) -> Response {
+    let nonce = fresh_nonce();
+    let mut problem = Problem::for_request(code, path, headers);
+    let detail = if is_unsafe(method) { "request-timeout-write" } else { "request-timeout-read" };
+    problem = problem.with_page_body(detail);
+    problem.details.insert("detail".into(), problem.translator.t(detail).into());
+    problem.details.insert("request_id".into(), request_id.0.to_string().into());
+    let mut response = WithNonce {
+        nonce: nonce.clone(),
+        inner: Box::pin(async move { problem.into_response() }),
+    }
+    .await;
+    secure_headers(&mut response, request_id.0, &nonce);
+    response
+}
+
+fn secure_headers(response: &mut Response, request_id: Uuid, nonce: &str) {
     let headers = response.headers_mut();
     // A handler that serves untrusted bytes (a school's logo) sets a stricter policy of its own.
     if !headers.contains_key(header::CONTENT_SECURITY_POLICY) {
-        set(headers, header::CONTENT_SECURITY_POLICY, &content_security_policy(&nonce));
+        set(headers, header::CONTENT_SECURITY_POLICY, &content_security_policy(nonce));
     }
     set(headers, header::REFERRER_POLICY, "same-origin");
     set(headers, header::X_FRAME_OPTIONS, "DENY");
@@ -999,7 +1034,6 @@ pub async fn secure(State(config): State<Config>, mut request: Request, next: Ne
     // A demo build is never indexed (feature 010 FR-015).
     #[cfg(feature = "demo")]
     set(headers, HeaderName::from_static("x-robots-tag"), "noindex, nofollow");
-    response
 }
 
 fn set(headers: &mut axum::http::HeaderMap, name: HeaderName, value: &str) {
@@ -1093,6 +1127,29 @@ mod tests {
         let p = Problem::new(ProblemCode::Forbidden, Surface::Api, fr);
         assert_eq!(p.title(), fr.t("problem-forbidden"));
         assert_ne!(p.title(), "problem-forbidden", "the catalog has the message");
+    }
+
+    #[tokio::test]
+    async fn interrupted_responses_keep_the_support_reference_and_explain_uncertain_writes() {
+        let id = RequestId(uuid_v7(1));
+        let request_headers = headers(&[("accept-language", "en")]);
+        let response = interrupted_response(ProblemCode::RequestTimeout, id, &Method::POST, "/api/v1/example", &request_headers).await;
+        assert_eq!(response.status(), StatusCode::GATEWAY_TIMEOUT);
+        assert_eq!(response.headers()["x-request-id"].to_str().unwrap(), id.0.to_string());
+        assert_eq!(response.headers()[header::CONTENT_TYPE], "application/problem+json");
+        let body = axum::body::to_bytes(response.into_body(), 4096).await.unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(body["code"], "request_timeout");
+        assert_eq!(body["request_id"], id.0.to_string());
+        assert!(body["detail"].as_str().unwrap().contains("Check whether the change was saved"));
+
+        let response = interrupted_response(ProblemCode::DatabaseUnavailable, id, &Method::GET, "/director/office/timetables", &request_headers).await;
+        assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert!(response.headers().contains_key(header::CONTENT_SECURITY_POLICY));
+        let body = axum::body::to_bytes(response.into_body(), 256 * 1024).await.unwrap();
+        let html = std::str::from_utf8(&body).unwrap();
+        assert!(html.contains(&id.0.to_string()));
+        assert!(html.contains("Try again in a moment."));
     }
 
     #[test]

@@ -13,6 +13,7 @@ use app::services::{Services, Settings};
 use app::web::well_known::{AppleAppIds, AssetLinks};
 use axum::Router;
 use db::tokio_postgres::{self, Client, NoTls};
+use tokio::sync::oneshot;
 use worker::send::SendFuture;
 use worker::{Env, Hyperdrive};
 
@@ -21,6 +22,7 @@ use crate::adapters::QueueProducer;
 use crate::adapters::{FetchClient, R2Logos};
 use crate::limits::BindingLimiter;
 use crate::usage::{AnalyticsConfig, CloudflareUsage};
+use crate::db_trace::{DbTrace, TracedSocket};
 
 /// Unix milliseconds from the platform clock (`Date.now()`).
 pub fn now_ms() -> u64 {
@@ -42,6 +44,12 @@ async fn connect(hyperdrive: Hyperdrive) -> db::Result<Client> {
     let socket = hyperdrive
         .connect()
         .map_err(|e| db::Error::Data(format!("hyperdrive socket: {e}")))?;
+    let (client, connection) = postgres_config(&hyperdrive).connect_raw(socket, NoTls).await?;
+    worker::wasm_bindgen_futures::spawn_local(async move { let _ = connection.await; });
+    Ok(client)
+}
+
+fn postgres_config(hyperdrive: &Hyperdrive) -> tokio_postgres::Config {
     let mut config = tokio_postgres::Config::new();
     config
         .host(hyperdrive.host())
@@ -49,13 +57,37 @@ async fn connect(hyperdrive: Hyperdrive) -> db::Result<Client> {
         .user(hyperdrive.user())
         .password(hyperdrive.password())
         .dbname(hyperdrive.database());
-    let (client, connection) = config.connect_raw(socket, NoTls).await?;
-    worker::wasm_bindgen_futures::spawn_local(async move {
-        // The end of the connection is the end of the request; its error shows up as the failure
-        // of whichever query was running.
-        let _ = connection.await;
-    });
-    Ok(client)
+    config
+}
+
+/// One traced socket for the HTTP invocation. Dropping its sender also drops the connection
+/// future and closes the socket, including when a query or commit is still in flight.
+pub fn http_db(env: &Env, context: Arc<worker::Context>, trace: DbTrace, abort: oneshot::Receiver<()>) -> worker::Result<Db> {
+    let hyperdrive = env.hyperdrive("DB")?;
+    Ok(Db::single(move || Box::pin(SendFuture::new(async move {
+        trace.connecting();
+        let result = async {
+            let socket = hyperdrive.connect()
+                .map_err(|error| db::Error::Data(format!("hyperdrive socket: {error}")))?;
+            let socket = TracedSocket::new(socket, context, trace.clone());
+            let (client, connection) = postgres_config(&hyperdrive).connect_raw(socket, NoTls).await?;
+            let connection_trace = trace.clone();
+            worker::wasm_bindgen_futures::spawn_local(async move {
+                tokio::select! {
+                    biased;
+                    _ = abort => {}
+                    result = connection => {
+                        if result.is_err() { connection_trace.connection_failed(); }
+                    }
+                }
+            });
+            Ok(client)
+        }.await;
+        if result.is_err() {
+            trace.connection_failed();
+        }
+        result
+    }))))
 }
 
 /// The request's database handle. The Hyperdrive connection opens when a handler first asks for
