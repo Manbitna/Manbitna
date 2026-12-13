@@ -1,0 +1,38 @@
+.student-card-sheet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3mm;
+}
+
+.student-card {
+  box-sizing: border-box;
+  inline-size: 85mm;
+  block-size: 55mm;
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28mm;
+  grid-template-rows: auto 1fr;
+  align-items: center;
+  gap: 2mm 3mm;
+  padding: 4mm;
+  border: 0.25mm dashed var(--mb-fg);
+  break-inside: avoid;
+  overflow-wrap: anywhere;
+  font-size: 9pt;
+  line-height: 1.25;
+}
+
+.student-card-school {
+  grid-column: 1 / -1;
+}
+
+.student-card img {
+  inline-size: 28mm;
+  block-size: 28mm;
+}
+
+@media screen {
+  .student-card-sheet {
+    overflow: auto;
+  }
+}

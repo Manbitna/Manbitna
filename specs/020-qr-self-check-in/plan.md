@@ -15,6 +15,10 @@ printing so the school can access its printers. Native apps offer the same camer
 existing Register page, including office navigation. Scan requests are online so role and register
 access can be checked at capture time. Manual attendance retains the existing offline flow.
 
+For FR-004b, use a stylesheet loaded only on the student-card print view. Define the cut boundary
+in millimetres and lay out up to eight 85 × 55 mm cards on A4, with a quiet zone around each QR.
+Verify the box dimensions in print media and pagination at 100% scale.
+
 ## Constitution check
 
 Use shared Fluent copy and RTL print markup. Scope all reads to the active school, current role,

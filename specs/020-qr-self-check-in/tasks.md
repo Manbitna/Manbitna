@@ -9,3 +9,5 @@
   action on Android and iPhone (FR-001, FR-005, FR-009, FR-010, FR-017, FR-019).
 - [ ] T105 Update fictional demo walkthroughs and check role, roster and tenant boundaries,
   duplicates, original marks, arrival delivery, print and platform parity (FR-006, FR-011–FR-019).
+- [x] T106 Set 85 × 55 mm cut boundaries in the student-card print view and verify the printed
+  layout on A4 (FR-004b, SC-005).
