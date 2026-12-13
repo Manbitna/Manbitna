@@ -68,6 +68,7 @@ story starts before this phase is done.
 - [x] T029 Extend the `ios` job in `.github/workflows/ci.yml`: build the devserver with `--features demo`, start it, wait until it serves, run unit, contract and UI tests on the `Manbitna-Demo` scheme, build the `Release` configuration and fail when the unsigned `.app` exceeds 15 MB (research R17, FR-032).
 - [x] T030 Add the fixtures pass: `ios/ManbitnaTests/Contract/ContractHarness.swift` and `ios/ManbitnaUITests/Support/` sign in to a non-demo devserver seeded with `cargo run -q -p seed -- fixtures --with-attendance`, reading the one-time code from `/dev/outbox` as `tests/e2e/auth/support.ts` does, as people of both fixture schools (Sidr and Nour); add a `Fixtures` test plan and run it in the `ios` CI job next to the demo pass (constitution VI).
 - [x] T031 [P] Add `ios/scripts/lint.sh`, run by the `ios` CI job: fail on literal user-facing text in `Text(`, `Button(`, `Label(`, `.navigationTitle(` and `.alert(` outside previews and the generated catalog (FR-024), on `print(` in `ios/Manbitna/`, and on `privacy: .public` in `Logger` interpolations (FR-012).
+- [x] T103 Filter iOS CI jobs on pull requests and pushes using all changed files; keep contract tests for server changes and run all checks if the comparison fails (research R17).
 
 **Checkpoint** The app signs in, picks a school and role, shows the role shell in the school's look,
 in Arabic RTL, and CI runs everything above.
