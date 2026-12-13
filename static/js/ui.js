@@ -135,7 +135,38 @@
     }
   });
   // A refusal is final; a 5xx, a lost connection or a timeout may have reached the school.
-  document.addEventListener("htmx:responseError", (e) => fail(e, e.detail.xhr.status < 500 ? "rejected" : "unconfirmed"));
+  let interruptionSource;
+  document.addEventListener("htmx:responseError", (e) => {
+    const { xhr, elt, requestConfig } = e.detail;
+    fail(e, xhr.status < 500 ? "rejected" : "unconfirmed");
+    // Enhanced writes already have an inline refusal. A failed fragment read also needs feedback
+    // on pages that don't load the toast component.
+    if (window.mbToast || ![503, 504].includes(xhr.status)) return;
+    if (elt.closest?.("form") && requestConfig?.verb !== "get") return;
+    const trigger = xhr.getResponseHeader("HX-Trigger");
+    const main = document.getElementById("main");
+    if (!trigger || !main) return;
+    let message;
+    try { message = JSON.parse(trigger).toast?.message; } catch (_) { return; }
+    if (!message) return;
+    let notice = main.querySelector("[data-request-interruption]");
+    if (!notice) {
+      notice = document.createElement("p");
+      notice.className = "banner t-small";
+      notice.dataset.kind = "warning";
+      notice.dataset.requestInterruption = "";
+      notice.setAttribute("role", "alert");
+      main.prepend(notice);
+    }
+    notice.textContent = message;
+    interruptionSource = elt;
+  });
+  document.addEventListener("htmx:afterRequest", (e) => {
+    if (e.detail.successful && e.detail.elt === interruptionSource) {
+      document.querySelector("[data-request-interruption]")?.remove();
+      interruptionSource = undefined;
+    }
+  });
   document.addEventListener("htmx:sendError", (e) => fail(e, "unconfirmed"));
   document.addEventListener("htmx:timeout", (e) => fail(e, "unconfirmed"));
   document.addEventListener("htmx:afterSwap", (e) => {

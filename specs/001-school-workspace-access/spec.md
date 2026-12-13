@@ -338,6 +338,12 @@ access appears in the school's audit trail and stops after expiry.
 - **FR-027**: Every push to `main`, including code-only changes, MUST automatically deploy
   staging and demo after their infrastructure applies succeed. Production MUST remain a manual
   release. Automatic deployment remains gated on the configured infrastructure being ready.
+- **FR-026a**: A Worker HTTP request awaiting a response MUST have a five-second wall-time
+  deadline. On expiry, return a localised timeout response with a support request ID. For writes,
+  tell the user to verify the result before resubmitting because a commit may already have taken
+  effect. The Worker MUST abandon the timed-out database connection without replaying the request.
+  Logs for stalled or failed database operations MUST identify the pending operation and elapsed
+  time under the same request ID, without collecting SQL text, parameters, or school data.
 
 ### Key Entities
 
