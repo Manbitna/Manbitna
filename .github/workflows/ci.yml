@@ -506,8 +506,8 @@ jobs:
           fi
 
   ios-changes:
-    # Pull requests that change neither the iPhone app, its contracts nor (for the contract jobs) the
-    # server skip the iOS jobs; pushes to main always run them, which keeps their caches warm.
+    # Run iOS checks only for relevant changes on pull requests and pushes to main.
+    # Server changes still run the contract tests against both devserver modes.
     name: ios changes
     runs-on: ubuntu-latest
     outputs:
@@ -516,10 +516,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2 # the pull request's merge commit and the base it merges into
+          fetch-depth: 0 # push events can include multiple commits
       - id: paths
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_BEFORE: ${{ github.event.before }}
         run: |
-          if [ "${{ github.event_name }}" != pull_request ] || ! files=$(git diff --name-only HEAD^1 HEAD); then
+          if [ "$EVENT_NAME" = pull_request ]; then
+            base=HEAD^1 # the base parent of the pull request merge commit
+          else
+            base="$PUSH_BEFORE"
+          fi
+          # A new branch, missing commit, or failed diff must run checks rather than skip them.
+          if [ -z "$base" ] || ! files=$(git diff --name-only "$base" HEAD); then
             echo "app=true" >> "$GITHUB_OUTPUT"; echo "server=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           has() { printf '%s\n' "$files" | grep -qE "$1" && echo true || echo false; }
