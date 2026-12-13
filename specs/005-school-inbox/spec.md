@@ -99,6 +99,15 @@ audience receives only its notice and that pinned notices stay on top until thei
    guardian context, **Then** the notice is not in the guardian inbox but is in their teacher inbox.
 2. **Given** a notice pinned until Thursday, **When** Friday comes, **Then** it is no longer pinned
    but remains in the inbox.
+3. **Given** a sender composing a notice, **When** they choose an audience, **Then** they first
+   choose the broad audience and see only the relevant choices for narrowing it; a staff audience
+   can include everyone or selected staff, while groups require a selection of groups and recipients.
+4. **Given** a saved draft, **When** it is reopened, **Then** its audience and narrowing choices
+   are restored, and the preview continues to show the resolved audience before publication.
+5. **Given** a long list of groups or staff, **When** the sender types a name, **Then** matching
+   choices are suggested as they type, selected choices remain visible, and they can add or remove
+   multiple choices without losing earlier selections. Arabic search ignores diacritics and common
+   letter variants. A search with no matches is identified clearly.
 
 ---
 
@@ -221,6 +230,13 @@ group B; verify only the first sees it.
   guardianship or staff changes.
 - **FR-007**: A notice MAY be marked important, pinned until a date, and set to request
   acknowledgement.
+- **FR-007a**: The web composer MUST present broad audiences first and show the applicable
+  narrowing choices only for the chosen audience. Choosing specific staff is optional for the
+  staff audience; groups require one or more groups and a recipient type. Changing audience MUST
+  NOT add recipients from a hidden choice. Saved drafts and the existing preview retain their meaning.
+- **FR-007b**: The web composer MUST provide searchable, keyboard-operable suggestions for selecting
+  groups and individual staff, with retained visible selections and Arabic-normalized matching. Search
+  text MUST NOT change the saved audience. Existing authorization and preview rules still apply.
 
 **Receiving**
 
