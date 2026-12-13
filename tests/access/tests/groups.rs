@@ -426,7 +426,7 @@ async fn a_group_is_created_changed_and_archived_with_the_rules_of_its_programme
 
     let group = new_group(cal::SIDR_ARABIC, cal::SIDR_TERM_1, "الأولى مساءً", Some(12));
     let row = groups::create(&request, today, &group).await.unwrap();
-    assert_eq!((row.programme_name.as_str(), row.term_label.as_str(), row.capacity, row.student_count), ("العربية", "الفصل الأول", Some(12), 0));
+    assert_eq!((row.programme_name.as_str(), row.term_label.as_deref(), row.capacity, row.student_count), ("العربية", Some("الفصل الأول"), Some(12), 0));
     let renamed = groups::update(&request, group.id, today, &GroupChange { label: Some("الأولى صباحًا".into()), capacity: Some(None) }).await.unwrap();
     assert_eq!((renamed.label.as_str(), renamed.capacity), ("الأولى صباحًا", None));
     let unchanged = groups::update(&request, group.id, today, &GroupChange::default()).await.unwrap();

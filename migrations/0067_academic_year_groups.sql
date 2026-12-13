@@ -86,3 +86,74 @@ BEGIN
 END
 $$;
 REVOKE EXECUTE ON FUNCTION app.groups_guard() FROM PUBLIC;
+
+-- Recurring sessions use the same group activity dates as previews and one-off changes.
+CREATE OR REPLACE FUNCTION app.desired_sessions(p_from date, p_to date)
+RETURNS TABLE (
+    school_id            uuid,
+    group_id             uuid,
+    session_date         date,
+    start_time           time,
+    end_time             time,
+    teacher_id           uuid,
+    room_id              uuid,
+    slot_key             uuid,
+    timetable_slot_id    uuid,
+    timetable_id         uuid,
+    status               public.session_status,
+    cancel_reason        public.cancel_reason,
+    cancel_exception_id  uuid
+)
+    LANGUAGE sql STABLE
+    AS $$
+    WITH days AS (
+        SELECT g.d::date AS day, extract(isodow FROM g.d)::smallint AS weekday
+          FROM generate_series(p_from::timestamp, (p_to - 1)::timestamp, interval '1 day') AS g (d)
+    ),
+    governing AS (
+        SELECT days.day, days.weekday, v.id AS timetable_id
+          FROM days
+         CROSS JOIN LATERAL (
+              SELECT t.id
+                FROM public.timetables t
+               WHERE t.school_id = (SELECT app.current_school_id())
+                 AND t.status IN ('published', 'superseded')
+                 AND t.effective_from <= days.day
+                 AND (t.effective_to IS NULL OR days.day < t.effective_to)
+               ORDER BY (t.kind = 'special') DESC, t.effective_from DESC, t.id
+               LIMIT 1) AS v
+    )
+    SELECT sl.school_id,
+           sl.group_id,
+           gv.day,
+           sl.start_time,
+           sl.end_time,
+           sl.teacher_id,
+           sl.room_id,
+           sl.slot_key,
+           sl.id,
+           sl.timetable_id,
+           CASE WHEN ex.id IS NULL THEN 'scheduled'::public.session_status ELSE 'cancelled'::public.session_status END,
+           ex.kind::text::public.cancel_reason,
+           ex.id
+      FROM governing gv
+      JOIN public.timetable_slots sl
+        ON sl.school_id = (SELECT app.current_school_id())
+       AND sl.timetable_id = gv.timetable_id
+       AND sl.weekday = gv.weekday
+       AND sl.removed_at IS NULL
+      JOIN public.groups gr
+        ON gr.school_id = sl.school_id AND gr.id = sl.group_id AND gr.archived_at IS NULL
+       AND gr.active_from <= gv.day AND gv.day < gr.active_until
+      LEFT JOIN LATERAL (
+           SELECT e.id, e.kind
+             FROM public.calendar_exceptions e
+            WHERE e.school_id = sl.school_id
+              AND e.status = 'published'
+              AND e.starts_on <= gv.day AND gv.day < e.ends_on
+              AND (e.programme_id IS NULL OR e.programme_id = gr.programme_id)
+            ORDER BY e.starts_on, e.id
+            LIMIT 1) AS ex ON true
+$$;
+REVOKE EXECUTE ON FUNCTION app.desired_sessions(date, date) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.desired_sessions(date, date) TO manbitna_app;
