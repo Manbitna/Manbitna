@@ -76,7 +76,7 @@ colleagues' phone numbers.
 
 ### User Story 3 - Create groups and place students in them (Priority: P1)
 
-A group belongs to a programme and a term and carries a label the school chooses, such as
+A group belongs to a programme and an academic year and carries a label the school chooses, such as
 "Arabic beginners" or "حلقة المراجعة". The administrator assigns one or more teachers to a group
 and adds students with an effective start date. A student may attend several groups without being
 enrolled twice. Moving a student changes membership from a date forward only.
@@ -96,6 +96,11 @@ unchanged history.
    group.
 2. **Given** a group with a capacity set by the school, **When** adding a student would exceed it,
    **Then** the administrator is warned and may override with a reason.
+3. **Given** an academic year with two terms, **When** the office creates a group for the year and
+   publishes a timetable for the second term, **Then** it can use the same group, continuing
+   roster and teaching assignments, and view the first term's attendance on that group.
+4. **Given** a group with a shorter activity period, **When** the office schedules it, **Then**
+   recurring and one-off sessions are confined to that period.
 
 ---
 
@@ -175,8 +180,11 @@ correct sessions for today and this week, including a one-off room change.
   campus.
 - A student is placed in two groups that overlap in time: flagged, not blocked (the school may
   intend it, e.g. a pupil leaving early for a circle).
-- A term ends and a new term starts: groups do not automatically carry over; the office rolls
-  them forward deliberately (see feature 008 for term roll-over).
+- A term ends and a new term starts: the same group continues within its activity dates.
+- An academic year ends: its groups remain available for historical access. Scheduling in a new
+  academic year requires a group for that year.
+- Existing term-based groups retain their identity and former term dates as their activity period.
+  Existing groups with the same label retain their own rosters and history.
 - A daylight-saving or timezone change: sessions keep their local school time.
 - Ramadan or exam periods change daily hours for weeks: handled as a temporary timetable for a date
   range (see FR-014).
@@ -218,8 +226,17 @@ correct sessions for today and this week, including a one-off room change.
 
 **Groups and memberships**
 
-- **FR-008**: A group MUST belong to one programme and one term and have a school-chosen label, an
-  optional capacity and one or more assigned teachers with effective dates.
+- **FR-008**: A group MUST belong to one programme and one academic year and have a school-chosen
+  label, an optional capacity and effective-dated teaching assignments. Creation MUST require a
+  school year and allow optional activity start and end dates inside that year. By default the group
+  is available for the full academic year. The office creates groups on the web. Group details on
+  the web, Android and iPhone MUST show the academic year.
+- **FR-008a**: Timetable versions and one-off changes MUST use the group's activity period for
+  scheduling. Crossing a term boundary within that period MUST preserve the group, student
+  memberships, and teaching assignments.
+- **FR-008b**: When existing term-based groups move to the year-based model, they MUST retain
+  their identity, former term date range, and historical records. A shared label MUST NOT cause
+  distinct groups to be merged.
 - **FR-009**: Student memberships in groups MUST be effective-dated; a change applies from its
   effective date forward and never alters past rosters, registers or charges.
 - **FR-010**: A student MUST be able to belong to several groups simultaneously.
@@ -260,13 +277,14 @@ correct sessions for today and this week, including a one-off room change.
 
 ### Key Entities
 
-- **Academic year / Term**: date ranges that structure groups, charges and reports.
+- **Academic year / Term**: the year scopes groups. Terms divide the calendar for scheduling,
+  charges and reports.
 - **Calendar day exception**: holiday or closure affecting all or some programmes.
 - **Programme**: a school-defined offering (e.g. full-time class, Arabic, Qur'an circle).
 - **Room**: a teaching space, optionally within a campus.
 - **Staff member**: a person who works for the school, with active dates, roles, availability and
   type (regular, occasional, external).
-- **Group**: a set of students in a programme and term with a school-chosen label and assigned
+- **Group**: a set of students in a programme and academic year with a school-chosen label and assigned
   teachers.
 - **Group membership**: a student's effective-dated membership of a group.
 - **Teaching assignment**: a teacher's effective-dated assignment to a group.
@@ -288,6 +306,8 @@ correct sessions for today and this week, including a one-off room change.
   the next time they open it.
 - **SC-004**: In a test where a student moves group mid-term, 100% of past registers and charges
   remain attributable to the original group.
+- **SC-007**: A class meeting in two terms of the same year needs one group creation and no
+  roster re-entry. Both terms' sessions and registers are available under the same group.
 - **SC-005**: A teacher finds their next session (group, time, room) on a phone within 5 seconds of
   opening the app.
 - **SC-006**: In two fictional schools, an authorized operator can add and invite a new or existing

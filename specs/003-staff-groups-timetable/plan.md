@@ -295,3 +295,13 @@ reported at transaction entry from a delayed commit, confirms that a refused sta
 the form, and verifies that a commit fault rolls back the person and never replays the save. A
 successful save delayed past one second still redirects and carries timings for the Worker log.
 These checks do not reproduce the production Hyperdrive closure; its trigger is unconfirmed.
+
+## Academic-year groups amendment (FR-008 to FR-008b)
+
+Add a school-scoped year reference and an effective date range to groups. Backfill each existing
+group from its term, preserving IDs and attached records. Keep legacy term input and filters for
+older API clients. New office creation selects a year and can override its start or exclusive
+end. Validate dates under the same tenant scope as creation and preserve them when calendar dates
+are edited. Timetable checks, publication, previews, reconciliation, one-off scheduling and the
+office home use the group dates. Use the existing Arabic-first templates, date inputs, calendar
+read APIs and phone group screens. No new dependency or public SQL function is required.

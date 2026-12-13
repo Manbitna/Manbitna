@@ -47,7 +47,7 @@ pub mod tuition;
 pub mod inventory;
 
 /// The template's version: bumped when the content changes (`demo_template.version`, research R9).
-pub const VERSION: i32 = 11;
+pub const VERSION: i32 = 12;
 
 /// A date from a year, month and day known to be valid.
 pub const fn day(y: i32, m: u32, d: u32) -> NaiveDate {

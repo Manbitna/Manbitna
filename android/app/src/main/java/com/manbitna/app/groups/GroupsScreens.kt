@@ -84,7 +84,7 @@ fun GroupsListScreen(
                     }
                     MbListRow(
                         primary = g.label,
-                        secondary = "${g.programmeName} · ${g.termLabel}",
+                        secondary = "${g.programmeName} · ${g.periodLabel}",
                         trailing = { MbStatusChip(MbStatusKind.Neutral, countLabel) },
                         onClick = { onOpenGroup(g.id) },
                     )
@@ -166,7 +166,7 @@ fun GroupDetailScreen(
                 MbDetails(
                     rows = listOf(
                         MbDetailRow(stringResource(R.string.groups_fact_programme), group.programmeName),
-                        MbDetailRow(stringResource(R.string.groups_fact_term), group.termLabel),
+                        MbDetailRow(stringResource(R.string.groups_field_year), group.periodLabel),
                         MbDetailRow(
                             stringResource(R.string.groups_fact_capacity),
                             group.capacity?.toString() ?: stringResource(R.string.groups_capacity_none),

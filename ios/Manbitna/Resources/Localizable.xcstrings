@@ -7582,6 +7582,29 @@
         }
       }
     },
+    "calendar-error-year-excludes-groups" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ستقع بعض المجموعات خارج التواريخ الجديدة للسنة الدراسية."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some groups would fall outside the new academic year dates."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certains groupes seraient en dehors des nouvelles dates de l’année scolaire."
+          }
+        }
+      }
+    },
     "calendar-error-year-excludes-terms" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9405,19 +9428,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "التاريخ خارج فصل المجموعة."
+            "value" : "هذا التاريخ خارج فترة نشاط المجموعة."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The date is outside the term of the group."
+            "value" : "The date is outside the group's active period."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La date est en dehors du trimestre du groupe."
+            "value" : "La date est en dehors de la période d’activité du groupe."
           }
         }
       }
@@ -19384,6 +19407,29 @@
         }
       }
     },
+    "groups-error-activity-period" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر فترة ضمن السنة الدراسية يكون تاريخ بدايتها قبل تاريخ انتهائها."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use dates within the academic year. The last active day must fall before the first inactive day."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez une période dans l’année scolaire dont le début précède la fin."
+          }
+        }
+      }
+    },
     "groups-error-archived" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19505,19 +19551,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "توجد مجموعة بهذا الاسم في الفصل والبرنامج نفسيهما."
+            "value" : "توجد مجموعة بهذا الاسم في البرنامج والفترة نفسيهما."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A group with this name already exists in the same term and programme."
+            "value" : "A group with this name already exists for this programme and period."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un groupe porte déjà ce nom dans le même trimestre et le même programme."
+            "value" : "Un groupe porte déjà ce nom pour ce programme et cette période."
           }
         }
       }
@@ -19706,6 +19752,52 @@
         }
       }
     },
+    "groups-field-active-from" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أول يوم لنشاط المجموعة (اختياري)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First active day (optional)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Premier jour d’activité (facultatif)"
+          }
+        }
+      }
+    },
+    "groups-field-active-until" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أول يوم بعد انتهاء نشاط المجموعة (اختياري)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First day inactive (optional)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Premier jour hors activité (facultatif)"
+          }
+        }
+      }
+    },
     "groups-field-capacity" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19798,6 +19890,29 @@
         }
       }
     },
+    "groups-field-year" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "السنة الدراسية"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Academic year"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Année scolaire"
+          }
+        }
+      }
+    },
     "groups-filter-all-programmes" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19840,6 +19955,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tous les trimestres"
+          }
+        }
+      }
+    },
+    "groups-filter-all-years" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل السنوات الدراسية"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All academic years"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toutes les années scolaires"
           }
         }
       }
@@ -43187,19 +43325,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "لا توجد مجموعات في هذا الفصل بعد."
+            "value" : "لا توجد مجموعات."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No groups in this term yet."
+            "value" : "No groups found."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucun groupe dans ce trimestre pour l'instant."
+            "value" : "Aucun groupe trouvé."
           }
         }
       }
@@ -53151,19 +53289,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "فصل هذه المجموعة لا يتقاطع مع فترة الجدول."
+            "value" : "فترة نشاط المجموعة لا تتقاطع مع فترة الجدول."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This group's term does not overlap the timetable's period."
+            "value" : "The group is inactive throughout this timetable period."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le trimestre de ce groupe ne recoupe pas la période de l'emploi du temps."
+            "value" : "La période d’activité du groupe ne recoupe pas celle de l’emploi du temps."
           }
         }
       }
@@ -53772,19 +53910,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ينتهي الفصل"
+            "value" : "تنتهي المجموعة"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Term ends"
+            "value" : "Group ends"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fin de trimestre"
+            "value" : "Fin du groupe"
           }
         }
       }
@@ -55060,19 +55198,19 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "حصص مجموعة ينتهي فصلها خلال فترة الجدول: %1$lld"
+            "value" : "حصص مجموعة تنتهي فترة نشاطها خلال فترة الجدول: %1$lld"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Slots of a group whose term ends during the period: %1$lld"
+            "value" : "Slots for a group that ends during the period: %1$lld"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Créneaux d'un groupe dont le trimestre se termine pendant la période : %1$lld"
+            "value" : "Créneaux d’un groupe dont la période d’activité se termine pendant cette période : %1$lld"
           }
         }
       }

@@ -56,7 +56,7 @@ async fn trail(request: &db::context::Request<'_>) -> Vec<(String, Option<String
 }
 
 fn new_group(programme: Uuid, term: Uuid, label: &str, capacity: Option<i32>) -> NewGroup {
-    NewGroup { id: new_id(), programme_id: programme, term_id: term, label: label.into(), capacity }
+    NewGroup { id: new_id(), programme_id: programme, term_id: Some(term), academic_year_id: None, active_from: None, active_until: None, label: label.into(), capacity }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -426,7 +426,7 @@ async fn a_group_is_created_changed_and_archived_with_the_rules_of_its_programme
 
     let group = new_group(cal::SIDR_ARABIC, cal::SIDR_TERM_1, "الأولى مساءً", Some(12));
     let row = groups::create(&request, today, &group).await.unwrap();
-    assert_eq!((row.programme_name.as_str(), row.term_label.as_str(), row.capacity, row.student_count), ("العربية", "الفصل الأول", Some(12), 0));
+    assert_eq!((row.programme_name.as_str(), row.term_label.as_deref(), row.capacity, row.student_count), ("العربية", Some("الفصل الأول"), Some(12), 0));
     let renamed = groups::update(&request, group.id, today, &GroupChange { label: Some("الأولى صباحًا".into()), capacity: Some(None) }).await.unwrap();
     assert_eq!((renamed.label.as_str(), renamed.capacity), ("الأولى صباحًا", None));
     let unchanged = groups::update(&request, group.id, today, &GroupChange::default()).await.unwrap();

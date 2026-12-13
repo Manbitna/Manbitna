@@ -278,13 +278,19 @@ async fn a_special_timetable_across_a_daylight_saving_change_keeps_eight_oclock_
     let today_ = today(&req).await.unwrap();
     let dst = seed::scheduling::timetable::next_dst_change(today_ + Duration::days(2));
     let (s_from, s_to) = (dst - Duration::days(3), dst + Duration::days(4));
-    // Keep the seeded group's first term open for the whole test week, even if the clock
-    // change coincides with the term boundary. Move the second term first to avoid overlap.
-    db.owner.execute("UPDATE terms SET starts_on = $1 WHERE school_id = $2 AND id = $3 AND starts_on < $1",
-        &[&s_to, &ids::NOUR, &cal::NOUR_TERM_2]).await.unwrap();
-    db.owner.execute("UPDATE terms SET ends_on = $1 WHERE school_id = $2 AND id = $3 AND ends_on < $1",
-        &[&s_to, &ids::NOUR, &cal::NOUR_TERM_1]).await.unwrap();
-    let group = gid::NOUR_FIRST;
+    let group = groups::create(&req, today_, &groups::NewGroup {
+        id: new_id(),
+        programme_id: cal::NOUR_PROGRAMME,
+        term_id: None,
+        academic_year_id: Some(cal::NOUR_YEAR),
+        active_from: None,
+        active_until: None,
+        label: "مجموعة التوقيت".into(),
+        capacity: None,
+    })
+    .await
+    .unwrap()
+    .id;
     let special = draft(&req, today_, Kind::Special, "رمضان", s_from, Some(s_to), None).await;
     for weekday in 1..=5 {
         add_slot(&req, today_, new_slot(special.id, group, weekday, "08:00", "09:00", None, Some(cal::NOUR_ROOM))).await;

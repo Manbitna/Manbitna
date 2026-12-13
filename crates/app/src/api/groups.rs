@@ -61,6 +61,8 @@ fn group_json(g: &GroupRow, teachers: &[TeacherRef]) -> Value {
     json!({
         "id": g.id, "programme_id": g.programme_id, "programme_name": g.programme_name,
         "term_id": g.term_id, "term_label": g.term_label, "label": g.label, "capacity": g.capacity,
+        "academic_year_id": g.academic_year_id, "academic_year_label": g.academic_year_label,
+        "active_from": g.active_from.to_string(), "active_until": g.active_until.to_string(),
         "student_count": g.student_count, "archived": g.archived,
         "teachers": teachers.iter().map(|t| json!({ "id": t.staff_id, "name": t.name })).collect::<Vec<_>>(),
     })
@@ -167,6 +169,7 @@ async fn list(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<Hash
     };
     let q = GroupQuery {
         term_id: uuid("term_id")?,
+        academic_year_id: uuid("academic_year_id")?,
         programme_id: uuid("programme_id")?,
         q: query.get("q").cloned().filter(|q| !q.trim().is_empty()),
         include_archived: query.get("include_archived").is_some_and(|v| v == "true" || v == "1") && groups::office(&req.actor),
@@ -201,6 +204,9 @@ async fn create(auth: Auth, State(config): State<Config>, Extension(db): Extensi
     let form = GroupForm {
         programme_id: text(&input, "programme_id").unwrap_or_default(),
         term_id: text(&input, "term_id").unwrap_or_default(),
+        academic_year_id: text(&input, "academic_year_id").unwrap_or_default(),
+        active_from: text(&input, "active_from").unwrap_or_default(),
+        active_until: text(&input, "active_until").unwrap_or_default(),
         label: text(&input, "label").unwrap_or_default(),
         capacity,
     };

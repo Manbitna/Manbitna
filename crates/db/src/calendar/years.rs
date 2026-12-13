@@ -83,7 +83,11 @@ pub async fn create(req: &Request<'_>, id: Uuid, input: &YearInput) -> Outcome<A
 /// Changes a year (`academic_year.updated`, with the fields that changed). The terms of the year
 /// must stay inside its new dates. Nothing is written when nothing changed.
 pub async fn update(req: &Request<'_>, id: Uuid, input: &YearInput) -> Outcome<AcademicYear> {
-    let old = get(&req.tx, id).await?.ok_or(Refusal::NotFound)?;
+    let rows = req
+        .tx
+        .query_typed(&format!("SELECT {COLUMNS} FROM academic_years WHERE id = $1 FOR UPDATE"), &[(&id, Type::UUID)])
+        .await?;
+    let old = from_row(rows.first().ok_or(Refusal::NotFound)?)?;
     if old.label == input.label && old.starts_on == input.starts_on && old.ends_on == input.ends_on {
         return Ok(old);
     }
@@ -96,6 +100,16 @@ pub async fn update(req: &Request<'_>, id: Uuid, input: &YearInput) -> Outcome<A
         .await?;
     if !outside.is_empty() {
         return Err(Refusal::YearExcludesTerms);
+    }
+    let outside = req
+        .tx
+        .query_typed(
+            "SELECT 1 FROM groups WHERE academic_year_id = $1 AND (active_from < $2 OR active_until > $3) LIMIT 1",
+            &[(&id, Type::UUID), (&input.starts_on, Type::DATE), (&input.ends_on, Type::DATE)],
+        )
+        .await?;
+    if !outside.is_empty() {
+        return Err(Refusal::YearExcludesGroups);
     }
     let rows = req
         .tx

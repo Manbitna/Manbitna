@@ -130,13 +130,12 @@ pub async fn warnings(tx: &impl GenericClient, timetable_id: Uuid, only: Option<
                        AND NOT EXISTS (SELECT 1 FROM staff_availability av WHERE av.staff_id = sl.teacher_id AND av.removed_at IS NULL \
                                          AND av.weekday = sl.weekday AND av.start_time <= sl.start_time AND sl.end_time <= av.end_time)), \
                     coalesce(st.ends_on > t.effective_from AND st.ends_on < coalesce(t.effective_to, t.effective_from + $3::int), false), \
-                    (tm.ends_on > t.effective_from AND tm.ends_on < coalesce(t.effective_to, t.effective_from + $3::int)), \
+                    (gr.active_until > t.effective_from AND gr.active_until < coalesce(t.effective_to, t.effective_from + $3::int)), \
                     NOT (sl.weekday = ANY (coalesce(p.teaching_days, ARRAY(SELECT d::smallint FROM generate_series(1, 7) AS d WHERE NOT d = ANY (s.weekend_days))))) \
                FROM timetable_slots sl \
                JOIN timetables t ON t.school_id = sl.school_id AND t.id = sl.timetable_id \
                JOIN schools s ON s.id = t.school_id \
                JOIN groups gr ON gr.school_id = sl.school_id AND gr.id = sl.group_id \
-               JOIN terms tm ON tm.school_id = gr.school_id AND tm.id = gr.term_id \
                JOIN programmes p ON p.school_id = gr.school_id AND p.id = gr.programme_id \
                LEFT JOIN staff st ON st.school_id = sl.school_id AND st.id = sl.teacher_id \
               WHERE sl.timetable_id = $1 AND sl.removed_at IS NULL AND ($2::uuid IS NULL OR sl.id = $2) \

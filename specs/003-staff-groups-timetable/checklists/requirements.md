@@ -37,3 +37,6 @@
 - Rechecked on 2026-12-05 for FR-022 and FR-023. US2 scenarios 3–6 cover the combined action,
   add without login, denied or invalid submissions, and mail recovery. SC-006 covers a single
   submission, retry, and the second school. No clarification markers remain.
+- Rechecked on 2026-12-12 for FR-008 to FR-008b. US3 covers term continuity and shorter activity
+  periods. The migration edge cases preserve group identity and history. SC-007 measures roster
+  continuity. FR-021 applies to the selected academic year.

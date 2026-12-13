@@ -42,6 +42,7 @@ impl From<Refusal> for Refused {
             Refusal::TermOverlap => one("starts_on", "calendar-error-term-overlap"),
             Refusal::TermOutsideYear => one("starts_on", "calendar-error-term-outside-year"),
             Refusal::YearExcludesTerms => one("starts_on", "calendar-error-year-excludes-terms"),
+            Refusal::YearExcludesGroups => one("starts_on", "calendar-error-year-excludes-groups"),
             Refusal::TermHasTaughtSessions => Refused::Code { code: ProblemCode::TermHasTaughtSessions, field: Some("ends_on") },
             Refusal::NotADraft => Refused::Code { code: ProblemCode::NotADraft, field: None },
             Refusal::EffectiveDateInPast => Refused::Code { code: ProblemCode::EffectiveDateInPast, field: Some("starts_on") },

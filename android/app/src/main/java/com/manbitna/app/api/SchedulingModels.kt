@@ -138,14 +138,17 @@ data class GroupSummary(
     val id: String,
     val programmeId: String,
     val programmeName: String,
-    val termId: String,
-    val termLabel: String,
+    val termId: String?,
+    val termLabel: String?,
     val label: String,
     val capacity: Int?,
     val studentCount: Int,
     val archived: Boolean,
     val teachers: List<NamedRef> = emptyList(),
-)
+    val academicYearLabel: String? = null,
+) {
+    val periodLabel: String get() = listOfNotNull(academicYearLabel, termLabel).joinToString(" · ")
+}
 
 data class GroupEnrolment(
     val id: String,

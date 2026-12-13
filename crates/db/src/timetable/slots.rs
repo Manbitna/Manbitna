@@ -100,8 +100,7 @@ pub async fn list_many(tx: &impl GenericClient, ids: &[Uuid]) -> Result<Vec<Prev
     let rows = tx
         .query_typed(
             &format!(
-                "SELECT {SLOT_COLUMNS}, g.programme_id, t.starts_on, t.ends_on {SLOT_FROM} \
-           JOIN terms t ON t.school_id = g.school_id AND t.id = g.term_id \
+                "SELECT {SLOT_COLUMNS}, g.programme_id, g.active_from, g.active_until {SLOT_FROM} \
            WHERE sl.school_id = (SELECT app.current_school_id()) AND sl.timetable_id = ANY($1::uuid[]) AND sl.removed_at IS NULL \
            ORDER BY sl.timetable_id, sl.weekday, sl.start_time, g.label, sl.id"
             ),
@@ -175,7 +174,7 @@ const CONTEXT_SQL: &str = "\
 SELECT t.status::text, t.effective_from, t.effective_to, \
        gr.id IS NOT NULL, coalesce(gr.archived_at IS NOT NULL, false), \
        coalesce(p.teaching_days, ARRAY(SELECT d::smallint FROM generate_series(1, 7) AS d WHERE NOT d = ANY (s.weekend_days))), \
-       tm.starts_on, tm.ends_on, \
+       gr.active_from, gr.active_until, \
        st.id IS NOT NULL, st.starts_on, st.ends_on, \
        EXISTS (SELECT 1 FROM teaching_assignments a WHERE a.group_id = $2 AND a.staff_id = $3 \
                  AND daterange(a.starts_on, a.ends_on) && daterange(t.effective_from, t.effective_to)), \
@@ -190,7 +189,6 @@ SELECT t.status::text, t.effective_from, t.effective_to, \
   JOIN schools s ON s.id = t.school_id \
   LEFT JOIN groups gr ON gr.id = $2 \
   LEFT JOIN programmes p ON p.school_id = gr.school_id AND p.id = gr.programme_id \
-  LEFT JOIN terms tm ON tm.school_id = gr.school_id AND tm.id = gr.term_id \
   LEFT JOIN staff st ON st.id = $3 \
   LEFT JOIN rooms rm ON rm.id = $4 \
  WHERE t.id = $1 \

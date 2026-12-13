@@ -93,6 +93,7 @@ pub enum Refusal {
     GroupInUse,
     /// Another active group of the term and programme has this label.
     DuplicateLabel,
+    InvalidActivityPeriod,
     /// A disabled programme takes no new groups.
     ProgrammeDisabled,
     /// A programme, term, staff member or student that does not exist in this school (the field).
@@ -132,12 +133,14 @@ fn classify(e: tokio_postgres::Error) -> Refusal {
     if let Some(db) = e.as_db_error() {
         let constraint = db.constraint().unwrap_or_default();
         match (db.code().code(), constraint) {
-            ("23505", "groups_label_active") => return Refusal::DuplicateLabel,
+            ("23505", "groups_label_active" | "groups_year_label_active") => return Refusal::DuplicateLabel,
+            ("23514", "groups_activity_period") => return Refusal::InvalidActivityPeriod,
             ("23514", "groups_programme_enabled") => return Refusal::ProgrammeDisabled,
             ("23514", "teaching_assignments_staff_active") => return Refusal::TeacherInactive,
             ("23P01", "teaching_assignments_no_overlap") => return Refusal::AssignmentOverlap,
             ("23P01", "group_enrolments_no_overlap") => return Refusal::EnrolmentOverlap,
             ("23503", c) if c.contains("programme") => return Refusal::UnknownReference("programme_id"),
+            ("23503", c) if c.contains("academic_year") => return Refusal::UnknownReference("academic_year_id"),
             ("23503", c) if c.contains("term") => return Refusal::UnknownReference("term_id"),
             ("23503", c) if c.contains("staff") => return Refusal::UnknownReference("staff_id"),
             ("23503", c) if c.contains("student") => return Refusal::UnknownReference("student_id"),
@@ -176,8 +179,12 @@ pub struct GroupRow {
     pub id: Uuid,
     pub programme_id: Uuid,
     pub programme_name: String,
-    pub term_id: Uuid,
-    pub term_label: String,
+    pub term_id: Option<Uuid>,
+    pub term_label: Option<String>,
+    pub academic_year_id: Uuid,
+    pub academic_year_label: String,
+    pub active_from: NaiveDate,
+    pub active_until: NaiveDate,
     pub label: String,
     pub capacity: Option<i32>,
     pub archived: bool,
@@ -185,10 +192,20 @@ pub struct GroupRow {
     pub student_count: i64,
 }
 
+impl GroupRow {
+    pub fn period_label(&self) -> String {
+        match &self.term_label {
+            Some(term) => format!("{} · {term}", self.academic_year_label),
+            None => self.academic_year_label.clone(),
+        }
+    }
+}
+
 /// What a group list asks for.
 #[derive(Clone, Debug, Default)]
 pub struct GroupQuery {
     pub term_id: Option<Uuid>,
+    pub academic_year_id: Option<Uuid>,
     pub programme_id: Option<Uuid>,
     /// What was typed in the search box: a part of the label.
     pub q: Option<String>,
@@ -202,11 +219,13 @@ pub struct GroupQuery {
 const GROUP_COLUMNS: &str = "g.id, g.programme_id, p.name, g.term_id, t.label, g.label, g.capacity, g.archived_at IS NOT NULL, \
     (SELECT count(*) FROM group_enrolments e \
        JOIN students s ON s.school_id = e.school_id AND s.id = e.student_id AND s.status = 'enrolled' \
-      WHERE e.school_id = g.school_id AND e.group_id = g.id AND e.starts_on <= $1 AND (e.ends_on IS NULL OR $1 < e.ends_on))";
+      WHERE e.school_id = g.school_id AND e.group_id = g.id AND e.starts_on <= $1 AND (e.ends_on IS NULL OR $1 < e.ends_on)), \
+      y.id, y.label, g.active_from, g.active_until";
 
 const GROUP_FROM: &str = "FROM groups g \
     JOIN programmes p ON p.school_id = g.school_id AND p.id = g.programme_id \
-    JOIN terms t ON t.school_id = g.school_id AND t.id = g.term_id";
+    JOIN academic_years y ON y.school_id = g.school_id AND y.id = g.academic_year_id \
+    LEFT JOIN terms t ON t.school_id = g.school_id AND t.id = g.term_id";
 
 fn group_of(r: &tokio_postgres::Row) -> Result<GroupRow> {
     Ok(GroupRow {
@@ -219,6 +238,10 @@ fn group_of(r: &tokio_postgres::Row) -> Result<GroupRow> {
         capacity: r.try_get(6)?,
         archived: r.try_get(7)?,
         student_count: r.try_get(8)?,
+        academic_year_id: r.try_get(9)?,
+        academic_year_label: r.try_get(10)?,
+        active_from: r.try_get(11)?,
+        active_until: r.try_get(12)?,
     })
 }
 
@@ -240,7 +263,8 @@ pub async fn list(tx: &impl GenericClient, query: &GroupQuery, today: NaiveDate)
                           WHERE a.school_id = g.school_id AND a.group_id = g.id AND st.person_id = $6 \
                             AND a.starts_on <= $1 AND (a.ends_on IS NULL OR $1 < a.ends_on) \
                             AND st.starts_on <= $1 AND (st.ends_on IS NULL OR $1 < st.ends_on))) \
-                  ORDER BY t.starts_on DESC, p.name, g.label, g.id \
+                    AND ($9::uuid IS NULL OR g.academic_year_id = $9) \
+                  ORDER BY y.starts_on DESC, p.name, g.label, g.active_from DESC, g.id \
                   LIMIT $7 OFFSET $8"
             ),
             &[
@@ -252,6 +276,7 @@ pub async fn list(tx: &impl GenericClient, query: &GroupQuery, today: NaiveDate)
                 (&query.taught_by_person, Type::UUID),
                 (&query.limit, Type::INT8),
                 (&query.offset, Type::INT8),
+                (&query.academic_year_id, Type::UUID),
             ],
         )
         .await?;
@@ -272,7 +297,10 @@ pub struct NewGroup {
     /// The id of the new row (UUIDv7, from the caller).
     pub id: Uuid,
     pub programme_id: Uuid,
-    pub term_id: Uuid,
+    pub term_id: Option<Uuid>,
+    pub academic_year_id: Option<Uuid>,
+    pub active_from: Option<NaiveDate>,
+    pub active_until: Option<NaiveDate>,
     pub label: String,
     pub capacity: Option<i32>,
 }
@@ -286,13 +314,10 @@ pub async fn create(req: &Request<'_>, today: NaiveDate, new: &NewGroup) -> Outc
     if programme.is_empty() {
         return Err(Refusal::UnknownReference("programme_id"));
     }
-    let term = req.tx.query_typed("SELECT 1 FROM terms WHERE id = $1", &[(&new.term_id, Type::UUID)]).await?;
-    if term.is_empty() {
-        return Err(Refusal::UnknownReference("term_id"));
-    }
     req.tx
         .execute_typed(
-            "INSERT INTO groups (id, school_id, programme_id, term_id, label, capacity, created_by) VALUES ($1, $2, $3, $4, $5, $6, $7)",
+            "INSERT INTO groups (id, school_id, programme_id, term_id, label, capacity, created_by, academic_year_id, active_from, active_until) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
             &[
                 (&new.id, Type::UUID),
                 (&req.actor.school_id, Type::UUID),
@@ -301,17 +326,24 @@ pub async fn create(req: &Request<'_>, today: NaiveDate, new: &NewGroup) -> Outc
                 (&new.label, Type::TEXT),
                 (&new.capacity, Type::INT4),
                 (&req.actor.membership_id, Type::UUID),
+                (&new.academic_year_id, Type::UUID),
+                (&new.active_from, Type::DATE),
+                (&new.active_until, Type::DATE),
             ],
         )
         .await
         .map_err(classify)?;
+    let group = get(&req.tx, new.id, today).await?.ok_or(Refusal::NotFound)?;
     let event = AuditEvent::new(actions::GROUP_CREATED, "group", new.id)
         .change("programme_id", Value::Null, json!(new.programme_id.to_string()))
-        .change("term_id", Value::Null, json!(new.term_id.to_string()))
+        .change("term_id", Value::Null, json!(new.term_id))
+        .change("academic_year_id", Value::Null, json!(group.academic_year_id))
+        .change("active_from", Value::Null, json!(group.active_from.to_string()))
+        .change("active_until", Value::Null, json!(group.active_until.to_string()))
         .change("label", Value::Null, json!(new.label))
         .change("capacity", Value::Null, json!(new.capacity));
     audit(&req.tx, req, req.request_id, &event).await?;
-    get(&req.tx, new.id, today).await?.ok_or(Refusal::NotFound)
+    Ok(group)
 }
 
 /// What to change on a group. `None` leaves a field alone; `Some(None)` clears the capacity.

@@ -190,7 +190,7 @@ async fn staff_active_on(tx: &impl GenericClient, staff: Uuid, date: NaiveDate) 
 async fn group_term(tx: &impl GenericClient, group: Uuid) -> Result<Option<(bool, NaiveDate, NaiveDate)>> {
     let rows = tx
         .query_typed(
-            "SELECT g.archived_at IS NOT NULL, t.starts_on, t.ends_on FROM groups g JOIN terms t ON t.school_id = g.school_id AND t.id = g.term_id WHERE g.id = $1",
+            "SELECT g.archived_at IS NOT NULL, g.active_from, g.active_until FROM groups g WHERE g.id = $1",
             &[(&group, Type::UUID)],
         )
         .await?;
