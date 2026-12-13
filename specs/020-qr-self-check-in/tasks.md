@@ -14,3 +14,6 @@
 - [x] T107 Add the own-card read contract and render the QR from a student-home shortcut on
   Android and iPhone. Verify own-pupil identity, role and school isolation, and the absence of an
   attendance write (FR-020).
+
+- [ ] T108 Implement both selectable card designs, birth date, palette mark and localized labels; preserve selection across batches (FR-004c).
+- [ ] T109 Verify RTL, two palettes, photo fallbacks, long names, print dimensions and QR scanning (FR-004b, FR-004c).

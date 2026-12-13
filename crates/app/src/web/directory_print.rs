@@ -35,12 +35,13 @@ struct Document {
 pub(crate) struct Card {
     name: String,
     number: String,
+    birth_date: String,
     image: String,
     photo: Option<String>,
 }
 
 impl Card {
-    pub fn new(name: String, number: String, code: &str, photo: Option<String>) -> Result<Self, qrcodegen::DataTooLong> {
+    pub fn new(name: String, number: String, birth_date: String, code: &str, photo: Option<String>) -> Result<Self, qrcodegen::DataTooLong> {
         use std::fmt::Write as _;
         use base64::{Engine as _, engine::general_purpose::STANDARD};
         let qr = crate::check_in::card_qr(code)?;
@@ -57,7 +58,7 @@ impl Card {
         }
         svg.push_str("'/></svg>");
         let image = format!("data:image/svg+xml;base64,{}", STANDARD.encode(svg));
-        Ok(Self { name, number, image, photo })
+        Ok(Self { name, number, birth_date, image, photo })
     }
 }
 

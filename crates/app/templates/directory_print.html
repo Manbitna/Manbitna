@@ -1,4 +1,5 @@
 {% extends "layouts/base.html" %}
+{% import "components/brand.html" as brand %}
 {% block head %}
 <script src="/js/directory-print.js" defer></script>
 {% if cards.is_some() %}<link rel="stylesheet" href="/css/student-cards.css">{% endif %}
@@ -14,19 +15,33 @@
     <a class="btn" data-variant="secondary" href="{{ back_href }}">{{ tr.t("action-back") }}</a>
   </div>
   {% if let Some(cards) = cards %}
+    <fieldset class="card-design no-print">
+      <legend>{{ tr.t("attendance-card-design") }}</legend>
+      <label><input type="radio" name="card-design" value="band" checked> {{ tr.t("attendance-card-design-band") }}</label>
+      <label><input type="radio" name="card-design" value="cream"> {{ tr.t("attendance-card-design-cream") }}</label>
+    </fieldset>
     {% if cards.is_empty() %}<p>{{ tr.t("directory-print-empty") }}</p>{% else %}
-    <div class="student-card-sheet">
+    <div class="student-card-sheet" data-design="{% for (key, value) in filters %}{% if key == "card_design" %}{{ value }}{% endif %}{% endfor %}">
       {% for card in cards %}
       <article class="student-card">
-        <div class="student-card-school"><bdi>{{ school }}</bdi></div>
-        <div>
+        <header class="student-card-school">
+          <span class="student-card-mark">{% call brand::mark("school", 32) %}{% endcall %}</span>
+          <div><strong><bdi>{{ school }}</bdi></strong><div class="student-card-caption">{{ tr.t("attendance-card-label") }}</div></div>
+        </header>
+        <div class="student-card-person">
           {% if let Some(photo) = card.photo %}
-          <img class="student-card-photo" src="{{ photo }}" alt="" width="58" height="58">
+          <img class="student-card-photo" src="{{ photo }}" alt="" width="58" height="75">
           {% endif %}
-          <strong><bdi>{{ card.name }}</bdi></strong>
-          <div><bdi>{{ card.number }}</bdi></div>
+          <div class="student-card-details">
+            <strong class="student-card-name"><bdi>{{ card.name }}</bdi></strong>
+            <div class="student-card-label">{{ tr.t("students-detail-dob") }}</div>
+            <div><bdi>{{ card.birth_date }}</bdi></div>
+            <div class="student-card-label">{{ tr.t("ui-col-id") }}</div>
+            <div><bdi>{{ card.number }}</bdi></div>
+          </div>
         </div>
-        <img class="student-card-code" src="{{ card.image }}" alt="{{ tr.t("attendance-card-qr") }}">
+        <div class="student-card-scan"><img class="student-card-code" src="{{ card.image }}" alt="{{ tr.t("attendance-card-qr") }}"></div>
+        <div class="student-card-provider">{% call brand::mark("school", 12) %}{% endcall %} {{ tr.t("attendance-card-provider") }}</div>
       </article>
       {% endfor %}
     </div>

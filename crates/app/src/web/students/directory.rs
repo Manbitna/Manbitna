@@ -341,16 +341,21 @@ async fn print_batch(auth: Auth, db: &Db, body: &[u8], secret: Option<&str>) -> 
                 let path = crate::profile_photos::photo_path(&req.actor, crate::profile_photos::Subject::Student(hit.student_id));
                 format!("{path}?revision={revision}")
             });
-            cards.push(directory_print::Card::new(row.name, row.number, &code, photo).map_err(|e| auth.internal(e))?);
+            cards.push(directory_print::Card::new(row.name, row.number, super::common::day(hit.date_of_birth, tr), &code, photo).map_err(|e| auth.internal(e))?);
         } else {
             rows.push(vec![row.name, row.number, row.status]);
         }
+    }
+    let mut filters = vec![("q", q), ("status", status.into()), ("attention", attention.map_or("", Attention::as_str).into())];
+    if secret.is_some() {
+        let design = if form.text("card_design") == "cream" { "cream" } else { "band" };
+        filters.push(("card_design", design.into()));
     }
     let batch = directory_print::Batch {
         kind: if secret.is_some() { "student_cards" } else { "students" },
         title_key: if secret.is_some() { "attendance-cards-print" } else { "students-directory-title" },
         directory: base_path(&req.actor),
-        filters: vec![("q", q), ("status", status.into()), ("attention", attention.map_or("", Attention::as_str).into())],
+        filters,
         next: next.map(|cursor| cursor.encode()),
         columns: ["ui-col-name", "ui-col-id", "ui-col-status"].map(|key| tr.t(key)).to_vec(),
         rows,

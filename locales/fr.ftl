@@ -3024,3 +3024,9 @@ profile-photo-save = Enregistrer la photo
 profile-photo-remove = Retirer la photo
 profile-photo-invalid = Impossible d’utiliser cette image. Choisissez une autre photo fixe.
 profile-photo-unavailable = Impossible d’enregistrer ou d’afficher la photo pour le moment. Réessayez.
+
+attendance-card-design = Modèle de carte
+attendance-card-design-band = Bande école
+attendance-card-design-cream = Crème et vert
+attendance-card-label = Carte élève
+attendance-card-provider = Manbitna

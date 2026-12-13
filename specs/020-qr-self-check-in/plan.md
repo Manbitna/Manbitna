@@ -32,3 +32,5 @@ Keep old scan history and mark sources. Add one migration for the card source an
 legacy student locking function. Reuse the demo and arrival mailbox. Verify the cross-school and
 role negatives, retries, audited print and rendering. Staging CPU and physical camera checks require
 their respective environments.
+
+For FR-004c reuse the directory hit birth date, authenticated portrait URL, school palette tokens, and shared brand glyph. Offer two CSS print layouts with an accessible selector and carry the choice across batches. Preserve the existing QR encoder, authorization and audit flow. Verify two palettes, missing portraits, long names and actual-size print and scans.

@@ -60,6 +60,7 @@ pupil opens the card, and that no other role or school context can open it.
 - **FR-004b** A finished student card MUST measure **85 × 55 mm** in landscape orientation when
   printed at actual size and trimmed. The school name, student name and number, and QR code MUST fit
   inside the trim boundary. The QR code MUST scan after trimming.
+- **FR-004c** The office can choose a school-band or cream-and-green design before printing. Both show the school name, palette-coloured Manbitna mark, student name, number, date of birth, optional portrait and attendance QR. Honour school digit preferences and keep the selection across batches. Missing portraits leave the remaining content readable.
 - **FR-005** A scan accepts only an enrolled student on the selected register's roster on its date.
   Old session codes are rejected. Students have no scanner or scan authorization. Session QR display
   and printing are removed for every role.
@@ -112,5 +113,4 @@ without accounts participate. Physical card handling and replacement remain with
 
 ## Follow-up scope
 
-Student photos will be added to the cards in a separate change. The business-card layout requirement
-applies to the card fields specified here.
+Feature 024 supplies private student portraits for the printed cards.
