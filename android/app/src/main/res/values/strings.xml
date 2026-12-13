@@ -1519,6 +1519,8 @@
     <string name="changes_summary_restore">Restore the session</string>
     <string name="changes_summary_add">Extra session at %1$s, room: %2$s, teacher: %3$s</string>
     <string name="sessions_title">Sessions</string>
+    <string name="sessions_week_view">Weekly session calendar</string>
+    <string name="sessions_list_view">Session list</string>
     <string name="sessions_filter">Filters</string>
     <string name="sessions_filter_apply">Show</string>
     <string name="sessions_field_from">From</string>
@@ -2707,4 +2709,9 @@
     <string name="profile_photo_remove">Remove photo</string>
     <string name="profile_photo_invalid">This image could not be used. Choose another still photo.</string>
     <string name="profile_photo_unavailable">The photo could not be saved or loaded right now. Try again.</string>
+    <string name="attendance_card_design">Card design</string>
+    <string name="attendance_card_design_band">School band</string>
+    <string name="attendance_card_design_cream">Cream and green</string>
+    <string name="attendance_card_label">Student card</string>
+    <string name="attendance_card_provider">Manbitna</string>
 </resources>

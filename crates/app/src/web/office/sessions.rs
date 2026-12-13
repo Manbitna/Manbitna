@@ -43,13 +43,75 @@ use crate::web::office::staff::FormView;
 use crate::web::students::common::{allow, chrome, date_cfg};
 use crate::web::{no_store, render, see_other};
 
+macro_rules! begin {
+    ($auth:ident, $db:ident, $conn:ident, $req:ident, $action:expr) => {
+        let mut $conn = $db.lease().await.map_err(|e| $auth.internal(e))?;
+        let $req = $auth.begin(&mut $conn).await?;
+        allow(&$auth, &$req.actor, $action)?;
+    };
+}
+pub(crate) use begin;
+
 pub fn routes() -> Router<Config> {
     let o = "/s/{slug}/{role}/office";
     Router::new()
         .route(&format!("{o}/sessions"), get(list))
+        .route(&format!("{o}/sessions/week"), get(week))
         .route(&format!("{o}/sessions/new"), get(new_form).post(create_extra))
+        .route(&format!("{o}/sessions/{{id}}"), get(detail))
         .route(&format!("{o}/sessions/{{id}}/change"), get(change_form))
         .route(&format!("{o}/sessions/{{id}}/changes"), axum::routing::post(draft_change))
+}
+
+#[derive(Template)]
+#[template(path = "office/sessions_week.html")]
+#[allow(dead_code)]
+struct SessionsWeekPage {
+    layout: Layout, tr: Translator, shell: Shell, title: String,
+    no_actions: Vec<HeaderAction>, back_href: String, ops_tabs: Vec<Tab>, grid: crate::ui::WeekGrid,
+}
+
+async fn week(auth: Auth, Extension(db): Extension<Db>, Query(query): Query<HashMap<String, String>>) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req, Action::ViewSchedule);
+    let actor = &req.actor;
+    let title = crate::page::translator_for_actor(actor).t("sessions-title");
+    let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
+    let fmt = SchoolFormat::new(&actor.school, tr);
+    let today = db::timetable::today(&req).await.map_err(|e| auth.internal(e))?;
+    let root = office_root(actor);
+    let base = format!("{root}/sessions/week");
+    let w = crate::web::teacher::schedule::window(actor, tr, today, query.get("week").map(String::as_str), &base);
+    let views = db::timetable::reads::office_sessions(&req.tx, w.from, w.to, &Filter::default()).await.map_err(|e| auth.internal(e))?;
+    let calendar = db::timetable::reads::week_calendar(&req, db::timetable::reads::CalendarViewer::Office, w.from, w.to, None).await.map_err(|e| auth.internal(e))?;
+    let grid = schedule::week_grid_with_holidays(&views, &calendar, w.from, today, query.get("day").map(String::as_str), &base, tr, &fmt, |v| format!("{root}/sessions/{}", v.id).into(), true);
+    let page = SessionsWeekPage { layout, tr, shell, title, no_actions: Vec::new(), back_href: format!("{root}/sessions"), ops_tabs: super::daily_ops_tabs(actor, tr, "sessions"), grid };
+    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
+}
+
+#[derive(Template)]
+#[template(path = "office/session_detail.html")]
+#[allow(dead_code)]
+struct SessionDetailPage {
+    layout: Layout, tr: Translator, shell: Shell, title: String, no_actions: Vec<HeaderAction>,
+    back_href: String, date: String, row: Row, group_href: String, teacher_href: String, room_href: String,
+}
+
+async fn detail(auth: Auth, Path(params): Path<HashMap<String, String>>, Extension(db): Extension<Db>) -> Result<Response, Problem> {
+    begin!(auth, db, conn, req, Action::ViewSchedule);
+    let id = id_of(&params, "id", &auth)?;
+    let view = db::timetable::reads::office_session(&req.tx, id).await.map_err(|e| auth.internal(e))?.ok_or_else(|| auth.problem(ProblemCode::NotFound))?;
+    let actor = &req.actor;
+    let title = crate::page::translator_for_actor(actor).t("wg-session-details");
+    let (tr, layout, shell) = chrome(&req, &auth, &title).await?;
+    let fmt = SchoolFormat::new(&actor.school, tr);
+    let root = office_root(actor);
+    let date = fmt.date(view.date);
+    let group_href = format!("{root}/groups/{}/timetable?week={}", view.group_id, view.date);
+    let teacher_href = view.teacher_id.map_or_else(String::new, |id| format!("{root}/staff/{id}/timetable?week={}", view.date));
+    let room_href = view.room_id.map_or_else(String::new, |id| format!("{root}/rooms/{id}?week={}", view.date));
+    let row = schedule::row(&view, tr, &fmt, &format!("{root}/sessions/{id}/change"));
+    let page = SessionDetailPage { layout, tr, shell, title, no_actions: Vec::new(), back_href: format!("{root}/sessions/week?week={}", view.date), date, row, group_href, teacher_href, room_href };
+    Ok(no_store(render(StatusCode::OK, &page, &HeaderMap::new())?))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -62,15 +124,6 @@ pub(crate) fn office_root(actor: &Actor) -> String {
 pub(crate) fn id_of(params: &HashMap<String, String>, key: &str, auth: &Auth) -> Result<Uuid, Problem> {
     params.get(key).and_then(|p| Uuid::parse_str(p).ok()).ok_or_else(|| auth.problem(ProblemCode::NotFound))
 }
-
-macro_rules! begin {
-    ($auth:ident, $db:ident, $conn:ident, $req:ident, $action:expr) => {
-        let mut $conn = $db.lease().await.map_err(|e| $auth.internal(e))?;
-        let $req = $auth.begin(&mut $conn).await?;
-        allow(&$auth, &$req.actor, $action)?;
-    };
-}
-pub(crate) use begin;
 
 /// A refusal as the status, the messages next to fields and a banner.
 pub(crate) struct Shown {

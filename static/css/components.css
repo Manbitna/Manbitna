@@ -1807,10 +1807,16 @@ body:has(.bottom-bar) .toast-region {
   background-color: var(--mb-raised);
   color: var(--mb-fg);
   border: 0;
+  outline: none;
 }
 .dialog::backdrop,
 .sheet::backdrop {
   background-color: var(--mb-scrim);
+}
+.dialog:focus-visible,
+.sheet:focus-visible {
+  outline: var(--mb-focus-width) solid var(--mb-focus);
+  outline-offset: 2px;
 }
 .dialog {
   z-index: var(--mb-z-dialog);
@@ -1902,7 +1908,12 @@ body:has(.bottom-bar) .toast-region {
   color: var(--mb-fg);
 }
 .sheet-body {
-  padding-block-end: env(safe-area-inset-bottom);
+  padding-inline: var(--mb-space-4);
+  padding-block-start: var(--mb-space-3);
+  padding-block-end: max(var(--mb-space-4), env(safe-area-inset-bottom));
+}
+.sheet-body > .form-body {
+  padding: 0;
 }
 .sheet-actions {
   position: sticky;
@@ -4779,6 +4790,15 @@ nav.tabs .tab {
 .wg-slot:focus-visible {
   outline: var(--mb-focus-width) solid var(--mb-focus);
   outline-offset: 1px;
+}
+.office-week-calendar .wg {
+  --wg-row: calc(var(--mb-body-size) * 0.42);
+}
+.office-week-calendar .wg-slot {
+  gap: 2px;
+  padding-block: var(--mb-space-1);
+  border-color: transparent;
+  border-inline-start: var(--mb-hair) solid var(--mb-main);
 }
 .wg-slot[class*="wg-c"] {
   padding-inline: var(--mb-space-1);

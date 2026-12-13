@@ -225,6 +225,18 @@
   outline-offset: 1px;
 }
 
+/* A denser, readable office calendar keeps the teaching day in view. */
+.office-week-calendar .wg {
+  --wg-row: calc(var(--mb-body-size) * 0.42);
+}
+
+.office-week-calendar .wg-slot {
+  gap: 2px;
+  padding-block: var(--mb-space-1);
+  border-color: transparent;
+  border-inline-start: var(--mb-hair) solid var(--mb-main);
+}
+
 .wg-slot[class*="wg-c"] {
   padding-inline: var(--mb-space-1);
 }

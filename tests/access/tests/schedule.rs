@@ -482,6 +482,8 @@ async fn a_teacher_a_student_and_a_guardian_cannot_read_or_create_a_draft_change
             format!("/s/sidr/{role}/office/changes"),
             format!("/s/sidr/{role}/office/changes/preview?session_change_ids={change}"),
             format!("/s/sidr/{role}/office/sessions"),
+            format!("/s/sidr/{role}/office/sessions/week"),
+            format!("/s/sidr/{role}/office/sessions/{sid}"),
             format!("/s/sidr/{role}/office/sessions/{sid}/change"),
             format!("/s/sidr/{role}/office/sessions/new"),
             format!("/s/sidr/{role}/office/today"),
@@ -534,6 +536,7 @@ async fn a_teacher_a_student_and_a_guardian_cannot_read_or_create_a_draft_change
     assert_eq!(site.api(Method::GET, &api(nour, &format!("/sessions/{sid}")), &token, None).await.status, StatusCode::NOT_FOUND);
     assert_eq!(site.api(Method::GET, &api(nour, &format!("/publications/{publication}")), &token, None).await.status, StatusCode::NOT_FOUND);
     assert_eq!(site.get(&format!("/s/nour/director/office/sessions/{sid}/change"), &cookie).await.status, StatusCode::NOT_FOUND);
+    assert_eq!(site.get(&format!("/s/nour/director/office/sessions/{sid}"), &cookie).await.status, StatusCode::NOT_FOUND);
     let discard = site.api(Method::POST, &api(nour, &format!("/session-changes/{change}/discard")), &token, None).await;
     assert_eq!(discard.status, StatusCode::NOT_FOUND);
     let table: String = site.db.owner.query_one("SELECT status::text FROM session_changes WHERE id = $1", &[&Uuid::parse_str(&change).unwrap()]).await.unwrap().get(0);
