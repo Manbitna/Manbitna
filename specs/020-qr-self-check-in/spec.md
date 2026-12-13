@@ -1,18 +1,22 @@
 # Feature Specification: Student cards for QR attendance
 
-**Feature** `020-qr-self-check-in` · **Amended** 2026-12-12
+**Feature** `020-qr-self-check-in` · **Amended** 2026-12-13
 
 ## User scenarios and testing
 
 ### US1 · Print student cards (P1)
 
 A director or administrator opens the student directory, filters it and prints student cards. Each
-card shows the school, student name, student number and a reusable attendance QR. An enrolled student
-can have a card without an app account. Reprinting the same student gives a usable copy of the card.
+card fits a business-card holder and shows the school, student name, student number and a reusable
+attendance QR. An enrolled student can have a card without an app account. Reprinting the same
+student gives a usable copy of the card.
 
 **Independent test** Print a batch containing a student without an account. Check that the cards
 match the filtered directory and that the school audit records the requester and time. A teacher,
 finance officer, guardian or student role cannot open the card print action.
+
+**Print format test** Print at actual size, trim a card to its boundary, and measure it. Check that
+the school and student details are legible, including a long student name, and scan the trimmed QR.
 
 ### US2 · Take attendance by scanning cards (P1)
 
@@ -44,6 +48,9 @@ submit. Check the original scan remains attributable and the demo alert is confi
 - **FR-004** Card scanning is on by default and can be disabled per school.
 - **FR-004a** Directors and administrators can print bounded batches of cards for enrolled pupils
   from the student directory. Print preparation is audited and the response is private.
+- **FR-004b** A finished student card MUST measure **85 × 55 mm** in landscape orientation when
+  printed at actual size and trimmed. The school name, student name and number, and QR code MUST fit
+  inside the trim boundary. The QR code MUST scan after trimming.
 - **FR-005** A scan accepts only an enrolled student on the selected register's roster on its date.
   Old session codes are rejected. Students have no scanner or scan authorization. Session QR display
   and printing are removed for every role.
@@ -82,8 +89,15 @@ submit. Check the original scan remains attributable and the demo alert is confi
 - **SC-002** All agreed negative cases reject scans without changing attendance or sending alerts.
 - **SC-003** Repeated scans and retries create at most one arrival alert per first accepted mark.
 - **SC-004** A director can prepare a printable batch of cards within one minute.
+- **SC-005** In the print acceptance test, trimmed cards fit an 85 × 55 mm business-card holder and
+  every test card scans from the printed version.
 
 ## Assumptions
 
 Office staff means director and administrator. Cards are school-issued identifiers, so pupils
 without accounts participate. Physical card handling and replacement remain with the school.
+
+## Follow-up scope
+
+Student photos will be added to the cards in a separate change. The business-card layout requirement
+applies to the card fields specified here.
