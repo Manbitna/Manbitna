@@ -1012,11 +1012,17 @@ pub async fn interrupted_response(code: ProblemCode, request_id: RequestId, meth
     problem = problem.with_page_body(detail);
     problem.details.insert("detail".into(), problem.translator.t(detail).into());
     problem.details.insert("request_id".into(), request_id.0.to_string().into());
+    let toast = headers.contains_key("hx-request").then(|| crate::web::office::timetable::toast(
+        &format!("{}. {}", problem.title(), problem.translator.t(detail))
+    ));
     let mut response = WithNonce {
         nonce: nonce.clone(),
         inner: Box::pin(async move { problem.into_response() }),
     }
     .await;
+    if let Some(toast) = toast {
+        response.headers_mut().insert("hx-trigger", toast);
+    }
     secure_headers(&mut response, request_id.0, &nonce);
     response
 }
@@ -1132,11 +1138,12 @@ mod tests {
     #[tokio::test]
     async fn interrupted_responses_keep_the_support_reference_and_explain_uncertain_writes() {
         let id = RequestId(uuid_v7(1));
-        let request_headers = headers(&[("accept-language", "en")]);
+        let request_headers = headers(&[("accept-language", "en"), ("hx-request", "true")]);
         let response = interrupted_response(ProblemCode::RequestTimeout, id, &Method::POST, "/api/v1/example", &request_headers).await;
         assert_eq!(response.status(), StatusCode::GATEWAY_TIMEOUT);
         assert_eq!(response.headers()["x-request-id"].to_str().unwrap(), id.0.to_string());
         assert_eq!(response.headers()[header::CONTENT_TYPE], "application/problem+json");
+        assert!(response.headers()["hx-trigger"].to_str().unwrap().contains("Check whether the change was saved"));
         let body = axum::body::to_bytes(response.into_body(), 4096).await.unwrap();
         let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
         assert_eq!(body["code"], "request_timeout");
