@@ -230,31 +230,33 @@ async fn attendance_budget_hot_paths_stay_within_worker_limits() {
     assert!(cover_trips > 0 && cover_trips <= 16, "cover decision round trips {cover_trips} out of (0, 16]");
 }
 
-/// 020 T020: a student's accepted scan, the longest path, stays within 6 round trips.
+/// 020 T020 / FR-010: a student's accepted scan, the longest path, stays within 6 round trips.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_students_scan_stays_within_six_round_trips() {
     let Some(db) = start().await else { return };
+    // Keep the fixture on the school-local date, with a fixed session and a scan inside it.
     let row = db
         .owner
         .query_one(
-            "SELECT ge.group_id, (now() AT TIME ZONE 'Africa/Algiers')::date, \
-                    date_trunc('minute', now() AT TIME ZONE 'Africa/Algiers')::time \
+            "SELECT ge.group_id, fixture.day, \
+                    (fixture.day + time '01:05') AT TIME ZONE sc.timezone \
                FROM memberships m \
+               JOIN schools sc ON sc.id = m.school_id \
                JOIN students st ON st.school_id = m.school_id AND st.person_id = m.person_id \
                JOIN group_enrolments ge ON ge.school_id = st.school_id AND ge.student_id = st.id AND ge.ends_on IS NULL \
+               CROSS JOIN LATERAL (SELECT (now() AT TIME ZONE sc.timezone)::date AS day) fixture \
               WHERE m.id = $1 LIMIT 1",
             &[&Who::Omar.membership()],
         )
         .await
         .unwrap();
-    let (group, date, time): (uuid::Uuid, NaiveDate, chrono::NaiveTime) = (row.get(0), row.get(1), row.get(2));
+    let (group, date, now): (uuid::Uuid, NaiveDate, chrono::DateTime<Utc>) = (row.get(0), row.get(1), row.get(2));
     let session = new_id();
-    let end = time.overflowing_add_signed(Duration::minutes(30)).0.max(time);
     db.owner
         .execute(
             "INSERT INTO sessions (id, school_id, group_id, session_date, start_time, end_time, teacher_id, status, source) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, 'scheduled', 'one_off')",
-            &[&session, &ids::SIDR, &group, &date, &time, &end, &staff::STAFF_SIDR_AMINA],
+             VALUES ($1, $2, $3, $4, time '01:00', time '01:30', $5, 'scheduled', 'one_off')",
+            &[&session, &ids::SIDR, &group, &date, &staff::STAFF_SIDR_AMINA],
         )
         .await
         .unwrap();
@@ -263,7 +265,6 @@ async fn a_students_scan_stays_within_six_round_trips() {
     let trips = wire.trips.clone();
     let req = act_as(&db, &mut wire.client, Who::Omar).await;
     trips.store(0, Ordering::SeqCst);
-    let now = Utc::now();
     let receipt = db::check_in::scan(
         &req,
         &db::check_in::Scan {

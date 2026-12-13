@@ -362,14 +362,15 @@ async fn the_office_runs_a_group_through_the_api_with_the_capacity_override_a_tr
     let later = site.api(Method::POST, &api(m, &format!("/group-enrolments/{second}/end")), &token, Some(json!({"effective_on": iso(20), "reason": "أبعد"}))).await;
     assert_eq!(later.status, StatusCode::UNPROCESSABLE_ENTITY);
 
-    // Teachers: assign Hind from today, end from next week; a past date is refused.
+    // Teachers: assign Hind from today and Khaled from two days ago, then end Hind from next week.
     let hind = seed::scheduling::staff::ids::STAFF_SIDR_HIND;
     let assigned = site.api(Method::POST, &api(m, &format!("/groups/{gid_new}/teachers")), &token, Some(json!({"staff_id": hind, "starts_on": iso(0)}))).await;
     assert_eq!(assigned.status, StatusCode::CREATED, "{}", assigned.body);
     assert_eq!(assigned.json()["staff_name"], "هند الراشدي");
     let assignment = assigned.json()["id"].as_str().unwrap().to_string();
     let past = site.api(Method::POST, &api(m, &format!("/groups/{gid_new}/teachers")), &token, Some(json!({"staff_id": seed::scheduling::staff::ids::STAFF_SIDR_KHALED, "starts_on": iso(-2)}))).await;
-    assert_eq!(problem_code(&past), "effective_date_in_past");
+    assert_eq!(past.status, StatusCode::CREATED, "{}", past.body);
+    assert_eq!(past.json()["starts_on"], iso(-2));
     let nadia = site
         .api(Method::POST, &api(m, &format!("/groups/{gid_new}/teachers")), &token, Some(json!({"staff_id": seed::scheduling::staff::ids::STAFF_SIDR_NADIA, "starts_on": iso(40)})))
         .await;
@@ -377,7 +378,7 @@ async fn the_office_runs_a_group_through_the_api_with_the_capacity_override_a_tr
     let ended = site.api(Method::POST, &api(m, &format!("/teaching-assignments/{assignment}/end")), &token, Some(json!({"effective_on": iso(7), "reason": "تغيير التوزيع"}))).await;
     assert_eq!(ended.status, StatusCode::OK, "{}", ended.body);
     let listed = site.api(Method::GET, &api(m, &format!("/groups/{gid_new}/teachers")), &token, None).await;
-    assert_eq!(listed.json().as_array().unwrap().len(), 1);
+    assert_eq!(listed.json().as_array().unwrap().len(), 2);
 
     // Change and archive: a group with no sessions archives; it is then listed only on request.
     let patched = site.api(Method::PATCH, &api(m, &format!("/groups/{gid_new}")), &token, Some(json!({"label": "مجموعة الواجهة ٢", "capacity": null}))).await;
@@ -583,9 +584,19 @@ async fn the_office_pages_list_create_fill_over_capacity_and_transfer_with_forms
     let record = site.get(&format!("/s/sidr/director/students/{}?tab=groups", free[0]), &cookie).await;
     assert!(record.body.contains(&format!("/s/sidr/director/office/students/{}/groups", free[0])));
 
-    // Assign a teacher and end the membership of the last student from a date, through the forms.
+    // An assignment before the teacher's stint keeps the selected teacher and date and shows a date error.
     let hind = seed::scheduling::staff::ids::STAFF_SIDR_HIND.to_string();
-    let assign = site.form(&format!("{DIRECTOR}/{group}/teachers"), &cookie, &[("assign_staff_id", &hind), ("assign_starts_on", &today)]).await;
+    let path = format!("{DIRECTOR}/{group}/teachers");
+    let too_early = iso(-75);
+    let refused = site.form(&path, &cookie, &[("assign_staff_id", &hind), ("assign_starts_on", &too_early)]).await;
+    assert_eq!(refused.status, StatusCode::CONFLICT, "{}", refused.body);
+    assert!(refused.body.contains("المعلّم غير نشط في هذا التاريخ."));
+    assert!(refused.body.contains(r#"aria-describedby="assign_starts_on-error""#));
+    assert!(refused.body.contains(&format!(r#"value="{too_early}""#)));
+    assert!(refused.body.contains(&format!(r#"value="{hind}" selected"#)));
+    assert!(!refused.body.contains(r#"data-testid="teacher-row""#));
+
+    let assign = site.form(&path, &cookie, &[("assign_staff_id", &hind), ("assign_starts_on", &iso(-1))]).await;
     assert_eq!(assign.status, StatusCode::SEE_OTHER, "{}", assign.body);
     let page = site.get(&format!("{DIRECTOR}/{group}"), &cookie).await;
     assert!(page.body.contains("هند الراشدي") && page.body.contains(r#"data-testid="teacher-row""#));

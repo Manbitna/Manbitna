@@ -16,9 +16,9 @@
 //!   that inserts: `capacity_exceeded` first, then the same call with a reason), end, transfer, end for
 //!   a withdrawal.
 //!
-//! Every effective date is today or later (research R6): a past start, end, assignment or transfer is
-//! refused with `effective_date_in_past`. The exception is a withdrawal, which may be dated in the past
-//! and ends memberships at `max(effective_on, today)`. Ranges are half-open: `ends_on` is the first day
+//! Effective dates are today or later (research R6). A new teaching assignment can start in a
+//! still-active staff stint's past (FR-008c). A withdrawal may also be dated in the past and ends
+//! memberships at `max(effective_on, today)`. Ranges are half-open: `ends_on` is the first day
 //! the record no longer covers. Every write records an audit event in the request's transaction, with
 //! its reason where one is required (research R16). The group a school-day session belongs to never
 //! changes: past sessions keep pointing at the group they were taught in, so a transfer leaves registers
@@ -485,11 +485,10 @@ pub struct NewAssignment {
     pub starts_on: NaiveDate,
 }
 
-/// Assigns a teacher to a group from a date (`teaching_assignment.created`): today or later; the staff
-/// stint must be active on that day (`teacher_inactive`); a teacher already assigned to the group over
-/// these dates is refused. Several teachers may share a group.
+/// Assigns a teacher to a group from a date (`teaching_assignment.created`). The staff stint must
+/// cover the start date and must still be active today for a past start (FR-008c).
+/// Assignments for the same teacher and group cannot overlap.
 pub async fn assign(req: &Request<'_>, today: NaiveDate, new: &NewAssignment) -> Outcome<Assignment> {
-    check_effective_date(new.starts_on, today).map_err(|_| Refusal::EffectiveDateInPast)?;
     let group = req
         .tx
         .query_typed("SELECT archived_at IS NOT NULL FROM groups WHERE id = $1", &[(&new.group_id, Type::UUID)])
@@ -499,11 +498,13 @@ pub async fn assign(req: &Request<'_>, today: NaiveDate, new: &NewAssignment) ->
         Some(r) if r.try_get::<_, bool>(0)? => return Err(Refusal::GroupArchived),
         Some(_) => {}
     }
-    // The stint's trigger answers `teacher_inactive` for a staff member it cannot find; an id that is not
-    // one of this school's is a reference error instead.
-    let staff = req.tx.query_typed("SELECT 1 FROM staff WHERE id = $1", &[(&new.staff_id, Type::UUID)]).await?;
-    if staff.is_empty() {
-        return Err(Refusal::UnknownReference("staff_id"));
+    // Lock the stint against concurrent ending. The insert trigger checks the effective start.
+    let staff = req.tx
+        .query_typed("SELECT ends_on IS NULL OR ends_on > $2 FROM staff WHERE id = $1 FOR SHARE", &[(&new.staff_id, Type::UUID), (&today, Type::DATE)])
+        .await?;
+    let staff = staff.first().ok_or(Refusal::UnknownReference("staff_id"))?;
+    if !staff.try_get::<_, bool>(0)? {
+        return Err(Refusal::TeacherInactive);
     }
     req.tx
         .execute_typed(

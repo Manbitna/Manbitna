@@ -101,6 +101,12 @@ unchanged history.
    roster and teaching assignments, and view the first term's attendance on that group.
 4. **Given** a group with a shorter activity period, **When** the office schedules it, **Then**
    recurring and one-off sessions are confined to that period.
+5. **Given** a teacher already started teaching a group and is still in the same staff stint,
+   **When** the office records the assignment late, **Then** the assignment takes effect on its
+   recorded start date and previously taught sessions and submitted registers stay as recorded.
+6. **Given** a new assignment's start date falls outside the teacher's staff stint,
+   **When** the office submits it, **Then** the form retains the teacher and date and explains the
+   refusal next to the date.
 
 ---
 
@@ -237,6 +243,12 @@ correct sessions for today and this week, including a one-off room change.
 - **FR-008b**: When existing term-based groups move to the year-based model, they MUST retain
   their identity, former term date range, and historical records. A shared label MUST NOT cause
   distinct groups to be merged.
+- **FR-008c**: The office MAY record a new teaching assignment with a past start date within the
+  teacher's still-active staff stint. The system MUST record who entered it, when they entered it,
+  and its effective start date. Access follows the assignment's dates and the existing relationship
+  rules. Taught sessions and submitted registers MUST be preserved. In the assignment form,
+  validation refusals MUST retain the submitted values and show a localised message at the field
+  that needs correction.
 - **FR-009**: Student memberships in groups MUST be effective-dated; a change applies from its
   effective date forward and never alters past rosters, registers or charges.
 - **FR-010**: A student MUST be able to belong to several groups simultaneously.

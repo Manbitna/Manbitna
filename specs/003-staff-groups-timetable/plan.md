@@ -107,7 +107,7 @@ tables, and about 25 Android screens.
 | I. Arabic first, RTL | Arabic is the source for every label, error, empty state and problem title (Fluent). Weekday order starts at the school's first teaching day; the week grid and day list are RTL (logical start/end); times, rooms and numbers are bidi-isolated; digits, month names and Hijri display follow school settings. Arabic search for staff and students uses the 001 normalisation. Arabic copy review is part of done (quickstart V28). | ✅ |
 | II. One school, one tenant | Every table carries `school_id` with `FORCE` RLS and composite foreign keys, so a Nour slot cannot point at a Sidr group. Queue and scheduled jobs enter the database through `app.begin_job(school_id)`, one school per message. Isolation tests with Yusuf's two schools (V22). | ✅ |
 | III. Access follows relationships | The spec states the boundaries (FR-021). Teacher reach comes only from `teaching_assignments`, evaluated at read time against the date asked; ending an assignment or a staff stint removes it at once. Students and guardians reach schedules through 002 relationships. Staff phone numbers are in 002's person-keyed table behind `contact_visibility`; the directory has no pay field (FR-007). Negative tests: unrelated child, ended guardian link, sibling under another guardian, ended assignment, other group's roster, colleague's record, draft access, other school (R15, V21). | ✅ |
-| IV. History preserved | Timetable versions and slots are effective-dated and immutable once published; memberships and assignments end with a date and reason; effective dates are today-or-later; taught or locked sessions are protected by a trigger; a session's `group_id` never changes, so registers and charges stay attributable (SC-004). One-off changes and publications record actor, time and reason. | ✅ |
+| IV. History preserved | Timetable versions and slots are effective-dated and immutable once published; memberships and assignments end with a date and reason. A late teaching assignment adds an audited row with its effective start and preserves taught sessions and submitted registers (FR-008c). Taught or locked sessions are protected by a trigger; a session's `group_id` never changes, so registers and charges stay attributable (SC-004). One-off changes and publications record actor, time and reason. | ✅ |
 | V. Money ledger | No money here. FR-007 is enforced by absence: no compensation column, and a contract test asserts no 003 response has one. Feature 007 references `staff`. | ✅ n/a |
 | VI. Configured per school | Weekend days, timezone, digits, months and calendar display come from 001 school settings; terms, programmes, teaching days, holidays and rooms are school data. The second fixture school differs in weekend, timezone (with daylight saving), digits and terms (V17, V23). | ✅ |
 | VII. Phone-first | Teacher and family journeys are single-query reads on phone-first pages and Android screens; the teacher's next session comes first. The office editor works on a phone as a day-by-day list; desktop gains drag and resize. | ✅ |
@@ -271,9 +271,8 @@ and the local mail adapter, including denied permissions and failed/ambiguous ha
 
 ## Open risks
 
-- **No backdating** (research R6) is the simplest way to honour FR-009 and FR-016, but a school may need to
-  record "joined last week". The planned answer is a dated entry from today plus an explicit charge in 006; a
-  correction-record model with director approval is deferred. The director has not decided this yet, so 003 keeps the clear refusal (`effective_date_in_past`, V7) and this note until the director answers. Confirm with the director before pilot launch.
+- **Late pupil placements** use a dated entry from today plus an explicit charge in 006 where needed
+  (research R6). Late teaching assignments follow FR-008c.
 - **Sessions exist for the whole term**, but generation is chunked. A family may briefly miss later weeks
   right after a publish; the banner and the progress poll make this visible, and the daily catch-up repairs a
   lost message.
@@ -295,6 +294,15 @@ reported at transaction entry from a delayed commit, confirms that a refused sta
 the form, and verifies that a commit fault rolls back the person and never replays the save. A
 successful save delayed past one second still redirects and carries timings for the Worker log.
 These checks do not reproduce the production Hyperdrive closure; its trigger is unconfirmed.
+
+## Late teaching assignment entry (FR-008c)
+
+Use the shared assignment repository for the office form and API. Reuse the tenant-scoped staff
+lookup to reject ended stints on late entry, and the existing trigger to validate the effective
+date. Write only the assignment and its existing audit event, in the same transaction. On a
+refused web submission, await rollback before starting the transaction that reloads the populated
+form. Attach the inactive-teacher error to the assignment date. Verify the API, the web form and
+tenant isolation through the existing suites. The request and response shapes are unchanged.
 
 ## Academic-year groups amendment (FR-008 to FR-008b)
 

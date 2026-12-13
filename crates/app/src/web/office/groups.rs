@@ -808,7 +808,7 @@ async fn assign(
             Ok(see_other(&back_to(&auth, id, "assigned")))
         }
         Err(failed) => {
-            drop(req);
+            req.rollback().await.map_err(|e| auth.internal(e))?;
             refuse(&auth, &mut conn, failed, Back::Group { id, on: None }, Typed { key: "assign".into(), form, errors: BTreeMap::new() }).await
         }
     }
