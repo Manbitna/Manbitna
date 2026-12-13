@@ -1,4 +1,4 @@
- .student-card-sheet {
+.student-card-sheet {
   display: flex;
   flex-wrap: wrap;
   gap: 3mm;
@@ -13,10 +13,10 @@
   block-size: 55mm;
   flex: none;
   overflow: hidden;
-  border: .2mm solid #d8cdbb;
+  border: .2mm solid var(--mb-line-strong);
   border-radius: 2mm;
-  background: #fffdf9;
-  color: #221e18;
+  background: var(--mb-surface);
+  color: var(--mb-fg);
   break-inside: avoid;
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
@@ -45,7 +45,7 @@
   block-size: 9mm;
   border: .4mm solid var(--mb-second);
   border-radius: 50%;
-  background: #fffdf9;
+  background: var(--mb-surface);
 }
 .student-card-mark svg { inline-size: 6mm; block-size: auto; }
 .student-card-person {
@@ -67,9 +67,9 @@
 .student-card-photo[hidden] { display: none; }
 .student-card-details { min-inline-size: 0; overflow-wrap: anywhere; }
 .student-card-name { display: block; font-size: 10pt; line-height: 1.3; }
-.student-card-label { color: #575044; font-size: 7pt; margin-block-start: 1mm; }
+.student-card-label { color: var(--mb-fg2); font-size: 7pt; margin-block-start: 1mm; }
 .student-card-scan { position: absolute; inset-inline-end: 3mm; inset-block-start: 19mm; }
-.student-card-code { display: block; inline-size: 28mm; block-size: 28mm; background: white; }
+.student-card-code { display: block; inline-size: 28mm; block-size: 28mm; background: var(--mb-raised); }
 .student-card-provider {
   position: absolute;
   inset-inline-end: 4mm;
@@ -77,11 +77,11 @@
   display: flex;
   align-items: center;
   gap: 1mm;
-  color: #575044;
+  color: var(--mb-fg2);
   font-size: 6pt;
 }
 .student-card-provider svg { inline-size: 3mm; block-size: auto; }
-.student-card-sheet[data-design="cream"] .student-card { background: #f6f2ea; }
+.student-card-sheet[data-design="cream"] .student-card { background: var(--mb-bg); }
 .student-card-sheet[data-design="cream"] .student-card-school {
   inset-inline-end: 32mm;
   block-size: 17mm;
@@ -94,7 +94,7 @@
   inline-size: 32mm;
   display: grid;
   place-items: center;
-  background: color-mix(in srgb, var(--mb-main) 10%, #fffdf9);
+  background: color-mix(in srgb, var(--mb-main) 10%, var(--mb-surface));
 }
 .student-card-sheet[data-design="cream"] .student-card-provider { inset-inline: 4mm auto; }
 @media screen { .student-card-sheet { overflow: auto; } }

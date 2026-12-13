@@ -21,7 +21,7 @@
       <label><input type="radio" name="card-design" value="cream"> {{ tr.t("attendance-card-design-cream") }}</label>
     </fieldset>
     {% if cards.is_empty() %}<p>{{ tr.t("directory-print-empty") }}</p>{% else %}
-    <div class="student-card-sheet" data-design="{% for (key, value) in filters %}{% if key == "card_design" %}{{ value }}{% endif %}{% endfor %}">
+    <div class="student-card-sheet" data-design="{{ card_design }}">
       {% for card in cards %}
       <article class="student-card">
         <header class="student-card-school">
