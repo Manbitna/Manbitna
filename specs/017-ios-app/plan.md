@@ -125,7 +125,7 @@ session per [session rules](../../docs/SESSIONS.md).
 | APNs transport in the Worker and the `apns` kind | Native iPhone notifications (FR-016). Reuses the push port, dispatch, retry and expiry handling; JWT signing uses Web Crypto already used for VAPID. | FCM relay needs the Firebase iOS SDK and adds megabytes; web push cannot reach a native app. |
 | Apple universal-links file | Invitation and inbox links must open the app (FR-009). Same pattern and setting style as `assetlinks.json`. | Custom URL scheme: not verified, hijackable, and mail clients do not link it. |
 | Swift outputs in `tools/tokens` and `tools/i18n-export` | One source for colours, type, icons and strings across three clients (FR-024, FR-027). | Hand-maintained Swift copies drift on the first change. |
-| macOS CI job | Build, unit, contract and UI tests for the iPhone app on every change. | Local-only testing lets regressions in shared contracts and generators reach `main`. |
+| macOS CI job | Build, unit and size checks for iPhone app, contract and CI setup changes; contract tests also run for server changes, on pull requests and pushes. | Local-only testing lets regressions in shared contracts and generators reach `main`. |
 
 No constitution exception is needed. The APNs HTTP/2 spike, Apple membership, data-handling approval
 for APNs tokens, and device measurements are release gates in the quickstart.
